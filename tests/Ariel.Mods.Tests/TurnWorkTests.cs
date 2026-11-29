@@ -132,7 +132,7 @@ public sealed class TurnWorkTests(LoadedMods mods) : IClassFixture<LoadedMods>
         session.RightClick(target);
 
         var step = Assert.IsType<StepPlayback>(session.DequeuePlayback());
-        Assert.Equal((unit.Id, unit.Type, 0, start, target), (step.UnitId, step.Type, step.Owner, step.From, step.To));
+        Assert.Equal((unit.Id, unit.Type, 0, start, target, unit.Type), (step.UnitId, step.Type, step.Owner, step.From, step.To, step.Art));
         Assert.Null(session.DequeuePlayback());
     }
 }

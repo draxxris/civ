@@ -19,6 +19,9 @@ internal sealed partial class UnitActor : Node3D
     private readonly Dictionary<string, string> _clips = new();
     private string _state = "";
 
+    /// <summary>The id whose model this actor shows (<see cref="GameSession.ArtOf"/>); a unit whose art changes gets a
+    /// new actor.</summary>
+    public string Art { get; init; } = "";
     /// <summary>Where the unit stands before any wrap-around shift.</summary>
     public Vector3 Anchor { get; set; }
     /// <summary>Visible surface height, used to keep procedural lunges and shakes above slopes.</summary>

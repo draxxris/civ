@@ -44,10 +44,10 @@ internal sealed partial class MapRenderer
             }
             var step = (StepPlayback)item;
             _stepsQueued++;
-            if (Clean || !_models.Has(step.Type) || (!Seen(step.From) && !Seen(step.To))) { _stepsDone++; continue; }
+            if (Clean || !_models.Has(step.Art) || (!Seen(step.From) && !Seen(step.To))) { _stepsDone++; continue; }
             if (!_walkers.TryGetValue(step.UnitId, out var walker))
             {
-                var actor = new UnitActor(_models.Instantiate(step.Type), OwnerColor(step.Owner)) { Ground = GroundAt };
+                var actor = new UnitActor(_models.Instantiate(step.Art), OwnerColor(step.Owner)) { Ground = GroundAt };
                 actor.Anchor = WorldOf(step.From, WalkLift);
                 actor.Position = actor.Anchor;
                 AddChild(actor);

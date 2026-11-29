@@ -35,6 +35,16 @@ public sealed record StackedUnit(int Id, string Type, string Name, int Health, I
 public sealed partial class GameSession
 {
     public Schema.UnitDef DefOf(Unit unit) => Sim.Content.Get<Schema.UnitDef>(unit.Type);
+
+    /// <summary>The id whose model and icon draw <paramref name="unit"/> on the map now: the first answer of the mods'
+    /// <see cref="IUnitAppearanceService"/> (a soldier afloat drawn as a boat, say), else the unit's own type.</summary>
+    public string ArtOf(Unit unit)
+    {
+        var providers = Sim.Content.Services.Get<IUnitAppearanceService>();
+        for (int i = 0; i < providers.Count; i++)
+            if (providers[i].Art(Sim, unit) is { } art) return art;
+        return unit.Type;
+    }
     /// <summary>Route and combat odds for sending the selected unit to a tile, or null with no unit or route.</summary>
     public MovePreview? PreviewAt(Hex hex)
     {

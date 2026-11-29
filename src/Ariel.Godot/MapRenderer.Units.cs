@@ -26,7 +26,7 @@ internal sealed partial class MapRenderer
     private readonly Dictionary<int, UnitActor> _actors = new();
     private readonly Dictionary<int, Hex> _lastHex = new();
     private readonly Dictionary<int, float> _facing = new();
-    private readonly List<(Unit Unit, Vector3 At, float? Health)> _standing = new();
+    private readonly List<(Unit Unit, string Art, Vector3 At, float? Health)> _standing = new();
     private readonly HashSet<int> _battleIds = new();
     private Battle? _battle;
 
@@ -38,12 +38,19 @@ internal sealed partial class MapRenderer
     private void SyncActors()
     {
         var wanted = new HashSet<int>();
-        foreach (var (unit, at, health) in _standing)
+        foreach (var (unit, art, at, health) in _standing)
         {
             wanted.Add(unit.Id);
-            if (!_actors.TryGetValue(unit.Id, out var actor))
+            if (_actors.TryGetValue(unit.Id, out var actor) && actor.Art != art)
             {
-                actor = new UnitActor(_models.Instantiate(unit.Type), OwnerColor(unit.Owner)) { Ground = GroundAt };
+                // The unit's look changed (it embarked or landed, say): replace the model, keeping its facing.
+                actor.QueueFree();
+                _actors.Remove(unit.Id);
+                actor = null;
+            }
+            if (actor == null)
+            {
+                actor = new UnitActor(_models.Instantiate(art), OwnerColor(unit.Owner)) { Ground = GroundAt, Art = art };
                 _actors[unit.Id] = actor;
                 AddChild(actor);
             }

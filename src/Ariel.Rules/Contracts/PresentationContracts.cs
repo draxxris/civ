@@ -258,3 +258,16 @@ public interface ICityAppearanceService
 {
     CityAppearance? Era(string era);
 }
+
+/// <summary>Draws a unit with other art than its own type's while its state calls for it, such as a soldier drawn as
+/// a boat while it stands embarked on water (<see cref="IUnitService.Carriage"/>). The client asks every provider each
+/// time it redraws the units after the game changed, so a change of art follows the unit's state without the client
+/// knowing what changed. No renderer types cross the mod contract.</summary>
+public interface IUnitAppearanceService
+{
+    /// <summary>The id whose model and icon draw <paramref name="unit"/> now, or null to leave it to other providers;
+    /// when none answers, the unit is drawn as its own type. The client finds the art as it does any content's, in the
+    /// owning mod's <c>art/models</c> and <c>art/icons</c> folders, so the id may name another unit or art the mod
+    /// ships on its own. Reads the game only.</summary>
+    string? Art(Simulation sim, Unit unit);
+}

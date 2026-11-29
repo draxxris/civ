@@ -57,12 +57,13 @@ internal sealed partial class MapRenderer
         float radius = inCity ? 0.3f : 0.4f;
         var owner = Ui.ToColor(MapStyle.PlayerColor(top.Owner));
         float shade = top.Owner == _session.LocalPlayer && top.MovesLeft <= 0 ? 0.62f : 1f;
-        if (_models.Has(top.Type))
+        var art = _session.ArtOf(top);
+        if (_models.Has(art))
         {
             // The 3D model carries its own banner and health bar; the flat layer only adds selection and the stack count.
             var anchor = at;
             anchor.Y = GroundAt(anchor.X, anchor.Z) + 0.015f;
-            _standing.Add((top, anchor, StackHealth(stack)));
+            _standing.Add((top, art, anchor, StackHealth(stack)));
             radius = 0.4f;
             if (selected != null) _selectionAt = (at, 0.44f);
         }
@@ -71,7 +72,7 @@ internal sealed partial class MapRenderer
             shapes.Disc(at, radius + 0.06f, Ink, 16);
             if (selected != null) _selectionAt = (at, radius + 0.1f);
             shapes.Disc(at + Up(0.002f), radius, owner * shade, 16);
-            if (_atlas.UvOf(top.Type) is Rect2 uv) icons.Icon(at + Up(0.03f), radius * 1.6f, uv, new Color(shade, shade, shade));
+            if (_atlas.UvOf(art) is Rect2 uv) icons.Icon(at + Up(0.03f), radius * 1.6f, uv, new Color(shade, shade, shade));
             DrawHealth(shapes, stack, at + new Vector3(0, 0.004f, radius + 0.16f));
         }
         if (stack.Count > 1) AddLabel($"×{stack.Count}", at + Up(GroundAt(at.X, at.Z)) + new Vector3(radius, 0.2f, -radius), 22, Colors.White);
