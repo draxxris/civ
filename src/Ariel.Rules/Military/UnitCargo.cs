@@ -5,6 +5,7 @@ namespace Ariel.Rules.Military;
 
 internal sealed partial class UnitService
 {
+    public UnitCarriage Carriage(Simulation sim, int unit) => MilitaryData.Carriage(sim, sim.State.UnitById(unit));
     public int CargoCapacity(Simulation sim, int transport)
     {
         var unit = sim.State.UnitById(transport);
@@ -60,7 +61,8 @@ internal sealed partial class UnitService
         return UnloadError(sim, unit, to);
     }
     /// <summary>Whether cargo could stand on <paramref name="to"/>, its transport's plot or a neighbour, after leaving
-    /// the transport; moves left are the caller's concern.</summary>
+    /// the transport; moves left are the caller's concern. Water counts where an <see cref="IEmbarkRule"/> lets the unit
+    /// embark (<see cref="MovementService.TerrainEntry"/>): cargo unloaded there stands embarked.</summary>
     private static string? UnloadError(Simulation sim, Unit unit, TileId to)
     {
         if (sim.State.Grid.HexOf(to) == unit.Position) return UnloadLocation(sim, unit);
@@ -96,13 +98,19 @@ internal sealed partial class UnitService
         {
             var cargo = sim.State.UnitById(id);
             // Its own plot first (an aircraft carrier in port, an airship over land), then the neighbours in grid order
-            // (a ship beside a coast), so every peer picks the same place.
-            TileId? landing = null;
-            bool aircraft = MilitaryData.Definition(sim, cargo).Domain == "military:domain_air";
+            // (a ship beside a coast), so every peer picks the same place. A plot the cargo's domain allows comes before
+            // one an embark rule lets it float on, so a land unit beside a coast goes ashore rather than embark.
+            var definition = MilitaryData.Definition(sim, cargo);
+            bool aircraft = definition.Domain == "military:domain_air";
+            TileId? landing = null, embarking = null;
             foreach (var tile in sim.State.Grid.Neighbors(here).Prepend(here))
                 if (UnloadError(sim, cargo, tile) is null
-                    && (!aircraft || AirBaseError(sim, cargo, sim.State.Grid.HexOf(tile)) is null)) { landing = tile; break; }
-            if (landing is { } to) Unload(sim, id, sim.State.Grid.HexOf(to));
+                    && (!aircraft || AirBaseError(sim, cargo, sim.State.Grid.HexOf(tile)) is null))
+                {
+                    if (!MovementService.OffDomain(sim, cargo, definition, tile)) { landing = tile; break; }
+                    embarking ??= tile;
+                }
+            if ((landing ?? embarking) is { } to) Unload(sim, id, sim.State.Grid.HexOf(to));
             else { sim.State.RemoveUnit(id); lost.Add(id); }
         }
         sim.State.RemoveUnit(transport);

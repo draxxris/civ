@@ -61,7 +61,7 @@ internal static class CombatCalculator
         var a = MilitaryData.Definition(sim, attacker); var d = MilitaryData.Definition(sim, defender);
         if (!d.NoDefensiveBonus) PlotDefense(sim, defender, a.IgnoreBuildingDefense, de);
         var defenderState = MilitaryData.Read(sim, defender);
-        if (Fortifiable(d) && defenderState.Activity == UnitActivity.Fortify && defenderState.FortifyTurns > 0)
+        if (defenderState.Activity == UnitActivity.Fortify && defenderState.FortifyTurns > 0 && FortifiesHere(sim, defender, d))
             Add(de, "military:fortify", defenderState.FortifyTurns * MilitaryData.Raw(sim, "FORTIFY_MODIFIER_PER_TURN", 5));
         AddLocations(sim, attacker, defender, plot, ae, de);
         AddOpponents(a, d, ae, de);
@@ -74,6 +74,10 @@ internal static class CombatCalculator
         Add(de, "military:kamikaze", -MilitaryData.Effect(ae, "kamikaze"));
     }
     internal static bool Fortifiable(S.UnitDef def) => def.Strength > 0 && def.Domain == "military:domain_land" && !def.NoDefensiveBonus;
+    /// <summary>Whether the unit can hold a fortification where it stands: its type fortifies and it stands on terrain its
+    /// domain allows, neither aboard a transport nor embarked.</summary>
+    internal static bool FortifiesHere(Simulation sim, Unit unit, S.UnitDef def) =>
+        Fortifiable(def) && MilitaryData.Carriage(sim, unit) == UnitCarriage.Native;
     private static void PlotDefense(Simulation sim, Unit defender, bool ignoreBuilding, ModifierSink sink)
     {
         var plot = sim.State.PlotAt(defender.Position);

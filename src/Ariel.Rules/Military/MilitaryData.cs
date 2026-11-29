@@ -19,6 +19,28 @@ internal static class MilitaryData
         if (state is not null) return state;
         state = new(); unit.Extensions.Set(sim.Content, state); return state;
     }
+    /// <summary>How the unit stands on its plot (<see cref="UnitCarriage"/>): cargo while aboard a transport, embarked
+    /// when a land or sea unit stands on its own where its domain forbids, native otherwise.</summary>
+    internal static UnitCarriage Carriage(Simulation sim, Unit unit)
+    {
+        if (Read(sim, unit).TransportId is not null) return UnitCarriage.Cargo;
+        return MovementService.OffDomain(sim, unit, Definition(sim, unit), sim.State.Grid.TileAt(unit.Position))
+            ? UnitCarriage.Embarked : UnitCarriage.Native;
+    }
+    /// <summary>Whether the unit brings combat strength to its plot: its type has strength, and it is not an embarked
+    /// unit an <see cref="IEmbarkRule"/> leaves defenceless. Who defends, which plots are walls, and which units an
+    /// entering enemy captures all ask this.</summary>
+    internal static bool HasCombatStrength(Simulation sim, Unit unit) => Definition(sim, unit).Strength > 0 && !Defenceless(sim, unit);
+    /// <summary>Whether the unit stands embarked and some <see cref="IEmbarkRule"/> says it has no combat strength
+    /// there (<see cref="IEmbarkRule.Defenceless"/>). Never true, and asks nothing, without embark rules.</summary>
+    internal static bool Defenceless(Simulation sim, Unit unit)
+    {
+        var rules = sim.Rules().EmbarkRules;
+        if (rules.Count == 0 || Carriage(sim, unit) != UnitCarriage.Embarked) return false;
+        for (int i = 0; i < rules.Count; i++)
+            if (rules[i].Defenceless(sim, unit)) return true;
+        return false;
+    }
     internal static MilitaryPlayerState Player(Simulation sim, int player) => sim.State.PlayerById(player).Extensions.Get<MilitaryPlayerState>(sim.Content) ?? new();
     internal static MilitaryPlayerState EditPlayer(Simulation sim, int player)
     {

@@ -143,6 +143,8 @@ public sealed class GameRules : IRuleset
     public IReadOnlyList<IAttitudeSource> AttitudeSources { get; private set; } = [];
     /// <summary>Everything that keeps units off plots they could otherwise enter, in registration order.</summary>
     public IReadOnlyList<IMovementBarrier> MovementBarriers { get; private set; } = [];
+    /// <summary>Everything that lets units embark onto plots their domain forbids, in registration order.</summary>
+    public IReadOnlyList<IEmbarkRule> EmbarkRules { get; private set; } = [];
     /// <inheritdoc/>
     public void Bind(ContentDb content)
     {
@@ -160,6 +162,7 @@ public sealed class GameRules : IRuleset
         CivicRestrictions = services.Get<ICivicRestrictions>();
         FreeBuildingGrants = services.Get<IFreeBuildingGrants>();
         MovementBarriers = services.Get<IMovementBarrier>();
+        EmbarkRules = services.Get<IEmbarkRule>();
         Founders = services.Get<IBuildingFounder>();
         TrainingRules = services.Get<IUnitTrainingRule>();
         BuildingRules = services.Get<IBuildingRule>();

@@ -21,8 +21,11 @@ internal sealed partial class CombatService : ICombatService
         }
         return best?.Id;
     }
+    /// <summary>Whether the unit can defend its plot against the attacker. Cargo at sea cannot (its transport defends),
+    /// while cargo in a port city can; an embarked unit (<see cref="UnitCarriage.Embarked"/>) carries no transport and
+    /// defends itself, unless an embark rule leaves it defenceless (<see cref="MilitaryData.HasCombatStrength"/>).</summary>
     internal static bool EligibleDefender(Simulation sim, Unit attacker, Unit unit) => MilitaryData.VisibleEnemy(sim, attacker.Owner, unit)
-        && unit.Health > 0 && MilitaryData.Definition(sim, unit).Strength > 0 && MilitaryData.Definition(sim, unit).Domain != "military:domain_air"
+        && unit.Health > 0 && MilitaryData.Definition(sim, unit).Domain != "military:domain_air" && MilitaryData.HasCombatStrength(sim, unit)
         && !(MilitaryData.Read(sim, unit).TransportId is not null && sim.Content.Get<S.TerrainDef>(sim.State.PlotAt(unit.Position).Terrain).IsWater);
     public bool CanDefend(Simulation sim, int attacker, int defender) =>
         EligibleDefender(sim, sim.State.UnitById(attacker), sim.State.UnitById(defender));

@@ -39,11 +39,19 @@ internal sealed class PathfindingService(MovementService movement) : IPathfindin
         if (!attack) reach = new HashSet<TileId>(search.Touched);
         return null;
     }
+    /// <summary>Whether a land unit's goal lies on another landmass it cannot reach by walking: then no search runs, and
+    /// an unreachable goal never floods the map. A unit that some <see cref="IEmbarkRule"/> may let embark can cross
+    /// water, so it is searched.</summary>
     private static bool SeparateLandAreas(Simulation sim, int unit, TileId start, TileId goal)
     {
-        var def = sim.Content.Get<Ariel.Content.Schema.UnitDef>(sim.State.UnitById(unit).Type);
-        return def.Domain == "military:domain_land" && !def.CanMoveAllTerrain
-            && sim.State.Plots[start.Value].AreaId != sim.State.Plots[goal.Value].AreaId;
+        var walker = sim.State.UnitById(unit);
+        var def = sim.Content.Get<Ariel.Content.Schema.UnitDef>(walker.Type);
+        if (def.Domain != "military:domain_land" || def.CanMoveAllTerrain
+            || sim.State.Plots[start.Value].AreaId == sim.State.Plots[goal.Value].AreaId) return false;
+        var rules = sim.Rules().EmbarkRules;
+        for (int i = 0; i < rules.Count; i++)
+            if (rules[i].CanEmbark(sim, walker)) return false;
+        return true;
     }
 
     private static int MinimumStep(Simulation sim)
@@ -68,6 +76,10 @@ internal sealed class PathfindingService(MovementService movement) : IPathfindin
         int turn = 1;
         var turns = new List<int>(tiles.Count);
         var steps = new List<Hex>(tiles.Count);
+        // Landing from an embarked plot ends the unit's moves when an embark rule says so, whatever the step cost.
+        var def = MilitaryData.Definition(sim, unit);
+        bool landingEnds = sim.Rules().EmbarkRules.Count > 0 && MovementService.LandingEndsMoves(sim, unit);
+        var previous = start;
         foreach (var tile in tiles)
         {
             if (remaining == 0) { turn++; remaining = maximum; }
@@ -76,6 +88,9 @@ internal sealed class PathfindingService(MovementService movement) : IPathfindin
             // Like MoveStep, entering a tile can spend more than remains, but never borrows from the next turn.
             long stepCost = reached.Cost(tile) - reached.Cost(reached.Parent(tile));
             remaining = Math.Max(0, remaining - stepCost);
+            if (landingEnds && MovementService.EmbarkedAt(sim, unit, def, previous) && !MovementService.OffDomain(sim, unit, def, tile))
+                remaining = 0;
+            previous = tile;
         }
         return new(steps.AsReadOnly(), cost, turns.AsReadOnly());
     }
