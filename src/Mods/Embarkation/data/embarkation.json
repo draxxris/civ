@@ -1,0 +1,10 @@
+{
+  "id": "embarkation:rules",
+  "name": "Embarkation",
+  "tech": "research:ship_building",
+  "categories": [],
+  "excludedCategories": [],
+  "animals": false,
+  "defenceless": true,
+  "boatArt": "military:galley"
+}
