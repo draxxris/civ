@@ -52,9 +52,23 @@ public sealed partial class GameSession
         if (unit == null || !Sim.State.Grid.TryTile(hex, out _)) return null;
         hex = Sim.State.Grid.Normalize(hex);
         var defender = Service<ICombatService>().BestDefender(Sim, unit.Id, hex);
-        var path = Service<IPathfindingService>().FindPath(Sim, unit.Id, hex, attack: defender != null);
+        // A plot of visible enemies with no one to fight (civilians, defenceless embarked units, an empty city) is
+        // still taken by attacking into it: a move that does not attack may not enter it.
+        bool attack = defender != null || HostileWithoutDefender(hex);
+        var path = Service<IPathfindingService>().FindPath(Sim, unit.Id, hex, attack);
         if (path == null || path.Steps.Count == 0) return null;
         return new(path.Steps, path.StepTurns, defender is int d ? AttackOdds(unit, d) : null);
+    }
+
+    /// <summary>Whether the plot holds a visible unit or a city of a team the local player is at war with.</summary>
+    private bool HostileWithoutDefender(Hex hex)
+    {
+        var wars = Sim.TeamOf(LocalPlayer).Wars;
+        if (Sim.State.CityAt(hex) is { } city && wars.Contains(Sim.TeamOf(city.Owner).Id)) return true;
+        var visibility = Service<IVisibilityService>();
+        foreach (var other in Sim.State.UnitsAt(hex))
+            if (wars.Contains(Sim.TeamOf(other.Owner).Id) && visibility.IsUnitVisible(Sim, other.Id, Me.TeamId)) return true;
+        return false;
     }
 
     private AttackPreview AttackOdds(Unit attacker, int defenderId)

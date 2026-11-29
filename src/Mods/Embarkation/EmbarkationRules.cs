@@ -20,8 +20,15 @@ internal sealed class EmbarkationRules : IEmbarkRule
     {
         if (def.Domain != LandDomain || def.CanMoveAllTerrain) return false;
         if (def.Animal && !rules.Animals) return false;
-        if (!rules.Categories.IsEmpty && !def.Categories.Any(rules.Categories.Contains)) return false;
-        return !def.Categories.Any(rules.ExcludedCategories.Contains);
+        // Movement asks this for every water plot a search prices, so it loops instead of allocating LINQ delegates.
+        if (!rules.Categories.IsEmpty && !Shares(def.Categories, rules.Categories)) return false;
+        return rules.ExcludedCategories.IsEmpty || !Shares(def.Categories, rules.ExcludedCategories);
+    }
+    private static bool Shares(System.Collections.Immutable.ImmutableArray<string> categories, System.Collections.Immutable.ImmutableArray<string> listed)
+    {
+        for (int i = 0; i < categories.Length; i++)
+            if (listed.Contains(categories[i])) return true;
+        return false;
     }
 
     public bool CanEmbark(Simulation sim, Unit unit)

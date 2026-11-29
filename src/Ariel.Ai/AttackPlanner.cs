@@ -113,7 +113,7 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
     /// <summary>All legal support fire is resolved before any close combat, including opportunistic stack attacks.</summary>
     public void Prepare(Hex target)
     {
-        var support = ctx.Units.Where(u => ctx.Alive(u) && u.MovesLeft > 0 && ctx.MilitaryState(u).TransportId is null)
+        var support = ctx.Units.Where(u => ctx.Alive(u) && u.MovesLeft > 0 && ctx.MilitaryState(u).TransportId is null && !ctx.Embarked(u))
             .OrderBy(u => u.Id).ToArray();
         foreach (var fire in ctx.Sim.Rules().SupportFire)
             foreach (var unit in support)

@@ -42,8 +42,12 @@ internal sealed partial class UnitActor : Node3D
     // Only the procedural battle pose needs this callback. Child animation players keep processing.
     public override void _Ready() => SetProcess(Lunge != 0 || Shake != 0 || Fall != 0);
 
+    /// <summary>The owner's colour the banner and figurine are drawn in.</summary>
+    public Color OwnerColor { get; }
+
     public UnitActor(Node3D? model, Color owner)
     {
+        OwnerColor = owner;
         AddChild(_pivot);
         _banner = Banner(owner);
         AddChild(_banner);

@@ -103,7 +103,7 @@ internal sealed class SettlerPlanner(AiContext ctx, SitePlanner sites)
 
     /// <summary>Health-weighted strength of the player's own soldiers on the settler's tile.</summary>
     public int EscortStrength(Unit settler) => ctx.Sim.State.UnitsAt(settler.Position)
-        .Where(u => u.Owner == ctx.PlayerId && u.Id != settler.Id && u.Health > 0 && ctx.Role(u) == UnitRole.Melee)
+        .Where(u => u.Owner == ctx.PlayerId && u.Id != settler.Id && u.Health > 0 && ctx.Role(u) == UnitRole.Melee && !ctx.Defenceless(u))
         .Sum(u => ctx.Def(u).Strength * u.Health / 100);
 
     private Site? ChooseSite(Unit settler)

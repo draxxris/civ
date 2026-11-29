@@ -207,8 +207,10 @@ internal sealed class MovementService : IMovementService
                     if (q.Controls(other)) return true;
         return false;
     }
+    /// <summary>Whether <paramref name="other"/> exerts a zone of control over the unit: a visible enemy with the effect
+    /// that has strength to back it (a defenceless embarked unit has none).</summary>
     private static bool HasControl(Simulation sim, Unit unit, Unit other) => MilitaryData.VisibleEnemy(sim, unit.Owner, other)
-        && MilitaryData.Effect(MilitaryData.Effects(sim, other), "zone_control") > 0;
+        && MilitaryData.Effect(MilitaryData.Effects(sim, other), "zone_control") > 0 && !MilitaryData.Defenceless(sim, other);
     public int StepCost(Simulation sim, int unitId, TileId from, TileId to) => Query(sim, unitId).StepCost(from, to);
     private static int StepCost(MovementQuery q, TileId from, TileId to)
     {
@@ -319,6 +321,13 @@ internal sealed class MovementService : IMovementService
         var defender = hostile ? combatService.BestDefender(sim, unit.Id, target) : null;
         // A hostile plot with a visible strength but no eligible defender is a wall, not a target.
         if (hostile && defender is null && HostileDefenders(sim, unit, target)) return true;
+        // A step can also reveal a plot with no defender at all (defenceless embarked units, civilians, an empty city).
+        // Taking it is still an attack the embark rules judge, which the route, planned in the fog, never asked.
+        if (hostile && defender is null && sim.Rules().EmbarkRules.Count > 0)
+        {
+            var query = Query(sim, unit.Id);
+            if (query.MayEmbark && EmbarkedAttackRefused(query, from, to)) return true;
+        }
         if (defender is { } defenderUnit)
         {
             // The route was planned against the units visible when it was built, so walking a step can reveal a

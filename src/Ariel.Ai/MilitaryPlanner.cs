@@ -218,6 +218,8 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
 
     private bool HuntOne(Unit unit)
     {
+        // A unit afloat cannot attack; claiming it here would only spend its turn on a refused order.
+        if (ctx.Embarked(unit)) return false;
         // The odds are against a tile's best defender, so every enemy of a stack shares its tile's odds: each tile's
         // are reckoned once, not once per enemy standing on it.
         var tileOdds = new Dictionary<Hex, int?>();

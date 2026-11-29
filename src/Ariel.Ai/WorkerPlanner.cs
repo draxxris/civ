@@ -135,7 +135,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
     }
 
     private bool Available(TileId tile, UnitReach reach) => !_claimed.Contains(tile)
-        && reach.Reaches(ctx.Sim.State.Plots[tile.Value]) &&ctx.ThreatAround(ctx.Grid.HexOf(tile), 2) == 0;
+        && reach.Reaches(ctx.Sim.State.Plots[tile.Value]) && ctx.ThreatAround(ctx.Grid.HexOf(tile), 2) == 0;
 
     private List<WorkTile> Tiles()
     {

@@ -20,6 +20,9 @@ internal static class RangedRules
         if (unit.Health <= 0 || unit.MovesLeft <= 0) return "Unit cannot act";
         var state = unit.Extensions.Get<MilitaryUnitState>(sim.Content);
         if (state is { Attacked: true } or { TransportId: not null }) return "Unit has attacked or is cargo";
+        // A unit afloat on its own (embarked) has no footing to fire from, as cargo has none.
+        if (sim.Rules().EmbarkRules.Count > 0 && sim.Rules().Units.Carriage(sim, unit.Id) == UnitCarriage.Embarked)
+            return "Embarked units cannot fire";
         if (Definition(sim, unit).Domain == AirDomain) return "Aircraft cannot use artillery attacks";
         return sim.State.Grid.TryTile(target, out _) ? null : "Target is outside the map";
     }

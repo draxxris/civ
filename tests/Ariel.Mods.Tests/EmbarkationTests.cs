@@ -227,6 +227,50 @@ public sealed class EmbarkationTests(LoadedMods mods, EmbarkationMods embarkatio
     }
 
     [Fact]
+    public void A_route_planned_in_the_fog_stops_short_of_an_embarked_enemy_it_may_not_attack()
+    {
+        var sim = Straits();
+        var scout = Add(sim, 2, "military:scout");
+        var enemy = Add(sim, 4, owner: 1);
+        War(sim);
+        Assert.Equal(UnitCarriage.Embarked, Carriage(sim, enemy));
+        // A route that walks onto the enemy's plot, as one planned before the enemy was seen would.
+        sim.Rules().Movement.Move(sim, scout.Id, [sim.State.Grid.HexOf(At(sim, 3)), sim.State.Grid.HexOf(At(sim, 4))]);
+        Assert.Equal(sim.State.Grid.HexOf(At(sim, 3)), scout.Position);
+        Assert.NotNull(sim.State.FindUnit(enemy.Id));
+    }
+
+    [Fact]
+    public void An_embarked_siege_unit_cannot_fire_but_fires_again_ashore()
+    {
+        var sim = Straits();
+        var afloat = Add(sim, 4, "military:catapult");
+        var ashore = Add(sim, 2, "military:catapult");
+        Add(sim, 3, owner: 1);
+        War(sim);
+        Assert.Equal(UnitCarriage.Embarked, Carriage(sim, afloat));
+        var target = sim.State.Grid.HexOf(At(sim, 3));
+        Assert.Null(Artillery.Strike(sim, ashore, target).Validate(sim));
+        Assert.Equal("Embarked units cannot fire", Artillery.Strike(sim, afloat, target).Validate(sim));
+    }
+
+    [Fact]
+    public void A_player_can_send_a_warship_onto_an_embarked_enemy_it_has_no_one_to_fight()
+    {
+        var sim = Straits();
+        var ship = Add(sim, 5, "military:trireme");
+        var enemy = Add(sim, 4, owner: 1);
+        War(sim);
+        var session = new GameSession(sim);
+        session.SelectAt(ship.Position);
+        Assert.Equal(ship.Id, session.SelectedUnitId);
+        var preview = session.PreviewAt(enemy.Position);
+        Assert.NotNull(preview);
+        Assert.Null(preview.Attack);
+        Assert.Equal([enemy.Position], preview.Path);
+    }
+
+    [Fact]
     public void An_embarked_settler_is_sunk_not_captured()
     {
         var sim = Straits();
