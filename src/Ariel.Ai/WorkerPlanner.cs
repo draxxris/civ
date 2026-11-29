@@ -100,7 +100,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
     private bool Valid(Unit worker, UnitMission mission)
     {
         if (!AiIntent.Matches(ctx, worker, mission, AiMissionKind.Improve) || Working(worker)) return false;
-        if (ctx.ThreatAround(worker.Position, 2) > 0 || !Available(mission.Target, ctx.Sim.State.PlotAt(worker.Position).AreaId)) return false;
+        if (ctx.ThreatAround(worker.Position, 2) > 0 || !Available(mission.Target, ctx.Reach(worker))) return false;
         return LegalBuild(worker, mission) && AiIntent.Reachable(ctx, worker, mission.Target);
     }
 
@@ -116,8 +116,8 @@ internal sealed class WorkerPlanner(AiContext ctx)
     private Job? ChooseJob(Unit worker)
     {
         var here = ctx.Tile(worker.Position);
-        int area = ctx.Sim.State.Plots[here.Value].AreaId;
-        var candidates = Tiles().Where(t => Available(t.Tile, area))
+        var reach = ctx.Reach(worker);
+        var candidates = Tiles().Where(t => Available(t.Tile, reach))
             .OrderByDescending(t => t.Priority - 7 * ctx.Grid.Distance(here, t.Tile)).ThenBy(t => t.Tile.Value)
             .ToArray();
         if (candidates.Length == 0) return null;
@@ -134,8 +134,8 @@ internal sealed class WorkerPlanner(AiContext ctx)
         return null;
     }
 
-    private bool Available(TileId tile, int area) => !_claimed.Contains(tile)
-        && ctx.Sim.State.Plots[tile.Value].AreaId == area && ctx.ThreatAround(ctx.Grid.HexOf(tile), 2) == 0;
+    private bool Available(TileId tile, UnitReach reach) => !_claimed.Contains(tile)
+        && reach.Reaches(ctx.Sim.State.Plots[tile.Value]) &&ctx.ThreatAround(ctx.Grid.HexOf(tile), 2) == 0;
 
     private List<WorkTile> Tiles()
     {

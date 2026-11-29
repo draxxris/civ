@@ -12,7 +12,12 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
     public List<Unit> Plan(List<Unit> free, IReadOnlyList<CityView> views)
     {
         var remaining = new List<Unit>();
-        var theaters = free.GroupBy(u => _targets.Area(u.Position)).OrderBy(g => g.Key).ToArray();
+        // A theater is a landmass. Soldiers afloat stand in no theater until they land, so they never make a body of
+        // water a campaign area; the later orders take them toward land.
+        bool embarking = ctx.Sim.Rules().EmbarkRules.Count > 0;
+        if (embarking) remaining.AddRange(free.Where(ctx.Embarked));
+        var theaters = (embarking ? free.Where(u => !ctx.Embarked(u)) : free)
+            .GroupBy(u => _targets.Area(u.Position)).OrderBy(g => g.Key).ToArray();
         if (theaters.Length > 0 && (ctx.EnemyCities.Count > 0 || AiIntent.Read(ctx).Campaigns.Count > 0)
             && ctx.Issue(new ReviewCampaignGoalsCommand { Player = ctx.PlayerId, Areas = theaters.Select(g => g.Key).ToArray() }))
             _targets.Reviewed(theaters[0].Key);

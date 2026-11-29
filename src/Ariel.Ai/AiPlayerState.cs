@@ -77,8 +77,9 @@ internal static class AiIntent
     {
         if (ctx.Tile(unit.Position) == target) return true;
         var path = ctx.FindPath(unit, ctx.Grid.HexOf(target));
-        // Civilian intent never adds transport coordination.
-        return path is { Steps.Count: > 0 } && path.Steps.All(h =>
+        if (path is not { Steps.Count: > 0 }) return false;
+        // Unit missions never add transport coordination; a unit that embarks crosses water on its own.
+        return ctx.CanEmbark(unit) || path.Steps.All(h =>
             !ctx.Sim.Content.Get<Ariel.Content.Schema.TerrainDef>(ctx.Sim.State.PlotAt(h).Terrain).IsWater);
     }
 

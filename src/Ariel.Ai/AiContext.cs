@@ -56,9 +56,10 @@ public sealed class AiContext
             UnitCounts = new(() => Units.Value.GroupBy(ctx.Role).ToDictionary(g => g.Key, g => g.Count()));
             QueuedCounts = new(() => Cities.Value.SelectMany(c => c.ProductionQueue).Where(o => o.Kind == "cities:unit")
                 .GroupBy(o => ctx.Catalog.Roles.GetValueOrDefault(o.ContentId)).ToDictionary(g => g.Key, g => g.Count()));
-            ThreatStrength = new(() => BuildStrength(ctx, ctx._threat ??= new int[ctx.Grid.Count], Enemies.Value));
+            // A defenceless embarked unit (Defenceless) is no threat: it can neither attack nor defend.
+            ThreatStrength = new(() => BuildStrength(ctx, ctx._threat ??= new int[ctx.Grid.Count], Enemies.Value.Where(u => !ctx.Defenceless(u))));
             PressureStrength = new(() => BuildStrength(ctx, ctx._pressure ??= new int[ctx.Grid.Count], ctx.Sim.State.Units.Where(u =>
-                u.Health > 0 && ctx.Foreign(u.Owner) && ctx.Def(u).Strength > 0 && ctx.Def(u).Domain == "military:domain_land"
+                u.Health > 0 && ctx.Foreign(u.Owner) && ctx.Def(u).Strength > 0 && ctx.Def(u).Domain == "military:domain_land" && !ctx.Defenceless(u)
                 && ctx.Sim.State.PlotAt(u.Position).Visible.Contains(ctx.Team.Id))));
             CampaignCities = new(() => BuildCampaignCities(ctx));
             Targets = new(() => new CampaignTargets(ctx));
@@ -314,6 +315,36 @@ public sealed class AiContext
     internal bool CanProduce(int city, string kind, string id) => _segment.Production.GetOrAdd((city, kind, id),
         key => new Lazy<bool>(() => Service<ICityProductionService>().Validate(Sim, key.City, key.Kind, key.Id).Success)).Value;
     internal MilitaryUnitState MilitaryState(Unit unit) => unit.Extensions.Get<MilitaryUnitState>(Sim.Content) ?? new();
+
+    /// <summary>Where <paramref name="unit"/> could go on its own (<see cref="UnitReach"/>): its landmass, or anywhere
+    /// when an embark rule lets it onto water. Without embark rules it is exactly the unit's landmass.</summary>
+    public UnitReach Reach(Unit unit) => new(Sim.State.PlotAt(unit.Position).AreaId, CanEmbark(unit));
+
+    /// <summary>Whether any <see cref="IEmbarkRule"/> may let <paramref name="unit"/> embark as things stand.</summary>
+    public bool CanEmbark(Unit unit)
+    {
+        var rules = Sim.Rules().EmbarkRules;
+        for (int i = 0; i < rules.Count; i++)
+            if (rules[i].CanEmbark(Sim, unit)) return true;
+        return false;
+    }
+
+    /// <summary>Whether <paramref name="unit"/> stands on its own where its domain forbids
+    /// (<see cref="UnitCarriage.Embarked"/>), such as a soldier afloat: it cannot fortify there. Never true without
+    /// embark rules.</summary>
+    public bool Embarked(Unit unit) => Sim.Rules().EmbarkRules.Count > 0
+        && Service<IUnitService>().Carriage(Sim, unit.Id) == UnitCarriage.Embarked;
+
+    /// <summary>Whether <paramref name="unit"/> stands embarked and an embark rule leaves it without combat strength
+    /// there (<see cref="IEmbarkRule.Defenceless"/>): it neither threatens nor defends. Never true without embark rules.</summary>
+    public bool Defenceless(Unit unit)
+    {
+        if (!Embarked(unit)) return false;
+        var rules = Sim.Rules().EmbarkRules;
+        for (int i = 0; i < rules.Count; i++)
+            if (rules[i].Defenceless(Sim, unit)) return true;
+        return false;
+    }
 
     /// <summary>Exact path query in the unchanged segment. Direct mutations require Refresh before the next query.</summary>
     internal UnitPath? FindPath(Unit unit, Hex target, bool attack = false) => Grid.TryTile(target, out var goal)

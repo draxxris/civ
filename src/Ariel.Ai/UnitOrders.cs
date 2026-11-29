@@ -5,9 +5,11 @@ namespace Ariel.Ai;
 /// <summary>Small shared unit actions: fortify, attack with an odds threshold, retreat.</summary>
 internal sealed class UnitOrders(AiContext ctx)
 {
+    /// <summary>Dig in where the unit stands; never afloat (<see cref="AiContext.Embarked"/>), where a soldier has no
+    /// ground to hold and must keep moving toward land.</summary>
     public void Fortify(Unit unit)
     {
-        if (ctx.MilitaryState(unit).Activity == UnitActivity.Fortify) return;
+        if (ctx.MilitaryState(unit).Activity == UnitActivity.Fortify || ctx.Embarked(unit)) return;
         ctx.Issue(new SetUnitActivityCommand { Player = ctx.PlayerId, Unit = unit.Id, Activity = UnitActivity.Fortify });
     }
 

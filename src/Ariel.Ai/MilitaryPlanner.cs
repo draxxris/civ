@@ -65,9 +65,9 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
 
     private bool Reinforce(CityView view)
     {
-        int area = ctx.Sim.State.PlotAt(view.City.Position).AreaId;
+        var city = ctx.Sim.State.PlotAt(view.City.Position);
         var candidates = Soldiers().Where(u => ctx.Role(u) == UnitRole.Melee && !ctx.Done.Contains(u.Id) && u.MovesLeft > 0 && u.Position != view.City.Position)
-            .Where(u => ctx.Sim.State.PlotAt(u.Position).AreaId == area).ToArray();
+            .Where(u => ctx.Reach(u).Reaches(city)).ToArray();
         var paths = ParallelScoring.Select(ctx.Sim, candidates, ParallelPaths, u => ctx.FindPath(u, view.City.Position));
         var pick = candidates.Select((u, i) => (Unit: u, Path: paths[i])).Where(x => x.Path is not null)
             .OrderByDescending(x => ReinforcementValue(x.Unit, x.Path!, view)).ThenBy(x => x.Unit.Id).FirstOrDefault();
@@ -148,7 +148,9 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
             if (!ctx.Alive(unit)) continue;
             if (unit.Health >= WoundedHealth) { remaining.Add(unit); continue; }
             ctx.Done.Add(unit.Id);
-            if (ctx.CityAtUnit(unit) is not null || ctx.ThreatAround(unit.Position, HavenThreatRadius) == 0 || !Retreat(unit))
+            // Afloat there is no healing in place: an embarked soldier always heads for a city.
+            bool afloat = ctx.Embarked(unit);
+            if (ctx.CityAtUnit(unit) is not null || (!afloat && ctx.ThreatAround(unit.Position, HavenThreatRadius) == 0) || !Retreat(unit))
                 _orders.Fortify(unit);
         }
         return remaining;
@@ -156,8 +158,8 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
 
     private bool Retreat(Unit unit)
     {
-        int area = ctx.Sim.State.PlotAt(unit.Position).AreaId;
-        foreach (var city in ctx.Cities.Where(c => ctx.Sim.State.PlotAt(c.Position).AreaId == area)
+        var reach = ctx.Reach(unit);
+        foreach (var city in ctx.Cities.Where(c => reach.Reaches(ctx.Sim.State.PlotAt(c.Position)))
             .OrderBy(c => ctx.Grid.Distance(c.Position, unit.Position)).ThenBy(c => c.Id).Take(3).ToArray())
             if (ctx.MoveToward(unit, city.Position))
             {
@@ -196,7 +198,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         foreach (var unit in free.Where(ctx.Alive).ToList())
         {
             ctx.Done.Add(unit.Id);
-            if (ctx.Grid.Distance(unit.Position, border.Position) <= 1) _orders.Fortify(unit);
+            if (ctx.Grid.Distance(unit.Position, border.Position) <= 1 && !ctx.Embarked(unit)) _orders.Fortify(unit);
             else ctx.MoveToward(unit, border.Position);
         }
         return [];
