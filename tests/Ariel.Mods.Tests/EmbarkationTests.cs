@@ -100,6 +100,21 @@ public sealed class EmbarkationTests(LoadedMods mods, EmbarkationMods embarkatio
     }
 
     [Fact]
+    public void A_land_unit_embarks_onto_the_coast_but_never_onto_the_open_ocean()
+    {
+        var sim = Straits();
+        // The second plot of the strait is open ocean: only ships go there.
+        sim.State.Plots[At(sim, 5).Value].Terrain = "world:ocean";
+        var scout = Add(sim, 3, "military:scout");
+        Assert.Null(sim.Rules().Movement.CanEnter(sim, scout.Id, At(sim, 3), At(sim, 4)));
+        Walk(sim, scout, 4);
+        Assert.Equal(UnitCarriage.Embarked, Carriage(sim, scout));
+        scout.MovesLeft = Full(sim, scout);
+        Assert.Equal("Wrong domain", sim.Rules().Movement.CanEnter(sim, scout.Id, At(sim, 4), At(sim, 5)));
+        Assert.False(Step(sim, scout, 5, out _));
+    }
+
+    [Fact]
     public void Units_that_go_everywhere_ships_and_animals_never_embark()
     {
         var sim = Straits();
@@ -277,6 +292,8 @@ public sealed class EmbarkationTests(LoadedMods mods, EmbarkationMods embarkatio
         { "unknown category", "\"categories\": []", "\"categories\": [\"military:specialunit_rowers\"]", "'military:specialunit_rowers' does not resolve" },
         { "admitted and excluded", "\"categories\": [],\n  \"excludedCategories\": []",
             "\"categories\": [\"military:specialunit_troop\"],\n  \"excludedCategories\": [\"military:specialunit_troop\"]", "both admit and exclude" },
+        { "no terrain", "\"terrains\": [\"world:coast\", \"world:slimy_coast\"]", "\"terrains\": []", "name no terrain" },
+        { "unknown terrain", "\"terrains\": [\"world:coast\", \"world:slimy_coast\"]", "\"terrains\": [\"world:shallows\"]", "'world:shallows' does not resolve" },
         { "unknown boat art", "\"boatArt\": \"military:galley\"", "\"boatArt\": \"military:rowing_boat\"", "'military:rowing_boat' does not resolve" },
         { "wrong id", "\"id\": \"embarkation:rules\"", "\"id\": \"embarkation:other\"", "not 'embarkation:other'" },
     };

@@ -22,12 +22,13 @@ public sealed class EmbarkationMod : IPreparableMod
         context.RegisterService<IUnitAppearanceService>("boats", new EmbarkedAppearance());
     }
 
-    /// <summary>The checks the content references do not make: the row's id, a technology and boat art named at all,
+    /// <summary>The checks the content references do not make: the row's id, a technology, a terrain and boat art named at all,
     /// and no category both admitted and excluded. Unknown ids fail the load's reference validation.</summary>
     internal static void Validate(EmbarkationRulesDef rules)
     {
         if (rules.Id != EmbarkationRules.RulesId) throw new InvalidDataException($"Embarkation rules must have the id {EmbarkationRules.RulesId}, not '{rules.Id}'");
         if (string.IsNullOrWhiteSpace(rules.Tech)) throw new InvalidDataException("Embarkation rules name no technology");
+        if (rules.Terrains.IsEmpty) throw new InvalidDataException("Embarkation rules name no terrain to embark onto");
         if (string.IsNullOrWhiteSpace(rules.BoatArt)) throw new InvalidDataException("Embarkation rules name no boat art");
         if (rules.Categories.Intersect(rules.ExcludedCategories).FirstOrDefault() is { } both)
             throw new InvalidDataException($"Embarkation rules both admit and exclude the category {both}");

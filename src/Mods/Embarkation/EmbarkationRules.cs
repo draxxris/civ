@@ -30,10 +30,14 @@ internal sealed class EmbarkationRules : IEmbarkRule
         return EligibleType(rules, sim.Content.Get<S.UnitDef>(unit.Type)) && sim.KnowsTech(unit.Owner, rules.Tech);
     }
 
-    /// <summary>A whole turn's allowance for any water plot. Impassable water (ice) the base game's terrain checks
-    /// refuse after this.</summary>
-    public int? EntryCost(Simulation sim, Unit unit, TileId tile, int fullMoves) =>
-        sim.Content.Get<S.TerrainDef>(sim.State.Plots[tile.Value].Terrain).IsWater && CanEmbark(sim, unit) ? fullMoves : null;
+    /// <summary>A whole turn's allowance for a water plot of one of the rules' terrains (the coast, not the open
+    /// ocean). Impassable water (ice) the base game's terrain checks refuse after this.</summary>
+    public int? EntryCost(Simulation sim, Unit unit, TileId tile, int fullMoves)
+    {
+        var terrain = sim.State.Plots[tile.Value].Terrain;
+        return sim.Content.Get<S.TerrainDef>(terrain).IsWater && Rules(sim).Terrains.Contains(terrain) && CanEmbark(sim, unit)
+            ? fullMoves : null;
+    }
 
     public bool LandingEndsMoves(Simulation sim, Unit unit) =>
         sim.Rules().Units.Effect(sim, unit.Id, "amphibious") <= 0;

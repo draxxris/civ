@@ -12,6 +12,10 @@ public sealed class EmbarkationRulesDef : ContentDef
     /// <summary>The technology a unit's team must know before the unit may embark.</summary>
     [ContentReference(typeof(S.TechDef), ReferencePart.Values)]
     public string Tech { get; init; } = "";
+    /// <summary>The water terrains a unit may embark onto, such as the coast; on any other water (the open ocean) only
+    /// ships go.</summary>
+    [ContentReference(typeof(S.TerrainDef), ReferencePart.Values)]
+    public ImmutableArray<string> Terrains { get; init; } = [];
     /// <summary>When not empty, only unit types in at least one of these categories may embark.</summary>
     [ContentReference(typeof(S.UnitCategoryDef), ReferencePart.Values)]
     public ImmutableArray<string> Categories { get; init; } = [];

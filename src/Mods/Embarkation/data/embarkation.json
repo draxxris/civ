@@ -2,6 +2,7 @@
   "id": "embarkation:rules",
   "name": "Embarkation",
   "tech": "research:ship_building",
+  "terrains": ["world:coast", "world:slimy_coast"],
   "categories": [],
   "excludedCategories": [],
   "animals": false,
