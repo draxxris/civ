@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Ariel.Game;
 
 namespace Ariel.Client.Terrain;
@@ -11,7 +12,8 @@ public readonly record struct ScatterInstance(string Set, int ModelIndex, float 
     float Stretch = 1, bool Exact = false, float TiltX = 0, float TiltZ = 0, float Bury = 0, bool Shadow = false);
 
 /// <summary>Deterministic global scatter, blended with the same warped corner triangle as the terrain.
-/// Reuse one planner on the rendering thread; asset and appearance lookups are cached across chunks.</summary>
+/// Reuse one planner across chunks, from any thread: asset and appearance lookups are cached across chunks in concurrent
+/// caches, so chunk workers plan in parallel.</summary>
 public sealed class ScatterPlanner(GameCatalog catalog)
 {
     /// <summary>Per-tile extras bit: keep the centre clear for a city, unit token or improvement.</summary>
@@ -31,9 +33,9 @@ public sealed class ScatterPlanner(GameCatalog catalog)
     private const double RiverMargin = 0.05;
     /// <summary>Multiplier on every appearance's scatter density (rocks excluded); a debug knob, 1 in normal play.</summary>
     public double DensityScale { get; init; } = 1;
-    private readonly Dictionary<(string Feature, string Terrain), (string? Set, double Density, FeatureLook? Look)> _appearances = new();
+    private readonly ConcurrentDictionary<(string Feature, string Terrain), (string? Set, double Density, FeatureLook? Look)> _appearances = new();
     private PeriodicNoise? _noise;
-    private readonly Dictionary<string, int> _modelCounts = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, int> _modelCounts = new(StringComparer.Ordinal);
     private readonly record struct Contributor(string Set, double Weight);
 
     /// <summary>Plan the half-open chunk rectangle. Cells divide the wrap period exactly; hashing wrapped cell
@@ -218,8 +220,9 @@ public sealed class ScatterPlanner(GameCatalog catalog)
     /// <summary>Slow noise in [0, 1] that gathers clumping props into groves: low values are glades.</summary>
     private double Grove(TerrainField field, double x, double z)
     {
-        if (_noise is null || _noise.Period != field.Period) _noise = new PeriodicNoise(field.Seed ^ 0x5ca7, field.Period);
-        double n = _noise.Fbm(x, z, 1.3, 2, salt: 3);
+        var noise = _noise;
+        if (noise is null || noise.Period != field.Period) _noise = noise = new PeriodicNoise(field.Seed ^ 0x5ca7, field.Period);
+        double n = noise.Fbm(x, z, 1.3, 2, salt: 3);
         return Math.Clamp((n + 0.18) / 0.36, 0, 1);
     }
 

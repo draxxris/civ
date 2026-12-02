@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Ariel.Content;
 using Ariel.Game;
 using Ariel.Modding;
@@ -24,7 +25,8 @@ public sealed class GameCatalog
     private readonly Dictionary<string, string?> _icons = new();
     private readonly Dictionary<string, string?> _models = new();
     private readonly Dictionary<string, string?> _textures = new();
-    private readonly Dictionary<string, IReadOnlyList<string>> _scatterModels = new(StringComparer.Ordinal);
+    // Concurrent: chunk workers plan scatter in parallel (ScatterPlanner).
+    private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _scatterModels = new(StringComparer.Ordinal);
 
     public ContentDb Content { get; }
     public IReadOnlyList<ModSource> Mods { get; }

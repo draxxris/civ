@@ -11,7 +11,8 @@ uniform sampler3D cloud_noise : filter_linear, repeat_enable;
 // Noise tiles per world unit; a whole number of tiles fits the map period, so the wrap has no seam.
 uniform float noise_frequency = 1.0;
 // Toward the scene's directional light, as in terrain.gdshader.
-uniform vec3 sun_direction = vec3(-0.542, 0.643, -0.542);
+// Toward the sun; set by the renderer from Sun (ChunkSunlight.cs).
+uniform vec3 sun_direction = vec3(-0.612, 0.5, -0.612);
 uniform vec3 wind = vec3(0.05, 0.0, 0.02);
 
 const float HEIGHT_MIN = -0.5;

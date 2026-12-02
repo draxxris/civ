@@ -117,6 +117,7 @@ internal sealed partial class HazeRenderer : Node3D
         var material = new ShaderMaterial { Shader = GD.Load<Shader>(path), RenderPriority = 2 };
         material.SetShaderParameter("cloud_noise", noise);
         material.SetShaderParameter("noise_frequency", frequency);
+        material.SetShaderParameter("sun_direction", MapRenderer.SunToward);
         return material;
     }
 

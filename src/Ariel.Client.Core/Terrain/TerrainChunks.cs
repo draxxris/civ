@@ -131,7 +131,7 @@ public sealed class TerrainChunks
     }
 
     /// <summary>Id of the chunk dc columns and dr rows away, wrapping columns on a wrapping map; -1 when there is none.</summary>
-    private int Neighbour(TerrainChunk chunk, int dc, int dr)
+    public int Neighbour(TerrainChunk chunk, int dc, int dr)
     {
         int row = chunk.Row + dr, col = chunk.Column + dc;
         if (row < 0 || row >= Rows) return -1;

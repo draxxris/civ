@@ -31,7 +31,7 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
         foreach (var group in instances.Where(KeepProp).GroupBy(instance => (instance.Set, instance.ModelIndex)))
         {
             var paths = catalog.ScatterModels(group.Key.Set);
-            var mesh = Model(paths[group.Key.ModelIndex]);
+            var mesh = Model(paths[group.Key.ModelIndex], darkenBase: TreeSets.Contains(group.Key.Set));
             if (mesh == null) continue;
             var props = group.ToArray();
             var multi = new MultiMesh
@@ -101,7 +101,8 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
     /// <summary>How far above its foot a prop takes its sunlight, in world units.</summary>
     private const float PropLightAbove = 0.05f;
 
-    private static bool KeepProp(ScatterInstance instance)
+    /// <summary>Whether a planned prop is drawn: the rest are thinned to protect the frame rate.</summary>
+    public static bool KeepProp(ScatterInstance instance)
     {
         // Cliff walls and sea stacks are placed exactly; thinning a wall would leave gaps in it.
         if (instance.Exact) return true;
@@ -147,10 +148,39 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
         }
     }
 
-    private ArrayMesh? Model(string path)
+    /// <summary>Share of a tree's height its trunk and lower crown darken over toward the ground, and how dark its foot
+    /// is: the shade under its own leaves and off the ground around it.</summary>
+    private const float BaseReach = 0.6f, BaseShade = 0.55f;
+
+    /// <summary>Darkens a model toward its foot in its vertex colours (which its material multiplies into its colour), so a
+    /// tree's trunk and the underside of its crown read as shaded by the crown above them.</summary>
+    private static void DarkenBase(ArrayMesh mesh)
+    {
+        var bounds = mesh.GetAabb();
+        float bottom = bounds.Position.Y, height = Math.Max(bounds.Size.Y, 1e-6f);
+        var surfaces = new List<(Godot.Collections.Array Arrays, Material Material)>();
+        for (int i = 0; i < mesh.GetSurfaceCount(); i++) surfaces.Add((mesh.SurfaceGetArrays(i), mesh.SurfaceGetMaterial(i)));
+        mesh.ClearSurfaces();
+        foreach (var (arrays, material) in surfaces)
+        {
+            var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var colours = new Color[vertices.Length];
+            for (int v = 0; v < vertices.Length; v++)
+            {
+                float t = Math.Clamp((vertices[v].Y - bottom) / height / BaseReach, 0f, 1f);
+                float shade = BaseShade + (1 - BaseShade) * t * t * (3 - 2 * t);
+                colours[v] = new Color(shade, shade, shade);
+            }
+            arrays[(int)Mesh.ArrayType.Color] = colours;
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+        }
+    }
+
+    private ArrayMesh? Model(string path, bool darkenBase)
     {
         if (_meshes.TryGetValue(path, out var cached)) return cached;
-        return _meshes[path] = Load(path);
+        return _meshes[path] = Load(path, darkenBase);
     }
 
     private static GltfDocumentExtensionConvertImporterMesh RegisterMeshConverter()
@@ -160,7 +190,7 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
         return converter;
     }
 
-    private ArrayMesh? Load(string path)
+    private ArrayMesh? Load(string path, bool darkenBase)
     {
         Node? root = null;
         try
@@ -173,6 +203,7 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
             root = document.GenerateScene(state);
             var mesh = new ArrayMesh();
             Extract(root, Transform3D.Identity, mesh);
+            if (darkenBase) DarkenBase(mesh);
             if (mesh.GetSurfaceCount() == 0) throw new InvalidOperationException("Model has no renderable surfaces");
             return mesh;
         }

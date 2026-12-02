@@ -733,3 +733,13 @@ vec4 clouds(vec2 p, float hidden, float time, bool linear) {
 	float cover = smoothstep(0.3, 0.7, hidden + (n - 0.5) * 0.4);
 	return vec4(colour, cover);
 }
+
+// Ground, water and props in the shadow the terrain casts (ChunkSunlight; the sun never moves, so it is worked out when a
+// chunk is built) darken toward the cool shade of a mountain face turned from the sun by this much.
+// ScatterRenderer.CastShade dims props to match.
+uniform float cast_shadow = 0.38;
+
+// The shade of the terrain's cast shadow for the sunlight a point gets (1 in full sun).
+vec3 cast_shade(float sunlight) {
+	return mix(vec3(1.0 - cast_shadow) * vec3(0.94, 0.97, 1.04), vec3(1.0), sunlight);
+}

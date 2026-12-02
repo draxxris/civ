@@ -16,7 +16,8 @@ uniform float foam_depth = 0.022;
 uniform float cliff_churn = 0.8;
 uniform float cliff_streaks = 0.3;
 // Points toward the scene's directional light, as in terrain.gdshader; ice floes cast their shadows away from it.
-uniform vec3 sun_direction = vec3(-0.542, 0.643, -0.542);
+// Toward the sun; set by the renderer from Sun (ChunkSunlight.cs).
+uniform vec3 sun_direction = vec3(-0.612, 0.5, -0.612);
 
 varying vec3 world_pos;
 varying float water_depth;
@@ -28,6 +29,8 @@ varying float river;
 // 1 where a river carved the ground under the sea's floor (TerrainRenderer.PrepareWater): the sea there fades out where
 // its floor reaches sea level, over ground the terrain draws lower.
 varying float lowered;
+// ChunkSunlight: the sunlight the terrain between here and the sun lets through, 1 in full sun.
+varying float sunlight;
 
 void vertex() {
 	world_pos = VERTEX;
@@ -35,6 +38,7 @@ void vertex() {
 	cliff = UV2.y;
 	river = COLOR.r;
 	lowered = COLOR.g;
+	sunlight = COLOR.b;
 }
 
 // Swell height (world units for the normal) on the open ocean, by the deep share. Seeded integer-hash noise: the sin
@@ -229,11 +233,13 @@ void fragment() {
 	if (on_map(hex) && texelFetch(tile_b, texel_of(hex), 0).b > 0.5)
 		colour = mix(colour, vec3(0.9), hover_outline(p - hex_centre(hex)));
 	vec4 sky = clouds(p, hidden, TIME, linear);
+	colour *= cast_shade(sunlight);
 	ALBEDO = colour * (1.0 - sky.a);
 	EMISSION = sky.rgb * sky.a;
 	ALPHA = mix(alpha, 1.0, sky.a);
 	// Water shines like all water (WATER_ROUGHNESS, WATER_SPECULAR). Ice is matte; under storm clouds the sea has no sun
 	// to reflect.
 	ROUGHNESS = mix(mix(WATER_ROUGHNESS, 0.8, floe), 1.0, max(sky.a, fogged * 0.5));
-	SPECULAR = WATER_SPECULAR * (1.0 - sky.a) * fog * (1.0 - 0.7 * squall) * (1.0 - 0.6 * floe);
+	// In the terrain's shadow there is no sun to glint in the sea.
+	SPECULAR = WATER_SPECULAR * (1.0 - sky.a) * fog * (1.0 - 0.7 * squall) * (1.0 - 0.6 * floe) * mix(0.15, 1.0, sunlight);
 }

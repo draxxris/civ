@@ -4,7 +4,7 @@
 // ends (at a mouth it hands its water over to the sea instead, below), COLOR.g marks steep white water, COLOR.b is the
 // rock contact (RiverMeshData.Rock): 1 at the side of a cliff wall's rock column standing in the water, 0 a short way out
 // from it, which churns the water white around the rock, and COLOR.a is the water's depth over RiverMeshData.DepthRange.
-// CUSTOM0 is (channel, claim) and CUSTOM1.x the sea floor, see the varyings. The claim is for where three or
+// CUSTOM0 is (channel, claim, sunlight) and CUSTOM1.x the sea floor, see the varyings. The claim is for where three or
 // more rivers meet (RiverMeshData.Claim, RiverJunction): their strips overlap there, and each draws only the points nearest
 // its own water, so the rivers join as one body of water. Waterfalls are drawn separately (waterfall.gdshader).
 // The water is drawn over its own bed: the bed's colour shows through the shallows and fades into the deep colour as the
@@ -89,6 +89,8 @@ varying float channel;
 varying float sea_floor;
 // RiverMeshData.Claim: negative where another river's water is nearer at a junction (RiverJunction).
 varying float strip_claim;
+// ChunkSunlight: the sunlight the terrain between here and the sun lets through, 1 in full sun.
+varying float sunlight;
 
 void vertex() {
 	world_pos = VERTEX;
@@ -97,6 +99,7 @@ void vertex() {
 	info = COLOR;
 	channel = CUSTOM0.x;
 	strip_claim = CUSTOM0.y;
+	sunlight = CUSTOM0.z;
 	sea_floor = CUSTOM1.x;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	view.xyz += normalize(-view.xyz) * depth_bias;
@@ -297,6 +300,7 @@ void fragment() {
 		surface_share = mix(water, wet_here, sea_mode);
 	}
 	alpha *= info.r * (1.0 - tile_lines(p));
+	colour *= cast_shade(sunlight);
 	colour = mix(colour, fog_tone(colour) * 1.1, fogged);
 	if (hidden > 0.0) alpha *= 1.0 - clouds(p, hidden, TIME, linear).a;
 
@@ -306,5 +310,6 @@ void fragment() {
 	// Water shines like all water (WATER_ROUGHNESS, WATER_SPECULAR); foam is matte. Wet stones and mud shine a little.
 	float bank_rough = mix(0.92, 0.55, wet * max(bump, mud * 0.6));
 	ROUGHNESS = mix(bank_rough, mix(WATER_ROUGHNESS, 0.8, foam), surface_share);
-	SPECULAR = mix(0.1, WATER_SPECULAR, surface_share) * (1.0 - fogged * 0.6);
+	// In the terrain's shadow there is no sun to glint in the water.
+	SPECULAR = mix(0.1, WATER_SPECULAR, surface_share) * (1.0 - fogged * 0.6) * mix(0.15, 1.0, sunlight);
 }

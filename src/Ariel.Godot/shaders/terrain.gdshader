@@ -30,12 +30,10 @@ uniform float gully_snow = 0.18;
 uniform float rock_bump = 0.03;
 // Mountains get a harder light than the lowlands: faces turned from the sun darken toward a cool shadow, faces toward it
 // brighten a little. sun_direction points toward the scene's directional light.
-uniform vec3 sun_direction = vec3(-0.542, 0.643, -0.542);
+// Toward the sun; set by the renderer from Sun (ChunkSunlight.cs).
+uniform vec3 sun_direction = vec3(-0.612, 0.5, -0.612);
 uniform float mountain_shadow = 0.36;
 uniform float mountain_light = 0.12;
-// Ground in the shadow other ground casts (ChunkSunlight; the sun never moves, so it is worked out when a chunk is built)
-// darkens toward the same cool shade by this much. ScatterRenderer.CastShade dims props in it to match.
-uniform float cast_shadow = 0.38;
 
 // Lava in volcano craters: a crust of dark cinders torn by glowing cracks, brightest at the middle of the floor.
 uniform vec3 lava_colour : source_color = vec3(1.0, 0.36, 0.06);
@@ -199,7 +197,7 @@ void fragment() {
 	// A mountain face is in shade turned from the sun or in another's shadow, whichever is darker.
 	float sun = min(smoothstep(-0.25, 0.75, dot(normal, sun_direction)), sunlight);
 	vec3 shade = mix(vec3(1.0 - mountain_shadow) * vec3(0.94, 0.97, 1.04), vec3(1.0 + mountain_light), sun);
-	vec3 cast = mix(vec3(1.0 - cast_shadow) * vec3(0.94, 0.97, 1.04), vec3(1.0), sunlight);
+	vec3 cast = cast_shade(sunlight);
 	// Bare rock is warm brown low down and cooler grey high up. Snow stays bright: its shadows are soft and blue.
 	vec3 rock_tint = mix(vec3(1.08, 0.97, 0.84), vec3(1.0, 0.98, 0.95), smoothstep(0.5, 1.1, world_pos.y));
 	vec3 snow_shade = mix(vec3(0.84, 0.89, 0.97), vec3(1.15), sun);
