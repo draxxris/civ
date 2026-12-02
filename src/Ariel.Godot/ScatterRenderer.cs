@@ -13,7 +13,7 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
     private readonly Dictionary<Texture2D, Texture2D> _foliage = new();
     private readonly Dictionary<int, (Node3D Root, List<Batch> Batches)> _chunks = new();
     private readonly record struct TextureKey(int Width, int Height, Image.Format Format, string ContentHash);
-    private sealed record Batch(MultiMesh Mesh, ScatterInstance[] Instances, Sight[] Sight);
+    private sealed record Batch(MultiMesh Mesh, ScatterInstance[] Instances, Sight[] Sight, bool Shadows = false);
 
     public void Rebuild(int chunk, IReadOnlyList<ScatterInstance> instances, TerrainSnapshot snapshot)
     {
@@ -25,6 +25,7 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
         // Keep deterministic spatial thinning without changing the planner's density/blending contract.
         // Measured on the huge-map FPS probe: half density keeps the default camera above 20 FPS. Tree sets keep two
         // thirds so forests read as dense groves; re-check the probe if forest-heavy maps drop frames.
+        var shadows = new List<(ScatterInstance Prop, Transform3D Box)>();
         foreach (var group in instances.Where(KeepProp).GroupBy(instance => (instance.Set, instance.ModelIndex)))
         {
             var paths = catalog.ScatterModels(group.Key.Set);
@@ -44,20 +45,40 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
                 // Rotating about up × d tips the prop's top towards d.
                 if (tilt > 1e-4f)
                     basis = new Basis(Vector3.Up.Cross(new Vector3(prop.TiltX, 0, prop.TiltZ) / tilt).Normalized(), tilt) * basis;
-                multi.SetInstanceTransform(i, new Transform3D(basis, new Vector3(prop.X, prop.Y, prop.Z)));
+                var ground = new Vector3(prop.X, prop.Y, prop.Z);
+                var bounds = mesh.GetAabb();
+                // Sink the model's base Bury of its height below the ground, along its own leaning up.
+                multi.SetInstanceTransform(i, new Transform3D(basis, ground - basis.Y * (bounds.Position.Y + prop.Bury * bounds.Size.Y)));
+                if (prop.Shadow) shadows.Add((prop, ContactShadows.Box(ground, bounds, prop.Scale)));
             }
-            var batch = new Batch(multi, props, new Sight[props.Length]);
-            UpdateColours(batch, snapshot, force: true);
-            batches.Add(batch);
-            foreach (float offset in copies)
-                root.AddChild(new MultiMeshInstance3D
-                {
-                    Multimesh = multi, Position = new Vector3(offset, 0, 0),
-                    VisibilityRangeEnd = 34f,
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                });
+            AddBatch(root, batches, new Batch(multi, props, new Sight[props.Length]), snapshot, null);
+        }
+        if (shadows.Count > 0)
+        {
+            var multi = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
+                Mesh = ContactShadows.Mesh, InstanceCount = shadows.Count,
+            };
+            for (int i = 0; i < shadows.Count; i++) multi.SetInstanceTransform(i, shadows[i].Box);
+            AddBatch(root, batches, new Batch(multi, shadows.Select(s => s.Prop).ToArray(), new Sight[shadows.Count], Shadows: true),
+                snapshot, ContactShadows.Material);
         }
         _chunks[chunk] = (root, batches);
+    }
+
+    /// <summary>Draws a batch in each wrap copy, coloured for the tiles' sight.</summary>
+    private void AddBatch(Node3D root, List<Batch> batches, Batch batch, TerrainSnapshot snapshot, Material? material)
+    {
+        UpdateColours(batch, snapshot, force: true);
+        batches.Add(batch);
+        foreach (float offset in copies)
+            root.AddChild(new MultiMeshInstance3D
+            {
+                Multimesh = batch.Mesh, Position = new Vector3(offset, 0, 0),
+                VisibilityRangeEnd = 34f, MaterialOverride = material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
     }
 
     private static readonly HashSet<string> TreeSets = new(StringComparer.Ordinal) { "forest", "forest_snow", "jungle" };
@@ -99,6 +120,13 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
             var sight = snapshot.Sight[batch.Instances[i].Tile];
             if (!force && batch.Sight[i] == sight) continue;
             float fog = sight == Sight.Visible ? 1f : 0.55f;
+            if (batch.Shadows)
+            {
+                // A contact shadow's colour is its strength; fogged ground is already dim.
+                batch.Mesh.SetInstanceColor(i, new Color(fog, fog, fog));
+                batch.Sight[i] = sight;
+                continue;
+            }
             // Rocks rooted in the sea (cliff walls, sea stacks) are warm, weathered coastal stone.
             var tint = batch.Instances[i].Y < 0 ? SeaRockTint : new Color(1, 1, 1);
             batch.Mesh.SetInstanceColor(i, new Color(fog * tint.R, fog * tint.G, fog * tint.B));

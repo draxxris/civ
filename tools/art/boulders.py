@@ -9,7 +9,8 @@ src/Ariel.Rules/World/art/scatter/river_rocks/ (dark grey river rock) and scatte
 Run: mise run art:boulders
 
 Each model is the rock smoothed into a water-worn boulder: welded, split once into four triangles each, drawn partway
-onto its fitted ellipsoid, relaxed (Taubin smoothing, which keeps its size) and given smooth normals, where the source rock is a few hundred flat-shaded facets.
+onto its fitted ellipsoid, relaxed (Taubin smoothing, which keeps its size), given smooth normals and a darker, damp
+base (vertex colours), where the source rock is a few hundred flat-shaded facets.
 Its texture is recoloured: the rock texture is a dark brown-grey with its own light and dark detail, and each texel's
 brightness, spread over the texture's own range, picks a colour along the stone's ramp, so the detail stays and only the
 stone changes (Game.Boulders names which stone a terrain's boulders are).
@@ -30,6 +31,9 @@ SOURCE = SCATTER / "rocks"
 # sRGB ramps from the darkest to the lightest texel.
 # How far each point is drawn from the rock's own shape onto the ellipsoid that fits it: water-worn boulders are round.
 ROUNDING = 0.55
+# The shade baked into each boulder's lower part (COLOR_0, which the scatter material multiplies into its colour): damp
+# and dirty at the base, clean from BASE_REACH of its height up.
+BASE_SHADE, BASE_REACH = 0.5, 0.55
 # Taubin smoothing passes, and its shrink and inflate weights.
 SMOOTHING = 6
 SHRINK, INFLATE = 0.5, -0.53
@@ -156,6 +160,15 @@ def rounded(points: np.ndarray) -> np.ndarray:
     return centre + (direction * (length + ROUNDING * (surface - length))) @ axes.T
 
 
+def base_shade(positions: np.ndarray) -> np.ndarray:
+    """Each vertex's shade (RGBA, linear) by its height in the model: BASE_SHADE at the bottom, rising smoothly to white
+    BASE_REACH of the way up."""
+    low, high = positions[:, 1].min(), positions[:, 1].max()
+    t = np.clip((positions[:, 1] - low) / max(high - low, 1e-6) / BASE_REACH, 0, 1)
+    shade = BASE_SHADE + (1 - BASE_SHADE) * t * t * (3 - 2 * t)
+    return np.stack([shade, shade, shade, np.ones_like(shade)], axis=1).astype(np.float32)
+
+
 def boulder(document: dict, binary: bytes, ramp) -> tuple[dict, list[bytes]]:
     """The rock's one mesh smoothed and its texture recoloured, as a new document and its buffer views."""
     primitive = document["meshes"][0]["primitives"][0]
@@ -166,17 +179,19 @@ def boulder(document: dict, binary: bytes, ramp) -> tuple[dict, list[bytes]]:
     image = document["images"][0]
     source = document["bufferViews"][image["bufferView"]]
     png = binary[source.get("byteOffset", 0):source.get("byteOffset", 0) + source["byteLength"]]
-    views = [positions.tobytes(), normals.tobytes(), uvs.tobytes(), indices.tobytes(), recolour(png, ramp)]
+    colours = base_shade(positions)
+    views = [positions.tobytes(), normals.tobytes(), uvs.tobytes(), indices.tobytes(), recolour(png, ramp), colours.tobytes()]
     document["bufferViews"] = [{"buffer": 0, "target": 34962}, {"buffer": 0, "target": 34962}, {"buffer": 0, "target": 34962},
-                               {"buffer": 0, "target": 34963}, {"buffer": 0}]
+                               {"buffer": 0, "target": 34963}, {"buffer": 0}, {"buffer": 0, "target": 34962}]
     document["accessors"] = [
         {"bufferView": 0, "componentType": 5126, "count": len(positions), "type": "VEC3",
          "min": positions.min(axis=0).tolist(), "max": positions.max(axis=0).tolist()},
         {"bufferView": 1, "componentType": 5126, "count": len(normals), "type": "VEC3"},
         {"bufferView": 2, "componentType": 5126, "count": len(uvs), "type": "VEC2"},
         {"bufferView": 3, "componentType": 5125, "count": len(indices), "type": "SCALAR"},
+        {"bufferView": 5, "componentType": 5126, "count": len(colours), "type": "VEC4"},
     ]
-    primitive["attributes"] = {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}
+    primitive["attributes"] = {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2, "COLOR_0": 4}
     primitive["indices"] = 3
     image["bufferView"] = 4
     return document, views

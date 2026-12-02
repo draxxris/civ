@@ -110,8 +110,15 @@ internal sealed partial class MapRenderer : Node3D
         _selection = Layer();
         _path = Layer();
         _destination = Layer();
-        AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-40, -135, 0), LightEnergy = 1.0f, ShadowEnabled = false });
+        AddChild(new DirectionalLight3D { RotationDegrees = SunRotationDegrees, LightEnergy = 1.0f, ShadowEnabled = false });
     }
+
+    /// <summary>The sun's rotation, in degrees: it shines down 40 degrees, from the north-east.</summary>
+    public static readonly Vector3 SunRotationDegrees = new(-40, -135, 0);
+
+    /// <summary>The way the sun's light travels.</summary>
+    public static Vector3 SunDirection =>
+        Basis.FromEuler(SunRotationDegrees * (MathF.PI / 180)) * Vector3.Forward;
 
     private WrapMesh Layer()
     {

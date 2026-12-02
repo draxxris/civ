@@ -5,9 +5,10 @@ namespace Ariel.Client.Terrain;
 /// <summary>A prop rooted on the terrain. Tile is the containing tile, used for sight updates. Stretch scales height on top
 /// of Scale (cliff rock columns). Exact props are placed as given: the renderer neither thins them nor drops them, because a
 /// wall of columns with holes is worse than no wall. TiltX/TiltZ lean the prop: the horizontal direction its top moves,
-/// with the lean angle in radians as its length (cliff rocks lean into their face).</summary>
+/// with the lean angle in radians as its length (cliff rocks lean into their face). Bury sets that share of the model's
+/// height below Y, so it sits in the ground rather than on it. Shadow lays a soft contact shadow on the ground around it.</summary>
 public readonly record struct ScatterInstance(string Set, int ModelIndex, float X, float Y, float Z, float Yaw, float Scale, int Tile,
-    float Stretch = 1, bool Exact = false, float TiltX = 0, float TiltZ = 0);
+    float Stretch = 1, bool Exact = false, float TiltX = 0, float TiltZ = 0, float Bury = 0, bool Shadow = false);
 
 /// <summary>Deterministic global scatter, blended with the same warped corner triangle as the terrain.
 /// Reuse one planner on the rendering thread; asset and appearance lookups are cached across chunks.</summary>
@@ -131,12 +132,17 @@ public sealed class ScatterPlanner(GameCatalog catalog)
                 var (sx, sz) = corner.AlongSeam(along);
                 double across = -0.02 + 0.2 * Hash(corner.Key, b, field.Seed, 12), up = 0.05 * (Hash(corner.Key, b, field.Seed, 16) - 0.5);
                 double x = sx + corner.UpX * up + corner.OutX * across, z = sz + corner.UpZ * up + corner.OutZ * across;
-                double ground = field.HeightAt(x, z) - 0.012;
+                double ground = field.HeightAt(x, z);
                 if (ground < -MouthBoulderDepth) continue;
-                double y = field.Flooded(x, z) ? Math.Max(ground, 0) : ground;
+                // Half buried on land, set into the slope with a little lean of its own; in the shallows they sit at the
+                // surface, less deep so they still break it.
+                bool flooded = field.Flooded(x, z);
+                var (tiltX, tiltZ) = GroundTilt(field, x, z, Hash(corner.Key, b, field.Seed, 17), Hash(corner.Key, b, field.Seed, 18));
                 result.Add(new(stone, Math.Min(boulders - 1, (int)(Hash(corner.Key, b, field.Seed, 13) * boulders)), (float)x,
-                    (float)y, (float)z, (float)(Hash(corner.Key, b, field.Seed, 14) * Math.Tau),
-                    (float)(0.5 + 0.5 * Hash(corner.Key, b, field.Seed, 15) + 0.5 * (1 - along)), corner.Tile, Exact: true));
+                    (float)(flooded ? Math.Max(ground, 0) : ground), (float)z, (float)(Hash(corner.Key, b, field.Seed, 14) * Math.Tau),
+                    (float)(0.5 + 0.5 * Hash(corner.Key, b, field.Seed, 15) + 0.5 * (1 - along)), corner.Tile, Exact: true,
+                    TiltX: tiltX, TiltZ: tiltZ, Bury: (float)((flooded ? 0.15 : 0.3) + 0.15 * Hash(corner.Key, b, field.Seed, 19)),
+                    Shadow: true));
             }
             if (reeds == 0 || layer.Shore == Shore.Ice) continue;
             for (int r = 0; r < MouthReeds; r++)
@@ -149,6 +155,21 @@ public sealed class ScatterPlanner(GameCatalog catalog)
             }
         }
     }
+
+    /// <summary>The lean that sets a boulder into the ground at a point: the ground's own slope, plus up to
+    /// <see cref="BoulderLean"/> radians in a direction of its own (<paramref name="angle"/> and <paramref name="lean"/> are
+    /// hashes in [0, 1)).</summary>
+    private static (float X, float Z) GroundTilt(TerrainField field, double x, double z, double angle, double lean)
+    {
+        var normal = field.NormalAt(x, z);
+        double slope = Math.Acos(Math.Clamp(normal.Y, -1, 1)), across = Math.Sqrt(normal.X * normal.X + normal.Z * normal.Z);
+        double tx = across > 1e-6 ? normal.X / across * slope : 0, tz = across > 1e-6 ? normal.Z / across * slope : 0;
+        double own = lean * BoulderLean, turn = angle * Math.Tau;
+        return ((float)(tx + Math.Cos(turn) * own), (float)(tz + Math.Sin(turn) * own));
+    }
+
+    /// <summary>Most lean a boulder takes of its own, in radians, on top of the ground's slope.</summary>
+    private const double BoulderLean = 0.3;
 
     /// <summary>Boulders on each mouth corner at least, more for each world unit of its seam, and at most.</summary>
     private const int MouthBoulders = 10, BouldersPerSeam = 20, MaxMouthBoulders = 30;
