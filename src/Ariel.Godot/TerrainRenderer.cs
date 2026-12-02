@@ -505,10 +505,6 @@ internal sealed partial class TerrainRenderer : Node3D
         mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 
-    /// <summary>The format of the surface's custom channels: Custom0 is one float per vertex.</summary>
-    private static Mesh.ArrayFormat Format(SurfaceData data) => data.Custom0 == null ? 0
-        : (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
-
     private static Godot.Collections.Array Arrays(SurfaceData data)
     {
         var arrays = new Godot.Collections.Array();
@@ -525,6 +521,10 @@ internal sealed partial class TerrainRenderer : Node3D
 
     /// <summary>The format flags a surface needs beyond its arrays: a custom array's own format.</summary>
     private static Mesh.ArrayFormat Format(SurfaceData data) => data.Custom0 == null ? 0
-        : (Mesh.ArrayFormat)((long)(data.Custom0Width switch { 3 => Mesh.ArrayCustomFormat.RgbFloat, 2 => Mesh.ArrayCustomFormat.RgFloat, _ => Mesh.ArrayCustomFormat.RFloat })
-            << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+        : (Mesh.ArrayFormat)((long)(data.Custom0Width switch
+        {
+            3 => Mesh.ArrayCustomFormat.RgbFloat,
+            2 => Mesh.ArrayCustomFormat.RgFloat,
+            _ => Mesh.ArrayCustomFormat.RFloat,
+        }) << (int)Mesh.ArrayFormat.FormatCustom0Shift);
 }
