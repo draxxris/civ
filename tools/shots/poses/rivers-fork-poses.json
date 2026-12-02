@@ -1,0 +1,6 @@
+[
+ {"name": "overview", "focusTile": [7, 4], "pitch": 55, "yaw": 0, "distance": 14},
+ {"name": "fork", "focusTile": [7, 4], "pitch": 50, "yaw": 0, "distance": 5},
+ {"name": "fork_close", "focusTile": [7, 4], "pitch": 42, "yaw": 0, "distance": 3},
+ {"name": "mouth", "focusTile": [7, 8], "pitch": 45, "yaw": 0, "distance": 5}
+]
