@@ -391,6 +391,45 @@ public sealed class RiverNetworkTests(RiverNetworkTests.DirtyBaseline baseline) 
         Assert.True(nodes > 0);
     }
 
+    /// <summary>At a mouth the strip carries what the coast's shore and the sea's water are measured from along its banks:
+    /// each bank vertex lies out past the waterline (none on the water) and stands over the river's water, never under it;
+    /// and it carries the sea's own floor, so over a bank the river carved under sea level, which the sea leaves dry, the
+    /// strip is not told the sea lies there.</summary>
+    [Fact]
+    public void A_river_strip_measures_its_banks_from_its_own_water_and_carries_the_sea_floor()
+    {
+        var field = MouthField();
+        int banks = 0, carvedDry = 0;
+        foreach (var chunk in new TerrainChunks(field.Snapshot.Grid.Spec).Chunks)
+        {
+            if (RiverMesher.Build(chunk, field) is not { } mesh) continue;
+            for (int v = 0; v < mesh.VertexCount; v++)
+            {
+                double x = mesh.Positions[v * 3], y = mesh.Positions[v * 3 + 1], z = mesh.Positions[v * 3 + 2];
+                double across = Math.Abs(mesh.Lanes[v * 2]), beyond = mesh.Bank[v * 2], above = mesh.Bank[v * 2 + 1];
+                if (across <= 1)
+                {
+                    Assert.Equal(0, beyond);
+                    Assert.InRange(above, -1e-5, RiverMesher.WaterOnGround + 1e-5);
+                }
+                else
+                {
+                    banks++;
+                    Assert.True(beyond > 0, $"a bank lane {across:F2} lies on the waterline at ({x:F2}, {z:F2})");
+                    Assert.True(above > -1e-5, $"a bank lane {across:F2} lies under the water at ({x:F2}, {z:F2})");
+                }
+                if (field.WaterShare(x, z) > 0)
+                {
+                    Assert.Equal(field.SeaFloorAt(x, z), mesh.SeaFloor[v], 4);
+                    if (across > 1 && y < 0 && mesh.SeaFloor[v] >= 0) carvedDry++;
+                }
+                else Assert.True(mesh.SeaFloor[v] > 0);
+            }
+        }
+        Assert.True(banks > 100);
+        Assert.True(carvedDry > 0, "no bank the river carved under sea level lies beside the mouth");
+    }
+
     /// <summary>A river along row 6 into the sea east of it (see
     /// <see cref="A_river_mouth_keeps_the_coast_line_beside_its_water"/>).</summary>
     private static TerrainField MouthField()
