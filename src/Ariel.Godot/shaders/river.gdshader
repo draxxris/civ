@@ -4,7 +4,7 @@
 // ends (at a mouth it hands its water over to the sea instead, below), COLOR.g marks steep white water, COLOR.b is the
 // rock contact (RiverMeshData.Rock): 1 at the side of a cliff wall's rock column standing in the water, 0 a short way out
 // from it, which churns the water white around the rock, and COLOR.a is the water's depth over RiverMeshData.DepthRange.
-// CUSTOM0 is (channel, out, claim, above) and CUSTOM1.x the sea floor, see the varyings. The claim is for where three or
+// CUSTOM0 is (channel, claim) and CUSTOM1.x the sea floor, see the varyings. The claim is for where three or
 // more rivers meet (RiverMeshData.Claim, RiverJunction): their strips overlap there, and each draws only the points nearest
 // its own water, so the rivers join as one body of water. Waterfalls are drawn separately (waterfall.gdshader).
 // The water is drawn over its own bed: the bed's colour shows through the shallows and fades into the deep colour as the
@@ -85,10 +85,6 @@ varying vec2 flow;
 varying vec4 info;
 // RiverNetwork.Channel: how far the point lies in the river's own water where it meets the sea (sea.gdshaderinc).
 varying float channel;
-// RiverMeshData.Bank: how far out from the waterline (world units) and how high above the water the point lies, from
-// which the shore of a coast the river runs into is measured along its banks.
-varying float bank_out;
-varying float bank_above;
 // RiverMeshData.SeaFloor: the ground the sea lies over, as the sea's own mesh has it (TerrainField.SeaFloorAt).
 varying float sea_floor;
 // RiverMeshData.Claim: negative where another river's water is nearer at a junction (RiverJunction).
@@ -100,9 +96,7 @@ void vertex() {
 	flow = UV2;
 	info = COLOR;
 	channel = CUSTOM0.x;
-	bank_out = CUSTOM0.y;
-	strip_claim = CUSTOM0.z;
-	bank_above = CUSTOM0.w;
+	strip_claim = CUSTOM0.y;
 	sea_floor = CUSTOM1.x;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	view.xyz += normalize(-view.xyz) * depth_bias;
@@ -228,26 +222,15 @@ void fragment() {
 	bool shore_here = coast_near(seen_at, dp, linear, coast_edge, shores_a, shores_b, coast_relief);
 	float present = shores_a.x + shores_a.y + shores_a.z + shores_b.x + shores_b.y + shores_b.z;
 	float beach = 0.0;
-	// How far the banks have given up the riverbed to the coast's shore.
-	float coastal = 0.0;
 	if (shore_here && present > 0.001) {
-		// Under the water the bed turns to shore toward the mouth. Up the banks the coast's own shore takes over from the
-		// riverbed, measured from the river's water as the terrain measures it from the sea's (terrain.gdshader): the
-		// river's waterline is the coast's, carried up the channel, so the coast's shore runs on round into the banks.
+		// Under the water the bed turns to shore toward the mouth. The banks keep the riverbed: the coast's beach narrows
+		// to almost nothing toward them (shore.gdshaderinc, shore_narrowing), and boulders and reeds stand over the corner
+		// where the two meet (ScatterPlanner).
 		float beach_claim = mouth_beach + (seeded_noise(p, 2.2, 605u) - 0.5) * 2.0 * mouth_ragged - coast_edge;
-		float in_bed = ragged_band(beach_claim, mouth_blend, fwidth(coast_edge));
-		float footprint = max(fwidth(world_pos.x), fwidth(world_pos.z));
-		// Over the river's water, but no higher than the sea's floor: out past the coast the banks lie under the sea, and
-		// the shore fades out under it as the terrain's does.
-		float bank_height = min(bank_above, sea_floor);
-		float on_bank = shore_share(seen_at, bank_out, coast_edge, coast_relief, bank_height, footprint);
-		float banked = smoothstep(1.0, 1.4, across);
-		beach = mix(in_bed, on_bank, banked) * present;
-		coastal = banked * present * (1.0 - smoothstep(shore_inland - 0.3, shore_inland, coast_edge));
+		beach = ragged_band(beach_claim, mouth_blend, fwidth(coast_edge)) * (1.0 - smoothstep(1.0, 1.4, across)) * present;
 		if (beach > 0.001) {
 			float shine;
-			vec3 shore = macro_variation(seen_at, shore_colour(seen_at, shores_a, shores_b, bank_out * banked,
-				mix(bed_y, bank_height, banked), linear, shine));
+			vec3 shore = macro_variation(seen_at, shore_colour(seen_at, shores_a, shores_b, 0.0, bed_y, linear, shine));
 			ground = mix(ground, shore, beach);
 			bump *= 1.0 - beach;
 		}
@@ -276,9 +259,7 @@ void fragment() {
 	float clumps = (periodic_fbm(p, 4.0) - 0.5) * 2.0 * mix(bed_clumps, mud_clumps, mud);
 	float claim = reach + clumps - (height - 0.5) * 2.0 * bed_detail - across;
 	float bed = ragged_band(claim, bed_blend, fwidth(lane.x));
-	// By the coast the shore takes the banks over; a thin wet margin always shows at the water, and the bed is gone
-	// before the strip ends.
-	bed *= 1.0 - coastal;
+	// A thin wet margin always shows at the water, and the bed is gone before the strip ends.
 	bed = max(bed, 1.0 - smoothstep(1.0, 1.1, shoreline));
 	// Where it has turned into the shore, the bed covers the bank out to the strip's edge, where it meets the same shore on
 	// the ground.

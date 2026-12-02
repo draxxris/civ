@@ -134,10 +134,11 @@ public interface ILedgerSourceLabel
 /// as wind-blown sand ripples, keeps a small value so its pattern stays roughly parallel. <paramref name="Riverbed"/>
 /// (terrains only) is the ground the renderer shows along a river's banks where it runs through this terrain.
 /// <paramref name="Shore"/> (terrains only) is the ground it shows where this terrain meets the sea or a lake without a
-/// cliff; <see cref="Game.Shore.None"/> lets the ground run straight into the water.</summary>
+/// cliff; <see cref="Game.Shore.None"/> lets the ground run straight into the water. <paramref name="Boulders"/> (terrains
+/// only) is the stone of the boulders the renderer sets where a river's bank meets the coast in this terrain.</summary>
 public sealed record TileAppearance(int Rgb, int TintPercent = 0, int Marks = 0, string? Scatter = null, int ScatterDensity = 0,
     int Spread = 50, FeatureLook? Look = null, string? Patch = null, int PatchPercent = 0, int TurnDegrees = 180,
-    Riverbed Riverbed = Riverbed.Gravel, Shore Shore = Shore.None);
+    Riverbed Riverbed = Riverbed.Gravel, Shore Shore = Shore.None, Boulders Boulders = Boulders.RiverRock);
 
 /// <summary>The ground exposed along a river's banks. The client draws each procedurally.</summary>
 public enum Riverbed
@@ -146,6 +147,15 @@ public enum Riverbed
     Gravel,
     /// <summary>Dark, wet silt and cracked mud.</summary>
     Mud,
+}
+
+/// <summary>The stone of loose boulders, such as those where a river's bank meets the coast.</summary>
+public enum Boulders
+{
+    /// <summary>Dark grey river rock, worn smooth.</summary>
+    RiverRock,
+    /// <summary>Warm, pale sandstone.</summary>
+    Sandstone,
 }
 
 /// <summary>The ground exposed where land meets open water without a cliff, in a band along the waterline. The client

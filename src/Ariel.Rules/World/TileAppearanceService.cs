@@ -15,9 +15,10 @@ internal sealed class TileAppearanceService : ITileAppearanceService
         // Desert ripples and grass blades lie with the wind: their textures turn only a little, so the flow stays
         // roughly parallel. Rivers in desert and tundra run between muddy banks rather than gravel ones.
         // Shore: each land meets the sea on its own ground (grass behind dunes, plains on shell sand, desert on salt-crusted
-        // sand, marsh on mudflats, tundra on shingle, snow on shore ice).
+        // sand, marsh on mudflats, tundra on shingle, snow on shore ice). Boulders where a river meets the coast are grey
+        // river rock, except desert sandstone.
         ["world:desert"] = new(0xdcc37d, Spread: 15, Patch: "world:plains", PatchPercent: 10, TurnDegrees: 14, Riverbed: Riverbed.Mud,
-            Shore: Shore.Salt),
+            Shore: Shore.Salt, Boulders: Boulders.Sandstone),
         ["world:grass"] = new(0x66ad4b, Spread: 85, Patch: "world:plains", PatchPercent: 14, TurnDegrees: 14, Shore: Shore.Dunes),
         ["world:plains"] = new(0xc4b660, Spread: 55, TurnDegrees: 14, Shore: Shore.Shells),
         ["world:hill"] = new(0x8a9a58, Spread: 60, Patch: "world:grass", PatchPercent: 15),

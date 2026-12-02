@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build the procedural reed clumps of the swamp scatter set into src/Ariel.Rules/World/art/scatter/swamp/Reeds_<n>.glb.
+"""Build the procedural reed clumps into src/Ariel.Rules/World/art/scatter/swamp/Reeds_<n>.glb, and the same clumps as the
+reeds scatter set (scatter/reeds/), which the renderer sets where a river's bank meets the coast.
 
 Run: python3 tools/art/reeds.py
 
@@ -17,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from improvements.kit import REPO_ROOT, Part, srgb, write  # noqa: E402
 
-OUT = REPO_ROOT / "src/Ariel.Rules/World/art/scatter/swamp"
+OUTS = [REPO_ROOT / "src/Ariel.Rules/World/art/scatter/swamp", REPO_ROOT / "src/Ariel.Rules/World/art/scatter/reeds"]
 BLADES = [srgb(0x5F7434), srgb(0x6E8240), srgb(0x7D8A48), srgb(0x8F8E52), srgb(0xA59A5E)]
 CATTAIL = srgb(0x5A3A22)
 STALK = srgb(0x6B7A3C)
@@ -77,10 +78,11 @@ CLUMPS = {
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    for name, spec in CLUMPS.items():
-        size, triangles = write(OUT / f"{name}.glb", [clump(**spec)], "centre")
-        print(f"{(OUT / name).relative_to(REPO_ROOT)}.glb: {triangles} triangles, {size} bytes")
+    for out in OUTS:
+        out.mkdir(parents=True, exist_ok=True)
+        for name, spec in CLUMPS.items():
+            size, triangles = write(out / f"{name}.glb", [clump(**spec)], "centre")
+            print(f"{(out / name).relative_to(REPO_ROOT)}.glb: {triangles} triangles, {size} bytes")
 
 
 if __name__ == "__main__":

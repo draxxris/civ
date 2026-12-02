@@ -259,6 +259,7 @@ public sealed class TerrainField
             tuning.PeakBase + tuning.PeakRise + tuning.PeakNoise + tuning.PeakRoughness }.Max() + tuning.CliffRise;
         _stacks = new Lazy<IReadOnlyList<SeaStack>>(BuildStacks);
         _ledges = new Lazy<Dictionary<RiverFall, FallLedge>>(BuildLedges);
+        _mouths = new Lazy<IReadOnlyList<MouthCorner>>(() => RiverMouths.Find(this));
         MinHeight = new[] { 0, tuning.DeepWater - tuning.WaterNoise, tuning.ShallowWater - tuning.WaterNoise,
             tuning.FlatBase - tuning.FlatNoise, tuning.HillsBase - tuning.HillsNoise, tuning.PeakBase }.Min() - tuning.RiverDepth;
     }
@@ -362,6 +363,16 @@ public sealed class TerrainField
 
     /// <summary>The water share (<see cref="WaterShare"/>) from which a river has fully run out into the shore.</summary>
     private const double CoastTo = 0.2;
+
+    /// <summary>How far out past a river's waterline a point by the coast lies, in world units, up to
+    /// <see cref="CoastRiverReach"/>: the coast's shore narrows toward a river mouth by it (shore.gdshaderinc), so the beach
+    /// runs out thin where it meets the river's own bank. <see cref="CoastRiverReach"/> away from the coast or any
+    /// river.</summary>
+    public double CoastRiverGap(double x, double z) =>
+        WaterShare(x, z) > 0 ? Math.Clamp(Rivers.BeyondWater(x, z, CoastRiverReach), 0, CoastRiverReach) : CoastRiverReach;
+
+    /// <summary>Farthest <see cref="CoastRiverGap"/> tells apart.</summary>
+    public const double CoastRiverReach = 1;
 
     /// <summary>The share of open water in the blend at a world point: the barycentric weight of the water tiles among the
     /// three around it (warped as the ground is), 0 a little inland of the last land tile's water corner, 1/2 on a
@@ -1021,6 +1032,10 @@ public sealed class TerrainField
 
     private readonly Lazy<IReadOnlyList<SeaStack>> _stacks;
     private readonly Lazy<Dictionary<RiverFall, FallLedge>> _ledges;
+    private readonly Lazy<IReadOnlyList<MouthCorner>> _mouths;
+
+    /// <summary>The corners where rivers' banks meet the coast they run into (see <see cref="RiverMouths"/>).</summary>
+    public IReadOnlyList<MouthCorner> MouthCorners => _mouths.Value;
 
     /// <summary>Every sea stack of the known cliffs, in canonical world coordinates.</summary>
     public IReadOnlyList<SeaStack> SeaStacks => _stacks.Value;

@@ -496,6 +496,20 @@ public sealed class RiverNetwork
         return best;
     }
 
+    /// <summary>World units from a point out past the nearest river's waterline (its water half width from the centre line):
+    /// negative in the water, <paramref name="none"/> where no river's reach (the indexed cells) holds it.</summary>
+    public double BeyondWater(double x, double z, double none)
+    {
+        double best = none;
+        var (from, to) = Entries(ref x, z);
+        for (int e = from; e < to; e++)
+        {
+            var (s, t, distance, _, _) = Closest(e, x, z);
+            best = Math.Min(best, distance - Lerp(s.WA, s.WB, t));
+        }
+        return best;
+    }
+
     /// <summary>How far a point lies in a river's own water where it meets the sea or a lake: 1 out past the banks of its
     /// channel at a mouth (which rise to the shore within about 1.5 water half widths, see TerrainField.Coasted), 0 a
     /// little further out. There the sea draws only its share of the water and breaks into no surf, and the river makes up

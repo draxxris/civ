@@ -12,10 +12,13 @@ namespace Ariel.Client.Terrain;
 /// this one (see <see cref="TileAppearance.Patch"/>), or <see cref="TerrainPalette.ColorOnlyLayer"/> for none.
 /// <see cref="Turn"/> (0..1 of 180°) is the largest random turn of its texture (see <see cref="TileAppearance.TurnDegrees"/>).
 /// <see cref="Riverbed"/> is the ground along a river's banks through this layer (see <see cref="TileAppearance.Riverbed"/>),
-/// <see cref="Shore"/> the ground where it meets open water (see <see cref="TileAppearance.Shore"/>).</summary>
+/// <see cref="Shore"/> the ground where it meets open water (see <see cref="TileAppearance.Shore"/>), and
+/// <see cref="Boulders"/> the stone of the boulders where a river's bank meets the coast in it
+/// (see <see cref="TileAppearance.Boulders"/>).</summary>
 public sealed record TerrainPaletteLayer(string Id, Rgb Fallback, string? TexturePath, TerrainSurface? Surface = null,
     float Spread = 0.5f, bool Water = false, bool Ocean = false, int PatchLayer = TerrainPalette.ColorOnlyLayer,
-    float PatchShare = 0, float Turn = 1, Riverbed Riverbed = Riverbed.Gravel, Shore Shore = Shore.None);
+    float PatchShare = 0, float Turn = 1, Riverbed Riverbed = Riverbed.Gravel, Shore Shore = Shore.None,
+    Boulders Boulders = Boulders.RiverRock);
 
 /// <summary>Deterministic, engine-free material and scatter lookups for the loaded ruleset.</summary>
 public sealed class TerrainPalette
@@ -65,7 +68,8 @@ public sealed class TerrainPalette
             float spread = Math.Clamp(appearance?.Spread ?? 50, 0, 100) / 100f;
             layers.Add(new(terrain.Id, color, catalog.TexturePath(terrain.Id), Spread: spread,
                 Water: terrain.IsWater, Ocean: terrain.IsWater && TerrainSnapshot.IsOcean(terrain.Id), Turn: TurnOf(appearance),
-                Riverbed: appearance?.Riverbed ?? Riverbed.Gravel, Shore: terrain.IsWater ? Shore.None : appearance?.Shore ?? Shore.None));
+                Riverbed: appearance?.Riverbed ?? Riverbed.Gravel, Shore: terrain.IsWater ? Shore.None : appearance?.Shore ?? Shore.None,
+                Boulders: appearance?.Boulders ?? Boulders.RiverRock));
         }
 
         foreach (var surface in surfaces)

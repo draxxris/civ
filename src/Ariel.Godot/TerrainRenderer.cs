@@ -347,7 +347,8 @@ internal sealed partial class TerrainRenderer : Node3D
     }
 
     /// <summary>The chunk's ground; UV holds the sharp cliff share in x (<see cref="TerrainField.SurfaceAt"/>), which takes
-    /// the palette transition back to the hex edge, so a raised tile's top keeps its own ground. UV2.x holds the lattice
+    /// the palette transition back to the hex edge, so a raised tile's top keeps its own ground, and in y how far out past a
+    /// river's waterline it lies by the coast (<see cref="TerrainField.CoastRiverGap"/>). UV2.x holds the lattice
     /// cavity for the shader's valley shading and snow, UV2.y the crater floor share for the lava glow.</summary>
     private static SurfaceData PrepareGround(TerrainMeshData data, TerrainField field)
     {
@@ -361,7 +362,7 @@ internal sealed partial class TerrainRenderer : Node3D
             vertices[v] = new Vector3(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
             normals[v] = new Vector3(data.Normals[v * 3], data.Normals[v * 3 + 1], data.Normals[v * 3 + 2]);
             var (cliffFace, crater) = field.SurfaceAt(data.Positions[v * 3], data.Positions[v * 3 + 2]);
-            uv[v] = new Vector2((float)cliffFace, 0);
+            uv[v] = new Vector2((float)cliffFace, (float)field.CoastRiverGap(data.Positions[v * 3], data.Positions[v * 3 + 2]));
             cavity[v] = new Vector2(data.Cavity[v], (float)crater);
         }
         return new(vertices, normals, cavity, FrontFaces(data.Indices, _ => true), uv);
@@ -403,9 +404,8 @@ internal sealed partial class TerrainRenderer : Node3D
     /// the fade, the white water, the rock contact (<see cref="RiverMeshData.Rock"/>), which churns the water white where it
     /// runs against the rock columns of a cliff, as the sea does at the foot of one, and in alpha the water's depth over
     /// <see cref="RiverMeshData.DepthRange"/> (vertex colours are clamped 8-bit values); in CUSTOM0 how far it lies in its
-    /// own water where it meets the sea (<see cref="RiverMeshData.Channel"/>), how far out from the waterline it lies, the
-    /// claim where rivers meet (<see cref="RiverMeshData.Claim"/>) and how high it stands over the water
-    /// (<see cref="RiverMeshData.Bank"/>); in CUSTOM1 the floor the sea lies over there
+    /// own water where it meets the sea (<see cref="RiverMeshData.Channel"/>) and the claim where rivers meet
+    /// (<see cref="RiverMeshData.Claim"/>); in CUSTOM1 the floor the sea lies over there
     /// (<see cref="RiverMeshData.SeaFloor"/>).</summary>
     private static SurfaceData? PrepareRiver(RiverMeshData? data)
     {
@@ -416,20 +416,18 @@ internal sealed partial class TerrainRenderer : Node3D
         var lanes = new Vector2[n];
         var flow = new Vector2[n];
         var info = new Color[n];
-        var custom = new float[n * 4];
+        var custom = new float[n * 2];
         for (int v = 0; v < n; v++)
         {
-            custom[v * 4] = data.Channel[v];
-            custom[v * 4 + 1] = data.Bank[v * 2];
-            custom[v * 4 + 2] = data.Claim[v];
-            custom[v * 4 + 3] = data.Bank[v * 2 + 1];
+            custom[v * 2] = data.Channel[v];
+            custom[v * 2 + 1] = data.Claim[v];
             vertices[v] = new Vector3(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
             normals[v] = new Vector3(data.Normals[v * 3], data.Normals[v * 3 + 1], data.Normals[v * 3 + 2]);
             lanes[v] = new Vector2(data.Lanes[v * 2], data.Lanes[v * 2 + 1]);
             flow[v] = new Vector2(data.Flow[v * 2], data.Flow[v * 2 + 1]);
             info[v] = new Color(data.Info[v * 2], data.Info[v * 2 + 1], data.Rock[v], data.Depth[v] / RiverMeshData.DepthRange);
         }
-        return new(vertices, normals, flow, FrontFaces(data.Indices, _ => true), lanes, info, custom, Custom0Width: 4,
+        return new(vertices, normals, flow, FrontFaces(data.Indices, _ => true), lanes, info, custom, Custom0Width: 2,
             Custom1: data.SeaFloor);
     }
 

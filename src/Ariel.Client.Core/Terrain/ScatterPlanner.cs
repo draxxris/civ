@@ -57,6 +57,7 @@ public sealed class ScatterPlanner(GameCatalog catalog)
         AddSeaStacks(chunk, snapshot, field, result);
         AddCliffRocks(chunk, snapshot, field, result);
         AddFallLedges(chunk, snapshot, field, result);
+        AddMouthClumps(chunk, snapshot, field, palette, result);
         return result;
     }
 
@@ -104,6 +105,49 @@ public sealed class ScatterPlanner(GameCatalog catalog)
                 (float)ledge.Scale, ledge.Tile, (float)ledge.Stretch, Exact: true));
         }
     }
+
+    /// <summary>A clump of boulders and reeds over each corner where a river's bank meets the coast's beach (see
+    /// <see cref="RiverMouths"/>), which hides the join of the two grounds. The boulders sit at the corner in the stone the
+    /// terrain names (<see cref="TerrainPaletteLayer.Boulders"/>, <see cref="BoulderSet"/>); the reeds stand a little
+    /// upstream along the bank, and not on a coast of shore ice.</summary>
+    private void AddMouthClumps(TerrainChunk chunk, TerrainSnapshot snapshot, TerrainField field, TerrainPalette palette,
+        List<ScatterInstance> result)
+    {
+        if (field.Rivers.Curves.Count == 0) return;
+        int reeds = ModelCount(ReedSet);
+        foreach (var corner in field.MouthCorners)
+        {
+            if (!chunk.Contains(corner.X, corner.Z) || Hidden(snapshot, corner.Tile)) continue;
+            var layer = palette.Layers[snapshot.Layer[corner.Tile]];
+            string stone = BoulderSet(layer.Boulders);
+            int boulders = ModelCount(stone);
+            for (int b = 0; b < boulders && b < MouthBoulders; b++)
+            {
+                double up = Hash(corner.Key, b, field.Seed, 11) * 0.09 - 0.07, across = Hash(corner.Key, b, field.Seed, 12) * 0.06 - 0.01;
+                double x = corner.X + corner.UpX * up + corner.OutX * across, z = corner.Z + corner.UpZ * up + corner.OutZ * across;
+                result.Add(new(stone, Math.Min(boulders - 1, (int)(Hash(corner.Key, b, field.Seed, 13) * boulders)), (float)x,
+                    (float)(field.HeightAt(x, z) - 0.012), (float)z, (float)(Hash(corner.Key, b, field.Seed, 14) * Math.Tau),
+                    (float)(0.6 + 0.6 * Hash(corner.Key, b, field.Seed, 15)), corner.Tile, Exact: true));
+            }
+            if (reeds == 0 || layer.Shore == Shore.Ice) continue;
+            for (int r = 0; r < MouthReeds; r++)
+            {
+                double up = 0.05 + 0.12 * Hash(corner.Key, r, field.Seed, 21), across = 0.01 + 0.06 * Hash(corner.Key, r, field.Seed, 22);
+                double x = corner.X + corner.UpX * up + corner.OutX * across, z = corner.Z + corner.UpZ * up + corner.OutZ * across;
+                result.Add(new(ReedSet, Math.Min(reeds - 1, (int)(Hash(corner.Key, r, field.Seed, 23) * reeds)), (float)x,
+                    (float)field.HeightAt(x, z), (float)z, (float)(Hash(corner.Key, r, field.Seed, 24) * Math.Tau),
+                    (float)(0.7 + 0.4 * Hash(corner.Key, r, field.Seed, 25)), corner.Tile, Exact: true));
+            }
+        }
+    }
+
+    private const int MouthBoulders = 3, MouthReeds = 3;
+
+    /// <summary>Models of the boulders of each stone.</summary>
+    public static string BoulderSet(Boulders stone) => stone == Boulders.Sandstone ? "sandstone" : "river_rocks";
+
+    /// <summary>Models of the reeds at river mouths.</summary>
+    public const string ReedSet = "reeds";
 
     /// <summary>The model of the rock a waterfall pours over; see <see cref="FallLedge"/>.</summary>
     public const string FallLedgeSet = "fall_ledges";

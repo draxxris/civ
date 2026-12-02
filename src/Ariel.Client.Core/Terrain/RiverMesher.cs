@@ -11,9 +11,7 @@ namespace Ariel.Client.Terrain;
 /// 0 a short way out from it, where it churns white against the rock. <see cref="Depth"/> is how
 /// deep the water stands over the ground under it (0 on the banks), so the bed shows through the shallows.
 /// <see cref="Channel"/> is <see cref="RiverNetwork.Channel"/>, where the river hands its water over to the sea.
-/// <see cref="Bank"/> = (out, above): how far the vertex lies out from the waterline in world units (0 on the water) and
-/// how high it stands above the water, so the shore of a coast the river runs into is measured from the river's own water
-/// along its banks, as it is from the sea's along the coast. <see cref="SeaFloor"/> is the ground the sea lies over
+/// <see cref="SeaFloor"/> is the ground the sea lies over
 /// (<see cref="TerrainField.SeaFloorAt"/>), as the sea's own mesh has it, so at a mouth the strip stands in for the sea's
 /// water exactly where the sea has water and not over banks the river carved under sea level. <see cref="Claim"/> is how
 /// much nearer the strip's own water is than any other curve's where three or more curves meet
@@ -21,7 +19,7 @@ namespace Ariel.Client.Terrain;
 /// Flow slows to zero at both ends of every curve, so neighbouring curves never disagree about the ripple drift; at a
 /// junction it runs on and blends with the other curves' flow instead.</summary>
 public sealed record RiverMeshData(float[] Positions, float[] Normals, float[] Lanes, float[] Flow, float[] Info, float[] Rock,
-    float[] Depth, float[] Channel, float[] Bank, float[] Claim, float[] SeaFloor, int[] Indices)
+    float[] Depth, float[] Channel, float[] Claim, float[] SeaFloor, int[] Indices)
 {
     /// <summary>Deepest water the renderer tells apart; deeper reads as this deep.</summary>
     public const float DepthRange = 0.15f;
@@ -137,7 +135,7 @@ public static class RiverMesher
     private sealed class Strips(TerrainField field, TerrainLattice lattice, (double X, double Z, double Radius)[] rocks)
     {
         private readonly List<float> _positions = [], _normals = [], _lanes = [], _flow = [], _info = [], _rock = [], _depth = [],
-            _channel = [], _bank = [], _claim = [], _seaFloor = [];
+            _channel = [], _claim = [], _seaFloor = [];
         // How far from a point a column's foot can be and still have its side within the foam's reach.
         private readonly double _rockReach = RockFoam + (rocks.Length == 0 ? 0 : rocks.Max(r => r.Radius));
         public List<int> Indices { get; } = [];
@@ -440,7 +438,7 @@ public static class RiverMesher
             }
             foreach (float across in LanesAcross)
             {
-                var (x, z) = At(cut, across, out double beyond);
+                var (x, z) = At(cut, across);
                 var (y, nx, ny, nz) = lattice.Sample(x, z);
                 double ground = y;
                 bool wet = Math.Abs(across) <= 1;
@@ -460,7 +458,7 @@ public static class RiverMesher
                 }
                 double shows = cut.Dry * SmoothStep(0, wet ? FootWaterIn : FootBankIn, cut.FromStart);
                 Vertex(x, y, z, nx, ny, nz, across, cut.Arc, fx, fz, shows, cut.Foam, Math.Abs(across) <= 1.5 ? Rock(x, z) : 0,
-                    wet ? Math.Max(0, water - ground) : 0, beyond, y - water);
+                    wet ? Math.Max(0, water - ground) : 0);
             }
         }
 
@@ -486,18 +484,14 @@ public static class RiverMesher
         /// so the strip never folds: the water stops at the limit, and the bank eases toward it without reaching it, so its
         /// lanes stay apart and the bed shades smoothly across them. A cap section's halves turn out past the end of the
         /// curve.</summary>
-        private (double X, double Z) At(Cut cut, double across) => At(cut, across, out _);
-
-        /// <summary><see cref="At(Cut, double)"/>, and how far past the waterline the point lies (0 on the water).</summary>
-        private (double X, double Z) At(Cut cut, double across, out double beyond)
+        private (double X, double Z) At(Cut cut, double across)
         {
             double a = Math.Abs(across), side = Math.Sign(across);
             double width = cut.Width * (side > 0 ? cut.ShorePlus : cut.ShoreMinus);
             double limit = cut.Bend * side > 0 ? 0.85 / Math.Abs(cut.Bend) : double.PositiveInfinity;
             double water = Math.Min(Math.Min(a, 1) * width, limit);
             double bank = Math.Max(0, a - 1) * BankUnit(cut.Width, field.Tuning), room = limit - water;
-            beyond = double.IsPositiveInfinity(room) ? bank : room * Math.Tanh(bank / Math.Max(room, 1e-9));
-            double reach = water + beyond;
+            double reach = water + (double.IsPositiveInfinity(room) ? bank : room * Math.Tanh(bank / Math.Max(room, 1e-9)));
             double dx = -cut.TZ * side * Math.Cos(cut.Turn) + cut.TX * cut.Out * Math.Sin(cut.Turn);
             double dz = cut.TX * side * Math.Cos(cut.Turn) + cut.TZ * cut.Out * Math.Sin(cut.Turn);
             return (cut.X + dx * reach, cut.Z + dz * reach);
@@ -519,7 +513,7 @@ public static class RiverMesher
         }
 
         private void Vertex(double x, double y, double z, double nx, double ny, double nz, double across, double along,
-            double fx, double fz, double fade, double foam, double rock, double depth, double beyond, double above)
+            double fx, double fz, double fade, double foam, double rock, double depth)
         {
             // Near a seam at a junction the strip draws the junction's lane, flow, white water and water level, which its
             // neighbour draws on the other side.
@@ -547,7 +541,6 @@ public static class RiverMesher
             _rock.Add((float)rock);
             _depth.Add((float)depth);
             _channel.Add((float)field.Rivers.Channel(x, z));
-            _bank.AddRange([(float)beyond, (float)above]);
             _claim.Add((float)claim);
             // Away from open water no sea lies anywhere near; the height lookup is spared there.
             _seaFloor.Add(field.WaterShare(x, z) > 0 ? (float)field.SeaFloorAt(x, z) : InlandSeaFloor);
@@ -614,7 +607,7 @@ public static class RiverMesher
         }
 
         public RiverMeshData ToData() =>
-            new([.. _positions], [.. _normals], [.. _lanes], [.. _flow], [.. _info], [.. _rock], [.. _depth], [.. _channel], [.. _bank],
+            new([.. _positions], [.. _normals], [.. _lanes], [.. _flow], [.. _info], [.. _rock], [.. _depth], [.. _channel],
                 [.. _claim], [.. _seaFloor], [.. Indices]);
     }
 

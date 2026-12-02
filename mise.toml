@@ -146,6 +146,11 @@ run = "python3 tools/art/render_unit_models.py"
 description = "Write the waterfall ledge rock model to src/Ariel.Rules/World/art/scatter/fall_ledges/Ledge_1.glb"
 run = "uv run --script tools/art/fall_ledge.py"
 
+[tasks."art:boulders"]
+description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/sandstone) by recolouring the rocks set's texture"
+depends = ["assets"]
+run = "uv run --script tools/art/boulders.py"
+
 [tasks.validate]
 description = "Report the height and cliff rules a save file or a debug scene breaks: mise run validate -- <file> [--save|--scene] [--map id] [--size id]"
 run = "dotnet run --project tools/Ariel.Validate/Ariel.Validate.csproj --"

@@ -21,6 +21,11 @@ uniform float shore_inland = 1.2;
 uniform float shore_depth = 0.04;
 // Height above the water (world units) over which wet ground dries.
 uniform float shore_wet = 0.012;
+// Toward a river's mouth the shore narrows to river_shore_width of its width at the river's waterline, widening back to
+// all of it river_shore_reach world units out (TerrainField.CoastRiverGap), so the beach runs out thin where it meets the
+// river's own bank and the clump of boulders and reeds there (ScatterPlanner) covers the join.
+uniform float river_shore_width = 0.12;
+uniform float river_shore_reach = 0.45;
 
 // Game.Shore.
 const int SHORE_DUNES = 1;
@@ -119,14 +124,21 @@ bool coast_near(vec2 p, vec4 dp, bool linear, out float edge, out vec3 kinds_a, 
 	return true;
 }
 
+// The share of its full width the shore keeps at river_gap world units out past a river's waterline (see
+// river_shore_width).
+float shore_narrowing(float river_gap) {
+	return mix(river_shore_width, 1.0, smoothstep(0.0, river_shore_reach, river_gap));
+}
+
 // How much of the shore shows at p: the ragged blend up from the waterline, a thin wet margin always at it, and under
 // the water a fade into the sea floor. up is the distance (world units) up the shore from the waterline, edge the
 // distance inland of the land/water edge (coast_near), height the ground's height over the water, footprint the world
-// size of a pixel.
-float shore_share(vec2 p, float up, float edge, float relief, float height, float footprint) {
+// size of a pixel, width the share of its full width the shore keeps here (shore_narrowing).
+float shore_share(vec2 p, float up, float edge, float relief, float height, float footprint, float width) {
 	float reach = shore_reach + (seeded_noise(p, 1.4, 601u) - 0.5) * 2.0 * shore_ragged;
 	float clumps = (seeded_noise(p, 4.0, 602u) * 0.65 + seeded_noise(p, 8.0, 603u) * 0.35 - 0.5) * 2.0 * shore_clumps;
-	float share = ragged_band(reach + clumps - (relief - 0.5) * 2.0 * shore_detail - up, shore_blend, footprint);
+	float share = ragged_band((reach + clumps - (relief - 0.5) * 2.0 * shore_detail) * width - up, shore_blend * width,
+		footprint);
 	// The wet margin hugs the water: on land lying just above it, low height alone would spread it over the whole flat.
 	share = max(share, (1.0 - smoothstep(0.0, shore_wet * 0.5, height)) * (1.0 - smoothstep(0.02, 0.05, up)));
 	share *= 1.0 - smoothstep(shore_inland - 0.3, shore_inland, edge);

@@ -51,6 +51,9 @@ varying vec3 ground_normal;
 // TerrainField.CliffFaceAt from the mesh UV: the sharp share of a cliff edge at the vertex.
 varying float cliff_share;
 varying float cavity;
+// TerrainField.CoastRiverGap: how far out past a river's waterline the point lies, by the coast; the shore narrows toward
+// a river mouth by it (shore_narrowing).
+varying float river_gap;
 // TerrainField.CraterAt: 1 at the middle of a crater floor, 0 from its rim outwards.
 varying float crater;
 
@@ -92,6 +95,7 @@ void vertex() {
 	world_pos = VERTEX;
 	ground_normal = NORMAL;
 	cliff_share = UV.x;
+	river_gap = UV.y;
 	cavity = UV2.x;
 	crater = UV2.y;
 }
@@ -169,7 +173,8 @@ void fragment() {
 		// crosses zero, so the shore keeps one width whether the tile's ground lies high or low.
 		float rise = max(length(normal.xz) / max(normal.y, 0.05), 0.02);
 		shore_up = world_pos.y / rise;
-		shore_cover = shore_share(world_pos.xz, shore_up, coast_edge, coast_relief, world_pos.y, footprint) * present
+		shore_cover = shore_share(world_pos.xz, shore_up, coast_edge, coast_relief, world_pos.y, footprint,
+			shore_narrowing(river_gap)) * present
 			* (1.0 - smoothstep(0.0, 0.2, cliff_share)) * (1.0 - smoothstep(0.3, 0.55, steep)) * (1.0 - hidden);
 	}
 	// The shore's own ground, decided apart from the coast test above: nested in it, the share test let the colour through
