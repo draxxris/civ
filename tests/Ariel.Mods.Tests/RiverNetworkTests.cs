@@ -429,6 +429,13 @@ public sealed class RiverNetworkTests(RiverNetworkTests.DirtyBaseline baseline) 
             Assert.True(field.Rivers.BeyondWater(corner.X, corner.Z, 1) > 0, "the corner lies in the river's water");
             Assert.True(field.Flooded(corner.X - corner.UpX * 0.15, corner.Z - corner.UpZ * 0.15),
                 "the coast lies nowhere near the corner");
+            // Its seam runs from the corner down the bank under the sea, toward the mouth.
+            Assert.Equal((corner.X, corner.Z), (corner.Seam[0], corner.Seam[1]));
+            Assert.True(corner.Seam.Length >= 4 && corner.SeamLength > 0.1, $"the seam is {corner.SeamLength:F2} long");
+            for (int i = 2; i < corner.Seam.Length; i += 2)
+                Assert.True(field.Flooded(corner.Seam[i], corner.Seam[i + 1]), "a seam point past the corner is dry");
+            var end = corner.AlongSeam(1);
+            Assert.True((end.X - corner.X) * corner.UpX + (end.Z - corner.Z) * corner.UpZ < -0.1, "the seam runs upstream");
         }
         // One on each side of the river.
         Assert.True(corners[0].OutX * corners[1].OutX + corners[0].OutZ * corners[1].OutZ < -0.5);

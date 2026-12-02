@@ -107,8 +107,8 @@ public sealed class ScatterPlanner(GameCatalog catalog)
     }
 
     /// <summary>A clump of boulders and reeds over each corner where a river's bank meets the coast's beach (see
-    /// <see cref="RiverMouths"/>), which hides the join of the two grounds. The boulders sit at the corner in the stone the
-    /// terrain names (<see cref="TerrainPaletteLayer.Boulders"/>, <see cref="BoulderSet"/>); the reeds stand a little
+    /// <see cref="RiverMouths"/>), which hides the join of the two grounds. The boulders lie down the corner's seam to the
+    /// sea in the stone the terrain names (<see cref="TerrainPaletteLayer.Boulders"/>, <see cref="BoulderSet"/>); the reeds stand a little
     /// upstream along the bank, and not on a coast of shore ice.</summary>
     private void AddMouthClumps(TerrainChunk chunk, TerrainSnapshot snapshot, TerrainField field, TerrainPalette palette,
         List<ScatterInstance> result)
@@ -121,18 +121,27 @@ public sealed class ScatterPlanner(GameCatalog catalog)
             var layer = palette.Layers[snapshot.Layer[corner.Tile]];
             string stone = BoulderSet(layer.Boulders);
             int boulders = ModelCount(stone);
-            for (int b = 0; b < boulders && b < MouthBoulders; b++)
+            int count = boulders == 0 ? 0 : (int)Math.Clamp(MouthBoulders + BouldersPerSeam * corner.SeamLength, MouthBoulders, MaxMouthBoulders);
+            for (int b = 0; b < count; b++)
             {
-                double up = Hash(corner.Key, b, field.Seed, 11) * 0.09 - 0.07, across = Hash(corner.Key, b, field.Seed, 12) * 0.06 - 0.01;
-                double x = corner.X + corner.UpX * up + corner.OutX * across, z = corner.Z + corner.UpZ * up + corner.OutZ * across;
+                // Strewn down the seam from the corner to the sea, thickest and biggest at the corner, from the water's
+                // edge out over the bank's gravel where it meets the beach; those in the shallows break the sea's surface, and none
+                // stands out in deeper water.
+                double along = Math.Pow(Hash(corner.Key, b, field.Seed, 11), 1.4);
+                var (sx, sz) = corner.AlongSeam(along);
+                double across = -0.02 + 0.2 * Hash(corner.Key, b, field.Seed, 12), up = 0.05 * (Hash(corner.Key, b, field.Seed, 16) - 0.5);
+                double x = sx + corner.UpX * up + corner.OutX * across, z = sz + corner.UpZ * up + corner.OutZ * across;
+                double ground = field.HeightAt(x, z) - 0.012;
+                if (ground < -MouthBoulderDepth) continue;
+                double y = field.Flooded(x, z) ? Math.Max(ground, 0) : ground;
                 result.Add(new(stone, Math.Min(boulders - 1, (int)(Hash(corner.Key, b, field.Seed, 13) * boulders)), (float)x,
-                    (float)(field.HeightAt(x, z) - 0.012), (float)z, (float)(Hash(corner.Key, b, field.Seed, 14) * Math.Tau),
-                    (float)(0.6 + 0.6 * Hash(corner.Key, b, field.Seed, 15)), corner.Tile, Exact: true));
+                    (float)y, (float)z, (float)(Hash(corner.Key, b, field.Seed, 14) * Math.Tau),
+                    (float)(0.5 + 0.5 * Hash(corner.Key, b, field.Seed, 15) + 0.5 * (1 - along)), corner.Tile, Exact: true));
             }
             if (reeds == 0 || layer.Shore == Shore.Ice) continue;
             for (int r = 0; r < MouthReeds; r++)
             {
-                double up = 0.05 + 0.12 * Hash(corner.Key, r, field.Seed, 21), across = 0.01 + 0.06 * Hash(corner.Key, r, field.Seed, 22);
+                double up = 0.02 + 0.14 * Hash(corner.Key, r, field.Seed, 21), across = 0.0 + 0.09 * Hash(corner.Key, r, field.Seed, 22);
                 double x = corner.X + corner.UpX * up + corner.OutX * across, z = corner.Z + corner.UpZ * up + corner.OutZ * across;
                 result.Add(new(ReedSet, Math.Min(reeds - 1, (int)(Hash(corner.Key, r, field.Seed, 23) * reeds)), (float)x,
                     (float)field.HeightAt(x, z), (float)z, (float)(Hash(corner.Key, r, field.Seed, 24) * Math.Tau),
@@ -141,7 +150,13 @@ public sealed class ScatterPlanner(GameCatalog catalog)
         }
     }
 
-    private const int MouthBoulders = 3, MouthReeds = 3;
+    /// <summary>Boulders on each mouth corner at least, more for each world unit of its seam, and at most.</summary>
+    private const int MouthBoulders = 10, BouldersPerSeam = 20, MaxMouthBoulders = 30;
+
+    /// <summary>Deepest the sea floor under a mouth boulder lies, in world units.</summary>
+    private const double MouthBoulderDepth = 0.07;
+
+    private const int MouthReeds = 6;
 
     /// <summary>Models of the boulders of each stone.</summary>
     public static string BoulderSet(Boulders stone) => stone == Boulders.Sandstone ? "sandstone" : "river_rocks";
