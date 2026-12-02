@@ -307,7 +307,55 @@ public sealed class TerrainField
         // channel lies on, short of the face, so its water lies on level ground (see RiverNetwork.Unlift).
         double ground = h - rise;
         if (hidden < 1) ground += (1 - hidden) * (Rivers.Level(x, z, ground) - ground - Rivers.Carve(x, z));
+        ground = Coasted(x, z, h - rise, ground);
         return ground + rise * (1 - Rivers.Unlift(x, z));
+    }
+
+    /// <summary>Where a river reaches the sea or a lake, the drawdown and the banks of its channel run out into the shore
+    /// instead of cutting a trench through it: toward the water (by <see cref="CoastShare"/>) the river may no longer take
+    /// the ground outside its water below <see cref="ShoreFloor"/>, just above sea level, nor below the ground's own height
+    /// where that lies lower, out under the water. The sea lies wherever the ground dips under sea level beside water, so
+    /// a trench let it in up the channel between the banks; this way the coast keeps its own line across the mouth. The
+    /// bed under the river's water keeps its depth (<see cref="RiverNetwork.Wetted"/>), so the water runs on downhill into
+    /// the sea, which meets it in the channel (sea.gdshaderinc). Ground the river leaves higher, as beside a hill or a
+    /// peak, keeps its channel. <paramref name="ground"/> is the height before rivers, <paramref name="carved"/> after.</summary>
+    private double Coasted(double x, double z, double ground, double carved)
+    {
+        double floor = Math.Min(ground, ShoreFloor);
+        if (carved >= floor) return carved;
+        double share = CoastShare(x, z);
+        if (share <= 0) return carved;
+        return carved + (floor - carved) * share * (1 - Rivers.Wetted(x, z, ChannelKept, ChannelKept + ChannelWall));
+    }
+
+    /// <summary>The bed a river keeps at a mouth (see <see cref="Coasted"/>): out to this many water half widths from its
+    /// centre line, then rising to the shore over <see cref="ChannelWall"/> more.</summary>
+    private const double ChannelKept = 1, ChannelWall = 0.5;
+
+    /// <summary>Lowest a river leaves the shore it runs out into (see <see cref="Coasted"/>): a little above sea level and
+    /// above the height the shore's wet margin reaches up to (shore.gdshaderinc, shore_wet), so ground the river has drawn
+    /// down to it reads as the dry ground it is, not as a strip of wet beach.</summary>
+    private const double ShoreFloor = 0.02;
+
+    /// <summary>How far a world point lies into a river's run-out into the shore (see <see cref="Coasted"/>): 0 inland,
+    /// where the river shapes the ground as it likes, 1 from where the open water has a fair share of the blend on.
+    /// Smooth, unlike <see cref="NearWater"/>, so nothing at a mouth steps where a water tile starts to count.</summary>
+    private double CoastShare(double x, double z) => SmoothStep(0, CoastTo, WaterShare(x, z));
+
+    /// <summary>The water share (<see cref="WaterShare"/>) from which a river has fully run out into the shore.</summary>
+    private const double CoastTo = 0.2;
+
+    /// <summary>The share of open water in the blend at a world point: the barycentric weight of the water tiles among the
+    /// three around it (warped as the ground is), 0 a little inland of the last land tile's water corner, 1/2 on a
+    /// land/water edge, 1 at a water tile's centre. Continuous, unlike <see cref="NearWater"/>.</summary>
+    public double WaterShare(double x, double z)
+    {
+        var (ox, oz) = Warp.Sample(x, z);
+        var tri = HexBlend.CornerTriangle(x + ox * Tuning.WarpAmplitude, z + oz * Tuning.WarpAmplitude);
+        double share = 0;
+        for (int k = 0; k < 3; k++)
+            if (Snapshot.Relief[Snapshot.ClampedTile(tri[k])] is ReliefClass.DeepWater or ReliefClass.ShallowWater) share += tri.Lambda[k];
+        return share;
     }
 
     /// <summary>The blended relief profiles before rivers level and carve them, the hidden share of the blend, and the part

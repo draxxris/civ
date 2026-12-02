@@ -1,7 +1,7 @@
 // River water and riverbeds: strips along each river curve, closed round the ponds at river ends (RiverMesher), draped
 // over the channel the terrain carves. UV.x runs across the strip (|x| = 1 at the waterline, RiverMesher.BankExtent at the
-// outer edge of the riverbed band), UV2 is the downstream flow (x, z) times speed, COLOR.r fades the river where sea or
-// lake water covers it, COLOR.g marks steep white water, COLOR.b is the rock contact (RiverMeshData.Rock): 1 at the side
+// outer edge of the riverbed band), UV2 is the downstream flow (x, z) times speed, COLOR.r fades the river toward dead
+// ends (at a mouth it thins out by the coast instead, below), COLOR.g marks steep white water, COLOR.b is the rock contact (RiverMeshData.Rock): 1 at the side
 // of a cliff wall's rock column standing in the water, 0 a short way out from it, which churns the water white around the
 // rock, and COLOR.a is the water's depth over RiverMeshData.DepthRange. Waterfalls are drawn separately
 // (waterfall.gdshader).
@@ -10,6 +10,11 @@
 // its waves drifting downstream. Between the water and the grass the banks show the same bed: sand with stones along the
 // waterline, or cracked mud where the terrain asks for it (palette turn row, G). Bank normals lean toward the water (see
 // RiverMesher), so the light picks out the channel's walls and the river reads as sunk into the ground.
+// At a mouth the river meets the coast the way two grounds meet: toward the shore its bed turns, by texture, into the
+// shore the coast's own ground names (shore.gdshaderinc), the same sand the terrain draws along the waterline beside it,
+// so the beach runs on across the mouth. The channel runs out into the shore (TerrainField.Coasted), and the water turns
+// into the sea's own water as it nears it: the same colour, waves and opacity, then the hand-over of sea.gdshaderinc,
+// where the sea draws its share and the river exactly the rest, so the two are one body of water.
 // Only sight, owner borders, hover and the terrain layer's riverbed are read from the tile data.
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_lambert, specular_schlick_ggx;
@@ -17,6 +22,8 @@ render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_lambert, specula
 #include "res://shaders/terrain_common.gdshaderinc"
 #include "res://shaders/surf.gdshaderinc"
 #include "res://shaders/water_surface.gdshaderinc"
+#include "res://shaders/shore.gdshaderinc"
+#include "res://shaders/sea.gdshaderinc"
 
 // Lifts the strip toward the camera so it wins against the terrain triangles it is draped over.
 uniform float depth_bias = 0.03;
@@ -42,6 +49,15 @@ uniform float bed_detail = 1.3;
 uniform float bed_blend = 0.7;
 // Lanes at the edge of the strip, where the bed must be gone (RiverMesher.BankExtent).
 uniform float bank_extent = 3.6;
+// Mouths, in world units inland of the land/water edge (coast_near; negative out over the water). mouth_beach: where the
+// middle of the blend from riverbed to shore lies, wandering mouth_ragged either way; mouth_blend: its width. The water
+// turns into the sea's own from mouth_sea_from on, all of it by sea_from_edge, where the hand-over begins.
+uniform float mouth_beach = 0.45;
+uniform float mouth_ragged = 0.12;
+uniform float mouth_blend = 0.3;
+uniform float mouth_sea_from = 1.1;
+// World units up the bank per lane past the waterline, for the shore's marks (about RiverMesher.BankUnit).
+uniform float bank_lane = 0.16;
 
 // Still water is calmer: its wave slopes are scaled by still_calm.
 uniform float still_calm = 0.7;
@@ -181,8 +197,27 @@ void fragment() {
 	vec3 silt = mud > 0.001 ? mud_bed(seen_at, wet, linear) : vec3(0.0);
 	vec3 ground = mix(sandy, silt, mud);
 	bump *= 1.0 - mud;
-	// The steep wall just above the water is in its own shade on top of the leaning normal.
-	ground *= 1.0 - 0.18 * (1.0 - smoothstep(1.0, 1.4, across)) * (1.0 - water);
+	// The ground's own height: under the water lanes the strip lies at the water's level, depth above it.
+	float bed_y = world_pos.y - depth;
+	// Toward a coast the bed turns into the coast's own shore.
+	float coast_edge, coast_relief;
+	vec3 shores_a, shores_b;
+	bool shore_here = coast_near(seen_at, dp, linear, coast_edge, shores_a, shores_b, coast_relief);
+	float present = shores_a.x + shores_a.y + shores_a.z + shores_b.x + shores_b.y + shores_b.z;
+	float beach = 0.0;
+	if (shore_here && present > 0.001) {
+		float beach_claim = mouth_beach + (seeded_noise(p, 2.2, 605u) - 0.5) * 2.0 * mouth_ragged - coast_edge;
+		beach = ragged_band(beach_claim, mouth_blend, fwidth(coast_edge)) * present;
+		if (beach > 0.001) {
+			float shine;
+			float up = max(across - 1.0, 0.0) * bank_lane;
+			vec3 shore = macro_variation(seen_at, shore_colour(seen_at, shores_a, shores_b, up, bed_y, linear, shine));
+			ground = mix(ground, shore, beach);
+			bump *= 1.0 - beach;
+		}
+	}
+	// The steep wall just above the water is in its own shade on top of the leaning normal; a shore has no such wall.
+	ground *= 1.0 - 0.18 * (1.0 - smoothstep(1.0, 1.4, across)) * (1.0 - water) * (1.0 - beach);
 
 	// The water: the bed through the shallows, fading into the deep colour; the sky toward grazing angles; foam where it
 	// runs steep and against rock.
@@ -207,19 +242,46 @@ void fragment() {
 	float bed = ragged_band(claim, bed_blend, fwidth(lane.x));
 	// A thin wet margin always shows at the water, and the bed is gone before the strip ends.
 	bed = max(bed, 1.0 - smoothstep(1.0, 1.1, shoreline));
+	// Where it has turned into the shore, the bed covers the bank out to the strip's edge, where it meets the same shore on
+	// the ground.
+	bed = max(bed, beach);
 	bed *= 1.0 - smoothstep(bank_extent - 0.6, bank_extent, across);
 
 	vec3 colour = mix(ground, river, water);
 	float alpha = max(water, bed * 0.96);
+	float surface_share = water;
+
+	// Nearing the sea the river becomes the sea's own water: its colour by the depth of the ground under sea level, its
+	// waves drifting with the wind, its opacity. Where the sea takes over, the river draws only what the sea leaves out
+	// (sea_hand_over), over its bed, which there gives way to the ground under the sea.
+	float sea_edge = land_water_edge(p);
+	float sea_mode = smoothstep(mouth_sea_from, sea_from_edge, sea_edge);
+	if (sea_mode > 0.0) {
+		float sea_depth = max(-bed_y, 0.0);
+		float deep;
+		vec4 look = sea_look(p, sea_depth, dp, linear, deep);
+		vec2 sea_slope = water_waves(p, WIND, TIME).xy * mix(1.0, open_sea_calm, deep);
+		vec3 sea_normal = normalize((VIEW_MATRIX * vec4(normalize(vec3(-sea_slope.x, 1.0, -sea_slope.y)), 0.0)).xyz);
+		// Water stands here in the river's channel, or wherever the ground lies under sea level.
+		float wet_here = max(water, smoothstep(0.0, sea_hand_over_depth, sea_depth));
+		vec4 handed = sea_hand_over(water_sky(look.rgb, sea_normal, VIEW, linear), look.a * wet_here, ground,
+			max(wet_here, bed * 0.96), sea_share_at(sea_edge, sea_depth));
+		// Mixed with the river's own look in premultiplied colour, so a thinning river never darkens.
+		vec3 premultiplied = mix(colour * alpha, handed.rgb * handed.a, sea_mode);
+		alpha = mix(alpha, handed.a, sea_mode);
+		colour = premultiplied / max(alpha, 1e-4);
+		view_normal = normalize(mix(view_normal, sea_normal, sea_mode));
+		surface_share = mix(water, wet_here, sea_mode);
+	}
 	alpha *= info.r * (1.0 - tile_lines(p));
 	colour = mix(colour, fog_tone(colour) * 1.1, fogged);
 	if (hidden > 0.0) alpha *= 1.0 - clouds(p, hidden, TIME, linear).a;
 
-	NORMAL = normalize(mix(NORMAL, view_normal, water));
+	NORMAL = normalize(mix(NORMAL, view_normal, surface_share));
 	ALBEDO = colour;
 	ALPHA = alpha;
 	// Water shines like all water (WATER_ROUGHNESS, WATER_SPECULAR); foam is matte. Wet stones and mud shine a little.
 	float bank_rough = mix(0.92, 0.55, wet * max(bump, mud * 0.6));
-	ROUGHNESS = mix(bank_rough, mix(WATER_ROUGHNESS, 0.8, foam), water);
-	SPECULAR = mix(0.1, WATER_SPECULAR, water) * (1.0 - fogged * 0.6);
+	ROUGHNESS = mix(bank_rough, mix(WATER_ROUGHNESS, 0.8, foam), surface_share);
+	SPECULAR = mix(0.1, WATER_SPECULAR, surface_share) * (1.0 - fogged * 0.6);
 }

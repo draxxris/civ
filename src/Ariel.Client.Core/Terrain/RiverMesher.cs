@@ -5,9 +5,10 @@ namespace Ariel.Client.Terrain;
 /// outer edge of the riverbed band (past the waterline it counts bank widths, see <see cref="RiverMesher.BankUnit"/>), along
 /// is arc length (round the far shore of a pond: on past the end by angle times radius); normals on the banks lean
 /// toward the water, so the light picks out the channel walls; <see cref="Flow"/> = downstream direction (x, z) times speed;
-/// <see cref="Info"/> = (fade, white water): fade drops to 0 where sea or lake water covers the river and toward dead
-/// ends; white water rises on steep reaches. <see cref="Rock"/> is how close the water is to a cliff wall's rock columns,
-/// 1 at a column's side and 0 a short way out from it, where it churns white against the rock. <see cref="Depth"/> is how
+/// <see cref="Info"/> = (fade, white water): fade drops to 0 toward dead ends and where a river along a cliff's foot
+/// starts (at a mouth the shader hands the water over to the sea instead, see sea.gdshaderinc); white water rises on
+/// steep reaches. <see cref="Rock"/> is how close the water is to a cliff wall's rock columns, 1 at a column's side and
+/// 0 a short way out from it, where it churns white against the rock. <see cref="Depth"/> is how
 /// deep the water stands over the ground under it (0 on the banks), so the bed shows through the shallows.
 /// Flow slows to zero at both ends of every curve, so neighbouring curves never disagree about the ripple drift.</summary>
 public sealed record RiverMeshData(float[] Positions, float[] Normals, float[] Lanes, float[] Flow, float[] Info, float[] Rock,
@@ -365,7 +366,7 @@ public static class RiverMesher
                     nx += ix * lean; nz += iz * lean;
                 }
                 double shows = cut.Dry * SmoothStep(0, wet ? FootWaterIn : FootBankIn, cut.FromStart);
-                Vertex(x, y, z, nx, ny, nz, across, cut.Arc, fx, fz, Fade(x, y, z) * shows, cut.Foam, Math.Abs(across) <= 1.5 ? Rock(x, z) : 0,
+                Vertex(x, y, z, nx, ny, nz, across, cut.Arc, fx, fz, shows, cut.Foam, Math.Abs(across) <= 1.5 ? Rock(x, z) : 0,
                     wet ? Math.Max(0, water - ground) : 0);
             }
         }
@@ -459,9 +460,6 @@ public static class RiverMesher
             if (ds <= 1e-9) return 0;
             return ((c.TX[next] - c.TX[prev]) * -c.TZ[i] + (c.TZ[next] - c.TZ[prev]) * c.TX[i]) / ds;
         }
-
-        /// <summary>Sea and lake water already covers river ground below sea level next to a water tile.</summary>
-        private double Fade(double x, double y, double z) => y < 0 && field.NearWater(x, z) ? 1 - Math.Min(1, -y / 0.03) : 1;
 
         /// <summary>Wind every triangle counter-clockwise seen from above, like the chunk meshes.</summary>
         private void Triangle(int a, int b, int c)

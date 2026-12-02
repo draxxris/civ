@@ -79,6 +79,9 @@ internal sealed partial class TerrainRenderer : Node3D
         var waterNormal = WaterNormal();
         _waterMaterial.SetShaderParameter("water_normal", waterNormal);
         _riverMaterial.SetShaderParameter("water_normal", waterNormal);
+        // The sea and lakes first: at a mouth the river lies over them and makes up exactly what the sea leaves out there
+        // (see sea.gdshaderinc). At one priority the order would follow the meshes' distances and vary by chunk.
+        _waterMaterial.RenderPriority = -1;
         _fallMaterial = Material("res://shaders/waterfall.gdshader", warp, palette);
         _mistMaterial = Material("res://shaders/waterfall_mist.gdshader", warp, palette);
         // Over the rivers and the sea they pour into, and the mist over the falling water.
@@ -364,25 +367,34 @@ internal sealed partial class TerrainRenderer : Node3D
 
     /// <summary>A flat surface at y = 0 over every lattice triangle with a vertex below sea level that a water tile shapes;
     /// UV2.x holds the terrain depth (-HeightAt) for the shader's colour and shore foam, UV2.y the cliff share
-    /// (<see cref="TerrainField.CliffAt"/>) for surf at the foot of cliffs. River troughs that dip below 0 on
-    /// land get no water, so they do not fill into pools.</summary>
+    /// (<see cref="TerrainField.CliffAt"/>) for surf at the foot of cliffs, COLOR.r how far the vertex lies in a river's
+    /// channel (<see cref="RiverNetwork.Wetted"/>), where the sea meets the river at a mouth and breaks into no surf.
+    /// River troughs that dip below 0 on land get no water, so they do not fill into pools.</summary>
     private static SurfaceData? PrepareWater(TerrainMeshData data, TerrainField field)
     {
         int n = data.VertexCount;
         var vertices = new Vector3[n];
         var depths = new Vector2[n];
         var normals = new Vector3[n];
+        var rivers = new Color[n];
         for (int v = 0; v < n; v++)
         {
-            vertices[v] = new Vector3(data.Positions[v * 3], 0, data.Positions[v * 3 + 2]);
-            depths[v] = new Vector2(-data.Positions[v * 3 + 1], (float)field.CliffAt(data.Positions[v * 3], data.Positions[v * 3 + 2]));
+            double x = data.Positions[v * 3], z = data.Positions[v * 3 + 2];
+            vertices[v] = new Vector3((float)x, 0, (float)z);
+            depths[v] = new Vector2(-data.Positions[v * 3 + 1], (float)field.CliffAt(x, z));
             normals[v] = Vector3.Up;
+            rivers[v] = new Color((float)field.Rivers.Wetted(x, z, RiverCalmInner, RiverCalmOuter), 0, 0);
         }
         var wet = new bool[n];
         for (int v = 0; v < n; v++) wet[v] = data.Positions[v * 3 + 1] < 0 && field.NearWater(data.Positions[v * 3], data.Positions[v * 3 + 2]);
         var indices = FrontFaces(data.Indices, t => wet[data.Indices[t]] || wet[data.Indices[t + 1]] || wet[data.Indices[t + 2]]);
-        return indices.Length == 0 ? null : new(vertices, normals, depths, indices);
+        return indices.Length == 0 ? null : new(vertices, normals, depths, indices, Colors: rivers);
     }
+
+    /// <summary>The sea breaks into no surf out to <see cref="RiverCalmInner"/> water half widths from a river's centre
+    /// line, and fully again from <see cref="RiverCalmOuter"/> on: past the channel's banks, which rise to the shore within
+    /// about 1.5 (TerrainField.Coasted), so the channel holds no line of surf along either bank or across its mouth.</summary>
+    private const double RiverCalmInner = 1.6, RiverCalmOuter = 2.2;
 
 
     /// <summary>The chunk's river water, riverbeds and ponds: lanes in UV, downstream or downhill flow in UV2, and in COLOR

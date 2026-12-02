@@ -1,20 +1,15 @@
 // Translucent water surface at y = 0. Depth comes from the terrain height baked per vertex (UV2.x = -HeightAt), so no
 // depth-texture reads are needed. Fog, clouds and per-layer tints (slimy water) use the same tile blend as the terrain.
 // The surface is the one all water shares (water_surface.gdshaderinc): its waves drift with the wind, with broad swells
-// added offshore.
+// added offshore. At a river's mouth it draws only its share of the water and the river makes up the rest (sea.gdshaderinc).
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_opaque, diffuse_lambert, specular_schlick_ggx;
 
 #include "res://shaders/terrain_common.gdshaderinc"
 #include "res://shaders/surf.gdshaderinc"
 #include "res://shaders/water_surface.gdshaderinc"
+#include "res://shaders/sea.gdshaderinc"
 
-// Coast and ocean stay close in colour (WATER_SHALLOW, WATER_DEEP); the ocean reads as deeper, not as a different sea.
-uniform float deep_depth = 0.42;
-// Coast to ocean shading: a broad blend of the tiles' ocean flags (lower sharpness = wider band), with part of the depth
-// shading kept so coast water still darkens away from the shore.
-uniform float ocean_sharpness = 1.3;
-uniform float coast_shelf = 0.3;
 uniform float foam_depth = 0.022;
 
 // Surf at the foot of cliffs: churned white water against the rock, and lines of foam that the swell draws out to sea.
@@ -27,17 +22,17 @@ varying vec3 world_pos;
 varying float water_depth;
 // TerrainField.CliffAt: 1 at a cliff edge, falling linearly to 0 about 0.42 world units out.
 varying float cliff;
+// How far the point lies in a river's channel (RiverNetwork.Wetted): where a river runs into the sea, the sea there is the
+// river's water and breaks into no surf along its banks.
+varying float river;
 
 void vertex() {
 	world_pos = VERTEX;
 	water_depth = UV2.x;
 	cliff = UV2.y;
+	river = COLOR.r;
 }
 
-// The wind the waves drift with (world units a second, see water_waves), and how much calmer they lie out at sea, where
-// the broad swells take over.
-const vec2 WIND = vec2(0.3, 0.12);
-uniform float open_sea_calm = 0.5;
 // Swell height (world units for the normal) on the open ocean, by the deep share. Seeded integer-hash noise: the sin
 // hash of periodic_noise breaks at large z lattice values, and its seams showed as horizontal bands in the specular glare.
 uniform float swell_slope = 0.16;
@@ -121,13 +116,10 @@ void fragment() {
 	float ice = looks_b.x;
 	float squall = looks_b.y;
 
-	float shelf = smoothstep(0.0, deep_depth, water_depth);
-	float deep = max(ocean_share(p, ocean_sharpness) * smoothstep(0.0, 0.1, water_depth), shelf * coast_shelf);
 	vec4 dp = vec4(dFdx(p), dFdy(p));
-	vec3 bed = mix(material_sample(seabed_layer, p, dp, linear).rgb, material_sample(deep_seabed_layer, p, dp, linear).rgb, deep);
-	vec3 colour = mix(decode_colour(WATER_SHALLOW, linear), decode_colour(WATER_DEEP, linear), deep);
-	colour = mix(colour, bed, mix(WATER_BED_SHOW, 0.05, deep));
-	colour = mix(colour, water_tint.rgb, water_tint.a);
+	float deep;
+	vec4 look = sea_look(p, water_depth, dp, linear, deep);
+	vec3 colour = mix(look.rgb, water_tint.rgb, water_tint.a);
 
 	// A storm darkens the sea under its clouds and churns it into steep, fast swells.
 	colour = mix(colour, colour * 0.35 + vec3(0.025, 0.035, 0.05), smoothstep(0.0, 0.7, squall));
@@ -146,7 +138,7 @@ void fragment() {
 	float wobble = seeded_noise(p + vec2(TIME * 0.05, 0.0), 2.4, 15u);
 	// Foam lies on the shore, gathered where the waves' foam pattern is bright.
 	float foam = (1.0 - smoothstep(foam_depth * 0.3, foam_depth * (0.6 + wobble), water_depth))
-		* (0.45 + 0.4 * clamp(waves.z, 0.0, 1.0));
+		* (0.45 + 0.4 * clamp(waves.z, 0.0, 1.0)) * (1.0 - river);
 	foam = max(foam, cliff_surf(p, cliff, TIME, cliff_churn, cliff_streaks));
 	foam = max(foam, whitecaps(p, TIME) * squall * 0.6);
 	colour = mix(colour, decode_colour(WATER_FOAM, linear), foam);
@@ -218,9 +210,10 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	}
 	// Opacity follows the real depth, so shallow coast water does not turn pale over its bright seabed.
-	float alpha = mix(WATER_SHALLOW_ALPHA, 0.94, max(shelf, deep));
-	alpha = mix(alpha, 0.95, foam);
+	float alpha = mix(look.a, 0.95, foam);
 	alpha = mix(alpha, 1.0, max(floe, squall * 0.5));
+	// At a river's mouth the sea draws only its share of the water; the river, drawn after it, makes up the rest.
+	alpha *= sea_share(land_water_edge(p));
 
 	float fog = mix(1.0, 0.55, fogged);
 	colour = mix(colour, fog_tone(colour) * 1.1, fogged);

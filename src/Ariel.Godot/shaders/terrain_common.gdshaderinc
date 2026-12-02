@@ -268,6 +268,30 @@ float ocean_share(vec2 p, float s) {
 	return ocean;
 }
 
+// Distance (world units) inland of the land/water edge, from the shares land and water of the seen corners in the warped
+// barycentric blend (at an edge's midpoint ln(land/water) changes by 4/√3 a world unit), negative out over the water:
+// 2 where no seen corner is water, -2 where none is land.
+float shares_edge(float land, float water) {
+	if (water <= 0.0) return 2.0;
+	if (land <= 0.0) return -2.0;
+	return (log(land) - log(water)) * SQRT3 / 4.0;
+}
+
+// shares_edge at p. Water layers have no ragged edge (palette edge row, A = 0); unexplored tiles do not vote.
+float land_water_edge(vec2 p) {
+	ivec2 base;
+	bool upper;
+	vec3 lambda = corner_lambda(p + warp_sample(p) * warp_amplitude, base, upper);
+	float land = 0.0, water = 0.0;
+	for (int k = 0; k < 3; k++) {
+		ivec2 t = clamped_texel(corner_hex(base, upper, k));
+		if (byte_of(texelFetch(tile_b, t, 0).r) == 0) continue;
+		if (texelFetch(palette, ivec2(byte_of(texelFetch(tile_a, t, 0).r), 4), 0).a < 0.5) water += lambda[k];
+		else land += lambda[k];
+	}
+	return shares_edge(land, water);
+}
+
 vec3 fog_tone(vec3 c) {
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	return mix(vec3(l), c, 0.55) * 0.72;

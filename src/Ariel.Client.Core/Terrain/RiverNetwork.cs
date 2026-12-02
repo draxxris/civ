@@ -480,6 +480,22 @@ public sealed class RiverNetwork
         return false;
     }
 
+    /// <summary>How far a point lies in a river's water: 1 within <paramref name="inner"/> times the water half width of the
+    /// nearest centre line, falling smoothly to 0 at <paramref name="outer"/> times it (at most
+    /// <see cref="TerrainTuning.RiverBankRatio"/>, the reach of the channel).</summary>
+    public double Wetted(double x, double z, double inner, double outer)
+    {
+        double best = 0;
+        var (from, to) = Entries(ref x, z);
+        for (int e = from; e < to; e++)
+        {
+            var (s, t, distance, _, _) = Closest(e, x, z);
+            double width = Lerp(s.WA, s.WB, t);
+            best = Math.Max(best, 1 - SmoothStep(inner * width, outer * width, distance));
+        }
+        return best;
+    }
+
     /// <summary>Whether the straight step from (x0, z0) to (x1, z1) crosses the centre line of a river. The step must be
     /// short (well under 0.1), as only the cell of its midpoint is searched.</summary>
     public bool Crosses(double x0, double z0, double x1, double z1)

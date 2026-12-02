@@ -58,12 +58,11 @@ const vec3 ICE_CRACK = vec3(0.46, 0.62, 0.74);
 const vec3 ICE_WET = vec3(0.50, 0.70, 0.76);
 const vec3 ICE_SNOW = vec3(0.95, 0.96, 0.98);
 
-// The coast at p, from the three tiles around it: edge is the distance (world units) inland of the land/water edge,
-// negative out over the water, from the same warped barycentric blend as the ground (at an edge's midpoint ln(land/water)
-// changes by 4/√3 a world unit); kinds_a and kinds_b are the shares of the six shores among the land corners, under
-// sharpened weights so neighbouring shores meet in a short blend; relief is the land texture's relief (ground_relief)
-// under the same weights. False where no seen corner is open water or no land corner has a shore. Unexplored tiles do
-// not vote.
+// The coast at p, from the three tiles around it: edge is the distance (world units) inland of the land/water edge
+// (shares_edge), from the same warped barycentric blend as the ground; kinds_a and kinds_b are the shares of the six
+// shores among the land corners, under sharpened weights so neighbouring shores meet in a short blend; relief is the land texture's relief (ground_relief)
+// under the same weights. False where no seen corner is open water or no land corner has a shore; edge is set either
+// way. Unexplored tiles do not vote.
 bool coast_near(vec2 p, vec4 dp, bool linear, out float edge, out vec3 kinds_a, out vec3 kinds_b, out float relief) {
 	ivec2 base;
 	bool upper;
@@ -83,12 +82,11 @@ bool coast_near(vec2 p, vec4 dp, bool linear, out float edge, out vec3 kinds_a, 
 			kinds[k] = byte_of(texelFetch(palette, ivec2(layer, 7), 0).b);
 		}
 	}
-	edge = 2.0;
+	edge = shares_edge(land, water);
 	kinds_a = vec3(0.0);
 	kinds_b = vec3(0.0);
 	relief = 0.5;
 	if (water <= 0.0 || land <= 0.0) return false;
-	edge = (log(land) - log(max(water, 1e-6))) * SQRT3 / 4.0;
 	vec3 sharp = pow(max(lambda, vec3(1e-6)), vec3(4.0));
 	int cached_layer = -1;
 	float cached_relief = 0.5;
