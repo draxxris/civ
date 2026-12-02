@@ -75,8 +75,10 @@ public sealed class TerrainPalette
             var id = textureId ?? defaultId;
             int index = layers.Count;
             _surfaceLayers.Add(surface, index);
-            // A surface textured with a terrain's art turns like that terrain.
-            var turn = TurnOf(textureId is null ? null : FirstAppearance(appearances, service => service.Terrain(textureId)));
+            // A surface turns as its own look says, else like the terrain whose art it borrows.
+            var look = FirstAppearance(appearances, service => service.SurfaceLook(surface))
+                ?? (textureId is null ? null : FirstAppearance(appearances, service => service.Terrain(textureId)));
+            var turn = TurnOf(look);
             layers.Add(new(id, Rgb.Hex(defaultRgb), textureId is null ? null : catalog.TexturePath(textureId), surface, Turn: turn));
         }
 

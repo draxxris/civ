@@ -239,6 +239,9 @@ public interface ITileAppearanceService
     TileAppearance? Terrain(string id);
     TileAppearance? Feature(string id);
     string? Surface(TerrainSurface surface) => null;
+    /// <summary>The look of a surface layer, read for its <see cref="TileAppearance.TurnDegrees"/> only, or null to let the
+    /// surface turn like the terrain whose art it borrows (and freely when it borrows none).</summary>
+    TileAppearance? SurfaceLook(TerrainSurface surface) => null;
     TileAppearance? Scatter(string feature, string terrain) => null;
     /// <summary>The look of a route id, or null to leave it to other providers.</summary>
     RouteLook? Route(string id) => null;

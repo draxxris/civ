@@ -75,6 +75,14 @@ internal sealed class TileAppearanceService : ITileAppearanceService
         _ => null,
     };
 
+    // The seabeds are rippled sand like the desert's, and the ripples run the same way: they turn only a little.
+    public TileAppearance? SurfaceLook(TerrainSurface surface) => surface switch
+    {
+        TerrainSurface.Seabed => new(0x234f9c, TurnDegrees: 14),
+        TerrainSurface.DeepSeabed => new(0x17366b, TurnDegrees: 14),
+        _ => null,
+    };
+
     public TileAppearance? Scatter(string feature, string terrain) => (feature, terrain) switch
     {
         ("world:forest", "world:tundra" or "world:snow") => new(ForestFloor, 40, 4, "forest_snow", 95, Look: Groves),

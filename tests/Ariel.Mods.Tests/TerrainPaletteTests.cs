@@ -56,6 +56,15 @@ public sealed class TerrainPaletteTests(LoadedMods mods) : IClassFixture<LoadedM
     }
 
     [Fact]
+    public void Seabed_sand_keeps_its_ripple_direction_like_the_desert_while_rock_and_snow_turn_freely()
+    {
+        foreach (var surface in new[] { TerrainSurface.Seabed, TerrainSurface.DeepSeabed })
+            Assert.Equal(_palette.Layers[_palette.LayerOf("world:desert")].Turn, _palette.Layers[_palette.SurfaceLayerOf(surface)].Turn);
+        Assert.Equal(1f, _palette.Layers[_palette.SurfaceLayerOf(TerrainSurface.Cliff)].Turn);
+        Assert.Equal(1f, _palette.Layers[_palette.SurfaceLayerOf(TerrainSurface.Snow)].Turn);
+    }
+
+    [Fact]
     public void Rivers_through_desert_and_tundra_run_between_mud_banks_and_elsewhere_over_gravel()
     {
         Riverbed Bed(string id) => _palette.Layers.Single(l => l.Id == id).Riverbed;
