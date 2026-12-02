@@ -33,6 +33,9 @@ uniform float rock_bump = 0.03;
 uniform vec3 sun_direction = vec3(-0.542, 0.643, -0.542);
 uniform float mountain_shadow = 0.36;
 uniform float mountain_light = 0.12;
+// Ground in the shadow other ground casts (ChunkSunlight; the sun never moves, so it is worked out when a chunk is built)
+// darkens toward the same cool shade by this much. ScatterRenderer.CastShade dims props in it to match.
+uniform float cast_shadow = 0.38;
 
 // Lava in volcano craters: a crust of dark cinders torn by glowing cracks, brightest at the middle of the floor.
 uniform vec3 lava_colour : source_color = vec3(1.0, 0.36, 0.06);
@@ -55,6 +58,8 @@ varying float cavity;
 // into the mouth measures it (shore_up_by_mouth).
 varying float mouth_gap;
 varying float mouth_up;
+// ChunkSunlight: the sunlight the terrain between here and the sun lets through, 1 in full sun.
+varying float sunlight;
 // TerrainField.CraterAt: 1 at the middle of a crater floor, 0 from its rim outwards.
 varying float crater;
 
@@ -98,6 +103,7 @@ void vertex() {
 	cliff_share = UV.x;
 	mouth_gap = UV.y;
 	mouth_up = CUSTOM0.x;
+	sunlight = CUSTOM0.y;
 	cavity = UV2.x;
 	crater = UV2.y;
 }
@@ -190,12 +196,14 @@ void fragment() {
 	float molten = lava(world_pos.xz, crater, TIME) * (1.0 - hidden) * mix(1.0, 0.35, fogged);
 	land = mix(land, land * 0.35, smoothstep(0.0, 0.3, crater));
 	vec3 colour = land * (1.0 - cavity_shade * smoothstep(0.0, 1.0, hollow) + ridge_light * smoothstep(0.0, 1.0, -hollow));
-	float sun = smoothstep(-0.25, 0.75, dot(normal, sun_direction));
+	// A mountain face is in shade turned from the sun or in another's shadow, whichever is darker.
+	float sun = min(smoothstep(-0.25, 0.75, dot(normal, sun_direction)), sunlight);
 	vec3 shade = mix(vec3(1.0 - mountain_shadow) * vec3(0.94, 0.97, 1.04), vec3(1.0 + mountain_light), sun);
+	vec3 cast = mix(vec3(1.0 - cast_shadow) * vec3(0.94, 0.97, 1.04), vec3(1.0), sunlight);
 	// Bare rock is warm brown low down and cooler grey high up. Snow stays bright: its shadows are soft and blue.
 	vec3 rock_tint = mix(vec3(1.08, 0.97, 0.84), vec3(1.0, 0.98, 0.95), smoothstep(0.5, 1.1, world_pos.y));
 	vec3 snow_shade = mix(vec3(0.84, 0.89, 0.97), vec3(1.15), sun);
-	colour *= mix(vec3(1.0), mix(shade * rock_tint, snow_shade, snow), mountain);
+	colour *= mix(cast, mix(shade * rock_tint, snow_shade, snow), mountain);
 	colour = cliff_face(colour);
 	vec4 sky = clouds(world_pos.xz, hidden, TIME, linear);
 

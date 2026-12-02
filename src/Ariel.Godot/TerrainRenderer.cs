@@ -189,7 +189,8 @@ internal sealed partial class TerrainRenderer : Node3D
             var springs = SpringMesher.Build(chunk, field, (x, z) => _chunks.ResolutionAt(x, z, resolutions));
             if (logTimings) meshMs![i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             start = logTimings ? Stopwatch.GetTimestamp() : 0;
-            prepared[i] = new(PrepareGround(mesh, field), PrepareWater(mesh, field), PrepareRiver(river), PrepareFalls(falls),
+            var sunlight = ChunkSunlight.Build(chunk, field);
+            prepared[i] = new(sunlight, PrepareGround(mesh, field, sunlight), PrepareWater(mesh, field), PrepareRiver(river), PrepareFalls(falls),
                 PreparePuffs(falls?.Mist), PreparePuffs(springs?.Bubbles), PreparePuffs(springs?.Mist));
             if (logTimings) prepareMs![i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         });
@@ -222,7 +223,7 @@ internal sealed partial class TerrainRenderer : Node3D
             var props = _scatterPlanner.Plan(_chunks.Chunks[dirty[i]], Snapshot, Field, Palette, extras);
             if (logTimings) planMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             start = logTimings ? Stopwatch.GetTimestamp() : 0;
-            _scatter.Rebuild(dirty[i], props, Snapshot);
+            _scatter.Rebuild(dirty[i], props, Snapshot, data.Sunlight);
             if (logTimings) scatterMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         }
         _signatures = signatures;
@@ -338,7 +339,7 @@ internal sealed partial class TerrainRenderer : Node3D
     private sealed record SurfaceData(Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv2, int[] Indices,
         Vector2[]? Uv = null, Color[]? Colors = null, float[]? Custom0 = null, int Custom0Width = 1, float[]? Custom1 = null);
 
-    private sealed record PreparedChunk(SurfaceData Ground, SurfaceData? Water, SurfaceData? River, SurfaceData? Falls,
+    private sealed record PreparedChunk(ChunkSunlight Sunlight, SurfaceData Ground, SurfaceData? Water, SurfaceData? River, SurfaceData? Falls,
         SurfaceData? Mist, SurfaceData? Bubbles, SurfaceData? SpringMist);
 
     private sealed class UploadTimings
@@ -349,16 +350,17 @@ internal sealed partial class TerrainRenderer : Node3D
     /// <summary>The chunk's ground; UV holds the sharp cliff share in x (<see cref="TerrainField.SurfaceAt"/>), which takes
     /// the palette transition back to the hex edge, so a raised tile's top keeps its own ground, and in y how far from a
     /// river mouth's seam it lies (<see cref="MouthShore.Gap"/>), and CUSTOM0 that distance as the beach thinning into the
-    /// mouth measures it (<see cref="MouthShore.Up"/>; see <see cref="TerrainField.MouthShoreAt"/>). UV2.x holds the
+    /// mouth measures it (<see cref="MouthShore.Up"/>; see <see cref="TerrainField.MouthShoreAt"/>), and the sunlight the
+    /// terrain lets through to it (<see cref="ChunkSunlight"/>). UV2.x holds the
     /// lattice cavity for the shader's valley shading and snow, UV2.y the crater floor share for the lava glow.</summary>
-    private static SurfaceData PrepareGround(TerrainMeshData data, TerrainField field)
+    private static SurfaceData PrepareGround(TerrainMeshData data, TerrainField field, ChunkSunlight sunlight)
     {
         int n = data.VertexCount;
         var vertices = new Vector3[n];
         var normals = new Vector3[n];
         var uv = new Vector2[n];
         var cavity = new Vector2[n];
-        var mouthUp = new float[n];
+        var custom = new float[n * 2]; // [mouth up, sunlight]
         for (int v = 0; v < n; v++)
         {
             vertices[v] = new Vector3(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
@@ -366,10 +368,11 @@ internal sealed partial class TerrainRenderer : Node3D
             var (cliffFace, crater) = field.SurfaceAt(data.Positions[v * 3], data.Positions[v * 3 + 2]);
             var mouth = field.MouthShoreAt(data.Positions[v * 3], data.Positions[v * 3 + 2]);
             uv[v] = new Vector2((float)cliffFace, (float)mouth.Gap);
-            mouthUp[v] = (float)mouth.Up;
+            custom[v * 2] = (float)mouth.Up;
+            custom[v * 2 + 1] = sunlight.At(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
             cavity[v] = new Vector2(data.Cavity[v], (float)crater);
         }
-        return new(vertices, normals, cavity, FrontFaces(data.Indices, _ => true), uv, Custom0: mouthUp);
+        return new(vertices, normals, cavity, FrontFaces(data.Indices, _ => true), uv, Custom0: custom, Custom0Width: 2);
     }
 
     /// <summary>A flat surface at y = 0 over every lattice triangle with a vertex the sea floods

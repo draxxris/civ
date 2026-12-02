@@ -13,9 +13,11 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
     private readonly Dictionary<Texture2D, Texture2D> _foliage = new();
     private readonly Dictionary<int, (Node3D Root, List<Batch> Batches)> _chunks = new();
     private readonly record struct TextureKey(int Width, int Height, Image.Format Format, string ContentHash);
-    private sealed record Batch(MultiMesh Mesh, ScatterInstance[] Instances, Sight[] Sight, bool Shadows = false);
+    /// <summary>A MultiMesh of props with each one's sunlight (<see cref="ChunkSunlight"/>) and the sight its colour was
+    /// last set for.</summary>
+    private sealed record Batch(MultiMesh Mesh, ScatterInstance[] Instances, float[] Light, Sight[] Sight, bool Shadows = false);
 
-    public void Rebuild(int chunk, IReadOnlyList<ScatterInstance> instances, TerrainSnapshot snapshot)
+    public void Rebuild(int chunk, IReadOnlyList<ScatterInstance> instances, TerrainSnapshot snapshot, ChunkSunlight sunlight)
     {
         if (_chunks.Remove(chunk, out var old)) old.Root.Free();
         var root = new Node3D();
@@ -51,7 +53,9 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
                 multi.SetInstanceTransform(i, new Transform3D(basis, ground - basis.Y * (bounds.Position.Y + prop.Bury * bounds.Size.Y)));
                 if (prop.Shadow) shadows.Add((prop, ContactShadows.Box(ground, bounds, prop.Scale)));
             }
-            AddBatch(root, batches, new Batch(multi, props, new Sight[props.Length]), snapshot, null);
+            // A prop takes the sunlight at its middle, a little above the ground, as a tree's crown does.
+            var light = props.Select(p => sunlight.At(p.X, p.Y + PropLightAbove, p.Z)).ToArray();
+            AddBatch(root, batches, new Batch(multi, props, light, new Sight[props.Length]), snapshot, null);
         }
         if (shadows.Count > 0)
         {
@@ -61,7 +65,8 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
                 Mesh = ContactShadows.Mesh, InstanceCount = shadows.Count,
             };
             for (int i = 0; i < shadows.Count; i++) multi.SetInstanceTransform(i, shadows[i].Box);
-            AddBatch(root, batches, new Batch(multi, shadows.Select(s => s.Prop).ToArray(), new Sight[shadows.Count], Shadows: true),
+            AddBatch(root, batches, new Batch(multi, shadows.Select(s => s.Prop).ToArray(), new float[shadows.Count],
+                new Sight[shadows.Count], Shadows: true),
                 snapshot, ContactShadows.Material);
         }
         _chunks[chunk] = (root, batches);
@@ -89,6 +94,12 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
     public static double OtherKeep { get; set; } = 0.5;
 
     private static readonly Color SeaRockTint = new(1.25f, 1.0f, 0.92f);
+
+    /// <summary>A prop's colour in full cast shadow: terrain.gdshader's cast_shadow and its cool tint.</summary>
+    private static readonly Color CastShade = new(0.62f * 0.94f, 0.62f * 0.97f, 0.62f * 1.04f);
+
+    /// <summary>How far above its foot a prop takes its sunlight, in world units.</summary>
+    private const float PropLightAbove = 0.05f;
 
     private static bool KeepProp(ScatterInstance instance)
     {
@@ -129,7 +140,9 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
             }
             // Rocks rooted in the sea (cliff walls, sea stacks) are warm, weathered coastal stone.
             var tint = batch.Instances[i].Y < 0 ? SeaRockTint : new Color(1, 1, 1);
-            batch.Mesh.SetInstanceColor(i, new Color(fog * tint.R, fog * tint.G, fog * tint.B));
+            // In a mountain's shadow a prop dims to the ground's cool shade (terrain.gdshader, cast_shadow).
+            var shade = new Color(1, 1, 1).Lerp(CastShade, 1 - batch.Light[i]);
+            batch.Mesh.SetInstanceColor(i, new Color(fog * tint.R * shade.R, fog * tint.G * shade.G, fog * tint.B * shade.B));
             batch.Sight[i] = sight;
         }
     }

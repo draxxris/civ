@@ -113,8 +113,8 @@ internal sealed partial class MapRenderer : Node3D
         AddChild(new DirectionalLight3D { RotationDegrees = SunRotationDegrees, LightEnergy = 1.0f, ShadowEnabled = false });
     }
 
-    /// <summary>The sun's rotation, in degrees: it shines down 40 degrees, from the north-east.</summary>
-    public static readonly Vector3 SunRotationDegrees = new(-40, -135, 0);
+    /// <summary>The sun's rotation, in degrees (<see cref="Sun"/>).</summary>
+    public static readonly Vector3 SunRotationDegrees = new(-(float)Sun.ElevationDegrees, (float)Sun.YawDegrees, 0);
 
     /// <summary>The way the sun's light travels.</summary>
     public static Vector3 SunDirection =>
