@@ -773,16 +773,20 @@ public sealed class RiverNetwork
     private void NarrowAlong(RiverLink link, int index, double[] xs, double[] zs, double[] arc, double[] ws, PeriodicNoise noise)
     {
         bool whole = link.Kind == RiverLinkKind.Mouth || RiverFoot.Of(_snapshot, Graph.Links[index]) != null;
-        bool holdA = HoldsWidth(link.A), holdB = HoldsWidth(link.B);
+        double? keepA = KeptWidth(link.A), keepB = KeptWidth(link.B);
         for (int i = 0; i < ws.Length; i++)
         {
-            double hold = whole ? 1 : RiverNarrowing.Hold(holdA, holdB, arc[i], arc[^1] - arc[i]);
+            double hold = whole ? 1 : RiverNarrowing.Hold(keepA, keepB, arc[i], arc[^1] - arc[i]);
             ws[i] *= RiverNarrowing.Apply(RiverNarrowing.Share(noise, xs[i], zs[i]), hold);
         }
     }
 
-    /// <summary>Whether a river keeps its full width where it meets a node: the node is fixed, open or an end.</summary>
-    private bool HoldsWidth(int node) => Graph.IsPinned(node) || Graph.IsOpen(node) || Graph.LinksAt(node).Count == 1;
+    /// <summary>How far along from a node a river keeps its full width, or null where it narrows freely: at the node itself
+    /// where the node is fixed, open or an end, and further at a junction of three or more curves, whose strips share out
+    /// the water by its width (<see cref="RiverNarrowing.JunctionKept"/>).</summary>
+    private double? KeptWidth(int node) =>
+        Graph.LinksAt(node).Count >= 3 && !Graph.IsOpen(node) ? RiverNarrowing.JunctionKept
+        : Graph.IsPinned(node) || Graph.IsOpen(node) || Graph.LinksAt(node).Count == 1 ? 0 : null;
 
     /// <summary>A curve with the cliff foot it runs along and its waterfall, if it has them. A mouth that falls off a sea
     /// cliff carves nothing, so the cliff keeps its brink and the water leaves over the ledge. A river edge along a cliff

@@ -13,6 +13,10 @@ internal static class RiverNarrowing
     private const double Frequency = 0.5;
     /// <summary>How far, along a river from a node that keeps its full width, the narrowing takes to ease back in.</summary>
     public const double EaseReach = 0.6;
+    /// <summary>How far along each curve from a junction of three or more curves the water keeps its full width before the
+    /// narrowing eases in: past where the strips share out the water there (RiverMesher's junction reach and ease-out,
+    /// <see cref="RiverJunction"/>), whose lanes count in the curves' widths.</summary>
+    public const double JunctionKept = 0.7;
 
     /// <summary>Share of its full width the water keeps at a point, in [<see cref="Least"/>, 1]. Value noise sits near the
     /// middle of its range, so the noise is stretched to reach both ends.</summary>
@@ -28,13 +32,13 @@ internal static class RiverNarrowing
     public static double Apply(double share, double hold) => 1 - (1 - share) * (1 - hold);
 
     /// <summary>How firmly a sample is held at full width, in [0, 1], at distance <paramref name="fromStart"/> and
-    /// <paramref name="fromEnd"/> along the curve from its ends, where an end is held when <paramref name="holdStart"/> or
-    /// <paramref name="holdEnd"/> is set.</summary>
-    public static double Hold(bool holdStart, bool holdEnd, double fromStart, double fromEnd)
+    /// <paramref name="fromEnd"/> along the curve from its ends. An end with a kept distance (<paramref name="keepStart"/>,
+    /// <paramref name="keepEnd"/>) holds full width that far along, then eases into the narrowing; null holds nothing.</summary>
+    public static double Hold(double? keepStart, double? keepEnd, double fromStart, double fromEnd)
     {
         double hold = 0;
-        if (holdStart) hold = Math.Max(hold, Ease(fromStart));
-        if (holdEnd) hold = Math.Max(hold, Ease(fromEnd));
+        if (keepStart is { } a) hold = Math.Max(hold, Ease(fromStart - a));
+        if (keepEnd is { } b) hold = Math.Max(hold, Ease(fromEnd - b));
         return hold;
     }
 
