@@ -367,28 +367,33 @@ internal sealed partial class TerrainRenderer : Node3D
         return new(vertices, normals, cavity, FrontFaces(data.Indices, _ => true), uv);
     }
 
-    /// <summary>A flat surface at y = 0 over every lattice triangle with a vertex below sea level that a water tile shapes;
-    /// UV2.x holds the terrain depth (-HeightAt) for the shader's colour and shore foam, UV2.y the cliff share
-    /// (<see cref="TerrainField.CliffAt"/>) for surf at the foot of cliffs, COLOR.r how far the vertex lies in a river's
-    /// own water (<see cref="RiverNetwork.Channel"/>), where the sea hands the water over to the river at a mouth.
-    /// River troughs that dip below 0 on land get no water, so they do not fill into pools.</summary>
+    /// <summary>A flat surface at y = 0 over every lattice triangle with a vertex the sea floods
+    /// (<see cref="TerrainField.Flooded"/>); UV2.x holds the depth of the sea's floor (<see cref="TerrainField.SeaFloorAt"/>)
+    /// for the shader's colour and shore foam, UV2.y the cliff share (<see cref="TerrainField.CliffAt"/>) for surf at the
+    /// foot of cliffs, COLOR.r how far the vertex lies in a river's own water (<see cref="RiverNetwork.Channel"/>), where
+    /// the sea hands the water over to the river at a mouth, and COLOR.g 1 where a river carved the ground below the sea's
+    /// floor, so the sea there ends where its floor rises out of it rather than at the triangle's edge. River troughs that
+    /// dip below 0 on land get no water, so they do not fill into pools.</summary>
     private static SurfaceData? PrepareWater(TerrainMeshData data, TerrainField field)
     {
+        // How far under the sea's floor a river must carve the drawn ground for the sea to treat it as lowered.
+        const double LoweredBy = 1e-3;
         int n = data.VertexCount;
         var vertices = new Vector3[n];
         var depths = new Vector2[n];
         var normals = new Vector3[n];
         var rivers = new Color[n];
+        var wet = new bool[n];
         for (int v = 0; v < n; v++)
         {
             double x = data.Positions[v * 3], z = data.Positions[v * 3 + 2];
             vertices[v] = new Vector3((float)x, 0, (float)z);
-            depths[v] = new Vector2(-data.Positions[v * 3 + 1], (float)field.CliffAt(x, z));
+            double floor = field.SeaFloorAt(x, z);
+            depths[v] = new Vector2((float)-floor, (float)field.CliffAt(x, z));
             normals[v] = Vector3.Up;
-            rivers[v] = new Color((float)field.Rivers.Channel(x, z), 0, 0);
+            rivers[v] = new Color((float)field.Rivers.Channel(x, z), floor > data.Positions[v * 3 + 1] + LoweredBy ? 1 : 0, 0);
+            wet[v] = floor < 0 && field.NearWater(x, z);
         }
-        var wet = new bool[n];
-        for (int v = 0; v < n; v++) wet[v] = data.Positions[v * 3 + 1] < 0 && field.NearWater(data.Positions[v * 3], data.Positions[v * 3 + 2]);
         var indices = FrontFaces(data.Indices, t => wet[data.Indices[t]] || wet[data.Indices[t + 1]] || wet[data.Indices[t + 2]]);
         return indices.Length == 0 ? null : new(vertices, normals, depths, indices, Colors: rivers);
     }

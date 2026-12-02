@@ -297,10 +297,28 @@ public sealed class TerrainField
     }
 
     /// <summary>Terrain height at a world position.</summary>
-    public double HeightAt(double x, double z)
+    public double HeightAt(double x, double z) => HeightAt(x, z, out _);
+
+    /// <summary>The ground the sea lies over: the ground before the rivers, and in a river's own channel at a mouth (the
+    /// bed <see cref="Coasted"/> leaves it), the bed the river carves. The sea floods where this lies under sea level beside
+    /// water (<see cref="Flooded"/>); a bank a river carves under sea level outside its channel stays dry ground, so the
+    /// sea never stands over it short of the coast.</summary>
+    public double SeaFloorAt(double x, double z)
+    {
+        double height = HeightAt(x, z, out double bare);
+        return bare + (height - bare) * Rivers.Wetted(x, z, ChannelKept, ChannelKept + ChannelWall);
+    }
+
+    /// <summary>Whether the sea covers a point: its floor (<see cref="SeaFloorAt"/>) lies under sea level beside
+    /// water.</summary>
+    public bool Flooded(double x, double z) => SeaFloorAt(x, z) < 0 && NearWater(x, z);
+
+    /// <summary>Terrain height at a world position, and <paramref name="bare"/>, the height before the rivers.</summary>
+    private double HeightAt(double x, double z, out double bare)
     {
         if (_wrap) x -= Period * Math.Floor(x / Period);
         double h = GroundAt(x, z, out double hidden, out double rise);
+        bare = h;
         // Rivers level and carve the ground under the cliff lift, so a river beside or over a cliff never wears the step
         // away: the drawdown pulls the ground towards the valley floor on each side of the face, and the face stays a wall
         // that a river crossing it pours over. A river along the foot of a cliff does take away the apron of lift its
@@ -1365,7 +1383,7 @@ public sealed class TerrainField
     public double SurfaceHeightAt(double x, double z)
     {
         double height = HeightAt(x, z);
-        return height < 0 && NearWater(x, z) ? 0 : height;
+        return height < 0 && Flooded(x, z) ? 0 : height;
     }
 
     /// <summary>Unit surface normal from central differences of <see cref="HeightAt"/>.</summary>

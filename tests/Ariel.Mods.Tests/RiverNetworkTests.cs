@@ -299,8 +299,9 @@ public sealed class RiverNetworkTests(RiverNetworkTests.DirtyBaseline baseline) 
     }
 
     /// <summary>A river running out to the sea keeps the coast's own line across its mouth: beside its water and the banks
-    /// of its channel, the ground lies under sea level only where it would without the river, so the sea never floods up
-    /// the channel between the banks.</summary>
+    /// of its channel, the sea floods only where it would without the river, so it never stands up the channel between the
+    /// banks, nor over a bank the river carves under sea level short of the coast. Out from a water share of 0.2, where
+    /// the river hands its water over to the sea, the ground itself lies there no lower than sea level.</summary>
     [Fact]
     public void A_river_mouth_keeps_the_coast_line_beside_its_water()
     {
@@ -322,9 +323,11 @@ public sealed class RiverNetworkTests(RiverNetworkTests.DirtyBaseline baseline) 
             for (double x = 14; x < 21; x += 0.02)
             {
                 // The coast's own ground, beside the river's water and the wall its channel rises to the shore over.
-                if (field.WaterShare(x, z) < 0.2 || field.Rivers.Wetted(x, z, 0, 1.5) > 0 || bare.HeightAt(x, z) < 0) continue;
+                if (field.WaterShare(x, z) <= 0 || field.Rivers.Wetted(x, z, 0, 1.5) > 0 || bare.HeightAt(x, z) < 0) continue;
                 near++;
-                Assert.True(field.HeightAt(x, z) >= 0, $"the river takes the shore under sea level at ({x:F2}, {z:F2})");
+                Assert.False(field.Flooded(x, z), $"the sea floods the river's bank at ({x:F2}, {z:F2})");
+                if (field.WaterShare(x, z) >= 0.2)
+                    Assert.True(field.HeightAt(x, z) >= 0, $"the river takes the shore under sea level at ({x:F2}, {z:F2})");
             }
         Assert.True(near > 100);
     }

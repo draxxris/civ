@@ -25,12 +25,16 @@ varying float cliff;
 // How far the point lies in a river's own water (RiverNetwork.Channel): where a river runs into the sea, the sea there
 // draws only its share of the water (sea.gdshaderinc) and breaks into no surf along the banks.
 varying float river;
+// 1 where a river carved the ground under the sea's floor (TerrainRenderer.PrepareWater): the sea there fades out where
+// its floor reaches sea level, over ground the terrain draws lower.
+varying float lowered;
 
 void vertex() {
 	world_pos = VERTEX;
 	water_depth = UV2.x;
 	cliff = UV2.y;
 	river = COLOR.r;
+	lowered = COLOR.g;
 }
 
 // Swell height (world units for the normal) on the open ocean, by the deep share. Seeded integer-hash noise: the sin
@@ -214,6 +218,7 @@ void fragment() {
 	alpha = mix(alpha, 1.0, max(floe, squall * 0.5));
 	// At a river's mouth the sea draws only its share of the water; the river, drawn after it, makes up the rest.
 	if (river > 0.0) alpha *= sea_share(land_water_edge(p), water_depth, river);
+	alpha *= mix(1.0, smoothstep(0.0, sea_hand_over_depth, water_depth), lowered);
 
 	float fog = mix(1.0, 0.55, fogged);
 	colour = mix(colour, fog_tone(colour) * 1.1, fogged);
