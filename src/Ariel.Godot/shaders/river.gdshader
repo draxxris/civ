@@ -56,8 +56,6 @@ uniform float mouth_beach = 0.45;
 uniform float mouth_ragged = 0.12;
 uniform float mouth_blend = 0.3;
 uniform float mouth_sea_from = 1.1;
-// World units up the bank per lane past the waterline, for the shore's marks (about RiverMesher.BankUnit).
-uniform float bank_lane = 0.16;
 
 // Still water is calmer: its wave slopes are scaled by still_calm.
 uniform float still_calm = 0.7;
@@ -85,6 +83,8 @@ varying vec2 flow;
 varying vec4 info;
 // RiverNetwork.Channel: how far the point lies in the river's own water where it meets the sea (sea.gdshaderinc).
 varying float channel;
+// RiverMeshData.Rise: the slope of the drawn ground under the strip, for the shore up the banks at a mouth.
+varying float ground_rise;
 
 void vertex() {
 	world_pos = VERTEX;
@@ -92,6 +92,7 @@ void vertex() {
 	flow = UV2;
 	info = COLOR;
 	channel = CUSTOM0.x;
+	ground_rise = CUSTOM0.y;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	view.xyz += normalize(-view.xyz) * depth_bias;
 	POSITION = PROJECTION_MATRIX * view;
@@ -165,6 +166,12 @@ vec3 mud_bed(vec2 p, float wet, bool linear) {
 	return mud * (0.94 + 0.12 * plates.z);
 }
 
+// Where the view ray through a point at world_pos (mesh space; the mesh only translates) meets sea level.
+vec2 sea_level_seen(vec3 at, mat4 model, vec3 camera) {
+	vec3 ray = (model * vec4(at, 1.0)).xyz - camera;
+	return at.xz - ray.xz * at.y / (abs(ray.y) > 1e-4 ? ray.y : -1e-4);
+}
+
 void fragment() {
 	vec2 p = world_pos.xz;
 	bool linear = !OUTPUT_IS_SRGB;
@@ -209,11 +216,19 @@ void fragment() {
 	float present = shores_a.x + shores_a.y + shores_a.z + shores_b.x + shores_b.y + shores_b.z;
 	float beach = 0.0;
 	if (shore_here && present > 0.001) {
+		// Under the water the bed turns to shore toward the mouth; up the banks, which lie on the ground, the shore is the
+		// terrain's own (terrain.gdshader), so the two meet where the strip ends.
 		float beach_claim = mouth_beach + (seeded_noise(p, 2.2, 605u) - 0.5) * 2.0 * mouth_ragged - coast_edge;
-		beach = ragged_band(beach_claim, mouth_blend, fwidth(coast_edge)) * present;
+		float in_bed = ragged_band(beach_claim, mouth_blend, fwidth(coast_edge));
+		float bank_up = world_pos.y / max(ground_rise, 0.02);
+		float footprint = max(fwidth(world_pos.x), fwidth(world_pos.z));
+		float on_bank = shore_share(seen_at, bank_up, coast_edge, coast_relief, world_pos.y, footprint)
+			* (1.0 - smoothstep(0.3, 0.55, 1.0 - inversesqrt(1.0 + ground_rise * ground_rise)));
+		float banked = smoothstep(1.0, 1.4, across);
+		beach = mix(in_bed, on_bank, banked) * present;
 		if (beach > 0.001) {
 			float shine;
-			float up = max(across - 1.0, 0.0) * bank_lane;
+			float up = max(bank_up, 0.0) * banked;
 			vec3 shore = macro_variation(seen_at, shore_colour(seen_at, shores_a, shores_b, up, bed_y, linear, shine));
 			ground = mix(ground, shore, beach);
 			bump *= 1.0 - beach;
@@ -257,13 +272,16 @@ void fragment() {
 	// Nearing the sea the river becomes the sea's own water: its colour by the depth of the ground under sea level, its
 	// waves drifting with the wind, its opacity. Where the sea takes over, the river draws only what the sea leaves out
 	// (sea_hand_over), over its bed, which there gives way to the ground under the sea.
-	float sea_edge = land_water_edge(p);
+	// All of it is read where this pixel sees the sea's own sheet at sea level, which the river's water, lying above or
+	// below it, would otherwise meet a little to one side: there the two share the same water exactly.
+	vec2 at_sea = sea_level_seen(world_pos, MODEL_MATRIX, CAMERA_POSITION_WORLD);
+	float sea_edge = land_water_edge(at_sea);
 	float sea_mode = smoothstep(mouth_sea_from, sea_from_edge, sea_edge);
 	if (sea_mode > 0.0) {
 		float sea_depth = max(-bed_y, 0.0);
 		float deep;
-		vec4 look = sea_look(p, sea_depth, dp, linear, deep);
-		vec2 sea_slope = water_waves(p, WIND, TIME).xy * mix(1.0, open_sea_calm, deep);
+		vec4 look = sea_look(at_sea, sea_depth, dp, linear, deep);
+		vec2 sea_slope = water_waves(at_sea, WIND, TIME).xy * mix(1.0, open_sea_calm, deep);
 		vec3 sea_normal = normalize((VIEW_MATRIX * vec4(normalize(vec3(-sea_slope.x, 1.0, -sea_slope.y)), 0.0)).xyz);
 		// Water stands here in the river's channel, or wherever the ground lies under sea level.
 		float wet_here = max(water, smoothstep(0.0, sea_hand_over_depth, sea_depth));

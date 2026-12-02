@@ -329,6 +329,45 @@ public sealed class RiverNetworkTests(RiverNetworkTests.DirtyBaseline baseline) 
         Assert.True(near > 100);
     }
 
+    /// <summary>Where a river's water hands over to the sea (from a water share of 0.2 out), the sea's sheet lies at sea
+    /// level and is drawn only where the rendered ground lies under it. Where the height field takes the channel well under
+    /// sea level, the meshed ground must follow it under, or the sea is hidden in a hole the river has already left to
+    /// it.</summary>
+    [Fact]
+    public void A_river_mouth_keeps_its_meshed_channel_under_the_sea()
+    {
+        var snapshot = TerrainTestMaps.Uniform(ReliefClass.Flat);
+        const int row = 6;
+        int Tile(int col) => row * snapshot.Width + col;
+        for (int col = 11; col < snapshot.Width; col++) snapshot.Relief[Tile(col)] = ReliefClass.ShallowWater;
+        for (int col = 2; col <= 10; col++)
+        {
+            TerrainTestMaps.SetRiver(snapshot, Tile(col), 4);
+            TerrainTestMaps.SetRiver(snapshot, Tile(col), 5);
+        }
+        var field = new TerrainField(snapshot, 1);
+        var chunks = new TerrainChunks(field.Snapshot.Grid.Spec);
+        int handed = 0;
+        foreach (var chunk in chunks.Chunks)
+        {
+            TerrainMeshData? ground = null;
+            for (double z = Math.Max(chunk.Z0, 7) + 0.01; z < Math.Min(chunk.Z1, 12); z += 0.03)
+                for (double x = Math.Max(chunk.X0, 14) + 0.01; x < Math.Min(chunk.X1, 21); x += 0.03)
+                {
+                    if (!chunk.Contains(x - 0.2, z) || !chunk.Contains(x + 0.2, z)) continue;
+                    if (field.WaterShare(x, z) < 0.2 || field.Rivers.Channel(x, z) < 0.999 || field.HeightAt(x, z) > -2 * HandOverDepth) continue;
+                    ground ??= TerrainMesher.Build(chunk, field);
+                    handed++;
+                    double height = TerrainTestMaps.HeightAt(ground, x, z);
+                    Assert.True(height <= -HandOverDepth, $"the meshed channel stands at {height:F3} at ({x:F2}, {z:F2})");
+                }
+        }
+        Assert.True(handed > 20);
+    }
+
+    /// <summary>sea_hand_over_depth in sea.gdshaderinc: the depth over which the sea fades in at its shore.</summary>
+    private const double HandOverDepth = 0.02;
+
     /// <summary>Walk each curve in flow order (sources first), reading the water where the mesher reads it, at the lower
     /// of its two waterlines, and require it never to stand more than a sliver above the lowest water upstream of it.
     /// Pond flares are skipped: a pond's water is level at its own shore, not at the flared waterline.</summary>

@@ -11,9 +11,11 @@ namespace Ariel.Client.Terrain;
 /// 0 a short way out from it, where it churns white against the rock. <see cref="Depth"/> is how
 /// deep the water stands over the ground under it (0 on the banks), so the bed shows through the shallows.
 /// <see cref="Channel"/> is <see cref="RiverNetwork.Channel"/>, where the river hands its water over to the sea.
+/// <see cref="Rise"/> is the slope of the drawn ground under the vertex (its normal's run over its height), so the shore
+/// on the banks at a mouth climbs them as the terrain draws it.
 /// Flow slows to zero at both ends of every curve, so neighbouring curves never disagree about the ripple drift.</summary>
 public sealed record RiverMeshData(float[] Positions, float[] Normals, float[] Lanes, float[] Flow, float[] Info, float[] Rock,
-    float[] Depth, float[] Channel, int[] Indices)
+    float[] Depth, float[] Channel, float[] Rise, int[] Indices)
 {
     /// <summary>Deepest water the renderer tells apart; deeper reads as this deep.</summary>
     public const float DepthRange = 0.15f;
@@ -120,7 +122,7 @@ public static class RiverMesher
 
     private sealed class Strips(TerrainField field, TerrainLattice lattice, (double X, double Z, double Radius)[] rocks)
     {
-        private readonly List<float> _positions = [], _normals = [], _lanes = [], _flow = [], _info = [], _rock = [], _depth = [], _channel = [];
+        private readonly List<float> _positions = [], _normals = [], _lanes = [], _flow = [], _info = [], _rock = [], _depth = [], _channel = [], _rise = [];
         // How far from a point a column's foot can be and still have its side within the foam's reach.
         private readonly double _rockReach = RockFoam + (rocks.Length == 0 ? 0 : rocks.Max(r => r.Radius));
         public List<int> Indices { get; } = [];
@@ -350,7 +352,7 @@ public static class RiverMesher
             {
                 var (x, z) = At(cut, across);
                 var (y, nx, ny, nz) = lattice.Sample(x, z);
-                double ground = y;
+                double ground = y, rise = Math.Sqrt(nx * nx + nz * nz) / Math.Max(ny, 0.05);
                 bool wet = Math.Abs(across) <= 1;
                 bool level = wet || wallSide != 0 && (across * wallSide > 0 ? y > water : y > water + LiftedLane && Climbs(x, z));
                 // Water lies on the drawn ground where the lattice stands just above it, so no strip of ground shows inside it.
@@ -368,7 +370,7 @@ public static class RiverMesher
                 }
                 double shows = cut.Dry * SmoothStep(0, wet ? FootWaterIn : FootBankIn, cut.FromStart);
                 Vertex(x, y, z, nx, ny, nz, across, cut.Arc, fx, fz, shows, cut.Foam, Math.Abs(across) <= 1.5 ? Rock(x, z) : 0,
-                    wet ? Math.Max(0, water - ground) : 0);
+                    wet ? Math.Max(0, water - ground) : 0, rise);
             }
         }
 
@@ -414,7 +416,7 @@ public static class RiverMesher
         }
 
         private void Vertex(double x, double y, double z, double nx, double ny, double nz, double across, double along,
-            double fx, double fz, double fade, double foam, double rock, double depth)
+            double fx, double fz, double fade, double foam, double rock, double depth, double rise)
         {
             double n = Math.Sqrt(nx * nx + ny * ny + nz * nz);
             _positions.AddRange([(float)x, (float)y, (float)z]);
@@ -425,6 +427,7 @@ public static class RiverMesher
             _rock.Add((float)rock);
             _depth.Add((float)depth);
             _channel.Add((float)field.Rivers.Channel(x, z));
+            _rise.Add((float)rise);
         }
 
         /// <summary>How hard the water at (x, z) runs against a cliff wall's rock column: 1 at the side of the nearest column,
@@ -474,7 +477,7 @@ public static class RiverMesher
         }
 
         public RiverMeshData ToData() =>
-            new([.. _positions], [.. _normals], [.. _lanes], [.. _flow], [.. _info], [.. _rock], [.. _depth], [.. _channel],
+            new([.. _positions], [.. _normals], [.. _lanes], [.. _flow], [.. _info], [.. _rock], [.. _depth], [.. _channel], [.. _rise],
                 [.. Indices]);
     }
 
