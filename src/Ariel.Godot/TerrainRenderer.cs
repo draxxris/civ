@@ -29,6 +29,7 @@ internal sealed partial class TerrainRenderer : Node3D
     /// <summary>Each chunk's props as last planned, by chunk id; a chunk's sunlight takes its neighbours' tree shade.</summary>
     private readonly IReadOnlyList<ScatterInstance>?[] _plans;
     private readonly Canopies _canopies;
+    private readonly CanopyShadeTexture _canopyShade;
     private readonly ScatterRenderer _scatter;
     private readonly Func<string, bool> _clearsTile;
     private readonly Func<string, bool> _hasModel;
@@ -73,6 +74,7 @@ internal sealed partial class TerrainRenderer : Node3D
 
         _scatterPlanner = new ScatterPlanner(catalog) { DensityScale = ScatterDensityScale };
         _canopies = new Canopies(catalog);
+        _canopyShade = new CanopyShadeTexture(_chunks);
         _scatter = new ScatterRenderer(catalog, _copies);
         AddChild(_scatter);
 
@@ -81,6 +83,7 @@ internal sealed partial class TerrainRenderer : Node3D
         _terrainMaterial = Material("res://shaders/terrain.gdshader", warp, palette);
         _waterMaterial = Material("res://shaders/water.gdshader", warp, palette);
         _riverMaterial = Material("res://shaders/river.gdshader", warp, palette);
+        foreach (var material in new[] { _terrainMaterial, _waterMaterial, _riverMaterial }) _canopyShade.Bind(material);
         var waterNormal = WaterNormal();
         _waterMaterial.SetShaderParameter("water_normal", waterNormal);
         _riverMaterial.SetShaderParameter("water_normal", waterNormal);
@@ -200,13 +203,16 @@ internal sealed partial class TerrainRenderer : Node3D
             if (logTimings) meshMs![i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             start = logTimings ? Stopwatch.GetTimestamp() : 0;
             var sunlight = ChunkSunlight.Build(chunk, field, Crowns(chunk));
-            prepared[i] = new(sunlight, PrepareGround(mesh, field, sunlight), PrepareWater(mesh, field, sunlight), PrepareRiver(river, sunlight), PrepareFalls(falls),
+            prepared[i] = new(sunlight, CanopyShadeTexture.Image(sunlight.CanopyShade()), PrepareGround(mesh, field, sunlight), PrepareWater(mesh, field, sunlight), PrepareRiver(river, sunlight), PrepareFalls(falls),
                 PreparePuffs(falls?.Mist), PreparePuffs(springs?.Bubbles), PreparePuffs(springs?.Mist));
             if (logTimings) prepareMs![i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         });
         double built = logTimings ? Stopwatch.GetElapsedTime(totalStart).TotalMilliseconds : 0;
         double assignMs = 0, scatterMs = 0;
         var uploads = logTimings ? new UploadTimings() : null;
+        long shadeStart = logTimings ? Stopwatch.GetTimestamp() : 0;
+        _canopyShade.Update(dirty, prepared.Select(p => p!.CanopyShade).ToArray());
+        double shadeMs = logTimings ? Stopwatch.GetElapsedTime(shadeStart).TotalMilliseconds : 0;
         for (int i = 0; i < dirty.Count; i++)
         {
             // The worker join publishes complete packets. Consume them in dirty-chunk order, then release the arrays.
@@ -240,7 +246,7 @@ internal sealed partial class TerrainRenderer : Node3D
         if (logTimings)
             GD.Print($"terrain: {dirty.Count}/{_chunks.Chunks.Count} chunks, inputs {inputsMs:F2} ms, workers {built - inputsMs:F2} ms, " +
                 $"mesh sum {meshMs!.Sum():F2} ms, prepare sum {prepareMs!.Sum():F2} ms, pack {uploads!.PackMs:F2} ms, surfaces {uploads.SurfaceMs:F2} ms, " +
-                $"assign {assignMs:F2} ms, scatter plan {planMs:F2} ms, scatter rebuild {scatterMs:F2} ms, tileA {tileMs:F2} ms, total {Stopwatch.GetElapsedTime(totalStart).TotalMilliseconds:F2} ms");
+                $"assign {assignMs:F2} ms, scatter plan {planMs:F2} ms, scatter rebuild {scatterMs:F2} ms, canopy shade {shadeMs:F2} ms, tileA {tileMs:F2} ms, total {Stopwatch.GetElapsedTime(totalStart).TotalMilliseconds:F2} ms");
     }
 
     /// <summary>The crowns of the drawn trees in a chunk and the chunk's neighbours (whose shade reaches over its edge),
@@ -365,7 +371,7 @@ internal sealed partial class TerrainRenderer : Node3D
     private sealed record SurfaceData(Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv2, int[] Indices,
         Vector2[]? Uv = null, Color[]? Colors = null, float[]? Custom0 = null, int Custom0Width = 1, float[]? Custom1 = null);
 
-    private sealed record PreparedChunk(ChunkSunlight Sunlight, SurfaceData Ground, SurfaceData? Water, SurfaceData? River, SurfaceData? Falls,
+    private sealed record PreparedChunk(ChunkSunlight Sunlight, Image CanopyShade, SurfaceData Ground, SurfaceData? Water, SurfaceData? River, SurfaceData? Falls,
         SurfaceData? Mist, SurfaceData? Bubbles, SurfaceData? SpringMist);
 
     private sealed class UploadTimings
@@ -395,7 +401,7 @@ internal sealed partial class TerrainRenderer : Node3D
             var mouth = field.MouthShoreAt(data.Positions[v * 3], data.Positions[v * 3 + 2]);
             uv[v] = new Vector2((float)cliffFace, (float)mouth.Gap);
             custom[v * 2] = (float)mouth.Up;
-            custom[v * 2 + 1] = sunlight.At(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
+            custom[v * 2 + 1] = sunlight.TerrainLight(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
             cavity[v] = new Vector2(data.Cavity[v], (float)crater);
         }
         return new(vertices, normals, cavity, FrontFaces(data.Indices, _ => true), uv, Custom0: custom, Custom0Width: 2);
@@ -427,7 +433,7 @@ internal sealed partial class TerrainRenderer : Node3D
             depths[v] = new Vector2((float)-floor, (float)field.CliffAt(x, z));
             normals[v] = Vector3.Up;
             rivers[v] = new Color((float)field.Rivers.Channel(x, z), floor > data.Positions[v * 3 + 1] + LoweredBy ? 1 : 0,
-                sunlight.At(x, 0, z));
+                sunlight.TerrainLight(x, 0, z));
             wet[v] = floor < 0 && field.NearWater(x, z);
         }
         var indices = FrontFaces(data.Indices, t => wet[data.Indices[t]] || wet[data.Indices[t + 1]] || wet[data.Indices[t + 2]]);
@@ -440,7 +446,7 @@ internal sealed partial class TerrainRenderer : Node3D
     /// runs against the rock columns of a cliff, as the sea does at the foot of one, and in alpha the water's depth over
     /// <see cref="RiverMeshData.DepthRange"/> (vertex colours are clamped 8-bit values); in CUSTOM0 how far it lies in its
     /// own water where it meets the sea (<see cref="RiverMeshData.Channel"/>) and the claim where rivers meet
-    /// (<see cref="RiverMeshData.Claim"/>) and the sunlight the terrain lets through (<see cref="ChunkSunlight"/>); in
+    /// (<see cref="RiverMeshData.Claim"/>) and the sunlight the terrain (not the trees: see <see cref="CanopyShadeTexture"/>) lets through (<see cref="ChunkSunlight"/>); in
     /// CUSTOM1 the floor the sea lies over there (<see cref="RiverMeshData.SeaFloor"/>).</summary>
     private static SurfaceData? PrepareRiver(RiverMeshData? data, ChunkSunlight sunlight)
     {
@@ -456,7 +462,7 @@ internal sealed partial class TerrainRenderer : Node3D
         {
             custom[v * 3] = data.Channel[v];
             custom[v * 3 + 1] = data.Claim[v];
-            custom[v * 3 + 2] = sunlight.At(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
+            custom[v * 3 + 2] = sunlight.TerrainLight(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
             vertices[v] = new Vector3(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
             normals[v] = new Vector3(data.Normals[v * 3], data.Normals[v * 3 + 1], data.Normals[v * 3 + 2]);
             lanes[v] = new Vector2(data.Lanes[v * 2], data.Lanes[v * 2 + 1]);

@@ -737,9 +737,24 @@ vec4 clouds(vec2 p, float hidden, float time, bool linear) {
 // Ground, water and props in the shadow the terrain casts (ChunkSunlight; the sun never moves, so it is worked out when a
 // chunk is built) darken toward the cool shade of a mountain face turned from the sun by this much.
 // ScatterRenderer.CastShade dims props to match.
-uniform float cast_shadow = 0.38;
+uniform float cast_shadow = 0.5;
 
 // The shade of the terrain's cast shadow for the sunlight a point gets (1 in full sun).
 vec3 cast_shade(float sunlight) {
 	return mix(vec3(1.0 - cast_shadow) * vec3(0.94, 0.97, 1.04), vec3(1.0), sunlight);
+}
+
+// The light the tree crowns let through to the ground here (CanopyShadeTexture): one layer per terrain chunk, a chunk's
+// layer spanning canopy_chunk_size from its north-west corner, chunks in rows from z = canopy_z0. The mip level comes
+// from the texels a pixel spans of the unbroken world position, so it does not jump at a chunk's edge.
+uniform sampler2DArray canopy_shade : hint_default_white, filter_linear_mipmap, repeat_disable;
+uniform ivec2 canopy_chunks = ivec2(1, 1);
+uniform vec2 canopy_chunk_size = vec2(6.9282, 6.0);
+uniform float canopy_z0 = -3.0;
+float canopy_light(vec2 p) {
+	vec2 q = vec2(wrap_world_x(p.x), p.y - canopy_z0) / canopy_chunk_size;
+	ivec2 cell = clamp(ivec2(floor(q)), ivec2(0), canopy_chunks - 1);
+	vec2 g = p * vec2(textureSize(canopy_shade, 0).xy) / canopy_chunk_size;
+	float lod = max(0.0, log2(max(length(dFdx(g)), length(dFdy(g)))));
+	return textureLod(canopy_shade, vec3(q - vec2(cell), float(cell.y * canopy_chunks.x + cell.x)), lod).r;
 }

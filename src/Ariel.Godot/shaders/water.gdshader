@@ -233,7 +233,9 @@ void fragment() {
 	if (on_map(hex) && texelFetch(tile_b, texel_of(hex), 0).b > 0.5)
 		colour = mix(colour, vec3(0.9), hover_outline(p - hex_centre(hex)));
 	vec4 sky = clouds(p, hidden, TIME, linear);
-	colour *= cast_shade(sunlight);
+	// The terrain's cast shadow, from the vertices, and the trees', per pixel.
+	float lit = sunlight * canopy_light(world_pos.xz);
+	colour *= cast_shade(lit);
 	ALBEDO = colour * (1.0 - sky.a);
 	EMISSION = sky.rgb * sky.a;
 	ALPHA = mix(alpha, 1.0, sky.a);
@@ -241,5 +243,5 @@ void fragment() {
 	// to reflect.
 	ROUGHNESS = mix(mix(WATER_ROUGHNESS, 0.8, floe), 1.0, max(sky.a, fogged * 0.5));
 	// In the terrain's shadow there is no sun to glint in the sea.
-	SPECULAR = WATER_SPECULAR * (1.0 - sky.a) * fog * (1.0 - 0.7 * squall) * (1.0 - 0.6 * floe) * mix(0.15, 1.0, sunlight);
+	SPECULAR = WATER_SPECULAR * (1.0 - sky.a) * fog * (1.0 - 0.7 * squall) * (1.0 - 0.6 * floe) * mix(0.15, 1.0, lit);
 }

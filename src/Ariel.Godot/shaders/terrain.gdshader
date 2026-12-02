@@ -195,9 +195,11 @@ void fragment() {
 	land = mix(land, land * 0.35, smoothstep(0.0, 0.3, crater));
 	vec3 colour = land * (1.0 - cavity_shade * smoothstep(0.0, 1.0, hollow) + ridge_light * smoothstep(0.0, 1.0, -hollow));
 	// A mountain face is in shade turned from the sun or in another's shadow, whichever is darker.
-	float sun = min(smoothstep(-0.25, 0.75, dot(normal, sun_direction)), sunlight);
+	// The terrain's cast shadow, from the vertices, and the trees', per pixel.
+	float lit = sunlight * canopy_light(world_pos.xz);
+	float sun = min(smoothstep(-0.25, 0.75, dot(normal, sun_direction)), lit);
 	vec3 shade = mix(vec3(1.0 - mountain_shadow) * vec3(0.94, 0.97, 1.04), vec3(1.0 + mountain_light), sun);
-	vec3 cast = cast_shade(sunlight);
+	vec3 cast = cast_shade(lit);
 	// Bare rock is warm brown low down and cooler grey high up. Snow stays bright: its shadows are soft and blue.
 	vec3 rock_tint = mix(vec3(1.08, 0.97, 0.84), vec3(1.0, 0.98, 0.95), smoothstep(0.5, 1.1, world_pos.y));
 	vec3 snow_shade = mix(vec3(0.84, 0.89, 0.97), vec3(1.15), sun);

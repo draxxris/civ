@@ -300,7 +300,9 @@ void fragment() {
 		surface_share = mix(water, wet_here, sea_mode);
 	}
 	alpha *= info.r * (1.0 - tile_lines(p));
-	colour *= cast_shade(sunlight);
+	// The terrain's cast shadow, from the vertices, and the trees', per pixel.
+	float lit = sunlight * canopy_light(world_pos.xz);
+	colour *= cast_shade(lit);
 	colour = mix(colour, fog_tone(colour) * 1.1, fogged);
 	if (hidden > 0.0) alpha *= 1.0 - clouds(p, hidden, TIME, linear).a;
 
@@ -311,5 +313,5 @@ void fragment() {
 	float bank_rough = mix(0.92, 0.55, wet * max(bump, mud * 0.6));
 	ROUGHNESS = mix(bank_rough, mix(WATER_ROUGHNESS, 0.8, foam), surface_share);
 	// In the terrain's shadow there is no sun to glint in the water.
-	SPECULAR = mix(0.1, WATER_SPECULAR, surface_share) * (1.0 - fogged * 0.6) * mix(0.15, 1.0, sunlight);
+	SPECULAR = mix(0.1, WATER_SPECULAR, surface_share) * (1.0 - fogged * 0.6) * mix(0.15, 1.0, lit);
 }

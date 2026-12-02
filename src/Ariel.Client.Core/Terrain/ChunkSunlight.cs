@@ -24,14 +24,22 @@ public static class Sun
 
     /// <summary>How far a ray toward the sun rises for each world unit it runs over the ground.</summary>
     public static readonly double Rise = Math.Tan(Elevation);
+
+    /// <summary>The unit direction over the ground that shadows fall in, away from the sun.</summary>
+    public static readonly (double X, double Z) Away = (-Toward.X / Math.Cos(Elevation), -Toward.Z / Math.Cos(Elevation));
+
+    /// <summary>The unit direction over the ground across a shadow: <see cref="Away"/> turned a quarter.</summary>
+    public static readonly (double X, double Z) Across = (-Away.Z, Away.X);
 }
 
-/// <summary>How much sunlight reaches the ground of one chunk past the terrain between it and the sun: 1 in full sun, 0
+/// <summary>How much sunlight reaches the ground of one chunk past what stands between it and the sun: 1 in full sun, 0
 /// in a mountain's cast shadow, soft between, the edge widening with the shadow's length as a real penumbra does. Built
-/// once per chunk build from a coarse grid of heights over the chunk and the ground on its sunward side, as far as the
-/// highest ground could cast. Tree crowns (<see cref="Canopy"/>) cast too: each stops part of the light through it, so
-/// the floor of a wood lies in dappled shade and trees deep in it darker than those at its sunlit edge. Shading of the
-/// ground's own slope away from the sun is the shader's; this is only what other ground and the trees cast.</summary>
+/// once per chunk build. The terrain's shadow (<see cref="TerrainLight"/>) is broad, so it comes from a coarse grid of
+/// heights over the chunk and the ground on its sunward side, as far as the highest ground could cast, and the meshes
+/// carry it at their vertices. Trees (<see cref="Canopy"/>) cast shadows far smaller than the mesh lattice, so they
+/// are drawn into a fine image over the chunk (<see cref="CanopyShade"/>) that the shaders sample per pixel; each is
+/// its model's own shadow (<see cref="TreeShadow"/>), trunk, boughs and leaves. Shading of the ground's
+/// own slope away from the sun is the shader's; this is only what other ground and the trees cast.</summary>
 public sealed class ChunkSunlight
 {
     /// <summary>Spacing of the height grid shadows are cast from, in world units: coarse, as mountain shadows are broad.</summary>
@@ -45,23 +53,38 @@ public sealed class ChunkSunlight
     /// <summary>Longest shadow worked out, in world units.</summary>
     private const double MaxReach = 8;
 
-    /// <summary>Size of the cells crowns are filed in, in world units.</summary>
+    /// <summary>Size of the cells trees are filed in, in world units.</summary>
     private const double CanopyCell = 0.25;
+
+    /// <summary>Texels across and down the canopy shade image of a chunk (<see cref="CanopyShade"/>), which spans a whole
+    /// chunk's nominal <see cref="TerrainChunks.TileColumns"/> by <see cref="TerrainChunks.TileRows"/> tiles: about 0.027
+    /// world units a texel, several across a tree's crown.</summary>
+    public const int ShadeColumns = 256, ShadeRows = 222;
+
+    /// <summary>World size of a chunk's canopy shade image, which every chunk's has even where the map cuts it short.</summary>
+    public static readonly double ShadeWidth = TerrainChunks.TileColumns * Math.Sqrt(3), ShadeDepth = TerrainChunks.TileRows * 1.5;
+
+    /// <summary>How much farther than on level ground, in world units, a tree's shadow is looked for, where the ground falls
+    /// away from its foot and the shadow runs on.</summary>
+    private const double Downhill = 0.3;
 
     private readonly double _x0, _z0, _maxHeight, _reach;
     private readonly int _columns, _rows;
     private readonly float[] _heights;
+    private readonly TerrainChunk _chunk;
+    private readonly IReadOnlyList<Canopy> _crowns;
     private readonly Dictionary<(int, int), List<Canopy>> _canopies;
 
-    private ChunkSunlight(double x0, double z0, int columns, int rows, float[] heights, double maxHeight, double reach,
-        Dictionary<(int, int), List<Canopy>> canopies)
+    private ChunkSunlight(TerrainChunk chunk, double x0, double z0, int columns, int rows, float[] heights, double maxHeight,
+        double reach, IReadOnlyList<Canopy> crowns)
     {
-        (_x0, _z0, _columns, _rows, _heights, _maxHeight, _reach) = (x0, z0, columns, rows, heights, maxHeight, reach);
-        _canopies = canopies;
+        (_chunk, _x0, _z0, _columns, _rows, _heights, _maxHeight, _reach) = (chunk, x0, z0, columns, rows, heights, maxHeight, reach);
+        _crowns = crowns;
+        _canopies = File(crowns);
     }
 
     /// <summary>The sunlight over a chunk, with the margin around it that its meshes and props reach into, under the given
-    /// tree crowns (those of the chunk and of its neighbours on the sunward side, in the chunk's own copy of the map).</summary>
+    /// trees (those of the chunk and of its neighbours on the sunward side, in the chunk's own copy of the map).</summary>
     public static ChunkSunlight Build(TerrainChunk chunk, TerrainField field, IReadOnlyList<Canopy>? canopies = null)
     {
         const double margin = 0.5;
@@ -75,23 +98,17 @@ public sealed class ChunkSunlight
         for (int r = 0; r < rows; r++)
             for (int c = 0; c < columns; c++)
                 heights[r * columns + c] = (float)field.HeightAt(x0 + c * Spacing, z0 + r * Spacing);
-        return new(x0, z0, columns, rows, heights, field.MaxHeight, reach, File(canopies ?? []));
+        return new(chunk, x0, z0, columns, rows, heights, field.MaxHeight, reach, canopies ?? []);
     }
 
-    /// <summary>Crowns filed by every cell the shadow of each can fall on: from under it out to where a ray from its
-    /// ground toward the sun clears its top, widened by its radius.</summary>
+    /// <summary>Trees filed by every cell their shadows can fall on.</summary>
     private static Dictionary<(int, int), List<Canopy>> File(IReadOnlyList<Canopy> canopies)
     {
         var cells = new Dictionary<(int, int), List<Canopy>>();
-        double horizontal = Math.Sqrt(Sun.Toward.X * Sun.Toward.X + Sun.Toward.Z * Sun.Toward.Z);
-        double ux = Sun.Toward.X / horizontal, uz = Sun.Toward.Z / horizontal;
         foreach (var canopy in canopies)
         {
-            // The shadow falls away from the sun, as far as the top over the sun's rise.
-            double length = (canopy.Top - canopy.Base) / Sun.Rise, r = canopy.Radius;
-            double ex = canopy.X - ux * length, ez = canopy.Z - uz * length;
-            int c0 = Cell(Math.Min(canopy.X, ex) - r), c1 = Cell(Math.Max(canopy.X, ex) + r);
-            int r0 = Cell(Math.Min(canopy.Z, ez) - r), r1 = Cell(Math.Max(canopy.Z, ez) + r);
+            var (x0, z0, x1, z1) = Footprint(canopy);
+            int c0 = Cell(x0), c1 = Cell(x1), r0 = Cell(z0), r1 = Cell(z1);
             for (int row = r0; row <= r1; row++)
                 for (int col = c0; col <= c1; col++)
                 {
@@ -102,39 +119,41 @@ public sealed class ChunkSunlight
         return cells;
     }
 
-    private static int Cell(double at) => (int)Math.Floor(at / CanopyCell);
-
-    /// <summary>The sunlight reaching a point on or just above the ground, in [0, 1].</summary>
-    public float At(double x, double y, double z) => (float)(Terrain(x, y, z) * Leaves(x, y, z));
-
-    /// <summary>The light the tree crowns between a point and the sun let through.</summary>
-    private double Leaves(double x, double y, double z)
+    /// <summary>The ground a tree's shadow can fall on: its shadow's extent, grown by its scale from its foot, and run on
+    /// a little where the ground falls away.</summary>
+    private static (double X0, double Z0, double X1, double Z1) Footprint(in Canopy canopy)
     {
-        if (!_canopies.TryGetValue((Cell(x), Cell(z)), out var crowns)) return 1;
-        double light = 1;
-        foreach (var crown in crowns)
-        {
-            // Squash the crown into a sphere of its radius, then find how near the ray to the sun passes its middle.
-            double half = Math.Max((crown.Top - crown.Bottom) / 2, 1e-6), k = crown.Radius / half;
-            double dx = Sun.Toward.X, dy = Sun.Toward.Y * k, dz = Sun.Toward.Z, dl = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-            dx /= dl; dy /= dl; dz /= dl;
-            double vx = crown.X - x, vy = ((crown.Bottom + crown.Top) / 2 - y) * k, vz = crown.Z - z;
-            double t = vx * dx + vy * dy + vz * dz;
-            if (t <= 0) continue;
-            double miss = Math.Sqrt(Math.Max(0, vx * vx + vy * vy + vz * vz - t * t)) / crown.Radius;
-            if (miss >= 1) continue;
-            // Leaves thin out toward the crown's rim.
-            double through = 1 - SmoothStep((miss - 0.5) / 0.5 * 2 - 1);
-            light *= 1 - crown.Opacity * through;
-        }
-        return light;
+        var (ax, az) = Sun.Away;
+        var (bx, bz) = Sun.Across;
+        var shadow = canopy.Shadow;
+        double x0 = double.MaxValue, z0 = double.MaxValue, x1 = double.MinValue, z1 = double.MinValue;
+        foreach (double a in new[] { shadow.A0 * canopy.Scale, shadow.A1 * canopy.Scale + Downhill })
+            foreach (double b in new[] { shadow.B0 * canopy.Scale, shadow.B1 * canopy.Scale })
+            {
+                double x = canopy.X + ax * a + bx * b, z = canopy.Z + az * a + bz * b;
+                (x0, z0, x1, z1) = (Math.Min(x0, x), Math.Min(z0, z), Math.Max(x1, x), Math.Max(z1, z));
+            }
+        return (x0, z0, x1, z1);
     }
 
-    /// <summary>The light the terrain between a point and the sun lets through.</summary>
-    private double Terrain(double x, double y, double z)
+    private static int Cell(double at) => (int)Math.Floor(at / CanopyCell);
+
+    /// <summary>The sunlight reaching a prop standing at a point past both the terrain and the trees, in [0, 1]. A tree's
+    /// own shadow is left out: it starts at its foot.</summary>
+    public float At(double x, double y, double z)
     {
-        double horizontal = Math.Sqrt(Sun.Toward.X * Sun.Toward.X + Sun.Toward.Z * Sun.Toward.Z);
-        double ux = Sun.Toward.X / horizontal, uz = Sun.Toward.Z / horizontal;
+        double light = TerrainLight(x, y, z);
+        if (light > 0 && _canopies.TryGetValue((Cell(x), Cell(z)), out var crowns))
+            foreach (var crown in crowns)
+                if (Math.Abs(crown.X - x) > 1e-4 || Math.Abs(crown.Z - z) > 1e-4)
+                    light *= Through(crown, x, y, z);
+        return (float)light;
+    }
+
+    /// <summary>The light the terrain between a point and the sun lets through, in [0, 1].</summary>
+    public float TerrainLight(double x, double y, double z)
+    {
+        var (ux, uz) = (-Sun.Away.X, -Sun.Away.Z);
         double light = 1;
         for (double t = Start; t <= _reach; t += March)
         {
@@ -146,7 +165,49 @@ public sealed class ChunkSunlight
             light = Math.Min(light, SmoothStep(clear));
             if (light <= 0) return 0;
         }
-        return light;
+        return (float)light;
+    }
+
+    /// <summary>The light the trees let through to the ground (or the water over it) across the chunk, row by row
+    /// from its north-west corner, <see cref="ShadeColumns"/> by <see cref="ShadeRows"/> bytes (255 for full light), each
+    /// at the middle of its texel. The image covers the chunk's whole nominal size (<see cref="ShadeWidth"/>,
+    /// <see cref="ShadeDepth"/>) from its north-west corner. Each tree is drawn only over the texels its shadow can reach.</summary>
+    public byte[] CanopyShade()
+    {
+        double dx = ShadeWidth / ShadeColumns, dz = ShadeDepth / ShadeRows;
+        double x0 = _chunk.X0, z0 = _chunk.Z0;
+        var light = new float[ShadeColumns * ShadeRows];
+        Array.Fill(light, 1f);
+        var ground = new float[light.Length];
+        Array.Fill(ground, float.NaN);
+        foreach (var crown in _crowns)
+        {
+            var (fx0, fz0, fx1, fz1) = Footprint(crown);
+            int c0 = Math.Max(0, (int)Math.Floor((fx0 - x0) / dx)), c1 = Math.Min(ShadeColumns - 1, (int)Math.Ceiling((fx1 - x0) / dx));
+            int r0 = Math.Max(0, (int)Math.Floor((fz0 - z0) / dz)), r1 = Math.Min(ShadeRows - 1, (int)Math.Ceiling((fz1 - z0) / dz));
+            for (int r = r0; r <= r1; r++)
+                for (int c = c0; c <= c1; c++)
+                {
+                    int i = r * ShadeColumns + c;
+                    double x = x0 + (c + 0.5) * dx, z = z0 + (r + 0.5) * dz;
+                    // Water lies at the sea's level over ground below it.
+                    if (float.IsNaN(ground[i])) ground[i] = (float)Math.Max(0, Height(x, z));
+                    light[i] *= (float)Through(crown, x, ground[i], z);
+                }
+        }
+        var bytes = new byte[light.Length];
+        for (int i = 0; i < light.Length; i++) bytes[i] = (byte)Math.Round(Math.Clamp(light[i], 0, 1) * 255);
+        return bytes;
+    }
+
+    /// <summary>The light one tree lets through to a point on the way to the sun. Its shadow is drawn for level ground at
+    /// its foot; a point higher than that meets the rays that reach level ground farther on, and one lower nearer.</summary>
+    private static double Through(in Canopy tree, double x, double y, double z)
+    {
+        double rx = x - tree.X, rz = z - tree.Z;
+        double a = (rx * Sun.Away.X + rz * Sun.Away.Z + (y - tree.Base) / Sun.Rise) / tree.Scale;
+        double b = (rx * Sun.Across.X + rz * Sun.Across.Z) / tree.Scale;
+        return 1 - tree.Opacity * (1 - tree.Shadow.Light(a, b));
     }
 
     /// <summary>The grid's height at a point, bilinear; the nearest edge beyond it.</summary>
