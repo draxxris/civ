@@ -2,7 +2,8 @@
 // (river.gdshader), and the hand-over between the two at a mouth.
 // At a mouth the river's channel runs out into the shore (TerrainField.Coasted), and both surfaces lie over it: the sea's
 // sheet at sea level wherever the ground dips under it, and the river's strip drawn after it. Neither fades the other out.
-// Both work out the same share of the water the sea draws itself (sea_share, from the coast and the ground's depth); the
+// Both work out the same share of the water the sea draws itself (sea_share, from the coast, the ground's depth and how
+// far the point lies in the river's own water, RiverNetwork.Channel, which both meshes carry per vertex); the
 // sea draws that share of its alpha, and the river draws exactly what is left over it (sea_hand_over), in the sea's own
 // colour over the river's bed fading into the ground the sea shows. The two add up to the sea's own pixel, so there is one
 // body of water with no seam and nothing drawn twice.
@@ -18,13 +19,14 @@ uniform float coast_shelf = 0.3;
 // where broad swells take over (water.gdshader).
 const vec2 WIND = vec2(0.3, 0.12);
 uniform float open_sea_calm = 0.5;
-// The hand-over at a mouth, in world units inland of the land/water edge (land_water_edge): the sea draws none of the
-// water from sea_from_edge inland and all of it from sea_to_edge out. A natural shore's waterline lies further out
-// than either, so only a river's channel ever dips under sea level within the hand-over.
+// The hand-over at a mouth, in world units inland of the land/water edge (land_water_edge): in a river's own water the
+// sea draws none of the water from sea_from_edge inland and all of it from sea_to_edge out. A natural shore can lie
+// within that band too, so away from rivers the sea always draws all of it.
 uniform float sea_from_edge = 0.6;
 uniform float sea_to_edge = 0.4;
-// Depth (world units) under sea level over which the river hands the water over to the sea, from the waterline.
-uniform float sea_hand_over_depth = 0.006;
+// Depth (world units) under sea level over which the river hands the water over to the sea, from the waterline. Both
+// read the depth from their own meshes, which differ a little; a broad band turns that into a soft blend, not a seam.
+uniform float sea_hand_over_depth = 0.02;
 
 // The sea's own colour (rgb) and opacity (a) over ground depth world units under it, before the sky, foam, ice and
 // storms; deep is the share of the ocean's deep look.
@@ -37,15 +39,11 @@ vec4 sea_look(vec2 p, float depth, vec4 dp, bool linear, out float deep) {
 	return vec4(colour, mix(WATER_SHALLOW_ALPHA, 0.94, max(shelf, deep)));
 }
 
-// The share of the water at p that the sea draws itself, from its distance edge inland of the land/water edge. Where the
-// ground stands above sea level the terrain hides the sea anyway; a river reading it adds that (sea_share_at).
-float sea_share(float edge) {
-	return smoothstep(sea_from_edge, sea_to_edge, edge);
-}
-
-// sea_share where the ground lies depth world units under sea level (none above it), as the river reads it.
-float sea_share_at(float edge, float depth) {
-	return sea_share(edge) * smoothstep(0.0, sea_hand_over_depth, depth);
+// The share of the water that the sea draws itself, from its distance edge inland of the land/water edge, the depth of
+// the ground under sea level and how far it lies in a river's own water (channel): all of it away from rivers.
+float sea_share(float edge, float depth, float channel) {
+	float share = smoothstep(sea_from_edge, sea_to_edge, edge) * smoothstep(0.0, sea_hand_over_depth, depth);
+	return mix(1.0, share, channel);
 }
 
 // What a river draws over the sea at the hand-over so the two make up the sea's own pixel: the sea's colour sea_colour at

@@ -333,8 +333,9 @@ internal sealed partial class TerrainRenderer : Node3D
 
     // Numeric Vector/Color constructors only assign managed fields. Keep Variant packing and all engine calls in Build.
     // Water preparation only reads the captured field's snapshot and warp grid; it never reads the renderer from a worker.
+    /// <summary>One surface's arrays; <see cref="Custom0"/> is one float per vertex, read as CUSTOM0.x.</summary>
     private sealed record SurfaceData(Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv2, int[] Indices,
-        Vector2[]? Uv = null, Color[]? Colors = null);
+        Vector2[]? Uv = null, Color[]? Colors = null, float[]? Custom0 = null);
 
     private sealed record PreparedChunk(SurfaceData Ground, SurfaceData? Water, SurfaceData? River, SurfaceData? Falls,
         SurfaceData? Mist, SurfaceData? Bubbles, SurfaceData? SpringMist);
@@ -368,7 +369,7 @@ internal sealed partial class TerrainRenderer : Node3D
     /// <summary>A flat surface at y = 0 over every lattice triangle with a vertex below sea level that a water tile shapes;
     /// UV2.x holds the terrain depth (-HeightAt) for the shader's colour and shore foam, UV2.y the cliff share
     /// (<see cref="TerrainField.CliffAt"/>) for surf at the foot of cliffs, COLOR.r how far the vertex lies in a river's
-    /// channel (<see cref="RiverNetwork.Wetted"/>), where the sea meets the river at a mouth and breaks into no surf.
+    /// own water (<see cref="RiverNetwork.Channel"/>), where the sea hands the water over to the river at a mouth.
     /// River troughs that dip below 0 on land get no water, so they do not fill into pools.</summary>
     private static SurfaceData? PrepareWater(TerrainMeshData data, TerrainField field)
     {
@@ -383,7 +384,7 @@ internal sealed partial class TerrainRenderer : Node3D
             vertices[v] = new Vector3((float)x, 0, (float)z);
             depths[v] = new Vector2(-data.Positions[v * 3 + 1], (float)field.CliffAt(x, z));
             normals[v] = Vector3.Up;
-            rivers[v] = new Color((float)field.Rivers.Wetted(x, z, RiverCalmInner, RiverCalmOuter), 0, 0);
+            rivers[v] = new Color((float)field.Rivers.Channel(x, z), 0, 0);
         }
         var wet = new bool[n];
         for (int v = 0; v < n; v++) wet[v] = data.Positions[v * 3 + 1] < 0 && field.NearWater(data.Positions[v * 3], data.Positions[v * 3 + 2]);
@@ -391,16 +392,12 @@ internal sealed partial class TerrainRenderer : Node3D
         return indices.Length == 0 ? null : new(vertices, normals, depths, indices, Colors: rivers);
     }
 
-    /// <summary>The sea breaks into no surf out to <see cref="RiverCalmInner"/> water half widths from a river's centre
-    /// line, and fully again from <see cref="RiverCalmOuter"/> on: past the channel's banks, which rise to the shore within
-    /// about 1.5 (TerrainField.Coasted), so the channel holds no line of surf along either bank or across its mouth.</summary>
-    private const double RiverCalmInner = 1.6, RiverCalmOuter = 2.2;
-
 
     /// <summary>The chunk's river water, riverbeds and ponds: lanes in UV, downstream or downhill flow in UV2, and in COLOR
     /// the fade, the white water, the rock contact (<see cref="RiverMeshData.Rock"/>), which churns the water white where it
     /// runs against the rock columns of a cliff, as the sea does at the foot of one, and in alpha the water's depth over
-    /// <see cref="RiverMeshData.DepthRange"/> (vertex colours are clamped 8-bit values).</summary>
+    /// <see cref="RiverMeshData.DepthRange"/> (vertex colours are clamped 8-bit values); in CUSTOM0 how far it lies in its
+    /// own water where it meets the sea (<see cref="RiverMeshData.Channel"/>).</summary>
     private static SurfaceData? PrepareRiver(RiverMeshData? data)
     {
         if (data == null) return null;
@@ -418,7 +415,7 @@ internal sealed partial class TerrainRenderer : Node3D
             flow[v] = new Vector2(data.Flow[v * 2], data.Flow[v * 2 + 1]);
             info[v] = new Color(data.Info[v * 2], data.Info[v * 2 + 1], data.Rock[v], data.Depth[v] / RiverMeshData.DepthRange);
         }
-        return new(vertices, normals, flow, FrontFaces(data.Indices, _ => true), lanes, info);
+        return new(vertices, normals, flow, FrontFaces(data.Indices, _ => true), lanes, info, data.Channel);
     }
 
     /// <summary>The chunk's waterfall water: lanes (across, down) in UV, (part, seed) in UV2 and (foam, fade) in COLOR.
@@ -489,7 +486,7 @@ internal sealed partial class TerrainRenderer : Node3D
             start = Stopwatch.GetTimestamp();
         }
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: Format(data));
         mesh.SurfaceSetMaterial(0, material);
         if (timings != null) timings.SurfaceMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         return mesh;
@@ -498,7 +495,7 @@ internal sealed partial class TerrainRenderer : Node3D
     /// <summary>Another surface on a built mesh, with its own material.</summary>
     private static void AddSurface(ArrayMesh mesh, SurfaceData data, Material material)
     {
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(data));
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, Arrays(data), flags: Format(data));
         mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 
@@ -511,7 +508,12 @@ internal sealed partial class TerrainRenderer : Node3D
         if (data.Uv != null) arrays[(int)Mesh.ArrayType.TexUV] = data.Uv;
         arrays[(int)Mesh.ArrayType.TexUV2] = data.Uv2;
         if (data.Colors != null) arrays[(int)Mesh.ArrayType.Color] = data.Colors;
+        if (data.Custom0 != null) arrays[(int)Mesh.ArrayType.Custom0] = data.Custom0;
         arrays[(int)Mesh.ArrayType.Index] = data.Indices;
         return arrays;
     }
+
+    /// <summary>The format flags a surface needs beyond its arrays: a custom array's own format.</summary>
+    private static Mesh.ArrayFormat Format(SurfaceData data) => data.Custom0 == null ? 0
+        : (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
 }

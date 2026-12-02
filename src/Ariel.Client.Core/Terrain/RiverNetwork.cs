@@ -496,6 +496,16 @@ public sealed class RiverNetwork
         return best;
     }
 
+    /// <summary>How far a point lies in a river's own water where it meets the sea or a lake: 1 out past the banks of its
+    /// channel at a mouth (which rise to the shore within about 1.5 water half widths, see TerrainField.Coasted), 0 a
+    /// little further out. There the sea draws only its share of the water and breaks into no surf, and the river makes up
+    /// the rest (sea.gdshaderinc); the sea's mesh and the river's carry it per vertex, so both read the same value.</summary>
+    public double Channel(double x, double z) => Wetted(x, z, ChannelInner, ChannelOuter);
+
+    /// <summary>Water half widths from the centre line over which <see cref="Channel"/> falls from 1 to 0. The river's strip
+    /// reaches further (<see cref="RiverMesher.BankExtent"/> lanes), so it covers all of it.</summary>
+    private const double ChannelInner = 1.6, ChannelOuter = 2.2;
+
     /// <summary>Whether the straight step from (x0, z0) to (x1, z1) crosses the centre line of a river. The step must be
     /// short (well under 0.1), as only the cell of its midpoint is searched.</summary>
     public bool Crosses(double x0, double z0, double x1, double z1)

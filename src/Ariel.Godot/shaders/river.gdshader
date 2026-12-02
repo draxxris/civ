@@ -83,12 +83,15 @@ varying vec3 world_pos;
 varying vec2 lane;
 varying vec2 flow;
 varying vec4 info;
+// RiverNetwork.Channel: how far the point lies in the river's own water where it meets the sea (sea.gdshaderinc).
+varying float channel;
 
 void vertex() {
 	world_pos = VERTEX;
 	lane = UV;
 	flow = UV2;
 	info = COLOR;
+	channel = CUSTOM0.x;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	view.xyz += normalize(-view.xyz) * depth_bias;
 	POSITION = PROJECTION_MATRIX * view;
@@ -265,7 +268,7 @@ void fragment() {
 		// Water stands here in the river's channel, or wherever the ground lies under sea level.
 		float wet_here = max(water, smoothstep(0.0, sea_hand_over_depth, sea_depth));
 		vec4 handed = sea_hand_over(water_sky(look.rgb, sea_normal, VIEW, linear), look.a * wet_here, ground,
-			max(wet_here, bed * 0.96), sea_share_at(sea_edge, sea_depth));
+			max(wet_here, bed * 0.96), sea_share(sea_edge, sea_depth, channel) * step(0.0, -bed_y));
 		// Mixed with the river's own look in premultiplied colour, so a thinning river never darkens.
 		vec3 premultiplied = mix(colour * alpha, handed.rgb * handed.a, sea_mode);
 		alpha = mix(alpha, handed.a, sea_mode);

@@ -298,6 +298,37 @@ public sealed class RiverNetworkTests(RiverNetworkTests.DirtyBaseline baseline) 
         AssertRunsDownhill(new TerrainField(snapshot, 1));
     }
 
+    /// <summary>A river running out to the sea keeps the coast's own line across its mouth: beside its water and the banks
+    /// of its channel, the ground lies under sea level only where it would without the river, so the sea never floods up
+    /// the channel between the banks.</summary>
+    [Fact]
+    public void A_river_mouth_keeps_the_coast_line_beside_its_water()
+    {
+        var snapshot = TerrainTestMaps.Uniform(ReliefClass.Flat);
+        const int row = 6;
+        int Tile(int col) => row * snapshot.Width + col;
+        for (int col = 11; col < snapshot.Width; col++) snapshot.Relief[Tile(col)] = ReliefClass.ShallowWater;
+        var bare = new TerrainField(snapshot, 1);
+        for (int col = 2; col <= 10; col++)
+        {
+            TerrainTestMaps.SetRiver(snapshot, Tile(col), 4);
+            TerrainTestMaps.SetRiver(snapshot, Tile(col), 5);
+        }
+        var field = new TerrainField(snapshot, 1);
+        Assert.NotEmpty(field.Rivers.Curves);
+
+        int near = 0;
+        for (double z = 7; z < 12; z += 0.02)
+            for (double x = 14; x < 21; x += 0.02)
+            {
+                // The coast's own ground, beside the river's water and the wall its channel rises to the shore over.
+                if (field.WaterShare(x, z) < 0.2 || field.Rivers.Wetted(x, z, 0, 1.5) > 0 || bare.HeightAt(x, z) < 0) continue;
+                near++;
+                Assert.True(field.HeightAt(x, z) >= 0, $"the river takes the shore under sea level at ({x:F2}, {z:F2})");
+            }
+        Assert.True(near > 100);
+    }
+
     /// <summary>Walk each curve in flow order (sources first), reading the water where the mesher reads it, at the lower
     /// of its two waterlines, and require it never to stand more than a sliver above the lowest water upstream of it.
     /// Pond flares are skipped: a pond's water is level at its own shore, not at the flared waterline.</summary>

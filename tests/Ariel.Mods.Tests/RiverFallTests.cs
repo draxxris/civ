@@ -138,7 +138,7 @@ public sealed class RiverFallTests
             [.. RiverParts.SelectMany(p => p.Positions)], [.. RiverParts.SelectMany(p => p.Normals)],
             [.. RiverParts.SelectMany(p => p.Lanes)], [.. RiverParts.SelectMany(p => p.Flow)],
             [.. RiverParts.SelectMany(p => p.Info)], [.. RiverParts.SelectMany(p => p.Rock)], [.. RiverParts.SelectMany(p => p.Depth)],
-            [.. RiverParts.SelectMany(p => p.Indices)]);
+            [.. RiverParts.SelectMany(p => p.Channel)], [.. RiverParts.SelectMany(p => p.Indices)]);
 
         /// <summary>Each chunk's waterfall mesh.</summary>
         public WaterfallMeshData[] Falls =>

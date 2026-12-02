@@ -10,9 +10,10 @@ namespace Ariel.Client.Terrain;
 /// steep reaches. <see cref="Rock"/> is how close the water is to a cliff wall's rock columns, 1 at a column's side and
 /// 0 a short way out from it, where it churns white against the rock. <see cref="Depth"/> is how
 /// deep the water stands over the ground under it (0 on the banks), so the bed shows through the shallows.
+/// <see cref="Channel"/> is <see cref="RiverNetwork.Channel"/>, where the river hands its water over to the sea.
 /// Flow slows to zero at both ends of every curve, so neighbouring curves never disagree about the ripple drift.</summary>
 public sealed record RiverMeshData(float[] Positions, float[] Normals, float[] Lanes, float[] Flow, float[] Info, float[] Rock,
-    float[] Depth, int[] Indices)
+    float[] Depth, float[] Channel, int[] Indices)
 {
     /// <summary>Deepest water the renderer tells apart; deeper reads as this deep.</summary>
     public const float DepthRange = 0.15f;
@@ -119,7 +120,7 @@ public static class RiverMesher
 
     private sealed class Strips(TerrainField field, TerrainLattice lattice, (double X, double Z, double Radius)[] rocks)
     {
-        private readonly List<float> _positions = [], _normals = [], _lanes = [], _flow = [], _info = [], _rock = [], _depth = [];
+        private readonly List<float> _positions = [], _normals = [], _lanes = [], _flow = [], _info = [], _rock = [], _depth = [], _channel = [];
         // How far from a point a column's foot can be and still have its side within the foam's reach.
         private readonly double _rockReach = RockFoam + (rocks.Length == 0 ? 0 : rocks.Max(r => r.Radius));
         public List<int> Indices { get; } = [];
@@ -423,6 +424,7 @@ public static class RiverMesher
             _info.AddRange([(float)fade, (float)foam]);
             _rock.Add((float)rock);
             _depth.Add((float)depth);
+            _channel.Add((float)field.Rivers.Channel(x, z));
         }
 
         /// <summary>How hard the water at (x, z) runs against a cliff wall's rock column: 1 at the side of the nearest column,
@@ -472,7 +474,8 @@ public static class RiverMesher
         }
 
         public RiverMeshData ToData() =>
-            new([.. _positions], [.. _normals], [.. _lanes], [.. _flow], [.. _info], [.. _rock], [.. _depth], [.. Indices]);
+            new([.. _positions], [.. _normals], [.. _lanes], [.. _flow], [.. _info], [.. _rock], [.. _depth], [.. _channel],
+                [.. Indices]);
     }
 
     private static double SmoothStep(double edge0, double edge1, double x)

@@ -22,8 +22,8 @@ varying vec3 world_pos;
 varying float water_depth;
 // TerrainField.CliffAt: 1 at a cliff edge, falling linearly to 0 about 0.42 world units out.
 varying float cliff;
-// How far the point lies in a river's channel (RiverNetwork.Wetted): where a river runs into the sea, the sea there is the
-// river's water and breaks into no surf along its banks.
+// How far the point lies in a river's own water (RiverNetwork.Channel): where a river runs into the sea, the sea there
+// draws only its share of the water (sea.gdshaderinc) and breaks into no surf along the banks.
 varying float river;
 
 void vertex() {
@@ -213,7 +213,7 @@ void fragment() {
 	float alpha = mix(look.a, 0.95, foam);
 	alpha = mix(alpha, 1.0, max(floe, squall * 0.5));
 	// At a river's mouth the sea draws only its share of the water; the river, drawn after it, makes up the rest.
-	alpha *= sea_share(land_water_edge(p));
+	if (river > 0.0) alpha *= sea_share(land_water_edge(p), water_depth, river);
 
 	float fog = mix(1.0, 0.55, fogged);
 	colour = mix(colour, fog_tone(colour) * 1.1, fogged);
