@@ -14,11 +14,13 @@ internal sealed partial class MapRenderer
     /// <summary>Longest run of steps a walker plays at full length; longer runs speed up to fit.</summary>
     private const int FullSpeedSteps = 6;
 
-    private readonly record struct Step(Vector3 From, Vector3 To, int After);
+    /// <summary>One step of a walk. <paramref name="Art"/> is the unit's art once its move is over, which the session
+    /// records for every step of it.</summary>
+    private readonly record struct Step(Vector3 From, Vector3 To, int After, string Art);
 
     private sealed class Walker(UnitActor actor)
     {
-        public UnitActor Actor { get; } = actor;
+        public UnitActor Actor { get; set; } = actor;
         public Queue<Step> Steps { get; } = new();
         public float Time { get; set; } = -1; // Negative until the first step may start.
     }
@@ -44,10 +46,12 @@ internal sealed partial class MapRenderer
             }
             var step = (StepPlayback)item;
             _stepsQueued++;
-            if (Clean || !_models.Has(step.Type) || (!Seen(step.From) && !Seen(step.To))) { _stepsDone++; continue; }
+            if (Clean || !_models.Has(step.Art) || (!Seen(step.From) && !Seen(step.To))) { _stepsDone++; continue; }
             if (!_walkers.TryGetValue(step.UnitId, out var walker))
             {
-                var actor = new UnitActor(_models.Instantiate(step.Type), OwnerColor(step.Owner)) { Ground = GroundAt };
+                // The walk starts as the unit stood (its standing model's art), not as it ends up.
+                string art = _actors.TryGetValue(step.UnitId, out var standing) && _models.Has(standing.Art) ? standing.Art : step.Art;
+                var actor = new UnitActor(_models.Instantiate(art), OwnerColor(step.Owner)) { Ground = GroundAt, Art = art };
                 actor.Anchor = WorldOf(step.From, WalkLift);
                 actor.Position = actor.Anchor;
                 AddChild(actor);
@@ -59,7 +63,7 @@ internal sealed partial class MapRenderer
             var from = WorldOf(step.From, WalkLift);
             var to = WorldOf(step.To, WalkLift);
             if (Period > 0) to.X += Mathf.Round((from.X - to.X) / Period) * Period;
-            walker.Steps.Enqueue(new Step(from, to, _battlesQueued));
+            walker.Steps.Enqueue(new Step(from, to, _battlesQueued, step.Art));
         }
     }
 
@@ -82,6 +86,19 @@ internal sealed partial class MapRenderer
         if (_walkers.TryGetValue(unit, out var walker)) walker.Actor.Visible = visible;
     }
 
+    /// <summary>Replace a walker's model with one drawn as <paramref name="art"/>, keeping its colour and visibility.</summary>
+    private UnitActor Restyle(Walker walker, string art)
+    {
+        var old = walker.Actor;
+        var actor = new UnitActor(_models.Instantiate(art), old.OwnerColor) { Ground = GroundAt, Art = art, Visible = old.Visible };
+        actor.Anchor = old.Anchor;
+        actor.Position = old.Position;
+        AddChild(actor);
+        old.QueueFree();
+        walker.Actor = actor;
+        return actor;
+    }
+
     private void AdvanceWalkers(float delta)
     {
         foreach (var (id, walker) in _walkers)
@@ -92,6 +109,9 @@ internal sealed partial class MapRenderer
             {
                 if (step.After > _battlesDone) continue; // A battle before this step is still to play.
                 walker.Time = 0;
+                // Embarking, landing and boarding each end the unit's moves, so its look changes only on the last step
+                // of a move: take on the art it ends with there.
+                if (walker.Steps.Count == 1 && step.Art != actor.Art && _models.Has(step.Art)) actor = Restyle(walker, step.Art);
                 actor.Anchor = step.From;
                 actor.FaceToward(step.To - step.From);
                 actor.Play("run");

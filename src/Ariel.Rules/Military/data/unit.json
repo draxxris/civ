@@ -3374,7 +3374,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": true,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [
       "military:specialunit_people"
     ],
@@ -3487,7 +3487,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -4767,7 +4767,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [
       "military:specialunit_seaplane"
     ],
@@ -4874,7 +4874,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -6093,7 +6093,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -6186,7 +6186,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -9326,7 +9326,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [
       "military:specialunit_people"
     ],
@@ -9413,7 +9413,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -9474,7 +9474,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 6,
+    "cargo": 7,
     "cargoCategories": [
       "military:specialunit_fighter",
       "military:specialunit_helicopter"
@@ -9582,7 +9582,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 6,
+    "totalCargo": 7,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -11478,7 +11478,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 2,
+    "cargo": 3,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -11567,7 +11567,7 @@
     "terrainPassableTechs": {
       "world:ocean": "research:astronomy"
     },
-    "totalCargo": 2,
+    "totalCargo": 3,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -12068,7 +12068,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [
       "military:specialunit_seaplane"
     ],
@@ -12171,7 +12171,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -12820,7 +12820,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": "military:workboat",
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [],
     "cargoDomain": null,
     "categories": [],
@@ -12912,7 +12912,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {
       "peoples:trait_seafaring": 50
@@ -12968,7 +12968,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 3,
+    "cargo": 4,
     "cargoCategories": [
       "military:specialunit_missile"
     ],
@@ -13073,7 +13073,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 3,
+    "totalCargo": 4,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -13744,7 +13744,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 2,
+    "cargo": 3,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -13829,7 +13829,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 2,
+    "totalCargo": 3,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -16456,7 +16456,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 3,
+    "cargo": 4,
     "cargoCategories": [
       "military:specialunit_missile"
     ],
@@ -16562,7 +16562,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 3,
+    "totalCargo": 4,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -16786,7 +16786,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 3,
+    "cargo": 4,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -16871,7 +16871,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 3,
+    "totalCargo": 4,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -17357,7 +17357,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -17454,7 +17454,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -17663,7 +17663,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 11,
+    "cargo": 12,
     "cargoCategories": [
       "military:specialunit_fighter",
       "military:specialunit_helicopter"
@@ -17764,7 +17764,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 11,
+    "totalCargo": 12,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -17817,7 +17817,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 7,
+    "cargo": 8,
     "cargoCategories": [
       "military:specialunit_missile"
     ],
@@ -17912,7 +17912,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 7,
+    "totalCargo": 8,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -18291,7 +18291,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": true,
     "capture": null,
-    "cargo": 7,
+    "cargo": 8,
     "cargoCategories": [
       "military:specialunit_missile",
       "military:specialunit_people"
@@ -18401,7 +18401,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 7,
+    "totalCargo": 8,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -18461,7 +18461,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 6,
+    "cargo": 7,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -18546,7 +18546,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 6,
+    "totalCargo": 7,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -19063,7 +19063,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 3,
+    "cargo": 4,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -19148,7 +19148,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 3,
+    "totalCargo": 4,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -19204,7 +19204,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 2,
+    "cargo": 3,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -19293,7 +19293,7 @@
     "terrainPassableTechs": {
       "world:ocean": "research:astronomy"
     },
-    "totalCargo": 2,
+    "totalCargo": 3,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -27262,7 +27262,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 5,
+    "cargo": 6,
     "cargoCategories": [
       "military:specialunit_missile"
     ],
@@ -27369,7 +27369,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 5,
+    "totalCargo": 6,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -28326,7 +28326,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -28419,7 +28419,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -29341,7 +29341,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 5,
+    "cargo": 6,
     "cargoCategories": [
       "military:specialunit_missile"
     ],
@@ -29448,7 +29448,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 5,
+    "totalCargo": 6,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -32280,7 +32280,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 4,
+    "cargo": 5,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -32365,7 +32365,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 4,
+    "totalCargo": 5,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -32588,7 +32588,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 8,
+    "cargo": 9,
     "cargoCategories": [
       "military:specialunit_fighter",
       "military:specialunit_helicopter"
@@ -32705,7 +32705,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 8,
+    "totalCargo": 9,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -32758,7 +32758,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": true,
     "capture": null,
-    "cargo": 5,
+    "cargo": 6,
     "cargoCategories": [
       "military:specialunit_missile"
     ],
@@ -32875,7 +32875,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 5,
+    "totalCargo": 6,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -35001,7 +35001,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 2,
+    "cargo": 3,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -35086,7 +35086,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 2,
+    "totalCargo": 3,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -37978,7 +37978,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -38075,7 +38075,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -38882,7 +38882,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [
       "military:specialunit_people"
     ],
@@ -38977,7 +38977,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -40399,7 +40399,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 3,
+    "cargo": 4,
     "cargoCategories": [
       "military:specialunit_missile"
     ],
@@ -40508,7 +40508,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 3,
+    "totalCargo": 4,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -40567,7 +40567,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": true,
     "capture": null,
-    "cargo": 5,
+    "cargo": 6,
     "cargoCategories": [
       "military:specialunit_missile",
       "military:specialunit_people"
@@ -40672,7 +40672,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 5,
+    "totalCargo": 6,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -40736,7 +40736,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 4,
+    "cargo": 5,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -40837,7 +40837,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 4,
+    "totalCargo": 5,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -40894,7 +40894,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 3,
+    "cargo": 4,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -40999,7 +40999,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 3,
+    "totalCargo": 4,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -41057,7 +41057,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": true,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [
       "military:specialunit_people"
     ],
@@ -41169,7 +41169,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -42308,7 +42308,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 5,
+    "cargo": 6,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -42405,7 +42405,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 5,
+    "totalCargo": 6,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -43987,7 +43987,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [],
     "cargoDomain": "military:domain_land",
     "categories": [],
@@ -44076,7 +44076,7 @@
     "terrainPassableTechs": {
       "world:ocean": "research:astronomy"
     },
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {
@@ -45374,7 +45374,7 @@
     "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
-    "cargo": 1,
+    "cargo": 2,
     "cargoCategories": [
       "military:specialunit_seaplane"
     ],
@@ -45477,7 +45477,7 @@
     "terrainAttacks": {},
     "terrainImpassables": {},
     "terrainPassableTechs": {},
-    "totalCargo": 1,
+    "totalCargo": 2,
     "tradeMultiplier": 0,
     "traitProductionModifiers": {},
     "unitAiTypes": {

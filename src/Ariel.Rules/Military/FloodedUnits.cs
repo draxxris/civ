@@ -4,7 +4,8 @@ using S = Ariel.Content.Schema;
 namespace Ariel.Rules.Military;
 
 /// <summary>Units left standing on land that a terrain change (<see cref="TerrainChanged"/>) turned to water. The stranded stack moves as one to a random
-/// adjacent plot every one of its units could enter by a normal step; with no such plot, the stack is lost.</summary>
+/// adjacent plot every one of its units could enter by a normal step; with no such plot, the stack is lost. A unit an
+/// <see cref="IEmbarkRule"/> lets embark is not stranded: it stays afloat, giving up a fortification.</summary>
 internal static class FloodedUnits
 {
     internal static void Evacuate(Simulation sim, MovementService movement, TerrainChanged flood)
@@ -15,6 +16,11 @@ internal static class FloodedUnits
         var stranded = sim.State.UnitsAt(sim.State.Grid.HexOf(from))
             .Where(u => MilitaryData.Read(sim, u).TransportId is null && !CanStand(sim, u, from))
             .OrderBy(u => u.Id).ToArray();
+        // A unit an embark rule keeps afloat stays, but gives up a fortification it can no longer hold.
+        if (sim.Rules().EmbarkRules.Count > 0)
+            foreach (var unit in sim.State.UnitsAt(sim.State.Grid.HexOf(from)))
+                if (MilitaryData.Read(sim, unit).Activity == UnitActivity.Fortify && MilitaryData.Carriage(sim, unit) == UnitCarriage.Embarked)
+                    MilitaryData.Edit(sim, unit).BreakActivity();
         if (stranded.Length == 0) return;
         MoveOff(sim, movement, from, stranded);
         MilitaryData.Sight(sim);
@@ -27,6 +33,13 @@ internal static class FloodedUnits
         var queries = stack.Select(u => movement.Query(sim, u.Id)).ToArray();
         var refuges = sim.State.Grid.Neighbors(from).Where(to => Refuge(sim, stack, queries, from, to))
             .OrderBy(t => t.Value).ToArray();
+        // A plot every unit's domain allows comes before one an embark rule would leave some of them afloat on. Without
+        // embark rules every refuge is such a plot.
+        if (sim.Rules().EmbarkRules.Count > 0)
+        {
+            var native = refuges.Where(to => stack.All(u => !MovementService.OffDomain(sim, u, MilitaryData.Definition(sim, u), to))).ToArray();
+            if (native.Length > 0) refuges = native;
+        }
         if (refuges.Length == 0)
             foreach (var unit in stack) MilitaryData.RemoveUnit(sim, unit.Id);
         else

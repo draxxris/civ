@@ -5,8 +5,9 @@ namespace Ariel.Client;
 /// <summary>Something the map replays, in the order it happened: units stepping and units fighting.</summary>
 public abstract record MapPlayback;
 
-/// <summary>One unit's step from a plot to the next.</summary>
-public sealed record StepPlayback(int UnitId, string Type, int Owner, Hex From, Hex To) : MapPlayback;
+/// <summary>One unit's step from a plot to the next. <paramref name="Art"/> is what draws the unit
+/// (<see cref="GameSession.ArtOf"/>) where it stands when the step is recorded, or its type once it is gone.</summary>
+public sealed record StepPlayback(int UnitId, string Type, int Owner, Hex From, Hex To, string Art) : MapPlayback;
 
 /// <summary>One fight as the map should replay it. Hexes are where each unit stood before the fight.</summary>
 public sealed record BattlePlayback(
@@ -35,7 +36,8 @@ public sealed partial class GameSession
     private void RecordStep(UnitMoved m)
     {
         if (m.From == m.To || Placement(m.Unit) is not { } unit) return;
-        Enqueue(new StepPlayback(m.Unit, unit.Type, m.Player, m.From, m.To));
+        string art = Sim.State.FindUnit(m.Unit) is { } live ? ArtOf(live) : unit.Type;
+        Enqueue(new StepPlayback(m.Unit, unit.Type, m.Player, m.From, m.To, art));
     }
 
     private void SnapshotUnits() =>

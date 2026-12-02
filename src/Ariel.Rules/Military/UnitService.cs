@@ -69,6 +69,7 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
         if (activity == UnitActivity.Blockade)
             return unit.MovesLeft <= 0 ? "No moves left" : NavalBlockades.PositionError(sim, unit);
         if (activity == UnitActivity.Fortify && !CombatCalculator.Fortifiable(MilitaryData.Definition(sim, unit))) return "Unit cannot fortify";
+        if (activity == UnitActivity.Fortify && MilitaryData.Carriage(sim, unit) == UnitCarriage.Embarked) return "Embarked units cannot fortify";
         return activity == UnitActivity.Intercept ? ValidateIntercept(sim, unit) : null;
     }
     private static string? ValidateIntercept(Simulation sim, Unit unit)
@@ -246,7 +247,7 @@ internal sealed class UnitTurnSystem(IUnitService units) : IPlayerTurnSystem
                 wrote |= health != unit.Health;
                 unit.Health = health;
             }
-            if (!active && state.TransportId is null && state.Activity == UnitActivity.Fortify && CombatCalculator.Fortifiable(MilitaryData.Definition(sim, unit)))
+            if (!active && state.Activity == UnitActivity.Fortify && CombatCalculator.FortifiesHere(sim, unit, MilitaryData.Definition(sim, unit)))
             {
                 int turns = Math.Min(MilitaryData.Raw(sim, "MAX_FORTIFY_TURNS", 5), state.FortifyTurns + 1);
                 wrote |= turns != state.FortifyTurns;

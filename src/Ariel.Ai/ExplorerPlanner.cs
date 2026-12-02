@@ -13,9 +13,9 @@ internal sealed class ExplorerPlanner(AiContext ctx)
     public bool Explore(Unit unit)
     {
         if (unit.MovesLeft <= 0) return true;
-        var area = ctx.Sim.State.PlotAt(unit.Position).AreaId;
+        var reach = ctx.Reach(unit);
         var here = ctx.Grid.TileAt(unit.Position);
-        var candidates = ctx.Grid.Range(here, Range).Where(t => t != here && Interesting(t, area) && _targets.All(x => ctx.Grid.Distance(x, t) > 2))
+        var candidates = ctx.Grid.Range(here, Range).Where(t => t != here && Interesting(t, reach) && _targets.All(x => ctx.Grid.Distance(x, t) > 2))
             .OrderBy(t => Priority(t) + ctx.Grid.Distance(here, t) * 10).ThenBy(t => t.Value).Take(4).ToArray();
         foreach (var tile in candidates)
         {
@@ -29,10 +29,14 @@ internal sealed class ExplorerPlanner(AiContext ctx)
 
     private bool IsGoody(TileId tile) => ctx.Sim.State.Plots[tile.Value].Improvement is { } id && ctx.Sim.Content.Get<ImprovementDef>(id).Goody;
 
-    private bool Interesting(TileId tile, int area)
+    /// <summary>A revealed plot beside the unknown, or a goody hut, that the unit could reach: on its own landmass (or
+    /// body of water, for a ship), or when it can embark, on any land. Open water is no target for a unit that only
+    /// crosses it, even while it stands afloat.</summary>
+    private bool Interesting(TileId tile, UnitReach reach)
     {
         var plot = ctx.Sim.State.Plots[tile.Value];
-        if (plot.AreaId != area || !plot.Revealed.Contains(ctx.Team.Id)) return false;
+        if (!plot.Revealed.Contains(ctx.Team.Id)) return false;
+        if (reach.Embarks ? ctx.Sim.Content.Get<TerrainDef>(plot.Terrain).IsWater : plot.AreaId != reach.Area) return false;
         if (plot.Owner is { } owner && owner != ctx.PlayerId && !ctx.IsEnemy(owner)) return false;
         if (IsGoody(tile)) return true;
         return ctx.Grid.Neighbors(tile).Any(n => !ctx.Sim.State.Plots[n.Value].Revealed.Contains(ctx.Team.Id));

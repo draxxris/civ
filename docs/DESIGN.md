@@ -438,6 +438,7 @@ Each seam lives in `Ariel.Rules/Contracts` beside the rules that ask it. A nulla
 | `ICivicRestrictions` | `CivicRestrictions` (list) | Government, when a player changes civics | Votes (forced civics) | only requirements, anarchy and the cooldown limit a change |
 | `ICombatLeaders` | `CombatLeaders` | Military, right after combat earns general points | GreatPeople (Great General births) | general points accumulate |
 | `IMovementBarrier` | `MovementBarriers` (list) | Military movement, before any unit moves without attacking | ScriptedWonders (border wonders, which bar only barbarians) | nothing bars a move |
+| `IEmbarkRule` | `EmbarkRules` (list) | Military movement, for a land or sea unit entering a plot its domain forbids (the cheapest `EntryCost` prices it, kept in the query's per-plot cost; routes do not count), for landing (`LandingEndsMoves`), for attacks from or onto such a plot (every `MayAttack` must allow), for whether an embarked unit has combat strength (`Defenceless` from any rule: it never defends, and an enemy entering its plot destroys it without a fight or capture) and, through `CanEmbark`, the pathfinder's guard against searching across water; also unloading and disbanding, which may leave cargo afloat | Embarkation (land units onto water once their team knows a technology) | no unit embarks: such plots are "Wrong domain" and land units only cross water as cargo |
 | `IBuildingFounder` | `Founders` (list) | Cities: production eligibility for a building that names something to found (`BuildingDef.Founds`, a `LeafReference` such as `{"kind": "religion", "id": "religion:buddhism"}`), and every `BuildingCompleted` | Religion (founding wonders, kind `religion`), Corporations (its own headquarters and Master Guilds, kind `corporation`) | such a building is refused with "Nothing founds what this building would found"; great people never construct one either way |
 | `IContentCheck` | (list, run once by `GameRules.Bind`) | the load, once content freezes, for invariants that read other mods' rows | Corporations (one founding building per corporation, no building or unit naming an undefined corporation, every executive trainable) | nothing is checked |
 | `ICityResourceSupply` | (list, read by `ResourceAccess.Supplied`) | `ResourceAccess.Counts` and Cities' city bonus set, for every city use of a resource (never for trade: `ResourceAccess.TradeCounts`) | Corporations (a branch's produced resource) | a city has only its network and deal copies |
@@ -630,6 +631,14 @@ Mods register these contracts through `ctx.RegisterService<T>()`:
   mods to supply surface textures and terrain-specific scatter variants (such as snowy
   pine trees on tundra/snow forests). The client uses the first non-null result in
   service order. Unknown terrain is gray, and unknown features have no marks or props.
+- `IUnitAppearanceService.Art(Simulation, Unit)` names other art for a unit while its
+  state calls for it, such as a soldier drawn as a boat while it stands embarked
+  (`IUnitService.Carriage`). The answer is an id resolved like any content's art, from
+  the owning mod's `art/models` and `art/icons` folders. `GameSession.ArtOf` takes the
+  first non-null answer in service order, else the unit's own type. The map asks it
+  whenever it redraws the units after a command (not every frame) and rebuilds a unit's
+  model when the answer changes. A walk replay draws the art the unit has where it
+  stands when the step is recorded; battle replays still draw the unit's own type.
 
 `ICityWorkService.DefaultSpecialist(Simulation)` identifies the plain citizen role for
 assignment controls. All presentation and setup queries must avoid state changes and RNG
@@ -1199,11 +1208,47 @@ Combat and system mechanics:
   `TurnPhase.PlayerBegin`.
 - **Cargo transports & amphibious warfare**: Transports expose `CargoCapacity` computed
   from unit definitions plus `cargo` promotion modifiers. Moving a transport
-  simultaneously moves all carried units. If a transport is sunk or disbanded, all
-  loaded cargo units are immediately lost. Land units aboard naval transports may
+  simultaneously moves all carried units. If a transport is sunk, its cargo is lost; a
+  disbanded transport puts its cargo on a plot beside it or its own, losing only cargo
+  that finds none. Land units aboard naval transports may
   assault adjacent hostile coastal land directly; amphibious attacks suffer
   `-AmphibAttackModifier` unless the attacking unit holds the `military:amphibious`
   promotion.
+- **Embarking (`IEmbarkRule`, `UnitCarriage`)**: With an embark rule registered, a land or
+  sea unit may step alone onto a plot its domain forbids, such as a land unit onto water.
+  `IUnitService.Carriage` says how a unit stands: `Native`, `Cargo` (it has a
+  `TransportId`) or `Embarked` (off its domain with none). It is derived from the plot and
+  the transport, never saved, so an embarking move writes only what any move declares
+  (`UnitStateDomains.MoveWrites`). A transport on the plot always wins: a unit on its own
+  boards it, and cargo stepping off its transport onto water boards another one there
+  rather than embark. Embarking from land costs the rule's entry price like any step, so
+  with a price of the full allowance it spends what is left of the turn. Cargo that steps
+  or is unloaded onto water stands embarked, and a disbanded transport puts its cargo on a
+  plot its domain allows before leaving it afloat; a flooded or expelled stack likewise
+  prefers such a plot, and a flooded unit that may embark stays where it is. Stepping from an embarked plot onto
+  one the domain allows lands the unit, ending its moves when any rule says so; the
+  pathfinder counts that in its turn numbers. Embarked units cannot fortify (a flood that
+  leaves a fortified unit afloat ends its fortification), defend their plot themselves
+  unless a rule leaves them defenceless (`IEmbarkRule.Defenceless`), are visible as any
+  unit, and may upgrade beside a city as cargo does. `MilitaryData.HasCombatStrength`
+  (a type with strength that no rule leaves defenceless) is the one check for who
+  defends (`CombatService.EligibleDefender`, so also collateral, flanking, ranged and air
+  targets), which hostile plots are walls, the combat-limit check on entry, and capture:
+  an enemy that enters a plot of defenceless embarked units destroys them all without a
+  combat report and never creates their capture unit afloat. The AI counts such units in
+  neither its threat nor its pressure (`AiContext.Defenceless`).
+  The optional **Embarkation** mod (`src/Mods/Embarkation`) is the shipped rule. Its one
+  row, `data/embarkation.json` (`EmbarkationRulesDef`, id `embarkation:rules`), names the
+  technology a team must know (`tech`, Ship Building), the unit categories admitted
+  (`categories`, empty for all) and excluded (`excludedCategories`), whether animals may
+  embark (`animals`), whether a unit afloat is defenceless (`defenceless`, on by default)
+  and the unit whose art draws an embarked unit (`boatArt`, the galley). Land units that
+  cannot already move on all terrain embark onto any water plot for their full allowance,
+  one plot a turn; landing ends their moves unless they have the amphibious effect; land
+  units never attack from water or onto it. Afloat a land unit has no combat strength, as
+  a civilian has none: a warship that enters its plot sinks it. An `IUnitAppearanceService`
+  draws the unit as the boat while it stands embarked. Transports are unchanged and stay
+  the better crossing: a unit boards one on the plot before it would embark.
 - **Stealth & invisibility detection**: Units with `Invisibility` (e.g. Submarines,
   Spies) remain invisible to enemy teams unless an enemy unit possessing a matching
   `VisibleInvisibilityTypes` category is stationed within detection range. Invisible
@@ -1682,7 +1727,7 @@ game with no mod at all can be won. Its contracts are in `Contracts/VictoryContr
 ## Modular feature services
 
 Modular feature services include ProjectsVictory, Corporations, Espionage, Events,
-ScriptedWonders, and Revolution. Each mod registers its contracts, commands, and saved
+ScriptedWonders, Revolution and Embarkation (which, like CardResearch, publishes no API). Each mod registers its contracts, commands, and saved
 extension state, and publishes its contracts and content definitions in its own API
 assembly (`src/Mods/<Mod>/Api`). `Ariel.Rules/Contracts` holds only the base game's
 contracts and the seams mods answer.
@@ -2168,6 +2213,10 @@ How a mod adds AI behaviour:
 `AiContext` is public on purpose and small: the player and its team
 (`Sim`, `PlayerId`, `Self`, `Team`, `Turn`, `Grid`, `Leader`), cached `Cities` and `Units`,
 `CampaignCities` (rival cities the army can reach), `Def`, `Alive`, `Tile`,
+`Reach` (a `UnitReach`: the unit's landmass, or anywhere when an `IEmbarkRule` lets it
+embark; a cheap filter before `FindPath`, never a promise of a path), `CanEmbark`,
+`Embarked` (afloat on its own, where a soldier does not fortify), `Defenceless` (embarked
+with no combat strength: no threat),
 `Service<T>`, `Issue`, `MoveToward`, `Refresh` (after a mutation outside `Issue`),
 `Derived` (a value a valuer gathers once and keeps until the next command or `Refresh`,
 for one weighing many subjects against the same state), the

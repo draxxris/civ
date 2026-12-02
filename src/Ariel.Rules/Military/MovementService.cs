@@ -23,6 +23,7 @@ internal sealed class MovementService : IMovementService
     {
         var plotError = attack ? PlotEntry(q, to, attack: true) : q.PlotEntry(to);
         if (plotError is not null) return plotError;
+        if (attack && q.MayEmbark && EmbarkedAttackRefused(q, from, to)) return "Embarked units cannot attack";
         return ControlledTransition(q, from, to, attack) ? "Enemy zone of control" : null;
     }
     /// <summary>The checks that read only the plot entered, never the plot left: terrain (or a transport to board),
@@ -31,7 +32,7 @@ internal sealed class MovementService : IMovementService
     {
         var (sim, unit, def) = (q.Sim, q.Unit, q.Def);
         var plot = sim.State.Plots[to.Value];
-        var error = TerrainEntry(sim, unit, def, to, q.Effects);
+        var error = TerrainEntry(sim, unit, def, to, q.Effects, q);
         if (error is not null && AutoLoadTransport(sim, unit, def, to) is null) return error;
         if (!TerritoryEntry(sim, unit, def, plot.Owner)) return "Closed borders";
         var target = sim.State.Grid.HexOf(to);
@@ -59,16 +60,24 @@ internal sealed class MovementService : IMovementService
         if (!attack) return "Enemy occupies plot";
         if (!CanAttack(sim, unit, def, effects)) return "Unit cannot attack";
         if (def.NoCapture && sim.State.CityAt(target) is not null) return "Unit cannot capture cities";
-        var defenders = sim.State.UnitsAt(target).Where(u => MilitaryData.VisibleEnemy(sim, unit.Owner, u) && MilitaryData.Definition(sim, u).Strength > 0);
+        var defenders = sim.State.UnitsAt(target).Where(u => MilitaryData.VisibleEnemy(sim, unit.Owner, u) && MilitaryData.HasCombatStrength(sim, u));
         if (defenders.Any() && defenders.All(u => MilitaryData.Constants(sim).MaxHitPoints - u.Health >= def.CombatLimit)) return "Defenders are at combat limit";
         return null;
     }
     private static bool ValidTile(Simulation sim, TileId tile) => tile.Value >= 0 && tile.Value < sim.State.Grid.Count;
-    internal static string? TerrainEntry(Simulation sim, Unit unit, S.UnitDef def, TileId tile, Ariel.Content.ModifierSink effects)
+    /// <summary>Whether the unit could stand on the plot by itself: its domain allows the plot or an
+    /// <see cref="IEmbarkRule"/> lets it embark there, and nothing on the plot keeps it off.</summary>
+    internal static string? TerrainEntry(Simulation sim, Unit unit, S.UnitDef def, TileId tile, Ariel.Content.ModifierSink effects) =>
+        TerrainEntry(sim, unit, def, tile, effects, null);
+    /// <summary>The same check for a query, whose unit's full allowance it works out once. The allowance is asked only
+    /// for a plot the domain forbids while some embark rule is registered.</summary>
+    private static string? TerrainEntry(Simulation sim, Unit unit, S.UnitDef def, TileId tile, Ariel.Content.ModifierSink effects, MovementQuery? q)
     {
         var plot = sim.State.Plots[tile.Value];
         var terrain = sim.Content.Get<S.TerrainDef>(plot.Terrain);
-        if (!DomainEntry(sim, unit, def, terrain.IsWater, tile)) return "Wrong domain";
+        if (!DomainEntry(sim, unit, def, terrain.IsWater, tile)
+            && (sim.Rules().EmbarkRules.Count == 0 || !Embarkable(def)
+                || EmbarkCost(sim, unit, tile, q?.FullMoves ?? FullMoves(sim, unit, def, effects)) is null)) return "Wrong domain";
         if (def.CanMoveImpassable) return null;
         if (terrain.Impassable) return "Impassable terrain";
         if (plot.Feature is { } feature && sim.Content.Get<S.FeatureDef>(feature).Impassable) return "Impassable feature";
@@ -90,6 +99,48 @@ internal sealed class MovementService : IMovementService
             if (sim.Content.Get<S.TechDef>(tech).CanPassPeaks) return true;
         return false;
     }
+    /// <summary>Whether a land or sea unit on <paramref name="tile"/> stands where its own domain would not let it:
+    /// embarked when it is not cargo. Air and immobile units never are.</summary>
+    internal static bool OffDomain(Simulation sim, Unit unit, S.UnitDef def, TileId tile) =>
+        Embarkable(def) && !DomainEntry(sim, unit, def, sim.Content.Get<S.TerrainDef>(sim.State.Plots[tile.Value].Terrain).IsWater, tile);
+    /// <summary>Whether a unit of this type could ever stand off its domain: land and sea units only.</summary>
+    private static bool Embarkable(S.UnitDef def) => def.Domain is "military:domain_land" or "military:domain_sea";
+    /// <summary>The least cost in sub-moves any <see cref="IEmbarkRule"/> charges for entering the plot embarked, at
+    /// least one, or null when none lets the unit onto it.</summary>
+    private static int? EmbarkCost(Simulation sim, Unit unit, TileId tile, int fullMoves)
+    {
+        var rules = sim.Rules().EmbarkRules;
+        int? best = null;
+        for (int i = 0; i < rules.Count; i++)
+            if (rules[i].EntryCost(sim, unit, tile, fullMoves) is { } cost && (best is null || cost < best)) best = cost;
+        return best is { } least ? Math.Max(1, least) : null;
+    }
+    /// <summary>Whether any <see cref="IEmbarkRule"/> ends the unit's moves when it lands from an embarked plot.</summary>
+    internal static bool LandingEndsMoves(Simulation sim, Unit unit)
+    {
+        var rules = sim.Rules().EmbarkRules;
+        for (int i = 0; i < rules.Count; i++)
+            if (rules[i].LandingEndsMoves(sim, unit)) return true;
+        return false;
+    }
+    /// <summary>Whether the unit would stand embarked on <paramref name="tile"/>: off its domain and not aboard a
+    /// transport there. Cargo is aboard only on its own plot; on any other it would have left its transport.</summary>
+    internal static bool EmbarkedAt(Simulation sim, Unit unit, S.UnitDef def, TileId tile) => OffDomain(sim, unit, def, tile)
+        && !(MilitaryData.Read(sim, unit).TransportId is not null && sim.State.Grid.TileAt(unit.Position) == tile);
+    /// <summary>Whether an attack from <paramref name="from"/> into <paramref name="to"/> is one the embark rules judge
+    /// (the attacker stands embarked, or could enter the target only embarked) and any of them forbids it.</summary>
+    private static bool EmbarkedAttackRefused(MovementQuery q, TileId from, TileId to)
+    {
+        var (sim, unit) = (q.Sim, q.Unit);
+        if (!HostilePlot(sim, unit, sim.State.Grid.HexOf(to))) return false;
+        if (!EmbarkedAt(sim, unit, q.Def, from) && !OffDomain(sim, unit, q.Def, to)) return false;
+        var rules = sim.Rules().EmbarkRules;
+        for (int i = 0; i < rules.Count; i++)
+            if (!rules[i].MayAttack(sim, unit, from, to)) return true;
+        return false;
+    }
+    private static int FullMoves(Simulation sim, Unit unit, S.UnitDef def, Ariel.Content.ModifierSink effects) =>
+        BaseMoves(sim, unit, def, effects) * MilitaryData.Constants(sim).MoveDenominator;
     private static bool DomainEntry(Simulation sim, Unit unit, S.UnitDef def, bool water, TileId tile)
     {
         if (def.CanMoveAllTerrain) return true;
@@ -100,9 +151,16 @@ internal sealed class MovementService : IMovementService
             _ => false,
         };
     }
-    private static int? AutoLoadTransport(Simulation sim, Unit unit, S.UnitDef def, TileId to)
+    private static int? AutoLoadTransport(Simulation sim, Unit unit, S.UnitDef def, TileId to) =>
+        MilitaryData.Read(sim, unit).TransportId is null ? LoadableTransport(sim, unit, def, to) : null;
+    /// <summary>The transport a step onto <paramref name="to"/> boards. A unit on its own boards one it finds there
+    /// (<see cref="AutoLoadTransport"/>). Cargo can step off its transport onto water only where an embark rule lets it,
+    /// and then it too boards a transport waiting there rather than embark: a transport always comes first.</summary>
+    private static int? Boarding(Simulation sim, Unit unit, S.UnitDef def, TileId to) =>
+        MilitaryData.Read(sim, unit).TransportId is null || sim.Rules().EmbarkRules.Count > 0 ? LoadableTransport(sim, unit, def, to) : null;
+    private static int? LoadableTransport(Simulation sim, Unit unit, S.UnitDef def, TileId to)
     {
-        if (def.Domain != "military:domain_land" || def.CanMoveAllTerrain || MilitaryData.Read(sim, unit).TransportId is not null) return null;
+        if (def.Domain != "military:domain_land" || def.CanMoveAllTerrain) return null;
         if (!sim.Content.Get<S.TerrainDef>(sim.State.Plots[to.Value].Terrain).IsWater || !sim.State.HasUnitsAt(to)) return null;
         var target = sim.State.Grid.HexOf(to);
         return sim.State.UnitsAt(target).OrderByDescending(u => u.Owner == unit.Owner).ThenBy(u => u.Id)
@@ -149,13 +207,30 @@ internal sealed class MovementService : IMovementService
                     if (q.Controls(other)) return true;
         return false;
     }
+    /// <summary>Whether <paramref name="other"/> exerts a zone of control over the unit: a visible enemy with the effect
+    /// that has strength to back it (a defenceless embarked unit has none).</summary>
     private static bool HasControl(Simulation sim, Unit unit, Unit other) => MilitaryData.VisibleEnemy(sim, unit.Owner, other)
-        && MilitaryData.Effect(MilitaryData.Effects(sim, other), "zone_control") > 0;
+        && MilitaryData.Effect(MilitaryData.Effects(sim, other), "zone_control") > 0 && !MilitaryData.Defenceless(sim, other);
     public int StepCost(Simulation sim, int unitId, TileId from, TileId to) => Query(sim, unitId).StepCost(from, to);
     private static int StepCost(MovementQuery q, TileId from, TileId to)
     {
+        // An embarked plot costs what the embark rules charge, before any flat cost and off any route.
+        if (q.MayEmbark && q.Embarked(to)) return q.RegularCost(to);
         if (q.Def.FlatMovementCost || q.Def.Domain == "military:domain_air") return q.Denominator;
         return Math.Max(1, Math.Min(q.RegularCost(to), RouteCost(q, from, to)));
+    }
+    /// <summary>The cost of entering the plot off any route, and whether the unit would enter it embarked: a plot its
+    /// domain forbids that an embark rule opens costs that rule's price, even with a transport waiting there (boarding
+    /// spends the unit's moves anyway). Without embark rules no plot is embarked.</summary>
+    private static int RegularCost(MovementQuery q, TileId tile, out bool embarked)
+    {
+        embarked = false;
+        if (q.MayEmbark && OffDomain(q.Sim, q.Unit, q.Def, tile) && EmbarkCost(q.Sim, q.Unit, tile, q.FullMoves) is { } cost)
+        {
+            embarked = true;
+            return cost;
+        }
+        return RegularCost(q, q.Sim.State.Plots[tile.Value]);
     }
     private static int RegularCost(MovementQuery q, Plot plot)
     {
@@ -230,7 +305,10 @@ internal sealed class MovementService : IMovementService
         var from = sim.State.Grid.TileAt(unit.Position);
         var target = sim.State.Grid.HexOf(to);
         int cost = StepCost(sim, unit.Id, from, to);
-        int? transport = AutoLoadTransport(sim, unit, MilitaryData.Definition(sim, unit), to);
+        var def = MilitaryData.Definition(sim, unit);
+        int? transport = Boarding(sim, unit, def, to);
+        // Whether the unit stands embarked before the step: asked before it moves, and only when a rule could say so.
+        bool embarked = sim.Rules().EmbarkRules.Count > 0 && EmbarkedAt(sim, unit, def, from);
         var state = MilitaryData.Edit(sim, unit);
         // A move command declares only units, sight and worker orders (UnitStateDomains.MoveWrites). Readers see units
         // only through blockades, so moving a blockading unit, which ends its blockade, widens first, and so does
@@ -243,6 +321,13 @@ internal sealed class MovementService : IMovementService
         var defender = hostile ? combatService.BestDefender(sim, unit.Id, target) : null;
         // A hostile plot with a visible strength but no eligible defender is a wall, not a target.
         if (hostile && defender is null && HostileDefenders(sim, unit, target)) return true;
+        // A step can also reveal a plot with no defender at all (defenceless embarked units, civilians, an empty city).
+        // Taking it is still an attack the embark rules judge, which the route, planned in the fog, never asked.
+        if (hostile && defender is null && sim.Rules().EmbarkRules.Count > 0)
+        {
+            var query = Query(sim, unit.Id);
+            if (query.MayEmbark && EmbarkedAttackRefused(query, from, to)) return true;
+        }
         if (defender is { } defenderUnit)
         {
             // The route was planned against the units visible when it was built, so walking a step can reveal a
@@ -258,19 +343,23 @@ internal sealed class MovementService : IMovementService
         else unit.MovesLeft = Math.Max(0, unit.MovesLeft - cost);
         CaptureCivilians(sim, unit, target);
         var city = sim.State.CityAt(target);
-        if (city is not null && MilitaryData.Enemy(sim, unit.Owner, city.Owner) && !MilitaryData.Definition(sim, unit).NoCapture)
+        if (city is not null && MilitaryData.Enemy(sim, unit.Owner, city.Owner) && !def.NoCapture)
         {
             sim.WidenWriteWindow();
             sim.Rules().CityCapture.Capture(sim, city.Id, unit.Owner);
         }
         MilitaryData.MoveUnit(sim, unit.Id, target);
-        CompleteBoarding(sim, unit, from, to, transport);
+        CompleteBoarding(sim, unit, def, from, to, transport, embarked);
         GoodyService.Receive(sim, unit);
         MilitaryData.Sight(sim);
         sighted = true;
         return hostile;
     }
-    private static void CompleteBoarding(Simulation sim, Unit unit, TileId from, TileId to, int? transport)
+    /// <summary>Board, leave or land after a step. Boarding a transport ends the unit's moves. Cargo that steps onto water
+    /// its domain forbids, which only an embark rule allows, leaves its transport and stands embarked; cargo that steps
+    /// ashore lands, which ends its moves without the amphibious effect. A unit that stood <paramref name="embarked"/>
+    /// lands when it steps onto a plot its domain allows, and its moves end when an embark rule says so.</summary>
+    private static void CompleteBoarding(Simulation sim, Unit unit, S.UnitDef def, TileId from, TileId to, int? transport, bool embarked)
     {
         if (transport is { } id)
         {
@@ -279,7 +368,16 @@ internal sealed class MovementService : IMovementService
             return;
         }
         var state = MilitaryData.Edit(sim, unit);
-        if (state.TransportId is null || sim.Content.Get<S.TerrainDef>(sim.State.Plots[to.Value].Terrain).IsWater) return;
+        if (state.TransportId is null)
+        {
+            if (embarked && !OffDomain(sim, unit, def, to) && LandingEndsMoves(sim, unit)) unit.MovesLeft = 0;
+            return;
+        }
+        if (sim.Content.Get<S.TerrainDef>(sim.State.Plots[to.Value].Terrain).IsWater)
+        {
+            if (OffDomain(sim, unit, def, to)) state.TransportId = null;
+            return;
+        }
         state.TransportId = null;
         if (sim.Content.Get<S.TerrainDef>(sim.State.Plots[from.Value].Terrain).IsWater
             && MilitaryData.Effect(MilitaryData.Effects(sim, unit), "amphibious") == 0) unit.MovesLeft = 0;
@@ -305,7 +403,11 @@ internal sealed class MovementService : IMovementService
             Sim = sim; Unit = unit; _table = table;
             Def = MilitaryData.Definition(sim, unit); Effects = MilitaryData.Effects(sim, unit);
             Controls = HasControlOver;
+            MayEmbark = sim.Rules().EmbarkRules.Count > 0 && Embarkable(Def);
         }
+        /// <summary>Whether an embark rule is registered and the unit's domain is one that may embark. Without both no
+        /// plot is embarked, and the query never asks a rule.</summary>
+        internal readonly bool MayEmbark;
         internal string? CanEnter(TileId from, TileId to, bool attack) => MovementService.CanEnter(this, from, to, attack);
         /// <summary>Whether <see cref="CanEnter"/> is null for <paramref name="neighbor"/>, which must be one of
         /// <paramref name="from"/>'s <see cref="HexGrid.Neighbors(TileId)"/>: the step's tiles are then on the map and
@@ -324,6 +426,8 @@ internal sealed class MovementService : IMovementService
             public string? Entry;
             public bool InControl, Controlled;
             public int RegularCost;
+            /// <summary>Whether the unit would enter the plot embarked, worked out with <see cref="RegularCost"/>.</summary>
+            public bool Embarked;
         }
         [Flags]
         internal enum Known : byte { Entry = 1, InControl = 2, Controlled = 4, RegularCost = 8 }
@@ -369,18 +473,23 @@ internal sealed class MovementService : IMovementService
             return value;
         }
         /// <summary>The cost of entering the plot off any route (<see cref="MovementService.RegularCost"/>).</summary>
-        internal int RegularCost(TileId to)
+        internal int RegularCost(TileId to) => Cost(to).RegularCost;
+        /// <summary>Whether the unit would enter the plot embarked, priced by the embark rules.</summary>
+        internal bool Embarked(TileId to) => Cost(to).Embarked;
+        private PlotFacts Cost(TileId to)
         {
             var facts = Facts(to);
-            if ((facts.Known & Known.RegularCost) != 0) return facts.RegularCost;
-            facts.RegularCost = MovementService.RegularCost(this, Sim.State.Plots[to.Value]);
+            if ((facts.Known & Known.RegularCost) != 0) return facts;
+            facts.RegularCost = MovementService.RegularCost(this, to, out facts.Embarked);
             facts.Known |= Known.RegularCost;
             Store(to, facts);
-            return facts.RegularCost;
+            return facts;
         }
         private StepInputs Step => _step ??= new(Sim, Unit, Def, Effects);
         internal int Denominator => Step.Denominator;
         internal int BaseMoves => Step.BaseMoves;
+        /// <summary>The unit's full allowance in sub-moves, which the embark rules price against.</summary>
+        internal int FullMoves => Step.BaseMoves * Step.Denominator;
         internal int MoveDiscount => Step.MoveDiscount;
         internal int HillsExtra => Step.HillsExtra;
         internal int PeakExtra => Step.PeakExtra;
@@ -407,7 +516,10 @@ internal sealed class MovementService : IMovementService
     }
 
     private static bool HostileDefenders(Simulation sim, Unit unit, Hex target) => sim.State.UnitsAt(target)
-        .Any(u => MilitaryData.VisibleEnemy(sim, unit.Owner, u) && MilitaryData.Definition(sim, u).Strength > 0);
+        .Any(u => MilitaryData.VisibleEnemy(sim, unit.Owner, u) && MilitaryData.HasCombatStrength(sim, u));
+    /// <summary>Take or destroy the enemy units left on a plot the unit entered: none of them has combat strength. A
+    /// civilian changes hands as its type's capture unit; a defenceless embarked unit (<see cref="MilitaryData.Defenceless"/>)
+    /// is destroyed, never captured afloat.</summary>
     private static void CaptureCivilians(Simulation sim, Unit unit, Hex target)
     {
         var captured = sim.State.UnitsAt(target).Where(u => MilitaryData.VisibleEnemy(sim, unit.Owner, u)).ToArray();
@@ -415,9 +527,10 @@ internal sealed class MovementService : IMovementService
         foreach (var other in captured)
         {
             var def = MilitaryData.Definition(sim, other);
+            bool sunk = MilitaryData.Defenceless(sim, other);
             MilitaryData.RemoveUnit(sim, other.Id);
             // A captured unit changes hands spent.
-            if (def.Capture is { } type && !MilitaryData.Definition(sim, unit).NoCapture)
+            if (!sunk && def.Capture is { } type && !MilitaryData.Definition(sim, unit).NoCapture)
                 sim.Rules().Units.Create(sim, unit.Owner, type, target, captured => captured.MovesLeft = 0);
         }
     }

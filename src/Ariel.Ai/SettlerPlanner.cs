@@ -91,10 +91,10 @@ internal sealed class SettlerPlanner(AiContext ctx, SitePlanner sites)
     }
 
     private bool Valid(Unit settler, UnitMission mission) => AiIntent.Matches(ctx, settler, mission, AiMissionKind.Settle)
-        && Destination(settler, mission.Target) && AiIntent.Reachable(ctx, settler, mission.Target);
+        && Destination(settler, mission.Target, ctx.Reach(settler)) && AiIntent.Reachable(ctx, settler, mission.Target);
 
-    private bool Destination(Unit settler, TileId tile) => sites.LegalDestination(tile)
-        && ctx.Sim.State.Plots[tile.Value].AreaId == ctx.Sim.State.PlotAt(settler.Position).AreaId
+    private bool Destination(Unit settler, TileId tile, UnitReach reach) => sites.LegalDestination(tile)
+        && reach.Reaches(ctx.Sim.State.Plots[tile.Value])
         && _targets.All(t => ctx.Grid.Distance(t, tile) > 3)
         && !Threatened(settler, settler.Position) && !Threatened(settler, ctx.Grid.HexOf(tile));
 
@@ -103,13 +103,13 @@ internal sealed class SettlerPlanner(AiContext ctx, SitePlanner sites)
 
     /// <summary>Health-weighted strength of the player's own soldiers on the settler's tile.</summary>
     public int EscortStrength(Unit settler) => ctx.Sim.State.UnitsAt(settler.Position)
-        .Where(u => u.Owner == ctx.PlayerId && u.Id != settler.Id && u.Health > 0 && ctx.Role(u) == UnitRole.Melee)
+        .Where(u => u.Owner == ctx.PlayerId && u.Id != settler.Id && u.Health > 0 && ctx.Role(u) == UnitRole.Melee && !ctx.Defenceless(u))
         .Sum(u => ctx.Def(u).Strength * u.Health / 100);
 
     private Site? ChooseSite(Unit settler)
     {
-        int area = ctx.Sim.State.PlotAt(settler.Position).AreaId;
-        var site = sites.DistinctSites().Where(s => s.Area == area && Destination(settler, s.Tile))
+        var reach = ctx.Reach(settler);
+        var site = sites.DistinctSites().Where(s => reach.Reaches(s.Area) && Destination(settler, s.Tile, reach))
             .OrderBy(s => ctx.ThreatAround(ctx.Grid.HexOf(s.Tile), 3))
             .ThenByDescending(s => s.Score - 8 * ctx.Grid.Distance(ctx.Tile(settler.Position), s.Tile))
             .ThenBy(s => s.Tile.Value).FirstOrDefault(s => AiIntent.Reachable(ctx, settler, s.Tile));

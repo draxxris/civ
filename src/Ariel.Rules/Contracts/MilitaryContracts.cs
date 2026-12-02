@@ -150,6 +150,8 @@ public interface IUnitService
     void SpendAttack(Simulation sim, int unit, int moves);
     int ExperienceNeeded(Simulation sim, int unit);
     int HealRate(Simulation sim, int unit);
+    /// <summary>How the unit stands on its plot (<see cref="UnitCarriage"/>).</summary>
+    UnitCarriage Carriage(Simulation sim, int unit);
     int CargoCapacity(Simulation sim, int transport);
     IReadOnlyList<int> CargoUnits(Simulation sim, int transport);
     string? ValidateLoad(Simulation sim, int player, int unit, int transport);
@@ -242,6 +244,37 @@ public interface IMovementBarrier
 {
     /// <summary>Whether this unit may not enter the target plot.</summary>
     bool Blocks(Simulation sim, int unit, Hex target);
+}
+/// <summary>How a unit stands on its plot: on terrain its domain allows (<see cref="Native"/>), aboard a transport
+/// (<see cref="Cargo"/>), or on its own on a plot its domain forbids, such as a land unit afloat on water
+/// (<see cref="Embarked"/>). Derived from the unit's plot and transport, never saved.</summary>
+public enum UnitCarriage { Native, Cargo, Embarked }
+/// <summary>Lets units travel on their own over plots their domain keeps them off: a land unit that embarks onto water
+/// rather than boarding a transport. Any feature registers one as a service
+/// (<c>context.RegisterService&lt;IEmbarkRule&gt;(name, rule)</c>); the base game binds them as
+/// <c>GameRules.EmbarkRules</c> and, with none, no unit embarks. A transport on the plot always takes precedence over
+/// embarking. Queries never change state or use the RNG, and read only the unit, its owner's team and the plot, so
+/// movement may keep their answers for one path search.</summary>
+public interface IEmbarkRule
+{
+    /// <summary>Whether this rule may ever let the unit embark as things stand (its owner knows the technology, its
+    /// type may embark): a cheap guard the pathfinder asks before searching across water at all.</summary>
+    bool CanEmbark(Simulation sim, Unit unit);
+    /// <summary>The cost in sub-moves of entering <paramref name="tile"/> embarked, or null when this rule does not let
+    /// the unit onto it. <paramref name="fullMoves"/> is the unit's full allowance in sub-moves, so returning it moves
+    /// the unit one plot per turn. Several rules that allow a plot charge the least of their costs.</summary>
+    int? EntryCost(Simulation sim, Unit unit, TileId tile, int fullMoves);
+    /// <summary>Whether stepping from an embarked plot onto one its domain allows ends the unit's moves, as landing
+    /// from a transport does without the amphibious effect. Ends them when any rule says so.</summary>
+    bool LandingEndsMoves(Simulation sim, Unit unit);
+    /// <summary>Whether <paramref name="attacker"/> may attack from <paramref name="from"/> into <paramref name="to"/>
+    /// when it stands embarked or the target plot is one it could only enter embarked. Allowed only when every rule
+    /// allows it.</summary>
+    bool MayAttack(Simulation sim, Unit attacker, TileId from, TileId to);
+    /// <summary>Whether <paramref name="unit"/>, which stands embarked, has no combat strength there, as a civilian has
+    /// none: it never defends, and an enemy that enters its plot destroys it without a fight and without capturing it.
+    /// Defenceless when any rule says so.</summary>
+    bool Defenceless(Simulation sim, Unit unit);
 }
 /// <summary>Combat counters of one player. Combat wins against civilizations earn <see cref="GeneralPoints"/>; the
 /// feature that turns them into leaders (<see cref="ICombatLeaders"/>) spends them and keeps the other two counts.</summary>

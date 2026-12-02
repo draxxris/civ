@@ -29,7 +29,9 @@ internal sealed partial class AirMissionService
         {
             if (state.Moved || state.Activity != UnitActivity.Intercept) return false;
         }
-        else if (state.TransportId is not null) return false;
+        // Ground interceptors fire only from where they stand at home: not as cargo, and not afloat on their own.
+        else if (state.TransportId is not null
+            || sim.Rules().EmbarkRules.Count > 0 && sim.Rules().Units.Carriage(sim, candidate.Id) == UnitCarriage.Embarked) return false;
         return sim.State.Grid.Distance(candidate.Position, target) <= AirRange(sim, candidate.Id);
     }
 
