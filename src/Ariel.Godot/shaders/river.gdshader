@@ -223,8 +223,8 @@ void fragment() {
 	float present = shores_a.x + shores_a.y + shores_a.z + shores_b.x + shores_b.y + shores_b.z;
 	float beach = 0.0;
 	if (shore_here && present > 0.001) {
-		// Under the water the bed turns to shore toward the mouth. The banks keep the riverbed: the coast's beach narrows
-		// to almost nothing toward them (shore.gdshaderinc, shore_narrowing), and boulders and reeds stand over the corner
+		// Under the water the bed turns to shore toward the mouth. The banks keep the riverbed: the coast's beach runs up
+		// beside them, thinning to nothing (shore.gdshaderinc, shore_up_by_mouth), and boulders and reeds stand over the corner
 		// where the two meet (ScatterPlanner).
 		float beach_claim = mouth_beach + (seeded_noise(p, 2.2, 605u) - 0.5) * 2.0 * mouth_ragged - coast_edge;
 		beach = ragged_band(beach_claim, mouth_blend, fwidth(coast_edge)) * (1.0 - smoothstep(1.0, 1.4, across)) * present;

@@ -347,9 +347,10 @@ internal sealed partial class TerrainRenderer : Node3D
     }
 
     /// <summary>The chunk's ground; UV holds the sharp cliff share in x (<see cref="TerrainField.SurfaceAt"/>), which takes
-    /// the palette transition back to the hex edge, so a raised tile's top keeps its own ground, and in y how far out past a
-    /// river's waterline it lies by the coast (<see cref="TerrainField.CoastRiverGap"/>). UV2.x holds the lattice
-    /// cavity for the shader's valley shading and snow, UV2.y the crater floor share for the lava glow.</summary>
+    /// the palette transition back to the hex edge, so a raised tile's top keeps its own ground, and in y how far from a
+    /// river mouth's seam it lies (<see cref="MouthShore.Gap"/>), and CUSTOM0 that distance as the beach thinning into the
+    /// mouth measures it (<see cref="MouthShore.Up"/>; see <see cref="TerrainField.MouthShoreAt"/>). UV2.x holds the
+    /// lattice cavity for the shader's valley shading and snow, UV2.y the crater floor share for the lava glow.</summary>
     private static SurfaceData PrepareGround(TerrainMeshData data, TerrainField field)
     {
         int n = data.VertexCount;
@@ -357,15 +358,18 @@ internal sealed partial class TerrainRenderer : Node3D
         var normals = new Vector3[n];
         var uv = new Vector2[n];
         var cavity = new Vector2[n];
+        var mouthUp = new float[n];
         for (int v = 0; v < n; v++)
         {
             vertices[v] = new Vector3(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
             normals[v] = new Vector3(data.Normals[v * 3], data.Normals[v * 3 + 1], data.Normals[v * 3 + 2]);
             var (cliffFace, crater) = field.SurfaceAt(data.Positions[v * 3], data.Positions[v * 3 + 2]);
-            uv[v] = new Vector2((float)cliffFace, (float)field.CoastRiverGap(data.Positions[v * 3], data.Positions[v * 3 + 2]));
+            var mouth = field.MouthShoreAt(data.Positions[v * 3], data.Positions[v * 3 + 2]);
+            uv[v] = new Vector2((float)cliffFace, (float)mouth.Gap);
+            mouthUp[v] = (float)mouth.Up;
             cavity[v] = new Vector2(data.Cavity[v], (float)crater);
         }
-        return new(vertices, normals, cavity, FrontFaces(data.Indices, _ => true), uv);
+        return new(vertices, normals, cavity, FrontFaces(data.Indices, _ => true), uv, Custom0: mouthUp);
     }
 
     /// <summary>A flat surface at y = 0 over every lattice triangle with a vertex the sea floods

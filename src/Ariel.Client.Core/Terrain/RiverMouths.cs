@@ -36,6 +36,16 @@ public readonly record struct MouthCorner(double X, double Z, int Tile, double O
     }
 }
 
+/// <summary>Where a point lies against the nearest river mouth's seam (<see cref="MouthCorner.Seam"/>): <see cref="Gap"/>
+/// its distance from the seam, and <see cref="Up"/> that distance stretched by how far the beach has thinned there (see
+/// <see cref="RiverMouths.ShoreAt"/>), so a beach drawn out to a set <see cref="Up"/> narrows to nothing at the corner.
+/// Both are at most <see cref="RiverMouths.ShoreReach"/>.</summary>
+public readonly record struct MouthShore(double Gap, double Up)
+{
+    /// <summary>A point far from any mouth.</summary>
+    public static readonly MouthShore None = new(RiverMouths.ShoreReach, RiverMouths.ShoreReach);
+}
+
 /// <summary>Finds the corners where rivers meet the coast (see <see cref="MouthCorner"/>), where the river's bank and the
 /// coast's beach meet and the renderer sets a clump of boulders and reeds over the join (see
 /// <see cref="ScatterPlanner"/>).</summary>
@@ -107,6 +117,48 @@ public static class RiverMouths
             atStart = rivers.Curves[curve].Link.A == node;
         }
         return null;
+    }
+
+    /// <summary>Farthest from a seam, in world units, that <see cref="ShoreAt"/> tells apart.</summary>
+    public const double ShoreReach = 1;
+
+    /// <summary>Share of a seam's length, from the corner, over which the beach along it grows from nothing to its full
+    /// width.</summary>
+    private const double TaperShare = 0.6;
+
+    /// <summary>Where a point lies against the corners' seams (<see cref="MouthShore"/>): the beach along a seam keeps its
+    /// full width from <see cref="TaperShare"/> of the way down it toward the sea and thins to nothing at the corner.
+    /// <paramref name="period"/> is the map's width where it wraps, else 0.</summary>
+    public static MouthShore ShoreAt(IReadOnlyList<MouthCorner> corners, double x, double z, double period)
+    {
+        double gap = ShoreReach, up = ShoreReach;
+        foreach (var corner in corners)
+        {
+            double length = corner.SeamLength, dx = corner.X - x;
+            if (period > 0) dx -= period * Math.Round(dx / period);
+            if (Math.Abs(dx) > length + ShoreReach || Math.Abs(corner.Z - z) > length + ShoreReach) continue;
+            // The point as seen from the seam's own copy of the map.
+            double px = corner.X - dx, along = 0, full = TaperShare * length;
+            var seam = corner.Seam;
+            for (int i = 2; i < seam.Length; i += 2)
+            {
+                double ax = seam[i - 2], az = seam[i - 1], sx = seam[i] - ax, sz = seam[i + 1] - az;
+                double step = Math.Sqrt(sx * sx + sz * sz);
+                double t = step > 0 ? Math.Clamp(((px - ax) * sx + (z - az) * sz) / (step * step), 0, 1) : 0;
+                double ox = ax + sx * t - px, oz = az + sz * t - z, distance = Math.Sqrt(ox * ox + oz * oz);
+                double taper = full > 0 ? SmoothStep((along + t * step) / full) : 1;
+                gap = Math.Min(gap, distance);
+                if (taper > 1e-3) up = Math.Min(up, distance / taper);
+                along += step;
+            }
+        }
+        return new(gap, up);
+    }
+
+    private static double SmoothStep(double t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
     }
 
     /// <summary>Most curves a corner is looked for along, from the mouth.</summary>

@@ -364,15 +364,10 @@ public sealed class TerrainField
     /// <summary>The water share (<see cref="WaterShare"/>) from which a river has fully run out into the shore.</summary>
     private const double CoastTo = 0.2;
 
-    /// <summary>How far out past a river's waterline a point by the coast lies, in world units, up to
-    /// <see cref="CoastRiverReach"/>: the coast's shore narrows toward a river mouth by it (shore.gdshaderinc), so the beach
-    /// runs out thin where it meets the river's own bank. <see cref="CoastRiverReach"/> away from the coast or any
-    /// river.</summary>
-    public double CoastRiverGap(double x, double z) =>
-        WaterShare(x, z) > 0 ? Math.Clamp(Rivers.BeyondWater(x, z, CoastRiverReach), 0, CoastRiverReach) : CoastRiverReach;
-
-    /// <summary>Farthest <see cref="CoastRiverGap"/> tells apart.</summary>
-    public const double CoastRiverReach = 1;
+    /// <summary>Where a point by the coast lies against the river mouths' seams (<see cref="RiverMouths.ShoreAt"/>), for the
+    /// beach that thins up into each mouth; <see cref="MouthShore.None"/> away from the coast.</summary>
+    public MouthShore MouthShoreAt(double x, double z) =>
+        NearWater(x, z) ? RiverMouths.ShoreAt(MouthCorners, x, z, Snapshot.Grid.Spec.Wrap ? Period : 0) : MouthShore.None;
 
     /// <summary>The share of open water in the blend at a world point: the barycentric weight of the water tiles among the
     /// three around it (warped as the ground is), 0 a little inland of the last land tile's water corner, 1/2 on a

@@ -21,10 +21,11 @@ uniform float shore_inland = 1.2;
 uniform float shore_depth = 0.04;
 // Height above the water (world units) over which wet ground dries.
 uniform float shore_wet = 0.012;
-// Toward a river's mouth the shore narrows to river_shore_width of its width at the river's waterline, widening back to
-// all of it river_shore_reach world units out (TerrainField.CoastRiverGap), so the beach runs out thin where it meets the
-// river's own bank and the clump of boulders and reeds there (ScatterPlanner) covers the join.
-uniform float river_shore_width = 0.12;
+// At a river's mouth the river has carved its banks under the sea's level where the sea does not reach them, and the
+// shore drawn from the ground's height alone would spread over all of that ground: within river_shore_reach world units
+// of a mouth's seam (RiverMouths) the coast's shore keeps to the coast's edge instead, and a strip of beach along the seam
+// carries it on up the bank, thinning to nothing at the corner under the clump of boulders and reeds there
+// (ScatterPlanner).
 uniform float river_shore_reach = 0.45;
 
 // Game.Shore.
@@ -124,21 +125,21 @@ bool coast_near(vec2 p, vec4 dp, bool linear, out float edge, out vec3 kinds_a, 
 	return true;
 }
 
-// The share of its full width the shore keeps at river_gap world units out past a river's waterline (see
-// river_shore_width).
-float shore_narrowing(float river_gap) {
-	return mix(river_shore_width, 1.0, smoothstep(0.0, river_shore_reach, river_gap));
+// The distance up the shore to draw it by, edge inland of the coast's edge and mouth_gap from the nearest river mouth's
+// seam: by the coast's own shore, kept to the coast's edge near a mouth, or by the strip of beach along the seam
+// (mouth_up, TerrainField.MouthShoreAt), whichever is nearer.
+float shore_up_by_mouth(float up, float edge, float mouth_gap, float mouth_up) {
+	return min(mix(up, max(up, edge), 1.0 - smoothstep(0.0, river_shore_reach, mouth_gap)), mouth_up);
 }
 
 // How much of the shore shows at p: the ragged blend up from the waterline, a thin wet margin always at it, and under
 // the water a fade into the sea floor. up is the distance (world units) up the shore from the waterline, edge the
 // distance inland of the land/water edge (coast_near), height the ground's height over the water, footprint the world
-// size of a pixel, width the share of its full width the shore keeps here (shore_narrowing).
-float shore_share(vec2 p, float up, float edge, float relief, float height, float footprint, float width) {
+// size of a pixel.
+float shore_share(vec2 p, float up, float edge, float relief, float height, float footprint) {
 	float reach = shore_reach + (seeded_noise(p, 1.4, 601u) - 0.5) * 2.0 * shore_ragged;
 	float clumps = (seeded_noise(p, 4.0, 602u) * 0.65 + seeded_noise(p, 8.0, 603u) * 0.35 - 0.5) * 2.0 * shore_clumps;
-	float share = ragged_band((reach + clumps - (relief - 0.5) * 2.0 * shore_detail) * width - up, shore_blend * width,
-		footprint);
+	float share = ragged_band(reach + clumps - (relief - 0.5) * 2.0 * shore_detail - up, shore_blend, footprint);
 	// The wet margin hugs the water: on land lying just above it, low height alone would spread it over the whole flat.
 	share = max(share, (1.0 - smoothstep(0.0, shore_wet * 0.5, height)) * (1.0 - smoothstep(0.02, 0.05, up)));
 	share *= 1.0 - smoothstep(shore_inland - 0.3, shore_inland, edge);

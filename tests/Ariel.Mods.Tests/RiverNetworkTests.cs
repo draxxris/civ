@@ -441,6 +441,26 @@ public sealed class RiverNetworkTests(RiverNetworkTests.DirtyBaseline baseline) 
         Assert.True(corners[0].OutX * corners[1].OutX + corners[0].OutZ * corners[1].OutZ < -0.5);
     }
 
+    [Fact]
+    public void The_beach_thins_up_a_river_mouths_seam_to_nothing_at_its_corner()
+    {
+        var field = MouthField();
+        foreach (var corner in field.MouthCorners)
+        {
+            // Beside the seam the beach's measure grows from the sea end up to the corner, where none is left.
+            double Up(double share)
+            {
+                var (x, z) = corner.AlongSeam(share);
+                return field.MouthShoreAt(x + corner.OutX * 0.05, z + corner.OutZ * 0.05).Up;
+            }
+            Assert.True(Up(0.9) < 0.1, $"no full beach down the seam ({Up(0.9):F2})");
+            Assert.True(Up(0.2) > Up(0.5), $"the beach does not thin toward the corner ({Up(0.2):F2}, {Up(0.5):F2})");
+            // Far past the shore's reach (0.18 and its ragged edge, shore.gdshaderinc).
+            Assert.True(Up(0) > 0.4, $"beach left at the corner ({Up(0):F2})");
+        }
+        Assert.Equal(MouthShore.None, field.MouthShoreAt(2, 2));
+    }
+
     /// <summary>A river along row 6 into the sea east of it (see
     /// <see cref="A_river_mouth_keeps_the_coast_line_beside_its_water"/>).</summary>
     private static TerrainField MouthField()
