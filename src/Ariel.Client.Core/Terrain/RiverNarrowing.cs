@@ -33,18 +33,22 @@ internal static class RiverNarrowing
 
     /// <summary>How firmly a sample is held at full width, in [0, 1], at distance <paramref name="fromStart"/> and
     /// <paramref name="fromEnd"/> along the curve from its ends. An end with a kept distance (<paramref name="keepStart"/>,
-    /// <paramref name="keepEnd"/>) holds full width that far along, then eases into the narrowing; null holds nothing.</summary>
+    /// <paramref name="keepEnd"/>) holds full width that far along, then eases into the narrowing; null holds nothing.
+    /// Toward a free end the ease is over by that end, however short the curve, so every curve at a free node narrows
+    /// alike there and the water keeps one width through it.</summary>
     public static double Hold(double? keepStart, double? keepEnd, double fromStart, double fromEnd)
     {
-        double hold = 0;
-        if (keepStart is { } a) hold = Math.Max(hold, Ease(fromStart - a));
-        if (keepEnd is { } b) hold = Math.Max(hold, Ease(fromEnd - b));
+        double length = fromStart + fromEnd, hold = 0;
+        if (keepStart is { } a) hold = Math.Max(hold, Ease(fromStart - a, keepEnd != null ? EaseReach : length - a));
+        if (keepEnd is { } b) hold = Math.Max(hold, Ease(fromEnd - b, keepStart != null ? EaseReach : length - b));
         return hold;
     }
 
-    private static double Ease(double distance)
+    /// <summary>1 up to a held distance, easing to 0 over <see cref="EaseReach"/>, or over <paramref name="room"/> where
+    /// less is left before a free end.</summary>
+    private static double Ease(double distance, double room)
     {
-        double t = Math.Clamp(1 - distance / EaseReach, 0, 1);
+        double t = Math.Clamp(1 - distance / Math.Max(Math.Min(EaseReach, room), 1e-6), 0, 1);
         return t * t * (3 - 2 * t);
     }
 }

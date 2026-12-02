@@ -365,6 +365,45 @@ public sealed class RiverNetworkTests(RiverNetworkTests.DirtyBaseline baseline) 
         Assert.True(handed > 20);
     }
 
+    /// <summary>Two curves that meet end to end are one river: its water keeps one width through the node, so the strips
+    /// meet without a step, also where one of them keeps its full width all along (a mouth, a run along a cliff foot)
+    /// and the other narrows (RiverNarrowing).</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    [InlineData(9)]
+    public void Curves_meeting_end_to_end_keep_one_width_through_the_node(int seed)
+    {
+        var field = seed == 0 ? MouthField() : new TerrainField(TerrainTestMaps.Mixed(16, 12, seed, cliffs: true), seed);
+        var rivers = field.Rivers;
+        int nodes = 0;
+        for (int node = 0; node < rivers.Graph.NodeCount; node++)
+        {
+            var links = rivers.Graph.LinksAt(node);
+            if (links.Count != 2) continue;
+            var ends = links.Select(l => rivers.Curves[l]).Select(c => c.Link.A == node ? c.Width[0] : c.Width[^1]).ToArray();
+            nodes++;
+            Assert.True(Math.Abs(ends[0] - ends[1]) < 1e-3, $"the water steps from {ends[0]:F3} to {ends[1]:F3} wide at node {node}");
+        }
+        Assert.True(nodes > 0);
+    }
+
+    /// <summary>A river along row 6 into the sea east of it (see
+    /// <see cref="A_river_mouth_keeps_the_coast_line_beside_its_water"/>).</summary>
+    private static TerrainField MouthField()
+    {
+        var snapshot = TerrainTestMaps.Uniform(ReliefClass.Flat);
+        const int row = 6;
+        int Tile(int col) => row * snapshot.Width + col;
+        for (int col = 11; col < snapshot.Width; col++) snapshot.Relief[Tile(col)] = ReliefClass.ShallowWater;
+        for (int col = 2; col <= 10; col++)
+        {
+            TerrainTestMaps.SetRiver(snapshot, Tile(col), 4);
+            TerrainTestMaps.SetRiver(snapshot, Tile(col), 5);
+        }
+        return new TerrainField(snapshot, 1);
+    }
+
     /// <summary>sea_hand_over_depth in sea.gdshaderinc: the depth over which the sea fades in at its shore.</summary>
     private const double HandOverDepth = 0.02;
 

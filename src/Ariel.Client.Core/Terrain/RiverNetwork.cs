@@ -772,7 +772,7 @@ public sealed class RiverNetwork
     /// <see cref="RiverNarrowing.EaseReach"/> so the ledge, mouth and pond flare read as before.</summary>
     private void NarrowAlong(RiverLink link, int index, double[] xs, double[] zs, double[] arc, double[] ws, PeriodicNoise noise)
     {
-        bool whole = link.Kind == RiverLinkKind.Mouth || RiverFoot.Of(_snapshot, Graph.Links[index]) != null;
+        bool whole = KeepsWholeWidth(index);
         double? keepA = KeptWidth(link.A), keepB = KeptWidth(link.B);
         for (int i = 0; i < ws.Length; i++)
         {
@@ -782,11 +782,22 @@ public sealed class RiverNetwork
     }
 
     /// <summary>How far along from a node a river keeps its full width, or null where it narrows freely: at the node itself
-    /// where the node is fixed, open or an end, and further at a junction of three or more curves, whose strips share out
+    /// where the node is fixed, open or an end, or where another curve that keeps its whole width meets it, so the water
+    /// runs on through the node at one width; and further at a junction of three or more curves, whose strips share out
     /// the water by its width (<see cref="RiverNarrowing.JunctionKept"/>).</summary>
-    private double? KeptWidth(int node) =>
-        Graph.LinksAt(node).Count >= 3 && !Graph.IsOpen(node) ? RiverNarrowing.JunctionKept
-        : Graph.IsPinned(node) || Graph.IsOpen(node) || Graph.LinksAt(node).Count == 1 ? 0 : null;
+    private double? KeptWidth(int node)
+    {
+        var links = Graph.LinksAt(node);
+        if (links.Count >= 3 && !Graph.IsOpen(node)) return RiverNarrowing.JunctionKept;
+        if (Graph.IsPinned(node) || Graph.IsOpen(node) || links.Count == 1) return 0;
+        foreach (int l in links)
+            if (KeepsWholeWidth(l)) return 0;
+        return null;
+    }
+
+    /// <summary>Whether a link keeps its full width all along: a mouth, and a run along a cliff foot.</summary>
+    private bool KeepsWholeWidth(int link) =>
+        Graph.Links[link].Kind == RiverLinkKind.Mouth || RiverFoot.Of(_snapshot, Graph.Links[link]) != null;
 
     /// <summary>A curve with the cliff foot it runs along and its waterfall, if it has them. A mouth that falls off a sea
     /// cliff carves nothing, so the cliff keeps its brink and the water leaves over the ledge. A river edge along a cliff
