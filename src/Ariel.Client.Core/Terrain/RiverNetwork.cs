@@ -755,6 +755,8 @@ public sealed class RiverNetwork
             if (startPond is { Spring: true } sa) depth[i] *= Shallow(sa, arc[i]);
             if (endPond is { Spring: true } sb) depth[i] *= Shallow(sb, arc[^1] - arc[i]);
         }
+        // The bed keeps the depth of the full width, so the water surface still runs downhill where the water narrows.
+        NarrowAlong(link, index, xs, zs, arc, ws, noise);
         // A dead end at the foot of a cliff is a spring: the water comes out from under the wall at full width.
         return new(rules, xs, zs, txs, tzs, ws, arc, depth, Downstream(rules))
         {
@@ -763,6 +765,24 @@ public sealed class RiverNetwork
             StartPond = startPond, EndPond = endPond,
         };
     }
+
+    /// <summary>Narrows a curve's water by the slow swell of <see cref="RiverNarrowing"/>. Whole mouth links and links along a
+    /// cliff foot keep their width, and so do the ends at a node fixed to the rules (a shore, a cliff corner where a fall
+    /// stands), at the open end in the water and at a source or pond, which ease back to full width over
+    /// <see cref="RiverNarrowing.EaseReach"/> so the ledge, mouth and pond flare read as before.</summary>
+    private void NarrowAlong(RiverLink link, int index, double[] xs, double[] zs, double[] arc, double[] ws, PeriodicNoise noise)
+    {
+        bool whole = link.Kind == RiverLinkKind.Mouth || RiverFoot.Of(_snapshot, Graph.Links[index]) != null;
+        bool holdA = HoldsWidth(link.A), holdB = HoldsWidth(link.B);
+        for (int i = 0; i < ws.Length; i++)
+        {
+            double hold = whole ? 1 : RiverNarrowing.Hold(holdA, holdB, arc[i], arc[^1] - arc[i]);
+            ws[i] *= RiverNarrowing.Apply(RiverNarrowing.Share(noise, xs[i], zs[i]), hold);
+        }
+    }
+
+    /// <summary>Whether a river keeps its full width where it meets a node: the node is fixed, open or an end.</summary>
+    private bool HoldsWidth(int node) => Graph.IsPinned(node) || Graph.IsOpen(node) || Graph.LinksAt(node).Count == 1;
 
     /// <summary>A curve with the cliff foot it runs along and its waterfall, if it has them. A mouth that falls off a sea
     /// cliff carves nothing, so the cliff keeps its brink and the water leaves over the ledge. A river edge along a cliff
