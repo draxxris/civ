@@ -14,7 +14,7 @@ Layers, bottom to top (--layers picks some, in any order):
 - terrain: the ground lattice, shaded by height (dark low, light high), with its triangle edges.
 - tiles: hex outlines, each labelled with its column,row in the scenario's own coordinates and its height tier.
 - river: the river strips. Blue is water (|across| <= 1), tan is the wet bank; the fainter a triangle, the more it
-  fades out (fade, Info.x).
+  fades out (fade, Info.x). Where rivers meet, triangles a strip leaves wholly to another river's strip are left out.
 - falls: the waterfall water. Red is the lip (the tongue over the ledge), white the falling sheet, magenta the veil,
   orange the plunge pool; fainter is more faded.
 - courses: each river's path, a yellow line with a dot per sample. A course that leaves a fall (along the cliff foot,
@@ -114,7 +114,11 @@ def draw(doc: dict, layers: list[str], size: int, out: Path) -> None:
                 d.text(at(cx, cz), f"{tile['col']},{tile['row']}  h{tile['height']}", fill=(255, 255, 255, 200), font=font, anchor="mm")
         elif name == "river":
             for corners, _, attrs in triangles(doc["river"]):
-                bank = max(abs(at_[0]) for at_ in attrs) > 1.01
+                # Where rivers meet, a strip leaves the points another river's water is nearer to (claim < 0) to that
+                # river's strip; a triangle wholly given up is not drawn.
+                if max(at_[2] for at_ in attrs) < 0:
+                    continue
+                bank =max(abs(at_[0]) for at_ in attrs) > 1.01
                 fade = sum(at_[1] for at_ in attrs) / 3
                 colour = (215, 190, 140) if bank else (50, 90, 230)
                 d.polygon(corners, fill=colour + (int(50 + 205 * fade),), outline=(0, 0, 0, 110))

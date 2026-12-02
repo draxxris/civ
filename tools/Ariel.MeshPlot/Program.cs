@@ -102,8 +102,8 @@ public static class Program
             var ground = TerrainMesher.Build(chunk, field, chunks.Resolution(chunk, resolutions));
             terrain.Add(ground.Positions, ground.Indices, _ => []);
             if (RiverMesher.Build(chunk, field, ResolutionAt) is { } water)
-                // Across (±1 at the waterline, beyond it the wet bank) and fade.
-                river.Add(water.Positions, water.Indices, i => [water.Lanes[2 * i], water.Info[2 * i]]);
+                // Across (±1 at the waterline, beyond it the wet bank), fade and the claim where rivers meet.
+                river.Add(water.Positions, water.Indices, i => [water.Lanes[2 * i], water.Info[2 * i], water.Claim[i]]);
             if (WaterfallMesher.Build(chunk, field, ResolutionAt) is { } fall)
                 // Part (0 lip, 1 sheet, 2 pool, 3 veil), foam and fade.
                 falls.Add(fall.WaterPositions, fall.WaterIndices, i => [fall.WaterInfo[4 * i], fall.WaterInfo[4 * i + 2], fall.WaterInfo[4 * i + 3]]);

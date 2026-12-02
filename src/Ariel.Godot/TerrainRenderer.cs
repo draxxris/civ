@@ -333,8 +333,8 @@ internal sealed partial class TerrainRenderer : Node3D
 
     // Numeric Vector/Color constructors only assign managed fields. Keep Variant packing and all engine calls in Build.
     // Water preparation only reads the captured field's snapshot and warp grid; it never reads the renderer from a worker.
-    /// <summary>One surface's arrays; <see cref="Custom0"/> holds <see cref="Custom0Width"/> floats per vertex (1 or 2),
-    /// read as CUSTOM0.x and .y.</summary>
+    /// <summary>One surface's arrays; <see cref="Custom0"/> holds <see cref="Custom0Width"/> floats per vertex (1 to 3),
+    /// read as CUSTOM0.x, .y and .z.</summary>
     private sealed record SurfaceData(Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv2, int[] Indices,
         Vector2[]? Uv = null, Color[]? Colors = null, float[]? Custom0 = null, int Custom0Width = 1);
 
@@ -398,8 +398,8 @@ internal sealed partial class TerrainRenderer : Node3D
     /// the fade, the white water, the rock contact (<see cref="RiverMeshData.Rock"/>), which churns the water white where it
     /// runs against the rock columns of a cliff, as the sea does at the foot of one, and in alpha the water's depth over
     /// <see cref="RiverMeshData.DepthRange"/> (vertex colours are clamped 8-bit values); in CUSTOM0 how far it lies in its
-    /// own water where it meets the sea (<see cref="RiverMeshData.Channel"/>) and in CUSTOM0.y the slope of the ground under
-    /// it (<see cref="RiverMeshData.Rise"/>).</summary>
+    /// own water where it meets the sea (<see cref="RiverMeshData.Channel"/>), the slope of the ground under it
+    /// (<see cref="RiverMeshData.Rise"/>) and the claim where rivers meet (<see cref="RiverMeshData.Claim"/>).</summary>
     private static SurfaceData? PrepareRiver(RiverMeshData? data)
     {
         if (data == null) return null;
@@ -409,18 +409,19 @@ internal sealed partial class TerrainRenderer : Node3D
         var lanes = new Vector2[n];
         var flow = new Vector2[n];
         var info = new Color[n];
-        var custom = new float[n * 2];
+        var custom = new float[n * 3];
         for (int v = 0; v < n; v++)
         {
-            custom[v * 2] = data.Channel[v];
-            custom[v * 2 + 1] = data.Rise[v];
+            custom[v * 3] = data.Channel[v];
+            custom[v * 3 + 1] = data.Rise[v];
+            custom[v * 3 + 2] = data.Claim[v];
             vertices[v] = new Vector3(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
             normals[v] = new Vector3(data.Normals[v * 3], data.Normals[v * 3 + 1], data.Normals[v * 3 + 2]);
             lanes[v] = new Vector2(data.Lanes[v * 2], data.Lanes[v * 2 + 1]);
             flow[v] = new Vector2(data.Flow[v * 2], data.Flow[v * 2 + 1]);
             info[v] = new Color(data.Info[v * 2], data.Info[v * 2 + 1], data.Rock[v], data.Depth[v] / RiverMeshData.DepthRange);
         }
-        return new(vertices, normals, flow, FrontFaces(data.Indices, _ => true), lanes, info, custom, Custom0Width: 2);
+        return new(vertices, normals, flow, FrontFaces(data.Indices, _ => true), lanes, info, custom, Custom0Width: 3);
     }
 
     /// <summary>The chunk's waterfall water: lanes (across, down) in UV, (part, seed) in UV2 and (foam, fade) in COLOR.
@@ -504,6 +505,10 @@ internal sealed partial class TerrainRenderer : Node3D
         mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 
+    /// <summary>The format of the surface's custom channels: Custom0 is one float per vertex.</summary>
+    private static Mesh.ArrayFormat Format(SurfaceData data) => data.Custom0 == null ? 0
+        : (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+
     private static Godot.Collections.Array Arrays(SurfaceData data)
     {
         var arrays = new Godot.Collections.Array();
@@ -520,6 +525,6 @@ internal sealed partial class TerrainRenderer : Node3D
 
     /// <summary>The format flags a surface needs beyond its arrays: a custom array's own format.</summary>
     private static Mesh.ArrayFormat Format(SurfaceData data) => data.Custom0 == null ? 0
-        : (Mesh.ArrayFormat)((long)(data.Custom0Width == 2 ? Mesh.ArrayCustomFormat.RgFloat : Mesh.ArrayCustomFormat.RFloat)
+        : (Mesh.ArrayFormat)((long)(data.Custom0Width switch { 3 => Mesh.ArrayCustomFormat.RgbFloat, 2 => Mesh.ArrayCustomFormat.RgFloat, _ => Mesh.ArrayCustomFormat.RFloat })
             << (int)Mesh.ArrayFormat.FormatCustom0Shift);
 }

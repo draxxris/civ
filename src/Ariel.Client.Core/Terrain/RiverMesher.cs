@@ -12,10 +12,13 @@ namespace Ariel.Client.Terrain;
 /// deep the water stands over the ground under it (0 on the banks), so the bed shows through the shallows.
 /// <see cref="Channel"/> is <see cref="RiverNetwork.Channel"/>, where the river hands its water over to the sea.
 /// <see cref="Rise"/> is the slope of the drawn ground under the vertex (its normal's run over its height), so the shore
-/// on the banks at a mouth climbs them as the terrain draws it.
-/// Flow slows to zero at both ends of every curve, so neighbouring curves never disagree about the ripple drift.</summary>
+/// on the banks at a mouth climbs them as the terrain draws it. <see cref="Claim"/> is how much nearer the strip's own
+/// water is than any other curve's where three or more curves meet (<see cref="RiverJunction"/>): the strip draws only
+/// where it is not negative, so the strips there draw their union once.
+/// Flow slows to zero at both ends of every curve, so neighbouring curves never disagree about the ripple drift; at a
+/// junction it runs on and blends with the other curves' flow instead.</summary>
 public sealed record RiverMeshData(float[] Positions, float[] Normals, float[] Lanes, float[] Flow, float[] Info, float[] Rock,
-    float[] Depth, float[] Channel, float[] Rise, int[] Indices)
+    float[] Depth, float[] Channel, float[] Rise, float[] Claim, int[] Indices)
 {
     /// <summary>Deepest water the renderer tells apart; deeper reads as this deep.</summary>
     public const float DepthRange = 0.15f;
@@ -31,8 +34,9 @@ public sealed record RiverMeshData(float[] Positions, float[] Normals, float[] L
 /// of it, and a river along the foot of a cliff softens in past the far side of its fall, under its plunge pool. A river
 /// that ends in a pond widens into it (see <see cref="RiverNetwork.PondFlare"/>), its water stills and settles to the
 /// pond's level, and its strip closes in a lobed cap round the pond's far shore, so river and pond are one body of water
-/// with one bank. A strip piece belongs to the chunk holding its midpoint, which shares wrap copies and dirty signatures
-/// with the chunk meshes; a cap goes with the piece at its end.</summary>
+/// with one bank. Where three or more curves meet, their strips overlap and each draws only the points nearest its own
+/// water (see <see cref="RiverJunction"/>), all settled to one level there. A strip piece belongs to the chunk holding its
+/// midpoint, which shares wrap copies and dirty signatures with the chunk meshes; a cap goes with the piece at its end.</summary>
 public static class RiverMesher
 {
     /// <summary>Outer edge of the riverbed band, in lanes (see <see cref="Lanes"/>): a little past the carved channel's rim,
@@ -52,6 +56,11 @@ public static class RiverMesher
     private const int CapSections = 9;
     /// <summary>Distance along a curve from a node over which its bend eases into the bend all curves there share.</summary>
     private const double JointEase = 0.25;
+    /// <summary>Distance along a curve from a junction within which the junction sets the level of its water (see
+    /// <see cref="RiverJunction.LevelAlong"/>), past where the waters of the curves there overlap and where its own
+    /// waterline still lies on its own banks (at most half the curve), and the distance beyond over which its own level
+    /// takes over again.</summary>
+    private const double JunctionReach = 0.45, JunctionEaseOut = 0.2;
 
     /// <summary>Lengths of a foot river, from its start, over which its water and its wet bank soften in.</summary>
     private const double FootWaterIn = 0.06, FootBankIn = 0.2;
@@ -122,10 +131,15 @@ public static class RiverMesher
 
     private sealed class Strips(TerrainField field, TerrainLattice lattice, (double X, double Z, double Radius)[] rocks)
     {
-        private readonly List<float> _positions = [], _normals = [], _lanes = [], _flow = [], _info = [], _rock = [], _depth = [], _channel = [], _rise = [];
+        private readonly List<float> _positions = [], _normals = [], _lanes = [], _flow = [], _info = [], _rock = [], _depth = [], _channel = [], _rise = [],
+            _claim = [];
         // How far from a point a column's foot can be and still have its side within the foam's reach.
         private readonly double _rockReach = RockFoam + (rocks.Length == 0 ? 0 : rocks.Max(r => r.Radius));
         public List<int> Indices { get; } = [];
+        // While building a strip: its curve and the junctions at its ends, with which end each is at.
+        private RiverCurve? _curve;
+        private readonly List<(bool AtStart, RiverJunction Junction)> _joints = [];
+        private (double X, double Z, RiverJunction.Blend? Blend)? _joined;
 
         /// <summary>Emit every run of consecutive curve pieces whose midpoints lie in the chunk.</summary>
         public void Add(RiverCurve curve, double shift, TerrainChunk chunk)
@@ -152,12 +166,69 @@ public static class RiverMesher
         private void Strip(RiverCurve c, int first, int last, double shift, int sign)
         {
             int start = _positions.Count / 3, sections = 0;
+            _curve = c;
+            _joints.Clear();
+            _joined = null;
+            foreach (bool atStart in new[] { true, false })
+                if (RiverJunction.Joins(field.Rivers, c, atStart)) _joints.Add((atStart, Junction(c, atStart, shift)));
             if (first == 0 && c.Feeds != null && c.FeedsAtStart) sections += RunOn(c, shift, sign);
             if (first == 0 && c.StartPond != null) sections += Cap(c, atStart: true, shift, sign);
             for (int i = first; i <= last; i++, sections++) Section(c, i, shift, sign);
             if (last == c.Count - 1 && c.Feeds != null && !c.FeedsAtStart) sections += RunOn(c, shift, sign);
             if (last == c.Count - 1 && c.EndPond != null) sections += Cap(c, atStart: false, shift, sign);
             Join(start, sections, LanesAcross.Length);
+            _curve = null;
+            _joints.Clear();
+        }
+
+        /// <summary>The junction at one end of a curve, in its frame: every curve there with its flow and white water at
+        /// each sample and the level of its water on its own at its reach from the node: the lower waterline there.</summary>
+        private RiverJunction Junction(RiverCurve c, bool atStart, double shift)
+        {
+            var arms = new List<RiverJunction.Arm>();
+            int node = atStart ? c.Link.A : c.Link.B;
+            foreach (var (curve, armShift) in RiverJunction.Curves(field, c, atStart, shift))
+            {
+                int n = curve.Count;
+                double[] fx = new double[n], fz = new double[n], foam = new double[n];
+                for (int i = 0; i < n; i++)
+                {
+                    var (speed, white) = Run(curve, i, armShift);
+                    fx[i] = curve.TX[i] * curve.Downstream * speed;
+                    fz[i] = curve.TZ[i] * curve.Downstream * speed;
+                    foam[i] = white;
+                }
+                bool fromStart = curve.Link.A == node;
+                double reach = Math.Min(JunctionReach, curve.Arc[^1] / 2);
+                int s = fromStart ? Array.FindIndex(curve.Arc, a => a >= reach) : Array.FindLastIndex(curve.Arc, a => curve.Arc[^1] - a >= reach);
+                var cut = new Cut(curve.X[s] + armShift, curve.Z[s], curve.TX[s], curve.TZ[s], curve.Width[s], curve.Arc[s], 0, 0, 1, 0);
+                double level = double.MaxValue;
+                foreach (int side in new[] { -1, 1 }) { var (x, z) = At(cut, side); level = Math.Min(level, lattice.Sample(x, z).Height); }
+                arms.Add(new RiverJunction.Arm(curve, armShift, fx, fz, foam, fromStart,
+                    fromStart ? curve.Arc[s] - curve.Arc[0] : curve.Arc[^1] - curve.Arc[s], level));
+            }
+            return new RiverJunction([.. arms], field.Tuning);
+        }
+
+        /// <summary>How far the water of a section has settled to the level a junction at an end of its curve sets, and
+        /// that level; (0, 0) away from any. It never stands over the ground at a waterline that lies on the curve's own
+        /// bank rather than in another river's water. A curve that rises in a spring keeps its own level: its water stills
+        /// only into the spring (see <see cref="Lanes"/>).</summary>
+        private (double Still, double Level) JunctionLevel(RiverCurve c, Cut cut)
+        {
+            (double Still, double Level) best = (0, 0);
+            if (c.StartPond is { Spring: true } || c.EndPond is { Spring: true }) return best;
+            foreach (var (_, junction) in _joints)
+            {
+                var (settle, level) = junction.LevelAlong(c, cut.Arc, JunctionEaseOut);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    var (x, z) = At(cut, side);
+                    if (!junction.InOtherWater(c, x, z)) level = Math.Min(level, lattice.Sample(x, z).Height);
+                }
+                if (settle > best.Still) best = (settle, level);
+            }
+            return best;
         }
 
         /// <summary>Triangles between consecutive sections of <paramref name="lanes"/> vertices each.</summary>
@@ -187,22 +258,36 @@ public static class RiverMesher
         {
             double tx = c.TX[i], tz = c.TZ[i];
             double cx = c.X[i] + shift, cz = c.Z[i];
-            // Slope along the exact tangent, so curves meeting at a node agree there.
-            double slope = Math.Abs(field.HeightAt(cx + tx * SlopeSpan, cz + tz * SlopeSpan)
-                - field.HeightAt(cx - tx * SlopeSpan, cz - tz * SlopeSpan)) / (2 * SlopeSpan);
-            double fromEnd = Math.Min(c.Arc[i], c.Arc[^1] - c.Arc[i]);
-            double speed = (0.5 + Math.Min(2 * slope, 1.5)) * SmoothStep(0, 0.3, fromEnd);
-            float foam = (float)SmoothStep(0.25, 0.7, slope);
+            var (speed, foam) = Run(c, i, shift);
             double dry = Dry(c.StartsDry && c.StartPond == null, c.Arc[i]) * Dry(c.EndsDry && c.EndPond == null, c.Arc[^1] - c.Arc[i]);
             // A river along the foot of a cliff starts against the rocks past the far side of its fall; it softens in
             // there, its water quickly and its wider wet bank more gently, so its end never shows as a cut.
             double start = c.Fall is { AlongFoot: true } fall ? (fall.AtStart ? c.Arc[i] : c.Arc[^1] - c.Arc[i]) : double.MaxValue;
-            // Where it widens into a pond the water slows to a standstill and settles to the pond's level.
+            // Where it widens into a pond the water settles to the pond's level; near a junction, to the junction's.
             double stillA = Still(c.StartPond, c.Arc[i]), stillB = Still(c.EndPond, c.Arc[^1] - c.Arc[i]);
             double still = Math.Max(stillA, stillB);
-            double level = still > 0 ? PondLevel(c, atStart: stillA >= stillB, shift) : 0;
-            Lanes(c, new Cut(cx, cz, tx, tz, c.Width[i], c.Arc[i], speed * (1 - still), (float)(foam * (1 - still)), dry,
-                SharedBend(c, i) * (1 - still), start, still, level), shift, sign);
+            var cut = new Cut(cx, cz, tx, tz, c.Width[i], c.Arc[i], speed, (float)foam, dry, SharedBend(c, i) * (1 - still), start);
+            var (settle, level) = still > 0 ? (still, PondLevel(c, atStart: stillA >= stillB, shift)) : JunctionLevel(c, cut);
+            Lanes(c, cut with { Still = settle, Level = level }, shift, sign);
+        }
+
+        /// <summary>How fast the water runs at sample i, and how white it is. It runs faster and whiter down a slope, and
+        /// slows to a standstill where it widens into a pond and toward each end of its curve, so neighbouring curves never
+        /// disagree about the ripple drift, except at a junction, where it runs on and the curves' flows blend
+        /// (<see cref="RiverJunction"/>).</summary>
+        private (double Speed, double Foam) Run(RiverCurve c, int i, double shift)
+        {
+            double tx = c.TX[i], tz = c.TZ[i];
+            double cx = c.X[i] + shift, cz = c.Z[i];
+            // Slope along the exact tangent, so curves meeting at a node agree there.
+            double slope = Math.Abs(field.HeightAt(cx + tx * SlopeSpan, cz + tz * SlopeSpan)
+                - field.HeightAt(cx - tx * SlopeSpan, cz - tz * SlopeSpan)) / (2 * SlopeSpan);
+            var rivers = field.Rivers;
+            double fromStart = RiverJunction.Joins(rivers, c, atStart: true) ? double.MaxValue : c.Arc[i];
+            double fromEnd = RiverJunction.Joins(rivers, c, atStart: false) ? double.MaxValue : c.Arc[^1] - c.Arc[i];
+            double still = Math.Max(Still(c.StartPond, c.Arc[i]), Still(c.EndPond, c.Arc[^1] - c.Arc[i]));
+            double speed = (0.5 + Math.Min(2 * slope, 1.5)) * SmoothStep(0, 0.3, Math.Min(fromStart, fromEnd));
+            return (speed * (1 - still), SmoothStep(0.25, 0.7, slope) * (1 - still));
         }
 
         /// <summary>Signed curvature at sample i, eased near each end of the curve into the curvature at the node there that
@@ -364,7 +449,7 @@ public static class RiverMesher
                 if (!level)
                 {
                     // Toward the water: back across the section, to the centre line or the middle of a pond.
-                    var (ix, iz) = Normalize(cx - x, cz - z);
+                    var (ix, iz) = Inward(cut, x, z);
                     double lean = Lean(across);
                     nx += ix * lean; nz += iz * lean;
                 }
@@ -409,6 +494,15 @@ public static class RiverMesher
             return (cut.X + dx * reach, cut.Z + dz * reach);
         }
 
+        /// <summary>The way a bank point at (x, z) leans toward the water: back to the section's centre (cx, cz), or near a
+        /// seam at a junction toward the nearest water of all the rivers there, the same way for the strips on both sides.</summary>
+        private (double X, double Z) Inward(Cut cut, double x, double z)
+        {
+            var (ix, iz) = Normalize(cut.X - x, cut.Z - z);
+            if (Joined(x, z) is not { } joint) return (ix, iz);
+            return Normalize(ix + (joint.InX - ix) * joint.Ease, iz + (joint.InZ - iz) * joint.Ease);
+        }
+
         private static (double X, double Z) Normalize(double x, double z)
         {
             double n = Math.Sqrt(x * x + z * z);
@@ -418,6 +512,23 @@ public static class RiverMesher
         private void Vertex(double x, double y, double z, double nx, double ny, double nz, double across, double along,
             double fx, double fz, double fade, double foam, double rock, double depth, double rise)
         {
+            // Near a seam at a junction the strip draws the junction's lane, flow, white water and water level, which its
+            // neighbour draws on the other side.
+            double claim = RiverJunction.Unclaimed;
+            if (Joined(x, z) is { } joint)
+            {
+                if (Math.Abs(across) <= 1)
+                {
+                    double lift = (joint.Level - y) * joint.Ease;
+                    y += lift;
+                    depth = Math.Max(0, depth + lift);
+                }
+                across = Math.CopySign(Math.Abs(across) + (joint.Across - Math.Abs(across)) * joint.Ease, across);
+                fx += (joint.FlowX - fx) * joint.Ease;
+                fz += (joint.FlowZ - fz) * joint.Ease;
+                foam += (joint.Foam - foam) * joint.Ease;
+                claim = joint.Claim;
+            }
             double n = Math.Sqrt(nx * nx + ny * ny + nz * nz);
             _positions.AddRange([(float)x, (float)y, (float)z]);
             _normals.AddRange([(float)(nx / n), (float)(ny / n), (float)(nz / n)]);
@@ -428,6 +539,21 @@ public static class RiverMesher
             _depth.Add((float)depth);
             _channel.Add((float)field.Rivers.Channel(x, z));
             _rise.Add((float)rise);
+            _claim.Add((float)claim);
+        }
+
+        /// <summary>The say of the junction nearest to being contested at a point of the strip being built, or null where
+        /// its curve meets no junction.</summary>
+        private RiverJunction.Blend? Joined(double x, double z)
+        {
+            if (_joints.Count == 0) return null;
+            // A bank vertex asks twice, for its lean and for the rest.
+            if (_joined is { } last && last.X == x && last.Z == z) return last.Blend;
+            RiverJunction.Blend? best = null;
+            foreach (var (_, junction) in _joints)
+                if (junction.At(_curve!, x, z) is var blend && (best == null || blend.Claim < best.Value.Claim)) best = blend;
+            _joined = (x, z, best);
+            return best;
         }
 
         /// <summary>How hard the water at (x, z) runs against a cliff wall's rock column: 1 at the side of the nearest column,
@@ -478,7 +604,7 @@ public static class RiverMesher
 
         public RiverMeshData ToData() =>
             new([.. _positions], [.. _normals], [.. _lanes], [.. _flow], [.. _info], [.. _rock], [.. _depth], [.. _channel], [.. _rise],
-                [.. Indices]);
+                [.. _claim], [.. Indices]);
     }
 
     private static double SmoothStep(double edge0, double edge1, double x)

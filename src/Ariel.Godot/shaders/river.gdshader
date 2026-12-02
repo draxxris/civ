@@ -1,10 +1,12 @@
 // River water and riverbeds: strips along each river curve, closed round the ponds at river ends (RiverMesher), draped
 // over the channel the terrain carves. UV.x runs across the strip (|x| = 1 at the waterline, RiverMesher.BankExtent at the
 // outer edge of the riverbed band), UV2 is the downstream flow (x, z) times speed, COLOR.r fades the river toward dead
-// ends (at a mouth it thins out by the coast instead, below), COLOR.g marks steep white water, COLOR.b is the rock contact (RiverMeshData.Rock): 1 at the side
-// of a cliff wall's rock column standing in the water, 0 a short way out from it, which churns the water white around the
-// rock, and COLOR.a is the water's depth over RiverMeshData.DepthRange. Waterfalls are drawn separately
-// (waterfall.gdshader).
+// ends (at a mouth it hands its water over to the sea instead, below), COLOR.g marks steep white water, COLOR.b is the
+// rock contact (RiverMeshData.Rock): 1 at the side of a cliff wall's rock column standing in the water, 0 a short way out
+// from it, which churns the water white around the rock, and COLOR.a is the water's depth over RiverMeshData.DepthRange.
+// CUSTOM0 is (channel, ground slope, claim), see the varyings. The claim is for where three or more rivers meet
+// (RiverMeshData.Claim, RiverJunction): their strips overlap there, and each draws only the points nearest its own water,
+// so the rivers join as one body of water. Waterfalls are drawn separately (waterfall.gdshader).
 // The water is drawn over its own bed: the bed's colour shows through the shallows and fades into the deep colour as the
 // water deepens, so the shore has no edge of its own. The surface is the one all water shares (water_surface.gdshaderinc),
 // its waves drifting downstream. Between the water and the grass the banks show the same bed: sand with stones along the
@@ -85,6 +87,8 @@ varying vec4 info;
 varying float channel;
 // RiverMeshData.Rise: the slope of the drawn ground under the strip, for the shore up the banks at a mouth.
 varying float ground_rise;
+// RiverMeshData.Claim: negative where another river's water is nearer at a junction (RiverJunction).
+varying float strip_claim;
 
 void vertex() {
 	world_pos = VERTEX;
@@ -93,6 +97,7 @@ void vertex() {
 	info = COLOR;
 	channel = CUSTOM0.x;
 	ground_rise = CUSTOM0.y;
+	strip_claim = CUSTOM0.z;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	view.xyz += normalize(-view.xyz) * depth_bias;
 	POSITION = PROJECTION_MATRIX * view;
@@ -173,6 +178,8 @@ vec2 sea_level_seen(vec3 at, mat4 model, vec3 camera) {
 }
 
 void fragment() {
+	// Another river's water is nearer: its strip draws this point.
+	if (strip_claim < 0.0) discard;
 	vec2 p = world_pos.xz;
 	bool linear = !OUTPUT_IS_SRGB;
 	float fogged, hidden;

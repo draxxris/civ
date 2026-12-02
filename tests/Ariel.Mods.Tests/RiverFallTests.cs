@@ -139,7 +139,7 @@ public sealed class RiverFallTests
             [.. RiverParts.SelectMany(p => p.Lanes)], [.. RiverParts.SelectMany(p => p.Flow)],
             [.. RiverParts.SelectMany(p => p.Info)], [.. RiverParts.SelectMany(p => p.Rock)], [.. RiverParts.SelectMany(p => p.Depth)],
             [.. RiverParts.SelectMany(p => p.Channel)], [.. RiverParts.SelectMany(p => p.Rise)],
-            [.. RiverParts.SelectMany(p => p.Indices)]);
+            [.. RiverParts.SelectMany(p => p.Claim)], [.. RiverParts.SelectMany(p => p.Indices)]);
 
         /// <summary>Each chunk's waterfall mesh.</summary>
         public WaterfallMeshData[] Falls =>
@@ -570,7 +570,7 @@ public sealed class RiverFallTests
         Assert.NotEmpty(scene.Falls);
         foreach (var (part, river) in scene.RiverParts.Select((r, i) => ($"river {i}", r)))
             AssertSheets(part, river.Positions, river.Indices, (river.Normals, 3), (river.Lanes, 2), (river.Flow, 2),
-                (river.Info, 2), (river.Rock, 1), (river.Depth, 1));
+                (river.Info, 2), (river.Rock, 1), (river.Depth, 1), (river.Claim, 1));
         foreach (var (part, fall) in scene.Falls.Select((f, i) => ($"fall {i}", f)))
         {
             AssertSheets(part + " water", fall.WaterPositions, fall.WaterIndices, (fall.WaterNormals, 3), (fall.WaterLanes, 2),
