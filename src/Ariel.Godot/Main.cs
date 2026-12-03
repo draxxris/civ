@@ -22,6 +22,7 @@ public partial class Main : Node3D
     private DebugMultiplayer? _debugMultiplayer;
     private GameCatalog? _catalog;
     private IconCache? _icons;
+    private ViewAssets? _viewAssets;
     private SetupScreen? _setup;
     private GameView? _game;
     private int _framesSinceReady = -1;
@@ -149,6 +150,7 @@ public partial class Main : Node3D
         if (SetupError(_catalog) is { } error) { ModLoadFailed(error); return; }
         GD.Print($"Loaded {_catalog.Mods.Count} mods; content frozen.");
         _icons = new IconCache(_catalog);
+        _viewAssets = new ViewAssets(_catalog);
         _status.Visible = false;
         Enter();
     }
@@ -253,7 +255,11 @@ public partial class Main : Node3D
         _status.Visible = true;
         var catalog = _catalog!;
         int waveLimit = Preferences.AiWaveLimit;
-        _starting = Task.Run(() => GameSession.Start(catalog, options, backgroundTurns: true, aiWaveLimit: waveLimit));
+        _starting = Task.Run(() =>
+        {
+            using var trace = Ariel.Modding.StartupTrace.Phase("game session start");
+            return GameSession.Start(catalog, options, backgroundTurns: true, aiWaveLimit: waveLimit);
+        });
     }
 
     public override void _ExitTree() => _multiplayer?.Dispose();
@@ -332,7 +338,7 @@ public partial class Main : Node3D
     {
         RemoveChild(shown);
         shown.QueueFree();
-        _game = new GameView(shown.Session, _icons!, _multiplayer);
+        _game = new GameView(shown.Session, _icons!, _viewAssets!, _multiplayer);
         AddChild(_game);
     }
 
@@ -340,11 +346,13 @@ public partial class Main : Node3D
     {
         _setup?.QueueFree();
         _setup = null;
-        if (multiplayer == null) PrepareDebugStage(session); // debug stages edit the state directly, which would desync
+        using (Ariel.Modding.StartupTrace.Phase("debug stage"))
+            if (multiplayer == null) PrepareDebugStage(session); // debug stages edit the state directly, which would desync
         MapRenderer.LogTimings = _debug.Unattended || OS.GetCmdlineUserArgs().Contains("--trace-performance");
         TerrainRenderer.DebugMode = _debug.Unattended ? _debug.TerrainDebug : 0;
-        _game = new GameView(session, _icons!, multiplayer);
-        AddChild(_game);
+        _game = new GameView(session, _icons!, _viewAssets!, multiplayer);
+        using (Ariel.Modding.StartupTrace.Phase("game view"))
+            AddChild(_game);
         if (_debug.SaveToFile is { } saveTo && !session.SaveGame(saveTo)) GD.PrintErr(session.Message);
         if (_debug.LoadSaveFile is { } load && !session.LoadGame(load)) GD.PrintErr(session.Message);
         if (_debug.Zoom != 0) _game.DebugZoom(_debug.Zoom);

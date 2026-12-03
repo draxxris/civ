@@ -15,7 +15,7 @@ internal sealed partial class TerrainRenderer : Node3D
     private readonly GameSession _session;
     private readonly TerrainChunks _chunks;
     private readonly TileDataTexture _data;
-    private readonly TerrainTextures _textures;
+    private readonly Texture2DArray _textures;
     private readonly ShaderMaterial _terrainMaterial, _waterMaterial, _riverMaterial, _fallMaterial, _mistMaterial,
         _bubbleMaterial, _springMistMaterial;
     private readonly MeshInstance3D[][] _ground, _water, _rivers, _falls, _springs;
@@ -53,14 +53,16 @@ internal sealed partial class TerrainRenderer : Node3D
     /// <param name="clearsTile">True for an improvement whose 3D model fills its whole tile, so no scatter
     /// props grow through it; other improvements only keep the tile centre clear.</param>
     /// <param name="hasModel">True for a content id (here, a resource) that ships a 3D model.</param>
-    public TerrainRenderer(GameSession session, GameCatalog catalog, Func<string, bool> clearsTile, Func<string, bool> hasModel)
+    /// <param name="assets">The content's palette, terrain textures and cloud noise, shared by every view of it.</param>
+    public TerrainRenderer(GameSession session, GameCatalog catalog, ViewAssets assets, Func<string, bool> clearsTile,
+        Func<string, bool> hasModel)
     {
         _session = session;
         _clearsTile = clearsTile;
         _hasModel = hasModel;
         var map = session.Sim.State.Map;
-        Palette = new TerrainPalette(catalog);
-        _textures = new TerrainTextures(Palette);
+        Palette = assets.Palette;
+        _textures = assets.TerrainTextures;
         var tuning = Tuning;
         _chunks = new TerrainChunks(map, tuning);
         _plans = new IReadOnlyList<ScatterInstance>?[_chunks.Chunks.Count];
@@ -111,7 +113,7 @@ internal sealed partial class TerrainRenderer : Node3D
         _rivers = _chunks.Chunks.Select(_ => Instances()).ToArray();
         _falls = _chunks.Chunks.Select(_ => Instances()).ToArray();
         _springs = _chunks.Chunks.Select(_ => Instances()).ToArray();
-        _haze = new HazeRenderer(_chunks.Chunks, _copies, Snapshot.Period);
+        _haze = new HazeRenderer(_chunks.Chunks, _copies, Snapshot.Period, assets.CloudNoise);
         AddChild(_haze);
     }
 
@@ -325,7 +327,7 @@ internal sealed partial class TerrainRenderer : Node3D
         material.SetShaderParameter("warp_grid", warp);
         material.SetShaderParameter("palette", palette);
         material.SetShaderParameter("sun_direction", MapRenderer.SunToward);
-        material.SetShaderParameter("terrain_textures", _textures.Array);
+        material.SetShaderParameter("terrain_textures", _textures);
         material.SetShaderParameter("cliff_layer", Palette.SurfaceLayerOf(TerrainSurface.Cliff));
         material.SetShaderParameter("seabed_layer", Palette.SurfaceLayerOf(TerrainSurface.Seabed));
         material.SetShaderParameter("deep_seabed_layer", Palette.SurfaceLayerOf(TerrainSurface.DeepSeabed));

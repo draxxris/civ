@@ -4780,7 +4780,7 @@ All on the final code:
 ### Pass S1: Automation Launches Skip the Setup Screen
 
 - **Date**: 2026-12-02
-- **Commits**: `perf(client): decide the launch plan once at boot` (the launch plan,
+- **Commits**: `3373ec78` (the launch plan,
   `mise run benchmark:launch` and this section)
 
 The S passes are startup passes, numbered apart from the turn-time passes. Every
@@ -4905,6 +4905,96 @@ after the first refresh varies by more than that from run to run.
    worker time on a revealed Standard world).
 5. **The setup screen's synchronous map preview** still delays a player's setup screen.
 
+### Pass S2: Terrain Textures and Cloud Noise Prepared While the World Generates
+
+- **Date**: 2026-12-02
+- **Commits**: `perf(client): prepare terrain textures and cloud noise off the main thread`
+
+With the setup screen gone from automated launches (Pass S1), the gap between the
+catalog load and the in-game screen is world generation on a worker, then `GameView`
+construction on the main thread. New `StartupTrace` phases (`game session start`,
+`debug stage`, `game view`, `game view map renderer`, `game view interface`) split it,
+and temporary phases inside `MapRenderer` and `TerrainRenderer` (not committed) split
+the renderer.
+
+#### Method
+
+`mise run benchmark:launch -- --runs 5 --compare <copy of the S1 build> -- --stage map
+--world tiny --seed 1 --opponents 0 --screenshot ... --frames 3`, alternating builds, load
+average 6 to 15. The tool now runs one untimed warm-up launch per build before a warm
+series (the first launch on an empty private data directory paints the skin and fills
+the shader cache, which had landed in the first timed run of whichever build went
+first), and it prints the gap between consecutive marks of each run, which machine load
+moves less than the totals. Phase timings come from `ARIEL_TRACE_STARTUP=1` runs.
+
+#### Where the Time Went
+
+`game view` took 1.58 s of main thread at load 19 (0.82 s after this pass at load 9):
+`game view map renderer` 1.47 s, `game view interface` 0.10 s. Inside the renderer:
+
+| Step (main thread) | ms |
+| :-- | --: |
+| `TerrainTextures`: decode, convert, size and mipmap 18 terrain PNGs (1024²) one after another | 513 |
+| `HazeRenderer`: build the 64³ cloud noise (`CloudNoise.Build`) and upload it | 290 |
+| Shader loads for the terrain, water, river and road materials (`GD.Load<Shader>`) | about 93 each, 450 in all |
+| `TerrainField`, `TerrainChunks` | 53, 34 |
+
+Neither the textures nor the noise depend on the game: only on the content (the terrain
+palette) or on nothing at all.
+
+#### What Was Built
+
+1. **`ViewAssets`** (`src/Ariel.Godot/ViewAssets.cs`), one per catalog, created next to
+   the `IconCache` when the catalog loads. Its constructor builds the `TerrainPalette`
+   and starts two worker tasks: the terrain texture layers and the cloud noise bytes.
+   `TerrainTextures` and `CloudNoise` upload them on first use on the main thread and
+   keep the textures, so a view rebuilt for a loaded save of another map reuses them
+   instead of decoding again.
+2. **`TerrainTextures`** is now static: `LoadLayers` decodes the layers in parallel
+   (images only, no rendering server), `Create` uploads the array and releases the
+   images.
+3. **`HazeRenderer`** takes the noise texture instead of building it into a static, and
+   `TerrainRenderer` takes the palette and the texture array from `ViewAssets`. The
+   assets pass through `GameView` and `MapRenderer`.
+4. Trace phases: `terrain texture layers` and `cloud noise` (workers), `terrain textures
+   wait and upload` and `cloud noise wait and upload` (main thread).
+
+#### Results
+
+| Measure | S1 | S2 | Change |
+| :-- | --: | --: | --: |
+| `loaded` to `view`, median of 5 alternating runs | 2,453 ms | 1,963 ms | **-490 ms (-20%)** |
+| `view` (launch to in-game screen) | 4,569 ms | 3,977 ms | -592 ms |
+| Terrain textures on the main thread (traced) | 513 ms | 54 ms (upload) | -459 ms |
+| Cloud noise on the main thread (traced) | 290 ms | 2 ms (upload) | -288 ms |
+
+On the workers the layers took 235 ms and the noise 536 ms, both finished before the
+view asked for them (world generation and session start take 0.45 to 0.55 s). The
+launch-to-screenshot total stays dominated by llvmpipe rendering (5.3 to 6.0 s after
+the first refresh, varying by ±1 s).
+
+#### Rejected
+
+- **Preloading the shaders on worker threads at boot**
+  (`ResourceLoader.LoadThreadedRequest` for every `res://shaders/*.gdshader`): the
+  later `GD.Load` still took 140 to 158 ms per large shader (slower, not faster). The
+  rendering server runs a shader's compile on the main thread whichever thread loads it.
+- **Starting the textures at boot instead of at catalog load**: the palette comes from
+  the catalog, and the catalog load already fills every core.
+
+#### Verification
+
+- Clean scenario captures (`hills-forest-roads.json`, `rivers-biomes.json`) are
+  byte-identical to the base build.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **Shader loads on the main thread**, about 450 ms in `game view map renderer`.
+2. **`refresh` minus `view`**, about 1.3 to 1.4 s on a tiny world: the first terrain and
+   scatter build.
+3. **llvmpipe rendering** of the first frames under Xvfb (Pass S1).
+
 ______________________________________________________________________
 
 ## Comprehensive Performance Summary
@@ -5010,5 +5100,7 @@ passes:
 |                                         |                      | Same, from turn 451                                        | `ai:military` CPU        |           35–38 ms |           27 ms |                                  **-25%** |
 |                                         |                      | Same, from turn 551                                        | Wall time (profiled)     |         561–577 ms |         541–543 ms |                                   **-5%** |
 |                                         |                      | 150-turn 8-player game (seed 5)                            | Managed bytes            |         7.00 GiB |         6.66 GiB |                                   **-5%** |
-| **Pass S1: Automation Launch Plan**     | `perf(client)` S1    | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             1,816 ms |          1,641 ms |                                 **-9.6%** |
+| **Pass S1: Automation Launch Plan**     | `3373ec78`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             1,816 ms |          1,641 ms |                                 **-9.6%** |
 |                                         |                      | Scenario capture, catalog loaded to in-game screen         | Wall time (median)       |             1,766 ms |          1,537 ms |                                **-13.0%** |
+| **Pass S2: View Assets Off-Thread**     | `perf(client)` S2    | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,453 ms |          1,963 ms |                                **-20.0%** |
+|                                         |                      | Terrain textures + cloud noise on the main thread (traced) | Wall time                |               803 ms |             56 ms |                                **-93.0%** |

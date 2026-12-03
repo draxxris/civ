@@ -14,8 +14,8 @@ Markers: `loaded` (catalog frozen), `world` (world generated), `view` (in-game s
 refresh done), `shot` (capture written), `exit` (process gone).
 
 --cold gives every run a fresh, empty Godot user-data directory (XDG_DATA_HOME under DIR), so the painted skin
-textures, the mod profile and the preferences start empty; warm runs share one private directory that the first run
-fills. Neither touches the user's own Godot data. Pass --shared-data to use the user's own directory instead.
+textures, the shader cache, the mod profile and the preferences start empty; warm runs share one private directory
+that an untimed warm-up launch of each build fills first. Neither touches the user's own Godot data. Pass --shared-data to use the user's own directory instead.
 """
 import argparse
 import os
@@ -108,6 +108,12 @@ def main():
     builds = [("this", project)] + ([("compare", os.path.abspath(options.compare))] if options.compare else [])
     results = {name: [] for name, _ in builds}
     try:
+        if warm_data:
+            # One untimed launch per build first: it paints the skin textures and fills the shader cache of the private
+            # data directory, which every later warm run then loads.
+            env["XDG_DATA_HOME"] = warm_data
+            for name, path in builds:
+                run_once(path, resolved, env, os.path.join(options.out, f"{name}-warmup.log"))
         for run in range(1, options.runs + 1):
             for name, path in builds:
                 data = warm_data
@@ -133,8 +139,16 @@ def main():
         for marker in NAMES:
             values = [marks[marker] for _, marks, _ in results[name] if marker in marks]
             if values:
-                print(f"  {marker:>8}: median {statistics.median(values):7.0f} ms  range {min(values):.0f}-{max(values):.0f}"
+                print(f"  {marker:>16}: median {statistics.median(values):7.0f} ms  range {min(values):.0f}-{max(values):.0f}"
                       f"  ({len(values)} runs)")
+        # The gaps between consecutive marks of one run, which machine load moves less than the totals.
+        gaps = {}
+        for _, marks, _ in results[name]:
+            present = [m for m in NAMES if m in marks]
+            for earlier, later in zip(present, present[1:]):
+                gaps.setdefault(f"{earlier}->{later}", []).append(marks[later] - marks[earlier])
+        for label, values in gaps.items():
+            print(f"  {label:>16}: median {statistics.median(values):7.0f} ms  range {min(values):.0f}-{max(values):.0f}")
     if any(code != 0 for runs in results.values() for code, _, _ in runs):
         sys.exit(1)
 
