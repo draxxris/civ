@@ -3239,8 +3239,17 @@ declare both sides.
 - **Stamps are global, not per owner.** A write by one player invalidates every player's
   kept entries that read its domains, even when the entries never read that player's
   state. Write stamps per owner (team) were designed and measured in docs/OPTIMIZE.md,
-  Pass 28, and not built:
-  - Only 23% of stale misses follow other players' writes alone.
+  Passes 28 and 41, and not built:
+  - Almost no stale miss follows other players' writes alone. Pass 41 measured 5 of
+    4,023 stale misses a turn in an 8-player game at turn 401, and none of 3,367 in a
+    4-player game at turn 551. A declared foreign write almost never touches what a kept
+    reader reads. The foreign writes that do invalidate entries are fights, strikes,
+    deals and peace. They write the remainder, and with it shared state (the combat
+    history, plot owners, the deal list, relations) or a second team, so an honest
+    stamp for them is global anyway.
+  - In the 4-player game, no kept contribution of one team is read while another team
+    acts. Each owner's contexts are read in its own AI turn and chain step, with the
+    rollover or its own writes in between.
   - The costly sources read other players' state: civic anger reads every nation's
     civics and city count, available resources read other teams' wars through the
     deal list, and shrines and headquarters walk every city.
