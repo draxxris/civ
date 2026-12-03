@@ -21,7 +21,7 @@ refresh done), `shot` (capture written), `exit` (process gone).
 
 --cold gives every run a fresh, empty Godot user-data directory (XDG_DATA_HOME under DIR), so the painted skin
 textures, the shader cache, the mod profile and the preferences start empty; warm runs share one private directory
-that an untimed warm-up launch of each build fills first. Neither touches the user's own Godot data. Pass --shared-data to use the user's own directory instead.
+that an untimed warm-up launch of each build fills first (a failed warm-up exit still fails the task). Neither touches the user's own Godot data. Pass --shared-data to use the user's own directory instead.
 """
 import argparse
 import os
@@ -135,13 +135,18 @@ def main():
         warm_data = tempfile.mkdtemp(prefix="data-", dir=options.out)
     builds = [("this", project)] + ([("compare", os.path.abspath(options.compare))] if options.compare else [])
     results = {name: [] for name, _ in builds}
+    warmup_failed = False
     try:
         if warm_data:
             # One untimed launch per build first: it paints the skin textures and fills the shader cache of the private
-            # data directory, which every later warm run then loads.
+            # data directory, which every later warm run then loads. Its time is not kept, but a failed exit still
+            # fails the task: it is the one exit of the set that paints the skin.
             env["XDG_DATA_HOME"] = warm_data
             for name, path in builds:
-                run_once(path, resolved, env, os.path.join(options.out, f"{name}-warmup.log"), options.timeout, fail_on)
+                code, _ = run_once(path, resolved, env, os.path.join(options.out, f"{name}-warmup.log"), options.timeout,
+                                   fail_on)
+                print(f"{name} warm-up: exit {code}", flush=True)
+                warmup_failed |= code != 0
         for run in range(1, options.runs + 1):
             for name, path in builds:
                 data = warm_data
@@ -177,7 +182,7 @@ def main():
                 gaps.setdefault(f"{earlier}->{later}", []).append(marks[later] - marks[earlier])
         for label, values in gaps.items():
             print(f"  {label:>16}: median {statistics.median(values):7.0f} ms  range {min(values):.0f}-{max(values):.0f}")
-    if any(code != 0 for runs in results.values() for code, _, _ in runs):
+    if warmup_failed or any(code != 0 for runs in results.values() for code, _, _ in runs):
         sys.exit(1)
 
 
