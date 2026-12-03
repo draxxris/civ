@@ -221,9 +221,12 @@ public sealed class ModifierSink
         copy._lines.AddRange(_lines);
         return copy;
     }
-    /// <summary>Add lines another sink made, updating the typed vectors exactly as the calls that made them did: a
-    /// typed line carries one component of the vector its call added, and calls never add a zero line.</summary>
-    private void Append(LedgerLine[] lines)
+    /// <summary>Add lines another sink made, in order, updating the typed vectors exactly as the calls that made them
+    /// did: a typed line carries one component of the vector its call added, and calls never add a zero line. Kept
+    /// contributions are added this way, and so may a source add lines it built once from frozen content. The lines must
+    /// be a sink's own (<see cref="Lines"/>), from a sink whose commerce vectors started with the same commerce types as
+    /// this one's.</summary>
+    public void AddLines(ReadOnlySpan<LedgerLine> lines)
     {
         if (lines.Length == 0) return;
         foreach (var line in lines)
@@ -325,7 +328,7 @@ public sealed class ModifierSink
             if (cache.TryGet(i, context, out var entry) && !sim.WrittenSince(mask, entry.Stamp))
             {
                 if (sim.VerifyWrites) Verify(sources[i], context, entry.Lines);
-                sink.Append(entry.Lines);
+                sink.AddLines(entry.Lines);
                 sim.Profiler?.Add(ProfileKind.Rule, "modifiers:reused", 0);
                 continue;
             }
