@@ -174,4 +174,18 @@ public sealed class IncrementalSightTests(LoadedMods mods) : IClassFixture<Loade
             Assert.Throws<InvalidOperationException>(() => Move(sim, unit, 40));
         }
     }
+
+    [Fact]
+    [Trait("Category", "Verify")]
+    public void Ai_turns_keep_sight_and_contacts_as_a_recompute_would_and_play_as_without_verification()
+    {
+        var verified = GameFactory.CreateAi(mods.Content, seed: 9); verified.VerifyWrites = true;
+        var plain = GameFactory.CreateAi(mods.Content, seed: 9);
+        for (int turn = 0; turn < 8; turn++)
+        {
+            // Verification throws when kept sight, a memory left alone or a kept contact scan differs from a fresh one.
+            verified.AdvanceTurn(); plain.AdvanceTurn();
+            Assert.Equal(plain.ComputeHash(), verified.ComputeHash());
+        }
+    }
 }

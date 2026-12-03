@@ -110,7 +110,7 @@ depends = ["assets", "cool"]
 run = "dotnet test Ariel.slnx --filter 'Category=E2E'"
 
 [tasks."test:verify"]
-description = "Run the verification tests: they play real AI turns with a speed-up cache's checker on (read epochs), slower than the default suite"
+description = "Run the verification tests: they play real AI turns with a speed-up cache's checker on (read epochs, kept sight and contacts), slower than the default suite"
 depends = ["assets", "cool"]
 env = { DOTNET_gcServer = "1", DOTNET_TieredCompilation = "0" }
 run = "dotnet test Ariel.slnx --filter 'Category=Verify'"
