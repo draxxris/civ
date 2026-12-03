@@ -21,6 +21,11 @@ internal sealed class PathfindingService(MovementService movement) : IPathfindin
         // depends on the plot it comes from. A goal that refuses it has no path, so refuse at once rather than flood every
         // plot the unit can reach: a unit that cannot attack, sent against an enemy city.
         if (attack && start != goal && query.AttackEntry(goal) is not null) return null;
+        // A move that does not attack enters its goal like any other plot, and that plot's own entry never depends on
+        // the plot it comes from either. A goal the unit may not stand on (a peak, a closed border, an enemy's plot) has
+        // no path, so refuse it at once too: an explorer sent to a revealed peak beside the unknown. It reports no
+        // reach, as the search has not learned it.
+        if (!attack && start != goal && query.PlotEntry(goal) is not null) return null;
         search.Reach(start, 0, start);
         var open = search.Open;
         open.Enqueue(start, (minimumStep * grid.Distance(start, goal), 0, start.Value));

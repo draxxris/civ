@@ -34,6 +34,7 @@ public sealed class AiContext
         public readonly Lazy<City[]> CampaignCities;
         public readonly Lazy<CampaignTargets> Targets;
         public readonly Lazy<IReadOnlyDictionary<string, long>> HeldResources;
+        public readonly Lazy<HashSet<int>> Carriers;
         public readonly ConcurrentDictionary<(TileId Tile, int Radius), int> Threats = new();
         public readonly ConcurrentDictionary<(TileId Tile, int Radius), int> Pressures = new();
         public readonly ConcurrentDictionary<int, Lazy<CityView>> Views = new();
@@ -64,6 +65,9 @@ public sealed class AiContext
             CampaignCities = new(() => BuildCampaignCities(ctx));
             Targets = new(() => new CampaignTargets(ctx));
             HeldResources = new(() => BuildHeldResources(ctx));
+            // What IUnitService.CargoUnits counts as aboard, any owner's: one pass over the units answers every transport.
+            Carriers = new(() => ctx.Sim.State.Units.Where(u => u.Health > 0).Select(u => ctx.MilitaryState(u).TransportId)
+                .OfType<int>().ToHashSet());
         }
 
         /// <summary>Copies of every resource on the trade network at the capital, imports included (what a city supplies
@@ -315,6 +319,9 @@ public sealed class AiContext
     /// Issue still validates the command, independently of this scoring cache.</summary>
     internal bool CanProduce(int city, string kind, string id) => _segment.Production.GetOrAdd((city, kind, id),
         key => new Lazy<bool>(() => Service<ICityProductionService>().Validate(Sim, key.City, key.Kind, key.Id).Success)).Value;
+    /// <summary>Whether any living unit is aboard <paramref name="transport"/>: <see cref="IUnitService.CargoUnits"/> is
+    /// not empty. Many warships ask it of every transport, so it is answered once per segment.</summary>
+    internal bool CarriesCargo(Unit transport) => _segment.Carriers.Value.Contains(transport.Id);
     internal MilitaryUnitState MilitaryState(Unit unit) => unit.Extensions.Get<MilitaryUnitState>(Sim.Content) ?? new();
 
     /// <summary>Where <paramref name="unit"/> could go on its own (<see cref="UnitReach"/>): its landmass, or anywhere

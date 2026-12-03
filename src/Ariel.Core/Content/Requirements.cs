@@ -107,6 +107,46 @@ public sealed class RequirementService
             default: throw new InvalidDataException("Unknown requirement expression");
         }
     }
+    /// <summary>Whether <paramref name="requirement"/> fails on its leaves of <paramref name="kind"/> alone: true only when
+    /// it fails whatever every other leaf answers, so a caller may refuse a candidate before asking the rest. Leaves of
+    /// the kind are evaluated and every other leaf is unknown; an <c>all</c> fails when one child fails, an <c>any</c>
+    /// when every child fails, and a <c>not</c> when its child surely passes. Unlike <see cref="EvaluateKind"/>, it is
+    /// never true where <see cref="Passes"/> would be.</summary>
+    public bool Refuses(Requirement? requirement, RequirementContext context, string kind) =>
+        Decide(requirement, context, kind) == false;
+    /// <summary>The requirement's answer from its leaves of <paramref name="kind"/>, or null when other leaves decide it.</summary>
+    private bool? Decide(Requirement? requirement, RequirementContext context, string kind)
+    {
+        switch (requirement)
+        {
+            case null: return true;
+            case Requirement.Leaf leaf: return leaf.Kind == kind ? Evaluator(leaf.Kind).Evaluate(leaf, context) is null : null;
+            case Requirement.All all:
+            {
+                bool? result = true;
+                foreach (var item in all.Items)
+                {
+                    var answer = Decide(item, context, kind);
+                    if (answer == false) return false;
+                    if (answer is null) result = null;
+                }
+                return result;
+            }
+            case Requirement.Any any:
+            {
+                bool? result = false;
+                foreach (var item in any.Items)
+                {
+                    var answer = Decide(item, context, kind);
+                    if (answer == true) return true;
+                    if (answer is null) result = null;
+                }
+                return result;
+            }
+            case Requirement.Not not: return !Decide(not.Item, context, kind);
+            default: throw new InvalidDataException("Unknown requirement expression");
+        }
+    }
     /// <summary>Evaluate only one requirement kind, for persistent effects with scoped activation gates.</summary>
     public RequirementResult EvaluateKind(Requirement? requirement, RequirementContext context, string kind)
     {

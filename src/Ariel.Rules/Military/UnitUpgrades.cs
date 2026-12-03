@@ -32,6 +32,14 @@ internal static class UnitUpgrades
         long cost = def.Cost * (long)sim.Content.Get<S.GameSpeedDef>(sim.Settings.GameSpeed).TrainPercent / 100;
         return cost * sim.Content.Get<S.EraDef>(sim.Settings.StartingEra).TrainPercent / 100;
     }
+    /// <summary>False only when <see cref="Validate"/> must refuse (<see cref="IUnitService.MayUpgrade"/>).</summary>
+    internal static bool MayUpgrade(Simulation sim, Unit unit, string targetId)
+    {
+        if (unit.MovesLeft <= 0 || !sim.Content.TryGet<S.UnitDef>(targetId, out var target) || target.Cost < 0) return false;
+        // A training city must pass the target's requirements for its owner, who owns the unit too (TrainingCity). A
+        // technology leaf asks only that owner's team, so requirements that fail on technologies alone fail in every city.
+        return !sim.Content.Requirements.Refuses(target.Requirements, new(sim, unit.Owner), "tech");
+    }
     internal static string? Validate(Simulation sim, Unit unit, string targetId)
     {
         if (unit.MovesLeft <= 0) return "No moves left";

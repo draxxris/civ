@@ -35,9 +35,10 @@ public sealed record UnitPath(IReadOnlyList<Hex> Steps, long Cost, IReadOnlyList
 public interface IPathfindingService
 {
     UnitPath? FindPath(Simulation sim, int unit, Hex destination, bool attack = false);
-    /// <summary>The same search. When a move that does not attack finds no path, <paramref name="reach"/> is every tile
-    /// the unit can reach by such moves, so until the state changes no destination outside it has a path either;
-    /// otherwise, or when the service cannot tell, it is null.</summary>
+    /// <summary>The same search. When a move that does not attack searches and finds no path, <paramref name="reach"/>
+    /// is every tile the unit can reach by such moves, so until the state changes no destination outside it has a path
+    /// either; otherwise, when the goal is refused without a search (another landmass, a plot the unit may not enter)
+    /// or the service cannot tell, it is null.</summary>
     UnitPath? FindPath(Simulation sim, int unit, Hex destination, bool attack, out IReadOnlySet<TileId>? reach)
     {
         reach = null;
@@ -190,6 +191,12 @@ public interface IUnitService
     /// the first carrier there by id.</summary>
     void Rebase(Simulation sim, int unit, Hex target);
     long UpgradePrice(Simulation sim, int unit, string target);
+    /// <summary>Whether <paramref name="unit"/> might be upgraded to <paramref name="target"/>: false only when the
+    /// upgrade's validation must refuse, because the unit has no moves left, the target is no unit that can be trained,
+    /// or the target needs a technology the owner's team lacks, so that no city of the owner could train it. True
+    /// promises nothing. It reads the content, the unit's moves and the team's technologies, never the treasury, the
+    /// cities or any other unit, so a caller weighing many upgrades may ask it before pricing them.</summary>
+    bool MayUpgrade(Simulation sim, int unit, string target);
     string? Validate(Simulation sim, int player, int unit, UnitAction action, string argument);
     void Execute(Simulation sim, int unit, UnitAction action, string argument);
     void Initialize(Simulation sim, int unit);

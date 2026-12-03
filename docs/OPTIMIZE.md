@@ -289,6 +289,10 @@ ______________________________________________________________________
        ▼
 [Pass 39: Dec 3, 2026] Kept Plot Yields (City Yields Measured, Not Kept)
                        (Commits: 3188c7a7 .. fd367a25)
+       │
+       ▼
+[Pass 40: Dec 3, 2026] Doomed AI Work (Searches and Commands Bound to Fail)
+                       (Commits: 468f8405 .. 24fd83ce)
 ```
 
 ______________________________________________________________________
@@ -6825,6 +6829,248 @@ At s550 on the final tree, per turn:
 
 ______________________________________________________________________
 
+### Pass 40: Doomed AI Work (Searches and Commands Bound to Fail)
+
+- **Date**: 2026-12-03
+- **Commits**: `468f8405` (refuse a goal the unit may not enter), `85bd212d` (upgrades the
+  team lacks the technology for), `f3203ec0` (loaded transports in one pass), `ca28d8c7`
+  (agreements and spy missions validated first), `24fd83ce` (mod versions), then the
+  documentation
+
+This pass takes AI work that cannot succeed: path searches that flood everything a unit
+can reach to find no path, and commands the rules refuse. Pass 38 counted both. A
+probe of the 8-player game and s550 found which refusals are common and why. Almost
+every failed flood had a goal the unit may not stand on, mostly a revealed peak an
+explorer was sent to. Almost every refused upgrade was to a unit whose technology the
+team lacks. The pathfinder now refuses such goals before searching. The military planner
+skips such upgrades before pricing them, through a test the rules expose that is false
+only when validation must refuse. The diplomacy and espionage planners ask a command's
+own validation before issuing it, which keeps the read epoch a refused command would end.
+Every final state is byte-identical to the base tree. Failed floods fall by two thirds in
+the 8-player game and by 85% at s550, refused commands by 79% and 43%, and `ai:military`
+allocates 18% less over the 8-player game. Wall time is within noise under the load
+other agents put on the machine.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `25d4b7fe` (Passes 31 to 38 merged); final `24fd83ce`. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: s450 and s550 as in Pass 34, loaded with `--load SAVE --force`. The final
+  tree bumps Military to 1.43.0, AI to 1.25.0 and Espionage to 5.6.0.
+- **Reference hashes**: the final build matches the Pass 38 values for every run (the base
+  build was rerun for s550 + 8, s450 + 8 and the 8-player game, and matched too): s550 + 8 `d1082481e02b0b5a` and s450 + 8 `eb87e3047d0640fe` (each also with
+  `--waves max` and with `DOTNET_PROCESSOR_COUNT=1`), the 8-player game
+  `fcacd17546e183f6`, the medieval start `3f9fd3d23e112b75`, the industrial start
+  `97ac31795a854b73`, and the verification runs s550 + 2 `0be53e80e9eea083` and s450 + 4
+  `539d3b0ab3da63b6`.
+- **Probes** (temporary, never committed): every command an AI planner issues through
+  `AiContext.Issue`, accepted or refused, with its reason (the only other direct
+  `TryApply` in the AI and the mods is a barbarian ship pillaging fishing boats, a turn
+  system's); every path search, tagged by the calling phase and, when it
+  failed, by how (another landmass, a refused attack, a goal whose own entry refuses, or
+  a flood); the failure lines of the city production check behind each refused upgrade;
+  each resting unit's move, with its distance, path length and whether the unit moved or
+  had searched the same goal from the same plot before; and the warship and transport
+  steps of the naval planner.
+- **Load**: other agents ran Ariel games throughout, at load averages of 6 to 14 on 12
+  cores. Probed milliseconds are for proportion only, and the results lead with counts and
+  allocation.
+
+#### Where the Waste Was
+
+**Refused commands**, base tree:
+
+| Command and reason | 8-player game | s550 + 8 |
+| :-- | --: | --: |
+| `UpgradeUnitCommand`: no eligible nearby training city | 3,393 | 486 |
+| `UpgradeUnitCommand`: no moves left | 58 | 22 |
+| `SignOpenBordersCommand`: neither team has the enabling technology | 333 | 0 |
+| `RangedStrikeCommand`: target out of range, or none | 261 | 20 |
+| `FoundCityWithSettlerCommand`: too close to a city, or bad terrain | 215 | 16 |
+| `SetUnitActivityCommand`: the unit cannot fortify | 87 | 141 |
+| `PerformMissionCommand`: insufficient espionage points, or the city in revolt | 0 | 67 |
+| Others (peace too recent, production already queued, puppets) | 31 | 22 |
+
+The refused upgrades cost about 0.1 ms each, probed, and the open borders and spy
+missions 0.17 and 0.6 ms. The rest cost a few microseconds each, 10 ms in all.
+
+**Why upgrades fail**: the production check of the unit's own city for the target, at
+each refusal for want of a training city. In the 8-player game 3,087 of 3,393 named a
+technology the team lacks (bronze working, metal casting, archery, feudalism,
+engineering and others), and 306 only a connected resource. At s550, 240 of 486 named a
+technology and 246 only a resource (copper, iron, obsidian, horses). The planner prices
+every candidate before issuing it, so a refused upgrade also costs its price, a unit
+calculation.
+
+**Failed path searches**, base tree. Each search that failed was classified by the
+goal's own entry for the unit and by whether any neighbour could step onto it:
+
+| Caller and cause | 8-player game | s550 + 8 |
+| :-- | --: | --: |
+| Explorers: a peak or an enemy on the goal (it refuses entry) | 150 | 0 |
+| Naval explorers: wrong domain, a terrain technology, an impassable feature | 0 | 51 |
+| Other moves: closed borders, an enemy on the goal | 0 | 8 |
+| Explorers: the goal enterable but walled off | 78 | 4 |
+| Warships: the goal enterable but walled off | 0 | 2 |
+| Refused afterwards from the unit's remembered reach | 542 | 164 |
+
+Floods into peaks were 509 of the 543 probed milliseconds the explorers' failed floods
+took in the 8-player game. The remembered reach (Pass 30) caught later goals of the
+same unit cheaply once one flood had failed.
+
+**Finding a transport to escort**: each warship asked `CargoUnits` of every transport the
+player owns, and each call scans every unit in the world: 176 calls at s550 and 71 ms,
+probed.
+
+**Resting units' moves** at s550: 521 searches in 8 turns, every one found a path and
+moved the unit, and none repeated a unit, goal and plot. The units are not stuck; other
+phases move them out of cities and they come back. There was no repeated search to
+remove, so nothing was built here.
+
+#### What Was Built
+
+1. **A goal the unit may not enter is refused without a search** (`468f8405`), Military
+   1.43.0. A move that does not attack enters its goal through the goal's own entry
+   (`MovementQuery.PlotEntry`), which never reads the plot the step comes from. When it
+   refuses, no step can reach the goal, so `PathfindingService.FindPath` returns null at
+   once, beside the Pass 35 refusal of attack goals. It reports no reach, which the AI
+   segment already tolerates; the contract on `IPathfindingService` says so. Pass 35
+   rejected this refusal because the failed flood's reach answers the unit's later goals.
+   The probes settle it: a later goal is refused by its own entry (about 10 µs) or by a
+   reach a later walled-off flood leaves, and the floods that remain are no more than
+   before for explorers in the 8-player game (78) and 4 more at s550, against 150 and 59
+   removed.
+2. **Upgrades the team lacks the technology for are not priced** (`85bd212d`), Military,
+   AI:
+   - `RequirementService.Refuses` decides a requirement from one kind of leaf, with every
+     other leaf unknown: an `all` fails when one child surely fails, an `any` when every
+     child does, and a `not` when its child surely passes. It refuses only where the
+     full evaluation fails whatever the other leaves answer. `EvaluateKind` is not sound
+     here: under a `not` it fails where the full requirement can pass.
+   - `IUnitService.MayUpgrade` is false only when validation must refuse: no moves left,
+     no target that can be trained, or target requirements that fail on the owner's
+     technologies alone. A training city must belong to the unit's owner, and a
+     technology leaf asks only that owner's team, so no city could train the target.
+   - `MilitaryPlanner.Upgrades` asks it before `UpgradePrice`. Dropping a candidate is
+     exact: its command would have been refused, and a refusal changes neither the gold
+     left nor the units upgraded. The upgrades issued in the loop write neither
+     technologies nor other units' moves. The remaining side effect of a refusal is the
+     read epoch it ends, which the epoch contract makes invisible.
+3. **Loaded transports in one pass** (`f3203ec0`), AI: the planning segment gathers every
+   transport some living unit is aboard, any owner's, the units `CargoUnits` counts, and
+   keeps the set until the next successful command. Warships test their transports
+   against it.
+4. **Agreements and spy missions validated first** (`ca28d8c7`), AI, Espionage 5.6.0:
+   the diplomacy planner asks `IDiplomacyService.ValidateAgreement` before signing open
+   borders or a defensive pact, and the espionage planner asks `IMissionService.Validate`
+   before each mission. These are the commands' own validations, asked in the same state.
+   The only difference is the read epoch the refused command would have ended.
+5. **Mod versions** (`24fd83ce`).
+
+**What a refused command touches.** Passes 19, 20 and 30 left rejected upgrades in place
+because "speculative waves record a rejected command's tiles". A wave's trace records the plots
+a refused command names (`AiTurnSpeculator.CommandTiles`, through its public `Hex` and
+`TileId` properties), and `UpgradeUnitCommand`, `SignOpenBordersCommand` and
+`PerformMissionCommand` name none. A fork records only accepted commands for replay, and
+AI turns run with deferred turn work off. So a refusal changes the state, the RNG, the
+plan and the footprint not at all, and dropping one is exact. Its one effect is to end
+the planner's read epoch (`AiContext.Issue` renews it), and the read epoch contract,
+checked by `--verify-read-epochs`, makes that invisible to every answer.
+
+After the changes, the same probes: refused commands 4,378 → 900 in the 8-player game
+(upgrades 3,451 → 306, all for a connected resource; open borders 333 → 0) and 774 → 445
+at s550 (upgrades 508 → 246, spy missions 67 → 0). Failed floods 228 → 78 in the 8-player
+game and 65 → 10 at s550. Goals refused by their own entry are 388 and 204. That
+is more than the floods they replace, since they no longer leave a reach behind to
+refuse the unit's later goals; a refusal costs about 10 µs, probed, against 1 to 3 ms
+for a flood under the same load. Finding a transport took 13 ms against 71 ms over the
+176 calls at s550, probed, under different loads.
+
+#### Rejected and Not Built
+
+- **Refusing upgrades that lack a connected resource**: 306 of the 8-player game's
+  remaining refusals and 246 at s550. A resource is a city's, through its trade network,
+  so only the full training city check answers it. That check reads units (class
+  limits, training rules), which the upgrades issued in the same loop write, so it
+  cannot be asked before pricing without a proof that no earlier upgrade changes it.
+  Asked at issue time instead, it would save only the epoch, not the price.
+- **Filtering peaks out of the explorers' targets**: it would change which four
+  candidates `ExplorerPlanner.Explore` takes and which it records, so it changes play.
+- **Explorers' walled-off goals**: 78 floods in the 8-player game, about 0.4 ms each,
+  probed. Knowing a goal is walled off without a flood needs connected regions under the
+  unit's movement rules, which change with every move.
+- **Validating every command in `AiContext.Issue`**: it would keep the epoch for every
+  refusal, but double the validation of every accepted command, most of them moves.
+- **Ranged strikes out of range, settlers too close, units that cannot fortify**: a few
+  microseconds each, about 10 ms in all over the 8-player game.
+- **Resting units' moves**: no repeated searches (above).
+
+#### Results
+
+Base and final alternated (base, final, final, base) at loads of 6.8 to 10.1, profiler
+on. Per turn over the last 6 of 8 turns; each cell gives both runs:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| s550, `ai:military` allocation | 17.3 / 17.2 MiB | 16.5 / 16.5 MiB | −5% |
+| s550, `espionage:planner` allocation | 1.03 / 1.03 MiB | 0.79 / 0.79 MiB | −23% |
+| s550, allocation per turn | 232.6 / 227.3 MiB | 226.8 / 228.8 MiB | within noise |
+| s550, wall per turn | 439 / 979 ms | 855 / 628 ms | load |
+| s450, `ai:military` allocation | 8.8 / 8.9 MiB | 7.8 / 7.9 MiB | −11% |
+| s450, allocation per turn | 165.8 / 163.3 MiB | 163.9 / 162.4 MiB | −1% |
+
+Whole 8-player game (seed 5, 150 turns):
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| `ai:military` allocation | 267 / 265 MiB | 219 / 219 MiB | −18% |
+| Allocation | 3.79 / 3.77 GiB | 3.74 / 3.73 GiB | −1% |
+| `ai:military` share of wall | 8.5 / 7.3% | 6.9 / 6.8% | |
+| Wall | 10.3 / 17.1 s | 12.2 / 10.7 s | load |
+
+The load moved by a factor of two between runs: the last base game took 17.1 s against
+10.3 s, and at s550 the unchanged `modifiers:collect` read 296 ms a turn in the last
+base run against 130 ms in the first. The counts and allocations above are what the pass
+removed. In probed processor time under load, the floods removed were 509 ms of the
+8-player game and the refused upgrades 327 ms, besides their prices.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on both saves.
+- Each run alone, under a 10 GiB memory cap (`systemd-run --user --scope -p
+  MemoryMax=10G`): `--verify-modifier-cache` on s550 + 2, s550 + 2 with `--waves max` and
+  s450 + 4, and `--verify-read-epochs` on s550 + 2 and s450 + 4.
+- New and changed tests:
+  - `RequirementRefusalTests` checks `Refuses` against `Passes` over generated trees of
+    known and unknown technologies and an option leaf that takes both answers, including
+    the `not` case that `EvaluateKind` gets wrong;
+  - every unit and each of its upgrades, in a city, without technologies and with all:
+    `MayUpgrade` false implies validation refuses;
+  - a peak and an enemy's plot are refused without a reach, while an attack still reaches
+    the enemy;
+  - the buffer reuse test floods to grassland walled in by peaks, and a search finds a
+    path to exactly the tiles the reported reach holds.
+- `mise run test`, `mise run check:sync` (seed 1, 101 turn hashes,
+  `e0dc247fe43b2334`), `mise run test:e2e` and `mise run test:verify` pass.
+
+#### Still Slow, Ranked
+
+1. **Refused upgrades for want of a resource**: 306 in the 8-player game and 246 at s550,
+   each a production check of the nearby cities after a price. A team-level necessary
+   condition for resources (the owner has no city on a network with the resource) would
+   need the resource network to say so cheaply.
+2. **Moves**: resting units' moves at s550 and the explorers in the 8-player game are
+   real moves, each paying its sight, contacts and command (Pass 31). Cheaper moves, not
+   fewer, are the lever.
+3. **Explorers' walled-off goals**: 78 floods in the 8-player game.
+4. **The campaign review's economy** (Pass 38, item 1), unchanged.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -6963,3 +7209,7 @@ passes:
 |                                         |                      | Same, probed over 8 turns                                  | `CityCommerce.Read` allocation | 255 MiB | 190 MiB | **-25%** |
 |                                         |                      | Same, from turn 451                                        | Managed bytes per turn   |      166–168 MiB |      152–153 MiB | **-9%** |
 |                                         |                      | Same, probed, from turn 551                                | Whole city yields keepable under an honest declaration | 4–21% of recomputes | — | measured, not built |
+| **Pass 40: Doomed AI Work** | `468f8405`..`24fd83ce` | 150-turn 8-player AI game (seed 5), JIT pinned | Commands the rules refuse | 4,378 | 900 | **-79%** |
+|                                         |                      | Same                                                       | Path searches that flood to no path | 228 | 78 | **-66%** |
+|                                         |                      | Same                                                       | `ai:military` allocation | 265–267 MiB | 219 MiB | **-18%** |
+|                                         |                      | Four-player AI game, 8 turns from turn 551                 | Commands the rules refuse | 774 | 445 | **-43%** |
