@@ -17,15 +17,17 @@ public class SimulationProfilerTests
     {
         SimulationProfiler? none = null;
         var subject = new CountedId();
-        using (none.Measure(ProfileKind.TurnSystem, subject)) { }
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
+        bool active = false;
+        Allocations.AssertNone(() =>
         {
-            using var scope = none.Measure(ProfileKind.TurnSystem, subject);
-            Assert.False(scope.Active);
-            using (none.Measure(ProfileKind.Kernel, "kernel:test")) { }
-        }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (int i = 0; i < 10_000; i++)
+            {
+                using var scope = none.Measure(ProfileKind.TurnSystem, subject);
+                active |= scope.Active;
+                using (none.Measure(ProfileKind.Kernel, "kernel:test")) { }
+            }
+        });
+        Assert.False(active);
         Assert.Equal(0, subject.Reads);
     }
 
