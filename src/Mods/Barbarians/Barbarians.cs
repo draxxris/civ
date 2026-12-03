@@ -84,7 +84,7 @@ internal sealed class BarbarianSpawns : ITurnSystem
         var civilians = sim.State.Players.Where(p => PlayerRules.IsNation(sim, p.Id)).ToArray();
         return sim.Content.Get<S.UnitDef>().All.Where(u => NavalCandidate(u)
             && civ.UnitOverrides.GetValueOrDefault(u.DefaultUnit, u.DefaultUnit) == u.Id)
-            .Where(u => civilians.Any(p => sim.Content.Requirements.EvaluateKind(u.Requirements, new(sim, p.Id), "tech").Success))
+            .Where(u => civilians.Any(p => sim.Content.Requirements.PassesKind(u.Requirements, new(sim, p.Id), "tech")))
             .OrderByDescending(u => u.Strength).ThenBy(u => u.Id, StringComparer.Ordinal).FirstOrDefault();
     }
     private static bool NavalCandidate(S.UnitDef unit) => unit.Domain == "military:domain_sea" && unit.Strength > 0

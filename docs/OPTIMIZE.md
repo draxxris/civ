@@ -297,6 +297,10 @@ ______________________________________________________________________
        ▼
 [Pass 41: Dec 3, 2026] Owner Stamps at Eight Players (Measured, Not Built)
                        (Commits: documentation only)
+       │
+       ▼
+[Pass 42: Dec 3, 2026] Production Choice, Idle Caravans and Worker Checks
+                       (Commits: 478fab29 .. fea45d97)
 ```
 
 ______________________________________________________________________
@@ -7314,6 +7318,245 @@ At p8-400 on the base tree, per turn:
 
 ______________________________________________________________________
 
+### Pass 42: Production Choice, Idle Caravans and Worker Checks (Bare Eligibility Answers)
+
+- **Date**: 2026-12-03
+- **Commits**: `478fab29` (bare production eligibility), `40ea041a` (shared route profits),
+  `40a9ffaf` (bare one-kind requirement checks), `da89d110` (worker legality split),
+  `fea45d97` (mod versions), then this documentation
+
+This pass takes `ai:cities` (production choice) and `great_people:planner`, and then
+`ai:workers`, on the 8-player turn-401 save (p8-400), where the great person planner had
+become the third largest AI planner. Probes found three kinds of repeated work. Most of
+the city planner's time went to production checks, and nine in ten of them refused, but
+each one still built every failure with its explanation. The great person planner
+priced the same trade routes once for each idle caravan. And the worker planner checked
+every plot again for every worker, after it had already shared the plot's answer. Each
+check now has a bare yes/no form taken from the same check sequence. Each player's
+caravans share one route price per city until the next command, and workers ask only
+their own part of the check. Every final state is byte-identical to the base tree.
+Whole-run allocation falls by 9 to 11%. `ai:cities` allocates 53 to 58% less in the two
+whole games.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `43b326fa` (Passes 31 to 40 merged); final `fea45d97`. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: p8-400 (seed 5, 8 players, turn 401), s450 and s550, loaded with
+  `--load SAVE --force`. The final tree bumps World to 1.29.0, Cities to 1.54.0, Economy
+  to 1.11.0, Military to 1.44.0, Peoples to 1.18.0, AI to 1.26.0, Barbarians to 2.6.0
+  and Great People to 3.16.0.
+- **Reference hashes**: taken on the base build, and all match on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | p8-400 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `62e8a9e840c0338b` |
+  | p8-400 + 2 (the verification run) | `27f7a0db0a2d9d93` |
+  | s450 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
+  | s550 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `d1082481e02b0b5a` |
+  | s550 + 2 / s450 + 4 (the verification runs) | `0be53e80e9eea083` / `539d3b0ab3da63b6` |
+  | new8 (seed 5, 8 players, 150 turns) | `fcacd17546e183f6` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Industrial start (seed 5, 4 players, 120 turns) | `97ac31795a854b73` |
+
+- **Probes** (temporary, never committed): profiler scopes around the city planner's
+  phases (views, the head check, emergency, expansion, the options build, rating every
+  building, wishes, issuing), the parts of `Rate`, each check of
+  `ProductionEligibility.Building` with the first and the only failure of each refusal,
+  the site planner's economy and site table, the great person planner's phases, a log of
+  every caravan's trade weighing (turn, player, unit), the route profit's effects and
+  route parts, and the worker planner's mission evaluation down to the plot check, the
+  worker check, the shared preview and the present yields.
+- **Load**: other agents ran Ariel games and test suites throughout, at load averages of
+  4 to 27 on 12 cores. Probed milliseconds moved by a factor of two between identical
+  runs, so the tables lead with counts and allocation.
+
+#### Where the Time Went
+
+p8-400 + 8, probed, summed over threads for the eight turns: on the base tree, except the
+three worker rows, probed at `40a9ffaf` (before the worker change):
+
+| Probe | Calls | MiB | Notes |
+| :-- | --: | --: | :-- |
+| `Rate`'s production check | 8,218 | 59.8 | 789 passed; 7,429 refusals each built every failure |
+| … its requirements | 9,141 | 28.2 | every eligibility caller; `Evaluate` allocates at each node |
+| … its wonder capacity | 9,141 | 22.9 | resolved the city's buildings for every candidate, limited or not |
+| … its class limits / upgrade / existing copy | 9,141 | 11.2 / 12.1 / 7.7 | |
+| The plausible options (`AiOptions`) | 61 | 24.2 | technology leaves of every building and unit by `EvaluateKind` |
+| Expansion: the economy / the site table | 90 / 78 | 21.0 / 4.1 | after each production command |
+| Caravan trade weighings | 40 | 90.4 | 1,352 route profits, 539 distinct |
+| … the route effects | 1,352 | 73.2 | the foreign city's ledger, cold for the first caravan |
+| Worker `ValidateAt` after a shared plot answer | 7,096 | 16.6 | each checked the plot again |
+| Worker previews / plot checks | 3,755 / 17,186 | 31.3 / 14.9 | shared per tile and build already |
+
+- **Refusals**: of the 7,498 refusals by any caller, the first failure was a requirement
+  4,736 times (corporation 1,220, building class 1,110, bonus 864, civic 830), an
+  existing building 1,924 times, a replacement 480 and wonder capacity 335. 1,980 asked
+  of a building the city had built.
+- **Caravans**: every weighing was a `military:trade_caravan` that found nothing to do:
+  one of player 2's every turn, and four of player 6's every turn, one after the other
+  with no command between them. Each priced the route from every foreign city at peace
+  (about 34) to its capital.
+
+**Why the great person planner is large at p8-400**: not the player count as such. Its
+cost is idle caravans times foreign cities at peace times the price of a route, and the
+first price of each foreign city in a player's turn costs about 140 KB against about
+14 KB for the next caravan's (measured here). The cold part is the foreign city's ledger,
+whose sources the players in between wrote (inferred from Pass 25, not probed here).
+Foreign cities per caravan are about the same at both saves: about 34 at p8-400, and
+1,415 profits for 40 weighings, about 35, at s550 in Pass 25. What differs is whether
+idle caravans exist: p8-400 has five a turn, and s550 on the final tree has none in
+eight turns, so the planner allocates 2.5 MiB a turn there against 13 MiB at p8-400. The
+planner scans no other units or cities per decision beyond that loop.
+
+#### What Was Built
+
+1. **Bare production eligibility** (`478fab29`):
+   - `ProductionEligibility` runs one check sequence into a `Verdict`. Explaining
+     (`Validate`), it collects every failure in the same order and text as before.
+     Deciding (`Allows`), it records only that a check refused, and `Open` skips the
+     remaining checks. Requirements decide through `RequirementService.Passes`, which
+     fails exactly when `Evaluate` lists a failure. A building the city has built is
+     refused first, before the requirements; the existence check later in the sequence
+     refuses it anyway.
+   - `WonderCapacity` returns before resolving the city's buildings when the candidate
+     has no world, team or player limit, since then no capacity check applies. This
+     serves the explaining path too.
+   - `ICityProductionService.CanProduce` exposes the bare answer, as
+     `IResearchService.CanSelect` does for technologies (Pass 36). Every caller that read
+     only `Success` asks it: `AiContext.CanProduce`, the production head drop and
+     completion, puppet production, conscription, hurrying, unit upgrades and the great
+     person hurry action. Callers that read the failures (`IsCostOnly`, the command, the
+     city screen) keep `Validate`.
+2. **Shared route profits** (`40ea041a`). `GreatPersonActions.TradeTerms` keeps each
+   destination's route profit to the capital, worked out on first ask; the profit depends
+   on the two cities alone. The planner takes its `TradeTerms` from `AiContext.Derived`,
+   which drops it with the segment at the next successful command, so a player's
+   caravans price each route once while nothing writes. A fork has its own context, so
+   speculative waves share nothing.
+3. **Bare one-kind requirement checks** (`40a9ffaf`). `RequirementService.PassesKind`
+   returns `EvaluateKind(...).Success` and stops at the first deciding branch. In an
+   `all`, branches without the kind are neutral; in an `any`, those branches count when
+   they pass whole; a `not` negates its child. Six callers read only `Success` and use it:
+   `AiOptions`, the worker planner's builds, the civic gate in `CityBuildingRules`,
+   `TraitEffects`, `MilitaryData` and the barbarians' unit choice.
+4. **Worker legality split** (`da89d110`). `IWorkerBuildService.ValidateWorker` makes the
+   checks `ValidateAt` makes beyond `ValidatePlot`: the worker's owner, orders and
+   abilities, and the build's prerequisites. `ValidateAt` is null exactly when both parts
+   are, so `BestBuildAt` asks only `ValidateWorker` once the shared plot answer allows the
+   build. The build prerequisites use `Passes`.
+5. **Mod versions** (`fea45d97`).
+
+Probe totals at p8-400 + 8 on the final tree, against the base above:
+
+| Probe | Base | Final |
+| :-- | --: | --: |
+| `Rate`'s production check | 8,218 calls, 59.8 MiB | 8,218 calls, 17.7 MiB |
+| The plausible options | 24.2 MiB | 6.7 MiB |
+| Route profits | 1,352, 90 MiB (effects and route) | 539, 75 MiB |
+| Worker check after the shared plot answer | 7,096 calls, 16.6 MiB | 7,096 calls, 1.0 MiB |
+
+#### Results
+
+Profiler on, `DOTNET_TC_CallCountingDelayMs=0`. p8-400 ran alternately (base, final,
+final, base), 8 turns each, at load averages of 9.5 to 10.7; figures are per turn over
+the last 6 turns, summed over threads, and each cell gives both runs. Planner allocation
+counts the planner's own thread only. Rating buildings runs on pool threads, so
+whole-run allocation is the measure for `ai:cities`.
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| p8-400, allocation per turn | 163.3 / 163.4 MiB | 145.9 / 146.5 MiB | −11% |
+| p8-400, wall per turn | 515 / 363 ms | 635 / 344 ms | load |
+| p8-400, `ai:cities` | 57 / 40 ms, 12.2 / 11.5 MiB | 56 / 31 ms, 8.3 / 7.9 MiB | −32% alloc |
+| p8-400, `great_people:planner` | 44 / 30 ms, 14.9 MiB | 46 / 26 ms, 13.0 / 13.2 MiB | −12% alloc |
+| p8-400, `ai:workers` | 53 / 27 ms, 7.0 / 5.1 MiB | 74 / 25 ms, 6.1 / 4.2 MiB | −15% alloc |
+| p8-400 on one processor, allocation per turn | 160.6 MiB | 143.8 MiB | −10% |
+| p8-400 on one processor, wall per turn | 715 ms | 581 ms | −19%, one run each |
+| p8-400 on one processor, `ai:cities` | 74 ms, 13.9 MiB | 56 ms, 8.7 MiB | −24%, −37% alloc |
+| p8-400 on one processor, `great_people:planner` | 57 ms, 14.9 MiB | 50 ms, 13.0 MiB | −12%, −13% alloc |
+| p8-400 on one processor, `ai:workers` | 67 ms, 7.8 MiB | 58 ms, 5.8 MiB | −13%, −26% alloc |
+| s550 + 8, allocation per turn | 210.6 MiB | 190.7 MiB | −9%, one run each |
+| s550 + 8, `ai:cities` | 60 ms, 12.0 MiB | 46 ms, 7.1 MiB | −41% alloc |
+
+Whole games, one run each of the industrial start and two alternating runs of new8:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| new8, allocation | 3,665 / 3,654 MiB | 3,286 / 3,278 MiB | −10% |
+| new8, `ai:cities` allocation | 453 / 455 MiB | 215 / 204 MiB | −54% |
+| new8, `ai:cities` share of wall | 9.2 / 9.6% | 8.3 / 7.3% | |
+| new8, `ai:workers` allocation | 152 / 153 MiB | 126 / 120 MiB | −19% |
+| new8, `cities:production` allocation | 142 MiB | 88 MiB | −38% |
+| new8, wall | 11.9 / 17.7 s | 18.6 / 15.1 s | load |
+| Industrial start, allocation | 4,384 MiB | 3,915 MiB | −11% |
+| Industrial start, `ai:cities` | 2,054 ms, 416 MiB | 1,084 ms, 176 MiB | −58% alloc |
+| Industrial start, `great_people:planner` | 960 ms, 215 MiB | 540 ms, 160 MiB | −25% alloc |
+| Industrial start, `ai:workers` | 1,311 ms, 208 MiB | 754 ms, 136 MiB | −35% alloc |
+| Industrial start, wall | 21.1 s | 15.0 s | load 7.7 to 9.3, one run each |
+
+`cities:production` falls because the head drop and completion ask the bare answer.
+In new8 the great person planner weighs almost nothing (1 MiB in the whole game). Wall
+times under this load are not comparable: new8's two base runs took 11.9 and 17.7 s.
+
+#### Rejected and Not Built
+
+- **Keeping the expansion check across production choices**: `CanExpand` asks the player
+  economy and the site table after every production command, 21 and 4 MiB over eight
+  turns at p8-400. A production command can change the economy (processes turn
+  production into gold), and Pass 23 rejected keeping the site table, whose plot values
+  ask resource valuers no declaration bounds. Not built.
+- **A bound on a trade mission's gold** before pricing the route: the route profit's
+  percentage takes the foreign city's `trade:` modifiers, which have no bound. Not built.
+- **Asking only the modifier sources that write `trade:` keys** for the route effects:
+  it needs a new declaration on every modifier source, in the write model another pass is
+  changing. Not attempted.
+- **Changing when the plausible options are built** (once per player turn, not per
+  segment): later choices would see a different list. Not attempted.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on p8-400, s450 and s550.
+- `--verify-modifier-cache` and `--verify-read-epochs` together, each run alone under a
+  10 GiB memory cap: p8-400 + 2, s550 + 2 and s450 + 4, each on its reference hash.
+- New tests:
+  - `CityRulesTests` checks `CanProduce` against `Validate` for every building, unit and
+    process in every city of a played industrial game, with one city crowded with a third
+    of the catalog (a check skipped only in the bare path fails it);
+  - `RequirementRefusalTests` checks `PassesKind` against `EvaluateKind` for generated
+    trees, empty and null requirements and every building and unit requirement, for
+    technology, civic and game option leaves;
+  - `WorldRulesTests` checks that `ValidatePlot` and `ValidateWorker` together allow
+    exactly what `ValidateAt` allows, for every worker, plot within two tiles and build of
+    a played industrial game (dropping the prerequisites from `ValidateWorker` fails it).
+- `mise run test`, `mise run check:sync` (seed 1, 101 turn hashes, `e0dc247fe43b2334`),
+  `mise run test:e2e`, `mise run test:verify` and `mise run test:worldgen` pass.
+
+#### Still Slow, Ranked
+
+At p8-400 on the final tree, per turn:
+
+1. **Idle caravans' cold route prices**: 539 route profits over eight turns, 75 MiB,
+   nearly all of it the first price of each foreign city in a player's turn. The lever is
+   either remembering across turns that a caravan found nothing (a kept answer across
+   turns, which the kernel does not offer) or cheaper cold ledgers (Pass 39, item 1).
+2. **The expansion check's economy**: 21 MiB over eight turns, for the reasons under
+   "Rejected".
+3. **Worker previews**: 3,755 proposed plot yields over eight turns, 31 MiB, each never
+   kept (Pass 39), and 17,186 plot checks, 15 MiB, whose improvement rules compute the
+   plot's natural yields.
+4. **The remaining production checks**: 17.7 MiB over eight turns, mostly requirement
+   leaves that build their failure text even when only the answer is wanted
+   (`IRequirementEvaluator.Evaluate` returns the explanation).
+5. **City views**: 11.6 MiB over eight turns, each city's yields and wellbeing after a
+   command.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -7459,3 +7702,8 @@ passes:
 | **Pass 41: Owner Stamps at 8 Players (not built)** | docs only | Eight-player AI game from turn 401, probed | Stale misses only other teams caused, honest attribution | 5 of 4,023 a turn | — | measured, not built |
 |                                         |                      | Same, crediting remainder windows to the actor (upper bound) | Same                     | 712 of 4,023 a turn |                 — |                       measured, not built |
 |                                         |                      | Four-player AI game from turn 551, probed                  | Same, honest attribution | 0 of 3,367 a turn |                 — |                       measured, not built |
+| **Pass 42: Bare Eligibility Answers** | `478fab29`..`fea45d97` | 150-turn 8-player AI game (seed 5), JIT pinned | `ai:cities` allocation | 453–455 MiB | 204–215 MiB | **-54%** |
+|                                         |                      | Same                                                       | Managed bytes, whole game | 3,654–3,665 MiB | 3,278–3,286 MiB | **-10%** |
+|                                         |                      | Eight-player AI game, last 6 of 8 turns from turn 401      | Managed bytes per turn   |      163.3–163.4 MiB |      145.9–146.5 MiB | **-11%** |
+|                                         |                      | Same, probed over 8 turns                                  | Trade route profits priced | 1,352 | 539 | **-60%** |
+|                                         |                      | 120-turn 4-player industrial-start game (seed 5)           | `ai:cities` / `great_people:planner` / `ai:workers` allocation | 416 / 215 / 208 MiB | 176 / 160 / 136 MiB | **-58% / -25% / -35%** |

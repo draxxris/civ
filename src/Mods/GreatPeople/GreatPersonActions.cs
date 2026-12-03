@@ -42,7 +42,7 @@ internal static partial class GreatPersonActions
         var order = city.ProductionQueue.FirstOrDefault();
         if (order is null || order.Kind != "cities:building") return null;
         var production = sim.Rules().CityProduction;
-        if (!production.Validate(sim, city.Id, order.Kind, order.ContentId).Success) return null;
+        if (!production.CanProduce(sim, city.Id, order.Kind, order.ContentId)) return null;
         var gp = GreatPeopleData.Unit(sim.Content, def.Id);
         long capacity = Math.Max(0, ((long)gp.BaseHurry + (long)gp.HurryMultiplier * city.Population) * GreatPeopleData.SpeedRules(sim).UnitHurryPercent / 100);
         long amount = Math.Min(capacity, Math.Max(0, production.Calculate(sim, city.Id, order.Kind, order.ContentId).Cost - order.Progress));

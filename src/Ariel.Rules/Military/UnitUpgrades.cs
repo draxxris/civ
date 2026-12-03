@@ -75,7 +75,7 @@ internal static class UnitUpgrades
         var service = sim.Rules().CityProduction;
         return sim.State.Cities.Where(c => c.Owner == unit.Owner).OrderBy(c => c.Id).Any(c =>
             sim.State.Grid.Distance(c.Position, unit.Position) <= MilitaryData.Raw(sim, "MAX_UNIT_UPGRADE_CITY_DISTANCE", 3)
-            && SameArea(sim, c, unit) && service.Validate(sim, c.Id, "cities:unit", target).Success);
+            && SameArea(sim, c, unit) && service.CanProduce(sim, c.Id, "cities:unit", target));
     }
     private static bool SameArea(Simulation sim, City city, Unit unit)
     {

@@ -90,7 +90,7 @@ internal static class MilitaryData
     private static readonly ReadEpochMemo<int, S.BuildingDef[]> WorkingBuildings = new();
     private static S.BuildingDef[] BuildingsUncached(Simulation sim, City city) => city.Buildings.Order(StringComparer.Ordinal)
         .Select(sim.Content.Get<S.BuildingDef>).Where(b => b.ObsoleteTech is null || !sim.KnowsTech(city.Owner, b.ObsoleteTech))
-        .Where(b => !b.RequiresActiveCivics || sim.Content.Requirements.EvaluateKind(b.Requirements, new(sim, city.Owner, city, sim.State.Grid.TileAt(city.Position)), "civic").Success)
+        .Where(b => !b.RequiresActiveCivics || sim.Content.Requirements.PassesKind(b.Requirements, new(sim, city.Owner, city, sim.State.Grid.TileAt(city.Position)), "civic"))
         .ToArray();
 }
 

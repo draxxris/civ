@@ -59,7 +59,7 @@ internal sealed class CityHurry : ICityHurryService, IModifierSource
         if (city.ProductionQueue.FirstOrDefault() is not { } order) return "No production to hurry";
         if (order.Kind == "economy:process") return "Processes cannot be hurried";
         var service = sim.Rules().CityProduction;
-        if (!service.Validate(sim, city.Id, order.Kind, order.ContentId).Success) return "Production requirements are not met";
+        if (!service.CanProduce(sim, city.Id, order.Kind, order.ContentId)) return "Production requirements are not met";
         return order.Progress >= service.Calculate(sim, city.Id, order.Kind, order.ContentId).Cost ? "Production is already complete" : null;
     }
     private static string? ValidatePayment(Simulation sim, int player, City city, HurryResult result)

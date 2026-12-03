@@ -35,7 +35,7 @@ internal sealed class AiOptions
         _ => true,
     };
 
-    private bool TechOk(ContentDef def, RequirementContext rc) => _ctx.Sim.Content.Requirements.EvaluateKind(def.Requirements, rc, "tech").Success;
+    private bool TechOk(ContentDef def, RequirementContext rc) => _ctx.Sim.Content.Requirements.PassesKind(def.Requirements, rc, "tech");
 
     private bool PlausibleBuilding(BuildingDef b, CivilizationDef civ, RequirementContext rc, HashSet<string> limited)
     {

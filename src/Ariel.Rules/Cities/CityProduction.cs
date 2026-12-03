@@ -7,6 +7,7 @@ namespace Ariel.Rules.Cities;
 internal sealed class CityProduction(ICityYieldService yields, ICityGrowthService growth) : ICityProductionService
 {
     public RequirementResult Validate(Simulation sim, int cityId, string kind, string content) => ProductionEligibility.Validate(sim, sim.State.CityById(cityId), kind, content);
+    public bool CanProduce(Simulation sim, int cityId, string kind, string content) => ProductionEligibility.Allows(sim, sim.State.CityById(cityId), kind, content);
     public CityProductionResult Calculate(Simulation sim, int cityId, string kind, string content) =>
         CityReadScope.Run(sim, _ => CalculateScoped(sim, cityId, kind, content));
     private CityProductionResult CalculateScoped(Simulation sim, int cityId, string kind, string content)
@@ -133,7 +134,7 @@ internal sealed class CityProduction(ICityYieldService yields, ICityGrowthServic
         while (city.ProductionQueue.Count > 0)
         {
             var order = city.ProductionQueue[0];
-            if (order.Kind == "economy:process" || Validate(sim, city.Id, order.Kind, order.ContentId).Success) return true;
+            if (order.Kind == "economy:process" || CanProduce(sim, city.Id, order.Kind, order.ContentId)) return true;
             city.ProductionQueue.RemoveAt(0);
             if (order.Progress > 0)
                 sim.State.PlayerById(city.Owner).Treasury += order.Progress * Math.Max(0, OverflowGoldPercent(sim, order.Kind)) / 100;
@@ -150,7 +151,7 @@ internal sealed class CityProduction(ICityYieldService yields, ICityGrowthServic
         state.PendingCommit = null;
         var order = commit.Order;
         // Earlier city completions may consume a global/team/player class limit.
-        if (!Validate(sim, city.Id, order.Kind, order.ContentId).Success)
+        if (!CanProduce(sim, city.Id, order.Kind, order.ContentId))
         {
             int index = city.ProductionQueue.FindIndex(o => o.Kind == order.Kind && o.ContentId == order.ContentId);
             if (index >= 0) city.ProductionQueue.RemoveAt(index);

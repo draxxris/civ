@@ -71,8 +71,8 @@ public static class CityBuildingRules
         private bool IsBaseActive(B building)
         {
             if (building.ObsoleteTech is { } tech && sim.KnowsTech(city.Owner, tech)) return false;
-            return !building.RequiresActiveCivics || sim.Content.Requirements.EvaluateKind(building.Requirements,
-                new(sim, city.Owner, city, sim.State.Grid.TileAt(city.Position)), "civic").Success;
+            return !building.RequiresActiveCivics || sim.Content.Requirements.PassesKind(building.Requirements,
+                new(sim, city.Owner, city, sim.State.Grid.TileAt(city.Position)), "civic");
         }
 
         private bool HasBase(B building) => building.ExtendsBuildingClass is not { Length: > 0 } category

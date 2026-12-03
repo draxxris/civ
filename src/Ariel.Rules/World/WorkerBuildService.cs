@@ -30,6 +30,8 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         _eligibility.ValidateAt(sim, player, unit, tile, build);
     public string? ValidatePlot(Simulation sim, int player, TileId tile, string build) =>
         _eligibility.ValidatePlot(sim, player, tile, build);
+    public string? ValidateWorker(Simulation sim, int player, int unit, TileId tile, string build) =>
+        _eligibility.ValidateWorker(sim, player, unit, tile, build);
     public WorkerBuildPreview Preview(Simulation sim, int player, int unit, TileId tile, string build)
     {
         var error = _eligibility.ValidateAt(sim, player, unit, tile, build);
