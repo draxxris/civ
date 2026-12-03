@@ -5435,6 +5435,122 @@ the place to look next.
 
 ______________________________________________________________________
 
+### Pass S9: The Debug Build, the JIT and What Is Left (Measurements Only)
+
+- **Date**: 2026-12-03
+- **Commits**: none in code; this section only
+
+These are measurements for the remaining items, with a proposal for the one that pays.
+
+#### An Optimized Client Build
+
+The client always runs the Debug assemblies from `.godot/mono/temp/bin/Debug`, which
+the C# compiler marks to disable JIT optimization. Each variant was built with
+`--no-incremental`, because MSBuild does not rebuild when only `Optimize` changes (the
+reason the earlier attempt was inconclusive). A copy of each was kept, `Ariel.Core.dll`
+size confirmed the variant (376,320 bytes Debug, 358,912 optimized), and 8 alternating
+tiny-map captures were traced (load 14 to 31, first run of each dropped). Medians:
+
+| Phase | Debug | `Optimize=true` | Change |
+| :-- | --: | --: | --: |
+| `main ready` (after process start) | 813 ms | 877 ms | within noise |
+| `catalog load` | 753 ms | 711 ms | -42 |
+| `game session start` (world generation) | 632 ms | 555 ms | -77 |
+| `game view` | 582 ms | 548 ms | -34 |
+| First map refresh, `terrain` | 999 ms | 681 ms | **-318 (-32%)** |
+| of which `scatter rebuild` | 281 ms | 193 ms | -88 |
+
+Code that runs once (the catalog, the screens) barely moves: tier-0 JIT costs about
+what minimal-optimization JIT does. Code that loops does move: the terrain build is a
+third faster, so a revealed Standard world (15 to 19 s of worker time) would gain the
+most, and so would turn processing.
+
+**Proposal, not implemented.** No change fits the build cleanly today:
+
+- **`-p:Optimize=true` on `build:game` alone**: `mise run test` builds the same
+  libraries into the same `bin/Debug` without it. MSBuild ignores the property in its
+  up-to-date check, so the game would silently run whichever variant was compiled
+  last.
+- **Separate output folders for an optimized variant**: needs the obj/bin layout
+  changed in `Directory.Build.props`, the Godot SDK's `IntermediateOutputPath`
+  overridden, and `build/ModPayloads.targets` (which hard-codes
+  `bin/$(Configuration)/net10.0`) taught the new layout.
+- **`Optimize=true` for every Debug build**: the simplest option, and the tests would
+  likely speed up too. The cost is that stepping through the game or the tests in a
+  debugger shows optimized code.
+
+The choice between the last two is a project decision.
+
+#### Where the Startup Time Goes: the JIT
+
+A temporary probe added `System.Runtime.JitInfo.GetCompilationTime(currentThread: true)`
+to each trace phase (one warm run, load about 6):
+
+| Phase | Wall | JIT on that thread |
+| :-- | --: | --: |
+| `catalog load` | 669 ms | 241 ms (36%) |
+| `setup screen` | 85 ms | 49 ms (57%) |
+| `game session start` | 518 ms | 308 ms (60%) |
+| `game view interface` | 103 ms | 68 ms (66%) |
+| `game view` | 567 ms | 132 ms (23%) |
+
+All threads together had JIT-compiled 12,043 methods, in 1.32 s of compilation, by the
+time the in-game screen was up. At this load the setup screen costs 85 ms, not the
+290 to 350 ms that the Still Slow list recorded under load 15 to 29, and more than half
+of it is JIT. So the setup-screen item is really a JIT item.
+
+Three ways to take the JIT off the critical path were tried:
+
+- **ReadyToRun**: `dotnet publish -r linux-x64 -p:PublishReadyToRun=true` produced
+  precompiled `Ariel.*` assemblies (`Ariel.Core.dll` 966 KB), copied over a build's
+  Debug folder. JIT time per phase was unchanged (for example `game session start`
+  270 to 328 ms against 278 to 293 ms). The editor binary loads the game into a
+  collectible load context, which does not use ReadyToRun code. An exported game
+  loads normally, so a shipped build should be published with ReadyToRun; this is
+  not measurable under `godot-mono --path`.
+- **Multicore JIT** (`ProfileOptimization.StartProfile`): no profile was ever
+  written, for the same reason.
+- **Pre-JIT on two background threads** (`RuntimeHelpers.PrepareMethod` over the
+  non-generic methods of the six `Ariel.*` assemblies, 18,000 methods in 0.75 to
+  0.99 s each), 3 alternating runs each, load 6 to 7:
+  - `game session start` JIT dropped from 273–313 ms to 184–226 ms.
+  - `game view` JIT dropped from 114–116 ms to 51–54 ms.
+  - `catalog load` rose 30 to 50 ms, because the threads competed with its workers.
+  - Net, about 60 to 100 ms off catalog loaded to in-game screen, for 1.7 s of
+    background CPU and a reflection sweep of the whole code base. Generic
+    instantiations and library code are still compiled on demand.
+  - Not adopted: the saving is within the noise of an end-to-end launch at this
+    machine's load.
+
+#### Scatter Models and the Water
+
+These are covered by Pass S8. Loading the models on a worker hung, and the water
+early-out was kept.
+
+#### A Shutdown Instability, Not Caused by These Passes
+
+While looking for an exit hang, 24 alternating tiny-map captures were run under load
+13 to 30. One run of the build before S7 crashed at exit (code 139). It printed
+`Leaked unsafe reference` errors for scatter `StandardMaterial3D` and `ArrayMesh`
+objects and leaked rendering-device RIDs, which normal runs do not. Earlier, two
+captures (one S7 build, one optimized S7 build) hung after writing their screenshot,
+until killed. With `ptrace` restricted and no diagnostics tool installed, no stack was
+taken. Shutdown sometimes races the C# objects' release; it is worth a separate look.
+
+#### Still Slow, Ranked
+
+1. **Rendering under Xvfb is software** (llvmpipe), outside the game.
+2. **The Debug build's unoptimized JIT**: about a third of the terrain build and
+   about 12% of world generation. See the proposal above.
+3. **The JIT on the critical path**: about 60% of world generation and the
+   interface, and a third of the catalog load. ReadyToRun would remove most of it,
+   but only in an exported build.
+4. **The flood test of the water** (`SeaFloorAt`, `NearWater`): about three quarters
+   of the water's preparation CPU (Pass S8).
+5. **Engine and .NET start**, 0.65 to 0.9 s to `main ready`, outside the game code.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -5553,3 +5669,5 @@ passes:
 | **Pass S7: Skin Painted in Parallel**   | `5d5fb961`           | Cold launch to catalog loaded (setup)                      | Wall time (median)       |             2,998 ms |          2,416 ms |                                **-19.4%** |
 |                                         |                      | `ui theme`, cold (main thread)                             | Wall time (median)       |             1,696 ms |          1,000 ms |                                **-41.0%** |
 | **Pass S8: Dry Chunks Skip Water**      | `e61dfd67`           | `PrepareWater` CPU, tiny world (117 chunks, probe)         | CPU time (summed)        |     ~540 to 680 ms |            438 ms |                          **-19% to -36%** |
+| **S9: Optimized Build (measured)**      | none (proposal)      | Tiny map, first map refresh `terrain` (8 alternating runs) | Wall time (median)       |               999 ms |            681 ms |                                **-31.8%** |
+|                                         |                      | Tiny map, `game session start`                             | Wall time (median)       |               632 ms |            555 ms |                                **-12.2%** |
