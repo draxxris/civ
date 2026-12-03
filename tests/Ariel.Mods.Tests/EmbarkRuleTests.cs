@@ -36,15 +36,20 @@ public sealed class SwitchEmbarkRule : IEmbarkRule
     public bool LandingEnds { get; set; } = true;
     public bool Attacks { get; set; } = true;
     public bool NoStrength { get; set; }
+    /// <summary>What a water plot costs in sub-moves; null charges the unit's whole allowance.</summary>
+    public int? Price { get; set; }
+    /// <summary>The floor the rule declares under its prices; null declares none beyond a single sub-move.</summary>
+    public int? Floor { get; set; }
     public int Asked { get; set; }
-    public void Reset() { Can = Opens = LandingEnds = Attacks = true; NoStrength = false; Asked = 0; }
+    public void Reset() { Can = Opens = LandingEnds = Attacks = true; NoStrength = false; Price = Floor = null; Asked = 0; }
 
     public bool CanEmbark(Simulation sim, Unit unit) { Asked++; return Can; }
     public int? EntryCost(Simulation sim, Unit unit, TileId tile, int fullMoves)
     {
         Asked++;
-        return Opens && sim.Content.Get<Ariel.Content.Schema.TerrainDef>(sim.State.Plots[tile.Value].Terrain).IsWater ? fullMoves : null;
+        return Opens && sim.Content.Get<Ariel.Content.Schema.TerrainDef>(sim.State.Plots[tile.Value].Terrain).IsWater ? Price ?? fullMoves : null;
     }
+    public int LeastEntryCost(Simulation sim, Unit unit, int fullMoves) => Floor ?? 1;
     public bool LandingEndsMoves(Simulation sim, Unit unit) { Asked++; return LandingEnds; }
     public bool MayAttack(Simulation sim, Unit attacker, TileId from, TileId to) { Asked++; return Attacks; }
     public bool Defenceless(Simulation sim, Unit unit) => NoStrength;
@@ -168,6 +173,40 @@ public sealed class EmbarkRuleTests : IClassFixture<LoadedMods>, IClassFixture<E
         Assert.True(Step(sim, scout, 6, out error), error);
         Assert.Equal(UnitCarriage.Native, Carriage(sim, scout));
         Assert.Equal(landingEnds ? 0 : full / 2, scout.MovesLeft);
+    }
+
+    // Owner: the bounded search's embark floor. Its bound prunes by the search's estimate of the cost still to go, which
+    // is exact only while every step costs at least the minimum the estimate assumes, and a rule may price a water plot
+    // below it: then the search runs without its bound, and a rule that charges below the floor it declared throws.
+    [Fact]
+    public void A_bounded_search_over_water_priced_below_the_minimum_step_still_finds_the_whole_search_path()
+    {
+        var sim = Straits(_embark.Content);
+        Rule.Price = 1;
+        Rule.Floor = 1;
+        var scout = Add(sim, 2, "military:scout");
+        var paths = sim.Rules().Paths;
+        foreach (int col in new[] { 4, 5, 7 })
+        {
+            var goal = sim.State.Grid.HexOf(At(sim, col));
+            var whole = paths.FindPath(sim, scout.Id, goal);
+            Assert.NotNull(whole);
+            var bounded = paths.FindPathWithin(sim, scout.Id, goal, whole.Cost);
+            Assert.NotNull(bounded);
+            Assert.Equal(whole.Steps, bounded.Steps);
+            Assert.Equal(whole.StepTurns, bounded.StepTurns);
+            Assert.Null(paths.FindPathWithin(sim, scout.Id, goal, whole.Cost - 1));
+        }
+        Rule.Floor = 1000;
+        Assert.Throws<InvalidOperationException>(() => paths.FindPathWithin(sim, scout.Id, sim.State.Grid.HexOf(At(sim, 7)), long.MaxValue - 1));
+        // Priced at its declared floor, a whole allowance, the bound holds.
+        Rule.Price = null;
+        Rule.Floor = Full(sim, scout);
+        var far = sim.State.Grid.HexOf(At(sim, 7));
+        var across = paths.FindPath(sim, scout.Id, far);
+        Assert.NotNull(across);
+        Assert.Equal(across.Steps, paths.FindPathWithin(sim, scout.Id, far, across.Cost)?.Steps);
+        Assert.Null(paths.FindPathWithin(sim, scout.Id, far, across.Cost - 1));
     }
 
     [Fact]

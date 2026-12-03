@@ -7,7 +7,26 @@ internal sealed class PathfindingService(MovementService movement) : IPathfindin
     public UnitPath? FindPath(Simulation sim, int unit, Hex destination, bool attack = false) =>
         FindPath(sim, unit, destination, attack, out _);
 
-    public UnitPath? FindPath(Simulation sim, int unit, Hex destination, bool attack, out IReadOnlySet<TileId>? reach)
+    public UnitPath? FindPath(Simulation sim, int unit, Hex destination, bool attack, out IReadOnlySet<TileId>? reach) =>
+        Search(sim, unit, destination, attack, Unbounded, out reach);
+
+    /// <summary>The same search, stopped short of every plot it could reach only at a cost (with the estimate still to
+    /// go) above <paramref name="maxCost"/>. A path within the bound is found by exactly the same steps as without it:
+    /// every step costs at least the minimum the estimate assumes, so the estimates the search takes plots in never
+    /// fall, every plot the bound leaves out would have been taken after the goal, and each plot's cheapest offer within
+    /// the bound, and its parent, is the same. Only an embarked step can cost less than that minimum, so a unit that may
+    /// embark is searched without the bound unless every embark rule's floor (<see cref="IEmbarkRule.LeastEntryCost"/>)
+    /// is at least the minimum.</summary>
+    public UnitPath? FindPathWithin(Simulation sim, int unit, Hex destination, long maxCost)
+    {
+        if (maxCost < 0) return null;
+        var path = Search(sim, unit, destination, false, maxCost, out _);
+        return path is not null && path.Cost <= maxCost ? path : null;
+    }
+
+    private const long Unbounded = long.MaxValue;
+
+    private UnitPath? Search(Simulation sim, int unit, Hex destination, bool attack, long maxCost, out IReadOnlySet<TileId>? reach)
     {
         reach = null;
         var grid = sim.State.Grid;
@@ -26,6 +45,8 @@ internal sealed class PathfindingService(MovementService movement) : IPathfindin
         // no path, so refuse it at once too: an explorer sent to a revealed peak beside the unknown. It reports no
         // reach, as the search has not learned it.
         if (!attack && start != goal && query.PlotEntry(goal) is not null) return null;
+        if (query.MayEmbark && maxCost != Unbounded && EmbarkFloor(sim, query) < minimumStep) maxCost = Unbounded;
+        bool bounded = maxCost != Unbounded;
         search.Reach(start, 0, start);
         var open = search.Open;
         open.Enqueue(start, (minimumStep * grid.Distance(start, goal), 0, start.Value));
@@ -36,18 +57,32 @@ internal sealed class PathfindingService(MovementService movement) : IPathfindin
             foreach (var next in grid.Neighbors(current))
             {
                 if (!query.CanStep(current, next, attack && next == goal)) continue;
-                long cost = priority.Cost + query.StepCost(current, next);
+                long step = query.StepCost(current, next);
+                if (bounded && step < minimumStep)
+                    throw new InvalidOperationException($"A step into {next} cost {step}, below the least an embark rule declares");
+                long cost = priority.Cost + step;
                 if (search.Reached(next) && search.Cost(next) <= cost) continue;
-                search.Reach(next, cost, current);
                 // A lower bound on actual sub-move cost keeps A* admissible without degenerating into Dijkstra.
-                open.Enqueue(next, (cost + minimumStep * grid.Distance(next, goal), cost, next.Value));
+                long estimate = cost + minimumStep * grid.Distance(next, goal);
+                if (estimate > maxCost) continue;
+                search.Reach(next, cost, current);
+                open.Enqueue(next, (estimate, cost, next.Value));
             }
         }
-        // The search ran out of tiles. Without an attack the goal changes no step, so what it reached is everything the
-        // unit can reach.
-        if (!attack) reach = new HashSet<TileId>(search.Touched);
+        // The search ran out of tiles. Without an attack or a bound the goal changes no step, so what it reached is
+        // everything the unit can reach.
+        if (!attack && !bounded) reach = new HashSet<TileId>(search.Touched);
         return null;
     }
+    /// <summary>The least any embark rule declares it charges the query's unit for a plot.</summary>
+    private static long EmbarkFloor(Simulation sim, MovementService.MovementQuery query)
+    {
+        var rules = sim.Rules().EmbarkRules;
+        long floor = long.MaxValue;
+        for (int i = 0; i < rules.Count; i++) floor = Math.Min(floor, Math.Max(1, rules[i].LeastEntryCost(sim, query.Unit, query.FullMoves)));
+        return floor;
+    }
+
     /// <summary>Whether a land unit's goal lies on another landmass it cannot reach by walking: then no search runs, and
     /// an unreachable goal never floods the map. A unit that some <see cref="IEmbarkRule"/> may let embark can cross
     /// water, so it is searched.</summary>

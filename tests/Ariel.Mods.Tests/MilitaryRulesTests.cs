@@ -305,6 +305,38 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(attack ? 4 : 2, expected.Length);
     }
 
+    // Owner: the bounded path search. The military planner bounds every reinforcement's search by the cost that could
+    // still win, so within its bound it must find exactly the whole search's path (steps, cost and turns), and beyond it
+    // nothing: for the soldiers of a played game, to every city, at, just under and well below each path's cost.
+    [Fact]
+    public void A_bounded_search_finds_the_whole_search_path_within_its_bound_and_nothing_beyond_it()
+    {
+        var sim = GameFactory.CreateAi(mods.Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        var paths = Service<IPathfindingService>(sim);
+        var units = sim.State.Units.Where(u => sim.Content.Get<Ariel.Content.Schema.UnitDef>(u.Type).Domain == "military:domain_land")
+            .OrderBy(u => u.Id).Where((_, i) => i % 3 == 0).Take(16).ToArray();
+        var goals = sim.State.Cities.OrderBy(c => c.Id).Select(c => c.Position).ToArray();
+        int found = 0, none = 0;
+        foreach (var unit in units)
+            foreach (var goal in goals)
+            {
+                var whole = paths.FindPath(sim, unit.Id, goal);
+                if (whole is null) { none++; Assert.Null(paths.FindPathWithin(sim, unit.Id, goal, long.MaxValue - 1)); continue; }
+                found++;
+                foreach (long bound in new[] { whole.Cost, whole.Cost + 1, whole.Cost - 1, whole.Cost / 2, 0L, -1L })
+                {
+                    var bounded = paths.FindPathWithin(sim, unit.Id, goal, bound);
+                    if (whole.Cost > bound) { Assert.Null(bounded); continue; }
+                    Assert.NotNull(bounded);
+                    Assert.Equal(whole.Steps, bounded.Steps);
+                    Assert.Equal(whole.Cost, bounded.Cost);
+                    Assert.Equal(whole.StepTurns, bounded.StepTurns);
+                }
+            }
+        Assert.True(found > 0 && none > 0, $"{found} paths, {none} without");
+    }
+
     [Fact]
     public void Pathfinding_reuses_its_buffers_without_carrying_one_search_into_the_next()
     {

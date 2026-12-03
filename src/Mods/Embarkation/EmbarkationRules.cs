@@ -46,6 +46,9 @@ internal sealed class EmbarkationRules : IEmbarkRule
             ? fullMoves : null;
     }
 
+    /// <summary>Every plot costs the whole allowance.</summary>
+    public int LeastEntryCost(Simulation sim, Unit unit, int fullMoves) => fullMoves;
+
     public bool LandingEndsMoves(Simulation sim, Unit unit) =>
         sim.Rules().Units.Effect(sim, unit.Id, "amphibious") <= 0;
 

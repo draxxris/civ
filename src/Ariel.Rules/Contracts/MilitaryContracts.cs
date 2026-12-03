@@ -44,6 +44,12 @@ public interface IPathfindingService
         reach = null;
         return FindPath(sim, unit, destination, attack);
     }
+    /// <summary>The path <see cref="FindPath(Simulation, int, Hex, bool)"/> finds for a move that does not attack, when
+    /// its cost is at most <paramref name="maxCost"/>; null when it costs more or there is none. A caller that only
+    /// wants a path cheaper than one it already holds (the nearest of several units) lets the search stop there instead
+    /// of flooding the map.</summary>
+    UnitPath? FindPathWithin(Simulation sim, int unit, Hex destination, long maxCost) =>
+        FindPath(sim, unit, destination) is { } path && path.Cost <= maxCost ? path : null;
 }
 public sealed record CombatStrength(int Maximum, int Current, int Firepower, Ledger Ledger);
 /// <summary>Odds are millionths. Success includes reaching the combat damage limit, not withdrawal.</summary>
@@ -285,6 +291,11 @@ public interface IEmbarkRule
     /// the unit onto it. <paramref name="fullMoves"/> is the unit's full allowance in sub-moves, so returning it moves
     /// the unit one plot per turn. Several rules that allow a plot charge the least of their costs.</summary>
     int? EntryCost(Simulation sim, Unit unit, TileId tile, int fullMoves);
+    /// <summary>A floor under every cost <see cref="EntryCost"/> charges the unit, for an allowance of
+    /// <paramref name="fullMoves"/>. A path search bounded by cost (<see cref="IPathfindingService.FindPathWithin"/>)
+    /// prunes by the least a step can cost, so it searches without its bound when a rule may charge less than that. The
+    /// default promises nothing above a single sub-move; a step charged below a rule's floor throws.</summary>
+    int LeastEntryCost(Simulation sim, Unit unit, int fullMoves) => 1;
     /// <summary>Whether stepping from an embarked plot onto one its domain allows ends the unit's moves, as landing
     /// from a transport does without the amphibious effect. Ends them when any rule says so.</summary>
     bool LandingEndsMoves(Simulation sim, Unit unit);
