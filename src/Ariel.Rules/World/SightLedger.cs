@@ -237,6 +237,7 @@ internal sealed class SightLedger
         if (_teamOf.Length != players) _teamOf = new int[players];
         Array.Fill(_teamOf, -1);
         foreach (var player in state.Players) _teamOf[player.Id] = player.TeamId;
+        var sightPromotions = VisibilityService.SightPromotions(sim.Content);
         if (_unitAt.Length < units.Count)
         {
             int size = Math.Max(units.Count, _unitAt.Length * 2);
@@ -254,7 +255,7 @@ internal sealed class SightLedger
             }
             byte kind = _unitKind[i];
             if (kind == NoSight || unit.Health <= 0) { _unitObserver[i] = null; continue; }
-            int radius = Math.Max(0, unitSight + VisibilityService.SightChange(sim, unit));
+            int radius = Math.Max(0, unitSight + VisibilityService.SightChange(unit, sightPromotions));
             int owner = unit.Owner;
             int team = owner >= 0 && owner < _teamOf.Length && _teamOf[owner] >= 0 ? _teamOf[owner] : sim.TeamOf(owner).Id;
             var key = new ObserverKey(team, grid.TileAt(unit.Position).Value, radius, kind == AirSight);

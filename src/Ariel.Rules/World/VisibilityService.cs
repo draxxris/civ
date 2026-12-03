@@ -107,16 +107,21 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
 
     /// <summary>What the unit's promotions add to its sight, asking only the promotions that change sight, so a unit
     /// whose promotions do not enumerates nothing.</summary>
-    internal static int SightChange(Simulation sim, Unit unit)
+    internal static int SightChange(Simulation sim, Unit unit) => SightChange(unit, SightPromotions(sim.Content));
+
+    /// <summary><see cref="SightChange(Simulation, Unit)"/> with the content's <see cref="SightPromotions"/> already in
+    /// hand, for a caller that asks it of every unit.</summary>
+    internal static int SightChange(Unit unit, S.PromotionDef[] sightPromotions)
     {
         if (unit.Promotions.Count == 0) return 0;
         int change = 0;
-        foreach (var promotion in SightPromotions(sim.Content))
+        foreach (var promotion in sightPromotions)
             if (unit.Promotions.Contains(promotion.Id)) change += promotion.VisibilityChange;
         return change;
     }
 
-    private static S.PromotionDef[] SightPromotions(ContentDb content) => SightPromotionTable.GetValue(content,
+    /// <summary>The content's promotions that change sight.</summary>
+    internal static S.PromotionDef[] SightPromotions(ContentDb content) => SightPromotionTable.GetValue(content,
         db => new(db.Get<S.PromotionDef>().All.Where(p => p.VisibilityChange != 0).ToArray())).Value;
     private sealed class PromotionList(S.PromotionDef[] value) { public readonly S.PromotionDef[] Value = value; }
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentDb, PromotionList> SightPromotionTable = new();
