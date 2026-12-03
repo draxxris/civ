@@ -440,7 +440,7 @@ public readonly struct CommerceVector : IEquatable<CommerceVector>
 
 /// <summary>Writes a vector as an object of its keys, zeros included, named as the original four properties were
 /// (<c>Gold</c>, or <c>gold</c> under a camel case policy), and reads any key case-insensitively.</summary>
-public sealed class CommerceVectorConverter : JsonConverter<CommerceVector>
+public sealed class CommerceVectorConverter : JsonConverter<CommerceVector>, Ariel.Game.ICanonicalOrderConverter<CommerceVector>
 {
     /// <inheritdoc/>
     public override CommerceVector Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -470,15 +470,34 @@ public sealed class CommerceVectorConverter : JsonConverter<CommerceVector>
         return count == 0 ? default : CommerceVector.Of(CommerceLayout.OfInterned(keys[..count]), amounts[..count]);
     }
     /// <inheritdoc/>
-    public override void Write(Utf8JsonWriter writer, CommerceVector value, JsonSerializerOptions options)
+    public override void Write(Utf8JsonWriter writer, CommerceVector value, JsonSerializerOptions options) =>
+        Write(writer, value, options, ordinal: false);
+
+    /// <summary>The same keys and amounts in ordinal order of their names, rather than the layout's order, which a
+    /// vector built in play keeps from its layout and a loaded one takes from the sorted save.</summary>
+    public void WriteCanonicalOrder(Utf8JsonWriter writer, CommerceVector value, JsonSerializerOptions options) =>
+        Write(writer, value, options, ordinal: true);
+
+    private static void Write(Utf8JsonWriter writer, CommerceVector value, JsonSerializerOptions options, bool ordinal)
     {
         writer.WriteStartObject();
         if (value.Layout is { } layout)
         {
             var policy = options.PropertyNamingPolicy;
-            for (int i = 0; i < layout.Count; i++)
+            CommerceLayout.KeyBuffer buffer = default;
+            Span<string> names = buffer;
+            names = names[..layout.Count];
+            for (int i = 0; i < names.Length; i++)
+                names[i] = policy is null ? layout.JsonNames[i] : policy.ConvertName(layout.JsonNames[i]);
+            Span<int> order = stackalloc int[names.Length];
+            for (int i = 0; i < order.Length; i++) order[i] = i;
+            if (ordinal)
+                for (int i = 1; i < order.Length; i++)
+                    for (int j = i; j > 0 && string.CompareOrdinal(names[order[j - 1]], names[order[j]]) > 0; j--)
+                        (order[j - 1], order[j]) = (order[j], order[j - 1]);
+            foreach (int i in order)
             {
-                writer.WritePropertyName(policy is null ? layout.JsonNames[i] : policy.ConvertName(layout.JsonNames[i]));
+                writer.WritePropertyName(names[i]);
                 writer.WriteNumberValue(value.At(i));
             }
         }

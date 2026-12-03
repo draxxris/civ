@@ -17,13 +17,16 @@ public static class CanonicalJson
         Converters = { new ExtensionStateConverter(), new OrdinalCollectionConverter() },
     };
 
+    /// <summary>The shared options writing every object's keys in ordinal order where the contract decides it
+    /// (<see cref="CanonicalContract"/>), so the serializer writes canonical order itself. Used only for writing canonical data; loading and copies keep
+    /// <see cref="Options"/>.</summary>
+    internal static readonly JsonSerializerOptions WriteOptions = CanonicalContract.WriteOptions(Options);
+
     [ThreadStatic] private static ArrayBufferWriter<byte>? _serialized, _canonical;
     [ThreadStatic] private static bool _serializing, _busy;
     /// <summary>The serializer and canonical buffers are dropped after use above this size, which is well past a
     /// late-game gigantic world (about 7 MB at turn 1), so every shipped game keeps reusing them.</summary>
     private const int MaxKeptBuffer = 64 * 1024 * 1024;
-    /// <summary>Scratch for one object nesting level is dropped after use above this size.</summary>
-    private const int MaxKeptScratch = 8 * 1024 * 1024;
 
     /// <summary>Serialize data and recursively sort object properties; reject non-integer numbers.
     /// A parsed <see cref="JsonElement"/> keeps the element path, because its escapes were not produced by this
@@ -103,17 +106,19 @@ public static class CanonicalJson
         }
     }
 
-    // ---- canonicalizer over serializer output ------------------------------------------------------------
+    // ---- canonical bytes from the serializer ----------------------------------------------------------------
     //
-    // Serializer output already carries canonical scalar bytes: property order is the only thing left to fix, and
-    // the serializer and Utf8JsonWriter share the same encoder, so a scalar's raw bytes are what re-encoding it
-    // would produce. That lets one pass copy scalars verbatim and only reorder each object's properties, instead
-    // of materialising a JsonElement tree and writing it a second time.
+    // The serializer writes object properties in canonical order (WriteOptions), so its output is usually canonical
+    // as it stands. CanonicalCheck proves that in one read and the finishing function runs over the serializer's own
+    // buffer. Output the check rejects - a converter or a dictionary that writes keys out of order - goes through
+    // CanonicalReorder, which produces the same bytes the check would have accepted.
 
     /// <summary>Serialize into a reused buffer, so a large state allocates no fresh copy of its JSON each time,
-    /// then canonicalize it.</summary>
+    /// then canonicalize it. The shared <see cref="Options"/> serialize through <see cref="WriteOptions"/>, which
+    /// differ only in the order they write keys.</summary>
     private static TResult Canonicalize<T, TResult>(T value, JsonSerializerOptions options, Func<ReadOnlySpan<byte>, TResult> finish)
     {
+        if (ReferenceEquals(options, Options)) options = WriteOptions;
         // A converter that canonicalizes while the outer value is being serialized must not reuse its buffer.
         if (_serializing) return Canonicalize(JsonSerializer.SerializeToUtf8Bytes(value, options), finish);
         _serializing = true;
@@ -135,11 +140,12 @@ public static class CanonicalJson
     /// turns them into a string or a hash without staging a second copy.</summary>
     private static TResult Canonicalize<TResult>(ReadOnlySpan<byte> utf8, Func<ReadOnlySpan<byte>, TResult> finish)
     {
+        if (CanonicalCheck.IsCanonical(utf8)) return finish(utf8);
         // A nested call (a converter that itself canonicalizes) must not reuse the buffer an outer call is filling.
         if (_busy)
         {
             var scratch = new ArrayBufferWriter<byte>(utf8.Length + 64);
-            WriteCanonical(utf8, scratch);
+            CanonicalReorder.Write(utf8, scratch);
             return finish(scratch.WrittenSpan);
         }
         var output = _canonical ??= new ArrayBufferWriter<byte>(4096);
@@ -147,7 +153,7 @@ public static class CanonicalJson
         try
         {
             output.Clear();
-            WriteCanonical(utf8, output);
+            CanonicalReorder.Write(utf8, output);
             return finish(output.WrittenSpan);
         }
         finally
@@ -157,190 +163,24 @@ public static class CanonicalJson
         }
     }
 
-    private struct Property
+    /// <summary>The canonical bytes of <paramref name="value"/> by the general path alone: serialized with the
+    /// declared property order and always rewritten by <see cref="CanonicalReorder"/>. Tests hold the fast path
+    /// to it.</summary>
+    internal static byte[] ReorderedBytes<T>(T value, JsonSerializerOptions? options = null)
     {
-        public int NameStart, NameLength, Offset, Length;
-        /// <summary>Ordinal-comparable prefix of the name, so the sort compares a ulong instead of bytes.</summary>
-        public ulong Key;
-        /// <summary>Decoded name, set only when the raw bytes are escaped or non-ASCII.</summary>
-        public string? Name;
+        var output = new ArrayBufferWriter<byte>(4096);
+        CanonicalReorder.Write(JsonSerializer.SerializeToUtf8Bytes(value, options ?? Options), output);
+        return output.WrittenSpan.ToArray();
     }
 
-    /// <summary>The first seven name bytes, zero padded: a short name's padding sorts it before any longer name that
-    /// shares its prefix, and names that agree on seven bytes fall back to the full comparison.</summary>
-    private static void MeasureName(ReadOnlySpan<byte> json, ref Property property)
+    /// <summary>The bytes <see cref="Serialize{T}"/> hashes or decodes for <paramref name="value"/>, and whether
+    /// they came straight from the serializer without the reorder.</summary>
+    internal static (byte[] Bytes, bool Direct) CanonicalBytes<T>(T value, JsonSerializerOptions? options = null)
     {
-        ulong packed = 0;
-        bool escaped = false;
-        for (int i = 0; i < property.NameLength; i++)
-        {
-            byte b = json[property.NameStart + i];
-            // Escaped and non-ASCII names are sorted by their decoded text, because the escape bytes order
-            // differently from the characters behind them.
-            if (b >= 0x80 || b == (byte)'\\') escaped = true;
-            if (i < 7) packed |= (ulong)b << (56 - i * 8);
-        }
-        property.Key = packed;
-        if (escaped) property.Name = DecodeName(json, property.NameStart, property.NameLength);
+        var serialized = JsonSerializer.SerializeToUtf8Bytes(value, ReferenceEquals(options ?? Options, Options) ? WriteOptions : options!);
+        bool direct = CanonicalCheck.IsCanonical(serialized);
+        return (Canonicalize<byte[]>(serialized, bytes => bytes.ToArray()), direct);
     }
-
-    private static string DecodeName(ReadOnlySpan<byte> json, int start, int length)
-    {
-        var quoted = new byte[length + 2];
-        quoted[0] = (byte)'"';
-        json.Slice(start, length).CopyTo(quoted.AsSpan(1));
-        quoted[^1] = (byte)'"';
-        using var document = JsonDocument.Parse(quoted);
-        return document.RootElement.GetString() ?? throw new InvalidDataException("Property name is not a string");
-    }
-
-    private static void WriteCanonical(ReadOnlySpan<byte> json, ArrayBufferWriter<byte> output)
-    {
-        var reader = new Utf8JsonReader(json);
-        reader.Read();
-        WriteValue(json, ref reader, output, depth: 0);
-    }
-
-    private static void WriteValue(ReadOnlySpan<byte> json, ref Utf8JsonReader reader, ArrayBufferWriter<byte> output, int depth)
-    {
-        switch (reader.TokenType)
-        {
-            case JsonTokenType.StartObject: WriteObject(json, ref reader, output, depth); break;
-            case JsonTokenType.StartArray: WriteArray(json, ref reader, output, depth); break;
-            case JsonTokenType.String: AppendRawString(json, ref reader, output); break;
-            case JsonTokenType.Number:
-                if (!reader.TryGetInt64(out _) && !reader.TryGetUInt64(out _))
-                    throw new InvalidDataException("Deterministic data must contain only integer numbers");
-                output.Write(json.Slice((int)reader.TokenStartIndex, (int)(reader.BytesConsumed - reader.TokenStartIndex)));
-                break;
-            case JsonTokenType.True: output.Write("true"u8); break;
-            case JsonTokenType.False: output.Write("false"u8); break;
-            case JsonTokenType.Null: output.Write("null"u8); break;
-            default: throw new InvalidDataException($"Unexpected JSON token {reader.TokenType}");
-        }
-    }
-
-    private static void WriteObject(ReadOnlySpan<byte> json, ref Utf8JsonReader reader, ArrayBufferWriter<byte> output, int depth)
-    {
-        // Property values must be buffered until the names are sorted. The buffer belongs to this nesting
-        // level only: arrays emit their elements one after another, so sibling objects share the level below.
-        var values = RentScratch();
-        var properties = ArrayPool<Property>.Shared.Rent(16);
-        try
-        {
-            int count = 0;
-            while (reader.Read())
-            {
-                if (reader.TokenType == JsonTokenType.EndObject) break;
-                if (count == properties.Length) Grow(ref properties, count);
-                var property = new Property
-                {
-                    NameStart = (int)reader.TokenStartIndex + 1,
-                    NameLength = reader.ValueSpan.Length,
-                    Offset = values.WrittenCount,
-                };
-                MeasureName(json, ref property);
-                reader.Read();
-                WriteValue(json, ref reader, values, depth + 1);
-                property.Length = values.WrittenCount - property.Offset;
-                properties[count++] = property;
-            }
-            SortByName(json, properties, count);
-            output.Write("{"u8);
-            var buffered = values.WrittenSpan;
-            for (int i = 0; i < count; i++)
-            {
-                if (i > 0) output.Write(","u8);
-                output.Write("\""u8);
-                output.Write(json.Slice(properties[i].NameStart, properties[i].NameLength));
-                output.Write("\":"u8);
-                output.Write(buffered.Slice(properties[i].Offset, properties[i].Length));
-            }
-            output.Write("}"u8);
-            Array.Clear(properties, 0, count);
-        }
-        finally
-        {
-            ArrayPool<Property>.Shared.Return(properties);
-            ReturnScratch(values);
-        }
-    }
-
-    private static void WriteArray(ReadOnlySpan<byte> json, ref Utf8JsonReader reader, ArrayBufferWriter<byte> output, int depth)
-    {
-        output.Write("["u8);
-        bool first = true;
-        while (reader.Read())
-        {
-            if (reader.TokenType == JsonTokenType.EndArray) break;
-            if (!first) output.Write(","u8);
-            first = false;
-            WriteValue(json, ref reader, output, depth);
-        }
-        output.Write("]"u8);
-    }
-
-    private static void AppendRawString(ReadOnlySpan<byte> json, ref Utf8JsonReader reader, ArrayBufferWriter<byte> output)
-    {
-        output.Write("\""u8);
-        output.Write(json.Slice((int)reader.TokenStartIndex + 1, reader.ValueSpan.Length));
-        output.Write("\""u8);
-    }
-
-    [ThreadStatic] private static Stack<ArrayBufferWriter<byte>>? _scratches;
-
-    private static ArrayBufferWriter<byte> RentScratch()
-    {
-        var pool = _scratches ??= new Stack<ArrayBufferWriter<byte>>();
-        if (pool.Count == 0) return new ArrayBufferWriter<byte>(256);
-        var buffer = pool.Pop();
-        buffer.Clear();
-        return buffer;
-    }
-
-    private static void ReturnScratch(ArrayBufferWriter<byte> buffer)
-    {
-        if (buffer.Capacity > MaxKeptScratch) return; // One huge state must not pin its buffer forever.
-        _scratches!.Push(buffer);
-    }
-    private static void Grow(ref Property[] properties, int count)
-    {
-        var larger = ArrayPool<Property>.Shared.Rent(count * 2);
-        Array.Copy(properties, larger, count);
-        ArrayPool<Property>.Shared.Return(properties);
-        properties = larger;
-    }
-
-    /// <summary>Insertion sort: stable, so duplicate names keep their order, and object shapes are small.</summary>
-    private static void SortByName(ReadOnlySpan<byte> json, Property[] properties, int count)
-    {
-        for (int i = 1; i < count; i++)
-        {
-            var property = properties[i];
-            int j = i - 1;
-            while (j >= 0 && CompareNames(json, properties[j], property) > 0)
-            {
-                properties[j + 1] = properties[j];
-                j--;
-            }
-            properties[j + 1] = property;
-        }
-    }
-
-    private static int CompareNames(ReadOnlySpan<byte> json, in Property left, in Property right)
-    {
-        // UTF-8 byte order is ordinal string order for plain ASCII names, which is every name the shipped content
-        // uses; escaped or non-ASCII names compare their decoded text.
-        if (left.Name is null && right.Name is null)
-        {
-            if (left.Key != right.Key) return left.Key < right.Key ? -1 : 1;
-            return json.Slice(left.NameStart, left.NameLength).SequenceCompareTo(json.Slice(right.NameStart, right.NameLength));
-        }
-        return string.CompareOrdinal(NameOf(json, left), NameOf(json, right));
-    }
-
-    private static string NameOf(ReadOnlySpan<byte> json, in Property property) =>
-        property.Name ?? Encoding.UTF8.GetString(json.Slice(property.NameStart, property.NameLength));
 }
 
 /// <summary>Typed mod state keyed by registered component id. Mutable instances stay attached by reference.</summary>
