@@ -7,7 +7,7 @@ horses so that a herd reads from the default camera.
 import random
 
 from .bonus_kit import blobby, leg, puffs, scaled, spindle  # noqa: F401
-from .farming import HORSE_BAY, HORSE_DARK, HORSE_GREY, blob, horse, tube
+from .bonus_farm import HORSE_BAY, HORSE_DARK, HORSE_GREY, blob, horse, tube
 from .kit import *  # noqa: F401,F403
 from .kit import FOOT, Part, at
 from .water import solid

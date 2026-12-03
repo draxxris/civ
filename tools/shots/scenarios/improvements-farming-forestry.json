@@ -1,0 +1,269 @@
+{
+ "// note": "The farming and forestry improvements (rows 2-8), farms on hills (6,8), on a road (8,8), side by side (rows 10-12) and on river banks (8,12; 9,13). Capture with tools/shots/poses/improvements-farming-forestry-poses.json.",
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "roads": [
+  {
+   "path": [
+    [
+     7,
+     8
+    ],
+    [
+     8,
+     8
+    ],
+    [
+     9,
+     8
+    ]
+   ]
+  }
+ ],
+ "tiles": [
+  {
+   "at": [
+    2,
+    2
+   ],
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    4,
+    2
+   ],
+   "improvement": "world:improvement_improvement_apple_farm"
+  },
+  {
+   "at": [
+    6,
+    2
+   ],
+   "improvement": "world:improvement_improvement_plantation"
+  },
+  {
+   "at": [
+    8,
+    2
+   ],
+   "improvement": "world:improvement_improvement_winery"
+  },
+  {
+   "at": [
+    2,
+    4
+   ],
+   "improvement": "world:improvement_improvement_pasture"
+  },
+  {
+   "at": [
+    4,
+    4
+   ],
+   "improvement": "world:improvement_improvement_dome_farm"
+  },
+  {
+   "at": [
+    6,
+    4
+   ],
+   "improvement": "world:improvement_improvement_groundwater_well"
+  },
+  {
+   "at": [
+    8,
+    4
+   ],
+   "improvement": "world:improvement_improvement_well"
+  },
+  {
+   "at": [
+    2,
+    6
+   ],
+   "improvement": "world:improvement_improvement_camp",
+   "feature": "world:forest"
+  },
+  {
+   "at": [
+    4,
+    6
+   ],
+   "improvement": "world:improvement_improvement_jungle_camp",
+   "feature": "world:jungle"
+  },
+  {
+   "at": [
+    6,
+    6
+   ],
+   "improvement": "world:improvement_improvement_woodcutter",
+   "feature": "world:forest"
+  },
+  {
+   "at": [
+    8,
+    6
+   ],
+   "improvement": "world:improvement_improvement_lumbermill",
+   "feature": "world:forest"
+  },
+  {
+   "at": [
+    2,
+    8
+   ],
+   "improvement": "world:improvement_improvement_forest_preserve",
+   "feature": "world:forest"
+  },
+  {
+   "at": [
+    4,
+    8
+   ],
+   "improvement": "world:improvement_improvement_hybrid_forest",
+   "feature": "world:forest"
+  },
+  {
+   "rect": [
+    5,
+    8,
+    7,
+    8
+   ],
+   "kind": "Hills",
+   "terrain": "world:plains"
+  },
+  {
+   "at": [
+    6,
+    8
+   ],
+   "kind": "Hills",
+   "terrain": "world:plains",
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    8,
+    8
+   ],
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    2,
+    10
+   ],
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    3,
+    10
+   ],
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    2,
+    11
+   ],
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    4,
+    11
+   ],
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    3,
+    12
+   ],
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    8,
+    10
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    9,
+    10
+   ],
+   "river": 24
+  },
+  {
+   "at": [
+    8,
+    11
+   ],
+   "river": 35
+  },
+  {
+   "at": [
+    9,
+    11
+   ],
+   "river": 8
+  },
+  {
+   "at": [
+    9,
+    12
+   ],
+   "river": 28
+  },
+  {
+   "at": [
+    8,
+    12
+   ],
+   "river": 1,
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    8,
+    13
+   ],
+   "river": 35
+  },
+  {
+   "at": [
+    9,
+    13
+   ],
+   "river": 8,
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    9,
+    14
+   ],
+   "river": 28
+  },
+  {
+   "at": [
+    8,
+    14
+   ],
+   "river": 1
+  }
+ ],
+ "focus": [
+  5,
+  6
+ ]
+}

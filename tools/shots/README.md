@@ -274,6 +274,13 @@ model (land models in rows, water models on an ocean strip). Capture it with
 It takes about two minutes. The models come from
 `python3 tools/art/improvement_models.py`.
 
+`tools/shots/scenarios/improvements-farming-forestry.json` lays out the farming and
+forestry improvements (modelled in Blender by `mise run art:improvement-models`) one tile
+apart, with farms on hills, on a road, side by side and on river banks to check how their
+field covers drape. Capture it with
+`--shots tools/shots/poses/improvements-farming-forestry-poses.json --scenario tools/shots/scenarios/improvements-farming-forestry.json --clean`
+(`c_*` close-ups, `d_*` low detail views).
+
 `tools/shots/scenarios/watermills.json` puts watermills beside rivers of every shape: a
 long meandering river, a lone edge, a river through a tile, a bend and a river on hills.
 The wheel must stand in the water, parallel to the river. Capture it with

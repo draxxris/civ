@@ -21,20 +21,25 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// A model with the scene extra <c>cityRing</c> is a wall kit instead (modelled in Blender by tools/art/walls_blender.py): its parts
 /// (<c>curtain</c>, <c>tower</c>, <c>gate</c>) are measured into a
 /// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
-/// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs.
+/// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs, and textured covers
+/// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs. A model whose
+/// scene extras name a <c>shader</c> (<c>"improvement"</c> for the Blender-modelled improvements) draws with
+/// <c>res://shaders/&lt;shader&gt;.gdshader</c> instead of plain vertex colours.
 /// </summary>
 internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] copies, Func<float, float, float> ground) : Node3D
 {
     private const float NormalStep = 0.04f;
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
-    /// <summary>One part of a model: its mesh, its place in the model, whether it tilts with the ground, and its ground
-    /// patch footprint in part space (null when it has none).</summary>
-    private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape, Footprint? Footprint);
+    /// <summary>One part of a model: its mesh, its place in the model, whether it tilts with the ground, its ground
+    /// patch footprint in part space (null when it has none), and its cover when the part is one (drawn draped, not
+    /// as a mesh).</summary>
+    private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape, Footprint? Footprint, Cover? Cover);
     /// <summary>A loaded model. ClearsTile is false when the model asks (scene extras <c>"clear": "centre"</c>) to keep
     /// scatter props around it, as camps and lumbermills standing among trees do. A wall kit has CityRing above zero,
-    /// its measurements in Kit and the piece index of each kit part in KitPieces.</summary>
+    /// its measurements in Kit and the piece index of each kit part in KitPieces. Shader names the model's shader
+    /// (scene extras <c>shader</c>), or is null for plain vertex colours.</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
-        IReadOnlyDictionary<WallPartKind, int> KitPieces);
+        IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader);
     /// <summary>One part to draw: the model and piece, where it stands (seated on the ground at At), its turn and scale,
     /// the fog shade and the seed of its ground patch's wobble.</summary>
     private readonly record struct Placement(string Id, int Piece, Vector3 At, Basis Basis, float Fog, uint Seed);
@@ -49,6 +54,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     };
     /// <summary>Wall kit parts draw stone, slate and timber from the surface kind in their vertex colour alpha.</summary>
     private ShaderMaterial? _wallMaterial;
+    /// <summary>The materials of models that name a shader, by shader name.</summary>
+    private readonly Dictionary<string, ShaderMaterial> _shaderMaterials = new(StringComparer.Ordinal);
 
     /// <summary>Instances drawn by the last rebuild (one world copy).</summary>
     public int Instances { get; private set; }
@@ -81,6 +88,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         var batches = new Dictionary<(string Id, int Piece), List<(Transform3D At, Color Fog)>>();
         foreach (var placement in placements)
         {
+            if (_models[placement.Id]!.Pieces[placement.Piece].Cover != null) continue;
             var key = (placement.Id, placement.Piece);
             if (!batches.TryGetValue(key, out var list)) batches[key] = list = new();
             list.Add((Seat(_models[placement.Id]!.Pieces[placement.Piece], placement),
@@ -106,7 +114,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 int indices = piece.Mesh.SurfaceGetArrayIndexLen(s);
                 Triangles += list.Count * (indices > 0 ? indices : piece.Mesh.SurfaceGetArrayLen(s)) / 3;
             }
-            var material = _models[id]!.Kit != null ? _wallMaterial ??= WallMaterial() : null;
+            var material = _models[id]!.Kit != null ? _wallMaterial ??= WallMaterial() : ShaderMaterialOf(_models[id]!.Shader);
             foreach (float offset in copies)
             {
                 var node = new MultiMeshInstance3D
@@ -114,12 +122,13 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                     Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = material,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 };
-                // Walls cast the sun's shadow; other improvement models stay without.
+                // Walls and shaded models cast the sun's shadow; plain vertex-colour models stay without.
                 if (material != null) SunShadows.MakeCaster(node);
                 AddChild(node);
             }
         }
         AddDecals(placements);
+        AddCovers(placements);
     }
 
     /// <summary>Every part to draw: each improvement model whole, at its pieces' places in the model, and each wall
@@ -152,6 +161,15 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             }
         }
         return placements;
+    }
+
+    /// <summary>The shared material of models that name this shader (res://shaders/&lt;shader&gt;.gdshader), or null for none.</summary>
+    private ShaderMaterial? ShaderMaterialOf(string? shader)
+    {
+        if (shader == null) return null;
+        if (!_shaderMaterials.TryGetValue(shader, out var material))
+            _shaderMaterials[shader] = material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
+        return material;
     }
 
     /// <summary>The wall kits' material: the wall_masonry shader with its surface textures (src/Ariel.Godot/Walls).</summary>
@@ -220,13 +238,13 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                     outlines[kind] = OutlineOf(mesh, part.Basis);
                 }
                 pieces.Add(new Piece(mesh, part.Position, part.Basis, name.StartsWith("ground", StringComparison.OrdinalIgnoreCase),
-                    FootprintOf(name, mesh)));
+                    FootprintOf(name, mesh), CoverOf(name, mesh)));
             }
             if (pieces.Count == 0) throw new InvalidOperationException("Model has no renderable parts");
             int cityRing = ExtraOf(state, "cityRing")?.AsInt32() ?? 0;
             var kit = cityRing > 0 ? KitFrom(outlines) : null;
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
-                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces);
+                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString());
         }
         catch (Exception e)
         {

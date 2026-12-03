@@ -8,7 +8,7 @@ slope ashore and floats flat at sea level. Methane lies only in the ocean.
 import random
 
 from .bonus_kit import blobby, crystal, puffs, ripples, spindle  # noqa: F401
-from .farming import OIL, OIL_SHEEN, blob
+from .bonus_farm import OIL, OIL_SHEEN, blob
 from .kit import *  # noqa: F401,F403
 from .kit import Part, at
 from .water import solid
