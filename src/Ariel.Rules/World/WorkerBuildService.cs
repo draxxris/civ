@@ -35,7 +35,10 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
     public WorkerBuildPreview Preview(Simulation sim, int player, int unit, TileId tile, string build)
     {
         var error = _eligibility.ValidateAt(sim, player, unit, tile, build);
-        if (error is not null) return new(error, default, 0);
+        return error is not null ? new(error, default, 0) : PreviewAllowed(sim, player, tile, build);
+    }
+    public WorkerBuildPreview PreviewAllowed(Simulation sim, int player, TileId tile, string build)
+    {
         var proposed = BuildResult(sim.State.Plots[tile.Value], sim.Content.Get<S.BuildDef>(build));
         var yields = new PlotYieldService(water).CalculatePlot(sim, player, tile, proposed).Yields;
         return new(null, yields, RequiredWork(sim, tile, build));
@@ -129,7 +132,7 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         if (plot.Feature is { } feature && build.FeatureEffects.TryGetValue(feature, out var effect) && effect.Remove)
         {
             plot.Feature = null;
-            bool gainsProduction = sim.Content.Requirements.Evaluate(effect.Requirements, new(sim, worker.Owner, Plot: tile, Unit: worker)).Success;
+            bool gainsProduction = sim.Content.Requirements.Passes(effect.Requirements, new(sim, worker.Owner, Plot: tile, Unit: worker));
             FeatureProduction(sim, worker.Owner, tile, gainsProduction ? effect.Production : 0);
         }
         if (build.ImprovementType is { } improvement) { plot.Improvement = improvement; plot.ImprovementTurns = 0; }

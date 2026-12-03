@@ -179,10 +179,13 @@ public sealed class ResearchRulesTests
             var costs = research.Costs(sim, team);
             foreach (var tech in techs) Assert.Equal(research.CalculateCost(sim, team, tech.Id).Cost, costs.Cost(tech.Id));
         }
-        // The bare eligibility answer agrees with the explained one, selectable or not.
+        // The bare eligibility answers agree with the explained ones, selectable or not.
         foreach (int player in new[] { 0, 1 })
             foreach (var tech in techs)
+            {
                 Assert.Equal(research.ValidateSelection(sim, player, tech.Id).Success, research.CanSelect(sim, player, tech.Id));
+                Assert.Equal(research.Validate(sim, player, tech.Id).Success, research.CanResearch(sim, player, tech.Id));
+            }
     }
 
     // Owner: requirement dispatch. The short-circuiting answer equals the full evaluation's success for every

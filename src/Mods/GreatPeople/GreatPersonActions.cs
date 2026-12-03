@@ -55,7 +55,7 @@ internal static partial class GreatPersonActions
         long capacity = Math.Max(0, ((long)gp.BaseDiscover + (long)gp.DiscoverMultiplier * population) * GreatPeopleData.SpeedRules(sim).UnitDiscoverPercent / 100);
         if (capacity <= 0) return null;
         var research = sim.Rules().Research;
-        var choice = sim.Content.Get<S.TechDef>().All.Where(t => research.Validate(sim, player, t.Id).Success)
+        var choice = sim.Content.Get<S.TechDef>().All.Where(t => research.CanResearch(sim, player, t.Id))
             .Select(t => (Tech: t, Score: t.Flavors.Sum(f => (long)f.Value * def.Flavors.GetValueOrDefault(f.Key))))
             .Where(t => t.Score > 0).OrderByDescending(t => t.Score).ThenBy(t => t.Tech.Id, StringComparer.Ordinal).FirstOrDefault();
         if (choice.Tech is null) return null;

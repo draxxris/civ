@@ -144,7 +144,7 @@ internal static class CityData
     }
     internal static long Effect(ModifierSink sink, string key) => sink.Total("cities:" + key);
     internal static IReadOnlyList<S.CultureLevelDef> Levels(Simulation sim, int player = 0, City? city = null) => sim.Content.Get<S.CultureLevelDef>().All
-        .Where(l => sim.Content.Requirements.Evaluate(l.Requirements, new RequirementContext(sim, player, city)).Success)
+        .Where(l => sim.Content.Requirements.Passes(l.Requirements, new RequirementContext(sim, player, city)))
         .OrderBy(l => l.SpeedThresholds[sim.Settings.GameSpeed]).ThenBy(l => l.Id, StringComparer.Ordinal).ToArray();
     internal static int LevelIndex(Simulation sim, City city) => LevelIndex(sim, city, Levels(sim, city.Owner, city));
     internal static int LevelIndex(Simulation sim, City city, IReadOnlyList<S.CultureLevelDef> levels) => LevelIndex(sim, levels, city.Culture);

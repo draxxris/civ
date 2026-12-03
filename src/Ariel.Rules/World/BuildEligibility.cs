@@ -69,7 +69,7 @@ internal sealed class BuildEligibility(IWaterService water)
         return Route(sim, plot, build) ?? _improvements.Validate(sim, player, tile, build) ?? PlotChange(sim, tile, build);
     }
     private static bool Unreachable(Simulation sim, int player, Plot plot) => plot.Kind == PlotKind.Peak
-        ? !sim.TeamOf(player).Techs.Any(t => sim.Content.Get<S.TechDef>(t).CanPassPeaks)
+        ? !TeamCapabilities.Any(sim, player, static t => t.CanPassPeaks)
         : Geography.Impassable(sim.Content, plot);
     private static string? Route(Simulation sim, Plot plot, S.BuildDef build)
     {

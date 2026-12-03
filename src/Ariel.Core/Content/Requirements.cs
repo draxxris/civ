@@ -30,6 +30,12 @@ public interface IRequirementEvaluator
     string Kind { get; }
     /// <summary>Evaluate without changing state; null means success, otherwise a failure explanation.</summary>
     string? Evaluate(Requirement.Leaf leaf, RequirementContext context);
+    /// <summary>Whether the leaf holds, without explaining a failure: true exactly when <see cref="Evaluate"/> returns
+    /// null. The answer-only checks (<see cref="RequirementService.Passes"/>, <see cref="RequirementService.PassesKind"/>,
+    /// <see cref="RequirementService.Refuses"/>) ask this, and the AI asks them of every candidate it weighs, most of
+    /// which fail. The default asks <see cref="Evaluate"/>; an evaluator whose explanation costs anything (a content
+    /// name looked up, a string built) overrides it with the bare test.</summary>
+    bool Passes(Requirement.Leaf leaf, RequirementContext context) => Evaluate(leaf, context) is null;
 }
 /// <summary>An evaluator that can say what one of its leaves asks for, from content alone: a phrase completing
 /// "Requires ...", such as "the headquarters of Cereal Mills". Failure explanations and the pedia's prerequisite list
@@ -89,14 +95,15 @@ public sealed class RequirementService
         }
     }
     /// <summary>Whether <paramref name="requirement"/> holds: <see cref="Evaluate"/>'s success, without the failures.
-    /// It stops at the first branch that decides the answer, so a caller weighing many candidates by eligibility alone
-    /// (the AI's choices) pays for neither the remaining branches nor any explanation list.</summary>
+    /// It stops at the first branch that decides the answer and asks each leaf's evaluator for its bare answer
+    /// (<see cref="IRequirementEvaluator.Passes"/>), so a caller weighing many candidates by eligibility alone (the AI's
+    /// choices) pays for neither the remaining branches nor any explanation.</summary>
     public bool Passes(Requirement? requirement, RequirementContext context)
     {
         switch (requirement)
         {
             case null: return true;
-            case Requirement.Leaf leaf: return Evaluator(leaf.Kind).Evaluate(leaf, context) is null;
+            case Requirement.Leaf leaf: return Evaluator(leaf.Kind).Passes(leaf, context);
             case Requirement.All all:
                 foreach (var item in all.Items) if (!Passes(item, context)) return false;
                 return true;
@@ -120,7 +127,7 @@ public sealed class RequirementService
         switch (requirement)
         {
             case null: return true;
-            case Requirement.Leaf leaf: return leaf.Kind == kind ? Evaluator(leaf.Kind).Evaluate(leaf, context) is null : null;
+            case Requirement.Leaf leaf: return leaf.Kind == kind ? Evaluator(leaf.Kind).Passes(leaf, context) : null;
             case Requirement.All all:
             {
                 bool? result = true;

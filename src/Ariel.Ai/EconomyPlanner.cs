@@ -55,7 +55,7 @@ internal sealed class EconomyPlanner(AiContext ctx)
 
     private bool Unrest() => !GovernmentStatus.IsAnarchy(ctx.Sim, ctx.PlayerId) && ctx.Cities.Any(city =>
         city.Extensions.TryGet<CityRuleState>(ctx.Sim.Content) is { Disorder: true, OccupationTurns: 0 }
-        || ctx.ViewOf(city).HappyMargin < 0);
+        || ctx.HappyMargin(city) < 0);
 
     private long TargetIncome()
     {

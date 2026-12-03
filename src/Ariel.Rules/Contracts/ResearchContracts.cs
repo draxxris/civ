@@ -14,6 +14,9 @@ public interface IResearchService
     int RateModifier(Simulation sim, int team, string tech);
     /// <summary>Physical eligibility, independent of optional selection rules and random hands.</summary>
     RequirementResult Validate(Simulation sim, int player, string tech);
+    /// <summary>Whether <see cref="Validate"/> would succeed, without explaining a refusal: for a caller that asks it of
+    /// many technologies or every turn. Pure query.</summary>
+    bool CanResearch(Simulation sim, int player, string tech);
     /// <summary>Whether the player can select this technology now. Pure query.</summary>
     RequirementResult ValidateSelection(Simulation sim, int player, string tech);
     /// <summary>Whether <see cref="ValidateSelection"/> would succeed, without explaining a refusal: for a caller that

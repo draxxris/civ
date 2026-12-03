@@ -129,7 +129,7 @@ internal sealed class CorporationCivicValuer(ICorporationService corporations, N
             else if (!NaturalCorporations.KnowsFoundingTechs(sim, ctx.PlayerId, def))
             {
                 var techs = CorporationIndex.Of(sim.Content).FoundingTechs.GetValueOrDefault(def.Id, []);
-                if (!techs.All(t => sim.KnowsTech(ctx.PlayerId, t) || sim.Rules().Research.Validate(sim, ctx.PlayerId, t).Success)) continue;
+                if (!techs.All(t => sim.KnowsTech(ctx.PlayerId, t) || sim.Rules().Research.CanResearch(sim, ctx.PlayerId, t))) continue;
                 percent = percent * ResearchablePercent / 100;
             }
             long worth = Math.Max(0, CorporationPlanner.Worth(sim.Content, def));

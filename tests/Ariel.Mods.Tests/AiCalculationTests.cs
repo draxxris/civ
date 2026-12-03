@@ -654,6 +654,30 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(ScanSites(sim), ReadSites(sites));
     }
 
+    // Owner: the happiness margin alone. Planners that read only a city's margin ask it without the city's view; it must
+    // be the view's margin whether or not the segment has built the view, for every city of every player of a played
+    // game.
+    [Fact]
+    public void A_citys_happiness_margin_alone_is_its_views()
+    {
+        var sim = GameFactory.CreateAi(mods.Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        var margins = new HashSet<int>();
+        foreach (var player in sim.State.Players.Where(p => sim.State.Cities.Any(c => c.Owner == p.Id)))
+        {
+            var ctx = NewAi(sim, "AiContext", sim, player.Id);
+            foreach (var city in sim.State.Cities.Where(c => c.Owner == player.Id))
+            {
+                int alone = (int)Call(ctx, "HappyMargin", city)!;
+                int view = Property<int>(Call(ctx, "ViewOf", city)!, "HappyMargin");
+                Assert.Equal(view, alone);
+                Assert.Equal(view, (int)Call(ctx, "HappyMargin", city)!);
+                margins.Add(view);
+            }
+        }
+        Assert.True(margins.Count > 1);
+    }
+
     [Fact]
     public void Counts_and_city_views_follow_assignments_and_queue_changes()
     {

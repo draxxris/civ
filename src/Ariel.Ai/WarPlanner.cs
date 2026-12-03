@@ -49,7 +49,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     /// <summary>Soldiers within reach of the border city, beyond the ones it keeps as its garrison.</summary>
     public int Staged(int target) => BorderCity(target) is { } border
         ? ctx.Units.Count(u => ctx.Role(u) is UnitRole.Melee or UnitRole.Siege && u.Health > 0
-            && ctx.Grid.Distance(u.Position, border.Position) <= StagingRadius) - army.DesiredGarrison(ctx.ViewOf(border))
+            && ctx.Grid.Distance(u.Position, border.Position) <= StagingRadius) - army.DesiredGarrisonAt(border.Position, CityView.ThreatOf(ctx, border))
         : 0;
 
     /// <summary>Higher MaxWarRand means a more reluctant leader. Overwhelming advantage increases the urgency.</summary>

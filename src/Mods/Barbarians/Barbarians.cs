@@ -163,7 +163,7 @@ internal sealed class BarbarianSpawns : ITurnSystem
         var civ = sim.Content.Get<S.CivilizationDef>(BarbarianFaction.Definition(sim).Target);
         return sim.Content.Get<S.UnitDef>().All.Where(u => u.DefaultUnit == u.Id && u.Strength > 0 && u.Cost >= 0 && !u.OnlyDefensive
             && !u.Animal && u.Domain == "military:domain_land" && civ.UnitOverrides.GetValueOrDefault(u.Id, u.Id) == u.Id)
-            .Where(u => sim.Content.Requirements.Evaluate(u.Requirements, new(sim, player)).Success);
+            .Where(u => sim.Content.Requirements.Passes(u.Requirements, new(sim, player)));
     }
 }
 

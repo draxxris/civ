@@ -13,6 +13,36 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         sim.State.AddUnit(unit); Service<IUnitService>(sim).Initialize(sim, unit.Id);
         Service<IVisibilityService>(sim).Recompute(sim); return unit;
     }
+    // Owner: the bare promotion answer. The military planner weighs every promotion of its combat type by it, so it must
+    // allow exactly what validating the promotion action allows: for every unit of a played game, with and without the
+    // experience, moves and earlier promotions, by its owner and by another player, and every promotion.
+    [Fact]
+    public void A_promotion_is_open_bare_exactly_when_its_action_validates()
+    {
+        var sim = GameFactory.CreateAi(mods.Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        var service = Service<IUnitService>(sim);
+        var promotions = mods.Content.Get<Ariel.Content.Schema.PromotionDef>().All.Select(p => p.Id).Append("military:no_such_promotion").ToArray();
+        var units = sim.State.Units.ToArray();
+        for (int i = 0; i < units.Length; i++)
+        {
+            // Every other unit has the experience, every third a promotion that later ones require, and some no moves.
+            if (i % 2 == 0) units[i].Experience = 1000;
+            if (i % 3 == 0) units[i].Promotions.UnionWith(["military:combat1", "military:drill1"]);
+            if (i % 5 == 0) units[i].MovesLeft = 0;
+        }
+        int open = 0, closed = 0;
+        foreach (var unit in units)
+            foreach (int player in new[] { unit.Owner, (unit.Owner + 1) % sim.State.Players.Count })
+                foreach (var promotion in promotions)
+                {
+                    bool valid = service.Validate(sim, player, unit.Id, UnitAction.Promote, promotion) is null;
+                    Assert.True(valid == service.CanPromote(sim, player, unit.Id, promotion), $"{promotion} for unit {unit.Id} by player {player}");
+                    if (valid) open++; else closed++;
+                }
+        Assert.True(open > 0 && closed > 0);
+    }
+
     [Fact]
     public void Pillaging_an_owned_improvement_is_free_and_publishes_its_step_down()
     {

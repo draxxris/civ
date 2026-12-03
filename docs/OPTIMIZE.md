@@ -305,6 +305,10 @@ ______________________________________________________________________
        ▼
 [Pass 43: Dec 3, 2026] Own and Global Writers (Declared Sources, Quiet Anger Decays)
                        (Commits: deadac8f .. a1e94d54)
+       │
+       ▼
+[Pass 44: Dec 3, 2026] Bare Requirement Leaves, Irrigation Floods and Worker Previews
+                       (Commits: 0dcccf46 .. 9316a314)
 ```
 
 ______________________________________________________________________
@@ -7854,6 +7858,247 @@ At p8-400 on the final tree, per turn, in probed time:
 
 ______________________________________________________________________
 
+### Pass 44: Bare Requirement Leaves, Irrigation Floods and Worker Previews
+
+- **Date**: 2026-12-03
+- **Commits**: `0dcccf46` (irrigation flood and plot yield parts), `a4cb4998` (allowed
+  build previews), `b181cce2` (bare evaluator answers), `d1187ec4` (bare answers where
+  only success is read), `f1682044` (happiness margin alone), `9316a314` (mod versions),
+  then this documentation
+
+This pass takes three items from Pass 42's remaining list at p8-400: requirement leaves
+that built their failure text when only the answer was wanted, worker previews and plot
+checks, and city views rebuilt after commands. Probes showed the first and third were
+smaller than they looked. Failure text was a small part of the bare requirement checks'
+allocation; most of it was the leaves' own reads. City views mostly follow real writes, and
+the existing reuse already catches the repeats. The worker items hid a larger cost.
+Every improved plot's yields asked for irrigation, whether or not irrigation changed
+them, and each irrigation flood allocated a map-sized array. That cost every plot
+calculation 48 MiB over eight turns at p8-400. The evaluator contract now has a bare
+answer, irrigation is asked only where it adds yield and floods into a reused buffer,
+and an allowed build is previewed without checking it again. Every final state is
+byte-identical to the base tree. Whole-run allocation falls by 7 to 9%.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `9027a795` (Passes 31 to 42 merged); final `9316a314`. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: p8-400, s450 and s550, loaded with `--load SAVE --force`. The final tree
+  bumps AI to 1.27.0, World to 1.30.0, Cities to 1.55.0, Economy to 1.12.0, Military to
+  1.45.0, Research to 1.16.0, Government to 2.13.0, Foundation to 1.31.0, Barbarians to
+  2.7.0, Corporations to 8.5.0, Great People to 3.17.0 and Espionage to 5.7.0.
+- **Reference hashes**: the same as Pass 42's, and all match on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | p8-400 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `62e8a9e840c0338b` |
+  | p8-400 + 2 with both verify switches | `27f7a0db0a2d9d93` |
+  | s450 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
+  | s550 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `d1082481e02b0b5a` |
+  | new8 (seed 5, 8 players, 150 turns) | `fcacd17546e183f6` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Industrial start (seed 5, 4 players, 120 turns) | `97ac31795a854b73` |
+
+- **Probes** (temporary, never committed): each bare requirement leaf by kind and answer
+  (`Passes` and `Refuses`); every top-level explained `Evaluate` by its caller (a stack
+  frame); the worker planner's shared plot check, preview and present yields; the
+  preview's legality, proposed yields and work; the plot calculation's parts (nature,
+  improvement, modifier sources one by one, thresholds, finalizers); natural yields in
+  worker checks, and how many asked a minimum of zero; city view builds with their yields
+  and wellbeing, and each caller of `ViewOf`; and city yield and wellbeing computations
+  counted per read epoch, with epochs renewed while still open counted as the same state.
+- **Load**: other agents ran Ariel games and test suites throughout, at load averages of
+  4 to 36 on 12 cores. Only the quiet p8-400 pair, at load 4.4 to 5.5, gives wall times
+  to trust; the others are shown with their load and are dominated by it. The tables
+  lead with counts and allocation.
+
+#### Where the Allocation Went
+
+p8-400 + 8, probed, summed over threads for the eight turns, on the base tree:
+
+| Probe | Calls | MiB | Notes |
+| :-- | --: | --: | :-- |
+| Plot yields' improvement part (every caller) | 17,482 | 48.0 | the irrigation flood's map-sized array, asked of every improved plot |
+| Worker previews | 3,755 | 30.8 | mostly proposed yields, then the legality checked again |
+| Worker plot checks | 17,186 | 15.6 | natural yields 9.7 of it |
+| … natural yields | 8,179 | 9.7 | 4,193 for improvements that ask no minimum |
+| Bare requirement leaves | | 25.4 | civic 9.8, bonus 8.0, building class 4.0, technology 2.3 |
+| Explained requirement checks read only for success | 4,042 | 6.0 | research eligibility 3,027 (4.7), promotions 1,015 (1.3) |
+| City view builds | 625 | 30.6 | yields 15.6, wellbeing 14.0 |
+| … the economy planner's unrest check | | 6.0 | reads only the happiness margin |
+
+- **Requirement leaves**: most of a leaf's cost was its own reads, not the failure
+  text. A civic leaf boxed an enumerator over the player's civics. A bonus leaf's cost
+  was nearly all the resource count it asks.
+- **City views**: yields were worked out 2,796 times first in their read epoch and 188
+  times again in the same epoch on another thread. AI contexts renewed 192 epochs with no
+  write in between (the citizens and cities planners refresh), and counting those as one
+  epoch found only 36 more repeats. The city planner's views, about 500 of the 625, come
+  right after the citizens planner's assignment commands, so the state is new and no
+  reuse is missed. The unrest check and the capital gate read only the margin. The war planner's staging count built one view in eight turns.
+
+#### What Was Built
+
+1. **Irrigation and plot yield parts** (`0dcccf46`):
+   - An improvement's river, irrigation, route and bonus parts are added only when they
+     are non-zero, since a zero vector adds no ledger line. Irrigation is asked only of
+     improvements it changes. The parts' source names are built once per improvement.
+   - The irrigation flood keeps a per-thread mark buffer and queue, stamped per flood
+     instead of cleared, as the resource network's search keeps its buffers. Fresh water
+     checks the plot and its neighbours without enumerating a range.
+     `TeamCapabilities.Any` walks a team's technologies for a capability without a
+     closure.
+   - Natural yields read the plot with the feature to use, instead of a copied natural
+     plot. A worker check works them out only for an improvement that asks a positive
+     minimum, since nature clamps at zero, and asks fresh water once.
+2. **Allowed build previews** (`a4cb4998`). `IWorkerBuildService.PreviewAllowed` gives
+   the yields and work of a build `ValidateAt` allows, and `Preview` is the legality
+   check followed by it. The planner asks it once `ValidatePlot` and `ValidateWorker` allow
+   the build (Pass 42 showed `ValidateAt` is null exactly then). A held mission's legality
+   asks `ValidateAt` instead of a whole preview.
+3. **Bare evaluator answers** (`b181cce2`). `IRequirementEvaluator.Passes` is true exactly
+   when `Evaluate` returns null, and the bare checks (`Passes`, `PassesKind`, `Refuses`)
+   ask it. Its default asks `Evaluate`, so mod evaluators keep working. Every built-in
+   evaluator overrides it: the predicate evaluators answer by their predicate,
+   `CityRequirements` decides once and explains that answer, `BuildingRequirement` counts
+   without closures, and the bonus leaf stops at the first city that holds the count.
+   `ICityRequirementService` gains the same member. The civic predicate walks the civics
+   without boxing, and the corporation leaf asks `HasBranch` instead of copying the
+   city's corporations.
+4. **Bare answers where only success is read** (`d1187ec4`). An inventory of the
+   explained callers switched eight requirement callers to `Passes`: conscription,
+   role units, culture levels, goody technologies, the barbarians' unit choice, natural
+   corporations, a finished build's feature production, and `CityCommerce.Convert`.
+   `IResearchService.CanResearch` (and `CanSelect` on it) serves research progress, the
+   next selection, the great person discovery choice, the corporation civic valuer and
+   spy missions. `IUnitService.CanPromote` serves the military planner's promotion
+   choice. After this, only command validation explains (production 134 times in eight
+   turns); research and promotions explain 30 and 5 times.
+5. **Happiness margin alone** (`f1682044`). `AiContext.HappyMargin` reads the view's margin
+   when the segment holds the view, else the city's wellbeing. The unrest check and the
+   capital gate ask it, and the war planner's staging count asks the city's threat
+   directly.
+6. **Mod versions** (`9316a314`).
+
+Probe totals at p8-400 + 8 on the final tree, against the base above:
+
+| Probe | Base | Final |
+| :-- | --: | --: |
+| Plot yields' improvement part | 17,482 calls, 48.0 MiB | 17,361 calls, 3.3 MiB |
+| Worker previews | 3,755 calls, 30.8 MiB | 3,755 calls, 9.7 MiB |
+| Worker plot checks | 17,186 calls, 15.6 MiB | 17,186 calls, 7.0 MiB |
+| Natural yields in worker checks | 8,179 calls, 9.7 MiB | 2,064 calls, 1.3 MiB |
+| Bare requirement leaves | 25.4 MiB | 23.6 MiB |
+| … civic / technology / bonus | 9.8 / 2.3 / 8.0 MiB | 5.0 / 0.0 / 6.7 MiB |
+| Explained checks read only for success | 4,042 calls, 6.0 MiB | 35 calls, 0.0 MiB |
+| City views, plus the unrest check | 30.6 MiB | 28.8 MiB |
+
+The building class leaves rose from 4.0 to 11.6 MiB. That is the same work charged to
+another leaf: a city's building lists are worked out once per read epoch and thread, and
+whichever check asks first pays. Now that other leaves ask less, the class leaf is often
+first. The unrest check saved little because the city's wellbeing, which it still needs,
+was most of the view.
+
+#### Results
+
+Profiler on, `DOTNET_TC_CallCountingDelayMs=0`. p8-400 ran alternately (base, final, base,
+final) at load 4.4 to 5.5. Figures are per turn over the last 6 turns, summed over
+threads, and each cell gives both runs. The first alternating set ran at load 15 to 21 and
+gave the same allocation, but wall times twice as long, swinging with the load.
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| p8-400, allocation per turn | 146.3 / 146.2 MiB | 133.4 / 133.7 MiB | −9% |
+| p8-400, wall per turn | 344 / 342 ms | 336 / 331 ms | −2 to −3% |
+| p8-400, `ai:workers` | 29 / 28 ms, 4.1 / 4.2 MiB | 24 / 24 ms, 3.2 / 3.1 MiB | −24% alloc |
+| p8-400, `ai:citizens` | 9.4 / 9.5 MiB | 8.4 / 8.5 MiB | −11% |
+| p8-400, `ai:military` / `great_people:planner` | 13.2 / 13.0 MiB | 12.6 / 12.4 MiB | −5% |
+| p8-400 on one processor, allocation per turn | 144.0 MiB | 130.9 MiB | −9% |
+| p8-400 on one processor, wall per turn | 327 ms | 320 ms | −2%, one run each |
+| p8-400 on one processor, `ai:workers` | 5.7 MiB | 3.9 MiB | −32% |
+| s550 + 8, allocation per turn | 186.8 MiB | 172.9 MiB | −7%, one run each |
+| s550 + 8, `ai:workers` | 10.6 MiB | 4.1 MiB | −61% |
+
+Whole games, two alternating runs of new8 and one run of the industrial start:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| new8, allocation | 3,281 / 3,283 MiB | 3,071 / 3,059 MiB | −7% |
+| new8, `ai:workers` allocation | 135 / 121 MiB | 105 / 103 MiB | −18% |
+| new8, `ai:citizens` allocation | 338 / 338 MiB | 307 / 306 MiB | −9% |
+| new8, `ai:cities` allocation | 233 / 206 MiB | 181 / 178 MiB | −19% |
+| new8, wall | 31.1 / 15.4 s | 23.3 / 14.1 s | load 20 to 33 |
+| Industrial start, allocation | 3,922 MiB | 3,558 MiB | −9% |
+| Industrial start, `ai:workers` / `ai:citizens` / `ai:cities` | 135 / 381 / 172 MiB | 100 / 332 / 149 MiB | −26% / −13% / −13% |
+| Industrial start, wall | 12.4 s | 11.8 s | load 15 to 17, one run each |
+
+`ai:citizens` falls because its work choice asks plot yields, whose irrigation part now
+floods only where it adds yield, and without the array. `ai:workers` falls for that reason
+too, and for the previews and natural yields.
+
+#### Rejected and Not Built
+
+- **Splitting `Evaluate` into a bare test and a separate explanation**: the explaining
+  path would then test every failing leaf twice. Callers that explain are commands and
+  screens, so the cost is small, but the default `Passes` gives the same contract with no
+  double work. Not built.
+- **Keeping one epoch across `AiContext.Refresh` when nothing wrote**: `Refresh` is public
+  and documented for use after a mutation, and the probe found only 36 computations it
+  would save. Not built.
+- **Cheaper bonus leaves**: 3,221 failing bonus leaves still cost 5.6 MiB. That is
+  `ResourceAccess.Count`, the trade network's count, not the evaluator. Not attempted.
+- **Avoiding the sorted collections' enumerators**: walking a team's technologies or a
+  player's civics allocates the enumerator's internal stack, because both are sorted
+  collections. Changing the state's collection types is not this pass's to do. Not
+  attempted.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on p8-400, s450 and s550, and p8-400 + 2 with
+  `--verify-modifier-cache` and `--verify-read-epochs` together.
+- New tests:
+  - `RequirementEvaluatorTests` checks every registered evaluator's `Passes` against its
+    `Evaluate`. It covers every content leaf, plus each definition an evaluator names
+    under counts 0 and 2 and parameters 1 and 2. It also checks `RequirementService.Passes`
+    against `Evaluate` for every content requirement. Subjects are each player, city and
+    some units of a played industrial game (with corporation branches and the optional
+    Corporations, Espionage and Projects mods), and players without cities. Making an
+    evaluator's `Passes` answer differently from its `Evaluate` fails it;
+  - `WorldRulesTests` checks `PreviewAllowed` against `Preview` for allowed builds of a
+    played game. It also checks fresh water and irrigation against a plain
+    breadth-first search for every plot and player, with every team but one carrying
+    irrigation;
+  - `ResearchRulesTests` checks `CanResearch` against `Validate` for every technology;
+  - `MilitaryRulesTests` checks `CanPromote` against validating the promotion action for
+    the units of a played game and every promotion;
+  - `AiCalculationTests` checks `HappyMargin` against the view's margin for the cities
+    of a played game.
+- `mise run test`, `mise run check:sync` (seed 1, 101 turn hashes, `e0dc247fe43b2334`),
+  `mise run test:e2e`, `mise run test:verify`, `mise run test:worldgen` and
+  `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+At p8-400 on the final tree, over eight turns:
+
+1. **Idle caravans' cold route prices** and **the expansion check's economy**: unchanged
+   from Pass 42.
+2. **City views after the citizens planner's commands**: about 23 MiB, real work on new
+   state. The lever is cheaper city yields and wellbeing (Pass 39), not reuse.
+3. **Building class and bonus leaves**: 11.6 and 6.7 MiB. These are the city building
+   lists and trade network counts they read, whichever leaf asks first in a scope.
+4. **Worker previews' proposed yields**: 9.7 MiB, mostly the plot's modifier sources
+   asked of a proposed plot (`CivicEffects` was 9.6 MiB over all plot calculations in the
+   base probe).
+5. **Sorted collection walks**: the team's technologies in plot yields and capability
+   checks, and the civics in civic leaves (5 MiB), each allocate an enumerator stack.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -8010,3 +8255,8 @@ passes:
 |                                         |                      | Four-player AI game from turn 551, same                     | Contributions reused a turn | 4,329–4,354 | 5,906–5,919 |                            **+36%** |
 |                                         |                      | Same, both saves                                           | `modifiers:collect` share of wall | 25–32% |     26–31% |                               within noise |
 |                                         |                      | Eight-player game from turn 401, probed                    | Per-city stamps after both changes | 91 of 3,425 misses, 0.7% of stale time | — | measured, not built |
+| **Pass 44: Bare Requirement Answers and Plot Checks** | `0dcccf46`..`9316a314` | Eight-player AI game, last 6 of 8 turns from turn 401 | Managed bytes per turn | 146.2–146.3 MiB | 133.4–133.7 MiB | **-9%** |
+|                                         |                      | Same, probed over 8 turns                                  | Plot yields' improvement part allocation | 48.0 MiB | 3.3 MiB | **-93%** |
+|                                         |                      | Same, probed over 8 turns                                  | Worker previews allocation | 30.8 MiB | 9.7 MiB | **-69%** |
+|                                         |                      | 150-turn 8-player AI game (seed 5), JIT pinned             | Managed bytes, whole game | 3,281–3,283 MiB | 3,059–3,071 MiB | **-7%** |
+|                                         |                      | 120-turn 4-player industrial-start game (seed 5)           | Managed bytes / `ai:workers` allocation | 3,922 / 135 MiB | 3,558 / 100 MiB | **-9% / -26%** |

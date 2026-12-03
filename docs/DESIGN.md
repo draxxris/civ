@@ -2959,7 +2959,14 @@ unknown kinds and duplicate evaluators, including requirements nested in custom
 definitions. `RequirementContext` supplies the simulation, player and optional city,
 plot or unit. Evaluation returns success and failure explanations. Successful
 alternatives discard failed branches. Empty `All` succeeds. Empty `Any` fails.
-Evaluators must not change state. An evaluator that also implements
+Evaluators must not change state. An evaluator answers a leaf two ways: `Evaluate`
+returns null or the failure's explanation, and `Passes` returns whether the leaf holds,
+true exactly when `Evaluate` returns null, without building the explanation. The bare
+checks (`RequirementService.Passes`, `PassesKind` and `Refuses`), which the AI asks of
+every candidate it weighs, ask `Passes`; the explained ones (`Evaluate`, `EvaluateKind`)
+ask `Evaluate`. `Passes` defaults to asking `Evaluate`, so an evaluator whose
+explanation costs anything (a content name looked up, a string built) overrides it with
+the bare test. An evaluator that also implements
 `IDescribedRequirementEvaluator` says what a leaf asks for from content alone, as a
 phrase completing "Requires ...", which its parameter may choose: the corporation leaf
 reads "a branch of Cereal Mills" or, with parameter 2, the corporation's seat ("the
