@@ -38,10 +38,14 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         private static readonly IReadOnlyDictionary<string, int> None = new SortedDictionary<string, int>(StringComparer.Ordinal);
         private readonly int[] _cities;
         private readonly IReadOnlyDictionary<string, int>[] _counts;
+        private readonly int[] _leaders;
 
         private Layout(int[] cities, IReadOnlyDictionary<string, int>[] counts, IReadOnlyList<IReadOnlyList<int>> groups)
         {
             _cities = cities; _counts = counts; Groups = groups;
+            _leaders = new int[cities.Length];
+            foreach (var group in groups)
+                foreach (var member in group) _leaders[Array.BinarySearch(cities, member)] = group[0];
         }
 
         /// <summary>The player's cities grouped by network, each group in id order and led by its first city.</summary>
@@ -52,6 +56,14 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         {
             int index = Array.BinarySearch(_cities, city);
             return index >= 0 ? _counts[index] : None;
+        }
+
+        /// <summary>The first city of the city's network, whose flood reaches exactly the plots the city's own does;
+        /// null for a city the player does not own.</summary>
+        public int? Leader(int city)
+        {
+            int index = Array.BinarySearch(_cities, city);
+            return index >= 0 ? _leaders[index] : null;
         }
 
         public static Layout Of(Simulation sim, int player)
@@ -186,9 +198,19 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         return groups;
     }
     /// <summary>The plots the city's network reaches, kept as <see cref="ConnectedCounts"/> is: vicinity resources ask it
-    /// for every candidate building that needs one.</summary>
-    public IReadOnlySet<TileId> ConnectedTiles(Simulation sim, int player, int city) =>
-        _tiles.Get(sim, (player, city), () => ConnectedTilesUncached(sim, player, city));
+    /// for every candidate building that needs one. Where answers are kept, the cities of one network share the flood
+    /// of its first city (<see cref="Layout.Leader"/>), which reaches exactly the plots each member's own would, as the
+    /// counts do; <see cref="Simulation.VerifyWrites"/> floods the member as well and throws on a difference.</summary>
+    public IReadOnlySet<TileId> ConnectedTiles(Simulation sim, int player, int city)
+    {
+        if (!_layouts.Keeps(sim) || _layouts.Get(sim, player, () => Layout.Of(sim, player)).Leader(city) is not { } leader || leader == city)
+            return _tiles.Get(sim, (player, city), () => ConnectedTilesUncached(sim, player, city));
+        var tiles = _tiles.Get(sim, (player, leader), () => ConnectedTilesUncached(sim, player, leader));
+        if (sim.VerifyWrites && !tiles.SetEquals(ConnectedTilesUncached(sim, player, city)))
+            throw new InvalidOperationException($"City {city} reaches other plots than city {leader}, whose network reaches it, "
+                + $"for player {player} on turn {sim.State.Turn}: the network's edges are not symmetric.");
+        return tiles;
+    }
     private readonly KeptQuery<(int Player, int City), IReadOnlySet<TileId>> _tiles =
         new("world:connected_tiles", new FloodReader(), KeptAnswerEquality.Set<TileId>());
     private static IReadOnlySet<TileId> ConnectedTilesUncached(Simulation sim, int player, int city)
