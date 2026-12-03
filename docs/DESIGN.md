@@ -2640,20 +2640,31 @@ is reduced across eight optimization areas:
   ordinal content-ID ties without allocating a sorted ranking buffer. Garrison selection
   sorts city priority once for both defensive passes and materializes only requested
   defenders before commands.
-- **Non-AI turn optimization: call-local visibility recomputation
-  (`VisibilityService.Recompute`)**: During full visibility recalculation, directional
-  terrain levels (`SeeFrom` and `SeeThrough`) are resolved at most once per queried
-  tile, and team water-sight capability is resolved once per queried team. Two
-  plot-sized lazy arrays and a small team dictionary memoize these queries exclusively
-  for the duration of a single `Recompute` call. The same call-local state skips work
-  that cannot change the result:
-  - An observer is passed over when one of the same team, tile and kind of sight with at
-    least its radius was already revealed in this call (`RecomputeLevels.Adds`). Sight
-    only widens with the radius, so stacked units reveal their disk once.
-  - The clearing pass notes which teams saw each plot (`SawBefore`). Revealing such a
-    plot again only marks it revealed, because its memory was captured from the same
-    state moments earlier.
+- **Kept sight (`SightLedger`, `VisibilityService.Recompute`)**: each simulation keeps
+  its sight between recomputes: the distinct observers (team, tile, radius, air or
+  ground) among units, cities and reconnaissance, the plots each sees, and for every
+  team and plot how many observers see it. A recompute lists the observers in the state,
+  withdraws those that are gone, tests line of sight only from new ones and from those
+  within reach of a plot whose terrain, relief or feature changed or whose team's water
+  sight changed, and updates only plots whose count crossed zero. A move is thus two
+  observers, not every unit and city. See-from and see-through levels are kept per plot
+  (`SightLevels`) until the plot changes.
+  - The ledger trusts nothing it did not see: before use it compares every plot's
+    visible teams and the team ids with what it last left, and starts over from the
+    state on any difference (a host edit, a load, a fork, a new team). A plot some team
+    sees but has not revealed is revealed again, as a recompute from scratch would.
+  - Plot memories of plots a team saw before are captured again only when a
+    `StateWatch` over what memories record (plot fields, cities, eras, techs) says
+    something may have been written since the last recompute; plain moves, citizen,
+    queue and treasury changes leave them alone.
+  - Under `Simulation.VerifyWrites` every recompute is compared with sight computed from
+    the state itself, and every memory left alone with a fresh capture.
   - A unit's sight change sums only the promotions that change sight.
+- **Kept contact scan (`ContactScan`)**: a full scan meets every unmet pair sharing a
+  tile, so while no pair becomes newly unmet, a scan visits only tiles where a unit
+  arrived or a plot's owner team changed (and their neighbours) and tiles a team newly
+  sees, in the same order. Under `VerifyWrites` a full dry scan follows and must find
+  nothing left to meet.
 - **Spatial threat indexing and settlement geography**: In `AiContext`, repeated
   whole-map enemy scans are replaced by a spatial threat grid (`ThreatStrength`). Enemy
   combat units populate tile-strength buckets once per segment that queries threats, and
@@ -3116,6 +3127,13 @@ declare both sides.
   AI scoring threads: each thread's own read scope is cold after every command, while a
   kept answer is shared by every thread and survives the planner's production choices,
   citizen reassignments and plain moves.
+- **Watched state.** A rule that keeps derived data in the state itself and brings it
+  up to date, rather than an answer per key, asks a `StateWatch` over its reader's
+  declaration: `Mark` takes the write stamp when the data is current, and `Unchanged`
+  later says whether nothing the reader reads was written since, inside the same kernel
+  work, with no open window writing it. Sight uses it to leave plot memories alone
+  between plain moves; under `VerifyWrites` it captures them again and throws on any
+  difference.
 - **Shared worker previews.** A legal build's preview (resulting yields and work) and a
   plot's present yields depend on the player, tile and build, not on the worker, so
   `PrepareWorkerMissionsCommand`'s evaluation shares them between its workers. The
