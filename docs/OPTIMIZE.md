@@ -5908,11 +5908,12 @@ reference`: for `Image` objects in all 12, and for the source meshes of scatter 
 - **Worker jobs at exit.** Of the client's background tasks, only two touch engine
   objects. The view assets' terrain layers decode and resize engine images on workers,
   and are only collected when the first game view is built, so a quit while the first
-  world generates left them running into shutdown: `Main` now waits for them and
-  releases the images (`ViewAssets.Dispose`) before `WrapperRelease.Run`, and on a
-  catalog reload. The scatter model parses (`ScatterRenderer.Prefetch`) need nothing:
-  the same terrain refresh that starts them consumes and frees every one before it
-  returns. The skin cache's jobs are joined when its session ends, and the rest (game
+  world generates could leave them running into shutdown: `Main` now waits for them
+  and releases the images (`ViewAssets.Dispose`) before `WrapperRelease.Run`. This
+  comes from reading the code; no run caught the job still going at quit. The scatter
+  model parses (`ScatterRenderer.Prefetch`) need nothing: the same terrain refresh that
+  starts them rebuilds every dirty chunk and so consumes and frees every one before it
+  returns, unless it throws. The skin cache's jobs are joined when its session ends, and the rest (game
   start, catalog load, map preview, cloud noise, joining a game) run engine-free code
   of `Ariel.Client.Core` and `Ariel.Net`.
 - The screenshot `Image` is disposed after it is saved (`Main`, `UiGallery`).
@@ -5929,10 +5930,11 @@ reference`: for `Image` objects in all 12, and for the source meshes of scatter 
 | Before, probe on | 24 | 8 | 12 |
 | After, probe on | 24 | 0 | 0 |
 | Before, tiny-map captures (load 11 to 109) | 86 | 0 | 0 |
-| After, tiny-map captures (load 42 to 53) | 61 | 0 | 0 |
-| After, setup captures | 10 | 0 | 0 |
-| After, `--headless --quit-after 200` | 10 | 0 | 0 |
-| After, map stage quit 40 to 440 frames in | 10 | 0 | 0 |
+| After (`9ccde5d6`), tiny-map captures (load 42 to 53) | 61 | 0 | 0 |
+| After (final), setup captures | 10 | 0 | 0 |
+| After (final), `--headless --quit-after 200` | 10 | 0 | 0 |
+| After (final), map stage quit 40 to 440 frames in | 10 | 0 | 0 |
+| After (final), `check:exit` (cold terrain, warm-up, 10 tiny) | 12 | 0 | 0 |
 
 With the fix, every probe finalizer finished before the engine shut down, and no run
 hung in the wait for finalizers. Without the probe the crash is too rare to measure
@@ -5944,11 +5946,13 @@ evidence.
 - **Captures**: the `--clean` captures of `hills-forest-roads`, `rivers-biomes` and
   `coasts-biomes`, a cold setup capture and a gallery capture are byte-identical to the
   build before.
-- **Exit paths**, each run once: the `--screenshots` tour exits 0 with all nine stages
-  and no `Leaked unsafe reference`, and `mise run check:multiplayer` reaches turn 4 in
-  sync (hash `dea868dd50d34854`, as before). The cold terrain capture runs once per
-  `check:exit`.
-- `mise run test`, `mise run build:game` and `mise run check:exit` pass.
+- **Exit paths**, each run once on the final build: the `--screenshots` tour exits 0
+  with all nine stages and no `Leaked unsafe reference`, and `mise run
+  check:multiplayer` reaches turn 4 in sync (hash `dea868dd50d34854`, as before). The
+  cold terrain capture runs once per `check:exit`.
+- `mise run build:game` and `mise run check:exit` pass. `mise run test` passes; one run
+  at load 50 failed `TcpTransportTests.A_busy_game_thread_does_not_stall_the_links_it_opened`,
+  a timing test of networking code this pass does not touch, which passed on the rerun.
 
 ______________________________________________________________________
 

@@ -155,7 +155,6 @@ public partial class Main : Node3D
         if (SetupError(_catalog) is { } error) { ModLoadFailed(error); return; }
         GD.Print($"Loaded {_catalog.Mods.Count} mods; content frozen.");
         _icons = new IconCache(_catalog);
-        _viewAssets?.Dispose();
         _viewAssets = null; // a reloaded catalog prepares its own when its first game starts
         _status.Visible = false;
         Enter();
