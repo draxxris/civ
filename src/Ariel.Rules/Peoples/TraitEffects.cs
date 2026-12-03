@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Ariel.Content;
 using Ariel.Game;
 using S = Ariel.Content.Schema;
@@ -8,16 +9,21 @@ internal sealed class PeoplesService : IPeoplesService
 {
     public S.LeaderDef? Leader(Simulation sim, int player) => sim.Content.TryGet<S.LeaderDef>(sim.State.PlayerById(player).Leader, out var def) ? def : null;
     public S.CivilizationDef? Civilization(Simulation sim, int player) => sim.Content.TryGet<S.CivilizationDef>(sim.State.PlayerById(player).Civilization, out var def) ? def : null;
-    /// <summary>The leader's traits in id order. They follow the leader's definition alone, and every calculation of
-    /// every scope asks them, so each definition's list is resolved once (<see cref="TraitsOf"/>) and shared.</summary>
+    /// <summary>The leader's traits in id order. They follow the leader's definition and the content's trait
+    /// definitions alone, and every calculation of every scope asks them, so each database resolves each leader's list
+    /// once (<see cref="TraitsOf"/>) and shares it.</summary>
     public IReadOnlyList<S.TraitDef> Traits(Simulation sim, int player) =>
         Leader(sim, player) is { } leader ? TraitsOf(sim.Content, leader) : [];
-    private static S.TraitDef[] TraitsOf(ContentDb content, S.LeaderDef leader) =>
-        LeaderTraits.TryGetValue(leader, out var traits) ? traits : LeaderTraits.GetValue(leader, ResolveTraits(content));
-    private static System.Runtime.CompilerServices.ConditionalWeakTable<S.LeaderDef, S.TraitDef[]>.CreateValueCallback ResolveTraits(ContentDb content) =>
+    private static S.TraitDef[] TraitsOf(ContentDb content, S.LeaderDef leader)
+    {
+        var table = LeaderTraits.GetOrCreateValue(content);
+        return table.TryGetValue(leader, out var traits) ? traits : table.GetValue(leader, ResolveTraits(content));
+    }
+    private static ConditionalWeakTable<S.LeaderDef, S.TraitDef[]>.CreateValueCallback ResolveTraits(ContentDb content) =>
         leader => leader.Traits.Where(t => t.Value).OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => content.Get<S.TraitDef>(t.Key)).ToArray();
-    // A frozen leader definition belongs to one content database, and its traits are that database's definitions.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<S.LeaderDef, S.TraitDef[]> LeaderTraits = new();
+    // Per database, since the lists hold that database's trait definitions; the miss path is a method of its own, so
+    // the hit path allocates no closure.
+    private static readonly ConditionalWeakTable<ContentDb, ConditionalWeakTable<S.LeaderDef, S.TraitDef[]>> LeaderTraits = new();
 
     public int EnsureFaction(Simulation sim, S.FactionDef faction) =>
         PlayerRules.FactionPlayer(sim, faction) ?? AddPlayer(sim, new(faction.Target, faction.Leader));
@@ -142,5 +148,5 @@ private static void Plot(Simulation sim, Plot plot, S.TraitDef t, ModifierSink s
             .SelectMany(grant => grant.Value.Distinct(StringComparer.Ordinal).Select(combat => (Combat: combat, Key: "military:free_promotion:" + grant.Key)))
             .GroupBy(x => x.Combat, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Select(x => x.Key).ToArray(), StringComparer.Ordinal));
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<S.TraitDef, IReadOnlyDictionary<string, string[]>> PromotionKeys = new();
+    private static readonly ConditionalWeakTable<S.TraitDef, IReadOnlyDictionary<string, string[]>> PromotionKeys = new();
 }

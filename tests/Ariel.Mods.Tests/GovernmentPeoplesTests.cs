@@ -230,6 +230,37 @@ public sealed class GovernmentPeoplesTests(LoadedMods mods) : IClassFixture<Load
         Assert.Equal(leader.Flavors, peoples.Leader(sim, 0)!.Flavors);
     }
     [Fact]
+    public void Shared_trait_lists_and_free_promotion_lines_follow_the_definitions_for_every_leader_and_combat_type()
+    {
+        var sim = Create(Caesar); var peoples = Service<IPeoplesService>(sim);
+        string civilization = sim.State.PlayerById(0).Civilization;
+        var tile = sim.State.Players[0].StartingPlot!.Value;
+        // One unit of each combat type, and one without.
+        var units = sim.Content.Get<S.UnitDef>().All.GroupBy(u => u.CombatType ?? "")
+            .Select(g => g.OrderBy(u => u.Id, StringComparer.Ordinal).First()).ToArray();
+        int granted = 0;
+        foreach (var leader in sim.Content.Get<S.LeaderDef>().All)
+        {
+            int player = peoples.AddPlayer(sim, new(civilization, leader.Id));
+            var traits = leader.Traits.Where(t => t.Value).Select(t => t.Key).Order(StringComparer.Ordinal).ToArray();
+            Assert.Equal(traits, peoples.Traits(sim, player).Select(t => t.Id));
+            foreach (var def in units)
+            {
+                var unit = new Unit { Id = -1, Owner = player, Type = def.Id, Position = sim.State.Grid.HexOf(tile) };
+                var lines = ModifierSink.Collect(new(sim, ModifierScope.Unit, player, null, tile, unit, sim.TeamOf(player))).Ledger.Lines
+                    .Where(l => traits.Contains(l.Source) && l.Key.StartsWith("military:free_promotion:", StringComparison.Ordinal))
+                    .Select(l => (l.Source, l.Key, l.Amount)).ToArray();
+                granted += lines.Length;
+                // Each trait grants each promotion whose combat types name the unit's, in promotion id order.
+                var expected = traits.SelectMany(id => sim.Content.Get<S.TraitDef>(id).CombatTypePromotions
+                    .OrderBy(p => p.Key, StringComparer.Ordinal).Where(grant => grant.Value.Contains(def.CombatType ?? ""))
+                    .Select(grant => (id, "military:free_promotion:" + grant.Key, 1L)));
+                Assert.Equal(expected, lines);
+            }
+        }
+        Assert.True(granted > 0, "some trait grants a promotion");
+    }
+    [Fact]
     [Trait("Category", "E2E")]
     public void Headless_150_turn_game_switches_civics_and_replays_from_saves()
     {
