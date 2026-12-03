@@ -422,24 +422,32 @@ internal sealed partial class TerrainRenderer : Node3D
         // How far under the sea's floor a river must carve the drawn ground for the sea to treat it as lowered.
         const double LoweredBy = 1e-3;
         int n = data.VertexCount;
-        var vertices = new Vector3[n];
-        var depths = new Vector2[n];
-        var normals = new Vector3[n];
-        var rivers = new Color[n];
+        // Which vertices the sea floods comes first: a chunk with no flooded triangle (most land chunks) has no water,
+        // so it skips the cliff, channel and sunlight queries of every vertex.
+        var floors = new double[n];
         var wet = new bool[n];
         for (int v = 0; v < n; v++)
         {
             double x = data.Positions[v * 3], z = data.Positions[v * 3 + 2];
+            double floor = floors[v] = field.SeaFloorAt(x, z);
+            wet[v] = floor < 0 && field.NearWater(x, z);
+        }
+        var indices = FrontFaces(data.Indices, t => wet[data.Indices[t]] || wet[data.Indices[t + 1]] || wet[data.Indices[t + 2]]);
+        if (indices.Length == 0) return null;
+        var vertices = new Vector3[n];
+        var depths = new Vector2[n];
+        var normals = new Vector3[n];
+        var rivers = new Color[n];
+        for (int v = 0; v < n; v++)
+        {
+            double x = data.Positions[v * 3], z = data.Positions[v * 3 + 2], floor = floors[v];
             vertices[v] = new Vector3((float)x, 0, (float)z);
-            double floor = field.SeaFloorAt(x, z);
             depths[v] = new Vector2((float)-floor, (float)field.CliffAt(x, z));
             normals[v] = Vector3.Up;
             rivers[v] = new Color((float)field.Rivers.Channel(x, z), floor > data.Positions[v * 3 + 1] + LoweredBy ? 1 : 0,
                 sunlight.TerrainLight(x, 0, z));
-            wet[v] = floor < 0 && field.NearWater(x, z);
         }
-        var indices = FrontFaces(data.Indices, t => wet[data.Indices[t]] || wet[data.Indices[t + 1]] || wet[data.Indices[t + 2]]);
-        return indices.Length == 0 ? null : new(vertices, normals, depths, indices, Colors: rivers);
+        return new(vertices, normals, depths, indices, Colors: rivers);
     }
 
 

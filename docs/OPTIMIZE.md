@@ -5385,6 +5385,55 @@ The cold launch is now bound by both the paint and the catalog, which share the 
 
 ______________________________________________________________________
 
+### Pass S8: Dry Chunks Skip the Water's Per-Vertex Queries
+
+- **Date**: 2026-12-03
+- **Commits**: `perf(terrain): skip the water queries of chunks the sea does not flood`
+
+`TerrainRenderer.PrepareWater` ran five field queries for every vertex of every chunk:
+sea floor, near water, cliff share, river channel and sunlight. It then dropped the
+whole surface when no triangle was flooded. It now decides which vertices are flooded
+first (sea floor and near water) and returns before the other three queries when no
+triangle is wet. A wet chunk gets the same arrays as before, computed by the same
+calls.
+
+#### Results
+
+A temporary probe timed each `PrepareWater` call (CPU time summed over the worker
+threads, in one run of each world):
+
+| World | Dry chunks | Wet chunks | Flood test (all chunks) | Rest of a wet chunk's work | Saved |
+| :-- | --: | --: | --: | --: | --: |
+| Tiny (`--stage map --world tiny`) | 114 of 117 | 3 | 397 ms | about 35% on top of the flood test | about 120 ms of CPU |
+| Standard, revealed (`--stage terrain`) | 22 of 294 | 272 | 24.8 s | 6.0 s (24%) | about 1.7 s of CPU |
+
+That is about 4% of a tiny world's terrain preparation CPU and under 1% of a revealed
+Standard world's (225 s summed, 23 s across the workers under load). The flood test
+itself (`SeaFloorAt` and `NearWater`) costs most of the water's preparation, so it is
+the place to look next.
+
+#### Rejected
+
+- **Loading scatter models on a worker** (Still Slow item 4 in the combined section).
+  `ScatterRenderer` queued each planned model's glTF load on one serial worker, right
+  after the scatter plan, so the loads would overlap the terrain preparation; the
+  main thread waited for them in `Rebuild`. Two captures hung in their first terrain
+  refresh, a tiny map and a revealed Standard world, killed after 15 and 5 minutes.
+  The loads read textures back (`Texture2D.GetImage` in `ShareTexture` and
+  `GradeFoliage`), and with single-threaded rendering a rendering-server call that
+  returns a value from another thread waits for the main thread to flush the queue,
+  while the main thread waited for the load. Keeping only the file read on a worker
+  would save just the disk read, which is cached. Moving the parse off the main
+  thread would need a managed GLB parser. Not done.
+
+#### Verification
+
+- The `--clean` captures of three scenarios (`hills-forest-roads`, `coasts-biomes`,
+  `rivers-biomes`) are byte-identical to the build before this change.
+- `mise run test` and `mise run build:game` pass.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -5502,3 +5551,4 @@ passes:
 | **Startup S1 to S6, Cold Setup**        | `3373ec78`..`06523254` | Cold launch to catalog loaded (theme painting bound)       | Wall time (median)       |             3,438 ms |          3,438 ms |                                      0.0% |
 | **Pass S7: Skin Painted in Parallel**   | `5d5fb961`           | Cold launch to catalog loaded (setup)                      | Wall time (median)       |             2,998 ms |          2,416 ms |                                **-19.4%** |
 |                                         |                      | `ui theme`, cold (main thread)                             | Wall time (median)       |             1,696 ms |          1,000 ms |                                **-41.0%** |
+| **Pass S8: Dry Chunks Skip Water**      | `perf(terrain)` S8   | `PrepareWater` CPU, tiny world (117 chunks, probe)         | CPU time (summed)        |            ~517 ms |            ~397 ms |                                 **-23%** |
