@@ -6610,14 +6610,16 @@ other agents put on the machine.
   `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
 - **Saves**: s450 and s550 as in Pass 34, loaded with `--load SAVE --force`. The final
   tree bumps Military to 1.43.0, AI to 1.25.0 and Espionage to 5.6.0.
-- **Reference hashes**: all match on the base and the final build, and are the Pass 38
-  values: s550 + 8 `d1082481e02b0b5a` and s450 + 8 `eb87e3047d0640fe` (each also with
+- **Reference hashes**: the final build matches the Pass 38 values for every run (the base
+  build was rerun for s550 + 8, s450 + 8 and the 8-player game, and matched too): s550 + 8 `d1082481e02b0b5a` and s450 + 8 `eb87e3047d0640fe` (each also with
   `--waves max` and with `DOTNET_PROCESSOR_COUNT=1`), the 8-player game
   `fcacd17546e183f6`, the medieval start `3f9fd3d23e112b75`, the industrial start
   `97ac31795a854b73`, and the verification runs s550 + 2 `0be53e80e9eea083` and s450 + 4
   `539d3b0ab3da63b6`.
-- **Probes** (temporary, never committed): every command an AI issues, accepted or
-  refused, with its reason; every path search, tagged by the calling phase and, when it
+- **Probes** (temporary, never committed): every command an AI planner issues through
+  `AiContext.Issue`, accepted or refused, with its reason (the only other direct
+  `TryApply` in the AI and the mods is a barbarian ship pillaging fishing boats, a turn
+  system's); every path search, tagged by the calling phase and, when it
   failed, by how (another landmass, a refused attack, a goal whose own entry refuses, or
   a flood); the failure lines of the city production check behind each refused upgrade;
   each resting unit's move, with its distance, path length and whether the unit moved or
@@ -6685,7 +6687,12 @@ remove, so nothing was built here.
    (`MovementQuery.PlotEntry`), which never reads the plot the step comes from. When it
    refuses, no step can reach the goal, so `PathfindingService.FindPath` returns null at
    once, beside the Pass 35 refusal of attack goals. It reports no reach, which the AI
-   segment already tolerates; the contract on `IPathfindingService` says so.
+   segment already tolerates; the contract on `IPathfindingService` says so. Pass 35
+   rejected this refusal because the failed flood's reach answers the unit's later goals.
+   The probes settle it: a later goal is refused by its own entry (about 10 µs) or by a
+   reach a later walled-off flood leaves, and the floods that remain are no more than
+   before for explorers in the 8-player game (78) and 4 more at s550, against 150 and 59
+   removed.
 2. **Upgrades the team lacks the technology for are not priced** (`85bd212d`), Military,
    AI:
    - `RequirementService.Refuses` decides a requirement from one kind of leaf, with every
@@ -6713,8 +6720,8 @@ remove, so nothing was built here.
    The only difference is the read epoch the refused command would have ended.
 5. **Mod versions** (`24fd83ce`).
 
-**What a refused command touches.** Pass 30 left rejected upgrades in place because
-"speculative waves record a rejected command's tiles". A wave's trace records the plots
+**What a refused command touches.** Passes 19, 20 and 30 left rejected upgrades in place
+because "speculative waves record a rejected command's tiles". A wave's trace records the plots
 a refused command names (`AiTurnSpeculator.CommandTiles`, through its public `Hex` and
 `TileId` properties), and `UpgradeUnitCommand`, `SignOpenBordersCommand` and
 `PerformMissionCommand` name none. A fork records only accepted commands for replay, and
