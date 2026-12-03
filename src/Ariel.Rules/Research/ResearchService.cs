@@ -9,6 +9,7 @@ namespace Ariel.Rules.Research;
 internal sealed class ResearchService : IResearchService
 {
     public ResearchCostResult CalculateCost(Simulation sim, int team, string tech) => ResearchCosts.Calculate(sim, team, tech);
+    public IResearchCosts Costs(Simulation sim, int team) => ResearchCosts.Team(sim, team);
     public int RateModifier(Simulation sim, int team, string tech) => ResearchCosts.RateModifier(sim, sim.State.TeamById(team), tech);
     public RequirementResult Validate(Simulation sim, int player, string tech)
     {
@@ -22,8 +23,15 @@ internal sealed class ResearchService : IResearchService
         var error = SelectionError(sim, player, [tech]);
         return error is null ? result : Reject(error);
     }
-    private static string? SelectionError(Simulation sim, int player, IReadOnlyList<string> queue) =>
-        sim.Content.Services.Get<IResearchSelectionPolicy>().Select(p => p.ValidateQueue(sim, player, queue)).FirstOrDefault(e => e is not null);
+    public bool CanSelect(Simulation sim, int player, string tech) => Availability(sim, player, tech) is null
+        && sim.Content.Requirements.Passes(sim.Content.Get<TechDef>(tech).Requirements, new(sim, player))
+        && SelectionError(sim, player, [tech]) is null;
+    private static string? SelectionError(Simulation sim, int player, IReadOnlyList<string> queue)
+    {
+        foreach (var policy in sim.Content.Services.Get<IResearchSelectionPolicy>())
+            if (policy.ValidateQueue(sim, player, queue) is { } error) return error;
+        return null;
+    }
 
     public string? ValidateQueue(Simulation sim, int player, IReadOnlyList<string> queue, bool freeTech = false)
     {
