@@ -320,6 +320,10 @@ ______________________________________________________________________
        ▼
 [Pass 45: Dec 3, 2026] Answers Kept Between Kernel Calls (Measured, Not Built)
                        (Commits: documentation only)
+       │
+       ▼
+[Pass 46: Dec 3, 2026] Cheaper Building Ledger Recomputes (Replacers, Built Lines, Floods)
+                       (Commits: 61566f1d .. 07dd3cd7)
 ```
 
 ______________________________________________________________________
@@ -9377,6 +9381,212 @@ Alternating runs, base then contract, two rounds of each save, `--turns 30`,
 
 ______________________________________________________________________
 
+### Pass 46: Cheaper Building Ledger Recomputes (Replacers, Built Lines and Shared Floods)
+
+- **Date**: 2026-12-03
+- **Commits**: `61566f1d` (a building's own replacers), `1a55c024` (vicinity floods only
+  for a qualifying plot), `a814af44` (`ModifierSink.AddLines`), `fde0773e` (built
+  building lines), `c221630c` (kept reaching buildings), `83e2c771` (shared connected
+  plots), `245004fa` (mod versions), `ffd07340` (several-key test), `07dd3cd7` (lookup
+  without a closure), then the documentation
+
+Passes 43 and 45 left one modifier cost on top: stale `BuildingEffects` city ledgers, 54
+to 66% of all stale recompute time. Real broad writes renew them, so this pass makes each
+recompute cheaper instead of rarer. Pass 34 had ranked the local building lines first,
+about 36 buildings with about 15 number fields each. Probed by phase, the number fields
+turned out to be about 1% of a recompute. The cost was resolving building sets: asking
+every building whether each replacing building of the set replaced it. With that fixed,
+a recompute costs about half as much. The rest of the pass builds each building's lines
+once per definition, keeps the player's buildings that reach other cities, and stops two
+kinds of network flood. Every final state is byte-identical to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base is `8e50fcec` (main, Pass 45 documented); final is `07dd3cd7`. Each
+  `Ariel.SyncCheck` Release build was copied aside and run through
+  `mise run ai:play -- --bin DIR`.
+- **Saves**: `s550` (seed 3, 4 players, turn 551, 43 cities) and `p8-400` (seed 5, 8
+  players, turn 401, 41 cities), copied to the scratch directory and loaded with
+  `--force`. The final tree bumps Cities to 1.56.0 and World to 1.31.0.
+- **Reference hashes**: every one matches on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | s550 + 30 / p8-400 + 30 | `f73b99181859f337` / `56406d21a3d494a9` |
+  | s550 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `d1082481e02b0b5a` |
+  | p8-400 + 8 (also `--waves max`) / s450 + 8 | `62e8a9e840c0338b` / `eb87e3047d0640fe` |
+  | s550 + 2 / p8-400 + 2 / s450 + 4 | `0be53e80e9eea083` / `27f7a0db0a2d9d93` / `539d3b0ab3da63b6` |
+  | Seed 5, 8 players, 150 turns | `fcacd17546e183f6` |
+  | Seed 7, 6 players, 150 turns, medieval start | `3f9fd3d23e112b75` |
+  | Seed 5, 4 players, 120 turns, industrial start | `97ac31795a854b73` |
+
+- **Probe**: never committed. It is kept as
+  `/var/tmp/ariel/buildings/probe/probe46.patch` (base tree, with per-building and
+  building-set laps), `probe46-final.patch` (final tree) and `Probe46min.cs` (the
+  timer, which keeps only the phase laps so both trees pay the same overhead).
+  - It times each `BuildingEffects` city recompute and its phases: the running set, the
+    bonuses (with the available resources), the local lines, the lines from the owner's
+    other cities, the counted set and the bonus lines.
+  - Runs were `--turns 8` and `--turns 1` with `DOTNET_TC_CallCountingDelayMs=0`. The
+    figures are the difference divided by 7, so the cold first turn is left out.
+- **Load**: the probe runs ran at load averages of 1 to 7, the timing rounds at 1.1 to
+  2.1, on 12 cores.
+
+#### Where the Time Went
+
+A first, finer probe of the base tree at s550 + 8 split the local lines and the building
+sets (per-building laps inflate these):
+
+- The 15 number fields took 12.5 ms of about 1,300 ms over the run: about 1%.
+- `CityBuildingRules.Selection.HasReplacer` took about 1.1 s inclusive over 356,000
+  calls. It was most of every building set resolved (the running set, the counted set
+  and the free grants' source sets), and those sets lie under every phase but the bonus
+  lines. Three of four buildings in the content have no replacer at all, yet each was
+  checked against every replacing building of its set.
+- The vicinity bonuses took 140 to 200 ms, almost all of it flooding the city's network
+  for its connected plots. Only four buildings have vicinity bonuses, but the flood came
+  first, before any plot was checked.
+- The building's tech lines walked the team's whole tech set for every building with a
+  tech map: about 30 µs a building.
+
+Per turn, `BuildingEffects` city recomputes, probed, base against final:
+
+| Phase | s550 base | s550 final | p8-400 base | p8-400 final |
+| :-- | --: | --: | --: | --: |
+| Recomputes a turn | 238 | 238 | 255 | 255 |
+| Running set | 9.7 ms | 4.8 ms | 12.6 ms | 5.2 ms |
+| Bonuses (available resources) | 7.6 ms | 9.8 ms | 14.3 ms | 14.7 ms |
+| Local lines (vicinity included) | 18.7 ms | 4.9 ms | 11.7 ms | 4.4 ms |
+| Lines from the owner's other cities | 9.1 ms | 2.8 ms | 5.5 ms | 1.3 ms |
+| Counted set | 15.3 ms | 6.3 ms | 9.5 ms | 2.9 ms |
+| Whole recompute | **61.0 ms** | **29.5 ms** | **54.3 ms** | **29.5 ms** |
+
+The bonuses are now the largest phase. They are the player's network layout (Pass 34),
+which is stale together with the ledger and floods once per network.
+
+#### What Was Built
+
+1. **A building's own replacers** (`61566f1d`): `CityBuildingRules.ReplacersOf` gives
+   the content's replacers of a building in ordinal id order. It is built once per
+   content database by inverting `ReplaceBuildings` (ids and classes set to true) and
+   `ReplacedBy`, with each pair checked by `Replaces`. `HasReplacer` visits those the
+   set holds, in the set's own order. With cyclic replacements, which building is asked
+   first decides the answer, so the same activity checks must run in the same sequence;
+   they do. A test compares the running and counted sets with the old scan for all 256
+   subsets of eight buildings whose replacements and extensions form cycles. Reversing
+   the visiting order fails it.
+2. **Vicinity floods only for a qualifying plot** (`1a55c024`): `VicinityBonuses.Has`
+   checks a plot's validity (owner, bonus, an improvement that makes it valid) before
+   asking for the city's connected plots. A plot still counts only when both hold. At
+   s550 + 8 the floods fell from 864 to 391.
+3. **`ModifierSink.AddLines`** (`a814af44`): the private `Append` that adds kept
+   contributions becomes public. It adds a sink's lines and updates the typed vectors
+   from them, as the add calls that made them did.
+4. **Built building lines** (`fde0773e`, `07dd3cd7`): `BuildingLines` holds a
+   definition's lines in contribution order, built once per definition and content
+   database. They are made by the sink's own add calls on a sink with the content's
+   commerce types, as a city calculation's sink starts. The parts are:
+   - yields, power yields, and the commerce and numbers;
+   - the lines for each bonus, vicinity bonus and tech the building names, in ordinal
+     order, with all-zero keys left out;
+   - specialists, kept commerce, and the global, per-class and area lines.
+
+   A city calculation adds them with `AddLines`. The bonus and tech maps visit the
+   building's own keys against the city's bonuses and the team's ordinal tech set, so
+   the shared keys come in the same order as from the city's side. The counted set is
+   resolved only when a candidate keeps commerce after obsolescence, since it is a
+   subset of the candidates.
+5. **The player's reaching buildings, kept** (`c221630c`): every recompute walked all
+   the cities of the game to find the owner's and resolved each one's running set to
+   find the few buildings with global or area lines. `Reaching` gives them, with the id
+   of the city that runs each, in the old order. It is kept as
+   `cities:reaching_buildings` under the running sets' own reader, so the player's
+   cities share it.
+6. **Shared connected plots** (`83e2c771`): where answers are kept, a city's connected
+   plots come from the kept flood of its network's first city (`Layout.Leader`). That
+   flood reaches the same plots, as Pass 34 relied on for the counts. With
+   `VerifyWrites` the member is flooded as well, and a difference throws.
+
+**The reference.** The field-by-field adders are kept as
+`BuildingEffects.ContributeReference`. Under `Simulation.VerifyWrites`, every city
+calculation also runs it and throws unless the lines, their order and the four typed
+vectors match. `--verify-modifier-cache` therefore checks every recompute on a late save.
+`BuildingLinesTests` turns it on:
+
+- over a played industrial start, at three turns;
+- over the same game with buildings added that reach every kind of line;
+- over a probe building with several keys in every map. The shipped buildings name at
+  most one tech each, so without it reversing the tech lines passed.
+
+Reversing the tech, bonus or vicinity lines, or dropping the per-class, area or
+kept-commerce lines, fails the tests.
+
+#### Results
+
+Base and final alternated (base, final, final, base), two rounds per save, `--turns 30`,
+`DOTNET_TC_CallCountingDelayMs=0`, profiler on, last 20 turns averaged, load averages of
+1.1 to 2.1:
+
+| Workload | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550, turns 562 to 581 | Wall per turn | 341.5–346.4 ms | 285.4–288.9 ms | **-16%** |
+| | Turn systems per turn | 159.7–162.4 ms | 118.1–119.9 ms | -26% |
+| | AI per turn | 172.2–174.8 ms | 157.4–160.3 ms | -8% |
+| | Allocation per turn | 192.6–193.3 MiB | 150.7–151.1 MiB | -22% |
+| | `modifiers:collect` per turn | 112.8–114.8 ms | 70.9–72.6 ms | -37% |
+| | Collect calls / reused contributions | 3,677 / 6,319–6,323 | 3,677 / 6,322–6,326 | same |
+| p8-400, turns 412 to 431 | Wall per turn | 253.5–261.7 ms | 226.4–228.2 ms | **-12%** |
+| | Turn systems per turn | 112.7–115.4 ms | 92.7–93.2 ms | -18% |
+| | AI per turn | 131.4–136.6 ms | 123.9–124.9 ms | -7% |
+| | Allocation per turn | 132.1–132.5 MiB | 109.5–110.0 MiB | -17% |
+| | `modifiers:collect` per turn | 77.8–79.9 ms | 54.7–56.9 ms | -29% |
+
+The call counts and reused contributions are the same: nothing was kept that was not
+kept before, and each recompute simply costs less. The turn systems gain more than the
+AI, because the turn chain asks the ledgers stale after every broad step (Pass 45).
+
+#### Rejected and Not Built
+
+- **One selection for the running and counted sets.** When no candidate needs power both
+  resolve the same set, and one `Selection` could answer both. Sharing its activity memo
+  changes the answer for cyclic content: the cycle test's first failure was exactly
+  that.
+- **Fewer invalidations**: Passes 43 and 45 measured them as real broad writes.
+- **The player-scope hurry lines**: about 2.5 ms a turn, left as they are.
+
+#### Verification
+
+All on the final build:
+
+- Every reference hash above matches the base, including `--waves max` on s550 + 8 and
+  p8-400 + 8, and `DOTNET_PROCESSOR_COUNT=1` on s550 + 8.
+- Each run alone, under a 12 GB address-space cap: `--verify-modifier-cache` on s550 + 2,
+  p8-400 + 2, s450 + 4 and s550 + 2 with `--waves max`; `--verify-read-epochs` on
+  s550 + 2 and p8-400 + 2. The saves load the Espionage mod, the mixed commerce layout
+  case (Pass 21). Every built city ledger was compared with the reference, and the
+  shared connected plots and the reaching buildings were recomputed and compared.
+- New and extended tests: `BuildingSelectionTests`, `BuildingLinesTests` (two tests),
+  and the kept-layout test in `DiplomacyRulesTests`, which also checks every city's
+  connected plots against its own flood.
+- `mise run test`, `mise run check:sync`, `mise run test:e2e`, `mise run test:verify` and
+  `mise run test:worldgen` pass.
+- **Resting on inspection**: the built commerce lines take the content's commerce types
+  in the content's order. A city calculation's sink starts with them (`Collect`), and a
+  building vector's keys are among them, so the sink's layout never changes. A sink
+  started without commerce types would order a partial vector's lines by its own keys;
+  no city calculation makes one, and `VerifyWrites` would catch it.
+
+#### Still Slow, Ranked
+
+1. **The network layout floods** behind the available resources: about 10 to 15 ms a turn
+   probed, stale with the ledgers and flooding once per network per player.
+2. **Building set resolution**: the running and counted sets, now about 5 and 3 to 6 ms a
+   turn probed, still resolve requirements and grants on every stale recompute.
+3. **Moves**, **the economy behind civics, campaign review and expansion** and **the
+   lockstep hash**, as Pass 45 ranked them.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -9566,3 +9776,8 @@ passes:
 |                                         |                      | Same                                                       | Managed bytes            |          7,145 MiB |         3,169 MiB |                                  **-56%** |
 | **Pass 45: Answers Kept Between Kernel Calls (not built)** | docs only | Eight-player AI game from turn 401, probed, quiet machine | `BuildingEffects` city ledgers cold at the chain start, kept by a host contract | 35.1 a turn (24.5 ms) | 0 kept (all stale instead) | measured, not built |
 |                                         |                      | Same, and the four-player game from turn 551, JIT pinned, 2 rounds | Wall per turn, last 20 of 30 turns | 256–262 / 343–345 ms | 254–259 / 341–344 ms | within noise |
+| **Pass 46: Cheaper Building Ledger Recomputes** | `61566f1d`..`07dd3cd7` | Four-player AI game, turns 562 to 581 from a turn-551 save, JIT pinned, 2 rounds | Wall per turn | 341.5–346.4 ms | 285.4–288.9 ms | **-16%** |
+|                                         |                      | Same                                                       | `modifiers:collect` / managed bytes per turn | 113–115 ms / 193 MiB | 71–73 ms / 151 MiB | **-37% / -22%** |
+|                                         |                      | Eight-player AI game, turns 412 to 431 from a turn-401 save, same | Wall per turn | 253.5–261.7 ms | 226.4–228.2 ms | **-12%** |
+|                                         |                      | Same                                                       | `modifiers:collect` / managed bytes per turn | 78–80 ms / 132 MiB | 55–57 ms / 110 MiB | **-29% / -17%** |
+|                                         |                      | Both saves, probed over 7 turns                            | `BuildingEffects` city recompute time a turn | 61.0 / 54.3 ms | 29.5 / 29.5 ms | **-52% / -46%** |
