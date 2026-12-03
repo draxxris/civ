@@ -255,6 +255,10 @@ ______________________________________________________________________
                         (Commits: 6c2ef3de .. a7a47262)
        │
        ▼
+[Pass 31: Dec 2, 2026] Incremental Sight
+                        (Commits: c46ae0d7 .. 4adaf7a2)
+       │
+       ▼
 [Pass 32: Dec 2, 2026] Once-a-Turn Map Systems
                        (Commits: 2ff36197 .. 89eccae4)
        │
@@ -4780,6 +4784,256 @@ All on the final code:
 
 ______________________________________________________________________
 
+### Pass 31: Incremental Sight
+
+- **Date**: 2026-12-02
+- **Commits**: `c46ae0d7` (`StateWatch`), `ed5af5c0` (kept sight), `8c030fa9` (kept contact
+  scan), `2be97b94` (mod versions, `ai:play --force`), `827980ac` (Verify test),
+  `4adaf7a2` (design notes), then this documentation
+
+This pass takes item 1 of the Pass 30 "Still Slow" list: every move recomputed every
+team's sight from scratch and scanned the whole map for contacts. Both are now kept per
+simulation and brought up to date from what changed. A move costs two observers' sight
+tests instead of every unit's and city's. Plot memories are captured again only after a
+write they record, and the contact scan visits only the tiles where something arrived.
+Every final state is byte-identical to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `7a7a80f2` (main); final `827980ac`. Each `Ariel.SyncCheck` build was
+  copied aside and run through `mise run ai:play -- --bin DIR`, with
+  `DOTNET_TC_CallCountingDelayMs=0` for timing.
+- **Saves**: s450, seed 3 with 4 players for 450 turns on main (final turn 451, hash
+  `4a1480b28e86f45a` when written). The final tree bumps World and Relations, so it
+  loads the save with the new `ai:play --load SAVE --force` instead of a re-headed copy.
+- **Games**: new8 (seed 5, 8 players, 150 turns), the medieval game (seed 7, 6 players,
+  medieval start, 150 turns) and seed 1 with `--waves max` (6 players, 100 turns).
+- **Reference hashes**, base and final alike:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | new8 | `fcacd17546e183f6` |
+  | s450 + 4 / + 8 | `539d3b0ab3da63b6` / `eb87e3047d0640fe` |
+  | s450 + 8, `--waves max`, and with `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
+  | s450 + 2, `--waves max` | `6bca2aceb8dfd73d` |
+  | Medieval game | `3f9fd3d23e112b75` |
+  | Seed 1, `--waves max` | `e0dc247fe43b2334` |
+  | new8 for 60 turns | `5213f937f6038ed6` |
+
+  The hashes of earlier passes come from older content and no longer reproduce on main,
+  on either tree.
+- **Probes** (temporary, never committed): profiler scopes around the phases of
+  `VisibilityService.Recompute`, and a count of the recomputes whose plot memories could
+  have been left alone, with the window or domain that prevented it.
+
+#### Where the Time Went
+
+new8 on the base tree, probed, 4,165 recomputes, 3,386 ms summed:
+
+| Phase | ms | MiB | Share |
+| :-- | --: | --: | --: |
+| Capturing every visible plot's memory again (the "clearing" pass) | 1,297 | 119 | 38% |
+| Sight tests from every unit | 1,259 | 147 | 37% |
+| Sight tests from every city | 733 | 47 | 22% |
+| Call-local level arrays and the rest | about 100 | 245 | 3% |
+
+Almost every recompute follows one unit's move: one observer left a tile and one reached
+another, yet every observer in the game was tested again and every memory recaptured.
+The memories recorded the same state in most calls. Of the 4,165 recomputes, 2,188 (53%)
+followed only writes that memories do not record. The rest followed undeclared or widened
+windows:
+
+| Window open or stamped since the last recompute | Recomputes |
+| :-- | --: |
+| `barbarians:behavior` (undeclared; each barbarian move recomputes) | 545 |
+| `world:improvements` (widens when a plot changes) | 290 |
+| The remainder stamped (kernel entry, rollover, earlier wide windows) | 240 |
+| `world:workers` (widens when a build completes) | 228 |
+| `cities:completion` | 161 |
+| `world:visibility`, `kernel:rollover` | 150 each |
+| `barbarians:spawns`, ranged strikes, moves that fought or met, founding, breakaway | 213 |
+
+`relations:discover_contacts` was 1,135 ms over 3,786 scans (186 MiB). Each scan built
+plot-sized arrays and visited every owned or occupied tile, since in these games some
+pair of teams can almost always still meet.
+
+#### What Was Built
+
+1. **`StateWatch`** (`c46ae0d7`): the kernel's write stamps, which are internal to
+   Core, exposed for one reader declaration, as `KeptQuery` exposes them per answer.
+   `Mark` takes the stamp inside kernel work. `Unchanged` says whether nothing the
+   reader reads was written since, and no open window is writing it. `TeamMask` also
+   gains `BlockCount` and `Block`, so a plot's teams can be compared with a record
+   without enumerating them.
+2. **Kept sight** (`ed5af5c0`):
+   - `SightLedger`, one per simulation, keeps the distinct observers (team, tile,
+     radius, air or ground) among units, cities and reconnaissance, the plots each sees,
+     and for every team and plot how many observers see it (`ushort` per team, reused).
+   - A recompute lists the observers in the state, which costs no sight test. It
+     withdraws those that are gone and tests sight only from new ones. It also
+     retests those within one step past their radius of a plot whose terrain, relief or
+     feature changed, and those whose team's water sight changed. Only plots whose count
+     crossed zero for some team are updated. A move is two observers, and a stack moving
+     off a tile leaves its observer standing while one unit remains.
+   - **The ledger trusts nothing it did not see.** Before use it compares every plot's
+     visible teams, and the team ids, with what it last left. On any difference it
+     starts over from the state: a host's edit, a load, a fork, a new team. A plot some
+     team sees but has not revealed (only a host edit leaves one) is touched, so it is
+     revealed again as a recompute from scratch would. Observers are listed afresh each
+     time, so units created, killed, captured, promoted, upgraded or embarked, cities
+     founded, captured or lost, and reconnaissance cleared need no notice. Team sharing
+     needs none either: a unit's team is read through its owner each time, and no rule
+     but sight writes `Visible`, so open borders and espionage are not sight inputs.
+   - **Memories.** The memories of plots a team saw before are captured again only when
+     a `StateWatch` over what they record says something may have been written since
+     the last recompute. They record plots, cities and their owners' eras, and teams'
+     technologies. The reader declares unread units, sight, reveals, worker orders, the
+     city tallies except growth, and the treasury.
+   - `SightLevels` keeps each plot's see-from and see-through level until the plot
+     changes. Water sight is read from the content's water-sight technologies.
+   - **Verification**: under `VerifyWrites`, every recompute is compared with sight
+     computed from the state itself, and every memory left alone with a fresh capture.
+     A stale memory throws and names the plot.
+3. **Kept contact scan** (`8c030fa9`): a full scan meets every unmet pair that shares a
+   tile. So while every pair unmet now was unmet at the last scan, a contact can only
+   arise on a tile where a unit arrived (new, moved or changed team), next to which one
+   arrived or a plot's owner team changed, or which a team newly sees. `ContactScan`
+   records owner teams, plot sight and unit tiles in one pass and visits only those
+   tiles, ascending, with the same test. It visits every tile when it has nothing to
+   compare with, when the plots or team ids change, or when a pair becomes newly unmet
+   (a team appears, begins to negotiate or loses a relation). Under `VerifyWrites` a full
+   dry scan follows and throws on any pair it passed over.
+4. **Tools** (`2be97b94`): World 1.24.0 to 1.25.0 and Relations 1.5.0 to 1.6.0.
+   `ai:play --load SAVE --force` loads a save written under other mod versions, which
+   replaces the re-heading script of earlier passes.
+
+#### Results
+
+Four runs per tree, alternating base, final, final, base twice. Machine load from other
+agents ran at 17 to 43 throughout, so wall times varied by a factor of two between runs
+of one tree. Each entry's share of its own run's wall time, and allocation, did not, and
+those are the figures to trust.
+
+new8, whole game:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| `world:sight_recompute` share of wall | 11.1 to 11.7% | 3.4 to 4.0% | **-68%** |
+| `world:sight_recompute` allocation | 558 MiB | 16 MiB | **-97%** |
+| `MoveUnitPathCommand` share of wall | 9.5 to 9.9% | 2.3 to 2.5% | **-75%** |
+| `MoveUnitPathCommand` allocation | 462 MiB | 47 MiB | -90% |
+| `ai:military` share of wall | 11.2 to 11.6% | 7.0 to 7.6% | **-36%** |
+| `ai:military` allocation | 653 MiB | 384 MiB | -41% |
+| `relations:discover_contacts` share of wall | 3.4 to 3.8% | 0.9 to 1.0% | **-74%** |
+| `relations:discover_contacts` allocation | 186 MiB | 23 MiB | -88% |
+| Managed bytes | 6.87 to 6.91 GiB | 6.16 to 6.21 GiB | **-10%** |
+| Wall (loaded, for scale) | 24.0 / 40.8 / 44.6 / 29.8 s | 43.1 / 15.1 / 33.0 / 23.2 s | |
+| Calls (recomputes / scans) | 4,165 / 3,786 | 4,165 / 3,786 | unchanged |
+
+The same runs in milliseconds: sight 2,727 to 5,169 against 508 to 1,728, and
+contacts 866 to 1,651 against 138 to 417. The shares say the sight recompute and the
+contact scan together fell from about 15% of a run to under 5%.
+
+For wall time, base and final then ran side by side, three rounds each, so that both saw
+the same load (17 to 23, with a verification run beside them). Process wall time, startup
+included:
+
+| Game | Base | Final | Change |
+| :-- | --: | --: | --: |
+| new8 | 31.6 / 27.3 / 32.2 s | 28.5 / 24.7 / 30.0 s | **-7 to -10%** |
+| s450 + 8 | 12.9 / 10.5 / 11.6 s | 12.4 / 10.2 / 11.0 s | -3 to -5% |
+
+s450 + 8, per turn over the last 6 turns:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| `world:sight_recompute` | 99 / 104 / 170 / 153 ms, 7.6 MiB | 20 / 39 / 37 / 24 ms, 0.3 MiB | **-75 to -80%** |
+| `world:sight_recompute` share of wall | 8.0 to 10.8% | 2.7 to 3.1% | -70% |
+| `MoveUnitPathCommand` | 86 / 127 / 165 / 203 ms, 8.8 MiB | 16 / 30 / 37 / 21 ms, 0.9 MiB | about -80% |
+| `ai:military` | 148 / 174 / 281 / 268 ms, 28.6 MiB | 64 / 110 / 122 / 67 ms, 21.5 MiB | about -55% |
+| `relations:discover_contacts` | 44 / 55 / 83 / 95 ms, 4.6 MiB | 7 / 15 / 14 / 8 ms, 0.4 MiB | about -85% |
+| Allocation per turn | 341 MiB | 330 MiB | -3% |
+| Wall per turn (loaded) | 1,050 / 956 / 2,114 / 1,831 ms | 726 / 1,295 / 1,386 / 750 ms | |
+
+#### Rejected and Not Built
+
+- **Gating the whole recompute on write stamps**: only incremental when nothing sight
+  reads was written since. It would fall back to a full recompute on the 47% of calls
+  that follow a wide window (barbarian moves, completions, workers). The ledger checks
+  terrain and its own record itself, so its observer and sight-test savings hold on
+  every call, inside kernel work or out. Only the memories depend on declarations.
+- **Hooking the writers** (`UnitMoved`, terrain events) to learn what changed: a handled
+  event widens every move window to everything and would undo Pass 20. Listing the
+  observers each time costs no sight test.
+- **Copying the ledger into AI forks**: a fork's first recompute starts over, and a start
+  tests every observer's whole disk, where the old recompute skipped plots the team
+  already saw. Forks run only with `--waves`. Measured on s450 + 8 with `--waves max`
+  (836 recomputes, 806 scans, summed over threads, at loads of 22 to 27), sight still fell
+  from 2,805 / 6,378 ms to 930 / 1,472 ms, and its allocation from 154 to 35 MiB.
+  Contacts fell from 1,170 / 2,100 to 290 / 466 ms. Copying would save part of the rest.
+- **Keying the stamp check on the barbarian system**: `barbarians:behavior` is
+  undeclared, so the 545 recomputes inside it capture memories again. Declaring it is
+  Pass 27 work (it writes units, plots and cities), not sight's.
+- **A test for a pair that becomes newly unmet**: the contact scan's fallback to a full
+  scan when a team begins to negotiate or loses a relation rests on inspection and on the
+  dry full scan under verification; no test reaches it.
+- **Scanning contacts only from newly visible plots**: wrong. A unit that steps next to
+  another team's unit, or onto a tile that team already sees, also makes contact.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base tree, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on s450 + 8.
+- `--verify-modifier-cache` passes on s450 + 4, s450 + 2 with `--waves max`, and over
+  new8's first 60 turns (16 minutes, hash `5213f937f6038ed6` as on an unverified base
+  run), when most contacts are made. These runs recheck every kept recompute, every
+  memory left alone and every kept contact scan. `--verify-read-epochs` passes on s450 +
+  4.
+- New tests:
+  - `IncrementalSightTests` compares kept sight with a loaded copy whose sight starts
+    over, after each of: moves, a stack splitting, a promotion, an aircraft, a death, a
+    removal, a feature, a peak, a raised hill, water sight gained and lost, a city
+    founded, captured and lost, reconnaissance, and host edits of sight and reveals.
+  - Inside kernel work, a declared growth write makes the next move capture the city's
+    memory again, and a memory made stale under a sight declaration throws at the next
+    move.
+  - A Verify-category test plays eight AI turns with `VerifyWrites` against an
+    unverified game.
+  - `ContactScanTests`: a unit arriving, a border growing and reconnaissance each meet as
+    a full scan does.
+- `mise run test`, `mise run test:verify`, `mise run test:e2e`, `mise run check:sync` and
+  `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+A probed final run of new8 (load about 20) split the 868 ms of `world:sight_recompute`
+as follows. The ledger started over 4 times in 4,165 recomputes.
+
+| Phase | ms | Share |
+| :-- | --: | --: |
+| Capturing memories again after wide windows | 444 | 51% |
+| The ledger's check of every plot (`Begin`) | 251 | 29% |
+| Listing observers and testing new ones (`Update`) | 144 | 17% |
+| Applying the plots that changed | 17 | 2% |
+
+1. **Memories captured inside undeclared and widened windows**: 47% of recomputes in
+   new8 still capture every visible plot's memory again, and that is half of what sight
+   now costs. Most run inside `barbarians:behavior`, which declares nothing, and in the
+   worker and improvement steps when a plot changes. Declaring barbarian behaviour, or
+   capturing again only the plots a wide window changed, would remove most of it.
+2. **The ledger's own check**: about 60 µs a recompute, comparing every plot's sight,
+   reveals and terrain with its record. It grows with the map, so on a larger map it
+   would lead. Inside kernel work no rule but sight writes sight, so write stamps could
+   skip the check between plain moves.
+3. **`ai:military`** is now about 7% of new8's wall time, led by attack planning, path
+   searches and campaign review (Pass 30 items 2 to 4).
+4. **`kernel:state_hash`**, the harness's per-turn hash, was 15% of the base profile of
+   new8. Lockstep peers pay it too.
+
+______________________________________________________________________
+
 ### Pass 32: Once-a-Turn Map Systems
 
 - **Date**: 2026-12-02
@@ -5299,6 +5553,11 @@ passes:
 |                                         |                      | Same, from turn 451                                        | `ai:military` CPU        |           35–38 ms |           27 ms |                                  **-25%** |
 |                                         |                      | Same, from turn 551                                        | Wall time (profiled)     |         561–577 ms |         541–543 ms |                                   **-5%** |
 |                                         |                      | 150-turn 8-player game (seed 5)                            | Managed bytes            |         7.00 GiB |         6.66 GiB |                                   **-5%** |
+| **Pass 31: Incremental Sight** | `c46ae0d7`..`4adaf7a2` | 150-turn 8-player game (seed 5) | `world:sight_recompute` share of wall | 11.1–11.7% | 3.4–4.0% | **-68%** |
+|                                         |                      | Same                                                       | Sight + contacts allocation | 744 MiB | 39 MiB | **-95%** |
+|                                         |                      | Same                                                       | Managed bytes            |      6.87–6.91 GiB |    6.16–6.21 GiB |                                  **-10%** |
+|                                         |                      | Same, base and final side by side                          | Wall time                |       27.3–32.2 s |       24.7–30.0 s |                             **-7 to -10%** |
+|                                         |                      | Four-player AI game, last 6 of 8 turns from turn 451       | `world:sight_recompute`  |         99–170 ms |          20–39 ms |                           **-75 to -80%** |
 | **Pass 32: Once-a-Turn Map Systems** | `2ff36197`..`89eccae4` | 150-turn 8-player game (seed 5), alternating runs at load 17 to 27 | `world:improvements` | 770–1,039 ms, 126.9 MiB | 395–568 ms, 44.0 MiB | **-26 to -62%, -65% alloc** |
 |                                         |                      | Same                                                       | `barbarians:spawns`      |   385–556 ms, 100 MiB | 275–343 ms, 59.5 MiB |                   **-11 to -51%, -40% alloc** |
 |                                         |                      | 150-turn 6-player medieval-start game (seed 7)             | `world:improvements`     |       477 ms, 148 MiB | 348–373 ms, 64 MiB |                   **-22 to -27%, -57% alloc** |

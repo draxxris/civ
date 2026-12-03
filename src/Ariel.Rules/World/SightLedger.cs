@@ -1,0 +1,271 @@
+using System.Runtime.InteropServices;
+using Ariel.Game;
+using S = Ariel.Content.Schema;
+
+namespace Ariel.Rules.World;
+
+/// <summary>One simulation's sight, kept between recomputes so that a recompute does only what changed: who observes
+/// (each distinct team, tile, radius and kind of sight among units, cities and reconnaissance), the plots each observer
+/// sees, and for every team and plot how many observers see it. A recompute (<see cref="Update"/>) lists the observers
+/// in the state, withdraws those that are gone, tests sight only from new ones and from those whose terrain or water
+/// sight changed, and reports the plots whose count rose from or fell to zero for some team. One unit's move is thus
+/// two observers: the one it left and the one it reached.
+/// <para>The ledger trusts nothing it did not see. It describes the plots' sight as it last left them, and
+/// <see cref="Begin"/> checks every plot's visible teams and the team ids against that before use, so a host that edits
+/// sight, replaces the state or adds a team, a save loaded or a forked simulation, makes it start over from the state.
+/// Observers are listed afresh each time, so units created, killed, captured, promoted, embarked or upgraded, cities
+/// founded, captured or lost, and reconnaissance cleared need no notice. Levels follow terrain, relief and features
+/// plot by plot (<see cref="SightLevels"/>). The kept sight is therefore always what a recompute from scratch would
+/// give, which <see cref="Verify"/> checks under <see cref="Simulation.VerifyWrites"/>.</para></summary>
+internal sealed class SightLedger
+{
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Simulation, SightLedger> Ledgers = new();
+
+    /// <summary>The simulation's ledger; an empty one, which starts over at its first use, for a new simulation.</summary>
+    internal static SightLedger For(Simulation sim) => Ledgers.GetValue(sim, static _ => new());
+
+    /// <summary>One distinct observer: a team seeing from a tile with a radius, from the air or over terrain.</summary>
+    private readonly record struct ObserverKey(int Team, int Tile, int Radius, bool Aerial);
+
+    private sealed class Observer(ObserverKey key)
+    {
+        public readonly ObserverKey Key = key;
+        /// <summary>The plots it sees, while it holds its share of their counts; null until then.</summary>
+        public int[]? Sees;
+        /// <summary>The last update that found it in the state.</summary>
+        public int Seen;
+    }
+
+    private Plot[]? _plots;
+    private int _span, _blocks;
+    // Each plot's visible teams as the ledger last left them, _blocks 64-team blocks per plot.
+    private ulong[] _visible = [];
+    // Observers seeing each plot, by team id and then plot.
+    private ushort[][] _counts = [];
+    private readonly SightLevels _levels = new();
+    private readonly Dictionary<ObserverKey, Observer> _observers = new();
+    private readonly List<Observer> _arrived = new();
+    private readonly List<int> _tile = new();
+    private readonly List<int> _relevelled = new(), _waterChanged = new();
+    // Plots some team sees but has not revealed: only a host's edit leaves one, and a recompute reveals it again.
+    private readonly List<int> _unrevealed = new();
+    private int _update;
+    private bool _fresh = true;
+    // Plots whose count crossed zero for a team in this update, once each.
+    private readonly List<int> _touched = new();
+    private int[] _touchMark = [];
+    private readonly List<int> _seen = new();
+
+    /// <summary>The team id bound: every team id in the state is below it.</summary>
+    internal int Span => _span;
+
+    /// <summary>Whether this update started over from the state, so that every plot is touched and none of the plots'
+    /// sight was what the ledger last left.</summary>
+    internal bool StartedOver { get; private set; }
+
+    /// <summary>The plots whose visible teams this update may change, ascending only when starting over.</summary>
+    internal IReadOnlyList<int> Touched => _touched;
+
+    /// <summary>The state's plot memories were current when this mark was taken (<see cref="StateWatch.Mark"/>), and the
+    /// plots' sight is as the ledger left it.</summary>
+    internal long MemoryMark { get; set; }
+
+    /// <summary>Whether any observer of <paramref name="team"/> sees plot <paramref name="tile"/>.</summary>
+    internal bool Sees(int team, int tile) => team < _span && _counts[team][tile] > 0;
+
+    /// <summary>Check the ledger against the state before a recompute: the same plots, the same team id bound, and every
+    /// plot's visible teams as the ledger last left them. Plots whose terrain, relief or feature changed since forget
+    /// their levels. Returns false, and starts over, emptied, when anything else differs.</summary>
+    internal bool Begin(Simulation sim)
+    {
+        var state = sim.State;
+        var plots = state.Plots;
+        int span = 0;
+        foreach (var team in state.Teams) span = Math.Max(span, team.Id + 1);
+        _relevelled.Clear();
+        _unrevealed.Clear();
+        bool kept = !_fresh && ReferenceEquals(plots, _plots) && span == _span;
+        for (int i = 0; kept && i < plots.Length; i++)
+        {
+            var plot = plots[i];
+            var visible = plot.Visible;
+            if (visible.BlockCount > _blocks) { kept = false; break; }
+            var revealed = plot.Revealed;
+            bool unrevealed = false;
+            for (int b = 0; b < _blocks; b++)
+            {
+                ulong block = visible.Block(b);
+                if (block != _visible[i * _blocks + b]) { kept = false; break; }
+                unrevealed |= (revealed.Block(b) & block) != block;
+            }
+            if (unrevealed) _unrevealed.Add(i);
+            if (kept && !_levels.Sync(plot, i)) _relevelled.Add(i);
+        }
+        StartedOver = !kept;
+        if (!kept) StartOver(plots, span);
+        return kept;
+    }
+
+    private void StartOver(Plot[] plots, int span)
+    {
+        _fresh = false;
+        int blocks = (span + 63) / 64;
+        if (_plots?.Length != plots.Length || blocks != _blocks) _visible = new ulong[plots.Length * blocks];
+        if (_touchMark.Length != plots.Length) _touchMark = new int[plots.Length];
+        if (_counts.Length != span) Array.Resize(ref _counts, span);
+        for (int team = 0; team < span; team++)
+            if (_counts[team]?.Length != plots.Length) _counts[team] = new ushort[plots.Length];
+            else Array.Clear(_counts[team]);
+        _plots = plots;
+        _span = span;
+        _blocks = blocks;
+        _observers.Clear();
+        _levels.Reset(plots);
+        _relevelled.Clear();
+    }
+
+    /// <summary>Bring the counts in step with the observers in the state, after <see cref="Begin"/>, and list the plots
+    /// whose visible teams may change (<see cref="Touched"/>): every plot after starting over.</summary>
+    internal void Update(Simulation sim)
+    {
+        var state = sim.State;
+        _touched.Clear();
+        unchecked { _update++; }
+        if (_update == 0) { Array.Clear(_touchMark); _update = 1; }
+        _waterChanged.Clear();
+        _levels.SyncWaterSight(sim, _span, _waterChanged);
+        if (StartedOver) _waterChanged.Clear();
+
+        _arrived.Clear();
+        var grid = state.Grid;
+        int unitSight = Geography.Tuning(sim.Content).UnitSight;
+        foreach (var unit in state.Units)
+        {
+            var def = sim.Content.Get<S.UnitDef>(unit.Type);
+            if (def.NoRevealMap || unit.Health <= 0) continue;
+            int radius = Math.Max(0, unitSight + VisibilityService.SightChange(sim, unit));
+            Note(new(sim.TeamOf(unit.Owner).Id, grid.TileAt(unit.Position).Value, radius, def.Domain == "military:domain_air"));
+        }
+        int citySight = Geography.Tuning(sim.Content).CitySight;
+        foreach (var city in state.Cities)
+            Note(new(sim.TeamOf(city.Owner).Id, grid.TileAt(city.Position).Value, citySight, false));
+        if (state.Extensions.Get<MilitaryGameState>(sim.Content) is { } military)
+            foreach (var sight in military.ReconSights) Note(new(sight.Team, grid.TileAt(sight.Center).Value, sight.Radius, true));
+
+        // Leave first, then look again from where the terrain or water sight changed, then arrive: each step moves only
+        // the counts the observer itself holds.
+        foreach (var (key, observer) in _observers)
+        {
+            if (observer.Seen != _update) { Withdraw(observer); _observers.Remove(key); }
+            else if (observer.Sees is not null && Relevelled(grid, observer.Key)) { Withdraw(observer); _arrived.Add(observer); }
+        }
+        foreach (var observer in _arrived) Deposit(sim, observer);
+        foreach (int tile in _unrevealed) Touch(tile);
+        if (StartedOver)
+        {
+            _touched.Clear();
+            for (int i = 0; i < _plots!.Length; i++) _touched.Add(i);
+        }
+    }
+
+    /// <summary>Record the plots' visible teams as the recompute left them, for the next <see cref="Begin"/>.</summary>
+    internal void Commit()
+    {
+        foreach (int tile in _touched)
+        {
+            var visible = _plots![tile].Visible;
+            for (int b = 0; b < _blocks; b++) _visible[tile * _blocks + b] = visible.Block(b);
+        }
+    }
+
+    private void Note(ObserverKey key)
+    {
+        ref var observer = ref CollectionsMarshal.GetValueRefOrAddDefault(_observers, key, out bool exists);
+        if (!exists)
+        {
+            observer = new Observer(key);
+            _arrived.Add(observer);
+        }
+        observer!.Seen = _update;
+    }
+
+    /// <summary>Whether what the observer sees may have changed with the terrain or the team's water sight: a plot
+    /// within one step past its radius changed its levels, which is every plot its tests read. Aircraft read no levels.</summary>
+    private bool Relevelled(HexGrid grid, ObserverKey key)
+    {
+        if (key.Aerial) return false;
+        if (_waterChanged.Contains(key.Team)) return true;
+        foreach (int tile in _relevelled)
+            if ((long)grid.Distance(new TileId(key.Tile), new TileId(tile)) <= (long)key.Radius + 1) return true;
+        return false;
+    }
+
+    private void Withdraw(Observer observer)
+    {
+        if (observer.Sees is not { } sees) return;
+        var counts = _counts[observer.Key.Team];
+        foreach (int tile in sees)
+            if (--counts[tile] == 0) Touch(tile);
+        observer.Sees = null;
+    }
+
+    private void Deposit(Simulation sim, Observer observer)
+    {
+        var key = observer.Key;
+        var origin = new TileId(key.Tile);
+        _seen.Clear();
+        foreach (var tile in sim.State.Grid.Range(origin, key.Radius + (key.Aerial ? 0 : 1)))
+            if (SightGeometry.CanSee(sim, origin, tile, key.Team, key.Radius, key.Aerial, _levels)) _seen.Add(tile.Value);
+        var sees = _seen.ToArray();
+        var counts = _counts[key.Team];
+        foreach (int tile in sees)
+            if (checked(counts[tile]++) == 0) Touch(tile);
+        observer.Sees = sees;
+    }
+
+    private void Touch(int tile)
+    {
+        if (_touchMark[tile] == _update) return;
+        _touchMark[tile] = _update;
+        _touched.Add(tile);
+    }
+
+    /// <summary>Under verification: throw unless every plot's visible teams are exactly those a recompute from scratch,
+    /// testing every observer against the state itself, would give.</summary>
+    internal static void Verify(Simulation sim)
+    {
+        var state = sim.State;
+        var plots = state.Plots;
+        int span = 0;
+        foreach (var team in state.Teams) span = Math.Max(span, team.Id + 1);
+        var expected = new bool[plots.Length * Math.Max(span, 1)];
+        var grid = state.Grid;
+        var tuning = Geography.Tuning(sim.Content);
+        void See(int team, Hex position, int radius, bool aerial)
+        {
+            var origin = grid.TileAt(position);
+            foreach (var tile in grid.Range(origin, radius + (aerial ? 0 : 1)))
+                if (SightGeometry.CanSee(sim, origin, tile, team, radius, aerial, null)) expected[tile.Value * span + team] = true;
+        }
+        foreach (var unit in state.Units)
+        {
+            var def = sim.Content.Get<S.UnitDef>(unit.Type);
+            if (def.NoRevealMap || unit.Health <= 0) continue;
+            See(sim.TeamOf(unit.Owner).Id, unit.Position, Math.Max(0, tuning.UnitSight + VisibilityService.SightChange(sim, unit)),
+                def.Domain == "military:domain_air");
+        }
+        foreach (var city in state.Cities) See(sim.TeamOf(city.Owner).Id, city.Position, tuning.CitySight, false);
+        if (state.Extensions.Get<MilitaryGameState>(sim.Content) is { } military)
+            foreach (var sight in military.ReconSights) See(sight.Team, sight.Center, sight.Radius, true);
+        for (int i = 0; i < plots.Length; i++)
+        {
+            var visible = plots[i].Visible;
+            for (int team = 0; team < span; team++)
+                if (visible.Contains(team) != expected[i * span + team])
+                    throw new InvalidOperationException($"Kept sight differs from a recompute on turn {state.Turn}: team {team} "
+                        + $"{(expected[i * span + team] ? "should" : "should not")} see plot {i}.");
+            if (visible.BlockCount > (span + 63) / 64 || visible.Any(team => team >= span))
+                throw new InvalidOperationException($"Kept sight leaves an unknown team seeing plot {i} on turn {state.Turn}.");
+        }
+    }
+}
