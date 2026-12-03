@@ -24,6 +24,7 @@ internal sealed class TechTreePresentation : ITechTreePresentation
         if (!sim.IsOptionEnabled(Option)) return null;
         var research = sim.Rules().Research;
         var team = sim.TeamOf(player);
+        var costs = research.Costs(sim, team.Id);
         var nodes = sim.Content.Get<TechDef>().All.OrderBy(t => t.Id, StringComparer.Ordinal).Select(t =>
         {
             var eligibility = research.Validate(sim, player, t.Id);
@@ -31,7 +32,7 @@ internal sealed class TechTreePresentation : ITechTreePresentation
             string era = t.Era is { } id && sim.Content.TryGet<EraDef>(id, out var def) ? def.Name : "";
             return new TechTreeNode(t.Id, t.Name, era, t.Help, t.GridX, t.GridY, t.Requirements,
                 team.Techs.Contains(t.Id), t.Repeat, eligibility.Success, selection.Success, team.Researching == t.Id,
-                research.CalculateCost(sim, team.Id, t.Id).Cost, team.Research.GetValueOrDefault(t.Id),
+                costs.Cost(t.Id), team.Research.GetValueOrDefault(t.Id),
                 selection.Failures.Select(f => f.Explanation).ToArray());
         }).ToArray();
         return new(nodes);

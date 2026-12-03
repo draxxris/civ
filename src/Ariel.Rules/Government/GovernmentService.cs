@@ -8,27 +8,53 @@ namespace Ariel.Rules.Government;
 
 internal sealed class GovernmentService : IGovernmentService
 {
-    public string? Validate(Simulation sim, int player, IReadOnlyList<string> civics)
+    public string? Validate(Simulation sim, int player, IReadOnlyList<string> civics) => Refusal(sim, player, civics, explain: true);
+    public bool CanAdopt(Simulation sim, int player, IReadOnlyList<string> civics) => Refusal(sim, player, civics, explain: false) is null;
+    public string? ValidateRevolution(Simulation sim, int player)
     {
         if (!sim.State.Players.Any(p => p.Id == player)) return "Unknown player";
         var state = Read(sim, player);
         if (state.IsAnarchy) return "Player is in anarchy";
         if (state.RevolutionTimer > 0) return "Revolution cooldown is active";
+        return null;
+    }
+    /// <summary>Why the change is refused, or null. Without <paramref name="explain"/>, any refusal is the same placeholder
+    /// and an unmet requirement stops at the first branch that decides it.</summary>
+    private string? Refusal(Simulation sim, int player, IReadOnlyList<string> civics, bool explain)
+    {
+        if (ValidateRevolution(sim, player) is { } blocked) return blocked;
         if (ValidateChoices(sim, civics) is { } error) return error;
         var proposed = Proposed(sim, player, civics);
         if (!Changed(sim, player, civics).Any()) return "No civic changes";
         // Validate the final cabinet, including retained choices. Never mutate state to preview a revolution.
+        var context = new RequirementContext(sim, player, ProposedCivics: proposed);
+        if (!explain)
+        {
+            // Only acceptance is asked, which needs every civic to pass whatever the order: the civics being adopted
+            // refuse most often, so they are asked before the retained ones.
+            foreach (var id in civics)
+                if (!Accepts(sim, player, sim.Content.Get<CivicDef>(id), context)) return Refused;
+            foreach (var id in proposed.Values)
+                if (!civics.Contains(id) && !Accepts(sim, player, sim.Content.Get<CivicDef>(id), context)) return Refused;
+            return null;
+        }
         foreach (var id in proposed.Values)
         {
             var civic = sim.Content.Get<CivicDef>(id);
             foreach (var restriction in sim.Rules().CivicRestrictions)
                 if (restriction.Refuse(sim, player, civic) is { } refusal) return refusal;
-            var result = sim.Content.Requirements.Evaluate(sim.Content.Get<CivicDef>(id).Requirements,
-                new(sim, player, ProposedCivics: proposed));
+            var result = sim.Content.Requirements.Evaluate(civic.Requirements, context);
             if (!result.Success) return string.Join("; ", result.Failures.Select(f => f.Explanation));
         }
         return null;
     }
+    private static bool Accepts(Simulation sim, int player, CivicDef civic, RequirementContext context)
+    {
+        foreach (var restriction in sim.Rules().CivicRestrictions)
+            if (restriction.Refuse(sim, player, civic) is not null) return false;
+        return sim.Content.Requirements.Passes(civic.Requirements, context);
+    }
+    private const string Refused = "Civics refused";
     private static string? ValidateChoices(Simulation sim, IReadOnlyList<string> civics)
     {
         var options = new HashSet<string>(StringComparer.Ordinal);

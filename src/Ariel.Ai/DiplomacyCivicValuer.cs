@@ -22,18 +22,28 @@ internal sealed class DiplomacyCivicValuer : IAiValuer<CivicSubject>
 
     public int Adjust(AiContext ctx, in CivicSubject subject)
     {
+        long attitude = ctx.Derived("ai:diplomacy_civic_valuer:attitudes", () => Attitudes(ctx)).GetValueOrDefault(subject.Civic.Id);
+        return (int)Math.Clamp(attitude * PointsPerAttitude, -AiValuation.Limit, AiValuation.Limit);
+    }
+
+    /// <summary>For each civic some judging leader has an opinion of, the sum of those leaders' attitude changes toward
+    /// a player running it: the same for every civic weighed, so gathered once per state rather than once per civic.</summary>
+    private static Dictionary<string, long> Attitudes(AiContext ctx)
+    {
         var sim = ctx.Sim;
-        string civic = subject.Civic.Id;
         var relations = sim.Rules().Relations;
-        long attitude = 0;
+        var owners = new HashSet<int>();
+        foreach (var city in sim.State.Cities) owners.Add(city.Owner);
+        var attitudes = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var leader in sim.State.Players)
         {
             if (leader.Ai is null || leader.TeamId == ctx.Self.TeamId || !relations.HasMet(sim, ctx.Self.TeamId, leader.TeamId)
-                || !sim.State.Cities.Any(c => c.Owner == leader.Id)) continue;
+                || !owners.Contains(leader.Id)) continue;
             foreach (var held in leader.Civics.Values)
-                if (sim.Content.Attachment<CivicDiplomacyDef>(held) is { } rules && rules.AttitudeChanges.TryGetValue(civic, out var effect))
-                    attitude += effect.Change;
+                if (sim.Content.Attachment<CivicDiplomacyDef>(held) is { } rules)
+                    foreach (var (civic, effect) in rules.AttitudeChanges)
+                        attitudes[civic] = attitudes.GetValueOrDefault(civic) + effect.Change;
         }
-        return (int)Math.Clamp(attitude * PointsPerAttitude, -AiValuation.Limit, AiValuation.Limit);
+        return attitudes;
     }
 }

@@ -158,6 +158,60 @@ public sealed class ResearchRulesTests
         Assert.Contains("research:fishing", sim.TeamOf(0).Techs);
     }
 
+    // Owner: the cost pass. Pricing every technology from one read of the team's factors must give exactly what
+    // pricing each alone gives, for a human and a computer team, across eras, speeds, turns and known technologies.
+    [Theory]
+    [InlineData("normal", "foundation:era_ancient", 1, 0)]
+    [InlineData("quick", "foundation:era_ancient", 140, 25)]
+    [InlineData("marathon", "foundation:era_medieval", 60, 60)]
+    [InlineData("normal", "foundation:era_industrial", 300, 120)]
+    public void Pricing_and_eligibility_of_every_technology_match_the_single_answers(string speed, string era, int turn, int known)
+    {
+        var sim = Scenario(players: 3, speed: speed, era: era);
+        sim.State.Turn = turn;
+        sim.State.PlayerById(1).Ai = "ai:standard";
+        var techs = sim.Content.Get<S.TechDef>().All.OrderBy(t => t.Id, StringComparer.Ordinal).ToArray();
+        sim.TeamOf(0).Techs.UnionWith(techs.Take(known).Select(t => t.Id));
+        sim.TeamOf(1).Techs.UnionWith(techs.Skip(known / 2).Take(known).Select(t => t.Id));
+        var research = Service<IResearchService>(sim);
+        foreach (var team in new[] { sim.TeamOf(0).Id, sim.TeamOf(1).Id })
+        {
+            var costs = research.Costs(sim, team);
+            foreach (var tech in techs) Assert.Equal(research.CalculateCost(sim, team, tech.Id).Cost, costs.Cost(tech.Id));
+        }
+        // The bare eligibility answer agrees with the explained one, selectable or not.
+        foreach (int player in new[] { 0, 1 })
+            foreach (var tech in techs)
+                Assert.Equal(research.ValidateSelection(sim, player, tech.Id).Success, research.CanSelect(sim, player, tech.Id));
+    }
+
+    // Owner: requirement dispatch. The short-circuiting answer equals the full evaluation's success for every
+    // combinator, empty ones included.
+    [Fact]
+    public void Passing_requirements_agrees_with_their_evaluation()
+    {
+        var sim = Scenario();
+        sim.TeamOf(0).Techs.Add(Agriculture);
+        Requirement known = new Requirement.Leaf("tech", Agriculture), unknown = new Requirement.Leaf("tech", "research:fishing");
+        Requirement[] leaves = [known, unknown];
+        var expressions = new List<Requirement?> { null, new Requirement.All([]), new Requirement.Any([]) };
+        foreach (var a in leaves)
+        {
+            expressions.Add(a);
+            expressions.Add(new Requirement.Not(a));
+            foreach (var b in leaves)
+            {
+                expressions.Add(new Requirement.All([a, b]));
+                expressions.Add(new Requirement.Any([a, b]));
+                expressions.Add(new Requirement.Not(new Requirement.Any([a, b])));
+                expressions.Add(new Requirement.Any([new Requirement.All([a, b]), new Requirement.Not(b)]));
+            }
+        }
+        var requirements = sim.Content.Requirements;
+        foreach (var expression in expressions)
+            Assert.Equal(requirements.Evaluate(expression, new(sim, 0)).Success, requirements.Passes(expression, new(sim, 0)));
+    }
+
     // Custom content contracts: missing inputs stay neutral with diagnostics; excessive exponents fail
     // explicitly rather than wrapping or adding a gameplay cap. No test-only production entry points.
     [Theory]

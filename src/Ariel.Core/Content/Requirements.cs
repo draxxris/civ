@@ -88,6 +88,25 @@ public sealed class RequirementService
             default: throw new InvalidDataException("Unknown requirement expression");
         }
     }
+    /// <summary>Whether <paramref name="requirement"/> holds: <see cref="Evaluate"/>'s success, without the failures.
+    /// It stops at the first branch that decides the answer, so a caller weighing many candidates by eligibility alone
+    /// (the AI's choices) pays for neither the remaining branches nor any explanation list.</summary>
+    public bool Passes(Requirement? requirement, RequirementContext context)
+    {
+        switch (requirement)
+        {
+            case null: return true;
+            case Requirement.Leaf leaf: return Evaluator(leaf.Kind).Evaluate(leaf, context) is null;
+            case Requirement.All all:
+                foreach (var item in all.Items) if (!Passes(item, context)) return false;
+                return true;
+            case Requirement.Any any:
+                foreach (var item in any.Items) if (Passes(item, context)) return true;
+                return false;
+            case Requirement.Not not: return !Passes(not.Item, context);
+            default: throw new InvalidDataException("Unknown requirement expression");
+        }
+    }
     /// <summary>Evaluate only one requirement kind, for persistent effects with scoped activation gates.</summary>
     public RequirementResult EvaluateKind(Requirement? requirement, RequirementContext context, string kind)
     {

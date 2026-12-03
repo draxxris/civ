@@ -273,6 +273,10 @@ ______________________________________________________________________
        ▼
 [Pass 35: Dec 2, 2026] Barbarian Behaviour
                        (Commits: 0dd19d83 .. 86c7dd55)
+       │
+       ▼
+[Pass 36: Dec 2, 2026] The Civics and Research Planners
+                       (Commits: 294ba3af .. 95baf029)
 ```
 
 ______________________________________________________________________
@@ -5900,6 +5904,211 @@ All on the final code:
 
 ______________________________________________________________________
 
+### Pass 36: The Civics and Research Planners
+
+- **Date**: 2026-12-02
+- **Commits**: `294ba3af` (research cost pass), `4d9f65b9` (civic adoption without
+  explanations), `179767ae` (research planner), `59be1efa` (civic planner and valuers),
+  `1892a9fd` (adopted civics first), `b15abb75` (mod versions), `a9501637` (this
+  documentation), then `95baf029` (no cost pass without a choice)
+
+This pass takes `ai:civics` and `ai:research`, which rose to the top of the AI planners
+in the 8-player game after Passes 31 to 35 (2,607 and 1,572 ms, 614 and 292 MiB in one
+profiled run). Nothing in either planner re-collected the economy per candidate. The
+research planner priced every technology through a full cost calculation that re-read
+the team's factors each time. The civic review asked the rules to validate and explain
+dozens of cabinets it then discarded, and one valuer scanned every player and city for
+every civic. Both are fixed. The largest part of the civic review, the player's economy
+that its dependencies digest reads, is in city yields and is left alone. Every final
+state is byte-identical to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `3c66fe5e` (Passes 31 to 33 and 35); final `b15abb75` for the
+  timings, and the tree after `95baf029` for the hashes and the probed table. Each
+  `Ariel.SyncCheck` build was copied aside and run through `mise run ai:play -- --bin
+  DIR`, with `DOTNET_TC_CallCountingDelayMs=0` for timing.
+- **Saves**: s450 and s550, the seed 3, 4-player saves at turns 451 and 551. Both trees
+  load them with `--load SAVE --force`.
+- **Reference hashes**, base and final alike:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | new8 (seed 5, 8 players, 150 turns) | `fcacd17546e183f6` |
+  | s450 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
+  | s550 + 8 | `d1082481e02b0b5a` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Industrial start (seed 5, 4 players, 120 turns) | `97ac31795a854b73` |
+
+- **Probes** (temporary, never committed): profiler scopes around the civic review's
+  evaluation, its dependencies digest, the economy status inside it, the candidate
+  loop, each score, each valuer adjustment and each validation; around the research
+  planner's choice, its scoring, its goal routes, each value, each cost and each
+  eligibility check; and inside the economy status, `PlayerEconomy.Forecast`'s city
+  commerce, recurring costs and deal gold, cold and warm.
+
+#### Where the Time Went
+
+new8 on the base tree, probed, summed over threads for the whole game (1,213 civic
+reviews, 687 of them weighing every civic; 245 research choices):
+
+- **Research costs**: 6,929 `CalculateCost` calls at 90 µs and 40 KB each, 624 ms and
+  279 MiB, nearly all of `ai:research` (276 MiB). Only the base cost and the era's
+  percent depend on the technology. The rest (handicap, map, speed, start era, team
+  size, the team's modifier ledger, revolution, the realistic timescale's scan of every
+  technology and era, the faction percent) and the explanation lines were rebuilt for
+  each candidate and each goal step.
+- **Research eligibility**: 61,250 `ValidateSelection` calls, 311 ms and 92 MiB, most
+  of them refusals that built a failure list.
+- **Research values**: each selectable technology was weighed twice, once to score it
+  and once for the goal routes (6,872 values, 96 ms).
+- **The economy in the civic digest**: 1,217 `PlayerEconomy.Calculate` calls, 666 ms and
+  285 MiB, 42% of `ai:civics`. At s550 + 8 it is 527 of 682 ms and 260 of 291 MiB (5.4 ms
+  and 2.7 MB a review). A divergent probe that left it out removed 270 MiB from new8's
+  total allocation, with 56 MiB more in `ai:citizens`: it mostly does not warm ledgers a
+  later planner would build anyway.
+- **Validation of candidates**: 33,926 `Validate` calls (49 a weighing), 208 ms and
+  144 MiB. Most were refused, and each refusal evaluated every requirement branch of
+  every civic in the cabinet, the retained ones first, and joined the failures into a
+  message the planner never read.
+- **Scores**: 55,647 at 8 µs, 6.4 of it in the four civic valuers. The diplomacy valuer
+  (2.3 µs, 900 B each) walked every player, its contacts and the whole city list
+  through closures for every civic weighed.
+
+The digest is saved in the AI's intent (`CivicGoal.Dependencies`) and so in the hashed
+state. Every review writes it, so it must be computed every review, economy bit
+included.
+
+#### What Was Built
+
+1. **A cost pass per team** (`294ba3af`). `ResearchCosts.TeamCosts` reads the team's
+   factors once and applies them to any technology in the same order, truncating after
+   each step as before; `CalculateCost` goes through it too, so both keep one path and
+   one line order. `IResearchService.Costs` returns it as `IResearchCosts`, immutable
+   and shared across scoring threads; the tech tree screen prices its nodes with it.
+   `IResearchService.CanSelect` and `RequirementService.Passes` answer eligibility
+   without building failure lists, stopping at the first deciding branch.
+2. **Civic adoption without explanations** (`4d9f65b9`, `1892a9fd`).
+   `IGovernmentService.CanAdopt` shares `Validate`'s checks through one private path;
+   without an explanation it asks the civics being adopted before the retained ones
+   (only acceptance is asked, so the order cannot change it) and uses `Passes`.
+   `IGovernmentService.ValidateRevolution` names the player-level refusal (anarchy,
+   cooldown) that `Validate` gives every change first.
+3. **The research planner** (`179767ae`, `95baf029`). Selectable technologies are
+   weighed once, in parallel as before, and the values seed the goal routes; costs come
+   from one pass per choice, built only when something is selectable (as before, a team
+   with nothing to choose prices nothing); eligibility asks `CanSelect`; the pick is a loop over the candidates in
+   ordinal order keeping the first of the highest scores, as the ordinal tie-break did.
+4. **The civic planner and valuers** (`59be1efa`). A review in anarchy or cooldown skips
+   the weighing. Options and their civics come from `AiCatalog.CivicOptions`; candidates
+   rank in one reused list and `CanAdopt` replaces `Validate`; each score reads the city
+   count, scale and war state once per planner. `DiplomacyCivicValuer` gathers the
+   judging leaders' attitude changes into a per-civic table once per segment
+   (`AiContext.Derived`), which now looks a held value up before building a factory.
+5. **Mod versions** (`b15abb75`): AI 1.24.0, Research 1.15.0, Government 2.10.0.
+
+Probed over new8 after the change:
+
+| Part | Base | Final |
+| :-- | --: | --: |
+| `ai:research` | 765 ms, 285 MiB | 168 ms, 46 MiB |
+| `ai:civics` | 1,577 ms, 591 MiB | 978 ms, 448 MiB |
+| Civic candidate loop (687 weighings) | 756 ms, 276 MiB | 369 ms, 132 MiB |
+| Candidate validation | 33,926, 208 ms, 144 MiB | 33,580, 89 ms, 63 MiB |
+| `ai:diplomacy_civic_valuer` | 128 ms, 49.9 MiB | 14 ms, 6.8 MiB |
+| Economy status in the digest | 666 ms, 285 MiB | 493 ms, 287 MiB |
+
+Only about 10 weighings a game fall in anarchy or a cooldown (54,837 scores against
+55,647), so that skip is small.
+
+#### Results
+
+Base and final alternated (base, final, final, base) on each game, profiler on, JIT
+tier-up pinned, at load averages of 9 to 39 (other agents' builds and games). Per turn
+over the last 6 of 8 turns for the saves, whole game for new8. Each cell gives both
+runs. Under this load the times moved by up to 3× between identical runs (s550 base,
+101 against 313 ms), so allocation and each planner's share of the AI time are the
+measures to trust.
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| new8, `ai:research` | 456 / 1,455 ms, 271 / 326 MiB | 264 / 683 ms, 46 / 51 MiB | **-83% alloc** |
+| new8, `ai:research` share of AI time | 7.0 / 7.4% | 3.0 / 4.1% | **-45 to -57%** |
+| new8, `ai:civics` | 1,226 / 3,527 ms, 595 MiB | 1,458 / 2,695 ms, 446 MiB | **-25% alloc** |
+| new8, `ai:civics` share of AI time | 18.8 / 18.0% | 16.6 / 16.3% | -10 to -12% |
+| new8, managed bytes per turn | 41.0 / 40.8 MiB | 37.4 / 37.3 MiB | **-9%** |
+| s550, `ai:civics` | 100.9 / 313.1 ms, 36.9 MiB | 74.0 / 64.2 ms, 35.1 MiB | -5% alloc |
+| s550, `ai:civics` share of AI time | 15.0 / 13.7% | 15.0 / 13.7% | none |
+| s550, `ai:research` | 9.5 / 21.2 ms, 1.6 / 1.9 MiB | 2.5 / 2.1 ms, 0.2 / 0.3 MiB | **-85% alloc** |
+| s450, `ai:civics` | 83.7 / 142.2 ms, 26.3 MiB | 61.7 / 35.2 ms, 24.7 MiB | -6% alloc |
+| s450, `ai:research` | 15.5 / 21.5 ms, 1.3 / 1.5 MiB | 3.1 / 1.7 ms, 0.2 MiB | **-86% alloc** |
+
+The late saves choose research rarely (14 choices in 8 turns at s550) and weigh civics
+on about two thirds of their reviews, so there the civic review is its economy status:
+the civic loop, validation and valuers shrank, but they were under a quarter of it.
+
+#### Rejected and Not Built
+
+- **Leaving the economy out of the digest, or asking it only when the digest could
+  change the decision**: the digest is written into the hashed intent on every review,
+  so either changes the state.
+- **A cheaper exact net gold**: `PlayerEconomy.Forecast` gives `Calculate`'s net gold
+  from the same arithmetic without the ledger lines, but costs the same. Probed at s550,
+  in one read span: `Forecast` 4.2 to 4.6 ms and 2.7 MB cold, then `Calculate` and
+  `Forecast` each still 1.8 to 2.1 ms and 2.1 MB warm. Nearly all of it is the per-city
+  `CityCommerce.Read` (not split further), about 170 µs and 190 KB a city at about 11
+  cities a player; recurring costs and deal gold are under a tenth. `Read` calls
+  `CityYields.Calculate`, which assembles the city's modifier sink, every worked plot's
+  yields and a ledger on each call. That is city yield and ledger ground, which another
+  pass is reworking.
+- **Keeping the review or the research choice across turns**: kept answers end with
+  the outermost kernel span by design, and research is chosen only when the current
+  choice ends. Nothing in this pass is kept across reads.
+- **The corporation valuer's prospects**: gathered once per weighing through
+  `AiContext.Derived`, 47 MiB over new8 (about 70 KB a weighing) in the corporations'
+  founding checks. Not attempted.
+- **Content tables of civic effect totals**: a score's own arithmetic is about 1.7 µs
+  (95 ms over new8). Not built.
+
+#### Verification
+
+On the final code (`95baf029`) unless noted:
+
+- Every reference hash above matches the base tree, on `b15abb75` and again on
+  `95baf029`.
+- `--verify-read-epochs` and `--verify-modifier-cache` together pass on s450 + 4
+  (`539d3b0ab3da63b6`, as in Pass 31), on `b15abb75`.
+- New tests:
+  - `ResearchRulesTests`: the cost pass equals `CalculateCost`, and `CanSelect` equals
+    `ValidateSelection`'s success, for every technology, human and computer teams, four
+    eras, speeds, turns and known sets; `Passes` equals `Evaluate`'s success for leaves,
+    `Not`, empty and nested `All` and `Any` expressions.
+  - `GovernmentPeoplesTests`: `CanAdopt` equals `Validate`'s acceptance for every civic
+    and every pair across options, with few and many technologies and in anarchy, where
+    every `Validate` gives the revolution refusal.
+- `mise run test` and `mise run check:sync` (seed 1, 101 turn hashes,
+  `e0dc247fe43b2334`) pass on both; `mise run test:e2e` and `mise run test:verify` pass
+  on `b15abb75`.
+
+#### Still Slow, Ranked
+
+1. **City commerce rebuilt within a read span**: the civic review's economy status is
+   about 5 ms and 2.7 MB a review at s550, three quarters of `ai:civics`, because
+   `CityCommerce.Read` (by way of `CityYields.Calculate`, as far as the probes reached)
+   builds each city's result again on every call, warm or not. Memoising it within a
+   span would serve the economy planner's forecast and every other reader of city
+   commerce too.
+2. **Candidate validation**: still 63 MiB over new8, about 1.9 KB a cabinet: the
+   proposed cabinet's sorted copy and the requirement evaluators' failure strings, which
+   their contract (`IRequirementEvaluator.Evaluate` returns the explanation) builds even
+   when only success is asked.
+3. **The corporation valuer's prospects** (47 MiB over new8), once per weighing.
+4. **The diplomacy and corporation valuers' table per segment**: built once per review;
+   keeping them across reviews needs a read declaration for contacts, civics and
+   branches.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -6023,3 +6232,7 @@ passes:
 |                                         |                      | Same, from turn 551                                        | `barbarians:behavior`    |   28.3–66.0 ms, 14.1 MiB | 1.3–1.4 ms, 0.48 MiB |                           **-95 to -98%** |
 |                                         |                      | Same, from turn 451                                        | Managed bytes per turn   |            330 MiB |            320 MiB |                                   **-3%** |
 |                                         |                      | 150-turn 6-player medieval-start game (seed 7)             | `barbarians:behavior` allocation | 190.5 MiB | 104.5 MiB |                                  **-45%** |
+| **Pass 36: Civics and Research Planners** | `294ba3af`..`95baf029` | 150-turn 8-player AI game (seed 5), JIT pinned | `ai:research` allocation | 271–326 MiB | 46–51 MiB | **-83%** |
+|                                         |                      | Same                                                       | `ai:civics` allocation   |            595 MiB |            446 MiB |                                  **-25%** |
+|                                         |                      | Same                                                       | Managed bytes per turn   |      40.8–41.0 MiB |     37.3–37.4 MiB |                                   **-9%** |
+|                                         |                      | Four-player AI game, last 6 of 8 turns from turn 551       | `ai:research` allocation per turn | 1.6–1.9 MiB | 0.2–0.3 MiB |                           **-85%** |

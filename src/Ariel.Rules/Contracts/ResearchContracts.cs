@@ -7,17 +7,31 @@ public sealed record ResearchCostResult(long Cost, Ledger Ledger);
 public interface IResearchService
 {
     ResearchCostResult CalculateCost(Simulation sim, int team, string tech);
+    /// <summary>What each technology costs <paramref name="team"/> at the current state, as
+    /// <see cref="CalculateCost"/> gives it but without the explanation, for a caller pricing many technologies at once.
+    /// Only reads; valid until the next write.</summary>
+    IResearchCosts Costs(Simulation sim, int team);
     int RateModifier(Simulation sim, int team, string tech);
     /// <summary>Physical eligibility, independent of optional selection rules and random hands.</summary>
     RequirementResult Validate(Simulation sim, int player, string tech);
     /// <summary>Whether the player can select this technology now. Pure query.</summary>
     RequirementResult ValidateSelection(Simulation sim, int player, string tech);
+    /// <summary>Whether <see cref="ValidateSelection"/> would succeed, without explaining a refusal: for a caller that
+    /// asks it of every technology. Pure query.</summary>
+    bool CanSelect(Simulation sim, int player, string tech);
     string? ValidateQueue(Simulation sim, int player, IReadOnlyList<string> queue, bool freeTech = false);
     void SetQueue(Simulation sim, int player, IReadOnlyList<string> queue, bool freeTech = false);
     /// <summary>Whole unmodified beakers. Overflow is normalized before moving between technologies.</summary>
     void Contribute(Simulation sim, int player, long beakers);
     /// <summary>Immediate unmodified research for a specific eligible technology, capped at remaining cost.</summary>
     void AddProgress(Simulation sim, int player, string tech, long beakers);
+}
+/// <summary>One team's technology costs at fixed state (<see cref="IResearchService.Costs"/>). Immutable: it may be
+/// asked from several threads at once.</summary>
+public interface IResearchCosts
+{
+    /// <summary>The technology's cost, equal to <see cref="IResearchService.CalculateCost"/>'s.</summary>
+    long Cost(string tech);
 }
 /// <summary>Economy supplies research settled before discoveries and city production.</summary>
 public interface IPlayerResearchSource
