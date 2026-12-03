@@ -279,6 +279,10 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         foreach (var unit in Soldiers().Where(u => ctx.CityAtUnit(u) is not null).ToList())
             foreach (var target in ctx.Def(unit).Upgrades.Keys)
             {
+                // An upgrade the rules must refuse is not offered: its command would change nothing, not even what a
+                // speculative wave records, since it names no plot. The upgrades issued below write none of what the
+                // test reads but the upgraded unit, which is offered nothing more.
+                if (!service.MayUpgrade(ctx.Sim, unit.Id, target)) continue;
                 long price = service.UpgradePrice(ctx.Sim, unit.Id, target);
                 if (UpgradeValue(ctx.Def(unit), ctx.Sim.Content.Get<UnitDef>(target), price) is not { } value) continue;
                 options.Add((unit, target, price, threat.GetValueOrDefault(ctx.CityAtUnit(unit)!.Id), value));

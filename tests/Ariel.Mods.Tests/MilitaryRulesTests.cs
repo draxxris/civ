@@ -1181,6 +1181,45 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         sim.AdvanceTurn();
         Assert.Equal(0, cargoState.FortifyTurns);
     }
+    /// <summary>The planner skips an upgrade the rules say they may refuse before pricing it, so a refusal must be one the
+    /// upgrade's validation makes: for every unit and each of its upgrades, in a city, without technologies and with all.</summary>
+    [Fact]
+    public void An_upgrade_that_may_be_refused_is_refused_by_its_validation()
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        sim.State.AddCity(new City { Id = sim.State.NextCityId++, Owner = 0, Name = "Fort", Position = sim.State.Grid.HexOf(new(39)), Population = 3 });
+        sim.State.PlayerById(0).Treasury = 1_000_000;
+        var units = Service<IUnitService>(sim);
+        var types = mods.Content.Get<Ariel.Content.Schema.UnitDef>().All.Where(u => u.Upgrades.Count > 0).ToArray();
+        Assert.NotEmpty(types);
+        int refused = 0, offered = 0;
+        foreach (bool allTechs in new[] { false, true })
+        {
+            if (allTechs) sim.TeamOf(0).Techs.UnionWith(mods.Content.Get<Ariel.Content.Schema.TechDef>().All.Select(t => t.Id));
+            foreach (var type in types)
+            {
+                var unit = Add(sim, 0, 39, type.Id);
+                foreach (var target in type.Upgrades.Keys)
+                {
+                    if (units.MayUpgrade(sim, unit.Id, target)) { offered++; continue; }
+                    refused++;
+                    Assert.NotNull(units.Validate(sim, 0, unit.Id, UnitAction.Upgrade, target));
+                }
+                sim.State.RemoveUnit(unit.Id);
+            }
+        }
+        Assert.True(refused > 0 && offered > 0);
+        // Without archery no city trains an archer; with it, the test leaves the answer to validation, and here passes.
+        sim.TeamOf(0).Techs.Clear();
+        var warrior = Add(sim, 0, 39);
+        Assert.False(units.MayUpgrade(sim, warrior.Id, "military:archer"));
+        Assert.Equal("No eligible nearby training city", units.Validate(sim, 0, warrior.Id, UnitAction.Upgrade, "military:archer"));
+        sim.TeamOf(0).Techs.Add("research:archery");
+        Assert.True(units.MayUpgrade(sim, warrior.Id, "military:archer"));
+        Assert.Null(units.Validate(sim, 0, warrior.Id, UnitAction.Upgrade, "military:archer"));
+        warrior.MovesLeft = 0;
+        Assert.False(units.MayUpgrade(sim, warrior.Id, "military:archer"));
+    }
     [Fact]
     public void Naval_unit_on_water_upgrades_from_an_adjacent_coastal_city()
     {

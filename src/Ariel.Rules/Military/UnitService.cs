@@ -32,6 +32,7 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
     }
     public int HealRate(Simulation sim, int unit) => UnitHealing.Rate(sim, sim.State.UnitById(unit));
     public long UpgradePrice(Simulation sim, int unit, string target) => UnitUpgrades.Price(sim, sim.State.UnitById(unit), sim.Content.Get<S.UnitDef>(target));
+    public bool MayUpgrade(Simulation sim, int unit, string target) => UnitUpgrades.MayUpgrade(sim, sim.State.UnitById(unit), target);
     public string? Validate(Simulation sim, int player, int unitId, UnitAction action, string argument)
     {
         var unit = sim.State.FindUnit(unitId);
