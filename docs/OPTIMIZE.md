@@ -5544,16 +5544,17 @@ caused this, `benchmark:launch` gained `--timeout` and the following runs were m
   commit `7a7a80f2` from before S1. Each wrote its screenshot and then did not exit
   within 7 to 10 minutes.
 
-So the exit hang and the exit crash both predate these passes. Pass S11 found the hang's
-cause, an engine race on queued pipeline compilations, and fixed it. Installing a .NET
-stack tool was not permitted here and `ptrace` is restricted, so no stack was taken. A
-`dotnet-stack` run against `--stage terrain` would show where shutdown waits.
+So the exit hang and the exit crash both predate these passes. Installing a .NET stack
+tool was not permitted here and `ptrace` is restricted, so no stack was taken. Pass S11
+later took the stacks, found the hang's cause, an engine race on queued pipeline
+compilations, and fixed it.
 
 #### Still Slow, Ranked
 
 1. **Rendering under Xvfb is software** (llvmpipe), outside the game.
 2. **The exit hang after a revealed Standard world** (see above): it reproduces in
-   every build and blocks any unattended run that does not kill the client.
+   every build and blocks any unattended run that does not kill the client. Fixed in
+   Pass S11.
 3. **The Debug build's unoptimized JIT**: about a third of the terrain build and
    about 12% of world generation. See the proposal above.
 4. **The JIT on the critical path**: about 60% of world generation and the
@@ -5653,10 +5654,12 @@ forever. The engine's 4.7.2 tag and its master branch have the same code.
 
 The renderer queues a low-priority task for every specialized pipeline it compiles in
 the background (`PipelineHashMapRD::compile_pipeline` with `p_high_priority` false for
-non-ubershader keys). A capture of a large scene taken 3 frames after it first draws
-quits with dozens still queued, most of all on llvmpipe. The `--screenshots` tour
-renders long enough for them to finish, which is why it exited. A player who closes the
-game right after a large map first appears could hit the same hang.
+non-ubershader keys). A breakpoint just before the exit request, in the build without
+the fix, found 5 tasks named `PipelineCompilation` in the low-priority queue. A task waits there
+only while the 3 allowed to run at once are running. A capture of a large scene taken 3 frames after it first draws
+quits while these still wait, most of all on llvmpipe. The `--screenshots` tour likely
+exited because it renders long enough for them to finish. A player who closes the game
+right after a large map first appears could hit the same hang.
 
 #### What Was Built
 
