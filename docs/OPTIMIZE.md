@@ -281,6 +281,10 @@ ______________________________________________________________________
        ▼
 [Pass 37: Dec 3, 2026] City Work Choice and Growth (Cheaper Plot and City Answers)
                        (Commits: ecd39bfe .. a2c39d4d)
+       │
+       ▼
+[Pass 39: Dec 3, 2026] Kept Plot Yields (City Yields Measured, Not Kept)
+                       (Commits: 3188c7a7 .. fd367a25)
 ```
 
 ______________________________________________________________________
@@ -6327,6 +6331,250 @@ At s550 on the final tree, per turn:
 
 ______________________________________________________________________
 
+### Pass 39: Kept Plot Yields (City Yields Measured, Not Kept)
+
+- **Date**: 2026-12-03
+- **Commits**: `3188c7a7` (plot calculations ask only plot sources), `99975fe6` (kept plot
+  yields), `fd367a25` (mod versions), then this documentation
+
+This pass takes item 4 of the Pass 37 list: city yields rebuilt across read spans, under
+`CityCommerce.Read`, `PlayerEconomy` and the planners built on them. The plan was a
+`KeptQuery` over whole city yields. A probe found that 89% of city yield recomputes do
+return the same answer, but a whole city yield carries the full city ledger, and that
+ledger honestly reads units, other cities' sizes and the treasury, which the game writes
+between nearly every pair of reads. The honest ceiling is 4 to 21% of recomputes, and none
+of `ai:civics`'s. So whole city yields, and the player economy above them, are not kept;
+the measurements are below. One level down the picture is different: 70% of plot yield
+computations follow only writes that no part of a plot calculation reads. A player's yields
+of a plot are now a kept answer, under a plot-specific read declaration that every part of
+the plot calculation makes. Every final state is byte-identical to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `22c11764` (the merge of Pass 37); final `fd367a25`. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: s450 and s550, the seed 3, 4-player saves at turns 451 and 551, loaded with
+  `--load SAVE --force`.
+- **Reference hashes**: taken on the base build, and all match on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | new8 (seed 5, 8 players, 150 turns) | `fcacd17546e183f6` |
+  | s450 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
+  | s550 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `d1082481e02b0b5a` |
+  | s550 + 2 / s450 + 4 (the verification runs) | `0be53e80e9eea083` / `539d3b0ab3da63b6` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Industrial start (seed 5, 4 players, 120 turns) | `97ac31795a854b73` |
+
+- **Probes** (temporary, never committed; the patch is kept in the scratch directory as
+  `cityyields/probe.patch`):
+  - the writer behind every write stamp, with its domains or the remainder, and a mark
+    on a window that widened;
+  - every city yield computed past the read-scope memo, with its caller, the open window,
+    whether the answer equals the previous one for that city, whether the city's own
+    worked plots, specialists, size and disorder changed, and the parts' cost (ledger,
+    plots, specialists, the rest);
+  - a simulated kept query for each of eight candidate declarations, at city level keyed
+    by city (some also keyed by the city's own worked plots, specialists and size), and
+    at plot level keyed by player and plot. Each counted hits, misses inside an open
+    window, stale misses with the first writer standing in the way, and hits whose answer
+    differed (none did, in any hypothesis);
+  - `CityCommerce.Read`'s calls, time and allocation by caller.
+- **Load**: other agents ran Ariel games throughout, at load averages of 10 to 28 on 12
+  cores. The tables lead with counts and allocation.
+
+#### Where the Time Went
+
+s550 + 8 on the base tree, probed, over 8 turns:
+
+| Probe | Calls | Time | MiB | Notes |
+| :-- | --: | --: | --: | :-- |
+| City yield computed (past the scope memo) | 2,889 | 1,614 ms | 379 | 559 µs each probed |
+| Its city ledger | 2,889 | 633 ms | 136 | kept contributions, recomputed when stale |
+| Its centre and worked plots | 2,889 | 666 ms | 190 | one plot yield each |
+| Its specialists, totals and ledger | 2,889 | 293 ms | 53 | |
+| `CityCommerce.Read` | 1,909 | 850 ms | 255 | `ai:civics` 344 calls (89 MiB), `ai:economy` 344 (60), `economy:gold` 344 (29), `cities:culture` 318 (31) |
+| Plot yield | 46,682 | 830 ms | 214 | 17.8 µs each; work choices and city yields ask most |
+
+Of the city yields computed past the memo in turns 553 to 559 (2,326, the first two turns
+left out), 2,100 equalled the previous answer for the same city. The repeated work is real.
+
+#### Why Whole City Yields Are Not Kept
+
+A kept answer's reader may declare unread only what every rule it asks declares. A city
+yield collects the whole city ledger, so its reader is bounded by every source that
+contributes to cities. Today `CityConscript`, `GreatPeopleEffects`, `RevolutionService` and
+`TradeEffects` declare nothing, and even with them declared, `CivicEffects` reads the
+military units on the city's tile (military happiness) and every city size of the owner
+(the largest-city civics), and `CorporationEffects` reads city sizes and the treasury
+(branch maintenance and inflation). Those lines are part of the yield's ledger, which
+`CityCommerce.Calculate` and `CityProduction` copy into their own.
+
+Simulated kept queries over the 2,326 recomputes, per caller (hits, then misses inside an
+open window):
+
+| Declaration | Honest today? | Hits | `ai:civics` | `ai:economy` | `ai:cities` | `cities:growth` |
+| :-- | :-- | --: | --: | --: | --: | --: |
+| H0: private domains only | yes | 99 (4%) | 0 | 33 | 46 | 0 (275 in window) |
+| H1: queue, culture, plot culture, production | needs the four sources declared | 277 (12%) | 0 | 36 | 169 | 0 (275) |
+| H6: H1 plus work, worked plots and specialists in the key | needs the four sources declared and an own-city key contract | 485 (21%) | 0 | 36 | 276 | 0 (275) |
+| H3: also units, sight, treasury, anger and growth | no: civics and corporations read them | 1,234 (53%) | 0 | 132 | 276 | 228 |
+
+- **The writes in the way**, under H6: unit moves (447 misses), production (134, which
+  writes the treasury), borders (134), commerce rates (80), promotions (40), and the deal,
+  mission and war commands that write everything. Inside an open window, growth, gold and
+  production write what a city yield reads while they run (784 misses).
+- **`ai:civics` gets no hit under any declaration, H3 included.** Under H6 the first writer
+  standing in front of each of its reads is the player's production step (134, which
+  writes the treasury), its border step (132, which widens when a plot changes owner),
+  commerce rates (14) or a move (9). Under H3 it is a completion (194, which widens), then
+  borders, religion's city turns, the government timers and research. The per-player
+  turn chain always runs between the previous ask of a city and the civic review's, and
+  Pass 27 found the chain's widenings unavoidable, so nothing kept can serve these reads.
+- **What the honest ceiling would buy**: H6's 485 hits at about 330 µs each, probed (a city
+  yield less its plot yields), come to about 160 ms over the 7 probed turns, some 20 ms a
+  turn. They need a new kind of declaration (reads of work only through the context
+  city's own fields) on four sources, plus an audit of them. Not built.
+- **A kept player economy** sits on city commerce for every city and inherits all of the
+  above; Pass 22 measured it before and found one reuse a turn. Not built.
+
+#### What Was Built
+
+1. **Plot calculations ask only plot sources** (`3188c7a7`). A plot's yields asked every
+   modifier source, including the city-only ones, so no plot answer could depend on fewer
+   than all of them.
+   - `ModifierSink.AddSources` asks every source that contributes to the context's scope
+     (`IModifierSource.ContributesTo`). Under `VerifyWrites` it asks the skipped ones too
+     and throws if one adds a line, as `Collect` does.
+   - `BuildingEffects`, `ReligionEffects` and `ScriptedWonderService` add nothing to plots
+     and now say so.
+   - The skipped sources all return before adding anything for a plot, so every plot's
+     lines and their order are unchanged.
+2. **Kept plot yields** (`99975fe6`):
+   - `IPlotStateReader` (Core) says what a part of a plot calculation never reads there: a
+     source that contributes to plots, a finalizer, or irrigation. `IStateReader` covers
+     only the kept city, player and team calculations, and a plot path reads less than a
+     city one. `CivicEffects` reads units and city sizes for cities, not for plots, and
+     declaring it per scope is what lets moves leave plot yields standing (37% of plot
+     computations would be kept under today's city declarations, against 70%).
+   - `WorldStateDomains.NeverReadByPlotYields`: a turn's tallies, units, sight, worker
+     orders and reveals.
+   - `PlotYieldService.Calculate` keeps its answer per player and plot in a `KeptQuery`
+     whose reader declares that list as far as every plot source, finalizer and water
+     service declares it (`StateDomainRegistry.UnreadByAll` now takes a declaration
+     selector). A part that declares nothing leaves only the private domains. Kept
+     results are compared by yields and ledger lines under `VerifyWrites`. Worker
+     previews of a proposed plot are never kept.
+   - The parts, by inspection of their plot paths: `WaterService` (plots, the cities on
+     them, techs), `TimerModifiers` (stored timers and the turn), `CivicEffects` (held
+     civics and the plot's improvement), `TraitEffects` (the leader's traits and the
+     improvement) and the golden age finalizer (golden age turns).
+   - Forks are separate simulations with their own kept answers, so speculative waves
+     share nothing.
+3. **Mod versions** (`fd367a25`): World 1.28.0, Cities 1.53.0, Government 2.12.0, Peoples
+   1.17.0, Religion 2.20.0, Scripted Wonders 2.10.0, Great People 3.15.0.
+
+The plot probe, over s550 + 8 (46,682 plot yields):
+
+| Declaration | Hits | Stale | In a window | Cold |
+| :-- | --: | --: | --: | --: |
+| Today's city declarations of the plot sources | 17,285 (37%) | 20,601 | 8,196 | 600 |
+| Tallies, units, sight, worker orders | 31,008 (66%) | 14,750 | 324 | 600 |
+| The same and reveals (built) | 32,589 (70%) | 13,169 | 324 | 600 |
+
+The stale misses that remain follow writers that widen to everything: completions, border
+changes, discoveries, missions and deals. Most of them change nothing a plot yield reads;
+a narrower widening there is the lever left (whether those recomputes returned the same
+yields was not recorded).
+
+#### Results
+
+Profiler on, `DOTNET_TC_CallCountingDelayMs=0`. The saves ran alternately (base, final,
+final, base), 8 turns each, figures per turn over the last 6 turns, at load averages of
+10 to 14. Allocation agreed within 1% across the runs of each save; wall time did not
+(the last s450 pair ran at about twice the time of the first on both trees).
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| s550, allocation per turn | 236.7 / 236.8 MiB | 218.3 / 218.8 MiB | −8% |
+| s550, wall per turn | 594 / 620 ms | 600 / 609 ms | none measurable |
+| s550, `cities:growth` alloc | 15.4 MiB | 11.3 MiB | −27% |
+| s550, `ai:citizens` / `ai:economy` alloc | 15.0 / 10.4 MiB | 13.1 / 8.8 MiB | −13% / −15% |
+| s550, `SetCityAssignmentsCommand` / `economy:gold` / `cities:culture` alloc | 5.1 / 5.5 / 4.4 MiB | 3.6 / 3.7 / 2.5 MiB | −29% / −33% / −43% |
+| s550, `ai:civics` / `cities:assign_work` alloc | 15.4 / 16.5 MiB | 15.5 / 16.6 MiB | none |
+| s550, `CityCommerce.Read` (probed, 8 turns) | 1,909 calls, 255 MiB | 1,909 calls, 190 MiB | −25% |
+| s450, allocation per turn | 168.4 / 166.2 MiB | 153.2 / 152.2 MiB | −9% |
+| s450, wall per turn (first pair, load 11) | 586 ms | 552 ms | −6%, not repeated |
+| new8, allocation (whole game, one run each) | 3,962 MiB | 3,808 MiB | −4% |
+
+`ai:civics` and `cities:assign_work` do not move: each reads right after a stretch that
+widens (the player's turn chain, and the rollover with its map systems), so their plot
+yields are stale anyway, as their city yields are. The gain is in the readers that follow
+other readers within a player's turn: growth after work assignment, the citizen and economy
+planners, and the assignments the citizen planner applies. new8's
+two runs differed by a factor of two in wall time at loads 14 and 16, so only its
+allocation is given.
+
+#### Rejected and Not Built
+
+- **A kept whole city yield**: see "Why Whole City Yields Are Not Kept". The honest
+  ceiling is H1 or H6, at most about 20 ms a turn at s550, with no `ai:civics` hit.
+- **A city yield without the full ledger**, so that its reader could declare less: the
+  ledger is part of the answer, copied into commerce and production results, and the
+  explanation screens show it.
+- **Per-city keys for work and growth** (H3's 53%): civics' largest-city rule reads every
+  city size of the owner, so one city's growth changes another's yield, and the key cannot
+  name it. Owner or city stamps need the read recorder Pass 28 describes.
+- **A kept player economy**: built on city commerce for every city, with the same readers.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on both saves.
+- Each run alone, under a 10 GiB memory cap: `--verify-modifier-cache` on s550 + 2,
+  s450 + 4, s550 + 2 with `--waves max` and over the whole industrial start, and
+  `--verify-read-epochs` on s550 + 2 and s450 + 4. Every run ends on its reference hash.
+  Under `--verify-modifier-cache` every reused plot yield was computed again and
+  compared, and every plot calculation asked its skipped sources.
+- New tests:
+  - a kept plot yield survives move, reveal, production, growth and work windows under
+    verification, is per player, follows a feature an undeclared window writes, and is
+    forgotten with the kernel span (it fails if irrigation declares nothing);
+  - a calculation that adds its sources itself skips a city-only source, verification
+    asks it, and catches one that adds to plots;
+  - plot declarations combine as reader declarations do.
+- `mise run test`, `mise run check:sync`, `mise run test:e2e`, `mise run test:verify` and
+  `mise run test:worldgen` pass.
+- **Resting on inspection**: the five plot declarations are checked by verification only
+  where the runs exercise them. Irrigation carriers and civic and trait improvement
+  changes are common in the late saves. Plot timers (from events) and the golden age
+  finalizer were not confirmed to occur in any verified run; their plot paths read only
+  the stored timers and the turn, and the player's golden age turns, all in the
+  remainder.
+
+#### Still Slow, Ranked
+
+At s550 on the final tree, per turn:
+
+1. **The first city reads after a widening stretch**: `ai:civics`'s economy status, and
+   `cities:assign_work`'s work choices, come right after the player's chain or the
+   rollover, so their city ledgers and plot yields are stale and kept answers cannot help.
+   The lever is a cheaper recompute (Pass 34 item 1), or narrower widenings in the chain
+   (completions, borders), which Passes 27 and 28 measured.
+2. **`CityCommerce.Read`**: still about 100 KB a call. On the base tree the city ledger
+   took about 47 KB of a city yield and the specialists about 10 KB; the final tree's
+   split was not probed. `ai:civics`'s reads did not get cheaper (89 and 90 MiB over 8
+   turns), since their plot yields are stale too.
+3. **Irrigation**: `WaterService.IsIrrigated` allocates a `bool` array the size of the map
+   per call. Kept plot yields ask it less often, but each miss still pays it.
+4. **The four undeclared city sources** (conscription, great people, revolution, trade):
+   any kept answer that collects a city ledger is bounded by them.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -6459,3 +6707,8 @@ passes:
 |                                         |                      | Four-player AI game, last 6 of 8 turns from turn 551       | Managed bytes per turn   |      327–332 MiB |      231–238 MiB |                                  **-29%** |
 |                                         |                      | Same, quietest pair (load 12 and 19)                       | Wall time (profiled)     |            505 ms |            447 ms |                                  **-11%** |
 |                                         |                      | Same, from turn 451                                        | Managed bytes per turn   |      240–242 MiB |      166–168 MiB |                                  **-31%** |
+| **Pass 39: Kept Plot Yields** | `3188c7a7`..`fd367a25` | Four-player AI game, last 6 of 8 turns from turn 551, JIT pinned | Managed bytes per turn | 236.7–236.8 MiB | 218.3–218.8 MiB | **-8%** |
+|                                         |                      | Same                                                       | `cities:growth` allocation | 15.4 MiB | 11.3 MiB | **-27%** |
+|                                         |                      | Same, probed over 8 turns                                  | `CityCommerce.Read` allocation | 255 MiB | 190 MiB | **-25%** |
+|                                         |                      | Same, from turn 451                                        | Managed bytes per turn   |      166–168 MiB |      152–153 MiB | **-9%** |
+|                                         |                      | Same, probed, from turn 551                                | Whole city yields keepable under an honest declaration | 4–21% of recomputes | — | measured, not built |

@@ -3104,7 +3104,21 @@ declare both sides.
   reads the rest of its own calculation, as trade routes read the city's trade
   modifiers, sums it with `ModifierSink.Collect(context, except: itself)`: the same kept
   contributions and verification, without asking itself, and never kept by the open
-  epoch as the whole calculation.
+  epoch as the whole calculation. A calculation that builds its own sink around the
+  sources, as a plot's yields do, asks them with `ModifierSink.AddSources(context)`: only
+  the sources of the context's scope, with the same check of the skipped ones.
+- **Plot declarations.** A plot calculation is never collected or kept as contributions,
+  so `IStateReader` does not cover it, and a plot path reads less than a city one (civics
+  weigh units and city sizes for a city, not for a plot). `IPlotStateReader.UnreadForPlots`
+  says what a part of the plot yield calculation never reads there: a source that
+  contributes to plots, a finalizer (`IPlotYieldFinalizer`) or irrigation
+  (`IWaterService`). World keeps a player's yields of a plot (`PlotYieldService.Calculate`)
+  in a kept query whose reader declares `WorldStateDomains.NeverReadByPlotYields` (the
+  tallies, units, sight, worker orders and reveals) as far as every part declares it
+  (`StateDomainRegistry.UnreadByAll` with a declaration selector). A part that declares
+  nothing leaves only the private domains. Timers, civics, traits, the golden age
+  finalizer and irrigation declare it; buildings, religion and the scripted wonders add
+  nothing to plots and say so through `ContributesTo`.
 - **Kept queries.** A rule's own derived answer can be kept across writes the same way:
   `KeptQuery<TKey, TValue>` keeps an answer per key with the write stamp it was computed
   at, under a reader's declaration (`IStateReader`), the same windows, kernel spans and
