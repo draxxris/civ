@@ -75,6 +75,12 @@ internal sealed class CityConscript(ICityWorkService work, ICityCultureService c
     private static int AngerLength(Simulation sim) => Math.Max(1,
         CityData.Constants(sim).ConscriptAngerDivisor * CityData.Speed(sim).HurryConscriptAngerPercent / 100);
 
+    /// <summary>Conscription's unhappiness follows the city's conscription anger turns alone, besides content and the
+    /// game's speed; it never reads the other public domains. A draft is undeclared and a decay declares the anger
+    /// turns, so both still renew it.</summary>
+    public IReadOnlyList<string>? UnreadDomains(ContentDb content) => Unread;
+    private static readonly IReadOnlyList<string> Unread =
+        CityStateDomains.AllPublic.Where(d => d != CityStateDomains.ConscriptAnger).ToArray();
     /// <summary>Only city calculations.</summary>
     public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.City;
     public void Contribute(ModifierContext context, ModifierSink sink)
@@ -94,12 +100,21 @@ internal sealed class CityConscript(ICityWorkService work, ICityCultureService c
         sim.State.PlayerById(player).Extensions.Set(sim.Content, state);
         foreach (var city in CityData.Owned(sim, player)) CityData.Edit(sim, city).DraftedThisTurn = false;
     }
+    /// <summary>The anger decay's declaration: nothing. Most of a player's cities have no conscription anger, so the step
+    /// usually writes nothing, and it widens by the anger turns (<see cref="CityStateDomains.ConscriptAnger"/>) only
+    /// before it lowers a city's. Kept answers that read the anger turns then survive the turns no city has any.</summary>
+    internal static readonly IReadOnlyList<string> DecayWrites = [];
     internal static void DecayAnger(Simulation sim, int player)
     {
         foreach (var city in CityData.Owned(sim, player))
         {
-            var state = CityData.Edit(sim, city);
-            state.ConscriptAngerTurns = Math.Max(0, state.ConscriptAngerTurns - 1);
+            var state = city.Extensions.Get<CityRuleState>(sim.Content);
+            // A city without the Cities city state gains one here: a write beyond the anger turns.
+            if (state is null) { sim.WidenWriteWindow(); state = CityData.Edit(sim, city); }
+            int next = Math.Max(0, state.ConscriptAngerTurns - 1);
+            if (next == state.ConscriptAngerTurns) continue;
+            sim.WidenWriteWindow(CityStateDomains.ConscriptAngerOnly);
+            state.ConscriptAngerTurns = next;
         }
     }
 }

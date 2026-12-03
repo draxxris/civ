@@ -3167,7 +3167,9 @@ declare both sides.
 - **A step that usually writes nothing** declares an empty list and widens before the
   write it sometimes makes: global warming weighs every city and rolls, and widens only
   before it degrades a plot; the timer expiry steps widen only when a timer ends; the
-  golden-age step only when a golden age counts down. Its own reads, and every reader
+  golden-age step only when a golden age counts down; the hurry and conscription anger
+  decays widen by their anger domain only before they lower a city's turns. Its own
+  reads, and every reader
   after it, then keep their answers on the turns it writes nothing. Rolls draw on the
   random stream, which is not state any reader sees.
 - **Widening before a rare broad write.** A declared writer whose usual work stays in
@@ -3266,7 +3268,13 @@ declare both sides.
   a map system too. They would need write declarations on event subscribers (a handled
   `BuildingCompleted` widens to everything), per-city stamps checked by city contexts, a
   reader contract saying which sources see other cities' buildings and through which
-  definition fields, and per-city window verification.
+  definition fields, and per-city window verification. Pass 43 measured them again at
+  eight players, for the declared tally writers (work assignments, growth, culture,
+  production and anger): about 14% of the stale misses a turn, but under 3% of their
+  time, since nearly all fall on sources that cost almost nothing to recompute. Once
+  the simple city sources declared what they read and the anger decays stopped
+  stamping calm turns, per-city stamps would keep 2 to 3% of the misses and under 1%
+  of the time.
 - **Thread model.** Writes, windows and stamps happen only on the thread that runs the
   kernel. AI scoring threads (`ParallelScoring`) read one simulation inside a read epoch,
   when no window opens or closes. They share the cache, which is a
@@ -3327,10 +3335,12 @@ declare both sides.
       `cities:plot_culture` and `cities:work`.
     - `cities:production` and `cities:completion` write `cities:production`,
       `cities:queue` and `economy:treasury`; completion widens once an order completes.
-    - `cities:conquest_timers` writes `cities:occupation`, and `cities:conscript_anger`
-      writes `cities:conscript_anger`.
-    - `economy:gold` and `economy:inflation` write
-      `economy:treasury`, and `economy:anger` writes `economy:hurry_anger`.
+    - `cities:conquest_timers` writes `cities:occupation`.
+    - `economy:gold` and `economy:inflation` write `economy:treasury`.
+    - `cities:conscript_anger` and `economy:anger` declare nothing, and widen by
+      `cities:conscript_anger` or `economy:hurry_anger` just before lowering a city's
+      anger turns. A city without the Cities city state widens the conscription decay
+      to everything before one is added.
     - The `research:progress` and `government:timers` systems write the private
       domains of the same names.
     - Each mod's turn system writes its own private domain: `corporations:maintenance`
@@ -3345,6 +3355,18 @@ declare both sides.
       both anger domains and the move's domains.
     - `TimerModifiers` never reads `CityStateDomains.NeverReadByBuildings`: it follows the
       stored timers, the turn and city owners.
+    - `CityStateDomains.AllPublic` names every public domain the base rules register
+      (the tallies, the move's domains and the revealed plots). `CityConscript` declares
+      it without `cities:conscript_anger`. `GreatPeopleEffects` (settled great people and
+      golden age turns, both in the remainder) and `RevolutionService` (instability, a
+      private domain, through the mutiny tier) declare all of it.
+    - Trade's `TradeEffects` reads city sizes, and declares the rest of
+      `NeverReadByBuildings` as far as the building seams and every other source of the
+      city, player and team calculations whose trade lines it weighs declare it too:
+      `ModifierSources.UnreadThroughCalculation` over the three scopes. With today's
+      sources that is work, queue, culture, plot culture and production. It reaches
+      the other sources through `ModifierSink.Collect(context, except: itself)`, so it
+      shares their kept contributions.
     - The Corporations mod's `CorporationEffects` declares `NeverReadByBuildings` without
       growth (maintenance reads population) and the treasury (inflation is in the
       economy's player state), through the building seams and the player ledger's other
@@ -3356,8 +3378,9 @@ declare both sides.
     `world:plot_work`, and widens before a feature grows or disappears, a resource is found
     or exhausted, or an upgrade completes.
   - Undeclared:
-    - Readers: Trade's `TradeEffects`, and the city-only and unit-only sources that
-      declare only their scopes (revolution, conscription, great people, promotions).
+    - Readers: the unit-only sources that declare only their scopes (promotions and
+      building promotions); unit calculations are never kept. Every source of a city
+      calculation declares something.
     - Writers: the other global systems, and every command not listed. Three kinds of
       write keep them undeclared, and each needs more than a declaration (docs/OPTIMIZE.md,
       Pass 27):
@@ -3381,9 +3404,8 @@ declare both sides.
     by inspection, and `--verify-modifier-cache` passes on a fresh corporation-heavy
     game. If a supplier ever needs those fields, it must override the default with
     null; building effects then fall back to recomputing after every such write.
-  - `TradeEffects` calls every other source's `Contribute` directly, so it never uses
-    the cache. A new source or writer needs no declaration to be correct; a declaration
-    only lets its answers survive more writes.
+  - A new source or writer needs no declaration to be correct; a declaration only lets
+    its answers survive more writes.
 
 ### Timers
 

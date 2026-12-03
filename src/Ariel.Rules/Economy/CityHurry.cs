@@ -120,12 +120,19 @@ internal sealed class CityHurry : ICityHurryService, IModifierSource
     }
     private static long HurryAngerModifier(Simulation sim, City city) =>
         CityBuildingRules.Running(sim, city).Sum(b => (long)b.HurryAngerModifier);
+    /// <summary>The anger decay's declaration: nothing. Most of a player's cities have no hurry anger, so the step usually
+    /// writes nothing, and it widens by the anger turns (<see cref="EconomyStateDomains.HurryAnger"/>) only before it
+    /// lowers a city's. Kept answers that read the anger turns then survive the turns no city has any.</summary>
+    internal static readonly IReadOnlyList<string> DecayWrites = [];
     internal static void DecayAnger(Simulation sim, int player)
     {
         foreach (var city in EconomyData.Cities(sim, player))
         {
-            var state = city.Extensions.Get<EconomyCityState>(sim.Content);
-            if (state is not null) state.HurryAngerTurns = Math.Max(0, state.HurryAngerTurns - 1);
+            if (city.Extensions.Get<EconomyCityState>(sim.Content) is not { } state) continue;
+            int next = Math.Max(0, state.HurryAngerTurns - 1);
+            if (next == state.HurryAngerTurns) continue;
+            sim.WidenWriteWindow(EconomyStateDomains.HurryAngerOnly);
+            state.HurryAngerTurns = next;
         }
     }
 }

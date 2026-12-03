@@ -49,6 +49,9 @@ internal sealed class GreatPeopleEffects : IModifierSource, IPlotYieldFinalizer,
 {
     /// <summary>The golden age's plot yields follow the player's golden age turns and the plot's yields so far.</summary>
     public IReadOnlyList<string>? UnreadForPlots(ContentDb content) => WorldStateDomains.NeverReadByPlotYields;
+    /// <summary>A city's settled great people and its owner's golden age turns, both in the state's remainder, and content:
+    /// the city calculation never reads a public domain.</summary>
+    public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.AllPublic;
     /// <summary>Only city calculations.</summary>
     public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.City;
     public void Contribute(ModifierContext context, ModifierSink sink)

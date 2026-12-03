@@ -34,6 +34,6 @@ public sealed class EconomyModule : IPreparableMod
         context.TurnSystems.Register(new EconomyPhase("gold", TurnPhase.Gold, economy.Settle, EconomyStateDomains.TreasuryOnly));
         context.TurnSystems.Register(new EconomyPhase("reconcile_gold", TurnPhase.Map + 2, economy.ReconcileGold));
         context.TurnSystems.Register(new EconomyPhase("inflation", TurnPhase.Economy, Inflation.Update, EconomyStateDomains.TreasuryOnly));
-        context.TurnSystems.Register(new EconomyPhase("anger", TurnPhase.PlayerEnd, CityHurry.DecayAnger, EconomyStateDomains.HurryAngerOnly));
+        context.TurnSystems.Register(new EconomyPhase("anger", TurnPhase.PlayerEnd, CityHurry.DecayAnger, CityHurry.DecayWrites));
     }
 }
