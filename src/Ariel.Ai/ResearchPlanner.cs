@@ -19,11 +19,13 @@ internal sealed class ResearchPlanner(AiContext ctx)
         // Each selectable technology's value is weighed once, in parallel, and shared with the goal routes.
         var weighed = ParallelScoring.Select(ctx.Sim, candidates, ParallelTechs, t =>
             research.CanSelect(ctx.Sim, ctx.PlayerId, t.Id) ? Value(t, owned) : (long?)null);
-        var costs = research.Costs(ctx.Sim, team.Id);
         var values = new Dictionary<string, long>(StringComparer.Ordinal);
         var selectable = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < candidates.Count; i++)
             if (weighed[i] is { } value) { values[candidates[i].Id] = value; selectable.Add(candidates[i].Id); }
+        // With nothing to choose nothing is priced: the team's cost factors are read only for a choice.
+        if (selectable.Count == 0) return;
+        var costs = research.Costs(ctx.Sim, team.Id);
         var goals = GoalScores(costs, owned, selectable, values);
         // Candidates are in ordinal id order, so the first of the highest scores wins ties.
         TechDef? best = null;
@@ -44,11 +46,12 @@ internal sealed class ResearchPlanner(AiContext ctx)
         var research = ctx.Service<IResearchService>();
         while (ctx.Team.Extensions.Get<ResearchTeamState>(ctx.Sim.Content)?.FreeTechs > 0)
         {
+            var selectable = ctx.Catalog.Techs.Where(t => research.CanSelect(ctx.Sim, ctx.PlayerId, t.Id)).ToArray();
+            if (selectable.Length == 0) break;
             var costs = research.Costs(ctx.Sim, ctx.Team.Id);
-            var best = ctx.Catalog.Techs.Where(t => research.CanSelect(ctx.Sim, ctx.PlayerId, t.Id))
-                .OrderByDescending(t => costs.Cost(t.Id) + ctx.FlavorScore(t.Flavors))
-                .ThenBy(t => t.Id, StringComparer.Ordinal).FirstOrDefault();
-            if (best is null || !ctx.Issue(new SetTeamResearchCommand { Player = ctx.PlayerId, Tech = best.Id, FreeTech = true })) break;
+            var best = selectable.OrderByDescending(t => costs.Cost(t.Id) + ctx.FlavorScore(t.Flavors))
+                .ThenBy(t => t.Id, StringComparer.Ordinal).First();
+            if (!ctx.Issue(new SetTeamResearchCommand { Player = ctx.PlayerId, Tech = best.Id, FreeTech = true })) break;
         }
     }
 
