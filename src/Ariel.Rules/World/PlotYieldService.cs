@@ -38,7 +38,7 @@ internal sealed class PlotYieldService(IWaterService water) : IPlotYieldService
     {
         var sink = new ModifierSink();
         if (Unworkable(sim, player, plot)) return new(default, sink);
-        AddNature(sim, player, plot, sink);
+        AddNature(sim, player, plot, plot.Feature, worked: true, sink);
         var nature = Clamp(sink.FlatYield);
         sink.AddYield("world:nature_clamp", Difference(nature, sink.FlatYield));
         if (plot.Improvement is { } id) AddImprovement(sim, player, tile, plot, sim.Content.Get<S.ImprovementDef>(id), sink);
@@ -82,29 +82,30 @@ internal sealed class PlotYieldService(IWaterService water) : IPlotYieldService
         var plot = sim.State.Plots[tile.Value];
         var sink = new ModifierSink();
         if (Unworkable(sim, player, plot)) return new(default, sink);
-        var natural = new Plot { Terrain = plot.Terrain, Kind = plot.Kind, IsLake = plot.IsLake, RiverEdges = plot.RiverEdges,
-            Bonus = plot.Bonus, Feature = ignoreFeature ? null : plot.Feature };
-        AddNature(sim, player, natural, sink);
+        AddNature(sim, player, plot, ignoreFeature ? null : plot.Feature, worked: false, sink);
         var total = Clamp(sink.FlatYield);
         sink.AddYield("world:nature_clamp", Difference(total, sink.FlatYield));
         return new(total, sink);
     }
     private static bool Unworkable(Simulation sim, int? player, Plot plot)
     {
-        if (plot.Kind == PlotKind.Peak) return player is { } owner && !sim.TeamOf(owner).Techs.Any(t => sim.Content.Get<S.TechDef>(t).CanPassPeaks);
+        if (plot.Kind == PlotKind.Peak) return player is { } owner && !TeamCapabilities.Any(sim, owner, static t => t.CanPassPeaks);
         return Geography.Impassable(sim.Content, plot);
     }
-    private static void AddNature(Simulation sim, int? player, Plot plot, ModifierSink sink)
+    /// <summary>The plot's nature: its terrain, elevation, <paramref name="feature"/> (the plot's own, or none when the
+    /// question ignores it), revealed resource and river. A <paramref name="worked"/> plot's improvement and route may
+    /// suppress the river; the bare nature of <see cref="Nature"/> has neither.</summary>
+    private static void AddNature(Simulation sim, int? player, Plot plot, string? feature, bool worked, ModifierSink sink)
     {
         var terrain = sim.Content.Get<S.TerrainDef>(plot.Terrain);
         sink.AddYield(terrain.Id, plot.Kind == PlotKind.Peak ? default : terrain.Yields);
         sink.AddYield("world:elevation", Elevation(sim.Content, plot));
-        if (plot.Feature is { } id) sink.AddYield(id, sim.Content.Get<S.FeatureDef>(id).YieldChanges);
+        if (feature is { } id) sink.AddYield(id, sim.Content.Get<S.FeatureDef>(id).YieldChanges);
         if (player is { } owner && RevealedBonus(sim, owner, plot) is { } bonus) sink.AddYield(bonus.Id, bonus.YieldChanges);
         if (plot.RiverEdges == 0) return;
-        var river = plot.Feature is { } feature ? sim.Content.Get<S.FeatureDef>(feature).RiverYieldChange : terrain.RiverYieldChange;
+        var river = feature is { } riverFeature ? sim.Content.Get<S.FeatureDef>(riverFeature).RiverYieldChange : terrain.RiverYieldChange;
         // Native route synergy suppresses the river contribution per yield when it is at least as large.
-        if (plot.Improvement is { } improvement && plot.Route is { } route)
+        if (worked && plot.Improvement is { } improvement && plot.Route is { } route)
             river = SuppressRiver(river, sim.Content.Get<S.ImprovementDef>(improvement).RouteYieldChanges.GetValueOrDefault(route));
         sink.AddYield("world:river", river);
     }
@@ -122,14 +123,26 @@ internal sealed class PlotYieldService(IWaterService water) : IPlotYieldService
     }
 private void AddImprovement(Simulation sim, int player, TileId tile, Plot plot, S.ImprovementDef improvement, ModifierSink sink)
     {
+        // A zero vector adds no ledger line, so a part that adds nothing is not asked: irrigation floods the player's
+        // carriers. Each part's source name is built once per improvement.
         sink.AddYield(improvement.Id, improvement.YieldChanges);
-        if (plot.RiverEdges != 0) sink.AddYield(improvement.Id + ":river", improvement.RiverSideYieldChange);
-        if (water.IsIrrigated(sim, player, tile)) sink.AddYield(improvement.Id + ":irrigation", improvement.IrrigatedYieldChange);
-        if (plot.Route is { } route) sink.AddYield(improvement.Id + ":route", improvement.RouteYieldChanges.GetValueOrDefault(route));
-        if (RevealedBonus(sim, player, plot) is { } bonus && improvement.BonusEffects.TryGetValue(bonus.Id, out var effect))
-            sink.AddYield(improvement.Id + ":bonus", effect.Yields);
+        var sources = ImprovementSources.Of(improvement);
+        if (plot.RiverEdges != 0 && improvement.RiverSideYieldChange != default) sink.AddYield(sources.River, improvement.RiverSideYieldChange);
+        if (improvement.IrrigatedYieldChange != default && water.IsIrrigated(sim, player, tile))
+            sink.AddYield(sources.Irrigation, improvement.IrrigatedYieldChange);
+        if (plot.Route is { } route && improvement.RouteYieldChanges.GetValueOrDefault(route) is var routeYields && routeYields != default)
+            sink.AddYield(sources.Route, routeYields);
+        if (RevealedBonus(sim, player, plot) is { } bonus && improvement.BonusEffects.TryGetValue(bonus.Id, out var effect) && effect.Yields != default)
+            sink.AddYield(sources.Bonus, effect.Yields);
         foreach (var tech in sim.TeamOf(player).Techs)
             if (improvement.TechYieldChanges.TryGetValue(tech, out var yields)) sink.AddYield(tech, yields);
+    }
+    /// <summary>The ledger source names of an improvement's parts (<c>&lt;id&gt;:river</c> and so on).</summary>
+    private sealed record ImprovementSources(string River, string Irrigation, string Route, string Bonus)
+    {
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<S.ImprovementDef, ImprovementSources> Table = new();
+        public static ImprovementSources Of(S.ImprovementDef improvement) => Table.GetValue(improvement,
+            static i => new(i.Id + ":river", i.Id + ":irrigation", i.Id + ":route", i.Id + ":bonus"));
     }
     internal static S.BonusDef? RevealedBonus(Simulation sim, int player, Plot plot)
     {

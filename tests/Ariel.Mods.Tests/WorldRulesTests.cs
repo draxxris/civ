@@ -37,6 +37,61 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
         Assert.True(legal > 0 && illegal > 0);
     }
 
+    // Owner: fresh water and irrigation reach. A land plot that is no peak has fresh water from a river edge, or from a
+    // lake or water-giving feature on it or next to it. A plot is irrigated when it has fresh water, or when the team knows an irrigation
+    // technology and a chain of the player's carriers (cities, carrying improvements) links it to a plot with fresh
+    // water. Checked against a plain breadth-first search for every plot and player of a played game, many floods in a
+    // row on one thread.
+    [Fact]
+    public void Irrigation_reaches_a_plot_exactly_through_the_players_carriers()
+    {
+        var sim = GameFactory.CreateAi(Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        // Every team but one knows how to carry irrigation.
+        foreach (var team in sim.State.Teams.Where(t => t.Id != sim.TeamOf(1).Id)) team.Techs.Add("research:waterworks");
+        var water = Service<IWaterService>(sim);
+        int carried = 0, dry = 0;
+        foreach (var player in sim.State.Players)
+            foreach (var tile in sim.State.Grid.Tiles)
+            {
+                Assert.True(ReferenceFresh(sim, tile) == water.IsFreshWater(sim, tile), $"fresh water at {tile.Value}");
+                bool expected = ReferenceIrrigated(sim, player.Id, tile);
+                Assert.True(expected == water.IsIrrigated(sim, player.Id, tile), $"player {player.Id} at {tile.Value}");
+                if (!ReferenceFresh(sim, tile)) { if (expected) carried++; else dry++; }
+            }
+        Assert.True(carried > 0 && dry > 0);
+    }
+
+    private static bool ReferenceFresh(Simulation sim, TileId tile)
+    {
+        var plot = sim.State.Plots[tile.Value];
+        if (sim.Content.Get<S.TerrainDef>(plot.Terrain).IsWater || plot.Kind == PlotKind.Peak) return false;
+        return plot.RiverEdges != 0 || sim.State.Grid.Range(tile, 1).Any(t => sim.State.Plots[t.Value] is var near
+            && (near.IsLake || near.Feature is { } feature && sim.Content.Get<S.FeatureDef>(feature).AddsFreshWater));
+    }
+
+    private static bool ReferenceIrrigated(Simulation sim, int player, TileId tile)
+    {
+        if (ReferenceFresh(sim, tile)) return true;
+        if (!sim.TeamOf(player).Techs.Any(t => sim.Content.Get<S.TechDef>(t).Irrigation)) return false;
+        bool Carrier(TileId t)
+        {
+            var plot = sim.State.Plots[t.Value];
+            return plot.Owner == player && (sim.State.CityAt(sim.State.Grid.HexOf(t)) is not null
+                || plot.Improvement is { } id && sim.Content.Get<S.ImprovementDef>(id).CarriesIrrigation);
+        }
+        var seen = new HashSet<TileId> { tile };
+        var queue = new Queue<TileId>([tile]);
+        while (queue.TryDequeue(out var current))
+            foreach (var next in sim.State.Grid.Neighbors(current))
+            {
+                if (!Carrier(next) || !seen.Add(next)) continue;
+                if (ReferenceFresh(sim, next)) return true;
+                queue.Enqueue(next);
+            }
+        return false;
+    }
+
     [Theory]
     [InlineData(1UL, "world:continents")]
     [InlineData(42UL, "world:continents")]

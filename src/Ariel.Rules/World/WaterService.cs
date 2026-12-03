@@ -14,7 +14,11 @@ internal sealed class WaterService : IWaterService, IPlotStateReader
         var plot = sim.State.Plots[tile.Value];
         if (Geography.Water(sim.Content, plot) || plot.Kind == PlotKind.Peak) return false;
         if (plot.RiverEdges != 0) return true;
-        return sim.State.Grid.Range(tile, 1).Any(t => Source(sim, t));
+        // The plot and its neighbours (the radius-one range), without enumerating a range.
+        if (Source(sim, tile)) return true;
+        foreach (var neighbor in sim.State.Grid.Neighbors(tile))
+            if (Source(sim, neighbor)) return true;
+        return false;
     }
     private static bool Source(Simulation sim, TileId tile)
     {
@@ -24,21 +28,40 @@ internal sealed class WaterService : IWaterService, IPlotStateReader
     public bool IsIrrigated(Simulation sim, int player, TileId tile)
     {
         if (IsFreshWater(sim, tile)) return true;
-        bool carries = sim.TeamOf(player).Techs.Any(t => sim.Content.Get<S.TechDef>(t).Irrigation);
-        if (!carries) return false;
-        var seen = new bool[sim.State.Grid.Count];
-        var queue = new Queue<TileId>();
-        queue.Enqueue(tile);
-        seen[tile.Value] = true;
-        while (queue.TryDequeue(out var current))
-            foreach (var neighbor in sim.State.Grid.Neighbors(current))
-            {
-                if (seen[neighbor.Value] || !Carrier(sim, player, neighbor)) continue;
-                seen[neighbor.Value] = true;
-                if (IsFreshWater(sim, neighbor)) return true;
-                queue.Enqueue(neighbor);
-            }
-        return false;
+        if (!TeamCapabilities.Any(sim, player, static t => t.Irrigation)) return false;
+        return Flood.Reaches(this, sim, player, tile);
+    }
+    /// <summary>The irrigation flood from a plot through the player's carriers to fresh water. Plot yields ask it for
+    /// every improved plot they weigh, from several threads, so each thread keeps one map-sized mark buffer and one
+    /// queue: a plot is marked when its value equals the flood's stamp, and each flood takes a new stamp instead of
+    /// clearing the buffer. A flood asks nothing that floods again, so one buffer per thread serves.</summary>
+    private static class Flood
+    {
+        [ThreadStatic] private static int[]? t_marks;
+        [ThreadStatic] private static int t_stamp;
+        [ThreadStatic] private static Queue<TileId>? t_queue;
+
+        public static bool Reaches(WaterService water, Simulation sim, int player, TileId tile)
+        {
+            int count = sim.State.Grid.Count;
+            var marks = t_marks;
+            if (marks is null || marks.Length != count) { t_marks = marks = new int[count]; t_stamp = 0; }
+            if (t_stamp == int.MaxValue) { Array.Clear(marks); t_stamp = 0; }
+            int stamp = ++t_stamp;
+            var queue = t_queue ??= new Queue<TileId>();
+            queue.Clear();
+            queue.Enqueue(tile);
+            marks[tile.Value] = stamp;
+            while (queue.TryDequeue(out var current))
+                foreach (var neighbor in sim.State.Grid.Neighbors(current))
+                {
+                    if (marks[neighbor.Value] == stamp || !Carrier(sim, player, neighbor)) continue;
+                    marks[neighbor.Value] = stamp;
+                    if (water.IsFreshWater(sim, neighbor)) return true;
+                    queue.Enqueue(neighbor);
+                }
+            return false;
+        }
     }
     private static bool Carrier(Simulation sim, int player, TileId tile)
     {
