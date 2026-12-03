@@ -253,6 +253,10 @@ ______________________________________________________________________
        ▼
 [Pass 25: Nov 26, 2026] The Great Person Planner and the Parallel-Run Rise
                         (Commits: 6c2ef3de .. a7a47262)
+       │
+       ▼
+[Pass 32: Dec 2, 2026] Once-a-Turn Map Systems
+                       (Commits: 2ff36197 .. 89eccae4)
 ```
 
 ______________________________________________________________________
@@ -4772,6 +4776,235 @@ All on the final code:
 
 ______________________________________________________________________
 
+### Pass 32: Once-a-Turn Map Systems
+
+- **Date**: 2026-12-02
+- **Commits**: `2ff36197` (feature growth), `566d8f15` (barbarian spawn plots),
+  `89eccae4` (mod versions), then the documentation
+
+This pass takes the global turn systems that run once a turn on the turn thread, where
+every millisecond is the player's wait: `world:improvements`, `barbarians:behavior`,
+`barbarians:spawns`, `global_warming:warming`, `world:visibility` and `victory:check`.
+Two of them did avoidable work on every plot: feature growth weighed every growing
+feature on every bare plot, and barbarian spawning asked LINQ about each plot's watchers,
+units and nearby nations. Both now ask only what can change the answer. The rest of
+these systems' cost is elsewhere: sight and contacts after each move or feature change,
+failed path searches, and city ledgers gone stale. Every final state is byte-identical to
+the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base is main at `7a7a80f2`; final is `89eccae4`. Each `Ariel.SyncCheck`
+  build was copied aside and run through `mise run ai:play -- --bin DIR` with
+  `DOTNET_TC_CallCountingDelayMs=0`. The alternating timing runs used `566d8f15`, which
+  differs from the final only in the two mod versions.
+- **Saves**: s450, a fresh seed 3, 4-player game at turn 451 made on the base tree. The
+  final tree bumps World to 1.25.0 and Barbarians to 2.4.0, so its copy was re-headed with
+  the new content hash and versions. Only the header changes.
+- **Reference hashes**: main has moved since Pass 30 (embarkation, river and terrain
+  work), so the older hashes no longer apply. These were taken on the base build, and
+  all match on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | Seed 5, 8 players, 150 turns | `fcacd17546e183f6` |
+  | s450 + 8 | `eb87e3047d0640fe` |
+  | Seed 3, 4 players, 160 turns | `4470fca8d8cf1422` |
+  | Seed 1, 4 players, 100 turns | `79cd0d5fd17ccced` |
+  | Seed 7, 6 players, 150 turns, medieval start | `3f9fd3d23e112b75` |
+  | Seed 5, 4 players, 120 turns, industrial start | `97ac31795a854b73` |
+
+- **Probes**: temporary profiler scopes, never committed:
+  - `world:improvements` split into the worked-plot sets, feature growth, resources and
+    upgrades, then feature growth split by plot kind (featured, city, bare) with summed
+    timestamps, and the `FeatureChanged` publish timed alone;
+  - `barbarians:spawns` by area, candidate scan and unit choice, and the water scan;
+  - `barbarians:behavior` by land and sea unit, attack scan, path search and move;
+  - environmental unhealth split into the city ledger, the running buildings and the
+    rest (power);
+  - `victory:check` by condition and the standings.
+- **Equality check for spawning**: a temporary build evaluated the old and the new spawn
+  predicates (land and water) on every plot at every spawn run and threw on any
+  difference. It ran the 8-player game, s450 + 8 and the medieval start (92, 8 and 110
+  runs) without a difference. No barbarian ship acted in the probed runs, so the hashes
+  alone would not cover the water predicate.
+- **Load**: other agents ran Ariel games throughout, at load averages of 15 to 27 on 12
+  cores. The same base build's `world:improvements` read anywhere from 770 to 2,070 ms
+  over the 8-player game, so the tables below lead with allocation and call counts.
+
+#### Where the Time Went
+
+The 8-player game (seed 5, 150 turns, 2,560 plots), probed base, over the whole game:
+
+| System or part | ms | MiB | Calls |
+| :-- | --: | --: | --: |
+| `world:improvements` | 1,284 | 127.1 | 150 |
+| — feature growth (all plots) | 1,084 | 122.2 | 384,000 plots |
+| — the `FeatureChanged` publish (a full sight recompute each) | 150 to 200 | 36.6 | 290 |
+| — resources, upgrades, worked-plot sets | 70 | 4.8 | |
+| `barbarians:behavior` | 753 | 192.7 | 150 |
+| — land units' moves (sight and contacts each) | 541 | 124.0 | 475 |
+| — path searches to the nearest enemy city | 107 | 26.7 | 475 |
+| — attack scan (six movement queries a unit) | 86 | 39.1 | 480 |
+| `barbarians:spawns` | 393 | 109.2 | 150 |
+| — water candidates | 129 | 64.6 | 92 |
+| — land candidates | 69 | 7.7 | 83 |
+| — land unit types (requirements) | 67 | 9.5 | 83 |
+| `global_warming:warming`, all of it weighing the cities | 278 | 94.7 | 150 |
+
+- **Feature growth** was the largest single cost. For every bare plot without a city it
+  asked each of the eleven features whether it could grow there. Each feature enumerated
+  the plot's units (a `SortedDictionary` enumerator), and boxed `NeighborTiles` into LINQ
+  for the coast and adjacency tests. It also read two rule constants for every plot and
+  feature. Yet a feature that neither grows anywhere nor stands on a neighbour has zero
+  probability and draws nothing.
+- **Spawning** tested every plot's watchers by enumerating its `TeamMask` and each seeing
+  team's members, enumerated the units on it, and scanned every unit in the game for the
+  starting distance, with a rule constant read per plot.
+- **Barbarian behavior** is mostly not the mod's own work. In the 8-player game its moves
+  are 72% of it, and each move recomputes sight and contacts. At s450 the four barbarian
+  land units' path searches took 383 of 488 ms over 8 turns, about 5 ms each once warm and
+  2.3 MiB each, and no unit moved. They are failed floods. The four units are two
+  workers and two great generals the barbarians hold, two plots from the nearest enemy
+  city on a landmass with 41 cities. `Act` sends every land unit on an attack path to
+  that city, but a unit without combat strength can never make the final attack step,
+  so the search reaches every plot it can before it returns null, every turn.
+- **Warming** is all `WarmingValue`. Split per city (8-player game, 3,092 calls): the
+  city ledger took 582 ms and 76.4 MiB, power and the rest 91 ms, the running buildings
+  1 ms. At s450 the ledger took 461 of 559 ms. Warming runs after the per-player chains
+  and the map systems, whose writes have left the ledgers stale, and the rollover after it
+  stales them again, so it rebuilds them for itself.
+- **`world:visibility`** is `world:sight_recompute` itself, owned by the sight work in
+  another pass, and was not touched.
+- **`victory:check`**, about 1 ms a turn: cultural victory 67 ms and 31 MiB over the
+  game (each city's culture level), the standings 47 ms, domination 46 ms (a terrain
+  lookup per plot), the spaceship 25 ms.
+
+#### What Was Built
+
+1. **Feature growth asks only features that can grow** (`2ff36197`):
+   - `FeatureTurnRules` keeps, once a turn, the features that grow or spread, in their
+     ordinal order. The others never passed `CanGrow`.
+   - It gathers a bare plot's neighbouring features once and skips a feature unless it
+     grows anywhere or stands next door. Otherwise its probability is zero, so it never
+     reached the random draw.
+   - The two growth rule constants are read once a turn.
+   - A plot asks `HasUnitsAt` and `CityAtTile` once, not the units' enumerator per
+     feature.
+   - `Placement.FeatureValid` and `Geography.Coast` loop over `NeighborTiles` instead of
+     boxing it. World generation shares them.
+   - The random draws are the same draws in the same order, and the event and widening
+     on each change are untouched.
+2. **Spawn plots without per-plot LINQ** (`566d8f15`):
+   - `BarbarianSpawns.Watchers` sorts the teams once a run: those with a nation member,
+     whose sight bars a ship, and those of nations only, whose sight bars a land unit. A
+     plot asks its `TeamMask` for those ids.
+   - `SpawnArea` lists the nations' unit tiles and the minimum starting distance once.
+     Nothing moves while it picks candidates.
+   - The plot tests use `HasUnitsAt` and `CityAtTile`, and `CoastalWater` loops over
+     `NeighborTiles`.
+   - The candidates and their order are the same.
+3. **Mod versions** (`89eccae4`): World 1.25.0 and Barbarians 2.4.0, as earlier passes
+   bumped for behaviour-preserving rule changes.
+
+After step 1, probed, feature growth on bare plots fell to about 250 ms over the game,
+plus 150 to 200 ms of sight recomputes from the 290 feature changes, with 3 MiB of its
+own allocation.
+
+#### Results
+
+Base and final alternated (base, final, final, base), JIT tier-up pinned, profiler on,
+at load averages of 17 to 27. Each cell gives both runs:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| 8-player, `world:improvements` | 770 / 1,039 ms, 126.9 MiB | 568 / 395 ms, 44.0 MiB | −26 to −62%, −65% alloc |
+| 8-player, `barbarians:spawns` | 385 / 556 ms, 100 MiB | 343 / 275 ms, 59.5 MiB | −11 to −51%, −40% alloc |
+| 8-player, allocation | 7,047 MiB | 6,931 / 6,965 MiB | −1.4% |
+| Medieval, `world:improvements` | 477 ms, 148 MiB | 348 / 373 ms, 64 MiB | −22 to −27%, −57% alloc |
+| Medieval, `barbarians:spawns` | 269 ms, 121 MiB | 241 / 273 ms, 71 MiB | within noise, −41% alloc |
+| Medieval, allocation | 11,234 MiB | 11,027 / 11,086 MiB | −1.6% |
+| s450 + 8, `world:improvements` | 232 / 104 ms, 10.1 MiB | 149 / 100 ms, 6.0 MiB | −41% alloc |
+| s450 + 8, `barbarians:spawns` | 84 / 32 ms, 5.3 MiB | 43 / 45 ms, 2.3 MiB | −57% alloc |
+
+The medieval base column is the second base run; the first ran at nearly twice the load
+of the rest (52.6 s against 22 to 24 s for the whole game) and is left out. The
+8-player ranges are wide for the same reason; the allocation, which load does not move,
+falls by two thirds for the improvements and by two fifths for spawning.
+
+Per turn on the 8-player game, `world:improvements` went from about 5 to 7 ms to about
+2.6 to 3.8 ms under this load. Of what remains, about 1 to 1.3 ms is the sight
+recompute each feature change triggers.
+
+#### Rejected and Not Built
+
+- **One sight recompute after all feature changes**: each `FeatureChanged` recomputes
+  sight for the whole map, about 1 ms a turn. Recomputing once at the end is not exact:
+  a feature that disappears can open a line of sight that a later growth closes, and a
+  plot revealed in between stays revealed and remembered, which the hash sees. Sight is
+  another pass's work.
+- **Path searches in barbarian behavior**: skipping the search for a unit that cannot
+  attack would be exact only if no such search can ever succeed, for example onto a city
+  left without defenders. That needs the movement rules' answer for the goal, which
+  belongs to `MovementService`, shared with unit moves that another pass owns. Not
+  built here; see Still Slow.
+- **One movement query for the barbarian attack scan**: the scan builds a
+  `MovementQuery`, with a fresh unit ledger, for each of six neighbours, about 0.6 ms a
+  turn in the 8-player game. Sharing one needs a new `IMovementService` call, in files
+  another pass is changing. Not built.
+- **Cheaper warming**: the weighing needs the cities' health penalties, which come from
+  the full city ledger. It is stale because of the writes around it, not because of
+  anything warming does: the map systems before it widen on every feature, resource and
+  upgrade change, and Pass 27 already rejected narrowing them.
+- **Victory**: about 1 ms a turn, a third of it each city's culture level. Too small for
+  the change it would need.
+- **Hoisting the land unit types out of the area loop** in spawning: about 0.4 ms a turn,
+  and their requirements could in principle read what an earlier area's spawn changed.
+- **The per-player city systems** (`cities:growth`, `cities:assign_work`,
+  `economy:gold`, `cities:production`, `research:progress`): their cost is the city
+  ledgers, yields, wellbeing and the player economy that Passes 16 to 27 worked on. No
+  local win appeared; the one loop looked at, food wastage, runs only a few steps for a
+  real surplus.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base. s450 + 8 gives `eb87e3047d0640fe` with
+  `--waves max` and with `DOTNET_PROCESSOR_COUNT=1`.
+- The spawn predicates matched the old ones on every plot of every spawn run of three
+  games (see Method).
+- `--verify-read-epochs` and `--verify-modifier-cache`, each alone, pass on s450 + 2.
+  No write declaration or kept cache changed.
+- `mise run test`, `mise run test:worldgen`, `mise run check:sync`, `mise run test:e2e`
+  and `mise run test:verify` pass. The first `check:sync` reported a desync at turn 97
+  although all five final hashes matched. Its traces in the shared
+  `/var/tmp/ariel/sync-check` were rewritten after it compared them, and were identical
+  by then, so another agent's run had most likely overwritten them mid-check. A rerun
+  with no other sync check active passed.
+
+#### Still Slow, Ranked
+
+Per turn, under the load above:
+
+1. **Barbarian civilians searching attack paths**: at s450, about 20 ms a turn and 9 MiB
+   for four barbarian workers and great generals that never move. Each searches an
+   attack path to the nearest enemy city, which a unit without combat strength can never
+   finish, and floods its landmass before failing. Either `Act` should not send such a
+   unit on an attack path (a rule change, so a mod version and new hashes), or the search
+   should refuse at once a goal the final step can never enter.
+2. **Warming's city ledgers**: 17 to 35 ms a turn at s450, 2 ms in the 8-player game,
+   rebuilt from stale. This is the Pass 26 structural finding again: the map systems
+   before it stamp the plot itself.
+3. **Sight per move and per feature change**: about 72% of `barbarians:behavior` in the
+   8-player game, and 1 to 1.3 ms a turn of `world:improvements`. It needs incremental
+   sight.
+4. **The barbarian attack scan**: six movement queries, each with a unit ledger, per unit
+   a turn.
+5. **`victory:check`**: about 1 ms a turn, mostly culture levels.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -4875,3 +5108,6 @@ passes:
 |                                         |                      | Same, from turn 451                                        | `ai:military` CPU        |           35–38 ms |           27 ms |                                  **-25%** |
 |                                         |                      | Same, from turn 551                                        | Wall time (profiled)     |         561–577 ms |         541–543 ms |                                   **-5%** |
 |                                         |                      | 150-turn 8-player game (seed 5)                            | Managed bytes            |         7.00 GiB |         6.66 GiB |                                   **-5%** |
+| **Pass 32: Once-a-Turn Map Systems** | `2ff36197`..`89eccae4` | 150-turn 8-player game (seed 5), alternating runs at load 17 to 27 | `world:improvements` | 770–1,039 ms, 126.9 MiB | 395–568 ms, 44.0 MiB | **-26 to -62%, -65% alloc** |
+|                                         |                      | Same                                                       | `barbarians:spawns`      |   385–556 ms, 100 MiB | 275–343 ms, 59.5 MiB |                   **-11 to -51%, -40% alloc** |
+|                                         |                      | 150-turn 6-player medieval-start game (seed 7)             | `world:improvements`     |       477 ms, 148 MiB | 348–373 ms, 64 MiB |                   **-22 to -27%, -57% alloc** |
