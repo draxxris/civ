@@ -324,6 +324,10 @@ ______________________________________________________________________
        ▼
 [Pass 46: Dec 3, 2026] Cheaper Building Ledger Recomputes (Replacers, Built Lines, Floods)
                        (Commits: 61566f1d .. 07dd3cd7)
+       │
+       ▼
+[Pass 47: Dec 3, 2026] Cheaper Unit Moves (Boarding Checks, Observer Listing, Self-Check)
+                       (Commits: a4d51ad6 .. 291d7d53)
 ```
 
 ______________________________________________________________________
@@ -9593,6 +9597,238 @@ All on the final build:
 
 ______________________________________________________________________
 
+### Pass 47: Cheaper Unit Moves (Boarding Checks, Observer Listing and the Ledger's Self-Check)
+
+- **Date**: 2026-12-03
+- **Commits**: `a4d51ad6` (boarding candidates cheapest check first), `98a86560` (unchanged units'
+  observers without a lookup), `ddcd4afe` (the ledger's plot check skipped after declared
+  writes), `8289cba4` (what every team sees of a plot, once per plot), `b34ab441` (sight
+  promotions once per listing), `30110e30` (negotiating teams once per contact scan),
+  `291d7d53` (mod versions), then the documentation
+
+Pass 40 left moves as the lever in `ai:military`: resting units and explorers make real moves,
+and each pays its command, sight and contacts. Pass 31 had left two items in sight: memories
+captured again inside wide windows, and the ledger's check of every plot. This pass probed a
+move by phase. The largest phase was in neither list: a step onto a plot asked every unit
+standing there whether it would take the mover aboard, and on water each refusal scanned every
+unit in the world twice. With that and the sight ledger's two per-recompute costs cut, a move
+costs half as much at s550. Every final state is byte-identical to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base is `38efc0b1` (main, Pass 46 documented); final is `291d7d53`. Each
+  `Ariel.SyncCheck` Release build was copied aside and run through
+  `mise run ai:play -- --bin DIR`.
+- **Saves**: `s550` (seed 3, 4 players, turn 551) and `p8-400` (seed 5, 8 players, turn 401),
+  as in Pass 46, and `s450`, copied to `/var/tmp/ariel/moves` and loaded with `--force`. The
+  final tree bumps Military to 1.46.0, World to 1.32.0 and Relations to 1.7.0.
+- **Reference hashes**: every one matches on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | s550 + 30 / p8-400 + 30 (all eight timing runs of each) | `f73b99181859f337` / `56406d21a3d494a9` |
+  | s550 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `d1082481e02b0b5a` |
+  | p8-400 + 8 (also `--waves max`) / s450 + 8 | `62e8a9e840c0338b` / `eb87e3047d0640fe` |
+  | p8-400 + 2 with `--verify-modifier-cache` | `27f7a0db0a2d9d93` |
+  | Seed 5, 8 players, 150 turns (four runs) | `fcacd17546e183f6` |
+  | Seed 7, 6 players, 150 turns, medieval start | `3f9fd3d23e112b75` |
+  | Seed 5, 4 players, 120 turns, industrial start | `97ac31795a854b73` |
+
+- **Probe**: never committed, kept as `/var/tmp/ariel/moves/probe47.patch` (base tree),
+  `probe47b.patch` (later trees) and `Probe47.cs` (the timer). It laps each phase of
+  `MovementService.Move` and its steps, `ValidatePath`, the parts of
+  `VisibilityService.Recompute` and `SightLedger.Update`, the contact scan's phases, every
+  command's validation and application, the AI's path searches by caller and its refresh after
+  each command. It also names the window open, and the writer that stamped what plot memories
+  read, at each recompute that captured memories again. Laps count from turn 562 (s550) or 412
+  (p8-400) of a 30-turn run with `DOTNET_TC_CallCountingDelayMs=0`; figures are per turn over
+  those 20 turns.
+- **Load**: averages of 2.2 to 4.4 on 12 cores while timing; another agent ran games beside.
+
+#### Where the Time Went
+
+A move, probed, per turn (s550: 96 moves and 120 steps a turn; p8-400: 38 moves and 53 steps):
+
+| Phase | s550 base | s550 final | p8-400 base | p8-400 final |
+| :-- | --: | --: | --: | --: |
+| Whole move command (applied) | 32.2 ms | 15.0 ms | 9.9 ms | 7.2 ms |
+| Boarding: the transport a step boards | **11.9 ms** | 1.0 ms | 0.1 ms | 0.1 ms |
+| Sight and contacts after each step | 16.8 ms | 10.6 ms | 8.1 ms | 5.8 ms |
+| of which the ledger's plot check (`Begin`) | 3.8 ms | 1.0 ms | 2.6 ms | 1.1 ms |
+| of which listing observers | 8.7 ms | 5.0 ms | 2.6 ms | 1.5 ms |
+| of which memories captured again | 3.5 ms | 3.8 ms | 3.9 ms | 4.1 ms |
+| of which the contact scan | 5.6 ms | 5.4 ms | 2.7 ms | 2.7 ms |
+| Moving the unit and its cargo | 1.6 ms | 1.7 ms | 0.5 ms | 0.6 ms |
+| A step's movement query (unit ledger) | 1.2 ms | 1.2 ms | 0.7 ms | 0.4 ms |
+
+Sight and contacts also run outside moves (promotions, loads, turn systems), so their rows count
+every recompute, 136 and 65 a turn.
+
+- **Boarding.** A land unit that steps onto water with units on it (with Embarkation loaded, an
+  embarked unit crossing a fleet) asks each of them, owner's first, whether it would carry it.
+  At s550 19% of steps did, past about 23 units each: 10,700 candidates in 20 turns, of which
+  10,698 were warships with no room. Each refusal ran `LoadError` in order: the mover's cargo (a
+  scan of all 600 units), then the transport's capacity against its cargo (a unit ledger and a
+  second scan). The scans were 205 of the 229 probed milliseconds.
+- **Listing observers.** Pass 31 lists every unit's observer on each recompute. The listing cost
+  65 us at s550: a content lookup by type name, two lookups for the owner's team and a dictionary
+  lookup by observer key, per unit. After the cache below, an experiment that left out the
+  promotions' sight change cut the listing from 109 to 16 ms over the run: what remains is
+  `SortedSet.Contains` for each of the 11 sight promotions on each promoted unit.
+- **The ledger's own check**, about 30 us a recompute at s550 and 40 us at p8-400.
+- **Memories captured again**: 252 of 2,717 recomputes at s550 and 272 of 1,293 at p8-400,
+  about 290 us each. At p8-400 they followed real broad writes: the worker and improvement
+  steps, the rollover, corporations, religion and victory checks, and undeclared diplomacy
+  commands (missions, deals, civics). None followed a plain move.
+- **The rest of the AI's move**: validating the path is about 1 ms a turn, the AI's refresh
+  after a command 0.6 ms. Path searches are planning: 3,604 at s550 in 20 turns, 1,015 ms summed
+  over threads, of which 533 ms were `MilitaryPlanner.Reinforce` scoring every candidate's path
+  to a city in parallel, once per garrison slot.
+
+#### What Was Built
+
+1. **Boarding candidates, cheapest check first** (`a4d51ad6`), Military:
+   - `UnitService.FirstBoardable` returns the first candidate, in the order given, whose
+     `LoadError` is null. Its `MayLoad` runs the same checks reordered: the two units and their
+     definitions, then the transport's capacity (nothing fits when it is not positive), and only
+     then the cargo scans, the mover's once per call. Each check only reads, so the order cannot
+     change the answer. The capacity is asked, not inferred from the definition: a trireme has
+     no room of its own, and a promotion's cargo effect gives it some.
+   - `MovementService.LoadableTransport` (which the path search reaches through a plot's entry)
+     and `UnitService.CarrierAt` use it. `LoadError` keeps its order and its messages, which
+     `ValidateLoad` returns to a human player.
+2. **Unchanged units' observers without a lookup** (`98a86560`), World. The ledger remembers,
+   per index of the unit list, the unit there, its type's kind of sight and the observer it was
+   noted under. A unit's type and owner are init-only, so the same object at the same index keeps
+   its kind of sight; when its key is the one it was noted under, that observer, which the last
+   update saw and so kept, is marked seen directly. Other units are noted as before, in the same
+   order. Indices past the list's end are forgotten, and starting over forgets everything, so a
+   remembered observer is always one the ledger holds. Owners' teams come from an array filled
+   once per update.
+3. **The ledger's plot check skipped after declared writes** (`ddcd4afe`), World. `Begin`
+   compares every plot's visible teams, reveals and terrain with the ledger's record, to catch
+   host edits, restored states and reshaped plots. A `StateWatch` mark taken at `Commit` now
+   leaves that check out while nothing it compares can have been written:
+   - Terrain, relief and features lie in no state domain, so only an undeclared or widened
+     window writes them.
+   - Inside kernel work only a recompute writes visible teams (the other writers are a debug
+     scenario, scenario setup and two client tools, all outside kernel work), and it commits
+     what it wrote. Reveals only grow, which cannot leave a plot seen but unrevealed.
+   - A host edit is outside kernel work, where no mark holds; a speculative wave's restore
+     stamps everything.
+   - The reader lists its unread domains explicitly (units, sight, reveals, worker orders, plot
+     work, the city, economy and research domains, and the kernel's turn progress and unit
+     order), so a domain a mod adds counts as read.
+   - The plots reference and the team bound are still checked on every call. Under
+     `VerifyWrites` the check runs anyway and throws on any difference.
+4. **What every team sees of a plot, once per plot** (`8289cba4`), World. `PlotLook` holds the
+   plot's city, its owner's era, the technology that reveals its resource and its cliff lifts;
+   a full capture of memories reads it once per plot. It did not measurably change the capture's
+   cost (table above): the cost is the per-team comparison itself.
+5. **Sight promotions once per listing** (`b34ab441`), World: the listing takes the content's
+   table of sight promotions once, not per promoted unit.
+6. **Negotiating teams once per contact scan** (`30110e30`), Relations: `FindUnmet` asked
+   whether a team negotiates (every member's faction) once per pair; now once per team. The
+   unmet pairs fell from 2.1 to 1.3 ms a turn at s550, probed, and the scan's allocation by half.
+7. **Mod versions** (`291d7d53`).
+
+#### Results
+
+Base and final alternated (base, final, final, base), two rounds per save, `--turns 30`,
+`DOTNET_TC_CallCountingDelayMs=0`, profiler on, last 20 turns averaged, loads 2.2 to 4.4:
+
+| Workload | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550, turns 562 to 581 | Wall per turn | 286.1–291.3 ms | 269.4–272.6 ms | **-6%** |
+| | AI per turn | 157.4–160.1 ms | 140.6–142.8 ms | -11% |
+| | `ai:military` per turn | 60.5–62.6 ms | 44.3–46.9 ms | **-26%** |
+| | `MoveUnitPathCommand` (96 a turn) | 31.4–31.9 ms | 14.1–14.7 ms | **-55%** |
+| | `world:sight_recompute` (136 a turn) | 17.2–17.7 ms | 10.5–10.8 ms | -39% |
+| | `relations:discover_contacts` | 5.6–5.7 ms | 5.2–5.5 ms | -5% |
+| | Allocation per turn | 150.8–150.9 MiB | 147.3–148.2 MiB | -2% |
+| p8-400, turns 412 to 431 | Wall per turn | 225.5–228.9 ms | 226.1–230.5 ms | within noise |
+| | `ai:military` per turn | 23.3–24.6 ms | 21.9–22.5 ms | -8% |
+| | `MoveUnitPathCommand` (38 a turn) | 9.1–9.7 ms | 6.9–7.1 ms | -25% |
+| | `world:sight_recompute` (65 a turn) | 9.5–10.1 ms | 7.3–7.7 ms | -23% |
+| | `relations:discover_contacts` | 2.5–2.8 ms | 2.7–2.8 ms | within noise |
+
+Whole 8-player game (seed 5, 150 turns), base, final, final, base, default tiering:
+
+| Measure | Base | Final | Change |
+| :-- | --: | --: | --: |
+| `MoveUnitPathCommand` (2,039 calls) | 465 / 492 ms | 398 / 362 ms | -20% |
+| `world:sight_recompute` (4,165 calls) | 679 / 722 ms | 572 / 590 ms | -17% |
+| `world:sight_recompute` / contact scan allocation | 17 / 26 MiB | 9 / 13 MiB | -47% / -50% |
+| Profiled time | 14.3 / 15.1 s | 14.4 / 14.1 s | within noise |
+
+The boarding change is most of s550's gain and none of p8-400's: the four-player game's late
+navies stack about 23 ships on a plot, where the eight-player game's rarely meet embarked units.
+At p8-400 the ledger's check and listing are the gain, about 2.5 ms a turn, under the noise of
+its 227 ms turn.
+
+#### Rejected and Not Built
+
+- **Reusing the planner's path in the command**: validating the path costs about 1 ms a turn at
+  s550, and the AI already passes the path it searched.
+- **One movement query across a move's steps**: about 1.2 ms a turn, and a step writes the unit
+  (moves left, position) that the query's ledger and plot facts read.
+- **Caching a unit's sight change**: the promotions are a mutable `SortedSet` that rules both
+  add to and remove from, so no cheap key says they are unchanged. It is the largest part of the
+  remaining listing (about 4 ms a turn at s550).
+- **Capturing again only the plots a wide window changed**: the kernel does not say which plots
+  a window wrote, and the windows that force a full capture are real broad writes.
+- **Gating the contact scan's plot pass on the sight ledger's touched plots**: owners and sight
+  are compared plot by plot (about 2.6 ms a turn at s550). The scan would have to trust a
+  record kept by another module across every caller (turn start, founding, moves). Not built.
+- **An index of cargo by transport** for `CargoUnits` (moving a unit scans every unit for its
+  cargo, 1.7 ms a turn): the transport id is plain unit state that many rules write.
+
+#### Verification
+
+All on the final build:
+
+- Every reference hash above matches the base, including `--waves max` on s550 + 8 and
+  p8-400 + 8 and `DOTNET_PROCESSOR_COUNT=1` on s550 + 8.
+- Each switch in a process of its own under a 10 GiB memory cap (`systemd-run --user --scope -p
+  MemoryMax=10G`): `--verify-modifier-cache` on s550 + 2 (`0be53e80e9eea083`), p8-400 + 2
+  (`27f7a0db0a2d9d93`), s450 + 4 (`539d3b0ab3da63b6`) and s550 + 2 with `--waves max`;
+  `--verify-read-epochs` on s550 + 2 and p8-400 + 2. Under these switches every recompute
+  compares kept sight with sight computed from the state, runs the skipped plot check and throws
+  on a difference, and compares every memory left alone with a fresh capture.
+- New tests:
+  - `MilitaryRulesTests`: a step boards exactly the first unit whose load command validates, past
+    a battleship that carries only aircraft, a trireme without room, a full cog and another
+    team's cog, to a trireme whose room comes only from a promotion, then the next cog.
+    Short-circuiting on the definition's cargo fails it.
+  - `IncrementalSightTests`: a unit removed and put back at its old index on the same plot,
+    another unit at that index, dead and moved, each match a fresh recompute (keeping entries
+    past the list's end fails it); a peak raised by undeclared kernel work between moves is
+    followed (skipping the check unconditionally fails it); sight written under a sight
+    declaration throws at the next move.
+- `mise run test` (2,079 tests), `mise run check:sync` (seed 1, 101 turn hashes,
+  `e0dc247fe43b2334`), `mise run test:e2e`, `mise run test:verify` and
+  `mise run check:multiplayer` pass. `mise run build:game` builds, and
+  `mise run shot -- --stage map --scenario tools/shots/scenarios/unit-banners.json` captures the
+  units as before. The client's moves are the same `MoveUnitPathCommand` the AI issues
+  (`GameSession`), so they take the same code; the multiplayer check plays moves on two peers to
+  the same state.
+
+#### Still Slow, Ranked
+
+At s550 a move now costs about 150 us, and its sight and contacts about 110 us of it.
+
+1. **`MilitaryPlanner.Reinforce`'s path searches**: about 27 ms a turn summed over threads at
+   s550, every candidate's path to the city searched again after each reinforcement's move.
+2. **Memories captured again after broad writes**: about 4 ms a turn on either save, inherent
+   per-team comparisons. Declaring the diplomacy commands (deals, missions, civics) would remove
+   some of the recaptures at p8-400.
+3. **The contact scan's plot pass** and **the sight promotions' `Contains`**, each about 3 to 4 ms
+   a turn at s550.
+4. **Moves, the economy behind civics, campaign review and expansion**, and **the lockstep
+   hash**, as Pass 45 ranked them.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -9787,3 +10023,8 @@ passes:
 |                                         |                      | Eight-player AI game, turns 412 to 431 from a turn-401 save, same | Wall per turn | 253.5–261.7 ms | 226.4–228.2 ms | **-12%** |
 |                                         |                      | Same                                                       | `modifiers:collect` / managed bytes per turn | 78–80 ms / 132 MiB | 55–57 ms / 110 MiB | **-29% / -17%** |
 |                                         |                      | Both saves, probed over 7 turns                            | `BuildingEffects` city recompute time a turn | 64.2 / 57.7 ms | 28.0 / 31.0 ms | **-56% / -46%** |
+| **Pass 47: Cheaper Unit Moves** | `a4d51ad6`..`291d7d53` | Four-player AI game, turns 562 to 581 from a turn-551 save, JIT pinned, 2 rounds | `MoveUnitPathCommand` per turn | 31.4–31.9 ms | 14.1–14.7 ms | **-55%** |
+|                                         |                      | Same | `ai:military` / `world:sight_recompute` per turn | 60.5–62.6 / 17.2–17.7 ms | 44.3–46.9 / 10.5–10.8 ms | **-26% / -39%** |
+|                                         |                      | Same | Wall per turn | 286.1–291.3 ms | 269.4–272.6 ms | **-6%** |
+|                                         |                      | Eight-player AI game, turns 412 to 431 from a turn-401 save, same | `MoveUnitPathCommand` / `world:sight_recompute` per turn | 9.1–9.7 / 9.5–10.1 ms | 6.9–7.1 / 7.3–7.7 ms | **-25% / -23%** |
+|                                         |                      | Same | Wall per turn | 225.5–228.9 ms | 226.1–230.5 ms | within noise |
