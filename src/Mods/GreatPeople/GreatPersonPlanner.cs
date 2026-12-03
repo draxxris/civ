@@ -102,7 +102,8 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
         var def = ctx.Def(unit);
         if (def.BaseTrade <= 0 && def.TradeMultiplier <= 0) return false;
         int count = choices.Count;
-        var terms = new GreatPersonActions.TradeTerms(ctx.Sim, ctx.PlayerId);
+        // Held until the next command, so the player's other caravans weigh the same routes without pricing them again.
+        var terms = ctx.Derived("great_people:trade_terms", () => new GreatPersonActions.TradeTerms(ctx.Sim, ctx.PlayerId));
         foreach (var city in ctx.Sim.State.Cities.OrderBy(c => c.Id))
             if (GreatPersonActions.Trade(ctx.Sim, unit, def, city, terms) is { } trade) Add(unit, city, trade, goldenAgeValue, choices);
         return choices.Count > count;
