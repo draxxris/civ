@@ -328,6 +328,10 @@ ______________________________________________________________________
        ▼
 [Pass 47: Dec 3, 2026] Cheaper Unit Moves (Boarding Checks, Observer Listing, Self-Check)
                        (Commits: a4d51ad6 .. 291d7d53)
+       │
+       ▼
+[Pass 48: Dec 3, 2026] Production Choice's Expansion Check and Bounded Reinforcement Searches
+                       (Commits: 0b54e139 .. 8fd9ceff)
 ```
 
 ______________________________________________________________________
@@ -9831,6 +9835,235 @@ At s550 a move now costs about 150 us, and its sight and contacts about 110 us o
 
 ______________________________________________________________________
 
+### Pass 48: Production Choice's Expansion Check and Bounded Reinforcement Searches
+
+- **Date**: 2026-12-03
+- **Commits**: `0b54e139` (a path search bounded by cost), `8595f461` (reinforcements searched
+  only as far as they could win), `23845bfa` (the site table before the economy),
+  `cd039763` (empire building classes counted once per player), `8fd9ceff` (mod versions), then
+  the documentation
+
+Pass 47 left two targets: `ai:cities`, the largest AI planner at p8-400 (about 29 ms a turn), and
+the reinforcement path searches of `MilitaryPlanner.Reinforce`, about 27 ms a turn summed over
+threads at s550. Probes by phase found that the city planner's largest serial phase was not
+valuing buildings but the expansion check it makes before them: every one worked out the player
+economy and then flooded the map twice for a site table that found no site, 262 times out of 262
+at s550 and 265 out of 265 at p8-400. Asked in the other order, with the floods left to the
+candidates that use them, the check costs a fifth of what it did. The reinforcement searches were
+not repeated per garrison slot, as Pass 47 supposed: 11 of the 12 calls at s550 were a city's
+first slot. They were floods, one per candidate soldier, most of which could not win. A search
+bounded by the cost that could still win finds the same path. Every final state is byte-identical
+to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base is `763d6341` (main, Pass 47 documented); final is `8fd9ceff`. Each
+  `Ariel.SyncCheck` Release build was copied aside and run through
+  `mise run ai:play -- --bin DIR`.
+- **Saves**: `s550` (seed 3, 4 players, turn 551), `p8-400` (seed 5, 8 players, turn 401) and
+  `s450`, copied to `/var/tmp/ariel/p48` and loaded with `--force`. The final tree bumps AI to
+  1.28.0, Cities to 1.57.0, Military to 1.47.0 and Embarkation to 1.1.0.
+- **Reference hashes**: every one matches on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | s550 + 30 / p8-400 + 30 (all eight timing runs of each) | `f73b99181859f337` / `56406d21a3d494a9` |
+  | s550 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `d1082481e02b0b5a` |
+  | p8-400 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `62e8a9e840c0338b` |
+  | s450 + 8 | `eb87e3047d0640fe` |
+  | Seed 5, 8 players, 150 turns (five runs) | `fcacd17546e183f6` |
+  | Seed 7, 6 players, 150 turns, medieval start (five runs) | `3f9fd3d23e112b75` |
+  | Seed 5, 4 players, 120 turns, industrial start | `97ac31795a854b73` |
+
+- **Probes**: never committed, kept as `/var/tmp/ariel/p48/probe48a.patch` to `probe48d.patch`
+  with the timer `Probe48.cs`. They lap each phase of `CityPlanner.Plan` (views, the head check,
+  emergency, expansion, the options build, rating, wishes, issuing), each check of
+  `ProductionEligibility.Building` on the bare path, the class owners' kept query by outcome,
+  `WantsMoreCities`' economy and sites, the site table's parts, `AiOptions`, each requirement
+  leaf kind of `RequirementService.Passes`, and `Reinforce`: its candidates and searches, each
+  candidate's path against the previous slot's, and, in the same call, the candidates searched
+  again one by one in full, bounded by the final pick's value, and bounded in the order built.
+  Laps count from turn 562 (s550) or 412 (p8-400) of a 30-turn run with
+  `DOTNET_TC_CallCountingDelayMs=0`. Laps inside the parallel rating contend on the probe's lock,
+  so those were also run with `DOTNET_PROCESSOR_COUNT=1`, or ranked by allocation.
+- **Load**: averages of 1.9 to 3.0 on 12 cores while timing, as recorded before each run;
+  another agent's games ran at times.
+
+#### Where the Time Went
+
+`CityPlanner.Plan`, probed, milliseconds and MiB over 20 turns on the planner's own thread:
+
+| Phase | s550 base | s550 final | p8-400 base | p8-400 final |
+| :-- | --: | --: | --: | --: |
+| Whole production choice (`Choose`) | 408 ms, 119 MiB | 312 ms, 77 MiB | 459 ms, 128 MiB | 275 ms, 53 MiB |
+| Expansion check (`CanExpand`) | **112 ms, 46 MiB** | 21 ms, 5 MiB | **199 ms, 81 MiB** | 23 ms, 7 MiB |
+| Rating every building (parallel, wall) | 134 ms | 126 ms | 117 ms | 115 ms |
+| The plausible options (`AiOptions`, about 1.5 builds a player-turn) | 100 ms | 105 ms | 97 ms | 95 ms |
+| City views (yields and wellbeing, once a turn) | 78 ms | 73 ms | 74 ms | 68 ms |
+| `NeedsChoice` (head check, garrison, escort) | 69 ms | 49 ms | 54 ms | 36 ms |
+| Emergency defender | 21 ms | 23 ms | 10 ms | 10 ms |
+
+- **The expansion check.** `CanExpand` asks `SitePlanner.WantsMoreCities`, which after the
+  opening worked out the player economy (`NetGold`, 0.3 ms and 160 KB at s550, 0.45 ms and 270 KB
+  at p8-400) and only then the distinct sites. In 262 asks at s550 and 265 at p8-400 the sites
+  answered "none" every time. The site table found no candidate plot in 214 of its 232 builds at
+  s550 and all 281 at p8-400, yet each first flooded the map twice (own and rival city distances,
+  55 and 86 ms) for candidates it then did not score. Single processor, 20 turns:
+
+  | Part | s550 | p8-400 |
+  | :-- | --: | --: |
+  | The economy (`NetGold`) | 262 calls, 74 ms, 41 MiB | 265 calls, 118 ms, 69 MiB |
+  | The site table, asked when the economy allowed | 191 calls, 57 ms, 10 MiB | 241 calls, 84 ms, 13 MiB |
+  | of which the distance floods | 55 ms | 86 ms |
+  | of which listing candidates | 11 ms | 13 ms |
+
+- **Rating.** Of 49,872 buildings rated at s550, 46,257 were refused, 12,964 already built and
+  26,676 on a requirement. By allocation the checks were requirements 59 MiB, class limits
+  38 MiB, wonder capacity 16 MiB, upgrades 13 MiB, building rules 12 MiB and the existence check
+  12 MiB. The class limits' kept owner table was filled 333 times for 126 distinct write stamps
+  (about 100 KB a fill): the rating threads miss it together. Among requirement leaves, the
+  empire-wide building class count (`building-class` with `param` 1) cost most per ask: 3,068
+  asks, 43 ms and 32 MiB on one processor, about 10 KB each, as each sorted the player's cities
+  and resolved every city's buildings.
+- **Reinforcements.** At s550, 12 `Reinforce` calls in 20 turns, 11 of them a city's first slot,
+  searched 640 candidates' paths: 58 ms of planner wall, 186 ms and 79 MiB when the same searches
+  ran one by one. At p8-400, 25 of 30 calls were later slots, and all 275 of their candidates'
+  paths were identical to the previous slot's, but all its path work is 6 ms over 20 turns.
+  Bounded by the value of the eventual pick, the s550 searches cost 54 ms; bounded in the order
+  built (greatest gain, then nearest), 56 ms and 28.5 MiB.
+
+#### What Was Built
+
+1. **A path search bounded by cost** (`0b54e139`), Military:
+   - `IPathfindingService.FindPathWithin(sim, unit, destination, maxCost)` returns the path
+     `FindPath` finds for a move that does not attack when it costs at most `maxCost`, else null.
+     `PathfindingService` skips every plot whose estimate (cost plus the minimum step times the
+     distance still to go) exceeds the bound.
+   - Why it is exact: while every step costs at least the minimum step the estimate assumes, the
+     estimates the search takes plots in never fall. Every plot left out would have been taken
+     after the goal, and each kept plot's cheapest offer and parent, and so the path and its
+     turns, are the same. If the whole search's path costs more than the bound, the bounded
+     search finds none.
+   - Only an embarked step can cost less than the minimum: an embark rule prices the plot. A unit
+     that may embark is searched without the bound unless every rule's floor,
+     `IEmbarkRule.LeastEntryCost` (default 1), reaches the minimum step. Embarkation charges the
+     whole allowance and declares it. A step charged below a rule's declared floor throws.
+2. **Reinforcements searched only as far as they could win** (`8595f461`), AI. A candidate's value
+   is its threat gain less its path's cost. `BestReinforcement` orders candidates by gain, then
+   distance, then id, and searches the first four in full, in parallel, until one has a path.
+   It then searches every other in parallel with `AiContext.FindPathWithin`, bounded by its gain
+   less the best value so far. A candidate the bound leaves out cannot reach that value. The
+   pick, its tie to the lowest id and its path are those of the full comparison.
+   `AiContext.FindPathWithin` answers from a path the segment already holds or the unit's learned
+   reach. Bounded answers are not kept, since a bounded null says nothing about a dearer path.
+3. **The site table before the economy** (`23845bfa`), AI. `WantsMoreCities` checks the
+   treasury, then the distinct sites, then the economy's balance. Each part only reads, so the
+   answer is the same in any order. The segment's `Geography` splits into `Excluded`, which
+   listing candidates needs, and `Distances`, built only when there are candidates to score.
+4. **Empire building classes counted once per player** (`cd039763`), Cities.
+   `CityData.EmpireClassCounts` counts every class among the effective buildings of the player's
+   cities. It is memoized in the `CityReadScope`, as each city's buildings are, and kept by a
+   `KeptQuery` under the same `BuildingsReader` as `EffectiveBuildings`. The class requirement
+   reads it.
+5. **Mod versions** (`8fd9ceff`).
+
+#### Results
+
+Profiler on, `DOTNET_TC_CallCountingDelayMs=0`, 30 turns from each save, figures per turn over
+the last 20, two rounds of base, final, final, base. Planner rows are the planner's own thread.
+
+| Save | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550 | Wall per turn | 267.9–273.4 ms | 265.0–269.2 ms | -1.5% |
+| | AI per turn | 139.8–142.4 ms | 134.1–137.8 ms | -3.5% |
+| | `ai:cities` | 27.3–27.5 ms, 8.3–8.4 MiB | 21.6–22.2 ms, 5.9–6.0 MiB | **-21%**, -29% alloc |
+| | `ai:military` | 44.5–45.5 ms | 42.6–45.0 ms | within noise |
+| | Managed bytes per turn | 147.5–148.1 MiB | 142.5–143.0 MiB | -3.4% |
+| p8-400 | Wall per turn | 223.8–232.5 ms | 217.1–220.1 ms | -3% |
+| | AI per turn | 120.3–125.6 ms | 113.2–114.5 ms | -6% |
+| | `ai:cities` | 28.7–30.2 ms, 8.0–8.2 MiB | 20.0–20.5 ms, 4.2 MiB | **-31%**, -48% alloc |
+| | `ai:military` | 21.7–22.5 ms | 22.2–22.8 ms | within noise |
+| | Managed bytes per turn | 108.7–109.0 MiB | 104.9–105.2 MiB | -3.5% |
+
+The reinforcement searches are a small part of the planner's wall: at s550 they ran in parallel
+in 58 ms of 20 turns, about 3 ms a turn, which the bound cuts to about 1 ms. Their work summed
+over threads falls by about 70% (186 to 56 ms in the probe's sequential replay, 79 to 28 MiB),
+which counts where the AI players plan in speculative waves (`--waves`) or on one processor, as
+there the searches run one after another.
+
+Whole games, base, final, final, base, per turn over all 150 turns:
+
+| Game | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| Seed 5, 8 players | `ai:cities` | 4.59–4.72 ms, 1.24 MiB | 4.11–4.26 ms, 1.12 MiB | -10% |
+| | Wall per turn | 55.4–55.8 ms | 54.5–55.3 ms | within noise |
+| Seed 7, medieval start | `ai:cities` | 6.62–6.72 ms, 1.74 MiB | 5.88–6.00 ms, 1.44 MiB | -11% |
+| | Wall per turn | 72.5–72.6 ms | 71.8–72.1 ms | within noise |
+
+The early games have sites to find, so there the economy is still asked after them; `ai:cities`
+does not rise where both are asked.
+
+#### Rejected and Not Built
+
+- **Reusing a candidate's search across a city's garrison slots**, as Pass 47 proposed: at s550
+  only 1 of 12 calls was a later slot. At p8-400, where 25 of 30 were, every repeated path was
+  identical, but all its reinforcement searching is 6 ms over 20 turns. A move writes units and
+  sight, which a path reads, so the reuse would need a declared reader for the search, and an
+  identical answer on two saves is not a proof.
+- **Pruning candidates by a distance bound without searching** (Pass 30): the bounded search
+  subsumes it. A candidate whose bound is below its estimate at the start searches nothing beyond
+  its own plot's neighbours.
+- **Filling the class owner table once per write stamp**: its 333 fills for 126 stamps come from
+  the rating threads missing together. Coalescing the fills means changing `KeptQuery`'s
+  concurrency for every kept query. Not attempted.
+- **Keeping the threat and pressure grids across production commands**: `NeedsChoice` rebuilds
+  the pressure grid after every production command, about 30 ms over 20 turns at s550, though a
+  production command writes only the queue. Keeping it needs a declared reader for an AI segment
+  value, a new mechanism in the AI context. Not built.
+- **A cheaper options build**: about 0.8 ms per build, mostly the technology test of 636
+  buildings and the units, built about 1.5 times per player-turn. Nothing kept across players or
+  turns answers it exactly. Not built.
+- **Valuing a building before checking it can be built**: valuation costs about 4 us against the
+  check's 11 us, and the refusals far outnumber the buildings worth too little. Not built.
+
+#### Verification
+
+All on the final build:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on s550 + 8 and p8-400 + 8.
+- `--verify-modifier-cache` and `--verify-read-epochs` together on p8-400 + 2
+  (`27f7a0db0a2d9d93`) and s550 + 2 (`0be53e80e9eea083`), each on its reference hash: every kept
+  empire class count is computed again and compared.
+- `mise run test` (2,082 tests), `mise run check:sync` (seed 1, 101 turn hashes,
+  `e0dc247fe43b2334`), `mise run test:e2e` and `mise run test:verify` pass.
+- New tests:
+  - `MilitaryRulesTests`: for 16 soldiers of a played industrial game to every city, the bounded
+    search at, just over, just under, half and below each path's cost returns the whole search's
+    path (steps, cost and turns) or null exactly when the path costs more.
+  - `EmbarkRuleTests`: water priced at one sub-move, below the minimum step, with the default
+    floor: the bounded search equals the whole search (dropping the fallback fails it); a rule
+    declaring a floor it breaks throws; a rule pricing water at its declared floor is searched
+    with the bound.
+  - `CityRulesTests`: the empire class requirement matches counting the cities afresh for every
+    player and leaf of a played industrial game, before and after the first player's cities gain
+    the buildings counted.
+
+#### Still Slow, Ranked
+
+At s550 `ai:cities` is now about 22 ms a turn and at p8-400 about 20 ms.
+
+1. **Rating every building**: about 6 ms a turn of planner wall, three to four times that summed
+   over threads. The refusals' requirement leaves (resource and vicinity leaves allocate about
+   1.4 KB each), the class owner table's duplicate fills, and the per-check scope and closure
+   allocations.
+2. **The plausible options**, about 5 ms a turn, and **the city views**, about 3.5 ms a turn.
+3. **The pressure grid after each production command** (`NeedsChoice`, about 1.5 ms a turn).
+4. **`ai:military`** stays the largest planner at s550 (about 44 ms a turn); its reinforcement
+   searches are no longer a lever.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -10030,3 +10263,8 @@ passes:
 |                                         |                      | Same | Wall per turn | 286.1–291.3 ms | 269.4–272.6 ms | **-6%** |
 |                                         |                      | Eight-player AI game, turns 412 to 431 from a turn-401 save, same | `MoveUnitPathCommand` / `world:sight_recompute` per turn | 9.1–9.7 / 9.5–10.1 ms | 6.9–7.1 / 7.3–7.7 ms | **-25% / -23%** |
 |                                         |                      | Same | Wall per turn | 225.5–228.9 ms | 226.1–230.5 ms | within noise |
+| **Pass 48: Expansion Check and Bounded Reinforcement Searches** | `0b54e139`..`8fd9ceff` | Four-player AI game, turns 562 to 581 from a turn-551 save, JIT pinned, 2 rounds | `ai:cities` per turn | 27.3–27.5 ms | 21.6–22.2 ms | **-21%** |
+|                                         |                      | Same | Wall per turn | 267.9–273.4 ms | 265.0–269.2 ms | **-1.5%** |
+|                                         |                      | Eight-player AI game, turns 412 to 431 from a turn-401 save, same | `ai:cities` per turn | 28.7–30.2 ms | 20.0–20.5 ms | **-31%** |
+|                                         |                      | Same | Wall per turn | 223.8–232.5 ms | 217.1–220.1 ms | **-3%** |
+|                                         |                      | Four-player game, `Reinforce` searches replayed one by one (probe, 20 turns) | Path search time / bytes | 186 ms / 79 MiB | 56 ms / 28.5 MiB | **-70% / -64%** |
