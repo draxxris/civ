@@ -42,8 +42,12 @@ internal sealed class BuildingLines
     public LedgerLine[] Area { get; }
 
     /// <summary>The definition's lines in this content database.</summary>
-    public static BuildingLines Of(ContentDb content, S.BuildingDef building) =>
-        Tables.GetValue(content, static _ => new()).GetValue(building, b => new BuildingLines(content, b));
+    public static BuildingLines Of(ContentDb content, S.BuildingDef building)
+    {
+        // Asked for every building of every city calculation, so a hit makes no closure.
+        var table = Tables.GetValue(content, static _ => new());
+        return table.TryGetValue(building, out var lines) ? lines : table.GetValue(building, b => new BuildingLines(content, b));
+    }
     // Definitions are frozen with their database. The commerce types are the database's, so the lines are kept per
     // database as well as per definition.
     private static readonly ConditionalWeakTable<ContentDb, ConditionalWeakTable<S.BuildingDef, BuildingLines>> Tables = new();
