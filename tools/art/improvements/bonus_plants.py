@@ -6,12 +6,12 @@ scatter forest, so a fruit grove reads among the trees of a forest or jungle til
 import random
 
 from .bonus_kit import blobby, crystal, puffs, scaled, spindle  # noqa: F401
-from .farming import (APPLE, BANANA, BANANA_DARK, BASKET, BERRY, BUSH, BUSH_LIGHT, COTTON,
+from .bonus_farm import (APPLE, BANANA, BANANA_DARK, BASKET, BERRY, BUSH, BUSH_LIGHT, COTTON,
                       GRAIN_GOLD, GRAIN_GOLD_DARK, GRAPE, LEAF, LEAF_DARK, LEAF_LIGHT, SOIL_DARK, TOBACCO, VINE,
                       VINE_DARK, ball, blob, slab)
 from .kit import *  # noqa: F401,F403
 from .kit import FOOT, Part, at
-from .water import solid
+from .sea_shapes import solid
 
 LEMON = srgb(0xEAD03A)
 LEMON_LEAF = srgb(0x2F6B2A)

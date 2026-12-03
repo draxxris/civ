@@ -11,12 +11,13 @@ internal readonly record struct CitySite(Vector3 Centre, CityPlan Plan, CityStyl
 /// 3D city buildings from <see cref="CityLayout"/> plans, batched per mesh into MultiMeshes (one per wrap copy). Instance
 /// colour is the albedo times fog, with fog in alpha. Residences (huts, timber houses, brick houses and terraces, the
 /// church) are models Blender built (<see cref="LotModels"/>, CityRenderer.Lots.cs) with real inset windows and doors,
-/// painted by the city_house shader; modern blocks and towers are stretched boxes with floor slabs, painted by
-/// city_building (CityRenderer.Modern.cs). Each building's base sits at the lowest ground under its corners. Buildings cast
-/// the sun's shadow (<see cref="SunShadows"/>). The ground underlay (dirt, cobblestone or concrete) is in
+/// painted by the city_house shader; modern towers, slabs and blocks are stacks of storey-high Blender kit pieces
+/// (<see cref="TowerStack"/>, CityRenderer.Modern.cs), painted by city_tower. A building stands at the lowest ground under
+/// its corners, or on a slope at the highest, on a stone foundation with a stair flight (CityRenderer.Foundations.cs).
+/// Buildings cast the sun's shadow (<see cref="SunShadows"/>). The ground underlay (dirt, cobblestone or concrete) is in
 /// CityRenderer.Ground.cs.
 /// </summary>
-internal sealed partial class CityRenderer(float[] copies, Func<float, float, float> ground) : Node3D
+internal sealed partial class CityRenderer(float[] copies, Func<float, float, float> ground, Func<float, float, float> drapeGround) : Node3D
 {
     private readonly record struct Instance(Transform3D At, Color Colour, Color Custom);
 
@@ -37,10 +38,8 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
     private static readonly Color[] ClayTints = [new(0.7f, 0.31f, 0.18f), new(0.78f, 0.4f, 0.2f), new(0.6f, 0.24f, 0.16f), new(0.82f, 0.48f, 0.26f), new(0.5f, 0.3f, 0.22f)];
     private static readonly Color[] BrickTints = [new(0.62f, 0.27f, 0.19f), new(0.7f, 0.34f, 0.22f), new(0.5f, 0.3f, 0.24f), new(0.66f, 0.3f, 0.2f), new(0.72f, 0.45f, 0.3f), new(0.78f, 0.62f, 0.4f)];
     private static readonly Color[] SlateTints = [new(0.27f, 0.29f, 0.33f), new(0.36f, 0.27f, 0.26f), new(0.3f, 0.32f, 0.3f), new(0.32f, 0.34f, 0.4f)];
-    private static readonly Color[] FacadeTints = [new(0.78f, 0.77f, 0.73f), new(0.62f, 0.64f, 0.68f), new(0.82f, 0.76f, 0.64f), new(0.55f, 0.52f, 0.5f)];
-    private static readonly Color[] GlassTints = [new(0.32f, 0.44f, 0.55f), new(0.5f, 0.58f, 0.62f), new(0.26f, 0.33f, 0.36f), new(0.42f, 0.5f, 0.48f)];
 
-    private LotModels? _lotModels;
+    private LotModels? _lotModels, _modernModels;
     private ShaderMaterial? _houseMaterial, _modernMaterial;
     /// <summary>Contact shadow boxes (<see cref="ContactShadows"/>) and their fog, one per building: only without real shadows.</summary>
     private readonly List<(Transform3D Box, float Fog)> _shadows = new();
@@ -62,10 +61,12 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
             var site = sites[i];
             foreach (var lot in site.Plan.Lots)
             {
-                if (lot.Kind is CityLotKind.Block or CityLotKind.Tower) AddModern(batches, site, lot);
+                AddFoundation(batches, i, site, lot);
+                if (lot.Kind is CityLotKind.Block or CityLotKind.Tower or CityLotKind.Slab) AddModern(batches, i, site, lot);
                 else AddResidence(batches, i, site, lot);
                 Buildings++;
             }
+            AddSpaces(batches, i, site);
         }
         Triangles = 0;
         foreach (var batch in batches.Values)
@@ -119,12 +120,12 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
 
     private ShaderMaterial? _shadowMaterial;
 
-    /// <summary>The contact shadow material, drawn after the city ground (render priority 0 and 1), which is blended and
+    /// <summary>The contact shadow material, drawn after the city ground (render priority 0 to 2), which is blended and
     /// would otherwise paint over a shadow that sorted before it.</summary>
     private static ShaderMaterial ContactShadowsAfterGround()
     {
         var material = (ShaderMaterial)ContactShadows.Material.Duplicate();
-        material.RenderPriority = 2;
+        material.RenderPriority = 3;
         return material;
     }
 

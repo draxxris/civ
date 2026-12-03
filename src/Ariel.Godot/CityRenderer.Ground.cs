@@ -7,20 +7,21 @@ namespace Ariel.Client;
 /// <summary>
 /// The ground under a city: dark-brown dirt, cobblestone or concrete (<see cref="CityGround"/>), drawn by the
 /// city_ground shader. The patch fills the plan's ground outline (<see cref="CityPlan.Ground"/>): the wall line, or a hex
-/// that covers the buildings of a city without walls, whose rim feathers out wider. Each building outside the walls gets a small round patch of its own. Every vertex is seated on the
-/// height field, as the improvement ground patches are (ImprovementRenderer.Decals.cs). Vertex colour is the fog shade,
-/// and alpha is the feathered edge.
+/// that covers the buildings of a city without walls, whose rim feathers out wider. Each building outside the walls gets a
+/// small round patch of its own, and a modern grid draws its streets, park lawns and plaza paving over the patch. Every
+/// vertex is seated on the higher of the height field and the terrain as drawn (MapRenderer.DrawnGroundAt), so no hollow
+/// of the drawn terrain shows through. Vertex colour is the fog shade, and alpha is the feathered edge.
 /// </summary>
 internal sealed partial class CityRenderer
 {
-    /// <summary>Outline edges are cut into pieces no longer than this, so the patch follows the ground between corners.</summary>
-    private const float EdgeStep = 0.12f;
-    /// <summary>Rings from the centre to the full-strength edge.</summary>
-    private const int Rings = 5;
+    /// <summary>The longest edge of the ground mesh, along the outline, between rings and across streets and open spaces.
+    /// The terrain lattice is finer on hills; a coarser patch cuts a chord under every bump, and the hill shows through.</summary>
+    private const float EdgeStep = 0.04f;
     private const float Lift = 0.004f, SlopeLift = 0.06f, NormalStep = 0.04f, SeaLevel = 0.0005f;
 
-    /// <summary>Shader ground kind for the straw patches under buildings on dirt (after the CityGround values).</summary>
-    private const int Hay = 3;
+    /// <summary>Shader ground kinds after the CityGround values, drawn over the city's own ground: the straw patches under
+    /// buildings on dirt, and a modern grid's asphalt streets, park lawns and plaza paving.</summary>
+    private const int Hay = 3, Asphalt = 4, Lawn = 5, Paving = 6;
     private readonly Dictionary<int, ShaderMaterial> _groundMaterials = new();
 
     /// <summary>Triangles in the last ground mesh (one world copy).</summary>
@@ -48,6 +49,10 @@ internal sealed partial class CityRenderer
             if (site.Ground == CityGround.Dirt)
                 foreach (var lot in site.Plan.Lots)
                     Spot(Of(Hay), site, lot, 0.01f);
+            foreach (var street in site.Plan.Streets)
+                Strip(Of(Asphalt), site, street);
+            foreach (var space in site.Plan.Spaces)
+                Square(Of(space.Kind == CitySpaceKind.Park ? Lawn : Paving), site, space);
         }
         var mesh = new ArrayMesh();
         foreach (var (kind, s) in surfaces)
@@ -76,7 +81,9 @@ internal sealed partial class CityRenderer
         if (_groundMaterials.TryGetValue(kind, out var material)) return material;
         material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/city_ground.gdshader") };
         material.SetShaderParameter("ground_kind", kind);
-        material.RenderPriority = kind == Hay ? 1 : 0;
+        // Straw lies over the city's ground; the grid's streets and open spaces also cover a map road running down a grid
+        // street (road.gdshader draws at priority 1).
+        material.RenderPriority = kind >= Asphalt ? 2 : kind == Hay ? 1 : 0;
         return _groundMaterials[kind] = material;
     }
 
@@ -98,9 +105,10 @@ internal sealed partial class CityRenderer
         }
         int count = outline.Count, first = s.Vertices.Count;
         uint seed = (uint)(Mathf.RoundToInt(site.Centre.X * 64) * 73856093 ^ Mathf.RoundToInt(site.Centre.Z * 64) * 19349663);
+        int rings = Mathf.Max(2, Mathf.CeilToInt(outline.Max(p => p.Length()) / EdgeStep));
         Seat(s, site.Centre, site.Fog, 1);
-        for (int ring = 1; ring <= Rings; ring++)
-            foreach (var p in outline) Seat(s, site.Centre + Flat(p * ring / Rings), site.Fog, 1);
+        for (int ring = 1; ring <= rings; ring++)
+            foreach (var p in outline) Seat(s, site.Centre + Flat(p * ring / rings), site.Fog, 1);
         for (int k = 0; k < count; k++)
         {
             float wobble = 0.6f + 0.8f * Jitter(seed, k);
@@ -111,7 +119,7 @@ internal sealed partial class CityRenderer
         {
             int next = (k + 1) % count;
             s.Indices.Add(first); s.Indices.Add(first + 1 + k); s.Indices.Add(first + 1 + next);
-            for (int ring = 0; ring < Rings; ring++)
+            for (int ring = 0; ring < rings; ring++)
             {
                 int inner = first + 1 + ring * count, outer = inner + count;
                 s.Indices.Add(inner + k); s.Indices.Add(outer + k); s.Indices.Add(outer + next);
@@ -147,6 +155,50 @@ internal sealed partial class CityRenderer
         }
     }
 
+    /// <summary>A grid street: a strip <see cref="CityLayout.GridStreetHalfWidth"/> each side of its centre line, cut into
+    /// pieces so it follows the ground.</summary>
+    private void Strip(Surface s, CitySite site, CityStreet street)
+    {
+        var a = new Vector2((float)street.X0, (float)street.Z0);
+        var b = new Vector2((float)street.X1, (float)street.Z1);
+        var across = (b - a).Normalized().Orthogonal() * (float)CityLayout.GridStreetHalfWidth;
+        int steps = Mathf.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / EdgeStep));
+        int first = s.Vertices.Count;
+        for (int k = 0; k <= steps; k++)
+        {
+            var p = a.Lerp(b, k / (float)steps);
+            Seat(s, site.Centre + Flat(p - across), site.Fog, 1);
+            Seat(s, site.Centre + Flat(p + across), site.Fog, 1);
+        }
+        for (int k = 0; k < steps; k++)
+        {
+            int v = first + 2 * k;
+            s.Indices.Add(v); s.Indices.Add(v + 1); s.Indices.Add(v + 3);
+            s.Indices.Add(v); s.Indices.Add(v + 3); s.Indices.Add(v + 2);
+        }
+    }
+
+    /// <summary>An open grid block's lawn or paving: a square lattice seated on the ground.</summary>
+    private void Square(Surface s, CitySite site, CitySpace space)
+    {
+        float half = (float)space.Half;
+        int n = Mathf.Max(1, Mathf.CeilToInt(2 * half / EdgeStep));
+        int first = s.Vertices.Count;
+        for (int j = 0; j <= n; j++)
+            for (int i = 0; i <= n; i++)
+            {
+                var p = new Vector2((float)space.X - half + 2 * half * i / n, (float)space.Z - half + 2 * half * j / n);
+                Seat(s, site.Centre + Flat(p), site.Fog, 1);
+            }
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                int v = first + j * (n + 1) + i;
+                s.Indices.Add(v); s.Indices.Add(v + 1); s.Indices.Add(v + n + 2);
+                s.Indices.Add(v); s.Indices.Add(v + n + 2); s.Indices.Add(v + n + 1);
+            }
+    }
+
     private static Vector3 Flat(Vector2 p) => new(p.X, 0, p.Y);
 
     private void Seat(Surface s, Vector3 at, float fog, float alpha)
@@ -154,7 +206,8 @@ internal sealed partial class CityRenderer
         float dx = ground(at.X + NormalStep, at.Z) - ground(at.X - NormalStep, at.Z);
         float dz = ground(at.X, at.Z + NormalStep) - ground(at.X, at.Z - NormalStep);
         var normal = new Vector3(-dx, 2 * NormalStep, -dz).Normalized();
-        at.Y = ground(at.X, at.Z) + Lift + SlopeLift * (1 - normal.Y);
+        // On the terrain as drawn, not the finer field: in a hollow between hills the drawn terrain is higher.
+        at.Y = drapeGround(at.X, at.Z) + Lift + SlopeLift * (1 - normal.Y);
         s.Vertices.Add(at);
         s.Normals.Add(normal);
         s.Colours.Add(new Color(fog, fog, fog, alpha));

@@ -23,12 +23,10 @@ internal sealed partial class CityRenderer
 
     private void AddResidence(Dictionary<string, Batch> batches, int siteIndex, CitySite site, CityLot lot)
     {
-        _lotModels ??= LotModels.Load(LotModels.Path);
         uint seed = (uint)lot.Variant;
         float w = (float)lot.Width, d = (float)lot.Depth;
         int floors = lot.Floors;
-        var (low, _) = GroundSpan(site, lot);
-        AddFootShadow(site, lot, low, (float)lot.Height);
+        AddFootShadow(site, lot, FloorOf(site, lot), (float)lot.Height);
         switch (lot.Kind)
         {
             case CityLotKind.RoundHut:
@@ -61,25 +59,42 @@ internal sealed partial class CityRenderer
         }
     }
 
-    /// <summary>Adds model <paramref name="name"/> at local x offset <paramref name="x"/> across the lot, stretched to
-    /// <paramref name="width"/> by <paramref name="depth"/>, standing on the lowest ground under the lot: the full model for
-    /// near views and its far shell for distant ones. Instances sit relative to the city centre.</summary>
+    /// <summary>Adds residence model <paramref name="name"/> at local x offset <paramref name="x"/> across the lot, stretched
+    /// to <paramref name="width"/> by <paramref name="depth"/>.</summary>
     private void Place(Dictionary<string, Batch> batches, int siteIndex, CitySite site, CityLot lot, string name, Vector2 nominal, float x,
-        float width, float depth, Color wall, Color roof)
+        float width, float depth, Color wall, Color roof) =>
+        Place(batches, siteIndex, site, lot, _lotModels ??= LotModels.Load(LotModels.Path), HouseMaterial(), name, nominal,
+            new Vector2(x, 0), new Vector2(width, depth), wall, roof);
+
+    /// <summary>Adds model <paramref name="name"/> of <paramref name="models"/> at <paramref name="offset"/> (x across the lot,
+    /// y up from its foot), stretched from its <paramref name="nominal"/> footprint to <paramref name="size"/>, standing on the
+    /// lowest ground under the lot: the full model for near views and its far shell for distant ones. Instances sit relative to
+    /// the city centre. Instance colour carries the wall tint, custom the roof or glass tint and a seed.</summary>
+    private void Place(Dictionary<string, Batch> batches, int siteIndex, CitySite site, CityLot lot, LotModels models, ShaderMaterial material,
+        string name, Vector2 nominal, Vector2 offset, Vector2 size, Color wall, Color accent)
     {
-        _lotModels ??= LotModels.Load(LotModels.Path);
-        var (low, _) = GroundSpan(site, lot);
-        float yaw = (float)lot.Yaw, fog = site.Fog;
+        float floor = FloorOf(site, lot);
+        float yaw = (float)lot.Yaw;
         uint seed = (uint)lot.Variant;
         var turn = new Basis(Vector3.Up, yaw);
-        var local = turn * new Vector3(x, 0, 0);
-        var basis = turn * Basis.FromScale(new Vector3(width / nominal.X, 1f, depth / nominal.Y));
-        var at = new Transform3D(basis, new Vector3((float)lot.X + local.X, low - site.Centre.Y, (float)lot.Z + local.Z));
+        var local = turn * new Vector3(offset.X, 0, 0);
+        var basis = turn * Basis.FromScale(new Vector3(size.X / nominal.X, 1f, size.Y / nominal.Y));
+        var at = new Transform3D(basis, new Vector3((float)lot.X + local.X, floor - site.Centre.Y + offset.Y, (float)lot.Z + local.Z));
+        Put(batches, siteIndex, site, models, material, name, at, wall, accent, seed);
+    }
+
+    /// <summary>Adds model <paramref name="name"/> at <paramref name="at"/> (relative to the city centre): the full model
+    /// for near views and its far shell, if it has one, for distant ones. Instance colour carries the wall tint and fog,
+    /// custom the roof, glass or water tint and a seed.</summary>
+    private void Put(Dictionary<string, Batch> batches, int siteIndex, CitySite site, LotModels models, ShaderMaterial material,
+        string name, Transform3D at, Color wall, Color accent, uint seed)
+    {
+        float fog = site.Fog;
         var tint = Shade(wall, seed, 1) * fog;
-        var roofTint = Shade(roof, seed, 2) * fog;
-        var instance = new Instance(at, new Color(tint, fog), new Color(roofTint, (seed % 997) / 997f));
+        var accentTint = Shade(accent, seed, 2) * fog;
+        var instance = new Instance(at, new Color(tint, fog), new Color(accentTint, (seed % 997) / 997f));
         foreach (var (suffix, lod) in new[] { ("", Lod.Near), ("_far", Lod.Far) })
-            if (_lotModels.Get(name + suffix) is { } mesh)
-                BatchOf(batches, $"{siteIndex}:{name}{suffix}", mesh, HouseMaterial(), site.Centre, lod).Instances.Add(instance);
+            if (models.Get(name + suffix) is { } mesh)
+                BatchOf(batches, $"{siteIndex}:{name}{suffix}", mesh, material, site.Centre, lod).Instances.Add(instance);
     }
 }

@@ -70,6 +70,7 @@ internal sealed partial class MapRenderer : Node3D
         ["route_parts"] = _routeParts.Triangles,
         ["land_icons"] = _landIcons.Triangles, ["improvements"] = _improvements.Triangles,
         ["improvement_ground"] = _improvements.DecalTriangles,
+        ["improvement_covers"] = _improvements.CoverTriangles,
         ["city_buildings"] = _cities.Triangles, ["city_ground"] = _cities.GroundTriangles,
         ["tokens"] = _tokens.Triangles + _tokenIcons.Triangles,
     };
@@ -95,7 +96,7 @@ internal sealed partial class MapRenderer : Node3D
         _destinationMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/destination.gdshader"), RenderPriority = 6 };
         _improvements = new ImprovementRenderer(icons.Catalog, Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt);
         _terrain = new TerrainRenderer(session, icons.Catalog, assets, _improvements.ClearsTile, _improvements.Has);
-        _cities = new CityRenderer(Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt);
+        _cities = new CityRenderer(Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt, DrawnGroundAt);
         AddChild(_terrain);
         AddChild(_improvements);
         AddChild(_cities);
@@ -149,6 +150,11 @@ internal sealed partial class MapRenderer : Node3D
     public TerrainField TerrainField => _terrain.Field;
 
     public float GroundAt(float x, float z) => (float)TerrainField.SurfaceHeightAt(x, z);
+
+    /// <summary>The higher of <see cref="GroundAt"/> and the terrain as drawn (<see cref="TerrainRenderer.Drawn"/>), for
+    /// ground draped over the terrain: in a hollow the drawn lattice rises above the field and would show through.</summary>
+    public float DrawnGroundAt(float x, float z) =>
+        _terrain.Drawn is { } drawn ? Mathf.Max(GroundAt(x, z), (float)drawn.Sample(x, z).Height) : GroundAt(x, z);
 
     /// <summary>A tile centre seated on the visible surface, plus a clearance offset.</summary>
     public Vector3 WorldOf(Hex hex, float yOffset = 0)

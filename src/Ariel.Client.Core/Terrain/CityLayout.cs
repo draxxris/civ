@@ -19,8 +19,10 @@ public enum CityLotKind
     Church,
     /// <summary>A flat-roofed modern block.</summary>
     Block,
-    /// <summary>A glass tower. Tall ones have a narrower crown and a mast.</summary>
+    /// <summary>A tower on a square lot: tall ones step back near the top.</summary>
     Tower,
+    /// <summary>A long rectangular mid-rise slab, shorter than the towers around it.</summary>
+    Slab,
 }
 
 /// <summary>
@@ -91,8 +93,26 @@ public sealed record CityLayoutInput(int Seed, int Population, CityStyle Style, 
     Func<double, double, bool> Buildable);
 
 /// <summary>A planned city: its buildings and the outline the ground underlay must cover, a polygon star-shaped about
-/// the tile centre: the wall line, or a hex round the buildings of a city without walls.</summary>
-public sealed record CityPlan(IReadOnlyList<CityLot> Lots, IReadOnlyList<(double X, double Z)> Ground);
+/// the tile centre: the wall line, or a hex round the buildings of a city without walls. A modern city also has a grid of
+/// streets and open spaces (parks and plazas) between its blocks.</summary>
+public sealed record CityPlan(IReadOnlyList<CityLot> Lots, IReadOnlyList<(double X, double Z)> Ground)
+{
+    public IReadOnlyList<CityStreet> Streets { get; init; } = [];
+    public IReadOnlyList<CitySpace> Spaces { get; init; } = [];
+}
+
+/// <summary>A straight street of the city grid, from (X0, Z0) to (X1, Z1) along its centre line,
+/// <see cref="CityLayout.GridStreetHalfWidth"/> wide on each side.</summary>
+public readonly record struct CityStreet(double X0, double Z0, double X1, double Z1);
+
+/// <summary>What fills an open grid block: a park of lawn and trees, or a paved plaza with a fountain.</summary>
+public enum CitySpaceKind { Park, Plaza }
+
+/// <summary>An open grid block: a square centred on (X, Z), Half across each way, its sides along the grid axes.</summary>
+public readonly record struct CitySpace(CitySpaceKind Kind, double X, double Z, double Half, int Variant)
+{
+    public (double X, double Z)[] Corners() => [(X - Half, Z - Half), (X + Half, Z - Half), (X + Half, Z + Half), (X - Half, Z + Half)];
+}
 
 /// <summary>
 /// Places the buildings of a city on its tile. The placement is procedural and repeatable: the same input always gives
@@ -105,9 +125,10 @@ public sealed record CityPlan(IReadOnlyList<CityLot> Lots, IReadOnlyList<(double
 /// <item>Size 11-15: a very dense town. A few buildings spill outside the walls.</item>
 /// <item>Size 16 and up: very dense, with multi-storey buildings. More buildings spill outside the walls.</item>
 /// </list>
-/// Buildings never stand in a street (from the centre toward each road and toward the gate).
+/// Buildings never stand in a street (from the centre toward each road and toward the gate). Modern cities are laid out
+/// on a street grid instead, with parks and a plaza (CityLayout.Grid.cs).
 /// </summary>
-public static class CityLayout
+public static partial class CityLayout
 {
     /// <summary>Hex distance that buildings keep to when the city has no walls.</summary>
     public const double OpenEdge = 0.78;
@@ -115,10 +136,11 @@ public static class CityLayout
     public const double StreetHalfWidth = 0.04;
     /// <summary>Clearance between a building and a wall part.</summary>
     public const double WallGap = 0.025;
-    /// <summary>Every building size and storey height is multiplied by this. The city_building shader gets the same
-    /// value, so its windows keep one row per storey.</summary>
+    /// <summary>Every building size and storey height is multiplied by this. The Blender city models are built at this
+    /// scale (tools/art/city_buildings.py, city_towers.py), so a storey of a model is a storey here.</summary>
     public const double BuildingScale = 1.6;
-    /// <summary>The storey height per style, in world units. The shader draws one row of windows per storey.</summary>
+    /// <summary>The storey height per style, in world units: one storey-high piece of the modern kit
+    /// (<see cref="TowerStack"/>), and the storeys the residence models are built with.</summary>
     public static double StoreyHeight(CityStyle style) => BuildingScale * style switch
     {
         CityStyle.Huts => 0.04,
@@ -181,6 +203,7 @@ public static class CityLayout
 
     public static CityPlan Plan(CityLayoutInput input)
     {
+        if (input.Style == CityStyle.Modern) return GridPlan(input);
         var random = new Random(input.Seed);
         int tier = Tier(input.Population);
         var streets = Streets(input);
@@ -272,8 +295,9 @@ public static class CityLayout
                 : tier >= 3 && roll < 0.3 ? CityLotKind.TimberHouse
                 : roll < 0.5 ? CityLotKind.RoundHut : CityLotKind.Hut,
             CityStyle.Victorian => tier >= 2 && roll < 0.55 && !outside ? CityLotKind.Terrace : CityLotKind.House,
-            _ => !outside && tier >= 2 && rim < 0.35 + 0.1 * tier && roll < 0.1 * tier
-                ? CityLotKind.Tower : CityLotKind.Block,
+            _ => outside || tier < 2 ? CityLotKind.Block
+                : rim < 0.35 + 0.1 * tier && roll < 0.1 * tier ? CityLotKind.Tower
+                : tier >= 3 && roll > 1 - 0.1 * tier ? CityLotKind.Slab : CityLotKind.Block,
         };
     }
 
@@ -316,6 +340,10 @@ public static class CityLayout
                 // Downtown: the tallest towers stand nearest the centre.
                 double peak = (tier switch { 2 => 6, 3 => 10, _ => 24 }) * (1.1 - 0.6 * rim);
                 floors = Math.Max(4, (int)Math.Round(peak * Range(0.7, 1.0)));
+                break;
+            case CityLotKind.Slab:
+                (w, d) = (Range(0.12, 0.15), Range(0.068, 0.082));
+                floors = tier == 4 ? Floors(8, 14) : Floors(5, 8);
                 break;
             default:
                 (w, d) = (Range(0.08, 0.13), Range(0.07, 0.11));
