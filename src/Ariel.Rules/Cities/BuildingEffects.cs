@@ -46,13 +46,8 @@ internal sealed partial class BuildingEffects : IModifierSource
         var bonuses = Bonuses(sim, city);
         var running = CityData.Active(sim, city).ToArray();
         foreach (var building in running) Local(sim, city, building, BuildingLines.Of(content, building), running, bonuses, sink);
-        foreach (var other in CityData.Owned(sim, city.Owner))
-        {
-            if (other != city && !AnyCandidate(sim, other, static lines => lines.ReachesOtherCities)) continue;
-            // Most of the owner's buildings reach no other city, and have no lines for them.
-            foreach (var building in CityData.Active(sim, other))
-                if (BuildingLines.Of(content, building) is { ReachesOtherCities: true } lines) Global(sim, city, other, lines, running, sink);
-        }
+        foreach (var (origin, building) in Reaching(sim, city.Owner))
+            Global(sim, city, sim.State.CityById(origin), BuildingLines.Of(content, building), running, sink);
         // The counted set is a subset of the buildings the city could run, so a city that could run none with commerce
         // kept after obsolescence is passed over without resolving it.
         if (AnyCandidate(sim, city, static lines => lines.Safe.Length > 0))
@@ -90,6 +85,27 @@ internal sealed partial class BuildingEffects : IModifierSource
                 if (lines.GlobalByClass.TryGetValue(local.DefaultBuilding, out var classLines)) sink.AddLines(classLines);
         if (sim.State.PlotAt(city.Position).AreaId != sim.State.PlotAt(origin.Position).AreaId) return;
         sink.AddLines(lines.Area);
+    }
+    /// <summary>The running buildings of the player's cities that reach its other cities, each with the id of the city
+    /// that runs it, by city id and then in running order: every city of the player adds their lines, the city that
+    /// runs one included. Each city's running set is resolved to find them, so the list is kept across scopes, threads
+    /// and writes under this source's own promise, as the running sets are, and the player's cities share it.</summary>
+    private static IReadOnlyList<(int City, S.BuildingDef Building)> Reaching(Simulation sim, int player) =>
+        CityReadScope.Run(sim, scope => CityReadScope.Memo(scope.Reaching, player,
+            () => ReachingKept.Get(sim, player, () => ReachingUncached(sim, player))));
+    private static readonly KeptQuery<int, IReadOnlyList<(int City, S.BuildingDef Building)>> ReachingKept =
+        new("cities:reaching_buildings", new CityData.BuildingsReader(), KeptAnswerEquality.Sequence<(int, S.BuildingDef)>());
+    private static IReadOnlyList<(int City, S.BuildingDef Building)> ReachingUncached(Simulation sim, int player)
+    {
+        var reaching = new List<(int, S.BuildingDef)>();
+        foreach (var city in CityData.Owned(sim, player))
+        {
+            // Most of the player's buildings reach no other city.
+            if (!AnyCandidate(sim, city, static lines => lines.ReachesOtherCities)) continue;
+            foreach (var building in CityData.Active(sim, city))
+                if (BuildingLines.Of(sim.Content, building).ReachesOtherCities) reaching.Add((city.Id, building));
+        }
+        return reaching.ToArray();
     }
     /// <summary>Whether any building the city could run matches: its running and counted sets only narrow those, so a
     /// city where none does is passed over without resolving either (as <see cref="CityBuildingRules.MayRun"/>).</summary>

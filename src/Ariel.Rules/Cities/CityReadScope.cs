@@ -27,6 +27,7 @@ internal sealed class CityReadScope
     public readonly Dictionary<City, string[]> FreeBuildings = new(ReferenceEqualityComparer.Instance);
     public readonly Dictionary<City, IReadOnlyDictionary<string, int>> Available = new(ReferenceEqualityComparer.Instance);
     public readonly Dictionary<int, SortedSet<string>> GrantCategories = new();
+    public readonly Dictionary<int, IReadOnlyList<(int City, S.BuildingDef Building)>> Reaching = new();
     public readonly Dictionary<(int Team, int Area), bool> AreaCleanPower = new();
     // Whole city answers. Their results are immutable, and nothing writes while the scope is open, so a city's
     // yields, wellbeing and growth are worked out once per scope however many readers ask: the economy asks yields
