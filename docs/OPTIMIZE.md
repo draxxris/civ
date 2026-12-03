@@ -257,6 +257,10 @@ ______________________________________________________________________
        ▼
 [Pass 32: Dec 2, 2026] Once-a-Turn Map Systems
                        (Commits: 2ff36197 .. 89eccae4)
+       │
+       ▼
+[Pass 34: Dec 2, 2026] Cheaper Ledger Rebuilds (Shared Network Floods)
+                       (Commits: 509a41ce .. 40d4d297)
 ```
 
 ______________________________________________________________________
@@ -5005,6 +5009,246 @@ Per turn, under the load above:
 
 ______________________________________________________________________
 
+### Pass 34: Cheaper Ledger Rebuilds (Shared Network Floods)
+
+- **Date**: 2026-12-02
+- **Commits**: `509a41ce` (constant yield keys), `7c3ac2ed` (kept wonder city),
+  `3b91ae82` (one flood per network), `97804afb` (promotion lines), `40d4d297` (mod
+  versions), then the documentation
+
+This pass takes `modifiers:collect`, the largest late-game cost. A fresh inventory on
+current main found what Passes 26 to 29 found: about 3,300 stale recomputes a turn at
+s550, more than 99% of them returning the same lines, spread over many writers. No one
+writer blocks more than about 5% of them, so another stamp partition would not pay.
+This pass makes each recompute cheaper instead, and a cheaper recompute pays whichever
+writer caused it. The largest part of a `BuildingEffects` recompute was flooding the
+resource network again for every city. Each player's cities now share one flood per
+network, kept with the other kept answers. The other changes remove per-call
+allocation: yield keys, promotion lines, and the Leonardo and Great Wall lookups that
+every unit calculation made. Allocation falls by about a quarter on late turns.
+Every final state is byte-identical to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base is `90ad8cec` (Pass 32 documented); final is `40d4d297`. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: s550, a seed 3, 4-player game at turn 551, made on main `7a7a80f2`. s450 is
+  the re-headed turn-451 save from Pass 32. Both were re-headed for the base tree (World
+  1.25.0, Barbarians 2.4.0) and again for the final tree, which bumps World to 1.26.0,
+  Diplomacy to 3.6.0, Military to 1.42.0 and Scripted Wonders to 2.9.0. Only the header
+  changes.
+- **Reference hashes**: taken on the base build, and all match on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | s550 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `d1082481e02b0b5a` |
+  | s450 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `eb87e3047d0640fe` |
+  | s550 + 2 / s450 + 4 | `0be53e80e9eea083` / `539d3b0ab3da63b6` |
+  | Seed 5, 8 players, 150 turns | `fcacd17546e183f6` |
+  | Seed 7, 6 players, 150 turns, medieval start | `3f9fd3d23e112b75` |
+  | Seed 5, 4 players, 120 turns, industrial start | `97ac31795a854b73` |
+
+- **Probes**: temporary, never committed, run on s550 + 5 and read over turns 554 to
+  556:
+  - every stamp's writer, with a mark on a window that widened by domains or to
+    everything;
+  - each outer collect's scope and calling system or planner;
+  - each source's hits and misses, with the reason for a miss: cold, inside an open
+    window, or stale. A stale miss also recorded whether its lines changed, and every
+    writer since its entry that wrote what the source reads;
+  - a counterfactual that removed chosen writers from each stale miss's writer set;
+  - the parts of a `BuildingEffects` miss, connected-count floods by caller, the city
+    groups, and the scripted wonders' unit lookups.
+- **Load**: other agents ran Ariel games throughout, at load averages of 13 to 67 on 12
+  cores. Probe timings ran 2 to 5 times the profiler's own and swung twofold between
+  runs, so the tables below lead with counts and allocation.
+
+#### Where the Time Went
+
+Per turn at s550 on the base tree, unprobed: `modifiers:collect` ran 3,120 calls,
+126 MiB and 300 to 470 ms. That is about 25% of the turn's allocation.
+
+- **By scope** (probed): city calculations, 686 outer collects, about two thirds of the
+  time and 67 MiB. Unit calculations, 2,064, a fifth of the time and 47.5 MiB. Player
+  calculations, 160 outer and 163 nested, and team calculations, 32, are small.
+- **Misses**: 3,288 stale a turn, of which 3,270 returned the same lines.
+  `BuildingEffects` per city context: 457 hits, 179 stale, 43 cold and 7 inside a
+  window. That is about 229 recomputes a turn, each at about 1 ms probed: over half of
+  all city time.
+- **Who causes the stale misses**: no writer stands out. The counterfactual found:
+  - Declaring every map system and the rollover as writing nothing a ledger reads
+    would save 128 stale misses a turn (115 of them in `ai:civics`, right after the
+    rollover), about 4% of them. Pass 27 found the same.
+  - The largest writers that are the last one standing in front of a hit: a move's
+    first reveal (160 misses), a border's new plot owner (151), a completion (128),
+    a discovery (58), a faith spreading (50). Each of these writes what
+    `BuildingEffects` reads, through the resource network (reveals, plot owners) or
+    directly (buildings, techs).
+- **Inside a `BuildingEffects` recompute** (probed, under load):
+
+  | Part | Share | Notes |
+  | :-- | --: | :-- |
+  | Available resources | 40% | the city's network flood; its kept counts go stale too |
+  | Local lines | 25% | about 36 running buildings, 40 KB of allocation each |
+  | Effective buildings | 13% | a kept query, stale together |
+  | Running buildings | 13% | a kept query, stale together |
+  | Global lines | 9% | |
+
+  - Connected counts flooded the network once per city, 346 times a turn, about 1 ms
+    each probed. Cities share few networks: the four nations' 13, 9, 6 and 6 cities
+    lie in 2, 1, 2 and 1 groups, and all 282 cities in the game in 82 groups.
+  - Resource deals' city groups flooded the same networks again: 31 times a turn, at
+    about twice the cost of one city's flood.
+- **Unit calculations** are never kept (Pass 17). Of their cost, the scripted wonder
+  source took 41% and 17.5 MiB. For Leonardo's upgrade discount it walked and sorted
+  every city, and resolved the holder city's running buildings on every call.
+  `PromotionEffects` built 34 keys and an array per promotion per call.
+- **Every yield line** (`ModifierSink.AddYield`) built its three keys by concatenation
+  before dropping the zero ones. Buildings, traits, civics and plot yields all add
+  yields this way.
+
+**The turn-553 spike.** The original profile showed `modifiers:collect` at 1.83 s on
+turn 553, over 3,286 calls. It is not avoidable invalidation, and no era change or
+discovery is behind it. The base build reproduces the call count on that turn
+(3,279 to 3,290 calls) with as many reused contributions as any other turn (4,958 to
+5,002, against about 4,300 to 4,700). The time comes from tiering and load:
+
+- with tier-up pinned (`DOTNET_TC_CallCountingDelayMs=0`), turn 553 costs 266 to 442 ms,
+  the same as the turns after it;
+- without the pin, it costs 729 ms, against 430 to 480 ms in steady state, and the
+  turn after it is still high;
+- the original run also had no pin, and ran at a load at which the whole turn took
+  6.4 s.
+
+#### What Was Built
+
+1. **Constant yield keys** (`509a41ce`): `AddYield` writes its lines under the six
+   literal keys the sink already switches on. The lines, their order and the vectors are
+   unchanged. Measured alone at s550, the turn's allocation fell from 508 to 411 MiB
+   (−19%). Only about 4 MiB of that is inside `modifiers:collect`; the rest is in the
+   yield and economy readers that build sinks of their own.
+2. **The kept wonder city** (`7c3ac2ed`), Scripted Wonders 2.9.0:
+   - `ActiveCity` reads the team's first active wonder city from a `KeptQuery` keyed by
+     team and wonder.
+   - The reader is the service itself, which already declares `NeverReadByBuildings` as
+     a building grant provider over the same activity test.
+   - The fresh answer is the lowest active city id, found in one pass: the same city.
+3. **One flood per network** (`3b91ae82`), World 1.26.0, Diplomacy 3.6.0:
+   - `KeptQuery.Keeps(sim)` says whether an answer asked now would be kept or reused.
+     A rule whose kept answer is broader than one caller's question asks it first.
+   - `ResourceNetwork` keeps a player's `Layout` under the flood's own declaration. A
+     layout is the player's cities in id order, grouped exactly as `Groups` groups them,
+     with each city's connected counts. It floods once per network, from the group's
+     first city.
+   - Members share the first city's counts. The network's edges are symmetric: modes
+     belong to one plot, and river edges are mirrored on both plots (the Pass 17 note
+     "Network Floods"). With `VerifyWrites`, every member is flooded alone as well, and
+     a difference throws.
+   - Where nothing would be kept, the city alone is flooded, as before: outside kernel
+     work, or while a window writes what the flood reads, such as an undeclared map
+     system.
+   - `ICityConnectionService.PlayerGroups` gives the player's cities grouped. The
+     network answers it from the kept layout, and Diplomacy's `CityGroups` asks it.
+4. **Promotion lines once per definition** (`97804afb`), Military 1.42.0: a promotion's
+   non-zero lines are built once, in a `ConditionalWeakTable` keyed by its frozen
+   definition. The sink drops zero lines, so the lines and their order are those adding
+   every field made.
+5. **Mod versions** (`40d4d297`).
+
+Probed after the changes, per turn at s550:
+
+- Floods fell from 346 single-city floods and 31 group builds to about 86 single-city
+  floods and 66 layouts. The single-city floods are almost all in undeclared windows
+  such as `corporations:natural`.
+- The scripted wonder source's allocation fell from 17.5 to 0.4 MiB a turn.
+- A `BuildingEffects` recompute is now led by its local lines; the available
+  resources fell from 40% to about 25% of it.
+
+#### Results
+
+Base and final alternated (base, final, final, base), 8 turns each, figures per turn
+over the last 6 turns, profiler on. Each cell gives both runs. The s550 rows are from
+the quietest round, at load averages of 4.2 to 4.5; the s450 rows from a round at 5
+to 6:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| s550, `modifiers:collect` | 223 / 223 ms, 126 MiB | 168 / 173 ms, 90.4 MiB | −23 to −25%, −28% alloc |
+| s550, collect calls | 3,120 / 3,116 | 3,118 / 3,118 | same |
+| s550, wall per turn | 761 / 787 ms | 700 / 710 ms | −8 to −10% |
+| s550, allocation per turn | 508 MiB | 379 MiB | −25% |
+| s450, `modifiers:collect` | 117 / 117 ms, 65 MiB | 104 / 101 ms, 55.2 MiB | −11 to −14%, −15% alloc |
+| s450, wall per turn | 538 / 522 ms | 498 / 495 ms | −5 to −7% |
+| s450, allocation per turn | 342 MiB | 265 MiB | −22% |
+
+An earlier round at load averages of 18 to 21 agreed on allocation (s550 505 to 376
+MiB) and on s550 collect time (465 / 389 to 315 / 327 ms), but its s450 times swung too
+far to read. In that round `military:units` fell from 16.2 to 7.3 MiB a turn,
+`ai:economy` from 42.0 to 25.8 MiB, and `ai:military` from 72.6 to 49.9 MiB.
+
+#### Rejected and Not Built
+
+- **Another stamp partition** (per team, per owner or per city): the counterfactual's
+  ceiling for the map systems and the rollover is 128 stale misses a turn, about 4%.
+  The writers left standing alone in front of a hit block 50 to 160 misses each, and
+  each writes what `BuildingEffects` reads.
+- **Declaring borders' new plot owners as a domain**: `BuildingEffects` reads plot
+  owners through the resource network, so no expensive reader could declare it unread.
+- **Keeping whole unit calculations**: Pass 17 measured them slower kept, and the
+  sources that cost most there are now cheap.
+- **Cold city ledgers**: entering the outermost kernel span stamps everything, since a
+  host may have edited the state, so a ledger kept across spans would be stale anyway.
+- **`BuildingMilitaryEffects`**: its cost is opening a city read scope (nine empty
+  dictionaries) and a kept query lookup per unit in a city. That is about 3 MiB a turn,
+  too little for a change to the shared scope.
+- **`CityBuildingRules.Selection`**: its cost is requirements, as Pass 26 found.
+- **Sharing `ConnectedTiles` per network**: 83 recomputes a turn, and the set must be a
+  per-city `HashSet`. A smaller gain than the counts, and not built.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on both saves.
+- Each run alone, under a 10 GiB memory cap: `--verify-modifier-cache` on s550 + 2,
+  s450 + 4 and s550 + 2 with `--waves max`, and `--verify-read-epochs` on s550 + 2 and
+  s450 + 4. A whole game under `--verify-modifier-cache` (seed 5, 8 players, 150
+  turns) ends on the reference hash `fcacd17546e183f6`.
+  Under `--verify-modifier-cache`, every city that shares a network's counts was also
+  flooded alone, and none differed.
+- New tests:
+  - the kept layout's groups and counts equal each city flooded alone and the pairwise
+    groups, across a wall that splits a network, with verification on;
+  - Leonardo's discount is kept inside kernel work and checked against a fresh answer,
+    and a host edit between kernel calls is seen.
+- `mise run test`, `mise run check:sync`, `mise run test:e2e`, `mise run test:verify`
+  and `mise run test:worldgen` pass.
+- **Resting on inspection**: members share the first city's counts because the
+  network's river edges are mirrored on both plots. The map generators are tested for
+  this and saves the game writes keep it; a hand-edited save that breaks it is not
+  covered outside `VerifyWrites`.
+
+#### Still Slow, Ranked
+
+Per turn at s550 on the final tree:
+
+1. **Stale `BuildingEffects` recomputes**: about 229 a turn, still about half of city
+   collection time. The writers are spread out; a move's first reveal, a border's new
+   owner and a completion block most. Owner stamps would need a read recorder first
+   (Pass 28).
+2. **Local building lines**: now the largest part of a recompute, about 36 buildings
+   each with about 15 number fields checked per city.
+3. **Effective and running building sets**: kept queries that go stale with the ledger
+   and resolve requirements again.
+4. **Connected counts in undeclared windows**: about 86 single-city floods a turn,
+   mostly in `corporations:natural`, which declares nothing.
+5. **Unit calculations**: 2,064 a turn, now about 30 MiB. What remains is the city read
+   scope per unit and the trait, religion and civic sources.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -5111,3 +5355,7 @@ passes:
 | **Pass 32: Once-a-Turn Map Systems** | `2ff36197`..`89eccae4` | 150-turn 8-player game (seed 5), alternating runs at load 17 to 27 | `world:improvements` | 770–1,039 ms, 126.9 MiB | 395–568 ms, 44.0 MiB | **-26 to -62%, -65% alloc** |
 |                                         |                      | Same                                                       | `barbarians:spawns`      |   385–556 ms, 100 MiB | 275–343 ms, 59.5 MiB |                   **-11 to -51%, -40% alloc** |
 |                                         |                      | 150-turn 6-player medieval-start game (seed 7)             | `world:improvements`     |       477 ms, 148 MiB | 348–373 ms, 64 MiB |                   **-22 to -27%, -57% alloc** |
+| **Pass 34: Cheaper Ledger Rebuilds** | `509a41ce`..`40d4d297` | Four-player AI game, last 6 of 8 turns from turn 551, JIT pinned, load 4.2 to 4.5 | `modifiers:collect` CPU | 223 ms, 126 MiB | 168–173 ms, 90.4 MiB | **-23 to -25%, -28% alloc** |
+|                                         |                      | Same                                                       | Wall time (profiled)     |       761–787 ms |       700–710 ms |                               **-8 to -10%** |
+|                                         |                      | Same                                                       | Managed bytes per turn   |            508 MiB |           379 MiB |                                  **-25%** |
+|                                         |                      | Same, from turn 451, load 5 to 6                           | Managed bytes per turn   |            342 MiB |           265 MiB |                                  **-22%** |
