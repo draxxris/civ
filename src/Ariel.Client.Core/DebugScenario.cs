@@ -297,6 +297,10 @@ public static class DebugScenario
         });
         state.Plots[tile.Value].Improvement = null;
         state.Plots[tile.Value].Owner = owner;
+        // A founded city claims the ring around it too (CityCulture.Initialize), so its border runs outside its walls
+        // and outer buildings; claim the ring's unowned tiles the same way.
+        foreach (var near in state.Grid.Range(tile, 1))
+            state.Plots[near.Value].Owner ??= owner;
         if (e.TryGetProperty("era", out var era)) SetEra(session, owner, era.GetString());
     }
 
