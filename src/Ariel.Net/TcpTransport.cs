@@ -10,9 +10,9 @@ namespace Ariel.Net;
 /// <summary>
 /// LAN and direct-IP transport over TCP, as a star: clients connect to the host, which relays what they send to the
 /// other peers. Only the host needs a reachable port. Each connection has its own reader and writer tasks plus a
-/// heartbeat, all on the thread pool whatever thread opened the transport, so sends never block the game and a long
-/// frame or turn on the game thread never looks like a lost connection. Disposing sends what is still queued before
-/// it closes. Frames are a 4-byte big-endian length followed by UTF-8 JSON.
+/// heartbeat at least four times per silence timeout, all on the thread pool whatever thread opened the transport, so
+/// sends never block the game and a long frame or turn on the game thread never looks like a lost connection.
+/// Disposing sends what is still queued before it closes. Frames are a 4-byte big-endian length followed by UTF-8 JSON.
 /// </summary>
 public sealed class TcpTransport : ITransport
 {
@@ -24,7 +24,8 @@ public sealed class TcpTransport : ITransport
     /// <summary>A frame body is read in pieces of this size and grows as its bytes arrive, so a header that announces a
     /// huge frame costs nothing until the frame's bytes are actually sent.</summary>
     private const int ReadChunkBytes = 64 * 1024;
-    /// <summary>How often an idle link sends a heartbeat.</summary>
+    /// <summary>Longest an idle link goes without sending a heartbeat. A transport whose silence timeout is under four of
+    /// these beats a quarter of that timeout instead, so a few late beats never look like a lost peer.</summary>
     public static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(1);
     /// <summary>Longest <see cref="Dispose"/> waits for the links to send what is queued and for the peers to close.</summary>
     public static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(1);
@@ -33,6 +34,7 @@ public sealed class TcpTransport : ITransport
     private readonly ConcurrentDictionary<int, Link> _links = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly TimeSpan _silenceTimeout;
+    private readonly TimeSpan _heartbeat;
     private readonly TcpListener? _listener;
     private int _nextPeer = 1;
     private int _disposed;
@@ -50,6 +52,7 @@ public sealed class TcpTransport : ITransport
         _listener = listener;
         Port = port;
         _silenceTimeout = silenceTimeout;
+        _heartbeat = TimeSpan.FromTicks(Math.Min(HeartbeatInterval.Ticks, silenceTimeout.Ticks / 4));
     }
 
     /// <summary>How long a link may stay silent before it counts as lost, unless the caller says otherwise. The links
@@ -210,9 +213,15 @@ public sealed class TcpTransport : ITransport
     }
 
     /// <summary>Send heartbeats on idle links and drop links that have gone silent.</summary>
+    /// <remarks>The timer ticks twice per beat and a link beats once it has been idle half a beat, so beats are at most
+    /// one beat apart whatever the timer's phase. Ticking once per beat and beating after a whole idle beat skipped a
+    /// tick whenever the last send was stamped a millisecond or more after the tick that queued it, as happens when the
+    /// machine is busy: that link then went two intervals without a beat, which a two-second silence timeout counted as
+    /// a lost peer.</remarks>
     private async Task Watchdog()
     {
-        using var timer = new PeriodicTimer(HeartbeatInterval);
+        var half = _heartbeat / 2;
+        using var timer = new PeriodicTimer(half);
         try
         {
             while (await timer.WaitForNextTickAsync(_stop.Token))
@@ -221,7 +230,7 @@ public sealed class TcpTransport : ITransport
                 foreach (var link in _links.Values)
                 {
                     if (now - link.LastReceived > _silenceTimeout.TotalMilliseconds) { link.Close(); continue; }
-                    if (now - link.LastSent >= HeartbeatInterval.TotalMilliseconds) link.Send(new Wire(WireType.Ping, LocalPeer, null));
+                    if (now - link.LastSent >= half.TotalMilliseconds) link.Send(new Wire(WireType.Ping, LocalPeer, null));
                 }
             }
         }
