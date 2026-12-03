@@ -99,6 +99,39 @@ public sealed class BarbarianRulesTests
         Assert.Equal(sim.ComputeHash(), loaded.ComputeHash());
     }
 
+    [Fact]
+    public void A_raider_drifting_along_the_coast_writes_what_a_move_declares_and_a_pillage_writes_in_its_own_window()
+    {
+        var sim = Coast(); sim.Content.TurnSystems.Get("barbarians:spawns").Run(sim);
+        var raider = Ships(sim).First();
+        foreach (var unit in sim.State.Units.Where(u => u.Id != raider.Id).ToArray()) sim.State.RemoveUnit(unit.Id);
+        sim.State.MoveUnit(raider.Id, sim.State.Grid.HexOf(new(40)));
+        foreach (var plot in sim.State.Plots)
+            foreach (var team in sim.State.Teams) plot.Revealed.Add(team.Id);
+        sim.Rules().Visibility.Recompute(sim);
+        sim.VerifyWrites = true;
+        ulong moves = sim.Content.StateDomains.Mask(UnitStateDomains.MoveWrites, out _);
+
+        // Nothing to hunt or raid: the raider drifts to coastal water next to it, a plain move.
+        BarbarianWriteWindowTests.InKernel(sim, s =>
+        {
+            long stamp = BarbarianWriteWindowTests.Behave(s);
+            Assert.NotEqual(s.State.Grid.HexOf(new(40)), raider.Position);
+            Assert.Contains(s.State.Grid.Neighbors(raider.Position), h => s.State.PlotAt(h).Terrain == "world:grass");
+            Assert.False(s.WrittenSince(moves, stamp));
+        });
+
+        // Standing on a fishing boat, it pillages: a command that declares nothing, so everything counts as written.
+        var fish = sim.State.PlotAt(raider.Position); fish.Owner = 0; fish.Improvement = "world:improvement_improvement_fishing_boats";
+        raider.MovesLeft = sim.Rules().Units.MaximumMoves(sim, raider.Id);
+        BarbarianWriteWindowTests.InKernel(sim, s =>
+        {
+            long stamp = BarbarianWriteWindowTests.Behave(s);
+            Assert.Null(fish.Improvement);
+            Assert.True(s.WrittenSince(s.Content.StateDomains.AllMask, stamp));
+        });
+    }
+
     [Theory]
     [InlineData("research:ship_building", "military:galley")]
     [InlineData("research:seafaring", "military:wargalley")]

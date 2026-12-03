@@ -173,6 +173,11 @@ internal sealed class BarbarianBehavior : ITurnSystem
 {
     public string Id => "barbarians:behavior";
     public int Order => TurnPhase.GameBegin;
+    /// <summary>What a plain move writes (<see cref="UnitStateDomains.MoveWrites"/>), as for
+    /// <see cref="MoveUnitPathCommand"/>: every write here is a move, made by the movement rules in this window, which
+    /// widen it before a fight, a capture or anything else a move can write beyond that. A ship's pillage is a command
+    /// with its own window.</summary>
+    public IReadOnlyList<string>? WriteDomains => UnitStateDomains.MoveWrites;
     public void Run(Simulation sim)
     {
         if (BarbarianFaction.Player(sim) is not { } player) return;
