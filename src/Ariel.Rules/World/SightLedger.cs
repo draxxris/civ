@@ -55,6 +55,15 @@ internal sealed class SightLedger
     private readonly List<int> _touched = new();
     private int[] _touchMark = [];
     private readonly List<int> _seen = new();
+    // Each index of the state's unit list as the last update listed it: the unit there, its type's sight (UnitSightKind),
+    // and the observer it was noted under, or null when it observes nothing. Valid below _listed only.
+    private Unit?[] _unitAt = [];
+    private byte[] _unitKind = [];
+    private Observer?[] _unitObserver = [];
+    private int _listed;
+    // Each player's team for this update, by player id; -1 for an id no player has.
+    private int[] _teamOf = [];
+    private const byte NoSight = 0, GroundSight = 1, AirSight = 2;
 
     /// <summary>The team id bound: every team id in the state is below it.</summary>
     internal int Span => _span;
@@ -120,6 +129,7 @@ internal sealed class SightLedger
         _span = span;
         _blocks = blocks;
         _observers.Clear();
+        _listed = 0;
         _levels.Reset(plots);
         _relevelled.Clear();
     }
@@ -139,13 +149,7 @@ internal sealed class SightLedger
         _arrived.Clear();
         var grid = state.Grid;
         int unitSight = Geography.Tuning(sim.Content).UnitSight;
-        foreach (var unit in state.Units)
-        {
-            var def = sim.Content.Get<S.UnitDef>(unit.Type);
-            if (def.NoRevealMap || unit.Health <= 0) continue;
-            int radius = Math.Max(0, unitSight + VisibilityService.SightChange(sim, unit));
-            Note(new(sim.TeamOf(unit.Owner).Id, grid.TileAt(unit.Position).Value, radius, def.Domain == "military:domain_air"));
-        }
+        ListUnits(sim, unitSight);
         int citySight = Geography.Tuning(sim.Content).CitySight;
         foreach (var city in state.Cities)
             Note(new(sim.TeamOf(city.Owner).Id, grid.TileAt(city.Position).Value, citySight, false));
@@ -178,7 +182,49 @@ internal sealed class SightLedger
         }
     }
 
-    private void Note(ObserverKey key)
+    /// <summary>Note every unit's observer, in the state's unit order. A unit's type and owner never change, so the same
+    /// unit object at the same index of the list as at the last update keeps its type's sight; and when its key is the
+    /// one it was noted under then, that observer, which the last update saw and so kept, is marked seen without a
+    /// lookup. Every other unit is looked up and noted as it would be from scratch.</summary>
+    private void ListUnits(Simulation sim, int unitSight)
+    {
+        var state = sim.State;
+        var units = state.Units;
+        var grid = state.Grid;
+        int players = 0;
+        foreach (var player in state.Players) players = Math.Max(players, player.Id + 1);
+        if (_teamOf.Length != players) _teamOf = new int[players];
+        Array.Fill(_teamOf, -1);
+        foreach (var player in state.Players) _teamOf[player.Id] = player.TeamId;
+        if (_unitAt.Length < units.Count)
+        {
+            int size = Math.Max(units.Count, _unitAt.Length * 2);
+            Array.Resize(ref _unitAt, size); Array.Resize(ref _unitKind, size); Array.Resize(ref _unitObserver, size);
+        }
+        for (int i = 0; i < units.Count; i++)
+        {
+            var unit = units[i];
+            bool same = i < _listed && ReferenceEquals(_unitAt[i], unit);
+            if (!same)
+            {
+                var def = sim.Content.Get<S.UnitDef>(unit.Type);
+                _unitAt[i] = unit;
+                _unitKind[i] = def.NoRevealMap ? NoSight : def.Domain == "military:domain_air" ? AirSight : GroundSight;
+            }
+            byte kind = _unitKind[i];
+            if (kind == NoSight || unit.Health <= 0) { _unitObserver[i] = null; continue; }
+            int radius = Math.Max(0, unitSight + VisibilityService.SightChange(sim, unit));
+            int owner = unit.Owner;
+            int team = owner >= 0 && owner < _teamOf.Length && _teamOf[owner] >= 0 ? _teamOf[owner] : sim.TeamOf(owner).Id;
+            var key = new ObserverKey(team, grid.TileAt(unit.Position).Value, radius, kind == AirSight);
+            if (same && _unitObserver[i] is { } last && last.Key == key) last.Seen = _update;
+            else _unitObserver[i] = Note(key);
+        }
+        for (int i = units.Count; i < _listed; i++) { _unitAt[i] = null; _unitObserver[i] = null; }
+        _listed = units.Count;
+    }
+
+    private Observer Note(ObserverKey key)
     {
         ref var observer = ref CollectionsMarshal.GetValueRefOrAddDefault(_observers, key, out bool exists);
         if (!exists)
@@ -187,6 +233,7 @@ internal sealed class SightLedger
             _arrived.Add(observer);
         }
         observer!.Seen = _update;
+        return observer;
     }
 
     /// <summary>Whether what the observer sees may have changed with the terrain or the team's water sight: a plot

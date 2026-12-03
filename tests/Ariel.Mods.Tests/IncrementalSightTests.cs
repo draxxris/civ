@@ -142,6 +142,32 @@ public sealed class IncrementalSightTests(LoadedMods mods) : IClassFixture<Loade
         return sim.TryApply(new MoveUnitPathCommand { Player = unit.Owner, Unit = unit.Id, Path = [sim.State.Grid.HexOf(new(tile))] }, out _);
     }
 
+    // The ledger remembers the unit at each index of the unit list and the observer it was noted under. A unit removed
+    // takes its observer with it; put back at the same index and on the same plot, it must be noted afresh, not marked
+    // seen under an observer the ledger no longer holds. Another unit at that index, or the same one dead or moved, too.
+    [Fact]
+    public void Kept_sight_notes_a_unit_put_back_at_its_old_index_as_a_fresh_recompute_does()
+    {
+        var sim = Scenario();
+        var grid = sim.State.Grid;
+        Add(sim, 0, 40);
+        var last = Add(sim, 0, 66);
+        Matches(sim);
+        sim.State.RemoveUnit(last.Id);
+        Matches(sim);
+        sim.State.AddUnit(last);
+        Matches(sim);
+        Assert.Contains(0, sim.State.Plots[66].Visible);
+        sim.State.RemoveUnit(last.Id);
+        var other = Add(sim, 1, 66);
+        Matches(sim);
+        other.Health = 0;
+        Matches(sim);
+        other.Health = 100;
+        sim.State.MoveUnit(other.Id, grid.HexOf(new(54)));
+        Matches(sim);
+    }
+
     [Fact]
     public void Moves_capture_memories_again_only_after_a_write_they_record_and_verification_catches_a_stale_one()
     {
