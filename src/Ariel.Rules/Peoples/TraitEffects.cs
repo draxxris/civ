@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Ariel.Content;
 using Ariel.Game;
 using S = Ariel.Content.Schema;
@@ -8,12 +9,21 @@ internal sealed class PeoplesService : IPeoplesService
 {
     public S.LeaderDef? Leader(Simulation sim, int player) => sim.Content.TryGet<S.LeaderDef>(sim.State.PlayerById(player).Leader, out var def) ? def : null;
     public S.CivilizationDef? Civilization(Simulation sim, int player) => sim.Content.TryGet<S.CivilizationDef>(sim.State.PlayerById(player).Civilization, out var def) ? def : null;
-    public IReadOnlyList<S.TraitDef> Traits(Simulation sim, int player) => Leader(sim, player) is { } leader
-        ? LeaderTraits.GetValue(sim.Content, _ => new()).GetOrAdd(leader.Id, static (_, args) => Array.AsReadOnly(args.leader.Traits.Where(t => t.Value)
-            .OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => args.content.Get<S.TraitDef>(t.Key)).ToArray()), (leader, content: sim.Content))
-        : [];
-    // A leader's traits are frozen with the content, and every plot, city, player and unit calculation asks them.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentDb, System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<S.TraitDef>>> LeaderTraits = new();
+    /// <summary>The leader's traits in id order. They follow the leader's definition and the content's trait
+    /// definitions alone, and every calculation of every scope asks them, so each database resolves each leader's list
+    /// once (<see cref="TraitsOf"/>) and shares it.</summary>
+    public IReadOnlyList<S.TraitDef> Traits(Simulation sim, int player) =>
+        Leader(sim, player) is { } leader ? TraitsOf(sim.Content, leader) : [];
+    private static S.TraitDef[] TraitsOf(ContentDb content, S.LeaderDef leader)
+    {
+        var table = LeaderTraits.GetOrCreateValue(content);
+        return table.TryGetValue(leader, out var traits) ? traits : table.GetValue(leader, ResolveTraits(content));
+    }
+    private static ConditionalWeakTable<S.LeaderDef, S.TraitDef[]>.CreateValueCallback ResolveTraits(ContentDb content) =>
+        leader => leader.Traits.Where(t => t.Value).OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => content.Get<S.TraitDef>(t.Key)).ToArray();
+    // Per database, since the lists hold that database's trait definitions; the miss path is a method of its own, so
+    // the hit path allocates no closure.
+    private static readonly ConditionalWeakTable<ContentDb, ConditionalWeakTable<S.LeaderDef, S.TraitDef[]>> LeaderTraits = new();
 
     public int EnsureFaction(Simulation sim, S.FactionDef faction) =>
         PlayerRules.FactionPlayer(sim, faction) ?? AddPlayer(sim, new(faction.Target, faction.Leader));
@@ -64,8 +74,7 @@ internal sealed class PeoplesService : IPeoplesService
 internal sealed class TraitEffects(IPeoplesService peoples) : IModifierSource
 {
     /// <summary>Trait effects follow traits, buildings, civics, resources and plots, never a turn's tallies, units, sight
-    /// or worker orders in a kept (city, player or team) calculation. A unit's own calculation reads the unit, but unit
-    /// calculations are never kept.</summary>
+    /// or worker orders. A unit's own calculation reads only the unit's type, which its kept key pins.</summary>
     public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.UnreadThroughBuildings(CityStateDomains.NeverReadByBuildings, content);
     public void Contribute(ModifierContext context, ModifierSink sink)
     {
@@ -127,8 +136,17 @@ private static void Plot(Simulation sim, Plot plot, S.TraitDef t, ModifierSink s
     private static void Unit(Simulation sim, Unit unit, S.TraitDef t, ModifierSink sink)
     {
         sink.Add(t.Id, "military:level_experience_percent", t.ExperienceThresholdPercent);
+        if (t.CombatTypePromotions.IsEmpty) return;
         string combat = sim.Content.Get<S.UnitDef>(unit.Type).CombatType ?? "";
-        foreach (var grant in t.CombatTypePromotions.OrderBy(p => p.Key, StringComparer.Ordinal))
-            if (grant.Value.Contains(combat)) sink.Add(t.Id, "military:free_promotion:" + grant.Key, 1);
+        if (FreePromotionKeys(t).TryGetValue(combat, out var keys))
+            foreach (var key in keys) sink.Add(t.Id, key, 1);
     }
+    /// <summary>The free promotion keys the trait grants each combat type, in promotion id order. Every unit calculation
+    /// asks them, and they follow the trait's definition alone, so each definition's are built once.</summary>
+    private static IReadOnlyDictionary<string, string[]> FreePromotionKeys(S.TraitDef t) => PromotionKeys.GetValue(t, static t =>
+        t.CombatTypePromotions.OrderBy(p => p.Key, StringComparer.Ordinal)
+            .SelectMany(grant => grant.Value.Distinct(StringComparer.Ordinal).Select(combat => (Combat: combat, Key: "military:free_promotion:" + grant.Key)))
+            .GroupBy(x => x.Combat, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Key).ToArray(), StringComparer.Ordinal));
+    private static readonly ConditionalWeakTable<S.TraitDef, IReadOnlyDictionary<string, string[]>> PromotionKeys = new();
 }

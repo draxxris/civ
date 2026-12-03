@@ -281,6 +281,10 @@ ______________________________________________________________________
        ▼
 [Pass 37: Dec 3, 2026] City Work Choice and Growth (Cheaper Plot and City Answers)
                        (Commits: ecd39bfe .. a2c39d4d)
+       │
+       ▼
+[Pass 38: Dec 3, 2026] Unit Calculations and the Military Planner's Remainder
+                       (Commits: 30829fd2 .. 4671df03)
 ```
 
 ______________________________________________________________________
@@ -6327,6 +6331,252 @@ At s550 on the final tree, per turn:
 
 ______________________________________________________________________
 
+### Pass 38: Unit Calculations and the Military Planner's Remainder
+
+- **Date**: 2026-12-03
+- **Commits**: `30829fd2` (shared trait lists and trait promotion keys), `4bf079a5`
+  (cheaper unit sources), `b63347ca` (no epoch copy outside an epoch), `8e2d7f4c`
+  (trait lists per content database, and their test), `4671df03` (mod versions), then
+  the documentation
+
+This pass takes unit calculations, which Passes 26, 27, 29, 30 and 34 list as never kept, and
+what remains of `ai:military`. A unit calculation is repeated far more often than it
+changes: 72% of them return exactly the lines the same unit's last calculation did in
+the same kernel call. Keeping them across writes was built and measured: on stamps it
+serves a fifth of the calculations at best, and it saved no allocation and no time, so
+it was not kept. What did pay was making every calculation cheaper. The building source
+no longer opens a city read scope for a unit, the leader's traits and each trait's free
+promotion keys are built once, and the civic and religion sources stop allocating to
+sort what they test. Those last changes reach city calculations too. Allocation falls by
+6% at s450 and s550 and by 10% over whole games. `ai:military` allocates 14 to 19% less,
+but its time is mostly moves, path searches and the campaign review's economy, which this
+pass leaves alone. Every final state is byte-identical to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `fb6fc2de` (Passes 31 to 36 merged); final `4671df03`. A third build
+  at `30829fd2` (the trait lists alone) attributes the whole-game gain. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: s450 and s550 as in Pass 34, loaded with `--load SAVE --force`. The final
+  tree bumps Peoples to 1.16.0, Cities to 1.52.0, Government to 2.11.0 and Religion to
+  2.19.0.
+- **Reference hashes**: taken on the base build. All match on the final build and are
+  the Pass 34 values:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | s550 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `d1082481e02b0b5a` |
+  | s450 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `eb87e3047d0640fe` |
+  | s550 + 2 / s450 + 4 (the verification runs) | `0be53e80e9eea083` / `539d3b0ab3da63b6` |
+  | Seed 5, 8 players, 150 turns | `fcacd17546e183f6` |
+  | Seed 7, 6 players, 150 turns, medieval start | `3f9fd3d23e112b75` |
+  | Seed 5, 4 players, 120 turns, industrial start | `97ac31795a854b73` |
+
+- **Probes** (temporary, never committed):
+  - every unit calculation's time and allocation, split by the epoch it ran in and by
+    source, with the calling method from a stack walk;
+  - a counterfactual: for each unit calculation inside kernel work, whether the same unit
+    had a calculation earlier in the same kernel call with the same lines, and whether a
+    kept entry would have survived under two declarations. The writer that blocked a
+    survivor was also recorded;
+  - a phase tag around each step of `MilitaryPlanner.Plan` (`m:*`), the resting and
+    naval steps (`r:*`, `w:*`), the campaign review's parts (`a:*`), every path search
+    the planners issue (`mt:*`, tagged with the calling method and whether it found a
+    path), and every command the AI issues, accepted or rejected with its reason.
+- **Load**: other agents ran Ariel games throughout, at load averages of 3 to 20 on 12
+  cores, so the probed milliseconds below are for proportion only, and the results lead
+  with allocation.
+
+#### Where the Time Went
+
+**Unit calculations** at s550 + 8, base tree: 16,452 in 8 turns, about 2,050 a turn.
+About 5,000 of them run in the rollover outside any read epoch (`UnitTurnSystem.Refresh`
+asks each unit's maximum moves, 1.2 calculations a unit). The rest are the AI's:
+`ExperienceNeeded` in both promotion passes (about 830 a turn), movement queries for path
+searches (about 300), upgrade prices (about 95) and healing. Each source's allocation
+over the 8 turns:
+
+| Source | MiB | Why |
+| :-- | --: | :-- |
+| `BuildingMilitaryEffects` | 31.7 | a city read scope and a key concatenated per free promotion |
+| `TraitEffects` | 19.1 | the leader's traits sorted again, each grant sorted and concatenated |
+| `ReligionEffects` | 18.7 | the state religion found, through sorted civics, before the city |
+| `CivicEffects` | 13.1 | the held civics sorted through LINQ |
+| `BuildingEffects` | 7.4 | a city read scope opened to add nothing to a unit |
+| `PromotionEffects` | 5.5 | |
+| `ScriptedWonderService` | 4.9 | |
+
+**Would keeping pay?** The counterfactual, over the same 16,452 calculations:
+
+- 4,101 were a unit's first calculation in its kernel call. Of the other 12,351, 11,845
+  (72% of all) had exactly the lines of that unit's previous calculation, on the same
+  plot.
+- A kept entry that reads `military:units`, as an honest unit calculation must when it
+  reads the unit's promotions, would have served 1,015 (6%). Every move, fortification
+  and promotion writes that domain.
+- A kept entry that declares units unread, with the unit's position pinned by the key,
+  would have served 3,288 (20%). The rest were blocked by the first reveal of a move
+  (2,193, through the building resource network that `BuildingMilitaryEffects` reads),
+  undeclared mission and deal commands (1,479 and 1,477), the rollover (838) and state
+  religion changes (205).
+
+**The military planner** at s550 + 8, probed, on the base tree; the 8-player game for
+comparison (both under load, so for proportion only):
+
+| Phase | s550, ms over 8 turns | 8-player, ms over 150 turns | Notes |
+| :-- | --: | --: | :-- |
+| `ai:military` | 908 | 920 | |
+| Resting units' moves | 339 | 25 | 521 searches and moves at s550 |
+| Navy | 227 | 4 | warships: exploring 59, ports 55, finding a transport 28 |
+| Scouts and exploring | 2 | 322 | 694 of the explorers' 1,486 searches find no path |
+| Attack | 143 | 141 | the campaign review's economy is 113 of it at s550 |
+| Garrisons | 21 | 134 | |
+| Upgrades | 37 | 112 | 3,451 rejected in the 8-player game, 3,393 for want of a training city |
+| Promotions, both passes | 73 | 86 | unit calculations |
+
+- **The campaign review's economy**: each review digests the player's economy status,
+  whose net gold needs `PlayerEconomy`. At s550 that is 2.8 ms and 1.6 MiB a review, 40
+  reviews in 8 turns: 64 MiB, about a third of `ai:military`'s allocation there. Its cost
+  is city yields and commerce.
+- **Rejected upgrades** are rejected for "No eligible nearby training city" (3,393 of
+  3,451 in the 8-player game). Finding that out is the validation itself: the production
+  check of every city within three plots. An `UpgradeUnitCommand` names no plot, so a
+  rejected one adds nothing to the speculative waves' footprint; dropping it would be
+  sound, but only a second validation could tell which to drop.
+- **Fruitless searches**: the explorers' failed searches flood what the unit can reach,
+  about 140 µs each, 99 ms over the 8-player game. The segment already remembers a failed
+  flood's reach for the same unit.
+
+#### What Was Built
+
+1. **Shared trait lists and trait promotion keys** (`30829fd2`, `8e2d7f4c`), Peoples
+   1.16.0:
+   - `PeoplesService.Traits` returns each leader definition's traits in id order from a
+     table per content database, since the lists hold that database's trait definitions.
+     Every calculation of every scope asks them, city calculations included.
+   - `TraitEffects` looks up a unit's combat type in a per-trait table of free promotion
+     keys, built in promotion id order once per grant that names the type: the lines and
+     their order are those of the loop it replaced.
+2. **Cheaper unit sources** (`4bf079a5`), Cities 1.52.0, Government 2.11.0, Religion
+   2.19.0:
+   - `BuildingEffects.ContributesTo` names city and player calculations, so unit and team
+     calculations no longer ask it. Only player-scope readers derive declarations from
+     the sources of a scope (`UnreadThroughCalculation`, in Corporations), so no
+     declaration changes.
+   - `BuildingMilitaryEffects` builds each building's free promotion key once.
+   - `CivicEffects` sorts a copy of the held civic ids instead of an ordered LINQ query.
+   - `ReligionEffects` finds the unit's city before the state religion and returns when
+     there is none, and `ReligionData.StateReligion` tests the held civics unsorted,
+     without a `HeldCivic` record per civic.
+3. **No epoch copy outside an epoch** (`b63347ca`): `ModifierSink.Collect` copies a fresh
+   sum for the read epoch only when one is open. The rollover's calculations run outside
+   any epoch.
+4. **Mod versions** (`4671df03`).
+
+After the changes, over the 8-player game, the unit calculations' sources allocate
+75 MiB, of which `BuildingMilitaryEffects` (28 MiB, its city read scope) and
+`CivicEffects` (22 MiB, the sorted copy) are most.
+
+#### Rejected and Not Built
+
+- **Keeping unit calculations across writes** (measured, not built). The prototype kept
+  a unit's calculation where it stands, keyed on the unit and its plot, with honest
+  declarations: `PromotionEffects` and `CivicEffects` read units and were asked again
+  after every move; the scripted wonders' unit effects became a source of their own
+  that reads units, since a barbarian's border penalty looks at the units around it;
+  `BuildingMilitaryEffects` declared the building seams' domains. Every hash matched on
+  s550 + 8 and the 8-player game; it was not run under the verify switches. It reused
+  2,875 more contributions a turn at s550 and changed nothing measurable: 310.5 and
+  309.7 MiB a turn against 309.3 and 310.2 without it, 4.54 to 4.56 GiB against 4.54 to
+  4.55 GiB over the 8-player game, and no faster in either. The sources it would spare
+  are now cheap, and what stops reuse is undeclared writers, not unit moves. Pass 17
+  measured the same.
+- **Sharing one ledger within a planner**: within a read epoch the calculation is
+  already shared. The repeats come after a command ends the epoch, where only a stamp
+  can prove a ledger still good.
+- **Skipping the upgrade price when an upgrade adds no strength**: exact, but a probe
+  found no such option in 1,050 priced at s550.
+- **Validating upgrades before issuing them**: the rejection costs the validation it
+  would duplicate, and validation outside `TryApply` would skip the deferred turn work
+  that runs before a command.
+- **Keeping loaded transports per segment for warships**: about 0.16 ms a warship, and
+  most warships move right after, which ends the segment.
+- **The campaign review's economy**: needed for every review, since new goals store the
+  digest; its cost is city yields, which another agent is working on.
+
+#### Results
+
+Base and final alternated (base, final, final, base). Per turn over the last 6 of 8
+turns, profiler on; each cell gives both runs:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| s550, allocation per turn | 331.1 / 330.4 MiB | 310.2 / 310.4 MiB | −6% |
+| s550, `ai:military` allocation | 25.2 MiB | 21.6 MiB | −14% |
+| s550, `modifiers:collect` allocation | 85.2 / 85.1 MiB | 78.8 / 78.9 MiB | −7% |
+| s550, wall per turn (load 2.9 to 3.1) | 498 / 655 ms | 480 / 560 ms | within noise |
+| s450, allocation per turn | 240.9 / 241.4 MiB | 224.7 / 224.6 MiB | −7% |
+| s450, `ai:military` allocation | 14.2 / 14.1 MiB | 12.0 MiB | −15% |
+
+Whole games, profiler on. The 8-player game alternated base, traits only, final, final,
+traits only, base at loads of 4.7 to 7.5; the medieval game base, final, final, base at
+4.0 to 4.6:
+
+| Game | Base | Traits only | Final |
+| :-- | --: | --: | --: |
+| 8-player, allocation | 5.05 / 5.08 GiB | 4.87 / 4.87 GiB | 4.54 / 4.54 GiB (−10%) |
+| 8-player, `modifiers:collect` allocation | 701 / 713 MiB | 634 / 637 MiB | 531 / 532 MiB (−25%) |
+| 8-player, `ai:military` allocation | 339 / 340 MiB | 311 / 312 MiB | 275 MiB (−19%) |
+| 8-player, `ai:military` share of wall | 8.0 / 8.5% | 8.5 / 8.3% | 8.4 / 8.3% |
+| 8-player, wall | 10.10 / 11.84 s | 11.29 / 11.78 s | 11.75 / 11.53 s |
+| Medieval, allocation | 8.16 / 8.17 GiB | | 7.40 / 7.38 GiB (−9.5%) |
+| Medieval, `ai:military` allocation | 502 MiB | | 412 / 409 MiB (−18%) |
+| Medieval, wall | 16.59 / 14.14 s | | 15.96 / 14.68 s |
+
+The trait lists alone give about a third of the whole-game saving. The 8-player wall
+times followed the falling load (the first base run was the quietest) and show no
+change either way; `ai:military`'s share of the wall is flat. Its time is moves, path
+searches and the review's economy, which this pass did not change.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on both saves.
+- Each run alone, under a 10 GiB memory cap (`systemd-run --user --scope -p
+  MemoryMax=10G`): `--verify-modifier-cache` on s550 + 2, s550 + 2 with `--waves max`
+  and s450 + 4, and `--verify-read-epochs` on s550 + 2 and s450 + 4. Under the first,
+  `BuildingEffects` is still asked for every unit and team calculation it is now skipped
+  for, and added nothing.
+- New test: `GovernmentPeoplesTests` adds every leader in content as a player and checks
+  its shared trait list against its sorted definition, and each combat type's free
+  promotion lines against the per-grant loop they replaced.
+- `mise run test`, `mise run check:sync` (seed 1, 101 turn hashes,
+  `e0dc247fe43b2334`), `mise run test:e2e` and `mise run test:verify` pass.
+
+#### Still Slow, Ranked
+
+1. **The campaign review's economy**: 2.8 ms and 1.6 MiB a review at s550, about a third
+   of `ai:military`'s allocation there, and the same economy status that Pass 36 found
+   behind three quarters of `ai:civics`. Memoising city yields or commerce would serve
+   both.
+2. **Moves and path searches**: resting units' moves at s550 and scouting in the
+   8-player game are the largest phases. A move costs its sight and contacts (Pass 31)
+   and the command; the explorers' failed searches are 99 ms over the 8-player game.
+3. **Rejected upgrades**: 3,451 in the 8-player game, 3,393 of them for want of a
+   training city, each found by a production check of every city within three plots.
+   A cheaper necessary condition for a training city (the team knows the unit's
+   technology) could skip most of them, with a test that it never skips an upgrade
+   validation would accept.
+4. **Unit calculations' remaining sources**: `BuildingMilitaryEffects`' city read scope
+   outside an epoch, and `CivicEffects`' sorted copy, about 50 MiB over the 8-player
+   game. Keeping is not the lever (above); undeclared mission and deal commands are what
+   block reuse of every kind.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -6459,3 +6709,4 @@ passes:
 |                                         |                      | Four-player AI game, last 6 of 8 turns from turn 551       | Managed bytes per turn   |      327–332 MiB |      231–238 MiB |                                  **-29%** |
 |                                         |                      | Same, quietest pair (load 12 and 19)                       | Wall time (profiled)     |            505 ms |            447 ms |                                  **-11%** |
 |                                         |                      | Same, from turn 451                                        | Managed bytes per turn   |      240–242 MiB |      166–168 MiB |                                  **-31%** |
+| **Pass 38: Unit Calculations** | `30829fd2`..`4671df03` | 150-turn 8-player AI game (seed 5), JIT pinned | `modifiers:collect` allocation | 701–713 MiB | 531–532 MiB | **-25%** |

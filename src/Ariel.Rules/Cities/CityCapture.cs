@@ -172,6 +172,9 @@ internal sealed class CityCapture : ICityCaptureService
 /// <summary>Building grants use Military's modifier keys without an assembly dependency.</summary>
 internal sealed class BuildingMilitaryEffects : IModifierSource
 {
+    /// <summary>The grants follow the running buildings of the city the unit stands in, and the unit's owner, which a
+    /// kept unit calculation's key pins (<see cref="CityStateDomains.NeverReadByBuildings"/>).</summary>
+    public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.UnreadThroughBuildings(CityStateDomains.NeverReadByBuildings, content);
     /// <summary>Only unit calculations.</summary>
     public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.Unit;
     public void Contribute(ModifierContext context, ModifierSink sink)
@@ -179,6 +182,10 @@ internal sealed class BuildingMilitaryEffects : IModifierSource
         if (context.Scope != ModifierScope.Unit || context.Unit is not { } unit || context.City is not { } city) return;
         if (unit.Owner != city.Owner) return;
         foreach (var building in CityData.Active(context.Sim, city))
-            if (building.FreePromotion is { } promotion) sink.Add(building.Id, "military:free_promotion:" + promotion, 1);
+            if (building.FreePromotion is not null) sink.Add(building.Id, FreePromotionKey(building), 1);
     }
+    // Each unit in a city asks its buildings' grants, so a building's key is built once.
+    private static string FreePromotionKey(S.BuildingDef building) =>
+        Keys.GetValue(building, static b => "military:free_promotion:" + b.FreePromotion);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<S.BuildingDef, string> Keys = new();
 }

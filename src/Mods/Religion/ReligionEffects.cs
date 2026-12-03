@@ -16,6 +16,7 @@ internal sealed class ReligionEffects : IModifierSource
         // Only a city, or a unit standing in one, is affected: a plot or player calculation stops before the state
         // religion is looked up.
         var city = context.City ?? (context.Unit is { } u ? sim.State.CityAt(u.Position) : null);
+        // Most units stand outside a city, and then nothing is added.
         if (city is null) return;
         var state = ReligionData.StateReligion(sim, context.Player);
         if (context.Scope == ModifierScope.City) City(sim, city, state, sink);

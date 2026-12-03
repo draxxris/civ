@@ -264,7 +264,8 @@ public sealed class ModifierSink
         var sim = context.Sim;
         if (Memo.TryGet(sim, context, out var known)) return known.Copy();
         var sink = Sum(context, null);
-        Memo.Set(sim, context, sink.Copy());
+        // Outside an epoch nothing is kept, so the copy the epoch would hold is not made.
+        if (sim.ReadEpoch != 0) Memo.Set(sim, context, sink.Copy());
         return sink;
     }
     /// <summary>Sum every registered source but <paramref name="except"/>, from the same kept contributions as
