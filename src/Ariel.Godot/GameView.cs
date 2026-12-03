@@ -85,6 +85,8 @@ internal sealed partial class GameView : Node3D
         AddChild(_map);
         _camera = new CameraRig(_map.Period, _map.MapDepth);
         AddChild(_camera);
+        _camera.DistanceChanged += _map.FitShadows;
+        _map.FitShadows(_camera.Distance);
         _ui = new GameUi(_session, _icons);
         AddChild(_ui);
         // Fill the interface before its first frame. Otherwise the first frame lays out empty labels and hidden buttons,

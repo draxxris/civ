@@ -17,6 +17,13 @@ internal sealed partial class CameraRig : Camera3D
 
     public Vector3 Focus { get; private set; }
 
+    /// <summary>How far the camera stands from its focus.</summary>
+    public float Distance => _distance;
+
+    /// <summary>Raised with the camera's distance from its focus whenever that changes (the sun's shadow range follows it).</summary>
+    public event Action<float>? DistanceChanged;
+    private float _announcedDistance = -1f;
+
     public CameraRig(float period, float depth)
     {
         _period = period; _depth = depth;
@@ -94,6 +101,7 @@ internal sealed partial class CameraRig : Camera3D
         float flat = _distance * Mathf.Cos(rad);
         Position = Focus + new Vector3(flat * Mathf.Sin(yaw), _distance * Mathf.Sin(rad), flat * Mathf.Cos(yaw));
         LookAt(Focus, Vector3.Up);
+        if (_distance != _announcedDistance) DistanceChanged?.Invoke(_announcedDistance = _distance);
     }
 
     public override void _Ready() => Apply();
