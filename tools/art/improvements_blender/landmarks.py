@@ -594,31 +594,33 @@ def excavation(name, w, d, find, seed=29):
     p = Part(name, seed)
     hw, hd = w / 2, d / 2
     with p.walls():
-        p.box(-hw - 0.02, hw + 0.02, FOOT, 0.008, -hd - 0.02, hd + 0.02, PLAIN, SAND)
-    p.cut(-hw, hw, -0.03, 0.02, -hd, hd, PLAIN, SAND_DARK)
-    p.cut(-hw - 0.012, hw + 0.012, -0.014, 0.02, -hd - 0.012, hd + 0.012, PLAIN, SAND)
+        p.box(-hw - 0.02, hw + 0.02, FOOT, 0.03, -hd - 0.02, hd + 0.02, PLAIN, SAND)
+    # The floor stays a hair above the ground: the terrain hides anything below it.
+    p.cut(-hw, hw, 0.004, 0.05, -hd, hd, PLAIN, SAND_DARK)
+    p.cut(-hw - 0.012, hw + 0.012, 0.017, 0.05, -hd - 0.012, hd + 0.012, PLAIN, SAND)
     for sz in (-1, 1):
-        p.hull([(x, y, sz * z) for x in (-hw - 0.02, hw + 0.02) for (y, z) in ((0.008, hd + 0.02), (0.008, hd + 0.04),
-                                                                               (0.02, hd + 0.028))], PLAIN, SAND_DARK)
+        p.hull([(x, y, sz * z) for x in (-hw - 0.02, hw + 0.02) for (y, z) in ((0.03, hd + 0.02), (0.0, hd + 0.05),
+                                                                               (0.042, hd + 0.028))], PLAIN, SAND_DARK)
     posts = [(x, z) for x in (-hw - 0.006, 0.0, hw + 0.006) for z in (-hd - 0.006, hd + 0.006)]
     for x, z in posts:
-        p.box(x - 0.002, x + 0.002, 0.0, 0.03, z - 0.002, z + 0.002, WOOD, TIMBER)
+        p.box(x - 0.002, x + 0.002, 0.0, 0.052, z - 0.002, z + 0.002, WOOD, TIMBER)
     for z in (-hd - 0.006, hd + 0.006):
-        p.box(-hw - 0.006, hw + 0.006, 0.025, 0.0265, z - 0.0007, z + 0.0007, PLAIN, STRING)
+        p.box(-hw - 0.006, hw + 0.006, 0.047, 0.0485, z - 0.0007, z + 0.0007, PLAIN, STRING)
     for x in (-hw - 0.006, 0.0, hw + 0.006):
-        p.box(x - 0.0007, x + 0.0007, 0.025, 0.0265, -hd - 0.006, hd + 0.006, PLAIN, STRING)
+        p.box(x - 0.0007, x + 0.0007, 0.047, 0.0485, -hd - 0.006, hd + 0.006, PLAIN, STRING)
     find(p)
     return p
 
 
 def column_find(p: Part):
-    column(p, -0.02, 0.0, 0.05, r=0.014)
-    p.log((0.01, -0.016, 0.0), (0.04, -0.016, 0.006), 0.012, ASHLAR, RUIN, n=10)
+    with p.place(0.0, 0.0, y=0.004):
+        column(p, -0.02, 0.0, 0.05, r=0.014)
+    p.log((0.01, 0.016, 0.0), (0.04, 0.016, 0.006), 0.012, ASHLAR, RUIN, n=10)
 
 
 def fossil_find(p: Part):
     """The skeleton of a big beast: a curving spine, arched ribs and a long skull, laid in the pit floor."""
-    spine = [(-0.07 + k * 0.018, -0.024 + 0.004 * math.sin(k * 0.8), 0.006 * math.sin(k * 0.6)) for k in range(9)]
+    spine = [(-0.07 + k * 0.018, 0.012 + 0.004 * math.sin(k * 0.8), 0.006 * math.sin(k * 0.6)) for k in range(9)]
     for a, b in zip(spine, spine[1:]):
         p.beam(a, b, 0.006, PLAIN, BONE_FOSSIL)
     for k in range(1, 6):
