@@ -125,8 +125,7 @@ internal sealed partial class DiplomacyService
             var connections = sim.Rules().CityConnections;
             if (_network is null || connections is null) return;
             if (known is { } seed) _counts[seed.City] = seed.Counts;
-            var owned = sim.State.Cities.Where(c => c.Owner == player).OrderBy(c => c.Id).Select(c => c.Id).ToArray();
-            foreach (var group in connections.Groups(sim, owned)) _groups.Add(group.Select(sim.State.CityById).ToList());
+            foreach (var group in connections.PlayerGroups(sim, player)) _groups.Add(group.Select(sim.State.CityById).ToList());
             var capital = Root(sim, player);
             _groups = _groups.OrderBy(g => capital is not null && g.Contains(capital) ? 1 : 0).ToList();
         }

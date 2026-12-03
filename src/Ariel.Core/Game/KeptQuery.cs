@@ -30,12 +30,18 @@ public sealed class KeptQuery<TKey, TValue> where TKey : notnull
         _equality = equality ?? EqualityComparer<TValue>.Default;
     }
 
+    /// <summary>Whether an answer asked now may be kept or used again: inside kernel work, while no open window may be
+    /// writing what the reader reads. A rule whose kept answer is broader than one caller needs (a whole player's
+    /// layout for one city's question) asks this first and answers only the narrow question when it would not be
+    /// kept.</summary>
+    public bool Keeps(Simulation sim) => sim.KeepsAnswers && !sim.WritingNow(Unread(sim));
+
     /// <summary>The kept answer for <paramref name="key"/>, or <paramref name="compute"/>'s, kept for later when it may
     /// be. <paramref name="compute"/> must only read the state and depend on nothing but the key and the state.</summary>
     public TValue Get(Simulation sim, TKey key, Func<TValue> compute)
     {
         if (!sim.KeepsAnswers) return compute();
-        ulong unread = _masks.GetValue(sim.Content, db => new(db.StateDomains.UnreadMask(_reader, db))).Value;
+        ulong unread = Unread(sim);
         if (sim.WritingNow(unread)) return compute();
         var table = sim.KeptAnswers.Table<TKey, TValue>(this);
         if (table.TryGetValue(key, out var kept) && !sim.WrittenSince(unread, kept.Stamp))
@@ -50,6 +56,8 @@ public sealed class KeptQuery<TKey, TValue> where TKey : notnull
         sim.KeptAnswers.Set(table, key, new(value, stamp));
         return value;
     }
+
+    private ulong Unread(Simulation sim) => _masks.GetValue(sim.Content, db => new(db.StateDomains.UnreadMask(_reader, db))).Value;
 }
 
 /// <summary>Equality by content for kept answers that are collections, which <see cref="KeptQuery{TKey,TValue}"/>
