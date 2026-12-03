@@ -31,18 +31,26 @@ public sealed class PlotYieldResult
 /// <summary>Read-only, RNG-free plot calculation owned by World.</summary>
 public interface IPlotYieldService
 {
-    /// <summary>Final plot yields, including registered modifier sources and final integer rounding.</summary>
+    /// <summary>Final plot yields, including registered modifier sources and final integer rounding. Inside kernel work
+    /// a player's yields of a plot are kept across writes that no part of the calculation reads: the modifier sources
+    /// that contribute to plots, the finalizers (<see cref="IPlotYieldFinalizer"/>) and irrigation
+    /// (<see cref="IWaterService"/>) each declare what they never read there (<see cref="IPlotStateReader"/>). The
+    /// result is shared by every caller and thread.</summary>
     PlotYieldResult Calculate(Simulation sim, int player, TileId tile);
     /// <summary>Natural potential for worker validation; excludes improvements and modifier sources. With no
     /// <paramref name="player"/> it uses no team's knowledge: no resource counts, and peaks are not unworkable.</summary>
     PlotYieldResult CalculateNature(Simulation sim, int? player, TileId tile, bool ignoreFeature = false);
 }
-/// <summary>Final yield adjustments, after ordinary modifiers. The supplied sink contains the plot ledger.</summary>
+/// <summary>Final yield adjustments, after ordinary modifiers. The supplied sink contains the plot ledger. A finalizer
+/// that is also an <see cref="IPlotStateReader"/> lets plot yields be kept across writes it never reads
+/// (<see cref="WorldStateDomains.NeverReadByPlotYields"/>); one that declares nothing keeps them only across private
+/// writes.</summary>
 public interface IPlotYieldFinalizer
 {
     YieldVector Adjust(Simulation sim, int player, TileId tile, Plot plot, YieldVector yields, ModifierSink sink);
 }
-/// <summary>Read-only fresh-water and team-gated irrigation queries.</summary>
+/// <summary>Read-only fresh-water and team-gated irrigation queries. Plot yields ask irrigation, so an implementation
+/// declares what it never reads as an <see cref="IPlotStateReader"/>, as a finalizer does.</summary>
 public interface IWaterService
 {
     /// <summary>Fresh water on a land plot from rivers, adjacent lakes or water-supplying features.</summary>
@@ -118,6 +126,15 @@ public static class WorldStateDomains
     /// <summary>Declarations, one list each, so the kernel resolves each once.</summary>
     public static readonly IReadOnlyList<string> PlotWorkOnly = [PlotWork],
         WorkerTurnWrites = [PlotWork, UnitStateDomains.Units, UnitStateDomains.WorkerOrders];
+    /// <summary>What a rule that follows a plot (its terrain, feature, resource, improvement, route, rivers and owner),
+    /// its neighbours' fresh water and irrigation carriers, and the player's techs, civics, traits, timers and golden
+    /// age never reads while it computes the plot's yields: who works cities and what they build, a turn's tallies
+    /// (<see cref="CityStateDomains.Tallies"/>), units, sight, worker orders, and which teams have revealed each plot
+    /// (<see cref="UnitStateDomains.Revealed"/>). Plot culture counts as unread for a part that sees it only through
+    /// plot owners (<see cref="CityStateDomains.PlotCulture"/>). A part of the plot calculation that reads no more may
+    /// declare it (<see cref="IPlotStateReader"/>).</summary>
+    public static readonly IReadOnlyList<string> NeverReadByPlotYields =
+        [..CityStateDomains.Tallies, ..UnitStateDomains.MoveWrites, UnitStateDomains.Revealed];
 }
 /// <summary>World's entry point for a rule that reshapes plots once the map exists, such as a mod's environmental
 /// change. World keeps the map consistent: heights and cliffs, features that no longer fit, areas and lake flags.</summary>

@@ -8,7 +8,32 @@ namespace Ariel.Rules.World;
 /// Nature clamps before improvement changes; final yields clamp after modifier percentages.</summary>
 internal sealed class PlotYieldService(IWaterService water) : IPlotYieldService
 {
-    public PlotYieldResult Calculate(Simulation sim, int player, TileId tile) => CalculatePlot(sim, player, tile, sim.State.Plots[tile.Value]);
+    // Every work choice weighs each plot of its city's radius, about three times a city a turn, and every city yield
+    // asks its worked plots; between those asks the game writes assignments, queues, the treasury and unit moves, which
+    // no part of a plot calculation reads. A player's yields of a plot are kept across them.
+    private static readonly KeptQuery<(int Player, int Tile), PlotYieldResult> Kept = new("world:plot_yields", new Reader(), new ResultEquality());
+
+    public PlotYieldResult Calculate(Simulation sim, int player, TileId tile) =>
+        Kept.Get(sim, (player, tile.Value), () => CalculatePlot(sim, player, tile, sim.State.Plots[tile.Value]));
+
+    /// <summary>What a plot calculation never reads: what this service never reads itself
+    /// (<see cref="WorldStateDomains.NeverReadByPlotYields"/>), as far as every modifier source that contributes to
+    /// plots, every finalizer and irrigation declare the same (<see cref="IPlotStateReader"/>).</summary>
+    private sealed class Reader : IStateReader
+    {
+        public IReadOnlyList<string>? UnreadDomains(ContentDb content) => StateDomainRegistry.UnreadByAll(WorldStateDomains.NeverReadByPlotYields,
+            content.Services.Get<IModifierSource>().Where(s => s.ContributesTo(ModifierScope.Plot))
+                .Concat<object>(content.Services.Get<IPlotYieldFinalizer>()).Concat(content.Services.Get<IWaterService>()),
+            part => (part as IPlotStateReader)?.UnreadForPlots(content));
+    }
+
+    /// <summary>The same yields from the same lines in the same order, for verifying a kept result.</summary>
+    private sealed class ResultEquality : IEqualityComparer<PlotYieldResult>
+    {
+        public bool Equals(PlotYieldResult? x, PlotYieldResult? y) => ReferenceEquals(x, y)
+            || x is not null && y is not null && x.Yields == y.Yields && x.Ledger.Lines.SequenceEqual(y.Ledger.Lines);
+        public int GetHashCode(PlotYieldResult obj) => obj.Yields.GetHashCode();
+    }
     internal PlotYieldResult CalculatePlot(Simulation sim, int player, TileId tile, Plot plot)
     {
         var sink = new ModifierSink();

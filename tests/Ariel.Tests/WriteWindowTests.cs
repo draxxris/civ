@@ -422,6 +422,25 @@ public sealed class WriteWindowTests
         Assert.Throws<InvalidOperationException>(() => new ModifierSink().AddSources(new(lying, ModifierScope.Plot, 0, Plot: new TileId(0))));
     }
 
+    /// <summary>Declares what it never reads in a plot calculation, and nothing for the kept ones.</summary>
+    private sealed class PlotPart(IReadOnlyList<string>? unread) : IPlotStateReader
+    {
+        public IReadOnlyList<string>? UnreadForPlots(ContentDb content) => unread;
+    }
+
+    [Fact]
+    public void Plot_declarations_combine_as_reader_declarations_do()
+    {
+        var content = Content();
+        IReadOnlyList<string> own = ["probe:culture", "probe:treasury"];
+        IReadOnlyList<string>? Plots(object part) => (part as IPlotStateReader)?.UnreadForPlots(content);
+        Assert.Equal(["probe:culture"], StateDomainRegistry.UnreadByAll(own, [new PlotPart(["probe:culture"]), new PlotPart(own)], Plots));
+        // A part that declares nothing, or is no plot reader at all, may read everything.
+        Assert.Empty(StateDomainRegistry.UnreadByAll(own, [new PlotPart(own), new PlotPart(null)], Plots));
+        Assert.Empty(StateDomainRegistry.UnreadByAll(own, [new PlotPart(own), new Reader(own)], Plots));
+        Assert.Equal(own, StateDomainRegistry.UnreadByAll(own, [], Plots));
+    }
+
     [Fact]
     public void A_reader_of_a_nested_calculation_keeps_only_what_every_other_source_of_that_scope_declares()
     {

@@ -1,10 +1,14 @@
+using Ariel.Content;
 using Ariel.Game;
 using S = Ariel.Content.Schema;
 
 namespace Ariel.Rules.World;
 
-internal sealed class WaterService : IWaterService
+internal sealed class WaterService : IWaterService, IPlotStateReader
 {
+    /// <summary>Fresh water and irrigation follow plots' terrain, features, lakes, rivers, improvements and owners,
+    /// the cities on them and the team's techs.</summary>
+    public IReadOnlyList<string>? UnreadForPlots(ContentDb content) => WorldStateDomains.NeverReadByPlotYields;
     public bool IsFreshWater(Simulation sim, TileId tile)
     {
         var plot = sim.State.Plots[tile.Value];
