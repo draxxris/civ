@@ -10,46 +10,101 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
     public string Id => "world:visibility";
     public int Order => TurnPhase.Visibility;
     public void Run(Simulation sim) => Recompute(sim);
+
+    /// <summary>Bring every team's sight up to date with the state, exactly as if computed from scratch: a plot is
+    /// visible to a team when any of its units, cities or reconnaissance sees it, every plot a team sees is revealed to
+    /// it, and each team's memory of every plot it saw before or sees now records what it sees of the plot now. The kept
+    /// <see cref="SightLedger"/> tests sight only from observers that changed. The memories of plots a team saw before
+    /// are captured again only when something a memory records may have been written since the last recompute
+    /// (<see cref="MemoryWatch"/>); otherwise the last recompute captured them from what is still the same state.</summary>
     public void Recompute(Simulation sim)
     {
         using var scope = sim.Profiler.Measure(ProfileKind.Rule, "world:sight_recompute");
-        // Capture before clearing: visible edits since acquisition are still observations,
-        // even when the observer has just moved, died, or lost its city.
+        var ledger = SightLedger.For(sim);
+        bool kept = ledger.Begin(sim);
+        // Capture before changing sight: visible edits since acquisition are still observations, even when the observer
+        // has just moved, died, or lost its city.
+        bool current = kept && MemoryWatch.Unchanged(sim, ledger.MemoryMark);
+        if (!current) RememberVisible(sim);
+        else if (sim.VerifyWrites) CheckMemories(sim);
+        ledger.Update(sim);
         var plots = sim.State.Plots;
-        // Only sight and memory change here; terrain and team technology stay fixed.
-        var levels = new RecomputeLevels(sim);
+        foreach (int i in ledger.Touched)
+        {
+            var plot = plots[i];
+            var visible = plot.Visible;
+            if (ledger.StartedOver && !visible.IsEmpty)
+                foreach (int team in visible.ToArray())
+                    if (team >= ledger.Span) visible.Remove(team);
+            for (int team = 0; team < ledger.Span; team++)
+            {
+                if (!ledger.Sees(team, i)) visible.Remove(team);
+                else if (visible.Add(team)) RevealPlot(sim, new TileId(i), team);
+                // The team saw the plot before this recompute, and its memory is already what it sees now.
+                else Reveal(sim, plot, team);
+            }
+        }
+        ledger.Commit();
+        ledger.MemoryMark = MemoryWatch.Mark(sim);
+        if (sim.VerifyWrites) SightLedger.Verify(sim);
+    }
+
+    /// <summary>Capture every team's memory of every plot it sees now.</summary>
+    private static void RememberVisible(Simulation sim)
+    {
+        var plots = sim.State.Plots;
         var teams = sim.State.Teams;
         for (int i = 0; i < plots.Length; i++)
         {
             var plot = plots[i];
             if (plot.Visible.IsEmpty) continue;
             foreach (var team in teams)
-            {
-                if (!plot.Visible.Contains(team.Id)) continue;
-                Remember(sim, plot, new TileId(i), team.Id);
-                levels.SawBefore(i, team.Id);
-            }
-            plot.Visible.Clear();
+                if (plot.Visible.Contains(team.Id)) Remember(sim, plot, new TileId(i), team.Id);
         }
-        var tuning = Geography.Tuning(sim.Content);
-        foreach (var unit in sim.State.Units.OrderBy(u => u.Id)) RevealUnit(sim, unit, tuning.UnitSight, levels);
-        foreach (var city in sim.State.Cities.OrderBy(c => c.Id))
-            RevealTeam(sim, sim.TeamOf(city.Owner).Id, city.Position, tuning.CitySight, levels);
-        if (sim.State.Extensions.Get<MilitaryGameState>(sim.Content) is { } military)
-            foreach (var sight in military.ReconSights) RevealTeam(sim, sight.Team, sight.Center, sight.Radius, levels, aerial: true);
     }
 
-    private void RevealUnit(Simulation sim, Unit unit, int range, RecomputeLevels levels)
+    /// <summary>Under verification, when nothing a memory records was written since the last recompute: throw unless
+    /// every team's memory of every plot it sees still records exactly what it sees of the plot now.</summary>
+    private static void CheckMemories(Simulation sim)
     {
-        var def = sim.Content.Get<S.UnitDef>(unit.Type);
-        if (def.NoRevealMap || unit.Health <= 0) return;
-        int radius = Math.Max(0, range + SightChange(sim, unit));
-        RevealTeam(sim, sim.TeamOf(unit.Owner).Id, unit.Position, radius, levels, def.Domain == "military:domain_air");
+        var plots = sim.State.Plots;
+        for (int i = 0; i < plots.Length; i++)
+        {
+            var plot = plots[i];
+            if (plot.Visible.IsEmpty) continue;
+            foreach (var team in sim.State.Teams)
+            {
+                if (!plot.Visible.Contains(team.Id)) continue;
+                var previous = plot.RevealedSnapshots.GetValueOrDefault(team.Id);
+                if (!ReferenceEquals(Capture(sim, new TileId(i), team.Id, previous), previous))
+                    throw new InvalidOperationException($"Team {team.Id}'s memory of plot {i} went stale on turn {sim.State.Turn} "
+                        + "with no write to what plot memories record: a writer wrote what they record without declaring it, "
+                        + "or the memory reader declares unread a domain they record.");
+            }
+        }
     }
+
+    /// <summary>What plot memories record (<see cref="Capture"/>): plots' terrain, relief, features, resources,
+    /// improvements, routes, owners, rivers and cliffs; cities' ids, owners, names, sizes, buildings and places, and their
+    /// owners' eras; and teams' technologies, which hide resources. None of these lies in a domain listed here, and every
+    /// other domain counts as read. Plot owners follow plot culture only through the widening its writers make before an
+    /// owner changes (<see cref="CityStateDomains.PlotCulture"/>).</summary>
+    private sealed class MemoryReader : IStateReader
+    {
+        private static readonly IReadOnlyList<string> Unread = [UnitStateDomains.Units, UnitStateDomains.Sight,
+            UnitStateDomains.Revealed, UnitStateDomains.WorkerOrders, CityStateDomains.Work, CityStateDomains.Queue,
+            CityStateDomains.Culture, CityStateDomains.PlotCulture, CityStateDomains.Production, CityStateDomains.ConscriptAnger,
+            EconomyStateDomains.Treasury, EconomyStateDomains.HurryAnger];
+        public IReadOnlyList<string> UnreadDomains(ContentDb content) => Unread;
+    }
+
+    /// <summary>Whether anything plot memories record may have been written since the last recompute. Sight and memories
+    /// themselves count as unread: only this service writes them, and only with what a team sees now.</summary>
+    private static readonly StateWatch MemoryWatch = new(new MemoryReader());
 
     /// <summary>What the unit's promotions add to its sight, asking only the promotions that change sight, so a unit
     /// whose promotions do not enumerates nothing.</summary>
-    private static int SightChange(Simulation sim, Unit unit)
+    internal static int SightChange(Simulation sim, Unit unit)
     {
         if (unit.Promotions.Count == 0) return 0;
         int change = 0;
@@ -64,123 +119,7 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentDb, PromotionList> SightPromotionTable = new();
 
     public bool CanSeePlot(Simulation sim, TileId observer, TileId target, int team, int range, bool aerial = false) =>
-        CanSeePlot(sim, observer, target, team, range, aerial, null);
-
-    private static bool CanSeePlot(Simulation sim, TileId observer, TileId target, int team, int range,
-        bool aerial, RecomputeLevels? levels)
-    {
-        if (range < 0) return false;
-        var grid = sim.State.Grid;
-        int distance = grid.Distance(observer, target);
-        if (aerial) return distance <= range;
-        if ((long)distance > (long)range + 1) return false;
-        if (distance <= 1) return true;
-        int level = SeeFromLevel(sim, observer, team, levels);
-        bool outer = distance > range;
-        return SightLine.Clear(grid, observer, target, new SightStep(sim, levels, level, outer, target, team));
-    }
-
-    /// <summary>One sight test's rule for a tile on the ray: terrain no higher than the observer's level passes, and
-    /// a target one beyond range is seen only over lower ground or when it stands higher than the observer.</summary>
-    private readonly struct SightStep(Simulation sim, RecomputeLevels? levels, int level, bool outer, TileId target, int team) : ISightStep
-    {
-        public bool Passable(TileId tile, bool last)
-        {
-            int through = SeeThroughLevel(sim, tile, levels);
-            if (level < through) return false;
-            return !outer || !last || level > through || SeeFromLevel(sim, target, team, levels) > level;
-        }
-    }
-
-    private static int SeeFromLevel(Simulation sim, TileId tile, int team, RecomputeLevels? levels)
-    {
-        if (levels is not null) return levels.SeeFrom(tile, team);
-        var (level, water) = SeeFromTerrainLevel(sim, tile);
-        return level + (water && HasWaterSight(sim, team) ? 1 : 0);
-    }
-
-    private static (int Level, bool Water) SeeFromTerrainLevel(Simulation sim, TileId tile)
-    {
-        var plot = sim.State.Plots[tile.Value];
-        var terrain = sim.Content.Get<S.TerrainDef>(plot.Terrain);
-        int level = ElevationLevel(sim, plot, terrain.SeeFrom, from: true);
-        if (terrain.IsWater) level += WorldTurnMath.Raw(sim, "SEAWATER_SEE_FROM_CHANGE", 0);
-        return (level, terrain.IsWater);
-    }
-
-    private static bool HasWaterSight(Simulation sim, int team) =>
-        sim.State.TeamById(team).Techs.Any(t => sim.Content.Get<S.TechDef>(t).ExtraWaterSeeFrom);
-
-    private static int SeeThroughLevel(Simulation sim, TileId tile, RecomputeLevels? levels = null)
-    {
-        if (levels is not null) return levels.SeeThrough(tile);
-        var plot = sim.State.Plots[tile.Value];
-        var terrain = sim.Content.Get<S.TerrainDef>(plot.Terrain);
-        int level = ElevationLevel(sim, plot, terrain.SeeThrough, from: false);
-        if (plot.Feature is { } feature) level += sim.Content.Get<S.FeatureDef>(feature).SeeThrough;
-        if (terrain.IsWater) level += WorldTurnMath.Raw(sim, "SEAWATER_SEE_THROUGH_CHANGE", 0);
-        return level;
-    }
-
-    private sealed class RecomputeLevels(Simulation sim)
-    {
-        private readonly (int Level, bool Water)?[] _from = new (int, bool)?[sim.State.Plots.Length];
-        private readonly int?[] _through = new int?[sim.State.Plots.Length];
-        private readonly Dictionary<int, bool> _waterSight = new();
-        // Which teams saw each plot before this recompute cleared sight, by plot and team id.
-        private readonly int _span = sim.State.Teams.Count == 0 ? 0 : sim.State.Teams.Max(t => t.Id) + 1;
-        private bool[]? _before;
-
-        /// <summary>Note that the team saw the plot before sight was cleared, and that its memory of it was captured
-        /// then.</summary>
-        internal void SawBefore(int plot, int team) => (_before ??= new bool[sim.State.Plots.Length * _span])[plot * _span + team] = true;
-
-        /// <summary>Whether the team saw the plot before sight was cleared, so that its memory was captured from the
-        /// state as it is now (only sight and memory change in a recompute).</summary>
-        internal bool SawBefore(TileId plot, int team) => _before is not null && _before[plot.Value * _span + team];
-
-        internal int SeeFrom(TileId tile, int team)
-        {
-            var (level, water) = _from[tile.Value] ??= SeeFromTerrainLevel(sim, tile);
-            if (!water) return level;
-            if (!_waterSight.TryGetValue(team, out bool extra))
-            {
-                extra = HasWaterSight(sim, team);
-                _waterSight.Add(team, extra);
-            }
-            return level + (extra ? 1 : 0);
-        }
-
-        internal int SeeThrough(TileId tile) => _through[tile.Value] ??= SeeThroughLevel(sim, tile);
-
-        // The widest radius revealed so far in this recompute for each team, origin and kind of sight.
-        private Dictionary<(int Team, int Tile, bool Aerial), int>? _observers;
-
-        /// <summary>Whether an observer of <paramref name="team"/> at <paramref name="origin"/> can see anything that
-        /// the observers revealed before it in this recompute did not: false when one of them stood on the same tile,
-        /// for the same team, with the same kind of sight and at least this radius. Sight only widens with the radius
-        /// (<see cref="CanSeePlot(Simulation, TileId, TileId, int, int, bool, RecomputeLevels?)"/>: a wider range
-        /// tests more tiles and is less strict at the edge), so that observer saw every plot this one would, and
-        /// revealing them again changes nothing. Stacks of units share a tile, so most of them are passed over.</summary>
-        internal bool Adds(int team, TileId origin, int radius, bool aerial)
-        {
-            _observers ??= new();
-            var key = (team, origin.Value, aerial);
-            if (_observers.TryGetValue(key, out int widest) && widest >= radius) return false;
-            _observers[key] = radius;
-            return true;
-        }
-    }
-
-    /// <summary>Terrain's own see level plus what standing on this tile's tier adds: a raised flat and a hill see one
-    /// level further, a peak two, and water or flat ground adds nothing. Mountain terrain keeps its own level rather
-    /// than a special case for relief, so the tier alone says how far a tile sees.</summary>
-    private static int ElevationLevel(Simulation sim, Plot plot, int level, bool from) =>
-        plot.Height >= Levels.Peak
-            ? level + WorldTurnMath.Raw(sim, from ? "PEAK_SEE_FROM_CHANGE" : "PEAK_SEE_THROUGH_CHANGE", 2)
-            : plot.Height >= Levels.Hills
-                ? level + WorldTurnMath.Raw(sim, from ? "HILLS_SEE_FROM_CHANGE" : "HILLS_SEE_THROUGH_CHANGE", 1)
-                : level;
+        SightGeometry.CanSee(sim, observer, target, team, range, aerial, null);
 
     public RevealedPlotSnapshot? SnapshotOf(Simulation sim, TileId tile, int team)
     {
@@ -274,22 +213,4 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
             : distance <= 1 && !def.OnlyDefensive;
     }
 
-    private void RevealTeam(Simulation sim, int team, Hex position, int radius, RecomputeLevels levels, bool aerial = false)
-    {
-        var origin = sim.State.Grid.TileAt(position);
-        if (!levels.Adds(team, origin, radius, aerial)) return;
-        foreach (var tile in sim.State.Grid.Range(origin, radius + (aerial ? 0 : 1)))
-        {
-            // Another observer of the team already saw this plot in this recompute, and revealed and captured it from
-            // the same unchanged state, so testing and capturing it again cannot change anything.
-            var plot = sim.State.Plots[tile.Value];
-            if (plot.Visible.Contains(team)) continue;
-            if (!CanSeePlot(sim, origin, tile, team, radius, aerial, levels)) continue;
-            plot.Visible.Add(team);
-            // A plot the team saw before this recompute was captured from this same state when sight was cleared, and
-            // capturing it again returns that memory unchanged.
-            if (levels.SawBefore(tile, team)) Reveal(sim, plot, team);
-            else RevealPlot(sim, tile, team);
-        }
-    }
 }
