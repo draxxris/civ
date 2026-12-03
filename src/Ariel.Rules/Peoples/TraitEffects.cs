@@ -8,8 +8,12 @@ internal sealed class PeoplesService : IPeoplesService
 {
     public S.LeaderDef? Leader(Simulation sim, int player) => sim.Content.TryGet<S.LeaderDef>(sim.State.PlayerById(player).Leader, out var def) ? def : null;
     public S.CivilizationDef? Civilization(Simulation sim, int player) => sim.Content.TryGet<S.CivilizationDef>(sim.State.PlayerById(player).Civilization, out var def) ? def : null;
-    public IReadOnlyList<S.TraitDef> Traits(Simulation sim, int player) => Leader(sim, player)?.Traits.Where(t => t.Value)
-        .OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => sim.Content.Get<S.TraitDef>(t.Key)).ToArray() ?? [];
+    public IReadOnlyList<S.TraitDef> Traits(Simulation sim, int player) => Leader(sim, player) is { } leader
+        ? LeaderTraits.GetValue(sim.Content, _ => new()).GetOrAdd(leader.Id, static (_, args) => Array.AsReadOnly(args.leader.Traits.Where(t => t.Value)
+            .OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => args.content.Get<S.TraitDef>(t.Key)).ToArray()), (leader, content: sim.Content))
+        : [];
+    // A leader's traits are frozen with the content, and every plot, city, player and unit calculation asks them.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentDb, System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<S.TraitDef>>> LeaderTraits = new();
 
     public int EnsureFaction(Simulation sim, S.FactionDef faction) =>
         PlayerRules.FactionPlayer(sim, faction) ?? AddPlayer(sim, new(faction.Target, faction.Leader));

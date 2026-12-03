@@ -22,8 +22,10 @@ internal sealed class CivicEffects : IModifierSource
     {
         // A city's running buildings are the same for every civic it runs, so they are resolved once per calculation.
         var buildings = context.Scope == ModifierScope.City && context.City is { } subject ? ActiveBuildings(context.Sim, subject) : null;
-        foreach (var civic in context.Sim.State.PlayerById(context.Player).Civics.Values.Order(StringComparer.Ordinal).Select(context.Sim.Content.Get<CivicDef>))
-            Contribute(context, civic, buildings, sink);
+        // Every plot calculation asks this too, so the held civics are sorted in one array rather than through LINQ.
+        var held = context.Sim.State.PlayerById(context.Player).Civics.Values.ToArray();
+        Array.Sort(held, StringComparer.Ordinal);
+        foreach (var id in held) Contribute(context, context.Sim.Content.Get<CivicDef>(id), buildings, sink);
         if (context.Scope == ModifierScope.City && context.City is { } affectedCity)
             CivicAnger(context.Sim, affectedCity, sink);
         if (context.Scope != ModifierScope.Player) return;
