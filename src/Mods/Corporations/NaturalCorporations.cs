@@ -75,7 +75,7 @@ internal sealed class NaturalCorporations(CorporationService service)
     /// requirement counts them.</summary>
     internal static bool HoldsFoundingBuildings(Simulation sim, City city, CorporationDef def) =>
         def.FoundingBuildingClasses.OrderBy(p => p.Key, StringComparer.Ordinal).All(p => sim.Content.Requirements
-            .Evaluate(new Requirement.Leaf("building-class", p.Key, p.Value, 1), new RequirementContext(sim, city.Owner, city)).Success);
+            .Passes(new Requirement.Leaf("building-class", p.Key, p.Value, 1), new RequirementContext(sim, city.Owner, city)));
 
     /// <summary>Whether the nation still has what founded the corporation: a city that can use a copy of a resource it
     /// consumes, or the buildings of a guild that consumes none. Its civics do not matter.</summary>

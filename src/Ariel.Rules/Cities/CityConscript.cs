@@ -33,7 +33,7 @@ internal sealed class CityConscript(ICityWorkService work, ICityCultureService c
     // Alternatives and negations still go through full validation; their tech leaves are not mandatory.
     private static bool MissingRequiredTechnology(Simulation sim, City city, Requirement? requirement) => requirement switch
     {
-        Requirement.Leaf { Kind: "tech" } leaf => !sim.Content.Requirements.Evaluate(leaf, new(sim, city.Owner, city, CityData.Tile(sim, city))).Success,
+        Requirement.Leaf { Kind: "tech" } leaf => !sim.Content.Requirements.Passes(leaf, new(sim, city.Owner, city, CityData.Tile(sim, city))),
         Requirement.All all => all.Items.Any(r => MissingRequiredTechnology(sim, city, r)),
         _ => false,
     };

@@ -16,7 +16,7 @@ internal static class RoleUnits
         return sim.Content.Get<UnitDef>().All
             .Where(u => civ.UnitOverrides.GetValueOrDefault(u.DefaultUnit, u.DefaultUnit) == u.Id)
             .Where(u => u.Cost >= 0 && u.Domain == "military:domain_land" && Eligible(u, role))
-            .Where(u => sim.Content.Requirements.Evaluate(u.Requirements, new(sim, player)).Success)
+            .Where(u => sim.Content.Requirements.Passes(u.Requirements, new(sim, player)))
             .OrderByDescending(u => Value(u, role)).ThenBy(u => u.Id, StringComparer.Ordinal).FirstOrDefault();
     }
 

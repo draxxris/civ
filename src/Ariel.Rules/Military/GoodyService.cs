@@ -47,7 +47,7 @@ internal static class GoodyService
         return cities.Length > 1 || sim.State.Grid.Distance(unit.Position, cities[0].Position) > 7;
     }
     private static IEnumerable<S.TechDef> Technologies(Simulation sim, Unit unit) => sim.Content.Get<S.TechDef>().All.Where(t => t.GoodyTech && !t.Disable
-        && !sim.KnowsTech(unit.Owner, t.Id) && sim.Content.Requirements.Evaluate(t.Requirements, new(sim, unit.Owner)).Success);
+        && !sim.KnowsTech(unit.Owner, t.Id) && sim.Content.Requirements.Passes(t.Requirements, new(sim, unit.Owner)));
     private static void GrantTechnology(Simulation sim, Unit unit)
     {
         var techs = Technologies(sim, unit).ToArray();

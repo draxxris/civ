@@ -160,6 +160,10 @@ public interface IUnitService
     /// attacked, and stops fortifying or sleeping.</summary>
     void SpendAttack(Simulation sim, int unit, int moves);
     int ExperienceNeeded(Simulation sim, int unit);
+    /// <summary>Whether the player's unit may take the promotion now: true exactly when <see cref="Validate"/> of
+    /// <see cref="UnitAction.Promote"/> returns null, without explaining a refusal, for a caller weighing every
+    /// promotion.</summary>
+    bool CanPromote(Simulation sim, int player, int unit, string promotion);
     int HealRate(Simulation sim, int unit);
     /// <summary>How the unit stands on its plot (<see cref="UnitCarriage"/>).</summary>
     UnitCarriage Carriage(Simulation sim, int unit);

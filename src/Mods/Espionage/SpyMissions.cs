@@ -72,7 +72,7 @@ internal sealed class SpyMissionRules(EspionageService service)
     {
         if (tech is null || !sim.Content.TryGet<TechDef>(tech, out _)) return "Choose a technology";
         if (!sim.TeamOf(city.Owner).Techs.Contains(tech) || sim.TeamOf(player).Techs.Contains(tech)) return "Technology must be known only by the target team";
-        return sim.Rules().Research.Validate(sim, player, tech).Success ? null : "Technology prerequisites are not met";
+        return sim.Rules().Research.CanResearch(sim, player, tech) ? null : "Technology prerequisites are not met";
     }
 
     public IReadOnlyList<string> StealableTechnologies(Simulation sim, int player, int city)

@@ -132,7 +132,7 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         if (plot.Feature is { } feature && build.FeatureEffects.TryGetValue(feature, out var effect) && effect.Remove)
         {
             plot.Feature = null;
-            bool gainsProduction = sim.Content.Requirements.Evaluate(effect.Requirements, new(sim, worker.Owner, Plot: tile, Unit: worker)).Success;
+            bool gainsProduction = sim.Content.Requirements.Passes(effect.Requirements, new(sim, worker.Owner, Plot: tile, Unit: worker));
             FeatureProduction(sim, worker.Owner, tile, gainsProduction ? effect.Production : 0);
         }
         if (build.ImprovementType is { } improvement) { plot.Improvement = improvement; plot.ImprovementTurns = 0; }

@@ -101,7 +101,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
             // The other combat types' promotions are not validated: each validation recomputes the experience the unit
             // needs from its modifiers.
             var best = promotions.Where(p => p.CombatTypes.GetValueOrDefault(combat)
-                    && service.Validate(ctx.Sim, ctx.PlayerId, unit.Id, UnitAction.Promote, p.Id) is null)
+                    && service.CanPromote(ctx.Sim, ctx.PlayerId, unit.Id, p.Id))
                 .OrderByDescending(p => Value(p, role)).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault();
             if (best is null || !ctx.Issue(new PromoteMilitaryUnitCommand { Player = ctx.PlayerId, Unit = unit.Id, Promotion = best.Id })) return;
         }
