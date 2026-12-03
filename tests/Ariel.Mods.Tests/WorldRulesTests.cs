@@ -188,6 +188,31 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
     }
 
     [Fact]
+    public void A_trait_threshold_adds_its_extra_yield_from_the_threshold_on()
+    {
+        var sim = GameFactory.Scenario(Content);
+        // Darius is financial: one more commerce from 4 on.
+        sim.State.Players = sim.State.Players.Select(p => p.Id != 0 ? p : new Player
+        {
+            Id = p.Id, TeamId = p.TeamId, Civilization = p.Civilization, Leader = "peoples:leader_darius", Name = p.Name, Treasury = p.Treasury,
+        }).ToList();
+        sim.State.RebuildIndexes();
+        var tile = sim.State.Grid.TileAt(3, 3);
+        var plot = sim.State.Plots[tile.Value];
+        plot.Improvement = "world:improvement_improvement_hamlet";
+        var yields = Service<IPlotYieldService>(sim);
+        var below = yields.Calculate(sim, 0, tile);
+        Assert.Equal(3, below.Yields.Commerce);
+        Assert.DoesNotContain(below.Ledger.Lines, l => l.Source == "peoples:yield_threshold");
+        sim.State.SetRiver(tile, 0, true);
+        var at = yields.Calculate(sim, 0, tile);
+        Assert.Equal(5, at.Yields.Commerce); // 3 + 1 river, and 1 more for reaching the threshold.
+        Assert.Contains(at.Ledger.Lines, l => l.Source == "peoples:trait_financial" && l.Key == "world:extra_commerce_threshold" && l.Amount == 4);
+        Assert.Equal(1, at.Ledger.Lines.Single(l => l.Source == "peoples:yield_threshold").Amount);
+        Assert.Equal(5, at.Ledger.Total("world:commerce"));
+    }
+
+    [Fact]
     public void Worker_command_validates_then_accumulates_shared_progress_and_survives_a_save()
     {
         var sim = GameFactory.Scenario(Content);

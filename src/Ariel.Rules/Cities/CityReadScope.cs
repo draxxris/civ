@@ -28,6 +28,12 @@ internal sealed class CityReadScope
     public readonly Dictionary<City, IReadOnlyDictionary<string, int>> Available = new(ReferenceEqualityComparer.Instance);
     public readonly Dictionary<int, SortedSet<string>> GrantCategories = new();
     public readonly Dictionary<(int Team, int Area), bool> AreaCleanPower = new();
+    // Whole city answers. Their results are immutable, and nothing writes while the scope is open, so a city's
+    // yields, wellbeing and growth are worked out once per scope however many readers ask: the economy asks yields
+    // of every city for each forecast, and growth and the work choice ask wellbeing and yields again.
+    public readonly Dictionary<City, CityYieldResult> Yields = new(ReferenceEqualityComparer.Instance);
+    public readonly Dictionary<City, CityWellbeing> Wellbeing = new(ReferenceEqualityComparer.Instance);
+    public readonly Dictionary<City, CityGrowthResult> Growth = new(ReferenceEqualityComparer.Instance);
 
     private CityReadScope(Simulation sim, long epoch) { _sim = sim; _epoch = epoch; }
 

@@ -14,7 +14,20 @@ public interface IMapGeometry
 }
 
 /// <summary>Explainable integer plot yields for a player's team knowledge.</summary>
-public sealed record PlotYieldResult(YieldVector Yields, Ledger Ledger);
+public sealed class PlotYieldResult
+{
+    private readonly ModifierSink? _sink;
+    private Ledger? _ledger;
+    /// <summary>Yields with the ledger that explains them.</summary>
+    public PlotYieldResult(YieldVector yields, Ledger ledger) { Yields = yields; _ledger = ledger; }
+    /// <summary>Yields with the finished sink that explains them. Most readers want only the yields, so the ledger
+    /// snapshot is built on first read; nothing adds to the sink afterwards.</summary>
+    internal PlotYieldResult(YieldVector yields, ModifierSink sink) { Yields = yields; _sink = sink; }
+    /// <summary>Final plot yields.</summary>
+    public YieldVector Yields { get; }
+    /// <summary>Every contribution line, in calculation order.</summary>
+    public Ledger Ledger => _ledger ??= _sink!.Ledger;
+}
 /// <summary>Read-only, RNG-free plot calculation owned by World.</summary>
 public interface IPlotYieldService
 {

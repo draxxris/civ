@@ -12,13 +12,15 @@ internal sealed class PlotYieldService(IWaterService water) : IPlotYieldService
     internal PlotYieldResult CalculatePlot(Simulation sim, int player, TileId tile, Plot plot)
     {
         var sink = new ModifierSink();
-        if (Unworkable(sim, player, plot)) return new(default, sink.Ledger);
+        if (Unworkable(sim, player, plot)) return new(default, sink);
         AddNature(sim, player, plot, sink);
         var nature = Clamp(sink.FlatYield);
         sink.AddYield("world:nature_clamp", Difference(nature, sink.FlatYield));
         if (plot.Improvement is { } id) AddImprovement(sim, player, tile, plot, sim.Content.Get<S.ImprovementDef>(id), sink);
         if (plot.Route is { } route) sink.AddYield(route, sim.Content.Get<S.RouteDef>(route).Yields);
-        foreach (var source in sim.Content.Services.Get<IModifierSource>()) source.Contribute(new(sim, ModifierScope.Plot, player, Plot: tile, ProposedPlot: plot), sink);
+        // Every source sees the same subject, so one context serves them all.
+        var context = new ModifierContext(sim, ModifierScope.Plot, player, Plot: tile, ProposedPlot: plot);
+        foreach (var source in sim.Content.Services.Get<IModifierSource>()) source.Contribute(context, sink);
         AddThresholds(sim, sink);
         var total = Clamp(sink.FlatYield.WithPercent(sink.PercentYield));
         foreach (var finalizer in sim.Content.Services.Get<IPlotYieldFinalizer>())
@@ -26,18 +28,26 @@ internal sealed class PlotYieldService(IWaterService water) : IPlotYieldService
         sink.Add("world:total", "world:food", total.Food);
         sink.Add("world:total", "world:production", total.Production);
         sink.Add("world:total", "world:commerce", total.Commerce);
-        return new(total, sink.Ledger);
+        return new(total, sink);
     }
     private static void AddThresholds(Simulation sim, ModifierSink sink)
     {
-        long Extra(string yield, long value)
+        // The smallest positive threshold under each key; none leaves the extra yield out of reach.
+        long food = long.MaxValue, production = long.MaxValue, commerce = long.MaxValue;
+        foreach (var line in sink.Lines)
         {
-            long threshold = sink.Ledger.Lines.Where(l => l.Key == "world:extra_" + yield + "_threshold" && l.Amount > 0)
-                .Select(l => l.Amount).DefaultIfEmpty(long.MaxValue).Min();
-            return value >= threshold ? int.Parse(sim.Content.Get<S.RuleConstantsDef>().All.Single().Raw.GetValueOrDefault("EXTRA_YIELD", "1"), System.Globalization.CultureInfo.InvariantCulture) : 0;
+            if (line.Amount <= 0) continue;
+            switch (line.Key)
+            {
+                case "world:extra_food_threshold": food = Math.Min(food, line.Amount); break;
+                case "world:extra_production_threshold": production = Math.Min(production, line.Amount); break;
+                case "world:extra_commerce_threshold": commerce = Math.Min(commerce, line.Amount); break;
+            }
         }
+        long Extra(long threshold, long value) =>
+            value >= threshold ? int.Parse(sim.Content.Get<S.RuleConstantsDef>().All.Single().Raw.GetValueOrDefault("EXTRA_YIELD", "1"), System.Globalization.CultureInfo.InvariantCulture) : 0;
         var flat = sink.FlatYield;
-        sink.AddYield("peoples:yield_threshold", new(Extra("food", flat.Food), Extra("production", flat.Production), Extra("commerce", flat.Commerce)));
+        sink.AddYield("peoples:yield_threshold", new(Extra(food, flat.Food), Extra(production, flat.Production), Extra(commerce, flat.Commerce)));
     }
     public PlotYieldResult CalculateNature(Simulation sim, int? player, TileId tile, bool ignoreFeature = false)
         => Nature(sim, player, tile, ignoreFeature);
@@ -46,13 +56,13 @@ internal sealed class PlotYieldService(IWaterService water) : IPlotYieldService
     {
         var plot = sim.State.Plots[tile.Value];
         var sink = new ModifierSink();
-        if (Unworkable(sim, player, plot)) return new(default, sink.Ledger);
+        if (Unworkable(sim, player, plot)) return new(default, sink);
         var natural = new Plot { Terrain = plot.Terrain, Kind = plot.Kind, IsLake = plot.IsLake, RiverEdges = plot.RiverEdges,
             Bonus = plot.Bonus, Feature = ignoreFeature ? null : plot.Feature };
         AddNature(sim, player, natural, sink);
         var total = Clamp(sink.FlatYield);
         sink.AddYield("world:nature_clamp", Difference(total, sink.FlatYield));
-        return new(total, sink.Ledger);
+        return new(total, sink);
     }
     private static bool Unworkable(Simulation sim, int? player, Plot plot)
     {

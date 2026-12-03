@@ -277,6 +277,10 @@ ______________________________________________________________________
        ▼
 [Pass 36: Dec 2, 2026] The Civics and Research Planners
                        (Commits: 294ba3af .. 95baf029)
+       │
+       ▼
+[Pass 37: Dec 3, 2026] City Work Choice and Growth (Cheaper Plot and City Answers)
+                       (Commits: ecd39bfe .. a2c39d4d)
 ```
 
 ______________________________________________________________________
@@ -6109,6 +6113,220 @@ On the final code (`95baf029`) unless noted:
 
 ______________________________________________________________________
 
+### Pass 37: City Work Choice and Growth (Cheaper Plot and City Answers)
+
+- **Date**: 2026-12-03
+- **Commits**: `ecd39bfe` (plot yields), `c24fed1c` (city answers once per read scope),
+  `4261ef5a` (work radius once per choice), `a2c39d4d` (mod versions), then this
+  documentation
+
+This pass takes the city work choice and growth: `ai:citizens`, `cities:growth`,
+`cities:assign_work` and `SetCityAssignmentsCommand` (applied inside the planner).
+The first three allocated about 1.4 GiB of the 5.2 GiB in the 8-player game. Each city chooses its worked plots about three times a
+turn: in `cities:assign_work`, after growth, and when the citizen planner's automatic
+command is applied. Each choice computes the full yield of every plot in the city's
+radius, and each city yield computes its worked plots again. Most of a plot yield's
+allocation was bookkeeping no caller reads. In the late game, city yields and
+wellbeing were also rebuilt on every ask inside one read span, and they built source
+names for lines they never wrote. Pass 36 found the same rebuild under `ai:civics`, so
+memoising city yields was taken here as well. The game makes the same choices as
+before, with about a quarter less allocation. Every final state is byte-identical to
+the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `fb6fc2de` (the merge of Pass 36); final `a2c39d4d`. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: s450 and s550, the seed 3, 4-player saves at turns 451 and 551, loaded
+  with `--load SAVE --force` (the final tree bumps five mod versions).
+- **Reference hashes**: taken on the base build, and all match on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | new8 (seed 5, 8 players, 150 turns) | `fcacd17546e183f6` |
+  | s450 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
+  | s550 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `d1082481e02b0b5a` |
+  | s550 + 2 / s450 + 4 (the verification runs) | `0be53e80e9eea083` / `539d3b0ab3da63b6` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Industrial start (seed 5, 4 players, 120 turns) | `97ac31795a854b73` |
+
+  These are the hashes Passes 34 and 36 recorded.
+- **Probes** (temporary, never committed): profiler scopes around a work choice and
+  its candidates, each plot yield, its modifier source loop, each source by type, its
+  thresholds and its final ledger, each city yield with its plots, global sea changes,
+  specialists and city ledger, each wellbeing with its city ledger, and growth's
+  calculation and work choice.
+- **Load**: other agents ran Ariel games throughout, at load averages of 12 to 25 on
+  12 cores. Raw times swung up to threefold between identical runs, so the tables lead
+  with allocation and with the quietest pair of runs.
+
+#### Where the Time Went
+
+new8 on the merged tree before Pass 36, probed, summed over the whole game:
+
+| Probe | Calls | MiB | Notes |
+| :-- | --: | --: | :-- |
+| Plot yield | 162,893 | 1,168 | about 7 KB each, of 5,682 MiB in the game |
+| Its modifier sources | 166,788 | 591 | 72 B of it per source is a fresh context |
+| Its thresholds | 166,788 | 329 | a ledger snapshot and a key concatenated per line |
+| Its final ledger | 166,788 | 93 | read by no hot caller |
+| Civic, trait and religion plot paths | 166,788 each | 130 to 150 each | sorted civics and traits per call; religion looked up the state religion first |
+| Work choice | 10,292 | 886 | candidates 726 MiB, nearly all plot yields |
+| City yield | 26,160 | 1,175 | nested: its plots and its city ledger |
+| Wellbeing | 27,357 | 512 | about 19 KB each |
+
+- **Who asks for plot yields**: almost all are work choices (about 15 plots each) and
+  the worked plots of city yields. The worker planner caches its own.
+- **The late game** (s550 + 8, probed): city yields took 3,247 calls at about 1 ms and
+  311 KB each. Of that, the worked plots took 738 MiB over 8 turns:
+  - each running building built its sea and river source names for every worked
+    plot, though few buildings change either: about 36 buildings, 2 names, 20 plots;
+  - each water plot walked and sorted every city the owner has and named every
+    building's global sea change: 250 MiB over 8 turns;
+  - `Specialists.Contribute` built a ledger snapshot of the whole city calculation for
+    each specialist, and a source name for each building and specialist pair.
+- **Wellbeing** at s550 spent about half its time in its own lines rather than the city
+  ledger: a ledger snapshot of the city calculation, a sort of the owner's cities to
+  count them, three-part key concatenation per line, and a set of every city and unit
+  owner, built for each city whose plot holds any culture.
+- **Repeated asks inside one scope**: no city answer was kept within a read span or
+  epoch. The economy's forecasts asked yields of every city again for each forecast
+  (Pass 36 measured about 170 µs and 190 KB a city), and the citizen planner asked
+  wellbeing again after the economy had.
+
+#### What Was Built
+
+1. **Cheaper plot yields** (`ecd39bfe`), World 1.27.0, Government 2.11.0, Peoples
+   1.16.0, Religion 2.19.0:
+   - The thresholds scan the sink's lines once under three constant keys.
+   - One modifier context serves every source of a plot calculation.
+   - `PlotYieldResult` builds its ledger on first read, from the finished sink. It
+     keeps its public shape and constructor; no hot caller reads the ledger.
+   - `PeoplesService.Traits` keeps each leader's sorted traits per content database.
+     `CivicEffects` sorts held civics in one array. `ReligionEffects` returns before
+     the state religion when the calculation has no city.
+2. **City answers once per read scope** (`c24fed1c`), Cities 1.52.0:
+   - `CityReadScope` keeps each city's yields, wellbeing and growth for the scope. The
+     scope lives only inside one read-only query, span or epoch, never across a write,
+     and the results are immutable records. Scopes are per thread and per simulation,
+     so speculative forks share nothing.
+   - City yields build a building's sea or river source name only for a non-zero
+     change, and gather the owner's global sea changes once per calculation.
+   - `Specialists.Contribute` picks the specialist change lines once without a ledger
+     snapshot (nothing it adds is one), and names a building's specialist line only
+     when it writes one. A zero commerce vector is still added, since adding it can
+     widen the sink's commerce layout.
+   - Wellbeing reads the city sink's lines directly, counts the owner's cities without
+     sorting, uses constant keys, and asks whether a player is alive only for a foreign
+     player with culture on the city plot, in the same player order.
+3. **The work radius once per choice** (`4261ef5a`): the centre and radius are measured
+   once per candidates, prune and validate call, the governor weights once per choice,
+   and the candidates are value structs sorted in place by score, plot, then
+   specialist. Plots are distinct and repeated specialist slots are alike, so the
+   order is total and the unstable sort picks the same citizens.
+4. **Mod versions** (`a2c39d4d`).
+
+#### Results
+
+Profiler on, `DOTNET_TC_CallCountingDelayMs=0`. The saves ran alternately (base,
+final, final, base), 8 turns each, figures per turn over the last 6 turns. Raw times
+are from the quietest pair (base run 1 at load 12, final run 3 at load 19); the other
+pair ran at loads near 20 with times two to three times higher on both trees.
+Allocation agreed within 3% across all four runs of each save.
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| s550, allocation per turn | 327 / 332 MiB | 231 / 238 MiB | −29% |
+| s550, wall per turn (quietest pair) | 505 ms | 447 ms | −11% |
+| s550, `cities:growth` | 27.7 ms, 27.7 MiB | 21.4 ms, 15.5 MiB | −23%, −44% alloc |
+| s550, `cities:assign_work` | 31.0 ms, 20.4 MiB | 26.8 ms, 16.5 MiB | −14%, −19% alloc |
+| s550, `ai:citizens` | 34.7 ms, 20.5 MiB | 27.0 ms, 15.0 MiB | −22%, −27% alloc |
+| s550, `SetCityAssignmentsCommand` | 13.3 ms, 9.6 MiB | 8.3 ms, 5.1 MiB | −38%, −47% alloc |
+| s550, `ai:economy` | 30.7 ms, 25.7 MiB | 20.6 ms, 10.4 MiB | −33%, −60% alloc |
+| s550, `ai:civics` | 38.4 ms, 23.6 MiB | 32.6 ms, 15.4 MiB | −15%, −35% alloc |
+| s550, `economy:gold` / `cities:production` / `cities:culture` alloc | 13.1 / 16.4 / 11.1 MiB | 5.5 / 9.8 / 4.4 MiB | −58% / −40% / −60% |
+| s450, allocation per turn | 240 / 242 MiB | 166 / 168 MiB | −31% |
+| s450, `cities:growth` / `assign_work` / `ai:citizens` alloc | 22.5 / 16.4 / 18.4 MiB | 13.1 / 12.6 / 12.3 MiB | −42% / −23% / −33% |
+
+The new8 game, one run each at loads 14.5 and 12.9, whole game:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| Profiled time | 17.7 s | 15.7 s | −11% |
+| Allocation | 5,157 MiB | 3,969 MiB | −23% |
+| `ai:citizens` | 1,067 ms, 553 MiB | 795 ms, 362 MiB | −25%, −35% alloc |
+| `cities:growth` | 729 ms, 497 MiB | 564 ms, 312 MiB | −23%, −37% alloc |
+| `cities:assign_work` | 621 ms, 316 MiB | 498 ms, 204 MiB | −20%, −35% alloc |
+| `SetCityAssignmentsCommand` | 492 ms, 313 MiB | 343 ms, 167 MiB | −30%, −47% alloc |
+| `ai:economy` | 807 ms, 358 MiB | 569 ms, 172 MiB | −29%, −52% alloc |
+| `ai:civics` | 1,235 ms, 412 MiB | 1,184 ms, 339 MiB | −4%, −18% alloc |
+| `economy:gold` / `cities:production` / `cities:culture` alloc | 215 / 252 / 164 MiB | 149 / 163 / 99 MiB | −31% / −35% / −40% |
+
+`modifiers:collect` moved little (691 to 610 MiB in new8, 85 to 82 MiB a turn at
+s550): its stale recomputes are now the larger part of what a work choice costs.
+
+#### Rejected and Not Built
+
+- **Kept plot yields** (a `KeptQuery` per player and plot): the comment on
+  `ModifierSink.Kept` records plot calculations being kept and dropped once. A plot
+  yield reads techs, plot owners through irrigation, and every plot source, and the
+  writes between a city's three choices a turn (research, borders, moves) touch most
+  of them. Not built without a counterfactual first.
+- **Skipping the planner's automatic assignment** when it would repeat growth's: its
+  inputs (wellbeing, blockades, other cities' worked plots, ownership) can change
+  between the two, and proving they did not is a kept answer over the whole work area.
+- **Passing growth's or the planner's wellbeing into the work choice**: the choice
+  clears the worked plots and specialists before it reads wellbeing, and wellbeing reads
+  specialists, so the earlier value is not provably the same.
+- **Skipping sources that do not contribute to plots** through the `ContributesTo`
+  table: eight sources declare no plot contribution, but after the shared
+  context they cost almost nothing (about 0.1 µs each), and the declarations are not
+  verified for plots today.
+- **Instance scratch buffers** in the work choice: the rules services are shared by all
+  fork threads, so the buffers would be shared mutable state.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on both saves.
+- Each run alone, under a 10 GiB memory cap: `--verify-modifier-cache` on s550 + 2,
+  s450 + 4 and s550 + 2 with `--waves max`, and `--verify-read-epochs` on s550 + 2 and
+  s450 + 4. Every run ends on its reference hash.
+- New tests:
+  - a financial leader's commerce threshold adds its extra commerce from the threshold
+    on, with the trait's threshold line and the extra yield line in the ledger;
+  - inside one read span each city answer is the same instance, and after it a
+    population change and a new work assignment are seen.
+- `mise run test`, `mise run check:sync`, `mise run test:e2e` and `mise run test:verify`
+  pass, as does `mise run test:worldgen` (plot yields are World code). One loaded run of
+  `mise run test` had a single `Ariel.Tests` failure that was not captured; the suite
+  passed on every run since, alone and in full.
+
+#### Still Slow, Ranked
+
+At s550 on the final tree, per turn:
+
+1. **Stale city ledgers**: the first ask of a city's ledger in each system pays its
+   `BuildingEffects` recompute (Pass 34 item 1). `cities:assign_work` and the citizen
+   planner are where many of these land.
+2. **Plot yields in the work choice**: about three choices per city per turn, each
+   weighing every plot of the radius in full. A kept plot yield needs the counterfactual
+   above.
+3. **Wellbeing**: still about 300 µs a call of its own at s550, in its modifier lines,
+   specialists and environment scan.
+4. **City yields across spans**: probed at s550 + 8 on the final tree, the economy's
+   `CityCommerce.Read` ran 1,909 times in 8 turns at about 450 µs and 133 KB each,
+   about as much as a city yield computed afresh (2,888 of those, 490 µs each). The
+   read-scope memo removes repeats inside one span or epoch, but most of these reads
+   fall in separate spans, so `ai:civics` and `ai:economy` still pay a full city yield
+   for most of them. Keeping city yields across writes (a `KeptQuery` over the city
+   ledger, worked plots and plot yields, with verification) is the next step.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -6236,3 +6454,8 @@ passes:
 |                                         |                      | Same                                                       | `ai:civics` allocation   |            595 MiB |            446 MiB |                                  **-25%** |
 |                                         |                      | Same                                                       | Managed bytes per turn   |      40.8–41.0 MiB |     37.3–37.4 MiB |                                   **-9%** |
 |                                         |                      | Four-player AI game, last 6 of 8 turns from turn 551       | `ai:research` allocation per turn | 1.6–1.9 MiB | 0.2–0.3 MiB |                           **-85%** |
+| **Pass 37: City Work Choice and Growth** | `ecd39bfe`..`a2c39d4d` | 150-turn 8-player AI game (seed 5), JIT pinned | Managed bytes, whole game | 5,157 MiB | 3,969 MiB | **-23%** |
+|                                         |                      | Same                                                       | `ai:citizens` + `cities:growth` + `cities:assign_work` allocation | 1,366 MiB | 878 MiB | **-36%** |
+|                                         |                      | Four-player AI game, last 6 of 8 turns from turn 551       | Managed bytes per turn   |      327–332 MiB |      231–238 MiB |                                  **-29%** |
+|                                         |                      | Same, quietest pair (load 12 and 19)                       | Wall time (profiled)     |            505 ms |            447 ms |                                  **-11%** |
+|                                         |                      | Same, from turn 451                                        | Managed bytes per turn   |      240–242 MiB |      166–168 MiB |                                  **-31%** |

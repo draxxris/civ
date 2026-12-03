@@ -8,10 +8,12 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
 {
     public string DefaultSpecialist(Simulation sim) => Specialists.Citizen;
 
-    public int Radius(Simulation sim, int cityId)
+    public int Radius(Simulation sim, int cityId) => Radius(sim, sim.State.CityById(cityId));
+    private static int Radius(Simulation sim, City city)
     {
-        var city = sim.State.CityById(cityId);
-        int buildingRadius = CityData.Active(sim, city).Select(b => b.WorkableRadius).DefaultIfEmpty(0).Max();
+        // The radius never falls below 2, so a city without buildings may start the building maximum at 0.
+        int buildingRadius = 0;
+        foreach (var b in CityData.Active(sim, city)) buildingRadius = Math.Max(buildingRadius, b.WorkableRadius);
         return Math.Clamp(Math.Max(CityData.Level(sim, city).CityRadius, buildingRadius), 2, 3);
     }
     public IReadOnlyList<TileId> WorkArea(Simulation sim, int cityId) => sim.State.Grid.Range(CityData.Tile(sim, sim.State.CityById(cityId)), Radius(sim, cityId)).ToArray();
@@ -24,11 +26,12 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
         int available = city.Population - wellbeing.Calculate(sim, city.Id).Angry;
         if (tiles.Count + specialists.Values.Sum() > available) return "Too many working citizens";
         var seen = new HashSet<TileId>();
+        var area = Area.Of(sim, city);
         foreach (var tile in tiles)
         {
             if (tile.Value < 0 || tile.Value >= sim.State.Plots.Length) return "Work plot is outside the map";
             if (!seen.Add(tile)) return "Duplicate work plot";
-            if (!CanWork(sim, city, tile)) return "Work plot is unavailable";
+            if (!CanWork(sim, city, area, tile)) return "Work plot is unavailable";
         }
         foreach (var pair in specialists)
         {
@@ -37,11 +40,16 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
         }
         return null;
     }
-    private bool CanWork(Simulation sim, City city, TileId tile)
+    /// <summary>The city's own plot and work radius, which every plot it weighs is measured against.</summary>
+    private readonly record struct Area(TileId Center, int Radius)
+    {
+        public static Area Of(Simulation sim, City city) => new(CityData.Tile(sim, city), CityWork.Radius(sim, city));
+    }
+    private static bool CanWork(Simulation sim, City city, Area area, TileId tile)
     {
         var plot = sim.State.Plots[tile.Value];
-        if (tile == CityData.Tile(sim, city) || sim.State.CityAtTile(tile) is not null) return false;
-        if (plot.Owner != city.Owner || sim.State.Grid.Distance(CityData.Tile(sim, city), tile) > Radius(sim, city.Id)) return false;
+        if (tile == area.Center || sim.State.CityAtTile(tile) is not null) return false;
+        if (plot.Owner != city.Owner || sim.State.Grid.Distance(area.Center, tile) > area.Radius) return false;
         if (BlockedPlot(sim, city, tile, plot)) return false;
         var worker = sim.State.WorkingCity(tile);
         return worker is null || worker.Id == city.Id;
@@ -60,8 +68,17 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
         city.Worked.Clear(); city.Specialists.Clear();
         // Choosing the assignment only reads state; the city changes after the choice.
         var (available, candidates) = CityReadScope.Run(sim, _ => Candidates(sim, city));
-        foreach (var choice in candidates.OrderByDescending(p => p.Score).ThenBy(p => p.Tile).ThenBy(p => p.Specialist, StringComparer.Ordinal).Take(available))
+        // Best score first, then plot, then specialist: plots are distinct and repeated specialist slots are alike, so
+        // the order is total and an unstable sort gives the same choice.
+        candidates.Sort(static (a, b) =>
         {
+            int order = b.Score.CompareTo(a.Score);
+            if (order == 0) order = a.Tile.CompareTo(b.Tile);
+            return order != 0 ? order : StringComparer.Ordinal.Compare(a.Specialist, b.Specialist);
+        });
+        for (int i = 0; i < Math.Min(available, candidates.Count); i++)
+        {
+            var choice = candidates[i];
             if (choice.Specialist is { } specialist) city.Specialists[specialist] = city.Specialists.GetValueOrDefault(specialist) + 1;
             else city.Worked.Add(new(choice.Tile));
         }
@@ -72,27 +89,30 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
         int available = city.Population - wellbeing.Calculate(sim, city.Id).Angry;
         var yields = sim.Rules().PlotYields;
         var effects = CityData.Effects(sim, city);
-        var candidates = WorkArea(sim, city.Id).Where(t => CanWork(sim, city, t))
-            .Select(t => new WorkChoice(t.Value, null, Score(sim, yields.Calculate(sim, city.Owner, t).Yields))).ToList();
+        var tuning = sim.Content.Get<S.HexOverridesDef>().All.Single();
+        var area = Area.Of(sim, city);
+        var candidates = new List<WorkChoice>();
+        foreach (var t in sim.State.Grid.Range(area.Center, area.Radius))
+            if (CanWork(sim, city, area, t)) candidates.Add(new(t.Value, null, Score(tuning, yields.Calculate(sim, city.Owner, t).Yields)));
         foreach (var specialist in sim.Content.Get<S.SpecialistDef>().All)
         {
             int slots = Math.Min(available, Specialists.Slots(sim, city, specialist.Id, effects));
-            long score = Score(sim, specialist.Yields) + 4 * specialist.Commerces.Total;
+            long score = Score(tuning, specialist.Yields) + 4 * specialist.Commerces.Total;
             for (int i = 0; i < slots; i++) candidates.Add(new(int.MaxValue, specialist.Id, score));
         }
         return (available, candidates);
     }
-    private sealed record WorkChoice(int Tile, string? Specialist, long Score);
-    private static long Score(Simulation sim, YieldVector y)
+    private readonly record struct WorkChoice(int Tile, string? Specialist, long Score);
+    private static long Score(S.HexOverridesDef tuning, YieldVector y)
     {
-        var tuning = sim.Content.Get<S.HexOverridesDef>().All.Single();
         return y.Food * tuning.GovernorFoodWeight + y.Production * tuning.GovernorProductionWeight + y.Commerce * tuning.GovernorCommerceWeight;
     }
     private void Prune(Simulation sim, City city)
     {
         int available = city.Population - wellbeing.Calculate(sim, city.Id).Angry;
         var effects = CityData.Effects(sim, city);
-        city.Worked = city.Worked.Where(t => CanWork(sim, city, t)).Distinct().Take(available).ToList();
+        var area = Area.Of(sim, city);
+        city.Worked = city.Worked.Where(t => CanWork(sim, city, area, t)).Distinct().Take(available).ToList();
         city.Worked.Sort();
         available -= city.Worked.Count;
         var specialists = new SortedDictionary<string, int>(StringComparer.Ordinal);

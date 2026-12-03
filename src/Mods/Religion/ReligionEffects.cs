@@ -13,9 +13,11 @@ internal sealed class ReligionEffects : IModifierSource
     public void Contribute(ModifierContext context, ModifierSink sink)
     {
         var sim = context.Sim;
-        var state = ReligionData.StateReligion(sim, context.Player);
+        // Only a city, or a unit standing in one, is affected: a plot or player calculation stops before the state
+        // religion is looked up.
         var city = context.City ?? (context.Unit is { } u ? sim.State.CityAt(u.Position) : null);
         if (city is null) return;
+        var state = ReligionData.StateReligion(sim, context.Player);
         if (context.Scope == ModifierScope.City) City(sim, city, state, sink);
         if (state is null || !ReligionData.Has(sim, city, state)) return;
         foreach (var civic in ReligionData.Civics(sim, context.Player))

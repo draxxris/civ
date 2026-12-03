@@ -38,6 +38,32 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal(2, city.Extensions.Get<CityRuleState>(sim.Content)!.HighestPopulation);
     }
     [Fact]
+    public void A_read_span_works_out_each_city_answer_once_and_a_write_after_it_is_seen()
+    {
+        var sim = Scenario(); var city = sim.State.Cities.Single(); city.Population = 8;
+        var yields = Service<ICityYieldService>(sim);
+        var wellbeing = Service<ICityWellbeingService>(sim);
+        var growth = Service<ICityGrowthService>(sim);
+        CityYieldResult kept;
+        using (sim.OpenReadSpan())
+        {
+            kept = yields.Calculate(sim, city.Id);
+            Assert.Same(kept, yields.Calculate(sim, city.Id));
+            Assert.Same(wellbeing.Calculate(sim, city.Id), wellbeing.Calculate(sim, city.Id));
+            Assert.Same(growth.Calculate(sim, city.Id), growth.Calculate(sim, city.Id));
+        }
+        var fresh = yields.Calculate(sim, city.Id);
+        Assert.NotSame(kept, fresh);
+        Assert.Equal(kept.Yields, fresh.Yields);
+        var angry = wellbeing.Calculate(sim, city.Id).Angry;
+        city.Population = 12;
+        Assert.True(wellbeing.Calculate(sim, city.Id).Angry > angry);
+        Assert.Empty(city.Worked);
+        Service<ICityWorkService>(sim).Assign(sim, city.Id);
+        Assert.NotEmpty(city.Worked);
+        Assert.NotEqual(fresh.Yields, yields.Calculate(sim, city.Id).Yields);
+    }
+    [Fact]
     public void Angry_citizens_do_not_work_and_unhealthiness_consumes_food()
     {
         var sim = Scenario(); var city = sim.State.Cities.Single(); city.Population = 8;
