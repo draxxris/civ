@@ -174,7 +174,8 @@ public partial class Main : Node3D
                 break;
             case LaunchEntry.SetupCapture:
                 ShowSetup();
-                _framesSinceReady = 0;
+                // The map picture renders on a worker; the capture counts its frames once it shows.
+                _setup!.PreviewShown += () => { if (_framesSinceReady < 0) _framesSinceReady = 0; };
                 break;
             case LaunchEntry.LobbyCapture:
                 ShowMultiplayer();
@@ -207,6 +208,7 @@ public partial class Main : Node3D
 
     private void ShowSetup()
     {
+        using var trace = Ariel.Modding.StartupTrace.Phase("setup screen");
         _setup = new SetupScreen(_catalog!, Preferences);
         _setup.PreferencesChanged += SetPreferences;
         _setup.StartRequested += Start;

@@ -5065,7 +5065,7 @@ rest.
 ### Pass S4: Content Reference Validation on the Thread Pool
 
 - **Date**: 2026-12-02
-- **Commits**: `perf(content): validate content references on the thread pool`
+- **Commits**: `b98cad6a`
 
 With the game view's main-thread work cut (S2, S3), the catalog load is the largest
 piece of game code before the world exists (0.7 to 0.9 s of the 1.4 to 1.7 s to
@@ -5127,6 +5127,53 @@ The content hash cannot change: validation reads content and writes nothing.
    phases (`registry freeze` 30 to 85 ms, `content requirement validation` 30 to 60 ms,
    mod registration about 70 ms in all).
 3. **The first terrain build** (`refresh` minus `view`, 0.7 to 0.9 s).
+
+### Pass S5: The Setup Screen's First Map Picture Off the Main Thread
+
+- **Date**: 2026-12-02
+- **Commits**: `perf(client): render the setup screen's first map picture on a worker`
+
+A player's launch (and `--stage setup`) builds the setup screen right after the catalog
+loads. A new `setup screen` trace phase (construction, entering the tree and `_Ready`)
+measured 425 to 1,285 ms at load 20 to 29, of which 184 to 564 ms was the first map
+picture, drawn synchronously in `_Ready`: `MapPreview.Land` lays out the land of a
+Standard world and `MapSilhouetteImage` paints it. The picture sits on the Map tab,
+and the screen opens on the Leader tab, so nobody sees it on the first frame.
+
+#### Where the Time Went
+
+Temporary phases (not committed), load 20: constructor 215 ms (option lists and field
+controls about 125 ms, the settings layout 31 ms, the leader list and briefing 57 ms),
+then adding the screen to the tree 332 ms, of which the picture was 209 ms.
+
+#### What Was Built
+
+The constructor ends by starting the first picture on a worker through the existing
+asynchronous path (`StartPreview`, the one a changed choice uses), and `_Ready` no longer
+draws it. `SetupScreen.PreviewShown` fires when a picture or its note replaces the
+previous one; a capture of the setup stage (`LaunchEntry.SetupCapture`) starts counting
+its frames from that event, so the capture still contains the picture.
+
+#### Results
+
+Five alternating traced runs against the same tree with the synchronous picture, load
+15 to 17:
+
+| Measure | Synchronous picture | S5 | Change |
+| :-- | --: | --: | --: |
+| `setup screen` (main thread, catalog loaded to screen built) | 511 ms (392 to 673) | 369 ms (347 to 425) | **-142 ms (-28%)** |
+| `loaded` to setup capture written | 776 ms | 764 ms | same (the capture waits for the picture) |
+
+#### Verification
+
+- The setup capture is byte-identical to the base build.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **The setup screen's controls**, about 350 ms of main thread at moderate load, much
+   of it first-use JIT of the Debug build's control and skin code.
+2. **Engine and runtime start** (Pass S4).
 
 ______________________________________________________________________
 
@@ -5239,5 +5286,6 @@ passes:
 |                                         |                      | Terrain textures + cloud noise on the main thread (traced) | Wall time                |               803 ms |             56 ms |                                **-93.0%** |
 | **Pass S3: Shader Warm-Up**             | `af02dde9`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,229 ms |          1,735 ms |                                **-22.2%** |
 |                                         |                      | `game view map renderer` (traced, load 10)                 | Wall time                |             1,041 ms |            261 ms |                                **-74.9%** |
-| **Pass S4: Parallel Reference Check**   | `perf(content)` S4   | Content reference validation (game launch, traced)         | Wall time (median)       |               267 ms |            148 ms |                                **-44.6%** |
+| **Pass S4: Parallel Reference Check**   | `b98cad6a`           | Content reference validation (game launch, traced)         | Wall time (median)       |               267 ms |            148 ms |                                **-44.6%** |
 |                                         |                      | Catalog load (game launch, traced)                         | Wall time (median)       |               846 ms |            715 ms |                                **-15.5%** |
+| **Pass S5: Async Setup Picture**        | `perf(client)` S5    | Catalog loaded to setup screen built (main thread, traced) | Wall time (median)       |               511 ms |            369 ms |                                **-27.8%** |
