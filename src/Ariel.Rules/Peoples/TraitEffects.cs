@@ -8,8 +8,16 @@ internal sealed class PeoplesService : IPeoplesService
 {
     public S.LeaderDef? Leader(Simulation sim, int player) => sim.Content.TryGet<S.LeaderDef>(sim.State.PlayerById(player).Leader, out var def) ? def : null;
     public S.CivilizationDef? Civilization(Simulation sim, int player) => sim.Content.TryGet<S.CivilizationDef>(sim.State.PlayerById(player).Civilization, out var def) ? def : null;
-    public IReadOnlyList<S.TraitDef> Traits(Simulation sim, int player) => Leader(sim, player)?.Traits.Where(t => t.Value)
-        .OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => sim.Content.Get<S.TraitDef>(t.Key)).ToArray() ?? [];
+    /// <summary>The leader's traits in id order. They follow the leader's definition alone, and every calculation of
+    /// every scope asks them, so each definition's list is resolved once (<see cref="TraitsOf"/>) and shared.</summary>
+    public IReadOnlyList<S.TraitDef> Traits(Simulation sim, int player) =>
+        Leader(sim, player) is { } leader ? TraitsOf(sim.Content, leader) : [];
+    private static S.TraitDef[] TraitsOf(ContentDb content, S.LeaderDef leader) =>
+        LeaderTraits.TryGetValue(leader, out var traits) ? traits : LeaderTraits.GetValue(leader, ResolveTraits(content));
+    private static System.Runtime.CompilerServices.ConditionalWeakTable<S.LeaderDef, S.TraitDef[]>.CreateValueCallback ResolveTraits(ContentDb content) =>
+        leader => leader.Traits.Where(t => t.Value).OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => content.Get<S.TraitDef>(t.Key)).ToArray();
+    // A frozen leader definition belongs to one content database, and its traits are that database's definitions.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<S.LeaderDef, S.TraitDef[]> LeaderTraits = new();
 
     public int EnsureFaction(Simulation sim, S.FactionDef faction) =>
         PlayerRules.FactionPlayer(sim, faction) ?? AddPlayer(sim, new(faction.Target, faction.Leader));
@@ -60,8 +68,7 @@ internal sealed class PeoplesService : IPeoplesService
 internal sealed class TraitEffects(IPeoplesService peoples) : IModifierSource
 {
     /// <summary>Trait effects follow traits, buildings, civics, resources and plots, never a turn's tallies, units, sight
-    /// or worker orders in a kept (city, player or team) calculation. A unit's own calculation reads the unit, but unit
-    /// calculations are never kept.</summary>
+    /// or worker orders. A unit's own calculation reads only the unit's type, which its kept key pins.</summary>
     public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.UnreadThroughBuildings(CityStateDomains.NeverReadByBuildings, content);
     public void Contribute(ModifierContext context, ModifierSink sink)
     {
@@ -123,8 +130,17 @@ private static void Plot(Simulation sim, Plot plot, S.TraitDef t, ModifierSink s
     private static void Unit(Simulation sim, Unit unit, S.TraitDef t, ModifierSink sink)
     {
         sink.Add(t.Id, "military:level_experience_percent", t.ExperienceThresholdPercent);
+        if (t.CombatTypePromotions.IsEmpty) return;
         string combat = sim.Content.Get<S.UnitDef>(unit.Type).CombatType ?? "";
-        foreach (var grant in t.CombatTypePromotions.OrderBy(p => p.Key, StringComparer.Ordinal))
-            if (grant.Value.Contains(combat)) sink.Add(t.Id, "military:free_promotion:" + grant.Key, 1);
+        if (FreePromotionKeys(t).TryGetValue(combat, out var keys))
+            foreach (var key in keys) sink.Add(t.Id, key, 1);
     }
+    /// <summary>The free promotion keys the trait grants each combat type, in promotion id order. Every unit calculation
+    /// asks them, and they follow the trait's definition alone, so each definition's are built once.</summary>
+    private static IReadOnlyDictionary<string, string[]> FreePromotionKeys(S.TraitDef t) => PromotionKeys.GetValue(t, static t =>
+        t.CombatTypePromotions.OrderBy(p => p.Key, StringComparer.Ordinal)
+            .SelectMany(grant => grant.Value.Distinct(StringComparer.Ordinal).Select(combat => (Combat: combat, Key: "military:free_promotion:" + grant.Key)))
+            .GroupBy(x => x.Combat, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Key).ToArray(), StringComparer.Ordinal));
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<S.TraitDef, IReadOnlyDictionary<string, string[]>> PromotionKeys = new();
 }
