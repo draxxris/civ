@@ -12,6 +12,11 @@ public sealed class TeamMask : IEnumerable<int>
 {
     private readonly List<ulong> _words = new();
     internal IReadOnlyList<ulong> Words => _words;
+    /// <summary>Number of stored 64-team blocks: one past the highest block that holds a team.</summary>
+    public int BlockCount => _words.Count;
+    /// <summary>The 64-team block at <paramref name="index"/> (teams <c>64 * index</c> to <c>64 * index + 63</c>, lowest
+    /// bit first), or 0 past the stored blocks.</summary>
+    public ulong Block(int index) => index >= 0 && index < _words.Count ? _words[index] : 0;
     /// <summary>Number of teams in this set.</summary>
     public int Count => _words.Sum(w => BitOperations.PopCount(w));
     /// <summary>Whether no team is present, without enumerating.</summary>
