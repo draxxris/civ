@@ -4910,6 +4910,9 @@ after the first refresh varies by more than that from run to run.
 - **Date**: 2026-12-02
 - **Commits**: `be6ac95b`
 
+Pass S6 later moved the start of these jobs from the catalog load to the first game's
+start: on the setup screen they slowed its first frame by about 0.16 s.
+
 With the setup screen gone from automated launches (Pass S1), the gap between the
 catalog load and the in-game screen is world generation on a worker, then `GameView`
 construction on the main thread. New `StartupTrace` phases (`game session start`,
@@ -5207,11 +5210,11 @@ the capture counts its frames from the worker's picture.
 | :-- | --: | --: | --: | --: |
 | `loaded` to the setup screen's first frame | 254 | 418 | 361 | **197** |
 | `loaded` to the map picture shown | before frame 1 | about 500 | before frame 1 | 224 |
-| `loaded` to the capture written | 375 | 641 | 492 | 429 |
-| `loaded` (from launch) | 1,516 | 1,400 | 1,727 | 1,604 |
+| `loaded` to the capture written | 378 | 641 | 492 | 429 |
+| `loaded` (from launch) | 1,516 | 1,402 | 1,727 | 1,604 |
 
 The two base columns come from separate sessions. Only the alternating pairs compare.
-Before S6 the first frame came 164 ms after the base's; with S6 it comes 165 ms before.
+Before S6 the first frame came 164 ms after the base's; with S6 it comes 164 ms before.
 
 A tiny-world map capture is unchanged, since there the game starts the moment the
 catalog loads (3 alternating runs, load 6.5 to 7.3): `loaded` to `view` went from
@@ -5241,7 +5244,7 @@ ______________________________________________________________________
 ### Startup Passes S1 to S6 Together
 
 - **Date**: 2026-12-02
-- **Commits**: `3373ec78`, `be6ac95b`, `af02dde9`, `b98cad6a`, `e5327b9a`, S6 (and
+- **Commits**: `3373ec78`, `be6ac95b`, `af02dde9`, `b98cad6a`, `e5327b9a`, `06523254` (and
   `2ad0a4fc`, which restores tests)
 
 #### Results
@@ -5262,14 +5265,11 @@ tree and a built copy of `7a7a80f2`, the commit before S1. Medians in millisecon
 
 #### Verification
 
-- Content and world hashes: the base commit was checked out into a temporary worktree
-  and both trees ran `mise run benchmark -- --quick` and `--world`. The lines compared
-  were the content hash (`50EC3A4B…AA9D21E0`, both runs) and the first generated and
-  session hashes of `--quick` (`8767804D…37873B30`, `0541E4218073E13B`). They also
-  covered the first five generated and session hash pairs of `--world`, plus the
-  sixth generated hash (`7927A196…444E57BF4`). All match. The output was cut off after
-  those lines, so the founded hash of `--quick` and the rest of `--world` were not
-  compared. No world generation or rules code changed in these passes.
+- Content and world hashes: the base commit was checked out into a temporary worktree.
+  Both trees ran `mise run benchmark -- --quick` and `--world` to files, and the hash
+  lines were diffed. All 18 lines match: the content hash (`50EC3A4B…AA9D21E0`), the
+  `--quick` generated, session and founded hashes (`161DE2A5FFA06959`), and the six
+  generated and session hash pairs of `--world`.
 
 #### Still Slow, Ranked
 
@@ -5417,5 +5417,5 @@ passes:
 |                                         |                      | Catalog load (game launch, traced)                         | Wall time (median)       |               846 ms |            715 ms |                                **-15.5%** |
 | **Pass S5: Async Setup Picture**        | `e5327b9a`           | Catalog loaded to setup screen built (main thread, traced) | Wall time (median)       |               511 ms |            369 ms |                                **-27.8%** |
 | **Startup S1 to S5 Together**          | `3373ec78`..`e5327b9a` | Tiny map capture, launch to first map refresh (Xvfb)       | Wall time (median)       |             7,226 ms |          5,781 ms |                                **-20.0%** |
-| **Pass S6: View Assets With the Game**  | `perf(client)` S6    | Setup capture, catalog loaded to the screen's first frame  | Wall time (median)       |               361 ms |            197 ms |                                **-45.4%** |
-| **Startup S1 to S6, Cold Setup**        | `3373ec78`..S6       | Cold launch to catalog loaded (theme painting bound)       | Wall time (median)       |             3,438 ms |          3,438 ms |                                      0.0% |
+| **Pass S6: View Assets With the Game**  | `06523254`           | Setup capture, catalog loaded to the screen's first frame  | Wall time (median)       |               361 ms |            197 ms |                                **-45.4%** |
+| **Startup S1 to S6, Cold Setup**        | `3373ec78`..`06523254` | Cold launch to catalog loaded (theme painting bound)       | Wall time (median)       |             3,438 ms |          3,438 ms |                                      0.0% |
