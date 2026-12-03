@@ -8,12 +8,21 @@ namespace Ariel.Rules.Government;
 
 internal sealed class GovernmentService : IGovernmentService
 {
-    public string? Validate(Simulation sim, int player, IReadOnlyList<string> civics)
+    public string? Validate(Simulation sim, int player, IReadOnlyList<string> civics) => Refusal(sim, player, civics, explain: true);
+    public bool CanAdopt(Simulation sim, int player, IReadOnlyList<string> civics) => Refusal(sim, player, civics, explain: false) is null;
+    public string? ValidateRevolution(Simulation sim, int player)
     {
         if (!sim.State.Players.Any(p => p.Id == player)) return "Unknown player";
         var state = Read(sim, player);
         if (state.IsAnarchy) return "Player is in anarchy";
         if (state.RevolutionTimer > 0) return "Revolution cooldown is active";
+        return null;
+    }
+    /// <summary>Why the change is refused, or null. Without <paramref name="explain"/>, an unmet requirement stops at the
+    /// first branch that decides it and is not described.</summary>
+    private string? Refusal(Simulation sim, int player, IReadOnlyList<string> civics, bool explain)
+    {
+        if (ValidateRevolution(sim, player) is { } blocked) return blocked;
         if (ValidateChoices(sim, civics) is { } error) return error;
         var proposed = Proposed(sim, player, civics);
         if (!Changed(sim, player, civics).Any()) return "No civic changes";
@@ -23,12 +32,18 @@ internal sealed class GovernmentService : IGovernmentService
             var civic = sim.Content.Get<CivicDef>(id);
             foreach (var restriction in sim.Rules().CivicRestrictions)
                 if (restriction.Refuse(sim, player, civic) is { } refusal) return refusal;
-            var result = sim.Content.Requirements.Evaluate(sim.Content.Get<CivicDef>(id).Requirements,
-                new(sim, player, ProposedCivics: proposed));
+            var context = new RequirementContext(sim, player, ProposedCivics: proposed);
+            if (!explain)
+            {
+                if (!sim.Content.Requirements.Passes(civic.Requirements, context)) return UnmetRequirements;
+                continue;
+            }
+            var result = sim.Content.Requirements.Evaluate(civic.Requirements, context);
             if (!result.Success) return string.Join("; ", result.Failures.Select(f => f.Explanation));
         }
         return null;
     }
+    private const string UnmetRequirements = "Civic requirements are not met";
     private static string? ValidateChoices(Simulation sim, IReadOnlyList<string> civics)
     {
         var options = new HashSet<string>(StringComparer.Ordinal);

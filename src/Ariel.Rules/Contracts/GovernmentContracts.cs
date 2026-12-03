@@ -50,6 +50,12 @@ public interface IGovernmentService
     /// <summary>Why the player may not change to these civics now, or null. Asks every <see cref="ICivicRestrictions"/>
     /// about each civic of the resulting cabinet.</summary>
     string? Validate(Simulation sim, int player, IReadOnlyList<string> civics);
+    /// <summary>Whether <see cref="Validate"/> would accept these civics, without explaining a refusal: for a caller
+    /// weighing many cabinets (the AI's civic review).</summary>
+    bool CanAdopt(Simulation sim, int player, IReadOnlyList<string> civics);
+    /// <summary>Why the player may not change any civic now, whatever it would choose (anarchy, the cooldown after a
+    /// revolution), or null. <see cref="Validate"/> refuses every change with this reason first.</summary>
+    string? ValidateRevolution(Simulation sim, int player);
     CivicSwitchResult Calculate(Simulation sim, int player, IReadOnlyList<string> civics);
     void Adopt(Simulation sim, int player, IReadOnlyList<string> civics);
     /// <summary>Put the player on these civics at once, without anarchy, a cooldown or any requirement: what a rule

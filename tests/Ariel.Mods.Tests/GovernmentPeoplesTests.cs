@@ -82,6 +82,32 @@ public sealed class GovernmentPeoplesTests(LoadedMods mods) : IClassFixture<Load
         Assert.False(sim.TryApply(new SetCivicsCommand { Player = 0, Civics = ["government:parliament"] }, out error));
         Assert.Contains("government:parliament", error); // The retained despotism forbids it.
     }
+    // The bare answers agree with the explained one: every single civic and every pair across two options, with few
+    // and many technologies known, then in anarchy, where the revolution check refuses them all first.
+    [Fact]
+    public void Adoption_answers_without_explanations_match_validation()
+    {
+        var sim = Create(Caesar);
+        var government = Service<IGovernmentService>(sim);
+        var civics = sim.Content.Get<S.CivicDef>().All.Where(c => c.Option is not null).OrderBy(c => c.Id, StringComparer.Ordinal).ToArray();
+        void Check()
+        {
+            var blocked = government.ValidateRevolution(sim, 0);
+            foreach (var a in civics)
+            {
+                if (blocked is not null) Assert.Equal(blocked, government.Validate(sim, 0, [a.Id]));
+                Assert.Equal(government.Validate(sim, 0, [a.Id]) is null, government.CanAdopt(sim, 0, [a.Id]));
+                foreach (var b in civics.Where(b => b.Option != a.Option))
+                    Assert.Equal(government.Validate(sim, 0, [a.Id, b.Id]) is null, government.CanAdopt(sim, 0, [a.Id, b.Id]));
+            }
+        }
+        Check();
+        sim.TeamOf(0).Techs.UnionWith(sim.Content.Get<S.TechDef>().All.Where(t => !t.Disable).Select(t => t.Id).Take(60));
+        Check();
+        Assert.True(sim.TryApply(new SetCivicsCommand { Player = 0, Civics = ["government:despotism"] }, out var error), error);
+        Assert.NotNull(government.ValidateRevolution(sim, 0));
+        Check();
+    }
     [Fact]
     public void Switch_sets_anarchy_blocks_research_and_yields_and_survives_saves()
     {
