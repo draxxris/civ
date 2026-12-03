@@ -6910,10 +6910,12 @@ Base tree profiles, per turn over the last 6 of 8 turns:
 | s550, second run | 19.2 | 1,001 ms | 313.2 ms | 31% | 79.3 MiB | 3,044 |
 | p8-400, the profile behind this pass (before Pass 39) | about 19 | 1,701 ms | 484.0 ms | 28% | 49.3 MiB | 2,940 |
 
-The profile behind this pass made the same collects, with the same allocation, as
-today's p8 runs. Only its wall time was larger, by contention. On this base, collection
-takes a quarter of a p8 turn and less than it does at s550, so eight players did not make
-global stamps dominant.
+The profile behind this pass made the same collects, with the same allocation and a
+similar share of the turn, as today's p8 runs. Its wall time was about twice that of
+today's run at the same load, and this pass did not isolate why (that profile ran on the
+tree before Pass 39, under other agents' work). On this base, collection takes a quarter
+of a p8 turn and less than it does at s550, so eight players did not make global stamps
+dominant.
 
 #### The Inventory
 
@@ -6938,14 +6940,20 @@ turn of each is left out.
 - **The honest F class** is 0.1% of the stale misses at p8. Pass 28's design, with
   remainder windows global, could save these and nothing more.
 - **The loose F class** is 18% at p8 and 0 at s550. Its writers, counted once per miss
-  for the last writer in each column:
-  - widened moves (fights, captures, goody huts): 163;
+  for the last writer in each column (from the same run):
+  - plain foreign moves: 440. They are declared, but their sight and reveal domains lie
+    in `Plots`, which is shared, so they stamp globally;
+  - widened moves (fights, captures, goody huts): 162;
   - ranged strikes: 154;
-  - deal proposals and executions: 113 and 94;
+  - deal proposals, executions and cancellations: 113, 94 and 21;
   - peace: 91.
-- **Kept queries**: other-owner-only is a small class under every attribution. The
-  largest by key are world-wide or network answers that read every owner's cities:
-  building class owners, connected tiles, resource counts and the corporations'
+- **Kept queries**: other-owner-only is a small class under every attribution. The one
+  honest figure that is not trivial is s550's acting-team F-strict class: 28.4 misses a
+  turn, at 66 ms probed. That time includes nested answers and calculations, and the
+  acting team only bounds the reader's owner from above. A world-wide answer such as
+  building class owners reads every owner. In a run that classed kept-query misses by
+  whether one owner column alone had been written since, the keys were building class
+  owners, connected tiles, resource counts, vicinity bonuses and the corporations'
   maintenance modifier.
 
 #### What the Remainder Windows Touched
@@ -6978,12 +6986,14 @@ The acting-team counts give the mechanism:
   stale misses and 492 cold misses a turn. The stale ones follow the rollover, a map
   system, or the fights and deals listed above.
 
-Pass 28 counted 1,102 foreign-only misses at s550. That count credited every command's
-window to its player (the loose attribution here). It was taken on an older save, and
-before Passes 29 to 39 made many more writers declare their domains and many more
-readers declare units, sight and the treasury unread. Today a declared foreign write
-almost never touches what a kept reader reads. What foreign writes still invalidate
-comes through the remainder, and the remainder is honestly global.
+Pass 28 counted 1,102 foreign-only misses at s550. The mechanism measured here is that
+today's s550 has no cross-team reads, so it can have no foreign class under any
+attribution or declaration. Pass 28's count therefore implies cross-team reads on its
+own save (an older seed 3 game, on an older tree), which this pass did not check, and the
+difference is otherwise unexplained. Pass 28 also credited every command's window to its
+player, the loose attribution here. Where cross-team reads do happen (p8), a declared
+foreign write almost never touches what a kept reader reads. What foreign writes still
+invalidate comes through the remainder or shared domains, which are honestly global.
 
 #### What Owner Stamps Would Still Need
 
@@ -6992,8 +7002,9 @@ Pass 28's design stands as drafted: team masks on windows, team columns of stamp
 access needed to prove it. Building it would now buy:
 
 - **Honestly**: about 5 contributions and 11 kept answers a turn at p8, and about 32 kept
-  answers at s550. That is well under 1% of the stale misses, and some of those reads
-  belong to world-wide answers that read every owner anyway.
+  answers at s550 (66 ms probed, inclusive, an upper bound). That is about 1% of the
+  stale misses, and some of those reads belong to world-wide answers that read every
+  owner anyway.
 - **At the loose bound**: 712 contributions (48.7 ms probed) and 147 kept answers (33
   ms) at p8, and nothing at s550. Pass 29 saw a 24 ms probed saving become about 4 ms
   real, so this bound is perhaps 10 to 15 ms a turn, about 2% of a p8 turn. Reaching it
@@ -7011,8 +7022,9 @@ access needed to prove it. Building it would now buy:
    loose attribution credits to its actor changes shared state or a second team: the
    combat history, plot owners, deals, relations, `NextUnitId`.
 3. **Collection is not dominant at eight players.** It takes 24 to 26% of a p8 turn on
-   this base, less in absolute terms than at s550. The 484 ms profile ran under
-   contention.
+   this base, less in absolute terms than at s550. The 484 ms profile made the same
+   collects with the same allocation. Why its wall time was about twice today's at a
+   similar load was not isolated.
 4. **The prerequisite is unchanged.** A read recorder at every mutable entity getter,
    owner masks through every memo and kept answer, and owner-indexed access at the
    costly sources. That is a refactor of the state access model, and with nothing to
