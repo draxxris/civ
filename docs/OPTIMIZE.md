@@ -5544,8 +5544,9 @@ caused this, `benchmark:launch` gained `--timeout` and the following runs were m
   commit `7a7a80f2` from before S1. Each wrote its screenshot and then did not exit
   within 7 to 10 minutes.
 
-So the exit hang and the exit crash both predate these passes. Installing a .NET stack
-tool was not permitted here and `ptrace` is restricted, so no stack was taken. A
+So the exit hang and the exit crash both predate these passes. Pass S11 found the hang's
+cause, an engine race on queued pipeline compilations, and fixed it. Installing a .NET
+stack tool was not permitted here and `ptrace` is restricted, so no stack was taken. A
 `dotnet-stack` run against `--stage terrain` would show where shutdown waits.
 
 #### Still Slow, Ranked
@@ -5615,6 +5616,82 @@ the preparation's wait to hide in.
 - The full `--screenshots` tour exits 0 with all nine stages, and
   `mise run check:multiplayer` reaches turn 4 in sync.
 - `mise run test` and `mise run build:game` pass.
+
+______________________________________________________________________
+
+### Pass S11: The Exit Hang Was an Engine Race on Queued Pipeline Compilations
+
+- **Date**: 2026-12-03
+- **Commits**: (this pass)
+
+Pass S9 found that a revealed Standard world (`--stage terrain`) hung after writing its
+capture, in every build back to the base. This pass finds the cause, fixes it and adds a
+check.
+
+#### Where Shutdown Waited
+
+- `dotnet-stack` showed no managed frame on the main thread, so the wait was in the
+  engine.
+- `gdb` (as the client's parent, interrupted 20 s after the capture) put the main
+  thread in a condition wait called from `main()`. The binary is stripped, so the frame
+  was found from its disassembly: it lies between the movie-writer messages and
+  `Unregister Types` in `Main::cleanup`. The inlined code is
+  `WorkerThreadPool::exit_languages_threads`, waiting in its first loop for every
+  worker to report idle.
+- The pool's fields, read in the hung process: 12 threads, run level 1 (pre-exit),
+  **3 idle**, and both task queues empty. All 12 workers sat in their idle wait in
+  `_thread_function`.
+
+#### The Race
+
+`_handle_runlevel` counts a worker as idle only when the normal and the low-priority
+task queues are both empty. A worker woken by the exit request while low-priority tasks
+still wait goes back to sleep without counting. As those tasks drain, only the workers
+that run them pass the check again, at most `max_low_priority_threads` of them (3 of 12
+here). Nothing wakes the other nine, so the count stops at 3 and `Main::cleanup` waits
+forever. The engine's 4.7.2 tag and its master branch have the same code.
+
+The renderer queues a low-priority task for every specialized pipeline it compiles in
+the background (`PipelineHashMapRD::compile_pipeline` with `p_high_priority` false for
+non-ubershader keys). A capture of a large scene taken 3 frames after it first draws
+quits with dozens still queued, most of all on llvmpipe. The `--screenshots` tour
+renders long enough for them to finish, which is why it exited. A player who closes the
+game right after a large map first appears could hit the same hang.
+
+#### What Was Built
+
+- **`WorkerPoolDrain.Wait`** posts an empty low-priority task to the pool and waits for
+  it. Low-priority tasks start in order: one waits in the queue only while the maximum
+  number of them runs, and each that finishes starts the next. So once the marker has
+  run, the low-priority queue is empty.
+- **`Main._ExitTree`** (and `UiGallery._ExitTree`) call it. The scene tree has left by
+  then, so no frame is drawn to queue more compilations, and every worker can count
+  itself idle.
+- **`mise run check:exit`** captures the revealed terrain stage on a cold start through
+  `tools/launch-time.py` and fails unless the client exits within 180 s.
+
+#### Measurements
+
+| Build | Runs (cold, `check:exit`) | Capture to exit |
+| :-- | --: | --: |
+| Without the drain | 1 | killed at 180 s (140 s after the capture) |
+| With the drain | 4 | 2.4 to 5.3 s, all exit 0 |
+
+Machine load was 11 to 24 during these runs. The drain waits for compilations that are
+already queued, a few seconds on llvmpipe and less on a GPU.
+
+#### Verification
+
+- **Negative control**: with the `Wait` call commented out, `check:exit` timed out and
+  failed. With it, all 4 runs passed.
+- **Captures**: the `--clean` captures of `hills-forest-roads`, `rivers-biomes` and
+  `coasts-biomes` are byte-identical to the build before. The `--stage terrain`
+  capture is not deterministic in any build: two runs of one build differ in 11 to 16%
+  of pixels, so it cannot be compared byte for byte.
+- The UI gallery capture exits 0.
+- `mise run test` and `mise run build:game` pass.
+- **Not addressed**: the rare crash at exit (code -11 or 139, with `Leaked unsafe
+  reference` errors) from Pass S9 was not reproduced and is a separate problem.
 
 ______________________________________________________________________
 
@@ -5740,3 +5817,4 @@ passes:
 |                                         |                      | Tiny map, `game session start`                             | Wall time (median)       |               632 ms |            555 ms |                                **-12.2%** |
 | **Pass S10: Scatter glTF Parse Off-Thread** | `c3d7cd91` | Tiny map, first refresh `scatter rebuild` (main thread) | Wall time (median)       |               291 ms |            132 ms |                                **-54.6%** |
 |                                         |                      | Tiny map, first map refresh `terrain`                      | Wall time (median)       |               916 ms |            668 ms |                                **-27.1%** |
+| **Pass S11: Exit Hang Fixed**           | (this pass)          | Revealed Standard world capture, cold (`check:exit`)       | Capture to exit          |      hung (killed)  |      2.4 to 5.3 s |                            **No longer hangs** |

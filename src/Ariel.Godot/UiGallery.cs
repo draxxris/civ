@@ -47,6 +47,8 @@ public partial class UiGallery : Control
         AddChild(margin);
     }
 
+    public override void _ExitTree() => WorkerPoolDrain.Wait();
+
     public override void _Process(double delta)
     {
         if (_shotPath == null) return;

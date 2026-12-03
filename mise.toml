@@ -183,6 +183,11 @@ description = "Two game clients (host and guest) play over localhost TCP under X
 depends = ["build:game"]
 run = "tools/mp-smoke.sh"
 
+[tasks."check:exit"]
+description = "Capture the revealed terrain stage (Standard world) on a cold start under a private Xvfb and fail unless the client exits within 180 s; the engine once hung at shutdown here (docs/OPTIMIZE.md, Pass S11)"
+depends = ["build:game", "cool"]
+run = "python3 tools/launch-time.py --runs 1 --cold --timeout 180 --out /var/tmp/ariel/check-exit -- --stage terrain --screenshot terrain --out-dir /var/tmp/ariel/check-exit --frames 3"
+
 [tasks."check:desync-diff"]
 description = "Print where two saves of one game differ, e.g. the files peers write to user://desync after a desync: mise run check:desync-diff -- A.json B.json [--max N]"
 run = "tools/desync-diff.sh"

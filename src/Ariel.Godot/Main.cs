@@ -270,7 +270,11 @@ public partial class Main : Node3D
         });
     }
 
-    public override void _ExitTree() => _multiplayer?.Dispose();
+    public override void _ExitTree()
+    {
+        _multiplayer?.Dispose();
+        WorkerPoolDrain.Wait();
+    }
 
     /// <summary>Leave setup for the multiplayer screen; Back returns to setup.</summary>
     private void ShowMultiplayer()

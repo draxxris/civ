@@ -51,6 +51,9 @@ Run tests using `mise`:
   run by it. Run it when changing kept caches or write declarations, together with
   `--verify-modifier-cache` and `--verify-read-epochs` on a late-game save.
 - `mise run test:extractor`: Runs extractor tests.
+- `mise run check:exit`: Captures the revealed terrain stage on a cold start under Xvfb and
+  fails unless the client exits within 180 s. Run it when changing shutdown, `_ExitTree`
+  code or anything that queues engine worker tasks (docs/OPTIMIZE.md, Pass S11).
 
 ### Running and Testing the Game
 
