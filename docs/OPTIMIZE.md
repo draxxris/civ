@@ -6121,7 +6121,7 @@ ______________________________________________________________________
   (trait lists per content database, and their test), `4671df03` (mod versions), then
   the documentation
 
-This pass takes unit calculations, which Passes 26 to 30 and 34 list as never kept, and
+This pass takes unit calculations, which Passes 26, 27, 29, 30 and 34 list as never kept, and
 what remains of `ai:military`. A unit calculation is repeated far more often than it
 changes: 72% of them return exactly the lines the same unit's last calculation did in
 the same kernel call. Keeping them across writes was built and measured: on stamps it
@@ -6214,7 +6214,7 @@ comparison (both under load, so for proportion only):
 | Scouts and exploring | 2 | 322 | 694 of the explorers' 1,486 searches find no path |
 | Attack | 143 | 141 | the campaign review's economy is 113 of it at s550 |
 | Garrisons | 21 | 134 | |
-| Upgrades | 37 | 112 | 3,393 of 3,451 commands rejected in the 8-player game |
+| Upgrades | 37 | 112 | 3,451 rejected in the 8-player game, 3,393 for want of a training city |
 | Promotions, both passes | 73 | 86 | unit calculations |
 
 - **The campaign review's economy**: each review digests the player's economy status,
@@ -6347,10 +6347,11 @@ All on the final code:
 2. **Moves and path searches**: resting units' moves at s550 and scouting in the
    8-player game are the largest phases. A move costs its sight and contacts (Pass 31)
    and the command; the explorers' failed searches are 99 ms over the 8-player game.
-3. **Rejected upgrades**: 3,393 of 3,451 in the 8-player game, each a production check
-   of every city within three plots. A cheaper necessary condition for a training city
-   (the team knows the unit's technology) could skip most of them, with a test that it
-   never skips an upgrade validation would accept.
+3. **Rejected upgrades**: 3,451 in the 8-player game, 3,393 of them for want of a
+   training city, each found by a production check of every city within three plots.
+   A cheaper necessary condition for a training city (the team knows the unit's
+   technology) could skip most of them, with a test that it never skips an upgrade
+   validation would accept.
 4. **Unit calculations' remaining sources**: `BuildingMilitaryEffects`' city read scope
    outside an epoch, and `CivicEffects`' sorted copy, about 50 MiB over the 8-player
    game. Keeping is not the lever (above); undeclared mission and deal commands are what
