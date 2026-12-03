@@ -134,9 +134,20 @@ public sealed class ModifierSink
     /// <summary>Add flat or percentage yields (keys yield.flat.food, yield.percent.production, etc.).</summary>
     public void AddYield(string source, YieldVector value, bool percent = false)
     {
-        if (percent) PercentYield += value; else FlatYield += value;
-        string prefix = percent ? "yield.percent." : "yield.flat.";
-        Line(source, prefix + "food", value.Food); Line(source, prefix + "production", value.Production); Line(source, prefix + "commerce", value.Commerce);
+        // Every building, trait and civic adds its yields this way, most of them zero, so the keys are constants rather
+        // than strings built per call.
+        if (percent)
+        {
+            PercentYield += value;
+            Line(source, "yield.percent.food", value.Food); Line(source, "yield.percent.production", value.Production);
+            Line(source, "yield.percent.commerce", value.Commerce);
+        }
+        else
+        {
+            FlatYield += value;
+            Line(source, "yield.flat.food", value.Food); Line(source, "yield.flat.production", value.Production);
+            Line(source, "yield.flat.commerce", value.Commerce);
+        }
     }
     /// <summary>Add flat or percentage commerce (keys commerce.flat.gold, commerce.percent.research, etc.): one line per
     /// non-zero amount, in the order of the sink's commerce vector.</summary>
