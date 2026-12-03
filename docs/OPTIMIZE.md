@@ -9886,8 +9886,7 @@ to the base tree.
   Laps count from turn 562 (s550) or 412 (p8-400) of a 30-turn run with
   `DOTNET_TC_CallCountingDelayMs=0`. Laps inside the parallel rating contend on the probe's lock,
   so those were also run with `DOTNET_PROCESSOR_COUNT=1`, or ranked by allocation.
-- **Load**: averages of 1.9 to 3.0 on 12 cores while timing, as recorded before each run;
-  another agent's games ran at times.
+- **Load**: averages of 1.9 to 3.0 on 12 cores while timing, as recorded before each run.
 
 #### Where the Time Went
 
@@ -9907,14 +9906,15 @@ to the base tree.
   opening worked out the player economy (`NetGold`, 0.3 ms and 160 KB at s550, 0.45 ms and 270 KB
   at p8-400) and only then the distinct sites. In 262 asks at s550 and 265 at p8-400 the sites
   answered "none" every time. The site table found no candidate plot in 214 of its 232 builds at
-  s550 and all 281 at p8-400, yet each first flooded the map twice (own and rival city distances,
-  55 and 86 ms) for candidates it then did not score. Single processor, 20 turns:
+  s550 and all 281 at p8-400, yet each first built its geography, the plots too near a city and
+  two map floods for the distances to own and rival cities, 55 and 86 ms, for candidates it then
+  did not score. Single processor, 20 turns:
 
   | Part | s550 | p8-400 |
   | :-- | --: | --: |
   | The economy (`NetGold`) | 262 calls, 74 ms, 41 MiB | 265 calls, 118 ms, 69 MiB |
   | The site table, asked when the economy allowed | 191 calls, 57 ms, 10 MiB | 241 calls, 84 ms, 13 MiB |
-  | of which the distance floods | 55 ms | 86 ms |
+  | of which the geography (exclusions and distance floods) | 55 ms | 86 ms |
   | of which listing candidates | 11 ms | 13 ms |
 
 - **Rating.** Of 49,872 buildings rated at s550, 46,257 were refused, 12,964 already built and
@@ -9929,8 +9929,10 @@ to the base tree.
   searched 640 candidates' paths: 58 ms of planner wall, 186 ms and 79 MiB when the same searches
   ran one by one. At p8-400, 25 of 30 calls were later slots, and all 275 of their candidates'
   paths were identical to the previous slot's, but all its path work is 6 ms over 20 turns.
-  Bounded by the value of the eventual pick, the s550 searches cost 54 ms; bounded in the order
-  built (greatest gain, then nearest), 56 ms and 28.5 MiB.
+  Replayed one by one and bounded by the value of the eventual pick, the s550 searches cost
+  54 ms; replayed one by one in the built order (greatest gain, then nearest), each bounded by the
+  best value so far, 56 ms and 28.5 MiB. The built code differs in its batches: it searches the
+  first four in full, then the rest in parallel against that one bound.
 
 #### What Was Built
 
@@ -9947,7 +9949,12 @@ to the base tree.
    - Only an embarked step can cost less than the minimum: an embark rule prices the plot. A unit
      that may embark is searched without the bound unless every rule's floor,
      `IEmbarkRule.LeastEntryCost` (default 1), reaches the minimum step. Embarkation charges the
-     whole allowance and declares it. A step charged below a rule's declared floor throws.
+     whole allowance and declares it. A bounded search that meets a step below the minimum
+     throws, as a rule then charged below its declared floor; a step behind a pruned plot goes
+     unseen.
+   - The other premise, that one step changes the distance to the goal by at most one, holds on
+     bounded and wrapped maps alike (`HexGrid.Distance` is the shortest distance over the wrap's
+     images), and a test pins it.
 2. **Reinforcements searched only as far as they could win** (`8595f461`), AI. A candidate's value
    is its threat gain less its path's cost. `BestReinforcement` orders candidates by gain, then
    distance, then id, and searches the first four in full, in parallel, until one has a path.
@@ -9974,7 +9981,7 @@ the last 20, two rounds of base, final, final, base. Planner rows are the planne
 
 | Save | Measure | Base | Final | Change |
 | :-- | :-- | --: | --: | --: |
-| s550 | Wall per turn | 267.9–273.4 ms | 265.0–269.2 ms | -1.5% |
+| s550 | Wall per turn | 267.9–273.4 ms | 265.0–269.2 ms | -1.5%, ranges overlap |
 | | AI per turn | 139.8–142.4 ms | 134.1–137.8 ms | -3.5% |
 | | `ai:cities` | 27.3–27.5 ms, 8.3–8.4 MiB | 21.6–22.2 ms, 5.9–6.0 MiB | **-21%**, -29% alloc |
 | | `ai:military` | 44.5–45.5 ms | 42.6–45.0 ms | within noise |
@@ -9986,10 +9993,19 @@ the last 20, two rounds of base, final, final, base. Planner rows are the planne
 | | Managed bytes per turn | 108.7–109.0 MiB | 104.9–105.2 MiB | -3.5% |
 
 The reinforcement searches are a small part of the planner's wall: at s550 they ran in parallel
-in 58 ms of 20 turns, about 3 ms a turn, which the bound cuts to about 1 ms. Their work summed
-over threads falls by about 70% (186 to 56 ms in the probe's sequential replay, 79 to 28 MiB),
-which counts where the AI players plan in speculative waves (`--waves`) or on one processor, as
-there the searches run one after another.
+in 58 ms of 20 turns, about 3 ms a turn, and `ai:military` moves within noise with twelve
+processors. Their work summed over threads falls by about 70% in the probe's sequential replay
+(186 to 56 ms, 79 to 28 MiB), which counts where the searches run one after another: on one
+processor or when the AI players plan in speculative waves (`--waves`). On one processor
+(`DOTNET_PROCESSOR_COUNT=1`, s550 + 30, base, final, final, base, the header confirming
+`processors=1`):
+
+| Measure | Base | Final | Change |
+| :-- | --: | --: | --: |
+| `ai:military` per turn | 45.7–46.6 ms, 20.0 MiB | 43.0–44.2 ms, 19.0 MiB | -5% |
+| `ai:cities` per turn | 25.5–26.2 ms, 9.5–9.6 MiB | 19.9–20.7 ms, 7.0–7.1 MiB | -22% |
+| AI per turn | 138.7–139.4 ms | 131.3–131.5 ms | -5.5% |
+| Wall per turn | 265.0–266.8 ms | 260.6–261.4 ms | -2% |
 
 Whole games, base, final, final, base, per turn over all 150 turns:
 
@@ -10020,8 +10036,9 @@ does not rise where both are asked.
   the pressure grid after every production command, about 30 ms over 20 turns at s550, though a
   production command writes only the queue. Keeping it needs a declared reader for an AI segment
   value, a new mechanism in the AI context. Not built.
-- **A cheaper options build**: about 0.8 ms per build, mostly the technology test of 636
-  buildings and the units, built about 1.5 times per player-turn. Nothing kept across players or
+- **A cheaper options build**: about 0.8 ms per build, built about 1.5 times per player-turn.
+  Over 119 builds at s550 the building filter (636 buildings) took 57 ms, the units 30 ms and the
+  limited classes 20 ms. Nothing kept across players or
   turns answers it exactly. Not built.
 - **Valuing a building before checking it can be built**: valuation costs about 4 us against the
   check's 11 us, and the refusals far outnumber the buildings worth too little. Not built.
@@ -10031,11 +10048,12 @@ does not rise where both are asked.
 All on the final build:
 
 - Every reference hash above matches the base, including `--waves max` and
-  `DOTNET_PROCESSOR_COUNT=1` on s550 + 8 and p8-400 + 8.
+  `DOTNET_PROCESSOR_COUNT=1` on s550 + 8 and p8-400 + 8 (the run's header reading
+  `processors=1`).
 - `--verify-modifier-cache` and `--verify-read-epochs` together on p8-400 + 2
   (`27f7a0db0a2d9d93`) and s550 + 2 (`0be53e80e9eea083`), each on its reference hash: every kept
   empire class count is computed again and compared.
-- `mise run test` (2,082 tests), `mise run check:sync` (seed 1, 101 turn hashes,
+- `mise run test` (2,082 tests, before the distance test was added), `mise run check:sync` (seed 1, 101 turn hashes,
   `e0dc247fe43b2334`), `mise run test:e2e` and `mise run test:verify` pass.
 - New tests:
   - `MilitaryRulesTests`: for 16 soldiers of a played industrial game to every city, the bounded
@@ -10045,6 +10063,8 @@ All on the final build:
     floor: the bounded search equals the whole search (dropping the fallback fails it); a rule
     declaring a floor it breaks throws; a rule pricing water at its declared floor is searched
     with the bound.
+  - `MilitaryRulesTests`: one step changes the distance to any goal by at most one, for every
+    tile, neighbour and goal of a bounded map and two wrapped maps.
   - `CityRulesTests`: the empire class requirement matches counting the cities afresh for every
     player and leaf of a played industrial game, before and after the first player's cities gain
     the buildings counted.
@@ -10060,7 +10080,9 @@ At s550 `ai:cities` is now about 22 ms a turn and at p8-400 about 20 ms.
 2. **The plausible options**, about 5 ms a turn, and **the city views**, about 3.5 ms a turn.
 3. **The pressure grid after each production command** (`NeedsChoice`, about 1.5 ms a turn).
 4. **`ai:military`** stays the largest planner at s550 (about 44 ms a turn); its reinforcement
-   searches are no longer a lever.
+   searches are no longer a lever. When none of the first four candidates has a path, the full
+   searches go four at a time, batch after batch, where the base searched all at once; all 12
+   s550 calls found a pick in the first batch, so this was not measured.
 
 ______________________________________________________________________
 
@@ -10267,4 +10289,5 @@ passes:
 |                                         |                      | Same | Wall per turn | 267.9–273.4 ms | 265.0–269.2 ms | **-1.5%** |
 |                                         |                      | Eight-player AI game, turns 412 to 431 from a turn-401 save, same | `ai:cities` per turn | 28.7–30.2 ms | 20.0–20.5 ms | **-31%** |
 |                                         |                      | Same | Wall per turn | 223.8–232.5 ms | 217.1–220.1 ms | **-3%** |
-|                                         |                      | Four-player game, `Reinforce` searches replayed one by one (probe, 20 turns) | Path search time / bytes | 186 ms / 79 MiB | 56 ms / 28.5 MiB | **-70% / -64%** |
+|                                         |                      | Four-player game, `Reinforce` searches replayed one by one by a probe (20 turns) | Path search time / bytes | 186 ms / 79 MiB | 56 ms / 28.5 MiB | **-70% / -64%** |
+|                                         |                      | Four-player game on one processor, same turns, 2 rounds | `ai:military` per turn | 45.7–46.6 ms | 43.0–44.2 ms | **-5%** |
