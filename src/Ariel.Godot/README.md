@@ -466,9 +466,17 @@ of every route path over the terrain:
   `wheat.glb`) is drawn the same way on a spot off the tile centre (`BonusSpot`), clear
   of rivers and on the right side of the shore. Scatter props keep that spot clear. City
   tiles show no resource model. City building models with a positive `cityRing` scene
-  extra form a ring around the city token. Only the highest completed tier appears, with
-  zero yaw and the tile's fog shade. Hidden tiles show no ring. The model's `clear`
-  extra controls scatter removal. Units stand closer to the center inside a ring. The
+  extra are wall kits (`tools/art/improvements/walls.py`, rebuilt with
+  `mise run art:improvements -- --only walls`): a curtain module, a tower, a gate and,
+  for High Walls, a ditch module and a bridge. Only the highest completed tier appears,
+  in the tile's fog shade. `CityWallPlan` (in `Ariel.Client.Core/Terrain`) plans each
+  city's own irregular outline from the city seed: corners reach past the tile edge and
+  rectangular bastions jut out, but only over dry, gentle, seen ground that is not a
+  river, peak, wood or another city; elsewhere the wall pulls back onto the city tile.
+  The outline does not depend on the tier, so upgrading keeps the shape. Towers stand on
+  the outward corners, the gate faces front-left, and the buildings and the city ground
+  fill the outline. Hidden tiles show no ring. Units stand closer to the center inside a
+  ring. The
   renderer shares each mesh across three horizontal copies for the east-west seam.
   Camera movement does not rebuild the map. Commands rebuild the changed presentation
   layers. The Standard map contains 84 × 52 hexes without one scene node per hex.

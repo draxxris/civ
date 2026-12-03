@@ -146,6 +146,11 @@ run = "python3 tools/art/render_unit_models.py"
 description = "Write the waterfall ledge rock model to src/Ariel.Rules/World/art/scatter/fall_ledges/Ledge_1.glb"
 run = "uv run --script tools/art/fall_ledge.py"
 
+[tasks."art:improvements"]
+description = "Write the procedural improvement, resource and city wall kit models into each module's art/models: mise run art:improvements -- [--only NAME ...]"
+depends = ["assets"]
+run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 --with scipy==1.16.3 python3 tools/art/improvement_models.py"
+
 [tasks."art:boulders"]
 description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/sandstone) by recolouring the rocks set's texture"
 depends = ["assets"]

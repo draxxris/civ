@@ -10,8 +10,8 @@ namespace Ariel.Client;
 /// </summary>
 internal sealed partial class ImprovementRenderer
 {
-    /// <summary>A part's footprint in model space (tile centre at the origin, before the site turn): the hull corners in
-    /// order, their mean and its rough radius, which sets the margin, the feather width and the strength.</summary>
+    /// <summary>A part's footprint in its mesh's own space (before the part's basis and the site turn): the hull corners in order, their mean and its rough radius, which sets the margin, the feather
+    /// width and the strength.</summary>
     private sealed record Footprint(Vector2[] Hull, Vector2 Centre, float Radius);
 
     /// <summary>A vertex at or below this height (model units, which are world units) touches the ground.</summary>
@@ -39,17 +39,13 @@ internal sealed partial class ImprovementRenderer
         name.StartsWith("ground", StringComparison.OrdinalIgnoreCase) || name.StartsWith("nodecal", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The footprint of one part, or null when it carries its own ground, opts out or never touches the ground.</summary>
-    private static Footprint? FootprintOf(string name, ArrayMesh mesh, Vector3 offset, Basis basis)
+    private static Footprint? FootprintOf(string name, ArrayMesh mesh)
     {
         if (HasOwnGround(name)) return null;
         var low = new List<Vector2>();
         for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             foreach (var v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
-                if (v.Y <= LowY)
-                {
-                    var p = offset + basis * v;
-                    low.Add(new Vector2(p.X, p.Z));
-                }
+                if (v.Y <= LowY) low.Add(new Vector2(v.X, v.Z));
         if (low.Count == 0) return null;
         var hull = Simplify(Hull(low));
         var centre = hull.Aggregate(Vector2.Zero, (sum, p) => sum + p) / hull.Length;
@@ -127,21 +123,17 @@ internal sealed partial class ImprovementRenderer
         return outline;
     }
 
-    /// <summary>Drape every footprint of every site into one mesh and add it once per world copy.</summary>
-    private void AddDecals(IEnumerable<ImprovementSite> sites)
+    /// <summary>Drape the footprint of every placed part into one mesh and add it once per world copy.</summary>
+    private void AddDecals(List<Placement> placements)
     {
         DecalTriangles = 0;
         var vertices = new List<Vector3>();
         var normals = new List<Vector3>();
         var colours = new List<Color>();
         var indices = new List<int>();
-        foreach (var site in sites)
-        {
-            if (ModelOf(site.Id)?.Footprints is not { } footprints) continue;
-            var turn = new Basis(Vector3.Up, site.Yaw);
-            for (int f = 0; f < footprints.Length; f++)
-                Drape(footprints[f], site, turn, Seed(site.Centre, f), vertices, normals, colours, indices);
-        }
+        foreach (var placement in placements)
+            if (_models[placement.Id]!.Pieces[placement.Piece].Footprint is { } footprint)
+                Drape(footprint, placement, vertices, normals, colours, indices);
         if (indices.Count == 0) return;
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -171,10 +163,11 @@ internal sealed partial class ImprovementRenderer
     }
 
     /// <summary>One patch: a fan over the grown hull, then two feathered rings, each vertex seated on the ground.</summary>
-    private void Drape(Footprint footprint, ImprovementSite site, Basis turn, uint seed,
+    private void Drape(Footprint footprint, Placement placement,
         List<Vector3> vertices, List<Vector3> normals, List<Color> colours, List<int> indices)
     {
-        Vector3 World(Vector2 p) => site.Centre + turn * new Vector3(p.X, 0, p.Y);
+        uint seed = placement.Seed;
+        Vector3 World(Vector2 p) => placement.At + placement.Basis * new Vector3(p.X, 0, p.Y);
         var middle = World(footprint.Centre);
         if (ground(middle.X, middle.Z) <= SeaLevel) return;
 
@@ -182,7 +175,7 @@ internal sealed partial class ImprovementRenderer
         float margin = 0.03f + 0.15f * r;
         float feather = Mathf.Clamp(0.06f + 0.45f * r, 0.06f, 0.18f);
         float strength = 0.48f * Mathf.Clamp(r / 0.1f, 0.5f, 1f) * (0.85f + 0.3f * Jitter(seed, -1));
-        var tint = new Color(Earth.R * site.Fog, Earth.G * site.Fog, Earth.B * site.Fog);
+        var tint = new Color(Earth.R * placement.Fog, Earth.G * placement.Fog, Earth.B * placement.Fog);
         int first = vertices.Count;
         void Add(Vector3 at, float alpha)
         {

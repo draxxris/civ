@@ -1,0 +1,641 @@
+{
+ "// note": "City walls against the ground: a coastal city (west), a city beside a river (east), one among forest with a farm, one on hills with a cottage. Coordinates are offset (column, row).",
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat"
+ },
+ "tiles": [
+  {
+   "at": [
+    0,
+    0
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    0
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    0
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    1
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    1
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    1
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    2
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    2
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    2
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    3
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    3
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    3
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    4
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    4
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    4
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    5
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    5
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    5
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    6
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    6
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    6
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    7
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    7
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    7
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    8
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    8
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    8
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    9
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    9
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    9
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    10
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    10
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    10
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    11
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    11
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    11
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    0,
+    12
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    1,
+    12
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    2,
+    12
+   ],
+   "terrain": "world:ocean",
+   "kind": "Flat"
+  },
+  {
+   "at": [
+    13,
+    0
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    1
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    2
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    3
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    4
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    5
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    6
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    7
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    8
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    9
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    10
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    11
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    13,
+    12
+   ],
+   "river": 1
+  },
+  {
+   "feature": "world:forest",
+   "at": [
+    6,
+    7
+   ]
+  },
+  {
+   "feature": "world:forest",
+   "at": [
+    7,
+    7
+   ]
+  },
+  {
+   "feature": "world:forest",
+   "at": [
+    6,
+    8
+   ]
+  },
+  {
+   "feature": "world:forest",
+   "at": [
+    7,
+    8
+   ]
+  },
+  {
+   "feature": "world:forest",
+   "at": [
+    6,
+    9
+   ]
+  },
+  {
+   "feature": "world:forest",
+   "at": [
+    7,
+    9
+   ]
+  },
+  {
+   "kind": "Hills",
+   "terrain": "world:plains",
+   "at": [
+    10,
+    8
+   ]
+  },
+  {
+   "kind": "Hills",
+   "terrain": "world:plains",
+   "at": [
+    11,
+    8
+   ]
+  },
+  {
+   "kind": "Hills",
+   "terrain": "world:plains",
+   "at": [
+    12,
+    8
+   ]
+  },
+  {
+   "kind": "Hills",
+   "terrain": "world:plains",
+   "at": [
+    10,
+    9
+   ]
+  },
+  {
+   "kind": "Hills",
+   "terrain": "world:plains",
+   "at": [
+    11,
+    9
+   ]
+  },
+  {
+   "kind": "Hills",
+   "terrain": "world:plains",
+   "at": [
+    12,
+    9
+   ]
+  },
+  {
+   "kind": "Hills",
+   "terrain": "world:plains",
+   "at": [
+    10,
+    10
+   ]
+  },
+  {
+   "kind": "Hills",
+   "terrain": "world:plains",
+   "at": [
+    11,
+    10
+   ]
+  },
+  {
+   "kind": "Hills",
+   "terrain": "world:plains",
+   "at": [
+    12,
+    10
+   ]
+  },
+  {
+   "at": [
+    4,
+    9
+   ],
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    10,
+    4
+   ],
+   "improvement": "world:improvement_improvement_farm"
+  },
+  {
+   "at": [
+    12,
+    9
+   ],
+   "improvement": "world:improvement_improvement_cottage"
+  },
+  {
+   "at": [
+    3,
+    4
+   ],
+   "city": {
+    "owner": 0,
+    "name": "Coast",
+    "population": 9,
+    "buildings": [
+     "cities:walls"
+    ],
+    "era": "ancient"
+   }
+  },
+  {
+   "at": [
+    12,
+    4
+   ],
+   "city": {
+    "owner": 0,
+    "name": "River",
+    "population": 13,
+    "buildings": [
+     "cities:high_walls"
+    ],
+    "era": "ancient"
+   }
+  },
+  {
+   "at": [
+    5,
+    8
+   ],
+   "city": {
+    "owner": 0,
+    "name": "Forest",
+    "population": 8,
+    "buildings": [
+     "cities:walls"
+    ],
+    "era": "ancient"
+   }
+  },
+  {
+   "at": [
+    11,
+    9
+   ],
+   "city": {
+    "owner": 0,
+    "name": "Hill",
+    "population": 12,
+    "buildings": [
+     "cities:high_walls"
+    ],
+    "era": "ancient"
+   }
+  }
+ ],
+ "roads": [
+  [
+   [
+    3,
+    4
+   ],
+   [
+    6,
+    4
+   ],
+   [
+    9,
+    4
+   ],
+   [
+    12,
+    4
+   ]
+  ],
+  [
+   [
+    5,
+    8
+   ],
+   [
+    8,
+    8
+   ],
+   [
+    11,
+    9
+   ]
+  ]
+ ]
+}

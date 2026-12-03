@@ -1,0 +1,52 @@
+[
+ {
+  "name": "overview",
+  "focusTile": [
+   8,
+   6
+  ],
+  "pitch": 62,
+  "yaw": 0,
+  "distance": 14
+ },
+ {
+  "name": "coast",
+  "focusTile": [
+   3,
+   4
+  ],
+  "pitch": 42,
+  "yaw": 0,
+  "distance": 4.2
+ },
+ {
+  "name": "river",
+  "focusTile": [
+   12,
+   4
+  ],
+  "pitch": 42,
+  "yaw": 0,
+  "distance": 4.2
+ },
+ {
+  "name": "forest",
+  "focusTile": [
+   5,
+   8
+  ],
+  "pitch": 42,
+  "yaw": 0,
+  "distance": 4.2
+ },
+ {
+  "name": "hill",
+  "focusTile": [
+   11,
+   9
+  ],
+  "pitch": 42,
+  "yaw": 0,
+  "distance": 4.2
+ }
+]

@@ -7,6 +7,9 @@ namespace Ariel.Client;
 /// <summary>A tile improvement to draw: its content id, tile centre on the flat map, layout turn and fog shade.</summary>
 internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float Yaw, float Fog);
 
+/// <summary>A city wall to draw: the wall kit's content id, the city tile centre, the planned parts and the fog shade.</summary>
+internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPlan Plan, float Fog);
+
 /// <summary>
 /// 3D terrain improvements (cottages, mines, ...) and map resources (wheat, whales, gold, ...) from each content id's
 /// <c>art/models/&lt;id suffix&gt;.glb</c>. Every top-level
@@ -15,17 +18,31 @@ internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float
 /// (garden plots, rails). Scene extras <c>{"clear": "centre"}</c> keep scatter props on the tile. Scene extras
 /// <c>{"faceRiver": true}</c> ask the map to stand the model on the river's near waterline, +X straight across the water
 /// (the watermill wheel stands in the river). Parts are batched per model and part into MultiMeshes, with fog as instance colour.
+/// A model with the scene extra <c>cityRing</c> is a wall kit instead (tools/art/improvements/walls.py): its parts
+/// (<c>curtain</c>, <c>tower</c>, <c>gate</c>, <c>ground_ditch</c>, <c>ground_bridge</c>) are measured into a
+/// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
 /// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs.
 /// </summary>
 internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] copies, Func<float, float, float> ground) : Node3D
 {
     private const float NormalStep = 0.04f;
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
-    private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape);
+    /// <summary>One part of a model: its mesh, its place in the model, whether it tilts with the ground, and its ground
+    /// patch footprint in part space (null when it has none).</summary>
+    private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape, Footprint? Footprint);
     /// <summary>A loaded model. ClearsTile is false when the model asks (scene extras <c>"clear": "centre"</c>) to keep
-    /// scatter props around it, as camps and lumbermills standing among trees do.</summary>
-    private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, Footprint[] Footprints,
-        CityWalls? Walls);
+    /// scatter props around it, as camps and lumbermills standing among trees do. A wall kit has CityRing above zero,
+    /// its measurements in Kit and the piece index of each kit part in KitPieces.</summary>
+    private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
+        IReadOnlyDictionary<WallPartKind, int> KitPieces);
+    /// <summary>One part to draw: the model and piece, where it stands (seated on the ground at At), its turn and scale,
+    /// the fog shade and the seed of its ground patch's wobble.</summary>
+    private readonly record struct Placement(string Id, int Piece, Vector3 At, Basis Basis, float Fog, uint Seed);
+    private static readonly Dictionary<string, WallPartKind> KitPartNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["curtain"] = WallPartKind.Curtain, ["tower"] = WallPartKind.Tower, ["gate"] = WallPartKind.Gate,
+        ["ground_ditch"] = WallPartKind.Ditch, ["ground_bridge"] = WallPartKind.Bridge,
+    };
     private readonly Dictionary<string, Model?> _models = new(StringComparer.Ordinal);
     private readonly StandardMaterial3D _material = new()
     {
@@ -53,22 +70,20 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         .OrderByDescending(id => ModelOf(id)!.CityRing)
         .ThenBy(id => id, StringComparer.Ordinal).FirstOrDefault();
 
-    /// <summary>The footprint of a city ring model (<see cref="CityRing"/>), for laying out the buildings inside.</summary>
-    public CityWalls? WallsOf(string ring) => ModelOf(ring)?.Walls;
-    public void Rebuild(IEnumerable<ImprovementSite> sites)
+    /// <summary>The measurements of a city ring's wall kit (<see cref="CityRing"/>), for planning its walls.</summary>
+    public WallKit? WallKitOf(string ring) => ModelOf(ring)?.Kit;
+
+    public void Rebuild(IEnumerable<ImprovementSite> sites, IEnumerable<WallSite> walls)
     {
         foreach (var child in GetChildren()) child.QueueFree();
+        var placements = Placements(sites, walls);
         var batches = new Dictionary<(string Id, int Piece), List<(Transform3D At, Color Fog)>>();
-        foreach (var site in sites)
+        foreach (var placement in placements)
         {
-            if (ModelOf(site.Id)?.Pieces is not { } pieces) continue;
-            var turn = new Basis(Vector3.Up, site.Yaw);
-            for (int i = 0; i < pieces.Length; i++)
-            {
-                var key = (site.Id, i);
-                if (!batches.TryGetValue(key, out var list)) batches[key] = list = new();
-                list.Add((Seat(pieces[i], site.Centre, turn), new Color(site.Fog, site.Fog, site.Fog)));
-            }
+            var key = (placement.Id, placement.Piece);
+            if (!batches.TryGetValue(key, out var list)) batches[key] = list = new();
+            list.Add((Seat(_models[placement.Id]!.Pieces[placement.Piece], placement),
+                new Color(placement.Fog, placement.Fog, placement.Fog)));
         }
         Instances = Triangles = 0;
         foreach (var ((id, index), list) in batches)
@@ -97,14 +112,46 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 });
         }
-        AddDecals(sites);
+        AddDecals(placements);
     }
 
-    private Transform3D Seat(Piece piece, Vector3 centre, Basis turn)
+    /// <summary>Every part to draw: each improvement model whole, at its pieces' places in the model, and each wall
+    /// kit's parts where the wall plan puts them.</summary>
+    private List<Placement> Placements(IEnumerable<ImprovementSite> sites, IEnumerable<WallSite> walls)
     {
-        var at = centre + turn * piece.Offset;
+        var placements = new List<Placement>();
+        foreach (var site in sites)
+        {
+            if (ModelOf(site.Id) is not { Kit: null } model) continue;
+            var turn = new Basis(Vector3.Up, site.Yaw);
+            for (int i = 0, footprint = 0; i < model.Pieces.Length; i++)
+            {
+                var piece = model.Pieces[i];
+                placements.Add(new Placement(site.Id, i, site.Centre + turn * piece.Offset, turn * piece.Basis, site.Fog,
+                    Seed(site.Centre, footprint)));
+                if (piece.Footprint != null) footprint++;
+            }
+        }
+        foreach (var wall in walls)
+        {
+            if (ModelOf(wall.Kit) is not { KitPieces: var kit }) continue;
+            int index = 0;
+            foreach (var part in wall.Plan.Parts)
+            {
+                if (!kit.TryGetValue(part.Kind, out int piece)) continue;
+                var at = wall.Centre + new Vector3((float)part.X, 0, (float)part.Z);
+                var basis = new Basis(Vector3.Up, (float)part.Yaw) * Basis.FromScale(new Vector3((float)part.Stretch, 1, 1));
+                placements.Add(new Placement(wall.Kit, piece, at, basis, wall.Fog, Seed(wall.Centre, index++)));
+            }
+        }
+        return placements;
+    }
+
+    private Transform3D Seat(Piece piece, Placement placement)
+    {
+        var at = placement.At;
         at.Y = ground(at.X, at.Z);
-        var basis = turn * piece.Basis;
+        var basis = placement.Basis;
         if (piece.Drape) basis = new Basis(new Quaternion(Vector3.Up, NormalAt(at.X, at.Z))) * basis;
         return new Transform3D(basis, at);
     }
@@ -141,8 +188,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             if (error != Error.Ok) throw new InvalidOperationException($"glTF import failed: {error}");
             root = document.GenerateScene(state);
             var pieces = new List<Piece>();
-            var footprints = new List<Footprint>();
-            var outlines = new List<(string Name, Vector3 Offset, (double X, double Z)[] Hull)>();
+            var kitPieces = new Dictionary<WallPartKind, int>();
+            var outlines = new Dictionary<WallPartKind, (double X, double Z)[]>();
             foreach (var child in root.GetChildren())
             {
                 if (child is not Node3D part) continue;
@@ -150,15 +197,19 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 Extract(part, Transform3D.Identity, mesh);
                 if (mesh.GetSurfaceCount() == 0) continue;
                 string name = part.Name.ToString();
-                pieces.Add(new Piece(mesh, part.Position, part.Basis, name.StartsWith("ground", StringComparison.OrdinalIgnoreCase)));
-                if (FootprintOf(name, mesh, part.Position, part.Basis) is { } footprint) footprints.Add(footprint);
-                outlines.Add((name, part.Position, OutlineOf(mesh, part.Position, part.Basis)));
+                if (KitPartNames.TryGetValue(name, out var kind))
+                {
+                    kitPieces[kind] = pieces.Count;
+                    outlines[kind] = OutlineOf(mesh, part.Basis);
+                }
+                pieces.Add(new Piece(mesh, part.Position, part.Basis, name.StartsWith("ground", StringComparison.OrdinalIgnoreCase),
+                    FootprintOf(name, mesh)));
             }
             if (pieces.Count == 0) throw new InvalidOperationException("Model has no renderable parts");
             int cityRing = ExtraOf(state, "cityRing")?.AsInt32() ?? 0;
+            var kit = cityRing > 0 ? KitFrom(outlines, ExtraOf(state, "ditchOffset")?.AsDouble() ?? 0) : null;
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
-                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing,
-                footprints.ToArray(), cityRing > 0 ? WallsFrom(outlines) : null);
+                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces);
         }
         catch (Exception e)
         {
@@ -168,31 +219,31 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         finally { root?.Free(); }
     }
 
-    /// <summary>The convex hull, seen from above, of every vertex of a part.</summary>
-    private static (double X, double Z)[] OutlineOf(ArrayMesh mesh, Vector3 offset, Basis basis)
+    /// <summary>The convex hull, seen from above, of every vertex of a part, in part space (turned by its basis, not
+    /// moved by its offset).</summary>
+    private static (double X, double Z)[] OutlineOf(ArrayMesh mesh, Basis basis)
     {
         var points = new List<Vector2>();
         for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             foreach (var v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
             {
-                var p = offset + basis * v;
+                var p = basis * v;
                 points.Add(new Vector2(p.X, p.Z));
             }
         return Hull(points).Select(p => ((double)p.X, (double)p.Y)).ToArray();
     }
 
-    /// <summary>A wall ring from its parts: every part is an obstacle, the wall line is the median hex distance of the
-    /// part centres (curtains and towers stand on it), and a part named <c>gate*</c> gives the gate direction.</summary>
-    private static CityWalls WallsFrom(List<(string Name, Vector3 Offset, (double X, double Z)[] Hull)> parts)
+    /// <summary>A wall kit measured from its parts' outlines: the module lengths along X, the tower's half width and
+    /// the gate's half width. A kit must have a curtain, a tower and a gate.</summary>
+    private static WallKit KitFrom(Dictionary<WallPartKind, (double X, double Z)[]> outlines, double ditchOffset)
     {
-        var solid = parts.Where(p => p.Hull.Length >= 3).ToList();
-        var lines = solid.Where(p => !HasOwnGround(p.Name))
-            .Select(p => CityLayout.HexDistance(p.Offset.X, p.Offset.Z)).Order().ToList();
-        double radius = lines.Count > 0 ? lines[lines.Count / 2] : CityLayout.OpenEdge;
-        double outer = solid.SelectMany(p => p.Hull).Select(v => CityLayout.HexDistance(v.X, v.Z)).DefaultIfEmpty(radius).Max();
-        var gate = parts.FirstOrDefault(p => p.Name.StartsWith("gate", StringComparison.OrdinalIgnoreCase));
-        double? gateAngle = gate.Name is null ? null : Math.Atan2(gate.Offset.Z, gate.Offset.X);
-        return new CityWalls(solid.Select(p => p.Hull).ToArray(), radius, outer, gateAngle);
+        foreach (var kind in new[] { WallPartKind.Curtain, WallPartKind.Tower, WallPartKind.Gate })
+            if (!outlines.ContainsKey(kind)) throw new InvalidOperationException($"Wall kit has no {kind.ToString().ToLowerInvariant()} part");
+        static double Length((double X, double Z)[] hull) => hull.Max(p => p.X) - hull.Min(p => p.X);
+        static double Half((double X, double Z)[] hull) => hull.Max(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Z)));
+        double ditch = outlines.TryGetValue(WallPartKind.Ditch, out var d) ? Length(d) : 0;
+        return new WallKit(Length(outlines[WallPartKind.Curtain]), Half(outlines[WallPartKind.Tower]),
+            outlines[WallPartKind.Gate].Max(p => Math.Abs(p.X)), ditch, ditch > 0 ? ditchOffset : 0, outlines);
     }
 
     private static Variant? ExtraOf(GltfState state, string key)

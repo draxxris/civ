@@ -6,15 +6,15 @@ namespace Ariel.Client;
 
 /// <summary>
 /// The ground under a city: dark-brown dirt, cobblestone or concrete (<see cref="CityGround"/>), drawn by the
-/// city_ground shader. The patch is a hex that covers the city's buildings or reaches the wall line; without walls its
-/// rim feathers out. Each building outside the walls gets a small round patch of its own. Every vertex is seated on the
+/// city_ground shader. The patch fills the plan's ground outline (<see cref="CityPlan.Ground"/>): the wall line, or a hex
+/// that covers the buildings of a city without walls, whose rim feathers out wider. Each building outside the walls gets a small round patch of its own. Every vertex is seated on the
 /// height field, as the improvement ground patches are (ImprovementRenderer.Decals.cs). Vertex colour is the fog shade,
 /// and alpha is the feathered edge.
 /// </summary>
 internal sealed partial class CityRenderer
 {
-    /// <summary>Points per hex edge on each ring, so the patch follows the ground between corners.</summary>
-    private const int EdgeSteps = 5;
+    /// <summary>Outline edges are cut into pieces no longer than this, so the patch follows the ground between corners.</summary>
+    private const float EdgeStep = 0.12f;
     /// <summary>Rings from the centre to the full-strength edge.</summary>
     private const int Rings = 5;
     private const float Lift = 0.004f, SlopeLift = 0.06f, NormalStep = 0.04f, SeaLevel = 0.0005f;
@@ -80,31 +80,32 @@ internal sealed partial class CityRenderer
         return _groundMaterials[kind] = material;
     }
 
-    /// <summary>The hex patch: a fan of rings out to the full-strength edge, then a feathered rim.</summary>
+    /// <summary>The outline patch: a fan of rings out to the full-strength edge, then a feathered rim. The outline is
+    /// star-shaped about the tile centre, so every ring is the outline scaled toward it.</summary>
     private void Patch(Surface s, CitySite site)
     {
         if (ground(site.Centre.X, site.Centre.Z) <= SeaLevel) return;
-        // Corner radius of a hex whose edges lie at the planned hex distance.
-        float corner = (float)site.Plan.GroundRadius / 0.8660254f;
         float feather = site.Walled ? 0.06f : 0.14f;
+        var corners = site.Plan.Ground;
         var outline = new List<Vector2>();
-        for (int k = 0; k < 6; k++)
+        for (int k = 0; k < corners.Count; k++)
         {
-            float a0 = Mathf.DegToRad(30 + 60 * k), a1 = Mathf.DegToRad(90 + 60 * k);
-            var p0 = new Vector2(Mathf.Cos(a0), Mathf.Sin(a0));
-            var p1 = new Vector2(Mathf.Cos(a1), Mathf.Sin(a1));
-            for (int step = 0; step < EdgeSteps; step++) outline.Add(p0.Lerp(p1, step / (float)EdgeSteps));
+            var p0 = new Vector2((float)corners[k].X, (float)corners[k].Z);
+            var next = corners[(k + 1) % corners.Count];
+            var p1 = new Vector2((float)next.X, (float)next.Z);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(p0.DistanceTo(p1) / EdgeStep));
+            for (int step = 0; step < steps; step++) outline.Add(p0.Lerp(p1, step / (float)steps));
         }
         int count = outline.Count, first = s.Vertices.Count;
         uint seed = (uint)(Mathf.RoundToInt(site.Centre.X * 64) * 73856093 ^ Mathf.RoundToInt(site.Centre.Z * 64) * 19349663);
         Seat(s, site.Centre, site.Fog, 1);
         for (int ring = 1; ring <= Rings; ring++)
-            foreach (var p in outline) Seat(s, site.Centre + Flat(p * corner * ring / Rings), site.Fog, 1);
+            foreach (var p in outline) Seat(s, site.Centre + Flat(p * ring / Rings), site.Fog, 1);
         for (int k = 0; k < count; k++)
         {
             float wobble = 0.6f + 0.8f * Jitter(seed, k);
             var p = outline[k];
-            Seat(s, site.Centre + Flat(p * corner + p.Normalized() * feather * wobble), site.Fog, 0);
+            Seat(s, site.Centre + Flat(p + p.Normalized() * feather * wobble), site.Fog, 0);
         }
         for (int k = 0; k < count; k++)
         {

@@ -10,8 +10,9 @@ internal sealed partial class MapRenderer
     /// <summary>Buildings keep this far from rivers.</summary>
     private const double RiverClearance = 0.04;
 
-    /// <summary>One site per known city that is not hidden: its buildings, laid out round its walls and roads.</summary>
-    private List<CitySite> CitySites()
+    /// <summary>One site per known city that is not hidden: its buildings, laid out round its walls
+    /// (<see cref="WallSites"/>) and roads.</summary>
+    private List<CitySite> CitySites(Dictionary<int, WallSite> wallSites)
     {
         var state = _session.Sim.State;
         var cities = _session.KnownCities().ToList();
@@ -27,7 +28,7 @@ internal sealed partial class MapRenderer
             // its neighbours had then.
             var look = LookOf(sight == Sight.Visible ? LiveEra(city.Owner) : _session.PerceivedPlot(tile)?.City?.Era);
             var style = look.Style;
-            var walls = _improvements.CityRing(city) is { } ring ? _improvements.WallsOf(ring) : null;
+            var walls = wallSites.TryGetValue(city.Id, out var wall) ? wall.Plan.Walls : null;
             var input = new CityLayoutInput(CitySeed(city), city.Population, style, walls, RoadDirections(tile),
                 (x, z) => Buildable(tile, cityTiles, centre.X + (float)x, centre.Z + (float)z));
             sites.Add(new CitySite(centre, CityLayout.Plan(input), style, look.Ground, walls != null,

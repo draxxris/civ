@@ -45,12 +45,42 @@ public readonly record struct CityLot(CityLotKind Kind, double X, double Z, doub
 }
 
 /// <summary>
-/// The city wall ring in tile-local coordinates (world units, tile centre at the origin). Obstacles are the convex
-/// footprints of the wall parts (curtains, towers, gate, ditch). Radius is the hex distance of the wall line
-/// (<see cref="CityLayout.HexDistance"/>). Outer is the hex distance of the outermost wall part. GateAngle is the
-/// direction of the gate from the centre (atan2 of z and x), or null when the ring has no gate.
+/// The city wall ring in tile-local coordinates (world units, tile centre at the origin), from
+/// <see cref="CityWallPlan"/>. Outline is the wall line: a star-shaped polygon about the centre, counter-clockwise in
+/// (x, z). Obstacles are the convex footprints of the wall parts (curtains, towers, gate, ditch). Outer is how far the
+/// parts reach out of the outline. GateAngle is the direction of the gate from the centre (atan2 of z and x), or null
+/// when the ring has no gate.
 /// </summary>
-public sealed record CityWalls(IReadOnlyList<(double X, double Z)[]> Obstacles, double Radius, double Outer, double? GateAngle);
+public sealed record CityWalls(IReadOnlyList<(double X, double Z)> Outline, IReadOnlyList<(double X, double Z)[]> Obstacles,
+    double? GateAngle, double Outer)
+{
+    /// <summary>Signed distance from the outline: positive outside the wall line, negative inside.</summary>
+    public double Beyond(double x, double z) => Beyond(Outline, x, z);
+
+    /// <summary>The largest hex distance of an outline corner.</summary>
+    public double Reach => Outline.Max(p => CityLayout.HexDistance(p.X, p.Z));
+
+    /// <summary>The mean hex distance of the outline corners: the ring's rough size.</summary>
+    public double Size => Outline.Average(p => CityLayout.HexDistance(p.X, p.Z));
+
+    /// <summary>Signed distance from a closed polygon: positive outside, negative inside (even-odd rule).</summary>
+    public static double Beyond(IReadOnlyList<(double X, double Z)> polygon, double x, double z)
+    {
+        double nearest = double.MaxValue;
+        bool inside = false;
+        for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+        {
+            var (ax, az) = polygon[j];
+            var (bx, bz) = polygon[i];
+            if ((bz > z) != (az > z) && x < ax + (z - az) * (bx - ax) / (bz - az)) inside = !inside;
+            double dx = bx - ax, dz = bz - az, length = dx * dx + dz * dz;
+            double t = length < 1e-12 ? 0 : Math.Clamp(((x - ax) * dx + (z - az) * dz) / length, 0, 1);
+            double px = ax + dx * t - x, pz = az + dz * t - z;
+            nearest = Math.Min(nearest, px * px + pz * pz);
+        }
+        return inside ? -Math.Sqrt(nearest) : Math.Sqrt(nearest);
+    }
+}
 
 /// <summary>
 /// The input for one city layout. Seed makes the layout repeatable. Roads is a bit mask in <c>Hex.Directions</c> order:
@@ -60,8 +90,9 @@ public sealed record CityWalls(IReadOnlyList<(double X, double Z)[]> Obstacles, 
 public sealed record CityLayoutInput(int Seed, int Population, CityStyle Style, CityWalls? Walls, int Roads,
     Func<double, double, bool> Buildable);
 
-/// <summary>A planned city: its buildings and the hex distance that the ground underlay must cover.</summary>
-public sealed record CityPlan(IReadOnlyList<CityLot> Lots, double GroundRadius);
+/// <summary>A planned city: its buildings and the outline the ground underlay must cover, a polygon star-shaped about
+/// the tile centre: the wall line, or a hex round the buildings of a city without walls.</summary>
+public sealed record CityPlan(IReadOnlyList<CityLot> Lots, IReadOnlyList<(double X, double Z)> Ground);
 
 /// <summary>
 /// Places the buildings of a city on its tile. The placement is procedural and repeatable: the same input always gives
@@ -155,27 +186,42 @@ public static class CityLayout
         var streets = Streets(input);
         var lots = new List<CityLot>();
         double edge = InnerEdge(input);
-        double reach = Math.Min(edge, tier == 1 ? 0.3 + 0.07 * input.Population : edge);
+        double reach = tier == 1 ? Math.Min(edge, 0.3 + 0.07 * input.Population) : input.Walls?.Reach ?? edge;
         double gap = tier switch { 1 => 0.07, 2 => 0.035, 3 => 0.018, _ => 0.014 };
+        var inside = new Zone(false, 0, 0);
 
         if (tier >= 2 && input.Style == CityStyle.Victorian)
-            Place(lots, random, input, streets, CityLotKind.Church, edge, Math.Min(reach, 0.4), gap, 1, false, 0);
-        Place(lots, random, input, streets, null, edge, reach, gap, InsideCount(input.Population) - lots.Count, false, 0);
+            Place(lots, random, input, streets, CityLotKind.Church, edge, Math.Min(reach, 0.4), gap, 1, inside);
+        Place(lots, random, input, streets, null, edge, reach, gap, InsideCount(input.Population) - lots.Count, inside);
         if (input.Walls is { } walls)
         {
             double from = walls.Outer + WallGap;
             double band = tier == 3 ? 0.18 : 0.32;
-            Place(lots, random, input, streets, null, from + band, from + band, gap, OutsideCount(input.Population, true),
-                true, from);
+            Place(lots, random, input, streets, null, edge, walls.Reach + from + band, gap,
+                OutsideCount(input.Population, true), new Zone(true, from, from + band));
         }
-        double ground = input.Walls is { } ring ? ring.Radius
-            : Math.Min(OpenEdge + 0.04, lots.Where(l => !l.Outside).Select(MaxHexDistance).DefaultIfEmpty(0.2).Max() + 0.06);
-        return new CityPlan(lots, ground);
+        if (input.Walls is { } ring) return new CityPlan(lots, ring.Outline);
+        double ground = Math.Min(OpenEdge + 0.04,
+            lots.Where(l => !l.Outside).Select(MaxHexDistance).DefaultIfEmpty(0.2).Max() + 0.06);
+        return new CityPlan(lots, Hexagon(ground));
     }
 
-    /// <summary>Hex distance that buildings inside the city keep within.</summary>
+    /// <summary>Where buildings go: inside the city, or outside the walls with their centres between
+    /// <paramref name="From"/> and <paramref name="To"/> out of the wall line.</summary>
+    private readonly record struct Zone(bool Outside, double From, double To);
+
+    /// <summary>The corners of a hex whose edges lie at hex distance <paramref name="edge"/>, counter-clockwise.</summary>
+    public static (double X, double Z)[] Hexagon(double edge)
+    {
+        double corner = edge / 0.8660254037844386;
+        return Enumerable.Range(0, 6).Select(k => (Math.Cos((30 + 60 * k) * Math.PI / 180) * corner,
+            Math.Sin((30 + 60 * k) * Math.PI / 180) * corner)).ToArray();
+    }
+
+    /// <summary>The rough hex distance of the city's edge, for scaling building size and kind from the centre out:
+    /// the ring's size inside walls, else <see cref="OpenEdge"/>.</summary>
     private static double InnerEdge(CityLayoutInput input) =>
-        input.Walls is { } walls ? walls.Radius - WallGap : OpenEdge;
+        input.Walls is { } walls ? walls.Size - WallGap : OpenEdge;
 
     private static double MaxHexDistance(CityLot lot) => lot.Corners().Max(c => HexDistance(c.X, c.Z));
 
@@ -190,24 +236,26 @@ public static class CityLayout
         return angles.Select(a => (Math.Cos(a), Math.Sin(a))).ToList();
     }
 
-    /// <summary>Try random spots until <paramref name="count"/> buildings fit or the attempts run out. Inside buildings
-    /// keep within hex distance <paramref name="reach"/>; outside ones lie between <paramref name="from"/> and
-    /// <paramref name="reach"/>.</summary>
+    /// <summary>Try random spots until <paramref name="count"/> buildings fit or the attempts run out. Centres lie within
+    /// hex distance <paramref name="reach"/>, and inside the zone: within the walls (or within <paramref name="edge"/>
+    /// without walls), or outside the walls between the zone's distances from the wall line.</summary>
     private static void Place(List<CityLot> lots, Random random, CityLayoutInput input, List<(double X, double Z)> streets,
-        CityLotKind? kind, double edge, double reach, double gap, int count, bool outside, double from)
+        CityLotKind? kind, double edge, double reach, double gap, int count, Zone zone)
     {
         int placed = 0;
+        bool outside = zone.Outside;
         for (int attempt = 0; attempt < 60 * count && placed < count; attempt++)
         {
             double x = (random.NextDouble() * 2 - 1) * reach / 0.8660254037844386;
             double z = (random.NextDouble() * 2 - 1) * reach;
             double d = HexDistance(x, z);
-            if (d > reach || (outside && d < from)) continue;
+            if (d > reach) continue;
+            if (outside && input.Walls!.Beyond(x, z) is var beyond && (beyond < zone.From || beyond > zone.To)) continue;
             var lot = Shape(random, input, kind ?? KindAt(random, input, d / Math.Max(edge, 0.01), outside), x, z, d / edge, outside);
             // A long terrace that does not fit becomes a single house on the same spot, so dense towns stay full.
-            if (!Fits(lot, lots, input, streets, edge, gap, outside, from)
+            if (!Fits(lot, lots, input, streets, edge, gap, outside)
                 && (lot.Kind != CityLotKind.Terrace
-                    || !Fits(lot = Shape(random, input, CityLotKind.House, x, z, d / edge, outside), lots, input, streets, edge, gap, outside, from)))
+                    || !Fits(lot = Shape(random, input, CityLotKind.House, x, z, d / edge, outside), lots, input, streets, edge, gap, outside)))
                 continue;
             lots.Add(lot);
             placed++;
@@ -278,13 +326,15 @@ public static class CityLayout
     }
 
     private static bool Fits(CityLot lot, List<CityLot> lots, CityLayoutInput input, List<(double X, double Z)> streets,
-        double edge, double gap, bool outside, double from)
+        double edge, double gap, bool outside)
     {
         var corners = lot.Corners();
         foreach (var (cx, cz) in corners)
         {
-            double d = HexDistance(cx, cz);
-            if (outside ? d < from : d > edge) return false;
+            // Inside walls every corner keeps WallGap within the wall line, outside it WallGap beyond it; the wall
+            // parts themselves are obstacles below.
+            if (input.Walls is { } ring ? (outside ? ring.Beyond(cx, cz) < WallGap : ring.Beyond(cx, cz) > -WallGap)
+                : HexDistance(cx, cz) > edge) return false;
         }
         if (InStreet(lot, streets)) return false;
         if (input.Walls is { } walls && walls.Obstacles.Any(o => Overlaps(Grow(lot, WallGap), o))) return false;

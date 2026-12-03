@@ -6,7 +6,8 @@ namespace Ariel.Mods.Tests;
 
 public sealed class CityLayoutTests
 {
-    /// <summary>A hex ring of thin wall strips at hex distance 0.745, with a gate toward 120 degrees.</summary>
+    /// <summary>A hex wall line at hex distance 0.745 with a thin wall strip just outside each edge, and a gate toward
+    /// 120 degrees.</summary>
     private static CityWalls Walls()
     {
         var obstacles = new List<(double X, double Z)[]>();
@@ -14,9 +15,11 @@ public sealed class CityLayoutTests
         {
             double a0 = (30 + 60 * k) * Math.PI / 180, a1 = (90 + 60 * k) * Math.PI / 180;
             (double, double) P(double a, double r) => (Math.Cos(a) * r, Math.Sin(a) * r);
-            obstacles.Add([P(a0, 0.83), P(a1, 0.83), P(a1, 0.89), P(a0, 0.89)]);
+            obstacles.Add([P(a0, 0.86), P(a1, 0.86), P(a1, 0.9), P(a0, 0.9)]);
         }
-        return new CityWalls(obstacles, 0.745, 0.78, 2 * Math.PI / 3);
+        var outline = CityLayout.Hexagon(0.745);
+        double outer = obstacles.SelectMany(o => o).Max(p => CityWalls.Beyond(outline, p.X, p.Z));
+        return new CityWalls(outline, obstacles, 2 * Math.PI / 3, outer);
     }
 
     private static CityPlan Plan(int population, CityStyle style = CityStyle.Huts, CityWalls? walls = null, int roads = 0,
@@ -62,7 +65,7 @@ public sealed class CityLayoutTests
         Assert.Equal(spills, lots.Any(l => l.Outside));
         foreach (var lot in lots)
             Assert.All(lot.Corners(), c =>
-                Assert.True(lot.Outside ? CityLayout.HexDistance(c.X, c.Z) > walls.Outer : CityLayout.HexDistance(c.X, c.Z) < walls.Radius));
+                Assert.True(lot.Outside ? walls.Beyond(c.X, c.Z) > 0 : walls.Beyond(c.X, c.Z) < 0));
     }
 
     [Fact]

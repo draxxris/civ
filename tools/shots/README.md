@@ -119,6 +119,11 @@ the run and appear in the error. A second city on the same tile stops the run. U
 Walls. Wall models remain visible with `--clean`. Omit `--clean` to inspect the city
 token, label, and units inside the ring.
 
+`tools/shots/scenarios/city-walls.json` puts walled cities against the ground that
+shapes their walls: a coast, a river, a forest with a farm, and hills with a cottage.
+Capture it with
+`--shots tools/shots/poses/city-walls-poses.json --scenario tools/shots/scenarios/city-walls.json --clean`.
+
 ## Scenario maps as PNGs
 
 `tools/shots/scenario_map.py` draws a scenario as a plan view, so a layout can be

@@ -2,7 +2,7 @@
 """Build the procedural terrain improvement and resource (bonus) models into <module>/art/models/<id suffix>.glb
 (World by default), where <module> is src/Ariel.Rules/<mod> for a base module or src/Mods/<mod> for any other mod.
 
-Run: python3 tools/art/improvement_models.py [--only NAME ...]
+Run: mise run art:improvements -- [--only NAME ...]
 
 Each module in tools/art/improvements/ (besides kit) defines MODELS: a dict from the content id suffix (the part
 after "world:", or after the prefix of the mod named by the "mod" extra below) to a builder that returns a list of

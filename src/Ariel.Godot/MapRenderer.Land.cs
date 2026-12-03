@@ -36,14 +36,9 @@ internal sealed partial class MapRenderer
             if (PlaceBonus(plot, centre, tile.Value, fog) is { } bonus) sites.Add(bonus);
         }
         DrawRoutes(roads, routeParts, routes);
-        foreach (var city in _session.KnownCities())
-        {
-            var sight = _session.SightOf(city.Position);
-            if (sight == Sight.Hidden || _improvements.CityRing(city) is not { } ring) continue;
-            sites.Add(new ImprovementSite(ring, PositionOf(city.Position), 0, sight == Sight.Visible ? 1f : 0.55f));
-        }
-        _improvements.Rebuild(sites);
-        _cities.Rebuild(CitySites());
+        var walls = WallSites();
+        _improvements.Rebuild(sites, walls.Values);
+        _cities.Rebuild(CitySites(walls));
         _land.Mesh = marks.Build(_opaque);
         _roads.Mesh = roads.Build(_terrain.RoadMaterial);
         _routeParts.Mesh = routeParts.Build(_terrain.RouteStructureMaterial);

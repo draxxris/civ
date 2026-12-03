@@ -1,10 +1,13 @@
-"""City walls: a ring of curtain walls, corner towers and a gate round the city's own tile (Cities mod buildings).
+"""City walls: wall kits that the game lays out round each city (Cities mod buildings).
 
-The ring follows the pointy-top hex: one tower at each of the six corners (corner radius RING) and one wall part
-along each edge, so every piece seats on the terrain on its own. Local +Z of every edge piece faces outward. Edge k
-runs from corner k to corner k + 1; corner k points at angle 30 + 60k degrees in the x-z plane (+Z toward the camera),
-so edge 0 is the front-right edge and edge 1, where the gate stands, the front-left one. The game shows a unit in a
-city at its front-right, so the gate keeps clear of it. The middle of the tile stays empty for the city itself.
+Each model is a kit, not a finished ring: one curtain wall module ("curtain"), a corner tower ("tower"), a gate
+("gate") and, for High Walls, a ditch module ("ground_ditch") and the causeway before the gate ("ground_bridge").
+Every part is authored at its own origin with local +Z facing out of the city and local +X along the wall. The game
+(CityWallPlan in Ariel.Client.Core) plans an irregular outline per city, with bastions jutting out where the ground
+allows, puts a tower on every corner and the gate on the front-left edge, and tiles curtain and ditch modules along
+the edges, stretching them a little so they fill each edge. Modules therefore tile seamlessly: merlons and corbels
+repeat on a pitch that divides the module length. The scene extra "ditchOffset" (world units) is how far out of the
+wall line the ditch runs.
 """
 import math
 
@@ -26,22 +29,6 @@ DITCH_LIP = srgb(0x6B5A40)
 PLANK = srgb(0x8A6440)
 
 DEEP = -0.1  # foundations reach this deep so the ring stays seated on hills
-CORNER = [math.radians(30 + 60 * k) for k in range(6)]
-GATE_EDGE = 1
-
-
-def corner(k, r):
-    return math.cos(CORNER[k % 6]) * r, math.sin(CORNER[k % 6]) * r
-
-
-def edge_frame(k, r):
-    """Centre, outward yaw and along-edge unit vector (world x, z) of edge k of a hex with corner radius r."""
-    (x0, z0), (x1, z1) = corner(k, r), corner(k + 1, r)
-    phi = math.radians(60 + 60 * k)
-    yaw = math.pi / 2 - phi  # turns local +Z to the outward normal; local +X then runs along the edge
-    return ((x0 + x1) / 2, (z0 + z1) / 2), yaw, (math.cos(yaw), -math.sin(yaw))
-
-
 TOP_FACES = BOX_FACES[1:]  # a box without its bottom face: for blocks that stand on something
 
 
@@ -94,31 +81,6 @@ def drum(part, r0, r1, y0, y1, colour, at=(0, 0, 0), n=10, top=None, phase=0.0):
             part.tri(ring1[0], ring1[i], ring1[i + 1], top, centre=centre)
 
 
-def ring(parts_for_edge, tower, r, gate=None, gate_half=0.0):
-    """Six towers at the corners, one wall part per edge, and the gate edge split round a gate part.
-
-    parts_for_edge(name, length) builds a wall along X of that authored length; gate_half is the gate's world half
-    width along the edge."""
-    parts = []
-    tower_half = 0.07  # world: how far a wall end tucks under a tower
-    for k in range(6):
-        (cx, cz), yaw, (ux, uz) = edge_frame(k, r)
-        span = r - 2 * tower_half + 0.03  # world length between towers, with a little overlap
-        if k == GATE_EDGE and gate is not None:
-            half = (span / 2 - gate_half + 0.01) / 2
-            mid = gate_half - 0.01 + half
-            for side, s in (("l", -1), ("r", 1)):
-                parts.append(at(parts_for_edge(f"wall_{k}{side}", 2 * half / SCALE), cx + s * mid * ux,
-                                cz + s * mid * uz, yaw))
-            parts.append(at(gate("gate"), cx, cz, yaw))
-        else:
-            parts.append(at(parts_for_edge(f"wall_{k}", span / SCALE), cx, cz, yaw))
-    for k in range(6):
-        x, z = corner(k, r)
-        parts.append(at(tower(f"tower_{k}"), x, z, math.pi / 2 - CORNER[k]))
-    return parts
-
-
 # --- Walls ------------------------------------------------------------------------------------------------------
 
 W_H = 0.066  # authored wall height
@@ -132,7 +94,7 @@ def walls_segment(name, length):
     block(p, -hl, DEEP, -ht - 0.004, hl, 0.012, ht + 0.006, SAND_SHADE, top=SAND_TOP)
     block(p, -hl, 0.012, -ht, hl, W_H, ht, SAND, top=SAND_TOP)
     block(p, -hl, W_H - 0.016, ht - 0.001, hl, W_H - 0.012, ht + 0.003, SAND_SHADE)  # string course
-    merlons(p, hl - 0.006, W_H, 0.016, ht - 0.008, ht, 0.034, SAND, SAND_TOP)
+    merlons(p, hl, W_H, 0.016, ht - 0.008, ht, 0.034, SAND, SAND_TOP)
     return p
 
 
@@ -176,8 +138,11 @@ def walls_gate(name):
     return p
 
 
+MODULE = 0.102  # authored curtain module length: three merlons on the 0.034 pitch
+
+
 def walls():
-    return ring(walls_segment, walls_tower, 0.86, walls_gate, gate_half=0.09)
+    return [walls_segment("curtain", MODULE), walls_tower("tower"), walls_gate("gate")]
 
 
 # --- High Walls -------------------------------------------------------------------------------------------------
@@ -194,7 +159,7 @@ def high_segment(name, length):
     block(p, -hl, 0.03, -ht, hl, H_H - 0.016, ht, ASHLAR, top=ASHLAR_TOP)
     machicolations(p, hl, H_H - 0.016, ht)
     block(p, -hl, H_H - 0.016, -ht, hl, H_H, ht + 0.009, ASHLAR, top=ASHLAR_TOP)  # parapet walk
-    merlons(p, hl - 0.004, H_H, 0.02, ht - 0.002, ht + 0.009, 0.034, ASHLAR, ASHLAR_TOP, w_frac=0.55)
+    merlons(p, hl, H_H, 0.02, ht - 0.002, ht + 0.009, 0.034, ASHLAR, ASHLAR_TOP, w_frac=0.55)
     return p
 
 
@@ -279,30 +244,15 @@ def bridge(name):
     return p
 
 
-def ditches(r_ditch, gate_gap):
-    """Two ground strips per edge outside the curtain, leaving the corners (towers) and the gate front free."""
-    parts = []
-    for k in range(6):
-        (cx, cz), yaw, (ux, uz) = edge_frame(k, r_ditch)
-        side = r_ditch
-        if k == GATE_EDGE:
-            length = (side / 2 - 0.13 - gate_gap)
-            mid = gate_gap + length / 2
-        else:
-            length = side / 2 - 0.13
-            mid = length / 2 + 0.005
-        for s, tag in ((-1, "a"), (1, "b")):
-            parts.append(at(ditch(f"ground_ditch_{k}{tag}", length / SCALE), cx + s * mid * ux, cz + s * mid * uz, yaw))
-        if k == GATE_EDGE:
-            parts.append(at(bridge("ground_bridge"), cx, cz, yaw))
-    return parts
+DITCH_OFFSET = 0.12  # world: from the wall line out to the middle of the ditch
 
 
 def high_walls():
-    return ring(high_segment, high_tower, 0.82, high_gatehouse, gate_half=0.19) + ditches(0.935, 0.06)
+    return [high_segment("curtain", MODULE), high_tower("tower"), high_gatehouse("gate"),
+            ditch("ground_ditch", MODULE), bridge("ground_bridge")]
 
 
 MODELS = {
     "walls": (walls, "tile", {"mod": "Cities", "cityRing": 1}),
-    "high_walls": (high_walls, "tile", {"mod": "Cities", "cityRing": 2}),
+    "high_walls": (high_walls, "tile", {"mod": "Cities", "cityRing": 2, "ditchOffset": DITCH_OFFSET}),
 }
