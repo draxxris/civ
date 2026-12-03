@@ -161,6 +161,13 @@ description = "Write the procedural improvement and resource models into each mo
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 --with scipy==1.16.3 python3 tools/art/improvement_models.py"
 
+[tasks."art:improvement-blender"]
+description = "Model the Blender-made improvements (tools/art/improvement_groups) and write each to its module's art/models: mise run art:improvement-blender -- [--only NAME ...] [--preview DIR] [--no-export]"
+run = """
+uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
+PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/improvement_blender.py -- "$@"
+"""
+
 [tasks."art:wall-textures"]
 description = "Write the city wall surface textures (src/Ariel.Godot/Walls/*.png) from the generated sources in tools/art/sources/walls"
 depends = ["assets"]

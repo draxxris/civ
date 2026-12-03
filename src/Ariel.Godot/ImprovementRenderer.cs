@@ -17,7 +17,9 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// building stands upright on a slope. A part whose name starts with <c>ground</c> is tilted to the surface instead
 /// (garden plots, rails). Scene extras <c>{"clear": "centre"}</c> keep scatter props on the tile. Scene extras
 /// <c>{"faceRiver": true}</c> ask the map to stand the model on the river's near waterline, +X straight across the water
-/// (the watermill wheel stands in the river). Parts are batched per model and part into MultiMeshes, with fog as instance colour.
+/// (the watermill wheel stands in the river). Scene extras <c>{"shader": "improvement"}</c> draw the model with
+/// <c>shaders/improvement.gdshader</c> (surface kind in the vertex colour alpha; models from tools/art/improvement_blender.py),
+/// and such a model casts the sun's shadow. Parts are batched per model and part into MultiMeshes, with fog as instance colour.
 /// A model with the scene extra <c>cityRing</c> is a wall kit instead (modelled in Blender by tools/art/walls_blender.py): its parts
 /// (<c>curtain</c>, <c>tower</c>, <c>gate</c>) are measured into a
 /// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
@@ -34,7 +36,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// scatter props around it, as camps and lumbermills standing among trees do. A wall kit has CityRing above zero,
     /// its measurements in Kit and the piece index of each kit part in KitPieces.</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
-        IReadOnlyDictionary<WallPartKind, int> KitPieces);
+        IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader = null);
     /// <summary>One part to draw: the model and piece, where it stands (seated on the ground at At), its turn and scale,
     /// the fog shade and the seed of its ground patch's wobble.</summary>
     private readonly record struct Placement(string Id, int Piece, Vector3 At, Basis Basis, float Fog, uint Seed);
@@ -49,6 +51,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     };
     /// <summary>Wall kit parts draw stone, slate and timber from the surface kind in their vertex colour alpha.</summary>
     private ShaderMaterial? _wallMaterial;
+    /// <summary>The surface shaders models name in their scene extras (<c>shader</c>), by name.</summary>
+    private readonly Dictionary<string, ShaderMaterial> _shaderMaterials = new(StringComparer.Ordinal);
 
     /// <summary>Instances drawn by the last rebuild (one world copy).</summary>
     public int Instances { get; private set; }
@@ -106,7 +110,9 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 int indices = piece.Mesh.SurfaceGetArrayIndexLen(s);
                 Triangles += list.Count * (indices > 0 ? indices : piece.Mesh.SurfaceGetArrayLen(s)) / 3;
             }
-            var material = _models[id]!.Kit != null ? _wallMaterial ??= WallMaterial() : null;
+            var model = _models[id]!;
+            var material = model.Kit != null ? _wallMaterial ??= WallMaterial()
+                : model.Shader is { } shader ? ShaderMaterialOf(shader) : null;
             foreach (float offset in copies)
             {
                 var node = new MultiMeshInstance3D
@@ -114,7 +120,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                     Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = material,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 };
-                // Walls cast the sun's shadow; other improvement models stay without.
+                // Walls and shader-drawn models cast the sun's shadow; the plain vertex-coloured models stay without.
                 if (material != null) SunShadows.MakeCaster(node);
                 AddChild(node);
             }
@@ -155,9 +161,21 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     }
 
     /// <summary>The wall kits' material: the wall_masonry shader with its surface textures (src/Ariel.Godot/Walls).</summary>
-    private static ShaderMaterial WallMaterial()
+    private static ShaderMaterial WallMaterial() => SurfaceMaterial("wall_masonry");
+
+    /// <summary>The material of models whose scene extras name a shader (<c>res://shaders/&lt;name&gt;.gdshader</c>), shared
+    /// by every model naming it.</summary>
+    private ShaderMaterial ShaderMaterialOf(string shader)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/wall_masonry.gdshader") };
+        if (!_shaderMaterials.TryGetValue(shader, out var material))
+            _shaderMaterials[shader] = material = SurfaceMaterial(shader);
+        return material;
+    }
+
+    /// <summary>A shader from res://shaders with the wall surface textures bound (rubble, ashlar, slate, wood).</summary>
+    private static ShaderMaterial SurfaceMaterial(string shader)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
         foreach (string kind in new[] { "rubble", "ashlar", "slate", "wood" })
             if (PlainTexture.Load($"res://Walls/{kind}.png", $"Wall {kind} texture") is { } texture)
                 material.SetShaderParameter($"{kind}_texture", texture);
@@ -226,7 +244,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             int cityRing = ExtraOf(state, "cityRing")?.AsInt32() ?? 0;
             var kit = cityRing > 0 ? KitFrom(outlines) : null;
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
-                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces);
+                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString());
         }
         catch (Exception e)
         {
