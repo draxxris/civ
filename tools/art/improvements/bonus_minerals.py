@@ -11,7 +11,7 @@ from .bonus_kit import blobby, crystal, puffs, ripples, spindle  # noqa: F401
 from .farming import OIL, OIL_SHEEN, blob
 from .kit import *  # noqa: F401,F403
 from .kit import Part, at
-from .water import solid
+from .sea_shapes import solid
 
 DEEP = -0.12  # outcrop foot: deep enough for a mountain flank
 

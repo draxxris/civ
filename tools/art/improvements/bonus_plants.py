@@ -11,7 +11,7 @@ from .farming import (APPLE, BANANA, BANANA_DARK, BASKET, BERRY, BUSH, BUSH_LIGH
                       VINE_DARK, ball, blob, slab)
 from .kit import *  # noqa: F401,F403
 from .kit import FOOT, Part, at
-from .water import solid
+from .sea_shapes import solid
 
 LEMON = srgb(0xEAD03A)
 LEMON_LEAF = srgb(0x2F6B2A)

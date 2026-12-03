@@ -14,7 +14,7 @@ import math
 import numpy as np
 
 from .kit import FOOT, Part, beam, cylinder, lumpy_mound, srgb  # noqa: F401
-from .water import solid
+from .sea_shapes import solid
 
 RIPPLE = srgb(0xCFE3E6)
 RIPPLE_DARK = srgb(0xA9C8CF)
