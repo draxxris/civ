@@ -5237,6 +5237,8 @@ the theme is the whole critical path of a cold launch.
 - The `--clean` scenario capture and the setup capture are byte-identical to the base
   build at this commit.
 - `mise run check:multiplayer` reaches turn 4 in sync (hash `dea868dd50d34854`).
+- The full `--screenshots` tour (`mise run shot -- --screenshots --out-dir ...`) exits 0
+  and writes all nine stages, from setup through terrain and rivers.
 - `mise run test` and `mise run build:game` pass.
 
 ______________________________________________________________________
