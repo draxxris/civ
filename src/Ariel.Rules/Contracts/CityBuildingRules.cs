@@ -44,13 +44,51 @@ public static class CityBuildingRules
     public static bool IsWonder(B building) => !building.Limits.NoLimit
         && (building.Limits.World >= 0 || building.Limits.Team >= 0 || building.Limits.Player >= 0);
 
+    /// <summary>Every building of the content that replaces <paramref name="building"/> (<see cref="Replaces"/>), in
+    /// ordinal id order. The relation is the content's alone, so it is worked out once per content database: most
+    /// buildings have no replacer at all, and a selection asked each of them about every replacing building it held.</summary>
+    private static IReadOnlyList<B> ReplacersOf(ContentDb content, B building) =>
+        ReplacerTables.GetValue(content, BuildReplacers).GetValueOrDefault(building.Id, []);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentDb, Dictionary<string, B[]>> ReplacerTables = new();
+    // Inverts the two ways a replacement is named: the replacer's ReplaceBuildings (a building id or class, set to
+    // true) and the replaced building's ReplacedBy. Replaces is asked of every pair found, so the relation is its own.
+    private static Dictionary<string, B[]> BuildReplacers(ContentDb content)
+    {
+        var all = content.Get<B>().All.ToArray();
+        var named = new Dictionary<string, List<B>>(StringComparer.Ordinal);
+        foreach (var building in all)
+        {
+            Add(building.DefaultBuilding, building);
+            if (building.Id != building.DefaultBuilding) Add(building.Id, building);
+        }
+        var found = new Dictionary<string, SortedDictionary<string, B>>(StringComparer.Ordinal);
+        foreach (var replacer in all)
+            foreach (var (name, replaces) in replacer.ReplaceBuildings)
+                if (replaces && named.TryGetValue(name, out var buildings))
+                    foreach (var building in buildings) Found(replacer, building);
+        foreach (var building in all)
+            foreach (var id in building.ReplacedBy)
+                if (content.Get<B>().TryGet(id, out var replacer)) Found(replacer, building);
+        return found.ToDictionary(p => p.Key, p => p.Value.Values.ToArray(), StringComparer.Ordinal);
+
+        void Add(string name, B building)
+        {
+            if (!named.TryGetValue(name, out var list)) named[name] = list = [];
+            list.Add(building);
+        }
+        void Found(B replacer, B building)
+        {
+            if (!Replaces(replacer, building)) return;
+            if (!found.TryGetValue(building.Id, out var replacers)) found[building.Id] = replacers = new(StringComparer.Ordinal);
+            replacers[replacer.Id] = replacer;
+        }
+    }
+
     private sealed class Selection(Simulation sim, City city, IEnumerable<string> ids)
     {
         private readonly B[] _buildings = ids.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(sim.Content.Get<B>).ToArray();
-        // Only a building that names replacements can replace another, unless the building itself names its replacers
-        // (ReplacedBy), so the replacement scan, which every building of the set makes, visits these alone, in the same
-        // order, and the whole set only for a building that names its own.
-        private B[]? _replacers;
+        // The ids of the set, made when a building of it first has a replacer in the content.
+        private HashSet<string>? _ids;
         private readonly Dictionary<string, bool> _active = new(StringComparer.Ordinal);
         private readonly HashSet<string> _visiting = new(StringComparer.Ordinal);
 
@@ -78,11 +116,16 @@ public static class CityBuildingRules
         private bool HasBase(B building) => building.ExtendsBuildingClass is not { Length: > 0 } category
             || _buildings.Any(b => b.Id != building.Id && (b.DefaultBuilding == category || b.Id == category) && IsActive(b));
 
+        // The content's replacers of the building that the set holds, in the set's own ordinal order, so the same
+        // activity checks run in the same sequence as a scan of the whole set: with a cyclic replacement, which one
+        // is asked first decides the answer.
         private bool HasReplacer(B building)
         {
-            _replacers ??= Array.FindAll(_buildings, b => !b.ReplaceBuildings.IsEmpty);
-            foreach (var replacer in building.ReplacedBy.IsEmpty ? _replacers : _buildings)
-                if (Replaces(replacer, building) && IsActive(replacer)) return true;
+            var replacers = ReplacersOf(sim.Content, building);
+            if (replacers.Count == 0) return false;
+            _ids ??= _buildings.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+            foreach (var replacer in replacers)
+                if (_ids.Contains(replacer.Id) && IsActive(replacer)) return true;
             return false;
         }
     }
