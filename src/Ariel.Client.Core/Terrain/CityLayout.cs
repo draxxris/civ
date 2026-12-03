@@ -93,8 +93,26 @@ public sealed record CityLayoutInput(int Seed, int Population, CityStyle Style, 
     Func<double, double, bool> Buildable);
 
 /// <summary>A planned city: its buildings and the outline the ground underlay must cover, a polygon star-shaped about
-/// the tile centre: the wall line, or a hex round the buildings of a city without walls.</summary>
-public sealed record CityPlan(IReadOnlyList<CityLot> Lots, IReadOnlyList<(double X, double Z)> Ground);
+/// the tile centre: the wall line, or a hex round the buildings of a city without walls. A modern city also has a grid of
+/// streets and open spaces (parks and plazas) between its blocks.</summary>
+public sealed record CityPlan(IReadOnlyList<CityLot> Lots, IReadOnlyList<(double X, double Z)> Ground)
+{
+    public IReadOnlyList<CityStreet> Streets { get; init; } = [];
+    public IReadOnlyList<CitySpace> Spaces { get; init; } = [];
+}
+
+/// <summary>A straight street of the city grid, from (X0, Z0) to (X1, Z1) along its centre line,
+/// <see cref="CityLayout.GridStreetHalfWidth"/> wide on each side.</summary>
+public readonly record struct CityStreet(double X0, double Z0, double X1, double Z1);
+
+/// <summary>What fills an open grid block: a park of lawn and trees, or a paved plaza with a fountain.</summary>
+public enum CitySpaceKind { Park, Plaza }
+
+/// <summary>An open grid block: a square centred on (X, Z), Half across each way, its sides along the grid axes.</summary>
+public readonly record struct CitySpace(CitySpaceKind Kind, double X, double Z, double Half, int Variant)
+{
+    public (double X, double Z)[] Corners() => [(X - Half, Z - Half), (X + Half, Z - Half), (X + Half, Z + Half), (X - Half, Z + Half)];
+}
 
 /// <summary>
 /// Places the buildings of a city on its tile. The placement is procedural and repeatable: the same input always gives
@@ -107,9 +125,10 @@ public sealed record CityPlan(IReadOnlyList<CityLot> Lots, IReadOnlyList<(double
 /// <item>Size 11-15: a very dense town. A few buildings spill outside the walls.</item>
 /// <item>Size 16 and up: very dense, with multi-storey buildings. More buildings spill outside the walls.</item>
 /// </list>
-/// Buildings never stand in a street (from the centre toward each road and toward the gate).
+/// Buildings never stand in a street (from the centre toward each road and toward the gate). Modern cities are laid out
+/// on a street grid instead, with parks and a plaza (CityLayout.Grid.cs).
 /// </summary>
-public static class CityLayout
+public static partial class CityLayout
 {
     /// <summary>Hex distance that buildings keep to when the city has no walls.</summary>
     public const double OpenEdge = 0.78;
@@ -184,6 +203,7 @@ public static class CityLayout
 
     public static CityPlan Plan(CityLayoutInput input)
     {
+        if (input.Style == CityStyle.Modern) return GridPlan(input);
         var random = new Random(input.Seed);
         int tier = Tier(input.Population);
         var streets = Streets(input);

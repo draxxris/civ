@@ -75,12 +75,22 @@ internal sealed partial class CityRenderer
         string name, Vector2 nominal, Vector2 offset, Vector2 size, Color wall, Color accent)
     {
         var (low, _) = GroundSpan(site, lot);
-        float yaw = (float)lot.Yaw, fog = site.Fog;
+        float yaw = (float)lot.Yaw;
         uint seed = (uint)lot.Variant;
         var turn = new Basis(Vector3.Up, yaw);
         var local = turn * new Vector3(offset.X, 0, 0);
         var basis = turn * Basis.FromScale(new Vector3(size.X / nominal.X, 1f, size.Y / nominal.Y));
         var at = new Transform3D(basis, new Vector3((float)lot.X + local.X, low - site.Centre.Y + offset.Y, (float)lot.Z + local.Z));
+        Put(batches, siteIndex, site, models, material, name, at, wall, accent, seed);
+    }
+
+    /// <summary>Adds model <paramref name="name"/> at <paramref name="at"/> (relative to the city centre): the full model
+    /// for near views and its far shell, if it has one, for distant ones. Instance colour carries the wall tint and fog,
+    /// custom the roof, glass or water tint and a seed.</summary>
+    private void Put(Dictionary<string, Batch> batches, int siteIndex, CitySite site, LotModels models, ShaderMaterial material,
+        string name, Transform3D at, Color wall, Color accent, uint seed)
+    {
+        float fog = site.Fog;
         var tint = Shade(wall, seed, 1) * fog;
         var accentTint = Shade(accent, seed, 2) * fog;
         var instance = new Instance(at, new Color(tint, fog), new Color(accentTint, (seed % 997) / 997f));

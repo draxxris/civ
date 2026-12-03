@@ -671,6 +671,40 @@ def slanted_crown(W, far=False):
     return b
 
 
+# Park and plaza props --------------------------------------------------------------------------------------------------
+
+
+def park_tree(far=False):
+    """A broadleaf street tree: a trunk under a rounded canopy of three stacked frusta."""
+    b = Building(far)
+    if not far:
+        b.m.cylinder(0, 0, 0.0028, 0.0022, 0, 0.022, K["wood"], sides=6)
+    for r0, r1, y0, y1 in ((0.012, 0.024, 0.016, 0.03), (0.024, 0.022, 0.03, 0.046), (0.022, 0.008, 0.046, 0.06)):
+        b.m.cylinder(0, 0, r0, r1, y0, y1, K["foliage"], sides=9 if not far else 6)
+    return b
+
+
+def park_conifer(far=False):
+    b = Building(far)
+    if not far:
+        b.m.cylinder(0, 0, 0.0024, 0.002, 0, 0.012, K["wood"], sides=6)
+    for r, y0, y1 in ((0.02, 0.01, 0.04), (0.015, 0.03, 0.058), (0.009, 0.05, 0.075)):
+        b.m.cylinder(0, 0, r, 0.0, y0, y1, K["foliage"], sides=8 if not far else 5)
+    return b
+
+
+def fountain(far=False):
+    """A round stone basin of water with a two-tier fountain in the middle and a paved rim."""
+    b = Building(far)
+    b.m.cylinder(0, 0, 0.05, 0.05, -0.01, 0.006, K["cladding"], sides=20)
+    b.m.cylinder(0, 0, 0.044, 0.044, 0.006, 0.0062, K["curtain"], sides=20, caps=True)
+    b.m.cylinder(0, 0, 0.006, 0.005, 0.006, 0.026, K["cladding"], sides=10)
+    b.m.cylinder(0, 0, 0.004, 0.018, 0.022, 0.026, K["cladding"], sides=12)
+    b.m.cylinder(0, 0, 0.016, 0.016, 0.026, 0.0262, K["curtain"], sides=12)
+    b.m.cylinder(0, 0, 0.003, 0.0, 0.026, 0.04, K["cladding"], sides=8)
+    return b
+
+
 def models():
     m = {}
     for k, frac in enumerate(SECTIONS["glass"]):
@@ -718,6 +752,9 @@ def models():
     for style, (W, D), edge in (("apartment", BLOCK, "render"), ("office", BLOCK, "concrete"), ("brick", BLOCK, "brick"),
                                 ("grid", SLAB, "concrete"), ("balcony", SLAB, "render")):
         m[f"{style}_crown0_v1"] = lambda W=W, D=D, edge=edge, style=style, far=False: green_roof(W, D, edge, len(style), far)
+    m["prop_tree"] = park_tree
+    m["prop_conifer"] = park_conifer
+    m["prop_fountain"] = fountain
     for name, make in list(m.items()):
         m[name + "_far"] = lambda make=make: make(far=True)
     return m

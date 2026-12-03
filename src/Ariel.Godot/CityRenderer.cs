@@ -64,6 +64,7 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
                 else AddResidence(batches, i, site, lot);
                 Buildings++;
             }
+            AddSpaces(batches, i, site);
         }
         Triangles = 0;
         foreach (var batch in batches.Values)
@@ -117,12 +118,12 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
 
     private ShaderMaterial? _shadowMaterial;
 
-    /// <summary>The contact shadow material, drawn after the city ground (render priority 0 and 1), which is blended and
+    /// <summary>The contact shadow material, drawn after the city ground (render priority 0 to 2), which is blended and
     /// would otherwise paint over a shadow that sorted before it.</summary>
     private static ShaderMaterial ContactShadowsAfterGround()
     {
         var material = (ShaderMaterial)ContactShadows.Material.Duplicate();
-        material.RenderPriority = 2;
+        material.RenderPriority = 3;
         return material;
     }
 

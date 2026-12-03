@@ -1,5 +1,5 @@
 // The ground under a city (CityRenderer.Ground.cs): 0 packed earth, 1 cobblestone, 2 concrete, 3 the trodden earth and
-// straw at the foot of a building on earth. The mesh is draped
+// straw at the foot of a building on earth, 4 asphalt streets, 5 park lawn, 6 plaza paving. The mesh is draped
 // on the height field; vertex colour is the fog shade and alpha the feathered rim. The patterns are procedural in map
 // space, so every wrap copy shows the same ground, and fade to their mean colour where they get smaller than a pixel.
 shader_type spatial;
@@ -141,6 +141,26 @@ void fragment() {
 		// Trodden, darker earth and more straw at the foot of a building.
 		albedo = earth(p, n, 1.0, 0.22);
 		strength = 0.8;
+	} else if (ground_kind == 4) {
+		// Asphalt, worn paler in patches, with tar-sealed cracks.
+		float crack = smoothstep(0.03, 0.0, abs(value_noise(p * 60.0) - 0.5)) * 0.35;
+		albedo = vec3(0.2, 0.2, 0.21) * mix(0.85, 1.15, n) * mix(1.0, 1.2, value_noise(p * 3.0)) * (1.0 - crack);
+		strength = 1.0;
+	} else if (ground_kind == 5) {
+		// Mown lawn with paler stripes and darker clumps.
+		float stripes = 0.5 + 0.5 * sin(p.x * 160.0);
+		albedo = vec3(0.3, 0.46, 0.18) * mix(0.82, 1.08, n) * mix(0.94, 1.04, stripes * clamp(1.0 - fwidth(p.x * 160.0), 0.0, 1.0));
+		strength = 1.0;
+	} else if (ground_kind == 6) {
+		// Large pale paving slabs in a running bond, with a darker border course.
+		vec2 q = p * vec2(22.0, 22.0);
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		vec2 f = abs(fract(q) - 0.5);
+		float w = max(fwidth(q.x), 1e-4);
+		float seam = smoothstep(0.46, 0.46 + w * 1.5, max(f.x, f.y));
+		albedo = vec3(0.74, 0.7, 0.62) * mix(0.9, 1.06, hash(floor(q))) * mix(0.92, 1.04, n);
+		albedo = mix(albedo, vec3(0.46, 0.43, 0.38), seam * clamp(1.0 - w * 4.0, 0.0, 1.0));
+		strength = 1.0;
 	} else if (ground_kind == 1) {
 		// Rounded setts in dark mortar.
 		vec2 q = p * 26.0;
