@@ -157,7 +157,7 @@ description = "Write the waterfall ledge rock model to src/Ariel.Rules/World/art
 run = "uv run --script tools/art/fall_ledge.py"
 
 [tasks."art:improvements"]
-description = "Write the procedural improvement and resource models into each module's art/models: mise run art:improvements -- [--only NAME ...]"
+description = "Write the procedural resource (bonus) models into each module's art/models: mise run art:improvements -- [--only NAME ...]"
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 --with scipy==1.16.3 python3 tools/art/improvement_models.py"
 
@@ -186,6 +186,24 @@ description = "Model the modern city's towers and blocks in Blender and write sr
 run = """
 uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
 PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/city_towers.py -- "$@"
+"""
+
+[tasks."art:cover-textures"]
+description = "Write the improvement ground cover textures (src/Ariel.Godot/Improvements/*.png: fields, vineyard and plantation rows) from the generated sources in tools/art/sources/improvements"
+depends = ["assets"]
+run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/cover_textures.py"
+
+[tasks."art:improvement-textures"]
+description = "Write the improvement surface textures (src/Ariel.Godot/Improvements/*.png: thatch, plaster, tile) from the generated sources in tools/art/sources/improvements/textures"
+depends = ["assets"]
+run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/improvement_textures.py"
+
+[tasks."art:improvements-blender"]
+description = "Model the terrain improvements in Blender (tools/art/improvements_blender, one module per group) and write each GLB into its module's art/models: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [--preview DIR] [--no-write]"
+depends = ["assets"]
+run = """
+uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
+PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/improvements_blender/run.py -- "$@"
 """
 
 [tasks."art:boulders"]

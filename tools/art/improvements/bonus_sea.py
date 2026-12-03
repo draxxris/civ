@@ -9,7 +9,7 @@ import random
 from .bonus_kit import blobby, crystal, puffs, ripples, scaled, spindle  # noqa: F401
 from .kit import *  # noqa: F401,F403
 from .kit import Part, at
-from .water import solid, whale_back, whale_tail
+from .sea_shapes import solid, whale_back, whale_tail
 
 FISH = srgb(0x7E9AAE)
 FISH_BELLY = srgb(0xD8E2E6)

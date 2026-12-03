@@ -70,6 +70,7 @@ internal sealed partial class MapRenderer : Node3D
         ["route_parts"] = _routeParts.Triangles,
         ["land_icons"] = _landIcons.Triangles, ["improvements"] = _improvements.Triangles,
         ["improvement_ground"] = _improvements.DecalTriangles,
+        ["improvement_covers"] = _improvements.CoverTriangles,
         ["city_buildings"] = _cities.Triangles, ["city_ground"] = _cities.GroundTriangles,
         ["tokens"] = _tokens.Triangles + _tokenIcons.Triangles,
     };
