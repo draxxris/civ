@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Time Godot client launches: wall time from process start to marker lines in its output.
 
-    mise run benchmark:launch -- [--runs N] [--cold] [--out DIR] [--compare PROJECT] -- <client switches>
+    mise run benchmark:launch -- [--runs N] [--cold] [--out DIR] [--compare PROJECT] [--timeout S] -- <client switches>
 
 With --compare PROJECT, runs alternate between this tree and that built copy, under the same load.
 
@@ -9,6 +9,9 @@ Each run starts the client under a private Xvfb display (picked with -displayfd,
 stamps every output line with the milliseconds since launch, and keeps the log as DIR/run-N.log. The summary gives the
 median and range of each marker over the runs, plus the load average before each run, since other processes on the
 machine move these numbers.
+
+--timeout S (default 600) kills a client that has not exited after S seconds; the run is reported as a timeout and
+the task fails, rather than waiting forever.
 
 Markers: `loaded` (catalog frozen), `world` (world generated), `view` (in-game screen built), `refresh` (first map
 refresh done), `shot` (capture written), `exit` (process gone).
@@ -25,6 +28,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 MARKERS = [
@@ -56,22 +60,31 @@ def start_xvfb():
     return proc, ":" + number.decode().strip()
 
 
-def run_once(project, client_args, env, log_path):
+def run_once(project, client_args, env, log_path, timeout):
     marks = {}
     start = time.monotonic()
     proc = subprocess.Popen(["godot-mono", "--path", project, "--", *client_args], env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    # A client that never exits would block the loop below forever, so a timer kills it; the run then reports the
+    # timeout instead of an exit code.
+    timer = threading.Timer(timeout, proc.kill) if timeout > 0 else None
+    if timer:
+        timer.start()
     with open(log_path, "w") as log:
         for line in proc.stdout:
             ms = (time.monotonic() - start) * 1000
             log.write(f"{ms:9.1f} {line}")
+            log.flush()
             text = line.rstrip("\n")
             for name, pattern in MARKERS:
                 if name not in marks and pattern.search(text):
                     marks[name] = ms
     code = proc.wait()
+    timed_out = timer is not None and not timer.is_alive() and code < 0
+    if timer:
+        timer.cancel()
     marks["exit"] = (time.monotonic() - start) * 1000
-    return code, marks
+    return ("timeout" if timed_out else code), marks
 
 
 def main():
@@ -81,6 +94,8 @@ def main():
     parser.add_argument("--shared-data", action="store_true", help="use the user's own Godot user-data directory")
     parser.add_argument("--out", default="/var/tmp/ariel/launch-time")
     parser.add_argument("--pause", type=float, default=2.0, help="seconds between runs")
+    parser.add_argument("--timeout", type=float, default=600.0,
+                        help="seconds before a run that has not exited is killed and reported as a timeout (0: never)")
     parser.add_argument("--compare", metavar="PROJECT",
                         help="another built copy of src/Ariel.Godot (e.g. a copy taken before a change): its runs alternate "
                              "with this tree's, so both see the same machine load")
@@ -113,7 +128,7 @@ def main():
             # data directory, which every later warm run then loads.
             env["XDG_DATA_HOME"] = warm_data
             for name, path in builds:
-                run_once(path, resolved, env, os.path.join(options.out, f"{name}-warmup.log"))
+                run_once(path, resolved, env, os.path.join(options.out, f"{name}-warmup.log"), options.timeout)
         for run in range(1, options.runs + 1):
             for name, path in builds:
                 data = warm_data
@@ -122,7 +137,7 @@ def main():
                 if data:
                     env["XDG_DATA_HOME"] = data
                 load = os.getloadavg()[0]
-                code, marks = run_once(path, resolved, env, os.path.join(options.out, f"{name}-{run}.log"))
+                code, marks = run_once(path, resolved, env, os.path.join(options.out, f"{name}-{run}.log"), options.timeout)
                 if options.cold and data:
                     shutil.rmtree(data, ignore_errors=True)
                 results[name].append((code, marks, load))
