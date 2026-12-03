@@ -740,6 +740,45 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.NotNull(units.ValidateLoad(sim, 0, aircraft.Id, ship.Id));
     }
 
+    // A step onto a plot boards the first unit there that would accept the load, in the owner's units first and then id
+    // order. The step tests the candidates cheapest check first; it must pick exactly the first one whose load command
+    // would validate, asked of a twin of the mover standing on the plot: past a battleship that carries only aircraft, a
+    // trireme with no room of its own, a cog filled to capacity and another team's cog, to a trireme whose only room
+    // comes from a promotion's cargo effect; and once that is full, to the next cog.
+    [Fact]
+    public void A_step_boards_exactly_the_first_unit_whose_load_would_validate()
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        sim.State.Plots[40].Terrain = "world:coast"; sim.State.Plots[40].Height = Levels.ShallowWater;
+        var ally = Add(sim, 1, 40, "military:cog");
+        Add(sim, 0, 40, "military:battleship");
+        var bare = Add(sim, 0, 40, "military:trireme");
+        var full = Add(sim, 0, 40, "military:cog");
+        var units = Service<IUnitService>(sim);
+        while (units.CargoUnits(sim, full.Id).Count < units.CargoCapacity(sim, full.Id))
+        {
+            var passenger = Add(sim, 0, 40);
+            Assert.True(sim.TryApply(new LoadUnitCommand { Player = 0, Unit = passenger.Id, Transport = full.Id }, out var error), error);
+        }
+        var promoted = Add(sim, 0, 40, "military:trireme");
+        promoted.Promotions.Add("military:transport1");
+        var cog = Add(sim, 0, 40, "military:cog");
+        var twin = Add(sim, 0, 40);
+        Assert.Equal(0, units.CargoCapacity(sim, bare.Id));
+        Assert.Equal(1, units.CargoCapacity(sim, promoted.Id));
+        Assert.Null(units.ValidateLoad(sim, 1, Add(sim, 1, 40).Id, ally.Id));
+
+        int Expected() => sim.State.UnitsAt(sim.State.Grid.HexOf(new(40))).OrderByDescending(u => u.Owner == 0).ThenBy(u => u.Id)
+            .First(u => units.ValidateLoad(sim, 0, twin.Id, u.Id) is null).Id;
+        foreach (int boards in new[] { promoted.Id, cog.Id })
+        {
+            Assert.Equal(boards, Expected());
+            var mover = Add(sim, 0, 39);
+            Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = mover.Id, Path = [sim.State.Grid.HexOf(new(40))] }, out var error), error);
+            Assert.Equal(boards, mover.Extensions.Get<MilitaryUnitState>(sim.Content)!.TransportId);
+        }
+    }
+
     [Fact]
     public void Recon_sight_survives_recompute_and_save_but_expires_next_turn()
     {

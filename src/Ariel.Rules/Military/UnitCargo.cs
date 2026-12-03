@@ -31,6 +31,42 @@ internal sealed partial class UnitService
         if (transport.Position != destination) return "Transport is on another plot";
         return CargoCompatibility(sim, unit, transport);
     }
+    /// <summary>The first of <paramref name="candidates"/>, in the order given, that <paramref name="unit"/> may board at
+    /// <paramref name="destination"/>: the first whose <see cref="LoadError"/> is null. A step onto a plot asks this of
+    /// every unit standing there, and on water most of them are warships with no room, so only whether a candidate
+    /// refuses matters here, not which refusal it gives. <see cref="MayLoad"/> therefore runs the same checks cheapest
+    /// first, and whether the unit itself carries cargo, a scan of every unit, once for all candidates.</summary>
+    internal static Unit? FirstBoardable(Simulation sim, Unit unit, IEnumerable<Unit> candidates, Hex destination)
+    {
+        bool? carrying = null;
+        foreach (var transport in candidates)
+            if (MayLoad(sim, unit, transport, destination, ref carrying)) return transport;
+        return null;
+    }
+    /// <summary>Whether <see cref="LoadError"/> is null, with its checks reordered: those that read only the two units
+    /// and their definitions first, then the transport's capacity, which no cargo can fit when it is not positive, and
+    /// only then the two scans for cargo. <paramref name="carrying"/> holds whether <paramref name="unit"/> carries
+    /// cargo once a call has needed it. Every check reads and none writes, so the order cannot change the answer.</summary>
+    private static bool MayLoad(Simulation sim, Unit unit, Unit transport, Hex destination, ref bool? carrying)
+    {
+        if (transport.Health <= 0 || unit.Health <= 0 || unit.MovesLeft <= 0 || unit.Id == transport.Id) return false;
+        if (transport.Position != destination || !MilitaryData.Friendly(sim, unit.Owner, transport.Owner)) return false;
+        if (CargoKindError(MilitaryData.Definition(sim, transport), MilitaryData.Definition(sim, unit)) is not null) return false;
+        if (MilitaryData.Read(sim, unit).TransportId == transport.Id || MilitaryData.Read(sim, transport).TransportId is not null) return false;
+        var units = sim.Rules().Units;
+        int capacity = units.CargoCapacity(sim, transport.Id);
+        if (capacity <= 0) return false;
+        carrying ??= units.CargoUnits(sim, unit.Id).Count > 0;
+        return !carrying.Value && capacity > units.CargoUnits(sim, transport.Id).Count;
+    }
+    /// <summary>Why a transport of type <paramref name="def"/> cannot carry a unit of type <paramref name="cargo"/> at all:
+    /// another domain or none of its categories; null when it can.</summary>
+    private static string? CargoKindError(S.UnitDef def, S.UnitDef cargo)
+    {
+        if (def.CargoDomain is { } domain && domain != cargo.Domain) return "Transport cannot carry this domain";
+        if (!def.CargoCategories.IsEmpty && !cargo.Categories.Intersect(def.CargoCategories, StringComparer.Ordinal).Any()) return "Transport cannot carry this category";
+        return null;
+    }
     private static string? CargoCompatibility(Simulation sim, Unit unit, Unit transport)
     {
         if (MilitaryData.Read(sim, unit).TransportId == transport.Id) return "Unit is already aboard";
@@ -38,10 +74,7 @@ internal sealed partial class UnitService
         if (units.CargoUnits(sim, unit.Id).Count > 0) return "Unit is carrying cargo";
         if (MilitaryData.Read(sim, transport).TransportId is not null) return "Transport is itself cargo";
         if (units.CargoCapacity(sim, transport.Id) <= units.CargoUnits(sim, transport.Id).Count) return "Transport is full";
-        var def = MilitaryData.Definition(sim, transport); var cargo = MilitaryData.Definition(sim, unit);
-        if (def.CargoDomain is { } domain && domain != cargo.Domain) return "Transport cannot carry this domain";
-        if (!def.CargoCategories.IsEmpty && !cargo.Categories.Intersect(def.CargoCategories, StringComparer.Ordinal).Any()) return "Transport cannot carry this category";
-        return null;
+        return CargoKindError(MilitaryData.Definition(sim, transport), MilitaryData.Definition(sim, unit));
     }
     public void Load(Simulation sim, int unit, int transport)
     {
@@ -86,8 +119,7 @@ internal sealed partial class UnitService
         MilitaryData.MoveUnit(sim, unit, target);
     }
 
-    private static Unit? CarrierAt(Simulation sim, Unit unit, Hex target) => sim.State.UnitsAt(target).OrderBy(u => u.Id)
-        .FirstOrDefault(u => LoadError(sim, unit, u, target) is null);
+    private static Unit? CarrierAt(Simulation sim, Unit unit, Hex target) => FirstBoardable(sim, unit, sim.State.UnitsAt(target).OrderBy(u => u.Id), target);
 
     public IReadOnlyList<int> Disband(Simulation sim, int transport)
     {

@@ -173,8 +173,8 @@ internal sealed class MovementService : IMovementService
         if (def.Domain != "military:domain_land" || def.CanMoveAllTerrain) return null;
         if (!sim.Content.Get<S.TerrainDef>(sim.State.Plots[to.Value].Terrain).IsWater || !sim.State.HasUnitsAt(to)) return null;
         var target = sim.State.Grid.HexOf(to);
-        return sim.State.UnitsAt(target).OrderByDescending(u => u.Owner == unit.Owner).ThenBy(u => u.Id)
-            .Where(u => UnitService.LoadError(sim, unit, u, target) is null).Select(u => (int?)u.Id).FirstOrDefault();
+        return UnitService.FirstBoardable(sim, unit, sim.State.UnitsAt(target).OrderByDescending(u => u.Owner == unit.Owner).ThenBy(u => u.Id),
+            target)?.Id;
     }
     private static bool FriendlyCoastalCity(Simulation sim, Unit unit, TileId tile)
     {
