@@ -251,6 +251,30 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.NotNull(paths.FindPath(sim, worker.Id, start.Neighbor(0).Neighbor(0)));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Enterable_neighbours_are_those_each_entry_check_admits(bool attack)
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        var movement = Service<IMovementService>(sim);
+        var start = sim.State.Grid.HexOf(sim.State.Grid.TileAt(3, 3));
+        var unit = Add(sim, 0, sim.State.Grid.TileAt(start).Value);
+        // An enemy, a peak, water, an enemy city and two open plots around the unit.
+        Add(sim, 1, sim.State.Grid.TileAt(start.Neighbor(0)).Value);
+        sim.State.PlotAt(start.Neighbor(1)).Kind = PlotKind.Peak;
+        sim.State.PlotAt(start.Neighbor(2)).Terrain = "world:coast";
+        sim.State.PlotAt(start.Neighbor(3)).Owner = 1;
+        sim.State.AddCity(new City { Id = sim.State.NextCityId++, Owner = 1, Name = "Target", Position = start.Neighbor(3), Population = 1 });
+        sim.State.SetWar(0, 1, true);
+        var from = sim.State.Grid.TileAt(start);
+
+        var expected = sim.State.Grid.Neighbors(from).Where(t => movement.CanEnter(sim, unit.Id, from, t, attack) is null).ToArray();
+
+        Assert.Equal(expected, movement.EnterableNeighbors(sim, unit.Id, from, attack));
+        Assert.Equal(attack ? 4 : 2, expected.Length);
+    }
+
     [Fact]
     public void Pathfinding_reuses_its_buffers_without_carrying_one_search_into_the_next()
     {

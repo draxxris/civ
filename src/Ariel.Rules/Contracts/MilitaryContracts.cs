@@ -7,6 +7,16 @@ namespace Ariel.Game;
 public interface IMovementService
 {
     string? CanEnter(Simulation sim, int unit, TileId from, TileId to, bool attack = false);
+    /// <summary>The plots next to <paramref name="from"/> that <see cref="CanEnter"/> lets the unit enter, in
+    /// <see cref="HexGrid.Neighbors(TileId)"/> order. One question for every neighbour, so an implementation can work out
+    /// the unit's own inputs (its ledger) once instead of once a neighbour.</summary>
+    IReadOnlyList<TileId> EnterableNeighbors(Simulation sim, int unit, TileId from, bool attack = false)
+    {
+        var enterable = new List<TileId>(6);
+        foreach (var to in sim.State.Grid.Neighbors(from))
+            if (CanEnter(sim, unit, from, to, attack) is null) enterable.Add(to);
+        return enterable;
+    }
     int StepCost(Simulation sim, int unit, TileId from, TileId to);
     string? ValidatePath(Simulation sim, int player, int unit, IReadOnlyList<Hex> path);
     /// <summary>Traverse until moves run out or combat interrupts. Path excludes the starting plot.</summary>

@@ -7,6 +7,16 @@ internal sealed class MovementService : IMovementService
 {
     public string? CanEnter(Simulation sim, int unitId, TileId from, TileId to, bool attack = false) => Query(sim, unitId).CanEnter(from, to, attack);
     internal MovementQuery Query(Simulation sim, int unit) => new(sim, sim.State.UnitById(unit));
+    /// <summary>Asks one query every neighbour: nothing writes while it runs, so each answer is what
+    /// <see cref="CanEnter(Simulation, int, TileId, TileId, bool)"/> would give alone.</summary>
+    public IReadOnlyList<TileId> EnterableNeighbors(Simulation sim, int unit, TileId from, bool attack = false)
+    {
+        var query = Query(sim, unit);
+        var enterable = new List<TileId>(6);
+        foreach (var to in sim.State.Grid.Neighbors(from))
+            if (query.CanEnter(from, to, attack) is null) enterable.Add(to);
+        return enterable;
+    }
     /// <summary>A query that keeps its plot facts in <paramref name="plots"/>, begun for it and for nothing else while it
     /// is used: a search asks a hundred plots or more, which a dense table answers without hashing or growing.</summary>
     internal MovementQuery Query(Simulation sim, int unit, PlotFactTable plots) => new(sim, sim.State.UnitById(unit), plots);

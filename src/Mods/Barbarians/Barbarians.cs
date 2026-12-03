@@ -184,7 +184,7 @@ internal sealed class BarbarianBehavior : ITurnSystem
         var combat = sim.Rules().Combat;
         var movement = sim.Rules().Movement;
         var from = grid.TileAt(unit.Position);
-        var enemy = grid.Neighbors(from).Where(t => movement.CanEnter(sim, unit.Id, from, t, true) is null)
+        var enemy = movement.EnterableNeighbors(sim, unit.Id, from, attack: true)
             .Where(t => sim.State.UnitsAt(grid.HexOf(t)).Any(u => Barbarian.Enemy(sim, unit.Owner, u.Owner)
                 && Barbarian.Definition(sim, u).Domain == "military:domain_sea"))
             .Select(t => (Tile: t, Defender: combat.BestDefender(sim, unit.Id, grid.HexOf(t))))
@@ -197,9 +197,9 @@ internal sealed class BarbarianBehavior : ITurnSystem
             .OrderBy(t => grid.Distance(from, t)).ThenBy(t => t.Value);
         foreach (var target in targets)
             if (Sail(sim, unit, target)) { PillageFish(sim, unit); return; }
-        foreach (var tile in grid.Neighbors(from).Where(t => BarbarianSpawns.CoastalWater(sim, t)).OrderBy(t => t.Value))
-            if (movement.CanEnter(sim, unit.Id, from, tile) is null)
-            { movement.Move(sim, unit.Id, [grid.HexOf(tile)]); return; }
+        if (movement.EnterableNeighbors(sim, unit.Id, from).Where(t => BarbarianSpawns.CoastalWater(sim, t))
+            .OrderBy(t => t.Value).Select(t => (TileId?)t).FirstOrDefault() is { } drift)
+            movement.Move(sim, unit.Id, [grid.HexOf(drift)]);
     }
     private static bool SeaTarget(Simulation sim, Unit unit, TileId tile)
     {
@@ -230,7 +230,7 @@ internal sealed class BarbarianBehavior : ITurnSystem
         var movement = sim.Rules().Movement;
         var combat = sim.Rules().Combat;
         var from = sim.State.Grid.TileAt(unit.Position);
-        var targets = sim.State.Grid.Neighbors(from).Where(t => movement.CanEnter(sim, unit.Id, from, t, true) is null)
+        var targets = movement.EnterableNeighbors(sim, unit.Id, from, attack: true)
             .Select(t => (Tile: t, Defender: combat.BestDefender(sim, unit.Id, sim.State.Grid.HexOf(t)))).Where(t => t.Defender is not null)
             .Select(t => (t.Tile, Odds: combat.Preview(sim, unit.Id, t.Defender!.Value).SuccessOdds)).OrderByDescending(t => t.Odds).ThenBy(t => t.Tile.Value).ToArray();
         if (targets.Length > 0 && targets[0].Odds >= 500_000) { movement.Move(sim, unit.Id, [sim.State.Grid.HexOf(targets[0].Tile)]); return; }
