@@ -8,6 +8,13 @@ internal sealed class FeatureTurnRules(Simulation sim, HashSet<TileId> worked)
 {
     private readonly int _odds = WorldTurnMath.Range((Int128)10000
         * sim.Content.Get<S.GameSpeedDef>(sim.Settings.GameSpeed).VictoryDelayPercent / 100);
+    /// <summary>The features that can ever appear on a bare plot, in ordinal order: one that neither grows nor spreads
+    /// never passes <see cref="CanGrow"/>, so leaving it out draws nothing differently.</summary>
+    private readonly S.FeatureDef[] _growing = sim.Content.Get<S.FeatureDef>().All
+        .Where(f => f.Growth > 0 || f.Spread > 0).ToArray();
+    // Rule constants are frozen content: read once per turn, not once per plot and feature.
+    private readonly Int128 _growthPercent = Int128.Max(0, (Int128)100 + WorldTurnMath.Raw(sim, "FEATURE_GROWTH_MODIFIER", 25));
+    private readonly Int128 _routePercent = Int128.Max(0, (Int128)100 + WorldTurnMath.Raw(sim, "ROUTE_FEATURE_GROWTH_MODIFIER", -25));
 
     internal void Advance(TileId tile)
     {
@@ -18,10 +25,14 @@ internal sealed class FeatureTurnRules(Simulation sim, HashSet<TileId> worked)
             if (disappearance > 0 && sim.Rng.Next(_odds) < disappearance) Change(tile, current, null);
             return; // A disappeared feature cannot regrow in the same turn.
         }
-        if (sim.State.CityAt(sim.State.Grid.HexOf(tile)) is not null) return;
-        foreach (var feature in sim.Content.Get<S.FeatureDef>().All)
+        if (sim.State.CityAtTile(tile) is not null) return;
+        bool occupied = sim.State.HasUnitsAt(tile);
+        int adjacent = AdjacentFeatures(tile);
+        foreach (var feature in _growing)
         {
-            if (!CanGrow(tile, plot, feature)) continue;
+            // Without the feature next door, only a feature that grows anywhere has a chance to appear here.
+            if (!feature.CanGrowAnywhere && Array.IndexOf(_adjacent, feature.Id, 0, adjacent) < 0) continue;
+            if (!CanGrow(tile, plot, feature, occupied)) continue;
             Int128 probability = GrowthProbability(tile, plot, feature);
             if (probability <= 0 || sim.Rng.Next(_odds) >= probability) continue;
             Change(tile, null, feature.Id);
@@ -29,9 +40,19 @@ internal sealed class FeatureTurnRules(Simulation sim, HashSet<TileId> worked)
         }
     }
 
-    private bool CanGrow(TileId tile, Plot plot, S.FeatureDef feature)
+    /// <summary>Fill <see cref="_adjacent"/> with the features on the tile's neighbors; returns how many.</summary>
+    private int AdjacentFeatures(TileId tile)
     {
-        bool grows = feature.Growth > 0 && !sim.State.UnitsAt(sim.State.Grid.HexOf(tile)).Any();
+        int count = 0;
+        foreach (var neighbor in sim.State.Grid.Neighbors(tile))
+            if (sim.State.Plots[neighbor.Value].Feature is { } feature) _adjacent[count++] = feature;
+        return count;
+    }
+    private readonly string[] _adjacent = new string[6];
+
+    private bool CanGrow(TileId tile, Plot plot, S.FeatureDef feature, bool occupied)
+    {
+        bool grows = feature.Growth > 0 && !occupied;
         if (!grows && feature.Spread <= 0) return false;
         if (!CanOvergrow(tile, plot, feature)) return false;
         if (!Placement.FeatureValid(sim.State.Grid, sim.State.Plots, sim.Content, tile, feature)) return false;
@@ -53,9 +74,8 @@ internal sealed class FeatureTurnRules(Simulation sim, HashSet<TileId> worked)
                 ? sim.Content.Get<S.ImprovementDef>(improvement).FeatureGrowth : feature.Growth;
             probability += feature.Spread;
         }
-        probability = probability * Int128.Max(0, (Int128)100 + WorldTurnMath.Raw(sim, "FEATURE_GROWTH_MODIFIER", 25)) / 100;
-        if (plot.Route is not null)
-            probability = probability * Int128.Max(0, (Int128)100 + WorldTurnMath.Raw(sim, "ROUTE_FEATURE_GROWTH_MODIFIER", -25)) / 100;
+        probability = probability * _growthPercent / 100;
+        if (plot.Route is not null) probability = probability * _routePercent / 100;
         return probability;
     }
 

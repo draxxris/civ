@@ -30,8 +30,12 @@ internal static class Geography
         || (plot.Feature is { } f && db.Get<S.FeatureDef>(f).Impassable);
     internal static int Latitude(HexGrid grid, TileId tile) =>
         Math.Abs(2 * grid.OffsetOf(tile).Row - (grid.Spec.Height - 1)) * 90 / Math.Max(1, grid.Spec.Height - 1);
-    internal static bool Coast(HexGrid grid, Plot[] plots, ContentDb db, TileId tile) =>
-        grid.Neighbors(tile).Any(n => Water(db, plots[n.Value]));
+    internal static bool Coast(HexGrid grid, Plot[] plots, ContentDb db, TileId tile)
+    {
+        foreach (var neighbor in grid.Neighbors(tile))
+            if (Water(db, plots[neighbor.Value])) return true;
+        return false;
+    }
 
     /// <summary>Whether replacing one terrain with another can change which plots are connected. Only a flip between
     /// land and water does; anything else leaves every area as it was.</summary>

@@ -13,7 +13,10 @@ internal static class Placement
         if (!feature.Terrains.GetValueOrDefault(plot.Terrain)) return false;
         if (!FeatureGroundValid(plot, feature)) return false;
         if (feature.NoCoast && Geography.Coast(grid, plots, db, tile)) return false;
-        return !feature.NoAdjacent || grid.Neighbors(tile).All(n => plots[n.Value].Feature != feature.Id);
+        if (!feature.NoAdjacent) return true;
+        foreach (var neighbor in grid.Neighbors(tile))
+            if (plots[neighbor.Value].Feature == feature.Id) return false;
+        return true;
     }
 
     private static bool FeatureGroundValid(Plot plot, S.FeatureDef feature)
