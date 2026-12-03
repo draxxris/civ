@@ -13,17 +13,30 @@ internal sealed class ResearchPlanner(AiContext ctx)
         var team = ctx.Team;
         SpendFreeCredits();
         var research = ctx.Service<IResearchService>();
-        if (team.Researching is { } current && research.ValidateSelection(ctx.Sim, ctx.PlayerId, current).Success) return;
+        if (team.Researching is { } current && research.CanSelect(ctx.Sim, ctx.PlayerId, current)) return;
         var owned = OwnedBonuses();
-        var candidates = ctx.Catalog.Techs.ToArray();
-        var scores = ParallelScoring.Select(ctx.Sim, candidates, ParallelTechs, t =>
-            research.ValidateSelection(ctx.Sim, ctx.PlayerId, t.Id).Success ? Score(research, t, owned) : (long?)null);
-        var goals = GoalScores(research, owned, candidates.Where((_, i) => scores[i] is not null).Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
-        var best = candidates.Select((t, i) => (Tech: t, Score: scores[i] is { } own ? Math.Max(own, goals.GetValueOrDefault(t.Id)) : (long?)null))
-            .Where(x => x.Score is not null)
-            .OrderByDescending(x => x.Score).ThenBy(x => x.Tech.Id, StringComparer.Ordinal).FirstOrDefault();
-        if (best.Tech is null) return;
-        ctx.Issue(new SetTeamResearchCommand { Player = ctx.PlayerId, Tech = best.Tech.Id });
+        var candidates = ctx.Catalog.Techs;
+        // Each selectable technology's value is weighed once, in parallel, and shared with the goal routes.
+        var weighed = ParallelScoring.Select(ctx.Sim, candidates, ParallelTechs, t =>
+            research.CanSelect(ctx.Sim, ctx.PlayerId, t.Id) ? Value(t, owned) : (long?)null);
+        var costs = research.Costs(ctx.Sim, team.Id);
+        var values = new Dictionary<string, long>(StringComparer.Ordinal);
+        var selectable = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < candidates.Count; i++)
+            if (weighed[i] is { } value) { values[candidates[i].Id] = value; selectable.Add(candidates[i].Id); }
+        var goals = GoalScores(costs, owned, selectable, values);
+        // Candidates are in ordinal id order, so the first of the highest scores wins ties.
+        TechDef? best = null;
+        long bestScore = 0;
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            if (weighed[i] is not { } value) continue;
+            var tech = candidates[i];
+            long score = Math.Max(Score(value, RemainingCost(costs, tech)), goals.GetValueOrDefault(tech.Id));
+            if (best is null || score > bestScore) { best = tech; bestScore = score; }
+        }
+        if (best is null) return;
+        ctx.Issue(new SetTeamResearchCommand { Player = ctx.PlayerId, Tech = best.Id });
     }
 
     private void SpendFreeCredits()
@@ -31,16 +44,16 @@ internal sealed class ResearchPlanner(AiContext ctx)
         var research = ctx.Service<IResearchService>();
         while (ctx.Team.Extensions.Get<ResearchTeamState>(ctx.Sim.Content)?.FreeTechs > 0)
         {
-            var best = ctx.Catalog.Techs.Where(t => research.ValidateSelection(ctx.Sim, ctx.PlayerId, t.Id).Success)
-                .OrderByDescending(t => research.CalculateCost(ctx.Sim, ctx.Team.Id, t.Id).Cost + ctx.FlavorScore(t.Flavors))
+            var costs = research.Costs(ctx.Sim, ctx.Team.Id);
+            var best = ctx.Catalog.Techs.Where(t => research.CanSelect(ctx.Sim, ctx.PlayerId, t.Id))
+                .OrderByDescending(t => costs.Cost(t.Id) + ctx.FlavorScore(t.Flavors))
                 .ThenBy(t => t.Id, StringComparer.Ordinal).FirstOrDefault();
             if (best is null || !ctx.Issue(new SetTeamResearchCommand { Player = ctx.PlayerId, Tech = best.Id, FreeTech = true })) break;
         }
     }
 
     /// <summary>Integer score: value points scaled by what a beaker buys, so cheap useful techs come first.</summary>
-    internal long Score(IResearchService research, TechDef tech, HashSet<string> ownedBonuses) =>
-        Value(tech, ownedBonuses) * 100_000 / RemainingCost(research, tech);
+    private static long Score(long value, long remainingCost) => value * 100_000 / remainingCost;
 
     /// <summary>Value points of a technology, before the remaining cost divides them, with what technology valuers add
     /// (<see cref="IAiValuer{TSubject}"/> of <see cref="TechSubject"/>).</summary>
@@ -51,9 +64,9 @@ internal sealed class ResearchPlanner(AiContext ctx)
             + ctx.Adjustment(new TechSubject(tech));
     }
 
-    private long RemainingCost(IResearchService research, TechDef tech)
+    private long RemainingCost(IResearchCosts costs, TechDef tech)
     {
-        long cost = Math.Max(1, research.CalculateCost(ctx.Sim, ctx.Team.Id, tech.Id).Cost);
+        long cost = Math.Max(1, costs.Cost(tech.Id));
         long progress = ctx.Team.Research.GetValueOrDefault(tech.Id);
         return Math.Max(1, cost - progress / 2);
     }
@@ -62,14 +75,15 @@ internal sealed class ResearchPlanner(AiContext ctx)
 
     /// <summary>Score long-range goals: a tech that is not yet selectable is valued with every missing prerequisite on
     /// its cheapest route, as total value per total beaker. Each selectable first step on that route inherits the
-    /// goal's score, so a valuable unlock two or three techs away can beat a slightly better immediate pick.</summary>
-    public Dictionary<string, long> GoalScores(IResearchService research, HashSet<string> owned, HashSet<string> selectable)
+    /// goal's score, so a valuable unlock two or three techs away can beat a slightly better immediate pick.
+    /// <paramref name="values"/> holds the values already weighed (the selectable technologies') and receives the rest.</summary>
+    public Dictionary<string, long> GoalScores(IResearchCosts prices, HashSet<string> owned, HashSet<string> selectable,
+        Dictionary<string, long> values)
     {
         var result = new Dictionary<string, long>(StringComparer.Ordinal);
         if (selectable.Count == 0) return result;
         var costs = new Dictionary<string, long>(StringComparer.Ordinal);
-        var values = new Dictionary<string, long>(StringComparer.Ordinal);
-        long CostOf(TechDef t) { if (!costs.TryGetValue(t.Id, out var c)) costs[t.Id] = c = RemainingCost(research, t); return c; }
+        long CostOf(TechDef t) { if (!costs.TryGetValue(t.Id, out var c)) costs[t.Id] = c = RemainingCost(prices, t); return c; }
         long ValueOf(TechDef t) { if (!values.TryGetValue(t.Id, out var v)) values[t.Id] = v = Value(t, owned); return v; }
         var routes = new Dictionary<string, List<TechDef>?>(StringComparer.Ordinal);
         foreach (var goal in ctx.Catalog.Techs)

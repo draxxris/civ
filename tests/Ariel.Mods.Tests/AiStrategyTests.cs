@@ -108,7 +108,8 @@ public sealed class AiStrategyTests(LoadedMods mods) : IClassFixture<LoadedMods>
             .Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         Assert.NotEmpty(selectable);
         var planner = NewAi(sim, "ResearchPlanner", ctx);
-        var goals = (Dictionary<string, long>)Call(planner, "GoalScores", research, new HashSet<string>(StringComparer.Ordinal), selectable)!;
+        var goals = (Dictionary<string, long>)Call(planner, "GoalScores", research.Costs(sim, sim.TeamOf(0).Id),
+            new HashSet<string>(StringComparer.Ordinal), selectable, new Dictionary<string, long>(StringComparer.Ordinal))!;
         Assert.NotEmpty(goals);
         Assert.All(goals, goal => Assert.Contains(goal.Key, selectable));
         Assert.All(goals.Values, score => Assert.True(score > 0));
