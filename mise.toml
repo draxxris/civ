@@ -181,6 +181,13 @@ uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy=
 PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/city_buildings.py -- "$@"
 """
 
+[tasks."art:city-towers"]
+description = "Model the modern city's towers and blocks in Blender and write src/Ariel.Godot/models/city_modern.glb: mise run art:city-towers -- [--out FILE] [--only NAME ...] [--preview DIR]"
+run = """
+uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
+PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/city_towers.py -- "$@"
+"""
+
 [tasks."art:boulders"]
 description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/sandstone) by recolouring the rocks set's texture"
 depends = ["assets"]

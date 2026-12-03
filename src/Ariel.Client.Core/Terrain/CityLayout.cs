@@ -115,10 +115,11 @@ public static class CityLayout
     public const double StreetHalfWidth = 0.04;
     /// <summary>Clearance between a building and a wall part.</summary>
     public const double WallGap = 0.025;
-    /// <summary>Every building size and storey height is multiplied by this. The city_building shader gets the same
-    /// value, so its windows keep one row per storey.</summary>
+    /// <summary>Every building size and storey height is multiplied by this. The Blender city models are built at this
+    /// scale (tools/art/city_buildings.py, city_towers.py), so a storey of a model is a storey here.</summary>
     public const double BuildingScale = 1.6;
-    /// <summary>The storey height per style, in world units. The shader draws one row of windows per storey.</summary>
+    /// <summary>The storey height per style, in world units: one storey-high piece of the modern kit
+    /// (<see cref="TowerStack"/>), and the storeys the residence models are built with.</summary>
     public static double StoreyHeight(CityStyle style) => BuildingScale * style switch
     {
         CityStyle.Huts => 0.04,

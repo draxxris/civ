@@ -3,9 +3,10 @@ using Godot;
 namespace Ariel.Client;
 
 /// <summary>
-/// The residence models Blender wrote (tools/art/city_buildings.py, src/Ariel.Godot/models/city_lots.glb): one mesh per
-/// named top-level node, standing on y = 0 with +X the lot's width and +Z its depth. They carry geometry and a face kind in
-/// the UV; the city_house shader paints them. Loaded once, at runtime, through Godot's glTF importer.
+/// City building models Blender wrote: the residences (tools/art/city_buildings.py, models/city_lots.glb) and the modern
+/// towers and blocks kit (tools/art/city_towers.py, models/city_modern.glb). One mesh per named top-level node, standing
+/// on y = 0 with +X the lot's width and +Z its depth. They carry geometry and a face kind in the UV; the city_house and
+/// city_tower shaders paint them. Loaded once, at runtime, through Godot's glTF importer.
 /// </summary>
 internal sealed class LotModels
 {
@@ -13,10 +14,21 @@ internal sealed class LotModels
     /// (<see cref="Ariel.Client.Terrain.CityLayout"/>), not a mod's content.</summary>
     public static string Path => ProjectSettings.GlobalizePath("res://models/city_lots.glb");
 
+    /// <summary>The modern kit: per style a lobby, storey-high floors and crowns per shaft section, and setback ledges.</summary>
+    public static string ModernPath => ProjectSettings.GlobalizePath("res://models/city_modern.glb");
+
     private readonly Dictionary<string, ArrayMesh> _meshes = new();
 
     /// <summary>The mesh called <paramref name="name"/>, or null when the file is missing or has no such model.</summary>
     public ArrayMesh? Get(string name) => _meshes.GetValueOrDefault(name);
+
+    /// <summary>How many shaft sections a modern kit style has: its floor pieces, <c>{style}_floor0</c> upward.</summary>
+    public int Sections(string style)
+    {
+        int k = 0;
+        while (_meshes.ContainsKey($"{style}_floor{k}")) k++;
+        return k;
+    }
 
     public static LotModels Load(string? path)
     {
