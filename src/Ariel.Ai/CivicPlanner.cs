@@ -42,7 +42,7 @@ internal sealed class CivicPlanner(AiContext ctx)
     {
         if (change.Civics.Count == 0) return false;
         var government = ctx.Service<IGovernmentService>();
-        if (government.Validate(ctx.Sim, ctx.PlayerId, change.Civics) is not null) return false;
+        if (!government.CanAdopt(ctx.Sim, ctx.PlayerId, change.Civics)) return false;
         var cost = government.Calculate(ctx.Sim, ctx.PlayerId, change.Civics);
         return change.Gain >= GainPerAnarchyTurn * cost.AnarchyTurns + GainThreshold;
     }
@@ -69,20 +69,33 @@ internal sealed class CivicPlanner(AiContext ctx)
     private (List<string> Civics, int Gain) Changes()
     {
         var government = ctx.Service<IGovernmentService>();
+        // In anarchy or the cooldown after a revolution the rules refuse every cabinet, so no option has a change.
+        if (government.ValidateRevolution(ctx.Sim, ctx.PlayerId) is not null) return ([], 0);
         var options = new List<(string Civic, int Gain)>();
-        foreach (var option in ctx.Sim.Content.Get<CivicOptionDef>().All.OrderBy(o => o.Id, StringComparer.Ordinal))
+        var ranked = new List<(CivicDef Civic, int Score)>();
+        foreach (var (option, civics) in ctx.Catalog.CivicOptions)
         {
-            ctx.Self.Civics.TryGetValue(option.Id, out var held);
+            ctx.Self.Civics.TryGetValue(option, out var held);
             int heldScore = held is null ? 0 : Score(ctx.Sim.Content.Get<CivicDef>(held));
-            var best = ctx.Sim.Content.Get<CivicDef>().All.Where(c => c.Option == option.Id && c.Id != held)
-                .Select(c => (Civic: c, Score: Score(c))).Where(x => x.Score - heldScore >= BundleThreshold)
-                .OrderByDescending(x => x.Score).ThenBy(x => x.Civic.Id, StringComparer.Ordinal)
-                .FirstOrDefault(x => government.Validate(ctx.Sim, ctx.PlayerId, [x.Civic.Id]) is null);
-            if (best.Civic is not null) options.Add((best.Civic.Id, best.Score - heldScore));
+            ranked.Clear();
+            foreach (var civic in civics)
+            {
+                if (civic.Id == held) continue;
+                int score = Score(civic);
+                if (score - heldScore >= BundleThreshold) ranked.Add((civic, score));
+            }
+            // Highest score first, ties by ordinal id; the first the rules accept on its own is the option's best.
+            ranked.Sort(static (a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score) : StringComparer.Ordinal.Compare(a.Civic.Id, b.Civic.Id));
+            foreach (var (civic, score) in ranked)
+            {
+                if (!government.CanAdopt(ctx.Sim, ctx.PlayerId, [civic.Id])) continue;
+                options.Add((civic.Id, score - heldScore));
+                break;
+            }
         }
         if (!options.Any(o => o.Gain >= GainThreshold)) return ([], 0);
         var picked = options.OrderByDescending(o => o.Gain).ThenBy(o => o.Civic, StringComparer.Ordinal).ToList();
-        while (picked.Count > 1 && government.Validate(ctx.Sim, ctx.PlayerId, picked.Select(p => p.Civic).ToList()) is not null)
+        while (picked.Count > 1 && !government.CanAdopt(ctx.Sim, ctx.PlayerId, picked.Select(p => p.Civic).ToList()))
             picked.RemoveAt(picked.Count - 1);
         if (!picked.Any(o => o.Gain >= GainThreshold)) return ([], 0);
         return (picked.Select(p => p.Civic).OrderBy(c => c, StringComparer.Ordinal).ToList(), picked.Sum(p => p.Gain));
@@ -94,7 +107,7 @@ internal sealed class CivicPlanner(AiContext ctx)
     /// whose sum is added here; without one, such an effect adds nothing and the civic competes on the rest.</remarks>
     internal int Score(CivicDef c)
     {
-        int cities = Math.Max(1, ctx.Cities.Count), scale = Math.Max(1, (cities + 1) / 2);
+        var (cities, scale, atWar) = _empire ??= new(ctx);
         int score = Math.Clamp(c.AiWeight, -100, 100) + ctx.FlavorScore(c.Flavors);
         if (ctx.Leader?.FavoriteCivic == c.Id) score += 120;
         int City(string key) => (int)c.Effects.Total(ModifierScope.City, key);
@@ -104,9 +117,19 @@ internal sealed class CivicPlanner(AiContext ctx)
         score += scale * (City("cities:happiness") * 8 + City("cities:health") * 6 + Player("cities:growth_percent") / 4);
         score += c.BaseFreeUnits * 2 + c.BaseFreeMilitaryUnits * 2 + City("cities:free_specialists") * 8 + Player("world:worker_speed_percent") / 4;
         score -= UpkeepCost(c) * cities / 25 + Math.Max(0, City("cities:war_weariness_percent") / 10);
-        if (ctx.AtWarWithPlayers) score += WarValue(c, scale);
+        if (atWar) score += WarValue(c, scale);
         return score + ctx.Adjustment(new CivicSubject(c));
     }
+
+    /// <summary>What every civic's score reads of the empire, the same for each: its city count, the scale effects are
+    /// weighed at, and whether it is at war with another civilization. Read on the first score of a planner, which
+    /// lives for one review.</summary>
+    private readonly record struct Empire(int Cities, int Scale, bool AtWar)
+    {
+        public Empire(AiContext ctx) : this(Math.Max(1, ctx.Cities.Count), ctx.AtWarWithPlayers) { }
+        private Empire(int cities, bool atWar) : this(cities, Math.Max(1, (cities + 1) / 2), atWar) { }
+    }
+    private Empire? _empire;
 
     /// <summary>Extra worth during a war with another civilization: cheap armies, veteran units, less weariness.
     /// Wars are part of the review dependencies, so entering or leaving one triggers a fresh evaluation.</summary>

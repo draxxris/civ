@@ -236,7 +236,8 @@ public sealed class AiContext
     /// as the context's own views are. For a valuer that weighs many subjects (each civic, say) against the same state:
     /// <paramref name="key"/>, namespaced by the caller, must name everything the value depends on besides the game.</summary>
     public T Derived<T>(string key, Func<T> compute) where T : class =>
-        (T)_segment.Derived.GetOrAdd(key, _ => new Lazy<object>(compute)).Value;
+        // A valuer asks for its value once per subject: look it up before building a factory for a miss.
+        (T)(_segment.Derived.TryGetValue(key, out var held) ? held : _segment.Derived.GetOrAdd(key, _ => new Lazy<object>(compute))).Value;
     internal CityView ViewOf(City city) => _segment.Views.GetOrAdd(city.Id,
         _ => new Lazy<CityView>(() => CityView.Build(this, city))).Value;
     internal bool IsEnemy(int player) => player != PlayerId && Team.Wars.Contains(Sim.State.PlayerById(player).TeamId);

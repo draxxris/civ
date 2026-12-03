@@ -19,6 +19,8 @@ internal sealed class AiCatalog
     public IReadOnlyDictionary<string, string[]> TechLeaves { get; }
     public IReadOnlyDictionary<string, List<string>> TechUnlocks { get; }
     public IReadOnlyList<BuildDef> WorkerBuilds { get; }
+    /// <summary>Every civic option by ordinal id, with the civics that fill it in content order.</summary>
+    public IReadOnlyList<(string Option, CivicDef[] Civics)> CivicOptions { get; }
     /// <summary>Every registered planner in turn order: ascending <see cref="IAiPlanner.Order"/>, then ordinal id.</summary>
     public IReadOnlyList<IAiPlanner> Planners { get; }
     /// <summary>Every registered source of production wishes, by ordinal id.</summary>
@@ -41,6 +43,8 @@ internal sealed class AiCatalog
         Techs = content.Get<TechDef>().All.Where(t => !t.Disable).OrderBy(t => t.Id, StringComparer.Ordinal).ToArray();
         Roles = content.Get<UnitDef>().All.ToDictionary(u => u.Id, Classify, StringComparer.Ordinal);
         WorkerBuilds = content.Get<BuildDef>().All.Where(b => b.ImprovementType is not null || b.RouteType is not null).OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
+        CivicOptions = content.Get<CivicOptionDef>().All.OrderBy(o => o.Id, StringComparer.Ordinal)
+            .Select(o => (o.Id, content.Get<CivicDef>().All.Where(c => c.Option == o.Id).ToArray())).ToArray();
         var leaves = new Dictionary<string, string[]>(StringComparer.Ordinal);
         var unlocks = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var def in Buildings.Cast<ContentDef>().Concat(Units)) Index(def, leaves, unlocks);
