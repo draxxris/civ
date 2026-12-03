@@ -285,22 +285,46 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         var near = start.Neighbor(0).Neighbor(0);
         var first = paths.FindPath(sim, unit.Id, near);
         Assert.NotNull(first);
-        // A peak the unit cannot enter: the search floods everything it can reach and reports it.
-        var peak = start.Neighbor(3).Neighbor(3);
-        sim.State.PlotAt(peak).Kind = PlotKind.Peak;
-        Assert.Null(paths.FindPath(sim, unit.Id, peak, false, out var reach));
+        // Grassland walled in by peaks the unit cannot enter: the search floods everything it can reach and reports it.
+        var walled = start.Neighbor(3).Neighbor(3).Neighbor(3);
+        foreach (var tile in sim.State.Grid.Neighbors(sim.State.Grid.TileAt(walled))) sim.State.Plots[tile.Value].Kind = PlotKind.Peak;
+        Assert.Null(paths.FindPath(sim, unit.Id, walled, false, out var reach));
         Assert.NotNull(reach);
-        Assert.DoesNotContain(sim.State.Grid.TileAt(peak), reach);
+        Assert.DoesNotContain(sim.State.Grid.TileAt(walled), reach);
         Assert.Contains(sim.State.Grid.TileAt(start), reach);
         Assert.Contains(sim.State.Grid.TileAt(near), reach);
-        // Every tile it reports is one a search to it finds, and the first search repeats exactly.
-        foreach (var tile in reach.Where(t => t != sim.State.Grid.TileAt(start)).Take(20))
-            Assert.NotNull(paths.FindPath(sim, unit.Id, sim.State.Grid.HexOf(tile)));
+        // A search finds a path to exactly the tiles it reports, and the first search repeats exactly.
+        for (int tile = 0; tile < sim.State.Grid.Count; tile++)
+            Assert.Equal(reach.Contains(new TileId(tile)), paths.FindPath(sim, unit.Id, sim.State.Grid.HexOf(new TileId(tile))) is not null);
         var again = paths.FindPath(sim, unit.Id, near);
         Assert.NotNull(again);
         Assert.Equal(first.Steps, again.Steps);
         Assert.Equal(first.Cost, again.Cost);
         Assert.Equal(first.StepTurns, again.StepTurns);
+    }
+
+    /// <summary>A goal the unit may not stand on (a peak, an enemy's plot for a move that does not attack) is refused
+    /// without a search, so it reports no reach.</summary>
+    [Fact]
+    public void Pathfinding_refuses_a_goal_the_unit_cannot_enter_without_flooding()
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        var paths = Service<IPathfindingService>(sim);
+        var start = sim.State.Grid.HexOf(sim.State.Grid.TileAt(3, 3));
+        var unit = Add(sim, 0, sim.State.Grid.TileAt(start).Value);
+        var peak = start.Neighbor(3).Neighbor(3);
+        sim.State.PlotAt(peak).Kind = PlotKind.Peak;
+        var enemy = Add(sim, 1, sim.State.Grid.TileAt(start.Neighbor(0)).Value);
+        sim.State.SetWar(0, 1, true);
+        Assert.Null(paths.FindPath(sim, unit.Id, peak, false, out var reach));
+        Assert.Null(reach);
+        // The enemy's plot refuses a move that does not attack, though an attack may reach it.
+        Assert.Null(paths.FindPath(sim, unit.Id, enemy.Position, false, out reach));
+        Assert.Null(reach);
+        Assert.NotNull(paths.FindPath(sim, unit.Id, enemy.Position, true));
+        // Standing on its own plot, the unit has its empty path whatever that plot would answer.
+        sim.State.PlotAt(start).Kind = PlotKind.Peak;
+        Assert.Empty(paths.FindPath(sim, unit.Id, start)!.Steps);
     }
 
     [Fact]
