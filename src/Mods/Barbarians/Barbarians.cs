@@ -29,12 +29,40 @@ internal sealed class BarbarianSpawns : ITurnSystem
         if (!Ready(sim)) return;
         int player = BarbarianFaction.Ensure(sim);
         ShareTechnologies(sim, player);
-        foreach (var area in sim.State.Grid.Tiles.GroupBy(t => sim.State.Plots[t.Value].AreaId).OrderBy(g => g.Key)) SpawnArea(sim, player, area.ToArray());
-        SpawnWater(sim, player);
+        var watchers = new Watchers(sim);
+        foreach (var area in sim.State.Grid.Tiles.GroupBy(t => sim.State.Plots[t.Value].AreaId).OrderBy(g => g.Key))
+            SpawnArea(sim, player, area.ToArray(), watchers);
+        SpawnWater(sim, player, watchers);
     }
-    private static void SpawnWater(Simulation sim, int player)
+
+    /// <summary>The teams by who watches through them, sorted out once a run. Spawning never changes a team's members, so
+    /// asking a plot's sight which of these teams it holds answers what asking each seeing team's members would.</summary>
+    private sealed class Watchers(Simulation sim)
     {
-        var candidates = sim.State.Grid.Tiles.Where(t => WaterSpawnPlot(sim, t)).ToList();
+        /// <summary>Teams with a nation among their members: no ship appears where one of them sees.</summary>
+        private readonly int[] _withNation = sim.State.Teams
+            .Where(t => t.Members.Any(p => PlayerRules.IsNation(sim, p))).Select(t => t.Id).ToArray();
+        /// <summary>Teams of nations only (an empty team too): no land unit appears where one of them sees.</summary>
+        private readonly int[] _nationsOnly = sim.State.Teams
+            .Where(t => !t.Members.Any(p => !PlayerRules.IsNation(sim, p))).Select(t => t.Id).ToArray();
+
+        internal bool NationSees(Plot plot) => Sees(plot, _withNation);
+        internal bool NationsOnlySee(Plot plot) => Sees(plot, _nationsOnly);
+
+        private static bool Sees(Plot plot, int[] teams)
+        {
+            if (plot.Visible.IsEmpty) return false;
+            foreach (int team in teams)
+                if (plot.Visible.Contains(team)) return true;
+            return false;
+        }
+    }
+
+    private static void SpawnWater(Simulation sim, int player, Watchers watchers)
+    {
+        var candidates = new List<TileId>();
+        foreach (var tile in sim.State.Grid.Tiles)
+            if (WaterSpawnPlot(sim, tile, watchers)) candidates.Add(tile);
         int divisor = Barbarian.Handicap(sim).UnownedWaterTilesPerBarbarianUnit;
         if (divisor <= 0) divisor = 40;
         int existing = sim.State.Units.Count(u => u.Owner == player && u.Health > 0
@@ -62,19 +90,22 @@ internal sealed class BarbarianSpawns : ITurnSystem
     private static bool NavalCandidate(S.UnitDef unit) => unit.Domain == "military:domain_sea" && unit.Strength > 0
         && unit.Cost >= 0 && !unit.Animal && !unit.OnlyDefensive;
 
-    private static bool WaterSpawnPlot(Simulation sim, TileId tile)
+    private static bool WaterSpawnPlot(Simulation sim, TileId tile, Watchers watchers)
     {
         var plot = sim.State.Plots[tile.Value];
         var terrain = sim.Content.Get<S.TerrainDef>(plot.Terrain);
         if (!terrain.IsWater || terrain.Impassable || plot.IsLake || plot.Owner is not null) return false;
         if (plot.Feature is { } feature && sim.Content.Get<S.FeatureDef>(feature).Impassable) return false;
-        if (plot.Visible.Any(t => sim.State.TeamById(t).Members.Any(p => PlayerRules.IsNation(sim, p)))) return false;
-        var position = sim.State.Grid.HexOf(tile);
-        if (sim.State.CityAt(position) is not null || sim.State.UnitsAt(position).Any()) return false;
+        if (watchers.NationSees(plot)) return false;
+        if (sim.State.CityAtTile(tile) is not null || sim.State.HasUnitsAt(tile)) return false;
         return CoastalWater(sim, tile);
     }
-    internal static bool CoastalWater(Simulation sim, TileId tile) => sim.State.Grid.Neighbors(tile)
-        .Any(n => !sim.Content.Get<S.TerrainDef>(sim.State.Plots[n.Value].Terrain).IsWater);
+    internal static bool CoastalWater(Simulation sim, TileId tile)
+    {
+        foreach (var neighbor in sim.State.Grid.Neighbors(tile))
+            if (!sim.Content.Get<S.TerrainDef>(sim.State.Plots[neighbor.Value].Terrain).IsWater) return true;
+        return false;
+    }
 
     private static bool Ready(Simulation sim)
     {
@@ -91,7 +122,7 @@ internal sealed class BarbarianSpawns : ITurnSystem
         foreach (var tech in sim.Content.Get<S.TechDef>().All)
             if (teams.Count(t => t.Techs.Contains(tech.Id)) * 2 > teams.Length) sim.TeamOf(barbarian).Techs.Add(tech.Id);
     }
-    private static void SpawnArea(Simulation sim, int player, TileId[] area)
+    private static void SpawnArea(Simulation sim, int player, TileId[] area, Watchers watchers)
     {
         if (area.Length == 0) return;
         if (sim.Content.Get<S.TerrainDef>(sim.State.Plots[area[0].Value].Terrain).IsWater) return; // Water is handled after the land areas.
@@ -100,7 +131,10 @@ internal sealed class BarbarianSpawns : ITurnSystem
         int existing = sim.State.Units.Count(u => u.Owner == player && sim.State.PlotAt(u.Position).AreaId == sim.State.Plots[area[0].Value].AreaId);
         int deficit = area.Count(t => sim.State.Plots[t.Value].Owner is null) / divisor - existing;
         if (deficit <= 0) return;
-        var candidates = area.Where(t => SpawnPlot(sim, t)).ToList();
+        // Nothing moves while the candidates are chosen, so the nations' units are listed once for every plot.
+        var nationUnits = sim.State.Units.Where(u => PlayerRules.IsNation(sim, u.Owner)).Select(u => sim.State.Grid.TileAt(u.Position)).ToArray();
+        int minimum = Barbarian.Raw(sim, "MIN_BARBARIAN_STARTING_DISTANCE", 4);
+        var candidates = area.Where(t => SpawnPlot(sim, t, watchers, nationUnits, minimum)).ToList();
         var units = SpawnUnits(sim, player).ToArray();
         if (units.Length == 0) return;
         for (int i = 0; i < deficit / 4 + 1 && candidates.Count > 0; i++)
@@ -112,17 +146,17 @@ internal sealed class BarbarianSpawns : ITurnSystem
             sim.Rules().Units.Create(sim, player, unit.Id, sim.State.Grid.HexOf(tile));
         }
     }
-    private static bool SpawnPlot(Simulation sim, TileId tile)
+    private static bool SpawnPlot(Simulation sim, TileId tile, Watchers watchers, TileId[] nationUnits, int minimum)
     {
         var plot = sim.State.Plots[tile.Value];
         if (plot.Owner is not null || sim.Content.Get<S.TerrainDef>(plot.Terrain).IsWater || plot.Kind == PlotKind.Peak) return false;
         if (sim.Content.Get<S.TerrainDef>(plot.Terrain).Impassable) return false;
         if (plot.Feature is { } feature && sim.Content.Get<S.FeatureDef>(feature).Impassable) return false;
-        if (plot.Visible.Any(t => !sim.State.TeamById(t).Members.Any(p => !PlayerRules.IsNation(sim, p)))) return false;
-        var position = sim.State.Grid.HexOf(tile);
-        if (sim.State.UnitsAt(position).Any()) return false;
-        int minimum = Barbarian.Raw(sim, "MIN_BARBARIAN_STARTING_DISTANCE", 4);
-        return !sim.State.Units.Any(u => PlayerRules.IsNation(sim, u.Owner) && sim.State.Grid.Distance(u.Position, position) < minimum);
+        if (watchers.NationsOnlySee(plot)) return false;
+        if (sim.State.HasUnitsAt(tile)) return false;
+        foreach (var unit in nationUnits)
+            if (sim.State.Grid.Distance(unit, tile) < minimum) return false;
+        return true;
     }
     private static IEnumerable<S.UnitDef> SpawnUnits(Simulation sim, int player)
     {
