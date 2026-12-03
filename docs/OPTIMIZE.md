@@ -9643,7 +9643,7 @@ costs half as much at s550. Every final state is byte-identical to the base tree
   read, at each recompute that captured memories again. Laps count from turn 562 (s550) or 412
   (p8-400) of a 30-turn run with `DOTNET_TC_CallCountingDelayMs=0`; figures are per turn over
   those 20 turns.
-- **Load**: averages of 2.2 to 4.4 on 12 cores while timing; another agent ran games beside.
+- **Load**: averages of 2.2 to 4.4 on 12 cores while timing, as recorded before each run.
 
 #### Where the Time Went
 
@@ -9805,7 +9805,7 @@ All on the final build:
     past the list's end fails it); a peak raised by undeclared kernel work between moves is
     followed (skipping the check unconditionally fails it); sight written under a sight
     declaration throws at the next move.
-- `mise run test` (2,079 tests), `mise run check:sync` (seed 1, 101 turn hashes,
+- `mise run test` (2,079 tests), `mise run test:worldgen`, `mise run check:sync` (seed 1, 101 turn hashes,
   `e0dc247fe43b2334`), `mise run test:e2e`, `mise run test:verify` and
   `mise run check:multiplayer` pass. `mise run build:game` builds, and
   `mise run shot -- --stage map --scenario tools/shots/scenarios/unit-banners.json` captures the
@@ -9819,6 +9819,8 @@ At s550 a move now costs about 150 us, and its sight and contacts about 110 us o
 
 1. **`MilitaryPlanner.Reinforce`'s path searches**: about 27 ms a turn summed over threads at
    s550, every candidate's path to the city searched again after each reinforcement's move.
+   Pass 30 rejected pruning them by a distance bound at 3% of the medieval game's military
+   cost; at s550 they are a larger share.
 2. **Memories captured again after broad writes**: about 4 ms a turn on either save, inherent
    per-team comparisons. Declaring the diplomacy commands (deals, missions, civics) would remove
    some of the recaptures at p8-400.
