@@ -234,6 +234,10 @@ public sealed class TcpTransportTests
             // The game thread is busy past the silence limit and never pumps its context, only the transports.
             clock.Restart();
             while (clock.Elapsed < silence * 2) { host.Poll(); guest.Poll(); Thread.Sleep(20); }
+            // A dropped link fails here by name, rather than as the broadcast below never arriving. The watchdog once
+            // skipped a beat whenever a send finished a millisecond after its tick, leaving two seconds between beats
+            // against this two-second limit: under load one side dropped the other in about one run in five.
+            Assert.Empty(left);
             guest.Broadcast(NetMessage.OfText(NetMessageKind.Chat, 1, "still here"));
             Until(() => atHost.Count == 1, host, guest);
             frames.Pump();
