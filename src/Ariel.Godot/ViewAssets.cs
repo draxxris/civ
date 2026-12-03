@@ -9,7 +9,7 @@ namespace Ariel.Client;
 /// time, so they start on worker threads when the first game starts, while its world generates, and the first game view
 /// only uploads them. One instance per catalog; every game view of it (a loaded save
 /// of another map builds a new view) shares the uploaded textures.</summary>
-internal sealed class ViewAssets
+internal sealed class ViewAssets : IDisposable
 {
     private readonly Task<Image[]> _terrainLayers;
     private readonly Task<byte[]> _cloudNoise;
@@ -50,5 +50,17 @@ internal sealed class ViewAssets
     {
         using var trace = StartupTrace.Phase("cloud noise wait and upload");
         return HazeRenderer.NoiseTexture(_cloudNoise.GetAwaiter().GetResult());
+    }
+
+    /// <summary>Waits for the layer job and releases its decoded images. The job decodes and resizes engine images on
+    /// workers and is only collected when a game view is first built, so a client that quits while the first world
+    /// generates would otherwise leave it decoding while the engine shuts down (docs/OPTIMIZE.md, Pass S13). The
+    /// uploaded textures stay valid: the engine copied the layers into them.</summary>
+    public void Dispose()
+    {
+        Image[] layers;
+        try { layers = _terrainLayers.GetAwaiter().GetResult(); }
+        catch (Exception) { return; } // A failed decode is reported by the upload; there is nothing to release.
+        foreach (var layer in layers) layer.Dispose();
     }
 }

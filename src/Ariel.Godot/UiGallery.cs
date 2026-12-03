@@ -49,13 +49,19 @@ public partial class UiGallery : Control
 
     public override void _ExitTree() => WorkerPoolDrain.Wait();
 
+    public override void _Notification(int what)
+    {
+        if (what == NotificationPredelete) WrapperRelease.Run(this);
+    }
+
     public override void _Process(double delta)
     {
         if (_shotPath == null) return;
         _frame++;
         if (_openPopup && _frame == 5) _dropdown.ShowPopup();
         if (_frame < _frames) return;
-        var error = GetViewport().GetTexture().GetImage().SavePng(_shotPath);
+        using var image = GetViewport().GetTexture().GetImage();
+        var error = image.SavePng(_shotPath);
         GD.Print($"screenshot {_shotPath}: {error}");
         GetTree().Quit(error == Error.Ok ? 0 : 1);
     }

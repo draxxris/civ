@@ -13,12 +13,15 @@ machine move these numbers.
 --timeout S (default 600) kills a client that has not exited after S seconds; the run is reported as a timeout and
 the task fails, rather than waiting forever.
 
+--fail-on REGEX (repeatable) fails a run whose output matches, even when it exits 0: `check:exit` uses it for the
+engine's `Leaked unsafe reference` errors, the warning sign of the crash at exit (docs/OPTIMIZE.md, Pass S13).
+
 Markers: `loaded` (catalog frozen), `world` (world generated), `view` (in-game screen built), `refresh` (first map
 refresh done), `shot` (capture written), `exit` (process gone).
 
 --cold gives every run a fresh, empty Godot user-data directory (XDG_DATA_HOME under DIR), so the painted skin
 textures, the shader cache, the mod profile and the preferences start empty; warm runs share one private directory
-that an untimed warm-up launch of each build fills first. Neither touches the user's own Godot data. Pass --shared-data to use the user's own directory instead.
+that an untimed warm-up launch of each build fills first (a failed warm-up exit still fails the task). Neither touches the user's own Godot data. Pass --shared-data to use the user's own directory instead.
 """
 import argparse
 import os
@@ -60,8 +63,9 @@ def start_xvfb():
     return proc, ":" + number.decode().strip()
 
 
-def run_once(project, client_args, env, log_path, timeout):
+def run_once(project, client_args, env, log_path, timeout, fail_on=()):
     marks = {}
+    matched = None
     start = time.monotonic()
     proc = subprocess.Popen(["godot-mono", "--path", project, "--", *client_args], env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
@@ -79,12 +83,18 @@ def run_once(project, client_args, env, log_path, timeout):
             for name, pattern in MARKERS:
                 if name not in marks and pattern.search(text):
                     marks[name] = ms
+            if matched is None:
+                matched = next((pattern.pattern for pattern in fail_on if pattern.search(text)), None)
     code = proc.wait()
     timed_out = timer is not None and not timer.is_alive() and code < 0
     if timer:
         timer.cancel()
     marks["exit"] = (time.monotonic() - start) * 1000
-    return ("timeout" if timed_out else code), marks
+    if timed_out:
+        return "timeout", marks
+    if code == 0 and matched is not None:
+        return f"0 but printed /{matched}/", marks
+    return code, marks
 
 
 def main():
@@ -96,11 +106,14 @@ def main():
     parser.add_argument("--pause", type=float, default=2.0, help="seconds between runs")
     parser.add_argument("--timeout", type=float, default=600.0,
                         help="seconds before a run that has not exited is killed and reported as a timeout (0: never)")
+    parser.add_argument("--fail-on", metavar="REGEX", action="append", default=[],
+                        help="fail a run whose output matches REGEX, even when it exits 0 (repeatable)")
     parser.add_argument("--compare", metavar="PROJECT",
                         help="another built copy of src/Ariel.Godot (e.g. a copy taken before a change): its runs alternate "
                              "with this tree's, so both see the same machine load")
     parser.add_argument("client", nargs=argparse.REMAINDER, help="client switches, after --")
     options = parser.parse_args()
+    fail_on = [re.compile(pattern) for pattern in options.fail_on]
     client = options.client[1:] if options.client[:1] == ["--"] else options.client
     here = os.environ.get("MISE_ORIGINAL_CWD", os.getcwd())
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -122,13 +135,18 @@ def main():
         warm_data = tempfile.mkdtemp(prefix="data-", dir=options.out)
     builds = [("this", project)] + ([("compare", os.path.abspath(options.compare))] if options.compare else [])
     results = {name: [] for name, _ in builds}
+    warmup_failed = False
     try:
         if warm_data:
             # One untimed launch per build first: it paints the skin textures and fills the shader cache of the private
-            # data directory, which every later warm run then loads.
+            # data directory, which every later warm run then loads. Its time is not kept, but a failed exit still
+            # fails the task: it is the one exit of the set that paints the skin.
             env["XDG_DATA_HOME"] = warm_data
             for name, path in builds:
-                run_once(path, resolved, env, os.path.join(options.out, f"{name}-warmup.log"), options.timeout)
+                code, _ = run_once(path, resolved, env, os.path.join(options.out, f"{name}-warmup.log"), options.timeout,
+                                   fail_on)
+                print(f"{name} warm-up: exit {code}", flush=True)
+                warmup_failed |= code != 0
         for run in range(1, options.runs + 1):
             for name, path in builds:
                 data = warm_data
@@ -137,7 +155,7 @@ def main():
                 if data:
                     env["XDG_DATA_HOME"] = data
                 load = os.getloadavg()[0]
-                code, marks = run_once(path, resolved, env, os.path.join(options.out, f"{name}-{run}.log"), options.timeout)
+                code, marks = run_once(path, resolved, env, os.path.join(options.out, f"{name}-{run}.log"), options.timeout, fail_on)
                 if options.cold and data:
                     shutil.rmtree(data, ignore_errors=True)
                 results[name].append((code, marks, load))
@@ -164,7 +182,7 @@ def main():
                 gaps.setdefault(f"{earlier}->{later}", []).append(marks[later] - marks[earlier])
         for label, values in gaps.items():
             print(f"  {label:>16}: median {statistics.median(values):7.0f} ms  range {min(values):.0f}-{max(values):.0f}")
-    if any(code != 0 for runs in results.values() for code, _, _ in runs):
+    if warmup_failed or any(code != 0 for runs in results.values() for code, _, _ in runs):
         sys.exit(1)
 
 
