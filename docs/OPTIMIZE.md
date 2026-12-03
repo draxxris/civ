@@ -256,7 +256,7 @@ ______________________________________________________________________
        │
        ▼
 [Pass 31: Dec 2, 2026] Incremental Sight
-                        (Commits: c46ae0d7 .. 4adaf7a2)
+                       (Commits: c46ae0d7 .. 4adaf7a2)
        │
        ▼
 [Pass 32: Dec 2, 2026] Once-a-Turn Map Systems
