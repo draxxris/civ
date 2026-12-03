@@ -815,7 +815,7 @@ def spire(name, x, z, h, seed):
     for face in ("+z", "-z", "+x", "-x"):
         for k in range(5):
             yy = y0 + 0.012 + k * (y1 - y0 - 0.02) / 5
-            p.opening(face, -hb + 0.008, hb - 0.008, yy, yy + 0.012, 0.012, back=(PAINT, DARK), reveal=(METAL, BRONZE),
+            p.opening(face, -hb + 0.014, hb - 0.014, yy, yy + 0.01, 0.01, back=(PAINT, DARK), reveal=(METAL, BRONZE),
                       at=hb)
     p.d.cylinder(0, 0, hb * 0.6, 0.0, y1, h, METAL, BRONZE, n=4, phase=math.pi / 4)
     p.d.cylinder(0, 0, 0.004, 0.004, h - 0.01, h + 0.03, GLOW, TEAL, n=6)

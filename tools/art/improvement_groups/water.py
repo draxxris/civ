@@ -36,8 +36,8 @@ TEAL_GLASS = srgb(0x2E8C92)
 CONCRETE = srgb(0xA8A49C)
 NAVY = srgb(0x7A8188)
 NAVY_DARK = srgb(0x535A61)
-WHALE = srgb(0x3A3F46)
-WHALE_LIGHT = srgb(0x646A72)
+WHALE = srgb(0x1A1D22)
+WHALE_LIGHT = srgb(0x3A3F46)
 SPRAY = srgb(0xE2F0F2)
 FLAME = srgb(0xFF9A30)
 DARK = srgb(0x17130F)
@@ -244,9 +244,9 @@ def whale_body(p, sections, y_shift=0.0, n=10):
 def whale_back():
     """A whale surfacing: a long dark back just above the water, a small fin, flippers below and a spout."""
     p = Part("whale_back", 0.34, 0.22, 0.5, seed=19)
-    # only a low ridge of the back breaks the surface; the rest shows faintly through the water
-    whale_body(p, ((-0.24, -0.04, -0.06, 0.012), (-0.14, -0.012, -0.08, 0.04), (-0.02, 0.012, -0.095, 0.062),
-                   (0.1, 0.016, -0.095, 0.066), (0.19, 0.0, -0.08, 0.05), (0.24, -0.02, -0.06, 0.02)))
+    # a dark ridge of the back breaks the surface; the belly shows faintly through the water
+    whale_body(p, ((-0.24, -0.03, -0.06, 0.012), (-0.14, 0.012, -0.08, 0.04), (-0.02, 0.04, -0.095, 0.062),
+                   (0.1, 0.044, -0.095, 0.066), (0.19, 0.022, -0.08, 0.05), (0.24, -0.01, -0.06, 0.02)))
     p.d.hull([(-0.1, 0.0, -0.01), (-0.1, 0.0, 0.01), (-0.05, 0.015, -0.012), (-0.05, 0.015, 0.012),
               (-0.09, 0.05, 0.0)], PAINT, WHALE)
     for s in (-1, 1):

@@ -313,11 +313,17 @@ class Part:
             edges = [e for e in dict.fromkeys(edges) if e.is_valid]
             if edges:
                 bmesh.ops.bevel(builder.bm, geom=edges, offset=width, segments=1, affect="EDGES", clamp_overlap=True)
+                # A chamfer face takes its corners' colours from the faces either side; give it one kind and colour,
+                # so the shader never blends two surfaces across it.
+                for face in builder.bm.faces:
+                    first = tuple(face.loops[0][builder.colour])
+                    for loop in face.loops[1:]:
+                        loop[builder.colour] = first
         body = self._object(self.m.bm, self.name + "_body")
         if self.cut.bm.faces:
             cutter = self._object(self.cut.bm, self.name + "_cut")
             mod = body.modifiers.new("cut", "BOOLEAN")
-            mod.operation, mod.solver, mod.object = "DIFFERENCE", "EXACT", cutter
+            mod.operation, mod.solver, mod.object, mod.use_self = "DIFFERENCE", "EXACT", cutter, True  # cutters may overlap
             evaluated = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
             me = bpy.data.meshes.new_from_object(evaluated)
             bpy.data.objects.remove(cutter)

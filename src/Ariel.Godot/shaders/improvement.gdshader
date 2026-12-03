@@ -33,10 +33,13 @@ uniform float glow_strength = 2.2;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
+// The kind is read per vertex and not interpolated, so no face ever blends two surfaces.
+varying flat int kind_id;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	kind_id = int((1.0 - COLOR.a) * 8.0 + 0.5);
 }
 
 vec4 surface(int kind, vec2 uv) {
@@ -68,7 +71,7 @@ float band(float t, float lo, float hi) {
 
 void fragment() {
 	vec3 colour = COLOR.rgb;
-	int kind = int((1.0 - COLOR.a) * 8.0 + 0.5);
+	int kind = kind_id;
 	vec3 n = normalize(world_normal);
 	float occlusion = n.y >= 0.0 ? mix(upright_occlusion, 1.0, smoothstep(0.3, 0.95, n.y))
 		: mix(upright_occlusion, underside_occlusion, smoothstep(0.0, 0.7, -n.y));
