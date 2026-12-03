@@ -265,6 +265,10 @@ ______________________________________________________________________
        ▼
 [Pass 33: Dec 2, 2026] The Lockstep Hash Without the Reorder
                        (Commits: fb04b3e9 .. 09cc2da9)
+       │
+       ▼
+[Pass 35: Dec 2, 2026] Barbarian Behaviour
+                       (Commits: 0dd19d83 .. 86c7dd55)
 ```
 
 ______________________________________________________________________
@@ -5450,6 +5454,197 @@ All on the final code:
 
 ______________________________________________________________________
 
+### Pass 35: Barbarian Behaviour
+
+- **Date**: 2026-12-02
+- **Commits**: `0dd19d83` (attack paths refused at once), `d497f431` (enterable
+  neighbours), `bc5897e5` (barbarian write declaration), `86c7dd55` (mod versions), then
+  this documentation
+
+This pass takes `barbarians:behavior` and what it drives: item 1 of the Pass 32 "Still
+Slow" list (barbarian civilians flooding the map with attack-path searches that cannot
+succeed), item 4 (six movement queries a unit in the attack scan), and item 1 of the
+Pass 31 list (memories captured again inside barbarian behaviour, which declared no
+writes). All three are fixed without a rule change. Every final state is byte-identical
+to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `cced62ee` (Passes 31 to 33); final `86c7dd55`. Each
+  `Ariel.SyncCheck` build was copied aside and run through `mise run ai:play -- --bin
+  DIR`, with `DOTNET_TC_CallCountingDelayMs=0` for timing.
+- **Saves**: s450 and s550, the seed 3, 4-player saves at turns 451 and 551 that earlier
+  passes made on main. Both trees load them with `--load SAVE --force`.
+- **Reference hashes**, base and final alike:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | new8 (seed 5, 8 players, 150 turns) | `fcacd17546e183f6` |
+  | s450 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
+  | s550 + 8 | `d1082481e02b0b5a` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Seed 1, 6 players, 100 turns (`check:sync`) | `e0dc247fe43b2334` |
+
+- **Where barbarians act**: in new8 and the medieval game, from about turn 60, with land
+  units marching, fighting and taking cities. In s450 and s550 the barbarians hold only
+  four civilians each (two workers and two great generals), which never move. No
+  barbarian ship acted in any of these games, so the ship paths rest on unit tests.
+- **Probes** (temporary, never committed): profiler scopes around each barbarian unit,
+  its attack scan, its path search (civilian or not), its march and its attack; sight
+  recomputes and memory captures inside and outside barbarian behaviour; for each
+  capture inside it, why the memory watch failed (a window widened, the remainder
+  stamped, the first recompute of the run); and a stack sample at each widening of the
+  barbarian window.
+- **Equality check for the refusal**: a temporary build ran the full search after every
+  refusal and threw if it found a path. new8, the medieval game, s450 + 8 (also with
+  `--waves max`) and s550 + 8 passed; it refused 20, 61, 32 and 32 searches.
+
+#### Where the Time Went
+
+Probed base, whole run:
+
+| Game | `barbarians:behavior` | Civilian path searches | Attack scan | Marches and assaults | Memory captures inside |
+| :-- | --: | --: | --: | --: | --: |
+| new8 | 724 ms, 90.8 MiB | 17: 14 ms, 2.0 MiB | 480: 162 ms, 38.4 MiB | 458: 392 ms, 25.3 MiB | 545 of 545 recomputes |
+| Medieval | 1,243 ms, 191.1 MiB | 60: 197 ms, 49.7 MiB | 608: 254 ms, 69.0 MiB | 531: 504 ms, 31.8 MiB | 657 of 657 |
+| s450 + 8 | 690 ms, 79.2 MiB | 32: 521 ms, 66.5 MiB | 32: 157 ms, 12.6 MiB | none | none |
+| s550 + 8 | 858 ms, 107.1 MiB | 32: 600 ms, 79.5 MiB | 32: 249 ms, 27.6 MiB | none | none |
+
+- **The civilians' searches.** `Act` sends every land unit on an attack path to the
+  nearest enemy city. A unit with no strength, or one that has attacked, can never make
+  the attacking step, so the search reached every plot of the landmass before it
+  returned null, every turn: 2 MiB a search at s450, over a third of the system there
+  and nearly all of it on the late saves.
+- **The attack scan** asked `CanEnter` for each of six neighbours. Each call built a
+  `MovementQuery`, and with it the unit's ledger: about 80 KB a unit.
+- **Memories.** With no declaration the system's window counted as writing everything,
+  so every sight recompute after a barbarian move captured every visible plot's memory
+  again: every one of the 545 recomputes inside the system in new8 (176 ms probed).
+
+#### What Was Built
+
+1. **An attack path whose goal refuses the attack fails at once** (`0dd19d83`). A
+   search reaches an attack's goal only by the step that attacks it, and every check of
+   that step but the cliff, the embark rules and the zone of control reads only the plot
+   entered (`MovementService.PlotEntry` with `attack`). `MovementQuery.AttackEntry` asks
+   that once, and `PathfindingService.FindPath` returns null before searching when it
+   refuses, unless the unit already stands on the goal. The answer is the same for every
+   caller, the AI's attack paths included; no rule changed, so the barbarian AI still
+   asks.
+2. **Enterable neighbours from one query** (`d497f431`).
+   `IMovementService.EnterableNeighbors` returns the neighbours `CanEnter` admits, in
+   `HexGrid.Neighbors` order. Its default implementation asks `CanEnter` for each, and
+   `MovementService` answers with one query, as `ValidatePath` already does. Barbarian
+   land units use it for the attack scan, and ships for their hunt and their drift.
+   Combat previews and best defenders only read, so asking all six first changes no
+   answer. The method owns the query, so no query outlives a write: a ship's pillage
+   and its sailing run between its scans.
+3. **Barbarian behaviour declares what a move writes** (`bc5897e5`). Every write the
+   system makes is a move by the movement rules inside its window, which widen it before
+   a fight, a capture, a goody or a first reveal exactly as for `MoveUnitPathCommand`.
+   So `BarbarianBehavior.WriteDomains` is `UnitStateDomains.MoveWrites`. A ship's pillage
+   is a command, with its own undeclared window, which stamps the remainder when it
+   closes.
+4. **Mod versions** (`86c7dd55`): Military 1.41.0 to 1.42.0, Barbarians 2.4.0 to 2.5.0.
+
+Probed again on the final tree, memory captures inside barbarian behaviour fell from 545
+to 406 in new8 and from 657 to 476 in the medieval game. Of the 406 left, 350 came after
+the window had widened for a fight or a capture, which happened in 57 of the roughly 90
+turns with barbarian units, and 56 were the first recompute of a run, after the
+rollover's stamps. A widening lasts until the system's window closes, so after the
+first fight of a turn every later barbarian move captures memories again.
+
+#### Results
+
+Base and final alternated (base, final, final, base) on each game, profiler on, JIT
+tier-up pinned, at load averages of 6 to 14. Per turn over the last 6 of 8 turns for the
+saves, whole game otherwise. Each cell gives both runs.
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| s450, `barbarians:behavior` | 29.3 / 22.8 ms, 10.2 MiB | 1.2 / 0.9 ms, 0.41 MiB | **-96%, -96% alloc** |
+| s450, its share of wall | 4.2 / 3.7% | 0.17 / 0.17% | |
+| s450, allocation per turn | 329.5 / 330.1 MiB | 319.5 / 320.2 MiB | **-3%** |
+| s550, `barbarians:behavior` | 28.3 / 66.0 ms, 14.1 MiB | 1.4 / 1.3 ms, 0.48 MiB | **-95 to -98%, -97% alloc** |
+| s550, allocation per turn | 476.1 / 473.0 MiB | 462.1 / 462.3 MiB | **-3%** |
+| new8, `barbarians:behavior` | 407 / 311 ms, 90.7 MiB | 256 / 275 ms, 70.2 MiB | -12 to -37%, **-23% alloc** |
+| Medieval, `barbarians:behavior` | 390 / 392 ms, 190.5 MiB | 279 / 363 ms, 104.5 MiB | -7 to -29%, **-45% alloc** |
+| Medieval, managed bytes | 10,098 / 10,122 MiB | 10,034 / 10,083 MiB | -0.5% |
+
+Probed, the parts moved as follows:
+
+| Part | Base | Final |
+| :-- | --: | --: |
+| s450, civilian path searches (32) | 521 ms, 66.5 MiB | 4 ms, 0.3 MiB |
+| s450, attack scan per turn after the first | 3.7 to 9.3 ms, 1.6 MiB | 1.0 to 2.5 ms, 0.40 MiB |
+| Medieval, civilian path searches (60) | 197 ms, 49.7 MiB | 1 ms, 0.3 MiB |
+| Medieval, attack scan (608) | 69.0 MiB | 35.4 MiB |
+| new8, attack scan (480) | 38.4 MiB | 21.6 MiB |
+| new8, memory captures inside the system | 545, 176 ms | 406, 131 ms |
+
+On the late saves barbarian behaviour drops from 3 to 4% of each turn's wall time to
+under 0.2%. In the active games it was never large; the saving there is mostly
+allocation.
+
+#### Rejected and Not Built
+
+- **Not asking for the path in `Act`** (a unit that cannot attack skips the search):
+  exact too, but a rule change in the barbarian AI, and the movement-side refusal gives
+  the same answer for every caller without one.
+- **Per-unit write windows**: the 350 captures after a widening (about 113 ms probed over
+  new8, under 1 ms a turn) would go if each unit's move ran in its own window. A mod
+  cannot open one: `OpenWriteWindow` is internal to Core. Moving through
+  `MoveUnitPathCommand` would open one per move, but its validation builds another unit
+  ledger per move, which costs about what it saves, and the write model in Core is
+  another pass's work.
+- **Refusing a goal that refuses a move without attack**: such a search still floods,
+  but its failure returns the reach set that callers keep to answer later searches.
+  Refusing early would drop it.
+- **Sharing the attacker's ledger across best defender and preview**: those are
+  `ICombatService` calls, made only for neighbours with enemy units, which few scans
+  have.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base tree.
+- `--verify-modifier-cache` passes on new8 from a turn-60 save for 20 turns (turns 61 to
+  80, with barbarians marching, fighting and taking cities; hash `0c58a00f36a4024e`, as
+  unverified). These runs check every window that declared its writes against the state
+  before and after, so every barbarian turn that did not widen checked the declaration.
+  `--verify-read-epochs` passes on the same 20 turns (same hash) and on s450 + 4
+  (`539d3b0ab3da63b6`, as in Pass 31); `--verify-modifier-cache` passes on s550 + 2 and
+  on s450 + 2 with `--waves max` (`6bca2aceb8dfd73d`, as in Pass 31).
+- New tests:
+  - `MilitaryRulesTests`: a worker, and a warrior that has attacked, find no attack path
+    to an enemy city, while a fresh warrior finds one ending in it;
+    `EnterableNeighbors` equals the neighbours each `CanEnter` admits, with and without
+    attack.
+  - `BarbarianWriteWindowTests`: barbarian behaviour run in its declared window inside
+    kernel work under `VerifyWrites`. A march writes only move domains, a fight widens
+    to everything, and a worker sent against a city stays put.
+  - `BarbarianRulesTests`: a barbarian ship drifting to coastal water writes only move
+    domains, and its pillage stamps everything through its own window.
+  - Declaring units alone fails the march and drift tests.
+- `mise run test`, `mise run test:e2e`, `mise run test:verify` and `mise run check:sync`
+  pass.
+
+#### Still Slow, Ranked
+
+1. **Memories after a barbarian fight**: once a barbarian fights or captures, its
+   window counts as writing everything until the system ends, and every later barbarian
+   move captures memories again. About 350 captures over new8. Per-unit windows, which
+   need a kernel entry point for a turn system's steps, would remove them.
+2. **Barbarian moves' sight and contacts**: marches and assaults are now most of the
+   system in the active games (about 360 of 665 ms probed in new8). This is sight's
+   cost per move, shared with every unit move.
+3. **The sea raiders' target scan**: `ActSea` tests every plot on the map for a target
+   each ship each turn. No ship acted in these games, so it was not measured.
+4. **Warming's city ledgers** (Pass 32 item 2) are unchanged.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -5565,3 +5760,7 @@ passes:
 |                                         |                      | Same                                                       | Managed bytes per hash   |           1,045 KB |            328 KB |                                  **-69%** |
 |                                         |                      | Standard turn-100 8-player `ComputeHash`                   | Wall time per hash (median) |        30.2 ms |           12.9 ms |                                  **-57%** |
 |                                         |                      | Gigantic turn-1 8-player `ComputeHash`                     | Managed bytes per hash   |           2,323 KB |             33 KB |                                  **-99%** |
+| **Pass 35: Barbarian Behaviour** | `0dd19d83`..`86c7dd55` | Four-player AI game, last 6 of 8 turns from turn 451, JIT pinned | `barbarians:behavior` | 22.8–29.3 ms, 10.2 MiB | 0.9–1.2 ms, 0.41 MiB | **-96%** |
+|                                         |                      | Same, from turn 551                                        | `barbarians:behavior`    |   28.3–66.0 ms, 14.1 MiB | 1.3–1.4 ms, 0.48 MiB |                           **-95 to -98%** |
+|                                         |                      | Same, from turn 451                                        | Managed bytes per turn   |            330 MiB |            320 MiB |                                   **-3%** |
+|                                         |                      | 150-turn 6-player medieval-start game (seed 7)             | `barbarians:behavior` allocation | 190.5 MiB | 104.5 MiB |                                  **-45%** |
