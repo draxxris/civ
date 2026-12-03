@@ -5766,9 +5766,9 @@ processing) gains most.
   are byte-identical between the Debug and the optimized client. The 115 skin-cache
   textures painted cold are identical too, so `SkinCache.Version` is unchanged.
 - **The tour cannot be compared byte for byte**: two runs of the optimized client
-  already differ in eight of the nine `--screenshots` stages (the in-game views animate),
-  by about as much as the optimized client differs from Debug. Only `setup` is identical
-  in all three runs.
+  already differ in eight of the nine `--screenshots` stages (the in-game views
+  animate), by about as much as the optimized client differs from Debug. Only `setup` is
+  identical in all three runs.
 - **Exit paths** (these runs also cover Pass S11's drain): the `--screenshots` tour
   exits 0 with all nine stages, `mise run check:multiplayer` reaches turn 4 in sync,
   `mise run check:exit` passes, and a `--headless --quit-after 200` run exits 0.
