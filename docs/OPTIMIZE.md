@@ -5859,7 +5859,7 @@ ______________________________________________________________________
 ### Pass S13: The Crash at Exit Was a Late .NET Finalizer
 
 - **Date**: 2026-12-03
-- **Commits**: (this pass)
+- **Commits**: `9ccde5d6`
 
 Pass S9 saw two exits crash (code -11 and 139) after `Leaked unsafe reference` errors
 for scatter materials and meshes. Pass S11 left it open.
@@ -10366,7 +10366,7 @@ passes:
 | **Pass S11: Exit Hang Fixed**           | `2d31c0a4`           | Revealed Standard world capture, cold (`check:exit`)       | Capture to exit          |      hung (killed)  |      2.4 to 5.3 s |                            **No longer hangs** |
 | **Pass S12: Optimized Client Build**    | `94b34a35`           | Tiny map, first map refresh `terrain` (8 alternating pairs) | Wall time (median)       |               628 ms |            546 ms |                                **-13.1%** |
 |                                         |                      | Tiny map, launch to first map refresh                      | Wall time (median)       |             3,378 ms |          3,210 ms |                                 **-5.0%** |
-| **Pass S13: Crash at Exit Fixed**      | (this pass)          | Tiny-map exits with a lagging finalizer (probe, 24 runs)   | Crashed runs             |                    8 |                 0 |                       **No longer crashes** |
+| **Pass S13: Crash at Exit Fixed**      | `9ccde5d6`           | Tiny-map exits with a lagging finalizer (probe, 24 runs)   | Crashed runs             |                    8 |                 0 |                       **No longer crashes** |
 | **Passes 31 to 44 together** | `7a7a80f2` → `05ae057a` | Four-player AI game, turns 562 to 581 from a turn-551 save, quiet machine, JIT pinned | Wall time per turn | 614–616 ms | 345 ms | **-44%** |
 |                                         |                      | Same                                                       | Managed bytes per turn   |            571 MiB |           192 MiB |                                  **-66%** |
 |                                         |                      | 150-turn 8-player AI game (seed 5), quiet machine          | Profiled time            |    19.5–20.3 s |    13.0–14.1 s |                                  **-32%** |
