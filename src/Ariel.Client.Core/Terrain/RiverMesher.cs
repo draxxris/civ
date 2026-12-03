@@ -13,13 +13,16 @@ namespace Ariel.Client.Terrain;
 /// <see cref="Channel"/> is <see cref="RiverNetwork.Channel"/>, where the river hands its water over to the sea.
 /// <see cref="SeaFloor"/> is the ground the sea lies over
 /// (<see cref="TerrainField.SeaFloorAt"/>), as the sea's own mesh has it, so at a mouth the strip stands in for the sea's
-/// water exactly where the sea has water and not over banks the river carved under sea level. <see cref="Claim"/> is how
+/// water exactly where the sea has water and not over banks the river carved under sea level. <see cref="Shore"/> is how
+/// far the drawn ground stands over the flat water at a water vertex where that is only the coarse lattice standing
+/// proud of the carved ground (see <see cref="RiverMesher.LatticeProud"/>), so the shader lifts the water toward the
+/// camera by that much more and draws it over that ground; 0 elsewhere. <see cref="Claim"/> is how
 /// much nearer the strip's own water is than any other curve's where three or more curves meet
 /// (<see cref="RiverJunction"/>): the strip draws only where it is not negative, so the strips there draw their union once.
 /// Flow slows to zero at both ends of every curve, so neighbouring curves never disagree about the ripple drift; at a
 /// junction it runs on and blends with the other curves' flow instead.</summary>
 public sealed record RiverMeshData(float[] Positions, float[] Normals, float[] Lanes, float[] Flow, float[] Info, float[] Rock,
-    float[] Depth, float[] Channel, float[] Claim, float[] SeaFloor, int[] Indices)
+    float[] Depth, float[] Channel, float[] Claim, float[] SeaFloor, float[] Shore, int[] Indices)
 {
     /// <summary>Deepest water the renderer tells apart; deeper reads as this deep.</summary>
     public const float DepthRange = 0.15f;
@@ -69,11 +72,14 @@ public static class RiverMesher
     /// cliff rather than its bank, where cliff lift stands under them (see <see cref="Strips.Climbs"/>), and are kept at
     /// the water's level too. Where the ground there is a hill, they follow it as any bank does.</summary>
     private const double LiftedLane = 0.06;
-    /// <summary>Most the drawn ground may stand above the water running onto a fall, inside its waterlines, for the water to
-    /// lie on it there rather than pass under it. Near the brink the river runs brim-full over ground that rounds down
-    /// to the ledge (see <see cref="FallLedge.Brim"/>), and it follows that ground onto the ledge rather than standing
-    /// still; everywhere else the water lies flat.</summary>
-    public const double BrinkOnGround = 0.045;
+    /// <summary>Most the drawn ground stands above the water, inside its waterlines, for that to count as the lattice
+    /// standing proud of the ground it is drawn from rather than as a shore. The channel is carved into the exact height
+    /// field, but the ground is drawn from a coarser lattice, whose chords stand up to about this much higher round a
+    /// pond's bowl or on a carved slope. The water lies flat over such ground and the shader draws it over it
+    /// (<see cref="RiverMeshData.Shore"/>), except running onto a fall, where the river runs brim-full over ground
+    /// rounding down to the ledge (see <see cref="FallLedge.Brim"/>) and lies on it instead. Higher ground, such as a
+    /// wall's foot, is the shore and hides the water.</summary>
+    public const double LatticeProud = 0.045;
     /// <summary>How far over the level the network lays along a river (<see cref="RiverCurve.Water"/>) the drawn water may
     /// stand. The ground is drawn from a lattice whose waterlines stand a few thousandths over the exact height field's on
     /// a carved bank, and the water keeps to them; held to the exact level it would draw narrower than its channel.</summary>
@@ -139,7 +145,7 @@ public static class RiverMesher
     private sealed class Strips(TerrainField field, TerrainLattice lattice, (double X, double Z, double Radius)[] rocks)
     {
         private readonly List<float> _positions = [], _normals = [], _lanes = [], _flow = [], _info = [], _rock = [], _depth = [],
-            _channel = [], _claim = [], _seaFloor = [];
+            _channel = [], _claim = [], _seaFloor = [], _shore = [];
         // How far from a point a column's foot can be and still have its side within the foam's reach.
         private readonly double _rockReach = RockFoam + (rocks.Length == 0 ? 0 : rocks.Max(r => r.Radius));
         public List<int> Indices { get; } = [];
@@ -451,7 +457,7 @@ public static class RiverMesher
             bool spring = cut.Still > 0 && (c.StartPond is { Spring: true } || c.EndPond is { Spring: true });
             double wallSide = c.Foot is { } foot && !spring ? (-tz * foot.DirectionX + tx * foot.DirectionZ > 0 ? -1 : 1) : 0;
             // A river that feeds a fall keeps its water up to the ledge's brim over its last reach (see FallLedge.Brim).
-            // How far the water follows the ground it runs over onto a fall (see BrinkOnGround): wholly at the brink.
+            // How far the water follows the ground it runs over onto a fall (see LatticeProud): wholly at the brink.
             double brink = 0;
             if (c.Feeds is { } fed)
             {
@@ -469,11 +475,16 @@ public static class RiverMesher
                 bool wet = Math.Abs(across) <= 1;
                 bool level = wet || wallSide != 0 && (across * wallSide > 0 ? y > water : y > water + LiftedLane && Climbs(x, z));
                 // The water lies flat at its level all the way to its waterlines, as still water does, never riding up onto
-                // the ground. The ground is drawn from a coarser lattice than the height field it is carved into, which stands
-                // up to a few hundredths over it round a pond's bowl or a bend; the strip's lift toward the camera
-                // (river.gdshader, depth_rise) draws the water over the lattice's first 0.015, and above that the ground is
-                // the shore and hides the water. Only running onto a fall does it follow the ground.
-                if (level) (y, nx, ny, nz) = (wet && y > water && y - water <= BrinkOnGround ? water + (y - water) * brink : water, 0, 1, 0);
+                // the ground; where the lattice only stands proud of it, it is drawn over that ground (Shore). Only running
+                // onto a fall does it lie on the ground.
+                bool proud = wet && y > water && y - water <= LatticeProud;
+                double shore = 0;
+                if (level)
+                {
+                    double over = proud ? y - water : 0;
+                    (y, nx, ny, nz) = (water + over * brink, 0, 1, 0);
+                    shore = over * (1 - brink);
+                }
                 // Bank lanes keep the ground's shading, turning up towards the water, and lean toward it on the steep wall
                 // just above the waterline, so the light picks out the channel's sides.
                 double flat = Math.Clamp((1.5 - Math.Abs(across)) / 0.85, 0, 1);
@@ -487,7 +498,7 @@ public static class RiverMesher
                 }
                 double shows = cut.Dry * SmoothStep(0, wet ? FootWaterIn : FootBankIn, cut.FromStart);
                 Vertex(x, y, z, nx, ny, nz, across, cut.Arc, fx, fz, shows, cut.Foam, Math.Abs(across) <= 1.5 ? Rock(x, z) : 0,
-                    wet ? Math.Max(0, water - ground) : 0);
+                    wet ? Math.Max(0, water - ground) : 0, shore);
             }
         }
 
@@ -587,7 +598,7 @@ public static class RiverMesher
         }
 
         private void Vertex(double x, double y, double z, double nx, double ny, double nz, double across, double along,
-            double fx, double fz, double fade, double foam, double rock, double depth)
+            double fx, double fz, double fade, double foam, double rock, double depth, double shore)
         {
             // Near a seam at a junction the strip draws the junction's lane, flow, white water and water level, which its
             // neighbour draws on the other side.
@@ -619,6 +630,7 @@ public static class RiverMesher
             _depth.Add((float)depth);
             _channel.Add((float)field.Rivers.Channel(x, z));
             _claim.Add((float)claim);
+            _shore.Add((float)shore);
             // Away from open water no sea lies anywhere near; the height lookup is spared there.
             _seaFloor.Add(field.WaterShare(x, z) > 0 ? (float)field.SeaFloorAt(x, z) : InlandSeaFloor);
         }
@@ -685,7 +697,7 @@ public static class RiverMesher
 
         public RiverMeshData ToData() =>
             new([.. _positions], [.. _normals], [.. _lanes], [.. _flow], [.. _info], [.. _rock], [.. _depth], [.. _channel],
-                [.. _claim], [.. _seaFloor], [.. Indices]);
+                [.. _claim], [.. _seaFloor], [.. _shore], [.. Indices]);
     }
 
     private static double SmoothStep(double edge0, double edge1, double x)

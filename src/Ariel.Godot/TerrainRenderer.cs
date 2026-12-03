@@ -367,9 +367,10 @@ internal sealed partial class TerrainRenderer : Node3D
     // Numeric Vector/Color constructors only assign managed fields. Keep Variant packing and all engine calls in Build.
     // Water preparation only reads the captured field's snapshot and warp grid; it never reads the renderer from a worker.
     /// <summary>One surface's arrays; <see cref="Custom0"/> holds <see cref="Custom0Width"/> floats per vertex (1 to 4),
-    /// read as CUSTOM0.x to .w; <see cref="Custom1"/> holds one, read as CUSTOM1.x.</summary>
+    /// read as CUSTOM0.x to .w; <see cref="Custom1"/> holds <see cref="Custom1Width"/> (1 or 2), read as CUSTOM1.x and .y.</summary>
     private sealed record SurfaceData(Vector3[] Vertices, Vector3[] Normals, Vector2[] Uv2, int[] Indices,
-        Vector2[]? Uv = null, Color[]? Colors = null, float[]? Custom0 = null, int Custom0Width = 1, float[]? Custom1 = null);
+        Vector2[]? Uv = null, Color[]? Colors = null, float[]? Custom0 = null, int Custom0Width = 1, float[]? Custom1 = null,
+        int Custom1Width = 1);
 
     private sealed record PreparedChunk(ChunkSunlight Sunlight, Image CanopyShade, SurfaceData Ground, SurfaceData? Water, SurfaceData? River, SurfaceData? Falls,
         SurfaceData? Mist, SurfaceData? Bubbles, SurfaceData? SpringMist);
@@ -447,7 +448,8 @@ internal sealed partial class TerrainRenderer : Node3D
     /// <see cref="RiverMeshData.DepthRange"/> (vertex colours are clamped 8-bit values); in CUSTOM0 how far it lies in its
     /// own water where it meets the sea (<see cref="RiverMeshData.Channel"/>) and the claim where rivers meet
     /// (<see cref="RiverMeshData.Claim"/>) and the sunlight the terrain (not the trees: see <see cref="CanopyShadeTexture"/>) lets through (<see cref="ChunkSunlight"/>); in
-    /// CUSTOM1 the floor the sea lies over there (<see cref="RiverMeshData.SeaFloor"/>).</summary>
+    /// CUSTOM1 the floor the sea lies over there (<see cref="RiverMeshData.SeaFloor"/>) and how far the drawn ground stands
+    /// proud of the water (<see cref="RiverMeshData.Shore"/>).</summary>
     private static SurfaceData? PrepareRiver(RiverMeshData? data, ChunkSunlight sunlight)
     {
         if (data == null) return null;
@@ -458,8 +460,11 @@ internal sealed partial class TerrainRenderer : Node3D
         var flow = new Vector2[n];
         var info = new Color[n];
         var custom = new float[n * 3]; // [channel, claim, sunlight]
+        var custom1 = new float[n * 2]; // [sea floor, shore]
         for (int v = 0; v < n; v++)
         {
+            custom1[v * 2] = data.SeaFloor[v];
+            custom1[v * 2 + 1] = data.Shore[v];
             custom[v * 3] = data.Channel[v];
             custom[v * 3 + 1] = data.Claim[v];
             custom[v * 3 + 2] = sunlight.TerrainLight(data.Positions[v * 3], data.Positions[v * 3 + 1], data.Positions[v * 3 + 2]);
@@ -470,7 +475,7 @@ internal sealed partial class TerrainRenderer : Node3D
             info[v] = new Color(data.Info[v * 2], data.Info[v * 2 + 1], data.Rock[v], data.Depth[v] / RiverMeshData.DepthRange);
         }
         return new(vertices, normals, flow, FrontFaces(data.Indices, _ => true), lanes, info, custom, Custom0Width: 3,
-            Custom1: data.SeaFloor);
+            Custom1: custom1, Custom1Width: 2);
     }
 
     /// <summary>The chunk's waterfall water: lanes (across, down) in UV, (part, seed) in UV2 and (foam, fade) in COLOR.
@@ -581,7 +586,9 @@ internal sealed partial class TerrainRenderer : Node3D
                 2 => Mesh.ArrayCustomFormat.RgFloat,
                 _ => Mesh.ArrayCustomFormat.RFloat,
             }) << (int)Mesh.ArrayFormat.FormatCustom0Shift;
-        if (data.Custom1 != null) flags |= (long)Mesh.ArrayCustomFormat.RFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift;
+        if (data.Custom1 != null)
+            flags |= (long)(data.Custom1Width == 2 ? Mesh.ArrayCustomFormat.RgFloat : Mesh.ArrayCustomFormat.RFloat)
+                << (int)Mesh.ArrayFormat.FormatCustom1Shift;
         return (Mesh.ArrayFormat)flags;
     }
 }

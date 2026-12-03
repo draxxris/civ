@@ -4,8 +4,8 @@
 // ends (at a mouth it hands its water over to the sea instead, below), COLOR.g marks steep white water, COLOR.b is the
 // rock contact (RiverMeshData.Rock): 1 at the side of a cliff wall's rock column standing in the water, 0 a short way out
 // from it, which churns the water white around the rock, and COLOR.a is the water's depth over RiverMeshData.DepthRange.
-// CUSTOM0 is (channel, claim, sunlight) and CUSTOM1.x the sea floor, see the varyings. The claim is for where three or
-// more rivers meet (RiverMeshData.Claim, RiverJunction): their strips overlap there, and each draws only the points nearest
+// CUSTOM0 is (channel, claim, sunlight), CUSTOM1.x the sea floor and CUSTOM1.y the ground standing proud of the water
+// (see vertex()). The claim is for where three or more rivers meet (RiverMeshData.Claim, RiverJunction): their strips overlap there, and each draws only the points nearest
 // its own water, so the rivers join as one body of water. Waterfalls are drawn separately (waterfall.gdshader).
 // The water is drawn over its own bed: the bed's colour shows through the shallows and fades into the deep colour as the
 // water deepens, so the shore has no edge of its own. The surface is the one all water shares (water_surface.gdshaderinc),
@@ -36,6 +36,8 @@ uniform float depth_bias = 0.03;
 uniform float depth_rise = 0.015;
 // The shallowest angle (as its sine) the lift is measured for, so it stays finite at the horizon.
 uniform float grazing_floor = 0.1;
+// Where the coarse ground lattice stands proud of the flat water inside its waterlines (CUSTOM1.y, see
+// RiverMeshData.Shore), the lift clears that much more ground height, so the water is drawn over it.
 // White water where the river runs against the rock of a cliff (see surf.gdshaderinc). A river is narrow and the rock
 // stands in it, so it churns at the rock and draws out only faint foam lines.
 uniform float cliff_churn = 1.0;
@@ -111,7 +113,7 @@ void vertex() {
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec3 toward = normalize(-view.xyz);
 	float grazing = max(abs(dot(toward, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), grazing_floor);
-	view.xyz += toward * max(depth_bias, depth_rise / grazing);
+	view.xyz += toward * max(depth_bias, (depth_rise + CUSTOM1.y) / grazing);
 	POSITION = PROJECTION_MATRIX * view;
 }
 

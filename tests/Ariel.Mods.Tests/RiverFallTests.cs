@@ -139,7 +139,7 @@ public sealed class RiverFallTests
             [.. RiverParts.SelectMany(p => p.Lanes)], [.. RiverParts.SelectMany(p => p.Flow)],
             [.. RiverParts.SelectMany(p => p.Info)], [.. RiverParts.SelectMany(p => p.Rock)], [.. RiverParts.SelectMany(p => p.Depth)],
             [.. RiverParts.SelectMany(p => p.Channel)],
-            [.. RiverParts.SelectMany(p => p.Claim)], [.. RiverParts.SelectMany(p => p.SeaFloor)],
+            [.. RiverParts.SelectMany(p => p.Claim)], [.. RiverParts.SelectMany(p => p.SeaFloor)], [.. RiverParts.SelectMany(p => p.Shore)],
             [.. RiverParts.SelectMany(p => p.Indices)]);
 
         /// <summary>Each chunk's waterfall mesh.</summary>
@@ -523,7 +523,7 @@ public sealed class RiverFallTests
                 double y = data.Positions[end * 3 + 1];
                 (lo, hi) = (Math.Min(lo, y), Math.Max(hi, y));
             }
-            Assert.True(hi - lo <= RiverMesher.BrinkOnGround + 1e-4, $"the water across a section at ({data.Positions[v * 3]:F2}, {data.Positions[v * 3 + 2]:F2}) tilts by {hi - lo:F3}");
+            Assert.True(hi - lo <= RiverMesher.LatticeProud + 1e-4, $"the water across a section at ({data.Positions[v * 3]:F2}, {data.Positions[v * 3 + 2]:F2}) tilts by {hi - lo:F3}");
             v = end;
         }
     }
