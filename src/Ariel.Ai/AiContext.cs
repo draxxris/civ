@@ -108,6 +108,22 @@ public sealed class AiContext
             return path is null ? Search() : path.Value;
         }
 
+        /// <summary><see cref="FindPath"/>'s path for a move that does not attack, when it costs at most
+        /// <paramref name="maxCost"/>, else null. A path this segment already holds, or a goal outside the unit's known
+        /// reach, answers without a search; otherwise the search stops at the bound. A bounded answer is not kept: its
+        /// null says nothing about a dearer path.</summary>
+        public UnitPath? FindPathWithin(AiContext ctx, Unit unit, TileId goal, long maxCost)
+        {
+            var key = (unit.Id, goal, false);
+            lock (_pathsLock)
+            {
+                if (_reach.TryGetValue(unit.Id, out var reach) && !reach.Contains(goal)) return null;
+                if (_paths.TryGetValue(key, out var held) && held.IsValueCreated)
+                    return held.Value is { } kept && kept.Cost <= maxCost ? kept : null;
+            }
+            return ctx.Service<IPathfindingService>().FindPathWithin(ctx.Sim, unit.Id, ctx.Grid.HexOf(goal), maxCost);
+        }
+
         /// <summary>Enemy cities that a land campaign has chosen as its goal, or that the player's own soldiers stand
         /// within <see cref="CampaignReach"/> of.</summary>
         private static City[] BuildCampaignCities(AiContext ctx)
@@ -362,6 +378,12 @@ public sealed class AiContext
     /// <summary>Exact path query in the unchanged segment. Direct mutations require Refresh before the next query.</summary>
     internal UnitPath? FindPath(Unit unit, Hex target, bool attack = false) => Grid.TryTile(target, out var goal)
         ? _segment.FindPath(this, unit, goal, attack) : null;
+
+    /// <summary><see cref="FindPath"/>'s path for a move that does not attack when it costs at most
+    /// <paramref name="maxCost"/>, else null: for a planner choosing the cheapest of several units' paths, which need not
+    /// search past the cost it has to beat.</summary>
+    internal UnitPath? FindPathWithin(Unit unit, Hex target, long maxCost) => Grid.TryTile(target, out var goal)
+        ? _segment.FindPathWithin(this, unit, goal, maxCost) : null;
 
     /// <summary>Move along a pathfinder route, truncated to the current turn by the movement rules themselves.</summary>
     public bool MoveToward(Unit unit, Hex target, bool attack = false)

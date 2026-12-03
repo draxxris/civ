@@ -68,9 +68,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         var city = ctx.Sim.State.PlotAt(view.City.Position);
         var candidates = Soldiers().Where(u => ctx.Role(u) == UnitRole.Melee && !ctx.Done.Contains(u.Id) && u.MovesLeft > 0 && u.Position != view.City.Position)
             .Where(u => ctx.Reach(u).Reaches(city)).ToArray();
-        var paths = ParallelScoring.Select(ctx.Sim, candidates, ParallelPaths, u => ctx.FindPath(u, view.City.Position));
-        var pick = candidates.Select((u, i) => (Unit: u, Path: paths[i])).Where(x => x.Path is not null)
-            .OrderByDescending(x => ReinforcementValue(x.Unit, x.Path!, view)).ThenBy(x => x.Unit.Id).FirstOrDefault();
+        var pick = BestReinforcement(view, candidates);
         if (pick.Unit is null) return false;
         ctx.Done.Add(pick.Unit.Id);
         // No mutation separates reachability, cost selection and this command: carry the selected route too.
@@ -78,10 +76,46 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         return true;
     }
 
-    private long ReinforcementValue(Unit unit, UnitPath path, CityView target)
+    /// <summary>The candidate whose threat gain (<see cref="ThreatGain"/>) less its path's cost is highest, ties to the
+    /// lowest id, with its path; none when no candidate has one. Once one candidate's value is known, another can only
+    /// match it along a path costing at most its own gain less that value: the most promising candidates (greatest
+    /// gain, then nearest) are searched in full until one has a path, and every other only as far as that bound
+    /// (<see cref="AiContext.FindPathWithin"/>). Whatever the bound leaves out cannot win, and a path found within it is
+    /// the one the full search finds, so the choice is the full comparison's.</summary>
+    private (Unit? Unit, UnitPath? Path) BestReinforcement(CityView view, Unit[] candidates)
+    {
+        var gains = candidates.Select(u => ThreatGain(u, view)).ToArray();
+        var order = Enumerable.Range(0, candidates.Length).OrderByDescending(i => gains[i])
+            .ThenBy(i => ctx.Grid.Distance(candidates[i].Position, view.City.Position)).ThenBy(i => candidates[i].Id).ToArray();
+        (Unit? Unit, UnitPath? Path) best = default;
+        long bestValue = 0;
+        for (int next = 0; next < order.Length;)
+        {
+            bool bounded = best.Unit is not null;
+            var batch = order.AsSpan(next, bounded ? order.Length - next : Math.Min(ParallelPaths, order.Length - next)).ToArray();
+            long floor = bestValue;
+            var paths = ParallelScoring.Select(ctx.Sim, batch, ParallelPaths, i => bounded
+                ? ctx.FindPathWithin(candidates[i], view.City.Position, gains[i] - floor)
+                : ctx.FindPath(candidates[i], view.City.Position));
+            for (int k = 0; k < batch.Length; k++)
+            {
+                if (paths[k] is not { } path) continue;
+                var unit = candidates[batch[k]];
+                long value = gains[batch[k]] - path.Cost;
+                if (best.Unit is null || value > bestValue || value == bestValue && unit.Id < best.Unit.Id)
+                    (best, bestValue) = ((unit, path), value);
+            }
+            next += batch.Length;
+        }
+        return best;
+    }
+
+    /// <summary>What a reinforcement gains before its path's cost: the threat it moves toward less the threat it leaves,
+    /// weighed far above the cost.</summary>
+    private long ThreatGain(Unit unit, CityView target)
     {
         int sourceThreat = Views.FirstOrDefault(v => v.City.Position == unit.Position)?.Threat ?? 0;
-        return (target.Threat - sourceThreat) * 1000L - path.Cost;
+        return (target.Threat - sourceThreat) * 1000L;
     }
 
     /// <summary>Spend every promotion the unit has earned. Every unit is asked, not just soldiers: a scout earns
