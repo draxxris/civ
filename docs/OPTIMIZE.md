@@ -5463,7 +5463,8 @@ what minimal-optimization JIT does. Code that loops does move: the terrain build
 third faster, so a revealed Standard world (15 to 19 s of worker time) would gain the
 most, and so would turn processing.
 
-**Proposal, not implemented.** No change fits the build cleanly today:
+**Proposal, not implemented here.** Pass S12 later built the separate folders. No
+change fit the build cleanly at the time:
 
 - **`-p:Optimize=true` on `build:game` alone**: `mise run test` builds the same
   libraries into the same `bin/Debug` without it. MSBuild ignores the property in its
@@ -5556,7 +5557,7 @@ compilations, and fixed it.
    every build and blocks any unattended run that does not kill the client. Fixed in
    Pass S11.
 3. **The Debug build's unoptimized JIT**: about a third of the terrain build and
-   about 12% of world generation. See the proposal above.
+   about 12% of world generation. See the proposal above. Fixed in Pass S12.
 4. **The JIT on the critical path**: about 60% of world generation and the
    interface, and a third of the catalog load. ReadyToRun cannot help while the game
    assembly is loaded from memory.
@@ -5699,6 +5700,78 @@ already queued, a few seconds on llvmpipe and less on a GPU.
 
 ______________________________________________________________________
 
+### Pass S12: The Client Runs an Optimized Build in Folders of Its Own
+
+- **Date**: 2026-12-03
+- **Commits**: `2d208b67`
+
+Pass S9 measured the client's Debug build against an optimized one and left the choice
+of build layout open. The project chose separate output folders for an optimized
+variant, and this pass builds them.
+
+#### What Was Built
+
+- **`ArielOptimized=true`** (`Directory.Build.props`): `mise run build:game` passes it,
+  and it reaches every project the game references, mods included. It sets `Optimize`
+  together with `OutputPath` and `IntermediateOutputPath` under `Debug-optimized`, so
+  the flag and the folder cannot disagree. Without the property every path stays the
+  default, so the tests, tools, coverage and mutation runs do not move.
+- **The Godot project moves only its intermediates**, to
+  `.godot/mono/temp/obj/Debug-optimized`. The editor build of the engine loads
+  assemblies from `.godot/mono/temp/bin/Debug` and nowhere else
+  (`_get_expected_build_config` in `godotsharp_dirs.cpp`). The configuration stays
+  `Debug` because the Godot SDK adds `TOOLS` and the editor assembly only for `Debug`.
+- **`build/ModPayloads.targets`** stages each mod from the folder its build used
+  (`ArielBuildFolder`) instead of a hard-coded `bin/$(Configuration)/net10.0`.
+- **Tasks**: every game task (`start:game`, `shot`, `benchmark:launch`, `check:exit`,
+  `check:multiplayer`, the gallery) depends on `build:game`, so it runs the optimized
+  client. New `build:game:debug` and `start:game:debug` build and run the plain Debug
+  client for a debugger.
+
+**The two client variants share one folder.** The engine's single load folder holds
+whichever variant was built last. Each task rebuilds its own variant into it, and a raw
+`godot-mono --path src/Ariel.Godot` runs whichever is there.
+
+#### Measurements
+
+8 alternating warm pairs, tiny map (`benchmark:launch --compare` against a copy of the
+plain Debug build), load 5 to 7. Medians:
+
+| Measure | Debug | Optimized | Change |
+| :-- | --: | --: | --: |
+| First map refresh, `terrain` | 628 ms | 546 ms | **-82 (-13%)** |
+| of which `scatter rebuild` | 127 ms | 87 ms | -40 |
+| Terrain preparation, CPU summed over workers | 2,178 ms | 1,917 ms | -12% |
+| `game session start` (world generation) | 845 ms | 808 ms | -37 |
+| `catalog load` | 665 ms | 644 ms | -21 |
+| Launch to first map refresh | 3,378 ms | 3,210 ms | -168 (-5%) |
+
+The saving is smaller than Pass S9's -32% on the terrain refresh. That measurement
+predates Pass S10, which took the model parse out of `scatter rebuild`, and ran at load
+14 to 31, where CPU-bound phases gain more. Code that runs once (the catalog, the
+screens) moves little, as Pass S9 found; looping code (terrain preparation, turn
+processing) gains most.
+
+#### Verification
+
+- **No stale variant**: `mise run test`, `build:game`, `test`, `build:game:debug`,
+  `build:game`, `build:game:debug` and `build:game` were run in turn. After each, all 47
+  Ariel assemblies in the load folder (the game, its libraries, every mod and optional
+  mod) were hashed against the expected variant's compiler output: no difference at
+  any step. A switch back recompiled nothing. After a source file of `Ariel.Core` was
+  touched, `test` recompiled only the Debug `Ariel.Core`, and the next `build:game`
+  recompiled only the optimized one.
+- **Same output from both variants**: the `--clean` captures of `hills-forest-roads`,
+  `rivers-biomes` and `coasts-biomes`, a cold setup capture and a cold gallery capture
+  are byte-identical between the Debug and the optimized client. The 115 skin-cache
+  textures painted cold are identical too, so `SkinCache.Version` is unchanged.
+- **Exit paths** (these runs also cover Pass S11's drain): the `--screenshots` tour
+  exits 0 with all nine stages, `mise run check:multiplayer` reaches turn 4 in sync,
+  `mise run check:exit` passes, and a `--headless --quit-after 200` run exits 0.
+- `mise run test` and `mise run build:game` pass.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -5822,3 +5895,5 @@ passes:
 | **Pass S10: Scatter glTF Parse Off-Thread** | `c3d7cd91` | Tiny map, first refresh `scatter rebuild` (main thread) | Wall time (median)       |               291 ms |            132 ms |                                **-54.6%** |
 |                                         |                      | Tiny map, first map refresh `terrain`                      | Wall time (median)       |               916 ms |            668 ms |                                **-27.1%** |
 | **Pass S11: Exit Hang Fixed**           | `2d31c0a4`           | Revealed Standard world capture, cold (`check:exit`)       | Capture to exit          |      hung (killed)  |      2.4 to 5.3 s |                            **No longer hangs** |
+| **Pass S12: Optimized Client Build**    | `2d208b67`           | Tiny map, first map refresh `terrain` (8 alternating pairs) | Wall time (median)       |               628 ms |            546 ms |                                **-13.1%** |
+|                                         |                      | Tiny map, launch to first map refresh                      | Wall time (median)       |             3,378 ms |          3,210 ms |                                 **-5.0%** |
