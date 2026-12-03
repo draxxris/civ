@@ -84,7 +84,10 @@ public interface ICityConscriptService
 /// <summary>Optional city predicates supplied to Foundation, without a dependency on the Cities assembly.</summary>
 public interface ICityRequirementService
 {
+    /// <summary>Null when the leaf holds, otherwise why not.</summary>
     string? Evaluate(Requirement.Leaf leaf, RequirementContext context);
+    /// <summary>Whether the leaf holds: true exactly when <see cref="Evaluate"/> returns null, without the explanation.</summary>
+    bool Passes(Requirement.Leaf leaf, RequirementContext context);
 }
 /// <summary>Strongly-typed allocation-free key for paused city production progress.</summary>
 public readonly record struct ProductionKey : IComparable<ProductionKey>

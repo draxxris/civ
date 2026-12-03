@@ -100,7 +100,7 @@ public sealed class CorporationsMod : IPreparableMod
         Ariel.Rules.ContentRegistration.Evaluator<CorporationDef>(context, CorporationFounder.Kind, (leaf, subject) =>
             subject.City is { } city && leaf.Param switch
             {
-                null or 0 => service.Present(subject.Sim, city.Id).Contains(leaf.Id, StringComparer.Ordinal),
+                null or 0 => service.HasBranch(subject.Sim, city.Id, leaf.Id),
                 2 => service.IsHeadquartersOf(subject.Sim, city.Id, leaf.Id),
                 _ => false,
             },

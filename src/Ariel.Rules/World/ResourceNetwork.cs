@@ -366,8 +366,26 @@ internal sealed class BonusEvaluator : IContentRequirementEvaluator
             var service = context.Sim.Rules().CityRequirements;
             return service is null ? "Vicinity resources require Cities scope rules" : service.Evaluate(leaf, context);
         }
-        var cities = context.City is { } city ? new[] { city } : context.Sim.State.Cities.Where(c => c.Owner == context.Player);
-        long count = cities.Select(c => ResourceAccess.Count(context.Sim, context.Player, c.Id, leaf.Id)).DefaultIfEmpty().Max();
-        return count >= (leaf.Count ?? 1) ? null : $"Required connected bonus: {leaf.Id}";
+        return Connected(leaf, context) ? null : $"Required connected bonus: {leaf.Id}";
+    }
+    public bool Passes(Requirement.Leaf leaf, RequirementContext context) => leaf.Param == 2
+        ? context.Sim.Rules().CityRequirements is { } service && service.Passes(leaf, context)
+        : Connected(leaf, context);
+    /// <summary>Whether the subject city, or without one the best connected of the player's cities, has the leaf's count
+    /// of the resource; a player without cities has none of it.</summary>
+    private static bool Connected(Requirement.Leaf leaf, RequirementContext context)
+    {
+        long needed = leaf.Count ?? 1;
+        var sim = context.Sim;
+        if (context.City is { } city) return ResourceAccess.Count(sim, context.Player, city.Id, leaf.Id) >= needed;
+        // The largest count reaches the need exactly when one city's does, so the first such city answers.
+        bool any = false;
+        foreach (var owned in sim.State.Cities)
+        {
+            if (owned.Owner != context.Player) continue;
+            if (ResourceAccess.Count(sim, context.Player, owned.Id, leaf.Id) >= needed) return true;
+            any = true;
+        }
+        return !any && 0 >= needed;
     }
 }
