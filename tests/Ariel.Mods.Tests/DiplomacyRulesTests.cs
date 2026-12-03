@@ -431,6 +431,31 @@ public sealed class DiplomacyRulesTests
         Apply(sim, new DeclareWarCommand { Player = 0, Target = 1 });
         Same(own); Same(cities); Same(cities.Reverse().ToArray());
     }
+    [Fact]
+    public void Kept_network_layout_groups_and_counts_equal_each_city_flooded_alone()
+    {
+        var sim = Scenario(); Meet(sim); Wall(sim);
+        int[] own = [City(sim, 0, 40).Id, City(sim, 0, 47).Id, City(sim, 0, 41).Id, City(sim, 0, 50).Id, City(sim, 0, 44).Id];
+        City(sim, 1, 43);
+        sim.State.Plots[40].Bonus = Grain; sim.State.Plots[47].Bonus = Grain; sim.State.Plots[41].Bonus = Grain;
+        Array.Sort(own);
+        var network = sim.Rules().CityConnections;
+        var resources = sim.Rules().Resources!;
+        // Outside kernel work nothing is kept, so each city is flooded alone.
+        var alone = own.Select(id => resources.ConnectedCounts(sim, 0, id).ToArray()).ToArray();
+        var groups = network.Groups(sim, own).Select(g => g.ToArray()).ToArray();
+        Assert.True(groups.Length > 1, "The wall must split player 0's cities");
+        Assert.Contains(alone, counts => counts.Length > 0);
+        sim.VerifyWrites = true;
+        using (sim.EnterKernel())
+        {
+            Assert.Equal(groups, network.PlayerGroups(sim, 0).Select(g => g.ToArray()));
+            for (int i = 0; i < own.Length; i++) Assert.Equal(alone[i], resources.ConnectedCounts(sim, 0, own[i]).ToArray());
+            // A second ask uses the kept layout, which verification checks against a fresh one.
+            Assert.Equal(groups, network.PlayerGroups(sim, 0).Select(g => g.ToArray()));
+            Assert.Empty(resources.ConnectedCounts(sim, 0, own.Max() + 100));
+        }
+    }
     /// <summary>Only the pair question, so <see cref="ICityConnectionService.Groups"/> runs its default.</summary>
     private sealed class PairwiseConnections(ICityConnectionService inner) : ICityConnectionService
     {

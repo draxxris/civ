@@ -13,15 +13,98 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
     public int ConnectedCount(Simulation sim, int player, int city, string bonus) => ConnectedCounts(sim, player, city).GetValueOrDefault(bonus);
     /// <summary>Inside a read epoch (<see cref="Simulation.OpenReadEpoch"/>) the state cannot change, so a thread keeps
     /// the epoch's answers: an AI segment asks the same city again for every view, eligibility check and exporter's
-    /// city group. Across epochs, threads and writes the answer is also kept (<see cref="KeptQuery{TKey,TValue}"/>) until
-    /// something the flood reads is written: a city's production choice, a citizen reassignment or a plain unit move
-    /// leaves it standing. Outside kernel work every call floods afresh.</summary>
+    /// city group. Across epochs, threads and writes the player's whole layout is also kept
+    /// (<see cref="KeptQuery{TKey,TValue}"/>) until something the flood reads is written: a city's production choice, a
+    /// citizen reassignment or a plain unit move leaves it standing. Every city's counts go stale together, and each
+    /// building calculation asks its city's again, so the layout answers all of the player's cities with one flood per
+    /// network (<see cref="Layout"/>). Where nothing would be kept (outside kernel work, or while a window writes what
+    /// the flood reads) the city alone is flooded.</summary>
     public IReadOnlyDictionary<string, int> ConnectedCounts(Simulation sim, int player, int city) =>
-        _counts.GetOrAdd(sim, (player, city), this,
-            static (sim, key, network) => network._kept.Get(sim, key, () => ConnectedCountsUncached(sim, key.Player, key.City)));
+        _counts.GetOrAdd(sim, (player, city), this, static (sim, key, network) => network._layouts.Keeps(sim)
+            ? network._layouts.Get(sim, key.Player, () => Layout.Of(sim, key.Player)).Counts(key.City)
+            : ConnectedCountsUncached(sim, key.Player, key.City));
     private readonly ReadEpochMemo<(int Player, int City), IReadOnlyDictionary<string, int>> _counts = new();
-    private readonly KeptQuery<(int Player, int City), IReadOnlyDictionary<string, int>> _kept =
-        new("world:connected_counts", new FloodReader(), KeptAnswerEquality.Dictionary<string, int>());
+    private readonly KeptQuery<int, Layout> _layouts = new("world:connected_counts", new FloodReader(), Layout.Equality);
+
+    /// <summary>A player's cities in id order, split into networks as <see cref="Groups"/> splits them, with each city's
+    /// connected counts. The layout floods once per network, from its first city in id order, and every city that flood
+    /// reaches joins it. The network's edges are symmetric (routes, water and city nodes are properties of one plot, and
+    /// river edges are mirrored on both plots: the "Network Floods" note under Pass 17 in docs/OPTIMIZE.md), so a flood
+    /// from any member reaches exactly the plots the first member's did, and the members share its counts.
+    /// <see cref="Simulation.VerifyWrites"/> floods every member as well, and throws when its own flood counts
+    /// differently.</summary>
+    private sealed class Layout
+    {
+        private static readonly IReadOnlyDictionary<string, int> None = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        private readonly int[] _cities;
+        private readonly IReadOnlyDictionary<string, int>[] _counts;
+
+        private Layout(int[] cities, IReadOnlyDictionary<string, int>[] counts, IReadOnlyList<IReadOnlyList<int>> groups)
+        {
+            _cities = cities; _counts = counts; Groups = groups;
+        }
+
+        /// <summary>The player's cities grouped by network, each group in id order and led by its first city.</summary>
+        public IReadOnlyList<IReadOnlyList<int>> Groups { get; }
+
+        /// <summary>The city's counts; none for a city the player does not own.</summary>
+        public IReadOnlyDictionary<string, int> Counts(int city)
+        {
+            int index = Array.BinarySearch(_cities, city);
+            return index >= 0 ? _counts[index] : None;
+        }
+
+        public static Layout Of(Simulation sim, int player)
+        {
+            var owned = sim.State.Cities.Where(c => c.Owner == player).OrderBy(c => c.Id).ToArray();
+            var counts = new IReadOnlyDictionary<string, int>[owned.Length];
+            var groups = new List<IReadOnlyList<int>>();
+            // Foreign plots can carry the network, but ConnectedBonus only counts owned sources.
+            bool sources = sim.State.Plots.Any(p => p.Owner == player && p.Bonus is not null);
+            for (int i = 0; i < owned.Length; i++)
+            {
+                if (counts[i] is not null) continue;
+                var group = new List<int> { owned[i].Id };
+                groups.Add(group);
+                using var search = Reach(sim, player, owned[i], peacefulForeign: true);
+                var found = sources ? Count(sim, player, search) : None;
+                counts[i] = found;
+                for (int j = i + 1; j < owned.Length; j++)
+                {
+                    if (counts[j] is not null || !search.Seen[sim.State.Grid.TileAt(owned[j].Position).Value]) continue;
+                    counts[j] = found;
+                    group.Add(owned[j].Id);
+                }
+            }
+            if (sim.VerifyWrites && sources)
+                foreach (var group in groups)
+                    for (int k = 1; k < group.Count; k++)
+                        if (!Equality.Counts.Equals(counts[Array.FindIndex(owned, c => c.Id == group[k])], ConnectedCountsUncached(sim, player, group[k])))
+                            throw new InvalidOperationException($"City {group[k]} counts its own network's resources differently from "
+                                + $"city {group[0]}, whose network reaches it, for player {player} on turn {sim.State.Turn}: the "
+                                + "network's edges are not symmetric.");
+            return new Layout(owned.Select(c => c.Id).ToArray(), counts, groups);
+        }
+
+        /// <summary>The same cities, groups and counts, for verifying a kept layout.</summary>
+        public static readonly LayoutEquality Equality = new();
+
+        internal sealed class LayoutEquality : IEqualityComparer<Layout>
+        {
+            public readonly IEqualityComparer<IReadOnlyDictionary<string, int>> Counts = KeptAnswerEquality.Dictionary<string, int>();
+            public bool Equals(Layout? x, Layout? y)
+            {
+                if (ReferenceEquals(x, y)) return true;
+                if (x is null || y is null || !x._cities.AsSpan().SequenceEqual(y._cities) || x.Groups.Count != y.Groups.Count) return false;
+                for (int i = 0; i < x.Groups.Count; i++)
+                    if (!x.Groups[i].SequenceEqual(y.Groups[i])) return false;
+                for (int i = 0; i < x._counts.Length; i++)
+                    if (!Counts.Equals(x._counts[i], y._counts[i])) return false;
+                return true;
+            }
+            public int GetHashCode(Layout obj) => obj._cities.Length;
+        }
+    }
     /// <summary>What the flood reads: plots' owners, terrain, routes, rivers, improvements, resources and which teams
     /// revealed them, cities' places and owners, techs, wars, and units only through naval blockades. It reads none of
     /// <see cref="CityStateDomains.NeverReadByBuildings"/> (owners only through plot culture's threshold, blockading
@@ -32,12 +115,17 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
     }
     private static IReadOnlyDictionary<string, int> ConnectedCountsUncached(Simulation sim, int player, int city)
     {
-        var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var target = sim.State.FindCity(city);
-        if (target is null || target.Owner != player) return counts;
+        if (target is null || target.Owner != player) return new SortedDictionary<string, int>(StringComparer.Ordinal);
         // Foreign plots can carry the network, but ConnectedBonus only counts owned sources.
-        if (!sim.State.Plots.Any(p => p.Owner == player && p.Bonus is not null)) return counts;
+        if (!sim.State.Plots.Any(p => p.Owner == player && p.Bonus is not null)) return new SortedDictionary<string, int>(StringComparer.Ordinal);
         using var search = Reach(sim, player, target, peacefulForeign: true);
+        return Count(sim, player, search);
+    }
+    /// <summary>The player's connected copies among the plots a flood reached.</summary>
+    private static SortedDictionary<string, int> Count(Simulation sim, int player, Search search)
+    {
+        var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var tile in search.Tiles)
             if (sim.State.Plots[tile.Value].Bonus is { } bonus && ConnectedBonus(sim, player, tile, bonus))
                 counts[bonus] = counts.GetValueOrDefault(bonus) + 1;
@@ -66,6 +154,11 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         }
         return result;
     }
+    /// <summary>The player's layout, kept with the connected counts, is exactly <see cref="Groups"/> of the player's
+    /// cities in id order. Where it would not be kept, the cities are grouped afresh.</summary>
+    public IReadOnlyList<IReadOnlyList<int>> PlayerGroups(Simulation sim, int player) => _layouts.Keeps(sim)
+        ? _layouts.Get(sim, player, () => Layout.Of(sim, player)).Groups
+        : Groups(sim, sim.State.Cities.Where(c => c.Owner == player).OrderBy(c => c.Id).Select(c => c.Id).ToArray());
     /// <summary>Each group's first member is the first city no earlier group reached, so one flood from it decides
     /// every later city still without a group, exactly as <see cref="Connected"/> from it would.</summary>
     public IReadOnlyList<IReadOnlyList<int>> Groups(Simulation sim, IReadOnlyList<int> cities)

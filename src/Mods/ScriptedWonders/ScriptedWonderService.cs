@@ -8,10 +8,12 @@ internal sealed class ScriptedWonderService : IScriptedWonderService, IModifierS
 {
     private static IEnumerable<WonderScriptDef> Rules(Simulation sim) => sim.Content.Get<WonderScriptDef>().All;
 
+    public ScriptedWonderService() => _activeCity = new("scripted_wonders:active_city", this);
+
     /// <summary>Wonder scripts follow buildings, civics and plots, never who works a city's plots, what it is building,
     /// a turn's tallies, units, sight or worker orders (<see cref="CityStateDomains.NeverReadByBuildings"/>), as a
-    /// building grant provider and as a modifier source in kept calculations: it contributes to unit calculations
-    /// only, which read the unit but are never kept.</summary>
+    /// building grant provider, for the kept answer of each team's first active wonder city, and as a modifier source
+    /// in kept calculations: it contributes to unit calculations only, which read the unit but are never kept.</summary>
     public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.NeverReadByBuildings;
 
     public bool IsActive(Simulation sim, int cityId, string building)
@@ -146,13 +148,28 @@ internal sealed class ScriptedWonderService : IScriptedWonderService, IModifierS
             && Rules(sim).Any(r => r.BarbarianBorderPenalty > 0 && ActiveCity(sim, owner, r) is not null);
     }
 
-    /// <summary>The first active wonder city of the player's team, so team wonders reach teammates.</summary>
+    /// <summary>The first active wonder city of the player's team, so team wonders reach teammates. Every unit
+    /// calculation asks it for the upgrade discount, and every barbarian move for the border wall, and the answer
+    /// resolves the holder city's running buildings, so it is kept per team and wonder across writes that leave
+    /// buildings alone.</summary>
     private City? ActiveCity(Simulation sim, int player, WonderScriptDef rule)
     {
         int team = sim.TeamOf(player).Id;
-        return sim.State.Cities.Where(c => sim.TeamOf(c.Owner).Id == team).OrderBy(c => c.Id)
-            .FirstOrDefault(c => IsActive(sim, c.Id, rule.Building));
+        int id = _activeCity.Get(sim, (team, rule.Building), () => ActiveCityId(sim, team, rule.Building));
+        return id < 0 ? null : sim.State.CityById(id);
     }
+
+    private int ActiveCityId(Simulation sim, int team, string building)
+    {
+        int first = -1;
+        foreach (var city in sim.State.Cities)
+            if ((first < 0 || city.Id < first) && sim.TeamOf(city.Owner).Id == team && IsActive(sim, city.Id, building)) first = city.Id;
+        return first;
+    }
+
+    // The first active city's id, or -1, by team and wonder: the activity the building grants resolve too, so it reads
+    // what the service declares.
+    private readonly KeptQuery<(int Team, string Building), int> _activeCity;
 
     public void Contribute(ModifierContext context, ModifierSink sink)
     {

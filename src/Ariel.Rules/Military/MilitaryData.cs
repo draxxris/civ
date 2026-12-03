@@ -94,7 +94,10 @@ internal static class MilitaryData
         .ToArray();
 }
 
-/// <summary>Promotions remain data, never permanently baked into the unit's base definition.</summary>
+/// <summary>Promotions remain data, never permanently baked into the unit's base definition.
+/// <para>Every unit calculation adds its promotions' lines, and a promotion's lines depend on its definition alone,
+/// so each definition's lines are built once (<see cref="LinesOf"/>): their keys are not concatenated again for every
+/// unit and promotion.</para></summary>
 internal sealed class PromotionEffects : IModifierSource
 {
     /// <summary>Only unit calculations.</summary>
@@ -103,17 +106,24 @@ internal sealed class PromotionEffects : IModifierSource
     {
         if (context.Scope != ModifierScope.Unit || context.Unit is not { } unit) return;
         foreach (var p in MilitaryData.Promotions(context.Sim, unit))
-        {
-            AddNumbers(p, sink);
-            AddMap(p.Id, "terrain_attack:", p.TerrainAttacks, sink);
-            AddMap(p.Id, "terrain_defense:", p.TerrainDefenses, sink);
-            AddMap(p.Id, "feature_attack:", p.FeatureAttacks, sink);
-            AddMap(p.Id, "feature_defense:", p.FeatureDefenses, sink);
-            AddMap(p.Id, "combat_type:", p.CombatTypeModifiers, sink);
-            AddMap(p.Id, "domain:", p.DomainMods, sink);
-        }
+            foreach (var (key, amount) in LinesOf(p)) sink.Add(p.Id, key, amount);
     }
-    private static void AddNumbers(S.PromotionDef p, ModifierSink sink)
+    /// <summary>The promotion's non-zero lines in contribution order: the numbers, then each map in key order. The
+    /// sink drops a zero line, so these are exactly the lines adding every field would make.</summary>
+    private static (string Key, long Amount)[] LinesOf(S.PromotionDef p) => Lines.GetValue(p, static p =>
+    {
+        var lines = new List<(string, long)>();
+        AddNumbers(p, lines);
+        AddMap("terrain_attack:", p.TerrainAttacks, lines);
+        AddMap("terrain_defense:", p.TerrainDefenses, lines);
+        AddMap("feature_attack:", p.FeatureAttacks, lines);
+        AddMap("feature_defense:", p.FeatureDefenses, lines);
+        AddMap("combat_type:", p.CombatTypeModifiers, lines);
+        AddMap("domain:", p.DomainMods, lines);
+        return lines.ToArray();
+    });
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<S.PromotionDef, (string Key, long Amount)[]> Lines = new();
+    private static void AddNumbers(S.PromotionDef p, List<(string, long)> lines)
     {
         var values = new (string Key, int Value)[] {
             ("combat_percent", p.CombatPercent), ("city_attack", p.CityAttack), ("city_defense", p.CityDefense),
@@ -128,10 +138,11 @@ internal sealed class PromotionEffects : IModifierSource
             ("first_strike_immune", p.ImmuneToFirstStrikes ? 1 : 0), ("river_attack", p.RiverAttack ? 1 : 0),
             ("amphibious", p.Amphibious ? 1 : 0), ("blitz", p.Blitz ? 1 : 0), ("always_heal", p.AlwaysHeal ? 1 : 0),
             ("enemy_route", p.EnemyRoute ? 1 : 0), ("move_peaks", p.CanMovePeaks ? 1 : 0), ("zone_control", p.ZoneOfControl ? 1 : 0) };
-        foreach (var (key, value) in values) sink.Add(p.Id, "military:" + key, value);
+        foreach (var (key, value) in values) if (value != 0) lines.Add(("military:" + key, value));
     }
-    private static void AddMap(string source, string prefix, IReadOnlyDictionary<string, int> map, ModifierSink sink)
+    private static void AddMap(string prefix, IReadOnlyDictionary<string, int> map, List<(string, long)> lines)
     {
-        foreach (var pair in map.OrderBy(p => p.Key, StringComparer.Ordinal)) sink.Add(source, "military:" + prefix + pair.Key, pair.Value);
+        foreach (var pair in map.OrderBy(p => p.Key, StringComparer.Ordinal))
+            if (pair.Value != 0) lines.Add(("military:" + prefix + pair.Key, pair.Value));
     }
 }

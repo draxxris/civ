@@ -65,6 +65,10 @@ public interface ICityConnectionService
         }
         return groups;
     }
+    /// <summary>The player's own cities in id order, split into groups as <see cref="Groups"/> splits them. The
+    /// network keeps the answer across writes that leave its plots, cities and techs alone.</summary>
+    IReadOnlyList<IReadOnlyList<int>> PlayerGroups(Simulation sim, int player) =>
+        Groups(sim, sim.State.Cities.Where(c => c.Owner == player).OrderBy(c => c.Id).Select(c => c.Id).ToArray());
     /// <summary>For each of <paramref name="others"/>, in order, whether <see cref="Connected"/> from
     /// <paramref name="city"/> to it holds. The default asks pair by pair; the network answers with one flood.</summary>
     bool[] ConnectedFrom(Simulation sim, int city, IReadOnlyList<int> others)
