@@ -38,7 +38,8 @@ internal sealed class ContactScan
     private Dictionary<int, (int Tile, int Team)> _units = new(), _unitsNow = new();
     // Unmet pairs, by team pair, at the last scan and now.
     private bool[] _unmetPairs = [], _unmetPairsNow = [];
-    private bool[] _unmet = [], _occupant = [], _observer = [], _present = [];
+    // Per team: unmet, occupying or observing the tile visited, present, and present and negotiating (FindUnmet).
+    private bool[] _unmet = [], _occupant = [], _observer = [], _present = [], _negotiates = [];
     private bool _meets;
     private readonly List<int> _unmetTeams = new();
     private readonly List<int> _arrivals = new();
@@ -139,6 +140,7 @@ internal sealed class ContactScan
         if (_span != span)
         {
             _unmet = new bool[span]; _occupant = new bool[span]; _observer = new bool[span]; _present = new bool[span];
+            _negotiates = new bool[span];
             _unmetPairs = new bool[span * span]; _unmetPairsNow = new bool[span * span];
         }
         _units.Clear();
@@ -159,22 +161,24 @@ internal sealed class ContactScan
         _arrivals.Add(tile);
     }
 
-    /// <summary>Find the unmet pairs among the present teams. Returns whether there is any.</summary>
+    /// <summary>Find the unmet pairs among the present teams. Returns whether there is any. Whether each present team
+    /// negotiates is asked once, not once per pair.</summary>
     private bool FindUnmet(Simulation sim, RelationsService relations)
     {
         var teams = sim.State.Teams;
         Array.Clear(_unmet);
         Array.Clear(_unmetPairsNow);
         _unmetTeams.Clear();
+        foreach (var team in teams) _negotiates[team.Id] = _present[team.Id] && PlayerRules.TeamNegotiates(sim, team.Id);
         bool any = false;
         for (int i = 0; i < teams.Count; i++)
         {
             int a = teams[i].Id;
-            if (!_present[a] || !PlayerRules.TeamNegotiates(sim, a)) continue;
+            if (!_negotiates[a]) continue;
             for (int j = i + 1; j < teams.Count; j++)
             {
                 int b = teams[j].Id;
-                if (a == b || !_present[b] || !PlayerRules.TeamNegotiates(sim, b) || relations.HasMet(sim, a, b)) continue;
+                if (a == b || !_negotiates[b] || relations.HasMet(sim, a, b)) continue;
                 _unmet[a] = _unmet[b] = true;
                 _unmetPairsNow[a * _span + b] = _unmetPairsNow[b * _span + a] = true;
                 any = true;
