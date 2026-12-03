@@ -253,6 +253,10 @@ ______________________________________________________________________
        ▼
 [Pass 25: Nov 26, 2026] The Great Person Planner and the Parallel-Run Rise
                         (Commits: 6c2ef3de .. a7a47262)
+       │
+       ▼
+[Pass 33: Dec 2, 2026]  The Lockstep Hash Without the Reorder
+                        (Commits: fb04b3e9 .. 09cc2da9)
 ```
 
 ______________________________________________________________________
@@ -4772,6 +4776,193 @@ All on the final code:
 
 ______________________________________________________________________
 
+### Pass 33: The Lockstep Hash Without the Reorder
+
+- **Date**: 2026-12-02
+- **Commits**: `fb04b3e9` (benchmark: saved games, copied builds, warm-up), `d017bd07`
+  (canonical bytes straight from the serializer), `0a61bbe7` (team masks and ordinal
+  collections without copies), `09cc2da9` (empty sorted collections without walking
+  them), then the documentation
+
+Lockstep hashes the whole state after every tick that applies commands. The serializer
+was never the cost: it wrote the s550 state in about 5 ms of a 33 ms hash. The rest was
+the canonicalizer that ran after it. It rewrote every byte and buffered each object's
+values at every nesting level until it had sorted the keys. The serializer now writes
+canonical key order itself, and one read proves the output canonical. FNV-1a then runs
+over the serializer's own buffer. The canonical bytes are unchanged, and with them every
+hash, digest and save.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `ae59d2ae` (with `fb04b3e9`'s benchmark harness built in, so both
+  sides warm up and load saves alike); final `09cc2da9`. Each `Ariel.Benchmarks` and
+  `Ariel.SyncCheck` build was copied aside and run with `mise run benchmark -- --bin
+  DIR` and `mise run ai:play -- --bin DIR`.
+- **Workloads**: `mise run benchmark -- --hash` (fresh gigantic world, standard world
+  at turn 100) and `mise run benchmark -- --hash --load s550.json` (four players, turn
+  551, 1.9 MB canonical). Each times 100 `ComputeHash` calls after two seconds of
+  warm-up, and then plain serialization of the same state.
+- **Saves**: s550, a four-player game that `ai:play` played to turn 551 on a later main
+  (content `5747EAB0…`), copied to `/var/tmp/ariel/lockstep`. This pass's base tree has
+  other content (`3DF73BFB…`), so a copy was re-headed with that content hash and its
+  mod versions (as in Pass 30). On the base tree, base and final agree: seed 5, 8
+  players, 150 turns gives `7d049d95e0352b35`, and the re-headed s550 + 8 gives
+  `91939e87c5f2fdb9`. Both final saves are byte-identical to base.
+- **Reference hashes**: the four code commits replayed on main `7a7a80f2` reproduce
+  main's references exactly: seed 5, 8 players, 150 turns gives `fcacd17546e183f6`, and
+  the original s550 + 8 gives `d1082481e02b0b5a`.
+  The `--hash` values are `1C15292A4A8DE3C8` (gigantic), `B05CEDC651DA10EC` (turn 100)
+  and `EAAD3677F7B25957` (s550) on both builds.
+- **Load**: other agents kept the machine at a load of 7 to 50 throughout, so single
+  runs vary by up to 3×. The tables give medians and minima of alternating rounds, and
+  allocation, which load does not move.
+
+#### Where the Time Went
+
+s550, base, from the benchmark and probes that were not committed (FNV and a bare
+`Utf8JsonReader` pass timed over the 1.9 MB canonical bytes):
+
+| Step | ms |
+| :-- | --: |
+| `ComputeHash`, all | 27–33 |
+| Serialize the state (`Utf8JsonWriter` into a reused buffer) | 5–6 |
+| FNV-1a over the canonical bytes | 1.8 |
+| A plain `Utf8JsonReader` pass over the same bytes | 2.3 |
+| Canonicalizer (the rest) | about 20 |
+
+The canonicalizer copied each value once per enclosing object, because an object's
+values went into a scratch buffer until its names were sorted. A deeply nested state
+was therefore copied many times over. Allocation (1,045 KB a hash) came from
+`SortedDictionary` walk stacks, LINQ re-sorts of collections that were already sorted,
+and `TeamMaskConverter`'s array copy.
+
+#### What Was Built
+
+- **Canonical order from the serializer** (`d017bd07`): `CanonicalContract` derives
+  write-only options from `CanonicalJson.Options`:
+  - A type-info modifier lists each object contract's properties in ordinal name order.
+  - Dictionaries that the source options write with the built-in converter, keyed by a
+    string or an integer, write entries in ordinal order of the key text. They sort in
+    a pooled buffer, and integer keys compare by `DecimalText` without being formatted.
+  - A converter implementing the new `ICanonicalOrderConverter<T>` writes through its
+    canonical order. `CommerceVectorConverter` opts in: a vector built in play keeps its
+    layout order (`Gold`, `Research`, `Culture`), which made every fresh game need the
+    reorder, while a loaded one takes the save's sorted order. That difference was
+    invisible in late saves and would have cost multiplayer games, which do not start
+    from one.
+
+  `Options` itself is untouched, so loading, the save codec's derived options and
+  `ExtensionState.Clone` behave exactly as before.
+- **Proof instead of a rewrite**: `CanonicalCheck` reads the output once and confirms
+  three things: it is compact; every object's names are non-descending and plain ASCII;
+  and every number is an integer. Non-integer numbers throw, as before. Under those
+  conditions the old canonicalizer, now `CanonicalReorder` and moved unchanged, returns
+  its input byte for byte. Output that fails the check still goes through the reorder.
+  That covers a mod converter writing keys out of order, escaped or non-ASCII names, or
+  a `JsonElement` member. A mistake in the contracts can cost speed, never a different
+  hash, as long as they change only order; tests guard the tokens.
+- **One path for every canonical use**: `Serialize`, `Digest` and `Fnv1a64` share it, so
+  saves (`SaveGame.Save`) and the AI's speculation digests take the same shortcut.
+- **Converters without copies** (`0a61bbe7`, `09cc2da9`): `TeamMaskConverter` writes its
+  words directly under the default number handling. Every plot has two masks.
+  `OrdinalCollectionConverter` writes a collection that holds `StringComparer.Ordinal`
+  as it enumerates, instead of re-sorting it. Empty sorted collections and dictionaries
+  are written as `{}` or `[]` without enumeration, because a `SortedDictionary`
+  allocates its walk stack even when empty and a gigantic world has 24,000 plots
+  carrying several.
+
+#### Rejected and Not Built
+
+- **Unrolling or vectorising FNV-1a**: the hash is one serial multiply chain, and no
+  regrouping keeps the exact value. At 1.8 ms on s550 it is now about a sixth of the
+  hash.
+- **Proof by construction alone**, without the check: classifying every converter and
+  contract as canonical or not would skip the 2.3 ms read. But mods register arbitrary
+  state components and converters, and a wrong classification would silently change
+  hashes, saves and desync tooling. The check makes order a speed question only.
+- **Source-generated serializer metadata**: serialization is the floor here, not the
+  cost (5 ms of the old 30). Generation would also need every mod's component types
+  declared ahead of time.
+- **Fusing FNV into the check's read, or hashing on a second thread**: it would save up
+  to about 1.8 ms. But it would tie the hash into the check, and the string and SHA-256
+  finishers need the bytes whole anyway. A worker thread would compete with the AI
+  waves.
+- **Avoiding `SortedDictionary` walk stacks for non-empty collections**: the
+  collection's own enumerator allocates them, and there is no allocation-free in-order
+  walk short of changing the state's collection types.
+
+#### Results
+
+`mise run benchmark -- --hash`, alternating base and final at loads of 7 to 30. Rounds:
+s550 5 + 3, the generated worlds 4 + 3. Medians are over the quieter rounds (5 for s550,
+4 for the generated worlds), with minima beside them:
+
+| Workload | Metric | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550, 4 players, turn 551 (1.9 MB) | Time per hash, median | 31.2 ms | 14.3 ms | **-54%** |
+| | Time per hash, minimum | 15.4 ms | 9.98 ms | **-35%** |
+| | Allocated per hash | 1,045 KB | 328 KB | **-69%** |
+| Standard, 8 players, turn 100 (2.0 MB) | Time per hash, median | 30.2 ms | 12.9 ms | **-57%** |
+| | Time per hash, minimum | 17.8 ms | 9.6 ms | **-46%** |
+| | Allocated per hash | 820 KB | 195 KB | **-76%** |
+| Gigantic, 8 players, turn 1 (7.0 MB) | Time per hash, median | 68.8 ms | 37.2 ms | **-46%** |
+| | Time per hash, minimum | 56.2 ms | 29.1 ms | **-48%** |
+| | Allocated per hash | 2,323 KB | 33 KB | **-99%** |
+| | Gen-2 collections, 100 hashes | 0–1 | 0 | |
+
+In the same runs plain serialization took 3–10 ms on s550 and the standard world, and
+12–15 ms on the gigantic world. In the quietest final rounds a hash cost about 6.5 ms
+more than plain serialization of the same state: 10.8 against 4.2 ms, and 9.6 against
+3.0 ms. The check and FNV account for about 4 ms of that, as probed. The other 2–3 ms
+is not yet explained (see Still Slow). The serialized size and every hash are identical
+between builds.
+
+#### Verification
+
+All on the final code:
+
+- `--hash` values, seed 5 × 150 turns and s550 + 8 match base, and both final saves are
+  byte-identical to base (see Method).
+- `mise run check:sync` (101 turn hashes across five process setups),
+  `mise run check:multiplayer` (host and guest at turn 4, hash `dea868dd50d34854`),
+  `mise run test:e2e` and `mise run test` pass on the final code. One `TcpTransportTests` timing test
+  failed once at load 50 and passed alone.
+- New tests:
+  - `CanonicalJsonTests` hold `Serialize`, `Digest` and `Fnv1a64` to the general reorder
+    on a range of inputs: contracts out of order; dictionaries keyed by int, long,
+    ulong, short and byte, some typed by interface; empty collections; unicode and
+    escaped strings; escaped and non-ASCII names; polymorphic members; `JsonElement`
+    and `JsonNode` members; integral doubles; and converters writing keys backwards,
+    twice or with whitespace. They also pin which of those skip the reorder, the
+    check's verdicts on hand-written JSON, float rejection, and `DecimalText` against
+    formatted numbers.
+  - `CanonicalStateBytesTests`, with every optional feature mod loaded, require a fresh
+    8-player world and a played industrial game, before and after a save round trip, to
+    be canonical as serialized, with bytes and `ComputeHash` equal to the reorder's.
+  - Late games are covered by the byte-identical saves after s550 + 8 and the 150-turn
+    game, and by the s550 `--hash` value. No committed test holds a 500-turn state,
+    because none exists in the repository.
+
+#### Still Slow, Ranked
+
+1. **Serialization itself**: now about half of each hash. Converters call
+   `JsonSerializer.Serialize` again for extension components and dictionary values,
+   and each nested call sets up its own write stack.
+2. **The unexplained 2–3 ms**: the gap between a hash and plain serialization is about
+   6.5 ms, against about 4 ms for the check and FNV. The canonical write options are the
+   likely place: the dictionary converter's per-entry serializer calls, or the
+   reordered contracts. A probe comparing the two options on the same state would show
+   which.
+3. **FNV-1a and the check**: about 4 ms per 2 MB, serial by nature. Fusing them would
+   save up to 1.8 ms (see Rejected).
+4. **Sorted collection walk stacks**: most of the remaining 195–328 KB a hash on played
+   games. The fix would change the state's collection types.
+5. **Hashing every applied tick**: the hash still covers the whole state after each
+   command tick. An incremental hash over changed entities would be a different
+   protocol, and every pass's base/final comparison depends on these values.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -4875,3 +5066,7 @@ passes:
 |                                         |                      | Same, from turn 451                                        | `ai:military` CPU        |           35–38 ms |           27 ms |                                  **-25%** |
 |                                         |                      | Same, from turn 551                                        | Wall time (profiled)     |         561–577 ms |         541–543 ms |                                   **-5%** |
 |                                         |                      | 150-turn 8-player game (seed 5)                            | Managed bytes            |         7.00 GiB |         6.66 GiB |                                   **-5%** |
+| **Pass 33: Lockstep Hash** | `d017bd07`..`09cc2da9` | Four-player turn-551 save `ComputeHash` (1.9 MB) | Wall time per hash (median) | 31.2 ms | 14.3 ms | **-54%** |
+|                                         |                      | Same                                                       | Managed bytes per hash   |           1,045 KB |            328 KB |                                  **-69%** |
+|                                         |                      | Standard turn-100 8-player `ComputeHash`                   | Wall time per hash (median) |        30.2 ms |           12.9 ms |                                  **-57%** |
+|                                         |                      | Gigantic turn-1 8-player `ComputeHash`                     | Managed bytes per hash   |           2,323 KB |             33 KB |                                  **-99%** |
