@@ -17,10 +17,10 @@ internal readonly record struct CitySite(Vector3 Centre, CityPlan Plan, CityStyl
 /// </summary>
 internal sealed partial class CityRenderer(float[] copies, Func<float, float, float> ground) : Node3D
 {
-    private enum Part { Box, Gable, Cone, Pyramid, Cylinder }
+    private enum Part { Box, Gable, Hip, Cone, Pyramid, Cylinder }
 
     /// <summary>Facade kinds for the shader (instance custom alpha).</summary>
-    private const float Plain = 0, Timber = 1, Sash = 2, Ribbon = 3, Glass = 4;
+    private const float Plain = 0, Timber = 1, Sash = 2, Ribbon = 3, Glass = 4, ThatchRoof = 5, TileRoof = 6, SlateRoof = 7, BareBrick = 8;
     /// <summary>Bodies reach this far below the lowest corner, so no gap shows on uneven ground.</summary>
     private const float Sink = 0.01f;
     /// <summary>Fixed part sizes (chimneys, spires, masts) grow with the buildings.</summary>
@@ -28,16 +28,21 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
 
     private readonly record struct Instance(Transform3D At, Color Colour, Color Custom);
 
-    private static readonly Color Mud = new(0.5f, 0.38f, 0.25f), Thatch = new(0.6f, 0.48f, 0.27f),
-        Plaster = new(0.86f, 0.81f, 0.7f), OldTiles = new(0.42f, 0.27f, 0.18f),
-        Brick = new(0.58f, 0.28f, 0.2f), Slate = new(0.27f, 0.29f, 0.33f), Soot = new(0.3f, 0.24f, 0.22f),
-        Stone = new(0.72f, 0.69f, 0.62f), Concrete = new(0.74f, 0.73f, 0.7f), Roof = new(0.36f, 0.36f, 0.38f);
-    private static readonly Color[] BrickTints = [new(0.58f, 0.28f, 0.2f), new(0.5f, 0.3f, 0.24f), new(0.66f, 0.4f, 0.28f), new(0.75f, 0.68f, 0.55f)];
+    private static readonly Color Stone = new(0.72f, 0.69f, 0.62f), Soot = new(0.3f, 0.24f, 0.22f), Roof = new(0.36f, 0.36f, 0.38f);
+    // Warm palettes: every lot picks one entry per part from its Variant seed (Pick), and Shade varies it a little further.
+    private static readonly Color[] MudTints = [new(0.55f, 0.42f, 0.28f), new(0.66f, 0.52f, 0.34f), new(0.5f, 0.36f, 0.26f), new(0.72f, 0.6f, 0.42f)];
+    private static readonly Color[] ThatchTints = [new(0.68f, 0.54f, 0.3f), new(0.58f, 0.46f, 0.27f), new(0.74f, 0.62f, 0.38f), new(0.5f, 0.4f, 0.28f)];
+    private static readonly Color[] PlasterTints = [new(0.9f, 0.85f, 0.72f), new(0.94f, 0.92f, 0.86f), new(0.86f, 0.72f, 0.46f), new(0.9f, 0.78f, 0.66f), new(0.8f, 0.8f, 0.74f)];
+    private static readonly Color[] ClayTints = [new(0.7f, 0.31f, 0.18f), new(0.78f, 0.4f, 0.2f), new(0.6f, 0.24f, 0.16f), new(0.82f, 0.48f, 0.26f), new(0.5f, 0.3f, 0.22f)];
+    private static readonly Color[] BrickTints = [new(0.62f, 0.27f, 0.19f), new(0.7f, 0.34f, 0.22f), new(0.5f, 0.3f, 0.24f), new(0.78f, 0.62f, 0.4f), new(0.72f, 0.45f, 0.3f), new(0.82f, 0.74f, 0.58f)];
+    private static readonly Color[] VictorianRoofs = [new(0.27f, 0.29f, 0.33f), new(0.36f, 0.27f, 0.26f), new(0.66f, 0.3f, 0.18f), new(0.3f, 0.32f, 0.3f)];
     private static readonly Color[] FacadeTints = [new(0.78f, 0.77f, 0.73f), new(0.62f, 0.64f, 0.68f), new(0.82f, 0.76f, 0.64f), new(0.55f, 0.52f, 0.5f)];
     private static readonly Color[] GlassTints = [new(0.32f, 0.44f, 0.55f), new(0.5f, 0.58f, 0.62f), new(0.26f, 0.33f, 0.36f), new(0.42f, 0.5f, 0.48f)];
 
     private readonly Dictionary<Part, ArrayMesh> _meshes = new();
     private ShaderMaterial? _material;
+    /// <summary>Contact shadow boxes (<see cref="ContactShadows"/>) and their fog, one per building, collected by AddLot.</summary>
+    private readonly List<(Transform3D Box, float Fog)> _shadows = new();
 
     /// <summary>Building instances drawn by the last rebuild (one world copy).</summary>
     public int Buildings { get; private set; }
@@ -50,6 +55,7 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
         foreach (var child in GetChildren()) child.QueueFree();
         var batches = new Dictionary<Part, List<Instance>>();
         Buildings = 0;
+        _shadows.Clear();
         foreach (var site in sites)
             foreach (var lot in site.Plan.Lots)
             {
@@ -84,7 +90,41 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 });
         }
+        AddContactShadows();
         AddGround(sites);
+    }
+
+    private ShaderMaterial? _shadowMaterial;
+
+    /// <summary>The contact shadow material, drawn after the city ground (render priority 0 and 1), which is blended and
+    /// would otherwise paint over a shadow that sorted before it.</summary>
+    private static ShaderMaterial ContactShadowsAfterGround()
+    {
+        var material = (ShaderMaterial)ContactShadows.Material.Duplicate();
+        material.RenderPriority = 2;
+        return material;
+    }
+
+    /// <summary>Draws the contact shadows AddLot collected, one batch in each wrap copy.</summary>
+    private void AddContactShadows()
+    {
+        if (_shadows.Count == 0) return;
+        var multi = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
+            Mesh = ContactShadows.Mesh, InstanceCount = _shadows.Count,
+        };
+        for (int i = 0; i < _shadows.Count; i++)
+        {
+            multi.SetInstanceTransform(i, _shadows[i].Box);
+            multi.SetInstanceColor(i, new Color(_shadows[i].Fog, _shadows[i].Fog, _shadows[i].Fog));
+        }
+        foreach (float offset in copies)
+            AddChild(new MultiMeshInstance3D
+            {
+                Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = _shadowMaterial ??= ContactShadowsAfterGround(),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
     }
 
     /// <summary>Adds the parts of one building.</summary>
@@ -103,6 +143,7 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
         float baseY = low - Sink, top = high + h;
         float fog = site.Fog;
         uint seed = (uint)lot.Variant;
+        Color Pick(Color[] palette, int salt) => palette[(int)(Hash(seed, salt) % (uint)palette.Length)];
 
         // Adds a part at local (x, z) from the lot centre, from y0 to y1, size sx by sz, turned by extra yaw.
         void Add(Part part, float x, float z, float y0, float y1, float sx, float sz, Color colour, float facade, float extraYaw = 0)
@@ -115,34 +156,47 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
             list.Add(new Instance(at, new Color(tint, fog), new Color(sx, y1 - y0, sz, facade)));
         }
 
+        // Real-time shadows are off on the map (MapRenderer), so each building gets a soft contact shadow at its foot instead.
+        var footprint = new Aabb(Vector3.Zero, new Vector3(w, Mathf.Min(h, 0.08f * S), d));
+        _shadows.Add((ContactShadows.Box(new Vector3(centre.X, low, centre.Z), footprint, 1f), fog));
+
         switch (lot.Kind)
         {
             case CityLotKind.RoundHut:
-                Add(Part.Cylinder, 0, 0, baseY, top, w, d, Mud, Plain);
-                Add(Part.Cone, 0, 0, top - 0.004f, top + w * 0.85f, w * 1.3f, d * 1.3f, Thatch, Plain);
+                Add(Part.Cylinder, 0, 0, baseY, top, w, d, Pick(MudTints, 1), Plain);
+                Add(Part.Cone, 0, 0, top - 0.004f, top + w * 0.85f, w * 1.3f, d * 1.3f, Pick(ThatchTints, 2), ThatchRoof);
                 break;
             case CityLotKind.Hut:
-                Add(Part.Box, 0, 0, baseY, top, w, d, Mud, Plain);
-                Add(Part.Gable, 0, 0, top, top + d * 0.7f, w * 1.12f, d * 1.25f, Thatch, Plain);
+                Add(Part.Box, 0, 0, baseY, top, w, d, Pick(MudTints, 1), Plain);
+                Add(Part.Gable, 0, 0, top, top + d * 0.7f, w * 1.12f, d * 1.25f, Pick(ThatchTints, 2), ThatchRoof);
                 break;
             case CityLotKind.TimberHouse:
-                Add(Part.Box, 0, 0, baseY, top, w, d, Plaster, Timber);
-                Add(Part.Gable, 0, 0, top, top + d * 0.8f, w * 1.08f, d * 1.18f, OldTiles, Plain);
+            {
+                Add(Part.Box, 0, 0, baseY, top, w, d, Pick(PlasterTints, 1), Timber);
+                var tiles = Pick(ClayTints, 2);
+                bool hip = Hash(seed, 3) % 3 == 0;
+                Add(hip ? Part.Hip : Part.Gable, 0, 0, top, top + d * 0.8f, w * 1.08f, d * 1.18f, tiles, TileRoof);
+                AddAnnex(Add, w, d, top - baseY, baseY, Pick(PlasterTints, 1), Timber, tiles, TileRoof, seed);
                 break;
+            }
             case CityLotKind.House:
             case CityLotKind.Terrace:
             {
-                var brick = BrickTints[seed % BrickTints.Length];
+                var brick = Pick(BrickTints, 1);
+                var tiles = Pick(VictorianRoofs, 2);
                 float roof = d * 0.5f;
                 Add(Part.Box, 0, 0, baseY, top, w, d, brick, Sash);
-                Add(Part.Gable, 0, 0, top, top + roof, w * 1.04f, d * 1.12f, Slate, Plain);
+                bool hip = lot.Kind == CityLotKind.House && Hash(seed, 3) % 2 == 0;
+                Add(hip ? Part.Hip : Part.Gable, 0, 0, top, top + roof, w * 1.04f, d * 1.12f, tiles, tiles.R > tiles.B * 1.5f ? TileRoof : SlateRoof);
                 // Chimney stacks on the ridge: one per house in a row.
                 int stacks = lot.Kind == CityLotKind.House ? 1 : Mathf.Max(2, Mathf.RoundToInt(w / (0.055f * S)));
                 for (int k = 0; k < stacks; k++)
                 {
                     float x = stacks == 1 ? w * 0.32f : -w / 2 + w * (k + 0.5f) / stacks;
-                    Add(Part.Box, x, 0, top + roof * 0.4f, top + roof + 0.02f * S, 0.014f * S, 0.022f * S, Soot, Plain);
+                    Add(Part.Box, x, 0, top + roof * 0.4f, top + roof + 0.02f * S, 0.014f * S, 0.022f * S, brick, BareBrick);
                 }
+                if (lot.Kind == CityLotKind.House)
+                    AddAnnex(Add, w, d, top - baseY, baseY, brick, Sash, tiles, tiles.R > tiles.B * 1.5f ? TileRoof : SlateRoof, seed);
                 break;
             }
             case CityLotKind.Church:
@@ -150,10 +204,10 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
                 // The nave runs along the lot's depth; the tower and spire stand at its front (-Z) end.
                 float roof = w * 0.6f;
                 Add(Part.Box, 0, 0.02f * S, baseY, top, w, d - 0.04f * S, Stone, Sash);
-                Add(Part.Gable, 0, 0.02f * S, top, top + roof, d * 1.04f - 0.04f * S, w * 1.12f, Slate, Plain, Mathf.Pi / 2);
+                Add(Part.Gable, 0, 0.02f * S, top, top + roof, d * 1.04f - 0.04f * S, w * 1.12f, VictorianRoofs[0], SlateRoof, Mathf.Pi / 2);
                 float tower = w * 0.6f, towerTop = top + 0.08f * S, z = -d / 2 + tower / 2;
                 Add(Part.Box, 0, z, baseY, towerTop, tower, tower, Stone, Sash);
-                Add(Part.Pyramid, 0, z, towerTop, towerTop + 0.16f * S, tower * 1.1f, tower * 1.1f, Slate, Plain);
+                Add(Part.Pyramid, 0, z, towerTop, towerTop + 0.16f * S, tower * 1.1f, tower * 1.1f, VictorianRoofs[0], SlateRoof);
                 break;
             }
             case CityLotKind.Block:
@@ -179,6 +233,28 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
                 break;
             }
         }
+    }
+
+    /// <summary>Adds a ground-floor wing on the side of some houses, with its own gable running across the main roof, so the
+    /// plan reads as an L. <paramref name="add"/> is AddLot's part adder.</summary>
+    private static void AddAnnex(AddPart add, float w, float d, float body, float baseY, Color wall, float facade, Color tiles, float roofKind, uint seed)
+    {
+        if (Hash(seed, 4) % 3 != 0) return;
+        float side = Hash(seed, 5) % 2 == 0 ? 1 : -1;
+        float aw = w * 0.45f, ad = d * 0.55f, height = Mathf.Min(body * 0.55f, 0.05f * S);
+        float x = side * (w / 2 + aw / 2 - 0.004f * S), z = d * 0.2f;
+        add(Part.Box, x, z, baseY, baseY + height, aw, ad, wall, facade, 0);
+        add(Part.Gable, x, z, baseY + height, baseY + height + aw * 0.5f, ad * 1.12f, aw * 1.08f, tiles, roofKind, Mathf.Pi / 2);
+    }
+
+    private delegate void AddPart(Part part, float x, float z, float y0, float y1, float sx, float sz, Color colour, float facade, float extraYaw);
+
+    /// <summary>A repeatable pseudo-random number from a lot's seed and a salt for each choice.</summary>
+    private static uint Hash(uint seed, int salt)
+    {
+        uint x = seed * 0x9E3779B9u ^ (uint)salt * 0xC2B2AE35u;
+        x ^= x >> 15; x *= 0x2C1B3C6Du; x ^= x >> 12; x *= 0x297A2D39u; x ^= x >> 15;
+        return x;
     }
 
     /// <summary>A small, repeatable shift in brightness and hue, so neighbours of the same kind differ.</summary>
@@ -212,6 +288,18 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
                 // Ridge along X at the top, eaves at the bottom of the front (+Z) and back (-Z).
                 Vector3 a = new(-0.5f, 0, 0.5f), b = new(0.5f, 0, 0.5f), c = new(0.5f, 0, -0.5f), e = new(-0.5f, 0, -0.5f);
                 Vector3 r0 = new(-0.5f, 1, 0), r1 = new(0.5f, 1, 0);
+                faces.Add([a, b, r1, r0]);
+                faces.Add([c, e, r0, r1]);
+                faces.Add([b, c, r1]);
+                faces.Add([e, a, r0]);
+                faces.Add([e, c, b, a]);
+                break;
+            }
+            case Part.Hip:
+            {
+                // Like the gable, but the ends slope too: the ridge is half as long as the eaves.
+                Vector3 a = new(-0.5f, 0, 0.5f), b = new(0.5f, 0, 0.5f), c = new(0.5f, 0, -0.5f), e = new(-0.5f, 0, -0.5f);
+                Vector3 r0 = new(-0.25f, 1, 0), r1 = new(0.25f, 1, 0);
                 faces.Add([a, b, r1, r0]);
                 faces.Add([c, e, r0, r1]);
                 faces.Add([b, c, r1]);

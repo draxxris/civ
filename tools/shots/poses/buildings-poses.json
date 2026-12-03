@@ -1,0 +1,82 @@
+[
+ {
+  "name": "ancient_13_close",
+  "focusTile": [
+   31,
+   5
+  ],
+  "pitch": 35,
+  "yaw": 0,
+  "distance": 1.6
+ },
+ {
+  "name": "ancient_13_mid",
+  "focusTile": [
+   31,
+   5
+  ],
+  "pitch": 50,
+  "yaw": 20,
+  "distance": 2.6
+ },
+ {
+  "name": "renaissance_8_close",
+  "focusTile": [
+   27,
+   9
+  ],
+  "pitch": 35,
+  "yaw": 0,
+  "distance": 1.6
+ },
+ {
+  "name": "renaissance_8_mid",
+  "focusTile": [
+   27,
+   9
+  ],
+  "pitch": 50,
+  "yaw": 20,
+  "distance": 2.6
+ },
+ {
+  "name": "industrial_13_close",
+  "focusTile": [
+   31,
+   13
+  ],
+  "pitch": 35,
+  "yaw": 0,
+  "distance": 1.6
+ },
+ {
+  "name": "industrial_13_mid",
+  "focusTile": [
+   31,
+   13
+  ],
+  "pitch": 50,
+  "yaw": 20,
+  "distance": 2.6
+ },
+ {
+  "name": "modern_13_close",
+  "focusTile": [
+   31,
+   17
+  ],
+  "pitch": 35,
+  "yaw": 0,
+  "distance": 1.6
+ },
+ {
+  "name": "modern_13_mid",
+  "focusTile": [
+   31,
+   17
+  ],
+  "pitch": 50,
+  "yaw": 20,
+  "distance": 2.6
+ }
+]
