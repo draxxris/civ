@@ -270,6 +270,13 @@ public partial class Main : Node3D
         });
     }
 
+    public override void _Notification(int what)
+    {
+        // The scene tree is being deleted at exit: free the game and release its dropped engine wrappers while the
+        // engine is whole, not on the finalizer thread during teardown (docs/OPTIMIZE.md, Pass S13).
+        if (what == NotificationPredelete) WrapperRelease.Run(this);
+    }
+
     public override void _ExitTree()
     {
         _multiplayer?.Dispose();
@@ -591,7 +598,7 @@ public partial class Main : Node3D
     private void TakeScreenshot()
     {
         _framesSinceReady = -1;
-        var image = GetViewport().GetTexture().GetImage();
+        using var image = GetViewport().GetTexture().GetImage();
         var path = System.IO.Path.GetFullPath(_shotPath ?? _debug.ScreenshotPath!);
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
         var error = image.SavePng(path);

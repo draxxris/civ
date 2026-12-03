@@ -13,6 +13,9 @@ machine move these numbers.
 --timeout S (default 600) kills a client that has not exited after S seconds; the run is reported as a timeout and
 the task fails, rather than waiting forever.
 
+--fail-on REGEX (repeatable) fails a run whose output matches, even when it exits 0: `check:exit` uses it for the
+engine's `Leaked unsafe reference` errors, the warning sign of the crash at exit (docs/OPTIMIZE.md, Pass S13).
+
 Markers: `loaded` (catalog frozen), `world` (world generated), `view` (in-game screen built), `refresh` (first map
 refresh done), `shot` (capture written), `exit` (process gone).
 
@@ -60,8 +63,9 @@ def start_xvfb():
     return proc, ":" + number.decode().strip()
 
 
-def run_once(project, client_args, env, log_path, timeout):
+def run_once(project, client_args, env, log_path, timeout, fail_on=()):
     marks = {}
+    matched = None
     start = time.monotonic()
     proc = subprocess.Popen(["godot-mono", "--path", project, "--", *client_args], env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
@@ -79,12 +83,18 @@ def run_once(project, client_args, env, log_path, timeout):
             for name, pattern in MARKERS:
                 if name not in marks and pattern.search(text):
                     marks[name] = ms
+            if matched is None:
+                matched = next((pattern.pattern for pattern in fail_on if pattern.search(text)), None)
     code = proc.wait()
     timed_out = timer is not None and not timer.is_alive() and code < 0
     if timer:
         timer.cancel()
     marks["exit"] = (time.monotonic() - start) * 1000
-    return ("timeout" if timed_out else code), marks
+    if timed_out:
+        return "timeout", marks
+    if code == 0 and matched is not None:
+        return f"0 but printed /{matched}/", marks
+    return code, marks
 
 
 def main():
@@ -96,11 +106,14 @@ def main():
     parser.add_argument("--pause", type=float, default=2.0, help="seconds between runs")
     parser.add_argument("--timeout", type=float, default=600.0,
                         help="seconds before a run that has not exited is killed and reported as a timeout (0: never)")
+    parser.add_argument("--fail-on", metavar="REGEX", action="append", default=[],
+                        help="fail a run whose output matches REGEX, even when it exits 0 (repeatable)")
     parser.add_argument("--compare", metavar="PROJECT",
                         help="another built copy of src/Ariel.Godot (e.g. a copy taken before a change): its runs alternate "
                              "with this tree's, so both see the same machine load")
     parser.add_argument("client", nargs=argparse.REMAINDER, help="client switches, after --")
     options = parser.parse_args()
+    fail_on = [re.compile(pattern) for pattern in options.fail_on]
     client = options.client[1:] if options.client[:1] == ["--"] else options.client
     here = os.environ.get("MISE_ORIGINAL_CWD", os.getcwd())
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -128,7 +141,7 @@ def main():
             # data directory, which every later warm run then loads.
             env["XDG_DATA_HOME"] = warm_data
             for name, path in builds:
-                run_once(path, resolved, env, os.path.join(options.out, f"{name}-warmup.log"), options.timeout)
+                run_once(path, resolved, env, os.path.join(options.out, f"{name}-warmup.log"), options.timeout, fail_on)
         for run in range(1, options.runs + 1):
             for name, path in builds:
                 data = warm_data
@@ -137,7 +150,7 @@ def main():
                 if data:
                     env["XDG_DATA_HOME"] = data
                 load = os.getloadavg()[0]
-                code, marks = run_once(path, resolved, env, os.path.join(options.out, f"{name}-{run}.log"), options.timeout)
+                code, marks = run_once(path, resolved, env, os.path.join(options.out, f"{name}-{run}.log"), options.timeout, fail_on)
                 if options.cold and data:
                     shutil.rmtree(data, ignore_errors=True)
                 results[name].append((code, marks, load))

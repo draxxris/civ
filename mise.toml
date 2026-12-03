@@ -219,9 +219,12 @@ depends = ["build:game"]
 run = "tools/mp-smoke.sh"
 
 [tasks."check:exit"]
-description = "Capture the revealed terrain stage (Standard world) on a cold start under a private Xvfb and fail unless the client exits within 180 s; the engine once hung at shutdown here (docs/OPTIMIZE.md, Pass S11)"
+description = "Exit checks under a private Xvfb: a cold capture of the revealed terrain stage (Standard world), which once hung at shutdown (docs/OPTIMIZE.md, Pass S11), then 10 tiny-map captures, which once crashed at exit (Pass S13). Fails on a run that does not exit within 180 s, exits nonzero or prints the engine's Leaked unsafe reference error"
 depends = ["build:game", "cool"]
-run = "python3 tools/launch-time.py --runs 1 --cold --timeout 180 --out /var/tmp/ariel/check-exit -- --stage terrain --screenshot terrain --out-dir /var/tmp/ariel/check-exit --frames 3"
+run = [
+  "python3 tools/launch-time.py --runs 1 --cold --timeout 180 --fail-on 'Leaked unsafe reference' --out /var/tmp/ariel/check-exit/terrain -- --stage terrain --screenshot terrain --out-dir /var/tmp/ariel/check-exit --frames 3",
+  "python3 tools/launch-time.py --runs 10 --pause 0.5 --timeout 180 --fail-on 'Leaked unsafe reference' --out /var/tmp/ariel/check-exit/tiny -- --stage map --world tiny --screenshot tiny --out-dir /var/tmp/ariel/check-exit --frames 3",
+]
 
 [tasks."check:desync-diff"]
 description = "Print where two saves of one game differ, e.g. the files peers write to user://desync after a desync: mise run check:desync-diff -- A.json B.json [--max N]"
