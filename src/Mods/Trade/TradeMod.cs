@@ -33,6 +33,19 @@ public sealed class TradeMod : IPreparableMod
 }
 internal sealed class TradeEffects(ITradeRouteService service) : IModifierSource
 {
+    // Routes follow cities' sizes (growth), running buildings, civics, techs, traits, relations, connections and
+    // blockades, and the trade lines of the city's, its owner's and its team's other sources (TradeData.Effects).
+    private static readonly IReadOnlyList<string> Own =
+        CityStateDomains.NeverReadByBuildings.Where(d => d != CityStateDomains.Growth).ToArray();
+
+    /// <summary>What the routes never read, as far as the building seams their running buildings ask, and every other
+    /// source of the city, player and team calculations whose trade lines they weigh, never read it either.</summary>
+    public IReadOnlyList<string>? UnreadDomains(ContentDb content)
+    {
+        var unread = CityStateDomains.UnreadThroughBuildings(Own, content);
+        foreach (var scope in TradeData.EffectScopes) unread = ModifierSources.UnreadThroughCalculation(unread, content, scope, this);
+        return unread;
+    }
     /// <summary>Only city calculations.</summary>
     public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.City;
     public void Contribute(ModifierContext context, ModifierSink sink)

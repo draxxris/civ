@@ -281,6 +281,13 @@ public static class CityStateDomains
     /// implementations to this by default.</summary>
     public static readonly IReadOnlyList<string> NeverReadByBuildings = [..Tallies, ..UnitStateDomains.MoveWrites];
 
+    /// <summary>Every public domain the base rules register: the <see cref="Tallies"/>, what a plain unit move writes
+    /// (<see cref="UnitStateDomains.MoveWrites"/>) and which plots each team has revealed
+    /// (<see cref="UnitStateDomains.Revealed"/>). A source whose city calculation reads only content, the game's settings,
+    /// the state's remainder and private domains (its own module's stored city or player state, say) declares this list,
+    /// less any domain it does read. A domain a mod registers later is not in it, so such a source counts it as read.</summary>
+    public static readonly IReadOnlyList<string> AllPublic = [..NeverReadByBuildings, UnitStateDomains.Revealed];
+
     /// <summary>What a reader that resolves cities' running buildings or resource counts may declare unread, given its
     /// own list: the part of <paramref name="own"/> that every resource supplier and building grant provider also
     /// declares (<see cref="StateDomainRegistry.UnreadByAll"/>).</summary>

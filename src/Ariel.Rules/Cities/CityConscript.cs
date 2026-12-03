@@ -75,6 +75,12 @@ internal sealed class CityConscript(ICityWorkService work, ICityCultureService c
     private static int AngerLength(Simulation sim) => Math.Max(1,
         CityData.Constants(sim).ConscriptAngerDivisor * CityData.Speed(sim).HurryConscriptAngerPercent / 100);
 
+    /// <summary>Conscription's unhappiness follows the city's conscription anger turns alone, besides content and the
+    /// game's speed; it never reads the other public domains. A draft is undeclared and a decay declares the anger
+    /// turns, so both still renew it.</summary>
+    public IReadOnlyList<string>? UnreadDomains(ContentDb content) => Unread;
+    private static readonly IReadOnlyList<string> Unread =
+        CityStateDomains.AllPublic.Where(d => d != CityStateDomains.ConscriptAnger).ToArray();
     /// <summary>Only city calculations.</summary>
     public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.City;
     public void Contribute(ModifierContext context, ModifierSink sink)
