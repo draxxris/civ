@@ -164,9 +164,9 @@ description = "Compare the staged import with the committed data, record by reco
 run = "dotnet run --project tools/Ariel.ContentImport/Ariel.ContentImport.csproj -- diff"
 
 [tasks.benchmark]
-description = "Run operational benchmarks without timing thresholds"
+description = "Run operational benchmarks without timing thresholds: mise run benchmark -- [--bin DIR] [--quick|--startup|--world|--hash [--load SAVE ...]|--clone|--allocations|--gigantic|--borders|--terrain] (--bin DIR, first, runs a copied Ariel.Benchmarks build directory instead of building this tree)"
 depends = ["cool"]
-run = "dotnet run --project tools/Ariel.Benchmarks/Ariel.Benchmarks.csproj --configuration Release"
+run = "tools/benchmark.sh"
 
 [tasks."check:sync"]
 description = "Play one AI game in five processes (1 CPU, all CPUs, all CPUs with save/reload, turns on a background copy, AI players in speculative waves) and fail unless every turn hash matches: mise run check:sync -- [--seed N] [--players N] [--turns N]"

@@ -8,5 +8,13 @@
     <ProjectReference Include="../../src/Ariel.Composition/Ariel.Composition.csproj" />
     <ProjectReference Include="../../src/Ariel.Client.Core/Ariel.Client.Core.csproj" />
   </ItemGroup>
+  <!-- Optional mods are staged too, so a workload can load a save that ai:play wrote (it plays every optional
+       feature mod of build/Mods.props, which the build writes into this assembly). Generated workloads leave them out. -->
+  <PropertyGroup>
+    <StageOptionalMods>true</StageOptionalMods>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="ArielOptionalFeatureMods" Value="$(ArielOptionalFeatureMods)" />
+  </ItemGroup>
   <Import Project="../../build/ModPayloads.targets" />
 </Project>
