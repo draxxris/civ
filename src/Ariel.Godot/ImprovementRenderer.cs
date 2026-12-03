@@ -108,13 +108,16 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             }
             var material = _models[id]!.Kit != null ? _wallMaterial ??= WallMaterial() : null;
             foreach (float offset in copies)
-                AddChild(new MultiMeshInstance3D
+            {
+                var node = new MultiMeshInstance3D
                 {
                     Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = material,
-                    // Walls cast shadows when the sun has them on; other improvement models stay without.
-                    CastShadow = material != null ? GeometryInstance3D.ShadowCastingSetting.On
-                        : GeometryInstance3D.ShadowCastingSetting.Off,
-                });
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                };
+                // Walls cast the sun's shadow; other improvement models stay without.
+                if (material != null) SunShadows.MakeCaster(node);
+                AddChild(node);
+            }
         }
         AddDecals(placements);
     }

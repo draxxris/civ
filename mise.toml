@@ -160,8 +160,15 @@ run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 too
 description = "Model the city wall kits in Blender and write src/Ariel.Rules/Cities/art/models/walls.glb and high_walls.glb"
 depends = ["assets"]
 run = """
-test -d /var/tmp/ariel/pydeps-blender/numpy || uv pip install --python-version 3.14 --target /var/tmp/ariel/pydeps-blender numpy==2.4.6
-PYTHONPATH=/var/tmp/ariel/pydeps-blender blender -b --factory-startup --python-use-system-env -P tools/art/walls_blender.py -- --out-dir src/Ariel.Rules/Cities/art/models
+uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
+PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/walls_blender.py -- --out-dir src/Ariel.Rules/Cities/art/models
+"""
+
+[tasks."art:city-buildings"]
+description = "Model the city residences in Blender and write src/Ariel.Godot/models/city_lots.glb: mise run art:city-buildings -- [--out FILE] [--only NAME ...] [--preview DIR]"
+run = """
+uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
+PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/city_buildings.py -- "$@"
 """
 
 [tasks."art:boulders"]

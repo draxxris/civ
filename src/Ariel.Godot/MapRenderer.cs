@@ -110,8 +110,15 @@ internal sealed partial class MapRenderer : Node3D
         _selection = Layer();
         _path = Layer();
         _destination = Layer();
-        AddChild(new DirectionalLight3D { RotationDegrees = SunRotationDegrees, LightEnergy = (float)Sun.FlatEnergy, ShadowEnabled = false });
+        _sun = new DirectionalLight3D { RotationDegrees = SunRotationDegrees, LightEnergy = (float)Sun.FlatEnergy };
+        SunShadows.Configure(_sun);
+        AddChild(_sun);
     }
+
+    private readonly DirectionalLight3D _sun;
+
+    /// <summary>Fits the sun's shadow range to the camera's distance from its focus (<see cref="SunShadows.Fit"/>).</summary>
+    public void FitShadows(float cameraDistance) => SunShadows.Fit(_sun, cameraDistance);
 
     /// <summary>The sun's rotation, in degrees (<see cref="Sun"/>).</summary>
     public static readonly Vector3 SunRotationDegrees = new(-(float)Sun.ElevationDegrees, (float)Sun.YawDegrees, 0);
