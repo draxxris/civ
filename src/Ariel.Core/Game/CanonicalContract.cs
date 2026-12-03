@@ -129,7 +129,15 @@ internal static class CanonicalContract
 
         public override void Write(Utf8JsonWriter writer, TDictionary value, JsonSerializerOptions options)
         {
-            var entries = ArrayPool<KeyValuePair<TKey, TValue>>.Shared.Rent(value.TryGetNonEnumeratedCount(out int known) ? known : 16);
+            bool counted = value.TryGetNonEnumeratedCount(out int known);
+            if (counted && known == 0)
+            {
+                // Most plots carry empty dictionaries, and a sorted one allocates its walk stack even when empty.
+                writer.WriteStartObject();
+                writer.WriteEndObject();
+                return;
+            }
+            var entries = ArrayPool<KeyValuePair<TKey, TValue>>.Shared.Rent(counted ? known : 16);
             int count = 0;
             try
             {

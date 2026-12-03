@@ -26,16 +26,18 @@ internal sealed class OrdinalCollectionConverter : JsonConverterFactory
             new(JsonSerializer.Deserialize<string[]>(ref reader, options) ?? throw new JsonException("Empty string set"), StringComparer.Ordinal);
         public override void Write(Utf8JsonWriter writer, SortedSet<string> value, JsonSerializerOptions options)
         {
-            if (!ReferenceEquals(value.Comparer, StringComparer.Ordinal))
+            if (value.Count > 0 && !ReferenceEquals(value.Comparer, StringComparer.Ordinal))
             {
                 JsonSerializer.Serialize(writer, value.Order(StringComparer.Ordinal).ToArray(), options);
                 return;
             }
-            // Each element as the string array converter writes it.
+            // Each element as the string array converter writes it. An empty sorted collection still allocates its
+            // walk stack to enumerate, and most plots and units carry some.
             writer.WriteStartArray();
-            foreach (var item in value)
-                if (item is null) writer.WriteNullValue();
-                else writer.WriteStringValue(item);
+            if (value.Count > 0)
+                foreach (var item in value)
+                    if (item is null) writer.WriteNullValue();
+                    else writer.WriteStringValue(item);
             writer.WriteEndArray();
         }
     }
@@ -46,10 +48,14 @@ internal sealed class OrdinalCollectionConverter : JsonConverterFactory
         public override void Write(Utf8JsonWriter writer, SortedDictionary<string, T> value, JsonSerializerOptions options)
         {
             writer.WriteStartObject();
-            if (ReferenceEquals(value.Comparer, StringComparer.Ordinal))
-                foreach (var (key, item) in value) WriteEntry(writer, key, item, options);
-            else
-                foreach (var (key, item) in value.OrderBy(kv => kv.Key, StringComparer.Ordinal)) WriteEntry(writer, key, item, options);
+            // An empty sorted dictionary still allocates its walk stack to enumerate, and most plots carry some.
+            if (value.Count > 0)
+            {
+                if (ReferenceEquals(value.Comparer, StringComparer.Ordinal))
+                    foreach (var (key, item) in value) WriteEntry(writer, key, item, options);
+                else
+                    foreach (var (key, item) in value.OrderBy(kv => kv.Key, StringComparer.Ordinal)) WriteEntry(writer, key, item, options);
+            }
             writer.WriteEndObject();
         }
         private static void WriteEntry(Utf8JsonWriter writer, string key, T item, JsonSerializerOptions options)
