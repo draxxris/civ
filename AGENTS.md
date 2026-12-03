@@ -57,16 +57,20 @@ Run tests using `mise`:
 Run and test the game using a virtual framebuffer (`Xvfb`) instead of directly on a
 Wayland desktop, unless the developer specifically requests otherwise. Wayland throttles
 unfocused or background windows to ~1 fps, making startup benchmarks, frame rates, and
-automated screenshots inaccurate. `Xvfb` runs without window throttling while still
-utilizing the real GPU.
+automated screenshots inaccurate. `Xvfb` runs without window throttling. It has no DRI3,
+so Vulkan cannot present from the GPU there and Godot falls back to llvmpipe, a software
+renderer (the log says `Using Device #1: ... llvmpipe`): the CPU-side startup phases are
+measured faithfully, but the first rendered frames (shader compilation and drawing) are
+far slower than on the GPU.
 
-Launch example:
+The mise tasks start a private Xvfb display of their own (`Xvfb -displayfd`), so
+concurrent runs never collide:
 
 ```sh
-Xvfb :99 -screen 0 1600x900x24 -nolisten tcp &
-DISPLAY=:99 ARIEL_TRACE_STARTUP=1 godot-mono --path src/Ariel.Godot -- --stage setup \
-    --screenshot /var/tmp/ariel/shots/s.png --frames 3
-pkill -f "Xvfb :99"
+mise run shot -- --stage setup --screenshot /var/tmp/ariel/shots/s.png --frames 3
+# Launch timings (catalog loaded, world built, in-game screen, first map refresh, capture), median of runs:
+ARIEL_TRACE_STARTUP=1 mise run benchmark:launch -- --runs 3 -- --stage map --world tiny \
+    --screenshot /var/tmp/ariel/shots/m.png --frames 3
 ```
 
 Notes:
@@ -75,9 +79,9 @@ Notes:
   letting capture runs complete in a few seconds. Omit `--frames 3` only when you need
   to measure sustained frame timing over time.
 - You can safely ignore the Mesa notice
-  `No DRI3 support detected - required for presentation` under `Xvfb`. Presentation
-  falls back to an internal copy path, which is completely fine for taking screenshots
-  and measuring startup speed.
+  `No DRI3 support detected - required for presentation` under `Xvfb`. Rendering falls
+  back to llvmpipe (see above), which is fine for screenshots and for the CPU-side
+  startup phases, but not for frame rates or first-frame timings.
 
 ### Test Metrics and Runtime Tracking
 

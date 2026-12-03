@@ -52,8 +52,10 @@ mise run shot -- --inspect --stage world --clean \
   --yaw 0 --pitch 20 --distance 6
 ```
 
-Without `--inspect` (or a capture switch) the run opens the mod manager and the setup
-screen as a player sees them. Note that the wheel cannot go closer than a distance of 6,
+Without `--inspect`, a capture switch, a `--scenario` or a game `--stage` (such as
+`--stage map`, which then acts as `--inspect`) the run opens the mod manager and the setup
+screen as a player sees them. A run that names what to start never builds the setup
+screen: it goes straight to the game. Note that the wheel cannot go closer than a distance of 6,
 while a capture pose can reach 1, so set `--distance` for close work.
 
 ## Many captures, one launch

@@ -168,6 +168,11 @@ description = "Run operational benchmarks without timing thresholds"
 depends = ["cool"]
 run = "dotnet run --project tools/Ariel.Benchmarks/Ariel.Benchmarks.csproj --configuration Release"
 
+[tasks."benchmark:launch"]
+description = "Time Godot client launches under a private Xvfb: milliseconds from start to catalog loaded, world built, in-game screen, first map refresh, capture and exit, median of N runs: mise run benchmark:launch -- [--runs N] [--cold] [--out DIR] [--compare PROJECT] -- <client switches, e.g. --stage map --world tiny --screenshot s --out-dir DIR --frames 3>"
+depends = ["build:game", "cool"]
+run = "python3 tools/launch-time.py"
+
 [tasks."check:sync"]
 description = "Play one AI game in five processes (1 CPU, all CPUs, all CPUs with save/reload, turns on a background copy, AI players in speculative waves) and fail unless every turn hash matches: mise run check:sync -- [--seed N] [--players N] [--turns N]"
 depends = ["cool"]
@@ -175,6 +180,7 @@ run = "tools/sync-check.sh"
 
 [tasks."check:multiplayer"]
 description = "Two game clients (host and guest) play over localhost TCP under Xvfb and must reach the same state: mise run check:multiplayer -- [--turns N] [--world duel] [--opponents N] [--out-dir DIR] [--limit SECONDS]"
+depends = ["build:game"]
 run = "tools/mp-smoke.sh"
 
 [tasks."check:desync-diff"]

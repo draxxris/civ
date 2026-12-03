@@ -85,7 +85,14 @@ validation, canonical hashing, world generation stages, and starting positions:
 ARIEL_TRACE_STARTUP=1 mise run start:game
 # Or with the benchmark harness:
 ARIEL_TRACE_STARTUP=1 mise run benchmark -- --quick
+# Whole client launches under a private Xvfb, timed from process start to each mark
+# (catalog loaded, world built, in-game screen, first map refresh, capture), median of runs:
+ARIEL_TRACE_STARTUP=1 mise run benchmark:launch -- --runs 3 -- --stage map --world tiny \
+    --screenshot /var/tmp/ariel/shots/m.png --frames 3
 ```
+
+Under Xvfb the client renders on llvmpipe (software), so the marks after the first map
+refresh measure software rendering, not the GPU (see Pass S1).
 
 #### Renderer Rebuild Tracing
 
@@ -4770,6 +4777,134 @@ All on the final code:
 4. **Rejected upgrades**: about 80 of 82 a turn at s550. The waves hold them, so the
    planner cannot drop them.
 
+### Pass S1: Automation Launches Skip the Setup Screen
+
+- **Date**: 2026-12-02
+- **Commits**: `perf(client): decide the launch plan once at boot` (the launch plan,
+  `mise run benchmark:launch` and this section)
+
+The S passes are startup passes, numbered apart from the turn-time passes. Every
+automated launch (a capture of the map or a scenario, the stage tour, the multiplayer
+smoke check, the FPS probe, `--inspect`) used to build the new-game screen once the
+catalog loaded, render its map preview on the main thread, and only then start the game
+from the command line's options, freeing the screen a frame later. That decision was
+spread over `ShowSetup`, `AutomaticStartup` and the theme-order branch. It is now made
+once at boot by a `LaunchPlan`, and only a player's launch and a capture of the setup
+stage build the setup screen.
+
+#### Method
+
+- **Tool**: `mise run benchmark:launch` (new, `tools/launch-time.py`). It starts a private
+  Xvfb (`-displayfd`) and a private Godot user-data directory (so the shared skin cache,
+  mod profile and preferences are never touched; `--cold` gives each run an empty one),
+  and stamps every output line with the milliseconds since launch. Marks: `loaded`
+  (catalog frozen), `world` (world generated, traced runs only), `view` (first HUD
+  update: the in-game screen is built), `refresh` (first map refresh), `shot` (capture
+  written), `exit`. `--compare DIR` alternates runs with a built copy of
+  `src/Ariel.Godot` taken before the change, so both see the same machine load.
+- **Machine**: 12 threads, AMD Radeon 840M, Debug build (the client always runs the Debug
+  assemblies from `.godot/mono/temp/bin/Debug`). Other agents ran concurrently: load
+  average 4.5 to 7.3 during the alternating runs, 19 to 31 during a first baseline that
+  was discarded.
+- **Xvfb renders on llvmpipe.** Xvfb has no DRI3, so Vulkan cannot present from the GPU
+  and Godot picks device 1, `llvmpipe` (software). `--gpu-index 0` selects RADV, finds no
+  present queue and falls back to the Wayland desktop, where the window is throttled. So
+  the frames after the first map refresh (shader compilation and drawing) cost about 4 s
+  of software rendering in every capture. AGENTS.md said Xvfb used the real GPU; it is
+  corrected.
+- **Workloads**, `--frames 3`, 4 alternating runs each:
+  `--stage map --world tiny --seed 1 --opponents 0 --screenshot ...` and
+  `--scenario tools/shots/scenarios/hills-forest-roads.json --clean --screenshot ...`.
+
+#### Where the Time Went
+
+Between `loaded` and `view` the old flow built the whole `SetupScreen` (option lists,
+the leader list and briefing, game options) and, in its `_Ready`, drew the map preview
+synchronously: `MapPreview.Land` lays out a Standard world's land for the default seed
+and `MapSilhouetteImage` paints it, all on the main thread before world generation for
+the actual game could start.
+
+#### What Was Built
+
+1. **`LaunchPlan`** (`src/Ariel.Client.Core/LaunchPlan.cs`): a pure decision from a
+   `LaunchRequest` (headless, `--skip-mod-manager`, unattended, capture, stage,
+   multiplayer) to an entry (`SetupScreen`, `SetupCapture`, `LobbyCapture`,
+   `MultiplayerSmoke`, `Game`) and whether the mod manager opens. It also answers whether
+   the theme can be painted while the catalog loads and whether there is a setup screen
+   to return to. A multiplayer smoke side outranks its closing capture (which has no
+   stage, so it would read as a setup capture); headless and `--skip-mod-manager` with no
+   destination still build the setup screen.
+2. **`Main`** computes the plan once in `_Ready` (again for each stage of the
+   `--screenshots` tour) and `Enter()` builds that entry. `ShowSetup` only builds the
+   screen; `AutomaticStartup` is gone. A game that fails to start in a launch with no
+   setup screen now prints the error and exits 1 instead of waiting forever on the
+   status label (that included a failed multiplayer smoke side).
+3. **`--stage <game stage>` alone acts as `--inspect`** (`DebugOptions.Normalized`): it
+   names what to start as plainly as a capture does. It used to open the mod manager and
+   ignore the stage. `setup` and `lobby` are unchanged.
+4. **Tooling**: `check:multiplayer` depends on `build:game` instead of calling
+   `dotnet build`, and starts its Xvfb with `-displayfd` instead of the fixed `:97`, so
+   it cannot collide with another run.
+
+#### Results
+
+Alternating runs, this tree against a copy of the base build, load 4.5 to 7.3. Medians
+in milliseconds from launch:
+
+| Workload | Mark | Base | S1 | Change |
+| :-- | :-- | --: | --: | --: |
+| Map, tiny world | `loaded` | 1,422 | 1,406 | same work |
+| | `loaded` to `view` (median of per-run gaps) | 1,816 | 1,641 | **-175** |
+| | `view` | 3,298 | 3,042 | -256 |
+| | `refresh` | 4,144 | 3,978 | -166 |
+| | `shot` | 8,367 | 8,322 | within noise |
+| Scenario, `--clean` | `loaded` to `view` (median of per-run gaps) | 1,766 | 1,537 | **-229** |
+| | `view` | 3,321 | 2,944 | -377 |
+| | `refresh` | 5,020 | 4,775 | -245 |
+| | `shot` | 7,957 | 7,966 | within noise |
+
+The setup screen cost about 0.2 s of the main thread on every automated launch. The
+launch-to-screenshot totals do not show it: the 3.4 to 4.4 s of llvmpipe rendering
+after the first refresh varies by more than that from run to run.
+
+#### Rejected
+
+- **Hiding the setup screen instead of not building it**: it would still render the
+  preview and build every control.
+- **Per-call-site `if` checks on `_debug`** (the old shape): the entry is one decision,
+  now testable without Godot.
+
+#### Verification
+
+- `LaunchPlanTests` (11 cases) pins every entry: a player's launch, headless and
+  `--skip-mod-manager`, game-stage captures, setup and lobby captures, the multiplayer
+  side outranking its capture, and unattended runs without a capture.
+- The `--clean` scenario capture is byte-identical between base and S1, and so is the
+  setup capture. Map captures differ between any two runs of the same build (clouds
+  move), so they were compared by eye: same map, HUD and units. The lobby capture
+  differs only in its random port and seed.
+- `mise run check:multiplayer` reaches turn 4 in sync on both peers (hash
+  `dea868dd50d34854`), with screenshots of the game. The `--screenshots` tour wrote
+  setup, map, city, civics, research, path and world; terrain and rivers were captured
+  separately (llvmpipe takes minutes to draw the revealed terrain stage at 90 frames).
+  `--headless --quit-after 200` loads the catalog and exits 0. `--stage map` alone opens
+  the game and refreshes the map.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **Rendering under Xvfb is software** (llvmpipe): about 4 s of every capture, and
+   minutes for a revealed Standard world. A GPU-backed headless display would remove
+   most of it; it is outside the game.
+2. **Launch to `loaded`** (about 1.4 s): engine and .NET start, mod discovery, catalog
+   load (`content reference validation` about 0.47 s, `mod preparation` 0.63 s, both
+   Debug-build numbers).
+3. **`loaded` to `view`** (about 1.6 s on a tiny world): world generation and
+   `GameSession.Start`, then `GameView` construction, not yet traced in detail.
+4. **Terrain build** (`refresh` minus `view`, about 0.9 s on a tiny world; 15 to 19 s of
+   worker time on a revealed Standard world).
+5. **The setup screen's synchronous map preview** still delays a player's setup screen.
+
 ______________________________________________________________________
 
 ## Comprehensive Performance Summary
@@ -4875,3 +5010,5 @@ passes:
 |                                         |                      | Same, from turn 451                                        | `ai:military` CPU        |           35–38 ms |           27 ms |                                  **-25%** |
 |                                         |                      | Same, from turn 551                                        | Wall time (profiled)     |         561–577 ms |         541–543 ms |                                   **-5%** |
 |                                         |                      | 150-turn 8-player game (seed 5)                            | Managed bytes            |         7.00 GiB |         6.66 GiB |                                   **-5%** |
+| **Pass S1: Automation Launch Plan**     | `perf(client)` S1    | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             1,816 ms |          1,641 ms |                                 **-9.6%** |
+|                                         |                      | Scenario capture, catalog loaded to in-game screen         | Wall time (median)       |             1,766 ms |          1,537 ms |                                **-13.0%** |

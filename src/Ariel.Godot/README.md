@@ -243,10 +243,16 @@ These switches apply only to unattended runs and go after `--` on the Godot comm
 line. `mise run shot -- <switches>` builds and runs with them. See also
 `tools/shots/README.md` for worked examples.
 
-An unattended run is a capture (`--screenshot`, `--shots`), an FPS probe, or
-`--inspect`. Anything else starts as a player does: the mod manager appears, then the
-setup screen, and every switch below is ignored. A capture run also skips the mod
-manager, because it cannot answer a prompt.
+An unattended run is a capture (`--screenshot`, `--shots`), an FPS probe, `--inspect`,
+a `--scenario`, a multiplayer smoke side (`--mp`), or a `--stage` in the game (anything
+but `setup` and `lobby`, which then acts as `--inspect`). Anything else starts as a
+player does: the mod manager appears, then the setup screen, and every switch below is
+ignored. An unattended run skips the mod manager, because it cannot answer a prompt, and
+it builds only the screen its switches name: the setup screen for a `setup` capture, the
+multiplayer lobby for a `lobby` capture, and otherwise the game, straight from the
+switches, without building the setup screen first. `LaunchPlan`
+(`src/Ariel.Client.Core/LaunchPlan.cs`) makes that choice once at boot. A game that fails
+to start ends an unattended run with exit code 1.
 
 ### Run and output
 

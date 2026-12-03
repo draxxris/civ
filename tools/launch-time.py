@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Time Godot client launches: wall time from process start to marker lines in its output.
+
+    mise run benchmark:launch -- [--runs N] [--cold] [--out DIR] [--compare PROJECT] -- <client switches>
+
+With --compare PROJECT, runs alternate between this tree and that built copy, under the same load.
+
+Each run starts the client under a private Xvfb display (picked with -displayfd, so concurrent runs never collide),
+stamps every output line with the milliseconds since launch, and keeps the log as DIR/run-N.log. The summary gives the
+median and range of each marker over the runs, plus the load average before each run, since other processes on the
+machine move these numbers.
+
+Markers: `loaded` (catalog frozen), `world` (world generated), `view` (in-game screen built), `refresh` (first map
+refresh done), `shot` (capture written), `exit` (process gone).
+
+--cold gives every run a fresh, empty Godot user-data directory (XDG_DATA_HOME under DIR), so the painted skin
+textures, the mod profile and the preferences start empty; warm runs share one private directory that the first run
+fills. Neither touches the user's own Godot data. Pass --shared-data to use the user's own directory instead.
+"""
+import argparse
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+
+MARKERS = [
+    ("loaded", re.compile(r"^Loaded \d+ mods")),
+    ("world", re.compile(r"\[startup\] world normalize starts|^world ready")),
+    ("view", re.compile(r"^ui update: ")),
+    ("refresh", re.compile(r"^map refresh: ")),
+    ("shot", re.compile(r"^screenshot .*: (0|Ok)$")),
+]
+NAMES = [name for name, _ in MARKERS] + ["exit"]
+
+
+def start_xvfb():
+    read, write = os.pipe()
+    proc = subprocess.Popen(["Xvfb", "-displayfd", str(write), "-screen", "0", "1600x900x24", "-nolisten", "tcp"],
+                            pass_fds=(write,), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    os.close(write)
+    number = b""
+    deadline = time.monotonic() + 10
+    while not number.endswith(b"\n") and time.monotonic() < deadline:
+        chunk = os.read(read, 16)
+        if not chunk:
+            break
+        number += chunk
+    os.close(read)
+    if not number.strip():
+        proc.kill()
+        sys.exit("launch-time: Xvfb did not start")
+    return proc, ":" + number.decode().strip()
+
+
+def run_once(project, client_args, env, log_path):
+    marks = {}
+    start = time.monotonic()
+    proc = subprocess.Popen(["godot-mono", "--path", project, "--", *client_args], env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    with open(log_path, "w") as log:
+        for line in proc.stdout:
+            ms = (time.monotonic() - start) * 1000
+            log.write(f"{ms:9.1f} {line}")
+            text = line.rstrip("\n")
+            for name, pattern in MARKERS:
+                if name not in marks and pattern.search(text):
+                    marks[name] = ms
+    code = proc.wait()
+    marks["exit"] = (time.monotonic() - start) * 1000
+    return code, marks
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--cold", action="store_true", help="a fresh, empty user-data directory for every run")
+    parser.add_argument("--shared-data", action="store_true", help="use the user's own Godot user-data directory")
+    parser.add_argument("--out", default="/var/tmp/ariel/launch-time")
+    parser.add_argument("--pause", type=float, default=2.0, help="seconds between runs")
+    parser.add_argument("--compare", metavar="PROJECT",
+                        help="another built copy of src/Ariel.Godot (e.g. a copy taken before a change): its runs alternate "
+                             "with this tree's, so both see the same machine load")
+    parser.add_argument("client", nargs=argparse.REMAINDER, help="client switches, after --")
+    options = parser.parse_args()
+    client = options.client[1:] if options.client[:1] == ["--"] else options.client
+    here = os.environ.get("MISE_ORIGINAL_CWD", os.getcwd())
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    project = os.path.join(root, "src", "Ariel.Godot")
+    # Godot runs in its own directory, so file switches resolve against the directory the task ran from.
+    resolved, previous = [], ""
+    for arg in client:
+        if previous in ("--out-dir", "--shots", "--scenario", "--tuning-file", "--load-save", "--save-to") or (
+                previous == "--screenshot" and "/" in arg):
+            arg = os.path.realpath(os.path.join(here, arg))
+        resolved.append(arg)
+        previous = arg
+    os.makedirs(options.out, exist_ok=True)
+    xvfb, display = start_xvfb()
+    env = dict(os.environ, DISPLAY=display)
+    env.pop("WAYLAND_DISPLAY", None)
+    warm_data = None
+    if not options.shared_data and not options.cold:
+        warm_data = tempfile.mkdtemp(prefix="data-", dir=options.out)
+    builds = [("this", project)] + ([("compare", os.path.abspath(options.compare))] if options.compare else [])
+    results = {name: [] for name, _ in builds}
+    try:
+        for run in range(1, options.runs + 1):
+            for name, path in builds:
+                data = warm_data
+                if options.cold and not options.shared_data:
+                    data = tempfile.mkdtemp(prefix=f"cold-{name}-{run}-", dir=options.out)
+                if data:
+                    env["XDG_DATA_HOME"] = data
+                load = os.getloadavg()[0]
+                code, marks = run_once(path, resolved, env, os.path.join(options.out, f"{name}-{run}.log"))
+                if options.cold and data:
+                    shutil.rmtree(data, ignore_errors=True)
+                results[name].append((code, marks, load))
+                shown = " ".join(f"{m}={marks[m]:.0f}" for m in NAMES if m in marks)
+                print(f"{name} run {run}: exit {code}, load {load:.1f}, {shown}", flush=True)
+                time.sleep(options.pause)
+    finally:
+        xvfb.kill()
+        if warm_data:
+            shutil.rmtree(warm_data, ignore_errors=True)
+    print(f"logs in {options.out}")
+    for name, path in builds:
+        print(f"{name} ({path}):")
+        for marker in NAMES:
+            values = [marks[marker] for _, marks, _ in results[name] if marker in marks]
+            if values:
+                print(f"  {marker:>8}: median {statistics.median(values):7.0f} ms  range {min(values):.0f}-{max(values):.0f}"
+                      f"  ({len(values)} runs)")
+    if any(code != 0 for runs in results.values() for code, _, _ in runs):
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
