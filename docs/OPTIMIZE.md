@@ -5177,6 +5177,59 @@ Five alternating traced runs against the same tree with the synchronous picture,
 
 ______________________________________________________________________
 
+### Startup Passes S1 to S5 Together
+
+- **Date**: 2026-12-02
+- **Commits**: `3373ec78`, `be6ac95b`, `af02dde9`, `b98cad6a`, `e5327b9a` (and
+  `2ad0a4fc`, which restores tests)
+
+#### Results
+
+`mise run benchmark:launch -- --runs 3 --compare <base>`. The runs alternate between
+this tree and a built copy of `7a7a80f2`, the commit before S1. The workload is
+`--stage map --world tiny --seed 1 --opponents 0 --screenshot ... --frames 3`, and the
+load average was 18 to 26 (other agents). Medians in milliseconds:
+
+| Mark | Base | S1 to S5 | Change |
+| :-- | --: | --: | --: |
+| `loaded` | 2,208 | 2,257 | within noise at this load |
+| `loaded` to `view` (median of per-run gaps) | 3,058 | 1,832 | **-1,226** |
+| `view` | 5,240 | 4,089 | -1,151 |
+| `refresh` | 7,226 | 5,781 | **-1,445** |
+| `shot` | 13,761 | 12,157 | -1,604 (llvmpipe frames vary by seconds) |
+
+#### Verification
+
+- The content and world hashes match those of the base commit, which was checked out
+  into a temporary worktree and run by the same commands. `mise run benchmark --
+  --quick` gives content hash `50EC3A4B…AA9D21E0`. `--world` gives the same generated
+  and session hashes for every world size (for example, `8767804D…37873B30` and
+  `0541E4218073E13B`).
+
+#### Still Slow, Ranked
+
+1. **Rendering under Xvfb is software** (llvmpipe): 4 to 6 s after the first refresh
+   in every capture. This is outside the game.
+2. **Engine and .NET start to `main ready`** (0.6 to 1.1 s), then the catalog load
+   (mod preparation and the Debug build's JIT). The client always runs the Debug
+   assemblies. An optimized client build was tried but gave no clear result, because
+   MSBuild does not rebuild when only that property changes; it needs a clean build to
+   measure.
+3. **Scatter models load on the main thread** during the first map refresh. A probe
+   timed the tiny world at load 17 to 28: 11 GLB models took about 290 ms, about half
+   of it `GltfDocument.AppendFromFile` and `GenerateScene` (28 to 36 ms for the first
+   rock and the first tree, 13 to 14 ms for each later tree). The parse could move to
+   a worker once the scatter plan names its sets. This needs proof that
+   `GltfDocument` and the texture creation are safe off the main thread, so it was
+   not done here.
+4. **The terrain's first build**: PrepareWater runs every field query for every
+   vertex even on chunks with no wet vertex. An early-out on the floor/wet test would
+   cut part of its roughly 840 ms of worker CPU on a tiny world. PrepareGround takes
+   about 750 ms.
+5. **The setup screen's controls** take about 350 ms of the main thread (Pass S5).
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -5288,4 +5341,5 @@ passes:
 |                                         |                      | `game view map renderer` (traced, load 10)                 | Wall time                |             1,041 ms |            261 ms |                                **-74.9%** |
 | **Pass S4: Parallel Reference Check**   | `b98cad6a`           | Content reference validation (game launch, traced)         | Wall time (median)       |               267 ms |            148 ms |                                **-44.6%** |
 |                                         |                      | Catalog load (game launch, traced)                         | Wall time (median)       |               846 ms |            715 ms |                                **-15.5%** |
-| **Pass S5: Async Setup Picture**        | `perf(client)` S5    | Catalog loaded to setup screen built (main thread, traced) | Wall time (median)       |               511 ms |            369 ms |                                **-27.8%** |
+| **Pass S5: Async Setup Picture**        | `e5327b9a`           | Catalog loaded to setup screen built (main thread, traced) | Wall time (median)       |               511 ms |            369 ms |                                **-27.8%** |
+| **Startup S1 to S5 Together**          | `3373ec78`..`e5327b9a` | Tiny map capture, launch to first map refresh (Xvfb)       | Wall time (median)       |             7,226 ms |          5,781 ms |                                **-20.0%** |
