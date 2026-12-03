@@ -188,8 +188,9 @@ public sealed record TerrainTuning
     /// (carve, banks or water surface) at that point. A point lies within one carve band of a curve sample; the sample lies
     /// within one link span (a bowed bridge across a tile) of the link's drawn ends, each within
     /// <see cref="RiverNetwork.MaxNodeShift"/> of its hex corner; whether a dead end ends in a pond depends on the dead ends
-    /// within <see cref="RiverNetwork.PondSpacing"/> of it; a node depends on the river tiles
-    /// around it (1) and on their bridge choices, which read their own neighbours (√3). River surfaces also overhang their
+    /// within <see cref="RiverNetwork.PondSpacing"/> of it; a node's shift reads the corners up to
+    /// <see cref="RiverNetwork.SmoothHops"/> links along its river, each depending on the river tiles around it (1) and on
+    /// their bridge choices, which read their own neighbours (√3). River surfaces also overhang their
     /// chunk by up to one band and read heights there.</summary>
     public double RiverReach
     {
@@ -199,7 +200,8 @@ public sealed record TerrainTuning
             // River strips reach past the carve to the outer edge of their riverbed band.
             double band = RiverWidth * RiverNetwork.MaxWidthScale * Math.Max(RiverBankRatio, RiverMesher.BankExtent);
             double reach = band + RiverDrawdown;
-            return reach + Math.Max(InfluenceRadius + band, band + RiverNetwork.MaxLinkSpan + RiverNetwork.MaxNodeShift + RiverNetwork.PondSpacing + 1 + Math.Sqrt(3));
+            return reach + Math.Max(InfluenceRadius + band, band + RiverNetwork.MaxLinkSpan + RiverNetwork.MaxNodeShift
+                + Math.Max(RiverNetwork.PondSpacing, RiverNetwork.SmoothHops * RiverNetwork.MaxRulesLink) + 1 + Math.Sqrt(3));
         }
     }
 }
@@ -323,11 +325,11 @@ public sealed class TerrainField
         // Rivers level and carve the ground under the cliff lift, so a river beside or over a cliff never wears the step
         // away: the drawdown pulls the ground towards the valley floor on each side of the face, and the face stays a wall
         // that a river crossing it pours over. A river along the foot of a cliff does take away the apron of lift its
-        // channel lies on, short of the face, so its water lies on level ground (see RiverNetwork.Unlift).
+        // channel lies on, short of the face, so its water lies on level ground, and a pond on uneven lift lies level in it (see RiverNetwork.Lifted).
         double ground = h - rise;
         if (hidden < 1) ground += (1 - hidden) * (Rivers.Level(x, z, ground) - ground - Rivers.Carve(x, z));
         ground = Coasted(x, z, h - rise, ground);
-        return ground + rise * (1 - Rivers.Unlift(x, z));
+        return ground + Rivers.Lifted(x, z, rise);
     }
 
     /// <summary>Where a river reaches the sea or a lake, the drawdown and the banks of its channel run out into the shore

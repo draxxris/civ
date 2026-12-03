@@ -139,7 +139,7 @@ public sealed class RiverFallTests
             [.. RiverParts.SelectMany(p => p.Lanes)], [.. RiverParts.SelectMany(p => p.Flow)],
             [.. RiverParts.SelectMany(p => p.Info)], [.. RiverParts.SelectMany(p => p.Rock)], [.. RiverParts.SelectMany(p => p.Depth)],
             [.. RiverParts.SelectMany(p => p.Channel)],
-            [.. RiverParts.SelectMany(p => p.Claim)], [.. RiverParts.SelectMany(p => p.SeaFloor)],
+            [.. RiverParts.SelectMany(p => p.Claim)], [.. RiverParts.SelectMany(p => p.SeaFloor)], [.. RiverParts.SelectMany(p => p.Shore)],
             [.. RiverParts.SelectMany(p => p.Indices)]);
 
         /// <summary>Each chunk's waterfall mesh.</summary>
@@ -415,7 +415,7 @@ public sealed class RiverFallTests
                     double y = river.Positions[a * 3 + 1] * l + river.Positions[b * 3 + 1] * u + river.Positions[c * 3 + 1] * w;
                     double z = river.Positions[a * 3 + 2] * l + river.Positions[b * 3 + 2] * u + river.Positions[c * 3 + 2] * w;
                     double over = lattice.Sample(x, z).Height - y;
-                    Assert.True(over < 0.015, $"the ground shows {over:F3} through the water {behind:F2} behind the brink");
+                    Assert.True(over < 0.015, $"the ground shows {over:F4} through the water {behind:F2} behind the brink");
                 }
             }
     }
@@ -508,8 +508,8 @@ public sealed class RiverFallTests
     }
 
     /// <summary>Water is level across: a cross-section's water lanes all lie at one height, along the foot of a wall (with
-    /// a fall or without one) as anywhere else. Where the ground rises above that level, it hides the water instead, but
-    /// where the drawn ground stands only a hair above it the water lies on that ground, so no lane rises further.</summary>
+    /// a fall or without one) as anywhere else. Where the ground rises above that level, it hides the water instead, except
+    /// running onto a fall, where the water follows ground standing only a little above it, so no lane rises further.</summary>
     private static void LiesLevelFromWaterlineToWaterline(Scene scene)
     {
         var data = scene.Rivers;
@@ -523,7 +523,7 @@ public sealed class RiverFallTests
                 double y = data.Positions[end * 3 + 1];
                 (lo, hi) = (Math.Min(lo, y), Math.Max(hi, y));
             }
-            Assert.True(hi - lo <= RiverMesher.WaterOnGround + 1e-4, $"the water across a section at ({data.Positions[v * 3]:F2}, {data.Positions[v * 3 + 2]:F2}) tilts by {hi - lo:F3}");
+            Assert.True(hi - lo <= RiverMesher.LatticeProud + 1e-4, $"the water across a section at ({data.Positions[v * 3]:F2}, {data.Positions[v * 3 + 2]:F2}) tilts by {hi - lo:F3}");
             v = end;
         }
     }
@@ -552,8 +552,10 @@ public sealed class RiverFallTests
             if (Math.Abs(along) > RiverNetwork.SampleStep || i == 0 && along < -1e-6 || i == foot.Count - 1 && along > 1e-6) continue;
             double side = dx * foot.Foot!.DirectionX + dz * foot.Foot.DirectionZ;
             if (side < 0.25 * foot.Width[i] || side > 0.95 * foot.Width[i]) continue;
+            // The water lies flat, so the ground may stand under it by up to the lift it is drawn with (river.gdshader,
+            // depth_rise), which still draws the water over it.
             double ground = field.HeightAt(x, z);
-            Assert.True(ground <= y + 0.005, $"the ground stands {ground - y:F3} above the water at ({x:F2}, {z:F2}), {side / foot.Width[i]:F2} of the way out");
+            Assert.True(ground <= y + 0.015, $"the ground stands {ground - y:F4} above the water at ({x:F2}, {z:F2}), {side / foot.Width[i]:F2} of the way out");
         }
     }
 
