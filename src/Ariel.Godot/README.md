@@ -424,8 +424,9 @@ for it (`TileAppearance.Riverbed`). The water's surface is shared with the sea a
 (`Water/`), drifted downstream on rivers and with the wind at sea; the bed shows through the shallows and fades out as the water
 deepens (each vertex carries its depth), and the sky shows in it toward grazing angles. The channel is carved flat-bottomed with steep banks,
 and bank normals lean toward the water so the river reads as sunk into the ground. The
-drawn course only follows its rules edges loosely: free hex-corner nodes move up to
-`RiverNetwork.MaxNodeShift` off their corners (nodes on cliffs and water stay put). A river
+drawn course only follows its rules edges loosely: each free hex-corner node moves onto a
+smoothed course through the corners up to `RiverNetwork.SmoothHops` links along its river,
+at most `RiverNetwork.MaxNodeShift` off its corner (nodes on cliffs and water stay put). A river
 that ends on land in plain sight widens into a small pond, one body of water with the
 river, its bed running on round the pond's lobed shore. The bed thins raggedly into the
 ground, with clumps of grass reaching into it. Visual connectors join disconnected

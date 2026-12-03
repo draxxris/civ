@@ -17,6 +17,9 @@ internal static class RiverNarrowing
     /// narrowing eases in: past where the strips share out the water there (RiverMesher's junction reach and ease-out,
     /// <see cref="RiverJunction"/>), whose lanes count in the curves' widths.</summary>
     public const double JunctionKept = 0.7;
+    /// <summary>How far past <see cref="JunctionKept"/> the narrowing takes to ease back in along a curve from a junction:
+    /// long, so a narrow river widens gradually into the junction's full width rather than swelling just short of it.</summary>
+    public const double JunctionEase = 2.0;
 
     /// <summary>Share of its full width the water keeps at a point, in [<see cref="Least"/>, 1]. Value noise sits near the
     /// middle of its range, so the noise is stretched to reach both ends.</summary>
@@ -35,20 +38,22 @@ internal static class RiverNarrowing
     /// <paramref name="fromEnd"/> along the curve from its ends. An end with a kept distance (<paramref name="keepStart"/>,
     /// <paramref name="keepEnd"/>) holds full width that far along, then eases into the narrowing; null holds nothing.
     /// Toward a free end the ease is over by that end, however short the curve, so every curve at a free node narrows
-    /// alike there and the water keeps one width through it.</summary>
-    public static double Hold(double? keepStart, double? keepEnd, double fromStart, double fromEnd)
+    /// alike there and the water keeps one width through it. Each end eases over its own reach
+    /// (<paramref name="easeStart"/>, <paramref name="easeEnd"/>; <see cref="EaseReach"/> unless given).</summary>
+    public static double Hold(double? keepStart, double? keepEnd, double fromStart, double fromEnd,
+        double easeStart = EaseReach, double easeEnd = EaseReach)
     {
         double length = fromStart + fromEnd, hold = 0;
-        if (keepStart is { } a) hold = Math.Max(hold, Ease(fromStart - a, keepEnd != null ? EaseReach : length - a));
-        if (keepEnd is { } b) hold = Math.Max(hold, Ease(fromEnd - b, keepStart != null ? EaseReach : length - b));
+        if (keepStart is { } a) hold = Math.Max(hold, Ease(fromStart - a, easeStart, keepEnd != null ? easeStart : length - a));
+        if (keepEnd is { } b) hold = Math.Max(hold, Ease(fromEnd - b, easeEnd, keepStart != null ? easeEnd : length - b));
         return hold;
     }
 
-    /// <summary>1 up to a held distance, easing to 0 over <see cref="EaseReach"/>, or over <paramref name="room"/> where
+    /// <summary>1 up to a held distance, easing to 0 over <paramref name="reach"/>, or over <paramref name="room"/> where
     /// less is left before a free end.</summary>
-    private static double Ease(double distance, double room)
+    private static double Ease(double distance, double reach, double room)
     {
-        double t = Math.Clamp(1 - distance / Math.Max(Math.Min(EaseReach, room), 1e-6), 0, 1);
+        double t = Math.Clamp(1 - distance / Math.Max(Math.Min(reach, room), 1e-6), 0, 1);
         return t * t * (3 - 2 * t);
     }
 }

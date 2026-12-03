@@ -66,7 +66,7 @@ public sealed class RiverJunctionTests
                 var hits = triangles.Select(t => (t, w: Weights(t, x, z))).Where(h => h.w is not null)
                     .Select(h => (h.t.Piece, Claim: At(h.t, h.w!.Value, m => m.Claim, 1), Across: Math.Abs(At(h.t, h.w.Value, m => m.Lanes, 2)),
                         Y: At(h.t, h.w.Value, m => m.Positions, 3, 1), FlowX: At(h.t, h.w.Value, m => m.Flow, 2),
-                        FlowZ: At(h.t, h.w.Value, m => m.Flow, 2, 1))).ToList();
+                        FlowZ: At(h.t, h.w.Value, m => m.Flow, 2, 1), Wet: Wet(h.t))).ToList();
                 var owners = hits.Where(h => h.Claim >= 0).ToList();
                 // Wherever a strip draws bed or water, some strip draws the point: no hole opens at a seam.
                 if (hits.Any(h => h.Across <= 2))
@@ -83,7 +83,9 @@ public sealed class RiverJunctionTests
                     foreach (var b in owners.Where(b => b.Piece > a.Piece))
                     {
                         seams++;
-                        bool water = a.Across < 0.9 && b.Across < 0.9;
+                        // Water where both triangles lie wholly in it: one that reaches past the waterline climbs to
+                        // the bank across itself, and the two strips' triangles cross the shore at different places.
+                        bool water = a.Wet && b.Wet;
                         // The lane matters from where the stones begin toward the shore and out over the bank.
                         if (Math.Min(a.Across, b.Across) > 0.5) lanes = Math.Max(lanes, Math.Abs(a.Across - b.Across));
                         if (water) level = Math.Max(level, Math.Abs(a.Y - b.Y));
@@ -142,6 +144,9 @@ public sealed class RiverJunctionTests
         const double eps = -1e-9;
         return a >= eps && b >= eps && c >= eps ? (a, b, c) : null;
     }
+
+    /// <summary>Whether every corner of the triangle lies in the water, inside the waterline.</summary>
+    private static bool Wet(Triangle t) => new[] { t.A, t.B, t.C }.All(v => Math.Abs(t.Mesh.Lanes[v * 2]) <= 1);
 
     /// <summary>A per-vertex value interpolated over the triangle.</summary>
     private static double At(Triangle t, (double A, double B, double C) w, Func<RiverMeshData, float[]> array, int stride, int offset = 0)

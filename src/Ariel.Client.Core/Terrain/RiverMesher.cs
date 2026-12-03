@@ -464,7 +464,7 @@ public static class RiverMesher
 
         /// <summary>Whether drawn cliff lift stands at a point: more than <see cref="LiftedLane"/> of it, once the rivers have
         /// taken away what they take.</summary>
-        public bool Climbs(double x, double z) => field.CliffLiftAt(x, z) * (1 - field.Rivers.Unlift(x, z)) > LiftedLane;
+        public bool Climbs(double x, double z) => field.Rivers.Lifted(x, z, field.CliffLiftAt(x, z)) > LiftedLane;
 
         /// <summary>How far a bank normal leans toward the water at a lane: none on the water or at the outer edge of the
         /// band, where the strip meets the ground, rising and falling slowly over the bank between. A lean that peaks on
@@ -518,15 +518,18 @@ public static class RiverMesher
             // Near a seam at a junction the strip draws the junction's lane, flow, white water and water level, which its
             // neighbour draws on the other side.
             double claim = RiverJunction.Unclaimed;
+            bool wet = Math.Abs(across) <= 1;
             if (Joined(x, z) is { } joint)
             {
-                if (Math.Abs(across) <= 1)
+                across = Math.CopySign(Math.Abs(across) + (joint.Across - Math.Abs(across)) * joint.Ease, across);
+                // Its own water takes the junction's level, and so does its bank where that lies in a neighbour's water, so
+                // both strips draw the water on a seam at one height.
+                if (wet || Math.Abs(across) <= 1)
                 {
                     double lift = (joint.Level - y) * joint.Ease;
                     y += lift;
                     depth = Math.Max(0, depth + lift);
                 }
-                across = Math.CopySign(Math.Abs(across) + (joint.Across - Math.Abs(across)) * joint.Ease, across);
                 fx += (joint.FlowX - fx) * joint.Ease;
                 fz += (joint.FlowZ - fz) * joint.Ease;
                 foam += (joint.Foam - foam) * joint.Ease;

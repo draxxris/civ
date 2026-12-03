@@ -67,9 +67,9 @@ public readonly record struct RiverBank(double X, double Z, double AcrossX, doub
 
 /// <summary>Smooth river curves through a <see cref="RiverGraph"/>, with organic width, plus a spatial index for the
 /// height field's carve. Links are cubic Hermite curves whose tangents agree at shared corners, so connected links form
-/// one smooth river. The river only follows its rules edges loosely: every free corner node is drawn part of the way
-/// toward the middle of its neighbours (which straightens the zigzag around hex corners) and wanders with a slow noise, so
-/// the course sweeps across the hex grid instead of tracing it; edge links also meander gently between their ends. Nodes
+/// one smooth river. The river only follows its rules edges loosely: every free corner node is drawn onto a smoothed
+/// course through the corners along its river (which straightens the zigzag around hex corners) and wanders with a slow
+/// noise, so the course sweeps across the hex grid instead of tracing it. Nodes
 /// on cliffs and shores stay put. Widths narrow on hills and peaks and flare at mouths. A river that ends on land in plain
 /// sight ends in a small pond. Everything is a pure function of the snapshot and seed.</summary>
 public sealed class RiverNetwork
@@ -81,16 +81,30 @@ public sealed class RiverNetwork
         ? PondScale * (1 + RiverPond.Lobes) : MouthFlare * NoiseMax;
     private const double MouthFlare = 1.8, ShoreWiden = 1.3, SourceTaper = 0.3, NoiseMax = 1.2;
     /// <summary>Farthest a corner node moves from its hex corner (see <see cref="NodeShift"/>).</summary>
-    public const double MaxNodeShift = 0.35;
+    public const double MaxNodeShift = 0.55;
     /// <summary>Upper bound on the distance from any sample of a curve to either end of its link, as drawn (both ends may
     /// have moved by up to <see cref="MaxNodeShift"/>).</summary>
     public const double MaxLinkSpan = 2.3 + 2 * MaxNodeShift;
+    /// <summary>How many links along a river on each side a corner node's smoothing reads (see <see cref="NodeShift"/>).</summary>
+    public const int SmoothHops = 2;
+    /// <summary>Longest link between two hex corners as the rules lay it: a bridge across a tile, corner to opposite corner.</summary>
+    public const double MaxRulesLink = 2;
+    /// <summary>Least distance a corner node keeps from the centre of each tile at its corner, so a river that crosses a
+    /// tile between its runs of river edges skirts the middle, where its city or improvement stands, rather than run
+    /// through it.</summary>
+    private const double CentreClear = 0.6;
+    /// <summary>Most river edges the map generator lays round one tile; hand-made maps may ring one with more.</summary>
+    private const int CrowdedEdges = 3;
+    /// <summary>A node's own weight against each neighbour's one link from a confluence, a pinned node or an end: it moves
+    /// 1 / (2 + this) of the way toward the middle of its two neighbours.</summary>
+    private const double EndWeight = 4.25;
     /// <summary>Pond water radius in <see cref="TerrainTuning.RiverWidth"/> units; with its lobes it is part of
     /// <see cref="MaxWidthScale"/>.</summary>
     public const double PondScale = 2.2;
-    /// <summary>Least distance between two ponds. A dead end nearer than this to a pond already placed tapers out instead,
-    /// so a short isolated river ends in one pond rather than two.</summary>
-    public const double PondSpacing = 1.6;
+    /// <summary>Least distance between two ponds: two of the widest ponds side by side, lobes and all, with a little ground
+    /// between their shores. Every dead end on land in plain sight ends in a pond; one nearer than this to a pond already
+    /// placed tapers out instead, so two never run into each other.</summary>
+    public const double PondSpacing = 0.9;
     /// <summary>A spring's radius, in half widths of the river it feeds: a pool little wider than the river, which fits in
     /// the cramped corner at the foot of a wall. It is never larger than a pond would be.</summary>
     public const double SpringWidths = 1.4;
@@ -119,7 +133,7 @@ public sealed class RiverNetwork
     /// <summary>Distance, in pond radii back from its end, inside which a river's water lies fully still in its pond (see
     /// <see cref="RiverMesher"/>).</summary>
     public const double StillFrom = 0.6;
-    private const double Meander = 0.1, CellSize = 0.5;
+    private const double CellSize = 0.5;
     /// <summary>Share of the carve band, from the centre line, over which the channel bed stays at its full depth.</summary>
     private const double BedShare = 0.3;
     // Share of the way a two-link node moves toward the middle of its neighbours, and the reach and frequency of its wander.
@@ -165,6 +179,8 @@ public sealed class RiverNetwork
     private readonly double[] _entryShift;
     private readonly Segment[] _segments;
     private readonly Pool[] _pools;
+    /// <summary>The ponds levelled on uneven lift (see <see cref="Levelled"/>): centre, shore radius and the lift they lie at.</summary>
+    private readonly (double X, double Z, double Shore, double Level)[] _levels;
     private readonly bool _hasUnlift;
 
     /// <summary>The ground a spring's pond at the foot of a wall lies in: a disc round the pond, drawn out toward the wall
@@ -209,10 +225,12 @@ public sealed class RiverNetwork
         _x0 = _wrap ? 0 : -4;
         _z0 = -6;
         _rows = (int)Math.Ceiling((1.5 * (snapshot.Height - 1) + 12) / CellSize);
+        var levelled = Levelled(cliffs);
+        _levels = [.. levelled.Select(p => (p.Key.X, p.Key.Z, p.Key.Radius * (1 + RiverPond.Lobes), p.Value))];
         var footEnds = FootEnds();
         var floors = Curves.Select(c => Floors(c, ground)).ToArray();
         var unlifts = Curves.Select(c => Unlifts(c, footEnds)).ToArray();
-        Descend(floors, (k, i) => cliffs == null ? 0 : cliffs.Lift(Curves[k].X[i], Curves[k].Z[i]) * (1 - unlifts[k][i]));
+        Descend(floors, (k, i) => cliffs == null ? 0 : PondCap(Curves[k], i, levelled, cliffs.Lift(Curves[k].X[i], Curves[k].Z[i]) * (1 - unlifts[k][i])));
         _segments = Curves.SelectMany((c, k) =>
         {
             var floor = floors[k];
@@ -264,6 +282,33 @@ public sealed class RiverNetwork
         return best;
     }
 
+    /// <summary>The cliff lift <paramref name="rise"/> at a world point as the rivers leave it: less the share springs and
+    /// channels along a wall's foot take away (<see cref="Unlift"/>), and no higher than the level of a pond on uneven lift
+    /// (see <see cref="Levelled"/>) inside its shore, easing back to the full lift over <see cref="PoolMargin"/> past it.</summary>
+    public double Lifted(double x, double z, double rise)
+    {
+        if (rise <= 0) return rise;
+        double lift = _hasUnlift ? rise * (1 - Unlift(x, z)) : rise;
+        foreach (var (px, pz, shore, level) in _levels)
+        {
+            if (lift <= level) continue;
+            double dx = x - px, dz = z - pz;
+            if (_wrap) dx -= _period * Math.Round(dx / _period);
+            if (Math.Abs(dx) > shore + PoolMargin || Math.Abs(dz) > shore + PoolMargin) continue;
+            lift -= (lift - level) * (1 - SmoothStep(shore, shore + PoolMargin, Math.Sqrt(dx * dx + dz * dz)));
+        }
+        return lift;
+    }
+
+    /// <summary>A sample's lift, no higher than the level of a levelled pond (<see cref="Levelled"/>) its curve widens
+    /// into there, so the pond's water lies at that level.</summary>
+    private static double PondCap(RiverCurve c, int i, Dictionary<RiverPond, double> levelled, double lift)
+    {
+        if (c.StartPond is { } a && levelled.TryGetValue(a, out double la) && c.Arc[i] <= PondFlare * a.Radius) lift = Math.Min(lift, la);
+        if (c.EndPond is { } b && levelled.TryGetValue(b, out double lb) && c.Arc[^1] - c.Arc[i] <= PondFlare * b.Radius) lift = Math.Min(lift, lb);
+        return lift;
+    }
+
     /// <summary>The share (0..1) of the cliff lift at a world point that the pool of a spring at the foot of a cliff takes
     /// away (see <see cref="Pool"/>), or that the channel of a river along the foot of a cliff
     /// takes away. The low side climbs towards a wall over an apron of lift (<see cref="TerrainTuning.CliffRamp"/>), which
@@ -273,7 +318,7 @@ public sealed class RiverNetwork
     /// so the face keeps its step. Past the end of the wall the river runs on round the raised tile's shoulder, with no
     /// rocks to hide water running in under the ground; the river it runs on into takes the lift away too, on both sides
     /// of its centre line, fading out over <see cref="UnliftOn"/> along it. Zero away from those rivers.</summary>
-    public double Unlift(double x, double z)
+    private double Unlift(double x, double z)
     {
         if (!_hasUnlift) return 0;
         double best = 0;
@@ -651,10 +696,13 @@ public sealed class RiverNetwork
         return tangents;
     }
 
-    /// <summary>How far a corner node moves from its hex corner: part of the way toward the middle of its two neighbours,
-    /// which turns a zigzag around hex corners into a smoother course, plus a slow wander that is the same for every frame
-    /// of a wrapping map. Confluences pull half as hard; pinned nodes (cliffs, shores, open ends) and the inland ends of
-    /// creeks, which are no hex corners, stay put.</summary>
+    /// <summary>How far a corner node moves from its hex corner: onto a smoothed course through its river's corners, plus
+    /// a slow wander that is the same for every frame of a wrapping map. A node a river runs through takes the binomial
+    /// mean of the corners up to <see cref="SmoothHops"/> links along each side (fewer, the same on both sides, where the
+    /// river meets a junction, a pinned node or an end sooner), which straightens the zigzag that a river along hex edges
+    /// makes even where its course runs straight, and keeps its broad bends. A confluence and the nodes beside it pull
+    /// only gently toward the middle of their neighbours, so the rivers meet at the wide angles between hex edges; pinned nodes (cliffs, shores, open ends) and the inland ends of creeks, which are no hex corners,
+    /// stay put.</summary>
     private (double X, double Z) NodeShift(int node, PeriodicNoise noise)
     {
         var links = Graph.LinksAt(node);
@@ -664,20 +712,91 @@ public sealed class RiverNetwork
         var (x, z) = first.A == node ? (first.AX, first.AZ) : (first.BX, first.BZ);
         double sx = NodeWander * noise.Value(x, z, WanderFrequency, salt: 31);
         double sz = NodeWander * noise.Value(x, z, WanderFrequency, salt: 32);
-        if (links.Count >= 2)
+        if (links.Count == 2)
+        {
+            var (before, joinsBefore) = Along(node, links[0]);
+            var (after, joinsAfter) = Along(node, links[1]);
+            // Near a confluence, only the gentle pull: the rivers there keep the shape they meet in.
+            int hops = joinsBefore || joinsAfter ? 1 : Math.Min(before.Count, after.Count);
+            // Binomial weights 1 4 6 4 1, the middle one the node itself at 0. Within two links of a confluence and one of
+            // a pinned node or an end, only a gentle pull toward the middle of its two neighbours, so the rivers meeting at
+            // a confluence keep the wide angles between hex edges and the river keeps the line it meets the others along.
+            double[] weights = hops >= 2 ? [6, 4, 1] : [EndWeight, 1];
+            double total = weights[0], mx = 0, mz = 0;
+            for (int k = 1; k <= Math.Min(hops, weights.Length - 1); k++)
+            {
+                mx += weights[k] * (before[k - 1].X + after[k - 1].X);
+                mz += weights[k] * (before[k - 1].Z + after[k - 1].Z);
+                total += 2 * weights[k];
+            }
+            sx += mx / total;
+            sz += mz / total;
+        }
+        else if (links.Count > 2)
         {
             double mx = 0, mz = 0;
             foreach (int link in links)
             {
-                var l = Graph.Links[link];
-                (mx, mz) = l.A == node ? (mx + l.BX - l.AX, mz + l.BZ - l.AZ) : (mx + l.AX - l.BX, mz + l.AZ - l.BZ);
+                var (dx, dz) = Rules(node, link);
+                (mx, mz) = (mx + dx, mz + dz);
             }
-            double pull = NodePull / links.Count * (links.Count == 2 ? 1 : 0.5);
+            double pull = NodePull / links.Count * 0.5;
             sx += mx * pull;
             sz += mz * pull;
         }
+        (sx, sz) = Clear(x, z, sx, sz);
         double length = Math.Sqrt(sx * sx + sz * sz);
         return length > MaxNodeShift ? (sx / length * MaxNodeShift, sz / length * MaxNodeShift) : (sx, sz);
+    }
+
+    /// <summary>A shift of the hex corner at (x, z) cut back so the node stays <see cref="CentreClear"/> from the centre of
+    /// each of the three tiles there, and moves no nearer at all to a tile ringed by more river edges than the map
+    /// generator ever gives one (<see cref="CrowdedEdges"/>), where the rivers round it would otherwise squeeze their banks
+    /// together. A corner with a tile centre one unit south of it (z + 1) has the other two north-west and north-east of
+    /// it; the other kind of corner is the mirror image.</summary>
+    private (double X, double Z) Clear(double x, double z, double sx, double sz)
+    {
+        double rows = (z + 1) / 1.5;
+        double side = Math.Abs(rows - Math.Round(rows)) < 0.1 ? 1 : -1;
+        double half = Math.Sqrt(3) / 2;
+        foreach (var (ux, uz) in new[] { (0.0, side), (half, -side / 2), (-half, -side / 2) })
+        {
+            bool crowded = _snapshot.TryTile(Hex.FromPixel(x + ux, z + uz, 1), out int tile)
+                && System.Numerics.BitOperations.PopCount((uint)_snapshot.Rivers[tile]) > CrowdedEdges;
+            double limit = crowded ? 0 : 1 - CentreClear;
+            double toward = sx * ux + sz * uz;
+            if (toward > limit) (sx, sz) = (sx - (toward - limit) * ux, sz - (toward - limit) * uz);
+        }
+        return (sx, sz);
+    }
+
+    /// <summary>The rules link's run from a node to its far end.</summary>
+    private (double X, double Z) Rules(int node, int link)
+    {
+        var l = Graph.Links[link];
+        return l.A == node ? (l.BX - l.AX, l.BZ - l.AZ) : (l.AX - l.BX, l.AZ - l.BZ);
+    }
+
+    /// <summary>The hex corners along the river from <paramref name="node"/> out along <paramref name="link"/>, relative to
+    /// the node, as the rules lay them: up to <see cref="SmoothHops"/>, stopping after the first that is pinned, joins
+    /// other rivers or ends the river; and whether one of them joins other rivers.</summary>
+    private (List<(double X, double Z)> Corners, bool Joins) Along(int node, int link)
+    {
+        var corners = new List<(double X, double Z)>();
+        double x = 0, z = 0;
+        for (int hop = 0; hop < SmoothHops; hop++)
+        {
+            var l = Graph.Links[link];
+            bool fromA = l.A == node;
+            (x, z) = fromA ? (x + l.BX - l.AX, z + l.BZ - l.AZ) : (x + l.AX - l.BX, z + l.AZ - l.BZ);
+            corners.Add((x, z));
+            node = fromA ? l.B : l.A;
+            var next = Graph.LinksAt(node);
+            if (next.Count > 2) return (corners, true);
+            if (Graph.IsPinned(node) || next.Count != 2) break;
+            link = next[0] == link ? next[1] : next[0];
+        }
+        return (corners, false);
     }
 
     /// <summary>Unit direction from a node along a link's chord, as drawn.</summary>
@@ -712,9 +831,6 @@ public sealed class RiverNetwork
         double cx = (link.BX - link.AX) / length, cz = (link.BZ - link.AZ) / length;
         double m0 = length * Math.Clamp(0.5 + t0x * cx + t0z * cz, 0.4, 1);
         double m1 = length * Math.Clamp(0.5 - (t1x * cx + t1z * cz), 0.4, 1);
-        // A cliff or shore edge stays on its rules edge, so a waterfall leaves over the cliff itself.
-        bool free = link.Kind == RiverLinkKind.Edge && !Graph.IsPinned(link.A) && !Graph.IsPinned(link.B);
-        double meander = free ? Meander * ((link.Hash & 0xffff) / 32767.5 - 1) : 0;
         int n = Math.Max(6, (int)Math.Ceiling(length * 1.3 / SampleStep)) + 1;
         double[] xs = new double[n], zs = new double[n], ws = new double[n], arc = new double[n], depth = new double[n];
         double[] txs = new double[n], tzs = new double[n];
@@ -722,14 +838,11 @@ public sealed class RiverNetwork
         {
             double t = (double)i / (n - 1), t2 = t * t, t3 = t2 * t;
             double h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
-            // sin² keeps the meander's slope zero at both ends, so it cannot kink a joint.
-            double sine = Math.Sin(Math.PI * t), bend = meander * sine * sine;
-            xs[i] = h00 * link.AX + h10 * m0 * t0x + h01 * link.BX - h11 * m1 * t1x - bend * cz;
-            zs[i] = h00 * link.AZ + h10 * m0 * t0z + h01 * link.BZ - h11 * m1 * t1z + bend * cx;
+            xs[i] = h00 * link.AX + h10 * m0 * t0x + h01 * link.BX - h11 * m1 * t1x;
+            zs[i] = h00 * link.AZ + h10 * m0 * t0z + h01 * link.BZ - h11 * m1 * t1z;
             double d00 = 6 * t2 - 6 * t, d10 = 3 * t2 - 4 * t + 1, d01 = 6 * t - 6 * t2, d11 = 3 * t2 - 2 * t;
-            double slope = meander * Math.PI * Math.Sin(2 * Math.PI * t);
-            (txs[i], tzs[i]) = Normalize(d00 * link.AX + d10 * m0 * t0x + d01 * link.BX - d11 * m1 * t1x - slope * cz,
-                d00 * link.AZ + d10 * m0 * t0z + d01 * link.BZ - d11 * m1 * t1z + slope * cx);
+            (txs[i], tzs[i]) = Normalize(d00 * link.AX + d10 * m0 * t0x + d01 * link.BX - d11 * m1 * t1x,
+                d00 * link.AZ + d10 * m0 * t0z + d01 * link.BZ - d11 * m1 * t1z);
             double ease = t * t * (3 - 2 * t);
             double variation = 1 + (NoiseMax - 1) * noise.Value(xs[i], zs[i], 0.9, salt: 21);
             ws[i] = (widths[link.A] + (widths[link.B] - widths[link.A]) * ease) * variation;
@@ -788,9 +901,11 @@ public sealed class RiverNetwork
     {
         bool whole = KeepsWholeWidth(index);
         double? keepA = KeptWidth(link.A), keepB = KeptWidth(link.B);
+        double easeA = Joins(link.A) ? RiverNarrowing.JunctionEase : RiverNarrowing.EaseReach;
+        double easeB = Joins(link.B) ? RiverNarrowing.JunctionEase : RiverNarrowing.EaseReach;
         for (int i = 0; i < ws.Length; i++)
         {
-            double hold = whole ? 1 : RiverNarrowing.Hold(keepA, keepB, arc[i], arc[^1] - arc[i]);
+            double hold = whole ? 1 : RiverNarrowing.Hold(keepA, keepB, arc[i], arc[^1] - arc[i], easeA, easeB);
             ws[i] *= RiverNarrowing.Apply(RiverNarrowing.Share(noise, xs[i], zs[i]), hold);
         }
     }
@@ -798,16 +913,19 @@ public sealed class RiverNetwork
     /// <summary>How far along from a node a river keeps its full width, or null where it narrows freely: at the node itself
     /// where the node is fixed, open or an end, or where another curve that keeps its whole width meets it, so the water
     /// runs on through the node at one width; and further at a junction of three or more curves, whose strips share out
-    /// the water by its width (<see cref="RiverNarrowing.JunctionKept"/>).</summary>
+    /// the water by its width, there at the junction's own share (<see cref="RiverNarrowing.JunctionKept"/>).</summary>
     private double? KeptWidth(int node)
     {
         var links = Graph.LinksAt(node);
-        if (links.Count >= 3 && !Graph.IsOpen(node)) return RiverNarrowing.JunctionKept;
+        if (Joins(node)) return RiverNarrowing.JunctionKept;
         if (Graph.IsPinned(node) || Graph.IsOpen(node) || links.Count == 1) return 0;
         foreach (int l in links)
             if (KeepsWholeWidth(l)) return 0;
         return null;
     }
+
+    /// <summary>Whether three or more curves meet at a node on land.</summary>
+    private bool Joins(int node) => Graph.LinksAt(node).Count >= 3 && !Graph.IsOpen(node);
 
     /// <summary>Whether a link keeps its full width all along: a mouth, and a run along a cliff foot.</summary>
     private bool KeepsWholeWidth(int link) =>
@@ -1159,6 +1277,30 @@ public sealed class RiverNetwork
             curves[k] = aimed;
         }
         return curves;
+    }
+
+    /// <summary>The ponds other than springs whose ground the cliffs raise unevenly: on the apron a wall raises beside it,
+    /// or the slope up onto a raised tile, the ground would rise through the water on the pond's uphill side. Each is
+    /// levelled at the least lift round its shore (<see cref="Lifted(double, double, double)"/>): the uphill side is cut
+    /// down to it, the downhill side already stands there, and the water lies on it, as high as the raised ground lets it.
+    /// A pond on evenly raised ground keeps its lift and is left out.</summary>
+    private Dictionary<RiverPond, double> Levelled(CliffShape? cliffs)
+    {
+        var levelled = new Dictionary<RiverPond, double>(ReferenceEqualityComparer.Instance);
+        if (cliffs == null) return levelled;
+        foreach (var pond in Curves.SelectMany(c => new[] { c.StartPond, c.EndPond }))
+        {
+            if (pond is not { Spring: false }) continue;
+            double reach = pond.Radius * (1 + RiverPond.Lobes) + PoolMargin;
+            double low = cliffs.Lift(pond.X, pond.Z), high = low;
+            for (int k = 0; k < 8; k++)
+            {
+                double lift = cliffs.Lift(pond.X + reach * Math.Cos(k * Math.PI / 4), pond.Z + reach * Math.Sin(k * Math.PI / 4));
+                (low, high) = (Math.Min(low, lift), Math.Max(high, lift));
+            }
+            if (high - low > 1e-4) levelled[pond] = low;
+        }
+        return levelled;
     }
 
     /// <summary>The pools of the springs that rise along the foot of a wall: each reaches from its pond back to the face,

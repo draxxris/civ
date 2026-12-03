@@ -27,8 +27,15 @@ render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_lambert, specula
 #include "res://shaders/shore.gdshaderinc"
 #include "res://shaders/sea.gdshaderinc"
 
-// Lifts the strip toward the camera so it wins against the terrain triangles it is draped over.
+// Lifts the strip toward the camera so it wins against the terrain triangles it is draped over: by depth_bias, and from
+// low down by enough more that the lift still clears depth_rise of ground height. The strip and the ground are drawn from
+// different points, so each cuts its own chords between them and the ground's stand up to about 0.012 over the strip's;
+// a lift along the line of sight clears only its length times the sine of the camera's angle above the ground, which
+// near the horizon is a small part of it. The lift moves nothing on screen, only how near the strip counts as being.
 uniform float depth_bias = 0.03;
+uniform float depth_rise = 0.015;
+// The shallowest angle (as its sine) the lift is measured for, so it stays finite at the horizon.
+uniform float grazing_floor = 0.1;
 // White water where the river runs against the rock of a cliff (see surf.gdshaderinc). A river is narrow and the rock
 // stands in it, so it churns at the rock and draws out only faint foam lines.
 uniform float cliff_churn = 1.0;
@@ -102,7 +109,9 @@ void vertex() {
 	sunlight = CUSTOM0.z;
 	sea_floor = CUSTOM1.x;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	view.xyz += normalize(-view.xyz) * depth_bias;
+	vec3 toward = normalize(-view.xyz);
+	float grazing = max(abs(dot(toward, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), grazing_floor);
+	view.xyz += toward * max(depth_bias, depth_rise / grazing);
 	POSITION = PROJECTION_MATRIX * view;
 }
 

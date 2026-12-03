@@ -78,18 +78,22 @@ public sealed class RiverEndsTests
         Assert.True(pond.X < westX + 1, "the remaining pond is not at the west tip");
     }
 
+    /// <summary>Every river that ends on land in plain sight ends in a pond, however short: a river one edge long ends in
+    /// one at each tip, and the two stay apart.</summary>
     [Fact]
-    public void A_short_isolated_river_ends_in_one_pond_rather_than_two()
+    public void A_short_isolated_river_ends_in_a_pond_at_each_tip()
     {
         var s = TerrainTestMaps.Uniform(ReliefClass.Flat);
         TerrainTestMaps.SetRiver(s, Row * s.Width + First, 0);
 
         var rivers = new TerrainField(s, 3).Rivers;
 
-        Assert.Single(rivers.Ponds);
         var curve = Assert.Single(rivers.Curves);
         Assert.True(curve.StartsDry && curve.EndsDry);
-        Assert.True((curve.StartPond != null) != (curve.EndPond != null), "the river should end in a pond at exactly one tip");
+        var start = Assert.IsType<RiverPond>(curve.StartPond);
+        var end = Assert.IsType<RiverPond>(curve.EndPond);
+        double gap = Math.Sqrt((start.X - end.X) * (start.X - end.X) + (start.Z - end.Z) * (start.Z - end.Z));
+        Assert.True(gap >= RiverNetwork.PondSpacing, $"the ponds lie {gap:F2} apart");
     }
 
     [Fact]
