@@ -23,6 +23,7 @@ public partial class Main : Node3D
     private GameCatalog? _catalog;
     private IconCache? _icons;
     private ViewAssets? _viewAssets;
+    private readonly ShaderWarmup _shaderWarmup = new();
     private SetupScreen? _setup;
     private GameView? _game;
     private int _framesSinceReady = -1;
@@ -117,6 +118,9 @@ public partial class Main : Node3D
             PollLoading();
             if (_debugMultiplayer?.Tick() is { } lobby) StartMultiplayer(lobby);
             PollStarting();
+            // While a world generates the main thread only waits, so it compiles the game view's shaders. Not during the
+            // catalog load: the compile competes with the load's worker threads and delays it.
+            if (_starting is not null || _startingMultiplayer is not null) _shaderWarmup.Step();
             if (_game is { } shown && !shown.CanShow(shown.Session.Sim)) RebuildGameView(shown);
             if (_debugMultiplayer != null && _multiplayer != null && _framesSinceReady < 0 && _debugMultiplayer.Drive(_multiplayer))
             {

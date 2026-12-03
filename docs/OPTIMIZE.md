@@ -4908,7 +4908,7 @@ after the first refresh varies by more than that from run to run.
 ### Pass S2: Terrain Textures and Cloud Noise Prepared While the World Generates
 
 - **Date**: 2026-12-02
-- **Commits**: `perf(client): prepare terrain textures and cloud noise off the main thread`
+- **Commits**: `be6ac95b`
 
 With the setup screen gone from automated launches (Pass S1), the gap between the
 catalog load and the in-game screen is world generation on a worker, then `GameView`
@@ -4993,6 +4993,73 @@ the first refresh, varying by ±1 s).
 1. **Shader loads on the main thread**, about 450 ms in `game view map renderer`.
 2. **`refresh` minus `view`**, about 1.3 to 1.4 s on a tiny world: the first terrain and
    scatter build.
+3. **llvmpipe rendering** of the first frames under Xvfb (Pass S1).
+
+### Pass S3: Shaders Compiled While the World Generates
+
+- **Date**: 2026-12-02
+- **Commits**: `perf(client): compile the game view's shaders while the world generates`
+
+Pass S2 left about 450 ms of shader work inside `game view map renderer`. Temporary
+phases inside `TerrainRenderer.Material` showed where it is: `GD.Load<Shader>` plus the
+first `ShaderMaterial` to take the shader cost 92 to 97 ms each for terrain, water and
+river and 78 ms for road, while setting the uniforms cost 0.1 to 2 ms. Loading a shader
+alone, without a material, costs 1 to 18 ms: the rendering server compiles it on the main
+thread when the first material binds it, and Godot's on-disk shader cache (warm in
+these runs) does not remove that part.
+
+#### Method
+
+As Pass S2: `mise run benchmark:launch -- --runs 6 --compare <copy of the S2 build> --
+--stage map --world tiny --seed 1 --opponents 0 --screenshot ... --frames 3`, warm private
+data directory, at load average 18 to 43 (other agents' runs were at their peak; the
+gaps within a run are the figures to read).
+
+#### What Was Built
+
+`ShaderWarmup` (`src/Ariel.Godot/ShaderWarmup.cs`), owned by `Main`: the shaders in
+`res://shaders`, largest file first, and per step one `GD.Load<Shader>` plus one
+`ShaderMaterial` that takes it, both kept so the weakly held resource cache keeps the
+compiled shader. `Main._Process` takes one step per frame while a world generates
+(`_starting` or `_startingMultiplayer`), after polling, so a finished world is never
+kept waiting for a step. The main thread is idle then, and the world generator leaves
+cores free. Each step has a `shader warmup <path>` trace phase.
+
+#### Results
+
+| Measure | S2 | S3 | Change |
+| :-- | --: | --: | --: |
+| `loaded` to `view`, median of 6 alternating runs | 2,229 ms | 1,735 ms | **-494 ms (-22%)** |
+| `view` (launch to in-game screen) | 4,893 ms | 4,128 ms | -765 ms |
+| `game view map renderer`, traced, load 10 | 1,041 ms | 261 ms | -780 ms |
+
+A traced run at load 33 compiled river, road, terrain and water (165 to 335 ms each
+under that load) during the 833 ms `game session start`, then the view compiled the
+rest.
+
+#### Rejected
+
+- **Warming up during the catalog load as well**, which is the longer idle window: in
+  five alternating runs against S2 the catalog finished later in every run (median
+  `loaded` 2,167 ms against 1,685 ms) and the in-game screen came no earlier (median
+  `view` 3,809 against 3,261 ms). The compile competes with the catalog's worker threads,
+  and a step of up to 350 ms delays noticing that the load finished.
+- **Loading the shaders on worker threads** (Pass S2, Rejected).
+
+#### Verification
+
+- The setup capture and the clean `hills-forest-roads.json` scenario capture are
+  byte-identical to the base build. The warm-up allocates rendering server resources
+  before the game view, so the RIDs of later canvas items shift; HUD captures whose
+  scrape overlays are seeded from a canvas item RID (Pass 6) can differ in those
+  overlays' phase.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **`refresh` minus `view`**, 1.2 to 1.6 s on a tiny world: the first terrain and
+   scatter build.
+2. **The catalog load**, 0.8 to 1.4 s of the 1.7 to 2.4 s to `loaded`.
 3. **llvmpipe rendering** of the first frames under Xvfb (Pass S1).
 
 ______________________________________________________________________
@@ -5102,5 +5169,7 @@ passes:
 |                                         |                      | 150-turn 8-player game (seed 5)                            | Managed bytes            |         7.00 GiB |         6.66 GiB |                                   **-5%** |
 | **Pass S1: Automation Launch Plan**     | `3373ec78`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             1,816 ms |          1,641 ms |                                 **-9.6%** |
 |                                         |                      | Scenario capture, catalog loaded to in-game screen         | Wall time (median)       |             1,766 ms |          1,537 ms |                                **-13.0%** |
-| **Pass S2: View Assets Off-Thread**     | `perf(client)` S2    | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,453 ms |          1,963 ms |                                **-20.0%** |
+| **Pass S2: View Assets Off-Thread**     | `be6ac95b`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,453 ms |          1,963 ms |                                **-20.0%** |
 |                                         |                      | Terrain textures + cloud noise on the main thread (traced) | Wall time                |               803 ms |             56 ms |                                **-93.0%** |
+| **Pass S3: Shader Warm-Up**             | `perf(client)` S3    | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,229 ms |          1,735 ms |                                **-22.2%** |
+|                                         |                      | `game view map renderer` (traced, load 10)                 | Wall time                |             1,041 ms |            261 ms |                                **-74.9%** |
