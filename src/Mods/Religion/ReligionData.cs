@@ -79,7 +79,15 @@ internal static class ReligionData
     /// <see cref="CivicReligionDef"/> attachment, or no effect at all without one).</summary>
     internal static IEnumerable<HeldCivic> Civics(Simulation sim, int player) => sim.State.PlayerById(player).Civics.Values
         .Order(StringComparer.Ordinal).Select(id => new HeldCivic(id, sim.Content.Attachment<CivicReligionDef>(id) ?? NoRules));
-    internal static string? StateReligion(Simulation sim, int player) => Civics(sim, player).Any(c => c.Rules.RequiresStateReligion) ? Player(sim, player).LastStateReligion : null;
+    internal static string? StateReligion(Simulation sim, int player) => RequiresStateReligion(sim, player) ? Player(sim, player).LastStateReligion : null;
+    // Whether any civic the player holds requires a state religion. The order of the civics does not matter here, so
+    // they are not sorted: every religion and unit calculation asks this.
+    private static bool RequiresStateReligion(Simulation sim, int player)
+    {
+        foreach (var id in sim.State.PlayerById(player).Civics.Values)
+            if ((sim.Content.Attachment<CivicReligionDef>(id) ?? NoRules).RequiresStateReligion) return true;
+        return false;
+    }
     /// <summary>Buildings the city actually runs, empire grants, replacement and power included.</summary>
     internal static IReadOnlyList<BuildingDef> Active(Simulation sim, City city) => CityBuildingRules.Running(sim, city);
     /// <summary>What a building means to religion.</summary>

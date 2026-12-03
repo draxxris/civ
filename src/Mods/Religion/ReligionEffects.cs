@@ -13,9 +13,10 @@ internal sealed class ReligionEffects : IModifierSource
     public void Contribute(ModifierContext context, ModifierSink sink)
     {
         var sim = context.Sim;
-        var state = ReligionData.StateReligion(sim, context.Player);
         var city = context.City ?? (context.Unit is { } u ? sim.State.CityAt(u.Position) : null);
+        // Most units stand outside a city, and then nothing is added.
         if (city is null) return;
+        var state = ReligionData.StateReligion(sim, context.Player);
         if (context.Scope == ModifierScope.City) City(sim, city, state, sink);
         if (state is null || !ReligionData.Has(sim, city, state)) return;
         foreach (var civic in ReligionData.Civics(sim, context.Player))
