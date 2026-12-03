@@ -318,7 +318,7 @@ public sealed class AiContext
     /// <summary>Reuse read-only production eligibility until a successful command or explicit refresh.
     /// Issue still validates the command, independently of this scoring cache.</summary>
     internal bool CanProduce(int city, string kind, string id) => _segment.Production.GetOrAdd((city, kind, id),
-        key => new Lazy<bool>(() => Service<ICityProductionService>().Validate(Sim, key.City, key.Kind, key.Id).Success)).Value;
+        key => new Lazy<bool>(() => Service<ICityProductionService>().CanProduce(Sim, key.City, key.Kind, key.Id))).Value;
     /// <summary>Whether any living unit is aboard <paramref name="transport"/>: <see cref="IUnitService.CargoUnits"/> is
     /// not empty. Many warships ask it of every transport, so it is answered once per segment.</summary>
     internal bool CarriesCargo(Unit transport) => _segment.Carriers.Value.Contains(transport.Id);

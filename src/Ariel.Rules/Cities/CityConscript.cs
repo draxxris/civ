@@ -27,7 +27,7 @@ internal sealed class CityConscript(ICityWorkService work, ICityCultureService c
         .OrderByDescending(u => u.Conscription).ThenBy(u => u.Id, StringComparer.Ordinal)
         // Eligibility resolves civilization replacements, including the city's original civilization under assimilation.
         .FirstOrDefault(u => !MissingRequiredTechnology(sim, city, u.Requirements)
-            && ProductionEligibility.Validate(sim, city, "cities:unit", u.Id).Success);
+            && ProductionEligibility.Allows(sim, city, "cities:unit", u.Id));
 
     // Reject unmet mandatory tech leaves before eligibility checks build resource networks.
     // Alternatives and negations still go through full validation; their tech leaves are not mandatory.
