@@ -18,13 +18,23 @@ depends = ["assets"]
 run = "dotnet test -v quiet -nologo"
 
 [tasks."build:game"]
-description = "Build the Godot game"
+description = "Build the Godot game with JIT-optimized code (the client every game task runs; its folders are separate from the Debug build the tests use)"
+depends = ["assets", "cool"]
+run = "dotnet build src/Ariel.Godot -p:ArielOptimized=true"
+
+[tasks."build:game:debug"]
+description = "Build the Godot game as a plain Debug build, for stepping through it in a debugger; it replaces the optimized client in the folder the engine loads until the next build:game"
 depends = ["assets", "cool"]
 run = "dotnet build src/Ariel.Godot"
 
 [tasks."start:game"]
 description = "Build and start the Godot game"
 depends = ["build:game"]
+run = "godot-mono --path src/Ariel.Godot"
+
+[tasks."start:game:debug"]
+description = "Build and start the plain Debug build of the Godot game, for a debugger"
+depends = ["build:game:debug"]
 run = "godot-mono --path src/Ariel.Godot"
 
 [tasks."start:ui-gallery"]

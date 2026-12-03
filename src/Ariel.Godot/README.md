@@ -5,9 +5,17 @@
 Run these commands from the repository root:
 
 ```sh
-mise exec -- dotnet build src/Ariel.Godot
-mise exec -- godot-mono --path src/Ariel.Godot
+mise run start:game          # builds the optimized client, then starts it
+mise run start:game:debug    # the plain Debug client, for a debugger
 ```
+
+`mise run build:game` builds the client with JIT optimization on (`ArielOptimized=true`,
+see `Directory.Build.props`). That variant builds the libraries and mods it references
+into `bin/Debug-optimized` and `obj/Debug-optimized` folders of their own, apart from
+the Debug build that `mise run test` makes. `mise run build:game:debug` builds the plain
+Debug client. The engine loads assemblies from one folder only,
+`.godot/mono/temp/bin/Debug`, so each build task puts its variant there, and `godot-mono
+--path src/Ariel.Godot` runs whichever was built last.
 
 The build copies the shipped mods (`build/Mods.props`) into the client output
 directory: the main mods under `mods/<Name>` and the optional mods under

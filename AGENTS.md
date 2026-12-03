@@ -66,6 +66,17 @@ renderer (the log says `Using Device #1: ... llvmpipe`): the CPU-side startup ph
 measured faithfully, but the first rendered frames (shader compilation and drawing) are
 far slower than on the GPU.
 
+The game tasks (`start:game`, `shot`, `benchmark:launch`, `check:exit`,
+`check:multiplayer`, the UI gallery) run the **optimized client** that `mise run
+build:game` builds. Its code is JIT-optimized, and its assemblies and those of
+everything it references (mods included) build into `*-optimized` folders of their own,
+so a `mise run test` build never overwrites them or leaves them stale. For a debugger,
+use `mise run start:game:debug` (or `build:game:debug`), the plain Debug client. The
+engine loads assemblies from one folder only
+(`src/Ariel.Godot/.godot/mono/temp/bin/Debug`), so the two client variants take turns
+there: each task rebuilds its own variant into it, and a raw `godot-mono --path
+src/Ariel.Godot` runs whichever was built last.
+
 The mise tasks start a private Xvfb display of their own (`Xvfb -displayfd`), so
 concurrent runs never collide:
 
