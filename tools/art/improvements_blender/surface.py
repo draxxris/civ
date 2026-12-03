@@ -63,8 +63,13 @@ JOINT_SHADE = _UNIFORMS["joint_shade"][0]
 GLOW_STRENGTH = _UNIFORMS["glow_strength"][0]
 
 
+MEAN_MIP = 16  # the mip size the means are measured on (the game views faces from far enough to sample about it)
+
+
 def measure_means() -> dict[int, tuple[float, float, float]]:
-    """Each texture's mean measured from its PNG: linear colour times mix(JOINT_SHADE, 1, height)."""
+    """Each texture's mean as the shader draws it from the game's view distances: its MEAN_MIP x MEAN_MIP mip, box
+    averaged in sRGB bytes as Godot builds mips (PlainTexture, Image.GenerateMipmaps), decoded to linear and times
+    mix(JOINT_SHADE, 1, height)."""
     import numpy as np
 
     means = {}
@@ -73,9 +78,11 @@ def measure_means() -> dict[int, tuple[float, float, float]]:
         image.colorspace_settings.name = "Non-Color"  # the stored sRGB bytes, decoded below
         pixels = np.empty(len(image.pixels), dtype=np.float32)
         image.pixels.foreach_get(pixels)
+        size = image.size[0]
         bpy.data.images.remove(image)
-        px = pixels.reshape(-1, 4).astype(np.float64)
-        rgb, height = px[:, :3], px[:, 3:]
+        k = size // MEAN_MIP
+        mip = pixels.astype(np.float64).reshape(MEAN_MIP, k, MEAN_MIP, k, 4).mean(axis=(1, 3)).reshape(-1, 4)
+        rgb, height = mip[:, :3], mip[:, 3:]
         linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
         means[kind] = tuple(float(v) for v in (linear * (JOINT_SHADE + (1 - JOINT_SHADE) * height)).mean(axis=0))
     return means

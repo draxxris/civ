@@ -354,12 +354,13 @@ class Part:
 
 # This kit's shader drew a textured kind as the colour times mix(1, texture / m, 0.35) at any view distance the game
 # reaches, m being the texture's mean sRGB value, so a face averaged to the colour times 0.65 + 0.35 * (the texture's
-# linear mean / m): these factors. Its plain faces averaged 0.97 of the colour, and its glow was emitted at 2.2.
+# linear mean over its 16 x 16 mip / m): these factors. Its plain faces averaged 0.97 of the colour, and its glow was
+# emitted at 2.2.
 _TEXTURED = {
-    RUBBLE: (surface.RUBBLE, (0.8592, 0.8561, 0.8538)),
-    ASHLAR: (surface.ASHLAR, (0.9740, 0.9616, 0.9465)),
-    SLATE: (surface.SLATE, (0.7485, 0.7605, 0.7787)),
-    WOOD: (surface.WOOD, (0.8060, 0.7621, 0.7310)),
+    RUBBLE: (surface.RUBBLE, (0.8518, 0.8488, 0.8470)),
+    ASHLAR: (surface.ASHLAR, (0.9722, 0.9594, 0.9438)),
+    SLATE: (surface.SLATE, (0.7432, 0.7547, 0.7720)),
+    WOOD: (surface.WOOD, (0.7963, 0.7558, 0.7270)),
 }
 KIND_STEPS = 8
 SURFACES = {

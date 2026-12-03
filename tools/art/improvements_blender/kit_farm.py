@@ -367,7 +367,7 @@ SURFACES = {
     METAL: (surface.METAL, 0.96), FOLIAGE: (surface.FOLIAGE, 1.0), CLOTH: (surface.PLAIN, 0.97),
     HAY: (surface.THATCH, 0.9), PANEL: (surface.PANELS, 0.97), DOOR: (surface.WOOD, 0.81), GLOW: surface.glow(1.4),
 }
-OCCLUSION = {"rays": 32, "reach": 0.22, "strength": 0.45, "floor": 0.0, "inset": 0.08, "buried": True}
+OCCLUSION = {"rays": 32, "reach": 0.22, "strength": 0.3, "floor": 0.7, "inset": 0.08, "buried": False}
 
 
 def model(build) -> list:

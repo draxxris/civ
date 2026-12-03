@@ -27,15 +27,17 @@ uniform sampler2D tile_texture : source_color, filter_linear_mipmap_anisotropic,
 // World size of one texture tile per kind: rubble, ashlar, slate, wood; then thatch, plaster, tile.
 uniform vec4 tile_size_a = vec4(0.12, 0.14, 0.09, 0.08);
 uniform vec3 tile_size_b = vec3(0.1, 0.2, 0.07);
-// Mean of each texture as the shader draws it: linear colour times the joint darkening, mix(joint_shade, 1, height).
-// Measured from the PNGs; the Blender export checks them against the textures (improvements_blender/surface.py).
-uniform vec3 rubble_mean = vec3(0.3457, 0.3367, 0.3305);
-uniform vec3 ashlar_mean = vec3(0.7934, 0.7403, 0.677);
-uniform vec3 slate_mean = vec3(0.0855, 0.107, 0.1431);
-uniform vec3 wood_mean = vec3(0.2039, 0.1099, 0.0584);
-uniform vec3 thatch_mean = vec3(0.5755, 0.2878, 0.0396);
-uniform vec3 plaster_mean = vec3(0.7354, 0.6498, 0.5386);
-uniform vec3 tile_mean = vec3(0.4142, 0.0689, 0.023);
+// Mean of each texture as the shader draws it at the game's view distances: linear colour times the joint darkening,
+// mix(joint_shade, 1, height), over the texture's 16 x 16 mip (its mips are averaged in sRGB bytes, so a far face
+// samples a little darker than the full image's mean). The Blender export reads these and checks them against the
+// PNGs (improvements_blender/surface.py).
+uniform vec3 rubble_mean = vec3(0.328, 0.3196, 0.3145);
+uniform vec3 ashlar_mean = vec3(0.7849, 0.7304, 0.666);
+uniform vec3 slate_mean = vec3(0.07939, 0.09963, 0.1333);
+uniform vec3 wood_mean = vec3(0.1886, 0.1023, 0.05497);
+uniform vec3 thatch_mean = vec3(0.5417, 0.2549, 0.02793);
+uniform vec3 plaster_mean = vec3(0.7328, 0.6464, 0.5343);
+uniform vec3 tile_mean = vec3(0.3783, 0.06175, 0.02031);
 uniform float joint_shade = 0.78;
 uniform float joint_occlusion = 0.65;
 uniform float relief = 0.8;
