@@ -294,7 +294,8 @@ public interface IEmbarkRule
     /// <summary>A floor under every cost <see cref="EntryCost"/> charges the unit, for an allowance of
     /// <paramref name="fullMoves"/>. A path search bounded by cost (<see cref="IPathfindingService.FindPathWithin"/>)
     /// prunes by the least a step can cost, so it searches without its bound when a rule may charge less than that. The
-    /// default promises nothing above a single sub-move; a step charged below a rule's floor throws.</summary>
+    /// default promises nothing above a single sub-move. A bounded search that meets a step charged below the floors
+    /// throws; one the bound prunes first goes unseen.</summary>
     int LeastEntryCost(Simulation sim, Unit unit, int fullMoves) => 1;
     /// <summary>Whether stepping from an embarked plot onto one its domain allows ends the unit's moves, as landing
     /// from a transport does without the amphibious effect. Ends them when any rule says so.</summary>

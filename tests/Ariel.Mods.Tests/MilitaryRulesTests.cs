@@ -337,6 +337,22 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.True(found > 0 && none > 0, $"{found} paths, {none} without");
     }
 
+    // Owner: the bounded search's other premise. Its estimate is the minimum step times the distance to the goal, which
+    // stays a bound through the search only if one step changes that distance by at most one, across a wrapped map's
+    // seam and along a bounded map's edges too.
+    [Theory]
+    [InlineData(12, 9, false)]
+    [InlineData(12, 9, true)]
+    [InlineData(7, 5, true)]
+    public void One_step_changes_the_distance_to_any_goal_by_at_most_one(int width, int height, bool wrap)
+    {
+        var grid = new HexGrid(new MapSpec(width, height, wrap));
+        foreach (var goal in grid.Tiles)
+            foreach (var tile in grid.Tiles)
+                foreach (var next in grid.Neighbors(tile))
+                    Assert.True(Math.Abs(grid.Distance(tile, goal) - grid.Distance(next, goal)) <= 1, $"{tile} to {next}, goal {goal}");
+    }
+
     [Fact]
     public void Pathfinding_reuses_its_buffers_without_carrying_one_search_into_the_next()
     {
