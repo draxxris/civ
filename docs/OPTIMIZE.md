@@ -316,6 +316,10 @@ ______________________________________________________________________
        ▼
 [Pass 44: Dec 3, 2026] Bare Requirement Leaves, Irrigation Floods and Worker Previews
                        (Commits: 0dcccf46 .. 9316a314)
+       │
+       ▼
+[Pass 45: Dec 3, 2026] Answers Kept Between Kernel Calls (Measured, Not Built)
+                       (Commits: documentation only)
 ```
 
 ______________________________________________________________________
@@ -9165,7 +9169,206 @@ cold kernel span at the start of every turn chain (Pass 43).
 #### Still Slow, Ranked
 
 1. **Cold ledgers at the start of each turn chain**: about 80 to 110 ms a turn of
-   `BuildingEffects` city ledgers rebuilt after the kernel span empties (Pass 43).
+   `BuildingEffects` city ledgers rebuilt after the kernel span empties (Pass 43). Pass
+   45 measured this again on a quiet machine: 25 to 31 ms a turn probed, and keeping
+   answers across the span boundary keeps none of it.
+2. **Moves**: sight, contacts and the command itself for every unit move (Passes 31, 35,
+   40).
+3. **The economy behind civics, campaign review and expansion**: city commerce rebuilt
+   on new state after every command (Passes 36, 38, 39, 42).
+4. **The lockstep hash**: serialization is now half of each hash (Pass 33).
+
+______________________________________________________________________
+
+### Pass 45: Answers Kept Between Kernel Calls (Measured, Not Built)
+
+- **Date**: 2026-12-03
+- **Commits**: this section and the DESIGN.md note only. No code changed, so every hash
+  is the base tree's.
+
+Pass 43 ranked first the cold city ledgers at the start of each turn chain. Leaving the
+outermost kernel span empties the modifier cache and the kept answers, because a host
+may edit the state directly between calls. Each `AdvanceTurn` therefore asked about 41
+`BuildingEffects` city ledgers cold. This pass designed a host contract that lets
+kept answers survive the boundary, built it with a check that catches a broken promise,
+and probed what it kept.
+
+It keeps nothing. Every ledger that used to be cold at the start of the chain is now
+stale at the same point, one for one, at both saves. The entries the AI turns leave
+behind are invalidated before the chain asks for them:
+
+- usually by the last AI players' own undeclared commands (deals, ranged strikes,
+  missions, peace, conquest);
+- otherwise by an earlier player's chain step that widens to everything (a completion,
+  a faith spread, a worker's finished build, a discovery, a timer that ends).
+
+The contract would add a public API and a promise every host must keep, for no
+measured gain. Under the architecture rule in AGENTS.md, it was not committed.
+
+#### Method, Saves and Hashes
+
+- **Base**: `ca5b6545` (main, with Passes 31 to 44 and the startup passes).
+- **Contract build**: the base plus the contract described below, with `hash-trace`
+  (`mise run ai:play`) opting in. Both `Ariel.SyncCheck` Release builds were copied
+  aside and run through `mise run ai:play -- --bin DIR`.
+- **Saves**: `p8-400` (seed 5, 8 players, turn 401, 41 cities) and `s550` (seed 3, 4
+  players, turn 551, 43 cities), copied to the scratch directory and loaded with
+  `--force`.
+- **Hashes**: the contract build matches the base in every run: p8-400 + 8
+  `62e8a9e840c0338b`, p8-400 + 30 `56406d21a3d494a9`, s550 + 8 `d1082481e02b0b5a` and
+  s550 + 30 `f73b99181859f337`.
+- **Probe**: never committed. It is kept in the scratch directory as
+  `/var/tmp/ariel/coldspan/probe/probe45-with-contract.patch` (contract and probe
+  together), `contract-only.patch`, `Simulation.Probe45.cs` and the analysis script
+  `an45.py`.
+  - Every write stamp records its writer, the domains it stamped and the phase of the
+    turn: before the chain, the player chain, the map phase, the rollover, or the AI
+    turns.
+  - Every modifier miss is counted by scope and phase. A `BuildingEffects` city miss also
+    records whether it was cold or stale, the phase its entry was made in, and every
+    writer since then that stamped something the source reads.
+  - An environment switch turns the contract off in the same binary, so both modes were
+    probed with one build.
+  - The first turn after loading is left out, so each run covers 7 turns.
+- **Load**: the timing rounds ran at load averages of 0.2 to 1.3 on 12 cores.
+
+#### The Contract That Was Built and Measured
+
+- **Opt-in host promise.** A property, `Simulation.KeepAnswersBetweenCalls`, says that
+  between kernel calls the host reads the state and never writes it.
+  - It is off by default, so tests and tools that arrange a game by editing its state
+    keep today's behaviour.
+  - With it, leaving the outermost span neither stamps nor empties the tables, and
+    entering it does not stamp. Kept contributions, kept query answers and state watch
+    marks therefore carry over to the next call.
+  - Reads between calls still neither use nor fill the tables (`KeepsAnswers` stays
+    "inside kernel work").
+  - Like `AiWaveLimit`, it is neither saved nor hashed, so a host sets it again after
+    every load. The kernel's own forks start without it.
+- **One API for direct edits.** `Simulation.EditDirectly()` returns a scope: kernel
+  work inside an undeclared write window. Existing stamping then invalidates
+  everything, nothing kept is used during the edit, and the edit may issue commands.
+- **Verification.** Under `VerifyWrites` or `VerifyReadEpochs`, leaving the outermost
+  span hashes the state (`StateHasher.Hash`, without the random stream), and the next
+  entry hashes it again and throws on any difference. This is stricter than
+  recomputing kept answers at entry: it catches any direct edit, whether or not a kept
+  answer would have been reused. `KeptQuery` answers cannot be recomputed there anyway,
+  because the table stores no compute delegate.
+- **The direct-edit paths, enumerated:**
+  - **`hash-trace`** (ai:play, check:sync). Between turns it only hashes, saves and
+    profiles; none of these writes. A reload makes a new simulation, and background
+    turn work comes back through `CompleteTurnWork`, which replaces the state and
+    forgets everything.
+  - **The client** (`GameSession`). Every change goes through its `ICommandChannel`,
+    and its own citizen edits work on copies.
+    - A load or a multiplayer restart makes a new simulation, so the session would
+      carry the setting over as it does `AiWaveLimit`.
+    - Multiplayer seat changes are commands (`SetPlayerControlCommand`).
+    - The only direct edits are the capture and debug paths: `Main.PrepareDebugStage`
+      (contacts, the conquest flag, reveals and visible plots),
+      `Main.RevealEverything`, `DebugScenario.Apply` and `TerrainShowcase.Prepare`.
+      `Validate` and `MeshPlot` also call `DebugScenario.Apply`. All of these would go
+      through `EditDirectly`.
+  - **Tests.** Many edit the state between commands. `WriteWindowTests` even asserts
+    that nothing is reused across such an edit, and the client tests arrange sessions
+    the same way. They keep the default.
+  - **Forks.** Speculative and background-turn forks are new simulations with empty
+    tables. A fork's tables cannot be handed over either. `ModifierContext` holds
+    references to the simulation and the city, so its entries name another
+    simulation's objects.
+- **Where it could matter at all.** The shipped client plays AI turns as background
+  turn work on a fork, which starts empty, so the client would gain only between the
+  human player's own commands. The headless runs and the timing below are the best
+  case.
+
+#### What the Probe Found
+
+Per turn, over turns 402 to 408 (p8-400) and 552 to 558 (s550), `BuildingEffects` city
+misses in the player chain. Times are probed and include the kept answers each
+recompute asks again (resource floods, building sets).
+
+| Subject | p8-400 | s550 |
+| :-- | --: | --: |
+| Base: cold misses | 35.1 (24.5 ms) | 36.9 (30.1 ms) |
+| Contract: cold misses | 0 | 0 |
+| Contract: stale misses of entries made in the AI turns | 35.1 (24.7 ms) | 36.9 (30.7 ms) |
+| ... renewed by AI commands after the entry was made, and by chain steps | 20.3 (15.9 ms) | 27.1 (25.5 ms) |
+| ... renewed by AI commands only | 1.1 (1.3 ms) | 2.6 (2.3 ms) |
+| ... renewed by chain or pre-chain steps only | 13.7 (7.5 ms) | 7.1 (2.9 ms) |
+| Kept hits in the chain, all scopes: base / contract | 2,371 / 2,377 | 2,764 / 2,764 |
+| Kept hits in the whole turn: base / contract | 5,258 / 5,264 | 5,211 / 5,212 |
+
+- **The entries are already dead when the turn starts.** 61% of the carried entries at
+  p8 (70% of their time) and 80% at s550 (91% of their time) were renewed by a later AI
+  player's command before `AdvanceTurn` began. Those commands are the broad writes Pass
+  27 left undeclared (deals, ranged strikes, missions, peace and conquest) and moves
+  that fight.
+- **The chain renews the rest.** The players' chains run one after another, so player
+  p asks for its city ledgers after players 0 to p-1 have run every step. These writers
+  were present in the chain misses of carried entries, as a share of their time:
+
+  | Writer | p8-400 | s550 |
+  | :-- | --: | --: |
+  | `cities:completion` (widens when an order completes) | 86% | 77% |
+  | `religion:city_turns` (faith spreads) | 74% | 41% |
+  | `world:workers` (a finished build) | 70% | 17% |
+  | `research:progress` (a discovery) | 49% | 20% |
+  | `foundation:timers` (before the chain; widens when a timer ends) | 46% | 67% |
+  | `cities:borders` (a plot changes owner) | 28% | 30% |
+  | `great_people:births` | 16% | 30% |
+
+  `BuildingEffects` reads what each of them writes: buildings across cities, religions,
+  improvements through the resource network, techs and plot owners.
+- **Not even a ceiling.** Suppose every chain step stamped nothing `BuildingEffects`
+  reads, which Pass 43 bounded at 20 to 25% of the stale time and could not make
+  honest without per-city contracts. Even then the contract would add 7.5 ms (p8) and
+  2.9 ms (s550) probed a turn: the carried entries that only chain steps renew.
+- **Pass 43's figure, corrected.** It probed 79 to 110 ms a turn under loads of 7 to 44
+  and with a probe that serialized the state around every window. On a quiet machine the
+  same misses cost 24.5 ms (p8) and 30.1 ms (s550) probed. There were 35 to 37 of them a
+  turn, not 41. More importantly, they were never a boundary cost: with the boundary
+  removed they are the same number of stale misses.
+
+#### Wall Time
+
+Alternating runs, base then contract, two rounds of each save, `--turns 30`,
+`DOTNET_TC_CallCountingDelayMs=0`, profiler on, the last 20 turns averaged:
+
+| Workload | Measure | Base | Contract | Change |
+| :-- | :-- | --: | --: | --: |
+| p8-400, turns 412 to 431 | Wall per turn | 261.7 / 255.6 ms | 253.8 / 259.0 ms | within noise |
+| | Allocation per turn | 132.5 / 132.5 MiB | 131.6 / 131.3 MiB | within noise |
+| | `modifiers:collect`, 30 turns | 2,774 / 2,829 ms | 2,748 / 2,814 ms | within noise |
+| | Contributions reused, 30 turns | 195,651 / 195,503 | 195,772 / 195,784 | +0.1% |
+| s550, turns 562 to 581 | Wall per turn | 343.3 / 344.7 ms | 341.2 / 344.0 ms | within noise |
+| | Allocation per turn | 193.2 / 192.6 MiB | 192.1 / 192.6 MiB | within noise |
+| | Contributions reused, 30 turns | 187,659 / 187,635 | 187,639 / 187,657 | 0 |
+
+#### Rejected and Not Built
+
+- **The host contract** (above). It is safe and its check is exact, but it keeps
+  nothing at either save. The cost would be real:
+  - a public property and a direct-edit API;
+  - a promise that the client, the tools and every future host must keep;
+  - the capture paths rewritten through `EditDirectly`;
+  - a stale answer in a lockstep client wherever the promise breaks unverified.
+
+  The design is recorded in DESIGN.md ("Kernel spans") in case narrower writers make
+  carried entries survive later.
+- **Handing kept answers to background turn work**, which is where the client plays AI
+  turns: modifier contexts hold the simulation and city objects, so a fork cannot use
+  them, and translating keys would buy no more than the contract buys headless.
+- **Declaring the AI's broad commands or narrowing the chain's widenings** to let the
+  carried entries live: these are the per-city contracts and undeclared broad writes
+  that Passes 27, 29 and 43 measured and rejected. This pass adds that the boundary
+  adds at most 3 to 8 ms probed a turn even on top of them.
+
+#### Still Slow, Ranked
+
+1. **`BuildingEffects` stale misses**: about 25 to 31 ms a turn probed in the chain
+   alone (this pass) and 54 to 66% of all stale time (Pass 43). They are renewed by
+   broad writes that really change what the source reads, so the lever is a cheaper
+   recompute (Pass 34), not fewer invalidations.
 2. **Moves**: sight, contacts and the command itself for every unit move (Passes 31, 35,
    40).
 3. **The economy behind civics, campaign review and expansion**: city commerce rebuilt
@@ -9361,3 +9564,5 @@ passes:
 |                                         |                      | Same                                                       | Managed bytes per turn   |            571 MiB |           192 MiB |                                  **-66%** |
 |                                         |                      | 150-turn 8-player AI game (seed 5), quiet machine          | Profiled time            |    19.5–20.3 s |    13.0–14.1 s |                                  **-32%** |
 |                                         |                      | Same                                                       | Managed bytes            |          7,145 MiB |         3,169 MiB |                                  **-56%** |
+| **Pass 45: Answers Kept Between Kernel Calls (not built)** | docs only | Eight-player AI game from turn 401, probed, quiet machine | `BuildingEffects` city ledgers cold at the chain start, kept by a host contract | 35.1 a turn (24.5 ms) | 0 kept (all stale instead) | measured, not built |
+|                                         |                      | Same, and the four-player game from turn 551, JIT pinned, 2 rounds | Wall per turn, last 20 of 30 turns | 256–262 / 343–345 ms | 254–259 / 341–344 ms | within noise |
