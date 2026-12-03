@@ -3231,7 +3231,32 @@ declare both sides.
 - **Kernel spans.** Contributions are kept only inside kernel work: `TryApply`,
   `AdvanceTurn`, `RunAi`, `RunAiPlayer`, `StartGame` and pending turn work. A host may
   edit the state directly between calls, so entering and leaving the outermost span
-  counts as writing everything, and leaving it empties the cache.
+  counts as writing everything, and leaving it empties the cache. Keeping answers across
+  that boundary was designed, built and measured in docs/OPTIMIZE.md, Pass 45, and not
+  committed:
+  - **The design.** An opt-in host promise (`KeepAnswersBetweenCalls`, not saved, off for
+    tests, tools and the kernel's forks) that the host never writes the state between
+    calls. Its rare direct edits go through one API, a kernel span around an undeclared
+    window (`EditDirectly`). Under `VerifyWrites` or `VerifyReadEpochs`, leaving the
+    outermost span hashes the state and the next entry compares, which catches any
+    broken promise.
+  - **The direct-edit paths.** The headless runner only hashes, saves and profiles
+    between turns. The client changes its simulation only through its command channel,
+    apart from the capture and debug paths: `Main.PrepareDebugStage`,
+    `RevealEverything`, `DebugScenario.Apply` and `TerrainShowcase.Prepare`. Tests edit
+    freely.
+  - **Why it keeps nothing.** The ledgers the AI turns leave are almost all renewed
+    before the next chain asks for them:
+    - by the last AI players' broad commands (deals, ranged strikes, missions, peace,
+      conquest, moves that fight);
+    - or by earlier players' chain steps that widen: completions, faith spreads,
+      finished builds, discoveries and timers that end.
+
+    At turn 401 with eight players, and at turn 551 with four, every ledger that was
+    cold at the chain start became a stale miss instead, one for one.
+  - **Forks.** The client plays AI turns as background turn work on a fork, so it would
+    gain only between its human's commands. A fork cannot take over the cache either,
+    because `ModifierContext` holds the simulation and city objects.
 - **The cache.** `Simulation.ModifierCache` maps (source index, `ModifierContext`) to the
   source's lines and the write stamp they were made at. An entry is used while no domain
   the source may read, and not the remainder, was stamped later. Reused lines rebuild
