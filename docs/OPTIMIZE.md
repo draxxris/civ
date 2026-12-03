@@ -5655,11 +5655,12 @@ forever. The engine's 4.7.2 tag and its master branch have the same code.
 The renderer queues a low-priority task for every specialized pipeline it compiles in
 the background (`PipelineHashMapRD::compile_pipeline` with `p_high_priority` false for
 non-ubershader keys). A breakpoint just before the exit request, in the build without
-the fix, found 5 tasks named `PipelineCompilation` in the low-priority queue. A task waits there
-only while the 3 allowed to run at once are running. A capture of a large scene taken 3 frames after it first draws
-quits while these still wait, most of all on llvmpipe. The `--screenshots` tour likely
-exited because it renders long enough for them to finish. A player who closes the game
-right after a large map first appears could hit the same hang.
+the fix, found 5 tasks named `PipelineCompilation` in the low-priority queue. A task
+waits there only while the 3 allowed to run at once are running. A capture of a large
+scene taken 3 frames after it first draws quits while these still wait, most of all on
+llvmpipe. The `--screenshots` tour likely exited because it renders long enough for them
+to finish. A player who closes the game right after a large map first appears could hit
+the same hang.
 
 #### What Was Built
 
