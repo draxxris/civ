@@ -37,6 +37,28 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
         Assert.True(legal > 0 && illegal > 0);
     }
 
+    // Owner: the preview of an allowed build. A planner that already holds the legality answer asks only the yields and
+    // work, which must be exactly the whole preview's, for every worker, nearby plot and allowed build of a played game.
+    [Fact]
+    public void An_allowed_build_previews_the_same_without_asking_its_legality()
+    {
+        var sim = GameFactory.CreateAi(Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        foreach (var player in sim.State.Players) player.EndedTurn = false;
+        var workers = Service<IWorkerBuildService>(sim);
+        var builds = sim.Content.Get<S.BuildDef>().All.ToArray();
+        int allowed = 0;
+        foreach (var unit in sim.State.Units.Where(u => sim.Content.Get<S.UnitDef>(u.Type).WorkRate > 0).ToArray())
+            foreach (var tile in sim.State.Grid.Range(sim.State.Grid.TileAt(unit.Position), 2))
+                foreach (var build in builds)
+                {
+                    if (workers.ValidateAt(sim, unit.Owner, unit.Id, tile, build.Id) is not null) continue;
+                    Assert.Equal(workers.Preview(sim, unit.Owner, unit.Id, tile, build.Id), workers.PreviewAllowed(sim, unit.Owner, tile, build.Id));
+                    allowed++;
+                }
+        Assert.True(allowed > 0);
+    }
+
     // Owner: fresh water and irrigation reach. A land plot that is no peak has fresh water from a river edge, or from a
     // lake or water-giving feature on it or next to it. A plot is irrigated when it has fresh water, or when the team knows an irrigation
     // technology and a chain of the player's carriers (cities, carrying improvements) links it to a plot with fresh

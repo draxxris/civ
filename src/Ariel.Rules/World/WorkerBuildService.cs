@@ -35,7 +35,10 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
     public WorkerBuildPreview Preview(Simulation sim, int player, int unit, TileId tile, string build)
     {
         var error = _eligibility.ValidateAt(sim, player, unit, tile, build);
-        if (error is not null) return new(error, default, 0);
+        return error is not null ? new(error, default, 0) : PreviewAllowed(sim, player, tile, build);
+    }
+    public WorkerBuildPreview PreviewAllowed(Simulation sim, int player, TileId tile, string build)
+    {
         var proposed = BuildResult(sim.State.Plots[tile.Value], sim.Content.Get<S.BuildDef>(build));
         var yields = new PlotYieldService(water).CalculatePlot(sim, player, tile, proposed).Yields;
         return new(null, yields, RequiredWork(sim, tile, build));
