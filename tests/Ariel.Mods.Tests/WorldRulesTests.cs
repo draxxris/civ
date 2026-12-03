@@ -157,6 +157,43 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
     }
 
     [Fact]
+    public void Plot_yields_are_kept_across_writes_no_part_of_them_reads_and_follow_the_plot()
+    {
+        var sim = GameFactory.Scenario(Content);
+        var tile = sim.State.Grid.TileAt(3, 3);
+        var plot = sim.State.Plots[tile.Value];
+        var yields = Service<IPlotYieldService>(sim);
+        var bare = yields.Calculate(sim, 0, tile).Yields;
+        plot.Feature = "world:forest";
+        var wooded = yields.Calculate(sim, 0, tile).Yields;
+        plot.Feature = null;
+        Assert.NotEqual(bare, wooded);
+        sim.VerifyWrites = true; // Every reused answer is computed again and compared, and every window checked.
+        using (sim.EnterKernel())
+        {
+            var kept = yields.Calculate(sim, 0, tile);
+            Assert.Equal(bare, kept.Yields);
+            Assert.Same(kept, yields.Calculate(sim, 0, tile));
+            // Moves, first reveals, assignments, queues and the treasury: no source, finalizer or irrigation reads them.
+            using (sim.OpenWriteWindow(UnitStateDomains.MoveWrites, "test:move")) { }
+            using (sim.OpenWriteWindow(UnitStateDomains.RevealedOnly, "test:reveal")) { }
+            using (sim.OpenWriteWindow(CityStateDomains.ProductionWrites, "test:production")) { }
+            using (sim.OpenWriteWindow(CityStateDomains.GrowthAndWork, "test:growth")) { }
+            Assert.Same(kept, yields.Calculate(sim, 0, tile));
+            // Each player's yields are their own.
+            Assert.NotSame(kept, yields.Calculate(sim, 1, tile));
+            // A feature changes the plot itself, which only an undeclared write may do.
+            using (sim.OpenWriteWindow(null, "test:feature")) plot.Feature = "world:forest";
+            var after = yields.Calculate(sim, 0, tile);
+            Assert.NotSame(kept, after);
+            Assert.Equal(wooded, after.Yields);
+        }
+        // A host edit between kernel calls is seen: kept yields are forgotten with the span.
+        plot.Feature = null;
+        using (sim.EnterKernel()) Assert.Equal(bare, yields.Calculate(sim, 0, tile).Yields);
+    }
+
+    [Fact]
     public void Plot_ledger_accounts_for_feature_river_irrigation_bonus_route_and_technology()
     {
         var sim = GameFactory.Scenario(Content);

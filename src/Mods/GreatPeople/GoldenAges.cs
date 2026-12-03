@@ -45,8 +45,10 @@ internal static class GoldenAges
     }
 }
 
-internal sealed class GreatPeopleEffects : IModifierSource, IPlotYieldFinalizer
+internal sealed class GreatPeopleEffects : IModifierSource, IPlotYieldFinalizer, IPlotStateReader
 {
+    /// <summary>The golden age's plot yields follow the player's golden age turns and the plot's yields so far.</summary>
+    public IReadOnlyList<string>? UnreadForPlots(ContentDb content) => WorldStateDomains.NeverReadByPlotYields;
     /// <summary>Only city calculations.</summary>
     public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.City;
     public void Contribute(ModifierContext context, ModifierSink sink)
