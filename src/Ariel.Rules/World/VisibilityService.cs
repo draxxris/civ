@@ -49,7 +49,8 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
         if (sim.VerifyWrites) SightLedger.Verify(sim);
     }
 
-    /// <summary>Capture every team's memory of every plot it sees now.</summary>
+    /// <summary>Capture every team's memory of every plot it sees now. What every team sees of a plot alike is read once
+    /// per plot (<see cref="PlotLook"/>).</summary>
     private static void RememberVisible(Simulation sim)
     {
         var plots = sim.State.Plots;
@@ -58,8 +59,10 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
         {
             var plot = plots[i];
             if (plot.Visible.IsEmpty) continue;
+            var tile = new TileId(i);
+            PlotLook? look = null;
             foreach (var team in teams)
-                if (plot.Visible.Contains(team.Id)) Remember(sim, plot, new TileId(i), team.Id);
+                if (plot.Visible.Contains(team.Id)) Remember(sim, plot, look ??= PlotLook.Of(sim, tile), team.Id);
         }
     }
 
@@ -133,7 +136,7 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
     {
         var plot = sim.State.Plots[tile.Value];
         Reveal(sim, plot, team);
-        Remember(sim, plot, tile, team);
+        Remember(sim, plot, PlotLook.Of(sim, tile), team);
     }
 
     /// <summary>Mark the plot revealed to the team. A first reveal widens the open window by
@@ -148,23 +151,37 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
     /// <summary>Store what the team sees of the plot now. Sight recomputes after every move step, and most plots look
     /// as they did at the last one, so a memory that already holds exactly this is kept rather than copied again;
     /// memories are immutable records, compared and saved by value.</summary>
-    private static void Remember(Simulation sim, Plot plot, TileId tile, int team)
+    private static void Remember(Simulation sim, Plot plot, in PlotLook look, int team)
     {
         var previous = plot.RevealedSnapshots.GetValueOrDefault(team);
-        var now = Capture(sim, tile, team, previous);
+        var now = Capture(sim, plot, look, team, previous);
         if (!ReferenceEquals(now, previous)) plot.RevealedSnapshots[team] = now;
     }
 
-    /// <summary>What the team sees of the plot now; <paramref name="previous"/> itself when it holds exactly that.</summary>
-    private static RevealedPlotSnapshot Capture(Simulation sim, TileId tile, int team, RevealedPlotSnapshot? previous = null)
+    /// <summary>What every team that sees a plot sees of it alike: its city and the era of the city's owner, the
+    /// technology a team needs to see its resource, and its cliff lifts.</summary>
+    private readonly record struct PlotLook(City? City, string? Era, string? RevealTech, byte Lifts)
     {
-        var plot = sim.State.Plots[tile.Value];
-        var city = sim.State.CityAt(sim.State.Grid.HexOf(tile));
-        var memory = city is null ? null : CityMemory(sim, city, previous?.City);
+        internal static PlotLook Of(Simulation sim, TileId tile)
+        {
+            var city = sim.State.CityAtTile(tile);
+            string? era = city is null ? null
+                : sim.State.PlayerById(city.Owner).Extensions.TryGet<CityPlayerState>(sim.Content)?.CurrentEra;
+            string? tech = sim.State.Plots[tile.Value].Bonus is { } id ? sim.Content.Get<S.BonusDef>(id).RevealTech : null;
+            return new(city, era, tech, sim.State.CliffLifts(tile));
+        }
+    }
+
+    /// <summary>What the team sees of the plot now; <paramref name="previous"/> itself when it holds exactly that.</summary>
+    private static RevealedPlotSnapshot Capture(Simulation sim, TileId tile, int team, RevealedPlotSnapshot? previous = null) =>
+        Capture(sim, sim.State.Plots[tile.Value], PlotLook.Of(sim, tile), team, previous);
+
+    private static RevealedPlotSnapshot Capture(Simulation sim, Plot plot, in PlotLook look, int team, RevealedPlotSnapshot? previous)
+    {
+        var memory = look.City is { } city ? CityMemory(city, look.Era, previous?.City) : null;
         string? bonus = plot.Bonus;
-        if (bonus is { } id && sim.Content.Get<S.BonusDef>(id).RevealTech is { } tech
-            && !sim.State.TeamById(team).Techs.Contains(tech)) bonus = null;
-        byte lifts = sim.State.CliffLifts(tile);
+        if (bonus is not null && look.RevealTech is { } tech && !sim.State.TeamById(team).Techs.Contains(tech)) bonus = null;
+        byte lifts = look.Lifts;
         if (previous is not null && ReferenceEquals(previous.City, memory) && previous.Terrain == plot.Terrain
             && previous.Kind == plot.Kind && previous.IsLake == plot.IsLake && previous.Height == plot.Height
             && previous.Feature == plot.Feature && previous.Bonus == bonus && previous.Improvement == plot.Improvement
@@ -174,9 +191,8 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
             plot.Improvement, plot.Route, plot.Owner, plot.RiverEdges, memory, plot.CliffEdges, lifts);
     }
 
-    private static RevealedCitySnapshot CityMemory(Simulation sim, City city, RevealedCitySnapshot? previous)
+    private static RevealedCitySnapshot CityMemory(City city, string? era, RevealedCitySnapshot? previous)
     {
-        string? era = sim.State.PlayerById(city.Owner).Extensions.TryGet<CityPlayerState>(sim.Content)?.CurrentEra;
         if (previous is not null && previous.Id == city.Id && previous.Owner == city.Owner && previous.Name == city.Name
             && previous.Population == city.Population && previous.Era == era && previous.Buildings.SequenceEqual(city.Buildings))
             return previous;
