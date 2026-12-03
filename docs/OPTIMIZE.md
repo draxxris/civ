@@ -5622,7 +5622,7 @@ ______________________________________________________________________
 ### Pass S11: The Exit Hang Was an Engine Race on Queued Pipeline Compilations
 
 - **Date**: 2026-12-03
-- **Commits**: (this pass)
+- **Commits**: `2d31c0a4`
 
 Pass S9 found that a revealed Standard world (`--stage terrain`) hung after writing its
 capture, in every build back to the base. This pass finds the cause, fixes it and adds a
@@ -5817,4 +5817,4 @@ passes:
 |                                         |                      | Tiny map, `game session start`                             | Wall time (median)       |               632 ms |            555 ms |                                **-12.2%** |
 | **Pass S10: Scatter glTF Parse Off-Thread** | `c3d7cd91` | Tiny map, first refresh `scatter rebuild` (main thread) | Wall time (median)       |               291 ms |            132 ms |                                **-54.6%** |
 |                                         |                      | Tiny map, first map refresh `terrain`                      | Wall time (median)       |               916 ms |            668 ms |                                **-27.1%** |
-| **Pass S11: Exit Hang Fixed**           | (this pass)          | Revealed Standard world capture, cold (`check:exit`)       | Capture to exit          |      hung (killed)  |      2.4 to 5.3 s |                            **No longer hangs** |
+| **Pass S11: Exit Hang Fixed**           | `2d31c0a4`           | Revealed Standard world capture, cold (`check:exit`)       | Capture to exit          |      hung (killed)  |      2.4 to 5.3 s |                            **No longer hangs** |
