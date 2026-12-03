@@ -181,6 +181,19 @@ uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy=
 PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/city_buildings.py -- "$@"
 """
 
+[tasks."art:improvements-blender"]
+description = "Model the Blender-made terrain improvements (tools/art/improvements_blender) and write each into its module's art/models: mise run art:improvements-blender -- [--only NAME ...] [--preview DIR]"
+depends = ["assets"]
+run = """
+uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
+PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/improvement_blender.py -- "$@"
+"""
+
+[tasks."art:improvement-textures"]
+description = "Write the improvement surface textures (src/Ariel.Godot/Improvements/*.png) from the generated sources in tools/art/sources/improvements/textures"
+depends = ["assets"]
+run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/improvement_textures.py"
+
 [tasks."art:boulders"]
 description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/sandstone) by recolouring the rocks set's texture"
 depends = ["assets"]

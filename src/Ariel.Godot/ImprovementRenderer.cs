@@ -21,6 +21,8 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// A model with the scene extra <c>cityRing</c> is a wall kit instead (modelled in Blender by tools/art/walls_blender.py): its parts
 /// (<c>curtain</c>, <c>tower</c>, <c>gate</c>) are measured into a
 /// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
+/// A model with the scene extra <c>{"shader": "improvement"}</c> (modelled in Blender by tools/art/improvement_blender.py)
+/// is drawn with the improvement shader, which reads a surface kind from each vertex colour's alpha like the wall kits.
 /// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs.
 /// </summary>
 internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] copies, Func<float, float, float> ground) : Node3D
@@ -34,7 +36,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// scatter props around it, as camps and lumbermills standing among trees do. A wall kit has CityRing above zero,
     /// its measurements in Kit and the piece index of each kit part in KitPieces.</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
-        IReadOnlyDictionary<WallPartKind, int> KitPieces);
+        IReadOnlyDictionary<WallPartKind, int> KitPieces, bool Surfaced);
     /// <summary>One part to draw: the model and piece, where it stands (seated on the ground at At), its turn and scale,
     /// the fog shade and the seed of its ground patch's wobble.</summary>
     private readonly record struct Placement(string Id, int Piece, Vector3 At, Basis Basis, float Fog, uint Seed);
@@ -49,6 +51,9 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     };
     /// <summary>Wall kit parts draw stone, slate and timber from the surface kind in their vertex colour alpha.</summary>
     private ShaderMaterial? _wallMaterial;
+    /// <summary>Models with surface kinds (scene extra <c>shader</c> = <c>improvement</c>) draw thatch, plaster, tile,
+    /// stone, slate, timber and glowing faces from the kind in their vertex colour alpha.</summary>
+    private ShaderMaterial? _surfaceMaterial;
 
     /// <summary>Instances drawn by the last rebuild (one world copy).</summary>
     public int Instances { get; private set; }
@@ -106,7 +111,9 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 int indices = piece.Mesh.SurfaceGetArrayIndexLen(s);
                 Triangles += list.Count * (indices > 0 ? indices : piece.Mesh.SurfaceGetArrayLen(s)) / 3;
             }
-            var material = _models[id]!.Kit != null ? _wallMaterial ??= WallMaterial() : null;
+            var model = _models[id]!;
+            var material = model.Kit != null ? _wallMaterial ??= WallMaterial()
+                : model.Surfaced ? _surfaceMaterial ??= SurfaceMaterial() : null;
             foreach (float offset in copies)
             {
                 var node = new MultiMeshInstance3D
@@ -115,7 +122,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 };
                 // Walls cast the sun's shadow; other improvement models stay without.
-                if (material != null) SunShadows.MakeCaster(node);
+                if (model.Kit != null) SunShadows.MakeCaster(node);
                 AddChild(node);
             }
         }
@@ -160,6 +167,20 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/wall_masonry.gdshader") };
         foreach (string kind in new[] { "rubble", "ashlar", "slate", "wood" })
             if (PlainTexture.Load($"res://Walls/{kind}.png", $"Wall {kind} texture") is { } texture)
+                material.SetShaderParameter($"{kind}_texture", texture);
+        return material;
+    }
+
+    /// <summary>The surfaced improvements' material: the improvement shader with the wall textures (src/Ariel.Godot/Walls)
+    /// and the improvement textures (src/Ariel.Godot/Improvements).</summary>
+    private static ShaderMaterial SurfaceMaterial()
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/improvement.gdshader") };
+        foreach (string kind in new[] { "rubble", "ashlar", "slate", "wood" })
+            if (PlainTexture.Load($"res://Walls/{kind}.png", $"Wall {kind} texture") is { } texture)
+                material.SetShaderParameter($"{kind}_texture", texture);
+        foreach (string kind in new[] { "thatch", "plaster", "tile" })
+            if (PlainTexture.Load($"res://Improvements/{kind}.png", $"Improvement {kind} texture") is { } texture)
                 material.SetShaderParameter($"{kind}_texture", texture);
         return material;
     }
@@ -226,7 +247,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             int cityRing = ExtraOf(state, "cityRing")?.AsInt32() ?? 0;
             var kit = cityRing > 0 ? KitFrom(outlines) : null;
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
-                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces);
+                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces,
+                ExtraOf(state, "shader")?.AsString() == "improvement");
         }
         catch (Exception e)
         {
