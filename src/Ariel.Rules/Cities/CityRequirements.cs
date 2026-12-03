@@ -84,9 +84,7 @@ internal sealed class BuildingRequirement(string kind) : IContentRequirementEval
         if (leaf.Param == 1)
         {
             needed = Math.Max(1, needed * (100 + CityData.World(sim).BuildingClassPrereqModifier) / 100);
-            int count = 0;
-            foreach (var owned in CityData.Owned(sim, context.Player)) count += Count(CityData.EffectiveBuildings(sim, owned), category, byClass: true);
-            return count >= needed;
+            return CityData.EmpireClassCounts(sim, context.Player).GetValueOrDefault(category) >= needed;
         }
         return context.City is { } city && Count(CityData.Active(sim, city), category, byClass: true) >= needed;
     }
