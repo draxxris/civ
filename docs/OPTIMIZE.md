@@ -297,6 +297,10 @@ ______________________________________________________________________
        ▼
 [Pass 41: Dec 3, 2026] Owner Stamps at Eight Players (Measured, Not Built)
                        (Commits: documentation only)
+       │
+       ▼
+[Pass 43: Dec 3, 2026] Own and Global Writers (Declared Sources, Quiet Anger Decays)
+                       (Commits: deadac8f .. a1e94d54)
 ```
 
 ______________________________________________________________________
@@ -7312,6 +7316,291 @@ At p8-400 on the base tree, per turn:
 - The probe ran only in the working tree, which was restored before this section was
   written (`git status` clean).
 
+### Pass 43: Own and Global Writers (Declared Sources, Quiet Anger Decays)
+
+- **Date**: 2026-12-03
+- **Commits**: `deadac8f` (the four city sources declare what they read), `50c35acd` (the
+  anger decays write nothing on calm turns), `a1e94d54` (version bumps), then the
+  documentation
+
+Pass 41 left one large class of stale modifier-ledger misses: those that follow a
+player's own writes or a global writer. At p8-400 that was 2,124 and 1,182 misses a
+turn. Its counts pointed at per-city stamps, since work assignments, the anger decays
+and the chain's widenings each touch one city or a few. This pass probed every stale
+miss again. For each one it recorded whether recomputing gave the same lines. It also
+recorded what each writer since the kept entry had really changed: the context's own
+city, other cities, state outside the cities, or nothing the source reads. Then it
+priced each candidate change by the probed time of the misses it would keep, as well as
+by their count.
+
+Count and time point at different sources. Almost every miss a per-city stamp could
+save falls on a source that costs almost nothing to recompute. The costly source,
+`BuildingEffects` in city calculations, is renewed by many writers that change state
+outside the cities. Two small changes were built, both in the existing write model and
+without a kernel change:
+
+- the last four undeclared city sources declare what they read;
+- the hurry and conscription anger decays stop stamping their domains on turns no city
+  has anger.
+
+Together they remove 15% of the stale misses and 56% of the in-window recomputes at
+p8. Wall time does not change measurably. Per-city stamps, map-phase declarations and
+narrower chain widenings were measured and not built. The reasons are below.
+
+#### Method, Saves and Hashes
+
+- **Base**: `903cbb74`, with Passes 31 to 41 merged.
+- **Builds**: the `Ariel.SyncCheck` builds were copied aside and run through
+  `mise run ai:play -- --bin DIR`, with `DOTNET_TC_CallCountingDelayMs=0` for timings.
+  Each build was made by `mise run ai:play` itself, since `build:project` builds Debug.
+  The final copy reuses 23% (p8) and 36% (s550) more contributions than the base copy,
+  so they are different builds.
+- **Saves**: `p8-400` (seed 5, 8 players, turn 401, 41 cities), `s550` and `s450` from
+  the scratch directory, loaded with `--force`.
+- **Reference hashes on the base**:
+  - p8-400 + 8 gives `62e8a9e840c0338b`, as before Pass 39.
+  - s550 + 8 gives `d1082481e02b0b5a`.
+- **Probe**: never committed; kept in the scratch directory as
+  `/var/tmp/ariel/ownwrites/probe/probe43.patch` and `Simulation.Probe43.cs`, with the
+  analysis scripts beside them. Probe runs end on the reference hashes.
+  - **Footprints**: each top-level write window serializes the state when it opens and
+    when it closes. Every changed path is mapped to its domain or to the remainder. For
+    the `Cities` list the change is recorded per city id; everything else counts as
+    outside the cities.
+  - **Each stale contribution miss** records:
+    - its scope and source;
+    - whether the recomputed lines equal the kept ones;
+    - every window closed since the entry that wrote what the source reads, labelled by
+      what it really changed: `self` (the context's city), `other` (other cities only),
+      `out` (state outside the cities) or `none` (nothing the source reads, such as a
+      no-op command or a step with nothing to do). A label also says whether the window
+      widened.
+  - **Counterfactuals** are computed offline from these labels. A change keeps a miss
+    when every writer since its entry is one the change would no longer stamp for that
+    reader.
+  - **Mean cost**: probed times moved 2.4 times between runs under other agents' load.
+    The tables therefore give shares, and a "mean cost" that weights each miss by its
+    source's mean probed recompute time.
+  - **Owners**: class G is taken from writer names (the map systems, the rollover and
+    the kernel). The foreign class is Pass 41's, about 0.1% of stale misses.
+  - **Other kinds**: the probe also times cold misses, in-window recomputes and
+    calculations that are never kept.
+- **Load**: other agents' games ran throughout, at load averages of 7 to 44 on 12 cores.
+
+#### The Inventory, Priced
+
+Per turn over 7 turns (the first left out), on the base tree. "Same" counts misses whose
+recompute equalled the kept lines.
+
+| Subject | p8-400 | s550 |
+| :-- | --: | --: |
+| Stale misses (same lines) | 4,021 (3,993) | 3,368 (3,351) |
+| `BuildingEffects` city misses: count / share of stale probed time | 218 / 70% | 187 / 54% |
+| Kept by: map phase and rollover declared and unread | 139, 7% of time | 130, 5% |
+| Kept by: chain widenings removed outright (a ceiling) | 436, 20% | 496, 25% |
+| Kept by: fights, deals, missions and conquest removed | 320, 14% | 163, 7% |
+| Kept by: windows that changed nothing a reader reads (no-op) | 432, 3% | 460, 5% |
+| Kept by: per-city stamps for every city-local writer (perfect contract) | 681, 9% | 690, 9% |
+| Kept by: map, chain widenings, per-city and no-op together | 1,493, 45% | 1,612, 53% |
+
+- **Same lines**: 99.3% of the stale misses at p8 and 99.5% at s550 recomputed the
+  same lines. Staleness here is almost entirely conservative.
+- **What renews `BuildingEffects`**: each city entry is renewed about five times a turn.
+  At p8 the writers present, as misses a turn:
+  - ranged strikes (54) and borders that widen because a plot changes owner (53, writing
+    `Plots/*/Owner`);
+  - completions in other cities (47) and faith spreads (43);
+  - deals (41 proposed, 22 executed);
+  - discoveries (35) and worker builds (31);
+  - once a turn for every city (41), the map phase and the rollover together.
+
+  No single writer accounts for more than about 8% of its time.
+- **The map phase and rollover always come together.** `kernel:rollover` and
+  `corporations:natural` were each present in 669 misses a turn at p8 and 691 at s550,
+  always in the same misses. `corporations:natural` changed nothing those readers read
+  in 476 of them, but it was never the only writer. Declaring it alone keeps nothing.
+  Keeping the 139 misses would need every map system's writes declared and unread:
+  - deal settlement turns;
+  - histories, relation memories and religious attitudes;
+  - events and timers;
+  - features and barbarian spawns;
+  - the rollover's turn number and combat history.
+- **Per-city stamps for the declared tally writers**: work assignments, growth, culture,
+  production, queue changes and the anger decays.
+  - They would keep 613 misses a turn at p8, 15% of the stale misses but 3% of their
+    time.
+  - Only 2 of those are `BuildingEffects` misses, because it already declares the
+    tallies unread.
+  - The rest fall on conscription, great people, revolution, trade, civics and hurry
+    anger. Each costs a few microseconds to recompute.
+
+The levers in sequence, as a share of stale misses and of their mean-cost time:
+
+| Step | p8-400 kept a turn | Time | s550 kept a turn | Time |
+| :-- | --: | --: | --: | --: |
+| 1. Declare conscription, great people and revolution | 594 (15%) | 0.4% | 546 (16%) | 0.3% |
+| 2. Then the anger decays stop stamping calm turns | 145 (4%) | 2.0% | 155 (5%) | 3.2% |
+| 3. Then per-city stamps for the tally writers | 91 (2.3%) | 0.7% | 105 (3.1%) | 0.9% |
+| Per-city stamps alone, for comparison | 577 (14%) | 2.9% | 609 (18%) | 4.3% |
+
+Steps 1 and 2 are declarations in the existing write model. Each is verified by the
+window check and `--verify-modifier-cache`. They are what this pass built. Step 3
+would need the kernel change Pass 29 designed: per-city stamps, a per-city reader
+contract and per-city window verification. It would buy under 1% of the stale time.
+
+#### What Was Built
+
+1. **The four undeclared city sources declare what they read** (`deadac8f`). These
+   sources (Pass 39 item 4) were invalidated by every write outside the private domains:
+   - **New list**: `CityStateDomains.AllPublic` names every public domain the base rules
+     register: the tallies, what a plain move writes, and the revealed plots. A domain a
+     mod registers later is not in it, so a source that declares the list counts such a
+     domain as read.
+   - **`CityConscript`** reads the conscription anger turns, content and the game speed.
+     It declares `AllPublic` without `cities:conscript_anger`. A draft is undeclared and
+     a decay declares the anger, so both still renew it.
+   - **`GreatPeopleEffects`** reads settled great people and golden age turns, both in
+     the remainder. **`RevolutionService`** reads instability, a private domain, through
+     the mutiny tier. Both declare all of `AllPublic`.
+   - **`TradeEffects`** reads city sizes. It declares the rest of `NeverReadByBuildings`
+     as far as the building seams, and the other sources of the city, player and team
+     calculations whose trade lines it weighs, declare it too. Today that is work, queue,
+     culture, plot culture and production. DESIGN.md said trade never used the cache.
+     It always did, as an undeclared source, and that line is corrected.
+   - Every source of a city calculation now declares something. A test holds that.
+2. **The anger decays write nothing on calm turns** (`50c35acd`):
+   - `economy:anger` and `cities:conscript_anger` used to declare their anger domains,
+     so each player's chain stamped both every turn.
+   - Now they declare an empty list and widen by the anger domain only just before
+     lowering a city's turns. The decay is computed as before (`Math.Max(0, t - 1)`),
+     and a write happens only when that changes the value.
+   - The conscription decay used to create a missing Cities city state through
+     `CityData.Edit`. It now reads the state without creating it, and widens to
+     everything before adding one, as the draft reset does.
+3. **Versions** (`a1e94d54`): Cities 1.54.0, Economy 1.11.0, Great People 3.16.0,
+   Revolution 2.14.0, Trade 2.9.0.
+
+#### Results
+
+Probed counts on p8-400 + 8, per turn over turns 402 to 408, base and final:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| Kept contribution hits | 6,801 | 8,384 | +23% |
+| Stale misses | 4,021 | 3,425 | -15% |
+| In-window recomputes (a source reading what the open window writes) | 1,822 | 809 | -56% |
+| Cold misses | 1,217 | 1,217 | 0 |
+| Stale misses of conscription, great people, revolution | 352 each | 206 each | -41% |
+| Stale misses of trade / hurry anger | 285 / 245 | 236 / 210 | -17% / -14% |
+| Stale misses of `BuildingEffects` (city) | 210 | 210 | 0 |
+
+The in-window recomputes fell most. The undeclared sources were recomputed inside every
+declared window: each work assignment, each growth step and each production step.
+Probed time is not compared, because the two runs ran at different loads.
+
+Alternating profiled runs, base then final, two rounds, 8 turns each. Per turn over the
+last 6 turns, at load averages of 18 to 26 from other agents' games:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| p8-400, `modifiers:collect` share of wall | 26.4% / 25.3% | 26.8% / 25.6% | within noise |
+| p8-400, `modifiers:collect` allocation | 51.9 / 52.1 MiB | 51.3 / 51.4 MiB | -1.2% |
+| p8-400, contributions reused (`modifiers:reused` calls) | 6,985 / 6,975 | 8,587 / 8,629 | +23% |
+| p8-400, wall per turn | 669 / 736 ms | 1,846 / 744 ms | noise (the 1,846 ms run met a load spike) |
+| s550, `modifiers:collect` share of wall | 31.5% / 30.6% | 31.3% / 29.6% | within noise |
+| s550, `modifiers:collect` allocation | 79.0 / 79.1 MiB | 77.9 / 78.2 MiB | -1.3% |
+| s550, contributions reused | 4,329 / 4,354 | 5,919 / 5,906 | +36% |
+| s550, wall per turn | 1,258 / 1,132 ms | 919 / 924 ms | not attributable at this load |
+| Allocation per turn (p8 / s550) | 162 / 208 MiB | 161 / 208 MiB | within noise |
+
+The real saving is what the inventory priced: a few milliseconds a turn. The sources
+these changes keep cost almost nothing to recompute. The s550 wall times fell, but at
+loads that varied between runs, and the collection share did not move, so the fall is
+not claimed.
+
+#### Rejected and Not Built
+
+- **Per-city stamps** (Pass 28 recommendation 2, Pass 29's design). After steps 1 and
+  2 they keep 91 misses a turn at p8 (2.3%) for 0.7% of the stale time, and none of
+  them in `BuildingEffects`. The building completions and faith spreads that per-city
+  stamps would also need to cover change buildings and religions. `BuildingEffects`
+  reads those across cities: wonders, area effects, free resources, shrines. Their
+  per-city share therefore rests on the reader contract Pass 29 found unprovable. Even
+  granting a perfect contract for every city-local writer, they reach 9% of the stale
+  time.
+- **Declaring the map phase and the rollover.** About 7% (p8) and 5% (s550) of the
+  stale time, and only if every one of about ten map systems and the rollover declares
+  its real writes and every reader declares them unread. That means new domains for
+  deal settlement, histories, relation memories, religious attitudes, events, the turn
+  number and the combat history. The rollover's turn number is read by every
+  turn-based source. `corporations:natural` alone keeps nothing, as the inventory
+  shows.
+- **Narrower chain widenings**: borders, completions, faith spreads, discoveries and
+  worker builds.
+  - Removing them outright is a 20 to 25% ceiling. The real writes are plot owners,
+    buildings, religions, techs and improvements, which `BuildingEffects` reads, so a
+    narrower domain keeps the costly entries only with a per-city contract.
+  - A completion also publishes `BuildingCompleted`, whose subscribers widen to
+    everything (Pass 29).
+- **No-op `SetCityAssignmentsCommand`s.** 159 misses a turn at p8 follow only an
+  assignment that changed nothing, for about 1 ms probed. The fix is for the AI not to
+  issue them, which is the city planner's code; it is listed below.
+
+#### Verification
+
+- Every reference hash matches the base on the final build (copied aside):
+
+  | Run | Hash |
+  | :-- | :-- |
+  | p8-400 + 8 | `62e8a9e840c0338b` |
+  | s550 + 8; also with `--waves max` and with `DOTNET_PROCESSOR_COUNT=1` | `d1082481e02b0b5a` |
+  | s450 + 8; also with `--waves max` | `eb87e3047d0640fe` |
+  | Seed 5, 8 players, 150 turns | `fcacd17546e183f6` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Industrial start (seed 5, 4 players, 120 turns) | `97ac31795a854b73` |
+- Each run alone under a 10 GiB memory cap, matching the base's hash:
+  - `--verify-modifier-cache`: p8-400 + 2, s550 + 2, s450 + 4 (also with
+    `--waves max`) and the whole industrial start;
+  - `--verify-read-epochs`: p8-400 + 2 and s550 + 2.
+- New tests:
+  - `CitySourceDeclarationTests`: every city source declares something.
+    Conscription reads only its anger among the public domains, and great people and
+    revolution read none. Trade never reads work, queue or production. A verified game
+    in which both angers and a golden age count down plays as an unverified one.
+    Declaring the conscription anger unread makes it fail.
+  - `AngerDecayWriteWindowTests`: a decay with no anger stamps nothing, and one with
+    anger stamps its own domain alone under `VerifyWrites`. A city without the Cities
+    state widens to everything. Removing the widen makes the window check fail.
+- `mise run test`, `mise run test:verify`, `mise run test:e2e` and
+  `mise run check:sync` pass.
+
+#### Still Slow, Ranked
+
+At p8-400 on the final tree, per turn, in probed time:
+
+1. **Cold city ledgers at each turn's first chain step.** Leaving the outermost kernel
+   span empties the modifier cache and the kept answers. The host may edit the state
+   between calls (DESIGN.md, "Kernel spans").
+   - Each `AdvanceTurn` therefore begins its chain cold: 41 `BuildingEffects` city
+     misses at 2 to 3 ms each, including their cold kept answers (resource floods,
+     building sets). That is 79 to 110 ms probed, about as much as every stale miss
+     together.
+   - In an all-AI turn, only the state hash runs between the AI turns that end one
+     `AdvanceTurn` and the chain that starts the next.
+   - Keeping answers across that boundary needs a host contract that the state was not
+     edited directly, or a cheap way to check it. The state hash costs 13 to 38 ms, so
+     hashing on entry and exit would eat most of the gain.
+2. **`BuildingEffects` stale misses** (210 a turn, 54 to 70% of stale time). The
+   writers that renew it are diffuse (above). The lever is a cheaper recompute (Pass 34)
+   rather than fewer invalidations.
+3. **In-window recomputes during `cities:growth`.** Civic effects of the player ledger
+   are recomputed while growth writes populations: about 54 a turn, at about 0.3 ms
+   each. Nested per-city windows inside the growth step would not help, because the
+   player ledger reads every city's population.
+4. **No-op work assignments from the AI** (159 stale misses a turn, about 1 ms): for the
+   city planner, not the write model.
+5. **The map phase and rollover, declared together** (7% of stale time, above).
+
 ______________________________________________________________________
 
 ## Comprehensive Performance Summary
@@ -7459,3 +7748,9 @@ passes:
 | **Pass 41: Owner Stamps at 8 Players (not built)** | docs only | Eight-player AI game from turn 401, probed | Stale misses only other teams caused, honest attribution | 5 of 4,023 a turn | — | measured, not built |
 |                                         |                      | Same, crediting remainder windows to the actor (upper bound) | Same                     | 712 of 4,023 a turn |                 — |                       measured, not built |
 |                                         |                      | Four-player AI game from turn 551, probed                  | Same, honest attribution | 0 of 3,367 a turn |                 — |                       measured, not built |
+| **Pass 43: Own and Global Writers** | `deadac8f`..`a1e94d54` | Eight-player AI game from turn 401, probed | Stale contribution misses a turn | 4,021 | 3,425 | **-15%** |
+|                                         |                      | Same                                                       | In-window recomputes a turn | 1,822 |             809 |                                  **-56%** |
+|                                         |                      | Same, profiled, JIT pinned, load 18 to 26                   | Contributions reused a turn | 6,980 |     8,587–8,629 |                                  **+23%** |
+|                                         |                      | Four-player AI game from turn 551, same                     | Contributions reused a turn | 4,329–4,354 | 5,906–5,919 |                            **+36%** |
+|                                         |                      | Same, both saves                                           | `modifiers:collect` share of wall | 25–32% |     26–31% |                               within noise |
+|                                         |                      | Eight-player game from turn 401, probed                    | Per-city stamps after both changes | 91 of 3,425 misses, 0.7% of stale time | — | measured, not built |
