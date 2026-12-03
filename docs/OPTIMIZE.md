@@ -4998,7 +4998,7 @@ the first refresh, varying by ±1 s).
 ### Pass S3: Shaders Compiled While the World Generates
 
 - **Date**: 2026-12-02
-- **Commits**: `perf(client): compile the game view's shaders while the world generates`
+- **Commits**: `af02dde9`
 
 Pass S2 left about 450 ms of shader work inside `game view map renderer`. Temporary
 phases inside `TerrainRenderer.Material` showed where it is: `GD.Load<Shader>` plus the
@@ -5061,6 +5061,72 @@ rest.
    scatter build.
 2. **The catalog load**, 0.8 to 1.4 s of the 1.7 to 2.4 s to `loaded`.
 3. **llvmpipe rendering** of the first frames under Xvfb (Pass S1).
+
+### Pass S4: Content Reference Validation on the Thread Pool
+
+- **Date**: 2026-12-02
+- **Commits**: `perf(content): validate content references on the thread pool`
+
+With the game view's main-thread work cut (S2, S3), the catalog load is the largest
+piece of game code before the world exists (0.7 to 0.9 s of the 1.4 to 1.7 s to
+`loaded` at low load; the engine and runtime take the first 0.6 to 1.1 s before
+`Main._Ready`, now shown by a `main ready` trace mark). Inside the load, `content
+reference validation` was 236 to 300 ms of serial work.
+
+#### Where the Time Went
+
+Temporary phases (not committed), load 11: commerce indexing 9 ms, the target id sets
+6 ms, the reference walk over all 3,011 definitions 168 ms when first parallelised
+(about 200 ms serial), modifier effects 32 ms, commerce vectors 19 ms. Both walks are
+reflective (`ContentReferences.Enumerate` and `Find<ModifierEffect>`), build a path
+string per property, and read only content that nothing writes while references are
+validated. A probe of the parallel walk's per-definition times summed to 876 ms of
+processor time across threads; the slowest single definitions took 20 to 29 ms (the
+first of each type pays for its reflection).
+
+#### What Was Built
+
+`ContentDb.CheckEach` runs a per-definition check with `Parallel.For` and merges each
+definition's errors into the existing sorted set afterwards, in id order. The reference
+walk and the modifier effect walk use it. Because the errors are a sorted set, the
+message is the serial one. A check that throws (a reference property that is not a
+string, sequence or map) records its exception, and the first one in id order is
+rethrown with its original stack, as the serial walk would have thrown it, not as an
+`AggregateException`.
+
+#### Results
+
+Five alternating traced runs against the S3 build, load 10 to 17:
+
+| Measure | S3 | S4 | Change |
+| :-- | --: | --: | --: |
+| `content reference validation` | 267 ms (263 to 298) | 148 ms (142 to 172) | **-119 ms (-45%)** |
+| `catalog load` | 846 ms (840 to 890) | 715 ms (692 to 791) | -131 ms (-15%) |
+| `loaded` (launch to catalog frozen) | 1,709 ms | 1,599 ms | -110 ms |
+
+The content hash cannot change: validation reads content and writes nothing.
+
+#### Rejected
+
+- **Parallelising `content commerce validation`** (19 ms) and `content requirement
+  validation` (30 to 57 ms): too small for the thread pool's start cost and the code
+  it would take.
+
+#### Verification
+
+- `ReferenceValidationTests`: 40 dangling references in 40 definitions give exactly the
+  40 lines, once each, in ordinal order.
+- The existing reference error tests (`CorporationRulesTests`, `ModContentTests`) and
+  `mise run test` pass.
+
+#### Still Slow, Ranked
+
+1. **Engine and runtime start**, 0.6 to 1.1 s before `Main._Ready` (Vulkan on llvmpipe,
+   audio, .NET host, loading `Main.cs`).
+2. **`mod preparation`**, 0.28 to 0.37 s (already parallel), and the other catalog
+   phases (`registry freeze` 30 to 85 ms, `content requirement validation` 30 to 60 ms,
+   mod registration about 70 ms in all).
+3. **The first terrain build** (`refresh` minus `view`, 0.7 to 0.9 s).
 
 ______________________________________________________________________
 
@@ -5171,5 +5237,7 @@ passes:
 |                                         |                      | Scenario capture, catalog loaded to in-game screen         | Wall time (median)       |             1,766 ms |          1,537 ms |                                **-13.0%** |
 | **Pass S2: View Assets Off-Thread**     | `be6ac95b`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,453 ms |          1,963 ms |                                **-20.0%** |
 |                                         |                      | Terrain textures + cloud noise on the main thread (traced) | Wall time                |               803 ms |             56 ms |                                **-93.0%** |
-| **Pass S3: Shader Warm-Up**             | `perf(client)` S3    | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,229 ms |          1,735 ms |                                **-22.2%** |
+| **Pass S3: Shader Warm-Up**             | `af02dde9`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,229 ms |          1,735 ms |                                **-22.2%** |
 |                                         |                      | `game view map renderer` (traced, load 10)                 | Wall time                |             1,041 ms |            261 ms |                                **-74.9%** |
+| **Pass S4: Parallel Reference Check**   | `perf(content)` S4   | Content reference validation (game launch, traced)         | Wall time (median)       |               267 ms |            148 ms |                                **-44.6%** |
+|                                         |                      | Catalog load (game launch, traced)                         | Wall time (median)       |               846 ms |            715 ms |                                **-15.5%** |

@@ -43,6 +43,7 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        Ariel.Modding.StartupTrace.Mark("main ready");
         TerrainRenderer.Tuning = new TerrainTuning().WithOverrides(_debug.Tuning);
         TerrainRenderer.ScatterDensityScale = _debug.ScatterDensityScale;
         if (_debug.TreeKeep is { } tree) ScatterRenderer.TreeKeep = tree;

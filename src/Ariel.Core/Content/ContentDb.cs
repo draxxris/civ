@@ -122,20 +122,21 @@ public sealed class ContentDb
         var kinds = Services.Get<IRequirementEvaluator>().OfType<IContentRequirementEvaluator>()
             .ToDictionary(e => e.Kind, e => e.DefinitionType, StringComparer.Ordinal);
         var errors = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var definition in _registries.Values.SelectMany(e => e.Items()).OrderBy(d => d.Id, StringComparer.Ordinal))
+        var definitions = _registries.Values.SelectMany(e => e.Items()).OrderBy(d => d.Id, StringComparer.Ordinal).ToArray();
+        CheckEach(definitions, errors, (definition, found) =>
         {
             var owner = definition.Id.Split(':')[0];
             // An amended definition is checked as its own mod wrote it: what amending rows add is checked under theirs.
             foreach (var reference in ContentReferences.Enumerate(_unamended.GetValueOrDefault(definition) ?? definition, kinds))
             {
                 if (!targets.TryGetValue(reference.DefinitionType, out var ids) || !ids.Contains(reference.Id))
-                    errors.Add($"{reference.Path}: '{reference.Id}' does not resolve to {reference.DefinitionType.FullName}");
+                    found.Add($"{reference.Path}: '{reference.Id}' does not resolve to {reference.DefinitionType.FullName}");
                 var provider = reference.Id.Split(':')[0];
                 if (provider != owner && (!declared.TryGetValue(owner, out var providers) || !providers.Contains(provider)))
-                    errors.Add($"{reference.Path}: mod '{owner}' must declare content provider '{provider}' in references or dependencies");
+                    found.Add($"{reference.Path}: mod '{owner}' must declare content provider '{provider}' in references or dependencies");
             }
-        }
-        ValidateModifierEffects(declared, errors);
+        });
+        ValidateModifierEffects(definitions, declared, errors);
         ValidateCommerceVectors(declared, errors);
         if (errors.Count > 0) throw new InvalidDataException("Content reference validation failed:\n" + string.Join("\n", errors));
     }
@@ -193,7 +194,7 @@ public sealed class ContentDb
     }
 
     private static void RequireProvider(Dictionary<string, HashSet<string>> declared, string owner, string id, string message,
-        SortedSet<string> errors)
+        ICollection<string> errors)
     {
         var provider = id.Split(':')[0];
         if (provider != owner && (!declared.TryGetValue(owner, out var providers) || !providers.Contains(provider)))
@@ -202,32 +203,54 @@ public sealed class ContentDb
 
     /// <summary>Every data-driven modifier names a typed key or a declared <see cref="ModifierKeyDef"/> from a provider
     /// its definition's mod declares, and names a target exactly when the key is targeted.</summary>
-    private void ValidateModifierEffects(Dictionary<string, HashSet<string>> declared, SortedSet<string> errors)
+    private void ValidateModifierEffects(ContentDef[] definitions, Dictionary<string, HashSet<string>> declared, SortedSet<string> errors)
     {
         var keys = _registries.TryGetValue(typeof(ModifierKeyDef), out var entry) ? (Registry<ModifierKeyDef>)entry.Registry : null;
-        foreach (var definition in _registries.Values.SelectMany(e => e.Items()).OrderBy(d => d.Id, StringComparer.Ordinal))
+        CheckEach(definitions, errors, (definition, found) =>
         {
             var owner = definition.Id.Split(':')[0];
             foreach (var (effect, path) in ContentReferences.Find<ModifierEffect>(definition, definition.Id))
             {
                 if (Commerce.IsTypedKey(effect.Key))
                 {
-                    if (effect.Target is not null) errors.Add($"{path}: typed modifier key '{effect.Key}' takes no target");
+                    if (effect.Target is not null) found.Add($"{path}: typed modifier key '{effect.Key}' takes no target");
                     if (ModifierSink.CommerceKeyOf(effect.Key, out _) is { IsEmpty: false } type && Commerce.TryGet(type, out var commerce))
-                        RequireProvider(declared, owner, commerce.Id, $"{path}: mod '{owner}' must declare commerce type provider", errors);
+                        RequireProvider(declared, owner, commerce.Id, $"{path}: mod '{owner}' must declare commerce type provider", found);
                     continue;
                 }
                 if (keys is null || !keys.TryGet(effect.Key, out var key))
                 {
-                    errors.Add($"{path}: modifier key '{effect.Key}' is not declared by any loaded mod (ModifierKeyDef)");
+                    found.Add($"{path}: modifier key '{effect.Key}' is not declared by any loaded mod (ModifierKeyDef)");
                     continue;
                 }
                 if (key.Targeted != effect.Target is not null)
-                    errors.Add($"{path}: modifier key '{effect.Key}' {(key.Targeted ? "needs" : "takes no")} target");
+                    found.Add($"{path}: modifier key '{effect.Key}' {(key.Targeted ? "needs" : "takes no")} target");
                 var provider = effect.Key.Split(':')[0];
                 if (provider != owner && (!declared.TryGetValue(owner, out var providers) || !providers.Contains(provider)))
-                    errors.Add($"{path}: mod '{owner}' must declare modifier key provider '{provider}' in references or dependencies");
+                    found.Add($"{path}: mod '{owner}' must declare modifier key provider '{provider}' in references or dependencies");
             }
+        });
+    }
+
+    /// <summary>Run a check over every definition on the thread pool and collect what it finds. Each check only reads
+    /// content, which nothing writes while references are validated, and the errors land in a sorted set, so the result
+    /// is the serial walk's. A check that throws rethrows the exception of the first such definition in the given order,
+    /// as the serial walk would have; the reflective walks over every definition are most of the validation's time.</summary>
+    private static void CheckEach(ContentDef[] definitions, SortedSet<string> errors, Action<ContentDef, List<string>> check)
+    {
+        var found = new List<string>?[definitions.Length];
+        var failures = new Exception?[definitions.Length];
+        Parallel.For(0, definitions.Length, i =>
+        {
+            var local = new List<string>();
+            try { check(definitions[i], local); }
+            catch (Exception error) { failures[i] = error; }
+            if (local.Count > 0) found[i] = local;
+        });
+        for (int i = 0; i < definitions.Length; i++)
+        {
+            if (failures[i] is { } failure) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
+            if (found[i] is { } list) errors.UnionWith(list);
         }
     }
 
