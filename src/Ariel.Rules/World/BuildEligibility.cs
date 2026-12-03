@@ -21,6 +21,16 @@ internal sealed class BuildEligibility(IWaterService water)
         return Worker(sim, unit, build, continuing) ?? Prerequisites(sim, unit, tile, build)
             ?? Location(sim, player, tile, build);
     }
+    /// <summary>The checks of <see cref="ValidateAt"/> that <see cref="ValidatePlot"/> leaves out: the worker's own and the
+    /// build's prerequisites at the tile.</summary>
+    internal string? ValidateWorker(Simulation sim, int player, int unitId, TileId tile, string buildId)
+    {
+        var unit = sim.State.FindUnit(unitId);
+        if (unit is null || unit.Owner != player) return "Worker is not owned by this player";
+        if (tile.Value < 0 || tile.Value >= sim.State.Plots.Length) return "Off map";
+        if (!sim.Content.TryGet<S.BuildDef>(buildId, out var build)) return "Unknown build";
+        return Worker(sim, unit, build, false) ?? Prerequisites(sim, unit, tile, build);
+    }
     /// <summary>The checks of <see cref="ValidateAt"/> that depend on the plot and the player alone, not the worker.</summary>
     internal string? ValidatePlot(Simulation sim, int player, TileId tile, string buildId)
     {
@@ -42,11 +52,11 @@ internal sealed class BuildEligibility(IWaterService water)
     private static string? Prerequisites(Simulation sim, Unit unit, TileId tile, S.BuildDef build)
     {
         var context = new Ariel.Content.RequirementContext(sim, unit.Owner, Plot: tile, Unit: unit);
-        if (!sim.Content.Requirements.Evaluate(build.Requirements, context).Success) return "Build requirements are not satisfied";
+        if (!sim.Content.Requirements.Passes(build.Requirements, context)) return "Build requirements are not satisfied";
         if (build.ObsoleteTech is { } obsolete && sim.KnowsTech(unit.Owner, obsolete)) return "Build is obsolete";
         var plot = sim.State.Plots[tile.Value];
         if (plot.Feature is not { } f || !build.FeatureEffects.TryGetValue(f, out var effect)) return null;
-        return effect.AllowRemovalWithoutProduction || sim.Content.Requirements.Evaluate(effect.Requirements, context).Success
+        return effect.AllowRemovalWithoutProduction || sim.Content.Requirements.Passes(effect.Requirements, context)
             ? null : "Feature removal requirements are not satisfied";
     }
     private string? Location(Simulation sim, int player, TileId tile, S.BuildDef build)

@@ -17,6 +17,11 @@ public interface IWorkerBuildService
     /// the player could make the build there, or null. <see cref="ValidateAt"/> rejects whatever this rejects, so a
     /// planner may ask it once per tile and build and skip the per-worker checks where it fails.</summary>
     string? ValidatePlot(Simulation sim, int player, TileId tile, string build);
+    /// <summary>The rest of <see cref="ValidateAt"/>: why this worker could not make the build at the tile whatever the
+    /// plot allows (its owner, orders and abilities, and the build's prerequisites), or null. <see cref="ValidateAt"/>
+    /// is null exactly when this and <see cref="ValidatePlot"/> both are, so a planner that holds the plot's answer asks
+    /// only this of each worker.</summary>
+    string? ValidateWorker(Simulation sim, int player, int unit, TileId tile, string build);
     /// <summary>Whether a worker has a legal unfinished order on its current plot. Continuation needs no new payment.</summary>
     bool IsWorking(Simulation sim, int unit);
     /// <summary>Start a validated build and charge its initial gold cost.</summary>

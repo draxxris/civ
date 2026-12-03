@@ -12,6 +12,31 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
     private ContentDb Content => mods.Content;
     private static T Service<T>(Simulation sim) where T : class => sim.Content.Services.Get<T>().Single();
 
+    // Owner: the split worker legality. A planner holding a plot's answer asks only the worker's part, so the two parts
+    // together must allow exactly what the whole check allows, for every worker, nearby plot and build of a played game.
+    [Fact]
+    public void A_build_is_legal_exactly_when_its_plot_and_worker_parts_are()
+    {
+        var sim = GameFactory.CreateAi(Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        // Mid-turn, as the planners ask: every player still to move.
+        foreach (var player in sim.State.Players) player.EndedTurn = false;
+        var workers = Service<IWorkerBuildService>(sim);
+        var builds = sim.Content.Get<S.BuildDef>().All.ToArray();
+        int legal = 0, illegal = 0;
+        foreach (var unit in sim.State.Units.Where(u => sim.Content.Get<S.UnitDef>(u.Type).WorkRate > 0).ToArray())
+            foreach (var tile in sim.State.Grid.Range(sim.State.Grid.TileAt(unit.Position), 2))
+                foreach (var build in builds)
+                {
+                    bool whole = workers.ValidateAt(sim, unit.Owner, unit.Id, tile, build.Id) is null;
+                    bool parts = workers.ValidatePlot(sim, unit.Owner, tile, build.Id) is null
+                        && workers.ValidateWorker(sim, unit.Owner, unit.Id, tile, build.Id) is null;
+                    Assert.True(whole == parts, $"{build.Id} by unit {unit.Id} at {tile.Value}");
+                    if (whole) legal++; else illegal++;
+                }
+        Assert.True(legal > 0 && illegal > 0);
+    }
+
     [Theory]
     [InlineData(1UL, "world:continents")]
     [InlineData(42UL, "world:continents")]

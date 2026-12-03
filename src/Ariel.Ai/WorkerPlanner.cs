@@ -196,7 +196,8 @@ internal sealed class WorkerPlanner(AiContext ctx)
             if (!CanPreview(build, tile, roads)) continue;
             if (!_plotLegal.GetOrAdd((tile, build.Id), static (key, arg) =>
                     arg.World.ValidatePlot(arg.Ctx.Sim, arg.Ctx.PlayerId, key.Tile, key.Build) is null, (World: world, Ctx: ctx))) continue;
-            if (world.ValidateAt(ctx.Sim, ctx.PlayerId, worker.Id, tile, build.Id) is not null) continue;
+            // The plot allows the build, so the worker's own checks decide the rest of ValidateAt.
+            if (world.ValidateWorker(ctx.Sim, ctx.PlayerId, worker.Id, tile, build.Id) is not null) continue;
             var preview = _previews.GetOrAdd((tile, build.Id), static (key, arg) =>
                 arg.World.Preview(arg.Ctx.Sim, arg.Ctx.PlayerId, arg.Worker, key.Tile, key.Build), (World: world, Ctx: ctx, Worker: worker.Id));
             before ??= _before.GetOrAdd(tile, static (key, ctx) => ctx.Service<IPlotYieldService>().Calculate(ctx.Sim, ctx.PlayerId, key).Yields, ctx);
