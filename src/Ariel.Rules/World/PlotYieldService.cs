@@ -20,7 +20,7 @@ internal sealed class PlotYieldService(IWaterService water) : IPlotYieldService
         if (plot.Route is { } route) sink.AddYield(route, sim.Content.Get<S.RouteDef>(route).Yields);
         // Every source sees the same subject, so one context serves them all.
         var context = new ModifierContext(sim, ModifierScope.Plot, player, Plot: tile, ProposedPlot: plot);
-        foreach (var source in sim.Content.Services.Get<IModifierSource>()) source.Contribute(context, sink);
+        sink.AddSources(context);
         AddThresholds(sim, sink);
         var total = Clamp(sink.FlatYield.WithPercent(sink.PercentYield));
         foreach (var finalizer in sim.Content.Services.Get<IPlotYieldFinalizer>())

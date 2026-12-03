@@ -16,6 +16,8 @@ internal sealed class BuildingEffects : IModifierSource
     /// about, never sight or worker orders (<see cref="CityStateDomains.NeverReadByBuildings"/>), as long as every
     /// resource supplier and building grant provider says the same.</summary>
     public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.UnreadThroughBuildings(CityStateDomains.NeverReadByBuildings, content);
+    /// <summary>Buildings change cities and players; a plot calculation does not ask them.</summary>
+    public bool ContributesTo(ModifierScope scope) => scope != ModifierScope.Plot;
     public void Contribute(ModifierContext context, ModifierSink sink) =>
         CityReadScope.Run(context.Sim, _ => { ContributeScoped(context, sink); return true; });
     private static void ContributeScoped(ModifierContext context, ModifierSink sink)

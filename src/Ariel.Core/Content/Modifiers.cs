@@ -292,6 +292,19 @@ public sealed class ModifierSink
             return sink;
         }
     }
+    /// <summary>Ask every source that contributes to the context's scope (<see cref="IModifierSource.ContributesTo"/>) to
+    /// add its lines to this sink, in registration order, keeping nothing: for a calculation that builds its own sink
+    /// around the sources' lines, as a plot's yields are built. <see cref="Game.Simulation.VerifyWrites"/> asks a
+    /// skipped source anyway and throws if it adds a line, as <see cref="Collect(ModifierContext)"/> does.</summary>
+    public void AddSources(ModifierContext context)
+    {
+        var sim = context.Sim;
+        var sources = sim.Content.Services.Get<IModifierSource>();
+        var asks = Table(sim.Content, sources).Asks[(int)context.Scope];
+        for (int i = 0; i < sources.Count; i++)
+            if (asks[i]) sources[i].Contribute(context, this);
+            else if (sim.VerifyWrites) VerifySkipped(sources[i], context);
+    }
     /// <summary>Whether a calculation's contributions are kept across writes: city, player and team calculations, which
     /// every turn system and planner asks again. Unit and plot calculations are not: combat and placement previews ask
     /// them once each, often of a probe unit or a proposed plot that is never asked again, so keeping them only filled
