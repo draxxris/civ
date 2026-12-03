@@ -5612,6 +5612,8 @@ the preparation's wait to hide in.
   byte-identical to the build before. The `terrain-features` capture differed in 279
   pixels by at most 3 levels, the same as two runs of the unchanged build differ from
   each other (it animates).
+- The full `--screenshots` tour exits 0 with all nine stages, and
+  `mise run check:multiplayer` reaches turn 4 in sync.
 - `mise run test` and `mise run build:game` pass.
 
 ______________________________________________________________________
