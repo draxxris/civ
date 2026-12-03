@@ -5388,7 +5388,7 @@ ______________________________________________________________________
 ### Pass S8: Dry Chunks Skip the Water's Per-Vertex Queries
 
 - **Date**: 2026-12-03
-- **Commits**: `perf(terrain): skip the water queries of chunks the sea does not flood`
+- **Commits**: `e61dfd67`
 
 `TerrainRenderer.PrepareWater` ran five field queries for every vertex of every chunk:
 sea floor, near water, cliff share, river channel and sunlight. It then dropped the
@@ -5551,4 +5551,4 @@ passes:
 | **Startup S1 to S6, Cold Setup**        | `3373ec78`..`06523254` | Cold launch to catalog loaded (theme painting bound)       | Wall time (median)       |             3,438 ms |          3,438 ms |                                      0.0% |
 | **Pass S7: Skin Painted in Parallel**   | `5d5fb961`           | Cold launch to catalog loaded (setup)                      | Wall time (median)       |             2,998 ms |          2,416 ms |                                **-19.4%** |
 |                                         |                      | `ui theme`, cold (main thread)                             | Wall time (median)       |             1,696 ms |          1,000 ms |                                **-41.0%** |
-| **Pass S8: Dry Chunks Skip Water**      | `perf(terrain)` S8   | `PrepareWater` CPU, tiny world (117 chunks, probe)         | CPU time (summed)        |            ~517 ms |            ~397 ms |                                 **-23%** |
+| **Pass S8: Dry Chunks Skip Water**      | `e61dfd67`           | `PrepareWater` CPU, tiny world (117 chunks, probe)         | CPU time (summed)        |            ~517 ms |            ~397 ms |                                 **-23%** |
