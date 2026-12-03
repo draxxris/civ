@@ -147,6 +147,8 @@ public static class RiverMesher
         private RiverCurve? _curve;
         private readonly List<(bool AtStart, RiverJunction Junction)> _joints = [];
         private (double X, double Z, RiverJunction.Blend? Blend)? _joined;
+        // The water level down the curve last asked for (see Run), with the frame it was drawn in.
+        private (RiverCurve Curve, double Shift, double[] Levels)? _run;
 
         /// <summary>Emit every run of consecutive curve pieces whose midpoints lie in the chunk.</summary>
         public void Add(RiverCurve curve, double shift, TerrainChunk chunk)
@@ -176,6 +178,7 @@ public static class RiverMesher
             _curve = c;
             _joints.Clear();
             _joined = null;
+            _run = null;
             foreach (bool atStart in new[] { true, false })
                 if (RiverJunction.Joins(field.Rivers, c, atStart)) _joints.Add((atStart, Junction(c, atStart, shift)));
             if (first == 0 && c.Feeds != null && c.FeedsAtStart) sections += RunOn(c, shift, sign);
@@ -186,6 +189,7 @@ public static class RiverMesher
             Join(start, sections, LanesAcross.Length);
             _curve = null;
             _joints.Clear();
+            _run = null;
         }
 
         /// <summary>The junction at one end of a curve, in its frame: every curve there with its flow and white water at
@@ -340,6 +344,15 @@ public static class RiverMesher
         /// river widens into it, so the still water meets the ground all round and never stands above it.</summary>
         public double PondLevel(RiverCurve c, bool atStart, double shift)
         {
+            double shore = ShoreLevel(c, atStart, shift);
+            // A pond downstream lies no higher than the river that runs into it.
+            return atStart == (c.Downstream > 0) ? shore : Math.Min(shore, Run(c, shift)[atStart ? 0 : c.Count - 1]);
+        }
+
+        /// <summary>The lowest ground on the shore of the pond at one end of a curve, round its cap and along the reach
+        /// where the river widens into it.</summary>
+        private double ShoreLevel(RiverCurve c, bool atStart, double shift)
+        {
             var pond = (atStart ? c.StartPond : c.EndPond)!;
             double level = double.MaxValue;
             for (int k = 0; k <= 2 * CapSections; k++)
@@ -429,7 +442,7 @@ public static class RiverMesher
             // along the river (RiverCurve.Water), which never climbs downstream: where the drawn ground at both waterlines
             // stands a little higher, the water stays flat and the ground there is its shore.
             double water = Math.Min(Math.Min(lattice.Sample(At(cut, -1).X, At(cut, -1).Z).Height, lattice.Sample(At(cut, 1).X, At(cut, 1).Z).Height),
-                Ceiling(c, cut.Arc));
+                Math.Min(Ceiling(c, cut.Arc), RunAt(c, cut.Arc, shift)));
             water += (cut.Level - water) * cut.Still;
             // A river along the foot of a cliff runs its inner half under the wall. Its bank lanes on that side keep to the
             // water's level, so they slip under the face and the rocks instead of climbing onto the brink, and so do its
@@ -469,6 +482,47 @@ public static class RiverMesher
                 Vertex(x, y, z, nx, ny, nz, across, cut.Arc, fx, fz, shows, cut.Foam, Math.Abs(across) <= 1.5 ? Rock(x, z) : 0,
                     wet ? Math.Max(0, water - ground) : 0);
             }
+        }
+
+        /// <summary>The level of the water at each sample of a curve as it is drawn, walking down it from its upstream end:
+        /// each section's own level (the ground of its lower waterline, no higher than <see cref="Ceiling"/>), and never
+        /// above the level upstream of it, from the pond it rises in if it has one. The drawn ground at the waterlines
+        /// wanders by a few thousandths from section to section, and the water would rise and fall with it. A waterline
+        /// that lies in another river's water at a junction sets nothing, as in <see cref="JunctionLevel"/>.</summary>
+        private double[] Run(RiverCurve c, double shift)
+        {
+            if (_run is { } last && ReferenceEquals(last.Curve, c) && last.Shift == shift) return last.Levels;
+            var levels = new double[c.Count];
+            bool down = c.Downstream > 0;
+            double level = (down ? c.StartPond : c.EndPond) != null ? ShoreLevel(c, atStart: down, shift) : double.PositiveInfinity;
+            for (int j = 0; j < c.Count; j++)
+            {
+                int i = down ? j : c.Count - 1 - j;
+                var cut = new Cut(c.X[i] + shift, c.Z[i], c.TX[i], c.TZ[i], c.Width[i], c.Arc[i], 0, 0, 1, 0);
+                double own = Ceiling(c, c.Arc[i]);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    var (x, z) = At(cut, side);
+                    if (!_joints.Any(j => j.Junction.InOtherWater(c, x, z))) own = Math.Min(own, lattice.Sample(x, z).Height);
+                }
+                levels[i] = level = Math.Min(level, own);
+            }
+            _run = (c, shift, levels);
+            return levels;
+        }
+
+        /// <summary>The drawn level of the water at arc length <paramref name="arc"/> along a curve (see <see cref="Run"/>),
+        /// between its samples.</summary>
+        private double RunAt(RiverCurve c, double arc, double shift)
+        {
+            var levels = Run(c, shift);
+            int i = Array.BinarySearch(c.Arc, arc);
+            if (i >= 0) return levels[i];
+            i = ~i;
+            if (i == 0) return levels[0];
+            if (i >= c.Count) return levels[^1];
+            double t = (arc - c.Arc[i - 1]) / (c.Arc[i] - c.Arc[i - 1]);
+            return levels[i - 1] + (levels[i] - levels[i - 1]) * t;
         }
 
         /// <summary>The highest the water may be drawn at arc length <paramref name="arc"/> along a curve: the level the
