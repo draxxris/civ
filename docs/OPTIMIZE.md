@@ -5465,8 +5465,9 @@ This pass takes `barbarians:behavior` and what it drives: item 1 of the Pass 32 
 Slow" list (barbarian civilians flooding the map with attack-path searches that cannot
 succeed), item 4 (six movement queries a unit in the attack scan), and item 1 of the
 Pass 31 list (memories captured again inside barbarian behaviour, which declared no
-writes). All three are fixed without a rule change. Every final state is byte-identical
-to the base tree.
+writes). The first two are fixed and the third is cut back, all without a rule change:
+memory captures inside barbarian behaviour fall by about a quarter, and most of the
+rest follow a fight. Every final state is byte-identical to the base tree.
 
 #### Method, Saves and Hashes
 
@@ -5483,12 +5484,13 @@ to the base tree.
   | s450 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
   | s550 + 8 | `d1082481e02b0b5a` |
   | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
-  | Seed 1, 6 players, 100 turns (`check:sync`) | `e0dc247fe43b2334` |
 
-- **Where barbarians act**: in new8 and the medieval game, from about turn 60, with land
-  units marching, fighting and taking cities. In s450 and s550 the barbarians hold only
-  four civilians each (two workers and two great generals), which never move. No
-  barbarian ship acted in any of these games, so the ship paths rest on unit tests.
+- **Where barbarians act**: in new8 from turn 61 and in the medieval game from turn 43,
+  with land units marching and fighting (78 and 104 marches that end in an attack or
+  attacks next door). Both also hold a few barbarian civilians (17 and 60 path searches
+  over the game). In s450 and s550 the barbarians hold only four civilians each (two
+  workers and two great generals), which never move. No barbarian ship acted in any of
+  these games, so the ship paths rest on unit tests.
 - **Probes** (temporary, never committed): profiler scopes around each barbarian unit,
   its attack scan, its path search (civilian or not), its march and its attack; sight
   recomputes and memory captures inside and outside barbarian behaviour; for each
@@ -5513,8 +5515,8 @@ Probed base, whole run:
 - **The civilians' searches.** `Act` sends every land unit on an attack path to the
   nearest enemy city. A unit with no strength, or one that has attacked, can never make
   the attacking step, so the search reached every plot of the landmass before it
-  returned null, every turn: 2 MiB a search at s450, over a third of the system there
-  and nearly all of it on the late saves.
+  returned null, every turn: 2 MiB a search at s450, 75% of the system's time and 84% of
+  its allocation there.
 - **The attack scan** asked `CanEnter` for each of six neighbours. Each call built a
   `MovementQuery`, and with it the unit's ledger: about 80 KB a unit.
 - **Memories.** With no declaration the system's window counted as writing everything,
@@ -5591,12 +5593,13 @@ allocation.
 - **Not asking for the path in `Act`** (a unit that cannot attack skips the search):
   exact too, but a rule change in the barbarian AI, and the movement-side refusal gives
   the same answer for every caller without one.
-- **Per-unit write windows**: the 350 captures after a widening (about 113 ms probed over
+- **Per-unit write windows**: the 350 captures after a widening (133 ms probed over
   new8, under 1 ms a turn) would go if each unit's move ran in its own window. A mod
-  cannot open one: `OpenWriteWindow` is internal to Core. Moving through
-  `MoveUnitPathCommand` would open one per move, but its validation builds another unit
-  ledger per move, which costs about what it saves, and the write model in Core is
-  another pass's work.
+  cannot open one: `OpenWriteWindow` is internal to Core, and the write model there is
+  another pass's work. Moving through `MoveUnitPathCommand` instead would open one per
+  move, but a command applied outside any other command is recorded and counted as a
+  top-level command (`TryApply`), which was not examined, and its validation builds one
+  more unit ledger per move.
 - **Refusing a goal that refuses a move without attack**: such a search still floods,
   but its failure returns the reach set that callers keep to answer later searches.
   Refusing early would drop it.
@@ -5610,7 +5613,7 @@ All on the final code:
 
 - Every reference hash above matches the base tree.
 - `--verify-modifier-cache` passes on new8 from a turn-60 save for 20 turns (turns 61 to
-  80, with barbarians marching, fighting and taking cities; hash `0c58a00f36a4024e`, as
+  80, with barbarians marching and making 20 attacks; hash `0c58a00f36a4024e`, as
   unverified). These runs check every window that declared its writes against the state
   before and after, so every barbarian turn that did not widen checked the declaration.
   `--verify-read-epochs` passes on the same 20 turns (same hash) and on s450 + 4
@@ -5627,8 +5630,11 @@ All on the final code:
   - `BarbarianRulesTests`: a barbarian ship drifting to coastal water writes only move
     domains, and its pillage stamps everything through its own window.
   - Declaring units alone fails the march and drift tests.
+- **Resting on inspection**: a barbarian ship attacking a ship, and a barbarian capturing
+  a civilian or a city, inside the declared window. They widen it through `MoveStep`'s
+  existing widenings, as a move command's does.
 - `mise run test`, `mise run test:e2e`, `mise run test:verify` and `mise run check:sync`
-  pass.
+  (seed 1, 101 turn hashes, `e0dc247fe43b2334` as in Pass 31) pass.
 
 #### Still Slow, Ranked
 
@@ -5636,12 +5642,17 @@ All on the final code:
    window counts as writing everything until the system ends, and every later barbarian
    move captures memories again. About 350 captures over new8. Per-unit windows, which
    need a kernel entry point for a turn system's steps, would remove them.
-2. **Barbarian moves' sight and contacts**: marches and assaults are now most of the
-   system in the active games (about 360 of 665 ms probed in new8). This is sight's
-   cost per move, shared with every unit move.
-3. **The sea raiders' target scan**: `ActSea` tests every plot on the map for a target
+2. **Barbarian moves' sight and contacts**: marches and assaults are now the largest part
+   of the system in the active games (about 360 of 665 ms probed in new8). This is
+   sight's cost per move, shared with every unit move.
+3. **The rest of the attack scan, and armed units' path searches**: 147 ms and 21.6 MiB,
+   and 122 ms and 23.3 MiB, probed over new8: 40% of the system's time and 64% of its
+   allocation. The scan still collects the attacker's ledger for each best defender and
+   preview next to an enemy, and the search is an ordinary attack path to the nearest
+   enemy city each turn.
+4. **The sea raiders' target scan**: `ActSea` tests every plot on the map for a target
    each ship each turn. No ship acted in these games, so it was not measured.
-4. **Warming's city ledgers** (Pass 32 item 2) are unchanged.
+5. **Warming's city ledgers** (Pass 32 item 2) are unchanged.
 
 ______________________________________________________________________
 
