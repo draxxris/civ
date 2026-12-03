@@ -74,7 +74,7 @@ internal sealed class SitePlanner
         if (ctx.Turn >= CapitalGateTurn) return true;
         // A capital that has reached a working size and its happy cap gains little from waiting for the turn gate.
         return ctx.Cities.Count == 1 && ctx.Cities[0] is var capital && capital.Population >= CapitalGatePopulation
-            && ctx.ViewOf(capital).HappyMargin <= 0;
+            && ctx.HappyMargin(capital) <= 0;
     }
 
     private bool ExpansionEconomyReady()

@@ -244,6 +244,11 @@ public sealed class AiContext
         (T)(_segment.Derived.TryGetValue(key, out var held) ? held : _segment.Derived.GetOrAdd(key, _ => new Lazy<object>(compute))).Value;
     internal CityView ViewOf(City city) => _segment.Views.GetOrAdd(city.Id,
         _ => new Lazy<CityView>(() => CityView.Build(this, city))).Value;
+    /// <summary>The city's <see cref="CityView.HappyMargin"/>: from its view when this segment has built one, else from
+    /// its wellbeing alone, so a planner that reads only the margin after a command does not work out the city's
+    /// yields as well.</summary>
+    internal int HappyMargin(City city) => _segment.Views.TryGetValue(city.Id, out var view) && view.IsValueCreated
+        ? view.Value.HappyMargin : CityView.HappyMarginOf(this, city);
     internal bool IsEnemy(int player) => player != PlayerId && Team.Wars.Contains(Sim.State.PlayerById(player).TeamId);
     /// <summary>Another civilization's player this player is at peace with: not itself, a teammate, an enemy or a barbarian.</summary>
     internal bool Foreign(int player) => player != PlayerId && !IsEnemy(player) && Sim.State.PlayerById(player).TeamId != Team.Id
