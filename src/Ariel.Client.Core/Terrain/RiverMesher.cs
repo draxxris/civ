@@ -69,11 +69,11 @@ public static class RiverMesher
     /// cliff rather than its bank, where cliff lift stands under them (see <see cref="Strips.Climbs"/>), and are kept at
     /// the water's level too. Where the ground there is a hill, they follow it as any bank does.</summary>
     private const double LiftedLane = 0.06;
-    /// <summary>Most the drawn ground may stand above the level water, inside the waterlines, for the water to lie on it
-    /// rather than pass under it. The channel is carved into the exact height field, but the ground is drawn from a coarser
-    /// lattice, which stands up to about this much higher on a carved slope; under level water it would show as a strip of
-    /// open ground inside the river. Higher ground, such as a wall's foot, still hides the water as a shore.</summary>
-    public const double WaterOnGround = 0.045;
+    /// <summary>Most the drawn ground may stand above the water running onto a fall, inside its waterlines, for the water to
+    /// lie on it there rather than pass under it. Near the brink the river runs brim-full over ground that rounds down
+    /// to the ledge (see <see cref="FallLedge.Brim"/>), and it follows that ground onto the ledge rather than standing
+    /// still; everywhere else the water lies flat.</summary>
+    public const double BrinkOnGround = 0.045;
     /// <summary>How far over the level the network lays along a river (<see cref="RiverCurve.Water"/>) the drawn water may
     /// stand. The ground is drawn from a lattice whose waterlines stand a few thousandths over the exact height field's on
     /// a carved bank, and the water keeps to them; held to the exact level it would draw narrower than its channel.</summary>
@@ -451,12 +451,15 @@ public static class RiverMesher
             bool spring = cut.Still > 0 && (c.StartPond is { Spring: true } || c.EndPond is { Spring: true });
             double wallSide = c.Foot is { } foot && !spring ? (-tz * foot.DirectionX + tx * foot.DirectionZ > 0 ? -1 : 1) : 0;
             // A river that feeds a fall keeps its water up to the ledge's brim over its last reach (see FallLedge.Brim).
+            // How far the water follows the ground it runs over onto a fall (see BrinkOnGround): wholly at the brink.
+            double brink = 0;
             if (c.Feeds is { } fed)
             {
                 var ledge = field.LedgeOf(fed);
                 double behind = -((cx - field.Snapshot.Nearest(ledge.X, cx)) * ledge.DirectionX + (cz - ledge.Z) * ledge.DirectionZ);
                 // Full from BrimReach behind the brink on, easing in over the reach before, so the water never steps.
-                water = Math.Max(water, ledge.Brim - BrimEase * SmoothStep(FallLedge.BrimReach, FallLedge.BrimReach + BrimEase, behind));
+                brink = 1 - SmoothStep(FallLedge.BrimReach, FallLedge.BrimReach + BrimEase, behind);
+                water = Math.Max(water, ledge.Brim - BrimEase * (1 - brink));
             }
             foreach (float across in LanesAcross)
             {
@@ -465,8 +468,12 @@ public static class RiverMesher
                 double ground = y;
                 bool wet = Math.Abs(across) <= 1;
                 bool level = wet || wallSide != 0 && (across * wallSide > 0 ? y > water : y > water + LiftedLane && Climbs(x, z));
-                // Water lies on the drawn ground where the lattice stands just above it, so no strip of ground shows inside it.
-                if (level) (y, nx, ny, nz) = (wet && y > water && y - water <= WaterOnGround ? y : water, 0, 1, 0);
+                // The water lies flat at its level all the way to its waterlines, as still water does, never riding up onto
+                // the ground. The ground is drawn from a coarser lattice than the height field it is carved into, which stands
+                // up to a few hundredths over it round a pond's bowl or a bend; the strip's lift toward the camera
+                // (river.gdshader, depth_rise) draws the water over the lattice's first 0.015, and above that the ground is
+                // the shore and hides the water. Only running onto a fall does it follow the ground.
+                if (level) (y, nx, ny, nz) = (wet && y > water && y - water <= BrinkOnGround ? water + (y - water) * brink : water, 0, 1, 0);
                 // Bank lanes keep the ground's shading, turning up towards the water, and lean toward it on the steep wall
                 // just above the waterline, so the light picks out the channel's sides.
                 double flat = Math.Clamp((1.5 - Math.Abs(across)) / 0.85, 0, 1);

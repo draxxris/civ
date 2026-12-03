@@ -62,7 +62,7 @@ public static class SpringMesher
             double size = r * (BubbleMin + (BubbleMax - BubbleMin) * Hash(spring.Hash, b, 3));
             // The rise slot holds how much slower than the shader's own cycle this bubble swells and pops.
             double bx = x + reach * Math.Cos(angle), bz = spring.Z + reach * Math.Sin(angle);
-            bubbles.Add(bx, Surface(lattice, bx, bz, level) + BubbleLift, bz, size, Hash(spring.Hash, b, 4),
+            bubbles.Add(bx, level + BubbleLift, bz, size, Hash(spring.Hash, b, 4),
                 0.7 + 0.6 * Hash(spring.Hash, b, 5), 0);
         }
         for (int w = 0; w < Wisps; w++)
@@ -73,15 +73,6 @@ public static class SpringMesher
             mist.Add(x + reach * Math.Cos(angle), level + 0.25 * size, spring.Z + reach * Math.Sin(angle), size,
                 Hash(spring.Hash, w + 20, 4), rise, WispDensity);
         }
-    }
-
-    /// <summary>The height of the drawn water at a point of a spring whose still water lies at <paramref name="level"/>: as
-    /// <see cref="RiverMesher"/> draws it, on the ground where that stands no more than
-    /// <see cref="RiverMesher.WaterOnGround"/> above the level.</summary>
-    private static double Surface(TerrainLattice lattice, double x, double z, double level)
-    {
-        double ground = lattice.Sample(x, z).Height;
-        return ground > level && ground - level <= RiverMesher.WaterOnGround ? ground : level;
     }
 
     private static double Hash(uint seed, int i, int salt)
