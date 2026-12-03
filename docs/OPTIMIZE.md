@@ -9429,22 +9429,26 @@ kinds of network flood. Every final state is byte-identical to the base tree.
     other cities, the counted set and the bonus lines.
   - Runs were `--turns 8` and `--turns 1` with `DOTNET_TC_CallCountingDelayMs=0`. The
     figures are the difference divided by 7, so the cold first turn is left out.
-- **Load**: the probe runs ran at load averages of 1 to 7, the timing rounds at 1.1 to
-  2.1, on 12 cores.
+- **Load**: the probe runs in the table ran at load averages of 0.4 to 0.9 (an earlier
+  pair at 6 to 7 agreed within 3 ms a phase), the timing rounds at 1.1 to 2.1, on 12
+  cores.
 
 #### Where the Time Went
 
 A first, finer probe of the base tree at s550 + 8 split the local lines and the building
-sets (per-building laps inflate these):
+sets. It ran without pinned tiering and includes the cold first turn, and its
+per-building laps inflate the local lines, so only its proportions are used:
 
-- The 15 number fields took 12.5 ms of about 1,300 ms over the run: about 1%.
+- The 15 number fields took 12.5 ms of about 1,300 ms of recomputes over the run: about
+  1%.
 - `CityBuildingRules.Selection.HasReplacer` took about 1.1 s inclusive over 356,000
   calls. It was most of every building set resolved (the running set, the counted set
   and the free grants' source sets), and those sets lie under every phase but the bonus
   lines. Three of four buildings in the content have no replacer at all, yet each was
   checked against every replacing building of its set.
-- The vicinity bonuses took 140 to 200 ms, almost all of it flooding the city's network
-  for its connected plots. Only four buildings have vicinity bonuses, but the flood came
+- The vicinity bonuses took about 200 ms over the run, most of it flooding the city's
+  network for its connected plots (after the replacer fix, the floods were 122 of 136
+  ms). Only four buildings have vicinity bonuses, but the flood came
   first, before any plot was checked.
 - The building's tech lines walked the team's whole tech set for every building with a
   tech map: about 30 µs a building.
@@ -9454,12 +9458,12 @@ Per turn, `BuildingEffects` city recomputes, probed, base against final:
 | Phase | s550 base | s550 final | p8-400 base | p8-400 final |
 | :-- | --: | --: | --: | --: |
 | Recomputes a turn | 238 | 238 | 255 | 255 |
-| Running set | 9.7 ms | 4.8 ms | 12.6 ms | 5.2 ms |
-| Bonuses (available resources) | 7.6 ms | 9.8 ms | 14.3 ms | 14.7 ms |
-| Local lines (vicinity included) | 18.7 ms | 4.9 ms | 11.7 ms | 4.4 ms |
-| Lines from the owner's other cities | 9.1 ms | 2.8 ms | 5.5 ms | 1.3 ms |
-| Counted set | 15.3 ms | 6.3 ms | 9.5 ms | 2.9 ms |
-| Whole recompute | **61.0 ms** | **29.5 ms** | **54.3 ms** | **29.5 ms** |
+| Running set | 10.0 ms | 4.3 ms | 12.9 ms | 5.3 ms |
+| Bonuses (available resources) | 10.7 ms | 8.7 ms | 15.1 ms | 15.6 ms |
+| Local lines (vicinity included) | 16.0 ms | 6.3 ms | 12.5 ms | 3.8 ms |
+| Lines from the owner's other cities | 10.9 ms | 2.4 ms | 5.8 ms | 2.6 ms |
+| Counted set | 15.8 ms | 4.4 ms | 10.5 ms | 2.9 ms |
+| Whole recompute | **64.2 ms** | **28.0 ms** | **57.7 ms** | **31.0 ms** |
 
 The bonuses are now the largest phase. They are the player's network layout (Pass 34),
 which is stale together with the ledger and floods once per network.
@@ -9560,7 +9564,8 @@ All on the final build:
 
 - Every reference hash above matches the base, including `--waves max` on s550 + 8 and
   p8-400 + 8, and `DOTNET_PROCESSOR_COUNT=1` on s550 + 8.
-- Each run alone, under a 12 GB address-space cap: `--verify-modifier-cache` on s550 + 2,
+- Each switch in a process of its own, under a 12 GB address-space cap (some overlapped
+  the test suites): `--verify-modifier-cache` on s550 + 2,
   p8-400 + 2, s450 + 4 and s550 + 2 with `--waves max`; `--verify-read-epochs` on
   s550 + 2 and p8-400 + 2. The saves load the Espionage mod, the mixed commerce layout
   case (Pass 21). Every built city ledger was compared with the reference, and the
@@ -9579,7 +9584,8 @@ All on the final build:
 #### Still Slow, Ranked
 
 1. **The network layout floods** behind the available resources: about 10 to 15 ms a turn
-   probed, stale with the ledgers and flooding once per network per player.
+   probed, stale with the ledgers and flooding once per network per player. This phase
+   did not change.
 2. **Building set resolution**: the running and counted sets, now about 5 and 3 to 6 ms a
    turn probed, still resolve requirements and grants on every stale recompute.
 3. **Moves**, **the economy behind civics, campaign review and expansion** and **the
@@ -9780,4 +9786,4 @@ passes:
 |                                         |                      | Same                                                       | `modifiers:collect` / managed bytes per turn | 113–115 ms / 193 MiB | 71–73 ms / 151 MiB | **-37% / -22%** |
 |                                         |                      | Eight-player AI game, turns 412 to 431 from a turn-401 save, same | Wall per turn | 253.5–261.7 ms | 226.4–228.2 ms | **-12%** |
 |                                         |                      | Same                                                       | `modifiers:collect` / managed bytes per turn | 78–80 ms / 132 MiB | 55–57 ms / 110 MiB | **-29% / -17%** |
-|                                         |                      | Both saves, probed over 7 turns                            | `BuildingEffects` city recompute time a turn | 61.0 / 54.3 ms | 29.5 / 29.5 ms | **-52% / -46%** |
+|                                         |                      | Both saves, probed over 7 turns                            | `BuildingEffects` city recompute time a turn | 64.2 / 57.7 ms | 28.0 / 31.0 ms | **-56% / -46%** |
