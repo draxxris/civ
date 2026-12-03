@@ -1,6 +1,6 @@
 """Crop and farm-animal pieces of the procedural bonus (map resource) models: palette, bars, faceted crowns, stains,
 ground plates and a horse. They came from the procedural farming group, whose improvements are now modelled in Blender
-(tools/art/blender_improvements/farming.py)."""
+(tools/art/improvements_blender/farming.py)."""
 import math  # noqa: F401
 
 from .kit import *  # noqa: F401,F403

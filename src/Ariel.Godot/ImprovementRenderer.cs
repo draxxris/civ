@@ -17,16 +17,15 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// building stands upright on a slope. A part whose name starts with <c>ground</c> is tilted to the surface instead
 /// (garden plots, rails). Scene extras <c>{"clear": "centre"}</c> keep scatter props on the tile. Scene extras
 /// <c>{"faceRiver": true}</c> ask the map to stand the model on the river's near waterline, +X straight across the water
-/// (the watermill wheel stands in the river). Scene extras <c>{"shader": "improvement"}</c> draw the model with
-/// <c>shaders/improvement.gdshader</c> (surface kind in the vertex colour alpha; models from tools/art/improvement_blender.py),
-/// and such a model casts the sun's shadow. Parts are batched per model and part into MultiMeshes, with fog as instance colour.
+/// (the watermill wheel stands in the river). Scene extras <c>{"shader": "&lt;name&gt;"}</c> draw the model with
+/// <c>res://shaders/&lt;name&gt;.gdshader</c> and the surface textures it declares, and such a model casts the sun's shadow:
+/// <c>"improvement"</c> for the improvements modelled in Blender (tools/art/improvements_blender, the kind table and
+/// colour convention in its surface.py). Parts are batched per model and part into MultiMeshes, with fog as instance colour.
 /// A model with the scene extra <c>cityRing</c> is a wall kit instead (modelled in Blender by tools/art/walls_blender.py): its parts
 /// (<c>curtain</c>, <c>tower</c>, <c>gate</c>) are measured into a
 /// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
 /// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs, and textured covers
-/// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs. A model whose
-/// scene extras name a <c>shader</c> (<c>"improvement"</c> for the Blender-modelled improvements) draws with
-/// <c>res://shaders/&lt;shader&gt;.gdshader</c> instead of plain vertex colours.
+/// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs.
 /// </summary>
 internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] copies, Func<float, float, float> ground) : Node3D
 {
@@ -179,12 +178,24 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         return material;
     }
 
-    /// <summary>A shader from res://shaders with the wall surface textures bound (rubble, ashlar, slate, wood).</summary>
+    /// <summary>The surface textures a kind shader may sample, by uniform (<c>&lt;kind&gt;_texture</c>): the wall textures
+    /// (src/Ariel.Godot/Walls) and the improvement textures (src/Ariel.Godot/Improvements).</summary>
+    private static readonly (string Kind, string Folder)[] SurfaceTextures =
+    [
+        ("rubble", "Walls"), ("ashlar", "Walls"), ("slate", "Walls"), ("wood", "Walls"),
+        ("thatch", "Improvements"), ("plaster", "Improvements"), ("tile", "Improvements"),
+    ];
+
+    /// <summary>A shader from res://shaders with each surface texture it declares bound.</summary>
     private static ShaderMaterial SurfaceMaterial(string shader)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
-        foreach (string kind in new[] { "rubble", "ashlar", "slate", "wood" })
-            if (PlainTexture.Load($"res://Walls/{kind}.png", $"Wall {kind} texture") is { } texture)
+        var code = GD.Load<Shader>($"res://shaders/{shader}.gdshader");
+        var material = new ShaderMaterial { Shader = code };
+        var uniforms = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var uniform in code.GetShaderUniformList()) uniforms.Add(uniform.AsGodotDictionary()["name"].AsString());
+        foreach (var (kind, folder) in SurfaceTextures)
+            if (uniforms.Contains($"{kind}_texture")
+                && PlainTexture.Load($"res://{folder}/{kind}.png", $"{folder} {kind} texture") is { } texture)
                 material.SetShaderParameter($"{kind}_texture", texture);
         return material;
     }

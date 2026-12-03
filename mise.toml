@@ -157,16 +157,9 @@ description = "Write the waterfall ledge rock model to src/Ariel.Rules/World/art
 run = "uv run --script tools/art/fall_ledge.py"
 
 [tasks."art:improvements"]
-description = "Write the procedural improvement and resource models into each module's art/models: mise run art:improvements -- [--only NAME ...]"
+description = "Write the procedural resource (bonus) models into each module's art/models: mise run art:improvements -- [--only NAME ...]"
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 --with scipy==1.16.3 python3 tools/art/improvement_models.py"
-
-[tasks."art:improvement-blender"]
-description = "Model the Blender-made improvements (tools/art/improvement_groups) and write each to its module's art/models: mise run art:improvement-blender -- [--only NAME ...] [--preview DIR] [--no-export]"
-run = """
-uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
-PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/improvement_blender.py -- "$@"
-"""
 
 [tasks."art:wall-textures"]
 description = "Write the city wall surface textures (src/Ariel.Godot/Walls/*.png) from the generated sources in tools/art/sources/walls"
@@ -193,12 +186,17 @@ description = "Write the improvement ground cover textures (src/Ariel.Godot/Impr
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/cover_textures.py"
 
-[tasks."art:improvement-models"]
-description = "Model the terrain improvements in Blender (tools/art/blender_improvements groups) and write each GLB into its module's art/models: mise run art:improvement-models -- [--group NAME ...] [--only NAME ...] [--preview DIR] [--no-write]"
+[tasks."art:improvement-textures"]
+description = "Write the improvement surface textures (src/Ariel.Godot/Improvements/*.png: thatch, plaster, tile) from the generated sources in tools/art/sources/improvements/textures"
+depends = ["assets"]
+run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/improvement_textures.py"
+
+[tasks."art:improvements-blender"]
+description = "Model the terrain improvements in Blender (tools/art/improvements_blender, one module per group) and write each GLB into its module's art/models: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [--preview DIR] [--no-write]"
 depends = ["assets"]
 run = """
 uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
-PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/improvement_models_blender.py -- "$@"
+PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/improvements_blender/run.py -- "$@"
 """
 
 [tasks."art:boulders"]

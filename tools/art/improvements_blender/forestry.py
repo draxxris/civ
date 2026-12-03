@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import math
 
-from improvement_kit import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, LOGS, METAL, PANEL, PLAIN, THATCH, Part, faces_of,
-                             paint)
+from . import kit_farm as KIT
+from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, LOGS, METAL, PANEL, PLAIN, THATCH, Part, faces_of,
+                       paint)
+from .farm_props import (ASH, BARK, DARK, DOOR_OAK, EMBER, FIELDSTONE, FIELDSTONE_DARK, HIDE, HIDE_DARK, IRON, LOG,
+                         LOG_END, PANE, PLANKS, SHINGLES, SHINGLES_DARK, SLATES, TIMBER, TIMBER_LIGHT, WEATHERED,
+                         chimney, log, log_pile, stone_ring)
 
-from .props import (ASH, BARK, DARK, DOOR_OAK, EMBER, FIELDSTONE, FIELDSTONE_DARK, HIDE, HIDE_DARK, IRON, LOG, LOG_END,
-                    PANE, PLANKS, SHINGLES, SHINGLES_DARK, SLATES, TIMBER, TIMBER_LIGHT, WEATHERED, chimney, log, log_pile,
-                    stone_ring)
 # Drawn this much larger than modelled, to read among the tile's trees from the strategy camera.
 SCALE = 1.3
 

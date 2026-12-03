@@ -1,6 +1,6 @@
 """Shapes the map resource (bonus) models share: convex solids from point clouds, and the surfacing and diving whales.
 
-They lived with the procedural water improvements, which are now modelled in Blender (tools/art/improvement_groups/water.py).
+They lived with the procedural water improvements, which are now modelled in Blender (tools/art/improvements_blender/water.py).
 """
 from scipy.spatial import ConvexHull
 

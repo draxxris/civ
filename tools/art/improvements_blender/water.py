@@ -11,7 +11,8 @@ from __future__ import annotations
 import math
 import random
 
-from improvement_kit import ASHLAR, GLASS, GLOW, METAL, PAINT, SLATE, WOOD, Part, shade, srgb
+from . import kit_works as KIT
+from .kit_works import ASHLAR, GLASS, GLOW, METAL, PAINT, SLATE, WOOD, Part, shade, srgb
 
 HULL_WOOD = srgb(0x6A4A2E)
 HULL_DARK = srgb(0x3A2A1E)

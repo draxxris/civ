@@ -1,12 +1,12 @@
 """Paints and small props shared by the Blender improvement groups (farming, forestry): log piles, barrels, fences,
-haystacks, crates, timber frames. Sizes are world units (see improvement_kit)."""
+haystacks, crates, timber frames. Sizes are world units (see kit_farm)."""
 from __future__ import annotations
 
 import math
 import random
 
-from improvement_kit import (BOARDS, CLOTH, DOOR, FOLIAGE, FOOT, GLASS, HAY, LOGS, METAL, PLAIN, PLASTER, SHINGLE, STONE,
-                             THATCH, TILE, Part, paint)
+from .kit_farm import (BOARDS, CLOTH, DOOR, FOLIAGE, FOOT, GLASS, HAY, LOGS, METAL, PLAIN, PLASTER, SHINGLE, STONE,
+                       THATCH, TILE, Part, paint)
 
 WHITEWASH = paint(0xEEE6D2, PLASTER)
 LIMEWASH = paint(0xE4D3B0, PLASTER)

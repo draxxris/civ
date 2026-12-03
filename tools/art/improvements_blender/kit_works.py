@@ -1,36 +1,31 @@
-"""Shared Blender modelling for the terrain improvement models (tools/art/improvement_blender.py runs it).
+"""Blender modelling kit of the industry and water improvements (run.py drives it).
 
 A model is a list of parts. Each part is one top-level glTF node, seated by ImprovementRenderer on the terrain at its
 own origin (so a building on a slope stands upright at its local ground height; on water the ground is sea level, y = 0).
-The part naming rules of tools/art/improvements/kit.py hold: a part named "ground..." tilts to the surface, and one named
-"nodecal..." gets no soft earth patch under it. Sizes are world units (a hex tile has a corner radius of 1); keep a model
-within about 0.65 of the tile centre.
+A part named "ground..." tilts to the surface, and one named "nodecal..." gets no soft earth patch under it. Sizes are
+world units (a hex tile has a corner radius of 1); keep a model within about 0.65 of the tile centre.
 
 Coordinates here are the game's (+Y up, +Z toward the default camera, the model's front); P() turns them into Blender's.
 A part's geometry is built in three meshes: the solid body, which the cutters are subtracted from (inset doors, windows,
 louvres: their reveals take the cutter's surface), and the detail added after the cut (sills, frames, pipes, props).
-Every face carries a surface kind and an sRGB colour in its corners' colour attribute: rgb is the colour, alpha is
-1 - kind / 8. The improvement shader (src/Ariel.Godot/shaders/improvement.gdshader) reads the kind and lays the surface
-over the colour: stone, brick, roof slate, boards, ribbed metal, glass or a glow. Before export each corner's colour is
-darkened by the ambient occlusion around it (rays cast against the whole model and the ground), so recesses, the
-undersides of eaves and the feet of walls are darker than open faces.
-
-Export writes one GLB per model with the scene extras the renderer reads: "clear", any model extras (e.g. faceRiver), and
-"shader": "improvement", which makes the renderer draw the model with that shader and let it cast the sun's shadow.
+Every face carries this kit's surface kind and an sRGB colour in its corners' colour attribute: rgb is the colour,
+alpha is 1 - kind / 8, kinds paint (plaster, concrete, painted steel), rubble stone, ashlar, roof slate, timber boards,
+brick, ribbed sheet metal, glass and glow (lamps, flames, energy). The export rewrites them into the shared contract
+(surface.py, through SURFACES below) and bakes the ambient occlusion into the colour (OCCLUSION below), so recesses,
+the undersides of eaves and the feet of walls are darker than open faces.
 """
 from __future__ import annotations
 
 import math
 import random
-import sys
-from pathlib import Path
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
-from mathutils.bvhtree import BVHTree
 
-# Surface kinds (the shader's numbering).
+from . import surface
+
+# This kit's surface kinds (SURFACES maps them onto the shared table).
 PAINT, RUBBLE, ASHLAR, SLATE, WOOD, BRICK, METAL, GLASS, GLOW = range(9)
 
 FOOT = -0.06  # foundations reach this far below the seat point, so nothing floats on a slope
@@ -355,130 +350,25 @@ class Part:
         return ob
 
 
-# --- ambient occlusion ------------------------------------------------------------------------------------------
+# --- the runtime contract (surface.py) -------------------------------------------------------------------------------
 
-def _directions(n=28):
-    """Cosine-weighted hemisphere directions about +Z (a fixed Fibonacci set, so every bake is the same)."""
-    out = []
-    golden = math.pi * (3 - math.sqrt(5))
-    for i in range(n):
-        r = math.sqrt((i + 0.5) / n)
-        a = i * golden
-        out.append(Vector((r * math.cos(a), r * math.sin(a), math.sqrt(max(0.0, 1 - r * r)))))
-    return out
-
-
-DIRECTIONS = _directions()
-
-
-def bake_occlusion(objects, ground=True, reach=0.22, strength=0.75, floor=0.35):
-    """Darken every corner's colour by the share of its hemisphere that the model (and the ground plane at y = 0, for
-    land models) closes off within reach world units."""
-    depsgraph = bpy.context.evaluated_depsgraph_get()
-    bm_all = bmesh.new()
-    for ob in objects:
-        me = ob.data.copy()
-        me.transform(ob.matrix_world)
-        bm_all.from_mesh(me)
-        bpy.data.meshes.remove(me)
-    tree = BVHTree.FromBMesh(bm_all)
-    bm_all.free()
-    for ob in objects:
-        mw = ob.matrix_world
-        rot = mw.to_3x3()
-        me = ob.data
-        colours = me.color_attributes["Color"].data
-        for poly in me.polygons:
-            n = (rot @ poly.normal).normalized()
-            centre = mw @ poly.center
-            t = n.orthogonal().normalized()
-            b = n.cross(t)
-            for li in poly.loop_indices:
-                corner = mw @ me.vertices[me.loops[li].vertex_index].co
-                origin = corner.lerp(centre, 0.2) + n * 0.002
-                hit = 0.0
-                for d in DIRECTIONS:
-                    ray = (t * d.x + b * d.y + n * d.z).normalized()
-                    dist = None
-                    if ground and ray.z < -1e-4 and origin.z > 0:
-                        dist = -origin.z / ray.z
-                    loc, _, _, dd = tree.ray_cast(origin, ray, reach)
-                    if loc is not None and (dist is None or dd < dist):
-                        dist = dd
-                    if dist is not None and dist < reach:
-                        hit += 1.0 - dist / reach * 0.6
-                occ = hit / len(DIRECTIONS)
-                f = max(floor, 1.0 - strength * occ)
-                c = colours[li].color
-                colours[li].color = (c[0] * f, c[1] * f, c[2] * f, c[3])
+# This kit's shader drew a textured kind as the colour times mix(1, texture / m, 0.35) at any view distance the game
+# reaches, m being the texture's mean sRGB value, so a face averaged to the colour times 0.65 + 0.35 * (the texture's
+# linear mean / m): these factors. Its plain faces averaged 0.97 of the colour, and its glow was emitted at 2.2.
+_TEXTURED = {
+    RUBBLE: (surface.RUBBLE, (0.8592, 0.8561, 0.8538)),
+    ASHLAR: (surface.ASHLAR, (0.9740, 0.9616, 0.9465)),
+    SLATE: (surface.SLATE, (0.7485, 0.7605, 0.7787)),
+    WOOD: (surface.WOOD, (0.8060, 0.7621, 0.7310)),
+}
+KIND_STEPS = 8
+SURFACES = {
+    PAINT: (surface.PLAIN, 0.97), **_TEXTURED, BRICK: (surface.BRICK, 1.0), METAL: (surface.RIBBED, 1.0),
+    GLASS: (surface.GLASS, 1.0), GLOW: surface.glow(2.2),
+}
+OCCLUSION = {"rays": 28, "reach": 0.22, "strength": 0.75, "floor": 0.35, "inset": 0.2, "buried": False}
 
 
-# --- export and preview ---------------------------------------------------------------------------------------------
-
-def reset():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-
-
-def build_model(parts_fn, ground=True):
-    """Build the model's parts into the empty scene and bake their occlusion. Returns the objects."""
-    parts = parts_fn()
-    objects = [p.finish() for p in parts]
-    bpy.context.view_layer.update()
-    bake_occlusion(objects, ground=ground)
-    for ob in objects:
-        ob.data.color_attributes.active_color = ob.data.color_attributes["Color"]
-    return objects
-
-
-def export(path: Path, objects, clear="tile", extras=None):
-    scene = bpy.context.scene
-    scene["clear"] = clear
-    scene["shader"] = "improvement"
-    for key, value in (extras or {}).items():
-        scene[key] = value
-    path.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_extras=True, export_yup=True,
-                              export_materials="NONE", export_vertex_color="ACTIVE", export_normals=True,
-                              export_apply=True, export_cameras=False, export_lights=False)
-    return sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in objects)
-
-
-def preview(path: Path, objects, water=False):
-    """A 3/4 view PNG of the whole model, vertex-coloured, from the front-right and 40 degrees down."""
-    scene = bpy.context.scene
-    scene.render.engine = "BLENDER_WORKBENCH"
-    scene.render.resolution_x, scene.render.resolution_y = 900, 700
-    shading = scene.display.shading
-    shading.light = "STUDIO"
-    shading.color_type = "VERTEX"
-    shading.show_shadows = True
-    shading.show_cavity = False
-    scene.world = bpy.data.worlds.new("w")
-    scene.world.color = (0.08, 0.16, 0.3) if water else (0.2, 0.3, 0.15)
-    pts =[o.matrix_world @ Vector(c) for o in objects for c in o.bound_box]
-    centre = sum(pts, Vector()) / len(pts)
-    size = max(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3))
-    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    cam.data.lens = 50
-    yaw, pitch, dist = math.radians(25), math.radians(40), size * 2.2
-    target = Vector((centre.x, centre.y, centre.z * 0.5))
-    cam.location = target + Vector((math.sin(yaw) * math.cos(pitch), -math.cos(yaw) * math.cos(pitch), math.sin(pitch))) * dist
-    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-    plane = bpy.data.meshes.new("plane")
-    bm = bmesh.new()
-    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=1.0)
-    layer = bm.loops.layers.float_color.new("Color")
-    for f in bm.faces:
-        for l in f.loops:
-            l[layer] = (0.1, 0.25, 0.4, 1) if water else (0.33, 0.45, 0.2, 1)
-    bm.to_mesh(plane)
-    plane.color_attributes.active_color = plane.color_attributes["Color"]
-    pob = bpy.data.objects.new("plane", plane)
-    scene.collection.objects.link(pob)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    scene.render.filepath = str(path)
-    bpy.ops.render.render(write_still=True)
-    bpy.data.objects.remove(pob)
-    bpy.data.objects.remove(cam)
+def model(build) -> list:
+    """The model's parts as finished objects in the (empty) scene."""
+    return [p.finish() for p in build()]

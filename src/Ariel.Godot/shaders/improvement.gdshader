@@ -1,14 +1,19 @@
-// Terrain improvements modelled in Blender (tools/art/improvement_kit.py; ImprovementRenderer draws a model with this
-// shader when its scene extras say "shader": "improvement"). The vertex colour rgb is the face's colour (sRGB values,
-// already darkened by the ambient occlusion baked into each corner, and multiplied by the instance fog shade); its
-// alpha names the surface kind, alpha = 1 - kind / 8:
-//   0 paint (plaster, concrete, painted steel), 1 rubble stone, 2 ashlar, 3 roof slate or tile, 4 timber boards,
-//   5 brick, 6 ribbed sheet metal, 7 glass, 8 glow (lamps, flames, energy).
-// Kinds 1 to 4 lay the city wall textures (src/Ariel.Godot/Walls) over the colour, each divided by its texture's mean
-// so the vertex colour stays the face's average; brick and ribbed metal are drawn here. Patterns are laid in world space
-// like wall_masonry's: along an upright face and up it, up a roof slope, across a flat top. They tilt the normal and
-// fade out where a pixel spans several courses, so distant views do not shimmer. The sky light is shaded by the face's
-// facing (flat tops get all of it, upright faces less, undersides least) on top of the baked occlusion.
+// Terrain improvements modelled in Blender (tools/art/improvements_blender; ImprovementRenderer draws a model with this
+// shader when its scene extras say "shader": "improvement"). Each vertex colour's rgb is the face's average colour
+// (linear albedo, darkened by the ambient occlusion baked into each corner, and multiplied by the instance fog shade);
+// its alpha names the surface kind, alpha = 1 - kind / 16 (the table in tools/art/improvements_blender/surface.py):
+//    0 plain (paint, cloth)   4 wood boards   8 glow           12 smooth metal
+//    1 rubble stone           5 thatch        9 brick          13 logs
+//    2 ashlar                 6 plaster      10 ribbed metal   14 foliage
+//    3 slate                  7 clay tile    11 glass          15 panels
+// Kinds 1 to 7 lay a texture over the colour: the city wall textures (src/Ariel.Godot/Walls) and the improvement
+// textures (src/Ariel.Godot/Improvements), colour in rgb and height in alpha. Each is darkened in its joints by the
+// height and divided by its mean (the *_mean uniforms below, which the Blender export reads too), so a textured face
+// still averages to its vertex colour. The other kinds are drawn here, each also averaging to its colour.
+// Patterns are laid in world space like wall_masonry's: along an upright face and up it, up a roof slope, across a
+// flat top. They tilt the normal and fade where a pixel spans several courses, so distant views do not shimmer.
+// The sky light is shaded by the face's facing (flat tops get all of it, upright faces less, undersides least) and by
+// the texture's joints, on top of the baked occlusion. It shades only the ambient light, so sunlit faces stay bright.
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
@@ -16,19 +21,29 @@ uniform sampler2D rubble_texture : source_color, filter_linear_mipmap_anisotropi
 uniform sampler2D ashlar_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D slate_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wood_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-// World size of one texture tile per kind (rubble, ashlar, slate, wood).
-uniform vec4 tile_size = vec4(0.12, 0.13, 0.08, 0.08);
-// Mean colour of each texture, so a textured face averages to its vertex colour.
-uniform vec3 rubble_mean = vec3(0.639, 0.632, 0.628);
-uniform vec3 ashlar_mean = vec3(0.936, 0.907, 0.871);
-uniform vec3 slate_mean = vec3(0.325, 0.363, 0.417);
-uniform vec3 wood_mean = vec3(0.489, 0.367, 0.271);
+uniform sampler2D thatch_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D plaster_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tile_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// World size of one texture tile per kind: rubble, ashlar, slate, wood; then thatch, plaster, tile.
+uniform vec4 tile_size_a = vec4(0.12, 0.14, 0.09, 0.08);
+uniform vec3 tile_size_b = vec3(0.1, 0.2, 0.07);
+// Mean of each texture as the shader draws it: linear colour times the joint darkening, mix(joint_shade, 1, height).
+// Measured from the PNGs; the Blender export checks them against the textures (improvements_blender/surface.py).
+uniform vec3 rubble_mean = vec3(0.3457, 0.3367, 0.3305);
+uniform vec3 ashlar_mean = vec3(0.7934, 0.7403, 0.677);
+uniform vec3 slate_mean = vec3(0.0855, 0.107, 0.1431);
+uniform vec3 wood_mean = vec3(0.2039, 0.1099, 0.0584);
+uniform vec3 thatch_mean = vec3(0.5755, 0.2878, 0.0396);
+uniform vec3 plaster_mean = vec3(0.7354, 0.6498, 0.5386);
+uniform vec3 tile_mean = vec3(0.4142, 0.0689, 0.023);
+uniform float joint_shade = 0.78;
+uniform float joint_occlusion = 0.65;
 uniform float relief = 0.8;
 // Brick course height and length, and the rib spacing of sheet metal, in world units.
 uniform vec2 brick_size = vec2(0.0075, 0.018);
 uniform float rib_spacing = 0.009;
-uniform float upright_occlusion = 0.7;
-uniform float underside_occlusion = 0.4;
+uniform float upright_occlusion = 0.6;
+uniform float underside_occlusion = 0.3;
 uniform float glow_strength = 2.2;
 
 varying vec3 world_pos;
@@ -39,21 +54,27 @@ varying flat int kind_id;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	kind_id = int((1.0 - COLOR.a) * 8.0 + 0.5);
+	kind_id = int((1.0 - COLOR.a) * 16.0 + 0.5);
 }
 
 vec4 surface(int kind, vec2 uv) {
 	if (kind == 1) return texture(rubble_texture, uv);
 	if (kind == 2) return texture(ashlar_texture, uv);
 	if (kind == 3) return texture(slate_texture, uv);
-	return texture(wood_texture, uv);
+	if (kind == 4) return texture(wood_texture, uv);
+	if (kind == 5) return texture(thatch_texture, uv);
+	if (kind == 6) return texture(plaster_texture, uv);
+	return texture(tile_texture, uv);
 }
 
 vec3 mean_of(int kind) {
 	if (kind == 1) return rubble_mean;
 	if (kind == 2) return ashlar_mean;
 	if (kind == 3) return slate_mean;
-	return wood_mean;
+	if (kind == 4) return wood_mean;
+	if (kind == 5) return thatch_mean;
+	if (kind == 6) return plaster_mean;
+	return tile_mean;
 }
 
 float hash(vec2 p) {
@@ -62,11 +83,29 @@ float hash(vec2 p) {
 	return fract(p.x * p.y);
 }
 
+float hash3(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
 // 1 inside a band from lo to hi of each unit cell of t, smoothed over a pixel.
 float band(float t, float lo, float hi) {
 	float f = fract(t);
 	float w = max(fwidth(t), 1e-4);
 	return smoothstep(lo - w, lo + w, f) * (1.0 - smoothstep(hi - w, hi + w, f));
+}
+
+// 1 while cells of t are resolved on screen, falling to 0 when a pixel spans most of a cell.
+float resolved(float cells) {
+	return 1.0 - smoothstep(0.25, 0.7, fwidth(cells));
 }
 
 void fragment() {
@@ -77,14 +116,15 @@ void fragment() {
 		: mix(upright_occlusion, underside_occlusion, smoothstep(0.0, 0.7, -n.y));
 	bool flat_top = abs(n.y) > 0.92;
 	vec3 along = flat_top ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-n.z, 0.0, n.x) + vec3(1e-5, 0.0, 0.0));
+	// Up the face: world up on an upright face, up the slope on a roof, toward +Z on a flat top.
 	vec3 up = flat_top ? vec3(0.0, 0.0, 1.0) : normalize(cross(along, n));
 	vec2 plane = vec2(dot(world_pos, along), dot(world_pos, up));
 	float rough = 0.85;
 	float metal = 0.0;
 	float spec = 0.5;
 	vec3 emission = vec3(0.0);
-	if (kind >= 1 && kind <= 4) {
-		float tile = tile_size[kind - 1];
+	if (kind >= 1 && kind <= 7) {
+		float tile = kind <= 4 ? tile_size_a[kind - 1] : tile_size_b[kind - 5];
 		// Image rows run down the texture, so v counts down the face.
 		vec2 uv = vec2(plane.x, -plane.y) / tile;
 		vec4 tex = surface(kind, uv);
@@ -93,43 +133,71 @@ void fragment() {
 		float dv = surface(kind, uv + vec2(0.0, step_uv)).a - tex.a;
 		float fade = clamp(1.5 - length(fwidth(uv)) * 300.0, 0.0, 1.0);
 		n = normalize(n - (along * du - up * dv) * relief * fade * 6.0);
-		colour *= mix(vec3(1.0), tex.rgb / mean_of(kind), 0.35 + 0.65 * fade);
-		occlusion *= mix(0.7, 1.0, tex.a);
-		rough = kind == 3 ? 0.7 : 0.9;
-	} else if (kind == 5 && !flat_top) {
+		colour *= tex.rgb * mix(joint_shade, 1.0, tex.a) / mean_of(kind);
+		occlusion *= mix(joint_occlusion, 1.0, tex.a);
+		rough = kind == 3 || kind == 7 ? 0.7 : 0.9;
+	} else if (kind == 9 && !flat_top) {
+		// Brick: staggered courses in pale mortar.
 		float cy = plane.y / brick_size.x;
 		float cx = plane.x / brick_size.y + 0.5 * mod(floor(cy), 2.0);
-		float resolved = 1.0 - smoothstep(0.25, 0.7, fwidth(cy));
+		float fade = resolved(cy);
 		float brick = band(cy, 0.0, 0.82) * band(cx, 0.0, 0.92);
-		vec2 cell = floor(vec2(cx, cy));
-		float tint = 0.86 + 0.24 * hash(cell);
+		float tint = 0.86 + 0.24 * hash(floor(vec2(cx, cy)));
 		// Mortar is pale whatever the brick colour; the brick's brightest channel carries its occlusion and fog.
 		vec3 mortar = vec3(0.78, 0.74, 0.66) * max(colour.r, max(colour.g, colour.b)) * 1.1;
-		colour = mix(colour * 0.97, mix(mortar, colour * tint, brick), resolved);
-		occlusion *= mix(1.0, mix(0.7, 1.0, brick), resolved);
+		colour = mix(colour * 0.97, mix(mortar, colour * tint, brick), fade);
+		occlusion *= mix(1.0, mix(0.7, 1.0, brick), fade);
 		rough = 0.95;
-	} else if (kind == 6) {
+	} else if (kind == 10) {
+		// Ribbed sheet metal: corrugations along the face.
 		float r = plane.x / rib_spacing;
-		float resolved = 1.0 - smoothstep(0.25, 0.7, fwidth(r));
+		float fade = resolved(r);
 		float wave = sin(r * 6.2832);
-		n = normalize(n + along * wave * 0.35 * resolved);
-		colour *= 1.0 + 0.08 * wave * resolved;
+		n = normalize(n + along * wave * 0.35 * fade);
+		colour *= 1.0 + 0.08 * wave * fade;
 		rough = 0.5;
 		metal = 0.35;
-	} else if (kind == 7) {
+	} else if (kind == 11) {
 		// Glass: dark, glossy, with a faint sky sheen toward grazing angles.
 		float facing = clamp(dot(normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz), VIEW), 0.0, 1.0);
 		colour = mix(colour, vec3(0.55, 0.68, 0.8), pow(1.0 - facing, 3.0) * 0.3);
 		rough = 0.12;
 		spec = 0.9;
+	} else if (kind == 12) {
+		// Smooth metal: faint brushed streaks.
+		colour *= 1.0 + 0.12 * (vnoise(plane / vec2(0.05, 0.004)) - 0.5);
+		rough = 0.45;
+		metal = 0.55;
+	} else if (kind == 13) {
+		// Logs: rounded courses, dark between them.
+		float cy = plane.y / 0.017;
+		float round_ = sin(fract(cy) * 3.14159);
+		float grain = vnoise(vec2(plane.x / 0.05, cy * 3.0));
+		float fade = resolved(cy);
+		colour *= mix(1.0, (0.5 + 0.55 * round_) * (0.9 + 0.2 * grain) / 0.85, fade);
+		occlusion *= mix(1.0, 0.55 + 0.45 * round_, fade);
+		rough = 0.9;
+	} else if (kind == 14) {
+		// Foliage: clumps of leaves catching the light, deep between them.
+		float clump = vnoise(world_pos.xz / 0.012 + world_pos.y / 0.015);
+		float leaf = vnoise(world_pos.xy / 0.005 + world_pos.zx / 0.006);
+		colour *= 0.72 + 0.4 * clump + 0.18 * leaf;
+		occlusion *= 0.6 + 0.4 * clump;
+		rough = 0.9;
+	} else if (kind == 15) {
+		// Panels: a seamed grid of large flat sheets.
+		float sx = plane.x / 0.05;
+		float seam = band(sx, 0.03, 1.0) * band(plane.y / 0.04, 0.04, 1.0);
+		colour *= mix(1.0, mix(0.75, 1.03, seam), resolved(sx));
+		rough = 0.5;
 	} else if (kind == 8) {
 		emission = colour * glow_strength;
 		occlusion = 1.0;
 		rough = 0.6;
 	} else {
-		float mottle = hash(floor(world_pos.xz * 300.0) + floor(world_pos.y * 300.0));
-		rough = 0.8;
-		colour *= 0.97 + 0.04 * mottle * clamp(1.5 - length(fwidth(world_pos.xz)) * 300.0, 0.0, 1.0);
+		// Plain: a faint mottle so paint and cloth are not flat swatches.
+		colour *= 0.96 + 0.08 * hash3(floor(world_pos * 90.0));
+		rough = 0.85;
 	}
 	ALBEDO = colour;
 	AO = occlusion;

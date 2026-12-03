@@ -10,7 +10,8 @@ from __future__ import annotations
 import math
 import random
 
-from improvement_kit import (ASHLAR, BRICK, DEEP, FOOT, GLASS, GLOW, METAL, PAINT, RUBBLE, SLATE, WOOD, Part,
+from . import kit_works as KIT
+from .kit_works import (ASHLAR, BRICK, DEEP, FOOT, GLASS, GLOW, METAL, PAINT, RUBBLE, SLATE, WOOD, Part,
                              face_box, shade, srgb)
 
 BRICK_RED = srgb(0xA4503A)
@@ -68,7 +69,7 @@ def timber_frame(p, face, at, u0, u1, y0, y1, bays=3, rgb=TIMBER, braces=True):
     for y in (y0, y1 - t):
         face_box(p.d, face, at, u0 - t / 2, u1 + t / 2, y, y + t, 0.0, out, WOOD, rgb)
     if braces:
-        from improvement_kit import face_point
+        from .kit_works import face_point
         bw = (u1 - u0) / bays
         for ua, ub in ((u0, u0 + bw), (u1, u1 - bw)):
             a = face_point(face, at, ua, y0 + t, out / 2)

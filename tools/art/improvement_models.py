@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Build the procedural terrain improvement and resource (bonus) models into <module>/art/models/<id suffix>.glb
+"""Build the procedural resource (bonus) models into <module>/art/models/<id suffix>.glb
 (World by default), where <module> is src/Ariel.Rules/<mod> for a base module or src/Mods/<mod> for any other mod.
 
 Run: mise run art:improvements -- [--only NAME ...]
 
-Each module in tools/art/improvements/ (besides kit) defines MODELS: a dict from the content id suffix (the part
-after "world:", or after the prefix of the mod named by the "mod" extra below) to a builder that returns a list of
-parts, or to a (builder, clear) tuple where clear is "tile" (the default: no scatter props on the tile) or "centre"
-(props stay, only the middle is cleared). A third tuple item may be a dict of scene extras, e.g. {"faceRiver": True}:
-the game puts the model's origin on the near waterline of the river, +X straight across the water. The extra "mod" is not written: it names the mod that owns
-the content id (default "World"), so the model goes to that mod's art/models folder, e.g. {"mod": "Cities"} for a
-cities:<suffix> building. Conventions are in improvements/kit.py; the bonus_* groups are the map resources
-(world:<bonus>), with their own conventions in improvements/bonus_kit.py.
+The terrain improvements themselves are modelled in Blender (mise run art:improvements-blender,
+tools/art/improvements_blender/). Each group module named in GROUPS defines MODELS: a dict from the content id suffix
+(the part after "world:", or after the prefix of the mod named by the "mod" extra below) to a builder that returns a
+list of parts, or to a (builder, clear) tuple where clear is "tile" (the default: no scatter props on the tile) or
+"centre" (props stay, only the middle is cleared). A third tuple item may be a dict of scene extras. The extra "mod" is
+not written: it names the mod that owns the content id (default "World"), so the model goes to that mod's art/models
+folder. Conventions are in improvements/kit.py; the bonus_* groups are the map resources (world:<bonus>), with their
+own conventions in improvements/bonus_kit.py.
 """
 from __future__ import annotations
 
@@ -20,19 +20,13 @@ import importlib
 
 from improvements.kit import REPO_ROOT, models_dir, write
 
-GROUPS = ["settlements", "extraction", "farming", "industry", "forestry", "military", "landmarks", "water",
-          "bonus_plants", "bonus_animals", "bonus_minerals", "bonus_sea"]
+GROUPS = ["bonus_plants", "bonus_animals", "bonus_minerals", "bonus_sea"]
 
 
 def models() -> dict:
     found = {}
     for group in GROUPS:
-        try:
-            module = importlib.import_module(f"improvements.{group}")
-        except ModuleNotFoundError as e:
-            if e.name != f"improvements.{group}":
-                raise
-            continue
+        module = importlib.import_module(f"improvements.{group}")
         for name, entry in module.MODELS.items():
             if name in found:
                 raise ValueError(f"{name} is defined twice")

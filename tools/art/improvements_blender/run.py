@@ -1,0 +1,82 @@
+"""Model the terrain improvements in Blender and write each to <module>/art/models/<id suffix>.glb (World by default).
+
+Run: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [--preview DIR] [--no-write] [--parts]
+
+Each group module in GROUPS defines MODELS, a dict from the content id suffix to a builder returning the model's parts,
+or to (builder, clear) or (builder, clear, extras) as in tools/art/improvement_models.py: clear is "tile" (the default)
+or "centre"; extras are scene extras (e.g. {"faceRiver": True}), except "mod", which names the module owning the id,
+and "water": True, which marks a model floating at sea level (its occlusion bake has no ground plane). A group names
+the modelling kit its parts come from (KIT: kit_farm, kit_town or kit_works) and may enlarge its models (SCALE).
+
+Every model then goes through the shared contract in surface.py: the kit's kinds and colours are rewritten into the one
+kind table and average-colour convention the improvement shader reads, its occlusion is baked into the colours, and
+the GLB carries the scene extra "shader": "improvement". The references each group follows are in
+tools/art/sources/improvements/<group>/.
+
+--group picks groups; --only matches id suffixes by substring; --preview writes a Workbench render of each model to
+DIR/<suffix>.png; --no-write skips the GLBs; --parts lists each part's triangles and extent.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))  # tools/art: this package and city_kit
+sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
+
+from content_roots import module_dir  # noqa: E402
+from improvements_blender import surface  # noqa: E402
+
+GROUPS = ["farming", "forestry", "settlements", "extraction", "military", "landmarks", "industry", "water"]
+
+
+def models(groups) -> dict:
+    """Every model of the groups: id suffix to (group module, builder, clear, extras)."""
+    found = {}
+    for group in groups:
+        module = importlib.import_module(f"improvements_blender.{group}")
+        for name, entry in module.MODELS.items():
+            if name in found:
+                raise ValueError(f"{name} is defined twice")
+            entry = entry if isinstance(entry, tuple) else (entry,)
+            found[name] = (module, *(entry + ("tile", {})[len(entry) - 1:])[:3])
+    return found
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--group", nargs="*", choices=GROUPS)
+    parser.add_argument("--only", nargs="*")
+    parser.add_argument("--preview", type=Path)
+    parser.add_argument("--no-write", action="store_true")
+    parser.add_argument("--parts", action="store_true")
+    args = parser.parse_args(argv)
+    surface.check_means()
+    for name, (module, build, clear, extras) in models(args.group or GROUPS).items():
+        if args.only and not any(o in name for o in args.only):
+            continue
+        extras = dict(extras)
+        mod = extras.pop("mod", "World")
+        water = extras.pop("water", False)
+        kit = module.KIT
+        surface.reset()
+        objects = kit.model(build)
+        surface.enlarge(objects, getattr(module, "SCALE", 1.0))
+        surface.bake_occlusion(objects, ground=not water, **kit.OCCLUSION)
+        surface.convert(objects, kit.SURFACES, kit.KIND_STEPS)
+        out = module_dir(mod) / "art" / "models" / f"{name}.glb"
+        if not args.no_write:
+            surface.export(out, clear, extras)
+        tris = sum(surface.triangles(o) for o in objects)
+        print(f"{out}: {tris} triangles, {len(objects)} parts, clear={clear}" + (f", extras={extras}" if extras else ""))
+        if args.parts:
+            surface.report_parts(objects)
+        if args.preview:
+            surface.preview(args.preview / f"{name}.png", objects, water=water)
+
+
+main()

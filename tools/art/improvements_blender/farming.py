@@ -2,7 +2,7 @@
 tools/art/sources/improvements/farming/ (buildings.png: cottage, stable, plantation house, winery; modern.png: dome farm,
 pump house and water tower, oil well).
 
-Field crops are not geometry: the farm, winery and plantation lay a cover (improvement_kit.cover) over most of the
+Field crops are not geometry: the farm, winery and plantation lay a cover (kit_farm.cover) over most of the
 tile, painted with a generated field texture (src/Ariel.Godot/Improvements), and stand a small building on it.
 Orchards, pastures and the modern sites stay modelled, since their trees, fences and machines stand up from the ground.
 """
@@ -12,14 +12,15 @@ import math
 import random
 
 import bmesh
-from improvement_kit import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, METAL, PANEL, PLAIN, STONE, TILE, P, Part, cover,
-                             faces_of, paint)
 from mathutils import Matrix
 
-from .props import (CLAY_TILES, DOOR_GREEN, DOOR_OAK, FIELDSTONE, FIELDSTONE_DARK, HAY_GOLD, LIMESTONE, PANE, SHINGLES,
-                    SHINGLES_DARK, SHUTTER_BROWN, SHUTTER_GREEN, THATCH_DARK, THATCH_GOLD, TIMBER, TIMBER_LIGHT,
-                    WEATHERED, WHITEWASH, bale, barrel, barrel_lying, chimney, crate, fence_run, haystack, log_pile,
-                    tree)
+from . import kit_farm as KIT
+from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, METAL, PANEL, PLAIN, STONE, TILE, P, Part, cover,
+                       faces_of, paint)
+from .farm_props import (CLAY_TILES, DOOR_GREEN, DOOR_OAK, FIELDSTONE, FIELDSTONE_DARK, HAY_GOLD, LIMESTONE, PANE,
+                         SHINGLES, SHINGLES_DARK, SHUTTER_BROWN, SHUTTER_GREEN, THATCH_DARK, THATCH_GOLD, TIMBER,
+                         TIMBER_LIGHT, WEATHERED, WHITEWASH, bale, barrel, barrel_lying, chimney, crate, fence_run,
+                         haystack, log_pile, tree)
 
 # Buildings, machines and animals are drawn this much larger than modelled, to read from the strategy camera.
 SCALE = 1.25
