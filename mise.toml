@@ -188,6 +188,19 @@ uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy=
 PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/city_buildings.py -- "$@"
 """
 
+[tasks."art:cover-textures"]
+description = "Write the improvement ground cover textures (src/Ariel.Godot/Improvements/*.png: fields, vineyard and plantation rows) from the generated sources in tools/art/sources/improvements"
+depends = ["assets"]
+run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/cover_textures.py"
+
+[tasks."art:improvement-models"]
+description = "Model the terrain improvements in Blender (tools/art/blender_improvements groups) and write each GLB into its module's art/models: mise run art:improvement-models -- [--group NAME ...] [--only NAME ...] [--preview DIR] [--no-write]"
+depends = ["assets"]
+run = """
+uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
+PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/improvement_models_blender.py -- "$@"
+"""
+
 [tasks."art:boulders"]
 description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/sandstone) by recolouring the rocks set's texture"
 depends = ["assets"]

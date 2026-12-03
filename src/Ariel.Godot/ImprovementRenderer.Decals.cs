@@ -6,7 +6,7 @@ namespace Ariel.Client;
 /// Soft worn-earth patches where the parts of an improvement model meet the ground. Each footprint is the convex hull
 /// of a part's lowest vertices, found once when the model loads. Every rebuild drapes all patches over the height field
 /// as one mesh: a fan over the hull widened by a margin, then a feathered rim whose alpha falls to zero. Parts named
-/// <c>ground*</c> carry their own surface, and parts named <c>nodecal*</c> opt out. Patches on water are skipped.
+/// <c>ground*</c> and <c>cover*</c> carry their own surface, and parts named <c>nodecal*</c> opt out. Patches on water are skipped.
 /// </summary>
 internal sealed partial class ImprovementRenderer
 {
@@ -36,7 +36,8 @@ internal sealed partial class ImprovementRenderer
     public int DecalTriangles { get; private set; }
 
     private static bool HasOwnGround(string name) =>
-        name.StartsWith("ground", StringComparison.OrdinalIgnoreCase) || name.StartsWith("nodecal", StringComparison.OrdinalIgnoreCase);
+        name.StartsWith("ground", StringComparison.OrdinalIgnoreCase) || name.StartsWith("nodecal", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith(CoverPrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The footprint of one part, or null when it carries its own ground, opts out or never touches the ground.</summary>
     private static Footprint? FootprintOf(string name, ArrayMesh mesh)
