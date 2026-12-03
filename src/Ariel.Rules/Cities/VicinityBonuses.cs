@@ -13,12 +13,14 @@ internal static class VicinityBonuses
         var center = CityData.Tile(sim, city);
         if (sim.State.Plots[center.Value].Bonus == bonus) count++;
         if (count >= requiredCount) return true;
-        var connected = sim.Rules().Resources.ConnectedTiles(sim, city.Owner, city.Id);
+        // A plot counts only when it is valid and connected. Validity reads the plot alone, so it is asked first, and
+        // the city's connected tiles, a network flood when its kept answer is stale, only once a valid plot is found.
+        IReadOnlySet<TileId>? connected = null;
         foreach (var tile in sim.Rules().CityWork.WorkArea(sim, city.Id))
         {
-            if (tile == center || !connected.Contains(tile)) continue;
-            if (ValidPlot(sim, city, tile, bonus)) count++;
-            if (count >= requiredCount) return true;
+            if (tile == center || !ValidPlot(sim, city, tile, bonus)) continue;
+            connected ??= sim.Rules().Resources.ConnectedTiles(sim, city.Owner, city.Id);
+            if (connected.Contains(tile) && ++count >= requiredCount) return true;
         }
         return false;
     }
