@@ -127,6 +127,9 @@ internal sealed partial class TerrainRenderer : Node3D
     public TerrainSnapshot Snapshot { get; private set; }
     /// <summary>The height field the chunks were built from.</summary>
     public TerrainField Field { get; private set; }
+    /// <summary>The surface the chunk meshes draw, as of the last world refresh: the field interpolated across each
+    /// chunk's lattice, which sits above the field in hollows. Main thread only (it caches lattice heights).</summary>
+    public TerrainLattice? Drawn { get; private set; }
     /// <summary>Per tile, the <see cref="BonusSpot"/> where its resource model stands, or -1 for none, as of the last
     /// world refresh. The map seats the models there and the scatter keeps the spot clear.</summary>
     public int[] BonusSpots { get; private set; } = [];
@@ -186,6 +189,7 @@ internal sealed partial class TerrainRenderer : Node3D
         var prepared = new PreparedChunk?[dirty.Count];
         var field = Field;
         var resolutions = _chunks.Resolutions(Snapshot);
+        Drawn = new TerrainLattice(field, (x, z) => _chunks.ResolutionAt(x, z, resolutions));
         double inputsMs = logTimings ? Stopwatch.GetElapsedTime(totalStart).TotalMilliseconds : 0;
         var meshMs = logTimings ? new double[dirty.Count] : null;
         var prepareMs = logTimings ? new double[dirty.Count] : null;

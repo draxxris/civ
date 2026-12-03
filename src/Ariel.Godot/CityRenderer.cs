@@ -17,7 +17,7 @@ internal readonly record struct CitySite(Vector3 Centre, CityPlan Plan, CityStyl
 /// Buildings cast the sun's shadow (<see cref="SunShadows"/>). The ground underlay (dirt, cobblestone or concrete) is in
 /// CityRenderer.Ground.cs.
 /// </summary>
-internal sealed partial class CityRenderer(float[] copies, Func<float, float, float> ground) : Node3D
+internal sealed partial class CityRenderer(float[] copies, Func<float, float, float> ground, Func<float, float, float> drapeGround) : Node3D
 {
     private readonly record struct Instance(Transform3D At, Color Colour, Color Custom);
 
