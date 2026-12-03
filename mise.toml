@@ -151,6 +151,13 @@ description = "Write the procedural improvement, resource and city wall kit mode
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 --with scipy==1.16.3 python3 tools/art/improvement_models.py"
 
+[tasks."art:city-buildings"]
+description = "Model the city residences in Blender and write src/Ariel.Godot/models/city_lots.glb: mise run art:city-buildings -- [--out FILE] [--only NAME ...] [--preview DIR]"
+run = """
+uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
+PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/city_buildings.py -- "$@"
+"""
+
 [tasks."art:boulders"]
 description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/sandstone) by recolouring the rocks set's texture"
 depends = ["assets"]
