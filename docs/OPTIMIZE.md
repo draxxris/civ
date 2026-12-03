@@ -5567,7 +5567,7 @@ ______________________________________________________________________
 ### Pass S10: Scatter Models Parsed While the Terrain Prepares
 
 - **Date**: 2026-12-03
-- **Commits**: `perf(client): parse the scatter models' glTF on a worker`
+- **Commits**: `c3d7cd91`
 
 The first map refresh loaded every planned scatter model on the main thread inside
 `ScatterRenderer.Rebuild`. Earlier probes put about half of each load in
@@ -5736,5 +5736,5 @@ passes:
 | **Pass S8: Dry Chunks Skip Water**      | `e61dfd67`           | `PrepareWater` CPU, tiny world (117 chunks, probe)         | CPU time (summed)        |     ~540 to 680 ms |            438 ms |                          **-19% to -36%** |
 | **S9: Optimized Build (measured)**      | none (proposal)      | Tiny map, first map refresh `terrain` (8 alternating runs) | Wall time (median)       |               999 ms |            681 ms |                                **-31.8%** |
 |                                         |                      | Tiny map, `game session start`                             | Wall time (median)       |               632 ms |            555 ms |                                **-12.2%** |
-| **Pass S10: Scatter glTF Parse Off-Thread** | `perf(client)` S10 | Tiny map, first refresh `scatter rebuild` (main thread) | Wall time (median)       |               291 ms |            132 ms |                                **-54.6%** |
+| **Pass S10: Scatter glTF Parse Off-Thread** | `c3d7cd91` | Tiny map, first refresh `scatter rebuild` (main thread) | Wall time (median)       |               291 ms |            132 ms |                                **-54.6%** |
 |                                         |                      | Tiny map, first map refresh `terrain`                      | Wall time (median)       |               916 ms |            668 ms |                                **-27.1%** |
