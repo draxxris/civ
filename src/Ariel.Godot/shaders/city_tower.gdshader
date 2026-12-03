@@ -1,7 +1,8 @@
 // Modern city towers and blocks modelled in Blender (tools/art/city_towers.py, CityRenderer.Modern.cs). A building is a
 // stack of storey-high kit pieces; the mesh carries geometry only and the kind of every face is its UV x,
 // (kind + 0.5) / 16. Kinds: 0 concrete, 1 brick, 2 limestone, 3 render, 4 window glass, 5 curtain-wall glass,
-// 6 dark metal (mullions, spandrels, canopies), 7 roof gravel, 8 steel, 9 timber staves, 10 beacon, 11 shop glass.
+// 6 dark metal (mullions, spandrels, canopies), 7 roof gravel, 8 steel, 9 timber staves, 10 beacon, 11 shop glass,
+// 12 stone cladding in the facade tint, 13 roof-garden lawn, 14 tree foliage, 15 helipad.
 // Instance colour: rgb = the facade tint times fog, a = fog. Instance custom: rgb = the glass tint times fog, a = a seed
 // in 0..1. Patterns use each piece's own coordinates (VERTEX times the instance scale); every piece is a whole number
 // of storeys and the brick and stone courses divide the storey, so courses run on unbroken from one piece to the next.
@@ -86,6 +87,24 @@ void fragment() {
 		vec3 lime = vec3(0.8, 0.75, 0.64) * (0.94 + 0.1 * mottle) * fog;
 		albedo = upright ? courses(lime, u, y, 4.0, 0.026, 0.08, lime * 0.72) : lime;
 		rough = 0.85;
+	} else if (kind == 12) {
+		albedo = upright ? courses(facade * (0.94 + 0.1 * mottle), u, y, 4.0, 0.026, 0.08, facade * 0.72) : facade;
+		rough = 0.85;
+	} else if (kind == 13) {
+		float beds = vnoise(local_pos.xz / 0.012);
+		albedo = mix(vec3(0.3, 0.44, 0.2), vec3(0.42, 0.36, 0.24), smoothstep(0.62, 0.7, beds)) * (0.85 + 0.25 * vnoise(local_pos.xz / 0.003)) * fog;
+		rough = 1.0;
+	} else if (kind == 14) {
+		albedo = mix(vec3(0.16, 0.32, 0.13), vec3(0.3, 0.45, 0.18), vnoise(vec2(u / 0.004, local_pos.y / 0.004) + accent.a * 17.0)) * fog;
+		rough = 1.0;
+	} else if (kind == 15) {
+		// A helipad: dark deck, a white ring and a white H, centred on the crown.
+		vec2 p = local_pos.xz;
+		float r = length(p);
+		float ring = smoothstep(0.004, 0.0, abs(r - 0.038));
+		float h = step(abs(p.x), 0.012) * step(abs(p.y), 0.016) * (step(0.008, abs(p.x)) + step(abs(p.y), 0.002));
+		albedo = mix(vec3(0.22, 0.23, 0.25), vec3(0.9, 0.88, 0.8), clamp(ring + h, 0.0, 1.0)) * fog;
+		rough = 0.7;
 	} else if (kind == 3) {
 		albedo = facade * (0.88 + 0.16 * mottle + 0.06 * vnoise(vec2(u, y) / 0.006));
 		rough = 1.0;
@@ -94,7 +113,7 @@ void fragment() {
 		float pane = hash(vec2(floor(u / 0.012), floor(local_pos.y / storey) + accent.a * 91.0));
 		float streak = smoothstep(0.2, 0.9, vnoise(vec2((u + y * 0.7) / 0.02, accent.a * 13.0)));
 		vec3 dark = kind == 11 ? vec3(0.2, 0.25, 0.27) : vec3(0.07, 0.09, 0.12);
-		albedo = mix(dark, vec3(0.42, 0.5, 0.58), 0.35 * streak);
+		albedo = mix(mix(dark, glass_tint * 0.5, 0.35), vec3(0.42, 0.5, 0.58), 0.35 * streak);
 		albedo = mix(albedo, vec3(0.5, 0.42, 0.3), kind == 11 ? 0.3 : step(0.93, pane) * 0.5);
 		albedo *= fog;
 		rough = 0.1;

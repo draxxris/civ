@@ -39,6 +39,20 @@ public sealed class CityLayoutTests
         Assert.True(counts.Zip(counts.Skip(1)).All(p => p.First < p.Second), string.Join(",", counts));
     }
 
+    [Fact]
+    public void A_big_modern_city_mixes_towers_blocks_and_shorter_slabs()
+    {
+        var lots = Plan(20, CityStyle.Modern).Lots;
+        Assert.Contains(lots, l => l.Kind == CityLotKind.Block);
+        var towers = lots.Where(l => l.Kind == CityLotKind.Tower).ToList();
+        var slabs = lots.Where(l => l.Kind == CityLotKind.Slab).ToList();
+        Assert.NotEmpty(towers);
+        Assert.NotEmpty(slabs);
+        Assert.All(slabs, s => Assert.True(s.Width > 1.4 * s.Depth, "a slab is long and narrow"));
+        Assert.True(slabs.Max(s => s.Floors) < towers.Max(t => t.Floors));
+        Assert.DoesNotContain(Plan(8, CityStyle.Modern).Lots, l => l.Kind == CityLotKind.Slab);
+    }
+
     [Theory]
     [InlineData(CityStyle.Huts)]
     [InlineData(CityStyle.Victorian)]

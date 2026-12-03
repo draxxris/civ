@@ -22,6 +22,7 @@ wide and deep at section 0, blocks BLOCK. ST is CityLayout.StoreyHeight(Modern).
 """
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 
@@ -29,15 +30,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from city_kit import WORLD, Building, Frame, main  # noqa: E402
 
 KINDS = {"concrete": 0, "brick": 1, "stone": 2, "render": 3, "window": 4, "curtain": 5, "metal": 6, "roof": 7,
-         "steel": 8, "wood": 9, "beacon": 10, "shop": 11}
+         "steel": 8, "wood": 9, "beacon": 10, "shop": 11, "cladding": 12, "garden": 13, "foliage": 14, "pad": 15}
 K = KINDS
 ST = 0.048  # CityLayout.StoreyHeight(Modern): BuildingScale 1.6 times 0.03
 FOUNDATION = 0.08
 TOWER = 0.15
 BLOCK = (0.17, 0.145)
+SLAB = (0.22, 0.12)
 DEFAULT_OUT = Path("src/Ariel.Godot/models/city_modern.glb")
 # Shaft section widths, as fractions of section 0, per tower style.
-SECTIONS = {"glass": (1.0, 0.8, 0.62), "deco": (1.0, 0.78, 0.58), "ribbon": (1.0,)}
+SECTIONS = {"glass": (1.0, 0.8, 0.62), "deco": (1.0, 0.78, 0.58), "ribbon": (1.0,), "round": (1.0, 0.8),
+            "triangle": (1.0, 0.76)}
 FACE_ONLY = ("j0", "j1", "k0")  # a fin on a wall: its top and bottom are hidden by the storeys above and below
 
 
@@ -177,10 +180,10 @@ def deco_floor(W, far=False):
     r = 0.004
     b.m.box(WORLD, -W / 2 + r, W / 2 - r, 0, ST, -W / 2 + r, W / 2 - r, K["window"], skip=("j0", "j1"))
     b.m.box(WORLD, -W / 2 + r - 0.0012, W / 2 - r + 0.0012, 0, 0.015, -W / 2 + r - 0.0012, W / 2 - r + 0.0012, K["metal"], skip=("j0", "j1"))
-    corners(b, W, W, 0.013, 0, ST, K["stone"])
+    corners(b, W, W, 0.013, 0, ST, K["cladding"])
     for f, L in sides(W, W):
         for u in joints(L - 0.026, 0.019):
-            b.m.box(f, u - 0.003, u + 0.003, 0, ST, -r, 0, K["stone"], skip=FACE_ONLY)
+            b.m.box(f, u - 0.003, u + 0.003, 0, ST, -r, 0, K["cladding"], skip=FACE_ONLY)
     return b
 
 
@@ -188,18 +191,18 @@ def deco_base(far=False):
     """A limestone podium: tall windows, a deep entrance with bronze doors, a moulded band on top."""
     b = Building(far)
     W = TOWER
-    b.wall.box(WORLD, -W / 2, W / 2, 0, ST, -W / 2, W / 2, K["stone"], skip=())
+    b.wall.box(WORLD, -W / 2, W / 2, 0, ST, -W / 2, W / 2, K["cladding"], skip=())
     foundation(b, W, W, "stone", grow=0.004)
-    b.m.box(WORLD, -W / 2 - 0.003, W / 2 + 0.003, ST - 0.006, ST, -W / 2 - 0.003, W / 2 + 0.003, K["stone"], skip=("j1",))
+    b.m.box(WORLD, -W / 2 - 0.003, W / 2 + 0.003, ST - 0.006, ST, -W / 2 - 0.003, W / 2 + 0.003, K["cladding"], skip=("j1",))
     for i, (f, L) in enumerate(sides(W, W)):
         us, _ = bays(L - 0.03, 0.03)
         for u in us:
             if i == 0 and abs(u) < 0.02:
                 continue
-            opening(b, f, u, 0.008, 0.016, 0.032, 0.006, "stone", glass="shop")
+            opening(b, f, u, 0.008, 0.016, 0.032, 0.006, "cladding", glass="shop")
     front = Frame(0, W / 2, 0, 1)
-    opening(b, front, 0, 0.004, 0.032, 0.038, 0.012, "stone", glass="metal")
-    b.d.box(front, -0.024, 0.024, 0.04, 0.044, 0, 0.004, K["stone"], skip=())
+    opening(b, front, 0, 0.004, 0.032, 0.038, 0.012, "cladding", glass="metal")
+    b.d.box(front, -0.024, 0.024, 0.04, 0.044, 0, 0.004, K["cladding"], skip=())
     return b
 
 
@@ -207,9 +210,9 @@ def deco_step(k, far=False):
     """The setback: a stone ledge with stepped pinnacles at the corners."""
     b = Building(far)
     Wb = TOWER * SECTIONS["deco"][k - 1]
-    slab(b, Wb, Wb, -0.002, 0.004, K["stone"])
+    slab(b, Wb, Wb, -0.002, 0.004, K["cladding"])
     for h, s in ((0.022, 0.016), (0.03, 0.009)):
-        corners(b, Wb, Wb, s, 0.004, 0.004 + h, K["stone"], skip=("j0",))
+        corners(b, Wb, Wb, s, 0.004, 0.004 + h, K["cladding"], skip=("j0",))
     return b
 
 
@@ -220,16 +223,16 @@ def deco_crown(k, far=False):
     y = 0.0
     for frac, h in ((0.86, 0.03), (0.66, 0.026), (0.46, 0.022)):
         Wt = W * frac
-        slab(b, Wt + 0.006, Wt + 0.006, y, y + 0.004, K["stone"])
+        slab(b, Wt + 0.006, Wt + 0.006, y, y + 0.004, K["cladding"])
         b.m.box(WORLD, -Wt / 2 + 0.003, Wt / 2 - 0.003, y + 0.004, y + h, -Wt / 2 + 0.003, Wt / 2 - 0.003, K["window"], skip=("j0",))
-        corners(b, Wt, Wt, 0.008, y + 0.004, y + h + 0.004, K["stone"], skip=("j0",))
+        corners(b, Wt, Wt, 0.008, y + 0.004, y + h + 0.004, K["cladding"], skip=("j0",))
         for f, L in sides(Wt, Wt):
             for u in joints(L - 0.016, 0.016):
-                b.d.box(f, u - 0.0025, u + 0.0025, y + 0.004, y + h, -0.003, 0, K["stone"], skip=("j0", "k0"))
+                b.d.box(f, u - 0.0025, u + 0.0025, y + 0.004, y + h, -0.003, 0, K["cladding"], skip=("j0", "k0"))
         y += h
-    slab(b, W * 0.46 - 0.002, W * 0.46 - 0.002, y, y + 0.004, K["stone"])
+    slab(b, W * 0.46 - 0.002, W * 0.46 - 0.002, y, y + 0.004, K["cladding"])
     y += 0.004
-    b.m.cylinder(0, 0, W * 0.13, W * 0.09, y, y + 0.02, K["stone"], sides=8)
+    b.m.cylinder(0, 0, W * 0.13, W * 0.09, y, y + 0.02, K["cladding"], sides=8)
     b.m.cylinder(0, 0, W * 0.09, 0.0, y + 0.02, y + 0.1, K["steel"], sides=8)
     return b
 
@@ -402,6 +405,272 @@ def office_crown(far=False):
     return b
 
 
+# Polygon towers ---------------------------------------------------------------------------------------------------------
+
+
+def offset(pts, d):
+    """A convex outline (x, z points) with every edge moved d outward (inward for negative d)."""
+    cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    lines = []
+    for i, a in enumerate(pts):
+        b = pts[(i + 1) % len(pts)]
+        ex, ez = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(ex, ez)
+        nx, nz = ez / n, -ex / n
+        if nx * ((a[0] + b[0]) / 2 - cx) + nz * ((a[1] + b[1]) / 2 - cz) < 0:
+            nx, nz = -nx, -nz
+        lines.append(((a[0] + nx * d, a[1] + nz * d), (ex, ez)))
+    out = []
+    for i in range(len(pts)):
+        (p, e), (q, f) = lines[i - 1], lines[i]
+        den = e[0] * f[1] - e[1] * f[0]
+        t = ((q[0] - p[0]) * f[1] - (q[1] - p[1]) * f[0]) / den
+        out.append((p[0] + e[0] * t, p[1] + e[1] * t))
+    return out
+
+
+def edges(pts):
+    """Each edge of a convex outline: (frame on its midpoint facing out, length, index)."""
+    cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    for i, a in enumerate(pts):
+        b = pts[(i + 1) % len(pts)]
+        ex, ez = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(ex, ez)
+        nx, nz = ez / n, -ex / n
+        mx, mz = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        if nx * (mx - cx) + nz * (mz - cz) < 0:
+            nx, nz = -nx, -nz
+        yield Frame(mx, mz, nx, nz), n, i
+
+
+def ring(b, pts, y0, y1, kinds, top=None, mesh=None):
+    """The upright faces of a convex outline from y0 to y1 (kind per edge), and a cap of kind top on it."""
+    m = mesh or b.m
+    cx, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    inside = (cx, (y0 + y1) / 2, cz)
+    for i, a in enumerate(pts):
+        c = pts[(i + 1) % len(pts)]
+        m.poly([(a[0], y0, a[1]), (c[0], y0, c[1]), (c[0], y1, c[1]), (a[0], y1, a[1])], kinds[i] if isinstance(kinds, list) else kinds, inside)
+    if top is not None:
+        m.poly([(p[0], y1, p[1]) for p in pts], top, (cx, y1 - 1, cz))
+
+
+def circle(r, n=20):
+    return [(r * math.cos(i * math.tau / n), r * math.sin(i * math.tau / n)) for i in range(n)]
+
+
+def triangle(s, cut=0.014):
+    """An equilateral triangle of side s centred in its bounding square, its corners cut back by cut."""
+    h = s * math.sqrt(3) / 2
+    corners_ = [(-s / 2, h / 2), (s / 2, h / 2), (0, -h / 2)]
+    out = []
+    for i, p in enumerate(corners_):
+        for q in (corners_[i - 1], corners_[(i + 1) % 3]):
+            d = math.hypot(q[0] - p[0], q[1] - p[1])
+            out.append((p[0] + (q[0] - p[0]) * cut / d, p[1] + (q[1] - p[1]) * cut / d))
+    # Order the six points round the centre.
+    return sorted(out, key=lambda p: math.atan2(p[1], p[0]))
+
+
+def outline(style, k):
+    """The footprint of section k of a polygon tower."""
+    f = SECTIONS[style][k]
+    return circle(TOWER * 0.48 * f) if style == "round" else triangle(TOWER * f, 0.014 * f)
+
+
+def poly_floor(style, k, far=False):
+    """One storey of a round or triangular glass tower: curtain glass set back behind a spandrel band and mullions.
+    The triangle's cut corners are solid aluminium."""
+    b = Building(far)
+    pts = outline(style, k)
+    core = offset(pts, -0.0025)
+    tri = style == "triangle"
+    kinds = [K["metal"] if tri and i % 2 == 0 else K["curtain"] for i in range(len(core))] if tri else K["curtain"]
+    if tri:
+        # The six points alternate cut corner, long face: pick the short edges by length.
+        lengths = [math.dist(core[i], core[(i + 1) % 6]) for i in range(6)]
+        kinds = [K["metal"] if L < min(lengths) * 1.5 else K["curtain"] for L in lengths]
+    ring(b, core, 0, ST, kinds)
+    ring(b, offset(pts, -0.0008), 0, 0.0065, K["metal"], top=K["metal"])
+    for f, L, i in edges(pts):
+        if L < 0.03:
+            # Short edges (the round tower's facets, the triangle's corners): one mullion at the joint.
+            b.d.box(f, L / 2 - 0.0009, L / 2 + 0.0009, 0.0065, ST, -0.0025, -0.0002, K["metal"], skip=FACE_ONLY)
+            continue
+        for u in joints(L, 0.0125):
+            b.d.box(f, u - 0.0008, u + 0.0008, 0.0065, ST, -0.0025, -0.0002, K["metal"], skip=FACE_ONLY)
+    return b
+
+
+def poly_base(style, far=False):
+    """A glass lobby set back behind a stone collar, on a plinth."""
+    b = Building(far)
+    pts = outline(style, 0)
+    ring(b, offset(pts, 0.003), -FOUNDATION, 0.004, K["stone"], top=K["stone"])
+    ring(b, offset(pts, -0.008), 0, ST, K["shop"])
+    ring(b, pts, ST - 0.009, ST, K["stone"], top=K["stone"])
+    for f, L, i in edges(pts):
+        if L >= 0.03 or i % 2 == 0:
+            b.m.box(f, -0.003, 0.003, 0.004, ST - 0.009, -0.008, 0, K["stone"], skip=FACE_ONLY)
+    return b
+
+
+def poly_step(style, k, far=False):
+    b = Building(far)
+    pts = outline(style, k - 1)
+    ring(b, pts, 0, 0.003, K["metal"], top=K["roof"])
+    ring(b, pts, 0.003, 0.008, K["metal"])
+    return b
+
+
+def poly_crown(style, k, far=False):
+    """Round: a glass drum, a ring of fins and a spire. Triangle: a glass wedge sloping up to its back corner and a mast."""
+    b = Building(far)
+    pts = outline(style, k)
+    if style == "round":
+        y = 0.0
+        for frac, h in ((0.84, 0.02), (0.6, 0.014)):
+            inner = [(x * frac, z * frac) for x, z in pts]
+            ring(b, inner, y, y + h, K["curtain"], top=K["metal"])
+            y += h
+        ring(b, pts, 0, 0.006, K["metal"], top=K["roof"])
+        for f, L, i in edges(pts):
+            if i % 2 == 0:
+                b.m.box(f, -0.0012, 0.0012, 0.006, 0.03, -0.006, 0.0, K["metal"], skip=("j0", "k0"))
+        b.m.cylinder(0, 0, 0.004, 0.0, y, y + 0.09, K["steel"], sides=8)
+        return b
+    # Triangle: the glass rises from the front edge to the back corner.
+    ring(b, pts, 0, 0.004, K["metal"], top=K["roof"])
+    lo, hi = 0.006, 0.05
+    zs = [p[1] for p in pts]
+    z0, z1 = max(zs), min(zs)
+    top = [(x, lo + (hi - lo) * (z0 - z) / (z0 - z1), z) for x, z in offset(pts, -0.004)]
+    cx = sum(p[0] for p in top) / len(top)
+    inside = (cx, 0.002, sum(p[2] for p in top) / len(top))
+    for i, a in enumerate(top):
+        c = top[(i + 1) % len(top)]
+        b.m.poly([(a[0], 0.004, a[2]), (c[0], 0.004, c[2]), (c[0], c[1], c[2]), (a[0], a[1], a[2])], K["curtain"], inside)
+    b.m.poly(top, K["curtain"], inside)
+    tip = min(top, key=lambda p: p[2])
+    b.m.cylinder(tip[0], tip[2] + 0.01, 0.002, 0.001, hi - 0.004, hi + 0.06, K["steel"], sides=6)
+    b.m.cylinder(tip[0], tip[2] + 0.01, 0.0016, 0.001, hi + 0.06, hi + 0.065, K["beacon"], sides=6)
+    return b
+
+
+# Slabs ------------------------------------------------------------------------------------------------------------------
+
+
+def grid_floor(far=False):
+    """A concrete frame: deep fins and floor beams in a grid round windows set well back."""
+    W, D = SLAB
+    b = Building(far)
+    r = 0.005
+    b.m.box(WORLD, -W / 2 + r, W / 2 - r, 0, ST, -D / 2 + r, D / 2 - r, K["window"], skip=("j0", "j1"))
+    b.m.box(WORLD, -W / 2, W / 2, 0, 0.011, -D / 2, D / 2, K["concrete"], skip=("j0",))
+    corners(b, W, D, 0.01, 0.011, ST, K["concrete"])
+    for f, L in sides(W, D):
+        for u in joints(L - 0.02, 0.022):
+            b.m.box(f, u - 0.0028, u + 0.0028, 0.011, ST, -r, 0.0015, K["concrete"], skip=FACE_ONLY)
+    return b
+
+
+def balcony_floor(far=False):
+    """Flats: rendered end walls, and long faces of sliding doors behind continuous balconies with railings."""
+    W, D = SLAB
+    b = Building(far)
+    r = 0.012
+    b.m.box(WORLD, -W / 2 + 0.006, W / 2 - 0.006, 0, ST, -D / 2 + r, D / 2 - r, K["window"], skip=("j0", "j1"))
+    # End walls and the party walls between flats, rendered, running out to the balcony edge.
+    for x in (-W / 2, W / 2 - 0.008):
+        b.m.box(WORLD, x, x + 0.008, 0, ST, -D / 2, D / 2, K["render"], skip=("j0", "j1"))
+    sideR, sideL = Frame(W / 2, 0, 1, 0), Frame(-W / 2, 0, -1, 0)
+    for f in (sideR, sideL):
+        for u in (-0.025, 0.025):
+            b.m.poly([f.pt(u - 0.008, 0.016, 0.0008), f.pt(u + 0.008, 0.016, 0.0008), f.pt(u + 0.008, 0.04, 0.0008),
+                      f.pt(u - 0.008, 0.04, 0.0008)], K["window"], f.pt(u, 0.02, -1))
+    for x in joints(W - 0.016, 0.044):
+        b.m.box(WORLD, x - 0.0025, x + 0.0025, 0, ST, -D / 2, D / 2, K["render"], skip=("j0", "j1"))
+    # The balcony slab and its railing, front and back.
+    for sz in (-1, 1):
+        z0, z1 = sorted((sz * (D / 2 - r), sz * D / 2))
+        b.m.box(WORLD, -W / 2 + 0.008, W / 2 - 0.008, 0, 0.004, z0, z1, K["concrete"], skip=("j0",))
+        zr0, zr1 = sorted((sz * (D / 2 - 0.0015), sz * D / 2))
+        b.m.box(WORLD, -W / 2 + 0.008, W / 2 - 0.008, 0.004, 0.018, zr0, zr1, K["metal"], skip=("j0",))
+    return b
+
+
+def slab_base(kind, far=False):
+    """Shops along the front and back behind a canopy band."""
+    W, D = SLAB
+    b = Building(far)
+    foundation(b, W, D, "concrete")
+    b.m.box(WORLD, -W / 2 + 0.008, W / 2 - 0.008, 0, ST, -D / 2 + 0.008, D / 2 - 0.008, K["shop"], skip=("j0", "j1"))
+    b.m.box(WORLD, -W / 2, W / 2, ST - 0.01, ST, -D / 2, D / 2, K[kind], skip=("j0", "j1"))
+    corners(b, W, D, 0.012, 0.004, ST - 0.01, K[kind])
+    for f, L in sides(W, D):
+        for u in joints(L, 0.04):
+            b.m.box(f, u - 0.003, u + 0.003, 0.004, ST - 0.01, -0.008, 0, K[kind], skip=FACE_ONLY)
+    for sz in (-1, 1):
+        z0, z1 = sorted((sz * D / 2, sz * (D / 2 + 0.012)))
+        b.d.box(WORLD, -W / 2 + 0.01, W / 2 - 0.01, 0.03, 0.034, z0, z1, K["metal"], skip=())
+    return b
+
+
+def slab_crown(kind, far=False):
+    W, D = SLAB
+    b = Building(far)
+    roof(b, W, D, 0.002, edge=kind, h=0.008, t=0.004)
+    plant(b, -0.05, 0, 0.03, 0.05, 0.02, 0.002, "concrete")
+    plant(b, 0.06, 0.01, 0.02, 0.02, 0.01, 0.002)
+    return b
+
+
+# Roof variants ----------------------------------------------------------------------------------------------------------
+
+
+def tree(b, x, z, y0, h):
+    if not b.far:
+        b.m.cylinder(x, z, 0.0012, 0.0012, y0, y0 + h * 0.35, K["wood"], sides=5)
+    b.m.cylinder(x, z, h * 0.32, 0.0, y0 + h * 0.25, y0 + h, K["foliage"], sides=7)
+
+
+def green_roof(W, D, edge, seed, far=False):
+    """A roof garden: lawn and beds behind the parapet, a few trees and a pergola."""
+    b = Building(far)
+    roof(b, W, D, 0.002, kind="garden", edge=edge, h=0.009, t=0.004)
+    rnd = [((i * 0.6180339 + seed * 0.37) % 1.0, (i * 0.7548776 + seed * 0.21) % 1.0) for i in range(5)]
+    for i, (a, c) in enumerate(rnd):
+        tree(b, (a - 0.5) * (W - 0.03), (c - 0.5) * (D - 0.03), 0.002, 0.022 + 0.01 * ((i * 7) % 3))
+    plant(b, W * 0.3, -D * 0.3, 0.02, 0.016, 0.012, 0.002, edge)
+    return b
+
+
+def helipad_crown(W, edge, far=False):
+    """A flat roof with a raised round helipad on a steel deck."""
+    b = Building(far)
+    roof(b, W, W, 0.002, edge=edge, h=0.006)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            b.d.box(WORLD, sx * W * 0.2 - 0.0012, sx * W * 0.2 + 0.0012, 0.002, 0.012, sz * W * 0.2 - 0.0012,
+                    sz * W * 0.2 + 0.0012, K["steel"], skip=("j0", "j1"))
+    b.m.cylinder(0, 0, W * 0.36, W * 0.36, 0.012, 0.016, K["pad"], sides=16)
+    plant(b, W * 0.38, -W * 0.38, 0.016, 0.016, 0.008, 0.002)
+    return b
+
+
+def slanted_crown(W, far=False):
+    """A sheer glass top cut on a slope, falling from the back to the front."""
+    b = Building(far)
+    lo, hi = 0.008, 0.06
+    b.m.prism([(W / 2, 0), (W / 2, lo), (-W / 2, hi), (-W / 2, 0)], -W / 2, W / 2,
+              ([K["curtain"]] * 4, K["curtain"]), (0, 0.01, 0))
+    # Aluminium ribs down the slope (near views only).
+    for x in joints(W, 0.025) if not far else ():
+        b.m.prism([(W / 2, lo), (W / 2, lo + 0.002), (-W / 2, hi + 0.002), (-W / 2, hi)], x - 0.0008, x + 0.0008,
+                  ([K["metal"]] * 4, K["metal"]), (0, (lo + hi) / 2, 0))
+    return b
+
+
 def models():
     m = {}
     for k, frac in enumerate(SECTIONS["glass"]):
@@ -428,6 +697,27 @@ def models():
     m["office_base"] = lambda far=False: pilotis_base(*BLOCK, far=far)
     m["office_floor0"] = lambda far=False: ribbon_floor(*BLOCK, far=far, band=0.02, pitch=0.02)
     m["office_crown0"] = office_crown
+    for style in ("round", "triangle"):
+        m[f"{style}_base"] = lambda style=style, far=False: poly_base(style, far)
+        for k in range(len(SECTIONS[style])):
+            m[f"{style}_floor{k}"] = lambda style=style, k=k, far=False: poly_floor(style, k, far)
+            m[f"{style}_crown{k}"] = lambda style=style, k=k, far=False: poly_crown(style, k, far)
+            if k:
+                m[f"{style}_step{k}"] = lambda style=style, k=k, far=False: poly_step(style, k, far)
+    m["grid_base"] = lambda far=False: slab_base("concrete", far)
+    m["grid_floor0"] = grid_floor
+    m["grid_crown0"] = lambda far=False: slab_crown("concrete", far)
+    m["balcony_base"] = lambda far=False: slab_base("render", far)
+    m["balcony_floor0"] = balcony_floor
+    m["balcony_crown0"] = lambda far=False: slab_crown("render", far)
+    # Roof variants: a crown named {crown}_v{n} may stand in for {crown}.
+    for k, frac in enumerate(SECTIONS["glass"]):
+        m[f"glass_crown{k}_v1"] = lambda frac=frac, far=False: helipad_crown(TOWER * frac, "metal", far)
+        m[f"glass_crown{k}_v2"] = lambda frac=frac, far=False: slanted_crown(TOWER * frac, far)
+    m["ribbon_crown0_v1"] = lambda far=False: helipad_crown(TOWER, "concrete", far)
+    for style, (W, D), edge in (("apartment", BLOCK, "render"), ("office", BLOCK, "concrete"), ("brick", BLOCK, "brick"),
+                                ("grid", SLAB, "concrete"), ("balcony", SLAB, "render")):
+        m[f"{style}_crown0_v1"] = lambda W=W, D=D, edge=edge, style=style, far=False: green_roof(W, D, edge, len(style), far)
     for name, make in list(m.items()):
         m[name + "_far"] = lambda make=make: make(far=True)
     return m
@@ -435,7 +725,8 @@ def models():
 
 KIND_COLOURS = {"concrete": (0.82, 0.8, 0.76), "brick": (0.6, 0.27, 0.18), "stone": (0.8, 0.74, 0.62), "render": (0.82, 0.72, 0.56),
                 "window": (0.1, 0.13, 0.17), "curtain": (0.2, 0.42, 0.45), "metal": (0.35, 0.37, 0.4), "roof": (0.45, 0.44, 0.42),
-                "steel": (0.6, 0.62, 0.64), "wood": (0.42, 0.3, 0.2), "beacon": (0.8, 0.1, 0.08), "shop": (0.2, 0.28, 0.32)}
+                "steel": (0.6, 0.62, 0.64), "wood": (0.42, 0.3, 0.2), "beacon": (0.8, 0.1, 0.08), "shop": (0.2, 0.28, 0.32),
+                "cladding": (0.8, 0.74, 0.62), "garden": (0.36, 0.5, 0.26), "foliage": (0.22, 0.4, 0.18), "pad": (0.25, 0.26, 0.28)}
 
 
 if __name__ == "__main__":

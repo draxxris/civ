@@ -11,7 +11,7 @@ internal readonly record struct CitySite(Vector3 Centre, CityPlan Plan, CityStyl
 /// 3D city buildings from <see cref="CityLayout"/> plans, batched per mesh into MultiMeshes (one per wrap copy). Instance
 /// colour is the albedo times fog, with fog in alpha. Residences (huts, timber houses, brick houses and terraces, the
 /// church) are models Blender built (<see cref="LotModels"/>, CityRenderer.Lots.cs) with real inset windows and doors,
-/// painted by the city_house shader; modern towers and blocks are stacks of storey-high Blender kit pieces
+/// painted by the city_house shader; modern towers, slabs and blocks are stacks of storey-high Blender kit pieces
 /// (<see cref="TowerStack"/>, CityRenderer.Modern.cs), painted by city_tower. Each building's base sits at the lowest
 /// ground under its corners. Buildings cast the sun's shadow (<see cref="SunShadows"/>). The ground underlay (dirt,
 /// cobblestone or concrete) is in CityRenderer.Ground.cs.
@@ -60,7 +60,7 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
             var site = sites[i];
             foreach (var lot in site.Plan.Lots)
             {
-                if (lot.Kind is CityLotKind.Block or CityLotKind.Tower) AddModern(batches, i, site, lot);
+                if (lot.Kind is CityLotKind.Block or CityLotKind.Tower or CityLotKind.Slab) AddModern(batches, i, site, lot);
                 else AddResidence(batches, i, site, lot);
                 Buildings++;
             }

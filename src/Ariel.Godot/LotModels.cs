@@ -22,6 +22,14 @@ internal sealed class LotModels
     /// <summary>The mesh called <paramref name="name"/>, or null when the file is missing or has no such model.</summary>
     public ArrayMesh? Get(string name) => _meshes.GetValueOrDefault(name);
 
+    /// <summary>Model <paramref name="name"/> and its variants (<c>{name}_v1</c>, <c>_v2</c> and so on) that may stand in for it.</summary>
+    public int Variants(string name)
+    {
+        int n = 1;
+        while (_meshes.ContainsKey($"{name}_v{n}")) n++;
+        return n;
+    }
+
     /// <summary>How many shaft sections a modern kit style has: its floor pieces, <c>{style}_floor0</c> upward.</summary>
     public int Sections(string style)
     {

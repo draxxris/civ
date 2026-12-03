@@ -19,8 +19,10 @@ public enum CityLotKind
     Church,
     /// <summary>A flat-roofed modern block.</summary>
     Block,
-    /// <summary>A glass tower. Tall ones have a narrower crown and a mast.</summary>
+    /// <summary>A tower on a square lot: tall ones step back near the top.</summary>
     Tower,
+    /// <summary>A long rectangular mid-rise slab, shorter than the towers around it.</summary>
+    Slab,
 }
 
 /// <summary>
@@ -273,8 +275,9 @@ public static class CityLayout
                 : tier >= 3 && roll < 0.3 ? CityLotKind.TimberHouse
                 : roll < 0.5 ? CityLotKind.RoundHut : CityLotKind.Hut,
             CityStyle.Victorian => tier >= 2 && roll < 0.55 && !outside ? CityLotKind.Terrace : CityLotKind.House,
-            _ => !outside && tier >= 2 && rim < 0.35 + 0.1 * tier && roll < 0.1 * tier
-                ? CityLotKind.Tower : CityLotKind.Block,
+            _ => outside || tier < 2 ? CityLotKind.Block
+                : rim < 0.35 + 0.1 * tier && roll < 0.1 * tier ? CityLotKind.Tower
+                : tier >= 3 && roll > 1 - 0.1 * tier ? CityLotKind.Slab : CityLotKind.Block,
         };
     }
 
@@ -317,6 +320,10 @@ public static class CityLayout
                 // Downtown: the tallest towers stand nearest the centre.
                 double peak = (tier switch { 2 => 6, 3 => 10, _ => 24 }) * (1.1 - 0.6 * rim);
                 floors = Math.Max(4, (int)Math.Round(peak * Range(0.7, 1.0)));
+                break;
+            case CityLotKind.Slab:
+                (w, d) = (Range(0.12, 0.15), Range(0.068, 0.082));
+                floors = tier == 4 ? Floors(8, 14) : Floors(5, 8);
                 break;
             default:
                 (w, d) = (Range(0.08, 0.13), Range(0.07, 0.11));
