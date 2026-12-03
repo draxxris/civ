@@ -44,7 +44,7 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
                 else Reveal(sim, plot, team);
             }
         }
-        ledger.Commit();
+        ledger.Commit(sim);
         ledger.MemoryMark = MemoryWatch.Mark(sim);
         if (sim.VerifyWrites) SightLedger.Verify(sim);
     }

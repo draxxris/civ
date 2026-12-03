@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Ariel.Content;
 using Ariel.Game;
 using S = Ariel.Content.Schema;
 
@@ -84,7 +85,10 @@ internal sealed class SightLedger
 
     /// <summary>Check the ledger against the state before a recompute: the same plots, the same team id bound, and every
     /// plot's visible teams as the ledger last left them. Plots whose terrain, relief or feature changed since forget
-    /// their levels. Returns false, and starts over, emptied, when anything else differs.</summary>
+    /// their levels. Returns false, and starts over, emptied, when anything else differs. The plot by plot check is
+    /// left out while <see cref="RecordWatch"/> says nothing it compares can have changed since the last
+    /// <see cref="Commit"/>; under <see cref="Simulation.VerifyWrites"/> it runs then too, and throws if it finds a
+    /// difference.</summary>
     internal bool Begin(Simulation sim)
     {
         var state = sim.State;
@@ -94,26 +98,62 @@ internal sealed class SightLedger
         _relevelled.Clear();
         _unrevealed.Clear();
         bool kept = !_fresh && ReferenceEquals(plots, _plots) && span == _span;
-        for (int i = 0; kept && i < plots.Length; i++)
+        if (kept && RecordWatch.Unchanged(sim, _recordMark))
+        {
+            if (sim.VerifyWrites && (!Matches(plots) || _unrevealed.Count > 0 || _relevelled.Count > 0))
+                throw new InvalidOperationException($"Plot sight, reveals or terrain changed on turn {state.Turn} with no write "
+                    + "the sight ledger's record reads: a writer changed them without declaring it, or the ledger's reader "
+                    + "declares unread a domain that holds them.");
+        }
+        else if (kept) kept = Matches(plots);
+        StartedOver = !kept;
+        if (!kept) StartOver(plots, span);
+        return kept;
+    }
+
+    /// <summary>Whether every plot's visible teams are as the ledger last left them, noting the plots some team sees but
+    /// has not revealed and those whose levels changed.</summary>
+    private bool Matches(Plot[] plots)
+    {
+        for (int i = 0; i < plots.Length; i++)
         {
             var plot = plots[i];
             var visible = plot.Visible;
-            if (visible.BlockCount > _blocks) { kept = false; break; }
+            if (visible.BlockCount > _blocks) return false;
             var revealed = plot.Revealed;
             bool unrevealed = false;
             for (int b = 0; b < _blocks; b++)
             {
                 ulong block = visible.Block(b);
-                if (block != _visible[i * _blocks + b]) { kept = false; break; }
+                if (block != _visible[i * _blocks + b]) return false;
                 unrevealed |= (revealed.Block(b) & block) != block;
             }
             if (unrevealed) _unrevealed.Add(i);
-            if (kept && !_levels.Sync(plot, i)) _relevelled.Add(i);
+            if (!_levels.Sync(plot, i)) _relevelled.Add(i);
         }
-        StartedOver = !kept;
-        if (!kept) StartOver(plots, span);
-        return kept;
+        return true;
     }
+
+    /// <summary>What <see cref="Begin"/>'s plot by plot check compares: each plot's visible teams and reveals, and its
+    /// terrain, relief and feature. Terrain, relief and features lie in no state domain, so only an undeclared or
+    /// widened window writes them. Inside kernel work only a recompute writes visible teams, and it commits what it
+    /// wrote, while reveals only grow, which cannot leave a plot seen but unrevealed. A host's edits fall outside
+    /// kernel work, where no mark holds. Every other domain listed here holds none of these; a domain not listed, such
+    /// as one a mod adds, counts as read.</summary>
+    private sealed class RecordReader : IStateReader
+    {
+        private static readonly IReadOnlyList<string> Unread = [UnitStateDomains.Units, UnitStateDomains.Sight,
+            UnitStateDomains.Revealed, UnitStateDomains.WorkerOrders, WorldStateDomains.PlotWork, CityStateDomains.Work,
+            CityStateDomains.Queue, CityStateDomains.Growth, CityStateDomains.Culture, CityStateDomains.Production,
+            CityStateDomains.PlotCulture, CityStateDomains.ConscriptAnger, CityStateDomains.Occupation,
+            CityStateDomains.Drafts, CityStateDomains.Defense, EconomyStateDomains.Treasury, EconomyStateDomains.HurryAnger,
+            ResearchStateDomains.Progress, KernelStateDomains.TurnProgress, KernelStateDomains.UnitOrder];
+        public IReadOnlyList<string> UnreadDomains(ContentDb content) => Unread;
+    }
+
+    private static readonly StateWatch RecordWatch = new(new RecordReader());
+    // The mark taken when the last recompute committed (RecordWatch).
+    private long _recordMark;
 
     private void StartOver(Plot[] plots, int span)
     {
@@ -173,13 +213,14 @@ internal sealed class SightLedger
     }
 
     /// <summary>Record the plots' visible teams as the recompute left them, for the next <see cref="Begin"/>.</summary>
-    internal void Commit()
+    internal void Commit(Simulation sim)
     {
         foreach (int tile in _touched)
         {
             var visible = _plots![tile].Visible;
             for (int b = 0; b < _blocks; b++) _visible[tile * _blocks + b] = visible.Block(b);
         }
+        _recordMark = RecordWatch.Mark(sim);
     }
 
     /// <summary>Note every unit's observer, in the state's unit order. A unit's type and owner never change, so the same

@@ -136,6 +136,48 @@ public sealed class IncrementalSightTests(LoadedMods mods) : IClassFixture<Loade
         }
     }
 
+    /// <summary>Kernel work that declares sight and takes a plot's sight from a team, which only a recompute may write.</summary>
+    private sealed class Blind(int tile, int team) : GameCommand
+    {
+        public override IReadOnlyList<string>? WriteDomains => UnitStateDomains.UnitsAndSight;
+        public override string? Validate(Simulation sim) => null;
+        public override void Apply(Simulation sim) => sim.State.Plots[tile].Visible.Remove(team);
+    }
+
+    /// <summary>Kernel work that declares nothing, as a rule that reshapes the land does, and raises a plot to a peak.</summary>
+    private sealed class Raise(int tile) : GameCommand
+    {
+        public override string? Validate(Simulation sim) => null;
+        public override void Apply(Simulation sim) { sim.State.Plots[tile].Height = Levels.Peak; sim.State.Plots[tile].Kind = PlotKind.Peak; }
+    }
+
+    // Between two recomputes in kernel work with only declared writes of other domains, the ledger leaves out its plot by
+    // plot check. An undeclared write, such as a peak raised, still makes it check and see the change; verification runs
+    // the check anyway and catches sight changed under a declaration.
+    [Fact]
+    public void Kept_sight_checks_its_plots_after_undeclared_writes_and_verification_catches_sight_written_under_a_declaration()
+    {
+        var sim = Scenario();
+        var unit = Add(sim, 0, 40);
+        Sight(sim).Recompute(sim);
+        using (sim.EnterKernel())
+        {
+            Assert.True(Move(sim, unit, 41));
+            Assert.True(sim.TryApply(new Raise(53), out _));
+            Assert.True(Move(sim, unit, 40));
+            Assert.True(Move(sim, unit, 41));
+        }
+        Matches(sim);
+
+        using (sim.EnterKernel())
+        {
+            Assert.True(Move(sim, unit, 40));
+            Assert.Contains(0, sim.State.Plots[41].Visible);
+            Assert.True(sim.TryApply(new Blind(41, 0), out _));
+            Assert.Throws<InvalidOperationException>(() => Move(sim, unit, 41));
+        }
+    }
+
     private static bool Move(Simulation sim, Unit unit, int tile)
     {
         unit.MovesLeft = 300;
