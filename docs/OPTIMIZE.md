@@ -7395,7 +7395,7 @@ recompute equalled the kept lines.
 | Subject | p8-400 | s550 |
 | :-- | --: | --: |
 | Stale misses (same lines) | 4,021 (3,993) | 3,368 (3,351) |
-| `BuildingEffects` city misses: count / share of stale probed time | 218 / 70% | 187 / 54% |
+| `BuildingEffects` city misses: count / share of stale probed time | 210 / 66% | 187 / 54% |
 | Kept by: map phase and rollover declared and unread | 139, 7% of time | 130, 5% |
 | Kept by: chain widenings removed outright (a ceiling) | 436, 20% | 496, 25% |
 | Kept by: fights, deals, missions and conquest removed | 320, 14% | 163, 7% |
@@ -7407,11 +7407,11 @@ recompute equalled the kept lines.
   same lines. Staleness here is almost entirely conservative.
 - **What renews `BuildingEffects`**: each city entry is renewed about five times a turn.
   At p8 the writers present, as misses a turn:
-  - ranged strikes (54) and borders that widen because a plot changes owner (53, writing
-    `Plots/*/Owner`);
-  - completions in other cities (47) and faith spreads (43);
-  - deals (41 proposed, 22 executed);
-  - discoveries (35) and worker builds (31);
+  - borders that widen because a plot changes owner (55, writing `Plots/*/Owner`) and
+    ranged strikes (39);
+  - completions in other cities (43) and faith spreads (39);
+  - deals (35 proposed, 18 executed) and great person missions (29);
+  - discoveries (34) and worker builds (30);
   - once a turn for every city (41), the map phase and the rollover together.
 
   No single writer accounts for more than about 8% of its time.
@@ -7427,9 +7427,9 @@ recompute equalled the kept lines.
   - the rollover's turn number and combat history.
 - **Per-city stamps for the declared tally writers**: work assignments, growth, culture,
   production, queue changes and the anger decays.
-  - They would keep 613 misses a turn at p8, 15% of the stale misses but 3% of their
+  - They would keep 577 misses a turn at p8, 14% of the stale misses but 3% of their
     time.
-  - Only 2 of those are `BuildingEffects` misses, because it already declares the
+  - None of those are `BuildingEffects` misses, because it already declares the
     tallies unread.
   - The rest fall on conscription, great people, revolution, trade, civics and hurry
     anger. Each costs a few microseconds to recompute.
@@ -7495,18 +7495,24 @@ Probed counts on p8-400 + 8, per turn over turns 402 to 408, base and final:
 | Stale misses of `BuildingEffects` (city) | 210 | 210 | 0 |
 
 The in-window recomputes fell most. The undeclared sources were recomputed inside every
-declared window: each work assignment, each growth step and each production step.
+declared window: each work assignment, each growth step and each production step. The
+inventory predicted 739 fewer stale misses, and 596 were measured, because the change
+also moved where entries are made. Each of the three simple sources went from 352 stale
+misses, 304 in-window recomputes and 148 hits a turn to 206, 9 and 588. Entries now
+made where they used to be recomputed inside a window turn into hits, and sometimes
+into later stale misses.
 Probed time is not compared, because the two runs ran at different loads.
 
-Alternating profiled runs, base then final, two rounds, 8 turns each. Per turn over the
-last 6 turns, at load averages of 18 to 26 from other agents' games:
+Alternating profiled runs, base then final, 8 turns each: three rounds on p8-400 and two
+on s550. Per turn over the last 6 turns, at load averages of 18 to 26 from other agents'
+games:
 
 | Subject | Base | Final | Change |
 | :-- | --: | --: | --: |
-| p8-400, `modifiers:collect` share of wall | 26.4% / 25.3% | 26.8% / 25.6% | within noise |
-| p8-400, `modifiers:collect` allocation | 51.9 / 52.1 MiB | 51.3 / 51.4 MiB | -1.2% |
-| p8-400, contributions reused (`modifiers:reused` calls) | 6,985 / 6,975 | 8,587 / 8,629 | +23% |
-| p8-400, wall per turn | 669 / 736 ms | 1,846 / 744 ms | noise (the 1,846 ms run met a load spike) |
+| p8-400, `modifiers:collect` share of wall | 26.4% / 25.3% / 26.1% | 26.8% / 25.6% / 25.0% | within noise |
+| p8-400, `modifiers:collect` allocation | 51.9 / 52.1 / 52.0 MiB | 51.3 / 51.4 / 51.4 MiB | -1.2% |
+| p8-400, contributions reused (`modifiers:reused` calls) | 6,985 / 6,975 / 6,957 | 8,587 / 8,629 / 8,635 | +23% |
+| p8-400, wall per turn | 669 / 736 / 847 ms | 1,846 / 744 / 703 ms | within noise (the 1,846 ms run met a load spike) |
 | s550, `modifiers:collect` share of wall | 31.5% / 30.6% | 31.3% / 29.6% | within noise |
 | s550, `modifiers:collect` allocation | 79.0 / 79.1 MiB | 77.9 / 78.2 MiB | -1.3% |
 | s550, contributions reused | 4,329 / 4,354 | 5,919 / 5,906 | +36% |
@@ -7590,7 +7596,7 @@ At p8-400 on the final tree, per turn, in probed time:
    - Keeping answers across that boundary needs a host contract that the state was not
      edited directly, or a cheap way to check it. The state hash costs 13 to 38 ms, so
      hashing on entry and exit would eat most of the gain.
-2. **`BuildingEffects` stale misses** (210 a turn, 54 to 70% of stale time). The
+2. **`BuildingEffects` stale misses** (210 a turn, 54 to 66% of stale time). The
    writers that renew it are diffuse (above). The lever is a cheaper recompute (Pass 34)
    rather than fewer invalidations.
 3. **In-window recomputes during `cities:growth`.** Civic effects of the player ledger
@@ -7750,7 +7756,7 @@ passes:
 |                                         |                      | Four-player AI game from turn 551, probed                  | Same, honest attribution | 0 of 3,367 a turn |                 — |                       measured, not built |
 | **Pass 43: Own and Global Writers** | `deadac8f`..`a1e94d54` | Eight-player AI game from turn 401, probed | Stale contribution misses a turn | 4,021 | 3,425 | **-15%** |
 |                                         |                      | Same                                                       | In-window recomputes a turn | 1,822 |             809 |                                  **-56%** |
-|                                         |                      | Same, profiled, JIT pinned, load 18 to 26                   | Contributions reused a turn | 6,980 |     8,587–8,629 |                                  **+23%** |
+|                                         |                      | Same, profiled, JIT pinned, load 18 to 26                   | Contributions reused a turn | 6,957–6,985 | 8,587–8,635 |                            **+23%** |
 |                                         |                      | Four-player AI game from turn 551, same                     | Contributions reused a turn | 4,329–4,354 | 5,906–5,919 |                            **+36%** |
 |                                         |                      | Same, both saves                                           | `modifiers:collect` share of wall | 25–32% |     26–31% |                               within noise |
 |                                         |                      | Eight-player game from turn 401, probed                    | Per-city stamps after both changes | 91 of 3,425 misses, 0.7% of stale time | — | measured, not built |

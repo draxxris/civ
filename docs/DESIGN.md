@@ -3270,7 +3270,7 @@ declare both sides.
   reader contract saying which sources see other cities' buildings and through which
   definition fields, and per-city window verification. Pass 43 measured them again at
   eight players, for the declared tally writers (work assignments, growth, culture,
-  production and anger): about 15% of the stale misses a turn, but under 3% of their
+  production and anger): about 14% of the stale misses a turn, but under 3% of their
   time, since nearly all fall on sources that cost almost nothing to recompute. Once
   the simple city sources declared what they read and the anger decays stopped
   stamping calm turns, per-city stamps would keep 2 to 3% of the misses and under 1%
