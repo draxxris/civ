@@ -9,15 +9,12 @@ public sealed class CityWallPlanTests
     private static (double X, double Z)[] Box(double halfX, double halfZ) =>
         [(-halfX, -halfZ), (halfX, -halfZ), (halfX, halfZ), (-halfX, halfZ)];
 
-    /// <summary>A kit sized like High Walls: 0.2 long curtain modules, towers 0.12 across half, a gatehouse and a
-    /// ditch.</summary>
-    private static readonly WallKit Kit = new(0.2, 0.12, 0.2, 0.2, 0.12, new Dictionary<WallPartKind, (double X, double Z)[]>
+    /// <summary>A kit sized like High Walls: 0.2 long curtain modules, towers 0.12 across half and a gatehouse.</summary>
+    private static readonly WallKit Kit = new(0.2, 0.12, 0.2, new Dictionary<WallPartKind, (double X, double Z)[]>
     {
         [WallPartKind.Curtain] = Box(0.1, 0.03),
         [WallPartKind.Tower] = Box(0.12, 0.12),
         [WallPartKind.Gate] = Box(0.2, 0.06),
-        [WallPartKind.Ditch] = Box(0.1, 0.05),
-        [WallPartKind.Bridge] = Box(0.06, 0.06),
     });
 
     private static CityWallPlan Plan(int seed, Func<double, double, bool>? standable = null) =>
@@ -96,19 +93,16 @@ public sealed class CityWallPlanTests
     [Fact]
     public void The_outline_does_not_depend_on_the_kit()
     {
-        var small = Kit with { TowerHalf = 0.08, GateHalf = 0.1, DitchLength = 0 };
+        var small = Kit with { TowerHalf = 0.08, GateHalf = 0.1 };
         Assert.Equal(Plan(11).Walls.Outline,
             CityWallPlan.Plan(new CityWallInput(11, small, (_, _) => true)).Walls.Outline);
     }
 
     [Fact]
-    public void One_gate_faces_front_left_with_a_bridge_before_it()
+    public void One_gate_faces_front_left()
     {
-        var plan = Plan(3);
-        var gate = Assert.Single(plan.Parts, p => p.Kind == WallPartKind.Gate);
+        var gate = Assert.Single(Plan(3).Parts, p => p.Kind == WallPartKind.Gate);
         Assert.Equal(CityWallPlan.GateAngle, Math.Atan2(gate.Z, gate.X), 3);
-        var bridge = Assert.Single(plan.Parts, p => p.Kind == WallPartKind.Bridge);
-        Assert.True(Math.Sqrt(bridge.X * bridge.X + bridge.Z * bridge.Z) > Math.Sqrt(gate.X * gate.X + gate.Z * gate.Z));
     }
 
     [Fact]
@@ -116,7 +110,7 @@ public sealed class CityWallPlanTests
     {
         // A short stub between a tower and the gate may squeeze one module; runs of modules stay close to their length.
         var modules = Enumerable.Range(0, 10).SelectMany(seed => Plan(seed).Parts)
-            .Where(p => p.Kind is WallPartKind.Curtain or WallPartKind.Ditch).ToList();
+            .Where(p => p.Kind == WallPartKind.Curtain).ToList();
         Assert.All(modules, p => Assert.InRange(p.Stretch, 0.35, 1.5));
         Assert.True(modules.Count(p => p.Stretch is >= 0.66 and <= 1.34) >= modules.Count * 0.85);
     }

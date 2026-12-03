@@ -20,7 +20,7 @@ import importlib
 
 from improvements.kit import REPO_ROOT, models_dir, write
 
-GROUPS = ["settlements", "extraction", "farming", "industry", "forestry", "military", "landmarks", "water", "walls",
+GROUPS = ["settlements", "extraction", "farming", "industry", "forestry", "military", "landmarks", "water",
           "bonus_plants", "bonus_animals", "bonus_minerals", "bonus_sea"]
 
 

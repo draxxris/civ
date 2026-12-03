@@ -466,9 +466,10 @@ of every route path over the terrain:
   `wheat.glb`) is drawn the same way on a spot off the tile centre (`BonusSpot`), clear
   of rivers and on the right side of the shore. Scatter props keep that spot clear. City
   tiles show no resource model. City building models with a positive `cityRing` scene
-  extra are wall kits (`tools/art/improvements/walls.py`, rebuilt with
-  `mise run art:improvements -- --only walls`): a curtain module, a tower, a gate and,
-  for High Walls, a ditch module and a bridge. Only the highest completed tier appears,
+  extra are wall kits, modelled in Blender by `tools/art/walls_blender.py`
+  (`mise run art:walls`): a curtain module, a tower and a gate. The `wall_masonry` shader textures them with the rubble, ashlar,
+  slate and timber images in `src/Ariel.Godot/Walls` (`mise run art:wall-textures`),
+  chosen per face by the vertex colour's alpha. Only the highest completed tier appears,
   in the tile's fog shade. `CityWallPlan` (in `Ariel.Client.Core/Terrain`) plans each
   city's own irregular outline from the city seed: corners reach past the tile edge and
   rectangular bastions jut out, but only over dry, gentle, seen ground that is not a

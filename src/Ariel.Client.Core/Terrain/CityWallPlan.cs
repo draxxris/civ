@@ -10,27 +10,19 @@ public enum WallPartKind
     Tower,
     /// <summary>The gate, in the middle of the gate edge.</summary>
     Gate,
-    /// <summary>One module of ditch, tiled outside the curtain (a ground part).</summary>
-    Ditch,
-    /// <summary>The causeway over the ditch in front of the gate (a ground part).</summary>
-    Bridge,
 }
 
 /// <summary>
-/// The measurements of a wall kit, in world units. CurtainLength and DitchLength are the module lengths along local X;
-/// TowerHalf is the tower's half width; GateHalf is the gate's half width along the wall; DitchOffset is how far out
-/// of the wall line the ditch runs. A kit without a ditch has DitchLength 0. Footprints are the convex outlines of each
-/// part seen from above, in part-local coordinates, for the parts the kit has.
+/// The measurements of a wall kit, in world units. CurtainLength is the curtain module's length along local X;
+/// TowerHalf is the tower's half width; GateHalf is the gate's half width along the wall. Footprints are the convex
+/// outlines of each part seen from above, in part-local coordinates.
 /// </summary>
-public sealed record WallKit(double CurtainLength, double TowerHalf, double GateHalf, double DitchLength, double DitchOffset,
-    IReadOnlyDictionary<WallPartKind, (double X, double Z)[]> Footprints)
-{
-    public bool HasDitch => DitchLength > 0;
-}
+public sealed record WallKit(double CurtainLength, double TowerHalf, double GateHalf,
+    IReadOnlyDictionary<WallPartKind, (double X, double Z)[]> Footprints);
 
 /// <summary>One placed kit part, relative to the city tile centre. Yaw turns about +Y as Godot's
 /// <c>Basis(Vector3.Up, yaw)</c> does, so local +Z ends at (sin yaw, cos yaw). Stretch scales the part along local X,
-/// so curtain and ditch modules fill each edge exactly.</summary>
+/// so curtain modules fill each edge exactly.</summary>
 public readonly record struct WallPart(WallPartKind Kind, double X, double Z, double Yaw, double Stretch);
 
 /// <summary>The input for one wall plan. Seed makes the shape repeatable; Standable says whether a tile-local point may
@@ -49,7 +41,7 @@ public sealed record CityWallPlan(IReadOnlyList<WallPart> Parts, CityWalls Walls
     public const double GateSpread = 0.42;
     /// <summary>The gate looks front-left (toward the camera, +Z, and -X), clear of the unit standing at front-right.</summary>
     public static readonly double GateAngle = 2 * Math.PI / 3;
-    /// <summary>The ground is checked this far out of the wall line too, for the towers' and the ditch's footprint.</summary>
+    /// <summary>The ground is checked this far out of the wall line too, for the towers' footprint.</summary>
     public const double Margin = 0.2;
     /// <summary>Spacing of ground checks along an edge.</summary>
     private const double SampleStep = 0.04;
@@ -62,8 +54,7 @@ public sealed record CityWallPlan(IReadOnlyList<WallPart> Parts, CityWalls Walls
     /// cross refused ground pull back toward the tile, down to <see cref="Home"/>. Then up to three rectangular
     /// bastions jut out of the longer edges, where the ground allows. The outline depends only on the seed and the
     /// ground, never on the kit, so a city keeps its wall shape when it upgrades to a higher wall. Towers stand on every
-    /// corner, curtain modules fill the edges, and the gate stands in the middle of the gate edge; a kit with a ditch
-    /// runs it outside every edge, with a bridge before the gate.
+    /// corner, curtain modules fill the edges, and the gate stands in the middle of the gate edge.
     /// </summary>
     public static CityWallPlan Plan(CityWallInput input)
     {
@@ -97,20 +88,6 @@ public sealed record CityWallPlan(IReadOnlyList<WallPart> Parts, CityWalls Walls
                 parts.Add(At(WallPartKind.Gate, a, b, mid, 0, 1));
             }
             else Fill(parts, kit, WallPartKind.Curtain, kit.CurtainLength, a, b, start, end, 0);
-            if (!kit.HasDitch) continue;
-            // At a reflex corner (a bastion's inner corner) the ditches of the two edges would cross: trim them back.
-            double trimA = kit.TowerHalf * 1.3 + (Reflex(outline, i) ? kit.DitchOffset * 1.5 : 0);
-            double trimB = kit.TowerHalf * 1.3 + (Reflex(outline, (i + 1) % n) ? kit.DitchOffset * 1.5 : 0);
-            if (gate)
-            {
-                double mid = length / 2, half = kit.Footprints.TryGetValue(WallPartKind.Bridge, out var bridge)
-                    ? bridge.Max(p => Math.Abs(p.X)) : kit.GateHalf * 0.5;
-                Fill(parts, kit, WallPartKind.Ditch, kit.DitchLength, a, b, trimA, mid - half - 0.005, kit.DitchOffset);
-                Fill(parts, kit, WallPartKind.Ditch, kit.DitchLength, a, b, mid + half + 0.005, length - trimB, kit.DitchOffset);
-                if (kit.Footprints.ContainsKey(WallPartKind.Bridge))
-                    parts.Add(At(WallPartKind.Bridge, a, b, mid, kit.DitchOffset, 1));
-            }
-            else Fill(parts, kit, WallPartKind.Ditch, kit.DitchLength, a, b, trimA, length - trimB, kit.DitchOffset);
         }
         var obstacles = new List<(double X, double Z)[]>();
         foreach (var part in parts)

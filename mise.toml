@@ -147,9 +147,22 @@ description = "Write the waterfall ledge rock model to src/Ariel.Rules/World/art
 run = "uv run --script tools/art/fall_ledge.py"
 
 [tasks."art:improvements"]
-description = "Write the procedural improvement, resource and city wall kit models into each module's art/models: mise run art:improvements -- [--only NAME ...]"
+description = "Write the procedural improvement and resource models into each module's art/models: mise run art:improvements -- [--only NAME ...]"
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 --with scipy==1.16.3 python3 tools/art/improvement_models.py"
+
+[tasks."art:wall-textures"]
+description = "Write the city wall surface textures (src/Ariel.Godot/Walls/*.png) from the generated sources in tools/art/sources/walls"
+depends = ["assets"]
+run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/wall_textures.py"
+
+[tasks."art:walls"]
+description = "Model the city wall kits in Blender and write src/Ariel.Rules/Cities/art/models/walls.glb and high_walls.glb"
+depends = ["assets"]
+run = """
+test -d /var/tmp/ariel/pydeps-blender/numpy || uv pip install --python-version 3.14 --target /var/tmp/ariel/pydeps-blender numpy==2.4.6
+PYTHONPATH=/var/tmp/ariel/pydeps-blender blender -b --factory-startup --python-use-system-env -P tools/art/walls_blender.py -- --out-dir src/Ariel.Rules/Cities/art/models
+"""
 
 [tasks."art:boulders"]
 description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/sandstone) by recolouring the rocks set's texture"

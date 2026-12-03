@@ -48,5 +48,25 @@
   "pitch": 42,
   "yaw": 0,
   "distance": 4.2
+ },
+ {
+  "name": "forest_close",
+  "focusTile": [
+   5,
+   8
+  ],
+  "pitch": 35,
+  "yaw": 0,
+  "distance": 2.2
+ },
+ {
+  "name": "hill_close",
+  "focusTile": [
+   11,
+   9
+  ],
+  "pitch": 35,
+  "yaw": 0,
+  "distance": 2.2
  }
 ]

@@ -18,8 +18,8 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// (garden plots, rails). Scene extras <c>{"clear": "centre"}</c> keep scatter props on the tile. Scene extras
 /// <c>{"faceRiver": true}</c> ask the map to stand the model on the river's near waterline, +X straight across the water
 /// (the watermill wheel stands in the river). Parts are batched per model and part into MultiMeshes, with fog as instance colour.
-/// A model with the scene extra <c>cityRing</c> is a wall kit instead (tools/art/improvements/walls.py): its parts
-/// (<c>curtain</c>, <c>tower</c>, <c>gate</c>, <c>ground_ditch</c>, <c>ground_bridge</c>) are measured into a
+/// A model with the scene extra <c>cityRing</c> is a wall kit instead (modelled in Blender by tools/art/walls_blender.py): its parts
+/// (<c>curtain</c>, <c>tower</c>, <c>gate</c>) are measured into a
 /// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
 /// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs.
 /// </summary>
@@ -41,13 +41,14 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     private static readonly Dictionary<string, WallPartKind> KitPartNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ["curtain"] = WallPartKind.Curtain, ["tower"] = WallPartKind.Tower, ["gate"] = WallPartKind.Gate,
-        ["ground_ditch"] = WallPartKind.Ditch, ["ground_bridge"] = WallPartKind.Bridge,
     };
     private readonly Dictionary<string, Model?> _models = new(StringComparer.Ordinal);
     private readonly StandardMaterial3D _material = new()
     {
         VertexColorUseAsAlbedo = true, Roughness = 0.9f, MetallicSpecular = 0.3f,
     };
+    /// <summary>Wall kit parts draw stone, slate and timber from the surface kind in their vertex colour alpha.</summary>
+    private ShaderMaterial? _wallMaterial;
 
     /// <summary>Instances drawn by the last rebuild (one world copy).</summary>
     public int Instances { get; private set; }
@@ -105,11 +106,14 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 int indices = piece.Mesh.SurfaceGetArrayIndexLen(s);
                 Triangles += list.Count * (indices > 0 ? indices : piece.Mesh.SurfaceGetArrayLen(s)) / 3;
             }
+            var material = _models[id]!.Kit != null ? _wallMaterial ??= WallMaterial() : null;
             foreach (float offset in copies)
                 AddChild(new MultiMeshInstance3D
                 {
-                    Multimesh = multi, Position = new Vector3(offset, 0, 0),
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = material,
+                    // Walls cast shadows when the sun has them on; other improvement models stay without.
+                    CastShadow = material != null ? GeometryInstance3D.ShadowCastingSetting.On
+                        : GeometryInstance3D.ShadowCastingSetting.Off,
                 });
         }
         AddDecals(placements);
@@ -145,6 +149,16 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             }
         }
         return placements;
+    }
+
+    /// <summary>The wall kits' material: the wall_masonry shader with its surface textures (src/Ariel.Godot/Walls).</summary>
+    private static ShaderMaterial WallMaterial()
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/wall_masonry.gdshader") };
+        foreach (string kind in new[] { "rubble", "ashlar", "slate", "wood" })
+            if (PlainTexture.Load($"res://Walls/{kind}.png", $"Wall {kind} texture") is { } texture)
+                material.SetShaderParameter($"{kind}_texture", texture);
+        return material;
     }
 
     private Transform3D Seat(Piece piece, Placement placement)
@@ -207,7 +221,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             }
             if (pieces.Count == 0) throw new InvalidOperationException("Model has no renderable parts");
             int cityRing = ExtraOf(state, "cityRing")?.AsInt32() ?? 0;
-            var kit = cityRing > 0 ? KitFrom(outlines, ExtraOf(state, "ditchOffset")?.AsDouble() ?? 0) : null;
+            var kit = cityRing > 0 ? KitFrom(outlines) : null;
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
                 ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces);
         }
@@ -233,17 +247,16 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         return Hull(points).Select(p => ((double)p.X, (double)p.Y)).ToArray();
     }
 
-    /// <summary>A wall kit measured from its parts' outlines: the module lengths along X, the tower's half width and
+    /// <summary>A wall kit measured from its parts' outlines: the curtain module's length along X, the tower's half width and
     /// the gate's half width. A kit must have a curtain, a tower and a gate.</summary>
-    private static WallKit KitFrom(Dictionary<WallPartKind, (double X, double Z)[]> outlines, double ditchOffset)
+    private static WallKit KitFrom(Dictionary<WallPartKind, (double X, double Z)[]> outlines)
     {
         foreach (var kind in new[] { WallPartKind.Curtain, WallPartKind.Tower, WallPartKind.Gate })
             if (!outlines.ContainsKey(kind)) throw new InvalidOperationException($"Wall kit has no {kind.ToString().ToLowerInvariant()} part");
         static double Length((double X, double Z)[] hull) => hull.Max(p => p.X) - hull.Min(p => p.X);
         static double Half((double X, double Z)[] hull) => hull.Max(p => Math.Max(Math.Abs(p.X), Math.Abs(p.Z)));
-        double ditch = outlines.TryGetValue(WallPartKind.Ditch, out var d) ? Length(d) : 0;
         return new WallKit(Length(outlines[WallPartKind.Curtain]), Half(outlines[WallPartKind.Tower]),
-            outlines[WallPartKind.Gate].Max(p => Math.Abs(p.X)), ditch, ditch > 0 ? ditchOffset : 0, outlines);
+            outlines[WallPartKind.Gate].Max(p => Math.Abs(p.X)), outlines);
     }
 
     private static Variant? ExtraOf(GltfState state, string key)
