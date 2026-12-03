@@ -1,7 +1,7 @@
 {
   "id": "embarkation",
   "name": "Embarkation",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "assembly": "Ariel.Mods.Embarkation.dll",
   "dependencies": ["military", "research"],
   "references": ["world"]
