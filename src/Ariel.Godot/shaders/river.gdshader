@@ -18,8 +18,10 @@
 // into the sea's own water as it nears it: the same colour, waves and opacity, then the hand-over of sea.gdshaderinc,
 // where the sea draws its share and the river exactly the rest, so the two are one body of water.
 // Only sight, owner borders, hover and the terrain layer's riverbed are read from the tile data.
+// Back faces are culled: the strip lies on the ground, so a face seen from behind always has ground in front of it, and
+// the lift toward the camera (vertex()) would otherwise draw a bank steeper than the view over the crest that hides it.
 shader_type spatial;
-render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_lambert, specular_schlick_ggx;
+render_mode blend_mix, cull_back, depth_draw_never, diffuse_lambert, specular_schlick_ggx;
 
 #include "res://shaders/terrain_common.gdshaderinc"
 #include "res://shaders/surf.gdshaderinc"

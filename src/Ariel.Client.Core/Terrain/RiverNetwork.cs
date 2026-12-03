@@ -184,6 +184,12 @@ public sealed class RiverNetwork
     private const double ShallowReach = 2.0;
     /// <summary>Distance scale over which <see cref="Level"/> blends the floors of nearby segments.</summary>
     private const double FloorBlend = 0.04;
+    /// <summary>Difference in cliff lift, in world units, between a point and the centre line of the river beside it, from
+    /// which <see cref="Across"/> starts to leave it be, and at which it no longer touches it: the slope of a cliff's apron
+    /// across a channel is levelled, the step of a face is not.</summary>
+    private const double AcrossFrom = 0.04, AcrossTo = 0.08;
+    /// <summary>Distance scale over which <see cref="Across"/> blends the centre-line lifts of nearby segments.</summary>
+    private const double AcrossBlend = 0.01;
 
     private readonly TerrainTuning _tuning;
     private readonly TerrainSnapshot _snapshot;
@@ -197,7 +203,7 @@ public sealed class RiverNetwork
     private readonly Pool[] _pools;
     /// <summary>The ponds levelled on uneven lift (see <see cref="Levelled"/>): centre, shore radius and the lift they lie at.</summary>
     private readonly (double X, double Z, double Shore, double Level)[] _levels;
-    private readonly bool _hasUnlift;
+    private readonly bool _hasUnlift, _hasAcross;
 
     /// <summary>The ground a spring's pond at the foot of a wall lies in: a disc round the pond, drawn out toward the wall
     /// (<see cref="WX"/>, <see cref="WZ"/>, the unit direction to it), whose face stands <see cref="Reach"/> from the
@@ -212,7 +218,8 @@ public sealed class RiverNetwork
     /// <see cref="Spring"/> marks a piece where the river stills into a spring, which carves its bowl round on the wall's
     /// side too.</remarks>
     private readonly record struct Segment(double AX, double AZ, double BX, double BZ, double WA, double WB, double DA, double DB,
-        double FA, double FB, double WX = 0, double WZ = 0, double UA = 0, double UB = 0, bool Spring = false);
+        double FA, double FB, double WX = 0, double WZ = 0, double UA = 0, double UB = 0, bool Spring = false,
+        double LA = 0, double LB = 0, bool Across = false);
 
     /// <summary>The network for a snapshot. <paramref name="noise"/> supplies the wrap-safe width variation, and
     /// <paramref name="ground"/> the uncarved terrain height below any cliff's lift, which sets each sample's valley
@@ -246,8 +253,12 @@ public sealed class RiverNetwork
         var footEnds = FootEnds();
         var floors = Curves.Select(c => Floors(c, ground)).ToArray();
         var unlifts = Curves.Select(c => Unlifts(c, footEnds)).ToArray();
+        // The cliff lift each sample's centre line stands on, less what the channel takes away; Across levels the ground
+        // across the channel to it.
+        var rises = Curves.Select((c, k) => Enumerable.Range(0, c.Count)
+            .Select(i => cliffs == null ? 0 : cliffs.Lift(c.X[i], c.Z[i]) * (1 - unlifts[k][i])).ToArray()).ToArray();
         // The water is measured on the lift the ground is drawn with (see Lifted), so the channel it carves is the one drawn.
-        double Lift(int k, int i) => cliffs == null ? 0 : AtPonds(Curves[k].X[i], Curves[k].Z[i], cliffs.Lift(Curves[k].X[i], Curves[k].Z[i]) * (1 - unlifts[k][i]));
+        double Lift(int k, int i) => AtPonds(Curves[k].X[i], Curves[k].Z[i], rises[k][i]);
         Descend(floors, Lift);
         Curves = Curves.Select((c, k) => c with
         {
@@ -257,16 +268,19 @@ public sealed class RiverNetwork
         {
             var floor = floors[k];
             var unlift = unlifts[k];
+            var rise = rises[k];
+            bool across = c.Foot == null && c.Fall == null;
             return Enumerable.Range(0, c.Count - 1).Select(i =>
             {
                 var (wx, wz) = WallSide(c);
                 return new Segment(c.X[i], c.Z[i], c.X[i + 1], c.Z[i + 1], c.Width[i], c.Width[i + 1], c.Depth[i], c.Depth[i + 1],
-                    floor[i], floor[i + 1], wx, wz, unlift[i], unlift[i + 1], InSpring(c, i));
+                    floor[i], floor[i + 1], wx, wz, unlift[i], unlift[i + 1], InSpring(c, i), rise[i], rise[i + 1], across);
             });
         }).ToArray();
         (_cellStart, _entrySegment, _entryShift) = Index();
         _pools = Pools();
         _hasUnlift = _pools.Length > 0 || _segments.Any(s => s.UA > 0 || s.UB > 0);
+        _hasAcross = _segments.Any(s => s.Across && (s.LA > 0 || s.LB > 0));
     }
 
     /// <summary>The topology the curves follow.</summary>
@@ -305,10 +319,47 @@ public sealed class RiverNetwork
     }
 
     /// <summary>The cliff lift <paramref name="rise"/> at a world point as the rivers leave it: less the share springs and
-    /// channels along a wall's foot take away (<see cref="Unlift"/>), and no higher than the level of a pond on uneven lift
+    /// channels along a wall's foot take away (<see cref="Unlift"/>), level across a river's channel with its centre line
+    /// (<see cref="Across"/>), and no higher than the level of a pond on uneven lift
     /// (see <see cref="Levelled"/>) inside its shore, easing back to the full lift over <see cref="PoolMargin"/> past it.</summary>
     public double Lifted(double x, double z, double rise) =>
-        rise <= 0 ? rise : AtPonds(x, z, _hasUnlift ? rise * (1 - Unlift(x, z)) : rise);
+        rise <= 0 ? rise : AtPonds(x, z, Across(x, z, _hasUnlift ? rise * (1 - Unlift(x, z)) : rise));
+
+    /// <summary>A lift at a world point, levelled across the channel of a river beside it to the lift under the river's
+    /// centre line. A river crossing the sloped apron at a cliff's foot would otherwise have one bank standing higher than
+    /// its water, which is level from bank to bank, and the ground there would rise through it. The lift is levelled out
+    /// to the open waterline and eases back over the bank, as the carve does. Where the lift differs by more than
+    /// <see cref="AcrossFrom"/> it is left more and more alone, so a cliff face beside a river keeps its step. Rivers along
+    /// a cliff's foot (<see cref="Unlift"/> clears their lift) and rivers over a fall, whose centre line steps, are left
+    /// out. The point takes the lift of the nearest centre line: the lift changes along a river, and a segment further
+    /// along has its own. Segments about as near are blended (over <see cref="AcrossBlend"/>), so the lift stays
+    /// continuous where one hands on to the next.</summary>
+    private double Across(double x, double z, double lift)
+    {
+        if (!_hasAcross) return lift;
+        // One pass: the weights are kept relative to the nearest centre line so far, and scaled down when a nearer one turns up.
+        double nearest = double.MaxValue, strength = 0, weight = 0, sum = 0;
+        var (from, to) = Entries(ref x, z);
+        for (int e = from; e < to; e++)
+        {
+            var (s, t, distance, _, _) = Closest(e, x, z);
+            if (!s.Across || distance - nearest > 6 * AcrossBlend) continue;
+            double width = Lerp(s.WA, s.WB, t), centre = Lerp(s.LA, s.LB, t);
+            double share = (1 - SmoothStep(width, width * _tuning.RiverBankRatio, distance))
+                * (1 - SmoothStep(AcrossFrom, AcrossTo, Math.Abs(centre - lift)));
+            if (share <= 0) continue;
+            if (distance < nearest)
+            {
+                double fade = nearest == double.MaxValue ? 0 : Math.Exp(-(nearest - distance) / AcrossBlend);
+                (strength, weight, sum, nearest) = (strength * fade, weight * fade, sum * fade, distance);
+            }
+            double near = share * Math.Exp(-(distance - nearest) / AcrossBlend);
+            strength = Math.Max(strength, near);
+            weight += near;
+            sum += near * centre;
+        }
+        return weight > 0 ? lift + strength * (sum / weight - lift) : lift;
+    }
 
     /// <summary>A lift at a world point, no higher than the level of a pond on uneven lift (see <see cref="Levelled"/>)
     /// inside its shore, easing back to the lift over <see cref="PoolMargin"/> past it.</summary>
