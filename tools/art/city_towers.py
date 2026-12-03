@@ -671,6 +671,12 @@ def slanted_crown(W, far=False):
     return b
 
 
+def plinth(far=False):
+    b = Building(far)
+    b.m.box(WORLD, -0.5, 0.5, 0, 1, -0.5, 0.5, K["stone"], skip=("j0",))
+    return b
+
+
 # Park and plaza props --------------------------------------------------------------------------------------------------
 
 
@@ -752,6 +758,9 @@ def models():
     for style, (W, D), edge in (("apartment", BLOCK, "render"), ("office", BLOCK, "concrete"), ("brick", BLOCK, "brick"),
                                 ("grid", SLAB, "concrete"), ("balcony", SLAB, "render")):
         m[f"{style}_crown0_v1"] = lambda W=W, D=D, edge=edge, style=style, far=False: green_roof(W, D, edge, len(style), far)
+    # A unit block of coursed stone (x and z from -0.5 to 0.5, y from 0 to 1): CityRenderer stretches it into the
+    # foundations and stair flights of buildings on slopes; the shader lays its courses in world units.
+    m["plinth"] = lambda far=False: plinth(far)
     m["prop_tree"] = park_tree
     m["prop_conifer"] = park_conifer
     m["prop_fountain"] = fountain

@@ -12,9 +12,10 @@ internal readonly record struct CitySite(Vector3 Centre, CityPlan Plan, CityStyl
 /// colour is the albedo times fog, with fog in alpha. Residences (huts, timber houses, brick houses and terraces, the
 /// church) are models Blender built (<see cref="LotModels"/>, CityRenderer.Lots.cs) with real inset windows and doors,
 /// painted by the city_house shader; modern towers, slabs and blocks are stacks of storey-high Blender kit pieces
-/// (<see cref="TowerStack"/>, CityRenderer.Modern.cs), painted by city_tower. Each building's base sits at the lowest
-/// ground under its corners. Buildings cast the sun's shadow (<see cref="SunShadows"/>). The ground underlay (dirt,
-/// cobblestone or concrete) is in CityRenderer.Ground.cs.
+/// (<see cref="TowerStack"/>, CityRenderer.Modern.cs), painted by city_tower. A building stands at the lowest ground under
+/// its corners, or on a slope at the highest, on a stone foundation with a stair flight (CityRenderer.Foundations.cs).
+/// Buildings cast the sun's shadow (<see cref="SunShadows"/>). The ground underlay (dirt, cobblestone or concrete) is in
+/// CityRenderer.Ground.cs.
 /// </summary>
 internal sealed partial class CityRenderer(float[] copies, Func<float, float, float> ground) : Node3D
 {
@@ -60,6 +61,7 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
             var site = sites[i];
             foreach (var lot in site.Plan.Lots)
             {
+                AddFoundation(batches, i, site, lot);
                 if (lot.Kind is CityLotKind.Block or CityLotKind.Tower or CityLotKind.Slab) AddModern(batches, i, site, lot);
                 else AddResidence(batches, i, site, lot);
                 Buildings++;

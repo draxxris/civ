@@ -97,8 +97,7 @@ internal sealed partial class CityRenderer
         uint seed = (uint)lot.Variant;
         var style = StyleOf(lot);
         var size = new Vector2((float)lot.Width, (float)lot.Depth);
-        var (low, _) = GroundSpan(site, lot);
-        AddFootShadow(site, lot, low, (float)lot.Height);
+        AddFootShadow(site, lot, FloorOf(site, lot), (float)lot.Height);
         var facade = Pick(style.Facades, seed, 1);
         var glass = Pick(style.Glass, seed, 2);
         double storey = CityLayout.StoreyHeight(CityStyle.Modern);

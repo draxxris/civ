@@ -26,8 +26,7 @@ internal sealed partial class CityRenderer
         uint seed = (uint)lot.Variant;
         float w = (float)lot.Width, d = (float)lot.Depth;
         int floors = lot.Floors;
-        var (low, _) = GroundSpan(site, lot);
-        AddFootShadow(site, lot, low, (float)lot.Height);
+        AddFootShadow(site, lot, FloorOf(site, lot), (float)lot.Height);
         switch (lot.Kind)
         {
             case CityLotKind.RoundHut:
@@ -74,13 +73,13 @@ internal sealed partial class CityRenderer
     private void Place(Dictionary<string, Batch> batches, int siteIndex, CitySite site, CityLot lot, LotModels models, ShaderMaterial material,
         string name, Vector2 nominal, Vector2 offset, Vector2 size, Color wall, Color accent)
     {
-        var (low, _) = GroundSpan(site, lot);
+        float floor = FloorOf(site, lot);
         float yaw = (float)lot.Yaw;
         uint seed = (uint)lot.Variant;
         var turn = new Basis(Vector3.Up, yaw);
         var local = turn * new Vector3(offset.X, 0, 0);
         var basis = turn * Basis.FromScale(new Vector3(size.X / nominal.X, 1f, size.Y / nominal.Y));
-        var at = new Transform3D(basis, new Vector3((float)lot.X + local.X, low - site.Centre.Y + offset.Y, (float)lot.Z + local.Z));
+        var at = new Transform3D(basis, new Vector3((float)lot.X + local.X, floor - site.Centre.Y + offset.Y, (float)lot.Z + local.Z));
         Put(batches, siteIndex, site, models, material, name, at, wall, accent, seed);
     }
 
