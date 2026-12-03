@@ -67,6 +67,18 @@ public sealed class TeamMaskConverter : JsonConverter<TeamMask>
     public override TeamMask Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
         TeamMask.FromWords(JsonSerializer.Deserialize<ulong[]>(ref reader, options) ?? throw new JsonException("Empty team mask"));
     /// <inheritdoc/>
-    public override void Write(Utf8JsonWriter writer, TeamMask value, JsonSerializerOptions options) =>
-        JsonSerializer.Serialize(writer, value.Words.ToArray(), options);
+    public override void Write(Utf8JsonWriter writer, TeamMask value, JsonSerializerOptions options)
+    {
+        // Every plot writes two masks, so the words go straight to the writer, as the array converter would write
+        // them under the default number handling, rather than through a copied array and a nested serializer call.
+        if (options.NumberHandling != JsonNumberHandling.Strict)
+        {
+            JsonSerializer.Serialize(writer, value.Words.ToArray(), options);
+            return;
+        }
+        writer.WriteStartArray();
+        var words = value.Words;
+        for (int i = 0; i < words.Count; i++) writer.WriteNumberValue(words[i]);
+        writer.WriteEndArray();
+    }
 }
