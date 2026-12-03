@@ -75,7 +75,14 @@ internal sealed class CityCommerce : ICityCultureSource, ICityProcessService
         var subject = sim.State.CityById(city);
         return sim.Content.Requirements.Evaluate(def.Requirements, new(sim, subject.Owner, subject, sim.State.Grid.TileAt(subject.Position)));
     }
-    public CommerceVector Convert(Simulation sim, int city, string process, long production) => Validate(sim, city, process).Success
-        ? sim.Content.Get<ProcessDef>(process).ProductionToCommerceModifiers * production : default;
+    /// <summary>What a process makes of the production, nothing where <see cref="Validate"/> refuses it: every city
+    /// working a process asks it in each economy calculation, so it asks the bare answer.</summary>
+    public CommerceVector Convert(Simulation sim, int city, string process, long production)
+    {
+        if (!sim.Content.TryGet<ProcessDef>(process, out var def)) return default;
+        var subject = sim.State.CityById(city);
+        return sim.Content.Requirements.Passes(def.Requirements, new(sim, subject.Owner, subject, sim.State.Grid.TileAt(subject.Position)))
+            ? def.ProductionToCommerceModifiers * production : default;
+    }
     public long CultureHundredths(Simulation sim, int city) => sim.Rules().Economy.CalculateCity(sim, city).Hundredths.Culture;
 }

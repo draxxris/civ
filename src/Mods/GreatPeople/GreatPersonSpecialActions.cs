@@ -73,23 +73,33 @@ internal static partial class GreatPersonActions
         if (city is null || sim.TeamOf(city.Owner).Id == sim.TeamOf(unit.Owner).Id) return null;
         if (sim.TeamOf(unit.Owner).Wars.Contains(sim.TeamOf(city.Owner).Id)) return null;
         // The route's profit counts only through the multiplier, so without one the route is not weighed.
-        long profit = def.TradeMultiplier == 0 || terms.Capital is not { } capital ? 0
-            : (sim.Service<ITradeRouteService>()?.CalculateProfit(sim, city.Id, capital.Id).ProfitHundredths ?? 0) / 100;
+        long profit = def.TradeMultiplier == 0 ? 0 : terms.Profit(city);
         long gold = ((long)def.BaseTrade + def.TradeMultiplier * profit) * GreatPeopleData.SpeedRules(sim).UnitTradePercent / 100;
         gold = gold * Math.Max(0, 100 + terms.Modifier) / 100;
         return gold > 0 ? new(GreatPersonMissions.Trade, city.Id.ToString(CultureInfo.InvariantCulture), gold) : null;
     }
 
-    /// <summary>What a trade mission's gold depends on besides the destination city: the owner's capital and the
-    /// team's trade mission modifier, read on first use. One instance serves a person's offers at many cities while
-    /// nothing writes.</summary>
+    /// <summary>What a trade mission's gold depends on besides the person: the owner's capital and the team's trade
+    /// mission modifier, read on first use, and the route profit from each destination city to the capital, worked out
+    /// on first ask. One instance serves every person's offers at many cities while nothing writes: the profit depends
+    /// on the two cities alone, so several caravans weighing the same destinations pay for each route once.</summary>
     internal sealed class TradeTerms(Simulation sim, int player)
     {
         private bool _read;
         private City? _capital;
         private long _modifier;
+        private Dictionary<int, long>? _profits;
         public City? Capital { get { Read(); return _capital; } }
         public long Modifier { get { Read(); return _modifier; } }
+        /// <summary>The whole route profit from <paramref name="city"/> to the capital, or 0 without a capital.</summary>
+        public long Profit(City city)
+        {
+            if (Capital is not { } capital) return 0;
+            _profits ??= new();
+            if (!_profits.TryGetValue(city.Id, out long profit))
+                _profits[city.Id] = profit = (sim.Service<ITradeRouteService>()?.CalculateProfit(sim, city.Id, capital.Id).ProfitHundredths ?? 0) / 100;
+            return profit;
+        }
         private void Read()
         {
             if (_read) return;

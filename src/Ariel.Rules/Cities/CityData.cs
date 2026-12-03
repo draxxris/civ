@@ -86,6 +86,22 @@ internal static class CityData
             () => CityBuildingRules.Effective(sim, city, city.Buildings.Concat(FreeBuildings(sim, city))).ToArray())));
     private static readonly KeptQuery<int, IReadOnlyList<S.BuildingDef>> EffectiveKept =
         new("cities:effective_buildings", new BuildingsReader(), KeptAnswerEquality.Sequence<S.BuildingDef>());
+    /// <summary>How many buildings of each class the player's cities run, free grants included
+    /// (<see cref="EffectiveBuildings"/>): what an empire-wide building class requirement counts. Every candidate
+    /// building with such a requirement asks it, from every AI scoring thread, so it is memoized in the scope and kept
+    /// across writes that leave buildings, grants and city owners alone.</summary>
+    internal static IReadOnlyDictionary<string, int> EmpireClassCounts(Simulation sim, int player) => CityReadScope.Run(sim, scope =>
+        CityReadScope.Memo(scope.EmpireClasses, player, () => EmpireClassesKept.Get(sim, player, () =>
+        {
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var city in sim.State.Cities)
+                if (city.Owner == player)
+                    foreach (var building in EffectiveBuildings(sim, city))
+                        counts[building.DefaultBuilding] = counts.GetValueOrDefault(building.DefaultBuilding) + 1;
+            return counts;
+        })));
+    private static readonly KeptQuery<int, IReadOnlyDictionary<string, int>> EmpireClassesKept =
+        new("cities:empire_building_classes", new BuildingsReader(), KeptAnswerEquality.Dictionary<string, int>());
     internal static string? ResolveBuilding(Simulation sim, City city, string category)
     {
         string civilization = sim.State.PlayerById(city.Owner).Civilization;
@@ -144,7 +160,7 @@ internal static class CityData
     }
     internal static long Effect(ModifierSink sink, string key) => sink.Total("cities:" + key);
     internal static IReadOnlyList<S.CultureLevelDef> Levels(Simulation sim, int player = 0, City? city = null) => sim.Content.Get<S.CultureLevelDef>().All
-        .Where(l => sim.Content.Requirements.Evaluate(l.Requirements, new RequirementContext(sim, player, city)).Success)
+        .Where(l => sim.Content.Requirements.Passes(l.Requirements, new RequirementContext(sim, player, city)))
         .OrderBy(l => l.SpeedThresholds[sim.Settings.GameSpeed]).ThenBy(l => l.Id, StringComparer.Ordinal).ToArray();
     internal static int LevelIndex(Simulation sim, City city) => LevelIndex(sim, city, Levels(sim, city.Owner, city));
     internal static int LevelIndex(Simulation sim, City city, IReadOnlyList<S.CultureLevelDef> levels) => LevelIndex(sim, levels, city.Culture);

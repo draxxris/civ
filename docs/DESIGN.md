@@ -64,7 +64,7 @@ extend both through one registration API.
   definitions, city state and `IRuleset`. `Ariel.Tests` references the kernel only,
   which proves the kernel runs a complete game without the base game's domain.
 - `Ariel.Client.Core`: engine-free selection, picking, commands and city screen data.
-- `Ariel.Godot`: Godot view. Build separately with `dotnet build src/Ariel.Godot`.
+- `Ariel.Godot`: Godot view. Build separately with `mise run build:game`.
 - `Ariel.Tests`: contract, rule, client, save/replay and lockstep tests.
 
 The client uses the query contracts in `Ariel.Rules`, and shows what a mod adds through the
@@ -2959,7 +2959,14 @@ unknown kinds and duplicate evaluators, including requirements nested in custom
 definitions. `RequirementContext` supplies the simulation, player and optional city,
 plot or unit. Evaluation returns success and failure explanations. Successful
 alternatives discard failed branches. Empty `All` succeeds. Empty `Any` fails.
-Evaluators must not change state. An evaluator that also implements
+Evaluators must not change state. An evaluator answers a leaf two ways: `Evaluate`
+returns null or the failure's explanation, and `Passes` returns whether the leaf holds,
+true exactly when `Evaluate` returns null, without building the explanation. The bare
+checks (`RequirementService.Passes`, `PassesKind` and `Refuses`), which the AI asks of
+every candidate it weighs, ask `Passes`; the explained ones (`Evaluate`, `EvaluateKind`)
+ask `Evaluate`. `Passes` defaults to asking `Evaluate`, so an evaluator whose
+explanation costs anything (a content name looked up, a string built) overrides it with
+the bare test. An evaluator that also implements
 `IDescribedRequirementEvaluator` says what a leaf asks for from content alone, as a
 phrase completing "Requires ...", which its parameter may choose: the corporation leaf
 reads "a branch of Cereal Mills" or, with parameter 2, the corporation's seat ("the
@@ -3104,7 +3111,21 @@ declare both sides.
   reads the rest of its own calculation, as trade routes read the city's trade
   modifiers, sums it with `ModifierSink.Collect(context, except: itself)`: the same kept
   contributions and verification, without asking itself, and never kept by the open
-  epoch as the whole calculation.
+  epoch as the whole calculation. A calculation that builds its own sink around the
+  sources, as a plot's yields do, asks them with `ModifierSink.AddSources(context)`: only
+  the sources of the context's scope, with the same check of the skipped ones.
+- **Plot declarations.** A plot calculation is never collected or kept as contributions,
+  so `IStateReader` does not cover it, and a plot path reads less than a city one (civics
+  weigh units and city sizes for a city, not for a plot). `IPlotStateReader.UnreadForPlots`
+  says what a part of the plot yield calculation never reads there: a source that
+  contributes to plots, a finalizer (`IPlotYieldFinalizer`) or irrigation
+  (`IWaterService`). World keeps a player's yields of a plot (`PlotYieldService.Calculate`)
+  in a kept query whose reader declares `WorldStateDomains.NeverReadByPlotYields` (the
+  tallies, units, sight, worker orders and reveals) as far as every part declares it
+  (`StateDomainRegistry.UnreadByAll` with a declaration selector). A part that declares
+  nothing leaves only the private domains. Timers, civics, traits, the golden age
+  finalizer and irrigation declare it; buildings, religion and the scripted wonders add
+  nothing to plots and say so through `ContributesTo`.
 - **Kept queries.** A rule's own derived answer can be kept across writes the same way:
   `KeptQuery<TKey, TValue>` keeps an answer per key with the write stamp it was computed
   at, under a reader's declaration (`IStateReader`), the same windows, kernel spans and
@@ -3153,7 +3174,9 @@ declare both sides.
 - **A step that usually writes nothing** declares an empty list and widens before the
   write it sometimes makes: global warming weighs every city and rolls, and widens only
   before it degrades a plot; the timer expiry steps widen only when a timer ends; the
-  golden-age step only when a golden age counts down. Its own reads, and every reader
+  golden-age step only when a golden age counts down; the hurry and conscription anger
+  decays widen by their anger domain only before they lower a city's turns. Its own
+  reads, and every reader
   after it, then keep their answers on the turns it writes nothing. Rolls draw on the
   random stream, which is not state any reader sees.
 - **Widening before a rare broad write.** A declared writer whose usual work stays in
@@ -3208,7 +3231,32 @@ declare both sides.
 - **Kernel spans.** Contributions are kept only inside kernel work: `TryApply`,
   `AdvanceTurn`, `RunAi`, `RunAiPlayer`, `StartGame` and pending turn work. A host may
   edit the state directly between calls, so entering and leaving the outermost span
-  counts as writing everything, and leaving it empties the cache.
+  counts as writing everything, and leaving it empties the cache. Keeping answers across
+  that boundary was designed, built and measured in docs/OPTIMIZE.md, Pass 45, and not
+  committed:
+  - **The design.** An opt-in host promise (`KeepAnswersBetweenCalls`, not saved, off for
+    tests, tools and the kernel's forks) that the host never writes the state between
+    calls. Its rare direct edits go through one API, a kernel span around an undeclared
+    window (`EditDirectly`). Under `VerifyWrites` or `VerifyReadEpochs`, leaving the
+    outermost span hashes the state and the next entry compares, which catches any
+    broken promise.
+  - **The direct-edit paths.** The headless runner only hashes, saves and profiles
+    between turns. The client changes its simulation only through its command channel,
+    apart from the capture and debug paths: `Main.PrepareDebugStage`,
+    `RevealEverything`, `DebugScenario.Apply` and `TerrainShowcase.Prepare`. Tests edit
+    freely.
+  - **Why it keeps nothing.** The ledgers the AI turns leave are almost all renewed
+    before the next chain asks for them:
+    - by the last AI players' broad commands (deals, ranged strikes, missions, peace,
+      conquest, moves that fight);
+    - or by earlier players' chain steps that widen: completions, faith spreads,
+      finished builds, discoveries and timers that end.
+
+    At turn 401 with eight players, and at turn 551 with four, every ledger that was
+    cold at the chain start became a stale miss instead, one for one.
+  - **Forks.** The client plays AI turns as background turn work on a fork, so it would
+    gain only between its human's commands. A fork cannot take over the cache either,
+    because `ModifierContext` holds the simulation and city objects.
 - **The cache.** `Simulation.ModifierCache` maps (source index, `ModifierContext`) to the
   source's lines and the write stamp they were made at. An entry is used while no domain
   the source may read, and not the remainder, was stamped later. Reused lines rebuild
@@ -3225,8 +3273,17 @@ declare both sides.
 - **Stamps are global, not per owner.** A write by one player invalidates every player's
   kept entries that read its domains, even when the entries never read that player's
   state. Write stamps per owner (team) were designed and measured in docs/OPTIMIZE.md,
-  Pass 28, and not built:
-  - Only 23% of stale misses follow other players' writes alone.
+  Passes 28 and 41, and not built:
+  - Almost no stale miss follows other players' writes alone. Pass 41 measured 5 of
+    4,023 stale misses a turn in an 8-player game at turn 401, and none of 3,367 in a
+    4-player game at turn 551. A declared foreign write almost never touches what a kept
+    reader reads. The foreign writes that do invalidate entries are fights, strikes,
+    deals and peace. They write the remainder, and with it shared state (the combat
+    history, plot owners, the deal list, relations) or a second team, so an honest
+    stamp for them is global anyway.
+  - In the 4-player game, no kept contribution of one team is read while another team
+    acts. Each owner's contexts are read in its own AI turn and chain step, with the
+    rollover or its own writes in between.
   - The costly sources read other players' state: civic anger reads every nation's
     civics and city count, available resources read other teams' wars through the
     deal list, and shrines and headquarters walk every city.
@@ -3243,7 +3300,13 @@ declare both sides.
   a map system too. They would need write declarations on event subscribers (a handled
   `BuildingCompleted` widens to everything), per-city stamps checked by city contexts, a
   reader contract saying which sources see other cities' buildings and through which
-  definition fields, and per-city window verification.
+  definition fields, and per-city window verification. Pass 43 measured them again at
+  eight players, for the declared tally writers (work assignments, growth, culture,
+  production and anger): about 14% of the stale misses a turn, but under 3% of their
+  time, since nearly all fall on sources that cost almost nothing to recompute. Once
+  the simple city sources declared what they read and the anger decays stopped
+  stamping calm turns, per-city stamps would keep 2 to 3% of the misses and under 1%
+  of the time.
 - **Thread model.** Writes, windows and stamps happen only on the thread that runs the
   kernel. AI scoring threads (`ParallelScoring`) read one simulation inside a read epoch,
   when no window opens or closes. They share the cache, which is a
@@ -3304,10 +3367,12 @@ declare both sides.
       `cities:plot_culture` and `cities:work`.
     - `cities:production` and `cities:completion` write `cities:production`,
       `cities:queue` and `economy:treasury`; completion widens once an order completes.
-    - `cities:conquest_timers` writes `cities:occupation`, and `cities:conscript_anger`
-      writes `cities:conscript_anger`.
-    - `economy:gold` and `economy:inflation` write
-      `economy:treasury`, and `economy:anger` writes `economy:hurry_anger`.
+    - `cities:conquest_timers` writes `cities:occupation`.
+    - `economy:gold` and `economy:inflation` write `economy:treasury`.
+    - `cities:conscript_anger` and `economy:anger` declare nothing, and widen by
+      `cities:conscript_anger` or `economy:hurry_anger` just before lowering a city's
+      anger turns. A city without the Cities city state widens the conscription decay
+      to everything before one is added.
     - The `research:progress` and `government:timers` systems write the private
       domains of the same names.
     - Each mod's turn system writes its own private domain: `corporations:maintenance`
@@ -3322,6 +3387,18 @@ declare both sides.
       both anger domains and the move's domains.
     - `TimerModifiers` never reads `CityStateDomains.NeverReadByBuildings`: it follows the
       stored timers, the turn and city owners.
+    - `CityStateDomains.AllPublic` names every public domain the base rules register
+      (the tallies, the move's domains and the revealed plots). `CityConscript` declares
+      it without `cities:conscript_anger`. `GreatPeopleEffects` (settled great people and
+      golden age turns, both in the remainder) and `RevolutionService` (instability, a
+      private domain, through the mutiny tier) declare all of it.
+    - Trade's `TradeEffects` reads city sizes, and declares the rest of
+      `NeverReadByBuildings` as far as the building seams and every other source of the
+      city, player and team calculations whose trade lines it weighs declare it too:
+      `ModifierSources.UnreadThroughCalculation` over the three scopes. With today's
+      sources that is work, queue, culture, plot culture and production. It reaches
+      the other sources through `ModifierSink.Collect(context, except: itself)`, so it
+      shares their kept contributions.
     - The Corporations mod's `CorporationEffects` declares `NeverReadByBuildings` without
       growth (maintenance reads population) and the treasury (inflation is in the
       economy's player state), through the building seams and the player ledger's other
@@ -3333,8 +3410,9 @@ declare both sides.
     `world:plot_work`, and widens before a feature grows or disappears, a resource is found
     or exhausted, or an upgrade completes.
   - Undeclared:
-    - Readers: Trade's `TradeEffects`, and the city-only and unit-only sources that
-      declare only their scopes (revolution, conscription, great people, promotions).
+    - Readers: the unit-only sources that declare only their scopes (promotions and
+      building promotions); unit calculations are never kept. Every source of a city
+      calculation declares something.
     - Writers: the other global systems, and every command not listed. Three kinds of
       write keep them undeclared, and each needs more than a declaration (docs/OPTIMIZE.md,
       Pass 27):
@@ -3358,9 +3436,8 @@ declare both sides.
     by inspection, and `--verify-modifier-cache` passes on a fresh corporation-heavy
     game. If a supplier ever needs those fields, it must override the default with
     null; building effects then fall back to recomputing after every such write.
-  - `TradeEffects` calls every other source's `Contribute` directly, so it never uses
-    the cache. A new source or writer needs no declaration to be correct; a declaration
-    only lets its answers survive more writes.
+  - A new source or writer needs no declaration to be correct; a declaration only lets
+    its answers survive more writes.
 
 ### Timers
 

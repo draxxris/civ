@@ -30,6 +30,12 @@ public interface IRequirementEvaluator
     string Kind { get; }
     /// <summary>Evaluate without changing state; null means success, otherwise a failure explanation.</summary>
     string? Evaluate(Requirement.Leaf leaf, RequirementContext context);
+    /// <summary>Whether the leaf holds, without explaining a failure: true exactly when <see cref="Evaluate"/> returns
+    /// null. The answer-only checks (<see cref="RequirementService.Passes"/>, <see cref="RequirementService.PassesKind"/>,
+    /// <see cref="RequirementService.Refuses"/>) ask this, and the AI asks them of every candidate it weighs, most of
+    /// which fail. The default asks <see cref="Evaluate"/>; an evaluator whose explanation costs anything (a content
+    /// name looked up, a string built) overrides it with the bare test.</summary>
+    bool Passes(Requirement.Leaf leaf, RequirementContext context) => Evaluate(leaf, context) is null;
 }
 /// <summary>An evaluator that can say what one of its leaves asks for, from content alone: a phrase completing
 /// "Requires ...", such as "the headquarters of Cereal Mills". Failure explanations and the pedia's prerequisite list
@@ -89,14 +95,15 @@ public sealed class RequirementService
         }
     }
     /// <summary>Whether <paramref name="requirement"/> holds: <see cref="Evaluate"/>'s success, without the failures.
-    /// It stops at the first branch that decides the answer, so a caller weighing many candidates by eligibility alone
-    /// (the AI's choices) pays for neither the remaining branches nor any explanation list.</summary>
+    /// It stops at the first branch that decides the answer and asks each leaf's evaluator for its bare answer
+    /// (<see cref="IRequirementEvaluator.Passes"/>), so a caller weighing many candidates by eligibility alone (the AI's
+    /// choices) pays for neither the remaining branches nor any explanation.</summary>
     public bool Passes(Requirement? requirement, RequirementContext context)
     {
         switch (requirement)
         {
             case null: return true;
-            case Requirement.Leaf leaf: return Evaluator(leaf.Kind).Evaluate(leaf, context) is null;
+            case Requirement.Leaf leaf: return Evaluator(leaf.Kind).Passes(leaf, context);
             case Requirement.All all:
                 foreach (var item in all.Items) if (!Passes(item, context)) return false;
                 return true;
@@ -104,6 +111,46 @@ public sealed class RequirementService
                 foreach (var item in any.Items) if (Passes(item, context)) return true;
                 return false;
             case Requirement.Not not: return !Passes(not.Item, context);
+            default: throw new InvalidDataException("Unknown requirement expression");
+        }
+    }
+    /// <summary>Whether <paramref name="requirement"/> fails on its leaves of <paramref name="kind"/> alone: true only when
+    /// it fails whatever every other leaf answers, so a caller may refuse a candidate before asking the rest. Leaves of
+    /// the kind are evaluated and every other leaf is unknown; an <c>all</c> fails when one child fails, an <c>any</c>
+    /// when every child fails, and a <c>not</c> when its child surely passes. Unlike <see cref="EvaluateKind"/>, it is
+    /// never true where <see cref="Passes"/> would be.</summary>
+    public bool Refuses(Requirement? requirement, RequirementContext context, string kind) =>
+        Decide(requirement, context, kind) == false;
+    /// <summary>The requirement's answer from its leaves of <paramref name="kind"/>, or null when other leaves decide it.</summary>
+    private bool? Decide(Requirement? requirement, RequirementContext context, string kind)
+    {
+        switch (requirement)
+        {
+            case null: return true;
+            case Requirement.Leaf leaf: return leaf.Kind == kind ? Evaluator(leaf.Kind).Passes(leaf, context) : null;
+            case Requirement.All all:
+            {
+                bool? result = true;
+                foreach (var item in all.Items)
+                {
+                    var answer = Decide(item, context, kind);
+                    if (answer == false) return false;
+                    if (answer is null) result = null;
+                }
+                return result;
+            }
+            case Requirement.Any any:
+            {
+                bool? result = false;
+                foreach (var item in any.Items)
+                {
+                    var answer = Decide(item, context, kind);
+                    if (answer == true) return true;
+                    if (answer is null) result = null;
+                }
+                return result;
+            }
+            case Requirement.Not not: return !Decide(not.Item, context, kind);
             default: throw new InvalidDataException("Unknown requirement expression");
         }
     }
@@ -119,6 +166,26 @@ public sealed class RequirementService
             case Requirement.Not not:
                 var inner = EvaluateKind(not.Item, context, kind);
                 return inner.Success ? new(false, [new(null, "Forbidden requirement is satisfied")]) : new(true, []);
+            default: throw new InvalidDataException("Unknown requirement expression");
+        }
+    }
+    /// <summary>Whether <see cref="EvaluateKind"/> succeeds, without the failures: it stops at the first branch that
+    /// decides the answer, as <see cref="Passes"/> does for <see cref="Evaluate"/>. Branches of an <c>all</c> without
+    /// leaves of <paramref name="kind"/> are neutral; those of an <c>any</c> count when they pass whole.</summary>
+    public bool PassesKind(Requirement? requirement, RequirementContext context, string kind)
+    {
+        if (requirement == null || !HasKind(requirement, kind)) return true;
+        switch (requirement)
+        {
+            case Requirement.Leaf: return Passes(requirement, context);
+            case Requirement.All all:
+                foreach (var item in all.Items) if (HasKind(item, kind) && !PassesKind(item, context, kind)) return false;
+                return true;
+            case Requirement.Any any:
+                foreach (var item in any.Items)
+                    if (HasKind(item, kind) ? PassesKind(item, context, kind) : Passes(item, context)) return true;
+                return false;
+            case Requirement.Not not: return !PassesKind(not.Item, context, kind);
             default: throw new InvalidDataException("Unknown requirement expression");
         }
     }

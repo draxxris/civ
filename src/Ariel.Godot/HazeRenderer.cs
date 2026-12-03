@@ -8,10 +8,10 @@ namespace Ariel.Client;
 /// Every box is its own instance, so the engine sorts them back to front; wrap copies share the box meshes.</summary>
 internal sealed partial class HazeRenderer : Node3D
 {
-    private const int NoiseSize = 64;
+    /// <summary>Voxels along each edge of the cloud noise cube (see <see cref="ViewAssets.CloudNoise"/>).</summary>
+    public const int NoiseSize = 64;
     /// <summary>Plume boxes reach this far from the crater sideways and this high above it.</summary>
     private const float PlumeReach = 1.4f, PlumeHeight = 1.95f;
-    private static Texture3D? _noise;
 
     private readonly IReadOnlyList<TerrainChunk> _chunks;
     private readonly float[] _copies;
@@ -19,11 +19,10 @@ internal sealed partial class HazeRenderer : Node3D
     private readonly List<MeshInstance3D> _instances = new();
     private ImageTexture? _shape, _look;
 
-    public HazeRenderer(IReadOnlyList<TerrainChunk> chunks, float[] copies, double period)
+    public HazeRenderer(IReadOnlyList<TerrainChunk> chunks, float[] copies, double period, Texture3D noise)
     {
         _chunks = chunks;
         _copies = copies;
-        var noise = _noise ??= NoiseTexture();
         // A whole number of noise tiles fits the map period, so the wrap shows no seam.
         float frequency = (float)(Math.Max(1, Math.Round(period * 0.9)) / period);
         _clouds = Material("res://shaders/cloud_volume.gdshader", noise, frequency);
@@ -121,9 +120,9 @@ internal sealed partial class HazeRenderer : Node3D
         return material;
     }
 
-    private static Texture3D NoiseTexture()
+    /// <summary>Upload a <see cref="CloudNoise"/> cube of <see cref="NoiseSize"/> voxels a side.</summary>
+    public static Texture3D NoiseTexture(byte[] data)
     {
-        var data = CloudNoise.Build(NoiseSize);
         var slices = new Godot.Collections.Array<Image>();
         int slice = NoiseSize * NoiseSize * 4;
         for (int z = 0; z < NoiseSize; z++)

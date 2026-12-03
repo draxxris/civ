@@ -10,18 +10,18 @@ public partial class Main
     private bool _loadAttempted;
     private string? _profileError;
     private string ProfilePath => System.IO.Path.Combine(OS.GetUserDataDir(), "mod-profile.json");
-    private bool AutomaticStartup => DisplayServer.GetName() == "headless" || _debug.Unattended
-        || OS.GetCmdlineUserArgs().Contains("--skip-mod-manager");
 
     private void BeginModStartup()
     {
         try
         {
-            _discovery = ModDiscovery.DiscoverMerged(BundledModsRoots(), System.IO.Path.Combine(OS.GetUserDataDir(), "mods"),
+            using (Ariel.Modding.StartupTrace.Phase("mod discovery"))
+                _discovery = ModDiscovery.DiscoverMerged(BundledModsRoots(), System.IO.Path.Combine(OS.GetUserDataDir(), "mods"),
                 System.Environment.GetEnvironmentVariable(ModDiscovery.ModsEnvironmentVariable), BundledOptionalModsRoots());
             foreach (var error in _discovery.Errors) GD.PrintErr(error);
-            ReadModProfile();
-            if (!AutomaticStartup) { ShowModManager(); return; }
+            using (Ariel.Modding.StartupTrace.Phase("mod profile"))
+                ReadModProfile();
+            if (_plan.ShowModManager) { ShowModManager(); return; }
             if (_profileError != null) { ModLoadFailed(_profileError); return; }
             var selection = ModSelection.Resolve(_discovery.Mods, _enabledMods);
             if (!selection.IsValid) { ModLoadFailed(string.Join("\n", selection.Errors)); return; }
@@ -107,7 +107,7 @@ public partial class Main
     private void ModLoadFailed(string error)
     {
         GD.PrintErr(error);
-        if (AutomaticStartup)
+        if (!_plan.ShowModManager)
         {
             _status.Text = error;
             GetTree().Quit(1);

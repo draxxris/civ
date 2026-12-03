@@ -15,9 +15,12 @@ internal sealed record CityView(City City, YieldVector Yields, int HappyMargin, 
     {
         var yield = ctx.Service<ICityYieldService>().Calculate(ctx.Sim, city.Id);
         var well = ctx.Service<ICityWellbeingService>().Calculate(ctx.Sim, city.Id);
-        return new(city, yield.Yields, well.Happy - well.Unhappy - well.Angry, well.Healthy - well.Unhealthy,
-            ThreatOf(ctx, city), GarrisonOf(ctx, city));
+        return new(city, yield.Yields, HappyMarginOf(well), well.Healthy - well.Unhealthy, ThreatOf(ctx, city), GarrisonOf(ctx, city));
     }
+    /// <summary><see cref="HappyMargin"/> from the city's wellbeing alone, for a caller that reads nothing else of the
+    /// view: it does not work out the city's yields.</summary>
+    public static int HappyMarginOf(AiContext ctx, City city) => HappyMarginOf(ctx.Service<ICityWellbeingService>().Calculate(ctx.Sim, city.Id));
+    private static int HappyMarginOf(CityWellbeing well) => well.Happy - well.Unhappy - well.Angry;
     public static int ThreatOf(AiContext ctx, City city) => ctx.ThreatAround(city.Position, 3);
     public static int GarrisonOf(AiContext ctx, City city) =>
         ctx.Sim.State.UnitsAt(city.Position).Count(u => u.Owner == ctx.PlayerId && ctx.Role(u) == UnitRole.Melee);

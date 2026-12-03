@@ -11,7 +11,7 @@ internal static class PuppetProduction
         // a city the player does control.
         var building = sim.Content.Get<S.BuildingDef>().All
             .Where(b => BuildingScope.Of(b) != QueueScope.Player)
-            .Where(b => production.Validate(sim, city.Id, "cities:building", b.Id).Success)
+            .Where(b => production.CanProduce(sim, city.Id, "cities:building", b.Id))
             .OrderByDescending(Value).ThenBy(b => b.Id, StringComparer.Ordinal).FirstOrDefault();
         if (building is not null)
         {
@@ -20,12 +20,12 @@ internal static class PuppetProduction
         }
         foreach (var id in new[] { "economy:process_wealth", "economy:process_research", "economy:process_idle" })
         {
-            if (!production.Validate(sim, city.Id, "economy:process", id).Success) continue;
+            if (!production.CanProduce(sim, city.Id, "economy:process", id)) continue;
             city.EnqueueOrder("economy:process", id);
             return;
         }
         var defender = sim.Content.Get<S.UnitDef>().All.Where(u => u.Strength > 0 && u.Domain == "military:domain_land")
-            .Where(u => production.Validate(sim, city.Id, "cities:unit", u.Id).Success)
+            .Where(u => production.CanProduce(sim, city.Id, "cities:unit", u.Id))
             .OrderByDescending(u => u.Strength).ThenBy(u => u.Id, StringComparer.Ordinal).FirstOrDefault();
         if (defender is not null) city.EnqueueOrder("cities:unit", defender.Id);
     }

@@ -32,12 +32,13 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
     }
     public int HealRate(Simulation sim, int unit) => UnitHealing.Rate(sim, sim.State.UnitById(unit));
     public long UpgradePrice(Simulation sim, int unit, string target) => UnitUpgrades.Price(sim, sim.State.UnitById(unit), sim.Content.Get<S.UnitDef>(target));
+    public bool MayUpgrade(Simulation sim, int unit, string target) => UnitUpgrades.MayUpgrade(sim, sim.State.UnitById(unit), target);
     public string? Validate(Simulation sim, int player, int unitId, UnitAction action, string argument)
     {
         var unit = sim.State.FindUnit(unitId);
         if (unit is null || unit.Owner != player) return "Not your unit";
         return action switch {
-            UnitAction.Promote => ValidatePromotion(sim, unit, argument),
+            UnitAction.Promote => ValidatePromotion(sim, unit, argument, explain: true),
             UnitAction.Activity => ValidateActivity(sim, unit, argument),
             UnitAction.Pillage => ValidatePillage(sim, unit),
             UnitAction.Upgrade => UnitUpgrades.Validate(sim, unit, argument),
@@ -45,21 +46,27 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
             _ => "Unknown unit action",
         };
     }
-    private string? ValidatePromotion(Simulation sim, Unit unit, string id)
+    public bool CanPromote(Simulation sim, int player, int unitId, string promotion) =>
+        sim.State.FindUnit(unitId) is { } unit && unit.Owner == player && ValidatePromotion(sim, unit, promotion, explain: false) is null;
+    /// <summary>Why the unit may not take the promotion, or null. Without <paramref name="explain"/> a refusal by the
+    /// promotion's requirements is only marked, not explained.</summary>
+    private string? ValidatePromotion(Simulation sim, Unit unit, string id, bool explain)
     {
         if (!sim.Content.TryGet<S.PromotionDef>(id, out var promotion)) return "Unknown promotion";
         if (unit.Promotions.Contains(id)) return "Promotion already held";
         if (unit.MovesLeft <= 0) return "Unit has no movement left";
         if (unit.Experience < ExperienceNeeded(sim, unit.Id)) return "Not enough experience";
-        return PromotionEligibility(sim, unit, promotion);
+        return PromotionEligibility(sim, unit, promotion, explain);
     }
-    internal static string? PromotionEligibility(Simulation sim, Unit unit, S.PromotionDef promotion)
+    private static string? PromotionEligibility(Simulation sim, Unit unit, S.PromotionDef promotion, bool explain)
     {
         string? type = MilitaryData.Definition(sim, unit).CombatType;
         if (type is null || !promotion.CombatTypes.GetValueOrDefault(type)) return "Promotion not allowed for this combat type";
         if (promotion.Leader && MilitaryData.Read(sim, unit).AttachedLeaderUnitType is null) return "Requires an attached leader";
         if (promotion.ObsoleteTech is { } obsolete && sim.KnowsTech(unit.Owner, obsolete)) return "Promotion is obsolete";
-        var result = sim.Content.Requirements.Evaluate(promotion.Requirements, new(sim, unit.Owner, Unit: unit, Plot: sim.State.Grid.TileAt(unit.Position)));
+        var context = new Ariel.Content.RequirementContext(sim, unit.Owner, Unit: unit, Plot: sim.State.Grid.TileAt(unit.Position));
+        if (!explain) return sim.Content.Requirements.Passes(promotion.Requirements, context) ? null : "Promotion requirements are not met";
+        var result = sim.Content.Requirements.Evaluate(promotion.Requirements, context);
         return result.Success ? null : string.Join("; ", result.Failures.Select(f => f.Explanation));
     }
     private static string? ValidateActivity(Simulation sim, Unit unit, string argument)

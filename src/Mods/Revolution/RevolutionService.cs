@@ -229,8 +229,10 @@ internal sealed class RevolutionService : IRevolutionService, IModifierSource
         RebellionSpawns.Trigger(sim, city, rules);
     }
 
-    /// <summary>Reads the private instability domain only through the mutiny tier, which every writer that declares the
-    /// domain widens before changing (<see cref="Update"/>).</summary>
+    /// <summary>Mutiny's unhappiness follows the city's instability, a private domain it reads only through the mutiny
+    /// tier, which every writer that declares the domain widens before changing (<see cref="Update"/>), and content. It
+    /// never reads a public domain.</summary>
+    public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.AllPublic;
     /// <summary>Only city calculations.</summary>
     public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.City;
     public void Contribute(ModifierContext context, ModifierSink sink)

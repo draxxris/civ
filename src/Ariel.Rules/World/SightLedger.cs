@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Ariel.Content;
 using Ariel.Game;
 using S = Ariel.Content.Schema;
 
@@ -55,6 +56,15 @@ internal sealed class SightLedger
     private readonly List<int> _touched = new();
     private int[] _touchMark = [];
     private readonly List<int> _seen = new();
+    // Each index of the state's unit list as the last update listed it: the unit there, its type's sight (UnitSightKind),
+    // and the observer it was noted under, or null when it observes nothing. Valid below _listed only.
+    private Unit?[] _unitAt = [];
+    private byte[] _unitKind = [];
+    private Observer?[] _unitObserver = [];
+    private int _listed;
+    // Each player's team for this update, by player id; -1 for an id no player has.
+    private int[] _teamOf = [];
+    private const byte NoSight = 0, GroundSight = 1, AirSight = 2;
 
     /// <summary>The team id bound: every team id in the state is below it.</summary>
     internal int Span => _span;
@@ -75,7 +85,10 @@ internal sealed class SightLedger
 
     /// <summary>Check the ledger against the state before a recompute: the same plots, the same team id bound, and every
     /// plot's visible teams as the ledger last left them. Plots whose terrain, relief or feature changed since forget
-    /// their levels. Returns false, and starts over, emptied, when anything else differs.</summary>
+    /// their levels. Returns false, and starts over, emptied, when anything else differs. The plot by plot check is
+    /// left out while <see cref="RecordWatch"/> says nothing it compares can have changed since the last
+    /// <see cref="Commit"/>; under <see cref="Simulation.VerifyWrites"/> it runs then too, and throws if it finds a
+    /// difference.</summary>
     internal bool Begin(Simulation sim)
     {
         var state = sim.State;
@@ -85,26 +98,62 @@ internal sealed class SightLedger
         _relevelled.Clear();
         _unrevealed.Clear();
         bool kept = !_fresh && ReferenceEquals(plots, _plots) && span == _span;
-        for (int i = 0; kept && i < plots.Length; i++)
+        if (kept && RecordWatch.Unchanged(sim, _recordMark))
+        {
+            if (sim.VerifyWrites && (!Matches(plots) || _unrevealed.Count > 0 || _relevelled.Count > 0))
+                throw new InvalidOperationException($"Plot sight, reveals or terrain changed on turn {state.Turn} with no write "
+                    + "the sight ledger's record reads: a writer changed them without declaring it, or the ledger's reader "
+                    + "declares unread a domain that holds them.");
+        }
+        else if (kept) kept = Matches(plots);
+        StartedOver = !kept;
+        if (!kept) StartOver(plots, span);
+        return kept;
+    }
+
+    /// <summary>Whether every plot's visible teams are as the ledger last left them, noting the plots some team sees but
+    /// has not revealed and those whose levels changed.</summary>
+    private bool Matches(Plot[] plots)
+    {
+        for (int i = 0; i < plots.Length; i++)
         {
             var plot = plots[i];
             var visible = plot.Visible;
-            if (visible.BlockCount > _blocks) { kept = false; break; }
+            if (visible.BlockCount > _blocks) return false;
             var revealed = plot.Revealed;
             bool unrevealed = false;
             for (int b = 0; b < _blocks; b++)
             {
                 ulong block = visible.Block(b);
-                if (block != _visible[i * _blocks + b]) { kept = false; break; }
+                if (block != _visible[i * _blocks + b]) return false;
                 unrevealed |= (revealed.Block(b) & block) != block;
             }
             if (unrevealed) _unrevealed.Add(i);
-            if (kept && !_levels.Sync(plot, i)) _relevelled.Add(i);
+            if (!_levels.Sync(plot, i)) _relevelled.Add(i);
         }
-        StartedOver = !kept;
-        if (!kept) StartOver(plots, span);
-        return kept;
+        return true;
     }
+
+    /// <summary>What <see cref="Begin"/>'s plot by plot check compares: each plot's visible teams and reveals, and its
+    /// terrain, relief and feature. Terrain, relief and features lie in no state domain, so only an undeclared or
+    /// widened window writes them. Inside kernel work only a recompute writes visible teams, and it commits what it
+    /// wrote, while reveals only grow, which cannot leave a plot seen but unrevealed. A host's edits fall outside
+    /// kernel work, where no mark holds. Every other domain listed here holds none of these; a domain not listed, such
+    /// as one a mod adds, counts as read.</summary>
+    private sealed class RecordReader : IStateReader
+    {
+        private static readonly IReadOnlyList<string> Unread = [UnitStateDomains.Units, UnitStateDomains.Sight,
+            UnitStateDomains.Revealed, UnitStateDomains.WorkerOrders, WorldStateDomains.PlotWork, CityStateDomains.Work,
+            CityStateDomains.Queue, CityStateDomains.Growth, CityStateDomains.Culture, CityStateDomains.Production,
+            CityStateDomains.PlotCulture, CityStateDomains.ConscriptAnger, CityStateDomains.Occupation,
+            CityStateDomains.Drafts, CityStateDomains.Defense, EconomyStateDomains.Treasury, EconomyStateDomains.HurryAnger,
+            ResearchStateDomains.Progress, KernelStateDomains.TurnProgress, KernelStateDomains.UnitOrder];
+        public IReadOnlyList<string> UnreadDomains(ContentDb content) => Unread;
+    }
+
+    private static readonly StateWatch RecordWatch = new(new RecordReader());
+    // The mark taken when the last recompute committed (RecordWatch).
+    private long _recordMark;
 
     private void StartOver(Plot[] plots, int span)
     {
@@ -120,6 +169,7 @@ internal sealed class SightLedger
         _span = span;
         _blocks = blocks;
         _observers.Clear();
+        _listed = 0;
         _levels.Reset(plots);
         _relevelled.Clear();
     }
@@ -139,13 +189,7 @@ internal sealed class SightLedger
         _arrived.Clear();
         var grid = state.Grid;
         int unitSight = Geography.Tuning(sim.Content).UnitSight;
-        foreach (var unit in state.Units)
-        {
-            var def = sim.Content.Get<S.UnitDef>(unit.Type);
-            if (def.NoRevealMap || unit.Health <= 0) continue;
-            int radius = Math.Max(0, unitSight + VisibilityService.SightChange(sim, unit));
-            Note(new(sim.TeamOf(unit.Owner).Id, grid.TileAt(unit.Position).Value, radius, def.Domain == "military:domain_air"));
-        }
+        ListUnits(sim, unitSight);
         int citySight = Geography.Tuning(sim.Content).CitySight;
         foreach (var city in state.Cities)
             Note(new(sim.TeamOf(city.Owner).Id, grid.TileAt(city.Position).Value, citySight, false));
@@ -169,16 +213,60 @@ internal sealed class SightLedger
     }
 
     /// <summary>Record the plots' visible teams as the recompute left them, for the next <see cref="Begin"/>.</summary>
-    internal void Commit()
+    internal void Commit(Simulation sim)
     {
         foreach (int tile in _touched)
         {
             var visible = _plots![tile].Visible;
             for (int b = 0; b < _blocks; b++) _visible[tile * _blocks + b] = visible.Block(b);
         }
+        _recordMark = RecordWatch.Mark(sim);
     }
 
-    private void Note(ObserverKey key)
+    /// <summary>Note every unit's observer, in the state's unit order. A unit's type and owner never change, so the same
+    /// unit object at the same index of the list as at the last update keeps its type's sight; and when its key is the
+    /// one it was noted under then, that observer, which the last update saw and so kept, is marked seen without a
+    /// lookup. Every other unit is looked up and noted as it would be from scratch.</summary>
+    private void ListUnits(Simulation sim, int unitSight)
+    {
+        var state = sim.State;
+        var units = state.Units;
+        var grid = state.Grid;
+        int players = 0;
+        foreach (var player in state.Players) players = Math.Max(players, player.Id + 1);
+        if (_teamOf.Length != players) _teamOf = new int[players];
+        Array.Fill(_teamOf, -1);
+        foreach (var player in state.Players) _teamOf[player.Id] = player.TeamId;
+        var sightPromotions = VisibilityService.SightPromotions(sim.Content);
+        if (_unitAt.Length < units.Count)
+        {
+            int size = Math.Max(units.Count, _unitAt.Length * 2);
+            Array.Resize(ref _unitAt, size); Array.Resize(ref _unitKind, size); Array.Resize(ref _unitObserver, size);
+        }
+        for (int i = 0; i < units.Count; i++)
+        {
+            var unit = units[i];
+            bool same = i < _listed && ReferenceEquals(_unitAt[i], unit);
+            if (!same)
+            {
+                var def = sim.Content.Get<S.UnitDef>(unit.Type);
+                _unitAt[i] = unit;
+                _unitKind[i] = def.NoRevealMap ? NoSight : def.Domain == "military:domain_air" ? AirSight : GroundSight;
+            }
+            byte kind = _unitKind[i];
+            if (kind == NoSight || unit.Health <= 0) { _unitObserver[i] = null; continue; }
+            int radius = Math.Max(0, unitSight + VisibilityService.SightChange(unit, sightPromotions));
+            int owner = unit.Owner;
+            int team = owner >= 0 && owner < _teamOf.Length && _teamOf[owner] >= 0 ? _teamOf[owner] : sim.TeamOf(owner).Id;
+            var key = new ObserverKey(team, grid.TileAt(unit.Position).Value, radius, kind == AirSight);
+            if (same && _unitObserver[i] is { } last && last.Key == key) last.Seen = _update;
+            else _unitObserver[i] = Note(key);
+        }
+        for (int i = units.Count; i < _listed; i++) { _unitAt[i] = null; _unitObserver[i] = null; }
+        _listed = units.Count;
+    }
+
+    private Observer Note(ObserverKey key)
     {
         ref var observer = ref CollectionsMarshal.GetValueRefOrAddDefault(_observers, key, out bool exists);
         if (!exists)
@@ -187,6 +275,7 @@ internal sealed class SightLedger
             _arrived.Add(observer);
         }
         observer!.Seen = _update;
+        return observer;
     }
 
     /// <summary>Whether what the observer sees may have changed with the terrain or the team's water sight: a plot

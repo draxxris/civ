@@ -10,10 +10,13 @@ internal sealed class ImprovementEligibility(IWaterService water)
         if (build.ImprovementType is not { } id) return null;
         var improvement = sim.Content.Get<S.ImprovementDef>(id);
         var plot = sim.State.Plots[tile.Value];
+        // Fresh water is asked at most once per check: the water rules and the ground rules both may read it.
+        bool? fresh = null;
         return Existing(sim, plot, improvement) ?? Permission(sim, player, plot, improvement)
-            ?? WaterRules(sim, player, tile, improvement) ?? ReliefRules(plot, improvement)
-            ?? GroundRules(sim, player, tile, build, improvement);
+            ?? WaterRules(sim, player, tile, improvement, ref fresh) ?? ReliefRules(plot, improvement)
+            ?? GroundRules(sim, player, tile, build, improvement, ref fresh);
     }
+    private bool FreshWater(Simulation sim, TileId tile, ref bool? fresh) => fresh ??= water.IsFreshWater(sim, tile);
     private static string? Existing(Simulation sim, Plot plot, S.ImprovementDef improvement)
     {
         if (plot.Improvement == improvement.Id) return "Improvement already exists";
@@ -25,11 +28,11 @@ internal sealed class ImprovementEligibility(IWaterService water)
         if (improvement.PrereqTech is { } tech && !sim.KnowsTech(player, tech)) return "Improvement requires a technology";
         return Geography.Water(sim.Content, plot) != improvement.IsWater ? "Improvement domain does not match terrain" : null;
     }
-    private string? WaterRules(Simulation sim, int player, TileId tile, S.ImprovementDef improvement)
+    private string? WaterRules(Simulation sim, int player, TileId tile, S.ImprovementDef improvement, ref bool? fresh)
     {
-        if (improvement.NoFreshWater && water.IsFreshWater(sim, tile)) return "Improvement prohibits fresh water";
+        if (improvement.NoFreshWater && FreshWater(sim, tile, ref fresh)) return "Improvement prohibits fresh water";
         if (!improvement.RequiresIrrigation || water.IsIrrigated(sim, player, tile)) return null;
-        return sim.TeamOf(player).Techs.Any(t => sim.Content.Get<S.TechDef>(t).IgnoreIrrigation) ? null : "Improvement requires irrigation";
+        return TeamCapabilities.Any(sim, player, static t => t.IgnoreIrrigation) ? null : "Improvement requires irrigation";
     }
     private static string? ReliefRules(Plot plot, S.ImprovementDef improvement)
     {
@@ -37,14 +40,17 @@ internal sealed class ImprovementEligibility(IWaterService water)
         if (improvement.RequiresFlatlands && plot.Kind != PlotKind.Flat) return "Improvement requires flatlands";
         return improvement.RequiresFeature && plot.Feature is null ? "Improvement requires a feature" : null;
     }
-    private string? GroundRules(Simulation sim, int player, TileId tile, S.BuildDef build, S.ImprovementDef improvement)
+    private string? GroundRules(Simulation sim, int player, TileId tile, S.BuildDef build, S.ImprovementDef improvement, ref bool? fresh)
     {
         var plot = sim.State.Plots[tile.Value];
-        if (!ValidGround(plot, improvement, water.IsFreshWater(sim, tile))) return "Improvement is not valid on this terrain or feature";
+        if (!ValidGround(plot, improvement, FreshWater(sim, tile, ref fresh))) return "Improvement is not valid on this terrain or feature";
         bool removes = plot.Feature is { } f && build.FeatureEffects.GetValueOrDefault(f)?.Remove == true;
         if (!removes && plot.Feature is { } feature && sim.Content.Get<S.FeatureDef>(feature).NoImprovement) return "Feature prohibits improvements";
-        var nature = sim.Rules().PlotYields.CalculateNature(sim, player, tile, removes).Yields;
+        // Natural yields are never negative (nature clamps at zero), so a minimum of zero or less always holds and the
+        // plot's nature is not worked out for it.
         var required = improvement.PrereqNatureYields;
+        if (required.Food <= 0 && required.Production <= 0 && required.Commerce <= 0) return null;
+        var nature = sim.Rules().PlotYields.CalculateNature(sim, player, tile, removes).Yields;
         return nature.Food >= required.Food && nature.Production >= required.Production && nature.Commerce >= required.Commerce
             ? null : "Plot does not meet minimum natural yields";
     }

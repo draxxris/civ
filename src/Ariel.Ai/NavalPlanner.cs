@@ -149,7 +149,7 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
             attack.Prepare(city.Position);
             if (ctx.MilitaryState(ship).Attacked) return;
         }
-        var transport = ctx.UnitsWithRole(UnitRole.NavalTransport).Where(u => Units.CargoUnits(ctx.Sim, u.Id).Count > 0)
+        var transport = ctx.UnitsWithRole(UnitRole.NavalTransport).Where(ctx.CarriesCargo)
             .OrderBy(u => ctx.Grid.Distance(ship.Position, u.Position)).ThenBy(u => u.Id).FirstOrDefault();
         if (transport is not null) { ctx.MoveToward(ship, transport.Position); return; }
         if (ApproachCoastalTarget(ship)) return;

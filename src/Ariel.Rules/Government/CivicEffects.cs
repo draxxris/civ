@@ -7,7 +7,7 @@ using UnitDef = Ariel.Content.Schema.UnitDef;
 
 namespace Ariel.Rules.Government;
 
-internal sealed class CivicEffects : IModifierSource
+internal sealed class CivicEffects : IModifierSource, IPlotStateReader
 {
     // Civics read populations (the largest cities), plot owners and the work area, which follows the culture level alone.
     private static readonly IReadOnlyList<string> Unread =
@@ -17,6 +17,9 @@ internal sealed class CivicEffects : IModifierSource
     /// <summary>Civic effects follow civics, buildings, units, plots, the work area and city sizes, never who works a
     /// city, what it builds, its culture points beyond its level, its production bookkeeping or the treasury.</summary>
     public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.UnreadThroughBuildings(Unread, content);
+    /// <summary>A plot's civic changes follow the player's civics and the plot's improvement alone: the units, sizes and
+    /// other nations a city's civic effects weigh are not asked for a plot.</summary>
+    public IReadOnlyList<string>? UnreadForPlots(ContentDb content) => WorldStateDomains.NeverReadByPlotYields;
 
     public void Contribute(ModifierContext context, ModifierSink sink)
     {

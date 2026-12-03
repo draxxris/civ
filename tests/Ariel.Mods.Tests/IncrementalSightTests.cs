@@ -136,10 +136,78 @@ public sealed class IncrementalSightTests(LoadedMods mods) : IClassFixture<Loade
         }
     }
 
+    /// <summary>Kernel work that declares sight and takes a plot's sight from a team, which only a recompute may write.</summary>
+    private sealed class Blind(int tile, int team) : GameCommand
+    {
+        public override IReadOnlyList<string>? WriteDomains => UnitStateDomains.UnitsAndSight;
+        public override string? Validate(Simulation sim) => null;
+        public override void Apply(Simulation sim) => sim.State.Plots[tile].Visible.Remove(team);
+    }
+
+    /// <summary>Kernel work that declares nothing, as a rule that reshapes the land does, and raises a plot to a peak.</summary>
+    private sealed class Raise(int tile) : GameCommand
+    {
+        public override string? Validate(Simulation sim) => null;
+        public override void Apply(Simulation sim) { sim.State.Plots[tile].Height = Levels.Peak; sim.State.Plots[tile].Kind = PlotKind.Peak; }
+    }
+
+    // Between two recomputes in kernel work with only declared writes of other domains, the ledger leaves out its plot by
+    // plot check. An undeclared write, such as a peak raised, still makes it check and see the change; verification runs
+    // the check anyway and catches sight changed under a declaration.
+    [Fact]
+    public void Kept_sight_checks_its_plots_after_undeclared_writes_and_verification_catches_sight_written_under_a_declaration()
+    {
+        var sim = Scenario();
+        var unit = Add(sim, 0, 40);
+        Sight(sim).Recompute(sim);
+        using (sim.EnterKernel())
+        {
+            Assert.True(Move(sim, unit, 41));
+            Assert.True(sim.TryApply(new Raise(53), out _));
+            Assert.True(Move(sim, unit, 40));
+            Assert.True(Move(sim, unit, 41));
+        }
+        Matches(sim);
+
+        using (sim.EnterKernel())
+        {
+            Assert.True(Move(sim, unit, 40));
+            Assert.Contains(0, sim.State.Plots[41].Visible);
+            Assert.True(sim.TryApply(new Blind(41, 0), out _));
+            Assert.Throws<InvalidOperationException>(() => Move(sim, unit, 41));
+        }
+    }
+
     private static bool Move(Simulation sim, Unit unit, int tile)
     {
         unit.MovesLeft = 300;
         return sim.TryApply(new MoveUnitPathCommand { Player = unit.Owner, Unit = unit.Id, Path = [sim.State.Grid.HexOf(new(tile))] }, out _);
+    }
+
+    // The ledger remembers the unit at each index of the unit list and the observer it was noted under. A unit removed
+    // takes its observer with it; put back at the same index and on the same plot, it must be noted afresh, not marked
+    // seen under an observer the ledger no longer holds. Another unit at that index, or the same one dead or moved, too.
+    [Fact]
+    public void Kept_sight_notes_a_unit_put_back_at_its_old_index_as_a_fresh_recompute_does()
+    {
+        var sim = Scenario();
+        var grid = sim.State.Grid;
+        Add(sim, 0, 40);
+        var last = Add(sim, 0, 66);
+        Matches(sim);
+        sim.State.RemoveUnit(last.Id);
+        Matches(sim);
+        sim.State.AddUnit(last);
+        Matches(sim);
+        Assert.Contains(0, sim.State.Plots[66].Visible);
+        sim.State.RemoveUnit(last.Id);
+        var other = Add(sim, 1, 66);
+        Matches(sim);
+        other.Health = 0;
+        Matches(sim);
+        other.Health = 100;
+        sim.State.MoveUnit(other.Id, grid.HexOf(new(54)));
+        Matches(sim);
     }
 
     [Fact]

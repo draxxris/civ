@@ -10,6 +10,8 @@ internal sealed class ReligionEffects : IModifierSource
     /// sight or worker orders in a kept (city, player or team) calculation. A unit's own calculation finds the city it
     /// stands in, but unit calculations are never kept.</summary>
     public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.UnreadThroughBuildings(CityStateDomains.NeverReadByBuildings, content);
+    /// <summary>Religion changes cities and the units in them; a plot calculation does not ask it.</summary>
+    public bool ContributesTo(ModifierScope scope) => scope != ModifierScope.Plot;
     public void Contribute(ModifierContext context, ModifierSink sink)
     {
         var sim = context.Sim;

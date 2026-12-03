@@ -15,6 +15,10 @@
     <_ArielModsSource>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../src/Mods'))</_ArielModsSource>
     <_ArielRulesSource>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../src/Ariel.Rules'))</_ArielRulesSource>
     <_ArielOptionalStaged Condition="'$(StageOptionalMods)' == 'true'">$(ArielOptionalMods)</_ArielOptionalStaged>
+    <!-- Where each mod's build puts its assembly: the optimized client's mods (ArielOptimized, Directory.Build.props)
+         build into folders of their own. -->
+    <_ArielModOutput Condition="'$(ArielBuildFolder)' != ''">bin/$(ArielBuildFolder)/net10.0/</_ArielModOutput>
+    <_ArielModOutput Condition="'$(ArielBuildFolder)' == ''">bin/$(Configuration)/net10.0/</_ArielModOutput>
   </PropertyGroup>
 
   <!-- Build-order references only: a host never compiles against a mod. -->
@@ -27,8 +31,8 @@
   <Target Name="CopyModPayloads" AfterTargets="Build">
     <ItemGroup>
       <_MainMod Include="$(ArielMainMods)" />
-      <_MainBin Include="$(_ArielModsSource)/%(_MainMod.Identity)/bin/$(Configuration)/net10.0/Ariel.Mods.*.dll" ModDir="%(_MainMod.Identity)" />
-      <_MainBin Include="$(_ArielModsSource)/%(_MainMod.Identity)/bin/$(Configuration)/net10.0/Ariel.Mods.*.pdb" ModDir="%(_MainMod.Identity)" />
+      <_MainBin Include="$(_ArielModsSource)/%(_MainMod.Identity)/$(_ArielModOutput)Ariel.Mods.*.dll" ModDir="%(_MainMod.Identity)" />
+      <_MainBin Include="$(_ArielModsSource)/%(_MainMod.Identity)/$(_ArielModOutput)Ariel.Mods.*.pdb" ModDir="%(_MainMod.Identity)" />
       <_MainMeta Include="$(_ArielModsSource)/%(_MainMod.Identity)/mod.json" ModDir="%(_MainMod.Identity)" />
       <_MainData Include="$(_ArielModsSource)/%(_MainMod.Identity)/data/**/*.json" ModDir="%(_MainMod.Identity)" />
     </ItemGroup>
@@ -41,8 +45,8 @@
   <Target Name="CopyOptionalModPayloads" AfterTargets="CopyModPayloads" Condition="'$(StageOptionalMods)' == 'true'">
     <ItemGroup>
       <_OptionalMod Include="$(ArielOptionalMods)" />
-      <_OptionalBin Include="$(_ArielModsSource)/%(_OptionalMod.Identity)/bin/$(Configuration)/net10.0/Ariel.Mods.*.dll" ModDir="%(_OptionalMod.Identity)" />
-      <_OptionalBin Include="$(_ArielModsSource)/%(_OptionalMod.Identity)/bin/$(Configuration)/net10.0/Ariel.Mods.*.pdb" ModDir="%(_OptionalMod.Identity)" />
+      <_OptionalBin Include="$(_ArielModsSource)/%(_OptionalMod.Identity)/$(_ArielModOutput)Ariel.Mods.*.dll" ModDir="%(_OptionalMod.Identity)" />
+      <_OptionalBin Include="$(_ArielModsSource)/%(_OptionalMod.Identity)/$(_ArielModOutput)Ariel.Mods.*.pdb" ModDir="%(_OptionalMod.Identity)" />
       <_OptionalMeta Include="$(_ArielModsSource)/%(_OptionalMod.Identity)/mod.json" ModDir="%(_OptionalMod.Identity)" />
       <_OptionalData Include="$(_ArielModsSource)/%(_OptionalMod.Identity)/data/**/*.json" ModDir="%(_OptionalMod.Identity)" />
     </ItemGroup>

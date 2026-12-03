@@ -41,6 +41,24 @@ public interface IStateReader
     IReadOnlyList<string>? UnreadDomains(ContentDb content) => null;
 }
 
+/// <summary>A part of a plot yield calculation that can say which state domains it never reads there, directly or
+/// through any rule it asks: a modifier source that contributes to plot calculations
+/// (<see cref="IModifierSource.ContributesTo"/>), a rule that adjusts a plot's yields after them, or a rule the
+/// calculation asks, such as irrigation. <see cref="IStateReader.UnreadDomains"/> covers only the city, player and team
+/// calculations the kernel keeps; this covers the plot calculation, whose yields the rules keep per player and plot
+/// across writes (a <see cref="Game.KeptQuery{TKey,TValue}"/>) under what every part declares
+/// (<see cref="StateDomainRegistry.UnreadByAll(IReadOnlyList{string}, IEnumerable{object}, Func{object, IReadOnlyList{string}?})"/>).
+/// A part that is not one of these, or declares nothing (null, the default), may read everything, and then the plot
+/// yields are kept only across private writes. A wrong declaration makes the game use stale yields;
+/// <see cref="Game.Simulation.VerifyWrites"/> computes every reused one again and throws where a run exercises
+/// it.</summary>
+public interface IPlotStateReader
+{
+    /// <summary>The state domains this part never reads while it computes a plot's yields, given the loaded content.
+    /// Null declares nothing.</summary>
+    IReadOnlyList<string>? UnreadForPlots(ContentDb content) => null;
+}
+
 /// <summary>The state domains the kernel itself owns and writes, outside any module: what its own bookkeeping
 /// windows declare (<see cref="Game.Simulation"/>, "Write windows"). Every registry holds them.</summary>
 public static class KernelStateDomains
@@ -147,12 +165,20 @@ public sealed class StateDomainRegistry
     /// <summary>The ids in <paramref name="own"/> that every one of <paramref name="providers"/> also declares unread:
     /// what a reader that calls those providers may declare. A provider that is not an <see cref="IStateReader"/>, or
     /// declares nothing, leaves nothing.</summary>
-    public static IReadOnlyList<string> UnreadByAll(IReadOnlyList<string> own, ContentDb content, IEnumerable<object> providers)
+    public static IReadOnlyList<string> UnreadByAll(IReadOnlyList<string> own, ContentDb content, IEnumerable<object> providers) =>
+        UnreadByAll(own, providers, provider => (provider as IStateReader)?.UnreadDomains(content));
+
+    /// <summary>The ids in <paramref name="own"/> that every one of <paramref name="providers"/> also declares unread
+    /// by <paramref name="declaration"/>, which gives null for a provider that declares nothing and so leaves
+    /// nothing: the same rule as for <see cref="IStateReader"/> providers, for another kind of declaration
+    /// (<see cref="IPlotStateReader"/>).</summary>
+    public static IReadOnlyList<string> UnreadByAll(IReadOnlyList<string> own, IEnumerable<object> providers,
+        Func<object, IReadOnlyList<string>?> declaration)
     {
         IEnumerable<string> result = own;
         foreach (var provider in providers)
         {
-            if ((provider as IStateReader)?.UnreadDomains(content) is not { } theirs) return [];
+            if (declaration(provider) is not { } theirs) return [];
             result = result.Intersect(theirs, StringComparer.Ordinal);
         }
         return result.ToArray();

@@ -15,6 +15,8 @@ internal sealed class ScriptedWonderService : IScriptedWonderService, IModifierS
     /// building grant provider, for the kept answer of each team's first active wonder city, and as a modifier source
     /// in kept calculations: it contributes to unit calculations only, which read the unit but are never kept.</summary>
     public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.NeverReadByBuildings;
+    /// <summary>The wonders' modifiers change units; a plot calculation does not ask them.</summary>
+    public bool ContributesTo(ModifierScope scope) => scope != ModifierScope.Plot;
 
     public bool IsActive(Simulation sim, int cityId, string building)
     {

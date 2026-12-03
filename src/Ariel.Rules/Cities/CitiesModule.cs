@@ -84,7 +84,7 @@ public sealed class CitiesModule : IPreparableMod
         context.TurnSystems.Register(new CityPhase("conquest_timers", TurnPhase.PlayerEnd, SettleConquest, CityStateDomains.OccupationOnly));
         context.TurnSystems.Register(new ConscriptPlayerPhase("reset_drafts", TurnPhase.PlayerBegin, CityConscript.ResetDrafts, CityStateDomains.DraftsOnly));
         context.TurnSystems.Register(new CityPhase("defense_recovery", TurnPhase.PlayerBegin + 1, RecoverDefense, CityStateDomains.DefenseOnly));
-        context.TurnSystems.Register(new ConscriptPlayerPhase("conscript_anger", TurnPhase.PlayerEnd, CityConscript.DecayAnger, CityStateDomains.ConscriptAngerOnly));
+        context.TurnSystems.Register(new ConscriptPlayerPhase("conscript_anger", TurnPhase.PlayerEnd, CityConscript.DecayAnger, CityConscript.DecayWrites));
         context.TurnSystems.Register(new AssignWorkPhase(work));
         context.TurnSystems.Register(new CityPhase("growth", TurnPhase.CityGrowth, growth.Run, CityStateDomains.GrowthAndWork));
         context.TurnSystems.Register(new CityPhase("culture", TurnPhase.CityCulture, culture.Accumulate, CityStateDomains.CultureOnly));

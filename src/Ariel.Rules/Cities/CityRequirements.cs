@@ -6,9 +6,14 @@ namespace Ariel.Rules.Cities;
 
 internal sealed class CityRequirements : ICityRequirementService
 {
-    public string? Evaluate(Requirement.Leaf leaf, RequirementContext context)
+    public string? Evaluate(Requirement.Leaf leaf, RequirementContext context) => Holds(leaf, context) switch
     {
-        bool? success = leaf.Kind switch
+        true => null, false => $"Required {leaf.Kind}: {leaf.Id}", null => $"Requirement {leaf.Kind} {leaf.Id} has unavailable runtime state"
+    };
+    public bool Passes(Requirement.Leaf leaf, RequirementContext context) => Holds(leaf, context) == true;
+    /// <summary>The leaf's answer, or null when no runtime state answers its kind or id.</summary>
+    private static bool? Holds(Requirement.Leaf leaf, RequirementContext context) =>
+        leaf.Kind switch
         {
             "condition" => Condition(leaf, context),
             "culture-level" => context.City is { } city
@@ -18,8 +23,6 @@ internal sealed class CityRequirements : ICityRequirementService
             "bonus" => Vicinity(leaf, context),
             _ => null
         };
-        return success switch { true => null, false => $"Required {leaf.Kind}: {leaf.Id}", null => $"Requirement {leaf.Kind} {leaf.Id} has unavailable runtime state" };
-    }
     private static bool? Condition(Requirement.Leaf leaf, RequirementContext context)
     {
         var sim = context.Sim;
@@ -65,17 +68,32 @@ internal sealed class BuildingRequirement(string kind) : IContentRequirementEval
     public Type DefinitionType => typeof(S.BuildingDef);
     public string? Evaluate(Requirement.Leaf leaf, RequirementContext context)
     {
-        int needed = leaf.Count ?? 1;
+        if (Holds(leaf, context, out int needed, out string? category)) return null;
+        if (kind == "building") return "Requires local building: " + leaf.Id;
+        return leaf.Param == 1 ? $"Requires {needed} empire buildings of class: {category}" : "Requires local building class: " + category;
+    }
+    public bool Passes(Requirement.Leaf leaf, RequirementContext context) => Holds(leaf, context, out _, out _);
+    /// <summary>Whether the leaf holds, with the count it needs and, for a class leaf, the class: what a failure names.</summary>
+    private bool Holds(Requirement.Leaf leaf, RequirementContext context, out int needed, out string? category)
+    {
+        needed = leaf.Count ?? 1;
+        category = null;
         var sim = context.Sim;
-        if (kind == "building") return context.City is { } local && CityData.Active(sim, local).Count(b => b.Id == leaf.Id) >= needed ? null : "Requires local building: " + leaf.Id;
-        string category = sim.Content.Get<S.BuildingDef>(leaf.Id).DefaultBuilding;
+        if (kind == "building") return context.City is { } local && Count(CityData.Active(sim, local), leaf.Id, byClass: false) >= needed;
+        category = sim.Content.Get<S.BuildingDef>(leaf.Id).DefaultBuilding;
         if (leaf.Param == 1)
         {
             needed = Math.Max(1, needed * (100 + CityData.World(sim).BuildingClassPrereqModifier) / 100);
-            int count = CityData.Owned(sim, context.Player).Sum(c => CityData.EffectiveBuildings(sim, c).Count(b => b.DefaultBuilding == category));
-            return count >= needed ? null : $"Requires {needed} empire buildings of class: {category}";
+            return CityData.EmpireClassCounts(sim, context.Player).GetValueOrDefault(category) >= needed;
         }
-        return context.City is { } city && Count(sim, city, category) >= needed ? null : "Requires local building class: " + category;
+        return context.City is { } city && Count(CityData.Active(sim, city), category, byClass: true) >= needed;
     }
-    private static int Count(Simulation sim, City city, string category) => CityData.Active(sim, city).Count(b => b.DefaultBuilding == category);
+    /// <summary>How many of <paramref name="buildings"/> are <paramref name="id"/>, or of its class.</summary>
+    private static int Count(IEnumerable<S.BuildingDef> buildings, string id, bool byClass)
+    {
+        int count = 0;
+        foreach (var building in buildings)
+            if ((byClass ? building.DefaultBuilding : building.Id) == id) count++;
+        return count;
+    }
 }

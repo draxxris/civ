@@ -39,5 +39,10 @@ public static class ContentRegistration
             if (predicate(leaf, context)) return null;
             return Describe(leaf, context.Sim.Content) is { } phrase ? "Requires " + phrase : $"Required {kind}: {leaf.Id}";
         }
+        public bool Passes(Requirement.Leaf leaf, RequirementContext context)
+        {
+            if (predicate is not null) return predicate(leaf, context);
+            return kind is "condition" or "culture-level" or "era" && context.Sim.Rules().CityRequirements.Passes(leaf, context);
+        }
     }
 }

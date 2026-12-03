@@ -14,14 +14,18 @@ internal sealed class SitePlanner
     private readonly object _gate = new();
     private Segment? _segment;
 
-    private sealed record Geography(bool[] Excluded, int[] NearestCity, int[] NearestRival);
+    /// <summary>Each plot's distance to the player's nearest city and to the nearest rival city its team has seen: only
+    /// scoring a candidate reads them, so a segment without candidates never floods the map for them.</summary>
+    private sealed record Distances(int[] NearestCity, int[] NearestRival);
 
     private sealed class Segment
     {
         public readonly int Revision;
         public readonly Lazy<int[]> TileValue;
         public readonly Lazy<bool[]> Claimed;
-        public readonly Lazy<Geography> Geography;
+        /// <summary>Plots too near a city to found on.</summary>
+        public readonly Lazy<bool[]> Excluded;
+        public readonly Lazy<Distances> Distances;
         public readonly Lazy<IReadOnlyList<Site>> Sites;
         public readonly Lazy<IReadOnlyList<Site>> Distinct;
 
@@ -30,7 +34,8 @@ internal sealed class SitePlanner
             Revision = planner.ctx.Revision;
             TileValue = new(() => BuildTileValues(planner.ctx));
             Claimed = new(() => BuildClaimed(planner.ctx));
-            Geography = new(planner.BuildGeography);
+            Excluded = new(planner.BuildExcluded);
+            Distances = new(planner.BuildDistances);
             Sites = new(() => planner.FindSites(this));
             Distinct = new(() => planner.PickDistinctSites(Sites.Value));
         }
@@ -59,8 +64,10 @@ internal sealed class SitePlanner
         int pending = settlersInFlight + queued;
         if (ctx.Cities.Count <= 1 && !EstablishedCapital()) return false;
         int cap = Math.Min(14, 4 + ctx.Turn / 15 + ctx.Weight("growth") / 10);
-        if (pending >= 2 || ctx.Cities.Count + pending >= cap || !ExpansionEconomyReady()) return false;
-        return DistinctSites().Count > pending;
+        // Late in a full map's game the site table answers "no site" in nearly every segment, and it answers more cheaply
+        // than the player economy: ask it before the economy. Each part only reads.
+        if (pending >= 2 || ctx.Cities.Count + pending >= cap || !TreasuryAllowsExpansion()) return false;
+        return DistinctSites().Count > pending && EconomyAllowsExpansion();
     }
 
     internal const int CapitalGateTurn = 55, CapitalGatePopulation = 4;
@@ -74,15 +81,15 @@ internal sealed class SitePlanner
         if (ctx.Turn >= CapitalGateTurn) return true;
         // A capital that has reached a working size and its happy cap gains little from waiting for the turn gate.
         return ctx.Cities.Count == 1 && ctx.Cities[0] is var capital && capital.Population >= CapitalGatePopulation
-            && ctx.ViewOf(capital).HappyMargin <= 0;
+            && ctx.HappyMargin(capital) <= 0;
     }
 
-    private bool ExpansionEconomyReady()
-    {
-        if (ctx.Turn <= 30) return true;
-        if (ctx.Self.Treasury < EconomyPlanner.Reserve(ctx.Cities.Count)) return false;
-        return ctx.Service<IPlayerEconomyService>().Calculate(ctx.Sim, ctx.PlayerId).NetGold >= 0;
-    }
+    // The economy gates expansion only after the opening: the treasury must hold the reserve and the balance must not
+    // be negative.
+    private bool TreasuryAllowsExpansion() => ctx.Turn <= 30 || ctx.Self.Treasury >= EconomyPlanner.Reserve(ctx.Cities.Count);
+
+    private bool EconomyAllowsExpansion() => ctx.Turn <= 30
+        || ctx.Service<IPlayerEconomyService>().Calculate(ctx.Sim, ctx.PlayerId).NetGold >= 0;
 
     public Site? FirstSite(Unit settler)
     {
@@ -133,11 +140,12 @@ internal sealed class SitePlanner
 
     private IReadOnlyList<Site> FindSites(Segment segment)
     {
-        var candidates = CandidateTiles(segment.Geography.Value.Excluded).ToArray();
+        var candidates = CandidateTiles(segment.Excluded.Value).ToArray();
         if (candidates.Length == 0) return [];
         // Build the shared tables once before scoring threads read them.
         _ = segment.TileValue.Value;
         _ = segment.Claimed.Value;
+        _ = segment.Distances.Value;
         return ParallelScoring.Select(ctx.Sim, candidates, ParallelSites, tile => Score(tile, segment)).Where(s => s.Score >= MinSiteScore)
             .OrderByDescending(s => s.Score).ThenBy(s => s.Tile.Value).ToArray();
     }
@@ -173,8 +181,9 @@ internal sealed class SitePlanner
         if (ctx.Service<IWaterService>().IsFreshWater(ctx.Sim, tile)) score += 12;
         if (center.Kind == PlotKind.Hills) score += 14;
         if (ctx.Sim.State.Plots[tile.Value].Bonus is not null) score -= 6;
-        int nearest = segment.Geography.Value.NearestCity[tile.Value];
-        score += ContestedValue(segment.Geography.Value.NearestRival[tile.Value]);
+        var distances = segment.Distances.Value;
+        int nearest = distances.NearestCity[tile.Value];
+        score += ContestedValue(distances.NearestRival[tile.Value]);
         return new(tile, score - Math.Max(0, nearest - 6) * 12, center.AreaId);
     }
 
@@ -190,16 +199,21 @@ internal sealed class SitePlanner
             : -ContestedLatePenalty * closeness / (ContestedRange + 1);
     }
 
-    private Geography BuildGeography()
+    private bool[] BuildExcluded()
     {
         var excluded = new bool[ctx.Grid.Count];
         foreach (var city in ctx.Sim.State.Cities)
             foreach (var tile in ctx.Grid.Range(ctx.Tile(city.Position), MinRange + (city.Owner == ctx.PlayerId ? 1 : 2)))
                 excluded[tile.Value] = true;
+        return excluded;
+    }
+
+    private Distances BuildDistances()
+    {
         var rivals = ctx.Sim.State.Cities.Where(c => c.Owner != ctx.PlayerId
             && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id)).ToList();
         var rivalDistance = rivals.Count == 0 ? FilledDistances(int.MaxValue) : NearestCityDistances(rivals);
-        return new(excluded, NearestCityDistances(ctx.Cities), rivalDistance);
+        return new(NearestCityDistances(ctx.Cities), rivalDistance);
     }
 
     private int[] FilledDistances(int value)

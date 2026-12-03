@@ -14,4 +14,19 @@
     <!-- XML docs are not fully authored; silence missing-comment noise (and its I/O) in Release. -->
     <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
+  <!-- The optimized client: `mise run build:game` sets ArielOptimized=true, and the property reaches every project the
+       game references, mods included. The JIT then optimizes the code: the first map refresh of a tiny world took 13%
+       less time (docs/OPTIMIZE.md, Pass S12). MSBuild's up-to-date check ignores Optimize, so the variant builds
+       into folders of its own (<Configuration>-optimized) and never overwrites, or looks up to date against, the Debug
+       build that the tests and tools use. Without the property every path stays the default. The Godot project keeps
+       its output folder, the only one the engine loads assemblies from; only its intermediates move. -->
+  <PropertyGroup Condition="'$(ArielOptimized)' == 'true'">
+    <Optimize>true</Optimize>
+    <!-- Configuration is still empty here unless it came from the command line; the SDKs default it to Debug later. -->
+    <ArielBuildFolder Condition="'$(Configuration)' != ''">$(Configuration)-optimized</ArielBuildFolder>
+    <ArielBuildFolder Condition="'$(Configuration)' == ''">Debug-optimized</ArielBuildFolder>
+    <OutputPath Condition="'$(UsingGodotNETSdk)' != 'true'">bin\$(ArielBuildFolder)\</OutputPath>
+    <IntermediateOutputPath Condition="'$(UsingGodotNETSdk)' != 'true'">obj\$(ArielBuildFolder)\</IntermediateOutputPath>
+    <IntermediateOutputPath Condition="'$(UsingGodotNETSdk)' == 'true'">$(GodotProjectDir).godot\mono\temp\obj\$(ArielBuildFolder)\</IntermediateOutputPath>
+  </PropertyGroup>
 </Project>

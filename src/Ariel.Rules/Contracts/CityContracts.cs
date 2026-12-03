@@ -69,6 +69,9 @@ public sealed record CityProductionResult(long Cost, long Production, int Modifi
 public interface ICityProductionService
 {
     RequirementResult Validate(Simulation sim, int city, string kind, string content);
+    /// <summary>Whether the city may produce the item: <see cref="Validate"/>'s success, without the failures. It stops
+    /// at the first refusal, for a caller that weighs many items by eligibility alone.</summary>
+    bool CanProduce(Simulation sim, int city, string kind, string content);
     CityProductionResult Calculate(Simulation sim, int city, string kind, string content);
 }
 public sealed record ConscriptResult(string UnitId, int PopulationCost, int MinPopulation, int Experience, int AngerTurns, int MaxPlayerDrafts, Ledger Ledger);
@@ -81,7 +84,10 @@ public interface ICityConscriptService
 /// <summary>Optional city predicates supplied to Foundation, without a dependency on the Cities assembly.</summary>
 public interface ICityRequirementService
 {
+    /// <summary>Null when the leaf holds, otherwise why not.</summary>
     string? Evaluate(Requirement.Leaf leaf, RequirementContext context);
+    /// <summary>Whether the leaf holds: true exactly when <see cref="Evaluate"/> returns null, without the explanation.</summary>
+    bool Passes(Requirement.Leaf leaf, RequirementContext context);
 }
 /// <summary>Strongly-typed allocation-free key for paused city production progress.</summary>
 public readonly record struct ProductionKey : IComparable<ProductionKey>
@@ -280,6 +286,13 @@ public static class CityStateDomains
     /// follows it. The building seams (<see cref="ICityResourceSupply"/>, <see cref="IFreeBuildingGrants"/>) bind their
     /// implementations to this by default.</summary>
     public static readonly IReadOnlyList<string> NeverReadByBuildings = [..Tallies, ..UnitStateDomains.MoveWrites];
+
+    /// <summary>Every public domain the base rules register: the <see cref="Tallies"/>, what a plain unit move writes
+    /// (<see cref="UnitStateDomains.MoveWrites"/>) and which plots each team has revealed
+    /// (<see cref="UnitStateDomains.Revealed"/>). A source whose city calculation reads only content, the game's settings,
+    /// the state's remainder and private domains (its own module's stored city or player state, say) declares this list,
+    /// less any domain it does read. A domain a mod registers later is not in it, so such a source counts it as read.</summary>
+    public static readonly IReadOnlyList<string> AllPublic = [..NeverReadByBuildings, UnitStateDomains.Revealed];
 
     /// <summary>What a reader that resolves cities' running buildings or resource counts may declare unread, given its
     /// own list: the part of <paramref name="own"/> that every resource supplier and building grant provider also

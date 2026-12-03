@@ -42,7 +42,7 @@ internal static partial class GreatPersonActions
         var order = city.ProductionQueue.FirstOrDefault();
         if (order is null || order.Kind != "cities:building") return null;
         var production = sim.Rules().CityProduction;
-        if (!production.Validate(sim, city.Id, order.Kind, order.ContentId).Success) return null;
+        if (!production.CanProduce(sim, city.Id, order.Kind, order.ContentId)) return null;
         var gp = GreatPeopleData.Unit(sim.Content, def.Id);
         long capacity = Math.Max(0, ((long)gp.BaseHurry + (long)gp.HurryMultiplier * city.Population) * GreatPeopleData.SpeedRules(sim).UnitHurryPercent / 100);
         long amount = Math.Min(capacity, Math.Max(0, production.Calculate(sim, city.Id, order.Kind, order.ContentId).Cost - order.Progress));
@@ -55,7 +55,7 @@ internal static partial class GreatPersonActions
         long capacity = Math.Max(0, ((long)gp.BaseDiscover + (long)gp.DiscoverMultiplier * population) * GreatPeopleData.SpeedRules(sim).UnitDiscoverPercent / 100);
         if (capacity <= 0) return null;
         var research = sim.Rules().Research;
-        var choice = sim.Content.Get<S.TechDef>().All.Where(t => research.Validate(sim, player, t.Id).Success)
+        var choice = sim.Content.Get<S.TechDef>().All.Where(t => research.CanResearch(sim, player, t.Id))
             .Select(t => (Tech: t, Score: t.Flavors.Sum(f => (long)f.Value * def.Flavors.GetValueOrDefault(f.Key))))
             .Where(t => t.Score > 0).OrderByDescending(t => t.Score).ThenBy(t => t.Tech.Id, StringComparer.Ordinal).FirstOrDefault();
         if (choice.Tech is null) return null;

@@ -432,7 +432,7 @@ public sealed class DiplomacyRulesTests
         Same(own); Same(cities); Same(cities.Reverse().ToArray());
     }
     [Fact]
-    public void Kept_network_layout_groups_and_counts_equal_each_city_flooded_alone()
+    public void Kept_network_layout_groups_counts_and_tiles_equal_each_city_flooded_alone()
     {
         var sim = Scenario(); Meet(sim); Wall(sim);
         int[] own = [City(sim, 0, 40).Id, City(sim, 0, 47).Id, City(sim, 0, 41).Id, City(sim, 0, 50).Id, City(sim, 0, 44).Id];
@@ -443,6 +443,7 @@ public sealed class DiplomacyRulesTests
         var resources = sim.Rules().Resources!;
         // Outside kernel work nothing is kept, so each city is flooded alone.
         var alone = own.Select(id => resources.ConnectedCounts(sim, 0, id).ToArray()).ToArray();
+        var tilesAlone = own.Select(id => resources.ConnectedTiles(sim, 0, id).Order().ToArray()).ToArray();
         var groups = network.Groups(sim, own).Select(g => g.ToArray()).ToArray();
         Assert.True(groups.Length > 1, "The wall must split player 0's cities");
         Assert.Contains(alone, counts => counts.Length > 0);
@@ -451,6 +452,11 @@ public sealed class DiplomacyRulesTests
         {
             Assert.Equal(groups, network.PlayerGroups(sim, 0).Select(g => g.ToArray()));
             for (int i = 0; i < own.Length; i++) Assert.Equal(alone[i], resources.ConnectedCounts(sim, 0, own[i]).ToArray());
+            // A network's cities share its first city's plots, which verification checks against each city's own.
+            for (int i = 0; i < own.Length; i++) Assert.Equal(tilesAlone[i], resources.ConnectedTiles(sim, 0, own[i]).Order().ToArray());
+            foreach (var group in groups)
+                Assert.All(group, id => Assert.Same(resources.ConnectedTiles(sim, 0, group[0]), resources.ConnectedTiles(sim, 0, id)));
+            Assert.Empty(resources.ConnectedTiles(sim, 0, own.Max() + 100));
             // A second ask uses the kept layout, which verification checks against a fresh one.
             Assert.Equal(groups, network.PlayerGroups(sim, 0).Select(g => g.ToArray()));
             Assert.Empty(resources.ConnectedCounts(sim, 0, own.Max() + 100));

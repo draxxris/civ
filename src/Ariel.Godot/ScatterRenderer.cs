@@ -9,6 +9,10 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
 {
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     private readonly Dictionary<string, ArrayMesh?> _meshes = new(StringComparer.Ordinal);
+    /// <summary>glTF scenes being parsed on a worker (<see cref="Prefetch"/>), one at a time in the order asked, by path.
+    /// <see cref="Load"/> takes a model's scene from here when it is queued and extracts it on the main thread.</summary>
+    private readonly Dictionary<string, Task<Node>> _parsing = new(StringComparer.Ordinal);
+    private Task _lastParse = Task.CompletedTask;
     private readonly Dictionary<TextureKey, Texture2D> _textures = new();
     private readonly Dictionary<Texture2D, Texture2D> _foliage = new();
     private readonly Dictionary<int, (Node3D Root, List<Batch> Batches)> _chunks = new();
@@ -183,6 +187,37 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
         return _meshes[path] = Load(path, darkenBase);
     }
 
+    /// <summary>Starts parsing, on a worker, the glTF scene of every model the planned props draw that is not loaded or
+    /// queued yet, so the parse overlaps the terrain's preparation instead of running inside <see cref="Rebuild"/>.
+    /// Only the parse moves: reading the document and generating its scene outside the tree, which Godot supports on
+    /// other threads. The extraction stays on the main thread, because it reads textures back from the rendering
+    /// server, and such a call from a worker waits for the main thread, which would be waiting for it.</summary>
+    public void Prefetch(IEnumerable<IReadOnlyList<ScatterInstance>> plans)
+    {
+        _ = MeshConverter;
+        foreach (var plan in plans)
+            foreach (var instance in plan)
+            {
+                if (!KeepProp(instance)) continue;
+                var path = catalog.ScatterModels(instance.Set)[instance.ModelIndex];
+                if (_meshes.ContainsKey(path) || _parsing.ContainsKey(path)) continue;
+                var parse = _lastParse.ContinueWith(_ => Parse(path), CancellationToken.None, TaskContinuationOptions.None,
+                    TaskScheduler.Default);
+                _lastParse = parse;
+                _parsing[path] = parse;
+            }
+    }
+
+    /// <summary>A model's glTF document as a scene outside the tree.</summary>
+    private static Node Parse(string path)
+    {
+        using var document = new GltfDocument();
+        using var state = new GltfState();
+        var error = document.AppendFromFile(path, state);
+        if (error != Error.Ok) throw new InvalidOperationException($"glTF import failed: {error}");
+        return document.GenerateScene(state);
+    }
+
     private static GltfDocumentExtensionConvertImporterMesh RegisterMeshConverter()
     {
         var converter = new GltfDocumentExtensionConvertImporterMesh();
@@ -196,11 +231,8 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
         try
         {
             _ = MeshConverter;
-            using var document = new GltfDocument();
-            using var state = new GltfState();
-            var error = document.AppendFromFile(path, state);
-            if (error != Error.Ok) throw new InvalidOperationException($"glTF import failed: {error}");
-            root = document.GenerateScene(state);
+            if (_parsing.Remove(path, out var parsing)) root = parsing.GetAwaiter().GetResult();
+            else root = Parse(path);
             var mesh = new ArrayMesh();
             Extract(root, Transform3D.Identity, mesh);
             if (darkenBase) DarkenBase(mesh);

@@ -34,6 +34,7 @@ public sealed class AiContext
         public readonly Lazy<City[]> CampaignCities;
         public readonly Lazy<CampaignTargets> Targets;
         public readonly Lazy<IReadOnlyDictionary<string, long>> HeldResources;
+        public readonly Lazy<HashSet<int>> Carriers;
         public readonly ConcurrentDictionary<(TileId Tile, int Radius), int> Threats = new();
         public readonly ConcurrentDictionary<(TileId Tile, int Radius), int> Pressures = new();
         public readonly ConcurrentDictionary<int, Lazy<CityView>> Views = new();
@@ -64,6 +65,9 @@ public sealed class AiContext
             CampaignCities = new(() => BuildCampaignCities(ctx));
             Targets = new(() => new CampaignTargets(ctx));
             HeldResources = new(() => BuildHeldResources(ctx));
+            // What IUnitService.CargoUnits counts as aboard, any owner's: one pass over the units answers every transport.
+            Carriers = new(() => ctx.Sim.State.Units.Where(u => u.Health > 0).Select(u => ctx.MilitaryState(u).TransportId)
+                .OfType<int>().ToHashSet());
         }
 
         /// <summary>Copies of every resource on the trade network at the capital, imports included (what a city supplies
@@ -102,6 +106,22 @@ public sealed class AiContext
             }
             // Search outside the lock. Lazy also reuses null results and coalesces concurrent identical queries.
             return path is null ? Search() : path.Value;
+        }
+
+        /// <summary><see cref="FindPath"/>'s path for a move that does not attack, when it costs at most
+        /// <paramref name="maxCost"/>, else null. A path this segment already holds, or a goal outside the unit's known
+        /// reach, answers without a search; otherwise the search stops at the bound. A bounded answer is not kept: its
+        /// null says nothing about a dearer path.</summary>
+        public UnitPath? FindPathWithin(AiContext ctx, Unit unit, TileId goal, long maxCost)
+        {
+            var key = (unit.Id, goal, false);
+            lock (_pathsLock)
+            {
+                if (_reach.TryGetValue(unit.Id, out var reach) && !reach.Contains(goal)) return null;
+                if (_paths.TryGetValue(key, out var held) && held.IsValueCreated)
+                    return held.Value is { } kept && kept.Cost <= maxCost ? kept : null;
+            }
+            return ctx.Service<IPathfindingService>().FindPathWithin(ctx.Sim, unit.Id, ctx.Grid.HexOf(goal), maxCost);
         }
 
         /// <summary>Enemy cities that a land campaign has chosen as its goal, or that the player's own soldiers stand
@@ -240,6 +260,11 @@ public sealed class AiContext
         (T)(_segment.Derived.TryGetValue(key, out var held) ? held : _segment.Derived.GetOrAdd(key, _ => new Lazy<object>(compute))).Value;
     internal CityView ViewOf(City city) => _segment.Views.GetOrAdd(city.Id,
         _ => new Lazy<CityView>(() => CityView.Build(this, city))).Value;
+    /// <summary>The city's <see cref="CityView.HappyMargin"/>: from its view when this segment has built one, else from
+    /// its wellbeing alone, so a planner that reads only the margin after a command does not work out the city's
+    /// yields as well.</summary>
+    internal int HappyMargin(City city) => _segment.Views.TryGetValue(city.Id, out var view) && view.IsValueCreated
+        ? view.Value.HappyMargin : CityView.HappyMarginOf(this, city);
     internal bool IsEnemy(int player) => player != PlayerId && Team.Wars.Contains(Sim.State.PlayerById(player).TeamId);
     /// <summary>Another civilization's player this player is at peace with: not itself, a teammate, an enemy or a barbarian.</summary>
     internal bool Foreign(int player) => player != PlayerId && !IsEnemy(player) && Sim.State.PlayerById(player).TeamId != Team.Id
@@ -314,7 +339,10 @@ public sealed class AiContext
     /// <summary>Reuse read-only production eligibility until a successful command or explicit refresh.
     /// Issue still validates the command, independently of this scoring cache.</summary>
     internal bool CanProduce(int city, string kind, string id) => _segment.Production.GetOrAdd((city, kind, id),
-        key => new Lazy<bool>(() => Service<ICityProductionService>().Validate(Sim, key.City, key.Kind, key.Id).Success)).Value;
+        key => new Lazy<bool>(() => Service<ICityProductionService>().CanProduce(Sim, key.City, key.Kind, key.Id))).Value;
+    /// <summary>Whether any living unit is aboard <paramref name="transport"/>: <see cref="IUnitService.CargoUnits"/> is
+    /// not empty. Many warships ask it of every transport, so it is answered once per segment.</summary>
+    internal bool CarriesCargo(Unit transport) => _segment.Carriers.Value.Contains(transport.Id);
     internal MilitaryUnitState MilitaryState(Unit unit) => unit.Extensions.Get<MilitaryUnitState>(Sim.Content) ?? new();
 
     /// <summary>Where <paramref name="unit"/> could go on its own (<see cref="UnitReach"/>): its landmass, or anywhere
@@ -350,6 +378,12 @@ public sealed class AiContext
     /// <summary>Exact path query in the unchanged segment. Direct mutations require Refresh before the next query.</summary>
     internal UnitPath? FindPath(Unit unit, Hex target, bool attack = false) => Grid.TryTile(target, out var goal)
         ? _segment.FindPath(this, unit, goal, attack) : null;
+
+    /// <summary><see cref="FindPath"/>'s path for a move that does not attack when it costs at most
+    /// <paramref name="maxCost"/>, else null: for a planner choosing the cheapest of several units' paths, which need not
+    /// search past the cost it has to beat.</summary>
+    internal UnitPath? FindPathWithin(Unit unit, Hex target, long maxCost) => Grid.TryTile(target, out var goal)
+        ? _segment.FindPathWithin(this, unit, goal, maxCost) : null;
 
     /// <summary>Move along a pathfinder route, truncated to the current turn by the movement rules themselves.</summary>
     public bool MoveToward(Unit unit, Hex target, bool attack = false)

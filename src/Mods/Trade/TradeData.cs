@@ -28,7 +28,7 @@ internal static class TradeData
             return !plot.IsLake && sim.Content.Get<S.TerrainDef>(plot.Terrain).IsWater;
         });
     }
-    private static readonly ModifierScope[] EffectScopes = [ModifierScope.City, ModifierScope.Player, ModifierScope.Team];
+    internal static readonly ModifierScope[] EffectScopes = [ModifierScope.City, ModifierScope.Player, ModifierScope.Team];
     /// <summary>The trade lines of the city's, its owner's and its team's calculations, every source but the routes'
     /// own: route output is not an input to its own calculation, which also prevents query recursion. The sums come
     /// from the kept contributions (<see cref="ModifierSink.Collect(ModifierContext, IModifierSource)"/>).</summary>

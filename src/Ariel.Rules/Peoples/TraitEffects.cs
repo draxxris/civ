@@ -71,11 +71,14 @@ internal sealed class PeoplesService : IPeoplesService
     }
 }
 
-internal sealed class TraitEffects(IPeoplesService peoples) : IModifierSource
+internal sealed class TraitEffects(IPeoplesService peoples) : IModifierSource, IPlotStateReader
 {
     /// <summary>Trait effects follow traits, buildings, civics, resources and plots, never a turn's tallies, units, sight
     /// or worker orders. A unit's own calculation reads only the unit's type, which its kept key pins.</summary>
     public IReadOnlyList<string>? UnreadDomains(ContentDb content) => CityStateDomains.UnreadThroughBuildings(CityStateDomains.NeverReadByBuildings, content);
+    /// <summary>A plot's trait changes and yield thresholds follow the player's leader and the plot's improvement
+    /// alone.</summary>
+    public IReadOnlyList<string>? UnreadForPlots(ContentDb content) => WorldStateDomains.NeverReadByPlotYields;
     public void Contribute(ModifierContext context, ModifierSink sink)
     {
         foreach (var trait in peoples.Traits(context.Sim, context.Player))
@@ -112,7 +115,7 @@ internal sealed class TraitEffects(IPeoplesService peoples) : IModifierSource
         {
             var b = sim.Content.Get<S.BuildingDef>(id);
             if (b.ObsoleteTech is not null && sim.KnowsTech(city.Owner, b.ObsoleteTech)) continue;
-            if (b.RequiresActiveCivics && !sim.Content.Requirements.EvaluateKind(b.Requirements, new(sim, city.Owner, city), "civic").Success) continue;
+            if (b.RequiresActiveCivics && !sim.Content.Requirements.PassesKind(b.Requirements, new(sim, city.Owner, city), "civic")) continue;
             sink.Add(t.Id + ":" + id, "cities:happiness", b.TraitHappinessChanges.GetValueOrDefault(t.Id));
         }
         BonusHappiness(sim, city, t, sink);

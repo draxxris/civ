@@ -23,8 +23,9 @@ internal sealed class ResearchService : IResearchService
         var error = SelectionError(sim, player, [tech]);
         return error is null ? result : Reject(error);
     }
-    public bool CanSelect(Simulation sim, int player, string tech) => Availability(sim, player, tech) is null
-        && sim.Content.Requirements.Passes(sim.Content.Get<TechDef>(tech).Requirements, new(sim, player))
+    public bool CanResearch(Simulation sim, int player, string tech) => Availability(sim, player, tech) is null
+        && sim.Content.Requirements.Passes(sim.Content.Get<TechDef>(tech).Requirements, new(sim, player));
+    public bool CanSelect(Simulation sim, int player, string tech) => CanResearch(sim, player, tech)
         && SelectionError(sim, player, [tech]) is null;
     private static string? SelectionError(Simulation sim, int player, IReadOnlyList<string> queue)
     {
@@ -115,7 +116,7 @@ internal sealed class ResearchService : IResearchService
     }
     public void AddProgress(Simulation sim, int player, string tech, long beakers)
     {
-        if (!Validate(sim, player, tech).Success || beakers <= 0) return;
+        if (!CanResearch(sim, player, tech) || beakers <= 0) return;
         var team = sim.TeamOf(player);
         long cost = CalculateCost(sim, team.Id, tech).Cost;
         team.Research[tech] = (long)Int128.Min(cost, (Int128)team.Research.GetValueOrDefault(tech) + beakers);
@@ -130,12 +131,12 @@ internal sealed class ResearchService : IResearchService
     }
     private void SelectNext(Simulation sim, int player, Team team, ResearchTeamState state)
     {
-        if (team.Researching is { } active && ValidateSelection(sim, player, active).Success) return;
+        if (team.Researching is { } active && CanSelect(sim, player, active)) return;
         team.Researching = null;
         while (state.HasQueue)
         {
             string id = state.Queue[0];
-            if (ValidateSelection(sim, player, id).Success) { team.Researching = id; return; }
+            if (CanSelect(sim, player, id)) { team.Researching = id; return; }
             if (!team.Techs.Contains(id)) return; // Retain an unmet prerequisite rather than silently dropping it.
             state.PopQueue();
         }

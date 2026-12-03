@@ -110,7 +110,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
         if (build is null || !Unfinished(build, mission.Target)) return false;
         if (!ctx.Sim.State.Plots[mission.Target.Value].Revealed.Contains(ctx.Team.Id)) return false;
         bool legalTile = build.RouteType is null ? Workable(mission.Target) : RoadPlot(mission.Target);
-        return legalTile && ctx.Service<IWorkerBuildService>().Preview(ctx.Sim, ctx.PlayerId, worker.Id, mission.Target, build.Id).Error is null;
+        return legalTile && ctx.Service<IWorkerBuildService>().ValidateAt(ctx.Sim, ctx.PlayerId, worker.Id, mission.Target, build.Id) is null;
     }
 
     private Job? ChooseJob(Unit worker)
@@ -196,9 +196,11 @@ internal sealed class WorkerPlanner(AiContext ctx)
             if (!CanPreview(build, tile, roads)) continue;
             if (!_plotLegal.GetOrAdd((tile, build.Id), static (key, arg) =>
                     arg.World.ValidatePlot(arg.Ctx.Sim, arg.Ctx.PlayerId, key.Tile, key.Build) is null, (World: world, Ctx: ctx))) continue;
-            if (world.ValidateAt(ctx.Sim, ctx.PlayerId, worker.Id, tile, build.Id) is not null) continue;
+            // The plot allows the build, so the worker's own checks decide the rest of ValidateAt; once both allow it,
+            // the preview needs only the build's yields and work.
+            if (world.ValidateWorker(ctx.Sim, ctx.PlayerId, worker.Id, tile, build.Id) is not null) continue;
             var preview = _previews.GetOrAdd((tile, build.Id), static (key, arg) =>
-                arg.World.Preview(arg.Ctx.Sim, arg.Ctx.PlayerId, arg.Worker, key.Tile, key.Build), (World: world, Ctx: ctx, Worker: worker.Id));
+                arg.World.PreviewAllowed(arg.Ctx.Sim, arg.Ctx.PlayerId, key.Tile, key.Build), (World: world, Ctx: ctx));
             before ??= _before.GetOrAdd(tile, static (key, ctx) => ctx.Service<IPlotYieldService>().Calculate(ctx.Sim, ctx.PlayerId, key).Yields, ctx);
             long value = Gain(build, tile, before.Value, preview.Yields);
             if (value <= 0) continue;
@@ -235,7 +237,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
         var rc = new RequirementContext(ctx.Sim, ctx.PlayerId);
         long treasury = ctx.Self.Treasury;
         builds = ctx.Catalog.WorkerBuilds.Where(b => unit.Builds.GetValueOrDefault(b.Id) && b.Cost <= treasury
-            && ctx.Sim.Content.Requirements.EvaluateKind(b.Requirements, rc, "tech").Success).ToArray();
+            && ctx.Sim.Content.Requirements.PassesKind(b.Requirements, rc, "tech")).ToArray();
         _builds[worker.Type] = builds;
         return builds;
     }

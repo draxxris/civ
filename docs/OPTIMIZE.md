@@ -85,7 +85,14 @@ validation, canonical hashing, world generation stages, and starting positions:
 ARIEL_TRACE_STARTUP=1 mise run start:game
 # Or with the benchmark harness:
 ARIEL_TRACE_STARTUP=1 mise run benchmark -- --quick
+# Whole client launches under a private Xvfb, timed from process start to each mark
+# (catalog loaded, world built, in-game screen, first map refresh, capture), median of runs:
+ARIEL_TRACE_STARTUP=1 mise run benchmark:launch -- --runs 3 -- --stage map --world tiny \
+    --screenshot /var/tmp/ariel/shots/m.png --frames 3
 ```
+
+Under Xvfb the client renders on llvmpipe (software), so the marks after the first map
+refresh measure software rendering, not the GPU (see Pass S1).
 
 #### Renderer Rebuild Tracing
 
@@ -285,6 +292,46 @@ ______________________________________________________________________
        ▼
 [Pass 38: Dec 3, 2026] Unit Calculations and the Military Planner's Remainder
                        (Commits: 30829fd2 .. 4671df03)
+       │
+       ▼
+[Pass 39: Dec 3, 2026] Kept Plot Yields (City Yields Measured, Not Kept)
+                       (Commits: 3188c7a7 .. fd367a25)
+       │
+       ▼
+[Pass 40: Dec 3, 2026] Doomed AI Work (Searches and Commands Bound to Fail)
+                       (Commits: 468f8405 .. 24fd83ce)
+       │
+       ▼
+[Pass 41: Dec 3, 2026] Owner Stamps at Eight Players (Measured, Not Built)
+                       (Commits: documentation only)
+       │
+       ▼
+[Pass 42: Dec 3, 2026] Production Choice, Idle Caravans and Worker Checks
+                       (Commits: 478fab29 .. fea45d97)
+       │
+       ▼
+[Pass 43: Dec 3, 2026] Own and Global Writers (Declared Sources, Quiet Anger Decays)
+                       (Commits: deadac8f .. a1e94d54)
+       │
+       ▼
+[Pass 44: Dec 3, 2026] Bare Requirement Leaves, Irrigation Floods and Worker Previews
+                       (Commits: 0dcccf46 .. 9316a314)
+       │
+       ▼
+[Pass 45: Dec 3, 2026] Answers Kept Between Kernel Calls (Measured, Not Built)
+                       (Commits: documentation only)
+       │
+       ▼
+[Pass 46: Dec 3, 2026] Cheaper Building Ledger Recomputes (Replacers, Built Lines, Floods)
+                       (Commits: 61566f1d .. 07dd3cd7)
+       │
+       ▼
+[Pass 47: Dec 3, 2026] Cheaper Unit Moves (Boarding Checks, Observer Listing, Self-Check)
+                       (Commits: a4d51ad6 .. 291d7d53)
+       │
+       ▼
+[Pass 48: Dec 3, 2026] Production Choice's Expansion Check and Bounded Reinforcement Searches
+                       (Commits: 0b54e139 .. 8fd9ceff)
 ```
 
 ______________________________________________________________________
@@ -4802,6 +4849,1010 @@ All on the final code:
 4. **Rejected upgrades**: about 80 of 82 a turn at s550. The waves hold them, so the
    planner cannot drop them.
 
+### Pass S1: Automation Launches Skip the Setup Screen
+
+- **Date**: 2026-12-02
+- **Commits**: `3373ec78` (the launch plan,
+  `mise run benchmark:launch` and this section)
+
+The S passes are startup passes, numbered apart from the turn-time passes. Every
+automated launch (a capture of the map or a scenario, the stage tour, the multiplayer
+smoke check, the FPS probe, `--inspect`) used to build the new-game screen once the
+catalog loaded, render its map preview on the main thread, and only then start the game
+from the command line's options, freeing the screen a frame later. That decision was
+spread over `ShowSetup`, `AutomaticStartup` and the theme-order branch. It is now made
+once at boot by a `LaunchPlan`, and only a player's launch and a capture of the setup
+stage build the setup screen.
+
+#### Method
+
+- **Tool**: `mise run benchmark:launch` (new, `tools/launch-time.py`). It starts a private
+  Xvfb (`-displayfd`) and a private Godot user-data directory (so the shared skin cache,
+  mod profile and preferences are never touched; `--cold` gives each run an empty one),
+  and stamps every output line with the milliseconds since launch. Marks: `loaded`
+  (catalog frozen), `world` (world generated, traced runs only), `view` (first HUD
+  update: the in-game screen is built), `refresh` (first map refresh), `shot` (capture
+  written), `exit`. `--compare DIR` alternates runs with a built copy of
+  `src/Ariel.Godot` taken before the change, so both see the same machine load.
+- **Machine**: 12 threads, AMD Radeon 840M, Debug build (the client always runs the Debug
+  assemblies from `.godot/mono/temp/bin/Debug`). Other agents ran concurrently: load
+  average 4.5 to 7.3 during the alternating runs, 19 to 31 during a first baseline that
+  was discarded.
+- **Xvfb renders on llvmpipe.** Xvfb has no DRI3, so Vulkan cannot present from the GPU
+  and Godot picks device 1, `llvmpipe` (software). `--gpu-index 0` selects RADV, finds no
+  present queue and falls back to the Wayland desktop, where the window is throttled. So
+  the frames after the first map refresh (shader compilation and drawing) cost about 4 s
+  of software rendering in every capture. AGENTS.md said Xvfb used the real GPU; it is
+  corrected.
+- **Workloads**, `--frames 3`, 4 alternating runs each:
+  `--stage map --world tiny --seed 1 --opponents 0 --screenshot ...` and
+  `--scenario tools/shots/scenarios/hills-forest-roads.json --clean --screenshot ...`.
+
+#### Where the Time Went
+
+Between `loaded` and `view` the old flow built the whole `SetupScreen` (option lists,
+the leader list and briefing, game options) and, in its `_Ready`, drew the map preview
+synchronously: `MapPreview.Land` lays out a Standard world's land for the default seed
+and `MapSilhouetteImage` paints it, all on the main thread before world generation for
+the actual game could start.
+
+#### What Was Built
+
+1. **`LaunchPlan`** (`src/Ariel.Client.Core/LaunchPlan.cs`): a pure decision from a
+   `LaunchRequest` (headless, `--skip-mod-manager`, unattended, capture, stage,
+   multiplayer) to an entry (`SetupScreen`, `SetupCapture`, `LobbyCapture`,
+   `MultiplayerSmoke`, `Game`) and whether the mod manager opens. It also answers whether
+   the theme can be painted while the catalog loads and whether there is a setup screen
+   to return to. A multiplayer smoke side outranks its closing capture (which has no
+   stage, so it would read as a setup capture); headless and `--skip-mod-manager` with no
+   destination still build the setup screen.
+2. **`Main`** computes the plan once in `_Ready` (again for each stage of the
+   `--screenshots` tour) and `Enter()` builds that entry. `ShowSetup` only builds the
+   screen; `AutomaticStartup` is gone. A game that fails to start in a launch with no
+   setup screen now prints the error and exits 1 instead of waiting forever on the
+   status label (that included a failed multiplayer smoke side).
+3. **`--stage <game stage>` alone acts as `--inspect`** (`DebugOptions.Normalized`): it
+   names what to start as plainly as a capture does. It used to open the mod manager and
+   ignore the stage. `setup` and `lobby` are unchanged.
+4. **Tooling**: `check:multiplayer` depends on `build:game` instead of calling
+   `dotnet build`, and starts its Xvfb with `-displayfd` instead of the fixed `:97`, so
+   it cannot collide with another run.
+
+#### Results
+
+Alternating runs, this tree against a copy of the base build, load 4.5 to 7.3. Medians
+in milliseconds from launch:
+
+| Workload | Mark | Base | S1 | Change |
+| :-- | :-- | --: | --: | --: |
+| Map, tiny world | `loaded` | 1,422 | 1,406 | same work |
+| | `loaded` to `view` (median of per-run gaps) | 1,816 | 1,641 | **-175** |
+| | `view` | 3,298 | 3,042 | -256 |
+| | `refresh` | 4,144 | 3,978 | -166 |
+| | `shot` | 8,367 | 8,322 | within noise |
+| Scenario, `--clean` | `loaded` to `view` (median of per-run gaps) | 1,766 | 1,537 | **-229** |
+| | `view` | 3,321 | 2,944 | -377 |
+| | `refresh` | 5,020 | 4,775 | -245 |
+| | `shot` | 7,957 | 7,966 | within noise |
+
+The setup screen cost about 0.2 s of the main thread on every automated launch. The
+launch-to-screenshot totals do not show it: the 3.4 to 4.4 s of llvmpipe rendering
+after the first refresh varies by more than that from run to run.
+
+#### Rejected
+
+- **Hiding the setup screen instead of not building it**: it would still render the
+  preview and build every control.
+- **Per-call-site `if` checks on `_debug`** (the old shape): the entry is one decision,
+  now testable without Godot.
+
+#### Verification
+
+- `LaunchPlanTests` (11 cases) pins every entry: a player's launch, headless and
+  `--skip-mod-manager`, game-stage captures, setup and lobby captures, the multiplayer
+  side outranking its capture, and unattended runs without a capture.
+- The `--clean` scenario capture is byte-identical between base and S1, and so is the
+  setup capture. Map captures differ between any two runs of the same build (clouds
+  move), so they were compared by eye: same map, HUD and units. The lobby capture
+  differs only in its random port and seed.
+- `mise run check:multiplayer` reaches turn 4 in sync on both peers (hash
+  `dea868dd50d34854`), with screenshots of the game. The `--screenshots` tour wrote
+  setup, map, city, civics, research, path and world; terrain and rivers were captured
+  separately (llvmpipe takes minutes to draw the revealed terrain stage at 90 frames).
+  `--headless --quit-after 200` loads the catalog and exits 0. `--stage map` alone opens
+  the game and refreshes the map.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **Rendering under Xvfb is software** (llvmpipe): about 4 s of every capture, and
+   minutes for a revealed Standard world. A GPU-backed headless display would remove
+   most of it; it is outside the game.
+2. **Launch to `loaded`** (about 1.4 s): engine and .NET start, mod discovery, catalog
+   load (`content reference validation` about 0.47 s, `mod preparation` 0.63 s, both
+   Debug-build numbers).
+3. **`loaded` to `view`** (about 1.6 s on a tiny world): world generation and
+   `GameSession.Start`, then `GameView` construction, not yet traced in detail.
+4. **Terrain build** (`refresh` minus `view`, about 0.9 s on a tiny world; 15 to 19 s of
+   worker time on a revealed Standard world).
+5. **The setup screen's synchronous map preview** still delays a player's setup screen.
+
+### Pass S2: Terrain Textures and Cloud Noise Prepared While the World Generates
+
+- **Date**: 2026-12-02
+- **Commits**: `be6ac95b`
+
+Pass S6 later moved the start of these jobs from the catalog load to the first game's
+start: on the setup screen they slowed its first frame by about 0.16 s.
+
+With the setup screen gone from automated launches (Pass S1), the gap between the
+catalog load and the in-game screen is world generation on a worker, then `GameView`
+construction on the main thread. New `StartupTrace` phases (`game session start`,
+`debug stage`, `game view`, `game view map renderer`, `game view interface`) split it,
+and temporary phases inside `MapRenderer` and `TerrainRenderer` (not committed) split
+the renderer.
+
+#### Method
+
+`mise run benchmark:launch -- --runs 5 --compare <copy of the S1 build> -- --stage map
+--world tiny --seed 1 --opponents 0 --screenshot ... --frames 3`, alternating builds, load
+average 6 to 15. The tool now runs one untimed warm-up launch per build before a warm
+series (the first launch on an empty private data directory paints the skin and fills
+the shader cache, which had landed in the first timed run of whichever build went
+first), and it prints the gap between consecutive marks of each run, which machine load
+moves less than the totals. Phase timings come from `ARIEL_TRACE_STARTUP=1` runs.
+
+#### Where the Time Went
+
+`game view` took 1.58 s of main thread at load 19 (0.82 s after this pass at load 9):
+`game view map renderer` 1.47 s, `game view interface` 0.10 s. Inside the renderer:
+
+| Step (main thread) | ms |
+| :-- | --: |
+| `TerrainTextures`: decode, convert, size and mipmap 18 terrain PNGs (1024²) one after another | 513 |
+| `HazeRenderer`: build the 64³ cloud noise (`CloudNoise.Build`) and upload it | 290 |
+| Shader loads for the terrain, water, river and road materials (`GD.Load<Shader>`) | about 93 each, 450 in all |
+| `TerrainField`, `TerrainChunks` | 53, 34 |
+
+Neither the textures nor the noise depend on the game: only on the content (the terrain
+palette) or on nothing at all.
+
+#### What Was Built
+
+1. **`ViewAssets`** (`src/Ariel.Godot/ViewAssets.cs`), one per catalog, created next to
+   the `IconCache` when the catalog loads. Its constructor builds the `TerrainPalette`
+   and starts two worker tasks: the terrain texture layers and the cloud noise bytes.
+   `TerrainTextures` and `CloudNoise` upload them on first use on the main thread and
+   keep the textures, so a view rebuilt for a loaded save of another map reuses them
+   instead of decoding again.
+2. **`TerrainTextures`** is now static: `LoadLayers` decodes the layers in parallel
+   (images only, no rendering server), `Create` uploads the array and releases the
+   images.
+3. **`HazeRenderer`** takes the noise texture instead of building it into a static, and
+   `TerrainRenderer` takes the palette and the texture array from `ViewAssets`. The
+   assets pass through `GameView` and `MapRenderer`.
+4. Trace phases: `terrain texture layers` and `cloud noise` (workers), `terrain textures
+   wait and upload` and `cloud noise wait and upload` (main thread).
+
+#### Results
+
+| Measure | S1 | S2 | Change |
+| :-- | --: | --: | --: |
+| `loaded` to `view`, median of 5 alternating runs | 2,453 ms | 1,963 ms | **-490 ms (-20%)** |
+| `view` (launch to in-game screen) | 4,569 ms | 3,977 ms | -592 ms |
+| Terrain textures on the main thread (traced) | 513 ms | 54 ms (upload) | -459 ms |
+| Cloud noise on the main thread (traced) | 290 ms | 2 ms (upload) | -288 ms |
+
+On the workers the layers took 235 ms and the noise 536 ms, both finished before the
+view asked for them (world generation and session start take 0.45 to 0.55 s). The
+launch-to-screenshot total stays dominated by llvmpipe rendering (5.3 to 6.0 s after
+the first refresh, varying by ±1 s).
+
+#### Rejected
+
+- **Preloading the shaders on worker threads at boot**
+  (`ResourceLoader.LoadThreadedRequest` for every `res://shaders/*.gdshader`): the
+  later `GD.Load` still took 140 to 158 ms per large shader (slower, not faster). The
+  rendering server runs a shader's compile on the main thread whichever thread loads it.
+- **Starting the textures at boot instead of at catalog load**: the palette comes from
+  the catalog, and the catalog load already fills every core.
+
+#### Verification
+
+- Clean scenario captures (`hills-forest-roads.json`, `rivers-biomes.json`) are
+  byte-identical to the base build.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **Shader loads on the main thread**, about 450 ms in `game view map renderer`.
+2. **`refresh` minus `view`**, about 1.3 to 1.4 s on a tiny world: the first terrain and
+   scatter build.
+3. **llvmpipe rendering** of the first frames under Xvfb (Pass S1).
+
+### Pass S3: Shaders Compiled While the World Generates
+
+- **Date**: 2026-12-02
+- **Commits**: `af02dde9`
+
+Pass S2 left about 450 ms of shader work inside `game view map renderer`. Temporary
+phases inside `TerrainRenderer.Material` showed where it is: `GD.Load<Shader>` plus the
+first `ShaderMaterial` to take the shader cost 92 to 97 ms each for terrain, water and
+river and 78 ms for road, while setting the uniforms cost 0.1 to 2 ms. Loading a shader
+alone, without a material, costs 1 to 18 ms: the rendering server compiles it on the main
+thread when the first material binds it, and Godot's on-disk shader cache (warm in
+these runs) does not remove that part.
+
+#### Method
+
+As Pass S2: `mise run benchmark:launch -- --runs 6 --compare <copy of the S2 build> --
+--stage map --world tiny --seed 1 --opponents 0 --screenshot ... --frames 3`, warm private
+data directory, at load average 18 to 43 (other agents' runs were at their peak; the
+gaps within a run are the figures to read).
+
+#### What Was Built
+
+`ShaderWarmup` (`src/Ariel.Godot/ShaderWarmup.cs`), owned by `Main`: the shaders in
+`res://shaders`, largest file first, and per step one `GD.Load<Shader>` plus one
+`ShaderMaterial` that takes it, both kept so the weakly held resource cache keeps the
+compiled shader. `Main._Process` takes one step per frame while a world generates
+(`_starting` or `_startingMultiplayer`), after polling, so a finished world is never
+kept waiting for a step. The main thread is idle then, and the world generator leaves
+cores free. Each step has a `shader warmup <path>` trace phase.
+
+#### Results
+
+| Measure | S2 | S3 | Change |
+| :-- | --: | --: | --: |
+| `loaded` to `view`, median of 6 alternating runs | 2,229 ms | 1,735 ms | **-494 ms (-22%)** |
+| `view` (launch to in-game screen) | 4,893 ms | 4,128 ms | -765 ms |
+| `game view map renderer`, traced, load 10 | 1,041 ms | 261 ms | -780 ms |
+
+A traced run at load 33 compiled river, road, terrain and water (165 to 335 ms each
+under that load) during the 833 ms `game session start`, then the view compiled the
+rest.
+
+#### Rejected
+
+- **Warming up during the catalog load as well**, which is the longer idle window: in
+  five alternating runs against S2 the catalog finished later in every run (median
+  `loaded` 2,167 ms against 1,685 ms) and the in-game screen came no earlier (median
+  `view` 3,809 against 3,261 ms). The compile competes with the catalog's worker threads,
+  and a step of up to 350 ms delays noticing that the load finished.
+- **Loading the shaders on worker threads** (Pass S2, Rejected).
+
+#### Verification
+
+- The setup capture and the clean `hills-forest-roads.json` scenario capture are
+  byte-identical to the base build. The warm-up allocates rendering server resources
+  before the game view, so the RIDs of later canvas items shift; HUD captures whose
+  scrape overlays are seeded from a canvas item RID (Pass 6) can differ in those
+  overlays' phase.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **`refresh` minus `view`**, 1.2 to 1.6 s on a tiny world: the first terrain and
+   scatter build.
+2. **The catalog load**, 0.8 to 1.4 s of the 1.7 to 2.4 s to `loaded`.
+3. **llvmpipe rendering** of the first frames under Xvfb (Pass S1).
+
+### Pass S4: Content Reference Validation on the Thread Pool
+
+- **Date**: 2026-12-02
+- **Commits**: `b98cad6a`
+
+With the game view's main-thread work cut (S2, S3), the catalog load is the largest
+piece of game code before the world exists (0.7 to 0.9 s of the 1.4 to 1.7 s to
+`loaded` at low load; the engine and runtime take the first 0.6 to 1.1 s before
+`Main._Ready`, now shown by a `main ready` trace mark). Inside the load, `content
+reference validation` was 236 to 300 ms of serial work.
+
+#### Where the Time Went
+
+Temporary phases (not committed), load 11: commerce indexing 9 ms, the target id sets
+6 ms, the reference walk over all 3,011 definitions 168 ms when first parallelised
+(about 200 ms serial), modifier effects 32 ms, commerce vectors 19 ms. Both walks are
+reflective (`ContentReferences.Enumerate` and `Find<ModifierEffect>`), build a path
+string per property, and read only content that nothing writes while references are
+validated. A probe of the parallel walk's per-definition times summed to 876 ms of
+processor time across threads; the slowest single definitions took 20 to 29 ms (the
+first of each type pays for its reflection).
+
+#### What Was Built
+
+`ContentDb.CheckEach` runs a per-definition check with `Parallel.For` and merges each
+definition's errors into the existing sorted set afterwards, in id order. The reference
+walk and the modifier effect walk use it. Because the errors are a sorted set, the
+message is the serial one. A check that throws (a reference property that is not a
+string, sequence or map) records its exception, and the first one in id order is
+rethrown with its original stack, as the serial walk would have thrown it, not as an
+`AggregateException`.
+
+#### Results
+
+Five alternating traced runs against the S3 build, load 10 to 17:
+
+| Measure | S3 | S4 | Change |
+| :-- | --: | --: | --: |
+| `content reference validation` | 267 ms (263 to 298) | 148 ms (142 to 172) | **-119 ms (-45%)** |
+| `catalog load` | 846 ms (840 to 890) | 715 ms (692 to 791) | -131 ms (-15%) |
+| `loaded` (launch to catalog frozen) | 1,709 ms | 1,599 ms | -110 ms |
+
+The content hash cannot change: validation reads content and writes nothing.
+
+#### Rejected
+
+- **Parallelising `content commerce validation`** (19 ms) and `content requirement
+  validation` (30 to 57 ms): too small for the thread pool's start cost and the code
+  it would take.
+
+#### Verification
+
+- `ReferenceValidationTests`: 40 dangling references in 40 definitions give exactly the
+  40 lines, once each, in ordinal order.
+- The existing reference error tests (`CorporationRulesTests`, `ModContentTests`) and
+  `mise run test` pass.
+
+#### Still Slow, Ranked
+
+1. **Engine and runtime start**, 0.6 to 1.1 s before `Main._Ready` (Vulkan on llvmpipe,
+   audio, .NET host, loading `Main.cs`).
+2. **`mod preparation`**, 0.28 to 0.37 s (already parallel), and the other catalog
+   phases (`registry freeze` 30 to 85 ms, `content requirement validation` 30 to 60 ms,
+   mod registration about 70 ms in all).
+3. **The first terrain build** (`refresh` minus `view`, 0.7 to 0.9 s).
+
+### Pass S5: The Setup Screen's First Map Picture Off the Main Thread
+
+- **Date**: 2026-12-02
+- **Commits**: `perf(client): render the setup screen's first map picture on a worker`
+
+A player's launch (and `--stage setup`) builds the setup screen right after the catalog
+loads. A new `setup screen` trace phase (construction, entering the tree and `_Ready`)
+measured 425 to 1,285 ms at load 20 to 29, of which 184 to 564 ms was the first map
+picture, drawn synchronously in `_Ready`: `MapPreview.Land` lays out the land of a
+Standard world and `MapSilhouetteImage` paints it. The picture sits on the Map tab,
+and the screen opens on the Leader tab, so nobody sees it on the first frame.
+
+#### Where the Time Went
+
+Temporary phases (not committed), load 20: constructor 215 ms (option lists and field
+controls about 125 ms, the settings layout 31 ms, the leader list and briefing 57 ms),
+then adding the screen to the tree 332 ms, of which the picture was 209 ms.
+
+#### What Was Built
+
+The constructor ends by starting the first picture on a worker through the existing
+asynchronous path (`StartPreview`, the one a changed choice uses), and `_Ready` no longer
+draws it. `SetupScreen.PreviewShown` fires when a picture or its note replaces the
+previous one; a capture of the setup stage (`LaunchEntry.SetupCapture`) starts counting
+its frames from that event, so the capture still contains the picture.
+
+#### Results
+
+Five alternating traced runs against the same tree with the synchronous picture, load
+15 to 17:
+
+| Measure | Synchronous picture | S5 | Change |
+| :-- | --: | --: | --: |
+| `setup screen` (main thread, catalog loaded to screen built) | 511 ms (392 to 673) | 369 ms (347 to 425) | **-142 ms (-28%)** |
+| `loaded` to setup capture written | 776 ms | 764 ms | same (the capture waits for the picture) |
+
+#### Verification
+
+- The setup capture is byte-identical to the base build.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **The setup screen's controls**, about 350 ms of main thread at moderate load, much
+   of it first-use JIT of the Debug build's control and skin code.
+2. **Engine and runtime start** (Pass S4).
+
+______________________________________________________________________
+
+### Pass S6: View Assets Start With the First Game, Not on the Setup Screen
+
+- **Date**: 2026-12-02
+- **Commits**: `perf(client): start the view assets with the first game, not the setup
+  screen`
+
+Measuring the setup screen from end to end showed S2 had slowed it. S2 started the
+terrain texture layers (`Parallel.For` over every layer) and the cloud noise on worker
+threads as soon as the catalog loaded. On a player's launch that is exactly when the
+setup screen builds and draws its first frame, so both jobs competed with it for every
+core. In one traced run, `cloud noise` took 468 ms, `content hash` 539 ms (242 ms
+without the jobs) and `setup screen` 286 ms. The view assets now start when the first
+game starts (`Main.PrepareViewAssets`, called by `Start`, `StartMultiplayer` and every
+`GameView` construction), so they still overlap world generation. A catalog reloaded
+from the mod manager drops them and prepares its own.
+
+#### Method
+
+A temporary probe was patched into the base build (`7a7a80f2`) and into this tree. It
+printed the setup screen's first five `_Process` frames and the moment the map picture
+was shown. Runs alternated, warm, using `--stage setup --screenshot ... --frames 3`.
+Times are in milliseconds after `loaded`. The S5 `shot` mark is not a player's number:
+the capture counts its frames from the worker's picture.
+
+#### Results
+
+| Measure, medians | Base | S1 to S5 (load 5.4 to 7.1) | Base | S6 (load 4.9 to 5.9) |
+| :-- | --: | --: | --: | --: |
+| `loaded` to the setup screen's first frame | 254 | 418 | 361 | **197** |
+| `loaded` to the map picture shown | before frame 1 | about 500 | before frame 1 | 224 |
+| `loaded` to the capture written | 378 | 641 | 492 | 429 |
+| `loaded` (from launch) | 1,516 | 1,402 | 1,727 | 1,604 |
+
+The two base columns come from separate sessions. Only the alternating pairs compare.
+Before S6 the first frame came 164 ms after the base's; with S6 it comes 164 ms before.
+
+A tiny-world map capture is unchanged, since there the game starts the moment the
+catalog loads (3 alternating runs, load 6.5 to 7.3): `loaded` to `view` went from
+2,231 ms (base) to 1,200 ms, and `refresh` from 5,054 to 4,221 ms.
+
+Cold launches to the setup screen (`--cold`, 3 alternating runs, load 4.4 to 4.9) are
+unchanged: `loaded` is 3,438 ms for both and `loaded` to capture is 391 ms against
+392 ms. The trace shows why: the catalog is built by 2.2 s, but the theme is painted
+on the main thread (`ui theme`: 1,925 ms for 115 textures) and finishes at 3.3 s, so
+the theme is the whole critical path of a cold launch.
+
+#### Rejected
+
+- **Lowering the jobs' priority** instead of deferring them: the thread pool has no
+  priorities, and a setup screen can stay open for minutes, so there is nothing to
+  gain by starting the jobs early.
+
+#### Verification
+
+- The `--clean` scenario capture and the setup capture are byte-identical to the base
+  build at this commit.
+- `mise run check:multiplayer` reaches turn 4 in sync (hash `dea868dd50d34854`).
+- The full `--screenshots` tour (`mise run shot -- --screenshots --out-dir ...`) exits 0
+  and writes all nine stages, from setup through terrain and rivers.
+- `mise run test` and `mise run build:game` pass.
+
+______________________________________________________________________
+
+### Startup Passes S1 to S6 Together
+
+- **Date**: 2026-12-02
+- **Commits**: `3373ec78`, `be6ac95b`, `af02dde9`, `b98cad6a`, `e5327b9a`, `06523254` (and
+  `2ad0a4fc`, which restores tests)
+
+#### Results
+
+`mise run benchmark:launch -- --runs 3 --compare <base>`. Runs alternate between this
+tree and a built copy of `7a7a80f2`, the commit before S1. Medians in milliseconds:
+
+| Workload | Mark | Base | After | Change |
+| :-- | :-- | --: | --: | --: |
+| Tiny map, S1 to S5, load 18 to 26 | `loaded` to `view` (per-run gaps) | 3,058 | 1,832 | **-1,226** |
+| | `refresh` | 7,226 | 5,781 | **-1,445** |
+| | `shot` | 13,761 | 12,157 | -1,604 (llvmpipe varies by seconds) |
+| Tiny map, S1 to S6, load 6.5 to 7.3 | `loaded` to `view` (per-run gaps) | 2,231 | 1,200 | **-1,031** |
+| | `refresh` | 5,054 | 4,221 | **-833** |
+| Setup screen, warm, S1 to S6 (Pass S6) | `loaded` to first frame | 361 | 197 | **-164** |
+| | `loaded` | 1,727 | 1,604 | -123 (Pass S4) |
+| Setup screen, cold, S1 to S6 | `loaded` | 3,438 | 3,438 | none: theme painting bound |
+
+#### Verification
+
+- Content and world hashes: the base commit was checked out into a temporary worktree.
+  Both trees ran `mise run benchmark -- --quick` and `--world` to files, and the hash
+  lines were diffed. All 18 lines match: the content hash (`50EC3A4B…AA9D21E0`), the
+  `--quick` generated, session and founded hashes (`161DE2A5FFA06959`), and the six
+  generated and session hash pairs of `--world`.
+
+#### Still Slow, Ranked
+
+1. **Rendering under Xvfb is software** (llvmpipe): 4 to 6 s after the first refresh
+   in every capture. This is outside the game.
+2. **Cold launch: the theme painting** (`ui theme` 1.9 s on the main thread) finishes
+   about 1.1 s after the catalog. Painting the 115 textures in parallel would need
+   `BrassSkin` split into a list of paint jobs and a style pass that consumes them.
+   Today each style paints inline, and icons composite scrape sets. It only pays off
+   once per `SkinCache.Version` and scale.
+3. **Engine and .NET start to `main ready`** (0.6 to 1.3 s), then the catalog load
+   (mod preparation 0.38 s, the Debug build's JIT). The client always runs the Debug
+   assemblies. An optimized client build was tried but gave no clear result, because
+   MSBuild does not rebuild when only that property changes; it needs a clean build to
+   measure.
+4. **Scatter models load on the main thread** during the first map refresh. A probe
+   timed the tiny world at load 17 to 28: 11 GLB models took about 290 ms, about half
+   of it `GltfDocument.AppendFromFile` and `GenerateScene` (28 to 36 ms for the first
+   rock and the first tree, 13 to 14 ms for each later tree). The models a map needs
+   are known only once its scatter is planned, after the world exists. Warming during
+   world generation in the S3 way would mean guessing among the catalog's 90 models
+   (about 2 to 3 s of loading) in roughly 0.5 s. Loading the planned models on a
+   worker would need the mesh cache moved to `ViewAssets` and proof that
+   `GltfDocument` and its texture creation are safe off the main thread.
+5. **The terrain's first build**: PrepareWater runs every field query for every
+   vertex, even on chunks with no wet vertex. This is worker CPU (about 840 ms summed
+   on a tiny world, inside a workers phase of about 370 ms wall), so an early-out
+   would save perhaps 100 ms of wall time, and the terrain images would have to stay
+   identical.
+6. **The setup screen's controls** take about 290 to 350 ms of the main thread
+   (Pass S5).
+
+______________________________________________________________________
+
+### Pass S7: The Skin Painted on the Thread Pool
+
+- **Date**: 2026-12-02
+- **Commits**: `5d5fb961`
+
+On a cold launch (first run, a `SkinCache.Version` bump, a new UI scale), the theme is
+the whole critical path. `ui theme` took 1.65 to 1.75 s on the main thread, and the
+catalog finished on workers more than a second earlier.
+
+#### Where the Time Went
+
+A temporary probe in `SkinCache` timed one cold launch (load 9.5): 2,199 ms of painting
+and 259 ms of PNG writing for 115 textures. By kind, the 10 scrape sets took 1,324 ms
+(106 to 184 ms each), the 28 tiled plates 770 ms, the 34 icons 87 ms and the backdrop
+18 ms. Every texture is painted into a byte array and becomes an `Image` only at the
+end, and nothing reads Godot state, so the painting can run anywhere.
+
+#### What Was Built
+
+- **`SkinCache` schedules the work.**
+  - `SkinCache.Texture` and `SkinCache.Textures` replace `Image` and `Images`. They
+    return the `ImageTexture`s at once, still on the main thread and in the same
+    order, so the scrape sets' order-based seeds and every key stay the same.
+  - Inside a session, each request's loading or painting (and its PNG write) runs on
+    the thread pool. `End` waits for them all and fills the textures in request order
+    with `SetImage`.
+  - With no session open, a request is filled before it returns, as before.
+  - An explicit open flag replaces the "`_root` is not null" test, which also read as
+    closed when the cache directory could not be created.
+  - A paint that throws is rethrown by `End` once the other requests have finished.
+- **Dependencies**: an icon that composites a scrape set (a scroll bar's arrow cells)
+  reads the set's images through `SkinCache.ImageOf`. This waits on the set's job,
+  which was always queued earlier, so it cannot deadlock.
+- **`BrassSkin`**: the icons copy `_scale` into a local, because `Apply` resets it
+  before `End` and the paint now runs after that.
+- **Warm launches**: cached PNGs are decoded on the pool too.
+- **AGENTS.md**: the skin cache section gives the new numbers and the rule that paint
+  functions run on workers.
+
+#### Results
+
+Four alternating runs against the base build (`7a7a80f2`), `--stage setup`, traced.
+Medians:
+
+| Launch | Load | Measure | Base | S7 | Change |
+| :-- | :-- | :-- | --: | --: | --: |
+| Cold | 2.5 to 3.0 | `loaded` (launch to catalog loaded, setup screen next) | 2,998 ms | 2,416 ms | **-582 (-19%)** |
+| | | `ui theme` (main thread) | 1,696 ms | 1,000 ms | **-41%** |
+| | | `catalog load` (workers, now sharing the cores with the paint) | 745 ms | 1,169 ms | +424 |
+| Warm | 4.1 to 9.7 | `ui theme` (115 PNGs loaded) | 93 ms | 66 ms | -29% |
+| | | `loaded` | 1,576 ms | 1,545 ms | within noise |
+
+The cold launch is now bound by both the paint and the catalog, which share the cores.
+
+#### Verification
+
+- **Cache contents are byte-identical**, so `SkinCache.Version` is unchanged. One
+  cold launch of each build was kept, and `diff -r` of the two `skin-cache` trees
+  found no difference: the 115 x1 files from a setup capture, plus the x3 files from
+  the widget gallery's `--replica` view. The x3 run is the one that would catch a
+  scale captured late.
+- **Captures**:
+  - The gallery captures (x1 and x3 replica, cold) are byte-identical to the base.
+  - The `--clean` scenario capture is byte-identical to the base, cold and warm.
+  - The warm setup capture is byte-identical to the base.
+  - The cold setup capture differs from the base's cold capture only in the scrape
+    overlay phases, which are seeded by canvas item RIDs (the Pass 6 precedent). The
+    base's own cold and warm captures already differed that way. With S7 the cold
+    capture is byte-identical to the warm one.
+- `mise run test` and `mise run build:game` pass.
+
+#### Rejected
+
+- **Splitting `BrassSkin` into a list of paint jobs and a separate style pass**: the
+  style code already makes every request through `SkinCache`. Scheduling there needed
+  no change to how the styles are built, only empty textures that `End` fills.
+
+______________________________________________________________________
+
+### Pass S8: Dry Chunks Skip the Water's Per-Vertex Queries
+
+- **Date**: 2026-12-03
+- **Commits**: `e61dfd67`
+
+`TerrainRenderer.PrepareWater` ran five field queries for every vertex of every chunk:
+sea floor, near water, cliff share, river channel and sunlight. It then dropped the
+whole surface when no triangle was flooded. It now decides which vertices are flooded
+first (sea floor and near water) and returns before the other three queries when no
+triangle is wet. A wet chunk gets the same arrays as before, computed by the same
+calls.
+
+#### Results
+
+A temporary probe timed each `PrepareWater` call (CPU time summed over the worker
+threads, in one run of each world):
+
+| World | Dry chunks | Wet chunks | Flood test (all chunks) | Rest of a wet chunk's work | Saved |
+| :-- | --: | --: | --: | --: | --: |
+| Tiny (`--stage map --world tiny`) | 114 of 117 | 3 | 397 ms | 42 ms (42% of their total) | 100 to 240 ms of CPU |
+| Standard, revealed (`--stage terrain`) | 22 of 294 | 272 | 24.8 s | 6.0 s (24%) | about 1.7 s of CPU |
+
+The tiny world's saving is estimated from the share the skipped queries take in wet
+chunks (24% to 42%). That is 3% to 7% of a tiny world's terrain preparation CPU and under 1% of a revealed
+Standard world's (225 s summed, 23 s across the workers under load). The flood test
+itself (`SeaFloorAt` and `NearWater`) costs most of the water's preparation, so it is
+the place to look next.
+
+#### Rejected
+
+- **Loading whole scatter models on a worker** (Still Slow item 4 in the combined
+  section). `ScatterRenderer` queued each planned model's full load on one serial
+  worker, right after the scatter plan, and the main thread waited for them in
+  `Rebuild`. Two captures, a tiny map and a revealed Standard world, hung in their
+  first terrain refresh and were killed after 15 and 5 minutes. No stack could be
+  taken. The likely cause is the texture readbacks in the extraction (`GetImage` in
+  `ShareTexture` and `GradeFoliage`): a rendering-server call that returns a value
+  from another thread waits for the main thread, which was waiting for the load.
+  Pass S10 moves only the parse, which did not hang.
+
+#### Verification
+
+- The `--clean` captures of three scenarios (`hills-forest-roads`, `coasts-biomes`,
+  `rivers-biomes`) are byte-identical to the build before this change.
+- `mise run test` and `mise run build:game` pass.
+
+______________________________________________________________________
+
+### Pass S9: The Debug Build, the JIT and What Is Left (Measurements Only)
+
+- **Date**: 2026-12-03
+- **Commits**: none in code; this section only
+
+These are measurements for the remaining items, with a proposal for the one that pays.
+
+#### An Optimized Client Build
+
+The client always runs the Debug assemblies from `.godot/mono/temp/bin/Debug`, which
+the C# compiler marks to disable JIT optimization. Each variant was built with
+`--no-incremental`, because MSBuild does not rebuild when only `Optimize` changes (the
+reason the earlier attempt was inconclusive). A copy of each was kept, `Ariel.Core.dll`
+size confirmed the variant (376,320 bytes Debug, 358,912 optimized), and 8 alternating
+tiny-map captures were traced (load 14 to 31, first run of each dropped). Medians:
+
+| Phase | Debug | `Optimize=true` | Change |
+| :-- | --: | --: | --: |
+| `main ready` (after process start) | 813 ms | 877 ms | within noise |
+| `catalog load` | 753 ms | 711 ms | -42 |
+| `game session start` (world generation) | 632 ms | 555 ms | -77 |
+| `game view` | 582 ms | 548 ms | -34 |
+| First map refresh, `terrain` | 999 ms | 681 ms | **-318 (-32%)** |
+| of which `scatter rebuild` | 281 ms | 193 ms | -88 |
+
+Code that runs once (the catalog, the screens) barely moves: tier-0 JIT costs about
+what minimal-optimization JIT does. Code that loops does move: the terrain build is a
+third faster, so a revealed Standard world (15 to 19 s of worker time) would gain the
+most, and so would turn processing.
+
+**Proposal, not implemented here.** Pass S12 later built the separate folders. No
+change fit the build cleanly at the time:
+
+- **`-p:Optimize=true` on `build:game` alone**: `mise run test` builds the same
+  libraries into the same `bin/Debug` without it. MSBuild ignores the property in its
+  up-to-date check, so the game would silently run whichever variant was compiled
+  last.
+- **Separate output folders for an optimized variant**: needs the obj/bin layout
+  changed in `Directory.Build.props`, the Godot SDK's `IntermediateOutputPath`
+  overridden, and `build/ModPayloads.targets` (which hard-codes
+  `bin/$(Configuration)/net10.0`) taught the new layout.
+- **`Optimize=true` for every Debug build**: the simplest option, and the tests would
+  likely speed up too. The cost is that stepping through the game or the tests in a
+  debugger shows optimized code.
+
+The choice between the last two is a project decision.
+
+#### Where the Startup Time Goes: the JIT
+
+A temporary probe added `System.Runtime.JitInfo.GetCompilationTime(currentThread: true)`
+to each trace phase (one warm run, load about 6):
+
+| Phase | Wall | JIT on that thread |
+| :-- | --: | --: |
+| `catalog load` | 669 ms | 241 ms (36%) |
+| `setup screen` | 85 ms | 49 ms (57%) |
+| `game session start` | 518 ms | 308 ms (60%) |
+| `game view interface` | 103 ms | 68 ms (66%) |
+| `game view` | 567 ms | 132 ms (23%) |
+
+All threads together had JIT-compiled 12,043 methods, in 1.32 s of compilation, by the
+time the in-game screen was up. The setup screen now costs 85 ms, not the 290 to
+350 ms in the Still Slow list. Most of that drop is Pass S6: the earlier readings were
+taken while the view-asset jobs filled every core. More than half of what remains is
+JIT, so the setup-screen item is really a JIT item.
+
+Three ways to take the JIT off the critical path were tried:
+
+- **ReadyToRun**: `dotnet publish -r linux-x64 -p:PublishReadyToRun=true` produced
+  precompiled `Ariel.*` assemblies (`Ariel.Core.dll` 966 KB), copied over a build's
+  Debug folder. JIT time per phase was unchanged (for example `game session start`
+  270 to 328 ms against 278 to 293 ms). A probe showed why this is likely. The game
+  assembly is in Godot's `PluginLoadContext`, which is not collectible, but its
+  `Assembly.Location` is empty, so it was loaded from memory, and code loaded from
+  memory cannot use ReadyToRun images. Whether an exported game loads its
+  assemblies from files, and so would benefit, is untested.
+- **Multicore JIT** (`ProfileOptimization.StartProfile`): no profile was ever
+  written, probably for the same reason.
+- **Pre-JIT on two background threads** (`RuntimeHelpers.PrepareMethod` over the
+  non-generic methods of the six `Ariel.*` assemblies, 18,000 methods in 0.75 to
+  0.99 s each), 3 alternating runs each, load 6 to 7:
+  - `game session start` JIT dropped from 273–313 ms to 184–226 ms.
+  - `game view` JIT dropped from 114–116 ms to 51–54 ms.
+  - `catalog load` rose 30 to 50 ms, because the threads competed with its workers.
+  - Net, about 60 to 100 ms off catalog loaded to in-game screen, for 1.7 s of
+    background CPU and a reflection sweep of the whole code base. Generic
+    instantiations and library code are still compiled on demand.
+  - Not adopted: the saving is within the noise of an end-to-end launch at this
+    machine's load.
+
+#### Scatter Models and the Water
+
+These are covered by Pass S8. Loading the models on a worker hung, and the water
+early-out was kept.
+
+#### A Shutdown Hang and Crash That Predate These Passes
+
+Two captures of S7 builds hung after writing their screenshot. To check whether S7
+caused this, `benchmark:launch` gained `--timeout` and the following runs were made:
+
+- **Tiny map**: 30 alternating pairs of this tree (S8) and the build before S7, through
+  the same harness that had hung (one Xvfb for all runs), load 9 to 38. None of the
+  60 runs hung. One run of the pre-S7 build crashed at exit (code -11).
+- **Earlier pre-S7 crash**: in an earlier set of 24 runs, one pre-S7 run crashed at
+  exit (code 139). It printed `Leaked unsafe reference` errors for scatter
+  `StandardMaterial3D` and `ArrayMesh` objects and leaked rendering-device RIDs, which
+  normal runs do not.
+- **Revealed Standard world** (`--stage terrain`): the hang reproduces every time, in
+  every build. It happened once each in the S8 tree, the build before S7 and the base
+  commit `7a7a80f2` from before S1. Each wrote its screenshot and then did not exit
+  within 7 to 10 minutes.
+
+So the exit hang and the exit crash both predate these passes. Installing a .NET stack
+tool was not permitted here and `ptrace` is restricted, so no stack was taken. Pass S11
+later took the stacks, found the hang's cause, an engine race on queued pipeline
+compilations, and fixed it.
+
+#### Still Slow, Ranked
+
+1. **Rendering under Xvfb is software** (llvmpipe), outside the game.
+2. **The exit hang after a revealed Standard world** (see above): it reproduces in
+   every build and blocks any unattended run that does not kill the client. Fixed in
+   Pass S11.
+3. **The Debug build's unoptimized JIT**: about a third of the terrain build and
+   about 12% of world generation. See the proposal above. Fixed in Pass S12.
+4. **The JIT on the critical path**: about 60% of world generation and the
+   interface, and a third of the catalog load. ReadyToRun cannot help while the game
+   assembly is loaded from memory.
+5. **The flood test of the water** (`SeaFloorAt`, `NearWater`): about three quarters
+   of the water's preparation CPU (Pass S8).
+6. **Engine and .NET start**, 0.65 to 0.9 s to `main ready`, outside the game code.
+
+______________________________________________________________________
+
+### Pass S10: Scatter Models Parsed While the Terrain Prepares
+
+- **Date**: 2026-12-03
+- **Commits**: `c3d7cd91`
+
+The first map refresh loaded every planned scatter model on the main thread inside
+`ScatterRenderer.Rebuild`. Earlier probes put about half of each load in
+`GltfDocument.AppendFromFile` and `GenerateScene`. Moving the whole load to a worker
+hung (Pass S8), so only that half moves now.
+
+#### What Was Built
+
+- **`ScatterRenderer.Prefetch`**: `TerrainRenderer` calls it right after the scatter
+  plan. It queues each planned model's parse (read the document, generate its scene
+  outside the tree) on one serial worker, in the order `Rebuild` will ask for the
+  models. The parse then overlaps the terrain's preparation, during which the main
+  thread is blocked anyway.
+- **`Load`** takes a queued scene, waiting for it if needed. The extraction (surface
+  tools, materials, texture sharing and the foliage grade, which read textures back
+  from the rendering server) and `DarkenBase` stay on the main thread.
+- A model nobody queued is parsed on the main thread, as before. The mesh converter
+  extension is registered from the main thread before the first parse.
+
+#### Results
+
+12 alternating tiny-map captures against the build before this change
+(`benchmark:launch --timeout 120`). The load was not recorded for these pairs; it was
+29 shortly after. Medians:
+
+| Measure | Before | S10 | Change |
+| :-- | --: | --: | --: |
+| `scatter rebuild` (main thread, first refresh) | 291 ms | 132 ms | **-55%** |
+| First map refresh, `terrain` | 916 ms | 668 ms | **-27%** |
+| `view` to `refresh` (median of per-run gaps) | 1,142 ms | 889 ms | -253 |
+
+An earlier set of 4 pairs at load 5 gave `scatter rebuild` 190 to 108 ms and `view` to
+`refresh` 847 to 805 ms. The saving grows with load because the parse then has more of
+the preparation's wait to hide in.
+
+#### Verification
+
+- **No hangs**: none of the 16 tiny-map runs of this build hung or failed. A revealed
+  Standard world (`--stage terrain`) wrote its capture, then showed the exit hang
+  that every build has (Pass S9).
+- **Captures**: the `--clean` captures of `hills-forest-roads` and `rivers-biomes` are
+  byte-identical to the build before. The `terrain-features` capture differed in 279
+  pixels by at most 3 levels, the same as two runs of the unchanged build differ from
+  each other (it animates).
+- The full `--screenshots` tour exits 0 with all nine stages, and
+  `mise run check:multiplayer` reaches turn 4 in sync.
+- `mise run test` and `mise run build:game` pass.
+
+______________________________________________________________________
+
+### Pass S11: The Exit Hang Was an Engine Race on Queued Pipeline Compilations
+
+- **Date**: 2026-12-03
+- **Commits**: `2d31c0a4`
+
+Pass S9 found that a revealed Standard world (`--stage terrain`) hung after writing its
+capture, in every build back to the base. This pass finds the cause, fixes it and adds a
+check.
+
+#### Where Shutdown Waited
+
+- `dotnet-stack` showed no managed frame on the main thread, so the wait was in the
+  engine.
+- `gdb` (as the client's parent, interrupted 20 s after the capture) put the main
+  thread in a condition wait called from `main()`. The binary is stripped, so the frame
+  was found from its disassembly: it lies between the movie-writer messages and
+  `Unregister Types` in `Main::cleanup`. The inlined code is
+  `WorkerThreadPool::exit_languages_threads`, waiting in its first loop for every
+  worker to report idle.
+- The pool's fields, read in the hung process: 12 threads, run level 1 (pre-exit),
+  **3 idle**, and both task queues empty. All 12 workers sat in their idle wait in
+  `_thread_function`.
+
+#### The Race
+
+`_handle_runlevel` counts a worker as idle only when the normal and the low-priority
+task queues are both empty. A worker woken by the exit request while low-priority tasks
+still wait goes back to sleep without counting. As those tasks drain, only the workers
+that run them pass the check again, at most `max_low_priority_threads` of them (3 of 12
+here). Nothing wakes the other nine, so the count stops at 3 and `Main::cleanup` waits
+forever. The engine's 4.7.2 tag and its master branch have the same code.
+
+The renderer queues a low-priority task for every specialized pipeline it compiles in
+the background (`PipelineHashMapRD::compile_pipeline` with `p_high_priority` false for
+non-ubershader keys). A breakpoint just before the exit request, in the build without
+the fix, found 5 tasks named `PipelineCompilation` in the low-priority queue. A task
+waits there only while the 3 allowed to run at once are running. A capture of a large
+scene taken 3 frames after it first draws quits while these still wait, most of all on
+llvmpipe. The `--screenshots` tour likely exited because it renders long enough for them
+to finish. A player who closes the game right after a large map first appears could hit
+the same hang.
+
+#### What Was Built
+
+- **`WorkerPoolDrain.Wait`** posts an empty low-priority task to the pool and waits for
+  it. Low-priority tasks start in order: one waits in the queue only while the maximum
+  number of them runs, and each that finishes starts the next. So once the marker has
+  run, the low-priority queue is empty.
+- **`Main._ExitTree`** (and `UiGallery._ExitTree`) call it. The scene tree has left by
+  then, so no frame is drawn to queue more compilations, and every worker can count
+  itself idle.
+- **`mise run check:exit`** captures the revealed terrain stage on a cold start through
+  `tools/launch-time.py` and fails unless the client exits within 180 s.
+
+#### Measurements
+
+| Build | Runs (cold, `check:exit`) | Capture to exit |
+| :-- | --: | --: |
+| Without the drain | 1 | killed at 180 s (140 s after the capture) |
+| With the drain | 4 | 2.4 to 5.3 s, all exit 0 |
+
+Machine load was 11 to 24 during these runs. The drain waits for compilations that are
+already queued, a few seconds on llvmpipe and less on a GPU.
+
+#### Verification
+
+- **Negative control**: with the `Wait` call commented out, `check:exit` timed out and
+  failed. With it, all 4 runs passed.
+- **Captures**: the `--clean` captures of `hills-forest-roads`, `rivers-biomes` and
+  `coasts-biomes` are byte-identical to the build before. The `--stage terrain`
+  capture is not deterministic in any build: two runs of one build differ in 11 to 16%
+  of pixels, so it cannot be compared byte for byte.
+- The UI gallery capture exits 0.
+- `mise run test` and `mise run build:game` pass.
+- **Not addressed**: the rare crash at exit (code -11 or 139, with `Leaked unsafe
+  reference` errors) from Pass S9 was not reproduced and is a separate problem.
+
+______________________________________________________________________
+
+### Pass S12: The Client Runs an Optimized Build in Folders of Its Own
+
+- **Date**: 2026-12-03
+- **Commits**: `94b34a35`
+
+Pass S9 measured the client's Debug build against an optimized one and left the choice
+of build layout open. The project chose separate output folders for an optimized
+variant, and this pass builds them.
+
+#### What Was Built
+
+- **`ArielOptimized=true`** (`Directory.Build.props`): `mise run build:game` passes it,
+  and it reaches every project the game references, mods included. It sets `Optimize`
+  together with `OutputPath` and `IntermediateOutputPath` under `Debug-optimized`, so
+  the flag and the folder cannot disagree. Without the property every path stays the
+  default, so the tests, tools, coverage and mutation runs do not move.
+- **The Godot project moves only its intermediates**, to
+  `.godot/mono/temp/obj/Debug-optimized`. The editor build of the engine loads
+  assemblies from `.godot/mono/temp/bin/Debug` and nowhere else
+  (`_get_expected_build_config` in `godotsharp_dirs.cpp`). The configuration stays
+  `Debug` because the Godot SDK adds `TOOLS` and the editor assembly only for `Debug`.
+- **`build/ModPayloads.targets`** stages each mod from the folder its build used
+  (`ArielBuildFolder`) instead of a hard-coded `bin/$(Configuration)/net10.0`.
+- **Tasks**: every game task (`start:game`, `shot`, `benchmark:launch`, `check:exit`,
+  `check:multiplayer`, the gallery) depends on `build:game`, so it runs the optimized
+  client. New `build:game:debug` and `start:game:debug` build and run the plain Debug
+  client for a debugger.
+
+**The two client variants share one folder.** The engine's single load folder holds
+whichever variant was built last. Each task rebuilds its own variant into it, and a raw
+`godot-mono --path src/Ariel.Godot` runs whichever is there.
+
+#### Measurements
+
+8 alternating warm pairs, tiny map (`benchmark:launch --compare` against a copy of the
+plain Debug build), load 5 to 7. Medians:
+
+| Measure | Debug | Optimized | Change |
+| :-- | --: | --: | --: |
+| First map refresh, `terrain` | 628 ms | 546 ms | **-82 (-13%)** |
+| of which `scatter rebuild` | 127 ms | 87 ms | -40 |
+| Terrain preparation, CPU summed over workers | 2,178 ms | 1,917 ms | -12% |
+| `game session start` (world generation) | 845 ms | 808 ms | -37 |
+| `catalog load` | 665 ms | 644 ms | -21 |
+| Launch to first map refresh | 3,378 ms | 3,210 ms | -168 (-5%) |
+
+The saving is smaller than Pass S9's -32% on the terrain refresh. That measurement
+predates Pass S10, which took the model parse out of `scatter rebuild`, and ran at load
+14 to 31, where CPU-bound phases likely gain more. Code that runs once (the catalog, the
+screens) moves little, as Pass S9 found; looping code (terrain preparation, turn
+processing) gains most.
+
+#### Verification
+
+- **No stale variant**: `mise run test`, `build:game`, `test`, `build:game:debug`,
+  `build:game`, `build:game:debug` and `build:game` were run in turn. After each, all 47
+  Ariel assemblies in the load folder (the game, its libraries, every mod and optional
+  mod) were hashed against the expected variant's compiler output: no difference at
+  any step. A switch back recompiled nothing. After a source file of `Ariel.Core` was
+  touched, `test` recompiled only the Debug `Ariel.Core`, and the next `build:game`
+  recompiled only the optimized one.
+- **Same output from both variants**: the `--clean` captures of `hills-forest-roads`,
+  `rivers-biomes` and `coasts-biomes`, a cold setup capture and a cold gallery capture
+  are byte-identical between the Debug and the optimized client. The 115 skin-cache
+  textures painted cold are identical too, so `SkinCache.Version` is unchanged.
+- **The tour cannot be compared byte for byte**: two runs of the optimized client
+  already differ in eight of the nine `--screenshots` stages (the in-game views
+  animate), by about as much as the optimized client differs from Debug. Only `setup` is
+  identical in all three runs.
+- **Exit paths** (these runs also cover Pass S11's drain): the `--screenshots` tour
+  exits 0 with all nine stages, `mise run check:multiplayer` reaches turn 4 in sync,
+  `mise run check:exit` passes, and a `--headless --quit-after 200` run exits 0.
+- **Same game state**: `mise run check:multiplayer` (world generation and 4 turns on
+  both peers, optimized) ends on hash `dea868dd50d34854`, the same as a Debug run of
+  the same check during the earlier passes.
+- `mise run build:game` passes. `mise run test` failed in 2 of its last 4 full runs, on
+  one networking timing test,
+  `TcpTransportTests.A_busy_game_thread_does_not_stall_the_links_it_opened` (a timeout
+  over loopback, machine load about 20). It passed in the other 2 runs and in 3 runs of
+  its class alone. These passes changed no test, `Ariel.Net` or `Ariel.Core` code.
+
 ______________________________________________________________________
 
 ### Pass 31: Incremental Sight
@@ -6577,6 +7628,2488 @@ All on the final code:
 
 ______________________________________________________________________
 
+### Pass 39: Kept Plot Yields (City Yields Measured, Not Kept)
+
+- **Date**: 2026-12-03
+- **Commits**: `3188c7a7` (plot calculations ask only plot sources), `99975fe6` (kept plot
+  yields), `fd367a25` (mod versions), then this documentation
+
+This pass takes item 4 of the Pass 37 list: city yields rebuilt across read spans, under
+`CityCommerce.Read`, `PlayerEconomy` and the planners built on them. The plan was a
+`KeptQuery` over whole city yields. A probe found that 89% of city yield recomputes do
+return the same answer, but a whole city yield carries the full city ledger, and that
+ledger honestly reads units, other cities' sizes and the treasury, which the game writes
+between nearly every pair of reads. The honest ceiling is 4 to 21% of recomputes, and none
+of `ai:civics`'s. So whole city yields, and the player economy above them, are not kept;
+the measurements are below. One level down the picture is different: 70% of plot yield
+computations follow only writes that no part of a plot calculation reads. A player's yields
+of a plot are now a kept answer, under a plot-specific read declaration that every part of
+the plot calculation makes. Every final state is byte-identical to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `22c11764` (the merge of Pass 37); final `fd367a25`. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: s450 and s550, the seed 3, 4-player saves at turns 451 and 551, loaded with
+  `--load SAVE --force`.
+- **Reference hashes**: taken on the base build, and all match on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | new8 (seed 5, 8 players, 150 turns) | `fcacd17546e183f6` |
+  | s450 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
+  | s550 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `d1082481e02b0b5a` |
+  | s550 + 2 / s450 + 4 (the verification runs) | `0be53e80e9eea083` / `539d3b0ab3da63b6` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Industrial start (seed 5, 4 players, 120 turns) | `97ac31795a854b73` |
+
+- **Probes** (temporary, never committed; the patch is kept in the scratch directory as
+  `cityyields/probe.patch`):
+  - the writer behind every write stamp, with its domains or the remainder, and a mark
+    on a window that widened;
+  - every city yield computed past the read-scope memo, with its caller, the open window,
+    whether the answer equals the previous one for that city, whether the city's own
+    worked plots, specialists, size and disorder changed, and the parts' cost (ledger,
+    plots, specialists, the rest);
+  - a simulated kept query for each of eight candidate declarations, at city level keyed
+    by city (some also keyed by the city's own worked plots, specialists and size), and
+    at plot level keyed by player and plot. Each counted hits, misses inside an open
+    window, stale misses with the first writer standing in the way, and hits whose answer
+    differed (none did, in any hypothesis);
+  - `CityCommerce.Read`'s calls, time and allocation by caller.
+- **Load**: other agents ran Ariel games throughout, at load averages of 10 to 28 on 12
+  cores. The tables lead with counts and allocation.
+
+#### Where the Time Went
+
+s550 + 8 on the base tree, probed, over 8 turns:
+
+| Probe | Calls | Time | MiB | Notes |
+| :-- | --: | --: | --: | :-- |
+| City yield computed (past the scope memo) | 2,889 | 1,614 ms | 379 | 559 µs each probed |
+| Its city ledger | 2,889 | 633 ms | 136 | kept contributions, recomputed when stale |
+| Its centre and worked plots | 2,889 | 666 ms | 190 | one plot yield each |
+| Its specialists, totals and ledger | 2,889 | 293 ms | 53 | |
+| `CityCommerce.Read` | 1,909 | 850 ms | 255 | `ai:civics` 344 calls (89 MiB), `ai:economy` 344 (60), `economy:gold` 344 (29), `cities:culture` 318 (31) |
+| Plot yield | 46,682 | 830 ms | 214 | 17.8 µs each; work choices and city yields ask most |
+
+Of the city yields computed past the memo in turns 553 to 559 (2,326, the first two turns
+left out), 2,100 equalled the previous answer for the same city. The repeated work is real.
+
+#### Why Whole City Yields Are Not Kept
+
+A kept answer's reader may declare unread only what every rule it asks declares. A city
+yield collects the whole city ledger, so its reader is bounded by every source that
+contributes to cities. Today `CityConscript`, `GreatPeopleEffects`, `RevolutionService` and
+`TradeEffects` declare nothing, and even with them declared, `CivicEffects` reads the
+military units on the city's tile (military happiness) and every city size of the owner
+(the largest-city civics), and `CorporationEffects` reads city sizes and the treasury
+(branch maintenance and inflation). Those lines are part of the yield's ledger, which
+`CityCommerce.Calculate` and `CityProduction` copy into their own.
+
+Simulated kept queries over the 2,326 recomputes, per caller (hits, then misses inside an
+open window):
+
+| Declaration | Honest today? | Hits | `ai:civics` | `ai:economy` | `ai:cities` | `cities:growth` |
+| :-- | :-- | --: | --: | --: | --: | --: |
+| H0: private domains only | yes | 99 (4%) | 0 | 33 | 46 | 0 (275 in window) |
+| H1: queue, culture, plot culture, production | needs the four sources declared | 277 (12%) | 0 | 36 | 169 | 0 (275) |
+| H6: H1 plus work, worked plots and specialists in the key | needs the four sources declared and an own-city key contract | 485 (21%) | 0 | 36 | 276 | 0 (275) |
+| H3: also units, sight, treasury, anger and growth | no: civics and corporations read them | 1,234 (53%) | 0 | 132 | 276 | 228 |
+
+- **The writes in the way**, under H6: unit moves (447 misses), production (134, which
+  writes the treasury), borders (134), commerce rates (80), promotions (40), and the deal,
+  mission and war commands that write everything. Inside an open window, growth, gold and
+  production write what a city yield reads while they run (784 misses).
+- **`ai:civics` gets no hit under any declaration, H3 included.** Under H6 the first writer
+  standing in front of each of its reads is the player's production step (134, which
+  writes the treasury), its border step (132, which widens when a plot changes owner),
+  commerce rates (14) or a move (9). Under H3 it is a completion (194, which widens), then
+  borders, religion's city turns, the government timers and research. The per-player
+  turn chain always runs between the previous ask of a city and the civic review's, and
+  Pass 27 found the chain's widenings unavoidable, so nothing kept can serve these reads.
+- **What the honest ceiling would buy**: H6's 485 hits at about 330 µs each, probed (a city
+  yield less its plot yields), come to about 160 ms over the 7 probed turns, some 20 ms a
+  turn. They need a new kind of declaration (reads of work only through the context
+  city's own fields) on four sources, plus an audit of them. Not built.
+- **A kept player economy** sits on city commerce for every city and inherits all of the
+  above; Pass 22 measured it before and found one reuse a turn. Not built.
+
+#### What Was Built
+
+1. **Plot calculations ask only plot sources** (`3188c7a7`). A plot's yields asked every
+   modifier source, including the city-only ones, so no plot answer could depend on fewer
+   than all of them.
+   - `ModifierSink.AddSources` asks every source that contributes to the context's scope
+     (`IModifierSource.ContributesTo`). Under `VerifyWrites` it asks the skipped ones too
+     and throws if one adds a line, as `Collect` does.
+   - `BuildingEffects`, `ReligionEffects` and `ScriptedWonderService` add nothing to plots
+     and now say so.
+   - The skipped sources all return before adding anything for a plot, so every plot's
+     lines and their order are unchanged.
+2. **Kept plot yields** (`99975fe6`):
+   - `IPlotStateReader` (Core) says what a part of a plot calculation never reads there: a
+     source that contributes to plots, a finalizer, or irrigation. `IStateReader` covers
+     only the kept city, player and team calculations, and a plot path reads less than a
+     city one. `CivicEffects` reads units and city sizes for cities, not for plots, and
+     declaring it per scope is what lets moves leave plot yields standing (37% of plot
+     computations would be kept under today's city declarations, against 70%).
+   - `WorldStateDomains.NeverReadByPlotYields`: a turn's tallies, units, sight, worker
+     orders and reveals.
+   - `PlotYieldService.Calculate` keeps its answer per player and plot in a `KeptQuery`
+     whose reader declares that list as far as every plot source, finalizer and water
+     service declares it (`StateDomainRegistry.UnreadByAll` now takes a declaration
+     selector). A part that declares nothing leaves only the private domains. Kept
+     results are compared by yields and ledger lines under `VerifyWrites`. Worker
+     previews of a proposed plot are never kept.
+   - The parts, by inspection of their plot paths: `WaterService` (plots, the cities on
+     them, techs), `TimerModifiers` (stored timers and the turn), `CivicEffects` (held
+     civics and the plot's improvement), `TraitEffects` (the leader's traits and the
+     improvement) and the golden age finalizer (golden age turns).
+   - Forks are separate simulations with their own kept answers, so speculative waves
+     share nothing.
+3. **Mod versions** (`fd367a25`): World 1.28.0, Cities 1.53.0, Government 2.12.0, Peoples
+   1.17.0, Religion 2.20.0, Scripted Wonders 2.10.0, Great People 3.15.0.
+
+The plot probe, over s550 + 8 (46,682 plot yields):
+
+| Declaration | Hits | Stale | In a window | Cold |
+| :-- | --: | --: | --: | --: |
+| Today's city declarations of the plot sources | 17,285 (37%) | 20,601 | 8,196 | 600 |
+| Tallies, units, sight, worker orders | 31,008 (66%) | 14,750 | 324 | 600 |
+| The same and reveals (built) | 32,589 (70%) | 13,169 | 324 | 600 |
+
+The stale misses that remain follow writers that widen to everything: completions, border
+changes, discoveries, missions and deals. Most of them change nothing a plot yield reads;
+a narrower widening there is the lever left (whether those recomputes returned the same
+yields was not recorded).
+
+#### Results
+
+Profiler on, `DOTNET_TC_CallCountingDelayMs=0`. The saves ran alternately (base, final,
+final, base), 8 turns each, figures per turn over the last 6 turns, at load averages of
+10 to 14. Allocation agreed within 1% across the runs of each save; wall time did not
+(the last s450 pair ran at about twice the time of the first on both trees).
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| s550, allocation per turn | 236.7 / 236.8 MiB | 218.3 / 218.8 MiB | −8% |
+| s550, wall per turn | 594 / 620 ms | 600 / 609 ms | none measurable |
+| s550, `cities:growth` alloc | 15.4 MiB | 11.3 MiB | −27% |
+| s550, `ai:citizens` / `ai:economy` alloc | 15.0 / 10.4 MiB | 13.1 / 8.8 MiB | −13% / −15% |
+| s550, `SetCityAssignmentsCommand` / `economy:gold` / `cities:culture` alloc | 5.1 / 5.5 / 4.4 MiB | 3.6 / 3.7 / 2.5 MiB | −29% / −33% / −43% |
+| s550, `ai:civics` / `cities:assign_work` alloc | 15.4 / 16.5 MiB | 15.5 / 16.6 MiB | none |
+| s550, `CityCommerce.Read` (probed, 8 turns) | 1,909 calls, 255 MiB | 1,909 calls, 190 MiB | −25% |
+| s450, allocation per turn | 168.4 / 166.2 MiB | 153.2 / 152.2 MiB | −9% |
+| s450, wall per turn (first pair, load 11) | 586 ms | 552 ms | −6%, not repeated |
+| new8, allocation (whole game, one run each) | 3,962 MiB | 3,808 MiB | −4% |
+
+`ai:civics` and `cities:assign_work` do not move: each reads right after a stretch that
+widens (the player's turn chain, and the rollover with its map systems), so their plot
+yields are stale anyway, as their city yields are. The gain is in the readers that follow
+other readers within a player's turn: growth after work assignment, the citizen and economy
+planners, and the assignments the citizen planner applies. new8's
+two runs differed by a factor of two in wall time at loads 14 and 16, so only its
+allocation is given.
+
+#### Rejected and Not Built
+
+- **A kept whole city yield**: see "Why Whole City Yields Are Not Kept". The honest
+  ceiling is H1 or H6, at most about 20 ms a turn at s550, with no `ai:civics` hit.
+- **A city yield without the full ledger**, so that its reader could declare less: the
+  ledger is part of the answer, copied into commerce and production results, and the
+  explanation screens show it.
+- **Per-city keys for work and growth** (H3's 53%): civics' largest-city rule reads every
+  city size of the owner, so one city's growth changes another's yield, and the key cannot
+  name it. Owner or city stamps need the read recorder Pass 28 describes.
+- **A kept player economy**: built on city commerce for every city, with the same readers.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on both saves.
+- Each run alone, under a 10 GiB memory cap: `--verify-modifier-cache` on s550 + 2,
+  s450 + 4, s550 + 2 with `--waves max` and over the whole industrial start, and
+  `--verify-read-epochs` on s550 + 2 and s450 + 4. Every run ends on its reference hash.
+  Under `--verify-modifier-cache` every reused plot yield was computed again and
+  compared, and every plot calculation asked its skipped sources.
+- New tests:
+  - a kept plot yield survives move, reveal, production, growth and work windows under
+    verification, is per player, follows a feature an undeclared window writes, and is
+    forgotten with the kernel span (it fails if irrigation declares nothing);
+  - a calculation that adds its sources itself skips a city-only source, verification
+    asks it, and catches one that adds to plots;
+  - plot declarations combine as reader declarations do.
+- `mise run test`, `mise run check:sync`, `mise run test:e2e`, `mise run test:verify` and
+  `mise run test:worldgen` pass.
+- **Resting on inspection**: the five plot declarations are checked by verification only
+  where the runs exercise them. Irrigation carriers and civic and trait improvement
+  changes are common in the late saves. Plot timers (from events) and the golden age
+  finalizer were not confirmed to occur in any verified run; their plot paths read only
+  the stored timers and the turn, and the player's golden age turns, all in the
+  remainder.
+
+#### Still Slow, Ranked
+
+At s550 on the final tree, per turn:
+
+1. **The first city reads after a widening stretch**: `ai:civics`'s economy status, and
+   `cities:assign_work`'s work choices, come right after the player's chain or the
+   rollover, so their city ledgers and plot yields are stale and kept answers cannot help.
+   The lever is a cheaper recompute (Pass 34 item 1), or narrower widenings in the chain
+   (completions, borders), which Passes 27 and 28 measured.
+2. **`CityCommerce.Read`**: still about 100 KB a call. On the base tree the city ledger
+   took about 47 KB of a city yield and the specialists about 10 KB; the final tree's
+   split was not probed. `ai:civics`'s reads did not get cheaper (89 and 90 MiB over 8
+   turns), since their plot yields are stale too.
+3. **Irrigation**: `WaterService.IsIrrigated` allocates a `bool` array the size of the map
+   per call. Kept plot yields ask it less often, but each miss still pays it.
+4. **The four undeclared city sources** (conscription, great people, revolution, trade):
+   any kept answer that collects a city ledger is bounded by them.
+
+______________________________________________________________________
+
+### Pass 40: Doomed AI Work (Searches and Commands Bound to Fail)
+
+- **Date**: 2026-12-03
+- **Commits**: `468f8405` (refuse a goal the unit may not enter), `85bd212d` (upgrades the
+  team lacks the technology for), `f3203ec0` (loaded transports in one pass), `ca28d8c7`
+  (agreements and spy missions validated first), `24fd83ce` (mod versions), then the
+  documentation
+
+This pass takes AI work that cannot succeed: path searches that flood everything a unit
+can reach to find no path, and commands the rules refuse. Pass 38 counted both. A
+probe of the 8-player game and s550 found which refusals are common and why. Almost
+every failed flood had a goal the unit may not stand on, mostly a revealed peak an
+explorer was sent to. Almost every refused upgrade was to a unit whose technology the
+team lacks. The pathfinder now refuses such goals before searching. The military planner
+skips such upgrades before pricing them, through a test the rules expose that is false
+only when validation must refuse. The diplomacy and espionage planners ask a command's
+own validation before issuing it, which keeps the read epoch a refused command would end.
+Every final state is byte-identical to the base tree. Failed floods fall by two thirds in
+the 8-player game and by 85% at s550, refused commands by 79% and 43%, and `ai:military`
+allocates 18% less over the 8-player game. Wall time is within noise under the load
+other agents put on the machine.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `25d4b7fe` (Passes 31 to 38 merged); final `24fd83ce`. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: s450 and s550 as in Pass 34, loaded with `--load SAVE --force`. The final
+  tree bumps Military to 1.43.0, AI to 1.25.0 and Espionage to 5.6.0.
+- **Reference hashes**: the final build matches the Pass 38 values for every run (the base
+  build was rerun for s550 + 8, s450 + 8 and the 8-player game, and matched too): s550 + 8 `d1082481e02b0b5a` and s450 + 8 `eb87e3047d0640fe` (each also with
+  `--waves max` and with `DOTNET_PROCESSOR_COUNT=1`), the 8-player game
+  `fcacd17546e183f6`, the medieval start `3f9fd3d23e112b75`, the industrial start
+  `97ac31795a854b73`, and the verification runs s550 + 2 `0be53e80e9eea083` and s450 + 4
+  `539d3b0ab3da63b6`.
+- **Probes** (temporary, never committed): every command an AI planner issues through
+  `AiContext.Issue`, accepted or refused, with its reason (the only other direct
+  `TryApply` in the AI and the mods is a barbarian ship pillaging fishing boats, a turn
+  system's); every path search, tagged by the calling phase and, when it
+  failed, by how (another landmass, a refused attack, a goal whose own entry refuses, or
+  a flood); the failure lines of the city production check behind each refused upgrade;
+  each resting unit's move, with its distance, path length and whether the unit moved or
+  had searched the same goal from the same plot before; and the warship and transport
+  steps of the naval planner.
+- **Load**: other agents ran Ariel games throughout, at load averages of 6 to 14 on 12
+  cores. Probed milliseconds are for proportion only, and the results lead with counts and
+  allocation.
+
+#### Where the Waste Was
+
+**Refused commands**, base tree:
+
+| Command and reason | 8-player game | s550 + 8 |
+| :-- | --: | --: |
+| `UpgradeUnitCommand`: no eligible nearby training city | 3,393 | 486 |
+| `UpgradeUnitCommand`: no moves left | 58 | 22 |
+| `SignOpenBordersCommand`: neither team has the enabling technology | 333 | 0 |
+| `RangedStrikeCommand`: target out of range, or none | 261 | 20 |
+| `FoundCityWithSettlerCommand`: too close to a city, or bad terrain | 215 | 16 |
+| `SetUnitActivityCommand`: the unit cannot fortify | 87 | 141 |
+| `PerformMissionCommand`: insufficient espionage points, or the city in revolt | 0 | 67 |
+| Others (peace too recent, production already queued, puppets) | 31 | 22 |
+
+The refused upgrades cost about 0.1 ms each, probed, and the open borders and spy
+missions 0.17 and 0.6 ms. The rest cost a few microseconds each, 10 ms in all.
+
+**Why upgrades fail**: the production check of the unit's own city for the target, at
+each refusal for want of a training city. In the 8-player game 3,087 of 3,393 named a
+technology the team lacks (bronze working, metal casting, archery, feudalism,
+engineering and others), and 306 only a connected resource. At s550, 240 of 486 named a
+technology and 246 only a resource (copper, iron, obsidian, horses). The planner prices
+every candidate before issuing it, so a refused upgrade also costs its price, a unit
+calculation.
+
+**Failed path searches**, base tree. Each search that failed was classified by the
+goal's own entry for the unit and by whether any neighbour could step onto it:
+
+| Caller and cause | 8-player game | s550 + 8 |
+| :-- | --: | --: |
+| Explorers: a peak or an enemy on the goal (it refuses entry) | 150 | 0 |
+| Naval explorers: wrong domain, a terrain technology, an impassable feature | 0 | 51 |
+| Other moves: closed borders, an enemy on the goal | 0 | 8 |
+| Explorers: the goal enterable but walled off | 78 | 4 |
+| Warships: the goal enterable but walled off | 0 | 2 |
+| Refused afterwards from the unit's remembered reach | 542 | 164 |
+
+Floods into peaks were 509 of the 543 probed milliseconds the explorers' failed floods
+took in the 8-player game. The remembered reach (Pass 30) caught later goals of the
+same unit cheaply once one flood had failed.
+
+**Finding a transport to escort**: each warship asked `CargoUnits` of every transport the
+player owns, and each call scans every unit in the world: 176 calls at s550 and 71 ms,
+probed.
+
+**Resting units' moves** at s550: 521 searches in 8 turns, every one found a path and
+moved the unit, and none repeated a unit, goal and plot. The units are not stuck; other
+phases move them out of cities and they come back. There was no repeated search to
+remove, so nothing was built here.
+
+#### What Was Built
+
+1. **A goal the unit may not enter is refused without a search** (`468f8405`), Military
+   1.43.0. A move that does not attack enters its goal through the goal's own entry
+   (`MovementQuery.PlotEntry`), which never reads the plot the step comes from. When it
+   refuses, no step can reach the goal, so `PathfindingService.FindPath` returns null at
+   once, beside the Pass 35 refusal of attack goals. It reports no reach, which the AI
+   segment already tolerates; the contract on `IPathfindingService` says so. Pass 35
+   rejected this refusal because the failed flood's reach answers the unit's later goals.
+   The probes settle it: a later goal is refused by its own entry (about 10 µs) or by a
+   reach a later walled-off flood leaves, and the floods that remain are no more than
+   before for explorers in the 8-player game (78) and 4 more at s550, against 150 and 59
+   removed.
+2. **Upgrades the team lacks the technology for are not priced** (`85bd212d`), Military,
+   AI:
+   - `RequirementService.Refuses` decides a requirement from one kind of leaf, with every
+     other leaf unknown: an `all` fails when one child surely fails, an `any` when every
+     child does, and a `not` when its child surely passes. It refuses only where the
+     full evaluation fails whatever the other leaves answer. `EvaluateKind` is not sound
+     here: under a `not` it fails where the full requirement can pass.
+   - `IUnitService.MayUpgrade` is false only when validation must refuse: no moves left,
+     no target that can be trained, or target requirements that fail on the owner's
+     technologies alone. A training city must belong to the unit's owner, and a
+     technology leaf asks only that owner's team, so no city could train the target.
+   - `MilitaryPlanner.Upgrades` asks it before `UpgradePrice`. Dropping a candidate is
+     exact: its command would have been refused, and a refusal changes neither the gold
+     left nor the units upgraded. The upgrades issued in the loop write neither
+     technologies nor other units' moves. The remaining side effect of a refusal is the
+     read epoch it ends, which the epoch contract makes invisible.
+3. **Loaded transports in one pass** (`f3203ec0`), AI: the planning segment gathers every
+   transport some living unit is aboard, any owner's, the units `CargoUnits` counts, and
+   keeps the set until the next successful command. Warships test their transports
+   against it.
+4. **Agreements and spy missions validated first** (`ca28d8c7`), AI, Espionage 5.6.0:
+   the diplomacy planner asks `IDiplomacyService.ValidateAgreement` before signing open
+   borders or a defensive pact, and the espionage planner asks `IMissionService.Validate`
+   before each mission. These are the commands' own validations, asked in the same state.
+   The only difference is the read epoch the refused command would have ended.
+5. **Mod versions** (`24fd83ce`).
+
+**What a refused command touches.** Passes 19, 20 and 30 left rejected upgrades in place
+because "speculative waves record a rejected command's tiles". A wave's trace records the plots
+a refused command names (`AiTurnSpeculator.CommandTiles`, through its public `Hex` and
+`TileId` properties), and `UpgradeUnitCommand`, `SignOpenBordersCommand` and
+`PerformMissionCommand` name none. A fork records only accepted commands for replay, and
+AI turns run with deferred turn work off. So a refusal changes the state, the RNG, the
+plan and the footprint not at all, and dropping one is exact. Its one effect is to end
+the planner's read epoch (`AiContext.Issue` renews it), and the read epoch contract,
+checked by `--verify-read-epochs`, makes that invisible to every answer.
+
+After the changes, the same probes: refused commands 4,378 → 900 in the 8-player game
+(upgrades 3,451 → 306, all for a connected resource; open borders 333 → 0) and 774 → 445
+at s550 (upgrades 508 → 246, spy missions 67 → 0). Failed floods 228 → 78 in the 8-player
+game and 65 → 10 at s550. Goals refused by their own entry are 388 and 204. That
+is more than the floods they replace, since they no longer leave a reach behind to
+refuse the unit's later goals; a refusal costs about 10 µs, probed, against 1 to 3 ms
+for a flood under the same load. Finding a transport took 13 ms against 71 ms over the
+176 calls at s550, probed, under different loads.
+
+#### Rejected and Not Built
+
+- **Refusing upgrades that lack a connected resource**: 306 of the 8-player game's
+  remaining refusals and 246 at s550. A resource is a city's, through its trade network,
+  so only the full training city check answers it. That check reads units (class
+  limits, training rules), which the upgrades issued in the same loop write, so it
+  cannot be asked before pricing without a proof that no earlier upgrade changes it.
+  Asked at issue time instead, it would save only the epoch, not the price.
+- **Filtering peaks out of the explorers' targets**: it would change which four
+  candidates `ExplorerPlanner.Explore` takes and which it records, so it changes play.
+- **Explorers' walled-off goals**: 78 floods in the 8-player game, about 0.4 ms each,
+  probed. Knowing a goal is walled off without a flood needs connected regions under the
+  unit's movement rules, which change with every move.
+- **Validating every command in `AiContext.Issue`**: it would keep the epoch for every
+  refusal, but double the validation of every accepted command, most of them moves.
+- **Ranged strikes out of range, settlers too close, units that cannot fortify**: a few
+  microseconds each, about 10 ms in all over the 8-player game.
+- **Resting units' moves**: no repeated searches (above).
+
+#### Results
+
+Base and final alternated (base, final, final, base) at loads of 6.8 to 10.1, profiler
+on. Per turn over the last 6 of 8 turns; each cell gives both runs:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| s550, `ai:military` allocation | 17.3 / 17.2 MiB | 16.5 / 16.5 MiB | −5% |
+| s550, `espionage:planner` allocation | 1.03 / 1.03 MiB | 0.79 / 0.79 MiB | −23% |
+| s550, allocation per turn | 232.6 / 227.3 MiB | 226.8 / 228.8 MiB | within noise |
+| s550, wall per turn | 439 / 979 ms | 855 / 628 ms | load |
+| s450, `ai:military` allocation | 8.8 / 8.9 MiB | 7.8 / 7.9 MiB | −11% |
+| s450, allocation per turn | 165.8 / 163.3 MiB | 163.9 / 162.4 MiB | −1% |
+
+Whole 8-player game (seed 5, 150 turns):
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| `ai:military` allocation | 267 / 265 MiB | 219 / 219 MiB | −18% |
+| Allocation | 3.79 / 3.77 GiB | 3.74 / 3.73 GiB | −1% |
+| `ai:military` share of wall | 8.5 / 7.3% | 6.9 / 6.8% | |
+| Wall | 10.3 / 17.1 s | 12.2 / 10.7 s | load |
+
+The load moved by a factor of two between runs: the last base game took 17.1 s against
+10.3 s, and at s550 the unchanged `modifiers:collect` read 296 ms a turn in the last
+base run against 130 ms in the first. The counts and allocations above are what the pass
+removed. In probed processor time under load, the floods removed were 509 ms of the
+8-player game and the refused upgrades 327 ms, besides their prices.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on both saves.
+- Each run alone, under a 10 GiB memory cap (`systemd-run --user --scope -p
+  MemoryMax=10G`): `--verify-modifier-cache` on s550 + 2, s550 + 2 with `--waves max` and
+  s450 + 4, and `--verify-read-epochs` on s550 + 2 and s450 + 4.
+- New and changed tests:
+  - `RequirementRefusalTests` checks `Refuses` against `Passes` over generated trees of
+    known and unknown technologies and an option leaf that takes both answers, including
+    the `not` case that `EvaluateKind` gets wrong;
+  - every unit and each of its upgrades, in a city, without technologies and with all:
+    `MayUpgrade` false implies validation refuses;
+  - a peak and an enemy's plot are refused without a reach, while an attack still reaches
+    the enemy;
+  - the buffer reuse test floods to grassland walled in by peaks, and a search finds a
+    path to exactly the tiles the reported reach holds.
+- `mise run test`, `mise run check:sync` (seed 1, 101 turn hashes,
+  `e0dc247fe43b2334`), `mise run test:e2e` and `mise run test:verify` pass.
+
+#### Still Slow, Ranked
+
+1. **Refused upgrades for want of a resource**: 306 in the 8-player game and 246 at s550,
+   each a production check of the nearby cities after a price. A team-level necessary
+   condition for resources (the owner has no city on a network with the resource) would
+   need the resource network to say so cheaply.
+2. **Moves**: resting units' moves at s550 and the explorers in the 8-player game are
+   real moves, each paying its sight, contacts and command (Pass 31). Cheaper moves, not
+   fewer, are the lever.
+3. **Explorers' walled-off goals**: 78 floods in the 8-player game.
+4. **The campaign review's economy** (Pass 38, item 1), unchanged.
+
+______________________________________________________________________
+
+### Pass 41: Owner Stamps at Eight Players (Measured, Not Built)
+
+- **Date**: 2026-12-03
+- **Commits**: this section only. No code changed, so every hash is the base tree's.
+
+This pass took up Pass 28's owner stamps again, for the 8-player game. A window would
+declare that it writes its domains for one team, and a kept reader would declare which
+teams a context reads, so that one player's writes stop invalidating every other
+player's kept contributions and kept answers. The premise was a profile of
+`p8-400 + 8` in which `modifiers:collect` took about 484 ms a turn, against about 170
+ms at s550. The plan was to probe first, as the task asked, and to build only if other
+owners' writes now caused a large share of the stale misses. They cause almost none.
+Read honestly, other owners' writes alone account for about 5 stale contributions a
+turn at p8 and none at s550. Even an attribution that cannot be made honest stays
+under 50 ms probed. Under the architecture rule in AGENTS.md, the pass therefore stops
+at the measurements.
+
+#### Method, Saves and Hashes
+
+- **Base**: `efc3f286`, with Passes 31 to 39 merged. The `Ariel.SyncCheck` build was
+  copied aside and run through `mise run ai:play -- --bin DIR` with
+  `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**:
+  - `p8-400` is seed 5 with 8 players at turn 401: 41 cities and about 305 units, 12
+    AI turns and 13 chain players a turn. It was written before Pass 39's version
+    bumps, so it loads with `--force`.
+  - `s550` is the 4-player seed 3 save at turn 551.
+  - Both were copied to the scratch directory.
+- **Reference hashes on the base**: p8-400 + 8 gives `62e8a9e840c0338b`, the same as
+  the tree before Pass 39. s550 + 8 gives `d1082481e02b0b5a`. Every probe run ended on
+  the same hashes.
+- **Probe**: never committed. It is kept in the scratch directory as
+  `/var/tmp/ariel/owners/probe/probe41.patch`.
+  - **Window owners**: a command's window belongs to its player's team, and a
+    per-player chain step's to its player's team. Everything else is global: systems
+    before and after the chain, the rollover, event windows and the kernel's own
+    writes.
+  - **Shadow stamps**: kept per owner next to the real ones. Index 0 is global, and
+    each team has its own column.
+  - **Shared domains**: a domain with a path outside `Players`, `Cities`, `Units` and
+    `Teams` is shared, as Pass 28 designed. Plots, global extension state and counters
+    are shared, so a declared write to `world:sight` or `cities:plot_culture` stamps
+    globally whoever made it.
+  - **Three attributions** for an owned window that writes the remainder (undeclared,
+    widened, or widened by an event):
+    - *Strict*: it is global.
+    - *Honest*: the state is serialized when the window opens undeclared, or when it
+      widens. When it closes, every team whose player, city, unit or team entry
+      changed gets a remainder stamp in its own column. A change outside those lists
+      stamps the shared domain that holds it, or the global remainder when no domain
+      holds it. This is the write-side proof Pass 28 drafted, run as a measurement.
+    - *Loose*: it is credited to the actor alone. This is only an upper bound, since it
+      credits deals, strikes and captures to one side.
+  - **Classes**: each stale contribution miss is classed by the writers stamped since
+    its entry in the read domains. F means every writer belongs to a team other than
+    the context's: the city owner's or the viewing player's. G means some writer is
+    global. O means the rest, own writes. G is tested before O, so a miss with both
+    counts as G.
+  - **Acting team**: the team whose AI turn or chain step is running. Kept-query keys do
+    not name an owner, so kept-query stale misses are classed against the acting team.
+    That is an upper bound, since a world-wide answer reads every owner.
+  - The probe also counted kept contribution reads of another team's context made while
+    a team acts.
+  - Probed times are processor time summed over threads, inclusive of nested
+    calculations, and inflated by the probe. Kept-query and contribution milliseconds
+    overlap, so they must not be added.
+- **Load**: other agents ran Ariel games throughout, at load averages of 2 to 20 on 12
+  cores. The figures below are counts, and the timings are given with their load.
+
+#### Is Collection Dominant at Eight Players?
+
+Base tree profiles, per turn over the last 6 of 8 turns:
+
+| Run | Load | Wall | `modifiers:collect` | Share | Collect alloc | Calls |
+| :-- | :-- | --: | --: | --: | --: | --: |
+| p8-400, first run | 4.7 to 10 | 692 ms | 178.0 ms | 26% | 52.4 MiB | 2,941 |
+| p8-400, second run | 19.5 to 20.4 | 821 ms | 198.9 ms | 24% | 52.2 MiB | 2,928 |
+| s550, first run | about 10 | 860 ms | 255.9 ms | 30% | 79.3 MiB | 3,047 |
+| s550, second run | 19.2 | 1,001 ms | 313.2 ms | 31% | 79.3 MiB | 3,044 |
+| p8-400, the profile behind this pass (before Pass 39) | about 19 | 1,701 ms | 484.0 ms | 28% | 49.3 MiB | 2,940 |
+
+The profile behind this pass made the same collects, with the same allocation and a
+similar share of the turn, as today's p8 runs. Its wall time was about twice that of
+today's run at the same load, and this pass did not isolate why (that profile ran on the
+tree before Pass 39, under other agents' work). On this base, collection takes a quarter
+of a p8 turn and less than it does at s550, so eight players did not make global stamps
+dominant.
+
+#### The Inventory
+
+Per turn, over turns 402 to 408 of p8-400 + 8 and 552 to 558 of s550 + 8. The first
+turn of each is left out.
+
+| Subject | p8-400 | s550 |
+| :-- | --: | --: |
+| Kept contribution hits | 6,804 | 4,495 |
+| Misses: cold / inside an open window | 1,217 / 1,822 | 766 / 2,056 |
+| Misses, stale | 4,023 | 3,367 |
+| F, strict | 5 (0.0 ms probed) | 0 |
+| F, honest | 5 (0.0 ms) | 0 |
+| F, loose only (credits remainder windows and shared domains to the actor) | 712 (48.7 ms) | 0.7 (0.0 ms) |
+| G: a global writer since | 1,182 (87.6 ms) | 1,263 (88.8 ms) |
+| O: own writes | 2,124 (189.4 ms) | 2,103 (321.0 ms) |
+| Kept-query stale misses (acting team): F strict / F honest only / F loose only | 10.7 / 0.3 / 146.6 | 28.4 / 3.6 / 23.1 |
+| Kept-query stale misses (acting team): own or global / no acting team | 1,776 / 216 | 2,104 / 254 |
+
+- **Misses inside an open window**: none came from another team's window, at p8 or at
+  s550.
+- **The honest F class** is 0.1% of the stale misses at p8. Pass 28's design, with
+  remainder windows global, could save these and nothing more.
+- **The loose F class** is 18% at p8 and 0 at s550. Its writers, counted once per miss
+  for the last writer in each column (from the same run):
+  - plain foreign moves: 440. They are declared, but their sight and reveal domains lie
+    in `Plots`, which is shared, so they stamp globally;
+  - widened moves (fights, captures, goody huts): 162;
+  - ranged strikes: 154;
+  - deal proposals, executions and cancellations: 113, 94 and 21;
+  - peace: 91.
+- **Kept queries**: other-owner-only is a small class under every attribution. The one
+  honest figure that is not trivial is s550's acting-team F-strict class: 28.4 misses a
+  turn, at 66 ms probed. That time includes nested answers and calculations, and the
+  acting team only bounds the reader's owner from above. A world-wide answer such as
+  building class owners reads every owner. In a run that classed kept-query misses by
+  whether one owner column alone had been written since, the keys were building class
+  owners, connected tiles, resource counts, vicinity bonuses and the corporations'
+  maintenance modifier.
+
+#### What the Remainder Windows Touched
+
+The honest footprints show why the loose class cannot be credited to one team. At p8,
+28.6 owned windows a turn wrote the remainder. 17.7 of them changed shared state outside
+any domain, and none changed only shared domains. They touched 28.7 team entries in all.
+The shared paths, as counts a turn:
+
+- `Extensions/military:combat_history/Combats` (6.7): every fight;
+- `Plots/*/Owner` (4.1), `Plots/*/Improvement` (2.9) and `Plots/*/Route` (1.9):
+  captures and pillage;
+- the diplomacy deal list and its next id (about 4): deals;
+- relations memories and relations (2.3): peace, and wars declared or ended;
+- `NextUnitId` (1.4): captured civilians and units created.
+
+Each of these is global state, or a second team's, or both. A fight or a strike always
+writes its target's units and the combat history. So an honest stamp for these windows
+is global, as Pass 27 found for deals, peace and missions.
+
+#### Why s550 Has No Foreign Class
+
+The acting-team counts give the mechanism:
+
+- **At s550**, no kept contribution of one team is read while another team acts: 0 a
+  turn, against 8,045 own-team reads and 582 outside any team's work. Each owner's
+  contexts are read only in its own AI turn and its own chain step. Between two such
+  reads the rollover always runs (G), or only the owner's own writes happen (O).
+- **At p8**, there are wars, and the planners do read rivals' cities: 2,473 hits, 972
+  stale misses and 492 cold misses a turn. The stale ones follow the rollover, a map
+  system, or the fights and deals listed above.
+
+Pass 28 counted 1,102 foreign-only misses at s550. The mechanism measured here is that
+today's s550 has no cross-team reads, so it can have no foreign class under any
+attribution or declaration. Pass 28's count therefore implies cross-team reads on its
+own save (an older seed 3 game, on an older tree), which this pass did not check, and the
+difference is otherwise unexplained. Pass 28 also credited every command's window to its
+player, the loose attribution here. Where cross-team reads do happen (p8), a declared
+foreign write almost never touches what a kept reader reads. What foreign writes still
+invalidate comes through the remainder or shared domains, which are honestly global.
+
+#### What Owner Stamps Would Still Need
+
+Pass 28's design stands as drafted: team masks on windows, team columns of stamps, a
+`ReadTeams` declaration on readers, and the read recorder with owner-indexed entity
+access needed to prove it. Building it would now buy:
+
+- **Honestly**: about 5 contributions and 11 kept answers a turn at p8, and about 32 kept
+  answers at s550 (66 ms probed, inclusive, an upper bound). That is about 1% of the
+  stale misses, and some of those reads belong to world-wide answers that read every
+  owner anyway.
+- **At the loose bound**: 712 contributions (48.7 ms probed) and 147 kept answers (33
+  ms) at p8, and nothing at s550. Pass 29 saw a 24 ms probed saving become about 4 ms
+  real, so this bound is perhaps 10 to 15 ms a turn, about 2% of a p8 turn. Reaching it
+  would also need:
+  - honest two-team declarations on fights, strikes, deals and peace;
+  - a domain for the combat history;
+  - a membership domain for units added and removed (Pass 29 item 3);
+  - plot owners, improvements and routes kept out of the shared remainder.
+
+#### Why It Was Not Built
+
+1. **The honest ceiling is almost zero.** 5 of 4,023 stale contribution misses a turn at
+   p8, and 0 of 3,367 at s550.
+2. **The rest of the foreign class is not one team's.** Every remainder window that the
+   loose attribution credits to its actor changes shared state or a second team: the
+   combat history, plot owners, deals, relations, `NextUnitId`.
+3. **Collection is not dominant at eight players.** It takes 24 to 26% of a p8 turn on
+   this base, less in absolute terms than at s550. The 484 ms profile made the same
+   collects with the same allocation. Why its wall time was about twice today's at a
+   similar load was not isolated.
+4. **The prerequisite is unchanged.** A read recorder at every mutable entity getter,
+   owner masks through every memo and kept answer, and owner-indexed access at the
+   costly sources. That is a refactor of the state access model, and with nothing to
+   gain it would only add verification cost.
+
+#### Recommendations, Ranked
+
+At p8-400 on the base tree, per turn:
+
+1. **Own writes (class O, 2,124 stale contributions).** The largest writers, counted once
+   per miss:
+   - the player's own moves: 466 plain and 102 widened. They write units, which
+     `CivicEffects`, corporations' effects and the undeclared city sources read.
+   - assignments (294), `economy:anger` (276) and `cities:conscript_anger` (235);
+   - religion's city turns, widened (168);
+   - borders (122) and completions (106), both widened.
+
+   This is Pass 29's per-city lever and Pass 39's item 1. Per-city stamps for work and
+   anger, or narrower widenings in the chain, would reach more than owner stamps can.
+2. **The rollover and map systems (class G, 1,182).** The rollover (669) and natural
+   corporations (513). These are structural, as Passes 27 and 29 found: an entry kept
+   across the chain is nearly always stale after the rollover anyway.
+3. **Fights at war (the loose class, about 712 at p8 and only at war).** The honest lever
+   is narrower windows for fights and strikes, not owner stamps:
+   - a domain for `military:combat_history`;
+   - unit membership (Pass 29 item 3);
+   - captures widening only when a plot changes owner.
+
+   The bound is 10 to 15 ms a turn at p8.
+4. **Owner stamps**: only if a future save shows many cross-team reads after declared
+   foreign writes alone. The probe's acting-team and footprint counts are the test to
+   rerun.
+
+#### Verification
+
+- No code changed, so every reference hash is the base tree's. p8-400 + 8 gives
+  `62e8a9e840c0338b` and s550 + 8 gives `d1082481e02b0b5a`, on the copied base build
+  and in every probe run.
+- The probe ran only in the working tree, which was restored before this section was
+  written (`git status` clean).
+
+______________________________________________________________________
+
+### Pass 42: Production Choice, Idle Caravans and Worker Checks (Bare Eligibility Answers)
+
+- **Date**: 2026-12-03
+- **Commits**: `478fab29` (bare production eligibility), `40ea041a` (shared route profits),
+  `40a9ffaf` (bare one-kind requirement checks), `da89d110` (worker legality split),
+  `fea45d97` (mod versions), then this documentation
+
+This pass takes `ai:cities` (production choice) and `great_people:planner`, and then
+`ai:workers`, on the 8-player turn-401 save (p8-400), where the great person planner had
+become the third largest AI planner. Probes found three kinds of repeated work. Most of
+the city planner's time went to production checks, and nine in ten of them refused, but
+each one still built every failure with its explanation. The great person planner
+priced the same trade routes once for each idle caravan. And the worker planner checked
+every plot again for every worker, after it had already shared the plot's answer. Each
+check now has a bare yes/no form taken from the same check sequence. Each player's
+caravans share one route price per city until the next command, and workers ask only
+their own part of the check. Every final state is byte-identical to the base tree.
+Whole-run allocation falls by 9 to 11%. `ai:cities` allocates 53 to 58% less in the two
+whole games.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `43b326fa` (Passes 31 to 40 merged); final `fea45d97`. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: p8-400 (seed 5, 8 players, turn 401), s450 and s550, loaded with
+  `--load SAVE --force`. The final tree bumps World to 1.29.0, Cities to 1.54.0, Economy
+  to 1.11.0, Military to 1.44.0, Peoples to 1.18.0, AI to 1.26.0, Barbarians to 2.6.0
+  and Great People to 3.16.0.
+- **Reference hashes**: taken on the base build, and all match on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | p8-400 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `62e8a9e840c0338b` |
+  | p8-400 + 2 (the verification run) | `27f7a0db0a2d9d93` |
+  | s450 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
+  | s550 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `d1082481e02b0b5a` |
+  | s550 + 2 / s450 + 4 (the verification runs) | `0be53e80e9eea083` / `539d3b0ab3da63b6` |
+  | new8 (seed 5, 8 players, 150 turns) | `fcacd17546e183f6` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Industrial start (seed 5, 4 players, 120 turns) | `97ac31795a854b73` |
+
+- **Probes** (temporary, never committed): profiler scopes around the city planner's
+  phases (views, the head check, emergency, expansion, the options build, rating every
+  building, wishes, issuing), the parts of `Rate`, each check of
+  `ProductionEligibility.Building` with the first and the only failure of each refusal,
+  the site planner's economy and site table, the great person planner's phases, a log of
+  every caravan's trade weighing (turn, player, unit), the route profit's effects and
+  route parts, and the worker planner's mission evaluation down to the plot check, the
+  worker check, the shared preview and the present yields.
+- **Load**: other agents ran Ariel games and test suites throughout, at load averages of
+  4 to 27 on 12 cores. Probed milliseconds moved by a factor of two between identical
+  runs, so the tables lead with counts and allocation.
+
+#### Where the Time Went
+
+p8-400 + 8, probed, summed over threads for the eight turns: on the base tree, except the
+three worker rows, probed at `40a9ffaf` (before the worker change):
+
+| Probe | Calls | MiB | Notes |
+| :-- | --: | --: | :-- |
+| `Rate`'s production check | 8,218 | 59.8 | 789 passed; 7,429 refusals each built every failure |
+| … its requirements | 9,141 | 28.2 | every eligibility caller; `Evaluate` allocates at each node |
+| … its wonder capacity | 9,141 | 22.9 | resolved the city's buildings for every candidate, limited or not |
+| … its class limits / upgrade / existing copy | 9,141 | 11.2 / 12.1 / 7.7 | |
+| The plausible options (`AiOptions`) | 61 | 24.2 | technology leaves of every building and unit by `EvaluateKind` |
+| Expansion: the economy / the site table | 90 / 78 | 21.0 / 4.1 | after each production command |
+| Caravan trade weighings | 40 | 90.4 | 1,352 route profits, 539 distinct |
+| … the route effects | 1,352 | 73.2 | the foreign city's ledger, cold for the first caravan |
+| Worker `ValidateAt` after a shared plot answer | 7,096 | 16.6 | each checked the plot again |
+| Worker previews / plot checks | 3,755 / 17,186 | 31.3 / 14.9 | shared per tile and build already |
+
+- **Refusals**: of the 7,498 refusals by any caller, the first failure was a requirement
+  4,736 times (corporation 1,220, building class 1,110, bonus 864, civic 830), an
+  existing building 1,924 times, a replacement 480 and wonder capacity 335. 1,980 asked
+  of a building the city had built.
+- **Caravans**: every weighing was a `military:trade_caravan` that found nothing to do:
+  one of player 2's every turn, and four of player 6's every turn, one after the other
+  with no command between them. Each priced the route from every foreign city at peace
+  (about 34) to its capital.
+
+**Why the great person planner is large at p8-400**: not the player count as such. Its
+cost is idle caravans times foreign cities at peace times the price of a route, and the
+first price of each foreign city in a player's turn costs about 140 KB against about
+14 KB for the next caravan's (measured here). The cold part is the foreign city's ledger,
+whose sources the players in between wrote (inferred from Pass 25, not probed here).
+Foreign cities per caravan are about the same at both saves: about 34 at p8-400, and
+1,415 profits for 40 weighings, about 35, at s550 in Pass 25. What differs is whether
+idle caravans exist: p8-400 has five a turn, and s550 on the final tree has none in
+eight turns, so the planner allocates 2.5 MiB a turn there against 13 MiB at p8-400. The
+planner scans no other units or cities per decision beyond that loop.
+
+#### What Was Built
+
+1. **Bare production eligibility** (`478fab29`):
+   - `ProductionEligibility` runs one check sequence into a `Verdict`. Explaining
+     (`Validate`), it collects every failure in the same order and text as before.
+     Deciding (`Allows`), it records only that a check refused, and `Open` skips the
+     remaining checks. Requirements decide through `RequirementService.Passes`, which
+     fails exactly when `Evaluate` lists a failure. A building the city has built is
+     refused first, before the requirements; the existence check later in the sequence
+     refuses it anyway.
+   - `WonderCapacity` returns before resolving the city's buildings when the candidate
+     has no world, team or player limit, since then no capacity check applies. This
+     serves the explaining path too.
+   - `ICityProductionService.CanProduce` exposes the bare answer, as
+     `IResearchService.CanSelect` does for technologies (Pass 36). Every caller that read
+     only `Success` asks it: `AiContext.CanProduce`, the production head drop and
+     completion, puppet production, conscription, hurrying, unit upgrades and the great
+     person hurry action. Callers that read the failures (`IsCostOnly`, the command, the
+     city screen) keep `Validate`.
+2. **Shared route profits** (`40ea041a`). `GreatPersonActions.TradeTerms` keeps each
+   destination's route profit to the capital, worked out on first ask; the profit depends
+   on the two cities alone. The planner takes its `TradeTerms` from `AiContext.Derived`,
+   which drops it with the segment at the next successful command, so a player's
+   caravans price each route once while nothing writes. A fork has its own context, so
+   speculative waves share nothing.
+3. **Bare one-kind requirement checks** (`40a9ffaf`). `RequirementService.PassesKind`
+   returns `EvaluateKind(...).Success` and stops at the first deciding branch. In an
+   `all`, branches without the kind are neutral; in an `any`, those branches count when
+   they pass whole; a `not` negates its child. Six callers read only `Success` and use it:
+   `AiOptions`, the worker planner's builds, the civic gate in `CityBuildingRules`,
+   `TraitEffects`, `MilitaryData` and the barbarians' unit choice.
+4. **Worker legality split** (`da89d110`). `IWorkerBuildService.ValidateWorker` makes the
+   checks `ValidateAt` makes beyond `ValidatePlot`: the worker's owner, orders and
+   abilities, and the build's prerequisites. `ValidateAt` is null exactly when both parts
+   are, so `BestBuildAt` asks only `ValidateWorker` once the shared plot answer allows the
+   build. The build prerequisites use `Passes`.
+5. **Mod versions** (`fea45d97`).
+
+Probe totals at p8-400 + 8 on the final tree, against the base above:
+
+| Probe | Base | Final |
+| :-- | --: | --: |
+| `Rate`'s production check | 8,218 calls, 59.8 MiB | 8,218 calls, 17.7 MiB |
+| The plausible options | 24.2 MiB | 6.7 MiB |
+| Route profits | 1,352, 90 MiB (effects and route) | 539, 75 MiB |
+| Worker check after the shared plot answer | 7,096 calls, 16.6 MiB | 7,096 calls, 1.0 MiB |
+
+#### Results
+
+Profiler on, `DOTNET_TC_CallCountingDelayMs=0`. p8-400 ran alternately (base, final,
+final, base), 8 turns each, at load averages of 9.5 to 10.7; figures are per turn over
+the last 6 turns, summed over threads, and each cell gives both runs. Planner allocation
+counts the planner's own thread only. Rating buildings runs on pool threads, so
+whole-run allocation is the measure for `ai:cities`.
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| p8-400, allocation per turn | 163.3 / 163.4 MiB | 145.9 / 146.5 MiB | −11% |
+| p8-400, wall per turn | 515 / 363 ms | 635 / 344 ms | load |
+| p8-400, `ai:cities` | 57 / 40 ms, 12.2 / 11.5 MiB | 56 / 31 ms, 8.3 / 7.9 MiB | −32% alloc |
+| p8-400, `great_people:planner` | 44 / 30 ms, 14.9 MiB | 46 / 26 ms, 13.0 / 13.2 MiB | −12% alloc |
+| p8-400, `ai:workers` | 53 / 27 ms, 7.0 / 5.1 MiB | 74 / 25 ms, 6.1 / 4.2 MiB | −15% alloc |
+| p8-400 on one processor, allocation per turn | 160.6 MiB | 143.8 MiB | −10% |
+| p8-400 on one processor, wall per turn | 715 ms | 581 ms | −19%, one run each |
+| p8-400 on one processor, `ai:cities` | 74 ms, 13.9 MiB | 56 ms, 8.7 MiB | −24%, −37% alloc |
+| p8-400 on one processor, `great_people:planner` | 57 ms, 14.9 MiB | 50 ms, 13.0 MiB | −12%, −13% alloc |
+| p8-400 on one processor, `ai:workers` | 67 ms, 7.8 MiB | 58 ms, 5.8 MiB | −13%, −26% alloc |
+| s550 + 8, allocation per turn | 210.6 MiB | 190.7 MiB | −9%, one run each |
+| s550 + 8, `ai:cities` | 60 ms, 12.0 MiB | 46 ms, 7.1 MiB | −41% alloc |
+
+Whole games, one run each of the industrial start and two alternating runs of new8:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| new8, allocation | 3,665 / 3,654 MiB | 3,286 / 3,278 MiB | −10% |
+| new8, `ai:cities` allocation | 453 / 455 MiB | 215 / 204 MiB | −54% |
+| new8, `ai:cities` share of wall | 9.2 / 9.6% | 8.3 / 7.3% | |
+| new8, `ai:workers` allocation | 152 / 153 MiB | 126 / 120 MiB | −19% |
+| new8, `cities:production` allocation | 142 MiB | 88 MiB | −38% |
+| new8, wall | 11.9 / 17.7 s | 18.6 / 15.1 s | load |
+| Industrial start, allocation | 4,384 MiB | 3,915 MiB | −11% |
+| Industrial start, `ai:cities` | 2,054 ms, 416 MiB | 1,084 ms, 176 MiB | −58% alloc |
+| Industrial start, `great_people:planner` | 960 ms, 215 MiB | 540 ms, 160 MiB | −25% alloc |
+| Industrial start, `ai:workers` | 1,311 ms, 208 MiB | 754 ms, 136 MiB | −35% alloc |
+| Industrial start, wall | 21.1 s | 15.0 s | load 7.7 to 9.3, one run each |
+
+`cities:production` falls because the head drop and completion ask the bare answer.
+In new8 the great person planner weighs almost nothing (1 MiB in the whole game). Wall
+times under this load are not comparable: new8's two base runs took 11.9 and 17.7 s.
+
+#### Rejected and Not Built
+
+- **Keeping the expansion check across production choices**: `CanExpand` asks the player
+  economy and the site table after every production command, 21 and 4 MiB over eight
+  turns at p8-400. A production command can change the economy (processes turn
+  production into gold), and Pass 23 rejected keeping the site table, whose plot values
+  ask resource valuers no declaration bounds. Not built.
+- **A bound on a trade mission's gold** before pricing the route: the route profit's
+  percentage takes the foreign city's `trade:` modifiers, which have no bound. Not built.
+- **Asking only the modifier sources that write `trade:` keys** for the route effects:
+  it needs a new declaration on every modifier source, in the write model another pass is
+  changing. Not attempted.
+- **Changing when the plausible options are built** (once per player turn, not per
+  segment): later choices would see a different list. Not attempted.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on p8-400, s450 and s550.
+- `--verify-modifier-cache` and `--verify-read-epochs` together, each run alone under a
+  10 GiB memory cap: p8-400 + 2, s550 + 2 and s450 + 4, each on its reference hash.
+- New tests:
+  - `CityRulesTests` checks `CanProduce` against `Validate` for every building, unit and
+    process in every city of a played industrial game, with one city crowded with a third
+    of the catalog (a check skipped only in the bare path fails it);
+  - `RequirementRefusalTests` checks `PassesKind` against `EvaluateKind` for generated
+    trees, empty and null requirements and every building and unit requirement, for
+    technology, civic and game option leaves;
+  - `WorldRulesTests` checks that `ValidatePlot` and `ValidateWorker` together allow
+    exactly what `ValidateAt` allows, for every worker, plot within two tiles and build of
+    a played industrial game (dropping the prerequisites from `ValidateWorker` fails it).
+- `mise run test`, `mise run check:sync` (seed 1, 101 turn hashes, `e0dc247fe43b2334`),
+  `mise run test:e2e`, `mise run test:verify` and `mise run test:worldgen` pass.
+
+#### Still Slow, Ranked
+
+At p8-400 on the final tree, per turn:
+
+1. **Idle caravans' cold route prices**: 539 route profits over eight turns, 75 MiB,
+   nearly all of it the first price of each foreign city in a player's turn. The lever is
+   either remembering across turns that a caravan found nothing (a kept answer across
+   turns, which the kernel does not offer) or cheaper cold ledgers (Pass 39, item 1).
+2. **The expansion check's economy**: 21 MiB over eight turns, for the reasons under
+   "Rejected".
+3. **Worker previews**: 3,755 proposed plot yields over eight turns, 31 MiB, each never
+   kept (Pass 39), and 17,186 plot checks, 15 MiB, whose improvement rules compute the
+   plot's natural yields.
+4. **The remaining production checks**: 17.7 MiB over eight turns, mostly requirement
+   leaves that build their failure text even when only the answer is wanted
+   (`IRequirementEvaluator.Evaluate` returns the explanation).
+5. **City views**: 11.6 MiB over eight turns, each city's yields and wellbeing after a
+   command.
+
+______________________________________________________________________
+
+### Pass 43: Own and Global Writers (Declared Sources, Quiet Anger Decays)
+
+- **Date**: 2026-12-03
+- **Commits**: `deadac8f` (the four city sources declare what they read), `50c35acd` (the
+  anger decays write nothing on calm turns), `a1e94d54` (version bumps), then the
+  documentation
+
+Pass 41 left one large class of stale modifier-ledger misses: those that follow a
+player's own writes or a global writer. At p8-400 that was 2,124 and 1,182 misses a
+turn. Its counts pointed at per-city stamps, since work assignments, the anger decays
+and the chain's widenings each touch one city or a few. This pass probed every stale
+miss again. For each one it recorded whether recomputing gave the same lines. It also
+recorded what each writer since the kept entry had really changed: the context's own
+city, other cities, state outside the cities, or nothing the source reads. Then it
+priced each candidate change by the probed time of the misses it would keep, as well as
+by their count.
+
+Count and time point at different sources. Almost every miss a per-city stamp could
+save falls on a source that costs almost nothing to recompute. The costly source,
+`BuildingEffects` in city calculations, is renewed by many writers that change state
+outside the cities. Two small changes were built, both in the existing write model and
+without a kernel change:
+
+- the last four undeclared city sources declare what they read;
+- the hurry and conscription anger decays stop stamping their domains on turns no city
+  has anger.
+
+Together they remove 15% of the stale misses and 56% of the in-window recomputes at
+p8. Wall time does not change measurably. Per-city stamps, map-phase declarations and
+narrower chain widenings were measured and not built. The reasons are below.
+
+#### Method, Saves and Hashes
+
+- **Base**: `903cbb74`, with Passes 31 to 41 merged.
+- **Builds**: the `Ariel.SyncCheck` builds were copied aside and run through
+  `mise run ai:play -- --bin DIR`, with `DOTNET_TC_CallCountingDelayMs=0` for timings.
+  Each build was made by `mise run ai:play` itself, since `build:project` builds Debug.
+  The final copy reuses 23% (p8) and 36% (s550) more contributions than the base copy,
+  so they are different builds.
+- **Saves**: `p8-400` (seed 5, 8 players, turn 401, 41 cities), `s550` and `s450` from
+  the scratch directory, loaded with `--force`.
+- **Reference hashes on the base**:
+  - p8-400 + 8 gives `62e8a9e840c0338b`, as before Pass 39.
+  - s550 + 8 gives `d1082481e02b0b5a`.
+- **Probe**: never committed; kept in the scratch directory as
+  `/var/tmp/ariel/ownwrites/probe/probe43.patch` and `Simulation.Probe43.cs`, with the
+  analysis scripts beside them. Probe runs end on the reference hashes.
+  - **Footprints**: each top-level write window serializes the state when it opens and
+    when it closes. Every changed path is mapped to its domain or to the remainder. For
+    the `Cities` list the change is recorded per city id; everything else counts as
+    outside the cities.
+  - **Each stale contribution miss** records:
+    - its scope and source;
+    - whether the recomputed lines equal the kept ones;
+    - every window closed since the entry that wrote what the source reads, labelled by
+      what it really changed: `self` (the context's city), `other` (other cities only),
+      `out` (state outside the cities) or `none` (nothing the source reads, such as a
+      no-op command or a step with nothing to do). A label also says whether the window
+      widened.
+  - **Counterfactuals** are computed offline from these labels. A change keeps a miss
+    when every writer since its entry is one the change would no longer stamp for that
+    reader.
+  - **Mean cost**: probed times moved 2.4 times between runs under other agents' load.
+    The tables therefore give shares, and a "mean cost" that weights each miss by its
+    source's mean probed recompute time.
+  - **Owners**: class G is taken from writer names (the map systems, the rollover and
+    the kernel). The foreign class is Pass 41's, about 0.1% of stale misses.
+  - **Other kinds**: the probe also times cold misses, in-window recomputes and
+    calculations that are never kept.
+- **Load**: other agents' games ran throughout, at load averages of 7 to 44 on 12 cores.
+
+#### The Inventory, Priced
+
+Per turn over 7 turns (the first left out), on the base tree. "Same" counts misses whose
+recompute equalled the kept lines.
+
+| Subject | p8-400 | s550 |
+| :-- | --: | --: |
+| Stale misses (same lines) | 4,021 (3,993) | 3,368 (3,351) |
+| `BuildingEffects` city misses: count / share of stale probed time | 210 / 66% | 187 / 54% |
+| Kept by: map phase and rollover declared and unread | 139, 7% of time | 130, 5% |
+| Kept by: chain widenings removed outright (a ceiling) | 436, 20% | 496, 25% |
+| Kept by: fights, deals, missions and conquest removed | 320, 14% | 163, 7% |
+| Kept by: windows that changed nothing a reader reads (no-op) | 432, 3% | 460, 5% |
+| Kept by: per-city stamps for every city-local writer (perfect contract) | 681, 9% | 690, 9% |
+| Kept by: map, chain widenings, per-city and no-op together | 1,493, 45% | 1,612, 53% |
+
+- **Same lines**: 99.3% of the stale misses at p8 and 99.5% at s550 recomputed the
+  same lines. Staleness here is almost entirely conservative.
+- **What renews `BuildingEffects`**: each city entry is renewed about five times a turn.
+  At p8 the writers present, as misses a turn:
+  - borders that widen because a plot changes owner (55, writing `Plots/*/Owner`) and
+    ranged strikes (39);
+  - completions in other cities (43) and faith spreads (39);
+  - deals (35 proposed, 18 executed) and great person missions (29);
+  - discoveries (34) and worker builds (30);
+  - once a turn for every city (41), the map phase and the rollover together.
+
+  No single writer accounts for more than about 8% of its time.
+- **The map phase and rollover always come together.** `kernel:rollover` and
+  `corporations:natural` were each present in 669 misses a turn at p8 and 691 at s550,
+  always in the same misses. `corporations:natural` changed nothing those readers read
+  in 476 of them, but it was never the only writer. Declaring it alone keeps nothing.
+  Keeping the 139 misses would need every map system's writes declared and unread:
+  - deal settlement turns;
+  - histories, relation memories and religious attitudes;
+  - events and timers;
+  - features and barbarian spawns;
+  - the rollover's turn number and combat history.
+- **Per-city stamps for the declared tally writers**: work assignments, growth, culture,
+  production, queue changes and the anger decays.
+  - They would keep 577 misses a turn at p8, 14% of the stale misses but 3% of their
+    time.
+  - None of those are `BuildingEffects` misses, because it already declares the
+    tallies unread.
+  - The rest fall on conscription, great people, revolution, trade, civics and hurry
+    anger. Each costs a few microseconds to recompute.
+
+The levers in sequence, as a share of stale misses and of their mean-cost time:
+
+| Step | p8-400 kept a turn | Time | s550 kept a turn | Time |
+| :-- | --: | --: | --: | --: |
+| 1. Declare conscription, great people and revolution | 594 (15%) | 0.4% | 546 (16%) | 0.3% |
+| 2. Then the anger decays stop stamping calm turns | 145 (4%) | 2.0% | 155 (5%) | 3.2% |
+| 3. Then per-city stamps for the tally writers | 91 (2.3%) | 0.7% | 105 (3.1%) | 0.9% |
+| Per-city stamps alone, for comparison | 577 (14%) | 2.9% | 609 (18%) | 4.3% |
+
+Steps 1 and 2 are declarations in the existing write model. Each is verified by the
+window check and `--verify-modifier-cache`. They are what this pass built. Step 3
+would need the kernel change Pass 29 designed: per-city stamps, a per-city reader
+contract and per-city window verification. It would buy under 1% of the stale time.
+
+#### What Was Built
+
+1. **The four undeclared city sources declare what they read** (`deadac8f`). These
+   sources (Pass 39 item 4) were invalidated by every write outside the private domains:
+   - **New list**: `CityStateDomains.AllPublic` names every public domain the base rules
+     register: the tallies, what a plain move writes, and the revealed plots. A domain a
+     mod registers later is not in it, so a source that declares the list counts such a
+     domain as read.
+   - **`CityConscript`** reads the conscription anger turns, content and the game speed.
+     It declares `AllPublic` without `cities:conscript_anger`. A draft is undeclared and
+     a decay declares the anger, so both still renew it.
+   - **`GreatPeopleEffects`** reads settled great people and golden age turns, both in
+     the remainder. **`RevolutionService`** reads instability, a private domain, through
+     the mutiny tier. Both declare all of `AllPublic`.
+   - **`TradeEffects`** reads city sizes. It declares the rest of `NeverReadByBuildings`
+     as far as the building seams, and the other sources of the city, player and team
+     calculations whose trade lines it weighs, declare it too. Today that is work, queue,
+     culture, plot culture and production. DESIGN.md said trade never used the cache.
+     It always did, as an undeclared source, and that line is corrected.
+   - Every source of a city calculation now declares something. A test holds that.
+2. **The anger decays write nothing on calm turns** (`50c35acd`):
+   - `economy:anger` and `cities:conscript_anger` used to declare their anger domains,
+     so each player's chain stamped both every turn.
+   - Now they declare an empty list and widen by the anger domain only just before
+     lowering a city's turns. The decay is computed as before (`Math.Max(0, t - 1)`),
+     and a write happens only when that changes the value.
+   - The conscription decay used to create a missing Cities city state through
+     `CityData.Edit`. It now reads the state without creating it, and widens to
+     everything before adding one, as the draft reset does.
+3. **Versions** (`a1e94d54`): Cities 1.54.0, Economy 1.11.0, Great People 3.16.0,
+   Revolution 2.14.0, Trade 2.9.0.
+
+#### Results
+
+Probed counts on p8-400 + 8, per turn over turns 402 to 408, base and final:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| Kept contribution hits | 6,801 | 8,384 | +23% |
+| Stale misses | 4,021 | 3,425 | -15% |
+| In-window recomputes (a source reading what the open window writes) | 1,822 | 809 | -56% |
+| Cold misses | 1,217 | 1,217 | 0 |
+| Stale misses of conscription, great people, revolution | 352 each | 206 each | -41% |
+| Stale misses of trade / hurry anger | 285 / 245 | 236 / 210 | -17% / -14% |
+| Stale misses of `BuildingEffects` (city) | 210 | 210 | 0 |
+
+The in-window recomputes fell most. The undeclared sources were recomputed inside every
+declared window: each work assignment, each growth step and each production step. The
+inventory predicted 739 fewer stale misses, and 596 were measured, because the change
+also moved where entries are made. Each of the three simple sources went from 352 stale
+misses, 304 in-window recomputes and 148 hits a turn to 206, 9 and 588. Entries now
+made where they used to be recomputed inside a window turn into hits, and sometimes
+into later stale misses.
+Probed time is not compared, because the two runs ran at different loads.
+
+Alternating profiled runs, base then final, 8 turns each: three rounds on p8-400 and two
+on s550. Per turn over the last 6 turns, at load averages of 18 to 26 from other agents'
+games:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| p8-400, `modifiers:collect` share of wall | 26.4% / 25.3% / 26.1% | 26.8% / 25.6% / 25.0% | within noise |
+| p8-400, `modifiers:collect` allocation | 51.9 / 52.1 / 52.0 MiB | 51.3 / 51.4 / 51.4 MiB | -1.2% |
+| p8-400, contributions reused (`modifiers:reused` calls) | 6,985 / 6,975 / 6,957 | 8,587 / 8,629 / 8,635 | +23% |
+| p8-400, wall per turn | 669 / 736 / 847 ms | 1,846 / 744 / 703 ms | within noise (the 1,846 ms run met a load spike) |
+| s550, `modifiers:collect` share of wall | 31.5% / 30.6% | 31.3% / 29.6% | within noise |
+| s550, `modifiers:collect` allocation | 79.0 / 79.1 MiB | 77.9 / 78.2 MiB | -1.3% |
+| s550, contributions reused | 4,329 / 4,354 | 5,919 / 5,906 | +36% |
+| s550, wall per turn | 1,258 / 1,132 ms | 919 / 924 ms | not attributable at this load |
+| Allocation per turn (p8 / s550) | 162 / 208 MiB | 161 / 208 MiB | within noise |
+
+The real saving is what the inventory priced: a few milliseconds a turn. The sources
+these changes keep cost almost nothing to recompute. The s550 wall times fell, but at
+loads that varied between runs, and the collection share did not move, so the fall is
+not claimed.
+
+#### Rejected and Not Built
+
+- **Per-city stamps** (Pass 28 recommendation 2, Pass 29's design). After steps 1 and
+  2 they keep 91 misses a turn at p8 (2.3%) for 0.7% of the stale time, and none of
+  them in `BuildingEffects`. The building completions and faith spreads that per-city
+  stamps would also need to cover change buildings and religions. `BuildingEffects`
+  reads those across cities: wonders, area effects, free resources, shrines. Their
+  per-city share therefore rests on the reader contract Pass 29 found unprovable. Even
+  granting a perfect contract for every city-local writer, they reach 9% of the stale
+  time.
+- **Declaring the map phase and the rollover.** About 7% (p8) and 5% (s550) of the
+  stale time, and only if every one of about ten map systems and the rollover declares
+  its real writes and every reader declares them unread. That means new domains for
+  deal settlement, histories, relation memories, religious attitudes, events, the turn
+  number and the combat history. The rollover's turn number is read by every
+  turn-based source. `corporations:natural` alone keeps nothing, as the inventory
+  shows.
+- **Narrower chain widenings**: borders, completions, faith spreads, discoveries and
+  worker builds.
+  - Removing them outright is a 20 to 25% ceiling. The real writes are plot owners,
+    buildings, religions, techs and improvements, which `BuildingEffects` reads, so a
+    narrower domain keeps the costly entries only with a per-city contract.
+  - A completion also publishes `BuildingCompleted`, whose subscribers widen to
+    everything (Pass 29).
+- **No-op `SetCityAssignmentsCommand`s.** 159 misses a turn at p8 follow only an
+  assignment that changed nothing, for about 1 ms probed. The fix is for the AI not to
+  issue them, which is the city planner's code; it is listed below.
+
+#### Verification
+
+- Every reference hash matches the base on the final build (copied aside):
+
+  | Run | Hash |
+  | :-- | :-- |
+  | p8-400 + 8 | `62e8a9e840c0338b` |
+  | s550 + 8; also with `--waves max` and with `DOTNET_PROCESSOR_COUNT=1` | `d1082481e02b0b5a` |
+  | s450 + 8; also with `--waves max` | `eb87e3047d0640fe` |
+  | Seed 5, 8 players, 150 turns | `fcacd17546e183f6` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Industrial start (seed 5, 4 players, 120 turns) | `97ac31795a854b73` |
+- Each run alone under a 10 GiB memory cap, matching the base's hash:
+  - `--verify-modifier-cache`: p8-400 + 2, s550 + 2, s450 + 4 (also with
+    `--waves max`) and the whole industrial start;
+  - `--verify-read-epochs`: p8-400 + 2 and s550 + 2.
+- New tests:
+  - `CitySourceDeclarationTests`: every city source declares something.
+    Conscription reads only its anger among the public domains, and great people and
+    revolution read none. Trade never reads work, queue or production. A verified game
+    in which both angers and a golden age count down plays as an unverified one.
+    Declaring the conscription anger unread makes it fail.
+  - `AngerDecayWriteWindowTests`: a decay with no anger stamps nothing, and one with
+    anger stamps its own domain alone under `VerifyWrites`. A city without the Cities
+    state widens to everything. Removing the widen makes the window check fail.
+- `mise run test`, `mise run test:verify`, `mise run test:e2e` and
+  `mise run check:sync` pass.
+
+#### Still Slow, Ranked
+
+At p8-400 on the final tree, per turn, in probed time:
+
+1. **Cold city ledgers at each turn's first chain step.** Leaving the outermost kernel
+   span empties the modifier cache and the kept answers. The host may edit the state
+   between calls (DESIGN.md, "Kernel spans").
+   - Each `AdvanceTurn` therefore begins its chain cold: 41 `BuildingEffects` city
+     misses at 2 to 3 ms each, including their cold kept answers (resource floods,
+     building sets). That is 79 to 110 ms probed, about as much as every stale miss
+     together.
+   - In an all-AI turn, only the state hash runs between the AI turns that end one
+     `AdvanceTurn` and the chain that starts the next.
+   - Keeping answers across that boundary needs a host contract that the state was not
+     edited directly, or a cheap way to check it. The state hash costs 13 to 38 ms, so
+     hashing on entry and exit would eat most of the gain.
+2. **`BuildingEffects` stale misses** (210 a turn, 54 to 66% of stale time). The
+   writers that renew it are diffuse (above). The lever is a cheaper recompute (Pass 34)
+   rather than fewer invalidations.
+3. **In-window recomputes during `cities:growth`.** Civic effects of the player ledger
+   are recomputed while growth writes populations: about 54 a turn, at about 0.3 ms
+   each. Nested per-city windows inside the growth step would not help, because the
+   player ledger reads every city's population.
+4. **No-op work assignments from the AI** (159 stale misses a turn, about 1 ms): for the
+   city planner, not the write model.
+5. **The map phase and rollover, declared together** (7% of stale time, above).
+
+______________________________________________________________________
+
+### Pass 44: Bare Requirement Leaves, Irrigation Floods and Worker Previews
+
+- **Date**: 2026-12-03
+- **Commits**: `0dcccf46` (irrigation flood and plot yield parts), `a4cb4998` (allowed
+  build previews), `b181cce2` (bare evaluator answers), `d1187ec4` (bare answers where
+  only success is read), `f1682044` (happiness margin alone), `9316a314` (mod versions),
+  then this documentation
+
+This pass takes three items from Pass 42's remaining list at p8-400: requirement leaves
+that built their failure text when only the answer was wanted, worker previews and plot
+checks, and city views rebuilt after commands. Probes showed the first and third were
+smaller than they looked. Failure text was a small part of the bare requirement checks'
+allocation; most of it was the leaves' own reads. City views mostly follow real writes, and
+the existing reuse already catches the repeats. The worker items hid a larger cost.
+Every improved plot's yields asked for irrigation, whether or not irrigation changed
+them, and each irrigation flood allocated a map-sized array. That cost every plot
+calculation 48 MiB over eight turns at p8-400. The evaluator contract now has a bare
+answer, irrigation is asked only where it adds yield and floods into a reused buffer,
+and an allowed build is previewed without checking it again. Every final state is
+byte-identical to the base tree. Whole-run allocation falls by 7 to 9%.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base `9027a795` (Passes 31 to 42 merged); final `9316a314`. Each
+  `Ariel.SyncCheck` build was copied aside and run through
+  `mise run ai:play -- --bin DIR` with `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**: p8-400, s450 and s550, loaded with `--load SAVE --force`. The final tree
+  bumps AI to 1.27.0, World to 1.30.0, Cities to 1.55.0, Economy to 1.12.0, Military to
+  1.45.0, Research to 1.16.0, Government to 2.13.0, Foundation to 1.31.0, Barbarians to
+  2.7.0, Corporations to 8.5.0, Great People to 3.17.0 and Espionage to 5.7.0.
+- **Reference hashes**: the same as Pass 42's, and all match on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | p8-400 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `62e8a9e840c0338b` |
+  | p8-400 + 2 with both verify switches | `27f7a0db0a2d9d93` |
+  | s450 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `eb87e3047d0640fe` |
+  | s550 + 8, also `--waves max` and `DOTNET_PROCESSOR_COUNT=1` | `d1082481e02b0b5a` |
+  | new8 (seed 5, 8 players, 150 turns) | `fcacd17546e183f6` |
+  | Medieval start (seed 7, 6 players, 150 turns) | `3f9fd3d23e112b75` |
+  | Industrial start (seed 5, 4 players, 120 turns) | `97ac31795a854b73` |
+
+- **Probes** (temporary, never committed): each bare requirement leaf by kind and answer
+  (`Passes` and `Refuses`); every top-level explained `Evaluate` by its caller (a stack
+  frame); the worker planner's shared plot check, preview and present yields; the
+  preview's legality, proposed yields and work; the plot calculation's parts (nature,
+  improvement, modifier sources one by one, thresholds, finalizers); natural yields in
+  worker checks, and how many asked a minimum of zero; city view builds with their yields
+  and wellbeing, and each caller of `ViewOf`; and city yield and wellbeing computations
+  counted per read epoch, with epochs renewed while still open counted as the same state.
+- **Load**: other agents ran Ariel games and test suites throughout, at load averages of
+  4 to 36 on 12 cores. Only the quiet p8-400 pair, at load 4.4 to 5.5, gives wall times
+  to trust; the others are shown with their load and are dominated by it. The tables
+  lead with counts and allocation.
+
+#### Where the Allocation Went
+
+p8-400 + 8, probed, summed over threads for the eight turns, on the base tree:
+
+| Probe | Calls | MiB | Notes |
+| :-- | --: | --: | :-- |
+| Plot yields' improvement part (every caller) | 17,482 | 48.0 | the irrigation flood's map-sized array, asked of every improved plot |
+| Worker previews | 3,755 | 30.8 | mostly proposed yields, then the legality checked again |
+| Worker plot checks | 17,186 | 15.6 | natural yields 9.7 of it |
+| … natural yields | 8,179 | 9.7 | 4,193 for improvements that ask no minimum |
+| Bare requirement leaves | | 25.4 | civic 9.8, bonus 8.0, building class 4.0, technology 2.3 |
+| Explained requirement checks read only for success | 4,042 | 6.0 | research eligibility 3,027 (4.7), promotions 1,015 (1.3) |
+| City view builds | 625 | 30.6 | yields 15.6, wellbeing 14.0 |
+| … the economy planner's unrest check | | 6.0 | reads only the happiness margin |
+
+- **Requirement leaves**: most of a leaf's cost was its own reads, not the failure
+  text. A civic leaf boxed an enumerator over the player's civics. A bonus leaf's cost
+  was nearly all the resource count it asks.
+- **City views**: yields were worked out 2,796 times first in their read epoch and 188
+  times again in the same epoch on another thread. AI contexts renewed 192 epochs with no
+  write in between (the citizens and cities planners refresh), and counting those as one
+  epoch found only 36 more repeats. The city planner's views, about 500 of the 625, come
+  right after the citizens planner's assignment commands, so the state is new and no
+  reuse is missed. The unrest check and the capital gate read only the margin. The war planner's staging count built one view in eight turns.
+
+#### What Was Built
+
+1. **Irrigation and plot yield parts** (`0dcccf46`):
+   - An improvement's river, irrigation, route and bonus parts are added only when they
+     are non-zero, since a zero vector adds no ledger line. Irrigation is asked only of
+     improvements it changes. The parts' source names are built once per improvement.
+   - The irrigation flood keeps a per-thread mark buffer and queue, stamped per flood
+     instead of cleared, as the resource network's search keeps its buffers. Fresh water
+     checks the plot and its neighbours without enumerating a range.
+     `TeamCapabilities.Any` walks a team's technologies for a capability without a
+     closure.
+   - Natural yields read the plot with the feature to use, instead of a copied natural
+     plot. A worker check works them out only for an improvement that asks a positive
+     minimum, since nature clamps at zero, and asks fresh water once.
+2. **Allowed build previews** (`a4cb4998`). `IWorkerBuildService.PreviewAllowed` gives
+   the yields and work of a build `ValidateAt` allows, and `Preview` is the legality
+   check followed by it. The planner asks it once `ValidatePlot` and `ValidateWorker` allow
+   the build (Pass 42 showed `ValidateAt` is null exactly then). A held mission's legality
+   asks `ValidateAt` instead of a whole preview.
+3. **Bare evaluator answers** (`b181cce2`). `IRequirementEvaluator.Passes` is true exactly
+   when `Evaluate` returns null, and the bare checks (`Passes`, `PassesKind`, `Refuses`)
+   ask it. Its default asks `Evaluate`, so mod evaluators keep working. Every built-in
+   evaluator overrides it: the predicate evaluators answer by their predicate,
+   `CityRequirements` decides once and explains that answer, `BuildingRequirement` counts
+   without closures, and the bonus leaf stops at the first city that holds the count.
+   `ICityRequirementService` gains the same member. The civic predicate walks the civics
+   without boxing, and the corporation leaf asks `HasBranch` instead of copying the
+   city's corporations.
+4. **Bare answers where only success is read** (`d1187ec4`). An inventory of the
+   explained callers switched eight requirement callers to `Passes`: conscription,
+   role units, culture levels, goody technologies, the barbarians' unit choice, natural
+   corporations, a finished build's feature production, and `CityCommerce.Convert`.
+   `IResearchService.CanResearch` (and `CanSelect` on it) serves research progress, the
+   next selection, the great person discovery choice, the corporation civic valuer and
+   spy missions. `IUnitService.CanPromote` serves the military planner's promotion
+   choice. After this, only command validation explains (production 134 times in eight
+   turns); research and promotions explain 30 and 5 times.
+5. **Happiness margin alone** (`f1682044`). `AiContext.HappyMargin` reads the view's margin
+   when the segment holds the view, else the city's wellbeing. The unrest check and the
+   capital gate ask it, and the war planner's staging count asks the city's threat
+   directly.
+6. **Mod versions** (`9316a314`).
+
+Probe totals at p8-400 + 8 on the final tree, against the base above:
+
+| Probe | Base | Final |
+| :-- | --: | --: |
+| Plot yields' improvement part | 17,482 calls, 48.0 MiB | 17,361 calls, 3.3 MiB |
+| Worker previews | 3,755 calls, 30.8 MiB | 3,755 calls, 9.7 MiB |
+| Worker plot checks | 17,186 calls, 15.6 MiB | 17,186 calls, 7.0 MiB |
+| Natural yields in worker checks | 8,179 calls, 9.7 MiB | 2,064 calls, 1.3 MiB |
+| Bare requirement leaves | 25.4 MiB | 23.6 MiB |
+| … civic / technology / bonus | 9.8 / 2.3 / 8.0 MiB | 5.0 / 0.0 / 6.7 MiB |
+| Explained checks read only for success | 4,042 calls, 6.0 MiB | 35 calls, 0.0 MiB |
+| City views, plus the unrest check | 30.6 MiB | 28.8 MiB |
+
+The building class leaves rose from 4.0 to 11.6 MiB. That is the same work charged to
+another leaf: a city's building lists are worked out once per read epoch and thread, and
+whichever check asks first pays. Now that other leaves ask less, the class leaf is often
+first. The unrest check saved little because the city's wellbeing, which it still needs,
+was most of the view.
+
+#### Results
+
+Profiler on, `DOTNET_TC_CallCountingDelayMs=0`. p8-400 ran alternately (base, final, base,
+final) at load 4.4 to 5.5. Figures are per turn over the last 6 turns, summed over
+threads, and each cell gives both runs. The first alternating set ran at load 15 to 21 and
+gave the same allocation, but wall times twice as long, swinging with the load.
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| p8-400, allocation per turn | 146.3 / 146.2 MiB | 133.4 / 133.7 MiB | −9% |
+| p8-400, wall per turn | 344 / 342 ms | 336 / 331 ms | −2 to −3% |
+| p8-400, `ai:workers` | 29 / 28 ms, 4.1 / 4.2 MiB | 24 / 24 ms, 3.2 / 3.1 MiB | −24% alloc |
+| p8-400, `ai:citizens` | 9.4 / 9.5 MiB | 8.4 / 8.5 MiB | −11% |
+| p8-400, `ai:military` / `great_people:planner` | 13.2 / 13.0 MiB | 12.6 / 12.4 MiB | −5% |
+| p8-400 on one processor, allocation per turn | 144.0 MiB | 130.9 MiB | −9% |
+| p8-400 on one processor, wall per turn | 327 ms | 320 ms | −2%, one run each |
+| p8-400 on one processor, `ai:workers` | 5.7 MiB | 3.9 MiB | −32% |
+| s550 + 8, allocation per turn | 186.8 MiB | 172.9 MiB | −7%, one run each |
+| s550 + 8, `ai:workers` | 10.6 MiB | 4.1 MiB | −61% |
+
+Whole games, two alternating runs of new8 and one run of the industrial start:
+
+| Subject | Base | Final | Change |
+| :-- | --: | --: | --: |
+| new8, allocation | 3,281 / 3,283 MiB | 3,071 / 3,059 MiB | −7% |
+| new8, `ai:workers` allocation | 135 / 121 MiB | 105 / 103 MiB | −18% |
+| new8, `ai:citizens` allocation | 338 / 338 MiB | 307 / 306 MiB | −9% |
+| new8, `ai:cities` allocation | 233 / 206 MiB | 181 / 178 MiB | −19% |
+| new8, wall | 31.1 / 15.4 s | 23.3 / 14.1 s | load 20 to 33 |
+| Industrial start, allocation | 3,922 MiB | 3,558 MiB | −9% |
+| Industrial start, `ai:workers` / `ai:citizens` / `ai:cities` | 135 / 381 / 172 MiB | 100 / 332 / 149 MiB | −26% / −13% / −13% |
+| Industrial start, wall | 12.4 s | 11.8 s | load 15 to 17, one run each |
+
+`ai:citizens` falls because its work choice asks plot yields, whose irrigation part now
+floods only where it adds yield, and without the array. `ai:workers` falls for that reason
+too, and for the previews and natural yields.
+
+#### Rejected and Not Built
+
+- **Splitting `Evaluate` into a bare test and a separate explanation**: the explaining
+  path would then test every failing leaf twice. Callers that explain are commands and
+  screens, so the cost is small, but the default `Passes` gives the same contract with no
+  double work. Not built.
+- **Keeping one epoch across `AiContext.Refresh` when nothing wrote**: `Refresh` is public
+  and documented for use after a mutation, and the probe found only 36 computations it
+  would save. Not built.
+- **Cheaper bonus leaves**: 3,221 failing bonus leaves still cost 5.6 MiB. That is
+  `ResourceAccess.Count`, the trade network's count, not the evaluator. Not attempted.
+- **Avoiding the sorted collections' enumerators**: walking a team's technologies or a
+  player's civics allocates the enumerator's internal stack, because both are sorted
+  collections. Changing the state's collection types is not this pass's to do. Not
+  attempted.
+
+#### Verification
+
+All on the final code:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on p8-400, s450 and s550, and p8-400 + 2 with
+  `--verify-modifier-cache` and `--verify-read-epochs` together.
+- New tests:
+  - `RequirementEvaluatorTests` checks every registered evaluator's `Passes` against its
+    `Evaluate`. It covers every content leaf, plus each definition an evaluator names
+    under counts 0 and 2 and parameters 1 and 2. It also checks `RequirementService.Passes`
+    against `Evaluate` for every content requirement. Subjects are each player, city and
+    some units of a played industrial game (with corporation branches and the optional
+    Corporations, Espionage and Projects mods), and players without cities. Making an
+    evaluator's `Passes` answer differently from its `Evaluate` fails it;
+  - `WorldRulesTests` checks `PreviewAllowed` against `Preview` for allowed builds of a
+    played game. It also checks fresh water and irrigation against a plain
+    breadth-first search for every plot and player, with every team but one carrying
+    irrigation;
+  - `ResearchRulesTests` checks `CanResearch` against `Validate` for every technology;
+  - `MilitaryRulesTests` checks `CanPromote` against validating the promotion action for
+    the units of a played game and every promotion;
+  - `AiCalculationTests` checks `HappyMargin` against the view's margin for the cities
+    of a played game.
+- `mise run test`, `mise run check:sync` (seed 1, 101 turn hashes, `e0dc247fe43b2334`),
+  `mise run test:e2e`, `mise run test:verify`, `mise run test:worldgen` and
+  `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+At p8-400 on the final tree, over eight turns:
+
+1. **Idle caravans' cold route prices** and **the expansion check's economy**: unchanged
+   from Pass 42.
+2. **City views after the citizens planner's commands**: about 23 MiB, real work on new
+   state. The lever is cheaper city yields and wellbeing (Pass 39), not reuse.
+3. **Building class and bonus leaves**: 11.6 and 6.7 MiB. These are the city building
+   lists and trade network counts they read, whichever leaf asks first in a scope.
+4. **Worker previews' proposed yields**: 9.7 MiB, mostly the plot's modifier sources
+   asked of a proposed plot (`CivicEffects` was 9.6 MiB over all plot calculations in the
+   base probe).
+5. **Sorted collection walks**: the team's technologies in plot yields and capability
+   checks, and the civics in civic leaves (5 MiB), each allocate an enumerator stack.
+
+______________________________________________________________________
+
+### Passes 31 to 44 Together: Before and After on a Quiet Machine
+
+- **Date**: 2026-12-03
+- **Builds**: base `7a7a80f2` (main before Pass 31); final `05ae057a` (Passes 31 to 44 and
+  the startup passes merged). Each `Ariel.SyncCheck` Release build was copied aside and
+  run through `mise run ai:play -- --bin DIR`.
+
+Every pass from 31 to 44 was measured while four to six other agents shared the machine,
+at load averages of 4 to 67. Their allocation figures and call counts hold; their
+milliseconds do not compare across passes. These runs were taken after all of this
+session's agents had stopped, at load averages of 0.9 to 1.6 (6.6 for the first run), and
+are the wall-time record for the session.
+
+#### Method
+
+- **Whole game**: `--seed 5 --players 8 --turns 150` (new8), profiler on, default tiered
+  compilation, so the figure includes the JIT as a player sees it. Three rounds of base,
+  final, final, base.
+- **Late save**: s550 (seed 3, 4 players, turn 551, 43 cities, about 520 units, made on
+  the base tree), `--turns 30`, `DOTNET_TC_CallCountingDelayMs=0`, the last 20 turns
+  averaged. Base, final, final, base. The final build loads it with `--force`.
+- **Hashes**: identical on both builds in every run: new8 `fcacd17546e183f6`, s550 + 8
+  `d1082481e02b0b5a`, s550 + 30 `f73b99181859f337`.
+- The eight-player turn-401 save (p8-400) was made on the Pass 38 tree, so the base build
+  cannot load it and it is not in this comparison.
+
+#### Results
+
+| Workload | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550, turns 562 to 581 | Wall per turn | 614 / 616 ms | 345 / 345 ms | **-44%** |
+| | Turn systems per turn | 233 / 235 ms | 161 / 162 ms | -31% |
+| | AI per turn | 364 / 366 ms | 173 / 174 ms | -52% |
+| | Allocation per turn | 571 / 572 MiB | 192 / 193 MiB | -66% |
+| new8, 150 turns | Profiled time (6 runs each) | 19.5 to 20.3 s | 13.0 to 14.1 s | **-32%** |
+| | Process wall, start to exit | 21.2 to 21.9 s | 14.5 to 15.6 s | -30% |
+| | Managed allocation | 7,145 MiB | 3,169 MiB | -56% |
+| | Collector pauses | 0.9 s | 0.5 s | -44% |
+| s550 + 8, default tiering | Process wall, start to exit | 11.4 to 11.7 s | 8.9 to 9.6 s | -20% |
+
+The 8-turn late-save runs without pinned tiering never reach a steady state: the turn
+times still fall at the eighth turn on both builds, so only their totals are listed.
+
+#### Where It Came From
+
+By the passes' own measurements, the largest shares were incremental sight and the kept
+contact scan (Pass 31), cheaper modifier rebuilds (Pass 34), the per-scope city yields and
+the work choice (Pass 37), and the planners' bare eligibility answers (Passes 36, 40, 42
+and 44). Passes 41 and 43 found that the write model's stale misses no longer come from
+other players and that the remaining ones are cheap; the largest open item there is the
+cold kernel span at the start of every turn chain (Pass 43).
+
+#### Still Slow, Ranked
+
+1. **Cold ledgers at the start of each turn chain**: about 80 to 110 ms a turn of
+   `BuildingEffects` city ledgers rebuilt after the kernel span empties (Pass 43). Pass
+   45 measured this again on a quiet machine: 25 to 31 ms a turn probed, and keeping
+   answers across the span boundary keeps none of it.
+2. **Moves**: sight, contacts and the command itself for every unit move (Passes 31, 35,
+   40).
+3. **The economy behind civics, campaign review and expansion**: city commerce rebuilt
+   on new state after every command (Passes 36, 38, 39, 42).
+4. **The lockstep hash**: serialization is now half of each hash (Pass 33).
+
+______________________________________________________________________
+
+### Pass 45: Answers Kept Between Kernel Calls (Measured, Not Built)
+
+- **Date**: 2026-12-03
+- **Commits**: this section and the DESIGN.md note only. No code changed, so every hash
+  is the base tree's.
+
+Pass 43 ranked first the cold city ledgers at the start of each turn chain. Leaving the
+outermost kernel span empties the modifier cache and the kept answers, because a host
+may edit the state directly between calls. Each `AdvanceTurn` therefore asked about 41
+`BuildingEffects` city ledgers cold. This pass designed a host contract that lets
+kept answers survive the boundary, built it with a check that catches a broken promise,
+and probed what it kept.
+
+It keeps nothing. Every ledger that used to be cold at the start of the chain is now
+stale at the same point, one for one, at both saves. The entries the AI turns leave
+behind are invalidated before the chain asks for them:
+
+- usually by the last AI players' own undeclared commands (deals, ranged strikes,
+  missions, peace, conquest);
+- otherwise by an earlier player's chain step that widens to everything (a completion,
+  a faith spread, a worker's finished build, a discovery, a timer that ends).
+
+The contract would add a public API and a promise every host must keep, for no
+measured gain. Under the architecture rule in AGENTS.md, it was not committed.
+
+#### Method, Saves and Hashes
+
+- **Base**: `ca5b6545` (main, with Passes 31 to 44 and the startup passes).
+- **Contract build**: the base plus the contract described below, with `hash-trace`
+  (`mise run ai:play`) opting in. Both `Ariel.SyncCheck` Release builds were copied
+  aside and run through `mise run ai:play -- --bin DIR`.
+- **Saves**: `p8-400` (seed 5, 8 players, turn 401, 41 cities) and `s550` (seed 3, 4
+  players, turn 551, 43 cities), copied to the scratch directory and loaded with
+  `--force`.
+- **Hashes**: the contract build matches the base in every run: p8-400 + 8
+  `62e8a9e840c0338b`, p8-400 + 30 `56406d21a3d494a9`, s550 + 8 `d1082481e02b0b5a` and
+  s550 + 30 `f73b99181859f337`.
+- **Probe**: never committed. It is kept in the scratch directory as
+  `/var/tmp/ariel/coldspan/probe/probe45-with-contract.patch` (contract and probe
+  together), `contract-only.patch`, `Simulation.Probe45.cs` and the analysis script
+  `an45.py`.
+  - Every write stamp records its writer, the domains it stamped and the phase of the
+    turn: before the chain, the player chain, the map phase, the rollover, or the AI
+    turns.
+  - Every modifier miss is counted by scope and phase. A `BuildingEffects` city miss also
+    records whether it was cold or stale, the phase its entry was made in, and every
+    writer since then that stamped something the source reads.
+  - An environment switch turns the contract off in the same binary, so both modes were
+    probed with one build.
+  - The first turn after loading is left out, so each run covers 7 turns.
+- **Load**: the timing rounds ran at load averages of 0.2 to 1.3 on 12 cores.
+
+#### The Contract That Was Built and Measured
+
+- **Opt-in host promise.** A property, `Simulation.KeepAnswersBetweenCalls`, says that
+  between kernel calls the host reads the state and never writes it.
+  - It is off by default, so tests and tools that arrange a game by editing its state
+    keep today's behaviour.
+  - With it, leaving the outermost span neither stamps nor empties the tables, and
+    entering it does not stamp. Kept contributions, kept query answers and state watch
+    marks therefore carry over to the next call.
+  - Reads between calls still neither use nor fill the tables (`KeepsAnswers` stays
+    "inside kernel work").
+  - Like `AiWaveLimit`, it is neither saved nor hashed, so a host sets it again after
+    every load. The kernel's own forks start without it.
+- **One API for direct edits.** `Simulation.EditDirectly()` returns a scope: kernel
+  work inside an undeclared write window. Existing stamping then invalidates
+  everything, nothing kept is used during the edit, and the edit may issue commands.
+- **Verification.** Under `VerifyWrites` or `VerifyReadEpochs`, leaving the outermost
+  span hashes the state (`StateHasher.Hash`, without the random stream), and the next
+  entry hashes it again and throws on any difference. This is stricter than
+  recomputing kept answers at entry: it catches any direct edit, whether or not a kept
+  answer would have been reused. `KeptQuery` answers cannot be recomputed there anyway,
+  because the table stores no compute delegate.
+- **The direct-edit paths, enumerated:**
+  - **`hash-trace`** (ai:play, check:sync). Between turns it only hashes, saves and
+    profiles; none of these writes. A reload makes a new simulation, and background
+    turn work comes back through `CompleteTurnWork`, which replaces the state and
+    forgets everything.
+  - **The client** (`GameSession`). Every change goes through its `ICommandChannel`,
+    and its own citizen edits work on copies.
+    - A load or a multiplayer restart makes a new simulation, so the session would
+      carry the setting over as it does `AiWaveLimit`.
+    - Multiplayer seat changes are commands (`SetPlayerControlCommand`).
+    - The only direct edits are the capture and debug paths: `Main.PrepareDebugStage`
+      (contacts, the conquest flag, reveals and visible plots),
+      `Main.RevealEverything`, `DebugScenario.Apply` and `TerrainShowcase.Prepare`.
+      `Validate` and `MeshPlot` also call `DebugScenario.Apply`. All of these would go
+      through `EditDirectly`.
+  - **Tests.** Many edit the state between commands. `WriteWindowTests` even asserts
+    that nothing is reused across such an edit, and the client tests arrange sessions
+    the same way. They keep the default.
+  - **Forks.** Speculative and background-turn forks are new simulations with empty
+    tables. A fork's tables cannot be handed over either. `ModifierContext` holds
+    references to the simulation and the city, so its entries name another
+    simulation's objects.
+- **Where it could matter at all.** The shipped client plays AI turns as background
+  turn work on a fork, which starts empty, so the client would gain only between the
+  human player's own commands. The headless runs and the timing below are the best
+  case.
+
+#### What the Probe Found
+
+Per turn, over turns 402 to 408 (p8-400) and 552 to 558 (s550), `BuildingEffects` city
+misses in the player chain. Times are probed and include the kept answers each
+recompute asks again (resource floods, building sets).
+
+| Subject | p8-400 | s550 |
+| :-- | --: | --: |
+| Base: cold misses | 35.1 (24.5 ms) | 36.9 (30.1 ms) |
+| Contract: cold misses | 0 | 0 |
+| Contract: stale misses of entries made in the AI turns | 35.1 (24.7 ms) | 36.9 (30.7 ms) |
+| ... renewed by AI commands after the entry was made, and by chain steps | 20.3 (15.9 ms) | 27.1 (25.5 ms) |
+| ... renewed by AI commands only | 1.1 (1.3 ms) | 2.6 (2.3 ms) |
+| ... renewed by chain or pre-chain steps only | 13.7 (7.5 ms) | 7.1 (2.9 ms) |
+| Kept hits in the chain, all scopes: base / contract | 2,371 / 2,377 | 2,764 / 2,764 |
+| Kept hits in the whole turn: base / contract | 5,258 / 5,264 | 5,211 / 5,212 |
+
+- **The entries are already dead when the turn starts.** 61% of the carried entries at
+  p8 (70% of their time) and 80% at s550 (91% of their time) were renewed by a later AI
+  player's command before `AdvanceTurn` began. Those commands are the broad writes Pass
+  27 left undeclared (deals, ranged strikes, missions, peace and conquest) and moves
+  that fight.
+- **The chain renews the rest.** The players' chains run one after another, so player
+  p asks for its city ledgers after players 0 to p-1 have run every step. These writers
+  were present in the chain misses of carried entries, as a share of their time:
+
+  | Writer | p8-400 | s550 |
+  | :-- | --: | --: |
+  | `cities:completion` (widens when an order completes) | 86% | 77% |
+  | `religion:city_turns` (faith spreads) | 74% | 41% |
+  | `world:workers` (a finished build) | 70% | 17% |
+  | `research:progress` (a discovery) | 49% | 20% |
+  | `foundation:timers` (before the chain; widens when a timer ends) | 46% | 67% |
+  | `cities:borders` (a plot changes owner) | 28% | 30% |
+  | `great_people:births` | 16% | 30% |
+
+  `BuildingEffects` reads what each of them writes: buildings across cities, religions,
+  improvements through the resource network, techs and plot owners.
+- **Not even a ceiling.** Suppose every chain step stamped nothing `BuildingEffects`
+  reads, which Pass 43 bounded at 20 to 25% of the stale time and could not make
+  honest without per-city contracts. Even then the contract would add 7.5 ms (p8) and
+  2.9 ms (s550) probed a turn: the carried entries that only chain steps renew.
+- **Pass 43's figure, corrected.** It probed 79 to 110 ms a turn under loads of 7 to 44
+  and with a probe that serialized the state around every window. On a quiet machine the
+  same misses cost 24.5 ms (p8) and 30.1 ms (s550) probed. There were 35 to 37 of them a
+  turn, not 41. More importantly, they were never a boundary cost: with the boundary
+  removed they are the same number of stale misses.
+
+#### Wall Time
+
+Alternating runs, base then contract, two rounds of each save, `--turns 30`,
+`DOTNET_TC_CallCountingDelayMs=0`, profiler on, the last 20 turns averaged:
+
+| Workload | Measure | Base | Contract | Change |
+| :-- | :-- | --: | --: | --: |
+| p8-400, turns 412 to 431 | Wall per turn | 261.7 / 255.6 ms | 253.8 / 259.0 ms | within noise |
+| | Allocation per turn | 132.5 / 132.5 MiB | 131.6 / 131.3 MiB | within noise |
+| | `modifiers:collect`, 30 turns | 2,774 / 2,829 ms | 2,748 / 2,814 ms | within noise |
+| | Contributions reused, 30 turns | 195,651 / 195,503 | 195,772 / 195,784 | +0.1% |
+| s550, turns 562 to 581 | Wall per turn | 343.3 / 344.7 ms | 341.2 / 344.0 ms | within noise |
+| | Allocation per turn | 193.2 / 192.6 MiB | 192.1 / 192.6 MiB | within noise |
+| | Contributions reused, 30 turns | 187,659 / 187,635 | 187,639 / 187,657 | 0 |
+
+#### Rejected and Not Built
+
+- **The host contract** (above). It is safe and its check is exact, but it keeps
+  nothing at either save. The cost would be real:
+  - a public property and a direct-edit API;
+  - a promise that the client, the tools and every future host must keep;
+  - the capture paths rewritten through `EditDirectly`;
+  - a stale answer in a lockstep client wherever the promise breaks unverified.
+
+  The design is recorded in DESIGN.md ("Kernel spans") in case narrower writers make
+  carried entries survive later.
+- **Handing kept answers to background turn work**, which is where the client plays AI
+  turns: modifier contexts hold the simulation and city objects, so a fork cannot use
+  them, and translating keys would buy no more than the contract buys headless.
+- **Declaring the AI's broad commands or narrowing the chain's widenings** to let the
+  carried entries live: these are the per-city contracts and undeclared broad writes
+  that Passes 27, 29 and 43 measured and rejected. This pass adds that the boundary
+  adds at most 3 to 8 ms probed a turn even on top of them.
+
+#### Still Slow, Ranked
+
+1. **`BuildingEffects` stale misses**: about 25 to 31 ms a turn probed in the chain
+   alone (this pass) and 54 to 66% of all stale time (Pass 43). They are renewed by
+   broad writes that really change what the source reads, so the lever is a cheaper
+   recompute (Pass 34), not fewer invalidations.
+2. **Moves**: sight, contacts and the command itself for every unit move (Passes 31, 35,
+   40).
+3. **The economy behind civics, campaign review and expansion**: city commerce rebuilt
+   on new state after every command (Passes 36, 38, 39, 42).
+4. **The lockstep hash**: serialization is now half of each hash (Pass 33).
+
+______________________________________________________________________
+
+### Pass 46: Cheaper Building Ledger Recomputes (Replacers, Built Lines and Shared Floods)
+
+- **Date**: 2026-12-03
+- **Commits**: `61566f1d` (a building's own replacers), `1a55c024` (vicinity floods only
+  for a qualifying plot), `a814af44` (`ModifierSink.AddLines`), `fde0773e` (built
+  building lines), `c221630c` (kept reaching buildings), `83e2c771` (shared connected
+  plots), `245004fa` (mod versions), `ffd07340` (several-key test), `07dd3cd7` (lookup
+  without a closure), then the documentation
+
+Passes 43 and 45 left one modifier cost on top: stale `BuildingEffects` city ledgers, 54
+to 66% of all stale recompute time. Real broad writes renew them, so this pass makes each
+recompute cheaper instead of rarer. Pass 34 had ranked the local building lines first,
+about 36 buildings with about 15 number fields each. Probed by phase, the number fields
+turned out to be about 1% of a recompute. The cost was resolving building sets: asking
+every building whether each replacing building of the set replaced it. With that fixed,
+a recompute costs about half as much. The rest of the pass builds each building's lines
+once per definition, keeps the player's buildings that reach other cities, and stops two
+kinds of network flood. Every final state is byte-identical to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base is `8e50fcec` (main, Pass 45 documented); final is `07dd3cd7`. Each
+  `Ariel.SyncCheck` Release build was copied aside and run through
+  `mise run ai:play -- --bin DIR`.
+- **Saves**: `s550` (seed 3, 4 players, turn 551, 43 cities) and `p8-400` (seed 5, 8
+  players, turn 401, 41 cities), copied to the scratch directory and loaded with
+  `--force`. The final tree bumps Cities to 1.56.0 and World to 1.31.0.
+- **Reference hashes**: every one matches on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | s550 + 30 / p8-400 + 30 | `f73b99181859f337` / `56406d21a3d494a9` |
+  | s550 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `d1082481e02b0b5a` |
+  | p8-400 + 8 (also `--waves max`) / s450 + 8 | `62e8a9e840c0338b` / `eb87e3047d0640fe` |
+  | s550 + 2 / p8-400 + 2 / s450 + 4 | `0be53e80e9eea083` / `27f7a0db0a2d9d93` / `539d3b0ab3da63b6` |
+  | Seed 5, 8 players, 150 turns | `fcacd17546e183f6` |
+  | Seed 7, 6 players, 150 turns, medieval start | `3f9fd3d23e112b75` |
+  | Seed 5, 4 players, 120 turns, industrial start | `97ac31795a854b73` |
+
+- **Probe**: never committed. It is kept as
+  `/var/tmp/ariel/buildings/probe/probe46.patch` (base tree, with per-building and
+  building-set laps), `probe46-final.patch` (final tree) and `Probe46min.cs` (the
+  timer, which keeps only the phase laps so both trees pay the same overhead).
+  - It times each `BuildingEffects` city recompute and its phases: the running set, the
+    bonuses (with the available resources), the local lines, the lines from the owner's
+    other cities, the counted set and the bonus lines.
+  - Runs were `--turns 8` and `--turns 1` with `DOTNET_TC_CallCountingDelayMs=0`. The
+    figures are the difference divided by 7, so the cold first turn is left out.
+- **Load**: the probe runs in the table ran at load averages of 0.4 to 0.9 (an earlier
+  pair at 6 to 7 agreed within 3 ms a phase), the timing rounds at 1.1 to 2.1, on 12
+  cores.
+
+#### Where the Time Went
+
+A first, finer probe of the base tree at s550 + 8 split the local lines and the building
+sets. It ran without pinned tiering and includes the cold first turn, and its
+per-building laps inflate the local lines, so only its proportions are used:
+
+- The 15 number fields took 12.5 ms of about 1,300 ms of recomputes over the run: about
+  1%.
+- `CityBuildingRules.Selection.HasReplacer` took about 1.1 s inclusive over 356,000
+  calls. It was most of every building set resolved (the running set, the counted set
+  and the free grants' source sets), and those sets lie under every phase but the bonus
+  lines. Three of four buildings in the content have no replacer at all, yet each was
+  checked against every replacing building of its set.
+- The vicinity bonuses took about 200 ms over the run, most of it flooding the city's
+  network for its connected plots (after the replacer fix, the floods were 122 of 136
+  ms). Only four buildings have vicinity bonuses, but the flood came
+  first, before any plot was checked.
+- The building's tech lines walked the team's whole tech set for every building with a
+  tech map: about 30 µs a building.
+
+Per turn, `BuildingEffects` city recomputes, probed, base against final:
+
+| Phase | s550 base | s550 final | p8-400 base | p8-400 final |
+| :-- | --: | --: | --: | --: |
+| Recomputes a turn | 238 | 238 | 255 | 255 |
+| Running set | 10.0 ms | 4.3 ms | 12.9 ms | 5.3 ms |
+| Bonuses (available resources) | 10.7 ms | 8.7 ms | 15.1 ms | 15.6 ms |
+| Local lines (vicinity included) | 16.0 ms | 6.3 ms | 12.5 ms | 3.8 ms |
+| Lines from the owner's other cities | 10.9 ms | 2.4 ms | 5.8 ms | 2.6 ms |
+| Counted set | 15.8 ms | 4.4 ms | 10.5 ms | 2.9 ms |
+| Whole recompute | **64.2 ms** | **28.0 ms** | **57.7 ms** | **31.0 ms** |
+
+The bonuses are now the largest phase. They are the player's network layout (Pass 34),
+which is stale together with the ledger and floods once per network.
+
+#### What Was Built
+
+1. **A building's own replacers** (`61566f1d`): `CityBuildingRules.ReplacersOf` gives
+   the content's replacers of a building in ordinal id order. It is built once per
+   content database by inverting `ReplaceBuildings` (ids and classes set to true) and
+   `ReplacedBy`, with each pair checked by `Replaces`. `HasReplacer` visits those the
+   set holds, in the set's own order. With cyclic replacements, which building is asked
+   first decides the answer, so the same activity checks must run in the same sequence;
+   they do. A test compares the running and counted sets with the old scan for all 256
+   subsets of eight buildings whose replacements and extensions form cycles. Reversing
+   the visiting order fails it.
+2. **Vicinity floods only for a qualifying plot** (`1a55c024`): `VicinityBonuses.Has`
+   checks a plot's validity (owner, bonus, an improvement that makes it valid) before
+   asking for the city's connected plots. A plot still counts only when both hold. At
+   s550 + 8 the floods fell from 864 to 391.
+3. **`ModifierSink.AddLines`** (`a814af44`): the private `Append` that adds kept
+   contributions becomes public. It adds a sink's lines and updates the typed vectors
+   from them, as the add calls that made them did.
+4. **Built building lines** (`fde0773e`, `07dd3cd7`): `BuildingLines` holds a
+   definition's lines in contribution order, built once per definition and content
+   database. They are made by the sink's own add calls on a sink with the content's
+   commerce types, as a city calculation's sink starts. The parts are:
+   - yields, power yields, and the commerce and numbers;
+   - the lines for each bonus, vicinity bonus and tech the building names, in ordinal
+     order, with all-zero keys left out;
+   - specialists, kept commerce, and the global, per-class and area lines.
+
+   A city calculation adds them with `AddLines`. The bonus and tech maps visit the
+   building's own keys against the city's bonuses and the team's ordinal tech set, so
+   the shared keys come in the same order as from the city's side. The counted set is
+   resolved only when a candidate keeps commerce after obsolescence, since it is a
+   subset of the candidates.
+5. **The player's reaching buildings, kept** (`c221630c`): every recompute walked all
+   the cities of the game to find the owner's and resolved each one's running set to
+   find the few buildings with global or area lines. `Reaching` gives them, with the id
+   of the city that runs each, in the old order. It is kept as
+   `cities:reaching_buildings` under the running sets' own reader, so the player's
+   cities share it.
+6. **Shared connected plots** (`83e2c771`): where answers are kept, a city's connected
+   plots come from the kept flood of its network's first city (`Layout.Leader`). That
+   flood reaches the same plots, as Pass 34 relied on for the counts. With
+   `VerifyWrites` the member is flooded as well, and a difference throws.
+
+**The reference.** The field-by-field adders are kept as
+`BuildingEffects.ContributeReference`. Under `Simulation.VerifyWrites`, every city
+calculation also runs it and throws unless the lines, their order and the four typed
+vectors match. `--verify-modifier-cache` therefore checks every recompute on a late save.
+`BuildingLinesTests` turns it on:
+
+- over a played industrial start, at three turns;
+- over the same game with buildings added that reach every kind of line;
+- over a probe building with several keys in every map. The shipped buildings name at
+  most one tech each, so without it reversing the tech lines passed.
+
+Reversing the tech, bonus or vicinity lines, or dropping the per-class, area or
+kept-commerce lines, fails the tests.
+
+#### Results
+
+Base and final alternated (base, final, final, base), two rounds per save, `--turns 30`,
+`DOTNET_TC_CallCountingDelayMs=0`, profiler on, last 20 turns averaged, load averages of
+1.1 to 2.1:
+
+| Workload | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550, turns 562 to 581 | Wall per turn | 341.5–346.4 ms | 285.4–288.9 ms | **-16%** |
+| | Turn systems per turn | 159.7–162.4 ms | 118.1–119.9 ms | -26% |
+| | AI per turn | 172.2–174.8 ms | 157.4–160.3 ms | -8% |
+| | Allocation per turn | 192.6–193.3 MiB | 150.7–151.1 MiB | -22% |
+| | `modifiers:collect` per turn | 112.8–114.8 ms | 70.9–72.6 ms | -37% |
+| | Collect calls / reused contributions | 3,677 / 6,319–6,323 | 3,677 / 6,322–6,326 | same |
+| p8-400, turns 412 to 431 | Wall per turn | 253.5–261.7 ms | 226.4–228.2 ms | **-12%** |
+| | Turn systems per turn | 112.7–115.4 ms | 92.7–93.2 ms | -18% |
+| | AI per turn | 131.4–136.6 ms | 123.9–124.9 ms | -7% |
+| | Allocation per turn | 132.1–132.5 MiB | 109.5–110.0 MiB | -17% |
+| | `modifiers:collect` per turn | 77.8–79.9 ms | 54.7–56.9 ms | -29% |
+
+The call counts and reused contributions are the same: nothing was kept that was not
+kept before, and each recompute simply costs less. The turn systems gain more than the
+AI, because the turn chain asks the ledgers stale after every broad step (Pass 45).
+
+#### Rejected and Not Built
+
+- **One selection for the running and counted sets.** When no candidate needs power both
+  resolve the same set, and one `Selection` could answer both. Sharing its activity memo
+  changes the answer for cyclic content: the cycle test's first failure was exactly
+  that.
+- **Fewer invalidations**: Passes 43 and 45 measured them as real broad writes.
+- **The player-scope hurry lines**: about 2.5 ms a turn, left as they are.
+
+#### Verification
+
+All on the final build:
+
+- Every reference hash above matches the base, including `--waves max` on s550 + 8 and
+  p8-400 + 8, and `DOTNET_PROCESSOR_COUNT=1` on s550 + 8.
+- Each switch in a process of its own, under a 12 GB address-space cap (some overlapped
+  the test suites): `--verify-modifier-cache` on s550 + 2,
+  p8-400 + 2, s450 + 4 and s550 + 2 with `--waves max`; `--verify-read-epochs` on
+  s550 + 2 and p8-400 + 2. The saves load the Espionage mod, the mixed commerce layout
+  case (Pass 21). Every built city ledger was compared with the reference, and the
+  shared connected plots and the reaching buildings were recomputed and compared.
+- New and extended tests: `BuildingSelectionTests`, `BuildingLinesTests` (two tests),
+  and the kept-layout test in `DiplomacyRulesTests`, which also checks every city's
+  connected plots against its own flood.
+- `mise run test`, `mise run check:sync`, `mise run test:e2e`, `mise run test:verify` and
+  `mise run test:worldgen` pass.
+- **Resting on inspection**: the built commerce lines take the content's commerce types
+  in the content's order. A city calculation's sink starts with them (`Collect`), and a
+  building vector's keys are among them, so the sink's layout never changes. A sink
+  started without commerce types would order a partial vector's lines by its own keys;
+  no city calculation makes one, and `VerifyWrites` would catch it.
+
+#### Still Slow, Ranked
+
+1. **The network layout floods** behind the available resources: about 10 to 15 ms a turn
+   probed, stale with the ledgers and flooding once per network per player. This phase
+   did not change.
+2. **Building set resolution**: the running and counted sets, now about 5 and 3 to 6 ms a
+   turn probed, still resolve requirements and grants on every stale recompute.
+3. **Moves**, **the economy behind civics, campaign review and expansion** and **the
+   lockstep hash**, as Pass 45 ranked them.
+
+______________________________________________________________________
+
+### Pass 47: Cheaper Unit Moves (Boarding Checks, Observer Listing and the Ledger's Self-Check)
+
+- **Date**: 2026-12-03
+- **Commits**: `a4d51ad6` (boarding candidates cheapest check first), `98a86560` (unchanged units'
+  observers without a lookup), `ddcd4afe` (the ledger's plot check skipped after declared
+  writes), `8289cba4` (what every team sees of a plot, once per plot), `b34ab441` (sight
+  promotions once per listing), `30110e30` (negotiating teams once per contact scan),
+  `291d7d53` (mod versions), then the documentation
+
+Pass 40 left moves as the lever in `ai:military`: resting units and explorers make real moves,
+and each pays its command, sight and contacts. Pass 31 had left two items in sight: memories
+captured again inside wide windows, and the ledger's check of every plot. This pass probed a
+move by phase. The largest phase was in neither list: a step onto a plot asked every unit
+standing there whether it would take the mover aboard, and on water each refusal scanned every
+unit in the world twice. With that and the sight ledger's two per-recompute costs cut, a move
+costs half as much at s550. Every final state is byte-identical to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base is `38efc0b1` (main, Pass 46 documented); final is `291d7d53`. Each
+  `Ariel.SyncCheck` Release build was copied aside and run through
+  `mise run ai:play -- --bin DIR`.
+- **Saves**: `s550` (seed 3, 4 players, turn 551) and `p8-400` (seed 5, 8 players, turn 401),
+  as in Pass 46, and `s450`, copied to `/var/tmp/ariel/moves` and loaded with `--force`. The
+  final tree bumps Military to 1.46.0, World to 1.32.0 and Relations to 1.7.0.
+- **Reference hashes**: every one matches on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | s550 + 30 / p8-400 + 30 (all eight timing runs of each) | `f73b99181859f337` / `56406d21a3d494a9` |
+  | s550 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `d1082481e02b0b5a` |
+  | p8-400 + 8 (also `--waves max`) / s450 + 8 | `62e8a9e840c0338b` / `eb87e3047d0640fe` |
+  | p8-400 + 2 with `--verify-modifier-cache` | `27f7a0db0a2d9d93` |
+  | Seed 5, 8 players, 150 turns (four runs) | `fcacd17546e183f6` |
+  | Seed 7, 6 players, 150 turns, medieval start | `3f9fd3d23e112b75` |
+  | Seed 5, 4 players, 120 turns, industrial start | `97ac31795a854b73` |
+
+- **Probe**: never committed, kept as `/var/tmp/ariel/moves/probe47.patch` (base tree),
+  `probe47b.patch` (later trees) and `Probe47.cs` (the timer). It laps each phase of
+  `MovementService.Move` and its steps, `ValidatePath`, the parts of
+  `VisibilityService.Recompute` and `SightLedger.Update`, the contact scan's phases, every
+  command's validation and application, the AI's path searches by caller and its refresh after
+  each command. It also names the window open, and the writer that stamped what plot memories
+  read, at each recompute that captured memories again. Laps count from turn 562 (s550) or 412
+  (p8-400) of a 30-turn run with `DOTNET_TC_CallCountingDelayMs=0`; figures are per turn over
+  those 20 turns.
+- **Load**: averages of 2.2 to 4.4 on 12 cores while timing, as recorded before each run.
+
+#### Where the Time Went
+
+A move, probed, per turn (s550: 96 moves and 120 steps a turn; p8-400: 38 moves and 53 steps):
+
+| Phase | s550 base | s550 final | p8-400 base | p8-400 final |
+| :-- | --: | --: | --: | --: |
+| Whole move command (applied) | 32.2 ms | 15.0 ms | 9.9 ms | 7.2 ms |
+| Boarding: the transport a step boards | **11.9 ms** | 1.0 ms | 0.1 ms | 0.1 ms |
+| Sight and contacts after each step | 16.8 ms | 10.6 ms | 8.1 ms | 5.8 ms |
+| of which the ledger's plot check (`Begin`) | 3.8 ms | 1.0 ms | 2.6 ms | 1.1 ms |
+| of which listing observers | 8.7 ms | 5.0 ms | 2.6 ms | 1.5 ms |
+| of which memories captured again | 3.5 ms | 3.8 ms | 3.9 ms | 4.1 ms |
+| of which the contact scan | 5.6 ms | 5.4 ms | 2.7 ms | 2.7 ms |
+| Moving the unit and its cargo | 1.6 ms | 1.7 ms | 0.5 ms | 0.6 ms |
+| A step's movement query (unit ledger) | 1.2 ms | 1.2 ms | 0.7 ms | 0.4 ms |
+
+Sight and contacts also run outside moves (promotions, loads, turn systems), so their rows count
+every recompute, 136 and 65 a turn.
+
+- **Boarding.** A land unit that steps onto water with units on it (with Embarkation loaded, an
+  embarked unit crossing a fleet) asks each of them, owner's first, whether it would carry it.
+  At s550 19% of steps did, past about 23 units each: 10,700 candidates in 20 turns, of which
+  10,698 were warships with no room. Each refusal ran `LoadError` in order: the mover's cargo (a
+  scan of all 600 units), then the transport's capacity against its cargo (a unit ledger and a
+  second scan). The scans were 205 of the 229 probed milliseconds.
+- **Listing observers.** Pass 31 lists every unit's observer on each recompute. The listing cost
+  65 us at s550: a content lookup by type name, two lookups for the owner's team and a dictionary
+  lookup by observer key, per unit. After the cache below, an experiment that left out the
+  promotions' sight change cut the listing from 109 to 16 ms over the run: what remains is
+  `SortedSet.Contains` for each of the 11 sight promotions on each promoted unit.
+- **The ledger's own check**, about 30 us a recompute at s550 and 40 us at p8-400.
+- **Memories captured again**: 252 of 2,717 recomputes at s550 and 272 of 1,293 at p8-400,
+  about 290 us each. At p8-400 they followed real broad writes: the worker and improvement
+  steps, the rollover, corporations, religion and victory checks, and undeclared diplomacy
+  commands (missions, deals, civics). None followed a plain move.
+- **The rest of the AI's move**: validating the path is about 1 ms a turn, the AI's refresh
+  after a command 0.6 ms. Path searches are planning: 3,604 at s550 in 20 turns, 1,015 ms summed
+  over threads, of which 533 ms were `MilitaryPlanner.Reinforce` scoring every candidate's path
+  to a city in parallel, once per garrison slot.
+
+#### What Was Built
+
+1. **Boarding candidates, cheapest check first** (`a4d51ad6`), Military:
+   - `UnitService.FirstBoardable` returns the first candidate, in the order given, whose
+     `LoadError` is null. Its `MayLoad` runs the same checks reordered: the two units and their
+     definitions, then the transport's capacity (nothing fits when it is not positive), and only
+     then the cargo scans, the mover's once per call. Each check only reads, so the order cannot
+     change the answer. The capacity is asked, not inferred from the definition: a trireme has
+     no room of its own, and a promotion's cargo effect gives it some.
+   - `MovementService.LoadableTransport` (which the path search reaches through a plot's entry)
+     and `UnitService.CarrierAt` use it. `LoadError` keeps its order and its messages, which
+     `ValidateLoad` returns to a human player.
+2. **Unchanged units' observers without a lookup** (`98a86560`), World. The ledger remembers,
+   per index of the unit list, the unit there, its type's kind of sight and the observer it was
+   noted under. A unit's type and owner are init-only, so the same object at the same index keeps
+   its kind of sight; when its key is the one it was noted under, that observer, which the last
+   update saw and so kept, is marked seen directly. Other units are noted as before, in the same
+   order. Indices past the list's end are forgotten, and starting over forgets everything, so a
+   remembered observer is always one the ledger holds. Owners' teams come from an array filled
+   once per update.
+3. **The ledger's plot check skipped after declared writes** (`ddcd4afe`), World. `Begin`
+   compares every plot's visible teams, reveals and terrain with the ledger's record, to catch
+   host edits, restored states and reshaped plots. A `StateWatch` mark taken at `Commit` now
+   leaves that check out while nothing it compares can have been written:
+   - Terrain, relief and features lie in no state domain, so only an undeclared or widened
+     window writes them.
+   - Inside kernel work only a recompute writes visible teams (the other writers are a debug
+     scenario, scenario setup and two client tools, all outside kernel work), and it commits
+     what it wrote. Reveals only grow, which cannot leave a plot seen but unrevealed.
+   - A host edit is outside kernel work, where no mark holds; a speculative wave's restore
+     stamps everything.
+   - The reader lists its unread domains explicitly (units, sight, reveals, worker orders, plot
+     work, the city, economy and research domains, and the kernel's turn progress and unit
+     order), so a domain a mod adds counts as read.
+   - The plots reference and the team bound are still checked on every call. Under
+     `VerifyWrites` the check runs anyway and throws on any difference.
+4. **What every team sees of a plot, once per plot** (`8289cba4`), World. `PlotLook` holds the
+   plot's city, its owner's era, the technology that reveals its resource and its cliff lifts;
+   a full capture of memories reads it once per plot. It did not measurably change the capture's
+   cost (table above): the cost is the per-team comparison itself.
+5. **Sight promotions once per listing** (`b34ab441`), World: the listing takes the content's
+   table of sight promotions once, not per promoted unit.
+6. **Negotiating teams once per contact scan** (`30110e30`), Relations: `FindUnmet` asked
+   whether a team negotiates (every member's faction) once per pair; now once per team. The
+   unmet pairs fell from 2.1 to 1.3 ms a turn at s550, probed, and the scan's allocation by half.
+7. **Mod versions** (`291d7d53`).
+
+#### Results
+
+Base and final alternated (base, final, final, base), two rounds per save, `--turns 30`,
+`DOTNET_TC_CallCountingDelayMs=0`, profiler on, last 20 turns averaged, loads 2.2 to 4.4:
+
+| Workload | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550, turns 562 to 581 | Wall per turn | 286.1–291.3 ms | 269.4–272.6 ms | **-6%** |
+| | AI per turn | 157.4–160.1 ms | 140.6–142.8 ms | -11% |
+| | `ai:military` per turn | 60.5–62.6 ms | 44.3–46.9 ms | **-26%** |
+| | `MoveUnitPathCommand` (96 a turn) | 31.4–31.9 ms | 14.1–14.7 ms | **-55%** |
+| | `world:sight_recompute` (136 a turn) | 17.2–17.7 ms | 10.5–10.8 ms | -39% |
+| | `relations:discover_contacts` | 5.6–5.7 ms | 5.2–5.5 ms | -5% |
+| | Allocation per turn | 150.8–150.9 MiB | 147.3–148.2 MiB | -2% |
+| p8-400, turns 412 to 431 | Wall per turn | 225.5–228.9 ms | 226.1–230.5 ms | within noise |
+| | `ai:military` per turn | 23.3–24.6 ms | 21.9–22.5 ms | -8% |
+| | `MoveUnitPathCommand` (38 a turn) | 9.1–9.7 ms | 6.9–7.1 ms | -25% |
+| | `world:sight_recompute` (65 a turn) | 9.5–10.1 ms | 7.3–7.7 ms | -23% |
+| | `relations:discover_contacts` | 2.5–2.8 ms | 2.7–2.8 ms | within noise |
+
+Whole 8-player game (seed 5, 150 turns), base, final, final, base, default tiering:
+
+| Measure | Base | Final | Change |
+| :-- | --: | --: | --: |
+| `MoveUnitPathCommand` (2,039 calls) | 465 / 492 ms | 398 / 362 ms | -20% |
+| `world:sight_recompute` (4,165 calls) | 679 / 722 ms | 572 / 590 ms | -17% |
+| `world:sight_recompute` / contact scan allocation | 17 / 26 MiB | 9 / 13 MiB | -47% / -50% |
+| Profiled time | 14.3 / 15.1 s | 14.4 / 14.1 s | within noise |
+
+The boarding change is most of s550's gain and none of p8-400's: the four-player game's late
+navies stack about 23 ships on a plot, where the eight-player game's rarely meet embarked units.
+At p8-400 the ledger's check and listing are the gain, about 2.5 ms a turn, under the noise of
+its 227 ms turn.
+
+#### Rejected and Not Built
+
+- **Reusing the planner's path in the command**: validating the path costs about 1 ms a turn at
+  s550, and the AI already passes the path it searched.
+- **One movement query across a move's steps**: about 1.2 ms a turn, and a step writes the unit
+  (moves left, position) that the query's ledger and plot facts read.
+- **Caching a unit's sight change**: the promotions are a mutable `SortedSet` that rules both
+  add to and remove from, so no cheap key says they are unchanged. It is the largest part of the
+  remaining listing (about 4 ms a turn at s550).
+- **Capturing again only the plots a wide window changed**: the kernel does not say which plots
+  a window wrote, and the windows that force a full capture are real broad writes.
+- **Gating the contact scan's plot pass on the sight ledger's touched plots**: owners and sight
+  are compared plot by plot (about 2.6 ms a turn at s550). The scan would have to trust a
+  record kept by another module across every caller (turn start, founding, moves). Not built.
+- **An index of cargo by transport** for `CargoUnits` (moving a unit scans every unit for its
+  cargo, 1.7 ms a turn): the transport id is plain unit state that many rules write.
+
+#### Verification
+
+All on the final build:
+
+- Every reference hash above matches the base, including `--waves max` on s550 + 8 and
+  p8-400 + 8 and `DOTNET_PROCESSOR_COUNT=1` on s550 + 8.
+- Each switch in a process of its own under a 10 GiB memory cap (`systemd-run --user --scope -p
+  MemoryMax=10G`): `--verify-modifier-cache` on s550 + 2 (`0be53e80e9eea083`), p8-400 + 2
+  (`27f7a0db0a2d9d93`), s450 + 4 (`539d3b0ab3da63b6`) and s550 + 2 with `--waves max`;
+  `--verify-read-epochs` on s550 + 2 and p8-400 + 2. Under these switches every recompute
+  compares kept sight with sight computed from the state, runs the skipped plot check and throws
+  on a difference, and compares every memory left alone with a fresh capture.
+- New tests:
+  - `MilitaryRulesTests`: a step boards exactly the first unit whose load command validates, past
+    a battleship that carries only aircraft, a trireme without room, a full cog and another
+    team's cog, to a trireme whose room comes only from a promotion, then the next cog.
+    Short-circuiting on the definition's cargo fails it.
+  - `IncrementalSightTests`: a unit removed and put back at its old index on the same plot,
+    another unit at that index, dead and moved, each match a fresh recompute (keeping entries
+    past the list's end fails it); a peak raised by undeclared kernel work between moves is
+    followed (skipping the check unconditionally fails it); sight written under a sight
+    declaration throws at the next move.
+- `mise run test` (2,079 tests), `mise run test:worldgen`, `mise run check:sync` (seed 1, 101 turn hashes,
+  `e0dc247fe43b2334`), `mise run test:e2e`, `mise run test:verify` and
+  `mise run check:multiplayer` pass. `mise run build:game` builds, and
+  `mise run shot -- --stage map --scenario tools/shots/scenarios/unit-banners.json` captures the
+  units as before. The client's moves are the same `MoveUnitPathCommand` the AI issues
+  (`GameSession`), so they take the same code; the multiplayer check plays moves on two peers to
+  the same state.
+
+#### Still Slow, Ranked
+
+At s550 a move now costs about 150 us, and its sight and contacts about 110 us of it.
+
+1. **`MilitaryPlanner.Reinforce`'s path searches**: about 27 ms a turn summed over threads at
+   s550, every candidate's path to the city searched again after each reinforcement's move.
+   Pass 30 rejected pruning them by a distance bound at 3% of the medieval game's military
+   cost; at s550 they are a larger share.
+2. **Memories captured again after broad writes**: about 4 ms a turn on either save, inherent
+   per-team comparisons. Declaring the diplomacy commands (deals, missions, civics) would remove
+   some of the recaptures at p8-400.
+3. **The contact scan's plot pass** and **the sight promotions' `Contains`**, each about 3 to 4 ms
+   a turn at s550.
+4. **Moves, the economy behind civics, campaign review and expansion**, and **the lockstep
+   hash**, as Pass 45 ranked them.
+
+______________________________________________________________________
+
+### Pass 48: Production Choice's Expansion Check and Bounded Reinforcement Searches
+
+- **Date**: 2026-12-03
+- **Commits**: `0b54e139` (a path search bounded by cost), `8595f461` (reinforcements searched
+  only as far as they could win), `23845bfa` (the site table before the economy),
+  `cd039763` (empire building classes counted once per player), `8fd9ceff` (mod versions), then
+  the documentation
+
+Pass 47 left two targets: `ai:cities`, the largest AI planner at p8-400 (about 29 ms a turn), and
+the reinforcement path searches of `MilitaryPlanner.Reinforce`, about 27 ms a turn summed over
+threads at s550. Probes by phase found that the city planner's largest serial phase was not
+valuing buildings but the expansion check it makes before them: every one worked out the player
+economy and then flooded the map twice for a site table that found no site, 262 times out of 262
+at s550 and 265 out of 265 at p8-400. Asked in the other order, with the floods left to the
+candidates that use them, the check costs a fifth of what it did. The reinforcement searches were
+not repeated per garrison slot, as Pass 47 supposed: 11 of the 12 calls at s550 were a city's
+first slot. They were floods, one per candidate soldier, most of which could not win. A search
+bounded by the cost that could still win finds the same path. Every final state is byte-identical
+to the base tree.
+
+#### Method, Saves and Hashes
+
+- **Builds**: base is `763d6341` (main, Pass 47 documented); final is `8fd9ceff`. Each
+  `Ariel.SyncCheck` Release build was copied aside and run through
+  `mise run ai:play -- --bin DIR`.
+- **Saves**: `s550` (seed 3, 4 players, turn 551), `p8-400` (seed 5, 8 players, turn 401) and
+  `s450`, copied to `/var/tmp/ariel/p48` and loaded with `--force`. The final tree bumps AI to
+  1.28.0, Cities to 1.57.0, Military to 1.47.0 and Embarkation to 1.1.0.
+- **Reference hashes**: every one matches on the final build:
+
+  | Run | Hash |
+  | :-- | :-- |
+  | s550 + 30 / p8-400 + 30 (all eight timing runs of each) | `f73b99181859f337` / `56406d21a3d494a9` |
+  | s550 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `d1082481e02b0b5a` |
+  | p8-400 + 8 (also `--waves max`, and `DOTNET_PROCESSOR_COUNT=1`) | `62e8a9e840c0338b` |
+  | s450 + 8 | `eb87e3047d0640fe` |
+  | Seed 5, 8 players, 150 turns (five runs) | `fcacd17546e183f6` |
+  | Seed 7, 6 players, 150 turns, medieval start (five runs) | `3f9fd3d23e112b75` |
+  | Seed 5, 4 players, 120 turns, industrial start | `97ac31795a854b73` |
+
+- **Probes**: never committed, kept as `/var/tmp/ariel/p48/probe48a.patch` to `probe48d.patch`
+  with the timer `Probe48.cs`. They lap each phase of `CityPlanner.Plan` (views, the head check,
+  emergency, expansion, the options build, rating, wishes, issuing), each check of
+  `ProductionEligibility.Building` on the bare path, the class owners' kept query by outcome,
+  `WantsMoreCities`' economy and sites, the site table's parts, `AiOptions`, each requirement
+  leaf kind of `RequirementService.Passes`, and `Reinforce`: its candidates and searches, each
+  candidate's path against the previous slot's, and, in the same call, the candidates searched
+  again one by one in full, bounded by the final pick's value, and bounded in the order built.
+  Laps count from turn 562 (s550) or 412 (p8-400) of a 30-turn run with
+  `DOTNET_TC_CallCountingDelayMs=0`. Laps inside the parallel rating contend on the probe's lock,
+  so those were also run with `DOTNET_PROCESSOR_COUNT=1`, or ranked by allocation.
+- **Load**: averages of 1.9 to 3.0 on 12 cores while timing, as recorded before each run.
+
+#### Where the Time Went
+
+`CityPlanner.Plan`, probed, milliseconds and MiB over 20 turns on the planner's own thread:
+
+| Phase | s550 base | s550 final | p8-400 base | p8-400 final |
+| :-- | --: | --: | --: | --: |
+| Whole production choice (`Choose`) | 408 ms, 119 MiB | 312 ms, 77 MiB | 459 ms, 128 MiB | 275 ms, 53 MiB |
+| Expansion check (`CanExpand`) | **112 ms, 46 MiB** | 21 ms, 5 MiB | **199 ms, 81 MiB** | 23 ms, 7 MiB |
+| Rating every building (parallel, wall) | 134 ms | 126 ms | 117 ms | 115 ms |
+| The plausible options (`AiOptions`, about 1.5 builds a player-turn) | 100 ms | 105 ms | 97 ms | 95 ms |
+| City views (yields and wellbeing, once a turn) | 78 ms | 73 ms | 74 ms | 68 ms |
+| `NeedsChoice` (head check, garrison, escort) | 69 ms | 49 ms | 54 ms | 36 ms |
+| Emergency defender | 21 ms | 23 ms | 10 ms | 10 ms |
+
+- **The expansion check.** `CanExpand` asks `SitePlanner.WantsMoreCities`, which after the
+  opening worked out the player economy (`NetGold`, 0.3 ms and 160 KB at s550, 0.45 ms and 270 KB
+  at p8-400) and only then the distinct sites. In 262 asks at s550 and 265 at p8-400 the sites
+  answered "none" every time. The site table found no candidate plot in 214 of its 232 builds at
+  s550 and all 281 at p8-400, yet each first built its geography, the plots too near a city and
+  two map floods for the distances to own and rival cities, 55 and 86 ms, for candidates it then
+  did not score. Single processor, 20 turns:
+
+  | Part | s550 | p8-400 |
+  | :-- | --: | --: |
+  | The economy (`NetGold`) | 262 calls, 74 ms, 41 MiB | 265 calls, 118 ms, 69 MiB |
+  | The site table, asked when the economy allowed | 191 calls, 57 ms, 10 MiB | 241 calls, 84 ms, 13 MiB |
+  | of which the geography (exclusions and distance floods) | 55 ms | 86 ms |
+  | of which listing candidates | 11 ms | 13 ms |
+
+- **Rating.** Of 49,872 buildings rated at s550, 46,257 were refused, 12,964 already built and
+  26,676 on a requirement. By allocation the checks were requirements 59 MiB, class limits
+  38 MiB, wonder capacity 16 MiB, upgrades 13 MiB, building rules 12 MiB and the existence check
+  12 MiB. The class limits' kept owner table was filled 333 times for 126 distinct write stamps
+  (about 100 KB a fill): the rating threads miss it together. Among requirement leaves, the
+  empire-wide building class count (`building-class` with `param` 1) cost most per ask: 3,068
+  asks, 43 ms and 32 MiB on one processor, about 10 KB each, as each sorted the player's cities
+  and resolved every city's buildings.
+- **Reinforcements.** At s550, 12 `Reinforce` calls in 20 turns, 11 of them a city's first slot,
+  searched 640 candidates' paths: 58 ms of planner wall, 186 ms and 79 MiB when the same searches
+  ran one by one. At p8-400, 25 of 30 calls were later slots, and all 275 of their candidates'
+  paths were identical to the previous slot's, but all its path work is 6 ms over 20 turns.
+  Replayed one by one and bounded by the value of the eventual pick, the s550 searches cost
+  54 ms; replayed one by one in the built order (greatest gain, then nearest), each bounded by the
+  best value so far, 56 ms and 28.5 MiB. The built code differs in its batches: it searches the
+  first four in full, then the rest in parallel against that one bound.
+
+#### What Was Built
+
+1. **A path search bounded by cost** (`0b54e139`), Military:
+   - `IPathfindingService.FindPathWithin(sim, unit, destination, maxCost)` returns the path
+     `FindPath` finds for a move that does not attack when it costs at most `maxCost`, else null.
+     `PathfindingService` skips every plot whose estimate (cost plus the minimum step times the
+     distance still to go) exceeds the bound.
+   - Why it is exact: while every step costs at least the minimum step the estimate assumes, the
+     estimates the search takes plots in never fall. Every plot left out would have been taken
+     after the goal, and each kept plot's cheapest offer and parent, and so the path and its
+     turns, are the same. If the whole search's path costs more than the bound, the bounded
+     search finds none.
+   - Only an embarked step can cost less than the minimum: an embark rule prices the plot. A unit
+     that may embark is searched without the bound unless every rule's floor,
+     `IEmbarkRule.LeastEntryCost` (default 1), reaches the minimum step. Embarkation charges the
+     whole allowance and declares it. A bounded search that meets a step below the minimum
+     throws, as a rule then charged below its declared floor; a step behind a pruned plot goes
+     unseen.
+   - The other premise, that one step changes the distance to the goal by at most one, holds on
+     bounded and wrapped maps alike (`HexGrid.Distance` is the shortest distance over the wrap's
+     images), and a test pins it.
+2. **Reinforcements searched only as far as they could win** (`8595f461`), AI. A candidate's value
+   is its threat gain less its path's cost. `BestReinforcement` orders candidates by gain, then
+   distance, then id, and searches the first four in full, in parallel, until one has a path.
+   It then searches every other in parallel with `AiContext.FindPathWithin`, bounded by its gain
+   less the best value so far. A candidate the bound leaves out cannot reach that value. The
+   pick, its tie to the lowest id and its path are those of the full comparison.
+   `AiContext.FindPathWithin` answers from a path the segment already holds or the unit's learned
+   reach. Bounded answers are not kept, since a bounded null says nothing about a dearer path.
+3. **The site table before the economy** (`23845bfa`), AI. `WantsMoreCities` checks the
+   treasury, then the distinct sites, then the economy's balance. Each part only reads, so the
+   answer is the same in any order. The segment's `Geography` splits into `Excluded`, which
+   listing candidates needs, and `Distances`, built only when there are candidates to score.
+4. **Empire building classes counted once per player** (`cd039763`), Cities.
+   `CityData.EmpireClassCounts` counts every class among the effective buildings of the player's
+   cities. It is memoized in the `CityReadScope`, as each city's buildings are, and kept by a
+   `KeptQuery` under the same `BuildingsReader` as `EffectiveBuildings`. The class requirement
+   reads it.
+5. **Mod versions** (`8fd9ceff`).
+
+#### Results
+
+Profiler on, `DOTNET_TC_CallCountingDelayMs=0`, 30 turns from each save, figures per turn over
+the last 20, two rounds of base, final, final, base. Planner rows are the planner's own thread.
+
+| Save | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550 | Wall per turn | 267.9–273.4 ms | 265.0–269.2 ms | -1.5%, ranges overlap |
+| | AI per turn | 139.8–142.4 ms | 134.1–137.8 ms | -3.5% |
+| | `ai:cities` | 27.3–27.5 ms, 8.3–8.4 MiB | 21.6–22.2 ms, 5.9–6.0 MiB | **-21%**, -29% alloc |
+| | `ai:military` | 44.5–45.5 ms | 42.6–45.0 ms | within noise |
+| | Managed bytes per turn | 147.5–148.1 MiB | 142.5–143.0 MiB | -3.4% |
+| p8-400 | Wall per turn | 223.8–232.5 ms | 217.1–220.1 ms | -3% |
+| | AI per turn | 120.3–125.6 ms | 113.2–114.5 ms | -6% |
+| | `ai:cities` | 28.7–30.2 ms, 8.0–8.2 MiB | 20.0–20.5 ms, 4.2 MiB | **-31%**, -48% alloc |
+| | `ai:military` | 21.7–22.5 ms | 22.2–22.8 ms | within noise |
+| | Managed bytes per turn | 108.7–109.0 MiB | 104.9–105.2 MiB | -3.5% |
+
+The reinforcement searches are a small part of the planner's wall: at s550 they ran in parallel
+in 58 ms of 20 turns, about 3 ms a turn, and `ai:military` moves within noise with twelve
+processors. Their work summed over threads falls by about 70% in the probe's sequential replay
+(186 to 56 ms, 79 to 28 MiB), which counts where the searches run one after another: on one
+processor or when the AI players plan in speculative waves (`--waves`). On one processor
+(`DOTNET_PROCESSOR_COUNT=1`, s550 + 30, base, final, final, base, the header confirming
+`processors=1`):
+
+| Measure | Base | Final | Change |
+| :-- | --: | --: | --: |
+| `ai:military` per turn | 45.7–46.6 ms, 20.0 MiB | 43.0–44.2 ms, 19.0 MiB | -5% |
+| `ai:cities` per turn | 25.5–26.2 ms, 9.5–9.6 MiB | 19.9–20.7 ms, 7.0–7.1 MiB | -22% |
+| AI per turn | 138.7–139.4 ms | 131.3–131.5 ms | -5.5% |
+| Wall per turn | 265.0–266.8 ms | 260.6–261.4 ms | -2% |
+
+Whole games, base, final, final, base, per turn over all 150 turns:
+
+| Game | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| Seed 5, 8 players | `ai:cities` | 4.59–4.72 ms, 1.24 MiB | 4.11–4.26 ms, 1.12 MiB | -10% |
+| | Wall per turn | 55.4–55.8 ms | 54.5–55.3 ms | within noise |
+| Seed 7, medieval start | `ai:cities` | 6.62–6.72 ms, 1.74 MiB | 5.88–6.00 ms, 1.44 MiB | -11% |
+| | Wall per turn | 72.5–72.6 ms | 71.8–72.1 ms | within noise |
+
+The early games have sites to find, so there the economy is still asked after them; `ai:cities`
+does not rise where both are asked.
+
+#### Rejected and Not Built
+
+- **Reusing a candidate's search across a city's garrison slots**, as Pass 47 proposed: at s550
+  only 1 of 12 calls was a later slot. At p8-400, where 25 of 30 were, every repeated path was
+  identical, but all its reinforcement searching is 6 ms over 20 turns. A move writes units and
+  sight, which a path reads, so the reuse would need a declared reader for the search, and an
+  identical answer on two saves is not a proof.
+- **Pruning candidates by a distance bound without searching** (Pass 30): the bounded search
+  subsumes it. A candidate whose bound is below its estimate at the start searches nothing beyond
+  its own plot's neighbours.
+- **Filling the class owner table once per write stamp**: its 333 fills for 126 stamps come from
+  the rating threads missing together. Coalescing the fills means changing `KeptQuery`'s
+  concurrency for every kept query. Not attempted.
+- **Keeping the threat and pressure grids across production commands**: `NeedsChoice` rebuilds
+  the pressure grid after every production command, about 30 ms over 20 turns at s550, though a
+  production command writes only the queue. Keeping it needs a declared reader for an AI segment
+  value, a new mechanism in the AI context. Not built.
+- **A cheaper options build**: about 0.8 ms per build, built about 1.5 times per player-turn.
+  Over 119 builds at s550 the building filter (636 buildings) took 57 ms, the units 30 ms and the
+  limited classes 20 ms. Nothing kept across players or
+  turns answers it exactly. Not built.
+- **Valuing a building before checking it can be built**: valuation costs about 4 us against the
+  check's 11 us, and the refusals far outnumber the buildings worth too little. Not built.
+
+#### Verification
+
+All on the final build:
+
+- Every reference hash above matches the base, including `--waves max` and
+  `DOTNET_PROCESSOR_COUNT=1` on s550 + 8 and p8-400 + 8 (the run's header reading
+  `processors=1`).
+- `--verify-modifier-cache` and `--verify-read-epochs` together on p8-400 + 2
+  (`27f7a0db0a2d9d93`) and s550 + 2 (`0be53e80e9eea083`), each on its reference hash: every kept
+  empire class count is computed again and compared.
+- `mise run test` (2,082 tests, before the distance test was added), `mise run check:sync` (seed 1, 101 turn hashes,
+  `e0dc247fe43b2334`), `mise run test:e2e` and `mise run test:verify` pass.
+- New tests:
+  - `MilitaryRulesTests`: for 16 soldiers of a played industrial game to every city, the bounded
+    search at, just over, just under, half and below each path's cost returns the whole search's
+    path (steps, cost and turns) or null exactly when the path costs more.
+  - `EmbarkRuleTests`: water priced at one sub-move, below the minimum step, with the default
+    floor: the bounded search equals the whole search (dropping the fallback fails it); a rule
+    declaring a floor it breaks throws; a rule pricing water at its declared floor is searched
+    with the bound.
+  - `MilitaryRulesTests`: one step changes the distance to any goal by at most one, for every
+    tile, neighbour and goal of a bounded map and two wrapped maps.
+  - `CityRulesTests`: the empire class requirement matches counting the cities afresh for every
+    player and leaf of a played industrial game, before and after the first player's cities gain
+    the buildings counted.
+
+#### Still Slow, Ranked
+
+At s550 `ai:cities` is now about 22 ms a turn and at p8-400 about 20 ms.
+
+1. **Rating every building**: about 6 ms a turn of planner wall, three to four times that summed
+   over threads. The refusals' requirement leaves (resource and vicinity leaves allocate about
+   1.4 KB each), the class owner table's duplicate fills, and the per-check scope and closure
+   allocations.
+2. **The plausible options**, about 5 ms a turn, and **the city views**, about 3.5 ms a turn.
+3. **The pressure grid after each production command** (`NeedsChoice`, about 1.5 ms a turn).
+4. **`ai:military`** stays the largest planner at s550 (about 44 ms a turn); its reinforcement
+   searches are no longer a lever. When none of the first four candidates has a path, the full
+   searches go four at a time, batch after batch, where the base searched all at once; all 12
+   s550 calls found a pick in the first batch, so this was not measured.
+
+______________________________________________________________________
+
+### Passes 31 to 48 Together
+
+- **Date**: 2026-12-03
+- **Builds**: base `7a7a80f2` (main before Pass 31), the same copied build as "Passes 31
+  to 44 Together"; final `f8ba024b` (through Pass 48). Run through `mise run ai:play --
+  --bin DIR`, base, final, final, base, at load averages of 2.2 to 5.2.
+
+| Workload | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550 + 30, last 20 turns, JIT pinned | Wall per turn | 618 / 621 ms | 266 / 269 ms | **-57%** |
+| | Turn systems per turn | 236 / 238 ms | 121 / 122 ms | -49% |
+| | AI per turn | 364 / 369 ms | 135 / 137 ms | -63% |
+| | Allocation per turn | 571 MiB | 143 MiB | -75% |
+| new8, 150 turns, default tiering | Profiled time | 20.4 / 20.8 s | 14.2 / 14.3 s | **-31%** |
+| | Managed allocation | 7,120 / 7,161 MiB | 3,131 / 3,133 MiB | -56% |
+| | Collector pauses | 0.9 s | 0.5 s | -44% |
+
+Every run ended on the reference hash: s550 + 30 `f73b99181859f337`, new8
+`fcacd17546e183f6`. Passes 45 to 48 moved the late game (345 to 267 ms a turn) and left
+the 150-turn game where Pass 44 had it: its turns are small, and the JIT and the first
+turns' setup are a larger share of it.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -6710,3 +10243,78 @@ passes:
 |                                         |                      | Same, quietest pair (load 12 and 19)                       | Wall time (profiled)     |            505 ms |            447 ms |                                  **-11%** |
 |                                         |                      | Same, from turn 451                                        | Managed bytes per turn   |      240–242 MiB |      166–168 MiB |                                  **-31%** |
 | **Pass 38: Unit Calculations** | `30829fd2`..`4671df03` | 150-turn 8-player AI game (seed 5), JIT pinned | `modifiers:collect` allocation | 701–713 MiB | 531–532 MiB | **-25%** |
+| **Pass 39: Kept Plot Yields** | `3188c7a7`..`fd367a25` | Four-player AI game, last 6 of 8 turns from turn 551, JIT pinned | Managed bytes per turn | 236.7–236.8 MiB | 218.3–218.8 MiB | **-8%** |
+|                                         |                      | Same                                                       | `cities:growth` allocation | 15.4 MiB | 11.3 MiB | **-27%** |
+|                                         |                      | Same, probed over 8 turns                                  | `CityCommerce.Read` allocation | 255 MiB | 190 MiB | **-25%** |
+|                                         |                      | Same, from turn 451                                        | Managed bytes per turn   |      166–168 MiB |      152–153 MiB | **-9%** |
+|                                         |                      | Same, probed, from turn 551                                | Whole city yields keepable under an honest declaration | 4–21% of recomputes | — | measured, not built |
+| **Pass 40: Doomed AI Work** | `468f8405`..`24fd83ce` | 150-turn 8-player AI game (seed 5), JIT pinned | Commands the rules refuse | 4,378 | 900 | **-79%** |
+|                                         |                      | Same                                                       | Path searches that flood to no path | 228 | 78 | **-66%** |
+|                                         |                      | Same                                                       | `ai:military` allocation | 265–267 MiB | 219 MiB | **-18%** |
+|                                         |                      | Four-player AI game, 8 turns from turn 551                 | Commands the rules refuse | 774 | 445 | **-43%** |
+| **Pass 41: Owner Stamps at 8 Players (not built)** | docs only | Eight-player AI game from turn 401, probed | Stale misses only other teams caused, honest attribution | 5 of 4,023 a turn | — | measured, not built |
+|                                         |                      | Same, crediting remainder windows to the actor (upper bound) | Same                     | 712 of 4,023 a turn |                 — |                       measured, not built |
+|                                         |                      | Four-player AI game from turn 551, probed                  | Same, honest attribution | 0 of 3,367 a turn |                 — |                       measured, not built |
+| **Pass 42: Bare Eligibility Answers** | `478fab29`..`fea45d97` | 150-turn 8-player AI game (seed 5), JIT pinned | `ai:cities` allocation | 453–455 MiB | 204–215 MiB | **-54%** |
+|                                         |                      | Same                                                       | Managed bytes, whole game | 3,654–3,665 MiB | 3,278–3,286 MiB | **-10%** |
+|                                         |                      | Eight-player AI game, last 6 of 8 turns from turn 401      | Managed bytes per turn   |      163.3–163.4 MiB |      145.9–146.5 MiB | **-11%** |
+|                                         |                      | Same, probed over 8 turns                                  | Trade route profits priced | 1,352 | 539 | **-60%** |
+|                                         |                      | 120-turn 4-player industrial-start game (seed 5)           | `ai:cities` / `great_people:planner` / `ai:workers` allocation | 416 / 215 / 208 MiB | 176 / 160 / 136 MiB | **-58% / -25% / -35%** |
+| **Pass 43: Own and Global Writers** | `deadac8f`..`a1e94d54` | Eight-player AI game from turn 401, probed | Stale contribution misses a turn | 4,021 | 3,425 | **-15%** |
+|                                         |                      | Same                                                       | In-window recomputes a turn | 1,822 |             809 |                                  **-56%** |
+|                                         |                      | Same, profiled, JIT pinned, load 18 to 26                   | Contributions reused a turn | 6,957–6,985 | 8,587–8,635 |                            **+23%** |
+|                                         |                      | Four-player AI game from turn 551, same                     | Contributions reused a turn | 4,329–4,354 | 5,906–5,919 |                            **+36%** |
+|                                         |                      | Same, both saves                                           | `modifiers:collect` share of wall | 25–32% |     26–31% |                               within noise |
+|                                         |                      | Eight-player game from turn 401, probed                    | Per-city stamps after both changes | 91 of 3,425 misses, 0.7% of stale time | — | measured, not built |
+| **Pass 44: Bare Requirement Answers and Plot Checks** | `0dcccf46`..`9316a314` | Eight-player AI game, last 6 of 8 turns from turn 401 | Managed bytes per turn | 146.2–146.3 MiB | 133.4–133.7 MiB | **-9%** |
+|                                         |                      | Same, probed over 8 turns                                  | Plot yields' improvement part allocation | 48.0 MiB | 3.3 MiB | **-93%** |
+|                                         |                      | Same, probed over 8 turns                                  | Worker previews allocation | 30.8 MiB | 9.7 MiB | **-69%** |
+|                                         |                      | 150-turn 8-player AI game (seed 5), JIT pinned             | Managed bytes, whole game | 3,281–3,283 MiB | 3,059–3,071 MiB | **-7%** |
+|                                         |                      | 120-turn 4-player industrial-start game (seed 5)           | Managed bytes / `ai:workers` allocation | 3,922 / 135 MiB | 3,558 / 100 MiB | **-9% / -26%** |
+| **Pass S1: Automation Launch Plan**     | `3373ec78`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             1,816 ms |          1,641 ms |                                 **-9.6%** |
+|                                         |                      | Scenario capture, catalog loaded to in-game screen         | Wall time (median)       |             1,766 ms |          1,537 ms |                                **-13.0%** |
+| **Pass S2: View Assets Off-Thread**     | `be6ac95b`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,453 ms |          1,963 ms |                                **-20.0%** |
+|                                         |                      | Terrain textures + cloud noise on the main thread (traced) | Wall time                |               803 ms |             56 ms |                                **-93.0%** |
+| **Pass S3: Shader Warm-Up**             | `af02dde9`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,229 ms |          1,735 ms |                                **-22.2%** |
+|                                         |                      | `game view map renderer` (traced, load 10)                 | Wall time                |             1,041 ms |            261 ms |                                **-74.9%** |
+| **Pass S4: Parallel Reference Check**   | `b98cad6a`           | Content reference validation (game launch, traced)         | Wall time (median)       |               267 ms |            148 ms |                                **-44.6%** |
+|                                         |                      | Catalog load (game launch, traced)                         | Wall time (median)       |               846 ms |            715 ms |                                **-15.5%** |
+| **Pass S5: Async Setup Picture**        | `e5327b9a`           | Catalog loaded to setup screen built (main thread, traced) | Wall time (median)       |               511 ms |            369 ms |                                **-27.8%** |
+| **Startup S1 to S5 Together**          | `3373ec78`..`e5327b9a` | Tiny map capture, launch to first map refresh (Xvfb)       | Wall time (median)       |             7,226 ms |          5,781 ms |                                **-20.0%** |
+| **Pass S6: View Assets With the Game**  | `06523254`           | Setup capture, catalog loaded to the screen's first frame  | Wall time (median)       |               361 ms |            197 ms |                                **-45.4%** |
+| **Startup S1 to S6, Cold Setup**        | `3373ec78`..`06523254` | Cold launch to catalog loaded (theme painting bound)       | Wall time (median)       |             3,438 ms |          3,438 ms |                                      0.0% |
+| **Pass S7: Skin Painted in Parallel**   | `5d5fb961`           | Cold launch to catalog loaded (setup)                      | Wall time (median)       |             2,998 ms |          2,416 ms |                                **-19.4%** |
+|                                         |                      | `ui theme`, cold (main thread)                             | Wall time (median)       |             1,696 ms |          1,000 ms |                                **-41.0%** |
+| **Pass S8: Dry Chunks Skip Water**      | `e61dfd67`           | `PrepareWater` CPU, tiny world (117 chunks, probe)         | CPU time (summed)        |     ~540 to 680 ms |            438 ms |                          **-19% to -36%** |
+| **S9: Optimized Build (measured)**      | none (proposal)      | Tiny map, first map refresh `terrain` (8 alternating runs) | Wall time (median)       |               999 ms |            681 ms |                                **-31.8%** |
+|                                         |                      | Tiny map, `game session start`                             | Wall time (median)       |               632 ms |            555 ms |                                **-12.2%** |
+| **Pass S10: Scatter glTF Parse Off-Thread** | `c3d7cd91` | Tiny map, first refresh `scatter rebuild` (main thread) | Wall time (median)       |               291 ms |            132 ms |                                **-54.6%** |
+|                                         |                      | Tiny map, first map refresh `terrain`                      | Wall time (median)       |               916 ms |            668 ms |                                **-27.1%** |
+| **Pass S11: Exit Hang Fixed**           | `2d31c0a4`           | Revealed Standard world capture, cold (`check:exit`)       | Capture to exit          |      hung (killed)  |      2.4 to 5.3 s |                            **No longer hangs** |
+| **Pass S12: Optimized Client Build**    | `94b34a35`           | Tiny map, first map refresh `terrain` (8 alternating pairs) | Wall time (median)       |               628 ms |            546 ms |                                **-13.1%** |
+|                                         |                      | Tiny map, launch to first map refresh                      | Wall time (median)       |             3,378 ms |          3,210 ms |                                 **-5.0%** |
+| **Passes 31 to 44 together** | `7a7a80f2` → `05ae057a` | Four-player AI game, turns 562 to 581 from a turn-551 save, quiet machine, JIT pinned | Wall time per turn | 614–616 ms | 345 ms | **-44%** |
+|                                         |                      | Same                                                       | Managed bytes per turn   |            571 MiB |           192 MiB |                                  **-66%** |
+|                                         |                      | 150-turn 8-player AI game (seed 5), quiet machine          | Profiled time            |    19.5–20.3 s |    13.0–14.1 s |                                  **-32%** |
+|                                         |                      | Same                                                       | Managed bytes            |          7,145 MiB |         3,169 MiB |                                  **-56%** |
+| **Pass 45: Answers Kept Between Kernel Calls (not built)** | docs only | Eight-player AI game from turn 401, probed, quiet machine | `BuildingEffects` city ledgers cold at the chain start, kept by a host contract | 35.1 a turn (24.5 ms) | 0 kept (all stale instead) | measured, not built |
+|                                         |                      | Same, and the four-player game from turn 551, JIT pinned, 2 rounds | Wall per turn, last 20 of 30 turns | 256–262 / 343–345 ms | 254–259 / 341–344 ms | within noise |
+| **Pass 46: Cheaper Building Ledger Recomputes** | `61566f1d`..`07dd3cd7` | Four-player AI game, turns 562 to 581 from a turn-551 save, JIT pinned, 2 rounds | Wall per turn | 341.5–346.4 ms | 285.4–288.9 ms | **-16%** |
+|                                         |                      | Same                                                       | `modifiers:collect` / managed bytes per turn | 113–115 ms / 193 MiB | 71–73 ms / 151 MiB | **-37% / -22%** |
+|                                         |                      | Eight-player AI game, turns 412 to 431 from a turn-401 save, same | Wall per turn | 253.5–261.7 ms | 226.4–228.2 ms | **-12%** |
+|                                         |                      | Same                                                       | `modifiers:collect` / managed bytes per turn | 78–80 ms / 132 MiB | 55–57 ms / 110 MiB | **-29% / -17%** |
+|                                         |                      | Both saves, probed over 7 turns                            | `BuildingEffects` city recompute time a turn | 64.2 / 57.7 ms | 28.0 / 31.0 ms | **-56% / -46%** |
+| **Pass 47: Cheaper Unit Moves** | `a4d51ad6`..`291d7d53` | Four-player AI game, turns 562 to 581 from a turn-551 save, JIT pinned, 2 rounds | `MoveUnitPathCommand` per turn | 31.4–31.9 ms | 14.1–14.7 ms | **-55%** |
+|                                         |                      | Same | `ai:military` / `world:sight_recompute` per turn | 60.5–62.6 / 17.2–17.7 ms | 44.3–46.9 / 10.5–10.8 ms | **-26% / -39%** |
+|                                         |                      | Same | Wall per turn | 286.1–291.3 ms | 269.4–272.6 ms | **-6%** |
+|                                         |                      | Eight-player AI game, turns 412 to 431 from a turn-401 save, same | `MoveUnitPathCommand` / `world:sight_recompute` per turn | 9.1–9.7 / 9.5–10.1 ms | 6.9–7.1 / 7.3–7.7 ms | **-25% / -23%** |
+|                                         |                      | Same | Wall per turn | 225.5–228.9 ms | 226.1–230.5 ms | within noise |
+| **Pass 48: Expansion Check and Bounded Reinforcement Searches** | `0b54e139`..`8fd9ceff` | Four-player AI game, turns 562 to 581 from a turn-551 save, JIT pinned, 2 rounds | `ai:cities` per turn | 27.3–27.5 ms | 21.6–22.2 ms | **-21%** |
+|                                         |                      | Same | Wall per turn | 267.9–273.4 ms | 265.0–269.2 ms | **-1.5%** |
+|                                         |                      | Eight-player AI game, turns 412 to 431 from a turn-401 save, same | `ai:cities` per turn | 28.7–30.2 ms | 20.0–20.5 ms | **-31%** |
+|                                         |                      | Same | Wall per turn | 223.8–232.5 ms | 217.1–220.1 ms | **-3%** |
+|                                         |                      | Four-player game, `Reinforce` searches replayed one by one by a probe (20 turns) | Path search time / bytes | 186 ms / 79 MiB | 56 ms / 28.5 MiB | **-70% / -64%** |
+|                                         |                      | Four-player game on one processor, same turns, 2 rounds | `ai:military` per turn | 45.7–46.6 ms | 43.0–44.2 ms | **-5%** |
+| **Passes 31 to 48 together** | `7a7a80f2` → `f8ba024b` | Four-player AI game, turns 562 to 581 from a turn-551 save, JIT pinned | Wall time per turn | 618–621 ms | 266–269 ms | **-57%** |
+|                                         |                      | Same                                                       | Managed bytes per turn   |            571 MiB |           143 MiB |                                  **-75%** |
+|                                         |                      | 150-turn 8-player AI game (seed 5)                         | Profiled time            |    20.4–20.8 s |    14.2–14.3 s |                                  **-31%** |

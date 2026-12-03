@@ -35,14 +35,21 @@ public sealed record UnitPath(IReadOnlyList<Hex> Steps, long Cost, IReadOnlyList
 public interface IPathfindingService
 {
     UnitPath? FindPath(Simulation sim, int unit, Hex destination, bool attack = false);
-    /// <summary>The same search. When a move that does not attack finds no path, <paramref name="reach"/> is every tile
-    /// the unit can reach by such moves, so until the state changes no destination outside it has a path either;
-    /// otherwise, or when the service cannot tell, it is null.</summary>
+    /// <summary>The same search. When a move that does not attack searches and finds no path, <paramref name="reach"/>
+    /// is every tile the unit can reach by such moves, so until the state changes no destination outside it has a path
+    /// either; otherwise, when the goal is refused without a search (another landmass, a plot the unit may not enter)
+    /// or the service cannot tell, it is null.</summary>
     UnitPath? FindPath(Simulation sim, int unit, Hex destination, bool attack, out IReadOnlySet<TileId>? reach)
     {
         reach = null;
         return FindPath(sim, unit, destination, attack);
     }
+    /// <summary>The path <see cref="FindPath(Simulation, int, Hex, bool)"/> finds for a move that does not attack, when
+    /// its cost is at most <paramref name="maxCost"/>; null when it costs more or there is none. A caller that only
+    /// wants a path cheaper than one it already holds (the nearest of several units) lets the search stop there instead
+    /// of flooding the map.</summary>
+    UnitPath? FindPathWithin(Simulation sim, int unit, Hex destination, long maxCost) =>
+        FindPath(sim, unit, destination) is { } path && path.Cost <= maxCost ? path : null;
 }
 public sealed record CombatStrength(int Maximum, int Current, int Firepower, Ledger Ledger);
 /// <summary>Odds are millionths. Success includes reaching the combat damage limit, not withdrawal.</summary>
@@ -159,6 +166,10 @@ public interface IUnitService
     /// attacked, and stops fortifying or sleeping.</summary>
     void SpendAttack(Simulation sim, int unit, int moves);
     int ExperienceNeeded(Simulation sim, int unit);
+    /// <summary>Whether the player's unit may take the promotion now: true exactly when <see cref="Validate"/> of
+    /// <see cref="UnitAction.Promote"/> returns null, without explaining a refusal, for a caller weighing every
+    /// promotion.</summary>
+    bool CanPromote(Simulation sim, int player, int unit, string promotion);
     int HealRate(Simulation sim, int unit);
     /// <summary>How the unit stands on its plot (<see cref="UnitCarriage"/>).</summary>
     UnitCarriage Carriage(Simulation sim, int unit);
@@ -190,6 +201,12 @@ public interface IUnitService
     /// the first carrier there by id.</summary>
     void Rebase(Simulation sim, int unit, Hex target);
     long UpgradePrice(Simulation sim, int unit, string target);
+    /// <summary>Whether <paramref name="unit"/> might be upgraded to <paramref name="target"/>: false only when the
+    /// upgrade's validation must refuse, because the unit has no moves left, the target is no unit that can be trained,
+    /// or the target needs a technology the owner's team lacks, so that no city of the owner could train it. True
+    /// promises nothing. It reads the content, the unit's moves and the team's technologies, never the treasury, the
+    /// cities or any other unit, so a caller weighing many upgrades may ask it before pricing them.</summary>
+    bool MayUpgrade(Simulation sim, int unit, string target);
     string? Validate(Simulation sim, int player, int unit, UnitAction action, string argument);
     void Execute(Simulation sim, int unit, UnitAction action, string argument);
     void Initialize(Simulation sim, int unit);
@@ -274,6 +291,12 @@ public interface IEmbarkRule
     /// the unit onto it. <paramref name="fullMoves"/> is the unit's full allowance in sub-moves, so returning it moves
     /// the unit one plot per turn. Several rules that allow a plot charge the least of their costs.</summary>
     int? EntryCost(Simulation sim, Unit unit, TileId tile, int fullMoves);
+    /// <summary>A floor under every cost <see cref="EntryCost"/> charges the unit, for an allowance of
+    /// <paramref name="fullMoves"/>. A path search bounded by cost (<see cref="IPathfindingService.FindPathWithin"/>)
+    /// prunes by the least a step can cost, so it searches without its bound when a rule may charge less than that. The
+    /// default promises nothing above a single sub-move. A bounded search that meets a step charged below the floors
+    /// throws; one the bound prunes first goes unseen.</summary>
+    int LeastEntryCost(Simulation sim, Unit unit, int fullMoves) => 1;
     /// <summary>Whether stepping from an embarked plot onto one its domain allows ends the unit's moves, as landing
     /// from a transport does without the amphibious effect. Ends them when any rule says so.</summary>
     bool LandingEndsMoves(Simulation sim, Unit unit);

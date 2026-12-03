@@ -74,7 +74,7 @@ internal sealed partial class BrushedStyleBox : StyleBox
         var rect = new Rect2(0, 0, image.GetWidth(), image.GetHeight());
         foreach (var (texture, area, offset) in Pieces(scrapes, rect, inset, open, new Phase(seed)))
         {
-            var source = texture.GetImage();
+            var source = SkinCache.ImageOf(texture); // the set may still be painting on another worker
             var tile = source.GetSize();
             var start = new Vector2I(Mathf.PosMod((int)offset.X, tile.X), Mathf.PosMod((int)offset.Y, tile.Y));
             for (var y = (int)area.Position.Y - start.Y; y < (int)area.End.Y; y += tile.Y)

@@ -221,9 +221,12 @@ public sealed class ModifierSink
         copy._lines.AddRange(_lines);
         return copy;
     }
-    /// <summary>Add lines another sink made, updating the typed vectors exactly as the calls that made them did: a
-    /// typed line carries one component of the vector its call added, and calls never add a zero line.</summary>
-    private void Append(LedgerLine[] lines)
+    /// <summary>Add lines another sink made, in order, updating the typed vectors exactly as the calls that made them
+    /// did: a typed line carries one component of the vector its call added, and calls never add a zero line. Kept
+    /// contributions are added this way, and so may a source add lines it built once from frozen content. The lines must
+    /// be a sink's own (<see cref="Lines"/>), from a sink whose commerce vectors started with the same commerce types as
+    /// this one's.</summary>
+    public void AddLines(ReadOnlySpan<LedgerLine> lines)
     {
         if (lines.Length == 0) return;
         foreach (var line in lines)
@@ -293,6 +296,19 @@ public sealed class ModifierSink
             return sink;
         }
     }
+    /// <summary>Ask every source that contributes to the context's scope (<see cref="IModifierSource.ContributesTo"/>) to
+    /// add its lines to this sink, in registration order, keeping nothing: for a calculation that builds its own sink
+    /// around the sources' lines, as a plot's yields are built. <see cref="Game.Simulation.VerifyWrites"/> asks a
+    /// skipped source anyway and throws if it adds a line, as <see cref="Collect(ModifierContext)"/> does.</summary>
+    public void AddSources(ModifierContext context)
+    {
+        var sim = context.Sim;
+        var sources = sim.Content.Services.Get<IModifierSource>();
+        var asks = Table(sim.Content, sources).Asks[(int)context.Scope];
+        for (int i = 0; i < sources.Count; i++)
+            if (asks[i]) sources[i].Contribute(context, this);
+            else if (sim.VerifyWrites) VerifySkipped(sources[i], context);
+    }
     /// <summary>Whether a calculation's contributions are kept across writes: city, player and team calculations, which
     /// every turn system and planner asks again. Unit and plot calculations are not: combat and placement previews ask
     /// them once each, often of a probe unit or a proposed plot that is never asked again, so keeping them only filled
@@ -312,7 +328,7 @@ public sealed class ModifierSink
             if (cache.TryGet(i, context, out var entry) && !sim.WrittenSince(mask, entry.Stamp))
             {
                 if (sim.VerifyWrites) Verify(sources[i], context, entry.Lines);
-                sink.Append(entry.Lines);
+                sink.AddLines(entry.Lines);
                 sim.Profiler?.Add(ProfileKind.Rule, "modifiers:reused", 0);
                 continue;
             }

@@ -12,6 +12,108 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
     private ContentDb Content => mods.Content;
     private static T Service<T>(Simulation sim) where T : class => sim.Content.Services.Get<T>().Single();
 
+    // Owner: the split worker legality. A planner holding a plot's answer asks only the worker's part, so the two parts
+    // together must allow exactly what the whole check allows, for every worker, nearby plot and build of a played game.
+    [Fact]
+    public void A_build_is_legal_exactly_when_its_plot_and_worker_parts_are()
+    {
+        var sim = GameFactory.CreateAi(Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        // Mid-turn, as the planners ask: every player still to move.
+        foreach (var player in sim.State.Players) player.EndedTurn = false;
+        var workers = Service<IWorkerBuildService>(sim);
+        var builds = sim.Content.Get<S.BuildDef>().All.ToArray();
+        int legal = 0, illegal = 0;
+        foreach (var unit in sim.State.Units.Where(u => sim.Content.Get<S.UnitDef>(u.Type).WorkRate > 0).ToArray())
+            foreach (var tile in sim.State.Grid.Range(sim.State.Grid.TileAt(unit.Position), 2))
+                foreach (var build in builds)
+                {
+                    bool whole = workers.ValidateAt(sim, unit.Owner, unit.Id, tile, build.Id) is null;
+                    bool parts = workers.ValidatePlot(sim, unit.Owner, tile, build.Id) is null
+                        && workers.ValidateWorker(sim, unit.Owner, unit.Id, tile, build.Id) is null;
+                    Assert.True(whole == parts, $"{build.Id} by unit {unit.Id} at {tile.Value}");
+                    if (whole) legal++; else illegal++;
+                }
+        Assert.True(legal > 0 && illegal > 0);
+    }
+
+    // Owner: the preview of an allowed build. A planner that already holds the legality answer asks only the yields and
+    // work, which must be exactly the whole preview's, for every worker, nearby plot and allowed build of a played game.
+    [Fact]
+    public void An_allowed_build_previews_the_same_without_asking_its_legality()
+    {
+        var sim = GameFactory.CreateAi(Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        foreach (var player in sim.State.Players) player.EndedTurn = false;
+        var workers = Service<IWorkerBuildService>(sim);
+        var builds = sim.Content.Get<S.BuildDef>().All.ToArray();
+        int allowed = 0;
+        foreach (var unit in sim.State.Units.Where(u => sim.Content.Get<S.UnitDef>(u.Type).WorkRate > 0).ToArray())
+            foreach (var tile in sim.State.Grid.Range(sim.State.Grid.TileAt(unit.Position), 2))
+                foreach (var build in builds)
+                {
+                    if (workers.ValidateAt(sim, unit.Owner, unit.Id, tile, build.Id) is not null) continue;
+                    Assert.Equal(workers.Preview(sim, unit.Owner, unit.Id, tile, build.Id), workers.PreviewAllowed(sim, unit.Owner, tile, build.Id));
+                    allowed++;
+                }
+        Assert.True(allowed > 0);
+    }
+
+    // Owner: fresh water and irrigation reach. A land plot that is no peak has fresh water from a river edge, or from a
+    // lake or water-giving feature on it or next to it. A plot is irrigated when it has fresh water, or when the team knows an irrigation
+    // technology and a chain of the player's carriers (cities, carrying improvements) links it to a plot with fresh
+    // water. Checked against a plain breadth-first search for every plot and player of a played game, many floods in a
+    // row on one thread.
+    [Fact]
+    public void Irrigation_reaches_a_plot_exactly_through_the_players_carriers()
+    {
+        var sim = GameFactory.CreateAi(Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        // Every team but one knows how to carry irrigation.
+        foreach (var team in sim.State.Teams.Where(t => t.Id != sim.TeamOf(1).Id)) team.Techs.Add("research:waterworks");
+        var water = Service<IWaterService>(sim);
+        int carried = 0, dry = 0;
+        foreach (var player in sim.State.Players)
+            foreach (var tile in sim.State.Grid.Tiles)
+            {
+                Assert.True(ReferenceFresh(sim, tile) == water.IsFreshWater(sim, tile), $"fresh water at {tile.Value}");
+                bool expected = ReferenceIrrigated(sim, player.Id, tile);
+                Assert.True(expected == water.IsIrrigated(sim, player.Id, tile), $"player {player.Id} at {tile.Value}");
+                if (!ReferenceFresh(sim, tile)) { if (expected) carried++; else dry++; }
+            }
+        Assert.True(carried > 0 && dry > 0);
+    }
+
+    private static bool ReferenceFresh(Simulation sim, TileId tile)
+    {
+        var plot = sim.State.Plots[tile.Value];
+        if (sim.Content.Get<S.TerrainDef>(plot.Terrain).IsWater || plot.Kind == PlotKind.Peak) return false;
+        return plot.RiverEdges != 0 || sim.State.Grid.Range(tile, 1).Any(t => sim.State.Plots[t.Value] is var near
+            && (near.IsLake || near.Feature is { } feature && sim.Content.Get<S.FeatureDef>(feature).AddsFreshWater));
+    }
+
+    private static bool ReferenceIrrigated(Simulation sim, int player, TileId tile)
+    {
+        if (ReferenceFresh(sim, tile)) return true;
+        if (!sim.TeamOf(player).Techs.Any(t => sim.Content.Get<S.TechDef>(t).Irrigation)) return false;
+        bool Carrier(TileId t)
+        {
+            var plot = sim.State.Plots[t.Value];
+            return plot.Owner == player && (sim.State.CityAt(sim.State.Grid.HexOf(t)) is not null
+                || plot.Improvement is { } id && sim.Content.Get<S.ImprovementDef>(id).CarriesIrrigation);
+        }
+        var seen = new HashSet<TileId> { tile };
+        var queue = new Queue<TileId>([tile]);
+        while (queue.TryDequeue(out var current))
+            foreach (var next in sim.State.Grid.Neighbors(current))
+            {
+                if (!Carrier(next) || !seen.Add(next)) continue;
+                if (ReferenceFresh(sim, next)) return true;
+                queue.Enqueue(next);
+            }
+        return false;
+    }
+
     [Theory]
     [InlineData(1UL, "world:continents")]
     [InlineData(42UL, "world:continents")]
@@ -154,6 +256,43 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
             Assert.Equal(new[] { "military:settler", "military:warrior" }, units.Select(u => u.Type).Order(StringComparer.Ordinal));
             Assert.All(units, u => Assert.Equal(player.StartingPlot, sim.State.Grid.TileAt(u.Position)));
         }
+    }
+
+    [Fact]
+    public void Plot_yields_are_kept_across_writes_no_part_of_them_reads_and_follow_the_plot()
+    {
+        var sim = GameFactory.Scenario(Content);
+        var tile = sim.State.Grid.TileAt(3, 3);
+        var plot = sim.State.Plots[tile.Value];
+        var yields = Service<IPlotYieldService>(sim);
+        var bare = yields.Calculate(sim, 0, tile).Yields;
+        plot.Feature = "world:forest";
+        var wooded = yields.Calculate(sim, 0, tile).Yields;
+        plot.Feature = null;
+        Assert.NotEqual(bare, wooded);
+        sim.VerifyWrites = true; // Every reused answer is computed again and compared, and every window checked.
+        using (sim.EnterKernel())
+        {
+            var kept = yields.Calculate(sim, 0, tile);
+            Assert.Equal(bare, kept.Yields);
+            Assert.Same(kept, yields.Calculate(sim, 0, tile));
+            // Moves, first reveals, assignments, queues and the treasury: no source, finalizer or irrigation reads them.
+            using (sim.OpenWriteWindow(UnitStateDomains.MoveWrites, "test:move")) { }
+            using (sim.OpenWriteWindow(UnitStateDomains.RevealedOnly, "test:reveal")) { }
+            using (sim.OpenWriteWindow(CityStateDomains.ProductionWrites, "test:production")) { }
+            using (sim.OpenWriteWindow(CityStateDomains.GrowthAndWork, "test:growth")) { }
+            Assert.Same(kept, yields.Calculate(sim, 0, tile));
+            // Each player's yields are their own.
+            Assert.NotSame(kept, yields.Calculate(sim, 1, tile));
+            // A feature changes the plot itself, which only an undeclared write may do.
+            using (sim.OpenWriteWindow(null, "test:feature")) plot.Feature = "world:forest";
+            var after = yields.Calculate(sim, 0, tile);
+            Assert.NotSame(kept, after);
+            Assert.Equal(wooded, after.Yields);
+        }
+        // A host edit between kernel calls is seen: kept yields are forgotten with the span.
+        plot.Feature = null;
+        using (sim.EnterKernel()) Assert.Equal(bare, yields.Calculate(sim, 0, tile).Yields);
     }
 
     [Fact]

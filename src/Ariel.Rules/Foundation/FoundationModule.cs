@@ -30,6 +30,7 @@ public sealed class FoundationModule : IPreparableMod
         public Type DefinitionType => typeof(GameOptionDef);
         public string? Evaluate(Ariel.Content.Requirement.Leaf leaf, Ariel.Content.RequirementContext context) =>
             context.Sim.IsOptionEnabled(leaf.Id) ? null : $"Required game-option: {leaf.Id}";
+        public bool Passes(Ariel.Content.Requirement.Leaf leaf, Ariel.Content.RequirementContext context) => context.Sim.IsOptionEnabled(leaf.Id);
     }
     private static void ValidateHexTuning(IModContext context)
     {

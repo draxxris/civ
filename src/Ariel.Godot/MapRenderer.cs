@@ -79,7 +79,7 @@ internal sealed partial class MapRenderer : Node3D
     public float Period { get; }
     public float MapDepth => 1.5f * (_session.Sim.State.Map.Height - 1);
 
-    public MapRenderer(GameSession session, IconCache icons)
+    public MapRenderer(GameSession session, IconCache icons, ViewAssets assets)
     {
         _session = session;
         _icons = icons;
@@ -94,7 +94,7 @@ internal sealed partial class MapRenderer : Node3D
         _selectionMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/selection.gdshader"), RenderPriority = 4 };
         _destinationMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/destination.gdshader"), RenderPriority = 6 };
         _improvements = new ImprovementRenderer(icons.Catalog, Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt);
-        _terrain = new TerrainRenderer(session, icons.Catalog, _improvements.ClearsTile, _improvements.Has);
+        _terrain = new TerrainRenderer(session, icons.Catalog, assets, _improvements.ClearsTile, _improvements.Has);
         _cities = new CityRenderer(Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt);
         AddChild(_terrain);
         AddChild(_improvements);

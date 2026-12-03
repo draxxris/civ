@@ -21,6 +21,78 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         sim.State.AddCity(new City { Id = sim.State.NextCityId++, Owner = 0, Position = sim.State.Grid.HexOf(new TileId(39)), Name = "Test" });
         return sim;
     }
+    // Owner: the yes/no eligibility pass. It stops at the first refusal, so it must agree with the explained answer for
+    // every item in every city of a played game, where most refusals have several reasons and some have one.
+    [Fact]
+    public void Bare_production_eligibility_matches_the_explained_answer_for_every_item()
+    {
+        var sim = GameFactory.CreateAi(mods.Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        // One city also holds a third of the catalog, wonders included, so capacity, upgrades and existing copies refuse
+        // too, often as the only reason.
+        var crowded = sim.State.Cities.OrderBy(c => c.Id).First();
+        foreach (var building in sim.Content.Get<S.BuildingDef>().All.OrderBy(b => b.Id, StringComparer.Ordinal).Where((_, i) => i % 3 == 0))
+            crowded.Buildings.Add(building.Id);
+        var production = Service<ICityProductionService>(sim);
+        var items = sim.Content.Get<S.BuildingDef>().All.Select(b => ("cities:building", b.Id))
+            .Concat(sim.Content.Get<S.UnitDef>().All.Select(u => ("cities:unit", u.Id)))
+            .Concat(sim.Content.Get<S.ProcessDef>().All.Select(p => ("economy:process", p.Id))).ToArray();
+        int allowed = 0, refused = 0;
+        foreach (var city in sim.State.Cities)
+            foreach (var (kind, id) in items)
+            {
+                bool explained = production.Validate(sim, city.Id, kind, id).Success;
+                Assert.True(explained == production.CanProduce(sim, city.Id, kind, id), $"{kind} {id} in city {city.Id}");
+                if (explained) allowed++; else refused++;
+            }
+        Assert.True(allowed > 0 && refused > 0);
+    }
+    // Owner: the empire-wide building class count. An empire class requirement counts the class among the buildings every
+    // city of the player runs; the count is shared by the scope and kept across writes that leave buildings alone, so it
+    // must match counting the cities afresh, for every player and every such leaf, before and after a city gains a
+    // building of a class it counts, inside kernel work, where it is kept.
+    [Fact]
+    public void An_empire_building_class_requirement_counts_every_city_the_player_runs()
+    {
+        var sim = GameFactory.CreateAi(mods.Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        for (int i = 0; i < 12; i++) sim.AdvanceTurn();
+        var leaves = sim.Content.Get<S.BuildingDef>().All.SelectMany(b => Leaves(b.Requirements))
+            .Where(l => l.Kind == "building-class" && l.Param == 1).Distinct().ToArray();
+        Assert.NotEmpty(leaves);
+        var buildings = Service<ICityBuildingService>(sim);
+        int modifier = sim.Content.Get<S.WorldSizeDef>(sim.Settings.WorldSize!).BuildingClassPrereqModifier;
+        bool Expected(Requirement.Leaf leaf, int player)
+        {
+            string category = sim.Content.Get<S.BuildingDef>(leaf.Id).DefaultBuilding;
+            int count = sim.State.Cities.Where(c => c.Owner == player)
+                .Sum(c => buildings.EffectiveBuildings(sim, c.Id).Count(id => sim.Content.Get<S.BuildingDef>(id).DefaultBuilding == category));
+            return count >= Math.Max(1, (leaf.Count ?? 1) * (100 + modifier) / 100);
+        }
+        void Check()
+        {
+            foreach (var player in sim.State.Players)
+                foreach (var leaf in leaves)
+                    Assert.True(Expected(leaf, player.Id) == sim.Content.Requirements.Passes(leaf, new RequirementContext(sim, player.Id)),
+                        $"{leaf.Id} x{leaf.Count} for player {player.Id}");
+        }
+        using (sim.EnterKernel()) Check();
+        // Every city of the first player gains the building each leaf counts, so more leaves pass for that player.
+        int owner = sim.State.Cities.OrderBy(c => c.Id).First().Owner;
+        int before = leaves.Count(leaf => Expected(leaf, owner));
+        foreach (var city in sim.State.Cities.Where(c => c.Owner == owner))
+            foreach (var leaf in leaves)
+                if (!city.Buildings.Contains(leaf.Id)) city.Buildings.Add(leaf.Id);
+        using (sim.EnterKernel()) Check();
+        Assert.True(leaves.Count(leaf => Expected(leaf, owner)) > before);
+    }
+    private static IEnumerable<Requirement.Leaf> Leaves(Requirement? requirement) => requirement switch
+    {
+        Requirement.Leaf leaf => [leaf],
+        Requirement.All all => all.Items.SelectMany(Leaves),
+        Requirement.Any any => any.Items.SelectMany(Leaves),
+        Requirement.Not not => Leaves(not.Item),
+        _ => [],
+    };
     [Fact]
     public void Granary_retains_food_history_and_growth_uses_sequential_era_scaling()
     {
