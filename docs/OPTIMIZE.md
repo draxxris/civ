@@ -5309,7 +5309,7 @@ ______________________________________________________________________
 ### Pass S7: The Skin Painted on the Thread Pool
 
 - **Date**: 2026-12-02
-- **Commits**: `perf(client): paint the skin's textures on the thread pool`
+- **Commits**: `5d5fb961`
 
 On a cold launch (first run, a `SkinCache.Version` bump, a new UI scale), the theme is
 the whole critical path. `ui theme` took 1.65 to 1.75 s on the main thread, and the
@@ -5500,5 +5500,5 @@ passes:
 | **Startup S1 to S5 Together**          | `3373ec78`..`e5327b9a` | Tiny map capture, launch to first map refresh (Xvfb)       | Wall time (median)       |             7,226 ms |          5,781 ms |                                **-20.0%** |
 | **Pass S6: View Assets With the Game**  | `06523254`           | Setup capture, catalog loaded to the screen's first frame  | Wall time (median)       |               361 ms |            197 ms |                                **-45.4%** |
 | **Startup S1 to S6, Cold Setup**        | `3373ec78`..`06523254` | Cold launch to catalog loaded (theme painting bound)       | Wall time (median)       |             3,438 ms |          3,438 ms |                                      0.0% |
-| **Pass S7: Skin Painted in Parallel**   | `perf(client)` S7    | Cold launch to catalog loaded (setup)                      | Wall time (median)       |             2,998 ms |          2,416 ms |                                **-19.4%** |
+| **Pass S7: Skin Painted in Parallel**   | `5d5fb961`           | Cold launch to catalog loaded (setup)                      | Wall time (median)       |             2,998 ms |          2,416 ms |                                **-19.4%** |
 |                                         |                      | `ui theme`, cold (main thread)                             | Wall time (median)       |             1,696 ms |          1,000 ms |                                **-41.0%** |
