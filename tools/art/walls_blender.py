@@ -7,8 +7,8 @@ top-level node at its own origin: "curtain" (one module, tiled along each wall e
 and "gate". In the game's frame (glTF) local +X runs along the wall and +Z faces out of the city; the glTF
 exporter turns Blender's -Y into +Z, so here the outside is -Y and up is +Z. Sizes are world units: a hex tile has a corner radius of 1.
 
-The look follows tools/art/sources/walls/reference.png: Walls in warm sandstone rubble with square towers and a timber
-gate under a stone arch; High Walls in grey ashlar with battered bases, machicolations on corbels, round towers under
+The look follows tools/art/sources/walls/reference.png, recoloured: Walls in grey fieldstone rubble with square towers
+and a timber gate under a stone arch; High Walls in lighter grey ashlar with battered bases, machicolations on corbels, round towers under
 slate cones, and a gatehouse with a portcullis between two small drum towers. Geometry carries the depth (merlons,
 plinths, string courses, corbels, the gate set back into its arch, rubble at the foot, chamfered edges); the stone,
 slate and timber themselves are the wall_masonry shader's textures, chosen per face by the vertex colour alpha
@@ -143,7 +143,7 @@ def slit(p, x, y, z0, z1, width=0.008):
     p.box(x - width, x + width, y - 0.004, y + 0.002, z0 - 0.004, z0, RUBBLE, 0.8)
 
 
-# --- Walls (ancient): sandstone rubble --------------------------------------------------------------------------
+# --- Walls (ancient): grey fieldstone rubble --------------------------------------------------------------------------
 
 def walls_curtain():
     p = Part("curtain", 11)
@@ -218,7 +218,7 @@ def walls_gate():
     return p.finish()
 
 
-# --- High Walls (classical): grey ashlar ------------------------------------------------------------------------
+# --- High Walls (classical): light grey ashlar ------------------------------------------------------------------------
 
 def machicolations(p, x0, x1, y_face, z, depth, count, kind):
     """Corbels under an overhanging parapet, with the dark drop holes between them."""

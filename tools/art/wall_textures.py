@@ -5,7 +5,7 @@ Run: mise run art:wall-textures
 
 Each source in tools/art/sources/walls/ (rubble, ashlar, slate, wood) is a square, nearly seamless texture made with an
 image model (see src/Ariel.Godot/Walls/README.md). This tool makes it tile exactly, by blending in a copy shifted half
-a tile so the source's own edges never show, shrinks it to SIZE and stores a height map in alpha: the luminance,
+a tile so the source's own edges never show, applies the kind's brightness GAIN, shrinks it to SIZE and stores a height map in alpha: the luminance,
 softened and stretched to the full range, so mortar joints and board gaps sit low. The wall_masonry shader lays the
 colour in world space and lights the relief from the height.
 """
@@ -22,6 +22,8 @@ SOURCES = ROOT / "tools/art/sources/walls"
 OUT = ROOT / "src/Ariel.Godot/Walls"
 KINDS = ["rubble", "ashlar", "slate", "wood"]
 SIZE = 512
+# Brightness gain per kind on top of the source: mid-grey rubble for Walls, lighter ashlar for High Walls.
+GAIN = {"rubble": 1.12, "ashlar": 1.25}
 
 
 def seamless(rgb: np.ndarray) -> np.ndarray:
@@ -39,6 +41,7 @@ def seamless(rgb: np.ndarray) -> np.ndarray:
 def build(kind: str) -> Path:
     source = Image.open(SOURCES / f"{kind}.png").convert("RGB")
     rgb = seamless(np.asarray(source, dtype=np.float32))
+    rgb = rgb * GAIN.get(kind, 1.0)
     image = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).resize((SIZE, SIZE), Image.LANCZOS)
     grey = image.convert("L").filter(ImageFilter.GaussianBlur(1.2))
     height = np.asarray(grey, dtype=np.float32)

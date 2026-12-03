@@ -5,7 +5,7 @@ city wall kits, drawn by `shaders/wall_masonry.gdshader`. Each holds the colour 
 a height map in alpha (mortar joints and board gaps low), 512 × 512, tiling.
 
 They are built by `mise run art:wall-textures` (`tools/art/wall_textures.py`) from the
-sources in `tools/art/sources/walls/`, which were generated with an OpenAI image model
+sources in `tools/art/sources/walls/`, which were generated with an OpenAI image model (rubble regenerated in grey the same day)
 (gpt-image-2.6-flare) from text prompts describing each surface, on 2026-12-03.
 `tools/art/sources/walls/reference.png` is the generated reference sheet that the
 Blender kits (`tools/art/walls_blender.py`) follow.
