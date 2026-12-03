@@ -5703,7 +5703,7 @@ ______________________________________________________________________
 ### Pass S12: The Client Runs an Optimized Build in Folders of Its Own
 
 - **Date**: 2026-12-03
-- **Commits**: `2d208b67`
+- **Commits**: `94b34a35`
 
 Pass S9 measured the client's Debug build against an optimized one and left the choice
 of build layout open. The project chose separate output folders for an optimized
@@ -5748,7 +5748,7 @@ plain Debug build), load 5 to 7. Medians:
 
 The saving is smaller than Pass S9's -32% on the terrain refresh. That measurement
 predates Pass S10, which took the model parse out of `scatter rebuild`, and ran at load
-14 to 31, where CPU-bound phases gain more. Code that runs once (the catalog, the
+14 to 31, where CPU-bound phases likely gain more. Code that runs once (the catalog, the
 screens) moves little, as Pass S9 found; looping code (terrain preparation, turn
 processing) gains most.
 
@@ -5765,10 +5765,21 @@ processing) gains most.
   `rivers-biomes` and `coasts-biomes`, a cold setup capture and a cold gallery capture
   are byte-identical between the Debug and the optimized client. The 115 skin-cache
   textures painted cold are identical too, so `SkinCache.Version` is unchanged.
+- **The tour cannot be compared byte for byte**: two runs of the optimized client
+  already differ in eight of the nine `--screenshots` stages (the in-game views animate),
+  by about as much as the optimized client differs from Debug. Only `setup` is identical
+  in all three runs.
 - **Exit paths** (these runs also cover Pass S11's drain): the `--screenshots` tour
   exits 0 with all nine stages, `mise run check:multiplayer` reaches turn 4 in sync,
   `mise run check:exit` passes, and a `--headless --quit-after 200` run exits 0.
-- `mise run test` and `mise run build:game` pass.
+- **Same game state**: `mise run check:multiplayer` (world generation and 4 turns on
+  both peers, optimized) ends on hash `dea868dd50d34854`, the same as a Debug run of
+  the same check during the earlier passes.
+- `mise run build:game` passes. `mise run test` failed in 2 of its last 4 full runs, on
+  one networking timing test,
+  `TcpTransportTests.A_busy_game_thread_does_not_stall_the_links_it_opened` (a timeout
+  over loopback, machine load about 20). It passed in the other 2 runs and in 3 runs of
+  its class alone. These passes changed no test, `Ariel.Net` or `Ariel.Core` code.
 
 ______________________________________________________________________
 
@@ -5895,5 +5906,5 @@ passes:
 | **Pass S10: Scatter glTF Parse Off-Thread** | `c3d7cd91` | Tiny map, first refresh `scatter rebuild` (main thread) | Wall time (median)       |               291 ms |            132 ms |                                **-54.6%** |
 |                                         |                      | Tiny map, first map refresh `terrain`                      | Wall time (median)       |               916 ms |            668 ms |                                **-27.1%** |
 | **Pass S11: Exit Hang Fixed**           | `2d31c0a4`           | Revealed Standard world capture, cold (`check:exit`)       | Capture to exit          |      hung (killed)  |      2.4 to 5.3 s |                            **No longer hangs** |
-| **Pass S12: Optimized Client Build**    | `2d208b67`           | Tiny map, first map refresh `terrain` (8 alternating pairs) | Wall time (median)       |               628 ms |            546 ms |                                **-13.1%** |
+| **Pass S12: Optimized Client Build**    | `94b34a35`           | Tiny map, first map refresh `terrain` (8 alternating pairs) | Wall time (median)       |               628 ms |            546 ms |                                **-13.1%** |
 |                                         |                      | Tiny map, launch to first map refresh                      | Wall time (median)       |             3,378 ms |          3,210 ms |                                 **-5.0%** |
