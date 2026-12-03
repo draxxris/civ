@@ -35,7 +35,14 @@ mise run benchmark -- --hash
 
 `--hash` times 100 calls to `Simulation.ComputeHash` on a freshly generated eight-player
 gigantic world, then on an eight-player standard world played to turn 100. It reports
-the time, bytes allocated and gen-2 collections per hash, and the hash itself.
+the time, bytes allocated and gen-2 collections per hash, and the hash itself, then the
+time to serialize the same state without the canonical pass or the hash. With
+`--load SAVE` (repeatable) it measures saved games instead, such as a late save that
+`mise run ai:play` wrote; those load with every optional feature mod, as `ai:play` plays.
+
+To compare two trees, copy one tree's `tools/Ariel.Benchmarks/bin/Release/net10.0`
+aside and run it with `mise run benchmark -- --bin DIR --hash`, alternating with this
+tree's build.
 
 For whole AI turns on a large map, and for the borders phase, run:
 

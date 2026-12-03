@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using Ariel.Game;
 using Ariel.Modding;
 using Ariel.Mods.Tests;
@@ -32,7 +33,12 @@ if (args.Contains("--gigantic"))
 }
 if (args.Contains("--hash"))
 {
-    HashBenchmarks.Run(ModLoader.Build(GameContent.Staged(root).Reverse()));
+    var saves = args.Select((arg, i) => (arg, i)).Where(a => a.arg == "--load" && a.i + 1 < args.Length)
+        .Select(a => args[a.i + 1]).ToArray();
+    // A save comes from ai:play, which plays every optional feature mod.
+    var optional = typeof(HashBenchmarks).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(a => a.Key == "ArielOptionalFeatureMods").Value!.Split(';', StringSplitOptions.RemoveEmptyEntries);
+    HashBenchmarks.Run(saves.Length > 0 ? ModLoader.Build(GameContent.Staged(root, optional)) : ModLoader.Build(GameContent.Staged(root).Reverse()), saves);
     return;
 }
 if (args.Contains("--allocations"))
