@@ -74,6 +74,10 @@ public static class RiverMesher
     /// lattice, which stands up to about this much higher on a carved slope; under level water it would show as a strip of
     /// open ground inside the river. Higher ground, such as a wall's foot, still hides the water as a shore.</summary>
     public const double WaterOnGround = 0.045;
+    /// <summary>How far over the level the network lays along a river (<see cref="RiverCurve.Water"/>) the drawn water may
+    /// stand. The ground is drawn from a lattice whose waterlines stand a few thousandths over the exact height field's on
+    /// a carved bank, and the water keeps to them; held to the exact level it would draw narrower than its channel.</summary>
+    private const double WaterSlack = 0.005;
     /// <summary>How far out from the side of a rock column the water it stands in churns and streaks white (see
     /// <see cref="RiverMeshData.Rock"/>). Wider than a lane, so the contact falls off across the water the camera sees
     /// rather than within one triangle.</summary>
@@ -207,6 +211,7 @@ public static class RiverMesher
                 var cut = new Cut(curve.X[s] + armShift, curve.Z[s], curve.TX[s], curve.TZ[s], curve.Width[s], curve.Arc[s], 0, 0, 1, 0);
                 double level = double.MaxValue;
                 foreach (int side in new[] { -1, 1 }) { var (x, z) = At(cut, side); level = Math.Min(level, lattice.Sample(x, z).Height); }
+                level = Math.Min(level, Ceiling(curve, curve.Arc[s]));
                 arms.Add(new RiverJunction.Arm(curve, armShift, fx, fz, foam, fromStart,
                     fromStart ? curve.Arc[s] - curve.Arc[0] : curve.Arc[^1] - curve.Arc[s], level));
             }
@@ -229,6 +234,7 @@ public static class RiverMesher
                     var (x, z) = At(cut, side);
                     if (!junction.InOtherWater(c, x, z)) level = Math.Min(level, lattice.Sample(x, z).Height);
                 }
+                level = Math.Min(level, Ceiling(c, cut.Arc));
                 if (settle > best.Still) best = (settle, level);
             }
             return best;
@@ -348,7 +354,7 @@ public static class RiverMesher
                 var cut = new Cut(c.X[i] + shift, c.Z[i], c.TX[i], c.TZ[i], c.Width[i], c.Arc[i], 0, 0, 1, 0);
                 foreach (int side in new[] { -1, 1 }) { var (x, z) = At(cut, side); level = Math.Min(level, lattice.Sample(x, z).Height); }
             }
-            return level;
+            return Math.Min(level, Ceiling(c, atStart ? c.Arc[0] : c.Arc[^1]));
         }
 
         /// <summary>The cap that closes a strip round the far shore of the pond it ends in: sections that all pass through the
@@ -419,8 +425,11 @@ public static class RiverMesher
             double fx = tx * sign * cut.Speed, fz = tz * sign * cut.Speed;
             // Water is level across: every water lane lies at the ground of the lower waterline, and where the ground
             // rises above that level (towards the higher bank, or the foot of a wall) it hides the water, so the shore
-            // follows the ground instead of the water tilting up onto it.
-            double water = Math.Min(lattice.Sample(At(cut, -1).X, At(cut, -1).Z).Height, lattice.Sample(At(cut, 1).X, At(cut, 1).Z).Height);
+            // follows the ground instead of the water tilting up onto it. Nor does it rise over the level the network lays
+            // along the river (RiverCurve.Water), which never climbs downstream: where the drawn ground at both waterlines
+            // stands a little higher, the water stays flat and the ground there is its shore.
+            double water = Math.Min(Math.Min(lattice.Sample(At(cut, -1).X, At(cut, -1).Z).Height, lattice.Sample(At(cut, 1).X, At(cut, 1).Z).Height),
+                Ceiling(c, cut.Arc));
             water += (cut.Level - water) * cut.Still;
             // A river along the foot of a cliff runs its inner half under the wall. Its bank lanes on that side keep to the
             // water's level, so they slip under the face and the rocks instead of climbing onto the brink, and so do its
@@ -461,6 +470,10 @@ public static class RiverMesher
                     wet ? Math.Max(0, water - ground) : 0);
             }
         }
+
+        /// <summary>The highest the water may be drawn at arc length <paramref name="arc"/> along a curve: the level the
+        /// network lays there, which never climbs downstream, and <see cref="WaterSlack"/> over it.</summary>
+        private static double Ceiling(RiverCurve c, double arc) => c.WaterAt(arc) + WaterSlack;
 
         /// <summary>Whether drawn cliff lift stands at a point: more than <see cref="LiftedLane"/> of it, once the rivers have
         /// taken away what they take.</summary>

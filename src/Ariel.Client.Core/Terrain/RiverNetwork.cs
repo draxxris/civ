@@ -28,6 +28,22 @@ public sealed record RiverCurve(RiverLink Link, double[] X, double[] Z, double[]
     public RiverPond? StartPond { get; init; }
     /// <summary>The pond the last sample ends in, or null.</summary>
     public RiverPond? EndPond { get; init; }
+    /// <summary>The height of the water at each sample, as <see cref="RiverNetwork"/> lays it: it never rises downstream,
+    /// and it lies at the waterline of the channel it carves (empty until the network has set it).</summary>
+    public double[] Water { get; init; } = [];
+
+    /// <summary>The height of the water at arc length <paramref name="arc"/> along the curve, between its samples.</summary>
+    public double WaterAt(double arc)
+    {
+        if (Water.Length == 0) return double.PositiveInfinity;
+        int i = Array.BinarySearch(Arc, arc);
+        if (i >= 0) return Water[i];
+        i = ~i;
+        if (i == 0) return Water[0];
+        if (i >= Count) return Water[^1];
+        double t = (arc - Arc[i - 1]) / (Arc[i] - Arc[i - 1]);
+        return Water[i - 1] + (Water[i] - Water[i - 1]) * t;
+    }
 }
 
 /// <summary>A small pond where a river ends on land in plain sight: centre (the end of its curve), water radius (the mean
@@ -230,7 +246,13 @@ public sealed class RiverNetwork
         var footEnds = FootEnds();
         var floors = Curves.Select(c => Floors(c, ground)).ToArray();
         var unlifts = Curves.Select(c => Unlifts(c, footEnds)).ToArray();
-        Descend(floors, (k, i) => cliffs == null ? 0 : PondCap(Curves[k], i, levelled, cliffs.Lift(Curves[k].X[i], Curves[k].Z[i]) * (1 - unlifts[k][i])));
+        // The water is measured on the lift the ground is drawn with (see Lifted), so the channel it carves is the one drawn.
+        double Lift(int k, int i) => cliffs == null ? 0 : AtPonds(Curves[k].X[i], Curves[k].Z[i], cliffs.Lift(Curves[k].X[i], Curves[k].Z[i]) * (1 - unlifts[k][i]));
+        Descend(floors, Lift);
+        Curves = Curves.Select((c, k) => c with
+        {
+            Water = Enumerable.Range(0, c.Count).Select(i => floors[k][i] + Lift(k, i) - Sink * c.Depth[i]).ToArray(),
+        }).ToArray();
         _segments = Curves.SelectMany((c, k) =>
         {
             var floor = floors[k];
@@ -285,10 +307,13 @@ public sealed class RiverNetwork
     /// <summary>The cliff lift <paramref name="rise"/> at a world point as the rivers leave it: less the share springs and
     /// channels along a wall's foot take away (<see cref="Unlift"/>), and no higher than the level of a pond on uneven lift
     /// (see <see cref="Levelled"/>) inside its shore, easing back to the full lift over <see cref="PoolMargin"/> past it.</summary>
-    public double Lifted(double x, double z, double rise)
+    public double Lifted(double x, double z, double rise) =>
+        rise <= 0 ? rise : AtPonds(x, z, _hasUnlift ? rise * (1 - Unlift(x, z)) : rise);
+
+    /// <summary>A lift at a world point, no higher than the level of a pond on uneven lift (see <see cref="Levelled"/>)
+    /// inside its shore, easing back to the lift over <see cref="PoolMargin"/> past it.</summary>
+    private double AtPonds(double x, double z, double lift)
     {
-        if (rise <= 0) return rise;
-        double lift = _hasUnlift ? rise * (1 - Unlift(x, z)) : rise;
         foreach (var (px, pz, shore, level) in _levels)
         {
             if (lift <= level) continue;
@@ -297,15 +322,6 @@ public sealed class RiverNetwork
             if (Math.Abs(dx) > shore + PoolMargin || Math.Abs(dz) > shore + PoolMargin) continue;
             lift -= (lift - level) * (1 - SmoothStep(shore, shore + PoolMargin, Math.Sqrt(dx * dx + dz * dz)));
         }
-        return lift;
-    }
-
-    /// <summary>A sample's lift, no higher than the level of a levelled pond (<see cref="Levelled"/>) its curve widens
-    /// into there, so the pond's water lies at that level.</summary>
-    private static double PondCap(RiverCurve c, int i, Dictionary<RiverPond, double> levelled, double lift)
-    {
-        if (c.StartPond is { } a && levelled.TryGetValue(a, out double la) && c.Arc[i] <= PondFlare * a.Radius) lift = Math.Min(lift, la);
-        if (c.EndPond is { } b && levelled.TryGetValue(b, out double lb) && c.Arc[^1] - c.Arc[i] <= PondFlare * b.Radius) lift = Math.Min(lift, lb);
         return lift;
     }
 
@@ -356,23 +372,26 @@ public sealed class RiverNetwork
     /// ending in a sheer drop. Low ground beside the river rises slightly to the floor; ground below sea level never rises.</summary>
     public double Level(double x, double z, double ground)
     {
-        // The floor is a soft nearest-point lookup (floors weighted by how much further than the nearest segment they lie),
-        // and the drawdown follows the nearest bank, so both banks of a river get the same height and the result stays
-        // continuous where rivers meet.
-        // Distances are measured beyond each segment's bank, which stays continuous where the nearest segment changes.
-        double reach = _tuning.RiverDrawdown, nearest = double.MaxValue;
+        // The floor is a soft nearest-point lookup (floors weighted by how much further than the nearest centre line they
+        // lie), and the drawdown follows the nearest bank, so both banks of a river get the same height and the result stays
+        // continuous where rivers meet. The floors are weighed by distance from the centre lines, not from the banks: inside
+        // a channel every nearby segment of the same river lies inside its bank, and weighing them alike would blur the
+        // floor along the river, where it steps to make up for a change in the lift under it (see AtPonds).
+        // The drawdown is measured beyond each segment's bank, which stays continuous where the nearest segment changes.
+        double reach = _tuning.RiverDrawdown, nearest = double.MaxValue, centre = double.MaxValue;
         var (from, to) = Entries(ref x, z);
         for (int e = from; e < to; e++)
         {
             var (s, t, distance, _, _) = Closest(e, x, z);
             nearest = Math.Min(nearest, Math.Max(0, distance - Lerp(s.WA, s.WB, t) * _tuning.RiverBankRatio));
+            centre = Math.Min(centre, distance);
         }
         if (nearest >= reach) return ground;
         double weights = 0, floors = 0;
         for (int e = from; e < to; e++)
         {
             var (s, t, distance, _, _) = Closest(e, x, z);
-            double beyond = Math.Max(0, distance - Lerp(s.WA, s.WB, t) * _tuning.RiverBankRatio), excess = beyond - nearest;
+            double beyond = Math.Max(0, distance - Lerp(s.WA, s.WB, t) * _tuning.RiverBankRatio), excess = distance - centre;
             if (beyond >= reach || excess >= 4 * FloorBlend) continue;
             double r = beyond / reach, w = Math.Exp(-excess / FloorBlend) * (1 - r * r) * (1 - r * r);
             weights += w;
