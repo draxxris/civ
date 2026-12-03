@@ -448,6 +448,10 @@ internal sealed class MovementService : IMovementService
             Store(to, facts);
             return facts.Entry;
         }
+        /// <summary>The plot's own entry for a move that attacks it (<see cref="MovementService.PlotEntry"/>): the part of
+        /// <see cref="CanEnter"/> with <c>attack</c> that never reads the plot left, checked before the embark rules and
+        /// the zone of control. When it refuses, no step into the plot can attack it. Not kept per plot.</summary>
+        internal string? AttackEntry(TileId to) => MovementService.PlotEntry(this, to, attack: true);
         /// <summary>Whether a unit that controls this one stands next to the tile.</summary>
         internal bool InControl(TileId tile)
         {

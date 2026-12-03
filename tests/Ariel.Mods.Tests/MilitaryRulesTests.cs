@@ -223,6 +223,35 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
     }
 
     [Fact]
+    public void An_attack_path_fails_at_once_when_the_goal_refuses_the_attack_and_is_found_otherwise()
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        var paths = Service<IPathfindingService>(sim);
+        var start = sim.State.Grid.HexOf(sim.State.Grid.TileAt(3, 3));
+        var target = start.Neighbor(0).Neighbor(0).Neighbor(0);
+        sim.State.PlotAt(target).Owner = 1;
+        sim.State.AddCity(new City { Id = sim.State.NextCityId++, Owner = 1, Name = "Target", Position = target, Population = 1 });
+        sim.State.SetWar(0, 1, true);
+        var warrior = Add(sim, 0, sim.State.Grid.TileAt(start).Value);
+        var worker = Add(sim, 0, sim.State.Grid.TileAt(start).Value, "military:worker");
+        var hash = sim.ComputeHash();
+
+        // A warrior's attack path ends in the city.
+        var path = paths.FindPath(sim, warrior.Id, target, attack: true);
+        Assert.NotNull(path);
+        Assert.Equal(target, path.Steps[^1]);
+        // A worker cannot attack, so no step can enter the city: no path, without searching the map for one.
+        Assert.Null(paths.FindPath(sim, worker.Id, target, attack: true));
+        // Nor can a warrior that has attacked this turn and has no blitz.
+        warrior.Extensions.Get<MilitaryUnitState>(sim.Content)!.Attacked = true;
+        Assert.Null(paths.FindPath(sim, warrior.Id, target, attack: true));
+        warrior.Extensions.Get<MilitaryUnitState>(sim.Content)!.Attacked = false;
+        Assert.Equal(hash, sim.ComputeHash());
+        // A move that does not attack still searches: the city is never a step, but the plot next to it is.
+        Assert.NotNull(paths.FindPath(sim, worker.Id, start.Neighbor(0).Neighbor(0)));
+    }
+
+    [Fact]
     public void Pathfinding_reuses_its_buffers_without_carrying_one_search_into_the_next()
     {
         var sim = GameFactory.Scenario(mods.Content);

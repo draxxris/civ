@@ -17,6 +17,10 @@ internal sealed class PathfindingService(MovementService movement) : IPathfindin
         long minimumStep = MinimumStep(sim);
         using var search = PathSearch.Begin(grid.Count);
         var query = movement.Query(sim, unit, search.Plots);
+        // An attack reaches its goal only by the step that attacks it, and whether the goal admits that attack never
+        // depends on the plot it comes from. A goal that refuses it has no path, so refuse at once rather than flood every
+        // plot the unit can reach: a unit that cannot attack, sent against an enemy city.
+        if (attack && start != goal && query.AttackEntry(goal) is not null) return null;
         search.Reach(start, 0, start);
         var open = search.Open;
         open.Enqueue(start, (minimumStep * grid.Distance(start, goal), 0, start.Value));
