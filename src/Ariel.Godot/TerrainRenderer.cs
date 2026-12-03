@@ -194,6 +194,7 @@ internal sealed partial class TerrainRenderer : Node3D
         Parallel.For(0, dirty.Count, i =>
             _plans[dirty[i]] = _scatterPlanner.Plan(_chunks.Chunks[dirty[i]], Snapshot, field, Palette, extras));
         double planMs = logTimings ? Stopwatch.GetElapsedTime(planStart).TotalMilliseconds : 0;
+        _scatter.Prefetch(dirty.Select(chunk => _plans[chunk]!));
         Parallel.For(0, dirty.Count, i =>
         {
             long start = logTimings ? Stopwatch.GetTimestamp() : 0;

@@ -5415,17 +5415,15 @@ the place to look next.
 
 #### Rejected
 
-- **Loading scatter models on a worker** (Still Slow item 4 in the combined section).
-  `ScatterRenderer` queued each planned model's glTF load on one serial worker, right
-  after the scatter plan, so the loads would overlap the terrain preparation; the
-  main thread waited for them in `Rebuild`. Two captures hung in their first terrain
-  refresh, a tiny map and a revealed Standard world, killed after 15 and 5 minutes.
-  The loads read textures back (`Texture2D.GetImage` in `ShareTexture` and
-  `GradeFoliage`), and with single-threaded rendering a rendering-server call that
-  returns a value from another thread waits for the main thread to flush the queue,
-  while the main thread waited for the load. Keeping only the file read on a worker
-  would save just the disk read, which is cached. Moving the parse off the main
-  thread would need a managed GLB parser. Not done.
+- **Loading whole scatter models on a worker** (Still Slow item 4 in the combined
+  section). `ScatterRenderer` queued each planned model's full load on one serial
+  worker, right after the scatter plan, and the main thread waited for them in
+  `Rebuild`. Two captures, a tiny map and a revealed Standard world, hung in their
+  first terrain refresh and were killed after 15 and 5 minutes. No stack could be
+  taken. The likely cause is the texture readbacks in the extraction (`GetImage` in
+  `ShareTexture` and `GradeFoliage`): a rendering-server call that returns a value
+  from another thread waits for the main thread, which was waiting for the load.
+  Pass S10 moves only the parse, which did not hang.
 
 #### Verification
 
@@ -5495,21 +5493,23 @@ to each trace phase (one warm run, load about 6):
 | `game view` | 567 ms | 132 ms (23%) |
 
 All threads together had JIT-compiled 12,043 methods, in 1.32 s of compilation, by the
-time the in-game screen was up. At this load the setup screen costs 85 ms, not the
-290 to 350 ms that the Still Slow list recorded under load 15 to 29, and more than half
-of it is JIT. So the setup-screen item is really a JIT item.
+time the in-game screen was up. The setup screen now costs 85 ms, not the 290 to
+350 ms in the Still Slow list. Most of that drop is Pass S6: the earlier readings were
+taken while the view-asset jobs filled every core. More than half of what remains is
+JIT, so the setup-screen item is really a JIT item.
 
 Three ways to take the JIT off the critical path were tried:
 
 - **ReadyToRun**: `dotnet publish -r linux-x64 -p:PublishReadyToRun=true` produced
   precompiled `Ariel.*` assemblies (`Ariel.Core.dll` 966 KB), copied over a build's
   Debug folder. JIT time per phase was unchanged (for example `game session start`
-  270 to 328 ms against 278 to 293 ms). The editor binary loads the game into a
-  collectible load context, which does not use ReadyToRun code. An exported game
-  loads normally, so a shipped build should be published with ReadyToRun; this is
-  not measurable under `godot-mono --path`.
+  270 to 328 ms against 278 to 293 ms). A probe showed why this is likely. The game
+  assembly is in Godot's `PluginLoadContext`, which is not collectible, but its
+  `Assembly.Location` is empty, so it was loaded from memory, and code loaded from
+  memory cannot use ReadyToRun images. Whether an exported game loads its
+  assemblies from files, and so would benefit, is untested.
 - **Multicore JIT** (`ProfileOptimization.StartProfile`): no profile was ever
-  written, for the same reason.
+  written, probably for the same reason.
 - **Pre-JIT on two background threads** (`RuntimeHelpers.PrepareMethod` over the
   non-generic methods of the six `Ariel.*` assemblies, 18,000 methods in 0.75 to
   0.99 s each), 3 alternating runs each, load 6 to 7:
@@ -5527,27 +5527,92 @@ Three ways to take the JIT off the critical path were tried:
 These are covered by Pass S8. Loading the models on a worker hung, and the water
 early-out was kept.
 
-#### A Shutdown Instability, Not Caused by These Passes
+#### A Shutdown Hang and Crash That Predate These Passes
 
-While looking for an exit hang, 24 alternating tiny-map captures were run under load
-13 to 30. One run of the build before S7 crashed at exit (code 139). It printed
-`Leaked unsafe reference` errors for scatter `StandardMaterial3D` and `ArrayMesh`
-objects and leaked rendering-device RIDs, which normal runs do not. Earlier, two
-captures (one S7 build, one optimized S7 build) hung after writing their screenshot,
-until killed. With `ptrace` restricted and no diagnostics tool installed, no stack was
-taken. Shutdown sometimes races the C# objects' release; it is worth a separate look.
+Two captures of S7 builds hung after writing their screenshot. To check whether S7
+caused this, `benchmark:launch` gained `--timeout` and the following runs were made:
+
+- **Tiny map**: 30 alternating pairs of this tree (S8) and the build before S7, through
+  the same harness that had hung (one Xvfb for all runs), load 9 to 38. None of the
+  60 runs hung. One run of the pre-S7 build crashed at exit (code -11).
+- **Earlier pre-S7 crash**: in an earlier set of 24 runs, one pre-S7 run crashed at
+  exit (code 139). It printed `Leaked unsafe reference` errors for scatter
+  `StandardMaterial3D` and `ArrayMesh` objects and leaked rendering-device RIDs, which
+  normal runs do not.
+- **Revealed Standard world** (`--stage terrain`): the hang reproduces every time, in
+  every build. It happened once each in the S8 tree, the build before S7 and the base
+  commit `7a7a80f2` from before S1. Each wrote its screenshot and then did not exit
+  within 7 to 10 minutes.
+
+So the exit hang and the exit crash both predate these passes. Installing a .NET stack
+tool was not permitted here and `ptrace` is restricted, so no stack was taken. A
+`dotnet-stack` run against `--stage terrain` would show where shutdown waits.
 
 #### Still Slow, Ranked
 
 1. **Rendering under Xvfb is software** (llvmpipe), outside the game.
-2. **The Debug build's unoptimized JIT**: about a third of the terrain build and
+2. **The exit hang after a revealed Standard world** (see above): it reproduces in
+   every build and blocks any unattended run that does not kill the client.
+3. **The Debug build's unoptimized JIT**: about a third of the terrain build and
    about 12% of world generation. See the proposal above.
-3. **The JIT on the critical path**: about 60% of world generation and the
-   interface, and a third of the catalog load. ReadyToRun would remove most of it,
-   but only in an exported build.
-4. **The flood test of the water** (`SeaFloorAt`, `NearWater`): about three quarters
+4. **The JIT on the critical path**: about 60% of world generation and the
+   interface, and a third of the catalog load. ReadyToRun cannot help while the game
+   assembly is loaded from memory.
+5. **The flood test of the water** (`SeaFloorAt`, `NearWater`): about three quarters
    of the water's preparation CPU (Pass S8).
-5. **Engine and .NET start**, 0.65 to 0.9 s to `main ready`, outside the game code.
+6. **Engine and .NET start**, 0.65 to 0.9 s to `main ready`, outside the game code.
+
+______________________________________________________________________
+
+### Pass S10: Scatter Models Parsed While the Terrain Prepares
+
+- **Date**: 2026-12-03
+- **Commits**: `perf(client): parse the scatter models' glTF on a worker`
+
+The first map refresh loaded every planned scatter model on the main thread inside
+`ScatterRenderer.Rebuild`. Earlier probes put about half of each load in
+`GltfDocument.AppendFromFile` and `GenerateScene`. Moving the whole load to a worker
+hung (Pass S8), so only that half moves now.
+
+#### What Was Built
+
+- **`ScatterRenderer.Prefetch`**: `TerrainRenderer` calls it right after the scatter
+  plan. It queues each planned model's parse (read the document, generate its scene
+  outside the tree) on one serial worker, in the order `Rebuild` will ask for the
+  models. The parse then overlaps the terrain's preparation, during which the main
+  thread is blocked anyway.
+- **`Load`** takes a queued scene, waiting for it if needed. The extraction (surface
+  tools, materials, texture sharing and the foliage grade, which read textures back
+  from the rendering server) and `DarkenBase` stay on the main thread.
+- A model nobody queued is parsed on the main thread, as before. The mesh converter
+  extension is registered from the main thread before the first parse.
+
+#### Results
+
+12 alternating tiny-map captures against the build before this change
+(`benchmark:launch --timeout 120`). The load was not recorded for these pairs; it was
+29 shortly after. Medians:
+
+| Measure | Before | S10 | Change |
+| :-- | --: | --: | --: |
+| `scatter rebuild` (main thread, first refresh) | 291 ms | 132 ms | **-55%** |
+| First map refresh, `terrain` | 916 ms | 668 ms | **-27%** |
+| `view` to `refresh` (median of per-run gaps) | 1,142 ms | 889 ms | -253 |
+
+An earlier set of 4 pairs at load 5 gave `scatter rebuild` 190 to 108 ms and `view` to
+`refresh` 847 to 805 ms. The saving grows with load because the parse then has more of
+the preparation's wait to hide in.
+
+#### Verification
+
+- **No hangs**: none of the 16 tiny-map runs of this build hung or failed. A revealed
+  Standard world (`--stage terrain`) wrote its capture, then showed the exit hang
+  that every build has (Pass S9).
+- **Captures**: the `--clean` captures of `hills-forest-roads` and `rivers-biomes` are
+  byte-identical to the build before. The `terrain-features` capture differed in 279
+  pixels by at most 3 levels, the same as two runs of the unchanged build differ from
+  each other (it animates).
+- `mise run test` and `mise run build:game` pass.
 
 ______________________________________________________________________
 
@@ -5671,3 +5736,5 @@ passes:
 | **Pass S8: Dry Chunks Skip Water**      | `e61dfd67`           | `PrepareWater` CPU, tiny world (117 chunks, probe)         | CPU time (summed)        |     ~540 to 680 ms |            438 ms |                          **-19% to -36%** |
 | **S9: Optimized Build (measured)**      | none (proposal)      | Tiny map, first map refresh `terrain` (8 alternating runs) | Wall time (median)       |               999 ms |            681 ms |                                **-31.8%** |
 |                                         |                      | Tiny map, `game session start`                             | Wall time (median)       |               632 ms |            555 ms |                                **-12.2%** |
+| **Pass S10: Scatter glTF Parse Off-Thread** | `perf(client)` S10 | Tiny map, first refresh `scatter rebuild` (main thread) | Wall time (median)       |               291 ms |            132 ms |                                **-54.6%** |
+|                                         |                      | Tiny map, first map refresh `terrain`                      | Wall time (median)       |               916 ms |            668 ms |                                **-27.1%** |
