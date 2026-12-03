@@ -9110,6 +9110,70 @@ At p8-400 on the final tree, over eight turns:
 
 ______________________________________________________________________
 
+### Passes 31 to 44 Together: Before and After on a Quiet Machine
+
+- **Date**: 2026-12-03
+- **Builds**: base `7a7a80f2` (main before Pass 31); final `05ae057a` (Passes 31 to 44 and
+  the startup passes merged). Each `Ariel.SyncCheck` Release build was copied aside and
+  run through `mise run ai:play -- --bin DIR`.
+
+Every pass from 31 to 44 was measured while four to six other agents shared the machine,
+at load averages of 4 to 67. Their allocation figures and call counts hold; their
+milliseconds do not compare across passes. These runs were taken after all of this
+session's agents had stopped, at load averages of 0.9 to 1.6 (6.6 for the first run), and
+are the wall-time record for the session.
+
+#### Method
+
+- **Whole game**: `--seed 5 --players 8 --turns 150` (new8), profiler on, default tiered
+  compilation, so the figure includes the JIT as a player sees it. Three rounds of base,
+  final, final, base.
+- **Late save**: s550 (seed 3, 4 players, turn 551, 43 cities, about 520 units, made on
+  the base tree), `--turns 30`, `DOTNET_TC_CallCountingDelayMs=0`, the last 20 turns
+  averaged. Base, final, final, base. The final build loads it with `--force`.
+- **Hashes**: identical on both builds in every run: new8 `fcacd17546e183f6`, s550 + 8
+  `d1082481e02b0b5a`, s550 + 30 `f73b99181859f337`.
+- The eight-player turn-401 save (p8-400) was made on the Pass 38 tree, so the base build
+  cannot load it and it is not in this comparison.
+
+#### Results
+
+| Workload | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550, turns 562 to 581 | Wall per turn | 614 / 616 ms | 345 / 345 ms | **-44%** |
+| | Turn systems per turn | 233 / 235 ms | 161 / 162 ms | -31% |
+| | AI per turn | 364 / 366 ms | 173 / 174 ms | -52% |
+| | Allocation per turn | 571 / 572 MiB | 192 / 193 MiB | -66% |
+| new8, 150 turns | Profiled time (6 runs each) | 19.5 to 20.3 s | 13.0 to 14.1 s | **-32%** |
+| | Process wall, start to exit | 21.2 to 21.9 s | 14.5 to 15.6 s | -30% |
+| | Managed allocation | 7,145 MiB | 3,169 MiB | -56% |
+| | Collector pauses | 0.9 s | 0.5 s | -44% |
+| s550 + 8, default tiering | Process wall, start to exit | 11.4 to 11.7 s | 8.9 to 9.6 s | -20% |
+
+The 8-turn late-save runs without pinned tiering never reach a steady state: the turn
+times still fall at the eighth turn on both builds, so only their totals are listed.
+
+#### Where It Came From
+
+By the passes' own measurements, the largest shares were incremental sight and the kept
+contact scan (Pass 31), cheaper modifier rebuilds (Pass 34), the per-scope city yields and
+the work choice (Pass 37), and the planners' bare eligibility answers (Passes 36, 40, 42
+and 44). Passes 41 and 43 found that the write model's stale misses no longer come from
+other players and that the remaining ones are cheap; the largest open item there is the
+cold kernel span at the start of every turn chain (Pass 43).
+
+#### Still Slow, Ranked
+
+1. **Cold ledgers at the start of each turn chain**: about 80 to 110 ms a turn of
+   `BuildingEffects` city ledgers rebuilt after the kernel span empties (Pass 43).
+2. **Moves**: sight, contacts and the command itself for every unit move (Passes 31, 35,
+   40).
+3. **The economy behind civics, campaign review and expansion**: city commerce rebuilt
+   on new state after every command (Passes 36, 38, 39, 42).
+4. **The lockstep hash**: serialization is now half of each hash (Pass 33).
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -9293,3 +9357,7 @@ passes:
 | **Pass S11: Exit Hang Fixed**           | `2d31c0a4`           | Revealed Standard world capture, cold (`check:exit`)       | Capture to exit          |      hung (killed)  |      2.4 to 5.3 s |                            **No longer hangs** |
 | **Pass S12: Optimized Client Build**    | `94b34a35`           | Tiny map, first map refresh `terrain` (8 alternating pairs) | Wall time (median)       |               628 ms |            546 ms |                                **-13.1%** |
 |                                         |                      | Tiny map, launch to first map refresh                      | Wall time (median)       |             3,378 ms |          3,210 ms |                                 **-5.0%** |
+| **Passes 31 to 44 together** | `7a7a80f2` → `05ae057a` | Four-player AI game, turns 562 to 581 from a turn-551 save, quiet machine, JIT pinned | Wall time per turn | 614–616 ms | 345 ms | **-44%** |
+|                                         |                      | Same                                                       | Managed bytes per turn   |            571 MiB |           192 MiB |                                  **-66%** |
+|                                         |                      | 150-turn 8-player AI game (seed 5), quiet machine          | Profiled time            |    19.5–20.3 s |    13.0–14.1 s |                                  **-32%** |
+|                                         |                      | Same                                                       | Managed bytes            |          7,145 MiB |         3,169 MiB |                                  **-56%** |
