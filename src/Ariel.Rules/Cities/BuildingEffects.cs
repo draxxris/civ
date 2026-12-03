@@ -6,9 +6,11 @@ namespace Ariel.Rules.Cities;
 
 /// <summary>Building effects use the same Core modifier boundary as civic and trait effects.
 /// <para>Every city calculation collects these for each of the city's buildings and each building of the owner's
-/// other cities, so a source name made by concatenation is built only when the line it names is not zero: the sink
-/// drops zero amounts, and most buildings have nothing for most techs, resources and global effects.</para></summary>
-internal sealed class BuildingEffects : IModifierSource
+/// other cities. A building's lines that depend on its definition alone are built once (<see cref="BuildingLines"/>),
+/// so a calculation asks only what the city has: its running and counted buildings, bonuses, techs, power and
+/// vicinity. The field-by-field adders they replace are kept as the reference (<see cref="ContributeReference"/>),
+/// which <see cref="Simulation.VerifyWrites"/> compares every city calculation with.</para></summary>
+internal sealed partial class BuildingEffects : IModifierSource
 {
     /// <summary>Building effects follow the city's buildings, techs, power, resources and grants, and its work area
     /// through its culture level, never who works its plots, what it is building or a turn's tallies
@@ -20,7 +22,12 @@ internal sealed class BuildingEffects : IModifierSource
     /// asking anyway opened a city read scope for every unit calculation.</summary>
     public bool ContributesTo(ModifierScope scope) => scope is ModifierScope.City or ModifierScope.Player;
     public void Contribute(ModifierContext context, ModifierSink sink) =>
-        CityReadScope.Run(context.Sim, _ => { ContributeScoped(context, sink); return true; });
+        CityReadScope.Run(context.Sim, _ =>
+        {
+            ContributeScoped(context, sink);
+            if (context.Sim.VerifyWrites && context.Scope == ModifierScope.City) VerifyCity(context);
+            return true;
+        });
     private static void ContributeScoped(ModifierContext context, ModifierSink sink)
     {
         if (context.Scope == ModifierScope.Player)
@@ -35,19 +42,65 @@ internal sealed class BuildingEffects : IModifierSource
         }
         if (context.Scope != ModifierScope.City || context.City is not { } city) return;
         var sim = context.Sim;
+        var content = sim.Content;
         var bonuses = Bonuses(sim, city);
         var running = CityData.Active(sim, city).ToArray();
-        foreach (var building in running) Local(sim, city, building, running, bonuses, sink);
+        foreach (var building in running) Local(sim, city, building, BuildingLines.Of(content, building), running, bonuses, sink);
         foreach (var other in CityData.Owned(sim, city.Owner))
         {
-            if (other != city && !CityBuildingRules.MayRun(sim, other, ReachesOtherCities)) continue;
-            // Most of the owner's buildings reach no other city, and Global writes no line for them.
+            if (other != city && !AnyCandidate(sim, other, static lines => lines.ReachesOtherCities)) continue;
+            // Most of the owner's buildings reach no other city, and have no lines for them.
             foreach (var building in CityData.Active(sim, other))
-                if (ReachesOtherCities(building)) Global(sim, city, other, building, running, sink);
+                if (BuildingLines.Of(content, building) is { ReachesOtherCities: true } lines) Global(sim, city, other, lines, running, sink);
         }
-        foreach (var building in CityData.EffectiveBuildings(sim, city))
-            if (building.ObsoleteSafeCommerceChanges != default)
-                sink.AddCommerce(building.Id + ":safe", building.ObsoleteSafeCommerceChanges);
+        // The counted set is a subset of the buildings the city could run, so a city that could run none with commerce
+        // kept after obsolescence is passed over without resolving it.
+        if (AnyCandidate(sim, city, static lines => lines.Safe.Length > 0))
+            foreach (var building in CityData.EffectiveBuildings(sim, city))
+                sink.AddLines(BuildingLines.Of(content, building).Safe);
+        AddBonusLines(sim, bonuses, sink);
+    }
+    private static void Local(Simulation sim, City city, S.BuildingDef b, BuildingLines lines, S.BuildingDef[] running,
+        IReadOnlyDictionary<string, int> bonuses, ModifierSink sink)
+    {
+        sink.AddLines(lines.Yields);
+        if (lines.Power.Length > 0 && CityData.IsPowered(sim, city)) sink.AddLines(lines.Power);
+        sink.AddLines(lines.Numbers);
+        // The city's bonuses and the building's are both in ordinal order, so the bonuses they share come in the same
+        // order from either side, and the building's side is the shorter.
+        foreach (var (bonus, bonusLines) in lines.Bonuses)
+            if (bonuses.ContainsKey(bonus)) sink.AddLines(bonusLines);
+        sink.AddLines(lines.Specialists);
+        if (!b.BuildingHappinessChanges.IsEmpty)
+            foreach (var other in running) sink.Add(b.Id, "cities:happiness", b.BuildingHappinessChanges.GetValueOrDefault(other.DefaultBuilding));
+        foreach (var (bonus, vicinityLines) in lines.Vicinity)
+            if (VicinityBonuses.Has(sim, city, bonus, bonuses)) sink.AddLines(vicinityLines);
+        if (lines.Techs.Length == 0) return;
+        // The team's techs are an ordinal set, so the known ones among the building's come in the same order.
+        var techs = sim.TeamOf(city.Owner).Techs;
+        foreach (var (tech, techLines) in lines.Techs)
+            if (techs.Contains(tech)) sink.AddLines(techLines);
+    }
+    private static void Global(Simulation sim, City city, City origin, BuildingLines lines, S.BuildingDef[] running, ModifierSink sink)
+    {
+        sink.AddLines(lines.Global);
+        // Every building of the owner's cities reaches here, and few have extra commerce for buildings elsewhere.
+        if (lines.GlobalByClass.Count > 0)
+            foreach (var local in running)
+                if (lines.GlobalByClass.TryGetValue(local.DefaultBuilding, out var classLines)) sink.AddLines(classLines);
+        if (sim.State.PlotAt(city.Position).AreaId != sim.State.PlotAt(origin.Position).AreaId) return;
+        sink.AddLines(lines.Area);
+    }
+    /// <summary>Whether any building the city could run matches: its running and counted sets only narrow those, so a
+    /// city where none does is passed over without resolving either (as <see cref="CityBuildingRules.MayRun"/>).</summary>
+    private static bool AnyCandidate(Simulation sim, City city, Func<BuildingLines, bool> match)
+    {
+        foreach (var id in CityData.Candidates(sim, city))
+            if (match(BuildingLines.Of(sim.Content, sim.Content.Get<S.BuildingDef>(id)))) return true;
+        return false;
+    }
+    private static void AddBonusLines(Simulation sim, IReadOnlyDictionary<string, int> bonuses, ModifierSink sink)
+    {
         foreach (var bonus in bonuses.Keys.Order(StringComparer.Ordinal))
         {
             var def = sim.Content.Get<S.BonusDef>(bonus);
@@ -118,107 +171,11 @@ internal sealed class BuildingEffects : IModifierSource
         foreach (var (bonus, copies) in supplied) result[bonus] = result.GetValueOrDefault(bonus) + (int)copies;
         return result;
     }
-    private static void Local(Simulation sim, City city, S.BuildingDef b, S.BuildingDef[] running, IReadOnlyDictionary<string, int> bonuses, ModifierSink sink)
-    {
-        sink.AddYield(b.Id, b.YieldChanges); sink.AddYield(b.Id, b.YieldModifiers, true);
-        if (b.PowerYieldModifiers != default && CityData.IsPowered(sim, city))
-            sink.AddYield(b.Id + ":power", b.PowerYieldModifiers, true);
-        sink.AddCommerce(b.Id, b.CommerceChanges); sink.AddCommerce(b.Id, b.CommerceModifiers, true);
-        sink.Add(b.Id, "cities:hurry_anger_percent", b.HurryAngerModifier);
-        AddNumbers(b, sink);
-        AddMaps(b, running, bonuses, sink);
-        AddVicinity(sim, city, b, bonuses, sink);
-        if (b.TechYieldChanges.IsEmpty && b.TechYieldModifiers.IsEmpty && b.TechCommerceChanges.IsEmpty && b.TechSpecialistChanges.IsEmpty)
-            return;
-        foreach (var tech in sim.TeamOf(city.Owner).Techs)
-        {
-            var yields = b.TechYieldChanges.GetValueOrDefault(tech);
-            var percent = b.TechYieldModifiers.GetValueOrDefault(tech);
-            var commerce = b.TechCommerceChanges.GetValueOrDefault(tech);
-            if (yields != default || percent != default || commerce != default)
-            {
-                string source = b.Id + ":" + tech;
-                sink.AddYield(source, yields);
-                sink.AddYield(source, percent, true);
-                sink.AddCommerce(source, commerce);
-            }
-            if (b.TechSpecialistChanges.TryGetValue(tech, out var changes))
-                foreach (var slot in changes.Slots.OrderBy(p => p.Key, StringComparer.Ordinal)) sink.Add(b.Id, "cities:slots:" + slot.Key, slot.Value);
-        }
-    }
-    private static void AddNumbers(S.BuildingDef b, ModifierSink sink)
-    {
-        sink.Add(b.Id, "cities:happiness", b.Happiness);
-        sink.Add(b.Id, "cities:food_kept_percent", b.FoodKept);
-        sink.Add(b.Id, "cities:growth_percent", b.PopulationGrowthPercent);
-        sink.Add(b.Id, "cities:free_specialists", b.FreeSpecialist);
-        sink.Add(b.Id, "cities:maintenance_percent", b.MaintenanceModifier);
-        sink.Add(b.Id, "cities:distance_maintenance_percent", b.DistanceMaintenanceModifier);
-        sink.Add(b.Id, "cities:coastal_maintenance_percent", b.CoastalDistanceMaintenanceModifier);
-        sink.Add(b.Id, "cities:count_maintenance_percent", b.CityCountMaintenancePercent);
-        sink.Add(b.Id, "cities:great_people_percent", b.GreatPeopleRateModifier);
-        sink.Add(b.Id, "cities:experience", b.Experience);
-        sink.Add(b.Id, "cities:military_production_percent", b.MilitaryProductionModifier);
-        sink.Add(b.Id, "cities:no_unhappiness", b.NoUnhappiness ? 1 : 0);
-        sink.Add(b.Id, "cities:no_unhealthy_population", b.NoUnhealthyPopulation ? 1 : 0);
-        sink.Add(b.Id, "cities:building_only_healthy", b.BuildingOnlyHealthy ? 1 : 0);
-        sink.Add(b.Id, HealthKeys.Building, b.Health);
-    }
-    private static void AddMaps(S.BuildingDef b, S.BuildingDef[] running, IReadOnlyDictionary<string, int> bonuses, ModifierSink sink)
-    {
-        // The per-bonus and per-building maps are empty for most buildings, and each is looked up for every bonus or
-        // running building of the city, so an empty map is passed over: it would add only zero lines.
-        if (!b.BonusYieldChanges.IsEmpty || !b.BonusYieldModifiers.IsEmpty || !b.BonusHappinessChanges.IsEmpty || !b.BonusHealthChanges.IsEmpty)
-        {
-            foreach (var bonus in bonuses.Keys.Order(StringComparer.Ordinal))
-            {
-                var yields = b.BonusYieldChanges.GetValueOrDefault(bonus);
-                var percent = b.BonusYieldModifiers.GetValueOrDefault(bonus);
-                if (yields != default || percent != default)
-                {
-                    string source = b.Id + ":" + bonus;
-                    sink.AddYield(source, yields);
-                    sink.AddYield(source, percent, true);
-                }
-                sink.Add(b.Id, "cities:happiness", b.BonusHappinessChanges.GetValueOrDefault(bonus));
-                sink.Add(b.Id, HealthKeys.Bonus, b.BonusHealthChanges.GetValueOrDefault(bonus));
-            }
-        }
-        if (!b.SpecialistSlots.IsEmpty)
-            foreach (var slot in b.SpecialistSlots.OrderBy(p => p.Key, StringComparer.Ordinal)) sink.Add(b.Id, "cities:slots:" + slot.Key, slot.Value);
-        if (!b.FreeSpecialistCounts.IsEmpty)
-            foreach (var free in b.FreeSpecialistCounts.OrderBy(p => p.Key, StringComparer.Ordinal)) sink.Add(b.Id, "cities:free:" + free.Key, free.Value);
-        if (!b.BuildingHappinessChanges.IsEmpty)
-            foreach (var other in running) sink.Add(b.Id, "cities:happiness", b.BuildingHappinessChanges.GetValueOrDefault(other.DefaultBuilding));
-    }
-    private static void AddVicinity(Simulation sim, City city, S.BuildingDef b, IReadOnlyDictionary<string, int> bonuses, ModifierSink sink)
-    {
-        if (b.VicinityBonusYieldChanges.IsEmpty) return;
-        foreach (var pair in b.VicinityBonusYieldChanges.OrderBy(p => p.Key, StringComparer.Ordinal))
-            if (VicinityBonuses.Has(sim, city, pair.Key, bonuses)) sink.AddYield(b.Id + ":vicinity:" + pair.Key, pair.Value);
-    }
-    /// <summary>Whether <see cref="Global"/> would write any line for the building: every field it reads, global or
-    /// area-wide. A field added to <see cref="Global"/> must be added here too.</summary>
-    private static bool ReachesOtherCities(S.BuildingDef b) =>
+    /// <summary>Whether the building has any line for the owner's other cities (<see cref="BuildingLines.Global"/>, its
+    /// class and area lines): every field they read. A field added to them must be added here too.</summary>
+    internal static bool ReachesOtherCities(S.BuildingDef b) =>
         b.GlobalYieldModifiers != default || b.GlobalCommerceModifiers != default || b.GlobalHappiness != 0 || b.GlobalHealth != 0
         || b.GlobalFreeSpecialist != 0 || b.GlobalGreatPeopleRateModifier != 0 || b.GlobalMaintenanceModifier != 0
         || b.GlobalExperience != 0 || !b.GlobalBuildingExtraCommerces.IsEmpty
         || b.AreaHappiness != 0 || b.AreaHealth != 0 || b.AreaFreeSpecialist != 0 || b.AreaMaintenanceModifier != 0;
-    private static void Global(Simulation sim, City city, City origin, S.BuildingDef b, S.BuildingDef[] running, ModifierSink sink)
-    {
-        if (b.GlobalYieldModifiers != default) sink.AddYield(b.Id + ":global", b.GlobalYieldModifiers, true);
-        if (b.GlobalCommerceModifiers != default) sink.AddCommerce(b.Id + ":global", b.GlobalCommerceModifiers, true);
-        sink.Add(b.Id, "cities:happiness", b.GlobalHappiness); sink.Add(b.Id, HealthKeys.Building, b.GlobalHealth);
-        sink.Add(b.Id, "cities:free_specialists", b.GlobalFreeSpecialist);
-        sink.Add(b.Id, "cities:great_people_percent", b.GlobalGreatPeopleRateModifier);
-        sink.Add(b.Id, "cities:maintenance_percent", b.GlobalMaintenanceModifier);
-        sink.Add(b.Id, "cities:experience", b.GlobalExperience);
-        // Every building of the owner's cities reaches here, and few have extra commerce for buildings elsewhere.
-        if (!b.GlobalBuildingExtraCommerces.IsEmpty)
-            foreach (var local in running) sink.AddCommerce(b.Id, b.GlobalBuildingExtraCommerces.GetValueOrDefault(local.DefaultBuilding));
-        if (sim.State.PlotAt(city.Position).AreaId != sim.State.PlotAt(origin.Position).AreaId) return;
-        sink.Add(b.Id, "cities:happiness", b.AreaHappiness); sink.Add(b.Id, HealthKeys.Building, b.AreaHealth);
-        sink.Add(b.Id, "cities:free_specialists", b.AreaFreeSpecialist);
-        sink.Add(b.Id, "cities:maintenance_percent", b.AreaMaintenanceModifier);
-    }
 }
