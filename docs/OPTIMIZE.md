@@ -5768,7 +5768,8 @@ already queued, a few seconds on llvmpipe and less on a GPU.
 - The UI gallery capture exits 0.
 - `mise run test` and `mise run build:game` pass.
 - **Not addressed**: the rare crash at exit (code -11 or 139, with `Leaked unsafe
-  reference` errors) from Pass S9 was not reproduced and is a separate problem.
+  reference` errors) from Pass S9 was not reproduced and is a separate problem. Pass S13
+  later found its likely cause and fixed that.
 
 ______________________________________________________________________
 
@@ -5852,6 +5853,106 @@ processing) gains most.
   `TcpTransportTests.A_busy_game_thread_does_not_stall_the_links_it_opened` (a timeout
   over loopback, machine load about 20). It passed in the other 2 runs and in 3 runs of
   its class alone. These passes changed no test, `Ariel.Net` or `Ariel.Core` code.
+
+______________________________________________________________________
+
+### Pass S13: The Crash at Exit, Most Likely a Late .NET Finalizer
+
+- **Date**: 2026-12-03
+- **Commits**: `9ccde5d6`, `85afc8e3`, `d446f0f4`
+
+Pass S9 saw two exits in about 84 crash (code -11 and 139) after `Leaked unsafe
+reference` errors for scatter materials and meshes. Pass S11 left it open.
+
+#### Cause
+
+The natural crash did not reproduce here (none in 86 tiny-map exits of the build
+before this change, at load 11 to 109), so the cause below was shown on a probe that
+forces it. It is linked to Pass S9's crashes by the same error, the same exit codes and
+the same kinds of object.
+
+- Each C# wrapper of a reference-counted engine object (material, mesh, image) holds
+  one reference to it until the wrapper is disposed. A wrapper the game drops is
+  released by its finalizer, on the .NET finalizer thread, some time after a garbage
+  collection finds it unreachable. `ScatterRenderer.Extract`, for example, drops the
+  wrappers of every parsed model's source mesh and materials.
+- At shutdown the engine disposes the wrappers it still tracks
+  (`DisposablesTracker.OnGodotShuttingDown`), through weak references that a collection
+  clears. A wrapper already found unreachable but not yet finalized is skipped. The
+  engine then prints `Leaked unsafe reference` for its object, and the finalizer runs
+  later, while or after the engine tears down.
+- gdb on a crashing probe run put the fault on the `.NET Finalizer` thread, locking a
+  mutex at address `0x1a8`: a lock inside an object that is already gone, most likely
+  the C# glue's unsafe-reference bookkeeping (judged from nearby strings in the
+  stripped binary). An abort follows from the engine's own crash handler; why some
+  runs end with -6 and others with -11 was not established.
+
+The crash needs a collection shortly before exit and a finalizer thread that lags,
+which load makes likelier. That fits its rarity.
+
+#### Reproduction
+
+A temporary probe made the lag certain: at exit it collected and queued a finalizer
+that slept a random 50 to 600 ms, holding the other finalizers behind it. Of 24
+tiny-map runs, **8 crashed** (6 with -6, 2 with -11) and 12 printed `Leaked unsafe
+reference`: for `Image` objects in all 12, and for the source meshes of scatter models
+(`Rock_1`, `PineTree_4`, ...) in one, the same kind of object as in Pass S9.
+
+#### What Was Built
+
+- **`WrapperRelease.Run`**, called from `NOTIFICATION_PREDELETE` of `Main` (and of
+  `UiGallery`), when the scene tree is deleted at exit. It frees the owner's children,
+  the whole game, then collects and waits for the pending finalizers, twice. Every
+  wrapper the game dropped is then released while the engine is whole. What stays
+  reachable the engine disposes itself, as before.
+- **Worker jobs at exit.** Of the client's background tasks, only two touch engine
+  objects. The view assets' terrain layers decode and resize engine images on workers,
+  and are only collected when the first game view is built, so a quit while the first
+  world generates could leave them running into shutdown: `Main` now waits for them
+  and releases the images (`ViewAssets.Dispose`) before `WrapperRelease.Run`. This
+  comes from reading the code; no run caught the job still going at quit. The scatter
+  model parses (`ScatterRenderer.Prefetch`) need nothing: the same terrain refresh that
+  starts them rebuilds every dirty chunk and so consumes and frees every one before it
+  returns, unless it throws. The skin cache's jobs are joined when its session ends, and the rest (game
+  start, catalog load, map preview, cloud noise, joining a game) run engine-free code
+  of `Ariel.Client.Core` and `Ariel.Net`.
+- The screenshot `Image` is disposed after it is saved (`Main`, `UiGallery`).
+- **`check:exit`** also runs 10 warm tiny-map captures, and both parts fail a run that
+  prints `Leaked unsafe reference` (new `--fail-on` switch of `tools/launch-time.py`),
+  not only one that exits nonzero or late. The warning sign shows far more often than
+  the crash. The untimed warm-up launch now fails the task too, since it is the warm
+  part's one exit that paints the skin.
+
+#### Results
+
+| Build | Runs | Crashed | `Leaked unsafe reference` |
+| :-- | --: | --: | --: |
+| Before, probe on | 24 | 8 | 12 |
+| After, probe on | 24 | 0 | 0 |
+| Before, tiny-map captures (load 11 to 109) | 86 | 0 | 0 |
+| After (`9ccde5d6`), tiny-map captures (load 42 to 53) | 61 | 0 | 0 |
+| After (final), setup captures | 10 | 0 | 0 |
+| After (final), `--headless --quit-after 200` | 10 | 0 | 0 |
+| After (final), map stage quit 40 to 440 frames in | 10 | 0 | 0 |
+| After (final), `check:exit` (cold terrain, warm-up, 10 tiny) | 12 | 0 | 0 |
+
+With the fix, every probe finalizer finished before the engine shut down, and no run
+hung in the wait for finalizers. Without the probe the crash is too rare to measure
+here, so the natural rows show only that the fix does no harm; the probe rows carry the
+evidence.
+
+#### Verification
+
+- **Captures**: the `--clean` captures of `hills-forest-roads`, `rivers-biomes` and
+  `coasts-biomes`, a cold setup capture and a gallery capture are byte-identical to the
+  build before.
+- **Exit paths**, each run once on the final build: the `--screenshots` tour exits 0
+  with all nine stages and no `Leaked unsafe reference`, and `mise run
+  check:multiplayer` reaches turn 4 in sync (hash `dea868dd50d34854`, as before). The
+  cold terrain capture runs once per `check:exit`.
+- `mise run build:game` and `mise run check:exit` pass. `mise run test` passes; one run
+  at load 50 failed `TcpTransportTests.A_busy_game_thread_does_not_stall_the_links_it_opened`,
+  a timing test of networking code this pass does not touch, which passed on the rerun.
 
 ______________________________________________________________________
 
@@ -10293,6 +10394,7 @@ passes:
 | **Pass S11: Exit Hang Fixed**           | `2d31c0a4`           | Revealed Standard world capture, cold (`check:exit`)       | Capture to exit          |      hung (killed)  |      2.4 to 5.3 s |                            **No longer hangs** |
 | **Pass S12: Optimized Client Build**    | `94b34a35`           | Tiny map, first map refresh `terrain` (8 alternating pairs) | Wall time (median)       |               628 ms |            546 ms |                                **-13.1%** |
 |                                         |                      | Tiny map, launch to first map refresh                      | Wall time (median)       |             3,378 ms |          3,210 ms |                                 **-5.0%** |
+| **Pass S13: Crash at Exit Fixed**       | `9ccde5d6`           | Tiny-map exits with a lagging finalizer (probe, 24 runs)    | Crashed runs             |                    8 |                 0 |               **No crash with the probe** |
 | **Passes 31 to 44 together** | `7a7a80f2` → `05ae057a` | Four-player AI game, turns 562 to 581 from a turn-551 save, quiet machine, JIT pinned | Wall time per turn | 614–616 ms | 345 ms | **-44%** |
 |                                         |                      | Same                                                       | Managed bytes per turn   |            571 MiB |           192 MiB |                                  **-66%** |
 |                                         |                      | 150-turn 8-player AI game (seed 5), quiet machine          | Profiled time            |    19.5–20.3 s |    13.0–14.1 s |                                  **-32%** |

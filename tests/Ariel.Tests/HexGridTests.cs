@@ -41,11 +41,11 @@ public class HexGridTests
     {
         var grid = new HexGrid(new(20, 12, true));
         int count = 0;
-        foreach (var tile in grid.Neighbors(new TileId(30))) count += tile.Value; // JIT the loop first
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < grid.Count; i++)
-            foreach (var tile in grid.Neighbors(new TileId(i))) count += tile.Value;
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Allocations.AssertNone(() =>
+        {
+            for (int i = 0; i < grid.Count; i++)
+                foreach (var tile in grid.Neighbors(new TileId(i))) count += tile.Value;
+        });
         Assert.True(count > 0);
     }
 

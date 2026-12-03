@@ -168,20 +168,21 @@ public sealed class TcpTransport : ITransport
             client.NoDelay = true;
             int peer = Interlocked.Increment(ref _nextPeer) - 1;
             var others = _links.Keys.ToArray();
-            var link = Open(peer, client);
-            link.Send(new Wire(WireType.Welcome, peer, null));
-            foreach (int other in others)
-            {
-                link.Send(new Wire(WireType.Joined, other, null));
-                Send(other, new Wire(WireType.Joined, peer, null));
-            }
+            Open(peer, client, [new Wire(WireType.Welcome, peer, null), .. others.Select(other => new Wire(WireType.Joined, other, null))]);
+            foreach (int other in others) Send(other, new Wire(WireType.Joined, peer, null));
             _inbox.Enqueue(() => PeerJoined?.Invoke(peer));
         }
     }
 
-    private Link Open(int peer, TcpClient client)
+    /// <summary>Start a link to <paramref name="peer"/>, sending <paramref name="greeting"/> before anything else.</summary>
+    /// <remarks>The greeting is queued before the link is registered. Once registered, the watchdog and the relay can
+    /// queue frames on it from other threads; when the host registered first and welcomed after, a heartbeat or a
+    /// relayed message could go out ahead of the welcome, and the joining peer gave up on a host that had not
+    /// welcomed it.</remarks>
+    private Link Open(int peer, TcpClient client, params Wire[] greeting)
     {
         var link = new Link(this, peer, client);
+        foreach (var wire in greeting) link.Send(wire);
         _links[peer] = link;
         link.Start();
         return link;
