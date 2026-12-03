@@ -1,4 +1,5 @@
-// The ground under a city (CityRenderer.Ground.cs): 0 dark-brown dirt, 1 cobblestone, 2 concrete. The mesh is draped
+// The ground under a city (CityRenderer.Ground.cs): 0 packed earth, 1 cobblestone, 2 concrete, 3 the trodden earth and
+// straw at the foot of a building on earth. The mesh is draped
 // on the height field; vertex colour is the fog shade and alpha the feathered rim. The patterns are procedural in map
 // space, so every wrap copy shows the same ground, and fade to their mean colour where they get smaller than a pixel.
 shader_type spatial;
@@ -75,8 +76,49 @@ vec4 straw(vec2 p, float density) {
 	float near = clamp(1.5 - w * 3.0, 0.0, 1.0);
 	hit = mix(density * 0.8, hit, near);
 	tone = mix(0.5, tone, near);
-	vec3 colour = mix(vec3(0.62, 0.5, 0.26), vec3(0.86, 0.74, 0.44), tone);
+	vec3 colour = mix(vec3(0.5, 0.39, 0.21), vec3(0.66, 0.54, 0.32), tone);
 	return vec4(colour, hit);
+}
+
+// Small pebbles pressed into the earth: a light stone at the middle of some Voronoi cells, with a dark rim below it.
+// Returns the pebble colour and its cover; it fades out where pebbles get smaller than a pixel.
+vec4 pebbles(vec2 p) {
+	vec2 q = p * 55.0;
+	float w = max(fwidth(q.x), 1e-4);
+	vec2 cell = floor(q);
+	float best = 8.0;
+	vec2 id = cell;
+	for (int j = -1; j <= 1; j++)
+		for (int i = -1; i <= 1; i++) {
+			vec2 c = cell + vec2(float(i), float(j));
+			float d = length(q - (c + 0.2 + 0.6 * hash2(c)));
+			if (d < best) { best = d; id = c; }
+		}
+	float size = 0.12 + 0.16 * hash(id + 7.0);
+	float keep = step(hash(id + 3.0), 0.12);
+	float stone = (1.0 - smoothstep(size - w, size + w, best)) * keep;
+	float near = clamp(1.6 - w * 3.0, 0.0, 1.0);
+	vec3 colour = mix(vec3(0.34, 0.28, 0.21), vec3(0.46, 0.4, 0.32), hash(id + 11.0));
+	return vec4(colour, stone * near);
+}
+
+// Packed earth: warm brown mottled at several scales, darker where it is damp or trodden, with fine grit, a few
+// pebbles and a light, low-contrast scatter of straw. wear (0..1) darkens and thickens the straw, for the foot of a
+// building.
+vec3 earth(vec2 p, float n, float wear, float straw_density) {
+	float broad = value_noise(p * 1.7 + 5.0);
+	float mid = value_noise(p * 6.0 + 9.0);
+	float grit = value_noise(p * 90.0) * 0.6 + value_noise(p * 210.0) * 0.4;
+	float gw = clamp(1.4 - fwidth(p.x * 210.0) * 1.5, 0.0, 1.0);
+	vec3 dry = vec3(0.4, 0.28, 0.17), dusty = vec3(0.5, 0.37, 0.23), damp = vec3(0.25, 0.17, 0.1);
+	vec3 colour = mix(dry, dusty, smoothstep(0.35, 0.75, broad * 0.7 + mid * 0.3));
+	float wet = smoothstep(0.55, 0.8, value_noise(p * 3.2 + 31.0) * 0.7 + n * 0.3);
+	colour = mix(colour, damp, max(wet * 0.55, wear * 0.45));
+	colour *= mix(1.0, 0.86 + 0.24 * grit, gw);
+	vec4 pebble = pebbles(p);
+	colour = mix(colour, pebble.rgb, pebble.a * (1.0 - wet * 0.6));
+	vec4 st = straw(p, straw_density);
+	return mix(colour, st.rgb, st.a * 0.45);
 }
 
 void vertex() {
@@ -92,17 +134,13 @@ void fragment() {
 	vec3 albedo;
 	float strength = 0.92;
 	if (ground_kind == 0) {
-		// Mud under strewn straw, as at a fairground: dark wet earth, mostly covered by loose straw that thins
-		// out in places so the mud shows through.
-		vec3 mud = mix(vec3(0.24, 0.16, 0.1), vec3(0.36, 0.26, 0.16), smoothstep(0.2, 0.8, 0.6 * value_noise(p * 2.5) + 0.4 * n));
-		float cover = smoothstep(0.3, 0.6, value_noise(p * 4.0 + 17.0) * 0.75 + n * 0.25);
-		vec4 st = straw(p, 0.55 + 0.4 * cover);
-		albedo = mix(mud, st.rgb, st.a);
+		// Packed earth with a sparse scatter of straw, a little thicker in patches.
+		float patches = smoothstep(0.6, 0.85, value_noise(p * 4.0 + 17.0));
+		albedo = earth(p, n, 0.0, 0.02 + 0.12 * patches);
 	} else if (ground_kind == 3) {
-		// Thick straw at the foot of a building.
-		vec4 st = straw(p, 0.95);
-		albedo = mix(vec3(0.42, 0.33, 0.18), st.rgb, st.a);
-		strength = 0.95;
+		// Trodden, darker earth and more straw at the foot of a building.
+		albedo = earth(p, n, 1.0, 0.22);
+		strength = 0.8;
 	} else if (ground_kind == 1) {
 		// Rounded setts in dark mortar.
 		vec2 q = p * 26.0;
