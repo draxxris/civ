@@ -654,11 +654,9 @@ internal static class BrassSkin
         {
             if (ScrapeSets.TryGetValue(key, out var cached)) return cached;
             var seed = ScrapeSets.Count * 7919 + 3;
-            var layers = SkinCache.Images(SkinCache.ScrapeKey(seed, plate.Strokes, plate.Wear, plate.Scale), 5,
+            var layers = SkinCache.Textures(SkinCache.ScrapeKey(seed, plate.Strokes, plate.Wear, plate.Scale), 5,
                 () => ScrapedPaint.Layers(seed, plate.Strokes, plate.Wear, plate.Scale));
-            return ScrapeSets[key] = new ScrapeSet(ImageTexture.CreateFromImage(layers[0]), ImageTexture.CreateFromImage(layers[1]),
-                ImageTexture.CreateFromImage(layers[2]), ImageTexture.CreateFromImage(layers[3]), ImageTexture.CreateFromImage(layers[4]),
-                plate.Scale);
+            return ScrapeSets[key] = new ScrapeSet(layers[0], layers[1], layers[2], layers[3], layers[4], plate.Scale);
         }
     }
 
@@ -667,7 +665,7 @@ internal static class BrassSkin
         lock (Frames)
         {
             if (Frames.TryGetValue(plate, out var cached)) return cached;
-            return Frames[plate] = ImageTexture.CreateFromImage(SkinCache.Image(SkinCache.TileKey(plate), () => BrassPainter.PaintTiled(plate)));
+            return Frames[plate] = SkinCache.Texture(SkinCache.TileKey(plate), () => BrassPainter.PaintTiled(plate));
         }
     }
 
@@ -703,9 +701,12 @@ internal static class BrassSkin
     /// An icon as a texture, cached on disk under <paramref name="site"/>. A glyph is a delegate, so its geometry
     /// cannot be hashed: the site name stands in for it, and must differ wherever the glyphs or their colours do.
     /// </summary>
-    private static Texture2D Icon(string site, int width, int height, Plate? plate, params Glyph[] glyphs) =>
-        ImageTexture.CreateFromImage(SkinCache.Image(SkinCache.IconKey(site, width, height, _scale, plate),
-            () => BrassPainter.PaintIcon(width, height, _scale, plate, glyphs)));
+    private static Texture2D Icon(string site, int width, int height, Plate? plate, params Glyph[] glyphs)
+    {
+        var scale = _scale; // the paint runs on a worker, after Apply has reset the scale
+        return SkinCache.Texture(SkinCache.IconKey(site, width, height, scale, plate),
+            () => BrassPainter.PaintIcon(width, height, scale, plate, glyphs));
+    }
 
     /// <summary>
     /// An icon whose plate carries the same scraped-paint overlay as the style boxes, so it matches the box it
@@ -714,24 +715,24 @@ internal static class BrassSkin
     /// </summary>
     private static Texture2D PaintedIcon(string site, int width, int height, Plate plate, ulong phase, params Glyph[] glyphs)
     {
-        plate = plate with { Scale = _scale };
+        var scale = _scale; // the paint runs on a worker, after Apply has reset the scale
+        plate = plate with { Scale = scale };
         var inset = StrokeInset(plate);
         var baked = plate with { FieldLift = 1f / (1f - ScrapedPaint.MeanShade), FieldInset = inset };
         // Asked for before the cache lookup: the scrape sets are seeded by how many came before them, so they must be
         // created in the same order whether this icon is painted or loaded.
         var scrapes = ScrapesFor(plate);
-        var image = SkinCache.Image(SkinCache.PaintedIconKey(site, width, height, _scale, baked, inset, phase), () =>
+        return SkinCache.Texture(SkinCache.PaintedIconKey(site, width, height, scale, baked, inset, phase), () =>
         {
-            var painted = BrassPainter.PaintIcon(width, height, _scale, baked);
-            BrushedStyleBox.Overlay(painted, scrapes, inset * _scale, plate.Open, phase);
+            var painted = BrassPainter.PaintIcon(width, height, scale, baked);
+            BrushedStyleBox.Overlay(painted, scrapes, inset * scale, plate.Open, phase);
             if (glyphs.Length > 0)
             {
-                var top = BrassPainter.PaintIcon(width, height, _scale, null, glyphs);
+                var top = BrassPainter.PaintIcon(width, height, scale, null, glyphs);
                 painted.BlendRect(top, new Rect2I(Vector2I.Zero, top.GetSize()), Vector2I.Zero);
             }
             return painted;
         });
-        return ImageTexture.CreateFromImage(image);
     }
 
     /// <summary>A size in units as pixels at the scale being applied.</summary>

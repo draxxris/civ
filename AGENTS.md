@@ -138,12 +138,19 @@ Key rules:
 
 ## UI Skin Cache
 
-`BrassSkin.Apply` renders 109 UI textures. Generating these takes ~2.9 seconds on cold
-launch, so `SkinCache` saves them as PNG files in
+`BrassSkin.Apply` renders 115 UI textures. Painting them takes about 2.2 seconds of
+processor time, spread over the thread pool (about 1 second of wall time on a cold
+launch), so `SkinCache` saves them as PNG files in
 `user://skin-cache/v<Version>/x<scale>/`. Subsequent launches load these pre-rendered
-textures in ~0.13 seconds.
+textures in under 0.1 seconds.
 
 Important rules:
+
+- **Paint functions run on worker threads**: the function passed to `SkinCache.Texture`
+  or `SkinCache.Textures` must use only its own inputs and images. Copy fields such as
+  `BrassSkin._scale` into locals before the closure; the textures returned stay empty
+  until `SkinCache.End` fills them. Read another cached texture's pixels through
+  `SkinCache.ImageOf`, never `GetImage`.
 
 - **Version bumps**: If you change painting or rendering logic in `BrassSkin`,
   `BrassPainter`, `ScrapedPaint`, `BackdropStyleBox`, or `BrushedStyleBox`, you **must**

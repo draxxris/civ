@@ -5306,6 +5306,85 @@ tree and a built copy of `7a7a80f2`, the commit before S1. Medians in millisecon
 
 ______________________________________________________________________
 
+### Pass S7: The Skin Painted on the Thread Pool
+
+- **Date**: 2026-12-02
+- **Commits**: `perf(client): paint the skin's textures on the thread pool`
+
+On a cold launch (first run, a `SkinCache.Version` bump, a new UI scale), the theme is
+the whole critical path. `ui theme` took 1.65 to 1.75 s on the main thread, and the
+catalog finished on workers more than a second earlier.
+
+#### Where the Time Went
+
+A temporary probe in `SkinCache` timed one cold launch (load 9.5): 2,199 ms of painting
+and 259 ms of PNG writing for 115 textures. By kind, the 10 scrape sets took 1,324 ms
+(106 to 184 ms each), the 28 tiled plates 770 ms, the 34 icons 87 ms and the backdrop
+18 ms. Every texture is painted into a byte array and becomes an `Image` only at the
+end, and nothing reads Godot state, so the painting can run anywhere.
+
+#### What Was Built
+
+- **`SkinCache` schedules the work.**
+  - `SkinCache.Texture` and `SkinCache.Textures` replace `Image` and `Images`. They
+    return the `ImageTexture`s at once, still on the main thread and in the same
+    order, so the scrape sets' order-based seeds and every key stay the same.
+  - Inside a session, each request's loading or painting (and its PNG write) runs on
+    the thread pool. `End` waits for them all and fills the textures in request order
+    with `SetImage`.
+  - With no session open, a request is filled before it returns, as before.
+  - An explicit open flag replaces the "`_root` is not null" test, which also read as
+    closed when the cache directory could not be created.
+  - A paint that throws is rethrown by `End` once the other requests have finished.
+- **Dependencies**: an icon that composites a scrape set (a scroll bar's arrow cells)
+  reads the set's images through `SkinCache.ImageOf`. This waits on the set's job,
+  which was always queued earlier, so it cannot deadlock.
+- **`BrassSkin`**: the icons copy `_scale` into a local, because `Apply` resets it
+  before `End` and the paint now runs after that.
+- **Warm launches**: cached PNGs are decoded on the pool too.
+- **AGENTS.md**: the skin cache section gives the new numbers and the rule that paint
+  functions run on workers.
+
+#### Results
+
+Four alternating runs against the base build (`7a7a80f2`), `--stage setup`, traced.
+Medians:
+
+| Launch | Load | Measure | Base | S7 | Change |
+| :-- | :-- | :-- | --: | --: | --: |
+| Cold | 2.5 to 3.0 | `loaded` (launch to catalog loaded, setup screen next) | 2,998 ms | 2,416 ms | **-582 (-19%)** |
+| | | `ui theme` (main thread) | 1,696 ms | 1,000 ms | **-41%** |
+| | | `catalog load` (workers, now sharing the cores with the paint) | 745 ms | 1,169 ms | +424 |
+| Warm | 4.1 to 9.7 | `ui theme` (115 PNGs loaded) | 93 ms | 66 ms | -29% |
+| | | `loaded` | 1,576 ms | 1,545 ms | within noise |
+
+The cold launch is now bound by both the paint and the catalog, which share the cores.
+
+#### Verification
+
+- **Cache contents are byte-identical**, so `SkinCache.Version` is unchanged. One
+  cold launch of each build was kept, and `diff -r` of the two `skin-cache` trees
+  found no difference: the 115 x1 files from a setup capture, plus the x3 files from
+  the widget gallery's `--replica` view. The x3 run is the one that would catch a
+  scale captured late.
+- **Captures**:
+  - The gallery captures (x1 and x3 replica, cold) are byte-identical to the base.
+  - The `--clean` scenario capture is byte-identical to the base, cold and warm.
+  - The warm setup capture is byte-identical to the base.
+  - The cold setup capture differs from the base's cold capture only in the scrape
+    overlay phases, which are seeded by canvas item RIDs (the Pass 6 precedent). The
+    base's own cold and warm captures already differed that way. With S7 the cold
+    capture is byte-identical to the warm one.
+- `mise run test` and `mise run build:game` pass.
+
+#### Rejected
+
+- **Splitting `BrassSkin` into a list of paint jobs and a separate style pass**: the
+  style code already makes every request through `SkinCache`. Scheduling there needed
+  no change to how the styles are built, only empty textures that `End` fills.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -5421,3 +5500,5 @@ passes:
 | **Startup S1 to S5 Together**          | `3373ec78`..`e5327b9a` | Tiny map capture, launch to first map refresh (Xvfb)       | Wall time (median)       |             7,226 ms |          5,781 ms |                                **-20.0%** |
 | **Pass S6: View Assets With the Game**  | `06523254`           | Setup capture, catalog loaded to the screen's first frame  | Wall time (median)       |               361 ms |            197 ms |                                **-45.4%** |
 | **Startup S1 to S6, Cold Setup**        | `3373ec78`..`06523254` | Cold launch to catalog loaded (theme painting bound)       | Wall time (median)       |             3,438 ms |          3,438 ms |                                      0.0% |
+| **Pass S7: Skin Painted in Parallel**   | `perf(client)` S7    | Cold launch to catalog loaded (setup)                      | Wall time (median)       |             2,998 ms |          2,416 ms |                                **-19.4%** |
+|                                         |                      | `ui theme`, cold (main thread)                             | Wall time (median)       |             1,696 ms |          1,000 ms |                                **-41.0%** |

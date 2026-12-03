@@ -43,7 +43,7 @@ internal sealed partial class BackdropStyleBox : StyleBox
     /// <summary>Paints the three layers at <paramref name="scale"/> pixels per unit around <paramref name="colour"/>.</summary>
     public static BackdropStyleBox Paint(Color colour, int scale)
     {
-        var layers = SkinCache.Images(SkinCache.BackdropKey(colour, scale), 3, () =>
+        var layers = SkinCache.Textures(SkinCache.BackdropKey(colour, scale), 3, () =>
         [
             Pixels(CloudWidth, CloudHeight, (x, y) => CloudAt(colour, x + 0.5f, y + 0.5f)),
             Pixels(StreakWidth * scale, StreakHeight * scale, (x, y) => Overlay(StreakAt((x + 0.5f) / scale, (y + 0.5f) / scale))),
@@ -51,10 +51,10 @@ internal sealed partial class BackdropStyleBox : StyleBox
         ]);
         return new BackdropStyleBox
         {
-            Clouds = ImageTexture.CreateFromImage(layers[0]),
+            Clouds = layers[0],
             CloudMagnify = CloudTexel * scale,
-            Streaks = ImageTexture.CreateFromImage(layers[1]),
-            Grain = ImageTexture.CreateFromImage(layers[2]),
+            Streaks = layers[1],
+            Grain = layers[2],
         };
     }
 
