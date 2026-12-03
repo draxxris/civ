@@ -6,10 +6,14 @@ namespace Ariel.Rules.Cities;
 
 internal sealed class CityGrowth(ICityYieldService yields, ICityWellbeingService wellbeing, ICityWorkService work) : ICityGrowthService
 {
-    public CityGrowthResult Calculate(Simulation sim, int cityId) => CityReadScope.Run(sim, _ => CalculateScoped(sim, cityId));
-    private CityGrowthResult CalculateScoped(Simulation sim, int cityId)
+    public CityGrowthResult Calculate(Simulation sim, int cityId) => CityReadScope.Run(sim, scope =>
     {
         var city = sim.State.CityById(cityId);
+        return CityReadScope.Memo(scope.Growth, city, () => CalculateScoped(sim, city));
+    });
+    private CityGrowthResult CalculateScoped(Simulation sim, City city)
+    {
+        int cityId = city.Id;
         var effects = CityData.Effects(sim, city);
         var sink = new ModifierSink();
         long threshold = Threshold(sim, city, effects, sink);

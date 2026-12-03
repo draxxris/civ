@@ -6,14 +6,19 @@ namespace Ariel.Rules.Cities;
 
 internal sealed class CityYields : ICityYieldService
 {
-    public CityYieldResult Calculate(Simulation sim, int cityId) => CityReadScope.Run(sim, _ => CalculateScoped(sim, cityId));
-    private CityYieldResult CalculateScoped(Simulation sim, int cityId)
+    public CityYieldResult Calculate(Simulation sim, int cityId) => CityReadScope.Run(sim, scope =>
     {
         var city = sim.State.CityById(cityId);
+        return CityReadScope.Memo(scope.Yields, city, () => CalculateScoped(sim, city));
+    });
+    private static CityYieldResult CalculateScoped(Simulation sim, City city)
+    {
         var sink = CityData.Effects(sim, city);
         var plots = sim.Rules().PlotYields;
-        AddPlot(sim, city, CityData.Tile(sim, city), true, plots, sink);
-        foreach (var tile in city.Worked) AddPlot(sim, city, tile, false, plots, sink);
+        var buildings = CityData.Active(sim, city);
+        (string Source, YieldVector Yield)[]? globalSea = null;
+        AddPlot(sim, city, CityData.Tile(sim, city), true, plots, buildings, ref globalSea, sink);
+        foreach (var tile in city.Worked) AddPlot(sim, city, tile, false, plots, buildings, ref globalSea, sink);
         Specialists.Contribute(sim, city, sink);
         var yields = sink.FlatYield.WithPercent(sink.PercentYield);
         yields = new(Math.Max(0, yields.Food), Math.Max(0, yields.Production), Math.Max(0, yields.Commerce));
@@ -28,21 +33,35 @@ internal sealed class CityYields : ICityYieldService
         for (int i = 0; i < totalKeys.Length; i++) sink.Add("cities:total", totalKeys[i], direct[commerce.Types[i]]);
         return new(sink.FlatYield, yields, direct, sink.PercentCommerce, sink.Ledger);
     }
-    private static void AddPlot(Simulation sim, City city, TileId tile, bool center, IPlotYieldService plots, ModifierSink sink)
+    // A zero change adds no line, so only the non-zero ones build a source name: few buildings change sea or river
+    // plots, and a late city runs dozens of buildings over each of its worked plots.
+    private static void AddPlot(Simulation sim, City city, TileId tile, bool center, IPlotYieldService plots, IEnumerable<S.BuildingDef> buildings,
+        ref (string Source, YieldVector Yield)[]? globalSea, ModifierSink sink)
     {
         if (!center && sim.Rules().CityConnections.IsTileBlockaded(sim, tile, sim.TeamOf(city.Owner).Id)) return;
         var yield = plots.Calculate(sim, city.Owner, tile).Yields;
         if (center) yield = Center(sim, city, yield);
         sink.AddYield("cities:plot:" + tile.Value, yield);
         var plot = sim.State.Plots[tile.Value];
-        foreach (var b in CityData.Active(sim, city))
+        bool water = sim.Content.Get<S.TerrainDef>(plot.Terrain).IsWater;
+        foreach (var b in buildings)
         {
-            if (sim.Content.Get<S.TerrainDef>(plot.Terrain).IsWater) sink.AddYield(b.Id + ":sea", b.SeaPlotYieldChanges);
-            if (plot.RiverEdges != 0) sink.AddYield(b.Id + ":river", b.RiverPlotYieldChanges);
+            if (water && b.SeaPlotYieldChanges != default) sink.AddYield(b.Id + ":sea", b.SeaPlotYieldChanges);
+            if (plot.RiverEdges != 0 && b.RiverPlotYieldChanges != default) sink.AddYield(b.Id + ":river", b.RiverPlotYieldChanges);
         }
-        if (!sim.Content.Get<S.TerrainDef>(plot.Terrain).IsWater) return;
-        foreach (var other in CityData.Owned(sim, city.Owner))
-            foreach (var b in CityData.Active(sim, other)) sink.AddYield(b.Id + ":global_sea", b.GlobalSeaPlotYieldChanges);
+        if (!water) return;
+        globalSea ??= GlobalSea(sim, city.Owner);
+        foreach (var (source, change) in globalSea) sink.AddYield(source, change);
+    }
+    /// <summary>The non-zero sea plot changes every running building of the owner's cities gives, in city and building
+    /// order: the same for each of the city's water plots.</summary>
+    private static (string Source, YieldVector Yield)[] GlobalSea(Simulation sim, int owner)
+    {
+        var changes = new List<(string, YieldVector)>();
+        foreach (var other in CityData.Owned(sim, owner))
+            foreach (var b in CityData.Active(sim, other))
+                if (b.GlobalSeaPlotYieldChanges != default) changes.Add((b.Id + ":global_sea", b.GlobalSeaPlotYieldChanges));
+        return changes.ToArray();
     }
     private static YieldVector Center(Simulation sim, City city, YieldVector natural)
     {

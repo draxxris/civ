@@ -6,16 +6,19 @@ namespace Ariel.Rules.Cities;
 
 internal sealed class CityWellbeingService : ICityWellbeingService
 {
-    public CityWellbeing Calculate(Simulation sim, int cityId) => CityReadScope.Run(sim, _ => CalculateScoped(sim, cityId));
-    private CityWellbeing CalculateScoped(Simulation sim, int cityId)
+    public CityWellbeing Calculate(Simulation sim, int cityId) => CityReadScope.Run(sim, scope =>
     {
         var city = sim.State.CityById(cityId);
+        return CityReadScope.Memo(scope.Wellbeing, city, () => CalculateScoped(sim, city));
+    });
+    private CityWellbeing CalculateScoped(Simulation sim, City city)
+    {
         var effects = CityData.Effects(sim, city);
         var lines = new List<LedgerLine>();
         Add(lines, "cities:handicap", "happiness", CityData.Handicap(sim).HappyBonus);
         Add(lines, "cities:handicap", "health", CityData.Handicap(sim).HealthBonus);
         Add(lines, "cities:population", "happiness", -city.Population * Math.Max(0, 100 + CityData.Effect(effects, "population_anger_percent")) / 100);
-        long countUnhappy = CityData.Owned(sim, city.Owner).Count() / Math.Max(1, CityData.World(sim).NumCitiesUnhappinessDivisor);
+        long countUnhappy = sim.State.Cities.Count(c => c.Owner == city.Owner) / Math.Max(1, CityData.World(sim).NumCitiesUnhappinessDivisor);
         if (CityData.Read(sim, city).IsPuppet) countUnhappy /= 2;
         Add(lines, "cities:city_count", "happiness", -countUnhappy);
         bool noPopulation = CityData.Effect(effects, "no_unhealthy_population") > 0;
@@ -71,12 +74,22 @@ internal sealed class CityWellbeingService : ICityWellbeingService
     }
     private static void Add(List<LedgerLine> lines, string source, string kind, long value)
     {
-        if (value != 0) lines.Add(new(source, "cities:" + kind + (value > 0 ? "_good" : "_bad"), Math.Abs(value)));
+        if (value == 0) return;
+        string key = (kind, value > 0) switch
+        {
+            ("happiness", true) => "cities:happiness_good",
+            ("happiness", false) => "cities:happiness_bad",
+            ("health", true) => "cities:health_good",
+            ("health", false) => "cities:health_bad",
+            _ => "cities:" + kind + (value > 0 ? "_good" : "_bad"),
+        };
+        lines.Add(new(source, key, Math.Abs(value)));
     }
     private static void AddModifiers(ModifierSink effects, List<LedgerLine> lines)
     {
         bool onlyHealthy = CityData.Effect(effects, "building_only_healthy") > 0;
-        foreach (var line in effects.Ledger.Lines)
+        // The sink's own lines, without building a ledger snapshot of the whole city calculation.
+        foreach (var line in effects.Lines)
         {
             if (onlyHealthy && line.Key == HealthKeys.Building && line.Amount < 0) continue;
             if (line.Key == "cities:happiness") Add(lines, line.Source, "happiness", line.Amount);
@@ -93,16 +106,25 @@ internal sealed class CityWellbeingService : ICityWellbeingService
         if (totalCulture <= 0) return 0;
         var ownerTeam = sim.TeamOf(city.Owner);
         long angryCulture = 0;
-        foreach (var player in CityData.LivingPlayers(sim))
+        foreach (var player in sim.State.Players)
         {
             var team = sim.TeamOf(player.Id);
             long culture = plot.Culture.GetValueOrDefault(player.Id);
             if (team.Id == ownerTeam.Id || culture <= 0) continue;
+            // Only living players' culture angers; asked only of a foreign player with culture here, rather than
+            // gathering every city and unit owner for each city.
+            if (!Living(sim, player.Id)) continue;
             if (ownerTeam.Wars.Contains(team.Id))
                 culture = culture * Math.Max(0, 100 + CityData.Constants(sim).AtWarCultureAngerModifier) / 100;
             angryCulture += culture;
         }
         return CityData.Constants(sim).CulturePercentAnger * angryCulture / totalCulture;
+    }
+    private static bool Living(Simulation sim, int player)
+    {
+        foreach (var c in sim.State.Cities) if (c.Owner == player) return true;
+        foreach (var u in sim.State.Units) if (u.Owner == player) return true;
+        return false;
     }
     private static void AddCultureAnger(Simulation sim, City city, List<LedgerLine> lines)
     {
