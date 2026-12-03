@@ -18,13 +18,23 @@ depends = ["assets"]
 run = "dotnet test -v quiet -nologo"
 
 [tasks."build:game"]
-description = "Build the Godot game"
+description = "Build the Godot game with JIT-optimized code (the client every game task runs; its folders are separate from the Debug build the tests use)"
+depends = ["assets", "cool"]
+run = "dotnet build src/Ariel.Godot -p:ArielOptimized=true"
+
+[tasks."build:game:debug"]
+description = "Build the Godot game as a plain Debug build, for stepping through it in a debugger; it replaces the optimized client in the folder the engine loads until the next build:game"
 depends = ["assets", "cool"]
 run = "dotnet build src/Ariel.Godot"
 
 [tasks."start:game"]
 description = "Build and start the Godot game"
 depends = ["build:game"]
+run = "godot-mono --path src/Ariel.Godot"
+
+[tasks."start:game:debug"]
+description = "Build and start the plain Debug build of the Godot game, for a debugger"
+depends = ["build:game:debug"]
 run = "godot-mono --path src/Ariel.Godot"
 
 [tasks."start:ui-gallery"]
@@ -168,6 +178,11 @@ description = "Run operational benchmarks without timing thresholds: mise run be
 depends = ["cool"]
 run = "tools/benchmark.sh"
 
+[tasks."benchmark:launch"]
+description = "Time Godot client launches under a private Xvfb: milliseconds from start to catalog loaded, world built, in-game screen, first map refresh, capture and exit, median of N runs: mise run benchmark:launch -- [--runs N] [--cold] [--out DIR] [--compare PROJECT] [--timeout S] -- <client switches, e.g. --stage map --world tiny --screenshot s --out-dir DIR --frames 3>"
+depends = ["build:game", "cool"]
+run = "python3 tools/launch-time.py"
+
 [tasks."check:sync"]
 description = "Play one AI game in five processes (1 CPU, all CPUs, all CPUs with save/reload, turns on a background copy, AI players in speculative waves) and fail unless every turn hash matches: mise run check:sync -- [--seed N] [--players N] [--turns N]"
 depends = ["cool"]
@@ -175,7 +190,13 @@ run = "tools/sync-check.sh"
 
 [tasks."check:multiplayer"]
 description = "Two game clients (host and guest) play over localhost TCP under Xvfb and must reach the same state: mise run check:multiplayer -- [--turns N] [--world duel] [--opponents N] [--out-dir DIR] [--limit SECONDS]"
+depends = ["build:game"]
 run = "tools/mp-smoke.sh"
+
+[tasks."check:exit"]
+description = "Capture the revealed terrain stage (Standard world) on a cold start under a private Xvfb and fail unless the client exits within 180 s; the engine once hung at shutdown here (docs/OPTIMIZE.md, Pass S11)"
+depends = ["build:game", "cool"]
+run = "python3 tools/launch-time.py --runs 1 --cold --timeout 180 --out /var/tmp/ariel/check-exit -- --stage terrain --screenshot terrain --out-dir /var/tmp/ariel/check-exit --frames 3"
 
 [tasks."check:desync-diff"]
 description = "Print where two saves of one game differ, e.g. the files peers write to user://desync after a desync: mise run check:desync-diff -- A.json B.json [--max N]"

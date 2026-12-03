@@ -51,22 +51,40 @@ Run tests using `mise`:
   run by it. Run it when changing kept caches or write declarations, together with
   `--verify-modifier-cache` and `--verify-read-epochs` on a late-game save.
 - `mise run test:extractor`: Runs extractor tests.
+- `mise run check:exit`: Captures the revealed terrain stage on a cold start under Xvfb and
+  fails unless the client exits within 180 s. Run it when changing shutdown, `_ExitTree`
+  code or anything that queues engine worker tasks (docs/OPTIMIZE.md, Pass S11).
 
 ### Running and Testing the Game
 
 Run and test the game using a virtual framebuffer (`Xvfb`) instead of directly on a
 Wayland desktop, unless the developer specifically requests otherwise. Wayland throttles
 unfocused or background windows to ~1 fps, making startup benchmarks, frame rates, and
-automated screenshots inaccurate. `Xvfb` runs without window throttling while still
-utilizing the real GPU.
+automated screenshots inaccurate. `Xvfb` runs without window throttling. It has no DRI3,
+so Vulkan cannot present from the GPU there and Godot falls back to llvmpipe, a software
+renderer (the log says `Using Device #1: ... llvmpipe`): the CPU-side startup phases are
+measured faithfully, but the first rendered frames (shader compilation and drawing) are
+far slower than on the GPU.
 
-Launch example:
+The game tasks (`start:game`, `shot`, `benchmark:launch`, `check:exit`,
+`check:multiplayer`, the UI gallery) run the **optimized client** that `mise run
+build:game` builds. Its code is JIT-optimized, and its assemblies and those of
+everything it references (mods included) build into `*-optimized` folders of their own,
+so a `mise run test` build never overwrites them or leaves them stale. For a debugger,
+use `mise run start:game:debug` (or `build:game:debug`), the plain Debug client. The
+engine loads assemblies from one folder only
+(`src/Ariel.Godot/.godot/mono/temp/bin/Debug`), so the two client variants take turns
+there: each task rebuilds its own variant into it, and a raw `godot-mono --path
+src/Ariel.Godot` runs whichever was built last.
+
+The mise tasks start a private Xvfb display of their own (`Xvfb -displayfd`), so
+concurrent runs never collide:
 
 ```sh
-Xvfb :99 -screen 0 1600x900x24 -nolisten tcp &
-DISPLAY=:99 ARIEL_TRACE_STARTUP=1 godot-mono --path src/Ariel.Godot -- --stage setup \
-    --screenshot /var/tmp/ariel/shots/s.png --frames 3
-pkill -f "Xvfb :99"
+mise run shot -- --stage setup --screenshot /var/tmp/ariel/shots/s.png --frames 3
+# Launch timings (catalog loaded, world built, in-game screen, first map refresh, capture), median of runs:
+ARIEL_TRACE_STARTUP=1 mise run benchmark:launch -- --runs 3 -- --stage map --world tiny \
+    --screenshot /var/tmp/ariel/shots/m.png --frames 3
 ```
 
 Notes:
@@ -75,9 +93,9 @@ Notes:
   letting capture runs complete in a few seconds. Omit `--frames 3` only when you need
   to measure sustained frame timing over time.
 - You can safely ignore the Mesa notice
-  `No DRI3 support detected - required for presentation` under `Xvfb`. Presentation
-  falls back to an internal copy path, which is completely fine for taking screenshots
-  and measuring startup speed.
+  `No DRI3 support detected - required for presentation` under `Xvfb`. Rendering falls
+  back to llvmpipe (see above), which is fine for screenshots and for the CPU-side
+  startup phases, but not for frame rates or first-frame timings.
 
 ### Test Metrics and Runtime Tracking
 
@@ -134,12 +152,19 @@ Key rules:
 
 ## UI Skin Cache
 
-`BrassSkin.Apply` renders 109 UI textures. Generating these takes ~2.9 seconds on cold
-launch, so `SkinCache` saves them as PNG files in
+`BrassSkin.Apply` renders 115 UI textures. Painting them takes about 2.2 seconds of
+processor time, spread over the thread pool (about 1 second of wall time on a cold
+launch), so `SkinCache` saves them as PNG files in
 `user://skin-cache/v<Version>/x<scale>/`. Subsequent launches load these pre-rendered
-textures in ~0.13 seconds.
+textures in under 0.1 seconds.
 
 Important rules:
+
+- **Paint functions run on worker threads**: the function passed to `SkinCache.Texture`
+  or `SkinCache.Textures` must use only its own inputs and images. Copy fields such as
+  `BrassSkin._scale` into locals before the closure; the textures returned stay empty
+  until `SkinCache.End` fills them. Read another cached texture's pixels through
+  `SkinCache.ImageOf`, never `GetImage`.
 
 - **Version bumps**: If you change painting or rendering logic in `BrassSkin`,
   `BrassPainter`, `ScrapedPaint`, `BackdropStyleBox`, or `BrushedStyleBox`, you **must**

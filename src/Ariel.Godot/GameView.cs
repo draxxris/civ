@@ -9,6 +9,7 @@ internal sealed partial class GameView : Node3D
 {
     private readonly GameSession _session;
     private readonly IconCache _icons;
+    private readonly ViewAssets _assets;
     private MapRenderer _map = null!;
     private CameraRig _camera = null!;
     private GameUi _ui = null!;
@@ -48,10 +49,11 @@ internal sealed partial class GameView : Node3D
 
     private readonly MultiplayerGame? _multiplayer;
 
-    public GameView(GameSession session, IconCache icons, MultiplayerGame? multiplayer = null)
+    public GameView(GameSession session, IconCache icons, ViewAssets assets, MultiplayerGame? multiplayer = null)
     {
         _session = session;
         _icons = icons;
+        _assets = assets;
         _multiplayer = multiplayer;
     }
 
@@ -81,15 +83,22 @@ internal sealed partial class GameView : Node3D
             Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.03f, 0.04f, 0.06f),
                 AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White, AmbientLightEnergy = 0.45f },
         });
-        _map = new MapRenderer(_session, _icons);
-        AddChild(_map);
+        using (Ariel.Modding.StartupTrace.Phase("game view map renderer"))
+        {
+            _map = new MapRenderer(_session, _icons, _assets);
+            AddChild(_map);
+        }
         _camera = new CameraRig(_map.Period, _map.MapDepth);
         AddChild(_camera);
-        _ui = new GameUi(_session, _icons);
-        AddChild(_ui);
-        // Fill the interface before its first frame. Otherwise the first frame lays out empty labels and hidden buttons,
-        // and a control can sit, for that frame, where the pointer rests: its tooltip then shows over the real layout.
-        _ui.Refresh();
+        using (Ariel.Modding.StartupTrace.Phase("game view interface"))
+        {
+            _ui = new GameUi(_session, _icons);
+            AddChild(_ui);
+            // Fill the interface before its first frame. Otherwise the first frame lays out empty labels and hidden
+            // buttons, and a control can sit, for that frame, where the pointer rests: its tooltip then shows over the
+            // real layout.
+            _ui.Refresh();
+        }
         if (_multiplayer != null) AddChild(new MultiplayerOverlay(_multiplayer));
         var start = _session.Unit?.Position ?? _session.Sim.State.Cities.FirstOrDefault(c => c.Owner == _session.LocalPlayer)?.Position ?? new Hex(0, 0);
         _camera.FocusOn(MapRenderer.PositionOf(start));

@@ -5,9 +5,17 @@
 Run these commands from the repository root:
 
 ```sh
-mise exec -- dotnet build src/Ariel.Godot
-mise exec -- godot-mono --path src/Ariel.Godot
+mise run start:game          # builds the optimized client, then starts it
+mise run start:game:debug    # the plain Debug client, for a debugger
 ```
+
+`mise run build:game` builds the client with JIT optimization on (`ArielOptimized=true`,
+see `Directory.Build.props`). That variant builds the libraries and mods it references
+into `bin/Debug-optimized` and `obj/Debug-optimized` folders of their own, apart from
+the Debug build that `mise run test` makes. `mise run build:game:debug` builds the plain
+Debug client. The engine loads assemblies from one folder only,
+`.godot/mono/temp/bin/Debug`, so each build task puts its variant there, and `godot-mono
+--path src/Ariel.Godot` runs whichever was built last.
 
 The build copies the shipped mods (`build/Mods.props`) into the client output
 directory: the main mods under `mods/<Name>` and the optional mods under
@@ -243,10 +251,16 @@ These switches apply only to unattended runs and go after `--` on the Godot comm
 line. `mise run shot -- <switches>` builds and runs with them. See also
 `tools/shots/README.md` for worked examples.
 
-An unattended run is a capture (`--screenshot`, `--shots`), an FPS probe, or
-`--inspect`. Anything else starts as a player does: the mod manager appears, then the
-setup screen, and every switch below is ignored. A capture run also skips the mod
-manager, because it cannot answer a prompt.
+An unattended run is a capture (`--screenshot`, `--shots`), an FPS probe, `--inspect`,
+a `--scenario`, a multiplayer smoke side (`--mp`), or a `--stage` in the game (anything
+but `setup` and `lobby`, which then acts as `--inspect`). Anything else starts as a
+player does: the mod manager appears, then the setup screen, and every switch below is
+ignored. An unattended run skips the mod manager, because it cannot answer a prompt, and
+it builds only the screen its switches name: the setup screen for a `setup` capture, the
+multiplayer lobby for a `lobby` capture, and otherwise the game, straight from the
+switches, without building the setup screen first. `LaunchPlan`
+(`src/Ariel.Client.Core/LaunchPlan.cs`) makes that choice once at boot. A game that fails
+to start ends an unattended run with exit code 1.
 
 ### Run and output
 

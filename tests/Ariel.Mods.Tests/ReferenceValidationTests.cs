@@ -53,6 +53,28 @@ public sealed class ReferenceValidationTests
         Assert.Contains("TechDef", exception.Message);
     }
 
+    /// <summary>Validation checks definitions on the thread pool; what it reports must be what one walk over them in id
+    /// order reports.</summary>
+    [Fact]
+    public void Every_dangling_reference_is_reported_once_in_ordinal_order()
+    {
+        const int broken = 40;
+        var source = Source("example", [], context =>
+        {
+            for (int i = 0; i < broken; i++)
+                context.Content<Schema.TechDef>().Register(new()
+                {
+                    Id = $"example:broken_{i}", Requirements = new Requirement.All([new Requirement.Leaf("tech", $"example:missing_{i}")]),
+                });
+            context.RegisterService<IRequirementEvaluator>("tech", new TechIdentity());
+        });
+        var exception = Assert.Throws<InvalidDataException>(() => ModLoader.Build([source]));
+        var expected = Enumerable.Range(0, broken)
+            .Select(i => $"example:broken_{i}.Requirements: 'example:missing_{i}' does not resolve to {typeof(Schema.TechDef).FullName}")
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(expected, exception.Message.Split('\n').Skip(1));
+    }
+
     private static ModSource Source(string id, string[] references, Action<IModContext> register) => new()
     {
         Manifest = new() { Id = id, References = references }, Root = AppContext.BaseDirectory, Instance = new TestMod(register)

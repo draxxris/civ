@@ -9,6 +9,7 @@ namespace Ariel.Client;
 /// --screenshot [path|name]   save one capture (a bare name goes to --out-dir)
 /// --screenshots              the built-in stage tour into docs/screenshots (interface stages under gui/, or --out-dir)
 /// --inspect                  start straight into the game and stay open for the camera, with every other switch applied
+///                            (a --stage other than setup or lobby without a capture implies it)
 /// --shots tools/shots/poses/poses.json   several captures from one launch: [{name, focus, focusTile, pitch, yaw, distance, terrainDebug, wireframe}]
 /// --out-dir dir              where captures and stats go (default docs/screenshots, which holds the committed images;
 ///                            interface stages go to its gui subfolder)
@@ -82,9 +83,14 @@ internal sealed record DebugOptions
     /// <summary>A scene option that implies a custom capture: reveal the whole map and open on the map, not the setup screen.</summary>
     public bool CustomScene => Focus != null || FocusTile != null || ShotsFile != null || ScenarioFile != null;
 
-    /// <summary>Whether the run drives itself: a capture, an FPS probe, a live inspection window, or a hand-made scene, none
-    /// of which can answer a mod prompt or a setup screen. Anything else opens both, as a player sees it.</summary>
+    /// <summary>Whether the run drives itself: a capture, an FPS probe, a live inspection window, a hand-made scene or a
+    /// multiplayer smoke check, none of which can answer a mod prompt or a setup screen. Anything else opens both, as a
+    /// player sees it.</summary>
     public bool Unattended => ScreenshotPath != null || FpsProbe || Inspect || ScenarioFile != null || Multiplayer != null;
+
+    /// <summary>What these switches ask the launch for (see <see cref="LaunchPlan"/>).</summary>
+    public LaunchRequest Launch(bool headless, bool skipModManager) =>
+        new(headless, skipModManager, Unattended, Capture: ScreenshotPath != null, Stage, Multiplayer: Multiplayer != null);
 
     public static readonly string[] TerrainDebugNames = ["normal", "weights", "hidden", "", "relief", "bands", "slope", "lattice", "cavity"];
 
@@ -166,6 +172,9 @@ internal sealed record DebugOptions
         // A custom scene opens on the revealed map rather than the setup screen.
         if (o.CustomScene && defaultStage && o.Unattended) o = o with { Stage = "map", Reveal = true };
         if (o.CustomScene && o.Frames == 60) o = o with { Frames = 30 };
+        // A stage in the game (`--stage map`) names what to start as plainly as --inspect does, so it opens there and
+        // stays open; the setup and lobby stages are screens a player reaches anyway.
+        if (!defaultStage && !o.Unattended && o.Stage is not ("setup" or "lobby")) o = o with { Inspect = true };
         return o;
     }
 }

@@ -23,8 +23,8 @@ mise run test                        # default suite; excludes E2E and extractor
 mise run test:e2e                    # E2E simulation tests
 mise run test:extractor              # source extraction and emitted-content tests
 dotnet test Ariel.slnx                 # all tests, including E2E and extractor tests
-dotnet build src/Ariel.Godot
-godot-mono --path src/Ariel.Godot      # Godot 4.7.2 .NET editor/runtime
+mise run start:game                  # build the optimized client and start it
+mise run start:game:debug            # the plain Debug client, for a debugger
 ```
 
 For gameplay and renderer details, see
@@ -39,7 +39,7 @@ with WASD, turn with Q and E, and tilt with Z and X.
 inside this repo, and mise sets `DOTNET_ROOT` for it. Without `DOTNET_ROOT`, Godot
 cannot find the .NET host and does not exit.
 
-Smoke test (after `dotnet build src/Ariel.Godot`; exits 0 after 200 frames):
+Smoke test (after `mise run build:game`; exits 0 after 200 frames):
 `xvfb-run -a godot-mono --headless --path src/Ariel.Godot --quit-after 200`
 
 Headless on Linux: `xvfb-run` plus software GL

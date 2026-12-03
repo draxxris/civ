@@ -16,13 +16,16 @@ while [ $# -gt 0 ]; do
   esac
 done
 mkdir -p "$out"
-dotnet build src/Ariel.Godot -v quiet -nologo || exit 1
 display=${DISPLAY:-}
 if command -v Xvfb >/dev/null; then
-  display=:97
-  Xvfb $display -screen 0 1600x900x24 -nolisten tcp & xvfb=$!
-  trap 'kill $xvfb 2>/dev/null' EXIT
-  sleep 1
+  # Xvfb picks a free display and writes its number to fd 3 once it accepts clients, so concurrent runs never collide.
+  number=$(mktemp)
+  Xvfb -displayfd 3 -screen 0 1600x900x24 -nolisten tcp 3>"$number" 2>/dev/null & xvfb=$!
+  trap 'kill $xvfb 2>/dev/null; rm -f "$number"' EXIT
+  for _ in $(seq 100); do [ -s "$number" ] && break; sleep 0.05; done
+  [ -s "$number" ] || { echo "Xvfb did not start" >&2; exit 1; }
+  display=":$(head -n1 "$number")"
+  unset WAYLAND_DISPLAY
 else
   echo "warning: Xvfb is not installed; using the current display, where unfocused windows may be throttled"
 fi

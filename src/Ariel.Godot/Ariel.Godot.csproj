@@ -1,8 +1,9 @@
 <Project Sdk="Godot.NET.Sdk/4.7.2">
   <!--
     Godot 4 .NET front end. Not part of Ariel.slnx so the headless game builds and tests without the engine.
-    Build:  dotnet build src/Ariel.Godot
-    Run: godot-mono, with the project path set to src/Ariel.Godot
+    Build:  mise run build:game (optimized: ArielOptimized=true, see Directory.Build.props) or
+            mise run build:game:debug (the plain Debug client, for a debugger)
+    Run: mise run start:game, or godot-mono with the project path set to src/Ariel.Godot
     The base modules are linked in through Ariel.Rules and Ariel.Ai (composed by Ariel.Composition), which stage their
     manifests and data to <output>/rules/<Name>;
     the build symlinks their art/ there. Mods are plain DLLs loaded by Ariel.Core; they never contain Godot types. The

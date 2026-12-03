@@ -4,7 +4,8 @@ namespace Ariel.Client;
 
 /// <summary>New-game screen: world size, layout, speed, handicap, opponents, options and seed in a label-column table
 /// beside two tabs. The Leader tab picks the leader and describes what that leader brings; the Map tab shows the world
-/// the current choice generates, rendered on a worker thread, where a newer choice discards an older render.</summary>
+/// the current choice generates, rendered on a worker thread, where a newer choice discards an older render. The first
+/// picture starts rendering as the screen is built, behind the Leader tab that opens first.</summary>
 internal sealed partial class SetupScreen : Control
 {
     /// <summary>Room for the map picture, which the frame surrounds by ten pixels on each side.</summary>
@@ -41,6 +42,8 @@ internal sealed partial class SetupScreen : Control
     public event Action<ClientPreferences>? PreferencesChanged;
     public event Action? ModsRequested;
     public event Action? MultiplayerRequested;
+    /// <summary>The map picture (or the note that replaces it) for the current choice is showing.</summary>
+    public event Action? PreviewShown;
 
     public SetupScreen(GameCatalog catalog, ClientPreferences preferences)
     {
@@ -66,10 +69,8 @@ internal sealed partial class SetupScreen : Control
         _world.ItemSelected += _ => PreviewChanged(immediate: true);
         _mapGenerator.ItemSelected += _ => PreviewChanged(immediate: true);
         FillLeaders();
+        StartPreview();
     }
-
-    /// <summary>The first picture is drawn before the screen is shown, so a capture of the setup stage already has it.</summary>
-    public override void _Ready() => RenderNow();
 
     private static void Fill(OptionButton button, IReadOnlyList<SetupChoice> choices, string selected)
     {
@@ -291,15 +292,6 @@ internal sealed partial class SetupScreen : Control
         if (_previewTask is { IsCompleted: true } task) FinishPreview(task);
     }
 
-    /// <summary>Draw the picture for the current choice on this thread. The setup screen is small enough for first use.</summary>
-    private void RenderNow()
-    {
-        if (!TryOptions(out var options)) { _preview.ShowNote("The seed must be an unsigned whole number."); return; }
-        var (image, note) = Render(_catalog, options);
-        if (image is null) _preview.ShowNote(note!);
-        else _preview.ShowImage(image);
-    }
-
     private void StartPreview()
     {
         _previewPending = false;
@@ -307,6 +299,7 @@ internal sealed partial class SetupScreen : Control
         {
             _previewToken++;
             _preview.ShowNote("The seed must be an unsigned whole number.");
+            PreviewShown?.Invoke();
             return;
         }
         int token = _previewToken;
@@ -323,11 +316,12 @@ internal sealed partial class SetupScreen : Control
         _previewTask = null;
         // Render reports its own failures as a note, so a task that did not finish has nothing newer to say: keeping
         // the picture avoids an older, empty result replacing a newer one.
-        if (!task.IsCompletedSuccessfully) return;
+        if (!task.IsCompletedSuccessfully) { PreviewShown?.Invoke(); return; }
         var (token, image, note) = task.Result;
         if (token != _previewToken) return; // A newer choice owns the picture now.
         if (image is null) _preview.ShowNote(note ?? "The world preview could not be drawn.");
         else _preview.ShowImage(image);
+        PreviewShown?.Invoke();
     }
 
     /// <summary>Generate the silhouette for a choice and rasterise it, reporting a failure as one line of text.</summary>

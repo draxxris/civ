@@ -64,7 +64,7 @@ extend both through one registration API.
   definitions, city state and `IRuleset`. `Ariel.Tests` references the kernel only,
   which proves the kernel runs a complete game without the base game's domain.
 - `Ariel.Client.Core`: engine-free selection, picking, commands and city screen data.
-- `Ariel.Godot`: Godot view. Build separately with `dotnet build src/Ariel.Godot`.
+- `Ariel.Godot`: Godot view. Build separately with `mise run build:game`.
 - `Ariel.Tests`: contract, rule, client, save/replay and lockstep tests.
 
 The client uses the query contracts in `Ariel.Rules`, and shows what a mod adds through the

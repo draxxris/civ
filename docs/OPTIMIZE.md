@@ -85,7 +85,14 @@ validation, canonical hashing, world generation stages, and starting positions:
 ARIEL_TRACE_STARTUP=1 mise run start:game
 # Or with the benchmark harness:
 ARIEL_TRACE_STARTUP=1 mise run benchmark -- --quick
+# Whole client launches under a private Xvfb, timed from process start to each mark
+# (catalog loaded, world built, in-game screen, first map refresh, capture), median of runs:
+ARIEL_TRACE_STARTUP=1 mise run benchmark:launch -- --runs 3 -- --stage map --world tiny \
+    --screenshot /var/tmp/ariel/shots/m.png --frames 3
 ```
+
+Under Xvfb the client renders on llvmpipe (software), so the marks after the first map
+refresh measure software rendering, not the GPU (see Pass S1).
 
 #### Renderer Rebuild Tracing
 
@@ -4826,6 +4833,1010 @@ All on the final code:
 4. **Rejected upgrades**: about 80 of 82 a turn at s550. The waves hold them, so the
    planner cannot drop them.
 
+### Pass S1: Automation Launches Skip the Setup Screen
+
+- **Date**: 2026-12-02
+- **Commits**: `3373ec78` (the launch plan,
+  `mise run benchmark:launch` and this section)
+
+The S passes are startup passes, numbered apart from the turn-time passes. Every
+automated launch (a capture of the map or a scenario, the stage tour, the multiplayer
+smoke check, the FPS probe, `--inspect`) used to build the new-game screen once the
+catalog loaded, render its map preview on the main thread, and only then start the game
+from the command line's options, freeing the screen a frame later. That decision was
+spread over `ShowSetup`, `AutomaticStartup` and the theme-order branch. It is now made
+once at boot by a `LaunchPlan`, and only a player's launch and a capture of the setup
+stage build the setup screen.
+
+#### Method
+
+- **Tool**: `mise run benchmark:launch` (new, `tools/launch-time.py`). It starts a private
+  Xvfb (`-displayfd`) and a private Godot user-data directory (so the shared skin cache,
+  mod profile and preferences are never touched; `--cold` gives each run an empty one),
+  and stamps every output line with the milliseconds since launch. Marks: `loaded`
+  (catalog frozen), `world` (world generated, traced runs only), `view` (first HUD
+  update: the in-game screen is built), `refresh` (first map refresh), `shot` (capture
+  written), `exit`. `--compare DIR` alternates runs with a built copy of
+  `src/Ariel.Godot` taken before the change, so both see the same machine load.
+- **Machine**: 12 threads, AMD Radeon 840M, Debug build (the client always runs the Debug
+  assemblies from `.godot/mono/temp/bin/Debug`). Other agents ran concurrently: load
+  average 4.5 to 7.3 during the alternating runs, 19 to 31 during a first baseline that
+  was discarded.
+- **Xvfb renders on llvmpipe.** Xvfb has no DRI3, so Vulkan cannot present from the GPU
+  and Godot picks device 1, `llvmpipe` (software). `--gpu-index 0` selects RADV, finds no
+  present queue and falls back to the Wayland desktop, where the window is throttled. So
+  the frames after the first map refresh (shader compilation and drawing) cost about 4 s
+  of software rendering in every capture. AGENTS.md said Xvfb used the real GPU; it is
+  corrected.
+- **Workloads**, `--frames 3`, 4 alternating runs each:
+  `--stage map --world tiny --seed 1 --opponents 0 --screenshot ...` and
+  `--scenario tools/shots/scenarios/hills-forest-roads.json --clean --screenshot ...`.
+
+#### Where the Time Went
+
+Between `loaded` and `view` the old flow built the whole `SetupScreen` (option lists,
+the leader list and briefing, game options) and, in its `_Ready`, drew the map preview
+synchronously: `MapPreview.Land` lays out a Standard world's land for the default seed
+and `MapSilhouetteImage` paints it, all on the main thread before world generation for
+the actual game could start.
+
+#### What Was Built
+
+1. **`LaunchPlan`** (`src/Ariel.Client.Core/LaunchPlan.cs`): a pure decision from a
+   `LaunchRequest` (headless, `--skip-mod-manager`, unattended, capture, stage,
+   multiplayer) to an entry (`SetupScreen`, `SetupCapture`, `LobbyCapture`,
+   `MultiplayerSmoke`, `Game`) and whether the mod manager opens. It also answers whether
+   the theme can be painted while the catalog loads and whether there is a setup screen
+   to return to. A multiplayer smoke side outranks its closing capture (which has no
+   stage, so it would read as a setup capture); headless and `--skip-mod-manager` with no
+   destination still build the setup screen.
+2. **`Main`** computes the plan once in `_Ready` (again for each stage of the
+   `--screenshots` tour) and `Enter()` builds that entry. `ShowSetup` only builds the
+   screen; `AutomaticStartup` is gone. A game that fails to start in a launch with no
+   setup screen now prints the error and exits 1 instead of waiting forever on the
+   status label (that included a failed multiplayer smoke side).
+3. **`--stage <game stage>` alone acts as `--inspect`** (`DebugOptions.Normalized`): it
+   names what to start as plainly as a capture does. It used to open the mod manager and
+   ignore the stage. `setup` and `lobby` are unchanged.
+4. **Tooling**: `check:multiplayer` depends on `build:game` instead of calling
+   `dotnet build`, and starts its Xvfb with `-displayfd` instead of the fixed `:97`, so
+   it cannot collide with another run.
+
+#### Results
+
+Alternating runs, this tree against a copy of the base build, load 4.5 to 7.3. Medians
+in milliseconds from launch:
+
+| Workload | Mark | Base | S1 | Change |
+| :-- | :-- | --: | --: | --: |
+| Map, tiny world | `loaded` | 1,422 | 1,406 | same work |
+| | `loaded` to `view` (median of per-run gaps) | 1,816 | 1,641 | **-175** |
+| | `view` | 3,298 | 3,042 | -256 |
+| | `refresh` | 4,144 | 3,978 | -166 |
+| | `shot` | 8,367 | 8,322 | within noise |
+| Scenario, `--clean` | `loaded` to `view` (median of per-run gaps) | 1,766 | 1,537 | **-229** |
+| | `view` | 3,321 | 2,944 | -377 |
+| | `refresh` | 5,020 | 4,775 | -245 |
+| | `shot` | 7,957 | 7,966 | within noise |
+
+The setup screen cost about 0.2 s of the main thread on every automated launch. The
+launch-to-screenshot totals do not show it: the 3.4 to 4.4 s of llvmpipe rendering
+after the first refresh varies by more than that from run to run.
+
+#### Rejected
+
+- **Hiding the setup screen instead of not building it**: it would still render the
+  preview and build every control.
+- **Per-call-site `if` checks on `_debug`** (the old shape): the entry is one decision,
+  now testable without Godot.
+
+#### Verification
+
+- `LaunchPlanTests` (11 cases) pins every entry: a player's launch, headless and
+  `--skip-mod-manager`, game-stage captures, setup and lobby captures, the multiplayer
+  side outranking its capture, and unattended runs without a capture.
+- The `--clean` scenario capture is byte-identical between base and S1, and so is the
+  setup capture. Map captures differ between any two runs of the same build (clouds
+  move), so they were compared by eye: same map, HUD and units. The lobby capture
+  differs only in its random port and seed.
+- `mise run check:multiplayer` reaches turn 4 in sync on both peers (hash
+  `dea868dd50d34854`), with screenshots of the game. The `--screenshots` tour wrote
+  setup, map, city, civics, research, path and world; terrain and rivers were captured
+  separately (llvmpipe takes minutes to draw the revealed terrain stage at 90 frames).
+  `--headless --quit-after 200` loads the catalog and exits 0. `--stage map` alone opens
+  the game and refreshes the map.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **Rendering under Xvfb is software** (llvmpipe): about 4 s of every capture, and
+   minutes for a revealed Standard world. A GPU-backed headless display would remove
+   most of it; it is outside the game.
+2. **Launch to `loaded`** (about 1.4 s): engine and .NET start, mod discovery, catalog
+   load (`content reference validation` about 0.47 s, `mod preparation` 0.63 s, both
+   Debug-build numbers).
+3. **`loaded` to `view`** (about 1.6 s on a tiny world): world generation and
+   `GameSession.Start`, then `GameView` construction, not yet traced in detail.
+4. **Terrain build** (`refresh` minus `view`, about 0.9 s on a tiny world; 15 to 19 s of
+   worker time on a revealed Standard world).
+5. **The setup screen's synchronous map preview** still delays a player's setup screen.
+
+### Pass S2: Terrain Textures and Cloud Noise Prepared While the World Generates
+
+- **Date**: 2026-12-02
+- **Commits**: `be6ac95b`
+
+Pass S6 later moved the start of these jobs from the catalog load to the first game's
+start: on the setup screen they slowed its first frame by about 0.16 s.
+
+With the setup screen gone from automated launches (Pass S1), the gap between the
+catalog load and the in-game screen is world generation on a worker, then `GameView`
+construction on the main thread. New `StartupTrace` phases (`game session start`,
+`debug stage`, `game view`, `game view map renderer`, `game view interface`) split it,
+and temporary phases inside `MapRenderer` and `TerrainRenderer` (not committed) split
+the renderer.
+
+#### Method
+
+`mise run benchmark:launch -- --runs 5 --compare <copy of the S1 build> -- --stage map
+--world tiny --seed 1 --opponents 0 --screenshot ... --frames 3`, alternating builds, load
+average 6 to 15. The tool now runs one untimed warm-up launch per build before a warm
+series (the first launch on an empty private data directory paints the skin and fills
+the shader cache, which had landed in the first timed run of whichever build went
+first), and it prints the gap between consecutive marks of each run, which machine load
+moves less than the totals. Phase timings come from `ARIEL_TRACE_STARTUP=1` runs.
+
+#### Where the Time Went
+
+`game view` took 1.58 s of main thread at load 19 (0.82 s after this pass at load 9):
+`game view map renderer` 1.47 s, `game view interface` 0.10 s. Inside the renderer:
+
+| Step (main thread) | ms |
+| :-- | --: |
+| `TerrainTextures`: decode, convert, size and mipmap 18 terrain PNGs (1024²) one after another | 513 |
+| `HazeRenderer`: build the 64³ cloud noise (`CloudNoise.Build`) and upload it | 290 |
+| Shader loads for the terrain, water, river and road materials (`GD.Load<Shader>`) | about 93 each, 450 in all |
+| `TerrainField`, `TerrainChunks` | 53, 34 |
+
+Neither the textures nor the noise depend on the game: only on the content (the terrain
+palette) or on nothing at all.
+
+#### What Was Built
+
+1. **`ViewAssets`** (`src/Ariel.Godot/ViewAssets.cs`), one per catalog, created next to
+   the `IconCache` when the catalog loads. Its constructor builds the `TerrainPalette`
+   and starts two worker tasks: the terrain texture layers and the cloud noise bytes.
+   `TerrainTextures` and `CloudNoise` upload them on first use on the main thread and
+   keep the textures, so a view rebuilt for a loaded save of another map reuses them
+   instead of decoding again.
+2. **`TerrainTextures`** is now static: `LoadLayers` decodes the layers in parallel
+   (images only, no rendering server), `Create` uploads the array and releases the
+   images.
+3. **`HazeRenderer`** takes the noise texture instead of building it into a static, and
+   `TerrainRenderer` takes the palette and the texture array from `ViewAssets`. The
+   assets pass through `GameView` and `MapRenderer`.
+4. Trace phases: `terrain texture layers` and `cloud noise` (workers), `terrain textures
+   wait and upload` and `cloud noise wait and upload` (main thread).
+
+#### Results
+
+| Measure | S1 | S2 | Change |
+| :-- | --: | --: | --: |
+| `loaded` to `view`, median of 5 alternating runs | 2,453 ms | 1,963 ms | **-490 ms (-20%)** |
+| `view` (launch to in-game screen) | 4,569 ms | 3,977 ms | -592 ms |
+| Terrain textures on the main thread (traced) | 513 ms | 54 ms (upload) | -459 ms |
+| Cloud noise on the main thread (traced) | 290 ms | 2 ms (upload) | -288 ms |
+
+On the workers the layers took 235 ms and the noise 536 ms, both finished before the
+view asked for them (world generation and session start take 0.45 to 0.55 s). The
+launch-to-screenshot total stays dominated by llvmpipe rendering (5.3 to 6.0 s after
+the first refresh, varying by ±1 s).
+
+#### Rejected
+
+- **Preloading the shaders on worker threads at boot**
+  (`ResourceLoader.LoadThreadedRequest` for every `res://shaders/*.gdshader`): the
+  later `GD.Load` still took 140 to 158 ms per large shader (slower, not faster). The
+  rendering server runs a shader's compile on the main thread whichever thread loads it.
+- **Starting the textures at boot instead of at catalog load**: the palette comes from
+  the catalog, and the catalog load already fills every core.
+
+#### Verification
+
+- Clean scenario captures (`hills-forest-roads.json`, `rivers-biomes.json`) are
+  byte-identical to the base build.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **Shader loads on the main thread**, about 450 ms in `game view map renderer`.
+2. **`refresh` minus `view`**, about 1.3 to 1.4 s on a tiny world: the first terrain and
+   scatter build.
+3. **llvmpipe rendering** of the first frames under Xvfb (Pass S1).
+
+### Pass S3: Shaders Compiled While the World Generates
+
+- **Date**: 2026-12-02
+- **Commits**: `af02dde9`
+
+Pass S2 left about 450 ms of shader work inside `game view map renderer`. Temporary
+phases inside `TerrainRenderer.Material` showed where it is: `GD.Load<Shader>` plus the
+first `ShaderMaterial` to take the shader cost 92 to 97 ms each for terrain, water and
+river and 78 ms for road, while setting the uniforms cost 0.1 to 2 ms. Loading a shader
+alone, without a material, costs 1 to 18 ms: the rendering server compiles it on the main
+thread when the first material binds it, and Godot's on-disk shader cache (warm in
+these runs) does not remove that part.
+
+#### Method
+
+As Pass S2: `mise run benchmark:launch -- --runs 6 --compare <copy of the S2 build> --
+--stage map --world tiny --seed 1 --opponents 0 --screenshot ... --frames 3`, warm private
+data directory, at load average 18 to 43 (other agents' runs were at their peak; the
+gaps within a run are the figures to read).
+
+#### What Was Built
+
+`ShaderWarmup` (`src/Ariel.Godot/ShaderWarmup.cs`), owned by `Main`: the shaders in
+`res://shaders`, largest file first, and per step one `GD.Load<Shader>` plus one
+`ShaderMaterial` that takes it, both kept so the weakly held resource cache keeps the
+compiled shader. `Main._Process` takes one step per frame while a world generates
+(`_starting` or `_startingMultiplayer`), after polling, so a finished world is never
+kept waiting for a step. The main thread is idle then, and the world generator leaves
+cores free. Each step has a `shader warmup <path>` trace phase.
+
+#### Results
+
+| Measure | S2 | S3 | Change |
+| :-- | --: | --: | --: |
+| `loaded` to `view`, median of 6 alternating runs | 2,229 ms | 1,735 ms | **-494 ms (-22%)** |
+| `view` (launch to in-game screen) | 4,893 ms | 4,128 ms | -765 ms |
+| `game view map renderer`, traced, load 10 | 1,041 ms | 261 ms | -780 ms |
+
+A traced run at load 33 compiled river, road, terrain and water (165 to 335 ms each
+under that load) during the 833 ms `game session start`, then the view compiled the
+rest.
+
+#### Rejected
+
+- **Warming up during the catalog load as well**, which is the longer idle window: in
+  five alternating runs against S2 the catalog finished later in every run (median
+  `loaded` 2,167 ms against 1,685 ms) and the in-game screen came no earlier (median
+  `view` 3,809 against 3,261 ms). The compile competes with the catalog's worker threads,
+  and a step of up to 350 ms delays noticing that the load finished.
+- **Loading the shaders on worker threads** (Pass S2, Rejected).
+
+#### Verification
+
+- The setup capture and the clean `hills-forest-roads.json` scenario capture are
+  byte-identical to the base build. The warm-up allocates rendering server resources
+  before the game view, so the RIDs of later canvas items shift; HUD captures whose
+  scrape overlays are seeded from a canvas item RID (Pass 6) can differ in those
+  overlays' phase.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **`refresh` minus `view`**, 1.2 to 1.6 s on a tiny world: the first terrain and
+   scatter build.
+2. **The catalog load**, 0.8 to 1.4 s of the 1.7 to 2.4 s to `loaded`.
+3. **llvmpipe rendering** of the first frames under Xvfb (Pass S1).
+
+### Pass S4: Content Reference Validation on the Thread Pool
+
+- **Date**: 2026-12-02
+- **Commits**: `b98cad6a`
+
+With the game view's main-thread work cut (S2, S3), the catalog load is the largest
+piece of game code before the world exists (0.7 to 0.9 s of the 1.4 to 1.7 s to
+`loaded` at low load; the engine and runtime take the first 0.6 to 1.1 s before
+`Main._Ready`, now shown by a `main ready` trace mark). Inside the load, `content
+reference validation` was 236 to 300 ms of serial work.
+
+#### Where the Time Went
+
+Temporary phases (not committed), load 11: commerce indexing 9 ms, the target id sets
+6 ms, the reference walk over all 3,011 definitions 168 ms when first parallelised
+(about 200 ms serial), modifier effects 32 ms, commerce vectors 19 ms. Both walks are
+reflective (`ContentReferences.Enumerate` and `Find<ModifierEffect>`), build a path
+string per property, and read only content that nothing writes while references are
+validated. A probe of the parallel walk's per-definition times summed to 876 ms of
+processor time across threads; the slowest single definitions took 20 to 29 ms (the
+first of each type pays for its reflection).
+
+#### What Was Built
+
+`ContentDb.CheckEach` runs a per-definition check with `Parallel.For` and merges each
+definition's errors into the existing sorted set afterwards, in id order. The reference
+walk and the modifier effect walk use it. Because the errors are a sorted set, the
+message is the serial one. A check that throws (a reference property that is not a
+string, sequence or map) records its exception, and the first one in id order is
+rethrown with its original stack, as the serial walk would have thrown it, not as an
+`AggregateException`.
+
+#### Results
+
+Five alternating traced runs against the S3 build, load 10 to 17:
+
+| Measure | S3 | S4 | Change |
+| :-- | --: | --: | --: |
+| `content reference validation` | 267 ms (263 to 298) | 148 ms (142 to 172) | **-119 ms (-45%)** |
+| `catalog load` | 846 ms (840 to 890) | 715 ms (692 to 791) | -131 ms (-15%) |
+| `loaded` (launch to catalog frozen) | 1,709 ms | 1,599 ms | -110 ms |
+
+The content hash cannot change: validation reads content and writes nothing.
+
+#### Rejected
+
+- **Parallelising `content commerce validation`** (19 ms) and `content requirement
+  validation` (30 to 57 ms): too small for the thread pool's start cost and the code
+  it would take.
+
+#### Verification
+
+- `ReferenceValidationTests`: 40 dangling references in 40 definitions give exactly the
+  40 lines, once each, in ordinal order.
+- The existing reference error tests (`CorporationRulesTests`, `ModContentTests`) and
+  `mise run test` pass.
+
+#### Still Slow, Ranked
+
+1. **Engine and runtime start**, 0.6 to 1.1 s before `Main._Ready` (Vulkan on llvmpipe,
+   audio, .NET host, loading `Main.cs`).
+2. **`mod preparation`**, 0.28 to 0.37 s (already parallel), and the other catalog
+   phases (`registry freeze` 30 to 85 ms, `content requirement validation` 30 to 60 ms,
+   mod registration about 70 ms in all).
+3. **The first terrain build** (`refresh` minus `view`, 0.7 to 0.9 s).
+
+### Pass S5: The Setup Screen's First Map Picture Off the Main Thread
+
+- **Date**: 2026-12-02
+- **Commits**: `perf(client): render the setup screen's first map picture on a worker`
+
+A player's launch (and `--stage setup`) builds the setup screen right after the catalog
+loads. A new `setup screen` trace phase (construction, entering the tree and `_Ready`)
+measured 425 to 1,285 ms at load 20 to 29, of which 184 to 564 ms was the first map
+picture, drawn synchronously in `_Ready`: `MapPreview.Land` lays out the land of a
+Standard world and `MapSilhouetteImage` paints it. The picture sits on the Map tab,
+and the screen opens on the Leader tab, so nobody sees it on the first frame.
+
+#### Where the Time Went
+
+Temporary phases (not committed), load 20: constructor 215 ms (option lists and field
+controls about 125 ms, the settings layout 31 ms, the leader list and briefing 57 ms),
+then adding the screen to the tree 332 ms, of which the picture was 209 ms.
+
+#### What Was Built
+
+The constructor ends by starting the first picture on a worker through the existing
+asynchronous path (`StartPreview`, the one a changed choice uses), and `_Ready` no longer
+draws it. `SetupScreen.PreviewShown` fires when a picture or its note replaces the
+previous one; a capture of the setup stage (`LaunchEntry.SetupCapture`) starts counting
+its frames from that event, so the capture still contains the picture.
+
+#### Results
+
+Five alternating traced runs against the same tree with the synchronous picture, load
+15 to 17:
+
+| Measure | Synchronous picture | S5 | Change |
+| :-- | --: | --: | --: |
+| `setup screen` (main thread, catalog loaded to screen built) | 511 ms (392 to 673) | 369 ms (347 to 425) | **-142 ms (-28%)** |
+| `loaded` to setup capture written | 776 ms | 764 ms | same (the capture waits for the picture) |
+
+#### Verification
+
+- The setup capture is byte-identical to the base build.
+- `mise run test` and `mise run build:game` pass.
+
+#### Still Slow, Ranked
+
+1. **The setup screen's controls**, about 350 ms of main thread at moderate load, much
+   of it first-use JIT of the Debug build's control and skin code.
+2. **Engine and runtime start** (Pass S4).
+
+______________________________________________________________________
+
+### Pass S6: View Assets Start With the First Game, Not on the Setup Screen
+
+- **Date**: 2026-12-02
+- **Commits**: `perf(client): start the view assets with the first game, not the setup
+  screen`
+
+Measuring the setup screen from end to end showed S2 had slowed it. S2 started the
+terrain texture layers (`Parallel.For` over every layer) and the cloud noise on worker
+threads as soon as the catalog loaded. On a player's launch that is exactly when the
+setup screen builds and draws its first frame, so both jobs competed with it for every
+core. In one traced run, `cloud noise` took 468 ms, `content hash` 539 ms (242 ms
+without the jobs) and `setup screen` 286 ms. The view assets now start when the first
+game starts (`Main.PrepareViewAssets`, called by `Start`, `StartMultiplayer` and every
+`GameView` construction), so they still overlap world generation. A catalog reloaded
+from the mod manager drops them and prepares its own.
+
+#### Method
+
+A temporary probe was patched into the base build (`7a7a80f2`) and into this tree. It
+printed the setup screen's first five `_Process` frames and the moment the map picture
+was shown. Runs alternated, warm, using `--stage setup --screenshot ... --frames 3`.
+Times are in milliseconds after `loaded`. The S5 `shot` mark is not a player's number:
+the capture counts its frames from the worker's picture.
+
+#### Results
+
+| Measure, medians | Base | S1 to S5 (load 5.4 to 7.1) | Base | S6 (load 4.9 to 5.9) |
+| :-- | --: | --: | --: | --: |
+| `loaded` to the setup screen's first frame | 254 | 418 | 361 | **197** |
+| `loaded` to the map picture shown | before frame 1 | about 500 | before frame 1 | 224 |
+| `loaded` to the capture written | 378 | 641 | 492 | 429 |
+| `loaded` (from launch) | 1,516 | 1,402 | 1,727 | 1,604 |
+
+The two base columns come from separate sessions. Only the alternating pairs compare.
+Before S6 the first frame came 164 ms after the base's; with S6 it comes 164 ms before.
+
+A tiny-world map capture is unchanged, since there the game starts the moment the
+catalog loads (3 alternating runs, load 6.5 to 7.3): `loaded` to `view` went from
+2,231 ms (base) to 1,200 ms, and `refresh` from 5,054 to 4,221 ms.
+
+Cold launches to the setup screen (`--cold`, 3 alternating runs, load 4.4 to 4.9) are
+unchanged: `loaded` is 3,438 ms for both and `loaded` to capture is 391 ms against
+392 ms. The trace shows why: the catalog is built by 2.2 s, but the theme is painted
+on the main thread (`ui theme`: 1,925 ms for 115 textures) and finishes at 3.3 s, so
+the theme is the whole critical path of a cold launch.
+
+#### Rejected
+
+- **Lowering the jobs' priority** instead of deferring them: the thread pool has no
+  priorities, and a setup screen can stay open for minutes, so there is nothing to
+  gain by starting the jobs early.
+
+#### Verification
+
+- The `--clean` scenario capture and the setup capture are byte-identical to the base
+  build at this commit.
+- `mise run check:multiplayer` reaches turn 4 in sync (hash `dea868dd50d34854`).
+- The full `--screenshots` tour (`mise run shot -- --screenshots --out-dir ...`) exits 0
+  and writes all nine stages, from setup through terrain and rivers.
+- `mise run test` and `mise run build:game` pass.
+
+______________________________________________________________________
+
+### Startup Passes S1 to S6 Together
+
+- **Date**: 2026-12-02
+- **Commits**: `3373ec78`, `be6ac95b`, `af02dde9`, `b98cad6a`, `e5327b9a`, `06523254` (and
+  `2ad0a4fc`, which restores tests)
+
+#### Results
+
+`mise run benchmark:launch -- --runs 3 --compare <base>`. Runs alternate between this
+tree and a built copy of `7a7a80f2`, the commit before S1. Medians in milliseconds:
+
+| Workload | Mark | Base | After | Change |
+| :-- | :-- | --: | --: | --: |
+| Tiny map, S1 to S5, load 18 to 26 | `loaded` to `view` (per-run gaps) | 3,058 | 1,832 | **-1,226** |
+| | `refresh` | 7,226 | 5,781 | **-1,445** |
+| | `shot` | 13,761 | 12,157 | -1,604 (llvmpipe varies by seconds) |
+| Tiny map, S1 to S6, load 6.5 to 7.3 | `loaded` to `view` (per-run gaps) | 2,231 | 1,200 | **-1,031** |
+| | `refresh` | 5,054 | 4,221 | **-833** |
+| Setup screen, warm, S1 to S6 (Pass S6) | `loaded` to first frame | 361 | 197 | **-164** |
+| | `loaded` | 1,727 | 1,604 | -123 (Pass S4) |
+| Setup screen, cold, S1 to S6 | `loaded` | 3,438 | 3,438 | none: theme painting bound |
+
+#### Verification
+
+- Content and world hashes: the base commit was checked out into a temporary worktree.
+  Both trees ran `mise run benchmark -- --quick` and `--world` to files, and the hash
+  lines were diffed. All 18 lines match: the content hash (`50EC3A4B…AA9D21E0`), the
+  `--quick` generated, session and founded hashes (`161DE2A5FFA06959`), and the six
+  generated and session hash pairs of `--world`.
+
+#### Still Slow, Ranked
+
+1. **Rendering under Xvfb is software** (llvmpipe): 4 to 6 s after the first refresh
+   in every capture. This is outside the game.
+2. **Cold launch: the theme painting** (`ui theme` 1.9 s on the main thread) finishes
+   about 1.1 s after the catalog. Painting the 115 textures in parallel would need
+   `BrassSkin` split into a list of paint jobs and a style pass that consumes them.
+   Today each style paints inline, and icons composite scrape sets. It only pays off
+   once per `SkinCache.Version` and scale.
+3. **Engine and .NET start to `main ready`** (0.6 to 1.3 s), then the catalog load
+   (mod preparation 0.38 s, the Debug build's JIT). The client always runs the Debug
+   assemblies. An optimized client build was tried but gave no clear result, because
+   MSBuild does not rebuild when only that property changes; it needs a clean build to
+   measure.
+4. **Scatter models load on the main thread** during the first map refresh. A probe
+   timed the tiny world at load 17 to 28: 11 GLB models took about 290 ms, about half
+   of it `GltfDocument.AppendFromFile` and `GenerateScene` (28 to 36 ms for the first
+   rock and the first tree, 13 to 14 ms for each later tree). The models a map needs
+   are known only once its scatter is planned, after the world exists. Warming during
+   world generation in the S3 way would mean guessing among the catalog's 90 models
+   (about 2 to 3 s of loading) in roughly 0.5 s. Loading the planned models on a
+   worker would need the mesh cache moved to `ViewAssets` and proof that
+   `GltfDocument` and its texture creation are safe off the main thread.
+5. **The terrain's first build**: PrepareWater runs every field query for every
+   vertex, even on chunks with no wet vertex. This is worker CPU (about 840 ms summed
+   on a tiny world, inside a workers phase of about 370 ms wall), so an early-out
+   would save perhaps 100 ms of wall time, and the terrain images would have to stay
+   identical.
+6. **The setup screen's controls** take about 290 to 350 ms of the main thread
+   (Pass S5).
+
+______________________________________________________________________
+
+### Pass S7: The Skin Painted on the Thread Pool
+
+- **Date**: 2026-12-02
+- **Commits**: `5d5fb961`
+
+On a cold launch (first run, a `SkinCache.Version` bump, a new UI scale), the theme is
+the whole critical path. `ui theme` took 1.65 to 1.75 s on the main thread, and the
+catalog finished on workers more than a second earlier.
+
+#### Where the Time Went
+
+A temporary probe in `SkinCache` timed one cold launch (load 9.5): 2,199 ms of painting
+and 259 ms of PNG writing for 115 textures. By kind, the 10 scrape sets took 1,324 ms
+(106 to 184 ms each), the 28 tiled plates 770 ms, the 34 icons 87 ms and the backdrop
+18 ms. Every texture is painted into a byte array and becomes an `Image` only at the
+end, and nothing reads Godot state, so the painting can run anywhere.
+
+#### What Was Built
+
+- **`SkinCache` schedules the work.**
+  - `SkinCache.Texture` and `SkinCache.Textures` replace `Image` and `Images`. They
+    return the `ImageTexture`s at once, still on the main thread and in the same
+    order, so the scrape sets' order-based seeds and every key stay the same.
+  - Inside a session, each request's loading or painting (and its PNG write) runs on
+    the thread pool. `End` waits for them all and fills the textures in request order
+    with `SetImage`.
+  - With no session open, a request is filled before it returns, as before.
+  - An explicit open flag replaces the "`_root` is not null" test, which also read as
+    closed when the cache directory could not be created.
+  - A paint that throws is rethrown by `End` once the other requests have finished.
+- **Dependencies**: an icon that composites a scrape set (a scroll bar's arrow cells)
+  reads the set's images through `SkinCache.ImageOf`. This waits on the set's job,
+  which was always queued earlier, so it cannot deadlock.
+- **`BrassSkin`**: the icons copy `_scale` into a local, because `Apply` resets it
+  before `End` and the paint now runs after that.
+- **Warm launches**: cached PNGs are decoded on the pool too.
+- **AGENTS.md**: the skin cache section gives the new numbers and the rule that paint
+  functions run on workers.
+
+#### Results
+
+Four alternating runs against the base build (`7a7a80f2`), `--stage setup`, traced.
+Medians:
+
+| Launch | Load | Measure | Base | S7 | Change |
+| :-- | :-- | :-- | --: | --: | --: |
+| Cold | 2.5 to 3.0 | `loaded` (launch to catalog loaded, setup screen next) | 2,998 ms | 2,416 ms | **-582 (-19%)** |
+| | | `ui theme` (main thread) | 1,696 ms | 1,000 ms | **-41%** |
+| | | `catalog load` (workers, now sharing the cores with the paint) | 745 ms | 1,169 ms | +424 |
+| Warm | 4.1 to 9.7 | `ui theme` (115 PNGs loaded) | 93 ms | 66 ms | -29% |
+| | | `loaded` | 1,576 ms | 1,545 ms | within noise |
+
+The cold launch is now bound by both the paint and the catalog, which share the cores.
+
+#### Verification
+
+- **Cache contents are byte-identical**, so `SkinCache.Version` is unchanged. One
+  cold launch of each build was kept, and `diff -r` of the two `skin-cache` trees
+  found no difference: the 115 x1 files from a setup capture, plus the x3 files from
+  the widget gallery's `--replica` view. The x3 run is the one that would catch a
+  scale captured late.
+- **Captures**:
+  - The gallery captures (x1 and x3 replica, cold) are byte-identical to the base.
+  - The `--clean` scenario capture is byte-identical to the base, cold and warm.
+  - The warm setup capture is byte-identical to the base.
+  - The cold setup capture differs from the base's cold capture only in the scrape
+    overlay phases, which are seeded by canvas item RIDs (the Pass 6 precedent). The
+    base's own cold and warm captures already differed that way. With S7 the cold
+    capture is byte-identical to the warm one.
+- `mise run test` and `mise run build:game` pass.
+
+#### Rejected
+
+- **Splitting `BrassSkin` into a list of paint jobs and a separate style pass**: the
+  style code already makes every request through `SkinCache`. Scheduling there needed
+  no change to how the styles are built, only empty textures that `End` fills.
+
+______________________________________________________________________
+
+### Pass S8: Dry Chunks Skip the Water's Per-Vertex Queries
+
+- **Date**: 2026-12-03
+- **Commits**: `e61dfd67`
+
+`TerrainRenderer.PrepareWater` ran five field queries for every vertex of every chunk:
+sea floor, near water, cliff share, river channel and sunlight. It then dropped the
+whole surface when no triangle was flooded. It now decides which vertices are flooded
+first (sea floor and near water) and returns before the other three queries when no
+triangle is wet. A wet chunk gets the same arrays as before, computed by the same
+calls.
+
+#### Results
+
+A temporary probe timed each `PrepareWater` call (CPU time summed over the worker
+threads, in one run of each world):
+
+| World | Dry chunks | Wet chunks | Flood test (all chunks) | Rest of a wet chunk's work | Saved |
+| :-- | --: | --: | --: | --: | --: |
+| Tiny (`--stage map --world tiny`) | 114 of 117 | 3 | 397 ms | 42 ms (42% of their total) | 100 to 240 ms of CPU |
+| Standard, revealed (`--stage terrain`) | 22 of 294 | 272 | 24.8 s | 6.0 s (24%) | about 1.7 s of CPU |
+
+The tiny world's saving is estimated from the share the skipped queries take in wet
+chunks (24% to 42%). That is 3% to 7% of a tiny world's terrain preparation CPU and under 1% of a revealed
+Standard world's (225 s summed, 23 s across the workers under load). The flood test
+itself (`SeaFloorAt` and `NearWater`) costs most of the water's preparation, so it is
+the place to look next.
+
+#### Rejected
+
+- **Loading whole scatter models on a worker** (Still Slow item 4 in the combined
+  section). `ScatterRenderer` queued each planned model's full load on one serial
+  worker, right after the scatter plan, and the main thread waited for them in
+  `Rebuild`. Two captures, a tiny map and a revealed Standard world, hung in their
+  first terrain refresh and were killed after 15 and 5 minutes. No stack could be
+  taken. The likely cause is the texture readbacks in the extraction (`GetImage` in
+  `ShareTexture` and `GradeFoliage`): a rendering-server call that returns a value
+  from another thread waits for the main thread, which was waiting for the load.
+  Pass S10 moves only the parse, which did not hang.
+
+#### Verification
+
+- The `--clean` captures of three scenarios (`hills-forest-roads`, `coasts-biomes`,
+  `rivers-biomes`) are byte-identical to the build before this change.
+- `mise run test` and `mise run build:game` pass.
+
+______________________________________________________________________
+
+### Pass S9: The Debug Build, the JIT and What Is Left (Measurements Only)
+
+- **Date**: 2026-12-03
+- **Commits**: none in code; this section only
+
+These are measurements for the remaining items, with a proposal for the one that pays.
+
+#### An Optimized Client Build
+
+The client always runs the Debug assemblies from `.godot/mono/temp/bin/Debug`, which
+the C# compiler marks to disable JIT optimization. Each variant was built with
+`--no-incremental`, because MSBuild does not rebuild when only `Optimize` changes (the
+reason the earlier attempt was inconclusive). A copy of each was kept, `Ariel.Core.dll`
+size confirmed the variant (376,320 bytes Debug, 358,912 optimized), and 8 alternating
+tiny-map captures were traced (load 14 to 31, first run of each dropped). Medians:
+
+| Phase | Debug | `Optimize=true` | Change |
+| :-- | --: | --: | --: |
+| `main ready` (after process start) | 813 ms | 877 ms | within noise |
+| `catalog load` | 753 ms | 711 ms | -42 |
+| `game session start` (world generation) | 632 ms | 555 ms | -77 |
+| `game view` | 582 ms | 548 ms | -34 |
+| First map refresh, `terrain` | 999 ms | 681 ms | **-318 (-32%)** |
+| of which `scatter rebuild` | 281 ms | 193 ms | -88 |
+
+Code that runs once (the catalog, the screens) barely moves: tier-0 JIT costs about
+what minimal-optimization JIT does. Code that loops does move: the terrain build is a
+third faster, so a revealed Standard world (15 to 19 s of worker time) would gain the
+most, and so would turn processing.
+
+**Proposal, not implemented here.** Pass S12 later built the separate folders. No
+change fit the build cleanly at the time:
+
+- **`-p:Optimize=true` on `build:game` alone**: `mise run test` builds the same
+  libraries into the same `bin/Debug` without it. MSBuild ignores the property in its
+  up-to-date check, so the game would silently run whichever variant was compiled
+  last.
+- **Separate output folders for an optimized variant**: needs the obj/bin layout
+  changed in `Directory.Build.props`, the Godot SDK's `IntermediateOutputPath`
+  overridden, and `build/ModPayloads.targets` (which hard-codes
+  `bin/$(Configuration)/net10.0`) taught the new layout.
+- **`Optimize=true` for every Debug build**: the simplest option, and the tests would
+  likely speed up too. The cost is that stepping through the game or the tests in a
+  debugger shows optimized code.
+
+The choice between the last two is a project decision.
+
+#### Where the Startup Time Goes: the JIT
+
+A temporary probe added `System.Runtime.JitInfo.GetCompilationTime(currentThread: true)`
+to each trace phase (one warm run, load about 6):
+
+| Phase | Wall | JIT on that thread |
+| :-- | --: | --: |
+| `catalog load` | 669 ms | 241 ms (36%) |
+| `setup screen` | 85 ms | 49 ms (57%) |
+| `game session start` | 518 ms | 308 ms (60%) |
+| `game view interface` | 103 ms | 68 ms (66%) |
+| `game view` | 567 ms | 132 ms (23%) |
+
+All threads together had JIT-compiled 12,043 methods, in 1.32 s of compilation, by the
+time the in-game screen was up. The setup screen now costs 85 ms, not the 290 to
+350 ms in the Still Slow list. Most of that drop is Pass S6: the earlier readings were
+taken while the view-asset jobs filled every core. More than half of what remains is
+JIT, so the setup-screen item is really a JIT item.
+
+Three ways to take the JIT off the critical path were tried:
+
+- **ReadyToRun**: `dotnet publish -r linux-x64 -p:PublishReadyToRun=true` produced
+  precompiled `Ariel.*` assemblies (`Ariel.Core.dll` 966 KB), copied over a build's
+  Debug folder. JIT time per phase was unchanged (for example `game session start`
+  270 to 328 ms against 278 to 293 ms). A probe showed why this is likely. The game
+  assembly is in Godot's `PluginLoadContext`, which is not collectible, but its
+  `Assembly.Location` is empty, so it was loaded from memory, and code loaded from
+  memory cannot use ReadyToRun images. Whether an exported game loads its
+  assemblies from files, and so would benefit, is untested.
+- **Multicore JIT** (`ProfileOptimization.StartProfile`): no profile was ever
+  written, probably for the same reason.
+- **Pre-JIT on two background threads** (`RuntimeHelpers.PrepareMethod` over the
+  non-generic methods of the six `Ariel.*` assemblies, 18,000 methods in 0.75 to
+  0.99 s each), 3 alternating runs each, load 6 to 7:
+  - `game session start` JIT dropped from 273–313 ms to 184–226 ms.
+  - `game view` JIT dropped from 114–116 ms to 51–54 ms.
+  - `catalog load` rose 30 to 50 ms, because the threads competed with its workers.
+  - Net, about 60 to 100 ms off catalog loaded to in-game screen, for 1.7 s of
+    background CPU and a reflection sweep of the whole code base. Generic
+    instantiations and library code are still compiled on demand.
+  - Not adopted: the saving is within the noise of an end-to-end launch at this
+    machine's load.
+
+#### Scatter Models and the Water
+
+These are covered by Pass S8. Loading the models on a worker hung, and the water
+early-out was kept.
+
+#### A Shutdown Hang and Crash That Predate These Passes
+
+Two captures of S7 builds hung after writing their screenshot. To check whether S7
+caused this, `benchmark:launch` gained `--timeout` and the following runs were made:
+
+- **Tiny map**: 30 alternating pairs of this tree (S8) and the build before S7, through
+  the same harness that had hung (one Xvfb for all runs), load 9 to 38. None of the
+  60 runs hung. One run of the pre-S7 build crashed at exit (code -11).
+- **Earlier pre-S7 crash**: in an earlier set of 24 runs, one pre-S7 run crashed at
+  exit (code 139). It printed `Leaked unsafe reference` errors for scatter
+  `StandardMaterial3D` and `ArrayMesh` objects and leaked rendering-device RIDs, which
+  normal runs do not.
+- **Revealed Standard world** (`--stage terrain`): the hang reproduces every time, in
+  every build. It happened once each in the S8 tree, the build before S7 and the base
+  commit `7a7a80f2` from before S1. Each wrote its screenshot and then did not exit
+  within 7 to 10 minutes.
+
+So the exit hang and the exit crash both predate these passes. Installing a .NET stack
+tool was not permitted here and `ptrace` is restricted, so no stack was taken. Pass S11
+later took the stacks, found the hang's cause, an engine race on queued pipeline
+compilations, and fixed it.
+
+#### Still Slow, Ranked
+
+1. **Rendering under Xvfb is software** (llvmpipe), outside the game.
+2. **The exit hang after a revealed Standard world** (see above): it reproduces in
+   every build and blocks any unattended run that does not kill the client. Fixed in
+   Pass S11.
+3. **The Debug build's unoptimized JIT**: about a third of the terrain build and
+   about 12% of world generation. See the proposal above. Fixed in Pass S12.
+4. **The JIT on the critical path**: about 60% of world generation and the
+   interface, and a third of the catalog load. ReadyToRun cannot help while the game
+   assembly is loaded from memory.
+5. **The flood test of the water** (`SeaFloorAt`, `NearWater`): about three quarters
+   of the water's preparation CPU (Pass S8).
+6. **Engine and .NET start**, 0.65 to 0.9 s to `main ready`, outside the game code.
+
+______________________________________________________________________
+
+### Pass S10: Scatter Models Parsed While the Terrain Prepares
+
+- **Date**: 2026-12-03
+- **Commits**: `c3d7cd91`
+
+The first map refresh loaded every planned scatter model on the main thread inside
+`ScatterRenderer.Rebuild`. Earlier probes put about half of each load in
+`GltfDocument.AppendFromFile` and `GenerateScene`. Moving the whole load to a worker
+hung (Pass S8), so only that half moves now.
+
+#### What Was Built
+
+- **`ScatterRenderer.Prefetch`**: `TerrainRenderer` calls it right after the scatter
+  plan. It queues each planned model's parse (read the document, generate its scene
+  outside the tree) on one serial worker, in the order `Rebuild` will ask for the
+  models. The parse then overlaps the terrain's preparation, during which the main
+  thread is blocked anyway.
+- **`Load`** takes a queued scene, waiting for it if needed. The extraction (surface
+  tools, materials, texture sharing and the foliage grade, which read textures back
+  from the rendering server) and `DarkenBase` stay on the main thread.
+- A model nobody queued is parsed on the main thread, as before. The mesh converter
+  extension is registered from the main thread before the first parse.
+
+#### Results
+
+12 alternating tiny-map captures against the build before this change
+(`benchmark:launch --timeout 120`). The load was not recorded for these pairs; it was
+29 shortly after. Medians:
+
+| Measure | Before | S10 | Change |
+| :-- | --: | --: | --: |
+| `scatter rebuild` (main thread, first refresh) | 291 ms | 132 ms | **-55%** |
+| First map refresh, `terrain` | 916 ms | 668 ms | **-27%** |
+| `view` to `refresh` (median of per-run gaps) | 1,142 ms | 889 ms | -253 |
+
+An earlier set of 4 pairs at load 5 gave `scatter rebuild` 190 to 108 ms and `view` to
+`refresh` 847 to 805 ms. The saving grows with load because the parse then has more of
+the preparation's wait to hide in.
+
+#### Verification
+
+- **No hangs**: none of the 16 tiny-map runs of this build hung or failed. A revealed
+  Standard world (`--stage terrain`) wrote its capture, then showed the exit hang
+  that every build has (Pass S9).
+- **Captures**: the `--clean` captures of `hills-forest-roads` and `rivers-biomes` are
+  byte-identical to the build before. The `terrain-features` capture differed in 279
+  pixels by at most 3 levels, the same as two runs of the unchanged build differ from
+  each other (it animates).
+- The full `--screenshots` tour exits 0 with all nine stages, and
+  `mise run check:multiplayer` reaches turn 4 in sync.
+- `mise run test` and `mise run build:game` pass.
+
+______________________________________________________________________
+
+### Pass S11: The Exit Hang Was an Engine Race on Queued Pipeline Compilations
+
+- **Date**: 2026-12-03
+- **Commits**: `2d31c0a4`
+
+Pass S9 found that a revealed Standard world (`--stage terrain`) hung after writing its
+capture, in every build back to the base. This pass finds the cause, fixes it and adds a
+check.
+
+#### Where Shutdown Waited
+
+- `dotnet-stack` showed no managed frame on the main thread, so the wait was in the
+  engine.
+- `gdb` (as the client's parent, interrupted 20 s after the capture) put the main
+  thread in a condition wait called from `main()`. The binary is stripped, so the frame
+  was found from its disassembly: it lies between the movie-writer messages and
+  `Unregister Types` in `Main::cleanup`. The inlined code is
+  `WorkerThreadPool::exit_languages_threads`, waiting in its first loop for every
+  worker to report idle.
+- The pool's fields, read in the hung process: 12 threads, run level 1 (pre-exit),
+  **3 idle**, and both task queues empty. All 12 workers sat in their idle wait in
+  `_thread_function`.
+
+#### The Race
+
+`_handle_runlevel` counts a worker as idle only when the normal and the low-priority
+task queues are both empty. A worker woken by the exit request while low-priority tasks
+still wait goes back to sleep without counting. As those tasks drain, only the workers
+that run them pass the check again, at most `max_low_priority_threads` of them (3 of 12
+here). Nothing wakes the other nine, so the count stops at 3 and `Main::cleanup` waits
+forever. The engine's 4.7.2 tag and its master branch have the same code.
+
+The renderer queues a low-priority task for every specialized pipeline it compiles in
+the background (`PipelineHashMapRD::compile_pipeline` with `p_high_priority` false for
+non-ubershader keys). A breakpoint just before the exit request, in the build without
+the fix, found 5 tasks named `PipelineCompilation` in the low-priority queue. A task
+waits there only while the 3 allowed to run at once are running. A capture of a large
+scene taken 3 frames after it first draws quits while these still wait, most of all on
+llvmpipe. The `--screenshots` tour likely exited because it renders long enough for them
+to finish. A player who closes the game right after a large map first appears could hit
+the same hang.
+
+#### What Was Built
+
+- **`WorkerPoolDrain.Wait`** posts an empty low-priority task to the pool and waits for
+  it. Low-priority tasks start in order: one waits in the queue only while the maximum
+  number of them runs, and each that finishes starts the next. So once the marker has
+  run, the low-priority queue is empty.
+- **`Main._ExitTree`** (and `UiGallery._ExitTree`) call it. The scene tree has left by
+  then, so no frame is drawn to queue more compilations, and every worker can count
+  itself idle.
+- **`mise run check:exit`** captures the revealed terrain stage on a cold start through
+  `tools/launch-time.py` and fails unless the client exits within 180 s.
+
+#### Measurements
+
+| Build | Runs (cold, `check:exit`) | Capture to exit |
+| :-- | --: | --: |
+| Without the drain | 1 | killed at 180 s (140 s after the capture) |
+| With the drain | 4 | 2.4 to 5.3 s, all exit 0 |
+
+Machine load was 11 to 24 during these runs. The drain waits for compilations that are
+already queued, a few seconds on llvmpipe and less on a GPU.
+
+#### Verification
+
+- **Negative control**: with the `Wait` call commented out, `check:exit` timed out and
+  failed. With it, all 4 runs passed.
+- **Captures**: the `--clean` captures of `hills-forest-roads`, `rivers-biomes` and
+  `coasts-biomes` are byte-identical to the build before. The `--stage terrain`
+  capture is not deterministic in any build: two runs of one build differ in 11 to 16%
+  of pixels, so it cannot be compared byte for byte.
+- The UI gallery capture exits 0.
+- `mise run test` and `mise run build:game` pass.
+- **Not addressed**: the rare crash at exit (code -11 or 139, with `Leaked unsafe
+  reference` errors) from Pass S9 was not reproduced and is a separate problem.
+
+______________________________________________________________________
+
+### Pass S12: The Client Runs an Optimized Build in Folders of Its Own
+
+- **Date**: 2026-12-03
+- **Commits**: `94b34a35`
+
+Pass S9 measured the client's Debug build against an optimized one and left the choice
+of build layout open. The project chose separate output folders for an optimized
+variant, and this pass builds them.
+
+#### What Was Built
+
+- **`ArielOptimized=true`** (`Directory.Build.props`): `mise run build:game` passes it,
+  and it reaches every project the game references, mods included. It sets `Optimize`
+  together with `OutputPath` and `IntermediateOutputPath` under `Debug-optimized`, so
+  the flag and the folder cannot disagree. Without the property every path stays the
+  default, so the tests, tools, coverage and mutation runs do not move.
+- **The Godot project moves only its intermediates**, to
+  `.godot/mono/temp/obj/Debug-optimized`. The editor build of the engine loads
+  assemblies from `.godot/mono/temp/bin/Debug` and nowhere else
+  (`_get_expected_build_config` in `godotsharp_dirs.cpp`). The configuration stays
+  `Debug` because the Godot SDK adds `TOOLS` and the editor assembly only for `Debug`.
+- **`build/ModPayloads.targets`** stages each mod from the folder its build used
+  (`ArielBuildFolder`) instead of a hard-coded `bin/$(Configuration)/net10.0`.
+- **Tasks**: every game task (`start:game`, `shot`, `benchmark:launch`, `check:exit`,
+  `check:multiplayer`, the gallery) depends on `build:game`, so it runs the optimized
+  client. New `build:game:debug` and `start:game:debug` build and run the plain Debug
+  client for a debugger.
+
+**The two client variants share one folder.** The engine's single load folder holds
+whichever variant was built last. Each task rebuilds its own variant into it, and a raw
+`godot-mono --path src/Ariel.Godot` runs whichever is there.
+
+#### Measurements
+
+8 alternating warm pairs, tiny map (`benchmark:launch --compare` against a copy of the
+plain Debug build), load 5 to 7. Medians:
+
+| Measure | Debug | Optimized | Change |
+| :-- | --: | --: | --: |
+| First map refresh, `terrain` | 628 ms | 546 ms | **-82 (-13%)** |
+| of which `scatter rebuild` | 127 ms | 87 ms | -40 |
+| Terrain preparation, CPU summed over workers | 2,178 ms | 1,917 ms | -12% |
+| `game session start` (world generation) | 845 ms | 808 ms | -37 |
+| `catalog load` | 665 ms | 644 ms | -21 |
+| Launch to first map refresh | 3,378 ms | 3,210 ms | -168 (-5%) |
+
+The saving is smaller than Pass S9's -32% on the terrain refresh. That measurement
+predates Pass S10, which took the model parse out of `scatter rebuild`, and ran at load
+14 to 31, where CPU-bound phases likely gain more. Code that runs once (the catalog, the
+screens) moves little, as Pass S9 found; looping code (terrain preparation, turn
+processing) gains most.
+
+#### Verification
+
+- **No stale variant**: `mise run test`, `build:game`, `test`, `build:game:debug`,
+  `build:game`, `build:game:debug` and `build:game` were run in turn. After each, all 47
+  Ariel assemblies in the load folder (the game, its libraries, every mod and optional
+  mod) were hashed against the expected variant's compiler output: no difference at
+  any step. A switch back recompiled nothing. After a source file of `Ariel.Core` was
+  touched, `test` recompiled only the Debug `Ariel.Core`, and the next `build:game`
+  recompiled only the optimized one.
+- **Same output from both variants**: the `--clean` captures of `hills-forest-roads`,
+  `rivers-biomes` and `coasts-biomes`, a cold setup capture and a cold gallery capture
+  are byte-identical between the Debug and the optimized client. The 115 skin-cache
+  textures painted cold are identical too, so `SkinCache.Version` is unchanged.
+- **The tour cannot be compared byte for byte**: two runs of the optimized client
+  already differ in eight of the nine `--screenshots` stages (the in-game views
+  animate), by about as much as the optimized client differs from Debug. Only `setup` is
+  identical in all three runs.
+- **Exit paths** (these runs also cover Pass S11's drain): the `--screenshots` tour
+  exits 0 with all nine stages, `mise run check:multiplayer` reaches turn 4 in sync,
+  `mise run check:exit` passes, and a `--headless --quit-after 200` run exits 0.
+- **Same game state**: `mise run check:multiplayer` (world generation and 4 turns on
+  both peers, optimized) ends on hash `dea868dd50d34854`, the same as a Debug run of
+  the same check during the earlier passes.
+- `mise run build:game` passes. `mise run test` failed in 2 of its last 4 full runs, on
+  one networking timing test,
+  `TcpTransportTests.A_busy_game_thread_does_not_stall_the_links_it_opened` (a timeout
+  over loopback, machine load about 20). It passed in the other 2 runs and in 3 runs of
+  its class alone. These passes changed no test, `Ariel.Net` or `Ariel.Core` code.
+
 ______________________________________________________________________
 
 ### Pass 31: Incremental Sight
@@ -8260,3 +9271,25 @@ passes:
 |                                         |                      | Same, probed over 8 turns                                  | Worker previews allocation | 30.8 MiB | 9.7 MiB | **-69%** |
 |                                         |                      | 150-turn 8-player AI game (seed 5), JIT pinned             | Managed bytes, whole game | 3,281–3,283 MiB | 3,059–3,071 MiB | **-7%** |
 |                                         |                      | 120-turn 4-player industrial-start game (seed 5)           | Managed bytes / `ai:workers` allocation | 3,922 / 135 MiB | 3,558 / 100 MiB | **-9% / -26%** |
+| **Pass S1: Automation Launch Plan**     | `3373ec78`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             1,816 ms |          1,641 ms |                                 **-9.6%** |
+|                                         |                      | Scenario capture, catalog loaded to in-game screen         | Wall time (median)       |             1,766 ms |          1,537 ms |                                **-13.0%** |
+| **Pass S2: View Assets Off-Thread**     | `be6ac95b`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,453 ms |          1,963 ms |                                **-20.0%** |
+|                                         |                      | Terrain textures + cloud noise on the main thread (traced) | Wall time                |               803 ms |             56 ms |                                **-93.0%** |
+| **Pass S3: Shader Warm-Up**             | `af02dde9`           | Tiny map capture, catalog loaded to in-game screen (Xvfb)  | Wall time (median)       |             2,229 ms |          1,735 ms |                                **-22.2%** |
+|                                         |                      | `game view map renderer` (traced, load 10)                 | Wall time                |             1,041 ms |            261 ms |                                **-74.9%** |
+| **Pass S4: Parallel Reference Check**   | `b98cad6a`           | Content reference validation (game launch, traced)         | Wall time (median)       |               267 ms |            148 ms |                                **-44.6%** |
+|                                         |                      | Catalog load (game launch, traced)                         | Wall time (median)       |               846 ms |            715 ms |                                **-15.5%** |
+| **Pass S5: Async Setup Picture**        | `e5327b9a`           | Catalog loaded to setup screen built (main thread, traced) | Wall time (median)       |               511 ms |            369 ms |                                **-27.8%** |
+| **Startup S1 to S5 Together**          | `3373ec78`..`e5327b9a` | Tiny map capture, launch to first map refresh (Xvfb)       | Wall time (median)       |             7,226 ms |          5,781 ms |                                **-20.0%** |
+| **Pass S6: View Assets With the Game**  | `06523254`           | Setup capture, catalog loaded to the screen's first frame  | Wall time (median)       |               361 ms |            197 ms |                                **-45.4%** |
+| **Startup S1 to S6, Cold Setup**        | `3373ec78`..`06523254` | Cold launch to catalog loaded (theme painting bound)       | Wall time (median)       |             3,438 ms |          3,438 ms |                                      0.0% |
+| **Pass S7: Skin Painted in Parallel**   | `5d5fb961`           | Cold launch to catalog loaded (setup)                      | Wall time (median)       |             2,998 ms |          2,416 ms |                                **-19.4%** |
+|                                         |                      | `ui theme`, cold (main thread)                             | Wall time (median)       |             1,696 ms |          1,000 ms |                                **-41.0%** |
+| **Pass S8: Dry Chunks Skip Water**      | `e61dfd67`           | `PrepareWater` CPU, tiny world (117 chunks, probe)         | CPU time (summed)        |     ~540 to 680 ms |            438 ms |                          **-19% to -36%** |
+| **S9: Optimized Build (measured)**      | none (proposal)      | Tiny map, first map refresh `terrain` (8 alternating runs) | Wall time (median)       |               999 ms |            681 ms |                                **-31.8%** |
+|                                         |                      | Tiny map, `game session start`                             | Wall time (median)       |               632 ms |            555 ms |                                **-12.2%** |
+| **Pass S10: Scatter glTF Parse Off-Thread** | `c3d7cd91` | Tiny map, first refresh `scatter rebuild` (main thread) | Wall time (median)       |               291 ms |            132 ms |                                **-54.6%** |
+|                                         |                      | Tiny map, first map refresh `terrain`                      | Wall time (median)       |               916 ms |            668 ms |                                **-27.1%** |
+| **Pass S11: Exit Hang Fixed**           | `2d31c0a4`           | Revealed Standard world capture, cold (`check:exit`)       | Capture to exit          |      hung (killed)  |      2.4 to 5.3 s |                            **No longer hangs** |
+| **Pass S12: Optimized Client Build**    | `94b34a35`           | Tiny map, first map refresh `terrain` (8 alternating pairs) | Wall time (median)       |               628 ms |            546 ms |                                **-13.1%** |
+|                                         |                      | Tiny map, launch to first map refresh                      | Wall time (median)       |             3,378 ms |          3,210 ms |                                 **-5.0%** |
