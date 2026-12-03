@@ -5404,10 +5404,11 @@ threads, in one run of each world):
 
 | World | Dry chunks | Wet chunks | Flood test (all chunks) | Rest of a wet chunk's work | Saved |
 | :-- | --: | --: | --: | --: | --: |
-| Tiny (`--stage map --world tiny`) | 114 of 117 | 3 | 397 ms | about 35% on top of the flood test | about 120 ms of CPU |
+| Tiny (`--stage map --world tiny`) | 114 of 117 | 3 | 397 ms | 42 ms (42% of their total) | 100 to 240 ms of CPU |
 | Standard, revealed (`--stage terrain`) | 22 of 294 | 272 | 24.8 s | 6.0 s (24%) | about 1.7 s of CPU |
 
-That is about 4% of a tiny world's terrain preparation CPU and under 1% of a revealed
+The tiny world's saving is estimated from the share the skipped queries take in wet
+chunks (24% to 42%). That is 3% to 7% of a tiny world's terrain preparation CPU and under 1% of a revealed
 Standard world's (225 s summed, 23 s across the workers under load). The flood test
 itself (`SeaFloorAt` and `NearWater`) costs most of the water's preparation, so it is
 the place to look next.
@@ -5551,4 +5552,4 @@ passes:
 | **Startup S1 to S6, Cold Setup**        | `3373ec78`..`06523254` | Cold launch to catalog loaded (theme painting bound)       | Wall time (median)       |             3,438 ms |          3,438 ms |                                      0.0% |
 | **Pass S7: Skin Painted in Parallel**   | `5d5fb961`           | Cold launch to catalog loaded (setup)                      | Wall time (median)       |             2,998 ms |          2,416 ms |                                **-19.4%** |
 |                                         |                      | `ui theme`, cold (main thread)                             | Wall time (median)       |             1,696 ms |          1,000 ms |                                **-41.0%** |
-| **Pass S8: Dry Chunks Skip Water**      | `e61dfd67`           | `PrepareWater` CPU, tiny world (117 chunks, probe)         | CPU time (summed)        |            ~517 ms |            ~397 ms |                                 **-23%** |
+| **Pass S8: Dry Chunks Skip Water**      | `e61dfd67`           | `PrepareWater` CPU, tiny world (117 chunks, probe)         | CPU time (summed)        |     ~540 to 680 ms |            438 ms |                          **-19% to -36%** |
