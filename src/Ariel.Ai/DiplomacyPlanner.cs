@@ -313,6 +313,9 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         }
     }
 
+    private bool Signable(IDiplomacyService diplomacy, int partner, DiplomaticAgreement agreement) =>
+        diplomacy.ValidateAgreement(ctx.Sim, ctx.PlayerId, partner, agreement) is null;
+
     /// <summary>Open borders at Pleased, a defensive pact at Friendly, unless the leader's thresholds refuse them. With
     /// a computer player whose own attitude agrees they are signed at once; a human is asked through a deal.</summary>
     private void Agreements(IDiplomacyService diplomacy)
@@ -328,8 +331,12 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
             if (partner.Ai is not null)
             {
                 var mutual = (Disposition)Math.Min((int)mine, (int)diplomacy.GetAttitude(ctx.Sim, partner.Id, ctx.PlayerId).Tier);
-                if (border && mutual >= Disposition.Pleased) ctx.Issue(new SignOpenBordersCommand { Player = ctx.PlayerId, Target = partner.Id });
-                if (pact && mutual >= Disposition.Friendly) ctx.Issue(new SignDefensivePactCommand { Player = ctx.PlayerId, Target = partner.Id });
+                // An agreement the rules refuse, most often for want of the technology that enables it, is not signed:
+                // asking the command's own validation here keeps the read epoch a refused command would end.
+                if (border && mutual >= Disposition.Pleased && Signable(diplomacy, partner.Id, DiplomaticAgreement.OpenBorders))
+                    ctx.Issue(new SignOpenBordersCommand { Player = ctx.PlayerId, Target = partner.Id });
+                if (pact && mutual >= Disposition.Friendly && Signable(diplomacy, partner.Id, DiplomaticAgreement.DefensivePact))
+                    ctx.Issue(new SignDefensivePactCommand { Player = ctx.PlayerId, Target = partner.Id });
                 continue;
             }
             if (Pending(diplomacy, partner.Id, d => d.Items.Any(i => i.Kind is TradeItemKind.OpenBorders or TradeItemKind.DefensivePact))) continue;

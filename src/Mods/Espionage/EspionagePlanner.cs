@@ -97,9 +97,15 @@ internal sealed class EspionagePlanner(AiContext ctx)
     /// normal command, and the AI issues every mission the rules define.</summary>
     public bool TryMission(Unit spy, City city)
     {
+        var missions = ctx.Sim.Rules().Missions;
         foreach (var (mission, tech) in Missions(city))
-            if (ctx.Issue(EspionageMissions.Order(ctx.PlayerId, spy.Id, mission, tech)))
+        {
+            // Most refusals are a mission the team cannot yet afford. Asking the command's own validation first keeps
+            // the read epoch, and what the rules keep in it, that a refused command would end.
+            var order = EspionageMissions.Order(ctx.PlayerId, spy.Id, mission, tech);
+            if (missions.Validate(ctx.Sim, order.Player, order.Unit, order.Mission, order.Subject) is null && ctx.Issue(order))
                 return true;
+        }
         return false;
     }
 
