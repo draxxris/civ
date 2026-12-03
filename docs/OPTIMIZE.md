@@ -7131,7 +7131,8 @@ whole games.
 
 #### Where the Time Went
 
-p8-400 + 8 on the base tree, probed, summed over threads for the eight turns:
+p8-400 + 8, probed, summed over threads for the eight turns: on the base tree, except the
+three worker rows, probed at `40a9ffaf` (before the worker change):
 
 | Probe | Calls | MiB | Notes |
 | :-- | --: | --: | :-- |
@@ -7155,14 +7156,16 @@ p8-400 + 8 on the base tree, probed, summed over threads for the eight turns:
   with no command between them. Each priced the route from every foreign city at peace
   (about 34) to its capital.
 
-**Why the great person planner grows with the player count**: its cost is idle caravans
-times foreign cities, and each foreign city's first route price in a player's turn
-collects that city's ledger cold, because the players in between wrote what its sources
-read (about 140 KB a price, against about 14 KB for a warm one). At s550 (4 players) the
-planner weighed no caravan in eight turns on the final tree, so it allocates 2.5 MiB a
-turn there against 13 MiB at p8-400. With eight players each caravan faces more foreign
-cities, and more of their ledgers are cold. It does not scan all units or cities per
-decision beyond that loop.
+**Why the great person planner is large at p8-400**: not the player count as such. Its
+cost is idle caravans times foreign cities at peace times the price of a route, and the
+first price of each foreign city in a player's turn costs about 140 KB against about
+14 KB for the next caravan's (measured here). The cold part is the foreign city's ledger,
+whose sources the players in between wrote (inferred from Pass 25, not probed here).
+Foreign cities per caravan are about the same at both saves: about 34 at p8-400, and
+1,415 profits for 40 weighings, about 35, at s550 in Pass 25. What differs is whether
+idle caravans exist: p8-400 has five a turn, and s550 on the final tree has none in
+eight turns, so the planner allocates 2.5 MiB a turn there against 13 MiB at p8-400. The
+planner scans no other units or cities per decision beyond that loop.
 
 #### What Was Built
 
@@ -7288,7 +7291,7 @@ All on the final code:
     exactly what `ValidateAt` allows, for every worker, plot within two tiles and build of
     a played industrial game (dropping the prerequisites from `ValidateWorker` fails it).
 - `mise run test`, `mise run check:sync` (seed 1, 101 turn hashes, `e0dc247fe43b2334`),
-  `mise run test:e2e` and `mise run test:verify` pass.
+  `mise run test:e2e`, `mise run test:verify` and `mise run test:worldgen` pass.
 
 #### Still Slow, Ranked
 
