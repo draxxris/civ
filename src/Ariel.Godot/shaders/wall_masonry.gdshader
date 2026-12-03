@@ -8,6 +8,9 @@
 // Ambient occlusion keeps the walls from looking evenly lit: the sky light reaches flat tops fully, upright faces less,
 // the undersides of overhangs (machicolations, corbels, eaves) least, and less again toward a part's foot and in the
 // texture's joints. It shades only the ambient light, so faces the sun reaches stay bright.
+// The stone weathers in world space, so neighbouring modules differ and no pattern repeats with the kit: broad patches
+// of lighter, darker and warmer stone, rain streaks down the upright faces, a mildew and moss band of uneven height at
+// the foot of every part, moss on some flat tops, and the odd hairline crack.
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
@@ -23,6 +26,10 @@ uniform float upright_occlusion = 0.55;
 uniform float underside_occlusion = 0.25;
 uniform float foot_occlusion = 0.55;
 
+// Highest reach of the mildew band at a part's foot, and how much of it varies along the wall.
+uniform float mildew_height = 0.09;
+uniform float weathering = 1.0;
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying float local_height;
@@ -31,6 +38,35 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	local_height = VERTEX.y;
+}
+
+#include "res://shaders/hash.gdshaderinc"
+#include "res://shaders/weathering.gdshaderinc"
+
+// Weathering over the stone colour at a point of an upright face (u along it, y up) or a flat top.
+vec3 weather(vec3 colour, vec3 p, vec2 face, bool flat_top, float height, inout float rough) {
+	// Broad patches: some stones lighter, some sooty, some warmer, a few slabs across.
+	float broad = weather_noise(face * 9.0, 71u) * 0.7 + weather_noise(face * 31.0, 72u) * 0.3;
+	colour *= mix(0.8, 1.12, broad);
+	colour = mix(colour, colour * vec3(1.08, 0.98, 0.86), smoothstep(0.6, 0.85, weather_noise(face * 5.0, 73u)) * 0.6);
+	if (flat_top) {
+		float moss = smoothstep(0.55, 0.8, weather_noise(p.xz * 14.0, 74u) * 0.75 + weather_noise(p.xz * 60.0, 75u) * 0.25);
+		return mix(colour, vec3(0.24, 0.3, 0.14) * (0.8 + 0.4 * broad), moss * 0.7);
+	}
+	// Rain streaks: thin vertical runs, darker, stretched down the face.
+	float streak = weather_noise(vec2(face.x * 90.0, face.y * 4.0), 76u);
+	colour *= 1.0 - 0.22 * smoothstep(0.55, 0.85, streak) * smoothstep(0.4, 0.7, weather_noise(face * vec2(6.0, 1.5), 77u));
+	// Mildew at the foot: dark green-black, fading upward from a ragged line; a little moss on top of it.
+	float reach = mildew_height * (0.35 + 0.65 * weather_noise(vec2(face.x * 22.0, 0.0), 78u))
+		+ 0.012 * (weather_noise(face * 120.0, 79u) - 0.5);
+	float damp = 1.0 - smoothstep(reach * 0.3, reach, height);
+	float blotch = 0.6 + 0.4 * weather_noise(face * 70.0, 80u);
+	colour = mix(colour, vec3(0.13, 0.16, 0.09), damp * blotch * 0.85);
+	colour = mix(colour, vec3(0.26, 0.33, 0.14), damp * smoothstep(0.65, 0.85, weather_noise(face * 45.0, 85u)) * 0.6);
+	rough = mix(rough, 1.0, damp);
+	// Cracks, darker inside, and the odd lopsided stain of soot or rust.
+	colour *= 1.0 - 0.3 * stain_blots(face, 14.0, 0.04);
+	return mix(colour, colour * 0.3, crack_lines(face, 5.0, 0.08));
 }
 
 vec4 surface(int kind, vec2 uv) {
@@ -66,9 +102,17 @@ void fragment() {
 	}
 	// Ground contact: each part darkens toward the foot it stands on.
 	colour *= mix(0.8, 1.0, smoothstep(-0.02, 0.08, local_height));
+	float rough = kind == 3 ? 0.65 : 0.9;
+	if ((kind == 1 || kind == 2) && weathering > 0.0) {
+		vec3 nw = normalize(world_normal);
+		bool flat_top = abs(nw.y) > 0.9;
+		vec3 along = normalize(vec3(-nw.z, 0.0, nw.x) + vec3(1e-5, 0.0, 0.0));
+		vec2 face = flat_top ? world_pos.xz : vec2(dot(world_pos, along), world_pos.y);
+		colour = mix(colour, weather(colour, world_pos, face, flat_top, local_height, rough), weathering);
+	}
 	ALBEDO = colour;
 	AO = occlusion;
 	AO_LIGHT_AFFECT = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ROUGHNESS = kind == 3 ? 0.65 : 0.9;
+	ROUGHNESS = rough;
 }

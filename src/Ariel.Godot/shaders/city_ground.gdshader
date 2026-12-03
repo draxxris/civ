@@ -2,6 +2,8 @@
 // straw at the foot of a building on earth, 4 asphalt streets, 5 park lawn, 6 plaza paving. The mesh is draped
 // on the height field; vertex colour is the fog shade and alpha the feathered rim. The patterns are procedural in map
 // space, so every wrap copy shows the same ground, and fade to their mean colour where they get smaller than a pixel.
+// Every ground weathers (weathering.gdshaderinc): broad stains, lopsided blots, and on the paved grounds straight
+// hairline cracks.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_lambert, specular_disabled;
 
@@ -13,6 +15,7 @@ uniform float depth_pull = 0.0025;
 varying vec2 ground_pos;
 
 #include "res://shaders/hash.gdshaderinc"
+#include "res://shaders/weathering.gdshaderinc"
 
 // p is always a whole cell coordinate.
 vec2 hash2(vec2 p) {
@@ -102,6 +105,13 @@ vec4 pebbles(vec2 p) {
 	return vec4(colour, stone * near);
 }
 
+// Broad stains: irregular blotches a few slabs across, where the ground is tinted toward `tint`, `amount` at most.
+vec3 stained(vec3 albedo, vec2 p, vec3 tint, float amount) {
+	float shape = value_noise(p * 2.3 + 41.0) * 0.6 + value_noise(p * 9.0 + 13.0) * 0.3 + value_noise(p * 37.0 + 3.0) * 0.1;
+	float blot = smoothstep(0.6, 0.76, shape);
+	return mix(albedo, albedo * tint, blot * amount);
+}
+
 // Packed earth: warm brown mottled at several scales, darker where it is damp or trodden, with fine grit, a few
 // pebbles and a light, low-contrast scatter of straw. wear (0..1) darkens and thickens the straw, for the foot of a
 // building.
@@ -117,6 +127,8 @@ vec3 earth(vec2 p, float n, float wear, float straw_density) {
 	colour *= mix(1.0, 0.86 + 0.24 * grit, gw);
 	vec4 pebble = pebbles(p);
 	colour = mix(colour, pebble.rgb, pebble.a * (1.0 - wet * 0.6));
+	colour = stained(colour, p, vec3(0.62, 0.58, 0.52), 0.6);
+	colour *= 1.0 - 0.45 * stain_blots(p, 15.0, 0.06);
 	vec4 st = straw(p, straw_density);
 	return mix(colour, st.rgb, st.a * 0.45);
 }
@@ -143,13 +155,18 @@ void fragment() {
 		strength = 0.8;
 	} else if (ground_kind == 4) {
 		// Asphalt, worn paler in patches, with tar-sealed cracks.
-		float crack = smoothstep(0.03, 0.0, abs(value_noise(p * 60.0) - 0.5)) * 0.35;
-		albedo = vec3(0.2, 0.2, 0.21) * mix(0.85, 1.15, n) * mix(1.0, 1.2, value_noise(p * 3.0)) * (1.0 - crack);
+		albedo = vec3(0.2, 0.2, 0.21) * mix(0.85, 1.15, n) * mix(1.0, 1.2, value_noise(p * 3.0));
+		albedo = stained(albedo, p, vec3(1.25, 1.22, 1.18), 0.6);
+		albedo *= 1.0 - 0.45 * stain_blots(p, 30.0, 0.06);
+		// Patched seams: darker tar along the cracks.
+		albedo *= 1.0 - 0.55 * crack_lines(p, 3.5, 0.12);
 		strength = 1.0;
 	} else if (ground_kind == 5) {
 		// Mown lawn with paler stripes and darker clumps.
 		float stripes = 0.5 + 0.5 * sin(p.x * 160.0);
 		albedo = vec3(0.3, 0.46, 0.18) * mix(0.82, 1.08, n) * mix(0.94, 1.04, stripes * clamp(1.0 - fwidth(p.x * 160.0), 0.0, 1.0));
+		// Worn, yellowing patches where people walk and sit.
+		albedo = stained(albedo, p, vec3(1.45, 1.05, 0.85), 0.55);
 		strength = 1.0;
 	} else if (ground_kind == 6) {
 		// Large pale paving slabs in a running bond, with a darker border course.
@@ -160,6 +177,9 @@ void fragment() {
 		float seam = smoothstep(0.46, 0.46 + w * 1.5, max(f.x, f.y));
 		albedo = vec3(0.74, 0.7, 0.62) * mix(0.9, 1.06, hash(floor(q))) * mix(0.92, 1.04, n);
 		albedo = mix(albedo, vec3(0.46, 0.43, 0.38), seam * clamp(1.0 - w * 4.0, 0.0, 1.0));
+		albedo = stained(albedo, p, vec3(0.8, 0.78, 0.74), 0.45);
+		albedo *= 1.0 - 0.3 * stain_blots(p, 25.0, 0.05);
+		albedo *= 1.0 - 0.4 * crack_lines(p, 3.5, 0.08);
 		strength = 1.0;
 	} else if (ground_kind == 1) {
 		// Rounded setts in dark mortar.
@@ -170,10 +190,15 @@ void fragment() {
 		float shade = mix(0.85, 1.12, hash(v.yz));
 		vec3 stone = vec3(0.64, 0.6, 0.55) * shade * mix(0.92, 1.05, n);
 		float detail = clamp(1.6 - w * 2.0, 0.0, 1.0);
-		vec3 pattern = mix(stone, vec3(0.36, 0.33, 0.29), mortar);
+		// Moss creeps into the mortar in damp patches.
+		float moss = smoothstep(0.55, 0.75, value_noise(p * 3.5 + 23.0) * 0.7 + n * 0.3);
+		vec3 joint = mix(vec3(0.36, 0.33, 0.29), vec3(0.27, 0.33, 0.18), moss);
+		vec3 pattern = mix(stone, joint, mortar);
 		albedo = mix(vec3(0.58, 0.54, 0.5) * mix(0.92, 1.05, n), pattern, detail);
 		// Rounded tops catch a little light at their centres.
 		albedo *= 1.0 + 0.12 * smoothstep(0.1, 0.5, v.x) * detail;
+		albedo = stained(albedo, p, vec3(0.72, 0.68, 0.6), 0.55);
+		albedo *= 1.0 - 0.3 * stain_blots(p, 20.0, 0.05);
 		strength = 0.95;
 	} else {
 		// Poured concrete slabs with thin seams and weathered stains.
@@ -185,6 +210,10 @@ void fragment() {
 		albedo = vec3(0.58, 0.58, 0.56) * slab * mix(0.88, 1.06, n);
 		albedo *= mix(0.85, 1.0, value_noise(p * 4.0));
 		albedo = mix(albedo, vec3(0.32, 0.32, 0.31), seam * clamp(1.0 - w * 4.0, 0.0, 1.0));
+		// Water and rust stains, oil drips, and cracks running across some of the slabs.
+		albedo = stained(albedo, p, vec3(0.74, 0.7, 0.62), 0.6);
+		albedo *= 1.0 - 0.35 * stain_blots(p, 27.5, 0.05);
+		albedo = mix(albedo, vec3(0.24, 0.24, 0.23), crack_lines(p, 3.5, 0.12));
 		strength = 0.97;
 	}
 	float edge = COLOR.a;
