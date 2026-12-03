@@ -235,7 +235,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
         var rc = new RequirementContext(ctx.Sim, ctx.PlayerId);
         long treasury = ctx.Self.Treasury;
         builds = ctx.Catalog.WorkerBuilds.Where(b => unit.Builds.GetValueOrDefault(b.Id) && b.Cost <= treasury
-            && ctx.Sim.Content.Requirements.EvaluateKind(b.Requirements, rc, "tech").Success).ToArray();
+            && ctx.Sim.Content.Requirements.PassesKind(b.Requirements, rc, "tech")).ToArray();
         _builds[worker.Type] = builds;
         return builds;
     }

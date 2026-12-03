@@ -162,6 +162,26 @@ public sealed class RequirementService
             default: throw new InvalidDataException("Unknown requirement expression");
         }
     }
+    /// <summary>Whether <see cref="EvaluateKind"/> succeeds, without the failures: it stops at the first branch that
+    /// decides the answer, as <see cref="Passes"/> does for <see cref="Evaluate"/>. Branches of an <c>all</c> without
+    /// leaves of <paramref name="kind"/> are neutral; those of an <c>any</c> count when they pass whole.</summary>
+    public bool PassesKind(Requirement? requirement, RequirementContext context, string kind)
+    {
+        if (requirement == null || !HasKind(requirement, kind)) return true;
+        switch (requirement)
+        {
+            case Requirement.Leaf: return Passes(requirement, context);
+            case Requirement.All all:
+                foreach (var item in all.Items) if (HasKind(item, kind) && !PassesKind(item, context, kind)) return false;
+                return true;
+            case Requirement.Any any:
+                foreach (var item in any.Items)
+                    if (HasKind(item, kind) ? PassesKind(item, context, kind) : Passes(item, context)) return true;
+                return false;
+            case Requirement.Not not: return !PassesKind(not.Item, context, kind);
+            default: throw new InvalidDataException("Unknown requirement expression");
+        }
+    }
     private RequirementResult CombineKind(IReadOnlyList<Requirement> items, RequirementContext context, string kind, bool alternative)
     {
         // In All, branches without target leaves are neutral; in Any they only count when they actually pass.
