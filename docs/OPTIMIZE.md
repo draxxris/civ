@@ -289,6 +289,10 @@ ______________________________________________________________________
        ▼
 [Pass 39: Dec 3, 2026] Kept Plot Yields (City Yields Measured, Not Kept)
                        (Commits: 3188c7a7 .. fd367a25)
+       │
+       ▼
+[Pass 41: Dec 3, 2026] Owner Stamps at Eight Players (Measured, Not Built)
+                       (Commits: documentation only)
 ```
 
 ______________________________________________________________________
@@ -6825,6 +6829,233 @@ At s550 on the final tree, per turn:
 
 ______________________________________________________________________
 
+### Pass 41: Owner Stamps at Eight Players (Measured, Not Built)
+
+- **Date**: 2026-12-03
+- **Commits**: this section only. No code changed, so every hash is the base tree's.
+
+This pass took up Pass 28's owner stamps again, for the 8-player game. A window would
+declare that it writes its domains for one team, and a kept reader would declare which
+teams a context reads, so that one player's writes stop invalidating every other
+player's kept contributions and kept answers. The premise was a profile of
+`p8-400 + 8` in which `modifiers:collect` took about 484 ms a turn, against about 170
+ms at s550. The plan was to probe first, as the task asked, and to build only if other
+owners' writes now caused a large share of the stale misses. They cause almost none.
+Read honestly, other owners' writes alone account for about 5 stale contributions a
+turn at p8 and none at s550. Even an attribution that cannot be made honest stays
+under 50 ms probed. Under the architecture rule in AGENTS.md, the pass therefore stops
+at the measurements.
+
+#### Method, Saves and Hashes
+
+- **Base**: `efc3f286`, with Passes 31 to 39 merged. The `Ariel.SyncCheck` build was
+  copied aside and run through `mise run ai:play -- --bin DIR` with
+  `DOTNET_TC_CallCountingDelayMs=0`.
+- **Saves**:
+  - `p8-400` is seed 5 with 8 players at turn 401: 41 cities and about 305 units, 12
+    AI turns and 13 chain players a turn. It was written before Pass 39's version
+    bumps, so it loads with `--force`.
+  - `s550` is the 4-player seed 3 save at turn 551.
+  - Both were copied to the scratch directory.
+- **Reference hashes on the base**: p8-400 + 8 gives `62e8a9e840c0338b`, the same as
+  the tree before Pass 39. s550 + 8 gives `d1082481e02b0b5a`. Every probe run ended on
+  the same hashes.
+- **Probe**: never committed. It is kept in the scratch directory as
+  `/var/tmp/ariel/owners/probe/probe41.patch`.
+  - **Window owners**: a command's window belongs to its player's team, and a
+    per-player chain step's to its player's team. Everything else is global: systems
+    before and after the chain, the rollover, event windows and the kernel's own
+    writes.
+  - **Shadow stamps**: kept per owner next to the real ones. Index 0 is global, and
+    each team has its own column.
+  - **Shared domains**: a domain with a path outside `Players`, `Cities`, `Units` and
+    `Teams` is shared, as Pass 28 designed. Plots, global extension state and counters
+    are shared, so a declared write to `world:sight` or `cities:plot_culture` stamps
+    globally whoever made it.
+  - **Three attributions** for an owned window that writes the remainder (undeclared,
+    widened, or widened by an event):
+    - *Strict*: it is global.
+    - *Honest*: the state is serialized when the window opens undeclared, or when it
+      widens. When it closes, every team whose player, city, unit or team entry
+      changed gets a remainder stamp in its own column. A change outside those lists
+      stamps the shared domain that holds it, or the global remainder when no domain
+      holds it. This is the write-side proof Pass 28 drafted, run as a measurement.
+    - *Loose*: it is credited to the actor alone. This is only an upper bound, since it
+      credits deals, strikes and captures to one side.
+  - **Classes**: each stale contribution miss is classed by the writers stamped since
+    its entry in the read domains. F means every writer belongs to a team other than
+    the context's: the city owner's or the viewing player's. G means some writer is
+    global. O means the rest, own writes. G is tested before O, so a miss with both
+    counts as G.
+  - **Acting team**: the team whose AI turn or chain step is running. Kept-query keys do
+    not name an owner, so kept-query stale misses are classed against the acting team.
+    That is an upper bound, since a world-wide answer reads every owner.
+  - The probe also counted kept contribution reads of another team's context made while
+    a team acts.
+  - Probed times are processor time summed over threads, inclusive of nested
+    calculations, and inflated by the probe. Kept-query and contribution milliseconds
+    overlap, so they must not be added.
+- **Load**: other agents ran Ariel games throughout, at load averages of 2 to 20 on 12
+  cores. The figures below are counts, and the timings are given with their load.
+
+#### Is Collection Dominant at Eight Players?
+
+Base tree profiles, per turn over the last 6 of 8 turns:
+
+| Run | Load | Wall | `modifiers:collect` | Share | Collect alloc | Calls |
+| :-- | :-- | --: | --: | --: | --: | --: |
+| p8-400, first run | 4.7 to 10 | 692 ms | 178.0 ms | 26% | 52.4 MiB | 2,941 |
+| p8-400, second run | 19.5 to 20.4 | 821 ms | 198.9 ms | 24% | 52.2 MiB | 2,928 |
+| s550, first run | about 10 | 860 ms | 255.9 ms | 30% | 79.3 MiB | 3,047 |
+| s550, second run | 19.2 | 1,001 ms | 313.2 ms | 31% | 79.3 MiB | 3,044 |
+| p8-400, the profile behind this pass (before Pass 39) | about 19 | 1,701 ms | 484.0 ms | 28% | 49.3 MiB | 2,940 |
+
+The profile behind this pass made the same collects, with the same allocation, as
+today's p8 runs. Only its wall time was larger, by contention. On this base, collection
+takes a quarter of a p8 turn and less than it does at s550, so eight players did not make
+global stamps dominant.
+
+#### The Inventory
+
+Per turn, over turns 402 to 408 of p8-400 + 8 and 552 to 558 of s550 + 8. The first
+turn of each is left out.
+
+| Subject | p8-400 | s550 |
+| :-- | --: | --: |
+| Kept contribution hits | 6,804 | 4,495 |
+| Misses: cold / inside an open window | 1,217 / 1,822 | 766 / 2,056 |
+| Misses, stale | 4,023 | 3,367 |
+| F, strict | 5 (0.0 ms probed) | 0 |
+| F, honest | 5 (0.0 ms) | 0 |
+| F, loose only (credits remainder windows and shared domains to the actor) | 712 (48.7 ms) | 0.7 (0.0 ms) |
+| G: a global writer since | 1,182 (87.6 ms) | 1,263 (88.8 ms) |
+| O: own writes | 2,124 (189.4 ms) | 2,103 (321.0 ms) |
+| Kept-query stale misses (acting team): F strict / F honest only / F loose only | 10.7 / 0.3 / 146.6 | 28.4 / 3.6 / 23.1 |
+| Kept-query stale misses (acting team): own or global / no acting team | 1,776 / 216 | 2,104 / 254 |
+
+- **Misses inside an open window**: none came from another team's window, at p8 or at
+  s550.
+- **The honest F class** is 0.1% of the stale misses at p8. Pass 28's design, with
+  remainder windows global, could save these and nothing more.
+- **The loose F class** is 18% at p8 and 0 at s550. Its writers, counted once per miss
+  for the last writer in each column:
+  - widened moves (fights, captures, goody huts): 163;
+  - ranged strikes: 154;
+  - deal proposals and executions: 113 and 94;
+  - peace: 91.
+- **Kept queries**: other-owner-only is a small class under every attribution. The
+  largest by key are world-wide or network answers that read every owner's cities:
+  building class owners, connected tiles, resource counts and the corporations'
+  maintenance modifier.
+
+#### What the Remainder Windows Touched
+
+The honest footprints show why the loose class cannot be credited to one team. At p8,
+28.6 owned windows a turn wrote the remainder. 17.7 of them changed shared state outside
+any domain, and none changed only shared domains. They touched 28.7 team entries in all.
+The shared paths, as counts a turn:
+
+- `Extensions/military:combat_history/Combats` (6.7): every fight;
+- `Plots/*/Owner` (4.1), `Plots/*/Improvement` (2.9) and `Plots/*/Route` (1.9):
+  captures and pillage;
+- the diplomacy deal list and its next id (about 4): deals;
+- relations memories and relations (2.3): peace, and wars declared or ended;
+- `NextUnitId` (1.4): captured civilians and units created.
+
+Each of these is global state, or a second team's, or both. A fight or a strike always
+writes its target's units and the combat history. So an honest stamp for these windows
+is global, as Pass 27 found for deals, peace and missions.
+
+#### Why s550 Has No Foreign Class
+
+The acting-team counts give the mechanism:
+
+- **At s550**, no kept contribution of one team is read while another team acts: 0 a
+  turn, against 8,045 own-team reads and 582 outside any team's work. Each owner's
+  contexts are read only in its own AI turn and its own chain step. Between two such
+  reads the rollover always runs (G), or only the owner's own writes happen (O).
+- **At p8**, there are wars, and the planners do read rivals' cities: 2,473 hits, 972
+  stale misses and 492 cold misses a turn. The stale ones follow the rollover, a map
+  system, or the fights and deals listed above.
+
+Pass 28 counted 1,102 foreign-only misses at s550. That count credited every command's
+window to its player (the loose attribution here). It was taken on an older save, and
+before Passes 29 to 39 made many more writers declare their domains and many more
+readers declare units, sight and the treasury unread. Today a declared foreign write
+almost never touches what a kept reader reads. What foreign writes still invalidate
+comes through the remainder, and the remainder is honestly global.
+
+#### What Owner Stamps Would Still Need
+
+Pass 28's design stands as drafted: team masks on windows, team columns of stamps, a
+`ReadTeams` declaration on readers, and the read recorder with owner-indexed entity
+access needed to prove it. Building it would now buy:
+
+- **Honestly**: about 5 contributions and 11 kept answers a turn at p8, and about 32 kept
+  answers at s550. That is well under 1% of the stale misses, and some of those reads
+  belong to world-wide answers that read every owner anyway.
+- **At the loose bound**: 712 contributions (48.7 ms probed) and 147 kept answers (33
+  ms) at p8, and nothing at s550. Pass 29 saw a 24 ms probed saving become about 4 ms
+  real, so this bound is perhaps 10 to 15 ms a turn, about 2% of a p8 turn. Reaching it
+  would also need:
+  - honest two-team declarations on fights, strikes, deals and peace;
+  - a domain for the combat history;
+  - a membership domain for units added and removed (Pass 29 item 3);
+  - plot owners, improvements and routes kept out of the shared remainder.
+
+#### Why It Was Not Built
+
+1. **The honest ceiling is almost zero.** 5 of 4,023 stale contribution misses a turn at
+   p8, and 0 of 3,367 at s550.
+2. **The rest of the foreign class is not one team's.** Every remainder window that the
+   loose attribution credits to its actor changes shared state or a second team: the
+   combat history, plot owners, deals, relations, `NextUnitId`.
+3. **Collection is not dominant at eight players.** It takes 24 to 26% of a p8 turn on
+   this base, less in absolute terms than at s550. The 484 ms profile ran under
+   contention.
+4. **The prerequisite is unchanged.** A read recorder at every mutable entity getter,
+   owner masks through every memo and kept answer, and owner-indexed access at the
+   costly sources. That is a refactor of the state access model, and with nothing to
+   gain it would only add verification cost.
+
+#### Recommendations, Ranked
+
+At p8-400 on the base tree, per turn:
+
+1. **Own writes (class O, 2,124 stale contributions).** The largest writers, counted once
+   per miss:
+   - the player's own moves: 466 plain and 102 widened. They write units, which
+     `CivicEffects`, corporations' effects and the undeclared city sources read.
+   - assignments (294), `economy:anger` (276) and `cities:conscript_anger` (235);
+   - religion's city turns, widened (168);
+   - borders (122) and completions (106), both widened.
+
+   This is Pass 29's per-city lever and Pass 39's item 1. Per-city stamps for work and
+   anger, or narrower widenings in the chain, would reach more than owner stamps can.
+2. **The rollover and map systems (class G, 1,182).** The rollover (669) and natural
+   corporations (513). These are structural, as Passes 27 and 29 found: an entry kept
+   across the chain is nearly always stale after the rollover anyway.
+3. **Fights at war (the loose class, about 712 at p8 and only at war).** The honest lever
+   is narrower windows for fights and strikes, not owner stamps:
+   - a domain for `military:combat_history`;
+   - unit membership (Pass 29 item 3);
+   - captures widening only when a plot changes owner.
+
+   The bound is 10 to 15 ms a turn at p8.
+4. **Owner stamps**: only if a future save shows many cross-team reads after declared
+   foreign writes alone. The probe's acting-team and footprint counts are the test to
+   rerun.
+
+#### Verification
+
+- No code changed, so every reference hash is the base tree's. p8-400 + 8 gives
+  `62e8a9e840c0338b` and s550 + 8 gives `d1082481e02b0b5a`, on the copied base build
+  and in every probe run.
+- The probe ran only in the working tree, which was restored before this section was
+  written (`git status` clean).
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -6963,3 +7194,6 @@ passes:
 |                                         |                      | Same, probed over 8 turns                                  | `CityCommerce.Read` allocation | 255 MiB | 190 MiB | **-25%** |
 |                                         |                      | Same, from turn 451                                        | Managed bytes per turn   |      166–168 MiB |      152–153 MiB | **-9%** |
 |                                         |                      | Same, probed, from turn 551                                | Whole city yields keepable under an honest declaration | 4–21% of recomputes | — | measured, not built |
+| **Pass 41: Owner Stamps at 8 Players (not built)** | docs only | Eight-player AI game from turn 401, probed | Stale misses only other teams caused, honest attribution | 5 of 4,023 a turn | — | measured, not built |
+|                                         |                      | Same, crediting remainder windows to the actor (upper bound) | Same                     | 712 of 4,023 a turn |                 — |                       measured, not built |
+|                                         |                      | Four-player AI game from turn 551, probed                  | Same, honest attribution | 0 of 3,367 a turn |                 — |                       measured, not built |
