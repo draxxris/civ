@@ -6,8 +6,8 @@ namespace Ariel.Client;
 
 /// <summary>The inputs of a game view that depend only on the loaded content, not on a game: the terrain palette, its
 /// texture layers and the cloud noise. Decoding the layers and building the noise take most of a second of processor
-/// time, so they start on worker threads as soon as the catalog has loaded, while the player picks a game or the world
-/// generates, and the first game view only uploads them. One instance per catalog; every game view of it (a loaded save
+/// time, so they start on worker threads when the first game starts, while its world generates, and the first game view
+/// only uploads them. One instance per catalog; every game view of it (a loaded save
 /// of another map builds a new view) shares the uploaded textures.</summary>
 internal sealed class ViewAssets
 {

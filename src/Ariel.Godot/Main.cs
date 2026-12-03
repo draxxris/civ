@@ -155,7 +155,7 @@ public partial class Main : Node3D
         if (SetupError(_catalog) is { } error) { ModLoadFailed(error); return; }
         GD.Print($"Loaded {_catalog.Mods.Count} mods; content frozen.");
         _icons = new IconCache(_catalog);
-        _viewAssets = new ViewAssets(_catalog);
+        _viewAssets = null; // a reloaded catalog prepares its own when its first game starts
         _status.Visible = false;
         Enter();
     }
@@ -262,6 +262,7 @@ public partial class Main : Node3D
         _status.Visible = true;
         var catalog = _catalog!;
         int waveLimit = Preferences.AiWaveLimit;
+        PrepareViewAssets();
         _starting = Task.Run(() =>
         {
             using var trace = Ariel.Modding.StartupTrace.Phase("game session start");
@@ -297,8 +298,14 @@ public partial class Main : Node3D
         var start = lobby.Starting!;
         var transport = lobby.Release();
         int waveLimit = Preferences.AiWaveLimit;
+        PrepareViewAssets();
         _startingMultiplayer = Task.Run(() => MultiplayerGame.Create(catalog, transport, start, lobby.Chat, waveLimit));
     }
+
+    /// <summary>The content's view assets, started on worker threads by the first game to start so they overlap its
+    /// world generation. Not when the catalog loads: on the setup screen the jobs would fill every core while the screen
+    /// builds and draws its first frame, and a player may sit there for minutes.</summary>
+    private ViewAssets PrepareViewAssets() => _viewAssets ??= new ViewAssets(_catalog!);
 
     private void PollStarting()
     {
@@ -345,7 +352,7 @@ public partial class Main : Node3D
     {
         RemoveChild(shown);
         shown.QueueFree();
-        _game = new GameView(shown.Session, _icons!, _viewAssets!, _multiplayer);
+        _game = new GameView(shown.Session, _icons!, PrepareViewAssets(), _multiplayer);
         AddChild(_game);
     }
 
@@ -357,7 +364,7 @@ public partial class Main : Node3D
             if (multiplayer == null) PrepareDebugStage(session); // debug stages edit the state directly, which would desync
         MapRenderer.LogTimings = _debug.Unattended || OS.GetCmdlineUserArgs().Contains("--trace-performance");
         TerrainRenderer.DebugMode = _debug.Unattended ? _debug.TerrainDebug : 0;
-        _game = new GameView(session, _icons!, _viewAssets!, multiplayer);
+        _game = new GameView(session, _icons!, PrepareViewAssets(), multiplayer);
         using (Ariel.Modding.StartupTrace.Phase("game view"))
             AddChild(_game);
         if (_debug.SaveToFile is { } saveTo && !session.SaveGame(saveTo)) GD.PrintErr(session.Message);

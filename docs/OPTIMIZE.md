@@ -5177,56 +5177,130 @@ Five alternating traced runs against the same tree with the synchronous picture,
 
 ______________________________________________________________________
 
-### Startup Passes S1 to S5 Together
+### Pass S6: View Assets Start With the First Game, Not on the Setup Screen
 
 - **Date**: 2026-12-02
-- **Commits**: `3373ec78`, `be6ac95b`, `af02dde9`, `b98cad6a`, `e5327b9a` (and
+- **Commits**: `perf(client): start the view assets with the first game, not the setup
+  screen`
+
+Measuring the setup screen from end to end showed S2 had slowed it. S2 started the
+terrain texture layers (`Parallel.For` over every layer) and the cloud noise on worker
+threads as soon as the catalog loaded. On a player's launch that is exactly when the
+setup screen builds and draws its first frame, so both jobs competed with it for every
+core. In one traced run, `cloud noise` took 468 ms, `content hash` 539 ms (242 ms
+without the jobs) and `setup screen` 286 ms. The view assets now start when the first
+game starts (`Main.PrepareViewAssets`, called by `Start`, `StartMultiplayer` and every
+`GameView` construction), so they still overlap world generation. A catalog reloaded
+from the mod manager drops them and prepares its own.
+
+#### Method
+
+A temporary probe was patched into the base build (`7a7a80f2`) and into this tree. It
+printed the setup screen's first five `_Process` frames and the moment the map picture
+was shown. Runs alternated, warm, using `--stage setup --screenshot ... --frames 3`.
+Times are in milliseconds after `loaded`. The S5 `shot` mark is not a player's number:
+the capture counts its frames from the worker's picture.
+
+#### Results
+
+| Measure, medians | Base | S1 to S5 (load 5.4 to 7.1) | Base | S6 (load 4.9 to 5.9) |
+| :-- | --: | --: | --: | --: |
+| `loaded` to the setup screen's first frame | 254 | 418 | 361 | **197** |
+| `loaded` to the map picture shown | before frame 1 | about 500 | before frame 1 | 224 |
+| `loaded` to the capture written | 375 | 641 | 492 | 429 |
+| `loaded` (from launch) | 1,516 | 1,400 | 1,727 | 1,604 |
+
+The two base columns come from separate sessions. Only the alternating pairs compare.
+Before S6 the first frame came 164 ms after the base's; with S6 it comes 165 ms before.
+
+A tiny-world map capture is unchanged, since there the game starts the moment the
+catalog loads (3 alternating runs, load 6.5 to 7.3): `loaded` to `view` went from
+2,231 ms (base) to 1,200 ms, and `refresh` from 5,054 to 4,221 ms.
+
+Cold launches to the setup screen (`--cold`, 3 alternating runs, load 4.4 to 4.9) are
+unchanged: `loaded` is 3,438 ms for both and `loaded` to capture is 391 ms against
+392 ms. The trace shows why: the catalog is built by 2.2 s, but the theme is painted
+on the main thread (`ui theme`: 1,925 ms for 115 textures) and finishes at 3.3 s, so
+the theme is the whole critical path of a cold launch.
+
+#### Rejected
+
+- **Lowering the jobs' priority** instead of deferring them: the thread pool has no
+  priorities, and a setup screen can stay open for minutes, so there is nothing to
+  gain by starting the jobs early.
+
+#### Verification
+
+- The `--clean` scenario capture and the setup capture are byte-identical to the base
+  build at this commit.
+- `mise run check:multiplayer` reaches turn 4 in sync (hash `dea868dd50d34854`).
+- `mise run test` and `mise run build:game` pass.
+
+______________________________________________________________________
+
+### Startup Passes S1 to S6 Together
+
+- **Date**: 2026-12-02
+- **Commits**: `3373ec78`, `be6ac95b`, `af02dde9`, `b98cad6a`, `e5327b9a`, S6 (and
   `2ad0a4fc`, which restores tests)
 
 #### Results
 
-`mise run benchmark:launch -- --runs 3 --compare <base>`. The runs alternate between
-this tree and a built copy of `7a7a80f2`, the commit before S1. The workload is
-`--stage map --world tiny --seed 1 --opponents 0 --screenshot ... --frames 3`, and the
-load average was 18 to 26 (other agents). Medians in milliseconds:
+`mise run benchmark:launch -- --runs 3 --compare <base>`. Runs alternate between this
+tree and a built copy of `7a7a80f2`, the commit before S1. Medians in milliseconds:
 
-| Mark | Base | S1 to S5 | Change |
-| :-- | --: | --: | --: |
-| `loaded` | 2,208 | 2,257 | within noise at this load |
-| `loaded` to `view` (median of per-run gaps) | 3,058 | 1,832 | **-1,226** |
-| `view` | 5,240 | 4,089 | -1,151 |
-| `refresh` | 7,226 | 5,781 | **-1,445** |
-| `shot` | 13,761 | 12,157 | -1,604 (llvmpipe frames vary by seconds) |
+| Workload | Mark | Base | After | Change |
+| :-- | :-- | --: | --: | --: |
+| Tiny map, S1 to S5, load 18 to 26 | `loaded` to `view` (per-run gaps) | 3,058 | 1,832 | **-1,226** |
+| | `refresh` | 7,226 | 5,781 | **-1,445** |
+| | `shot` | 13,761 | 12,157 | -1,604 (llvmpipe varies by seconds) |
+| Tiny map, S1 to S6, load 6.5 to 7.3 | `loaded` to `view` (per-run gaps) | 2,231 | 1,200 | **-1,031** |
+| | `refresh` | 5,054 | 4,221 | **-833** |
+| Setup screen, warm, S1 to S6 (Pass S6) | `loaded` to first frame | 361 | 197 | **-164** |
+| | `loaded` | 1,727 | 1,604 | -123 (Pass S4) |
+| Setup screen, cold, S1 to S6 | `loaded` | 3,438 | 3,438 | none: theme painting bound |
 
 #### Verification
 
-- The content and world hashes match those of the base commit, which was checked out
-  into a temporary worktree and run by the same commands. `mise run benchmark --
-  --quick` gives content hash `50EC3A4B…AA9D21E0`. `--world` gives the same generated
-  and session hashes for every world size (for example, `8767804D…37873B30` and
-  `0541E4218073E13B`).
+- Content and world hashes: the base commit was checked out into a temporary worktree
+  and both trees ran `mise run benchmark -- --quick` and `--world`. The lines compared
+  were the content hash (`50EC3A4B…AA9D21E0`, both runs) and the first generated and
+  session hashes of `--quick` (`8767804D…37873B30`, `0541E4218073E13B`). They also
+  covered the first five generated and session hash pairs of `--world`, plus the
+  sixth generated hash (`7927A196…444E57BF4`). All match. The output was cut off after
+  those lines, so the founded hash of `--quick` and the rest of `--world` were not
+  compared. No world generation or rules code changed in these passes.
 
 #### Still Slow, Ranked
 
 1. **Rendering under Xvfb is software** (llvmpipe): 4 to 6 s after the first refresh
    in every capture. This is outside the game.
-2. **Engine and .NET start to `main ready`** (0.6 to 1.1 s), then the catalog load
-   (mod preparation and the Debug build's JIT). The client always runs the Debug
+2. **Cold launch: the theme painting** (`ui theme` 1.9 s on the main thread) finishes
+   about 1.1 s after the catalog. Painting the 115 textures in parallel would need
+   `BrassSkin` split into a list of paint jobs and a style pass that consumes them.
+   Today each style paints inline, and icons composite scrape sets. It only pays off
+   once per `SkinCache.Version` and scale.
+3. **Engine and .NET start to `main ready`** (0.6 to 1.3 s), then the catalog load
+   (mod preparation 0.38 s, the Debug build's JIT). The client always runs the Debug
    assemblies. An optimized client build was tried but gave no clear result, because
    MSBuild does not rebuild when only that property changes; it needs a clean build to
    measure.
-3. **Scatter models load on the main thread** during the first map refresh. A probe
+4. **Scatter models load on the main thread** during the first map refresh. A probe
    timed the tiny world at load 17 to 28: 11 GLB models took about 290 ms, about half
    of it `GltfDocument.AppendFromFile` and `GenerateScene` (28 to 36 ms for the first
-   rock and the first tree, 13 to 14 ms for each later tree). The parse could move to
-   a worker once the scatter plan names its sets. This needs proof that
-   `GltfDocument` and the texture creation are safe off the main thread, so it was
-   not done here.
-4. **The terrain's first build**: PrepareWater runs every field query for every
-   vertex even on chunks with no wet vertex. An early-out on the floor/wet test would
-   cut part of its roughly 840 ms of worker CPU on a tiny world. PrepareGround takes
-   about 750 ms.
-5. **The setup screen's controls** take about 350 ms of the main thread (Pass S5).
+   rock and the first tree, 13 to 14 ms for each later tree). The models a map needs
+   are known only once its scatter is planned, after the world exists. Warming during
+   world generation in the S3 way would mean guessing among the catalog's 90 models
+   (about 2 to 3 s of loading) in roughly 0.5 s. Loading the planned models on a
+   worker would need the mesh cache moved to `ViewAssets` and proof that
+   `GltfDocument` and its texture creation are safe off the main thread.
+5. **The terrain's first build**: PrepareWater runs every field query for every
+   vertex, even on chunks with no wet vertex. This is worker CPU (about 840 ms summed
+   on a tiny world, inside a workers phase of about 370 ms wall), so an early-out
+   would save perhaps 100 ms of wall time, and the terrain images would have to stay
+   identical.
+6. **The setup screen's controls** take about 290 to 350 ms of the main thread
+   (Pass S5).
 
 ______________________________________________________________________
 
@@ -5343,3 +5417,5 @@ passes:
 |                                         |                      | Catalog load (game launch, traced)                         | Wall time (median)       |               846 ms |            715 ms |                                **-15.5%** |
 | **Pass S5: Async Setup Picture**        | `e5327b9a`           | Catalog loaded to setup screen built (main thread, traced) | Wall time (median)       |               511 ms |            369 ms |                                **-27.8%** |
 | **Startup S1 to S5 Together**          | `3373ec78`..`e5327b9a` | Tiny map capture, launch to first map refresh (Xvfb)       | Wall time (median)       |             7,226 ms |          5,781 ms |                                **-20.0%** |
+| **Pass S6: View Assets With the Game**  | `perf(client)` S6    | Setup capture, catalog loaded to the screen's first frame  | Wall time (median)       |               361 ms |            197 ms |                                **-45.4%** |
+| **Startup S1 to S6, Cold Setup**        | `3373ec78`..S6       | Cold launch to catalog loaded (theme painting bound)       | Wall time (median)       |             3,438 ms |          3,438 ms |                                      0.0% |
