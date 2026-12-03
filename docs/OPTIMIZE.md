@@ -4810,6 +4810,7 @@ Every final state is byte-identical to the base tree.
   | s450 + 2, `--waves max` | `6bca2aceb8dfd73d` |
   | Medieval game | `3f9fd3d23e112b75` |
   | Seed 1, `--waves max` | `e0dc247fe43b2334` |
+  | new8 for 60 turns | `5213f937f6038ed6` |
 
   The hashes of earlier passes come from older content and no longer reproduce on main,
   on either tree.
@@ -4842,7 +4843,7 @@ windows:
 | `world:workers` (widens when a build completes) | 228 |
 | `cities:completion` | 161 |
 | `world:visibility`, `kernel:rollover` | 150 each |
-| `barbarians:spawns`, ranged strikes, moves that fought or met, founding, breakaway | 217 |
+| `barbarians:spawns`, ranged strikes, moves that fought or met, founding, breakaway | 213 |
 
 `relations:discover_contacts` was 1,135 ms over 3,786 scans (186 MiB). Each scan built
 plot-sized arrays and visited every owned or occupied tile, since in these games some
@@ -4923,8 +4924,16 @@ new8, whole game:
 
 The same runs in milliseconds: sight 2,727 to 5,169 against 508 to 1,728, and
 contacts 866 to 1,651 against 138 to 417. The shares say the sight recompute and the
-contact scan together fell from about 15% of a run to under 5%. That is about a tenth of
-the wall time at any load.
+contact scan together fell from about 15% of a run to under 5%.
+
+For wall time, base and final then ran side by side, three rounds each, so that both saw
+the same load (17 to 23, with a verification run beside them). Process wall time, startup
+included:
+
+| Game | Base | Final | Change |
+| :-- | --: | --: | --: |
+| new8 | 31.6 / 27.3 / 32.2 s | 28.5 / 24.7 / 30.0 s | **-7 to -10%** |
+| s450 + 8 | 12.9 / 10.5 / 11.6 s | 12.4 / 10.2 / 11.0 s | -3 to -5% |
 
 s450 + 8, per turn over the last 6 turns:
 
@@ -4948,11 +4957,18 @@ s450 + 8, per turn over the last 6 turns:
 - **Hooking the writers** (`UnitMoved`, terrain events) to learn what changed: a handled
   event widens every move window to everything and would undo Pass 20. Listing the
   observers each time costs no sight test.
-- **Copying the ledger into AI forks**: a fork's first recompute starts over, which
-  costs what every recompute cost before. Forks run only with `--waves`.
+- **Copying the ledger into AI forks**: a fork's first recompute starts over, and a start
+  tests every observer's whole disk, where the old recompute skipped plots the team
+  already saw. Forks run only with `--waves`. Measured on s450 + 8 with `--waves max`
+  (836 recomputes, 806 scans, summed over threads, at loads of 22 to 27), sight still fell
+  from 2,805 / 6,378 ms to 930 / 1,472 ms, and its allocation from 154 to 35 MiB.
+  Contacts fell from 1,170 / 2,100 to 290 / 466 ms. Copying would save part of the rest.
 - **Keying the stamp check on the barbarian system**: `barbarians:behavior` is
   undeclared, so the 545 recomputes inside it capture memories again. Declaring it is
   Pass 27 work (it writes units, plots and cities), not sight's.
+- **A test for a pair that becomes newly unmet**: the contact scan's fallback to a full
+  scan when a team begins to negotiate or loses a relation rests on inspection and on the
+  dry full scan under verification; no test reaches it.
 - **Scanning contacts only from newly visible plots**: wrong. A unit that steps next to
   another team's unit, or onto a tile that team already sees, also makes contact.
 
@@ -4963,7 +4979,8 @@ All on the final code:
 - Every reference hash above matches the base tree, including `--waves max` and
   `DOTNET_PROCESSOR_COUNT=1` on s450 + 8.
 - `--verify-modifier-cache` passes on s450 + 4, s450 + 2 with `--waves max`, and over
-  new8's first 60 turns (16 minutes). These runs recheck every kept recompute, every
+  new8's first 60 turns (16 minutes, hash `5213f937f6038ed6` as on an unverified base
+  run), when most contacts are made. These runs recheck every kept recompute, every
   memory left alone and every kept contact scan. `--verify-read-epochs` passes on s450 +
   4.
 - New tests:
@@ -4983,19 +5000,29 @@ All on the final code:
 
 #### Still Slow, Ranked
 
+A probed final run of new8 (load about 20) split the 868 ms of `world:sight_recompute`
+as follows. The ledger started over 4 times in 4,165 recomputes.
+
+| Phase | ms | Share |
+| :-- | --: | --: |
+| Capturing memories again after wide windows | 444 | 51% |
+| The ledger's check of every plot (`Begin`) | 251 | 29% |
+| Listing observers and testing new ones (`Update`) | 144 | 17% |
+| Applying the plots that changed | 17 | 2% |
+
 1. **Memories captured inside undeclared and widened windows**: 47% of recomputes in
-   new8 still capture every visible plot's memory again. Most run inside
-   `barbarians:behavior`, which declares nothing, and in the worker and improvement steps
-   when a plot changes. Declaring barbarian behaviour, or capturing only the plots a wide
-   window changed, would remove most of what sight still costs.
-2. **The ledger's own check**: every recompute compares each plot's sight, reveals and
-   terrain with its record, a few microseconds per thousand plots, and lists every
-   observer. On a gigantic map that becomes the larger part of a recompute. The same
-   write stamps could skip it between plain moves.
+   new8 still capture every visible plot's memory again, and that is half of what sight
+   now costs. Most run inside `barbarians:behavior`, which declares nothing, and in the
+   worker and improvement steps when a plot changes. Declaring barbarian behaviour, or
+   capturing again only the plots a wide window changed, would remove most of it.
+2. **The ledger's own check**: about 60 µs a recompute, comparing every plot's sight,
+   reveals and terrain with its record. It grows with the map, so on a larger map it
+   would lead. Inside kernel work no rule but sight writes sight, so write stamps could
+   skip the check between plain moves.
 3. **`ai:military`** is now about 7% of new8's wall time, led by attack planning, path
    searches and campaign review (Pass 30 items 2 to 4).
-4. **`kernel:state_hash`**, the harness's per-turn hash, is about 15% of a profiled run.
-   Lockstep peers pay it too.
+4. **`kernel:state_hash`**, the harness's per-turn hash, was 15% of the base profile of
+   new8. Lockstep peers pay it too.
 
 ______________________________________________________________________
 
@@ -5105,4 +5132,5 @@ passes:
 | **Pass 31: Incremental Sight** | `c46ae0d7`..`4adaf7a2` | 150-turn 8-player game (seed 5) | `world:sight_recompute` share of wall | 11.1–11.7% | 3.4–4.0% | **-68%** |
 |                                         |                      | Same                                                       | Sight + contacts allocation | 744 MiB | 39 MiB | **-95%** |
 |                                         |                      | Same                                                       | Managed bytes            |      6.87–6.91 GiB |    6.16–6.21 GiB |                                  **-10%** |
+|                                         |                      | Same, base and final side by side                          | Wall time                |       27.3–32.2 s |       24.7–30.0 s |                             **-7 to -10%** |
 |                                         |                      | Four-player AI game, last 6 of 8 turns from turn 451       | `world:sight_recompute`  |         99–170 ms |          20–39 ms |                           **-75 to -80%** |
