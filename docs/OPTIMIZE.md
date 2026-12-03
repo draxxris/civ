@@ -10086,6 +10086,30 @@ At s550 `ai:cities` is now about 22 ms a turn and at p8-400 about 20 ms.
 
 ______________________________________________________________________
 
+### Passes 31 to 48 Together
+
+- **Date**: 2026-12-03
+- **Builds**: base `7a7a80f2` (main before Pass 31), the same copied build as "Passes 31
+  to 44 Together"; final `f8ba024b` (through Pass 48). Run through `mise run ai:play --
+  --bin DIR`, base, final, final, base, at load averages of 2.2 to 5.2.
+
+| Workload | Measure | Base | Final | Change |
+| :-- | :-- | --: | --: | --: |
+| s550 + 30, last 20 turns, JIT pinned | Wall per turn | 618 / 621 ms | 266 / 269 ms | **-57%** |
+| | Turn systems per turn | 236 / 238 ms | 121 / 122 ms | -49% |
+| | AI per turn | 364 / 369 ms | 135 / 137 ms | -63% |
+| | Allocation per turn | 571 MiB | 143 MiB | -75% |
+| new8, 150 turns, default tiering | Profiled time | 20.4 / 20.8 s | 14.2 / 14.3 s | **-31%** |
+| | Managed allocation | 7,120 / 7,161 MiB | 3,131 / 3,133 MiB | -56% |
+| | Collector pauses | 0.9 s | 0.5 s | -44% |
+
+Every run ended on the reference hash: s550 + 30 `f73b99181859f337`, new8
+`fcacd17546e183f6`. Passes 45 to 48 moved the late game (345 to 267 ms a turn) and left
+the 150-turn game where Pass 44 had it: its turns are small, and the JIT and the first
+turns' setup are a larger share of it.
+
+______________________________________________________________________
+
 ## Comprehensive Performance Summary
 
 The following table aggregates all recorded performance measurements across optimization
@@ -10291,3 +10315,6 @@ passes:
 |                                         |                      | Same | Wall per turn | 223.8–232.5 ms | 217.1–220.1 ms | **-3%** |
 |                                         |                      | Four-player game, `Reinforce` searches replayed one by one by a probe (20 turns) | Path search time / bytes | 186 ms / 79 MiB | 56 ms / 28.5 MiB | **-70% / -64%** |
 |                                         |                      | Four-player game on one processor, same turns, 2 rounds | `ai:military` per turn | 45.7–46.6 ms | 43.0–44.2 ms | **-5%** |
+| **Passes 31 to 48 together** | `7a7a80f2` → `f8ba024b` | Four-player AI game, turns 562 to 581 from a turn-551 save, JIT pinned | Wall time per turn | 618–621 ms | 266–269 ms | **-57%** |
+|                                         |                      | Same                                                       | Managed bytes per turn   |            571 MiB |           143 MiB |                                  **-75%** |
+|                                         |                      | 150-turn 8-player AI game (seed 5)                         | Profiled time            |    20.4–20.8 s |    14.2–14.3 s |                                  **-31%** |
