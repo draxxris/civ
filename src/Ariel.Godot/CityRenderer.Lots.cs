@@ -16,7 +16,7 @@ internal sealed partial class CityRenderer
     private ShaderMaterial HouseMaterial()
     {
         if (_houseMaterial != null) return _houseMaterial;
-        _houseMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/city_house.gdshader") };
+        _houseMaterial = SurfaceMaterials.Create("city_house");
         _houseMaterial.SetShaderParameter("building_scale", (float)CityLayout.BuildingScale);
         return _houseMaterial;
     }

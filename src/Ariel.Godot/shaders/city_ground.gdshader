@@ -2,8 +2,8 @@
 // straw at the foot of a building on earth, 4 asphalt streets, 5 park lawn, 6 plaza paving. The mesh is draped
 // on the height field; vertex colour is the fog shade and alpha the feathered rim. The patterns are procedural in map
 // space, so every wrap copy shows the same ground, and fade to their mean colour where they get smaller than a pixel.
-// Every ground weathers (weathering.gdshaderinc): broad stains, lopsided blots, and on the paved grounds straight
-// hairline cracks.
+// Every ground weathers (weathering.gdshaderinc): broad stains, lopsided blots, and on the paved grounds cracks from the
+// crack atlas (src/Ariel.Godot/Weathering/cracks.png), one to a slab, so they stop at its joints.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_lambert, specular_disabled;
 
@@ -11,6 +11,7 @@ uniform int ground_kind = 0;
 // Pull each vertex this fraction of its view distance toward the camera, as ground_decal does, so the patch wins
 // against the terrain where the coarse terrain lattice bulges above the sampled field.
 uniform float depth_pull = 0.0025;
+uniform sampler2D cracks_texture : filter_linear_mipmap_anisotropic, repeat_disable;
 
 varying vec2 ground_pos;
 
@@ -158,8 +159,10 @@ void fragment() {
 		albedo = vec3(0.2, 0.2, 0.21) * mix(0.85, 1.15, n) * mix(1.0, 1.2, value_noise(p * 3.0));
 		albedo = stained(albedo, p, vec3(1.25, 1.22, 1.18), 0.6);
 		albedo *= 1.0 - 0.45 * stain_blots(p, 30.0, 0.06);
-		// Patched seams: darker tar along the cracks.
-		albedo *= 1.0 - 0.55 * crack_lines(p, 3.5, 0.12);
+		// Cracks sealed with tar: a glossy black line in a wider band of darker, older tar.
+		vec2 crack = crack_cell(cracks_texture, p * 7.0, 0.3, 93u);
+		albedo *= 1.0 - 0.35 * crack.y;
+		albedo = mix(albedo, vec3(0.06, 0.06, 0.065), crack.x);
 		strength = 1.0;
 	} else if (ground_kind == 5) {
 		// Mown lawn with paler stripes and darker clumps.
@@ -179,7 +182,9 @@ void fragment() {
 		albedo = mix(albedo, vec3(0.46, 0.43, 0.38), seam * clamp(1.0 - w * 4.0, 0.0, 1.0));
 		albedo = stained(albedo, p, vec3(0.8, 0.78, 0.74), 0.45);
 		albedo *= 1.0 - 0.3 * stain_blots(p, 25.0, 0.05);
-		albedo *= 1.0 - 0.4 * crack_lines(p, 3.5, 0.08);
+		vec2 crack = crack_cell(cracks_texture, q, 0.1, 97u);
+		albedo *= 1.0 - 0.18 * crack.y;
+		albedo = mix(albedo, vec3(0.2, 0.19, 0.17), crack.x);
 		strength = 1.0;
 	} else if (ground_kind == 1) {
 		// Rounded setts in dark mortar.
@@ -213,7 +218,9 @@ void fragment() {
 		// Water and rust stains, oil drips, and cracks running across some of the slabs.
 		albedo = stained(albedo, p, vec3(0.74, 0.7, 0.62), 0.6);
 		albedo *= 1.0 - 0.35 * stain_blots(p, 27.5, 0.05);
-		albedo = mix(albedo, vec3(0.24, 0.24, 0.23), crack_lines(p, 3.5, 0.12));
+		vec2 crack = crack_cell(cracks_texture, q, 0.16, 99u);
+		albedo *= 1.0 - 0.2 * crack.y;
+		albedo = mix(albedo, vec3(0.16, 0.16, 0.15), crack.x);
 		strength = 0.97;
 	}
 	float edge = COLOR.a;

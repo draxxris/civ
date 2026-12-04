@@ -31,6 +31,8 @@ from mathutils.bvhtree import BVHTree
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SHADER = REPO_ROOT / "src" / "Ariel.Godot" / "shaders" / "improvement.gdshader"
+# The texture means and joint shade, shared with the city_house shader.
+MEANS_INCLUDE = REPO_ROOT / "src" / "Ariel.Godot" / "shaders" / "surface_means.gdshaderinc"
 
 # Surface kinds: the shader's numbering.
 PLAIN, RUBBLE, ASHLAR, SLATE, WOOD, THATCH, PLASTER, TILE, GLOW, BRICK, RIBBED, GLASS, METAL, LOGS, FOLIAGE, PANELS = range(16)
@@ -48,10 +50,10 @@ def alpha(kind: int) -> float:
 
 
 def _shader_uniforms() -> dict[str, tuple[float, ...]]:
-    """The float and vec3 uniform defaults of the improvement shader, by name."""
+    """The float and vec3 uniform defaults of the improvement shader and its texture means, by name."""
     found = {}
     for name, vec, scalar in re.findall(r"uniform\s+(?:vec3|float)\s+(\w+)\s*=\s*(?:vec3\(([^)]*)\)|([-\d.]+))",
-                                        SHADER.read_text()):
+                                        SHADER.read_text() + MEANS_INCLUDE.read_text()):
         found[name] = tuple(float(v) for v in (vec or scalar).split(","))
     return found
 
@@ -96,7 +98,7 @@ def check_means(tolerance: float = 0.002):
             name = TEXTURES[kind][1]
             stale.append(f"uniform vec3 {name}_mean = vec3({', '.join(f'{v:.4g}' for v in measured)});")
     if stale:
-        raise SystemExit(f"{SHADER} has stale texture means; set:\n  " + "\n  ".join(stale))
+        raise SystemExit(f"{MEANS_INCLUDE} has stale texture means; set:\n  " + "\n  ".join(stale))
 
 
 def tint(kind: int, rgb_factor=1.0) -> tuple[int, tuple[float, float, float]]:

@@ -3,7 +3,7 @@
 
 Run: mise run art:wall-textures
 
-Each source in tools/art/sources/walls/ (rubble, ashlar, slate, wood) is a square, nearly seamless texture made with an
+Each source in tools/art/sources/walls/ (rubble, ashlar, slate, wood, paving) is a square, nearly seamless texture made with an
 image model (see src/Ariel.Godot/Walls/README.md). This tool makes it tile exactly, by blending in a copy shifted half
 a tile so the source's own edges never show, applies the kind's brightness GAIN, shrinks it to SIZE and stores a height map in alpha: the luminance,
 softened and stretched to the full range, so mortar joints and board gaps sit low. The wall_masonry shader lays the
@@ -20,7 +20,7 @@ from PIL import Image, ImageFilter
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ROOT / "tools/art/sources/walls"
 OUT = ROOT / "src/Ariel.Godot/Walls"
-KINDS = ["rubble", "ashlar", "slate", "wood"]
+KINDS = ["rubble", "ashlar", "slate", "wood", "paving"]
 SIZE = 512
 # Brightness gain per kind on top of the source: mid-grey rubble for Walls, lighter ashlar for High Walls.
 GAIN = {"rubble": 1.12, "ashlar": 1.25}

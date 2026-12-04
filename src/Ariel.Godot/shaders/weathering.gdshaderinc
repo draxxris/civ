@@ -1,5 +1,6 @@
-// Weathering marks shared by the city ground (city_ground.gdshader) and the wall kits (wall_masonry.gdshader): cracks
-// and stains. Include hash.gdshaderinc first. Every function fades its detail out where it gets smaller than a pixel.
+// Weathering marks shared by the city ground (city_ground.gdshader) and the wall kits (wall_masonry.gdshader): noise,
+// stains and cracks. Include hash.gdshaderinc first. Every function fades its detail out where it gets smaller than a
+// pixel.
 
 float weather_noise(vec2 p, uint seed) {
 	vec2 i = floor(p);
@@ -14,51 +15,26 @@ vec2 weather_point(ivec2 cell, uint seed) {
 	return vec2(lattice_hash(cell, seed), lattice_hash(cell, seed + 1u));
 }
 
-// Distance from p to the nearest border between Voronoi cells (exact, so borders are straight segments), and a random
-// value shared by the two cells on either side of that border.
-vec2 voronoi_border(vec2 p, uint seed) {
-	vec2 n = floor(p), f = fract(p);
-	vec2 mg = vec2(0.0), mr = vec2(0.0);
-	float md = 8.0;
-	for (int j = -1; j <= 1; j++)
-		for (int i = -1; i <= 1; i++) {
-			vec2 g = vec2(float(i), float(j));
-			vec2 r = g + weather_point(ivec2(n + g), seed) - f;
-			float d = dot(r, r);
-			if (d < md) { md = d; mr = r; mg = g; }
-		}
-	float bd = 8.0, pair = 0.0;
-	float mine = lattice_hash(ivec2(n + mg), seed + 2u);
-	for (int j = -2; j <= 2; j++)
-		for (int i = -2; i <= 2; i++) {
-			vec2 g = mg + vec2(float(i), float(j));
-			vec2 r = g + weather_point(ivec2(n + g), seed) - f;
-			if (dot(mr - r, mr - r) < 1e-5) continue;
-			float d = dot(0.5 * (mr + r), normalize(r - mr));
-			if (d < bd) { bd = d; pair = fract(mine + lattice_hash(ivec2(n + g), seed + 2u)); }
-		}
-	return vec2(bd, pair);
-}
+// Cracks from the crack atlas (src/Ariel.Godot/Weathering/cracks.png, tools/art/crack_textures.py): CRACK_GRID x
+// CRACK_GRID cells, each one crack drawn across a unit square, red the crack and green the grime around it. q is in
+// cells, one to a slab: a cell holds a crack with chance `share`, picked from the atlas and turned or mirrored one of
+// eight ways, so a crack stops at the slab's joints. Mipmaps thin a far crack into a faint line, so it never shimmers.
+// Returns (crack, grime), each 0..1.
+const float CRACK_GRID = 4.0;
 
-// Cracks: long, straight, slightly jagged hairlines along some of the borders of a coarse Voronoi tiling `scale` cells
-// to a unit, each border kept with chance `share`, so a crack runs a long way, turns at a sharp angle now and then and
-// stops. A rarer, finer level adds the odd short branch. Returns the crack cover (0..1), about a pixel wide.
-float crack_lines(vec2 p, float scale, float share) {
-	float cover = 0.0;
-	for (int level = 0; level < 2; level++) {
-		float s = scale * (level == 0 ? 1.0 : 3.0);
-		vec2 q = p * s;
-		// A sharp jitter at two small scales, so a segment zigzags without bending.
-		q += 0.012 * (vec2(weather_noise(q * 14.0, 91u), weather_noise(q * 14.0, 92u)) - 0.5)
-			+ 0.006 * (vec2(weather_noise(q * 45.0, 94u), weather_noise(q * 45.0, 95u)) - 0.5);
-		vec2 b = voronoi_border(q, level == 0 ? 93u : 97u);
-		float keep = step(b.y, level == 0 ? share : share * 0.2);
-		float w = max(fwidth(q.x), 1e-4);
-		float line = 1.0 - smoothstep(0.25 * w, 1.0 * w, b.x);
-		float near = clamp(1.6 - w * 30.0, 0.0, 1.0);
-		cover = max(cover, line * keep * near * (level == 0 ? 1.0 : 0.6));
-	}
-	return cover;
+vec2 crack_cell(sampler2D atlas, vec2 q, float share, uint seed) {
+	// The derivatives first: they must be taken where every pixel of a quad still runs.
+	vec2 dx = dFdx(q), dy = dFdy(q);
+	ivec2 c = ivec2(floor(q));
+	if (lattice_hash(c, seed) >= share) return vec2(0.0);
+	vec2 f = fract(q);
+	uint turn = uint(lattice_hash(c, seed + 1u) * 8.0);
+	if ((turn & 1u) != 0u) { f.x = 1.0 - f.x; dx.x = -dx.x; dy.x = -dy.x; }
+	if ((turn & 2u) != 0u) { f.y = 1.0 - f.y; dx.y = -dx.y; dy.y = -dy.y; }
+	if ((turn & 4u) != 0u) { f = f.yx; dx = dx.yx; dy = dy.yx; }
+	float pick = floor(lattice_hash(c, seed + 2u) * CRACK_GRID * CRACK_GRID);
+	vec2 origin = vec2(mod(pick, CRACK_GRID), floor(pick / CRACK_GRID));
+	return textureGrad(atlas, (origin + f) / CRACK_GRID, dx / CRACK_GRID, dy / CRACK_GRID).rg;
 }
 
 // Stains: lopsided blots, a few cells in a hundred holding one. Each is stretched along a random direction, its rim

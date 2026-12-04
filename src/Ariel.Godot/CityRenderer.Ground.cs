@@ -79,7 +79,9 @@ internal sealed partial class CityRenderer
     private ShaderMaterial GroundMaterial(int kind)
     {
         if (_groundMaterials.TryGetValue(kind, out var material)) return material;
-        material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/city_ground.gdshader") };
+        // The grounds differ only in their kind, so each copies the first one and shares its textures.
+        material = _groundMaterials.Count > 0 ? (ShaderMaterial)_groundMaterials.Values.First().Duplicate()
+            : SurfaceMaterials.Create("city_ground");
         material.SetShaderParameter("ground_kind", kind);
         // Straw lies over the city's ground; the grid's streets and open spaces also cover a map road running down a grid
         // street (road.gdshader draws at priority 1).

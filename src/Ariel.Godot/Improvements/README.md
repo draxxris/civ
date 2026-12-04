@@ -10,8 +10,8 @@ them as plain files (no Godot import step), like `Walls/*.png`.
 `shaders/improvement.gdshader` together with the city wall textures in `Walls/` (rubble,
 ashlar, slate, wood). Each holds the colour in RGB and a height map in alpha, 512 × 512,
 tiling. A face's vertex colour is its average colour, so the shader divides each texture by
-its mean (the table in `tools/art/improvements_blender/surface.py`, matched by the shader's
-constants); rebuild that table if a texture changes.
+its mean (`shaders/surface_means.gdshaderinc`, shared with the city houses' thatch, which
+`tools/art/improvements_blender/surface.py` reads and checks); update it if a texture changes.
 
 They are built by `mise run art:improvement-textures` (`tools/art/improvement_textures.py`)
 from the sources in `tools/art/sources/improvements/textures/`, which were generated with an

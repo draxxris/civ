@@ -12,7 +12,8 @@ and a timber gate under a stone arch; High Walls in lighter grey ashlar with bat
 slate cones, and a gatehouse with a portcullis between two small drum towers. Geometry carries the depth (merlons,
 plinths, string courses, corbels, the gate set back into its arch, rubble at the foot, chamfered edges); the stone,
 slate and timber themselves are the wall_masonry shader's textures, chosen per face by the vertex colour alpha
-(1 - kind / 8: 0 plain, 1 rubble, 2 ashlar, 3 slate, 4 timber). On a textured face the colour is a brightness
+(1 - kind / 8: 0 plain, 1 rubble, 2 ashlar, 3 slate, 4 timber, 5 paving: the pale flagstones of the wall walks
+and tower tops, which a box lays with walk=True). On a textured face the colour is a brightness
 multiplier; on a plain face (slits, passages, iron, water) it is the colour itself, stored as sRGB values.
 Scene extra: cityRing (the tier).
 """
@@ -28,7 +29,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-PLAIN, RUBBLE, ASHLAR, SLATE, WOOD = 0, 1, 2, 3, 4
+PLAIN, RUBBLE, ASHLAR, SLATE, WOOD, PAVING = 0, 1, 2, 3, 4, 5
 
 DARK = (0.07, 0.055, 0.045)
 IRON = (0.2, 0.2, 0.21)
@@ -55,16 +56,18 @@ class Part:
             for loop in face.loops:
                 loop[self.colour] = value
 
-    def box(self, x0, x1, y0, y1, z0, z1, kind, shade=1.0, top=None, chamfer=True, taper=0.0):
+    def box(self, x0, x1, y0, y1, z0, z1, kind, shade=1.0, top=None, chamfer=True, taper=0.0, walk=False):
         """An axis-aligned block; top shades its upper face. taper pulls the top face in on the -Y (outer) side, for a
-        battered wall."""
+        battered wall. walk paves the upper face (a wall walk or tower top) in flagstones instead of the block's kind."""
         bm = self.bm
         v = [bm.verts.new(p) for p in [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
                                        (x0, y0 + taper, z1), (x1, y0 + taper, z1), (x1, y1, z1), (x0, y1, z1)]]
         quads = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
         faces = [bm.faces.new([v[i] for i in q]) for q in quads]
         self.paint(faces, kind, shade)
-        if top is not None:
+        if walk:
+            self.paint([faces[1]], PAVING, 1.0)
+        elif top is not None:
             self.paint([faces[1]], kind, top)
         if chamfer:
             self.bevel += [e for f in faces[1:] for e in f.edges]
@@ -149,7 +152,7 @@ def walls_curtain():
     p = Part("curtain", 11)
     hl, t, h = MODULE / 2, 0.022, 0.132
     p.box(-hl, hl, -t - 0.008, t + 0.006, DEEP, 0.024, RUBBLE, 0.78, top=0.7, chamfer=False)  # plinth
-    p.box(-hl, hl, -t, t, 0.024, h, RUBBLE, 1.0, top=0.82, chamfer=False)
+    p.box(-hl, hl, -t, t, 0.024, h, RUBBLE, 1.0, chamfer=False, walk=True)
     p.box(-hl, hl, -t - 0.005, -t + 0.002, h - 0.03, h - 0.022, RUBBLE, 0.8, chamfer=False)  # string course
     p.box(-hl, hl, -t, -t + 0.012, h, h + 0.012, RUBBLE, 0.95, top=0.85, chamfer=False)  # parapet
     p.box(-hl, hl, t - 0.008, t, h, h + 0.008, RUBBLE, 0.9, top=0.85, chamfer=False)  # inner rail
@@ -164,7 +167,7 @@ def walls_tower():
     t, h = 0.072, 0.2
     p.box(-t - 0.012, t + 0.012, -t - 0.012, t + 0.012, DEEP, 0.03, RUBBLE, 0.75, top=0.7)
     p.box(-t - 0.006, t + 0.006, -t - 0.006, t + 0.006, 0.03, h - 0.016, RUBBLE, 1.0, top=0.8)
-    p.box(-t - 0.012, t + 0.012, -t - 0.012, t + 0.012, h - 0.016, h, RUBBLE, 0.85, top=0.78)  # corbelled crown
+    p.box(-t - 0.012, t + 0.012, -t - 0.012, t + 0.012, h - 0.016, h, RUBBLE, 0.85, walk=True)  # corbelled crown
     for sy, y0, y1 in ((-1, -t - 0.012, -t), (1, t, t + 0.012)):
         merlons(p, -t - 0.012, t + 0.012, 3, y0, y1, h, 0.026, RUBBLE, 1.0, 0.85)
     for sx in (-1, 1):  # side merlons, rotated by swapping axes
@@ -208,7 +211,7 @@ def walls_gate():
         p.box(-ow, ow, -d + 0.01, -d + 0.012, z, z + 0.005, PLAIN, IRON, chamfer=False)
     p.box(-0.002, 0.002, -d + 0.01, -d + 0.012, 0.026, oh + 0.02, PLAIN, DARK, chamfer=False)
     p.box(-ow, ow, d - 0.008, d + 0.001, 0.026, oh + 0.02, PLAIN, DARK, chamfer=False)  # passage seen from inside
-    p.box(-hw - 0.012, hw + 0.012, -d - 0.012, d + 0.012, h - 0.016, h, RUBBLE, 0.85, top=0.78)
+    p.box(-hw - 0.012, hw + 0.012, -d - 0.012, d + 0.012, h - 0.016, h, RUBBLE, 0.85, walk=True)
     for y0, y1 in ((-d - 0.012, -d), (d, d + 0.012)):
         merlons(p, -hw - 0.012, hw + 0.012, 4, y0, y1, h, 0.026, RUBBLE, 1.0, 0.85)
     slit(p, -0.068, -d, 0.08, 0.11)
@@ -237,7 +240,7 @@ def high_curtain():
     p.box(-hl, hl, -t, t, 0.06, h - 0.03, ASHLAR, 1.0, chamfer=False)
     p.box(-hl, hl, -t - 0.004, -t + 0.002, 0.06, 0.068, ASHLAR, 0.78, chamfer=False)  # torus moulding
     machicolations(p, -hl, hl, -t, h - 0.03, 0.018, 4, ASHLAR)
-    p.box(-hl, hl, -t - 0.018, t, h - 0.03, h, ASHLAR, 1.0, top=0.82, chamfer=False)  # overhanging parapet walk
+    p.box(-hl, hl, -t - 0.018, t, h - 0.03, h, ASHLAR, 1.0, chamfer=False, walk=True)  # overhanging parapet walk
     merlons(p, -hl, hl, 3, -t - 0.018, -t - 0.004, h, 0.04, ASHLAR, 1.0, 0.85)
     slit(p, 0, -t, 0.11, 0.15)
     foot_rocks(p, -hl, hl, -t - 0.035, ASHLAR, 0.72, 3)
@@ -290,7 +293,7 @@ def high_gate():
         p.box(-ow, ow, d0 + 0.008, d0 + 0.013, z, z + 0.005, PLAIN, IRON, chamfer=False)
     p.box(-ow - 0.012, ow + 0.012, d0 - 0.006, d0 + 0.002, oh + 0.036, oh + 0.05, ASHLAR, 0.82, chamfer=False)  # hood
     machicolations(p, -gw, gw, d0, h - 0.03, 0.016, 6, ASHLAR)
-    p.box(-gw, gw, d0 - 0.016, d1, h - 0.03, h, ASHLAR, 1.0, top=0.82)
+    p.box(-gw, gw, d0 - 0.016, d1, h - 0.03, h, ASHLAR, 1.0, walk=True)
     merlons(p, -gw, gw, 4, d0 - 0.016, d0 - 0.004, h, 0.04, ASHLAR, 1.0, 0.85)
     p.box(-0.014, 0.014, d0 - 0.002, d0 + 0.004, 0.2, 0.226, PLAIN, DARK, chamfer=False)  # window over the gate
     for sx in (-1, 1):

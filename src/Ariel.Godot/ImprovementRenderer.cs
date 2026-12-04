@@ -167,36 +167,14 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     }
 
     /// <summary>The wall kits' material: the wall_masonry shader with its surface textures (src/Ariel.Godot/Walls).</summary>
-    private static ShaderMaterial WallMaterial() => SurfaceMaterial("wall_masonry");
+    private static ShaderMaterial WallMaterial() => SurfaceMaterials.Create("wall_masonry");
 
     /// <summary>The material of models whose scene extras name a shader (<c>res://shaders/&lt;name&gt;.gdshader</c>), shared
     /// by every model naming it.</summary>
     private ShaderMaterial ShaderMaterialOf(string shader)
     {
         if (!_shaderMaterials.TryGetValue(shader, out var material))
-            _shaderMaterials[shader] = material = SurfaceMaterial(shader);
-        return material;
-    }
-
-    /// <summary>The surface textures a kind shader may sample, by uniform (<c>&lt;kind&gt;_texture</c>): the wall textures
-    /// (src/Ariel.Godot/Walls) and the improvement textures (src/Ariel.Godot/Improvements).</summary>
-    private static readonly (string Kind, string Folder)[] SurfaceTextures =
-    [
-        ("rubble", "Walls"), ("ashlar", "Walls"), ("slate", "Walls"), ("wood", "Walls"),
-        ("thatch", "Improvements"), ("plaster", "Improvements"), ("tile", "Improvements"),
-    ];
-
-    /// <summary>A shader from res://shaders with each surface texture it declares bound.</summary>
-    private static ShaderMaterial SurfaceMaterial(string shader)
-    {
-        var code = GD.Load<Shader>($"res://shaders/{shader}.gdshader");
-        var material = new ShaderMaterial { Shader = code };
-        var uniforms = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var uniform in code.GetShaderUniformList()) uniforms.Add(uniform.AsGodotDictionary()["name"].AsString());
-        foreach (var (kind, folder) in SurfaceTextures)
-            if (uniforms.Contains($"{kind}_texture")
-                && PlainTexture.Load($"res://{folder}/{kind}.png", $"{folder} {kind} texture") is { } texture)
-                material.SetShaderParameter($"{kind}_texture", texture);
+            _shaderMaterials[shader] = material = SurfaceMaterials.Create(shader);
         return material;
     }
 

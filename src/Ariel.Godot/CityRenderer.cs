@@ -33,7 +33,7 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
     private const float NearRange = 10f, RangeMargin = 1f;
 
     private static readonly Color[] MudTints = [new(0.55f, 0.42f, 0.28f), new(0.66f, 0.52f, 0.34f), new(0.5f, 0.36f, 0.26f), new(0.72f, 0.6f, 0.42f)];
-    private static readonly Color[] ThatchTints = [new(0.68f, 0.54f, 0.3f), new(0.58f, 0.46f, 0.27f), new(0.74f, 0.62f, 0.38f), new(0.5f, 0.4f, 0.28f)];
+    private static readonly Color[] ThatchTints = [new(0.52f, 0.37f, 0.16f), new(0.44f, 0.31f, 0.15f), new(0.58f, 0.44f, 0.22f), new(0.36f, 0.28f, 0.17f)];
     private static readonly Color[] PlasterTints = [new(0.84f, 0.76f, 0.58f), new(0.9f, 0.84f, 0.7f), new(0.82f, 0.66f, 0.42f), new(0.86f, 0.72f, 0.58f), new(0.76f, 0.74f, 0.66f)];
     private static readonly Color[] ClayTints = [new(0.7f, 0.31f, 0.18f), new(0.78f, 0.4f, 0.2f), new(0.6f, 0.24f, 0.16f), new(0.82f, 0.48f, 0.26f), new(0.5f, 0.3f, 0.22f)];
     private static readonly Color[] BrickTints = [new(0.62f, 0.27f, 0.19f), new(0.7f, 0.34f, 0.22f), new(0.5f, 0.3f, 0.24f), new(0.66f, 0.3f, 0.2f), new(0.72f, 0.45f, 0.3f), new(0.78f, 0.62f, 0.4f)];

@@ -8,7 +8,7 @@
 //    3 slate                  7 clay tile    11 glass          15 panels
 // Kinds 1 to 7 lay a texture over the colour: the city wall textures (src/Ariel.Godot/Walls) and the improvement
 // textures (src/Ariel.Godot/Improvements), colour in rgb and height in alpha. Each is darkened in its joints by the
-// height and divided by its mean (the *_mean uniforms below, which the Blender export reads too), so a textured face
+// height and divided by its mean (surface_means.gdshaderinc, which the Blender export reads too), so a textured face
 // still averages to its vertex colour. The other kinds are drawn here, each also averaging to its colour.
 // Patterns are laid in world space like wall_masonry's: along an upright face and up it, up a roof slope, across a
 // flat top. They tilt the normal and fade where a pixel spans several courses, so distant views do not shimmer.
@@ -27,18 +27,7 @@ uniform sampler2D tile_texture : source_color, filter_linear_mipmap_anisotropic,
 // World size of one texture tile per kind: rubble, ashlar, slate, wood; then thatch, plaster, tile.
 uniform vec4 tile_size_a = vec4(0.12, 0.14, 0.09, 0.08);
 uniform vec3 tile_size_b = vec3(0.1, 0.2, 0.07);
-// Mean of each texture as the shader draws it at the game's view distances: linear colour times the joint darkening,
-// mix(joint_shade, 1, height), over the texture's 16 x 16 mip (its mips are averaged in sRGB bytes, so a far face
-// samples a little darker than the full image's mean). The Blender export reads these and checks them against the
-// PNGs (improvements_blender/surface.py).
-uniform vec3 rubble_mean = vec3(0.328, 0.3196, 0.3145);
-uniform vec3 ashlar_mean = vec3(0.7849, 0.7304, 0.666);
-uniform vec3 slate_mean = vec3(0.07939, 0.09963, 0.1333);
-uniform vec3 wood_mean = vec3(0.1886, 0.1023, 0.05497);
-uniform vec3 thatch_mean = vec3(0.5417, 0.2549, 0.02793);
-uniform vec3 plaster_mean = vec3(0.7328, 0.6464, 0.5343);
-uniform vec3 tile_mean = vec3(0.3783, 0.06175, 0.02031);
-uniform float joint_shade = 0.78;
+#include "res://shaders/surface_means.gdshaderinc"
 uniform float joint_occlusion = 0.65;
 uniform float relief = 0.8;
 // Brick course height and length, and the rib spacing of sheet metal, in world units.
