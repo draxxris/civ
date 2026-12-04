@@ -167,7 +167,8 @@ depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/wall_textures.py"
 
 [tasks."art:crack-textures"]
-description = "Draw the crack atlas the city ground lays over its paved grounds (src/Ariel.Godot/Weathering/cracks.png)"
+description = "Build the crack atlas the city ground lays over its paved grounds (src/Ariel.Godot/Weathering/cracks.png) from the generated decals in tools/art/sources/cracks"
+depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/crack_textures.py"
 
 [tasks."art:walls"]

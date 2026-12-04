@@ -15,26 +15,30 @@ vec2 weather_point(ivec2 cell, uint seed) {
 	return vec2(lattice_hash(cell, seed), lattice_hash(cell, seed + 1u));
 }
 
-// Cracks from the crack atlas (src/Ariel.Godot/Weathering/cracks.png, tools/art/crack_textures.py): CRACK_GRID x
-// CRACK_GRID cells, each one crack drawn across a unit square, red the crack and green the grime around it. q is in
-// cells, one to a slab: a cell holds a crack with chance `share`, picked from the atlas and turned or mirrored one of
-// eight ways, so a crack stops at the slab's joints. Mipmaps thin a far crack into a faint line, so it never shimmers.
-// Returns (crack, grime), each 0..1.
-const float CRACK_GRID = 4.0;
+// Cracks from the crack atlas (src/Ariel.Godot/Weathering/cracks.png, tools/art/crack_textures.py): CRACK_COLS x
+// CRACK_ROWS cells, each one crack decal across a unit square. q is in cells, one to a slab: a cell holds a crack with
+// chance `share`, picked from the atlas and turned or mirrored one of eight ways, so a crack stops at the slab's joints.
+// Mipmaps thin a far crack into a faint line, so it never shimmers. Returns (cover, shade inside the crack, grime round
+// it), each 0..1.
+const float CRACK_COLS = 4.0;
+const float CRACK_ROWS = 3.0;
 
-vec2 crack_cell(sampler2D atlas, vec2 q, float share, uint seed) {
+vec3 crack_cell(sampler2D atlas, vec2 q, float share, uint seed) {
 	// The derivatives first: they must be taken where every pixel of a quad still runs.
 	vec2 dx = dFdx(q), dy = dFdy(q);
 	ivec2 c = ivec2(floor(q));
-	if (lattice_hash(c, seed) >= share) return vec2(0.0);
+	if (lattice_hash(c, seed) >= share) return vec3(0.0, 0.0, 0.0);
 	vec2 f = fract(q);
 	uint turn = uint(lattice_hash(c, seed + 1u) * 8.0);
 	if ((turn & 1u) != 0u) { f.x = 1.0 - f.x; dx.x = -dx.x; dy.x = -dy.x; }
 	if ((turn & 2u) != 0u) { f.y = 1.0 - f.y; dx.y = -dx.y; dy.y = -dy.y; }
 	if ((turn & 4u) != 0u) { f = f.yx; dx = dx.yx; dy = dy.yx; }
-	float pick = floor(lattice_hash(c, seed + 2u) * CRACK_GRID * CRACK_GRID);
-	vec2 origin = vec2(mod(pick, CRACK_GRID), floor(pick / CRACK_GRID));
-	return textureGrad(atlas, (origin + f) / CRACK_GRID, dx / CRACK_GRID, dy / CRACK_GRID).rg;
+	float pick = floor(lattice_hash(c, seed + 2u) * CRACK_COLS * CRACK_ROWS);
+	vec2 size = vec2(CRACK_COLS, CRACK_ROWS);
+	vec2 origin = vec2(mod(pick, CRACK_COLS), floor(pick / CRACK_COLS));
+	vec3 t = textureGrad(atlas, (origin + f) / size, dx / size, dy / size).rgb;
+	// The shade is stored times the cover; undo that so a thin far crack keeps its shade.
+	return vec3(t.r, t.g / max(t.r, 1e-3), t.b);
 }
 
 // Stains: lopsided blots, a few cells in a hundred holding one. Each is stretched along a random direction, its rim

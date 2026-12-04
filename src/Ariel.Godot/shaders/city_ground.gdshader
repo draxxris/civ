@@ -141,6 +141,13 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * view;
 }
 
+// A ground's albedo with a crack from crack_cell over it: grime darkens a band round the crack by up to `grime`, and
+// inside it the ground falls into shadow, lit again where broken aggregate shows.
+vec3 cracked(vec3 albedo, vec3 crack, float grime) {
+	albedo *= 1.0 - grime * crack.z;
+	return mix(albedo, albedo * mix(0.08, 0.9, crack.y), crack.x);
+}
+
 void fragment() {
 	vec2 p = ground_pos;
 	float n = 0.6 * value_noise(p * 7.0) + 0.4 * value_noise(p * 31.0);
@@ -160,9 +167,8 @@ void fragment() {
 		albedo = stained(albedo, p, vec3(1.25, 1.22, 1.18), 0.6);
 		albedo *= 1.0 - 0.45 * stain_blots(p, 30.0, 0.06);
 		// Cracks sealed with tar: a glossy black line in a wider band of darker, older tar.
-		vec2 crack = crack_cell(cracks_texture, p * 7.0, 0.3, 93u);
-		albedo *= 1.0 - 0.35 * crack.y;
-		albedo = mix(albedo, vec3(0.06, 0.06, 0.065), crack.x);
+		vec3 crack = crack_cell(cracks_texture, p * 7.0, 0.3, 93u);
+		albedo = cracked(albedo, crack, 0.2);
 		strength = 1.0;
 	} else if (ground_kind == 5) {
 		// Mown lawn with paler stripes and darker clumps.
@@ -182,9 +188,7 @@ void fragment() {
 		albedo = mix(albedo, vec3(0.46, 0.43, 0.38), seam * clamp(1.0 - w * 4.0, 0.0, 1.0));
 		albedo = stained(albedo, p, vec3(0.8, 0.78, 0.74), 0.45);
 		albedo *= 1.0 - 0.3 * stain_blots(p, 25.0, 0.05);
-		vec2 crack = crack_cell(cracks_texture, q, 0.1, 97u);
-		albedo *= 1.0 - 0.18 * crack.y;
-		albedo = mix(albedo, vec3(0.2, 0.19, 0.17), crack.x);
+		albedo = cracked(albedo, crack_cell(cracks_texture, q, 0.1, 97u), 0.08);
 		strength = 1.0;
 	} else if (ground_kind == 1) {
 		// Rounded setts in dark mortar.
@@ -218,9 +222,7 @@ void fragment() {
 		// Water and rust stains, oil drips, and cracks running across some of the slabs.
 		albedo = stained(albedo, p, vec3(0.74, 0.7, 0.62), 0.6);
 		albedo *= 1.0 - 0.35 * stain_blots(p, 27.5, 0.05);
-		vec2 crack = crack_cell(cracks_texture, q, 0.16, 99u);
-		albedo *= 1.0 - 0.2 * crack.y;
-		albedo = mix(albedo, vec3(0.16, 0.16, 0.15), crack.x);
+		albedo = cracked(albedo, crack_cell(cracks_texture, q, 0.16, 99u), 0.1);
 		strength = 0.97;
 	}
 	float edge = COLOR.a;
