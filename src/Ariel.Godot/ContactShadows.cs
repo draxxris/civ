@@ -16,6 +16,23 @@ internal static class ContactShadows
     /// <summary>How far the shadow lies off the prop away from the sun, as a share of its radius.</summary>
     private const float Cast = 0.15f;
 
+    /// <summary>The ground a building's footprint shadow reaches past its walls, in world units.</summary>
+    public const float FootprintMargin = 0.022f;
+
+    /// <summary>The shadow's box at the foot of a building: its footprint (<paramref name="width"/> along its own x,
+    /// <paramref name="depth"/> along its z, turned by <paramref name="yaw"/> as the lot is) grown by
+    /// <see cref="FootprintMargin"/>, reaching <paramref name="up"/> up its walls and as far down. Draw it with
+    /// <see cref="FootprintColour"/>.</summary>
+    public static Transform3D Footprint(Vector3 foot, float yaw, float width, float depth, float up)
+    {
+        var size = new Vector3(width / 2 + FootprintMargin, up, depth / 2 + FootprintMargin);
+        return new Transform3D(new Basis(Vector3.Up, yaw).Scaled(size), foot);
+    }
+
+    /// <summary>The instance colour of a footprint shadow (see contact_shadow.gdshader): its strength, the footprint
+    /// shape and the margin.</summary>
+    public static Color FootprintColour(float strength) => new(strength, 1, FootprintMargin * 10);
+
     /// <summary>A box from -1 to 1 on each axis.</summary>
     public static readonly Mesh Mesh = new BoxMesh { Size = new Vector3(2, 2, 2) };
 

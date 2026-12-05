@@ -11,6 +11,9 @@ render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
 // CityLayout.StoreyHeight(Modern): the height of one kit piece, and a whole number of brick and stone courses.
 uniform float storey = 0.048;
+// Ambient light reaching a facade and the underside of a ledge or canopy, against 1 on a roof.
+uniform float upright_occlusion = 0.7;
+uniform float underside_occlusion = 0.3;
 
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -145,6 +148,11 @@ void fragment() {
 	} else {
 		albedo = facade;
 	}
+	// Ambient occlusion: the sky reaches roofs fully, facades less, the undersides of canopies and ledges least.
+	vec3 nn = local_normal;
+	AO = nn.y >= 0.0 ? mix(upright_occlusion, 1.0, smoothstep(0.3, 0.95, nn.y))
+		: mix(upright_occlusion, underside_occlusion, smoothstep(0.0, 0.7, -nn.y));
+	AO_LIGHT_AFFECT = 0.25;
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	METALLIC = metal;

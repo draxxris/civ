@@ -4,6 +4,7 @@
 // Instance colour: rgb = the wall tint times fog, a = fog. Instance custom: rgb = the roof tint times fog, a = a
 // seed in 0..1 that picks door paint. Kinds: 0 plaster or cob, 1 brick, 2 dressed stone, 3 oak, 4 glass, 5 thatch,
 // 6 clay tile, 7 slate, 8 door, 9 weathered board, 10 chimney pot, 11 white paint.
+// Ambient occlusion darkens walls against roofs, eave undersides most, and every wall toward the foot of the house.
 // Patterns are laid out in world units from the model's own coordinates (VERTEX times the instance scale) and fade to
 // their average colour when a pixel spans more than a few courses, so far views do not shimmer.
 // Thatch is the improvement models' straw texture (src/Ariel.Godot/Improvements/thatch.png) divided by its mean, so the
@@ -19,6 +20,10 @@ uniform sampler2D thatch_texture : source_color, filter_linear_mipmap_anisotropi
 // World size of one thatch texture tile (about six courses), before building_scale.
 uniform float thatch_tile = 0.08;
 uniform float thatch_relief = 0.7;
+// Ambient light reaching a wall, the underside of an eave, and the foot of a house, against 1 on a roof.
+uniform float upright_occlusion = 0.7;
+uniform float underside_occlusion = 0.3;
+uniform float foot_occlusion = 0.5;
 #include "res://shaders/surface_means.gdshaderinc"
 
 varying vec3 local_pos;
@@ -205,6 +210,13 @@ void fragment() {
 	}
 	// Dirt thrown up at the foot of a wall.
 	if (kind <= 2) albedo *= mix(0.66, 1.0, smoothstep(0.0, 0.016 * scale, high));
+	// Ambient occlusion, as on the wall kits: the sky reaches a roof fully, a wall less, the underside of an eave least,
+	// and less again toward the foot of the house, where the ground and the neighbours close in.
+	float occlusion = n.y >= 0.0 ? mix(upright_occlusion, 1.0, smoothstep(0.3, 0.95, n.y))
+		: mix(upright_occlusion, underside_occlusion, smoothstep(0.0, 0.7, -n.y));
+	occlusion *= mix(foot_occlusion, 1.0, smoothstep(0.0, 0.06 * scale, high));
+	AO = occlusion;
+	AO_LIGHT_AFFECT = 0.25;
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
 	METALLIC = metal;

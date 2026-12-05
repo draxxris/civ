@@ -25,6 +25,9 @@ internal static class SunShadows
     /// <summary>Shadow range as a multiple of the camera distance, plus a margin, in world units.</summary>
     private const float RangePerDistance = 2.6f, RangeMargin = 6f, MinRange = 10f, MaxRange = 90f;
 
+    /// <summary>Shadow blur at a camera this close or nearer, and at this far or further, eased between.</summary>
+    private const float SharpBlur = 0.55f, FarBlur = 1.2f, SharpDistance = 4f, FarDistance = 18f;
+
     public static void Configure(DirectionalLight3D sun)
     {
         sun.ShadowEnabled = Enabled;
@@ -36,7 +39,6 @@ internal static class SunShadows
         // Houses are about 0.1 wide, so the default biases (sized for metres) would detach the shadow from the wall's foot.
         sun.ShadowBias = 0.03f;
         sun.ShadowNormalBias = 0.6f;
-        sun.ShadowBlur = 1.2f;
         sun.ShadowOpacity = 0.8f;
         sun.ShadowCasterMask = CasterLayer;
         Fit(sun, 18f);
@@ -47,6 +49,9 @@ internal static class SunShadows
     {
         if (!Enabled) return;
         sun.DirectionalShadowMaxDistance = Mathf.Clamp(cameraDistance * RangePerDistance + RangeMargin, MinRange, MaxRange);
+        // Up close the shadow map is fine enough for crisp edges, and a building's shadow should read as sharp as the
+        // building; far out the blur hides the coarser texels.
+        sun.ShadowBlur = Mathf.Lerp(SharpBlur, FarBlur, Mathf.SmoothStep(SharpDistance, FarDistance, cameraDistance));
     }
 
     /// <summary>Makes a mesh or multimesh cast the sun's shadow (and keeps it visible on layer 1).</summary>

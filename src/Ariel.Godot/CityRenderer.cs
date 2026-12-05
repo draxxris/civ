@@ -41,8 +41,12 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
 
     private LotModels? _lotModels, _modernModels;
     private ShaderMaterial? _houseMaterial, _modernMaterial;
-    /// <summary>Contact shadow boxes (<see cref="ContactShadows"/>) and their fog, one per building: only without real shadows.</summary>
-    private readonly List<(Transform3D Box, float Fog)> _shadows = new();
+    /// <summary>Contact shadow boxes (<see cref="ContactShadows"/>) and their instance colours, one per building.</summary>
+    private readonly List<(Transform3D Box, Color Colour)> _shadows = new();
+
+    /// <summary>How dark a building's footprint shadow is, as a share of the shader's darkness: the ground right at its
+    /// walls, where no sky reaches. Darker without the sun's shadows, when nothing else grounds a building.</summary>
+    private static float FootStrength => SunShadows.Enabled ? 0.55f : 0.9f;
 
     /// <summary>Building instances drawn by the last rebuild (one world copy).</summary>
     public int Buildings { get; private set; }
@@ -130,7 +134,7 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
         for (int i = 0; i < _shadows.Count; i++)
         {
             multi.SetInstanceTransform(i, _shadows[i].Box);
-            multi.SetInstanceColor(i, new Color(_shadows[i].Fog, _shadows[i].Fog, _shadows[i].Fog));
+            multi.SetInstanceColor(i, _shadows[i].Colour);
         }
         foreach (float offset in copies)
             AddChild(new MultiMeshInstance3D
@@ -140,12 +144,14 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
             });
     }
 
-    /// <summary>Without real shadows a building gets a soft contact shadow at its foot instead.</summary>
+    /// <summary>A soft shadow on the ground round a building's foot, the shape of its footprint: the ground at a wall's
+    /// foot sees less sky. Without the sun's shadows it is darker, and all that grounds the building.</summary>
     private void AddFootShadow(CitySite site, CityLot lot, float low, float height)
     {
-        if (SunShadows.Enabled) return;
-        var footprint = new Aabb(Vector3.Zero, new Vector3((float)lot.Width, Mathf.Min(height, 0.08f * (float)CityLayout.BuildingScale), (float)lot.Depth));
-        _shadows.Add((ContactShadows.Box(new Vector3(site.Centre.X + (float)lot.X, low, site.Centre.Z + (float)lot.Z), footprint, 1f), site.Fog));
+        float up = Mathf.Min(height, 0.04f * (float)CityLayout.BuildingScale);
+        var foot = new Vector3(site.Centre.X + (float)lot.X, low, site.Centre.Z + (float)lot.Z);
+        _shadows.Add((ContactShadows.Footprint(foot, (float)lot.Yaw, (float)lot.Width, (float)lot.Depth, up),
+            ContactShadows.FootprintColour(FootStrength * site.Fog)));
     }
 
     /// <summary>A repeatable pseudo-random number from a lot's seed and a salt for each choice.</summary>
