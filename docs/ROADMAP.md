@@ -460,3 +460,11 @@ ______________________________________________________________________
   bottom of the screen (the yields checkbox currently works in map view only).
 - [ ] **City view units**: Provide the ability to view and select units located inside
   the city within the city view GUI.
+- [ ] **City stations take too much room**: The railway station (0.34 x 0.28) and the
+  elevated maglev/jumplane station (0.34 x 0.21) clear a large share of a city's ground,
+  and every line into a city gets its own, so a through railroad builds two. Rework them:
+  at most one station of each kind per city, the railway station as a compact terminus
+  with its booking hall across the buffer-stop end (about 0.26 x 0.18, track centred),
+  and a shorter, narrower elevated station (lift folded into its end, no side pavilion).
+  The current look is not final (CityLayout.Props.cs, tools/art/city_buildings.py
+  `rail_station`, tools/art/city_towers.py `maglev_station`).
