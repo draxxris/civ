@@ -44,6 +44,23 @@ public readonly record struct CityLot(CityLotKind Kind, double X, double Z, doub
 
     /// <summary>Half the footprint diagonal: every corner is this close to the centre.</summary>
     public double Reach => Math.Sqrt(Width * Width + Depth * Depth) / 2;
+
+    /// <summary>How far the building's model reaches past its footprint on each side, along Width and along Depth: eaves,
+    /// a jettied upper floor, a doorstep. Measured from tools/art/city_buildings.py's models at their nominal size, which
+    /// a lot stretches only a little. The modern blocks stand on their footprints.</summary>
+    public (double Width, double Depth) Overhang => Kind switch
+    {
+        CityLotKind.RoundHut => (0.022, 0.03),
+        CityLotKind.Hut => (0.016, 0.026),
+        CityLotKind.TimberHouse => (0.016, 0.027),
+        CityLotKind.House => (0.012, 0.026),
+        CityLotKind.Terrace => (0.007, 0.029),
+        CityLotKind.Church => (0.012, 0.026),
+        _ => (0, 0),
+    };
+
+    /// <summary>The whole building as seen from above: the footprint grown by its <see cref="Overhang"/>.</summary>
+    public CityLot Extent => this with { Width = Width + 2 * Overhang.Width, Depth = Depth + 2 * Overhang.Depth };
 }
 
 /// <summary>
@@ -268,7 +285,8 @@ public static partial class CityLayout
         var lots = new List<CityLot>();
         double edge = InnerEdge(input);
         double reach = tier == 1 ? Math.Min(edge, 0.3 + 0.07 * input.Population) : input.Walls?.Reach ?? edge;
-        double gap = tier switch { 1 => 0.07, 2 => 0.035, 3 => 0.018, _ => 0.014 };
+        // Between the buildings' extents (eaves to eaves), not their walls.
+        double gap = tier switch { 1 => 0.05, 2 => 0.02, 3 => 0.007, _ => 0.004 };
         var inside = new Zone(false, 0, 0);
 
         if (tier >= 2 && input.Style == CityStyle.Victorian)
@@ -424,11 +442,14 @@ public static partial class CityLayout
         }
         if (InStreet(lot, streets)) return false;
         if (input.Walls is { } walls && walls.Obstacles.Any(o => Overlaps(Grow(lot, WallGap), o))) return false;
+        // Whole buildings keep the gap apart, so neither eaves nor a jettied floor reach into a neighbour.
+        var extent = lot.Extent;
         foreach (var other in lots)
         {
-            double reach = lot.Reach + other.Reach + gap;
+            var theirs = other.Extent;
+            double reach = extent.Reach + theirs.Reach + gap;
             if ((lot.X - other.X) * (lot.X - other.X) + (lot.Z - other.Z) * (lot.Z - other.Z) >= reach * reach) continue;
-            if (Overlaps(Grow(lot, gap), other.Corners())) return false;
+            if (Overlaps(Grow(extent, gap), theirs.Corners())) return false;
         }
         if (!input.Buildable(lot.X, lot.Z)) return false;
         foreach (var (cx, cz) in corners)

@@ -63,9 +63,17 @@ public sealed class CityLayoutTests
         var lots = Plan(20, style, walls).Lots;
         foreach (var lot in lots)
             Assert.DoesNotContain(walls.Obstacles, o => CityLayout.Overlaps(lot.Corners(), o));
+        AssertApart(lots);
+        AssertApart(Plan(16, style).Lots);
+    }
+
+    /// <summary>No two buildings meet, eaves and all (<see cref="CityLot.Extent"/>).</summary>
+    private static void AssertApart(IReadOnlyList<CityLot> lots)
+    {
         for (int i = 0; i < lots.Count; i++)
             for (int j = i + 1; j < lots.Count; j++)
-                Assert.False(CityLayout.Overlaps(lots[i].Corners(), lots[j].Corners()));
+                Assert.False(CityLayout.Overlaps(lots[i].Extent.Corners(), lots[j].Extent.Corners()),
+                    $"{lots[i].Kind} at ({lots[i].X:F3}, {lots[i].Z:F3}) meets {lots[j].Kind} at ({lots[j].X:F3}, {lots[j].Z:F3})");
     }
 
     [Theory]
