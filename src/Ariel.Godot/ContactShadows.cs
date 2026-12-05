@@ -10,6 +10,9 @@ internal static class ContactShadows
 {
     /// <summary>How far the shadow spreads past the prop's own footprint, as a share of it.</summary>
     private const float Spread = 1.9f;
+    /// <summary>The same for a figure's feet: a stance is narrower than its bounds, which take in swinging arms, so a
+    /// figure's shadow keeps close to its feet.</summary>
+    private const float FootSpread = 1.1f;
     /// <summary>Half the height of the box, as a share of the prop's height: how far up the prop and down the ground
     /// the shadow reaches.</summary>
     private const float Reach = 0.6f;
@@ -75,7 +78,7 @@ internal static class ContactShadows
     /// its bounds sets the size, since a held spear or bow widens the bounds but not the stance.</summary>
     public static Transform3D Foot(Aabb bounds, float scale)
     {
-        float radius = 0.5f * Math.Min(bounds.Size.X, bounds.Size.Z) * scale * Spread;
+        float radius = 0.5f * Math.Min(bounds.Size.X, bounds.Size.Z) * scale * FootSpread;
         // Only the feet: a figure is tall for its footprint, and a box reaching up its legs would darken them.
         float half = Math.Min(bounds.Size.Y * scale * Reach, radius * 0.5f);
         return new Transform3D(Basis.Identity.Scaled(new Vector3(radius, half, radius)), Vector3.Zero);
