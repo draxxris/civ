@@ -152,11 +152,28 @@ vec3 earth(Surface s) {
 }
 
 // Worn middle and wheel ruts fade out when thinner than a pixel.
+// The fine relief of each look (rails, sleepers, setts, ruts), in world units, steepened this much for the light:
+// at the strategy camera's distance true heights of a millimetre would not change it.
+const float RELIEF_SCALE = 2.5;
+
+// The normal of a surface whose height over its plane is h (Mikkelsen, "Bump Mapping Unparametrized Surfaces on the GPU",
+// 2010), in view space from the screen derivatives of the position and the height. Called outside every branch, so the
+// derivatives are defined; h itself may come from any branch.
+vec3 bumped(vec3 n, vec3 position, float h) {
+	// Fine derivatives: coarse ones are shared by each 2 x 2 block of pixels, which steps the light in blocks.
+	vec3 dpdx = dFdxFine(position), dpdy = dFdyFine(position);
+	float dhdx = dFdxFine(h), dhdy = dFdyFine(h);
+	vec3 r1 = cross(dpdy, n), r2 = cross(n, dpdx);
+	float det = dot(dpdx, r1);
+	vec3 gradient = sign(det) * (dhdx * r1 + dhdy * r2);
+	return normalize(abs(det) * n - gradient);
+}
+
 float organic_detail(float px) {
 	return 1.0 - smoothstep(0.25, 0.5, px);
 }
 
-vec4 road_look(float a, float px, Surface s) {
+vec4 road_look(float a, float px, Surface s, out float relief) {
 	float across = abs(a);
 	float edge = across + s.fray * 0.2 + s.grain * 0.08;
 	float half_width = 0.46 + s.swell * 0.18;
@@ -170,12 +187,14 @@ vec4 road_look(float a, float px, Surface s) {
 	vec3 colour = mix(dirt, dirt * vec3(0.8, 0.78, 0.75), max(middle * 0.5, ruts * 0.6) * detail);
 	vec3 trampled = mix(s.land, tone(ROAD_VERGE, s), 0.3);
 	colour = mix(trampled, colour, track);
+	// The ruts are pressed into the dirt and the middle is worn a little hollow.
+	relief = -(ruts * 0.0024 + middle * 0.0008) * track * detail;
 	return vec4(colour, max(track * 0.92, verge * 0.25));
 }
 
 // Two thin ruts that wander together over the grass, with a trampled strip between them. The wander settles near the tile
 // centre: there paths with either sign of across meet, and their ruts must line up.
-vec4 track_look(float a, float px, Surface s) {
+vec4 track_look(float a, float px, Surface s, out float relief) {
 	float wander = (periodic_noise(s.p, 3.1) - 0.5) * 0.55 + (periodic_noise(s.p, 8.3) - 0.5) * 0.18;
 	float x = a + wander * smoothstep(0.12, 0.4, s.from_centre);
 	float across = abs(x);
@@ -193,6 +212,7 @@ vec4 track_look(float a, float px, Surface s) {
 	vec3 worn = mix(s.land, dirt, 0.4);
 	vec3 colour = mix(worn, mud, rut);
 	float alpha = max(rut * wet, max(strip * 0.24, verge * 0.1));
+	relief = -rut * 0.0022 * detail;
 	return mix(vec4(dirt, strip * 0.5), vec4(colour, alpha), detail);
 }
 
@@ -227,7 +247,7 @@ vec3 toe_shade(float across, float foot, Surface s) {
 }
 
 // Irregular grey setts in dark joints, with a soft earth verge.
-vec4 paved_look(float a, float px, Surface s) {
+vec4 paved_look(float a, float px, Surface s, out float relief) {
 	vec3 v = periodic_voronoi(s.p, 24.0);
 	float joint = v.y - v.x;
 	float stone_px = fwidth(s.p.x) * 24.0;
@@ -240,6 +260,9 @@ vec4 paved_look(float a, float px, Surface s) {
 	float edge = abs(a) + s.fray * 0.1 + (v.z - 0.5) * 0.05 * detail;
 	float cover = 1.0 - smoothstep(0.6, 0.66, edge);
 	float verge = 1.0 - smoothstep(0.62, 1.0, abs(a) + s.fray * 0.2);
+	// Each sett is domed, its joints sunk between them.
+	float dome = smoothstep(0.0, 0.5, joint);
+	relief = dome * (2.0 - dome) * 0.0009 * detail * cover;
 	if (s.layer == 2) return vec4(0.0);
 	vec3 soil = mix(s.land, tone(ROAD_VERGE, s), 0.45) * toe_shade(abs(a), 0.72, s);
 	return vec4(mix(soil, surface, cover), max(cover * 0.96, verge * (0.35 + 0.3 * toe(abs(a), 0.72))));
@@ -250,7 +273,7 @@ float stripe(float d, float half_width, float px) {
 }
 
 // Dark asphalt between gravel shoulders, white edge lines and a dashed yellow centre line.
-vec4 highway_look(float a, float px, Surface s) {
+vec4 highway_look(float a, float px, Surface s, out float relief) {
 	float across = abs(a);
 	float tar = periodic_noise(s.p, 13.0);
 	vec3 asphalt = tone(ASPHALT, s) * (0.9 + s.grain * 0.25 + tar * 0.15);
@@ -258,6 +281,8 @@ vec4 highway_look(float a, float px, Surface s) {
 	float white = stripe(abs(across - 0.56), 0.04, max(px, 0.01));
 	float dash = stripe(abs(fract(s.along / 0.2 + 0.5) - 0.5), 0.25, s.along_px * 5.0);
 	float yellow = stripe(across, 0.055, max(px, 0.01)) * mix(dash, 0.5, smoothstep(0.3, 0.8, s.along_px * 5.0));
+	// The asphalt is smooth; only the gravel of the shoulders is rough.
+	relief = (s.grain + tar * 0.5) * 0.0005 * smoothstep(0.64, 0.75, across);
 	yellow *= s.hub || !s.centre_line ? 0.0 : smoothstep(0.08, 0.2, s.inner);
 	if (s.layer == 2) return vec4(tone(LINE_YELLOW, s), yellow);
 	vec3 colour = mix(asphalt, tone(LINE_WHITE, s), white * 0.9);
@@ -269,7 +294,7 @@ vec4 highway_look(float a, float px, Surface s) {
 }
 
 // Steel rails on sleepers in a ragged ballast bed. Rails get a lit crown and a shadow on the far side.
-vec4 rail_look(float a, float px, Surface s, bool electric) {
+vec4 rail_look(float a, float px, Surface s, bool electric, out float relief) {
 	float across = abs(a);
 	vec3 ballast = tone(electric ? BALLAST_GREY : BALLAST, s) * (0.84 + s.grain * 0.35 + periodic_noise(s.p, 63.0) * 0.18);
 	float bed = 1.0 - smoothstep(0.62, 0.74, across + s.fray * 0.14 + s.grain * 0.05);
@@ -286,6 +311,12 @@ vec4 rail_look(float a, float px, Surface s, bool electric) {
 	float shadow = stripe(abs(rail_at - 0.07), 0.035, max(px, 0.012)) * (s.hub ? 0.0 : 1.0);
 	float crown = stripe(abs(rail_at + 0.01), 0.018, max(px, 0.01));
 	vec3 steel = tone(STEEL, s);
+	// Sleepers stand on the ballast and the rails on the sleepers: their edges catch the light. Both fade to the flat
+	// average once they are thinner than a pixel, so they do not shimmer.
+	float sleeper_top = stripe(cell, 0.2, max(spread, 0.07)) * stripe(across, 0.5, max(px, 0.04)) * (1.0 - smoothstep(0.2, 0.5, spread));
+	float rail_top = (1.0 - smoothstep(0.0, 0.06, abs(rail_at))) * (1.0 - smoothstep(0.012, 0.03, px));
+	relief = (s.hub ? 0.0 : sleeper_top * 0.0007) + (s.layer == 1 || s.hub ? 0.0 : rail_top * 0.0012)
+		+ s.grain * 0.0004 * (1.0 - sleeper_top);
 	if (s.layer == 2) {
 		// The rails over a shadow: the shadow darkens what is under it, like the whole look's.
 		vec3 metal = mix(steel * 0.55, steel * 1.12, crown);
@@ -309,15 +340,16 @@ vec4 shadow_look(float a, Surface s) {
 	return vec4(s.land * 0.35, shade * 0.3);
 }
 
-vec4 look_colour(int look, float a, float px, Surface s) {
+vec4 look_colour(int look, float a, float px, Surface s, out float relief) {
+	relief = 0.0;
 	// The organic looks have no markings for a junction's marking layer; in its body layer they still draw, where a
 	// junction's spur fades into a track or road on the next tile.
 	if ((s.layer == 2 && look <= ROAD) || (look > ELECTRIC && (s.layer == 2 || s.raised))) return vec4(0.0);
-	if (look == TRACK) return track_look(a, px, s);
-	if (look == ROAD) return road_look(a, px, s);
-	if (look == PAVED) return paved_look(a, px, s);
-	if (look == HIGHWAY) return highway_look(a, px, s);
-	if (look == RAILROAD || look == ELECTRIC) return rail_look(a, px, s, look == ELECTRIC);
+	if (look == TRACK) return track_look(a, px, s, relief);
+	if (look == ROAD) return road_look(a, px, s, relief);
+	if (look == PAVED) return paved_look(a, px, s, relief);
+	if (look == HIGHWAY) return highway_look(a, px, s, relief);
+	if (look == RAILROAD || look == ELECTRIC) return rail_look(a, px, s, look == ELECTRIC, relief);
 	return shadow_look(a, s);
 }
 
@@ -375,8 +407,10 @@ void fragment() {
 	float across = hub.z > 0.0 ? (lane.x < 0.0 ? -1.0 : 1.0) * length(vec2(lane.x, hub.z)) : lane.x;
 	float a = across / ribbon;
 	float px = fwidth(a);
-	vec4 first = look_colour(own, a, px, s);
-	vec4 second = share > 0.001 ? look_colour(other, a, px, s) : vec4(0.0);
+	float first_relief, second_relief = 0.0;
+	vec4 first = look_colour(own, a, px, s, first_relief);
+	vec4 second = share > 0.001 ? look_colour(other, a, px, s, second_relief) : vec4(0.0);
+	float relief = mix(first_relief, second_relief, share) * (1.0 - raise);
 	float alpha = mix(first.a, second.a, share);
 	vec3 colour = (first.rgb * first.a * (1.0 - share) + second.rgb * second.a * share) / max(alpha, 1e-4);
 
@@ -390,6 +424,7 @@ void fragment() {
 	if (hidden > 0.0) alpha *= 1.0 - clouds(s.p, hidden, TIME, s.linear).a;
 	colour *= 1.0 - hover;
 	EMISSION = vec3(0.9) * hover * alpha;
+	NORMAL = bumped(NORMAL, VERTEX, relief * RELIEF_SCALE);
 	ALBEDO = colour;
 	ALPHA = alpha;
 	ROUGHNESS = 0.9;
