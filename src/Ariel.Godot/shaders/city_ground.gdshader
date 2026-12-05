@@ -24,6 +24,8 @@ uniform float asphalt_tile = 0.05;
 // Half a grid street's width (CityLayout.GridStreetHalfWidth), and the paint of its markings.
 uniform float street_half_width = 0.025;
 uniform vec3 paint = vec3(0.72, 0.71, 0.66);
+// CityLayout.GridPitch: on a grid street, crossings lie at whole multiples of it along the street.
+uniform float grid_pitch = 0.28;
 // The lanes' directions (Hex.Directions order), and how far their union rounds the corners between them.
 uniform vec2 lane_directions[6];
 uniform float lane_fillet = 0.08;
@@ -32,7 +34,8 @@ varying vec2 ground_pos;
 // On a street: the distance along it and the side across it (-1 to 1), and its length.
 varying vec2 street;
 varying float street_length;
-// On a lane: x the mask of the city's lanes, y the half width on a lane's strip, 0 on the hub.
+// UV2. On a lane: x the mask of the city's lanes, y the half width on a lane's strip, 0 on the hub. On an asphalt
+// street: x its length, y 1 on the grid (street_markings).
 varying vec2 lane_info;
 
 #include "res://shaders/hash.gdshaderinc"
@@ -170,12 +173,14 @@ float line(float x, float hw, float w) {
 	return clamp((hw - abs(x)) / w + 0.5, 0.0, 1.0) * min(1.0, 2.0 * hw / w);
 }
 
-// How much paint lies on a street at (along, side): a dashed centre line, and a zebra crossing short of each end, where
-// the street meets the next. Nothing in the crossing itself, so markings never run through a junction.
-float street_markings(vec2 s, float run) {
+// How much paint lies on a street at (along, side): a dashed centre line, and a zebra crossing just short of each
+// crossing: on the grid (`on_grid`) at every multiple of the grid pitch along it, elsewhere at each end of the street.
+// `end` is the distance to the nearest crossing's centre line; nothing is painted inside a crossing.
+float street_markings(vec2 s, float run, bool on_grid) {
 	float hw = street_half_width;
 	float across = s.y * hw;
-	float end = min(s.x, run - s.x);
+	float cell = s.x / grid_pitch;
+	float end = on_grid ? abs(cell - round(cell)) * grid_pitch : min(s.x, run - s.x);
 	float wa = max(fwidth(across), 1e-5);
 	float wl = max(fwidth(s.x), 1e-5);
 	// Zebra: bars along the street, side by side across it, 0.01 deep, a little way out of the crossing.
@@ -247,7 +252,7 @@ void fragment() {
 		albedo *= 1.0 - 0.4 * stain_blots(p, 30.0, 0.02);
 		albedo = cracked(albedo, crack_cell(cracks_texture, p * 7.0, 0.1, 93u), 0.15);
 		float worn = smoothstep(0.25, 0.6, value_noise(p * 260.0) * 0.6 + value_noise(p * 40.0) * 0.4);
-		albedo = mix(albedo, paint, street_markings(street, street_length) * mix(0.45, 0.9, worn));
+		albedo = mix(albedo, paint, street_markings(street, street_length, lane_info.y > 0.5) * mix(0.45, 0.9, worn));
 		strength = 1.0;
 	} else if (ground_kind == 5) {
 		// Mown lawn with paler stripes and darker clumps.

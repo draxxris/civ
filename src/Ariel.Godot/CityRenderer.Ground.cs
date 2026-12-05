@@ -64,7 +64,7 @@ internal sealed partial class CityRenderer
                 foreach (var lot in site.Plan.Lots)
                     Spot(Of(Hay), site, lot, 0.01f);
             foreach (var street in site.Plan.Streets)
-                Strip(Of(Asphalt), site, Point(street.X0, street.Z0), Point(street.X1, street.Z1), HalfWidthOf(Asphalt), 0);
+                Strip(Of(Asphalt), site, Point(street.X0, street.Z0), Point(street.X1, street.Z1), HalfWidthOf(Asphalt), 0, true);
             if (site.Ground == CityGround.Concrete)
             {
                 float feather = Feather(site);
@@ -73,7 +73,9 @@ internal sealed partial class CityRenderer
                     // Out to the middle of the feathered rim, fading over the rim's width, as the route fades in under it.
                     var (ux, uz) = entry.Unit;
                     var end = new Vector2((float)ux, (float)uz) * ((float)entry.Reach + feather / 2);
-                    Strip(Of(Asphalt), site, Vector2.Zero, end, HalfWidthOf(Asphalt), feather);
+                    // A street along a grid axis crosses the grid's streets at the grid's pitch from the centre.
+                    bool onGrid = Math.Abs(ux) < 1e-6 || Math.Abs(uz) < 1e-6;
+                    Strip(Of(Asphalt), site, Vector2.Zero, end, HalfWidthOf(Asphalt), feather, onGrid);
                 }
             }
             else
@@ -120,6 +122,7 @@ internal sealed partial class CityRenderer
             : SurfaceMaterials.Create("city_ground");
         material.SetShaderParameter("ground_kind", kind);
         material.SetShaderParameter("street_half_width", HalfWidthOf(kind));
+        material.SetShaderParameter("grid_pitch", (float)CityLayout.GridPitch);
         material.SetShaderParameter("lane_directions", LaneDirections());
         material.SetShaderParameter("lane_fillet", FilletShare * HalfWidthOf(kind));
         // The city's ground covers the map routes, straw lies over the ground, and the streets, lanes and open spaces over
@@ -212,14 +215,16 @@ internal sealed partial class CityRenderer
     /// <summary>A street from <paramref name="a"/> to <paramref name="b"/> (tile-local): a strip
     /// <paramref name="halfWidth"/> each side of its centre line, cut into pieces so it follows the ground, fading out over
     /// its last <paramref name="fade"/>. UV is the distance along the street and the side across it (-1 to 1), UV2.x the
-    /// street's length, so the shader paints lane markings and crossings that stop short of each end, where the street
-    /// crosses the next.</summary>
-    private void Strip(Surface s, CitySite site, Vector2 a, Vector2 b, float halfWidth, float fade)
+    /// street's length, so the shader paints lane markings and zebra crossings short of each crossing. On the grid
+    /// (<paramref name="grid"/>, UV2.y 1) the distance is the point's coordinate along the street's axis, so crossings lie
+    /// at whole multiples of <see cref="CityLayout.GridPitch"/>; elsewhere a street crosses the next at each end.</summary>
+    private void Strip(Surface s, CitySite site, Vector2 a, Vector2 b, float halfWidth, float fade, bool grid = false)
     {
         var across = (b - a).Normalized().Orthogonal() * halfWidth;
         int steps = Mathf.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / EdgeStep));
         int first = s.Vertices.Count;
         float length = a.DistanceTo(b);
+        float origin = grid ? a.Dot((b - a).Normalized()) : 0;
         for (int k = 0; k <= steps; k++)
         {
             float t = k / (float)steps;
@@ -227,10 +232,10 @@ internal sealed partial class CityRenderer
             float alpha = fade > 0 ? Mathf.Clamp((1 - t) * length / fade, 0, 1) : 1;
             Seat(s, site.Centre + Flat(p - across), site.Fog, alpha);
             Seat(s, site.Centre + Flat(p + across), site.Fog, alpha);
-            s.Uvs.Add(new Vector2(t * length, -1));
-            s.Uvs.Add(new Vector2(t * length, 1));
-            s.Uv2s.Add(new Vector2(length, 0));
-            s.Uv2s.Add(new Vector2(length, 0));
+            s.Uvs.Add(new Vector2(origin + t * length, -1));
+            s.Uvs.Add(new Vector2(origin + t * length, 1));
+            s.Uv2s.Add(new Vector2(length, grid ? 1 : 0));
+            s.Uv2s.Add(new Vector2(length, grid ? 1 : 0));
         }
         for (int k = 0; k < steps; k++)
         {
