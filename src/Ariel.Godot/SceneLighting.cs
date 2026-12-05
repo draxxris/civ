@@ -27,7 +27,26 @@ internal static class SceneLighting
     /// <summary>The background where no map is drawn.</summary>
     private static readonly Color Space = new(0.03f, 0.04f, 0.06f);
 
-    public static Godot.Environment Environment() => new()
+    /// <summary>The haze begins this many camera distances away and is full this many away.</summary>
+    private const float HazeBegin = 1.25f, HazeEnd = 4f;
+
+    /// <summary>The world environment over the map, its haze fitted to the camera at <paramref name="cameraDistance"/>.</summary>
+    public static Godot.Environment Environment(float cameraDistance)
+    {
+        var environment = NewEnvironment();
+        FitHaze(environment, cameraDistance);
+        return environment;
+    }
+
+    /// <summary>Moves the haze with the camera: it begins past the ground the camera looks at, so zooming out never
+    /// fogs the map under it.</summary>
+    public static void FitHaze(Godot.Environment environment, float cameraDistance)
+    {
+        environment.FogDepthBegin = cameraDistance * HazeBegin;
+        environment.FogDepthEnd = cameraDistance * HazeEnd;
+    }
+
+    private static Godot.Environment NewEnvironment() => new()
     {
         BackgroundMode = Godot.Environment.BGMode.Color,
         BackgroundColor = Space,
@@ -60,10 +79,13 @@ internal static class SceneLighting
         GlowHdrThreshold = 1.1f,
         GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight,
         FogEnabled = true,
-        FogMode = Godot.Environment.FogModeEnum.Exponential,
+        // Haze only past the ground the camera looks at (see FitHaze), so a low view fades its horizon while the map
+        // under the camera keeps its full colour at any zoom.
+        FogMode = Godot.Environment.FogModeEnum.Depth,
+        FogDepthCurve = 1.4f,
         FogLightColor = new Color(0.72f, 0.79f, 0.88f),
         FogLightEnergy = 1f,
-        FogDensity = 0.006f,
+        FogDensity = 0.6f,
         FogSkyAffect = 0f,
         FogSunScatter = 0.1f,
     };

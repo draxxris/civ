@@ -78,7 +78,8 @@ internal sealed partial class GameView : Node3D
         _builtFor = (_session.Sim.State.Map, _session.Sim.Settings.Seed);
         _checkedSim = _session.Sim;
         _showsCheckedSim = true;
-        AddChild(new WorldEnvironment { Environment = SceneLighting.Environment() });
+        var environment = SceneLighting.Environment(18f);
+        AddChild(new WorldEnvironment { Environment = environment });
         using (Ariel.Modding.StartupTrace.Phase("game view map renderer"))
         {
             _map = new MapRenderer(_session, _icons, _assets);
@@ -87,7 +88,9 @@ internal sealed partial class GameView : Node3D
         _camera = new CameraRig(_map.Period, _map.MapDepth);
         AddChild(_camera);
         _camera.DistanceChanged += _map.FitShadows;
+        _camera.DistanceChanged += distance => SceneLighting.FitHaze(environment, distance);
         _map.FitShadows(_camera.Distance);
+        SceneLighting.FitHaze(environment, _camera.Distance);
         using (Ariel.Modding.StartupTrace.Phase("game view interface"))
         {
             _ui = new GameUi(_session, _icons);
