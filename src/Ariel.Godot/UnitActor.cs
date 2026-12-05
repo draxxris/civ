@@ -54,11 +54,40 @@ internal sealed partial class UnitActor : Node3D
         AddChild(_health);
         model ??= Figurine(owner);
         _pivot.AddChild(model);
+        AddShadows(model);
         _player = FindPlayer(model);
         if (_player != null) IndexClips(_player);
     }
 
     public bool HasClip(string state) => _clips.ContainsKey(state);
+
+    /// <summary>The model casts the sun's shadow (<see cref="SunShadows"/>), and a soft contact shadow under its feet
+    /// (<see cref="ContactShadows"/>) keeps it on the ground where the sun's shadow map is too coarse to show a figure.</summary>
+    private void AddShadows(Node3D model)
+    {
+        var bounds = new Aabb();
+        bool any = false;
+        Visit(model, model.Transform);
+        if (!any) return;
+        AddChild(new MeshInstance3D
+        {
+            Name = "FootShadow", Mesh = ContactShadows.Mesh, MaterialOverride = ContactShadows.UnderFigures,
+            Transform = ContactShadows.Foot(bounds, 1f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        });
+
+        void Visit(Node node, Transform3D toActor)
+        {
+            if (node is GeometryInstance3D geometry)
+            {
+                SunShadows.MakeCaster(geometry);
+                var box = toActor * geometry.GetAabb();
+                bounds = any ? bounds.Merge(box) : box;
+                any = true;
+            }
+            foreach (var child in node.GetChildren())
+                Visit(child, child is Node3D spatial ? toActor * spatial.Transform : toActor);
+        }
+    }
 
     /// <summary>Face a direction on the ground (x, z); zero length keeps the current facing.</summary>
     public void FaceToward(Vector3 direction)

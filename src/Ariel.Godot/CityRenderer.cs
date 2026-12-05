@@ -118,17 +118,6 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
         return (low, high);
     }
 
-    private ShaderMaterial? _shadowMaterial;
-
-    /// <summary>The contact shadow material, drawn after the city ground and streets (<see cref="DrawOrder"/>), which is blended and
-    /// would otherwise paint over a shadow that sorted before it.</summary>
-    private static ShaderMaterial ContactShadowsAfterGround()
-    {
-        var material = (ShaderMaterial)ContactShadows.Material.Duplicate();
-        material.RenderPriority = DrawOrder.ContactShadows;
-        return material;
-    }
-
     /// <summary>Draws the contact shadows AddLot collected, one batch in each wrap copy.</summary>
     private void AddContactShadows()
     {
@@ -146,7 +135,7 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
         foreach (float offset in copies)
             AddChild(new MultiMeshInstance3D
             {
-                Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = _shadowMaterial ??= ContactShadowsAfterGround(),
+                Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = ContactShadows.OverGround,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
     }

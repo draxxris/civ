@@ -24,6 +24,46 @@ internal static class ContactShadows
     public static ShaderMaterial Material =>
         _material ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/contact_shadow.gdshader") };
 
+    private static ShaderMaterial? _overGround;
+
+    /// <summary>The material for shadows that fall on a city's ground or streets, which are blended and would otherwise
+    /// paint over a shadow drawn before them (<see cref="DrawOrder.ContactShadows"/>).</summary>
+    public static ShaderMaterial OverGround
+    {
+        get
+        {
+            if (_overGround != null) return _overGround;
+            _overGround = (ShaderMaterial)Material.Duplicate();
+            _overGround.RenderPriority = DrawOrder.ContactShadows;
+            return _overGround;
+        }
+    }
+
+    private static ShaderMaterial? _underFigures;
+
+    /// <summary>A lighter shadow for figures, which also cast the sun's shadow: only the darkening right under the feet.</summary>
+    public static ShaderMaterial UnderFigures
+    {
+        get
+        {
+            if (_underFigures != null) return _underFigures;
+            _underFigures = (ShaderMaterial)OverGround.Duplicate();
+            _underFigures.SetShaderParameter("darkness", 0.4f);
+            return _underFigures;
+        }
+    }
+
+    /// <summary>The shadow's box under a figure that turns about its upright axis, such as a unit: centred on its feet (a
+    /// box cast off toward the sun's shadow would swing round as it turned), as the figure's child. The narrower side of
+    /// its bounds sets the size, since a held spear or bow widens the bounds but not the stance.</summary>
+    public static Transform3D Foot(Aabb bounds, float scale)
+    {
+        float radius = 0.5f * Math.Min(bounds.Size.X, bounds.Size.Z) * scale * Spread;
+        // Only the feet: a figure is tall for its footprint, and a box reaching up its legs would darken them.
+        float half = Math.Min(bounds.Size.Y * scale * Reach, radius * 0.5f);
+        return new Transform3D(Basis.Identity.Scaled(new Vector3(radius, half, radius)), Vector3.Zero);
+    }
+
     /// <summary>The shadow's box for a prop standing at <paramref name="ground"/> whose model has the given bounds at the
     /// given scale.</summary>
     public static Transform3D Box(Vector3 ground, Aabb bounds, float scale)
