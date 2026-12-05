@@ -216,6 +216,16 @@ vec3 periodic_voronoi(vec2 p, float frequency) {
 	return vec3(f1, f2, id);
 }
 
+// The foot of a raised bed (RouteBed) at share `foot` across: where its flank meets the ground, the ground sees less sky.
+// toe is the band's strength, toe_shade the darkening it makes.
+float toe(float across, float foot) {
+	return smoothstep(foot - 0.14, foot - 0.02, across) * (1.0 - smoothstep(foot + 0.02, foot + 0.12, across));
+}
+
+vec3 toe_shade(float across, float foot, Surface s) {
+	return vec3(1.0 - 0.35 * toe(across + s.fray * 0.05, foot));
+}
+
 // Irregular grey setts in dark joints, with a soft earth verge.
 vec4 paved_look(float a, float px, Surface s) {
 	vec3 v = periodic_voronoi(s.p, 24.0);
@@ -231,8 +241,8 @@ vec4 paved_look(float a, float px, Surface s) {
 	float cover = 1.0 - smoothstep(0.6, 0.66, edge);
 	float verge = 1.0 - smoothstep(0.62, 1.0, abs(a) + s.fray * 0.2);
 	if (s.layer == 2) return vec4(0.0);
-	vec3 soil = mix(s.land, tone(ROAD_VERGE, s), 0.45);
-	return vec4(mix(soil, surface, cover), max(cover * 0.96, verge * 0.35));
+	vec3 soil = mix(s.land, tone(ROAD_VERGE, s), 0.45) * toe_shade(abs(a), 0.72, s);
+	return vec4(mix(soil, surface, cover), max(cover * 0.96, verge * (0.35 + 0.3 * toe(abs(a), 0.72))));
 }
 
 float stripe(float d, float half_width, float px) {
@@ -254,8 +264,8 @@ vec4 highway_look(float a, float px, Surface s) {
 	colour = mix(colour, tone(LINE_YELLOW, s), s.layer == 1 ? 0.0 : yellow);
 	float surface = 1.0 - smoothstep(0.64, 0.68, across);
 	float shoulder = 1.0 - smoothstep(0.7, 0.95, across + s.fray * 0.12);
-	vec3 gravel = mix(s.land, tone(SHOULDER, s) * (0.9 + s.grain * 0.3), 0.7);
-	return vec4(mix(gravel, colour, surface), max(surface * 0.98, shoulder * 0.55));
+	vec3 gravel = mix(s.land, tone(SHOULDER, s) * (0.9 + s.grain * 0.3), 0.7) * toe_shade(across, 0.92, s);
+	return vec4(mix(gravel, colour, surface), max(surface * 0.98, max(shoulder * 0.55, 0.35 * toe(across, 0.92))));
 }
 
 // Steel rails on sleepers in a ragged ballast bed. Rails get a lit crown and a shadow on the far side.
@@ -287,8 +297,10 @@ vec4 rail_look(float a, float px, Surface s, bool electric) {
 		colour = mix(colour, colour * 0.45, shadow * 0.7);
 		colour = mix(colour, mix(steel * 0.55, steel * 1.12, crown), rail);
 	}
-	vec3 soil = mix(s.land, tone(ROAD_VERGE, s), 0.4);
-	return vec4(mix(soil, colour, bed), max(bed * 0.97, verge * 0.3));
+	vec3 soil = mix(s.land, tone(ROAD_VERGE, s), 0.4) * toe_shade(across, 0.72, s);
+	// The bank's flanks (RouteBed) are loose ballast, a little darker than the trodden top.
+	colour *= mix(1.0, 0.82, smoothstep(0.4, 0.68, across));
+	return vec4(mix(soil, colour, bed), max(bed * 0.97, verge * (0.3 + 0.35 * toe(across, 0.72))));
 }
 
 // The soft shade under an elevated deck.

@@ -31,6 +31,27 @@ internal sealed partial class MapRenderer
     /// for a shade ribbon its strength.</summary>
     private readonly record struct Row(RoutePoint Point, float Raise, float Blend, float Shade = 0);
 
+    /// <summary>A ribbon vertex's place on its route's bed (<see cref="RouteBed"/>): the height over the ground, and the
+    /// slope across, d height / d offset along <paramref name="Side"/>, the unit vector across the path.</summary>
+    private readonly record struct Bed(float Height, float Slope, Vector3 Side);
+
+    /// <summary>The bed's slopes tilt a vertex normal this many times more than they tilt its surface: a bank a hundredth
+    /// of a unit high would otherwise barely change the light, and the light is what shows it from the strategy camera.</summary>
+    private const float BedRelief = 3f;
+
+    /// <summary>A bed runs down to the ground over this distance before a city's mouth, where the city's street takes
+    /// over at ground level.</summary>
+    private const float MouthTaper = 0.15f;
+
+    /// <summary>Columns across a ribbon, -1 to 1 of its half width: the bed's break points mirrored about the centre, and
+    /// at a junction as many more as keep every column at most 2 / (FineColumns - 1) apart.</summary>
+    private static readonly float[] BedColumns = Mirrored(RouteBed.Columns);
+    private static readonly float[] FineBedColumns = Mirrored(RouteBed.Columns
+        .Concat(Enumerable.Range(0, FineColumns / 2 + 1).Select(k => k * 2f / (FineColumns - 1))).ToArray());
+
+    private static float[] Mirrored(float[] half) =>
+        half.Select(t => -t).Concat(half).Distinct().Order().ToArray();
+
     private readonly record struct Wedge(Flat Clockwise, Flat Counterclockwise, WedgeKind Kind);
 
     private enum WedgeKind { Everywhere, Convex, Reflex }
@@ -229,10 +250,12 @@ internal sealed partial class MapRenderer
             var at = end.Point.Sample.Position;
             var tip = new Vector3(at.X, 0, at.Y) + beyond;
             var tipExtra = new Vector2(end.Blend, path.Length - end.Point.Sample.Along - halfWidth);
-            int last = Vertex(tip - endSide, end, new Vector2(-across, end.Point.Sample.Along + halfWidth), tipExtra, looks, halfWidth);
-            Vertex(tip, end, new Vector2(0, end.Point.Sample.Along + halfWidth), tipExtra, looks, halfWidth);
-            Vertex(tip + endSide, end, new Vector2(across, end.Point.Sample.Along + halfWidth), tipExtra, looks, halfWidth);
-            Quads(last, 3);
+            // The tip lies a half width past the end, where the round cap's bed has run down to the ground.
+            var columns = fine ? FineBedColumns : BedColumns;
+            int last = _vertices.Count;
+            foreach (float t in columns)
+                Vertex(tip + endSide * t, end, new Vector2(across * t, end.Point.Sample.Along + halfWidth), tipExtra, looks, halfWidth);
+            Quads(last, columns.Length);
         }
 
         /// <summary>A second ribbon along part of a path: the shade under a raised ground route, or the ground look of the
@@ -273,7 +296,7 @@ internal sealed partial class MapRenderer
         /// <summary>The rows of a ribbon strip.</summary>
         private void Strip(RouteLook own, RouteLook other, RoutePath path, List<Row> rows, bool fine, RibbonMode mode = RibbonMode.Surface)
         {
-            int columns = fine ? FineColumns : 3;
+            var columns = fine ? FineBedColumns : BedColumns;
             // The shade is drawn as an elevated look, at the width of a deck's shade.
             if (mode == RibbonMode.Shadow) (own, other) = (RouteLook.Maglev, RouteLook.Maglev);
             float halfWidth = HalfWidth(own, other);
@@ -290,15 +313,30 @@ internal sealed partial class MapRenderer
                 float inner = path.End is RouteEnd.Through or RouteEnd.Mouth ? 9f : path.Length - s.Along;
                 var extra = new Vector2(row.Blend, inner);
                 var looks = mode == RibbonMode.Shadow ? ShadowLooks(row.Shade) : Looks(own, other, mode == RibbonMode.DeckTop ? 1 : row.Raise);
+                // Overlays lie flat; a ground route's bed sinks as it is raised onto a deck and runs down before a mouth.
+                float bed = mode == RibbonMode.Surface ? (1 - row.Raise) * BedTaper(path, s.Along) : 0;
+                var unit = side / halfWidth;
                 int start = _vertices.Count;
-                for (int c = 0; c < columns; c++)
-                {
-                    float t = 2f * c / (columns - 1) - 1;
-                    Vertex(point + side * t, row, new Vector2(across * t, s.Along), extra, looks);
-                }
-                if (i > 0) Quads(start, columns);
+                foreach (float t in columns)
+                    Vertex(point + side * t, row, new Vector2(across * t, s.Along), extra, looks,
+                        bed: BedAt(own, other, row.Blend, halfWidth * t, bed, unit));
+                if (i > 0) Quads(start, columns.Length);
             }
         }
+
+        /// <summary>The bed at <paramref name="offset"/> across the path (signed, world units), scaled by
+        /// <paramref name="share"/>.</summary>
+        private static Bed BedAt(RouteLook own, RouteLook other, float blend, float offset, float share, Vector3 side)
+        {
+            if (share <= 0) return new Bed(0, 0, side);
+            float across = MathF.Abs(offset);
+            float slope = RouteBed.Slope(own, other, blend, across) * MathF.Sign(offset);
+            return new Bed(RouteBed.Height(own, other, blend, across) * share, slope * share, side);
+        }
+
+        /// <summary>How much of its bed a path keeps at <paramref name="along"/>: all of it, except toward a city's mouth.</summary>
+        private static float BedTaper(RoutePath path, float along) =>
+            path.End == RouteEnd.Mouth ? Mathf.SmoothStep(0, MouthTaper, path.Length - along) : 1;
 
         /// <summary>Joins the row of vertices at <paramref name="row"/> to the row before it.</summary>
         private void Quads(int row, int columns)
@@ -336,7 +374,7 @@ internal sealed partial class MapRenderer
 
         /// <summary>A ribbon vertex: draped on the ground under it, or, as far as the row is raised, level with the row's
         /// top.</summary>
-        private int Vertex(Vector3 p, Row row, Vector2 uv, Vector2 uv2, Color looks, float past = 0)
+        private int Vertex(Vector3 p, Row row, Vector2 uv, Vector2 uv2, Color looks, float past = 0, Bed bed = default)
         {
             if (_rivals != null)
             {
@@ -352,9 +390,11 @@ internal sealed partial class MapRenderer
             // Over water the surface is flat; elsewhere the field's own normal, as the terrain chunks use.
             var n = surface == field.HeightAt(p.X, p.Z) ? field.NormalAt(p.X, p.Z) : System.Numerics.Vector3.UnitY;
             float raise = looks.A >= 0.5f ? row.Raise : 0;
-            float y = Mathf.Lerp(drape(p.X, p.Z) + GroundLift, row.Point.Top + DeckSkin, raise);
+            float y = Mathf.Lerp(drape(p.X, p.Z) + GroundLift + bed.Height, row.Point.Top + DeckSkin, raise);
             _vertices.Add(new Vector3(p.X, y, p.Z));
-            _normals.Add(new Vector3(n.X, n.Y, n.Z).Lerp(Vector3.Up, raise).Normalized());
+            // The bed's slope tilts the ground's normal about the path, so its flanks catch and lose the light.
+            var normal = (new Vector3(n.X, n.Y, n.Z) - bed.Side * (bed.Slope * BedRelief)).Normalized();
+            _normals.Add(normal.Lerp(Vector3.Up, raise).Normalized());
             _uvs.Add(uv);
             _uv2s.Add(uv2);
             _colors.Add(looks);
