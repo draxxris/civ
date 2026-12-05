@@ -326,7 +326,7 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
 
         if (Geography.Water(sim.Content, plot)) return terrains.Contains(plot.Terrain) || plot.Owner == player ? NetworkMode.Water : NetworkMode.None;
         var mode = NetworkMode.None;
-        if (plot.Route is not null) mode |= NetworkMode.Route;
+        if (plot.ActiveRoute is not null) mode |= NetworkMode.Route;
         if (river && plot.RiverEdges != 0) mode |= NetworkMode.River;
         if (CityNode(sim, player, tile, peacefulForeign)) mode |= NetworkMode.City;
         return mode;
@@ -364,7 +364,7 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         if (sim.State.CityAt(sim.State.Grid.HexOf(tile)) is { } city) return sim.TeamOf(city.Owner).Id == sim.TeamOf(player).Id
             || (peacefulForeign && !sim.TeamOf(player).Wars.Contains(sim.TeamOf(city.Owner).Id));
         var plot = sim.State.Plots[tile.Value];
-        return plot.Owner == player && plot.Improvement is { } id && sim.Content.Get<S.ImprovementDef>(id).ActsAsCity;
+        return plot.Owner == player && plot.ActiveImprovement is { } id && sim.Content.Get<S.ImprovementDef>(id).ActsAsCity;
     }
     private static bool ConnectedBonus(Simulation sim, int player, TileId tile, string id)
     {
@@ -373,7 +373,7 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         var bonus = PlotYieldService.RevealedBonus(sim, player, plot);
         if (bonus is null || (bonus.TradeTech is { } tech && !sim.KnowsTech(player, tech))) return false;
         if (CityNode(sim, player, tile)) return true;
-        return plot.Improvement is { } improvement && sim.Content.Get<S.ImprovementDef>(improvement).BonusEffects.GetValueOrDefault(id)?.Connects == true;
+        return plot.ActiveImprovement is { } improvement && sim.Content.Get<S.ImprovementDef>(improvement).BonusEffects.GetValueOrDefault(id)?.Connects == true;
     }
 }
 

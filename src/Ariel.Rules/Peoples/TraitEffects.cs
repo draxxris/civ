@@ -129,7 +129,7 @@ internal sealed class TraitEffects(IPeoplesService peoples) : IModifierSource, I
     }
 private static void Plot(Simulation sim, Plot plot, S.TraitDef t, ModifierSink sink)
     {
-        if (plot.Improvement is { } improvement)
+        if (plot.ActiveImprovement is { } improvement)
             sink.AddYield(t.Id, sim.Content.Get<S.ImprovementDef>(improvement).TraitYieldChanges.GetValueOrDefault(t.Id));
         // Thresholds are tested after all flat plot contributions. World resolves the smallest positive threshold.
         sink.Add(t.Id, "world:extra_food_threshold", t.ExtraYieldThresholds.Food);

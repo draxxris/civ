@@ -85,7 +85,7 @@ internal static class CombatCalculator
         Add(sink, "world:terrain", terrain);
         if (plot.Kind == PlotKind.Hills) Add(sink, "world:hills", MilitaryData.Constants(sim).HillsExtraDefense);
         if (plot.Kind == PlotKind.Peak) Add(sink, "world:peaks", MilitaryData.Raw(sim, "PEAK_EXTRA_DEFENSE", 75));
-        if (plot.Improvement is { } improvement && (plot.Owner is null || MilitaryData.Friendly(sim, defender.Owner, plot.Owner)))
+        if (plot.ActiveImprovement is { } improvement && (plot.Owner is null || MilitaryData.Friendly(sim, defender.Owner, plot.Owner)))
             Add(sink, improvement, sim.Content.Get<S.ImprovementDef>(improvement).DefenseModifier);
         if (sim.State.CityAt(defender.Position) is { } city) Add(sink, "cities:defense", CityDefense(sim, city, ignoreBuilding));
     }

@@ -173,7 +173,7 @@ internal sealed partial class UnitService
             return MilitaryData.Friendly(sim, unit.Owner, city.Owner) ? capacity + MilitaryData.Buildings(sim, city).Sum(b => b.AirUnitCapacity) : null;
         var plot = sim.State.PlotAt(target);
         return MilitaryData.Friendly(sim, unit.Owner, plot.Owner)
-            && plot.Improvement is { } id && sim.Content.Get<S.ImprovementDef>(id).ActsAsCity ? capacity : null;
+            && plot.ActiveImprovement is { } id && sim.Content.Get<S.ImprovementDef>(id).ActsAsCity ? capacity : null;
     }
     public void Unload(Simulation sim, int unitId, Hex? destination = null)
     {

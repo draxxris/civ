@@ -34,6 +34,6 @@ internal static class VicinityBonuses
     {
         var plot = sim.State.Plots[tile.Value];
         if (plot.Owner != city.Owner || plot.Bonus != bonus) return false;
-        return plot.Improvement is { } id && sim.Content.Get<S.ImprovementDef>(id).BonusEffects.GetValueOrDefault(bonus)?.MakesValid == true;
+        return plot.ActiveImprovement is { } id && sim.Content.Get<S.ImprovementDef>(id).BonusEffects.GetValueOrDefault(bonus)?.MakesValid == true;
     }
 }

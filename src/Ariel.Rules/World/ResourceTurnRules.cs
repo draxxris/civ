@@ -30,7 +30,7 @@ internal sealed class ResourceTurnRules
     internal void Advance(TileId tile, bool worked)
     {
         var plot = _sim.State.Plots[tile.Value];
-        if (plot.Owner is not { } owner || plot.Improvement is not { } id) return;
+        if (plot.Owner is not { } owner || plot.ActiveImprovement is not { } id) return;
         var improvement = _sim.Content.Get<S.ImprovementDef>(id);
         if (worked)
         {
@@ -75,7 +75,7 @@ internal sealed class ResourceTurnRules
 
     private void ExhaustDeposit(TileId tile, Plot plot, int owner)
     {
-        var improvement = _sim.Content.Get<S.ImprovementDef>(plot.Improvement!);
+        var improvement = _sim.Content.Get<S.ImprovementDef>(plot.ActiveImprovement!);
         var effect = RevealedEffect(plot, owner, improvement);
         if (effect?.MakesValid != true || effect.DepletionRandomRange <= 0) return;
         string bonus = plot.Bonus!;

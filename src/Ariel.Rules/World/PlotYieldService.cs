@@ -41,8 +41,8 @@ internal sealed class PlotYieldService(IWaterService water) : IPlotYieldService
         AddNature(sim, player, plot, plot.Feature, worked: true, sink);
         var nature = Clamp(sink.FlatYield);
         sink.AddYield("world:nature_clamp", Difference(nature, sink.FlatYield));
-        if (plot.Improvement is { } id) AddImprovement(sim, player, tile, plot, sim.Content.Get<S.ImprovementDef>(id), sink);
-        if (plot.Route is { } route) sink.AddYield(route, sim.Content.Get<S.RouteDef>(route).Yields);
+        if (plot.ActiveImprovement is { } id) AddImprovement(sim, player, tile, plot, sim.Content.Get<S.ImprovementDef>(id), sink);
+        if (plot.ActiveRoute is { } route) sink.AddYield(route, sim.Content.Get<S.RouteDef>(route).Yields);
         // Every source sees the same subject, so one context serves them all.
         var context = new ModifierContext(sim, ModifierScope.Plot, player, Plot: tile, ProposedPlot: plot);
         sink.AddSources(context);
@@ -105,7 +105,7 @@ internal sealed class PlotYieldService(IWaterService water) : IPlotYieldService
         if (plot.RiverEdges == 0) return;
         var river = feature is { } riverFeature ? sim.Content.Get<S.FeatureDef>(riverFeature).RiverYieldChange : terrain.RiverYieldChange;
         // Native route synergy suppresses the river contribution per yield when it is at least as large.
-        if (worked && plot.Improvement is { } improvement && plot.Route is { } route)
+        if (worked && plot.ActiveImprovement is { } improvement && plot.ActiveRoute is { } route)
             river = SuppressRiver(river, sim.Content.Get<S.ImprovementDef>(improvement).RouteYieldChanges.GetValueOrDefault(route));
         sink.AddYield("world:river", river);
     }
@@ -130,7 +130,7 @@ private void AddImprovement(Simulation sim, int player, TileId tile, Plot plot, 
         if (plot.RiverEdges != 0 && improvement.RiverSideYieldChange != default) sink.AddYield(sources.River, improvement.RiverSideYieldChange);
         if (improvement.IrrigatedYieldChange != default && water.IsIrrigated(sim, player, tile))
             sink.AddYield(sources.Irrigation, improvement.IrrigatedYieldChange);
-        if (plot.Route is { } route && improvement.RouteYieldChanges.GetValueOrDefault(route) is var routeYields && routeYields != default)
+        if (plot.ActiveRoute is { } route && improvement.RouteYieldChanges.GetValueOrDefault(route) is var routeYields && routeYields != default)
             sink.AddYield(sources.Route, routeYields);
         if (RevealedBonus(sim, player, plot) is { } bonus && improvement.BonusEffects.TryGetValue(bonus.Id, out var effect) && effect.Yields != default)
             sink.AddYield(sources.Bonus, effect.Yields);

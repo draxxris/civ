@@ -187,7 +187,7 @@ internal sealed class ImprovementTurnSystem : ITurnSystem
         // Outside-border targets can grow without assignment, never through a disordered assignment.
         if (assigned && !productive) return;
         var plot = sim.State.Plots[tile.Value];
-        if (plot.Improvement is not { } id || plot.Owner is null) return;
+        if (plot.ActiveImprovement is not { } id || plot.Owner is null) return;
         var improvement = sim.Content.Get<S.ImprovementDef>(id);
         if (improvement.ImprovementUpgrade is not { } next) return;
         var target = sim.Content.Get<S.ImprovementDef>(next);

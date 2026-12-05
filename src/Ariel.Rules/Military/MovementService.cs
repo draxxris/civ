@@ -269,12 +269,12 @@ internal sealed class MovementService : IMovementService
         var a = sim.State.Plots[from.Value]; var b = sim.State.Plots[to.Value];
         if (!ValidRoute(q, a) || !ValidRoute(q, b)) return int.MaxValue;
         if (MilitaryData.CrossesRiver(sim, from, to) && !q.BridgeBuilding) return int.MaxValue;
-        var x = sim.Content.Get<S.RouteDef>(a.Route!); var y = sim.Content.Get<S.RouteDef>(b.Route!);
+        var x = sim.Content.Get<S.RouteDef>(a.ActiveRoute!); var y = sim.Content.Get<S.RouteDef>(b.ActiveRoute!);
         int cost = Math.Max(x.MovementCost, y.MovementCost);
         int flat = Math.Max(x.FlatMovement, y.FlatMovement) * q.BaseMoves;
         return Math.Min(cost, flat);
     }
-    private static bool ValidRoute(MovementQuery q, Plot plot) => plot.Route is not null
+    private static bool ValidRoute(MovementQuery q, Plot plot) => plot.ActiveRoute is not null
         && (plot.Owner is null || !MilitaryData.Enemy(q.Sim, q.Unit.Owner, plot.Owner.Value) || q.EnemyRoute);
     public string? ValidatePath(Simulation sim, int player, int unitId, IReadOnlyList<Hex> path)
     {

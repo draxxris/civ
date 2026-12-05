@@ -68,6 +68,6 @@ internal sealed class WaterService : IWaterService, IPlotStateReader
         var plot = sim.State.Plots[tile.Value];
         if (plot.Owner != player) return false;
         return sim.State.CityAt(sim.State.Grid.HexOf(tile)) is not null
-            || (plot.Improvement is { } id && sim.Content.Get<S.ImprovementDef>(id).CarriesIrrigation);
+            || (plot.ActiveImprovement is { } id && sim.Content.Get<S.ImprovementDef>(id).CarriesIrrigation);
     }
 }

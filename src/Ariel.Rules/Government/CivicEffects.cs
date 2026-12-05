@@ -49,7 +49,7 @@ internal sealed class CivicEffects : IModifierSource, IPlotStateReader
         if (context.Scope == ModifierScope.Plot && context.Plot is { } tile)
         {
             var plot = context.ProposedPlot ?? context.Sim.State.Plots[tile.Value];
-            if (plot.Improvement is { } improvement) sink.AddYield(civic.Id, civic.ImprovementYieldChanges.GetValueOrDefault(improvement));
+            if (plot.ActiveImprovement is { } improvement) sink.AddYield(civic.Id, civic.ImprovementYieldChanges.GetValueOrDefault(improvement));
         }
     }
     private static void Player(Simulation sim, CivicDef c, ModifierSink sink)
@@ -117,7 +117,7 @@ internal sealed class CivicEffects : IModifierSource, IPlotStateReader
             var plot = sim.State.Plots[tile.Value];
             if (plot.Owner != city.Owner) continue;
             if (plot.Feature is { } f) featureHappy += c.FeatureHappinessChanges.GetValueOrDefault(f);
-            if (plot.Improvement is { } i) improvementHealth += c.ImprovementHealthPercentChanges.GetValueOrDefault(i);
+            if (plot.ActiveImprovement is { } i) improvementHealth += c.ImprovementHealthPercentChanges.GetValueOrDefault(i);
         }
         sink.Add(c.Id + ":features", "cities:happiness", featureHappy);
         sink.Add(c.Id + ":improvements", "cities:health", improvementHealth / 100);

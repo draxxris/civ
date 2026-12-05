@@ -63,6 +63,14 @@ public sealed class Plot
     }
     /// <summary>Optional route content id.</summary>
     public string? Route { get; set; }
+    /// <summary>The improvement whose effects apply here: its yields, defence, connections, irrigation, cargo and growth.
+    /// Rules that grant an improvement's benefit read this; <see cref="Improvement"/> says only what stands on the plot,
+    /// for building, pillaging, eligibility, memory and drawing.</summary>
+    [JsonIgnore] public string? ActiveImprovement => Improvement;
+    /// <summary>The route whose effects apply here: its movement, yields and network connection. Rules that grant a
+    /// route's benefit read this; <see cref="Route"/> says only what is laid on the plot, for building, upgrading,
+    /// pillaging, memory and drawing.</summary>
+    [JsonIgnore] public string? ActiveRoute => Route;
     /// <summary>Six river-edge bits, mirrored on adjacent plots. Prefer GameState.SetRiver and GameState.HasRiver.</summary>
     public byte RiverEdges
     {
