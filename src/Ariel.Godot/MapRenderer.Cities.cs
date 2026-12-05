@@ -12,12 +12,12 @@ internal sealed partial class MapRenderer
 
     /// <summary>One site per known city that is not hidden: its buildings, laid out round its walls
     /// (<see cref="WallSites"/>) and roads.</summary>
-    private List<CitySite> CitySites(Dictionary<int, WallSite> wallSites)
+    private List<(TileId Tile, CitySite Site)> CitySites(Dictionary<int, WallSite> wallSites)
     {
         var state = _session.Sim.State;
         var cities = _session.KnownCities().ToList();
         var cityTiles = cities.Select(c => state.Grid.TileAt(c.Position)).ToHashSet();
-        var sites = new List<CitySite>();
+        var sites = new List<(TileId, CitySite)>();
         foreach (var city in cities)
         {
             var sight = _session.SightOf(city.Position);
@@ -31,8 +31,8 @@ internal sealed partial class MapRenderer
             var walls = wallSites.TryGetValue(city.Id, out var wall) ? wall.Plan.Walls : null;
             var input = new CityLayoutInput(CitySeed(city), city.Population, style, walls, RoadDirections(tile),
                 (x, z) => Buildable(tile, cityTiles, centre.X + (float)x, centre.Z + (float)z));
-            sites.Add(new CitySite(centre, CityLayout.Plan(input), style, look.Ground, walls != null,
-                sight == Sight.Visible ? 1f : 0.55f));
+            sites.Add((tile, new CitySite(centre, CityLayout.Plan(input), style, look.Ground, walls != null,
+                sight == Sight.Visible ? 1f : 0.55f)));
         }
         return sites;
     }
@@ -64,14 +64,20 @@ internal sealed partial class MapRenderer
     private static int CitySeed(City city) =>
         unchecked(city.Id * 73856093 ^ city.Position.Q * 19349663 ^ city.Position.R * 83492791);
 
-    /// <summary>Directions (Hex.Directions order) toward neighbours with a road or railroad.</summary>
+    /// <summary>Directions (Hex.Directions order) toward neighbours with a route: the links <see cref="PlanRoute"/> draws.</summary>
     private int RoadDirections(TileId tile)
     {
-        var state = _session.Sim.State;
         int mask = 0;
-        for (int d = 0; d < 6; d++)
-            if (state.Grid.Neighbor(tile, d) is TileId n && n != tile && Known(n)?.Route != null) mask |= 1 << d;
+        foreach (var (d, _, _) in RoutedNeighbours(tile)) mask |= 1 << d;
         return mask;
+    }
+
+    /// <summary>Where the routes toward each neighbour stop at a city's ground (<see cref="RouteCity"/>).</summary>
+    private static RouteCity MouthsOf(CityPlan plan)
+    {
+        var reach = new float[6];
+        foreach (var entry in plan.Entries) reach[entry.Direction] = (float)entry.Reach;
+        return new RouteCity(reach);
     }
 
     /// <summary>True when a building may stand at the map point: away from sea, lakes and rivers. (Flat land can lie

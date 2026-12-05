@@ -39,23 +39,39 @@ internal sealed partial class MapRenderer
 
     /// <summary>Plans the routes on a tile (<see cref="RoutePlan"/>): each link to a neighbour with a route is a gently
     /// swerving curve hashed from the unordered tile pair, so each tile draws its own half and the halves meet exactly at the
-    /// shared edge. Null when the tile has no route.</summary>
-    private RouteTilePlan? PlanRoute(TileId tile, Vector3 centre, RevealedPlotSnapshot plot)
+    /// shared edge. A route stops at the edge of a city's ground (<paramref name="cities"/>): both halves of a link into a
+    /// city are drawn in the look of the tile outside it, or of the link's first tile between two cities, so the city's
+    /// own route never shows. Null when the tile has no route.</summary>
+    private RouteTilePlan? PlanRoute(TileId tile, Vector3 centre, RevealedPlotSnapshot plot, IReadOnlyDictionary<TileId, RouteCity> cities)
     {
         if (plot.Route == null) return null;
-        var grid = _session.Sim.State.Grid;
-        var hex = grid.HexOf(tile);
+        var content = _session.Sim.Content;
+        var hex = _session.Sim.State.Grid.HexOf(tile);
+        var look = RouteLooks.Of(content, plot.Route);
+        var city = cities.GetValueOrDefault(tile);
         var links = new List<RouteLinkInput>();
-        for (int d = 0; d < 6; d++)
+        foreach (var (d, n, route) in RoutedNeighbours(tile))
         {
-            if (grid.Neighbor(tile, d) is not TileId n || n == tile || _session.PerceivedPlot(n)?.Route is not { } route) continue;
             // Unwrapped neighbour centre, so a link across the wrap seam stays short.
             var other = PositionOf(hex.Neighbor(d));
             int low = Math.Min(tile.Value, n.Value), high = Math.Max(tile.Value, n.Value);
-            links.Add(new RouteLinkInput(d, RouteLooks.Of(_session.Sim.Content, route), new Flat(other.X, other.Z),
-                Signed(Hash(low, 2 * high + 1)), Signed(Hash(low, 2 * high + 2)), tile.Value < n.Value));
+            bool first = tile.Value < n.Value;
+            var theirs = RouteLooks.Of(content, route);
+            bool intoCity = cities.ContainsKey(n);
+            var drawn = city == null ? (intoCity ? look : theirs) : intoCity ? (first ? look : theirs) : theirs;
+            links.Add(new RouteLinkInput(d, drawn, new Flat(other.X, other.Z), Signed(Hash(low, 2 * high + 1)),
+                Signed(Hash(low, 2 * high + 2)), first));
         }
-        return RoutePlan.Plan(RouteLooks.Of(_session.Sim.Content, plot.Route), new Flat(centre.X, centre.Z), links);
+        return RoutePlan.Plan(look, new Flat(centre.X, centre.Z), links, city);
+    }
+
+    /// <summary>The neighbours (direction in <c>Hex.Directions</c> order, tile, route) the local team knows to carry a route.</summary>
+    private IEnumerable<(int Direction, TileId Tile, string Route)> RoutedNeighbours(TileId tile)
+    {
+        var grid = _session.Sim.State.Grid;
+        for (int d = 0; d < 6; d++)
+            if (grid.Neighbor(tile, d) is TileId n && n != tile && _session.PerceivedPlot(n)?.Route is { } route)
+                yield return (d, n, route);
     }
 
     /// <summary>Lays all planned routes over the terrain (<see cref="RouteProfile"/>), then sends the ground ribbons to
@@ -261,7 +277,8 @@ internal sealed partial class MapRenderer
                 var s = row.Point.Sample;
                 var side = new Vector3(-s.Tangent.Y, 0, s.Tangent.X) * halfWidth;
                 var point = new Vector3(s.Position.X, 0, s.Position.Y);
-                float inner = path.End == RouteEnd.Through ? 9f : path.Length - s.Along;
+                // A path that ends at a city's mouth runs on as the city's street, so nothing about it ends there.
+                float inner = path.End is RouteEnd.Through or RouteEnd.Mouth ? 9f : path.Length - s.Along;
                 var extra = new Vector2(row.Blend, inner);
                 var looks = mode == RibbonMode.Shadow ? ShadowLooks(row.Shade) : Looks(own, other, mode == RibbonMode.DeckTop ? 1 : row.Raise);
                 int start = _vertices.Count;

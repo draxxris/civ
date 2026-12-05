@@ -242,6 +242,12 @@ none. Capture it with
 The layout code is `src/Ariel.Client.Core/Terrain/CityLayout.cs`. `--stats` reports
 `city_buildings` and `city_ground` triangles.
 
+`tools/shots/scenarios/city-roads.json` shows map routes meeting city streets: a city of
+each era at sizes 13 and 20 with a through route and spurs, a walled town, a city with no
+route near it and a modern city met by a maglev and a highway. A route stops at the edge
+of the city's ground and the city's own street runs on to its centre. Capture it with
+`--shots tools/shots/poses/city-roads-poses.json --scenario tools/shots/scenarios/city-roads.json --world tiny --clean`.
+
 ## Routes
 
 `tools/shots/scenarios/roads-all.json` lays one straight row of each land route type.

@@ -8,7 +8,10 @@ namespace Ariel.Client;
 /// The ground under a city: dark-brown dirt, cobblestone or concrete (<see cref="CityGround"/>), drawn by the
 /// city_ground shader. The patch fills the plan's ground outline (<see cref="CityPlan.Ground"/>): the wall line, or a hex
 /// that covers the buildings of a city without walls, whose rim feathers out wider. Each building outside the walls gets a
-/// small round patch of its own, and a modern grid draws its streets, park lawns and plaza paving over the patch. Every
+/// small round patch of its own, and a modern grid draws its streets, park lawns and plaza paving over the patch. A
+/// street runs from the centre to each road's entry (<see cref="CityPlan.Entries"/>): asphalt in a grid, else a lane
+/// trodden into earth or laid in setts. The city's ground draws over map routes, so a route fades out under its rim and
+/// the city's street takes over (MapRenderer.PlanRoute stops the route there). Every
 /// vertex is seated on the higher of the height field and the terrain as drawn (MapRenderer.DrawnGroundAt), so no hollow
 /// of the drawn terrain shows through. Vertex colour is the fog shade, and alpha is the feathered edge.
 /// </summary>
@@ -21,7 +24,17 @@ internal sealed partial class CityRenderer
 
     /// <summary>Shader ground kinds after the CityGround values, drawn over the city's own ground: the straw patches under
     /// buildings on dirt, and a modern grid's asphalt streets, park lawns and plaza paving.</summary>
-    private const int Hay = 3, Asphalt = 4, Lawn = 5, Paving = 6;
+    private const int Hay = 3, Asphalt = 4, Lawn = 5, Paving = 6, Trodden = 7, Setts = 8;
+    /// <summary>Added to a ground kind for a surface drawn under the map routes rather than over them: the patches under
+    /// buildings outside the walls, which can stand beside a road on a neighbour tile.</summary>
+    private const int UnderRoutes = 16;
+    /// <summary>Half the width of a street of each kind: a grid's asphalt, a trodden lane or a lane of setts.</summary>
+    private static float HalfWidthOf(int kind) => kind switch
+    {
+        Trodden => 0.045f,
+        Setts => 0.038f,
+        _ => (float)CityLayout.GridStreetHalfWidth,
+    };
     private readonly Dictionary<int, ShaderMaterial> _groundMaterials = new();
 
     /// <summary>Triangles in the last ground mesh (one world copy).</summary>
@@ -43,16 +56,25 @@ internal sealed partial class CityRenderer
         Surface Of(int kind) => surfaces.TryGetValue(kind, out var s) ? s : surfaces[kind] = new Surface();
         foreach (var site in sites)
         {
-            var surface = Of((int)site.Ground);
-            Patch(surface, site);
+            Patch(Of((int)site.Ground), site);
             foreach (var lot in site.Plan.Lots.Where(l => l.Outside))
-                Spot(surface, site, lot, 0.025f);
+                Spot(Of((int)site.Ground + UnderRoutes), site, lot, 0.025f);
             // Straw and dry grass round the foot of every building on dirt; drawn after the dirt, so on top of it.
             if (site.Ground == CityGround.Dirt)
                 foreach (var lot in site.Plan.Lots)
                     Spot(Of(Hay), site, lot, 0.01f);
             foreach (var street in site.Plan.Streets)
-                Strip(Of(Asphalt), site, street);
+                Strip(Of(Asphalt), site, Point(street.X0, street.Z0), Point(street.X1, street.Z1), HalfWidthOf(Asphalt), 0);
+            int lane = site.Ground switch { CityGround.Dirt => Trodden, CityGround.Cobblestone => Setts, _ => Asphalt };
+            float half = HalfWidthOf(lane);
+            float feather = Feather(site);
+            foreach (var entry in site.Plan.Entries)
+            {
+                // Out to the middle of the feathered rim, fading over the rim's width, as the route fades in under it.
+                var (ux, uz) = entry.Unit;
+                var end = new Vector2((float)ux, (float)uz) * ((float)entry.Reach + feather / 2);
+                Strip(Of(lane), site, Vector2.Zero, end, half, feather);
+            }
             foreach (var space in site.Plan.Spaces)
                 Square(Of(space.Kind == CitySpaceKind.Park ? Lawn : Paving), site, space);
         }
@@ -83,26 +105,32 @@ internal sealed partial class CityRenderer
             });
     }
 
-    private ShaderMaterial GroundMaterial(int kind)
+    private ShaderMaterial GroundMaterial(int key)
     {
-        if (_groundMaterials.TryGetValue(kind, out var material)) return material;
+        if (_groundMaterials.TryGetValue(key, out var material)) return material;
+        int kind = key % UnderRoutes;
         // The grounds differ only in their kind, so each copies the first one and shares its textures.
         material = _groundMaterials.Count > 0 ? (ShaderMaterial)_groundMaterials.Values.First().Duplicate()
             : SurfaceMaterials.Create("city_ground");
         material.SetShaderParameter("ground_kind", kind);
-        material.SetShaderParameter("street_half_width", (float)CityLayout.GridStreetHalfWidth);
-        // Straw lies over the city's ground; the grid's streets and open spaces also cover a map road running down a grid
-        // street (road.gdshader draws at priority 1).
-        material.RenderPriority = kind >= Asphalt ? 2 : kind == Hay ? 1 : 0;
-        return _groundMaterials[kind] = material;
+        material.SetShaderParameter("street_half_width", HalfWidthOf(kind));
+        // Map routes (road.gdshader) draw at priority 1. The city's ground covers them, straw lies over the ground, and the
+        // streets, lanes and open spaces over both; the patches outside the walls stay under the routes.
+        material.RenderPriority = key >= UnderRoutes ? 0 : kind >= Asphalt ? 4 : kind == Hay ? 3 : 2;
+        return _groundMaterials[key] = material;
     }
+
+    /// <summary>How far the ground's rim feathers out past its outline.</summary>
+    private static float Feather(CitySite site) => site.Walled ? 0.06f : 0.14f;
+
+    private static Vector2 Point(double x, double z) => new((float)x, (float)z);
 
     /// <summary>The outline patch: a fan of rings out to the full-strength edge, then a feathered rim. The outline is
     /// star-shaped about the tile centre, so every ring is the outline scaled toward it.</summary>
     private void Patch(Surface s, CitySite site)
     {
         if (ground(site.Centre.X, site.Centre.Z) <= SeaLevel) return;
-        float feather = site.Walled ? 0.06f : 0.14f;
+        float feather = Feather(site);
         var corners = site.Plan.Ground;
         var outline = new List<Vector2>();
         for (int k = 0; k < corners.Count; k++)
@@ -165,15 +193,14 @@ internal sealed partial class CityRenderer
         }
     }
 
-    /// <summary>A grid street: a strip <see cref="CityLayout.GridStreetHalfWidth"/> each side of its centre line, cut into
-    /// pieces so it follows the ground. UV is the distance along the street and the side across it (-1 to 1), UV2.x the
+    /// <summary>A street from <paramref name="a"/> to <paramref name="b"/> (tile-local): a strip
+    /// <paramref name="halfWidth"/> each side of its centre line, cut into pieces so it follows the ground, fading out over
+    /// its last <paramref name="fade"/>. UV is the distance along the street and the side across it (-1 to 1), UV2.x the
     /// street's length, so the shader paints lane markings and crossings that stop short of each end, where the street
     /// crosses the next.</summary>
-    private void Strip(Surface s, CitySite site, CityStreet street)
+    private void Strip(Surface s, CitySite site, Vector2 a, Vector2 b, float halfWidth, float fade)
     {
-        var a = new Vector2((float)street.X0, (float)street.Z0);
-        var b = new Vector2((float)street.X1, (float)street.Z1);
-        var across = (b - a).Normalized().Orthogonal() * (float)CityLayout.GridStreetHalfWidth;
+        var across = (b - a).Normalized().Orthogonal() * halfWidth;
         int steps = Mathf.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / EdgeStep));
         int first = s.Vertices.Count;
         float length = a.DistanceTo(b);
@@ -181,8 +208,9 @@ internal sealed partial class CityRenderer
         {
             float t = k / (float)steps;
             var p = a.Lerp(b, t);
-            Seat(s, site.Centre + Flat(p - across), site.Fog, 1);
-            Seat(s, site.Centre + Flat(p + across), site.Fog, 1);
+            float alpha = fade > 0 ? Mathf.Clamp((1 - t) * length / fade, 0, 1) : 1;
+            Seat(s, site.Centre + Flat(p - across), site.Fog, alpha);
+            Seat(s, site.Centre + Flat(p + across), site.Fog, alpha);
             s.Uvs.Add(new Vector2(t * length, -1));
             s.Uvs.Add(new Vector2(t * length, 1));
             s.Uv2s.Add(new Vector2(length, 0));

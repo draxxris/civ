@@ -47,6 +47,42 @@ public sealed class RoutePlanTests(LoadedMods mods) : IClassFixture<LoadedMods>
                     }
     }
 
+    /// <summary>A link into a city is drawn in the outside tile's look on both tiles (the renderer passes it as the
+    /// neighbour's look), so the halves meet; the city's half turns onto the line toward the centre and stops at the mouth,
+    /// with no hub and no blend.</summary>
+    [Fact]
+    public void A_link_into_a_city_meets_at_the_edge_and_stops_at_the_mouth()
+    {
+        var westCentre = Centre(0, 0);
+        var eastCentre = Centre(1, 0);
+        foreach (var look in Enum.GetValues<RouteLook>())
+            foreach (float reach in new[] { 0.4f, 0.85f, 0f })
+            {
+                var outside = Plan(look, 0, 0, [(0, look, 1, 0)], [(3, look)]);
+                var mouths = new float[6];
+                mouths[3] = reach;
+                var city = RoutePlan.Plan(RouteLook.Maglev, eastCentre, [Link(1, 3, look, 0, 0)], new RouteCity(mouths));
+                var a = outside.Paths.Single(p => p.Samples[0].Position.X > westCentre.X + 0.5f).Samples[0];
+                var path = Assert.Single(city.Paths);
+                var b = path.Samples[0];
+
+                Assert.True(Vector2.Distance(a.Position, b.Position) < 1e-4f, $"{look}: edges {a.Position} and {b.Position}");
+                Assert.True(Vector2.Dot(a.Tangent, b.Tangent) < -0.9999f, $"{look}: tangents {a.Tangent} and {b.Tangent}");
+                Assert.False(city.Hub);
+                Assert.Equal(RouteEnd.Mouth, path.End);
+                Assert.All(path.Samples, s => Assert.Equal(0f, s.Blend));
+                var u = Vector2.Normalize(westCentre - eastCentre);
+                var end = path.Samples[^1];
+                float distance = Vector2.Distance(end.Position, eastCentre);
+                // At the city's reach, or short of the shared edge where the city runs out past it, or a little way in
+                // where the city has no street that way.
+                Assert.InRange(distance, 0.25f, 0.75f);
+                if (reach is > 0 and < 0.7f) Assert.Equal(reach, distance, 4);
+                Assert.True(Vector2.Distance(end.Position, eastCentre + u * distance) < 1e-4f, $"{look}: mouth off the line");
+                Assert.True(Vector2.Dot(end.Tangent, -u) > 0.9999f, $"{look}: the mouth is not entered along the line");
+            }
+    }
+
     [Fact]
     public void A_ground_route_and_a_deck_crossfade_about_their_shared_edge()
     {

@@ -1,0 +1,112 @@
+[
+ {
+  "name": "ancient_13",
+  "focusTile": [
+   6,
+   6
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ },
+ {
+  "name": "ancient_20",
+  "focusTile": [
+   6,
+   14
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ },
+ {
+  "name": "renaissance_13",
+  "focusTile": [
+   14,
+   6
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ },
+ {
+  "name": "renaissance_20",
+  "focusTile": [
+   14,
+   14
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ },
+ {
+  "name": "industrial_13",
+  "focusTile": [
+   22,
+   6
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ },
+ {
+  "name": "industrial_20",
+  "focusTile": [
+   22,
+   14
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ },
+ {
+  "name": "modern_13",
+  "focusTile": [
+   30,
+   6
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ },
+ {
+  "name": "modern_20",
+  "focusTile": [
+   30,
+   14
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ },
+ {
+  "name": "walled",
+  "focusTile": [
+   6,
+   22
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ },
+ {
+  "name": "alone",
+  "focusTile": [
+   14,
+   22
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ },
+ {
+  "name": "maglev",
+  "focusTile": [
+   22,
+   22
+  ],
+  "pitch": 45,
+  "yaw": 0,
+  "distance": 3.6
+ }
+]

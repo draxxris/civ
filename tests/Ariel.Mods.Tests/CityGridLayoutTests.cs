@@ -18,6 +18,27 @@ public sealed class CityGridLayoutTests
         return along > 0 && along < length && across < CityLayout.GridStreetHalfWidth;
     }
 
+    /// <summary>Each road gets an entry reaching the ground outline along its direction, and no grid street is left on
+    /// the line of an entry's street, where the two would draw over each other.</summary>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(20)]
+    public void Each_road_enters_at_the_ground_edge_and_no_grid_street_doubles_its_street(int population)
+    {
+        int roads = 0b110011; // East (along a grid axis) and three across the grid.
+        var plan = Plan(population, roads: roads);
+        Assert.Equal([0, 1, 4, 5], plan.Entries.Select(e => e.Direction));
+        foreach (var entry in plan.Entries)
+        {
+            var (ux, uz) = entry.Unit;
+            Assert.Equal(0, CityWalls.Beyond(plan.Ground, ux * entry.Reach, uz * entry.Reach), 6);
+            Assert.DoesNotContain(plan.Streets, s => Math.Abs(ux * s.Z0 - uz * s.X0) < 1e-6 && Math.Abs(ux * s.Z1 - uz * s.X1) < 1e-6
+                && s.X0 * ux + s.Z0 * uz > -0.03 && s.X1 * ux + s.Z1 * uz > -0.03);
+        }
+        // The west half of the axis street through the centre stays: no road runs west.
+        Assert.Contains(plan.Streets, s => Math.Abs(s.Z0) < 1e-9 && Math.Abs(s.Z1) < 1e-9 && Math.Min(s.X0, s.X1) < -0.1);
+    }
+
     [Fact]
     public void The_same_seed_gives_the_same_grid()
     {

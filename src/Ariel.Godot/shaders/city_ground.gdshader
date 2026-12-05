@@ -1,6 +1,7 @@
 // The ground under a city (CityRenderer.Ground.cs): 0 packed earth, 1 cobblestone, 2 concrete, 3 the trodden earth and
 // straw at the foot of a building on earth, 4 asphalt streets (src/Ariel.Godot/Ground/asphalt.png, with lane markings and
-// zebra crossings painted from the street coordinates CityRenderer.Strip gives it), 5 park lawn, 6 plaza paving. The
+// zebra crossings painted from the street coordinates CityRenderer.Strip gives it), 5 park lawn, 6 plaza paving, 7 a
+// lane trodden into earth and 8 a lane of setts, the streets a town without a grid runs from its centre to each road. The
 // mesh is draped
 // on the height field; vertex colour is the fog shade and alpha the feathered rim. The patterns are procedural in map
 // space, so every wrap copy shows the same ground, and fade to their mean colour where they get smaller than a pixel.
@@ -227,6 +228,31 @@ void fragment() {
 		albedo *= 1.0 - 0.3 * stain_blots(p, 25.0, 0.02);
 		albedo = cracked(albedo, crack_cell(cracks_texture, q, 0.04, 97u), 0.08);
 		strength = 1.0;
+	} else if (ground_kind == 7) {
+		// A lane trodden into the earth: bare, darker, with two wheel ruts worn along it, frayed into the ground at its sides.
+		float side = abs(street.y);
+		// Paler than the ground round it, as the dust of a road is, like the road that leads in.
+		albedo = mix(earth(p, n, 0.0, 0.0), vec3(0.7, 0.58, 0.41) * mix(0.88, 1.06, n), 0.7);
+		float wa = max(fwidth(street.y), 1e-4);
+		float rut = line(side - 0.4, 0.12, wa) * clamp(1.6 - wa * 4.0, 0.0, 1.0);
+		albedo *= 1.0 - 0.25 * rut * mix(0.5, 1.0, value_noise(p * 70.0));
+		strength = 0.9 * (1.0 - smoothstep(0.6, 1.0, side + 0.3 * (n - 0.5)));
+	} else if (ground_kind == 8) {
+		// A lane of square setts in rows across it, laid tighter and greyer than the cobbles round it, with a kerb of
+		// long stones down each side.
+		vec2 q = vec2(street.x / (street_half_width * 0.55), street.y * 2.0);
+		q.y += 0.5 * mod(floor(q.x), 2.0);
+		vec2 f = abs(fract(q) - 0.5);
+		float w = max(max(fwidth(q.x), fwidth(q.y)), 1e-4);
+		float joint = smoothstep(0.42, 0.42 + w * 1.5, max(f.x, f.y));
+		float detail = clamp(1.6 - w * 2.0, 0.0, 1.0);
+		vec3 stone = vec3(0.38, 0.37, 0.36) * mix(0.84, 1.12, hash(floor(q))) * mix(0.92, 1.05, n);
+		albedo = mix(stone, vec3(0.22, 0.21, 0.19), joint * detail * 0.85);
+		float side = abs(street.y);
+		albedo = mix(albedo, vec3(0.66, 0.64, 0.6) * mix(0.9, 1.05, n), smoothstep(0.8, 0.83, side));
+		albedo = stained(albedo, p, vec3(0.72, 0.68, 0.6), 0.5);
+		albedo *= 1.0 - 0.3 * stain_blots(p, 20.0, 0.02);
+		strength = 1.0 - smoothstep(0.97, 1.0, side);
 	} else if (ground_kind == 1) {
 		// Rounded setts in dark mortar.
 		vec2 q = p * 26.0;

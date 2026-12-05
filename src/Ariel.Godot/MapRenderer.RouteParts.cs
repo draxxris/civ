@@ -232,7 +232,7 @@ internal sealed partial class MapRenderer
                 if (last is { } from) Sweep(from, lastShape, frame, shape);
                 (last, lastShape) = (frame, shape);
             }
-            if (path.End == RouteEnd.DeadEnd && last is { } end) Cap(end, lastShape, 1);
+            if (path.End is RouteEnd.DeadEnd or RouteEnd.Mouth && last is { } end) Cap(end, lastShape, 1);
             float depth = Depth(own);
             foreach (var (s, owned) in Stations(path, PierSpacing))
             {
@@ -301,7 +301,7 @@ internal sealed partial class MapRenderer
             for (int k = 0; k <= n; k++)
             {
                 bool own = k == 0 ? path.First || edgeAlways
-                    : k < n || path.End == RouteEnd.DeadEnd || (path.End == RouteEnd.Through && path.Primary);
+                    : k < n || path.End is RouteEnd.DeadEnd or RouteEnd.Mouth || (path.End == RouteEnd.Through && path.Primary);
                 yield return (SampleAt(path, path.Length * k / n), own);
             }
         }

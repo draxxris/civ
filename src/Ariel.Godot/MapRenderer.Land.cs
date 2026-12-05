@@ -22,6 +22,10 @@ internal sealed partial class MapRenderer
         var routeParts = new RouteParts(TerrainField);
         var sites = new List<ImprovementSite>();
         var routes = new List<Ariel.Client.Terrain.RouteTilePlan>();
+        // Cities first: a route stops at the edge of a city's ground, where the city's own street takes over.
+        var walls = WallSites();
+        var cities = CitySites(walls);
+        var mouths = cities.ToDictionary(c => c.Tile, c => MouthsOf(c.Site.Plan));
         foreach (var tile in sim.State.Grid.Tiles)
         {
             var sight = _session.SightOf(sim.State.Plots[tile.Value]);
@@ -29,16 +33,15 @@ internal sealed partial class MapRenderer
             var centre = PositionOf(sim.State.Grid.HexOf(tile));
             float fog = sight == Sight.Visible ? 1f : 0.55f;
             DrawFeature(marks, centre, tile.Value, plot, fog);
-            if (PlanRoute(tile, centre, plot) is { } route) routes.Add(route);
+            if (PlanRoute(tile, centre, plot, mouths) is { } route) routes.Add(route);
             DrawImprovementIcon(icons, centre, plot, fog);
             if (plot.Improvement is { } improvement && _improvements.Has(improvement))
                 sites.Add(PlaceImprovement(improvement, centre, tile.Value, plot.RiverEdges, fog));
             if (PlaceBonus(plot, centre, tile.Value, fog) is { } bonus) sites.Add(bonus);
         }
         DrawRoutes(roads, routeParts, routes);
-        var walls = WallSites();
         _improvements.Rebuild(sites, walls.Values);
-        _cities.Rebuild(CitySites(walls));
+        _cities.Rebuild(cities.Select(c => c.Site).ToList());
         _land.Mesh = marks.Build(_opaque);
         _roads.Mesh = roads.Build(_terrain.RoadMaterial);
         _routeParts.Mesh = routeParts.Build(_terrain.RouteStructureMaterial);

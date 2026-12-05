@@ -55,7 +55,14 @@ public enum RouteEnd
     Merge,
     /// <summary>At the tile centre, with no other path: the route stops.</summary>
     DeadEnd,
+    /// <summary>Where a city's own street takes the route over, at the edge of the city ground (<see cref="RouteCity"/>).</summary>
+    Mouth,
 }
+
+/// <summary>A city on the tile, whose streets take over the routes that reach it. <paramref name="Reach"/>[d] is how far
+/// from the tile centre the city ground reaches toward neighbour d (<c>Hex.Directions</c> order), where the city's street
+/// that way begins; 0 where the city has none.</summary>
+public sealed record RouteCity(IReadOnlyList<float> Reach);
 
 /// <summary>Half of a route on one tile: from the shared edge with one neighbour (sample 0) to the inner end. Own is this
 /// tile's look and Other the neighbour's. Primary marks the one half of a through pair that owns their shared inner end
@@ -90,9 +97,13 @@ public static class RoutePlan
     /// the two looks morph into each other over this stretch.</summary>
     public const float MorphHalf = 0.2f;
     private const int HalfSteps = 8, CurveSteps = 10;
+    /// <summary>A city's mouth stays at least this far inside the shared edge; where the city has no street toward a
+    /// link, its route stops this far from the centre.</summary>
+    private const float MouthRoom = 0.15f, MouthDefault = 0.3f;
 
-    public static RouteTilePlan Plan(RouteLook look, Vector2 centre, IReadOnlyList<RouteLinkInput> links)
+    public static RouteTilePlan Plan(RouteLook look, Vector2 centre, IReadOnlyList<RouteLinkInput> links, RouteCity? city = null)
     {
+        if (city != null) return CityPlan(centre, links, city);
         var style = RouteLooks.Style(look);
         var paths = new List<RoutePath>();
         if (!style.Engineered || links.Count == 1)
@@ -127,6 +138,30 @@ public static class RoutePlan
             paths.Add(Path(look, links[i], Sample(Spur, 0f, 1f, CurveSteps), RouteEnd.Merge, false));
         }
         return new RouteTilePlan(look, centre, paths, false);
+    }
+
+    /// <summary>On a city tile each link runs from the shared edge to the city's mouth toward that neighbour, where it
+    /// stops and the city's street goes on to the centre. Each half keeps the neighbour's look all the way (the caller
+    /// passes the look the link is drawn in as <see cref="RouteLinkInput.Neighbour"/>), so it meets the neighbour's half
+    /// with the same point and tangent, and turns onto the city street's line as it reaches the mouth. The mouth is kept
+    /// at least <see cref="MouthRoom"/> inside the shared edge, so the turn stays gentle; the city ground hides the rest.
+    /// No hub: the city's streets meet at its centre.</summary>
+    private static RouteTilePlan CityPlan(Vector2 centre, IReadOnlyList<RouteLinkInput> links, RouteCity city)
+    {
+        var paths = new List<RoutePath>();
+        foreach (var link in links)
+        {
+            var e = Edge(centre, link.Neighbour, link);
+            var toward = link.NeighbourCentre - centre;
+            var u = Vector2.Normalize(toward);
+            float inside = Vector2.Dot(e.Point - centre, u);
+            float reach = city.Reach[link.Direction] > 0 ? city.Reach[link.Direction] : MouthDefault;
+            var mouth = centre + u * MathF.Min(reach, inside - MouthRoom);
+            float k = Vector2.Distance(e.Point, mouth);
+            Vector2 At(float t) => Hermite(e.Point, -e.Out * k, mouth, -u * k, t);
+            paths.Add(Path(link.Neighbour, link, Sample(At, 0f, 1f, HalfSteps), RouteEnd.Mouth, true));
+        }
+        return new RouteTilePlan(links.Count > 0 ? links[0].Neighbour : RouteLook.Road, centre, paths, false);
     }
 
     /// <summary>The links whose directions are furthest apart (opposite first), lowest directions on a tie.</summary>
@@ -198,7 +233,8 @@ public static class RoutePlan
         var lengths = new float[points.Length];
         for (int i = 1; i < points.Length; i++) lengths[i] = lengths[i - 1] + Vector2.Distance(points[i - 1], points[i]);
         float length = lengths[^1];
-        float scale = length > 0 ? MathF.Max(1, MathF.Round(length / PatternUnit)) * PatternUnit / length : 1;
+        // A path that stops at a city's mouth keeps its true length: no partner half starts there.
+        float scale = end == RouteEnd.Mouth || length <= 0 ? 1 : MathF.Max(1, MathF.Round(length / PatternUnit)) * PatternUnit / length;
         var samples = new RouteSample[points.Length];
         for (int i = 0; i < points.Length; i++)
             samples[i] = new RouteSample(points[i], curve.Tangents[i], lengths[i] * scale, BlendAt(own, link.Neighbour, lengths[i]));

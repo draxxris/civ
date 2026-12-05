@@ -1,0 +1,825 @@
+{
+ "// note": "Cities of each era (columns: ancient, renaissance, industrial, modern) at size 13 (row 6) and 20 (row 14), open, with a through route east-west and spurs north and south to see map routes meet city streets; row 22: a walled ancient city with a road, a modern city with no route near it, and a modern city with a maglev from the east and a highway from the west. Capture with tools/shots/poses/city-roads-poses.json.",
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat"
+ },
+ "tiles": [
+  {
+   "at": [
+    6,
+    6
+   ],
+   "city": {
+    "owner": 0,
+    "name": "Anc13",
+    "population": 13,
+    "buildings": [],
+    "era": "ancient"
+   }
+  },
+  {
+   "at": [
+    6,
+    14
+   ],
+   "city": {
+    "owner": 0,
+    "name": "Anc20",
+    "population": 20,
+    "buildings": [],
+    "era": "ancient"
+   }
+  },
+  {
+   "at": [
+    14,
+    6
+   ],
+   "city": {
+    "owner": 1,
+    "name": "Ren13",
+    "population": 13,
+    "buildings": [],
+    "era": "renaissance"
+   }
+  },
+  {
+   "at": [
+    14,
+    14
+   ],
+   "city": {
+    "owner": 1,
+    "name": "Ren20",
+    "population": 20,
+    "buildings": [],
+    "era": "renaissance"
+   }
+  },
+  {
+   "at": [
+    22,
+    6
+   ],
+   "city": {
+    "owner": 2,
+    "name": "Ind13",
+    "population": 13,
+    "buildings": [],
+    "era": "industrial"
+   }
+  },
+  {
+   "at": [
+    22,
+    14
+   ],
+   "city": {
+    "owner": 2,
+    "name": "Ind20",
+    "population": 20,
+    "buildings": [],
+    "era": "industrial"
+   }
+  },
+  {
+   "at": [
+    30,
+    6
+   ],
+   "city": {
+    "owner": 3,
+    "name": "Mod13",
+    "population": 13,
+    "buildings": [],
+    "era": "modern"
+   }
+  },
+  {
+   "at": [
+    30,
+    14
+   ],
+   "city": {
+    "owner": 3,
+    "name": "Mod20",
+    "population": 20,
+    "buildings": [],
+    "era": "modern"
+   }
+  },
+  {
+   "at": [
+    6,
+    22
+   ],
+   "city": {
+    "owner": 0,
+    "name": "AncW",
+    "population": 13,
+    "buildings": [
+     "cities:walls"
+    ],
+    "era": "ancient"
+   }
+  },
+  {
+   "at": [
+    14,
+    22
+   ],
+   "city": {
+    "owner": 3,
+    "name": "Alone",
+    "population": 13,
+    "buildings": [],
+    "era": "modern"
+   }
+  },
+  {
+   "at": [
+    22,
+    22
+   ],
+   "city": {
+    "owner": 3,
+    "name": "Mag",
+    "population": 13,
+    "buildings": [],
+    "era": "modern"
+   }
+  }
+ ],
+ "roads": [
+  {
+   "route": "road",
+   "path": [
+    [
+     3,
+     6
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     7,
+     6
+    ],
+    [
+     8,
+     6
+    ],
+    [
+     9,
+     6
+    ]
+   ]
+  },
+  {
+   "route": "track",
+   "path": [
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     5
+    ],
+    [
+     7,
+     4
+    ],
+    [
+     7,
+     3
+    ]
+   ]
+  },
+  {
+   "route": "track",
+   "path": [
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     7,
+     8
+    ]
+   ]
+  },
+  {
+   "route": "road",
+   "path": [
+    [
+     3,
+     14
+    ],
+    [
+     4,
+     14
+    ],
+    [
+     5,
+     14
+    ],
+    [
+     6,
+     14
+    ],
+    [
+     7,
+     14
+    ],
+    [
+     8,
+     14
+    ],
+    [
+     9,
+     14
+    ]
+   ]
+  },
+  {
+   "route": "track",
+   "path": [
+    [
+     6,
+     14
+    ],
+    [
+     6,
+     13
+    ],
+    [
+     7,
+     12
+    ],
+    [
+     7,
+     11
+    ]
+   ]
+  },
+  {
+   "route": "track",
+   "path": [
+    [
+     6,
+     14
+    ],
+    [
+     6,
+     15
+    ],
+    [
+     7,
+     16
+    ]
+   ]
+  },
+  {
+   "route": "paved",
+   "path": [
+    [
+     11,
+     6
+    ],
+    [
+     12,
+     6
+    ],
+    [
+     13,
+     6
+    ],
+    [
+     14,
+     6
+    ],
+    [
+     15,
+     6
+    ],
+    [
+     16,
+     6
+    ],
+    [
+     17,
+     6
+    ]
+   ]
+  },
+  {
+   "route": "road",
+   "path": [
+    [
+     14,
+     6
+    ],
+    [
+     14,
+     5
+    ],
+    [
+     15,
+     4
+    ],
+    [
+     15,
+     3
+    ]
+   ]
+  },
+  {
+   "route": "road",
+   "path": [
+    [
+     14,
+     6
+    ],
+    [
+     14,
+     7
+    ],
+    [
+     15,
+     8
+    ]
+   ]
+  },
+  {
+   "route": "paved",
+   "path": [
+    [
+     11,
+     14
+    ],
+    [
+     12,
+     14
+    ],
+    [
+     13,
+     14
+    ],
+    [
+     14,
+     14
+    ],
+    [
+     15,
+     14
+    ],
+    [
+     16,
+     14
+    ],
+    [
+     17,
+     14
+    ]
+   ]
+  },
+  {
+   "route": "road",
+   "path": [
+    [
+     14,
+     14
+    ],
+    [
+     14,
+     13
+    ],
+    [
+     15,
+     12
+    ],
+    [
+     15,
+     11
+    ]
+   ]
+  },
+  {
+   "route": "road",
+   "path": [
+    [
+     14,
+     14
+    ],
+    [
+     14,
+     15
+    ],
+    [
+     15,
+     16
+    ]
+   ]
+  },
+  {
+   "route": "railroad",
+   "path": [
+    [
+     19,
+     6
+    ],
+    [
+     20,
+     6
+    ],
+    [
+     21,
+     6
+    ],
+    [
+     22,
+     6
+    ],
+    [
+     23,
+     6
+    ],
+    [
+     24,
+     6
+    ],
+    [
+     25,
+     6
+    ]
+   ]
+  },
+  {
+   "route": "paved",
+   "path": [
+    [
+     22,
+     6
+    ],
+    [
+     22,
+     5
+    ],
+    [
+     23,
+     4
+    ],
+    [
+     23,
+     3
+    ]
+   ]
+  },
+  {
+   "route": "paved",
+   "path": [
+    [
+     22,
+     6
+    ],
+    [
+     22,
+     7
+    ],
+    [
+     23,
+     8
+    ]
+   ]
+  },
+  {
+   "route": "railroad",
+   "path": [
+    [
+     19,
+     14
+    ],
+    [
+     20,
+     14
+    ],
+    [
+     21,
+     14
+    ],
+    [
+     22,
+     14
+    ],
+    [
+     23,
+     14
+    ],
+    [
+     24,
+     14
+    ],
+    [
+     25,
+     14
+    ]
+   ]
+  },
+  {
+   "route": "paved",
+   "path": [
+    [
+     22,
+     14
+    ],
+    [
+     22,
+     13
+    ],
+    [
+     23,
+     12
+    ],
+    [
+     23,
+     11
+    ]
+   ]
+  },
+  {
+   "route": "paved",
+   "path": [
+    [
+     22,
+     14
+    ],
+    [
+     22,
+     15
+    ],
+    [
+     23,
+     16
+    ]
+   ]
+  },
+  {
+   "route": "modern_road",
+   "path": [
+    [
+     27,
+     6
+    ],
+    [
+     28,
+     6
+    ],
+    [
+     29,
+     6
+    ],
+    [
+     30,
+     6
+    ],
+    [
+     31,
+     6
+    ],
+    [
+     32,
+     6
+    ],
+    [
+     33,
+     6
+    ]
+   ]
+  },
+  {
+   "route": "railroad",
+   "path": [
+    [
+     30,
+     6
+    ],
+    [
+     30,
+     5
+    ],
+    [
+     31,
+     4
+    ],
+    [
+     31,
+     3
+    ]
+   ]
+  },
+  {
+   "route": "railroad",
+   "path": [
+    [
+     30,
+     6
+    ],
+    [
+     30,
+     7
+    ],
+    [
+     31,
+     8
+    ]
+   ]
+  },
+  {
+   "route": "modern_road",
+   "path": [
+    [
+     27,
+     14
+    ],
+    [
+     28,
+     14
+    ],
+    [
+     29,
+     14
+    ],
+    [
+     30,
+     14
+    ],
+    [
+     31,
+     14
+    ],
+    [
+     32,
+     14
+    ],
+    [
+     33,
+     14
+    ]
+   ]
+  },
+  {
+   "route": "railroad",
+   "path": [
+    [
+     30,
+     14
+    ],
+    [
+     30,
+     13
+    ],
+    [
+     31,
+     12
+    ],
+    [
+     31,
+     11
+    ]
+   ]
+  },
+  {
+   "route": "railroad",
+   "path": [
+    [
+     30,
+     14
+    ],
+    [
+     30,
+     15
+    ],
+    [
+     31,
+     16
+    ]
+   ]
+  },
+  {
+   "route": "road",
+   "path": [
+    [
+     3,
+     22
+    ],
+    [
+     4,
+     22
+    ],
+    [
+     5,
+     22
+    ],
+    [
+     6,
+     22
+    ],
+    [
+     7,
+     22
+    ],
+    [
+     8,
+     22
+    ],
+    [
+     9,
+     22
+    ]
+   ]
+  },
+  {
+   "route": "road",
+   "path": [
+    [
+     6,
+     22
+    ],
+    [
+     6,
+     23
+    ],
+    [
+     7,
+     24
+    ]
+   ]
+  },
+  {
+   "route": "gravtube",
+   "path": [
+    [
+     22,
+     22
+    ],
+    [
+     23,
+     22
+    ],
+    [
+     24,
+     22
+    ],
+    [
+     25,
+     22
+    ]
+   ]
+  },
+  {
+   "route": "modern_road",
+   "path": [
+    [
+     19,
+     22
+    ],
+    [
+     20,
+     22
+    ],
+    [
+     21,
+     22
+    ],
+    [
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "route": "railroad",
+   "path": [
+    [
+     14,
+     22
+    ]
+   ]
+  }
+ ]
+}

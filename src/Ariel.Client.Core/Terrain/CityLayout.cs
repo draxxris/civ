@@ -99,6 +99,16 @@ public sealed record CityPlan(IReadOnlyList<CityLot> Lots, IReadOnlyList<(double
 {
     public IReadOnlyList<CityStreet> Streets { get; init; } = [];
     public IReadOnlyList<CitySpace> Spaces { get; init; } = [];
+    /// <summary>Where each road enters the city ground; the city draws its own street from the centre to each.</summary>
+    public IReadOnlyList<CityEntry> Entries { get; init; } = [];
+}
+
+/// <summary>Where a road enters the city: the city's street toward neighbour <paramref name="Direction"/>
+/// (<c>Hex.Directions</c> order) runs straight from the tile centre along <see cref="CityLayout.DirectionAngle"/> to the
+/// ground outline, <paramref name="Reach"/> from the centre. A map route stops there and the city's street takes over.</summary>
+public readonly record struct CityEntry(int Direction, double Reach)
+{
+    public (double X, double Z) Unit => (Math.Cos(CityLayout.DirectionAngle(Direction)), Math.Sin(CityLayout.DirectionAngle(Direction)));
 }
 
 /// <summary>A straight street of the city grid, from (X0, Z0) to (X1, Z1) along its centre line,
@@ -201,9 +211,57 @@ public static partial class CityLayout
         };
     }
 
+    /// <summary>The city's buildings, ground and streets, with an entry for each road (<see cref="CityEntry"/>). A grid
+    /// street the street of an entry runs along is left out, so the two never draw over each other.</summary>
     public static CityPlan Plan(CityLayoutInput input)
     {
-        if (input.Style == CityStyle.Modern) return GridPlan(input);
+        var plan = input.Style == CityStyle.Modern ? GridPlan(input) : ScatteredPlan(input);
+        var entries = Entries(input.Roads, plan.Ground);
+        return plan with { Entries = entries, Streets = plan.Streets.Where(s => !entries.Any(e => Along(e, s))).ToList() };
+    }
+
+    /// <summary>An entry for each road direction, reaching the ground outline.</summary>
+    private static List<CityEntry> Entries(int roads, IReadOnlyList<(double X, double Z)> ground)
+    {
+        var entries = new List<CityEntry>();
+        for (int d = 0; d < 6; d++)
+            if ((roads & (1 << d)) != 0)
+            {
+                var entry = new CityEntry(d, 0);
+                entries.Add(entry with { Reach = RayReach(ground, entry.Unit) });
+            }
+        return entries;
+    }
+
+    /// <summary>How far a ray from the centre along unit vector <paramref name="u"/> runs before it leaves a polygon that
+    /// is star-shaped about the centre.</summary>
+    public static double RayReach(IReadOnlyList<(double X, double Z)> polygon, (double X, double Z) u)
+    {
+        double reach = 0;
+        for (int k = 0; k < polygon.Count; k++)
+        {
+            var a = polygon[k];
+            var b = polygon[(k + 1) % polygon.Count];
+            double dx = b.X - a.X, dz = b.Z - a.Z;
+            double denominator = u.X * dz - u.Z * dx;
+            if (Math.Abs(denominator) < 1e-12) continue;
+            double t = (a.X * dz - a.Z * dx) / denominator, s = (a.X * u.Z - a.Z * u.X) / denominator;
+            if (s >= -1e-9 && s <= 1 + 1e-9 && t > reach) reach = t;
+        }
+        return reach;
+    }
+
+    /// <summary>True when a grid street lies on an entry's street: on its line, within its length.</summary>
+    private static bool Along(CityEntry entry, CityStreet street)
+    {
+        var u = entry.Unit;
+        bool On(double x, double z) => Math.Abs(u.X * z - u.Z * x) < 1e-6
+            && x * u.X + z * u.Z is var along && along > -GridStreetHalfWidth - 1e-6 && along < entry.Reach + GridStreetHalfWidth;
+        return On(street.X0, street.Z0) && On(street.X1, street.Z1);
+    }
+
+    private static CityPlan ScatteredPlan(CityLayoutInput input)
+    {
         var random = new Random(input.Seed);
         int tier = Tier(input.Population);
         var streets = Streets(input);

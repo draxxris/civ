@@ -120,12 +120,12 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
 
     private ShaderMaterial? _shadowMaterial;
 
-    /// <summary>The contact shadow material, drawn after the city ground (render priority 0 to 2), which is blended and
+    /// <summary>The contact shadow material, drawn after the city ground (render priority 0 to 4), which is blended and
     /// would otherwise paint over a shadow that sorted before it.</summary>
     private static ShaderMaterial ContactShadowsAfterGround()
     {
         var material = (ShaderMaterial)ContactShadows.Material.Duplicate();
-        material.RenderPriority = 3;
+        material.RenderPriority = 5;
         return material;
     }
 
