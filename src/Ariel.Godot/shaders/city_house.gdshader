@@ -4,7 +4,8 @@
 // Instance colour: rgb = the wall tint times fog, a = fog. Instance custom: rgb = the roof tint times fog, a = a
 // seed in 0..1 that picks door paint. Kinds: 0 plaster or cob, 1 brick, 2 dressed stone, 3 oak, 4 glass, 5 thatch,
 // 6 clay tile, 7 slate, 8 door, 9 weathered board, 10 chimney pot, 11 white paint; and for the street props
-// (tools/art/city_props.py, CityRenderer.Props.cs) 12 cast iron, 13 a flickering flame, 14 a lamp's lit glass.
+// (tools/art/city_props.py, CityRenderer.Props.cs) 12 cast iron, 13 a flickering flame, 14 a lamp's lit glass; and
+// 15 a railway station's track ballast.
 // Ambient occlusion darkens walls against roofs, eave undersides most, and every wall toward the foot of the house.
 // Patterns are laid out in world units from the model's own coordinates (VERTEX times the instance scale) and fade to
 // their average colour when a pixel spans more than a few courses, so far views do not shimmer.
@@ -282,6 +283,11 @@ void fragment() {
 		albedo = vec3(1.0, 0.86, 0.58) * 0.5 * fog;
 		EMISSION = vec3(1.0, 0.82, 0.5) * 1.2 * fog;
 		rough = 0.2;
+	} else if (kind == 15) {
+		// Track ballast: grey-brown stone chippings, as the railroad's bed (road.gdshader) where the track runs in.
+		float chips = vnoise(local_pos.xz / (0.0012 * scale)) * 0.6 + vnoise(local_pos.xz / (0.004 * scale)) * 0.4;
+		albedo = vec3(0.4, 0.37, 0.33) * (0.78 + 0.4 * chips) * fog;
+		rough = 1.0;
 	} else {
 		albedo = vec3(0.88, 0.85, 0.78) * fog;
 		rough = 0.6;

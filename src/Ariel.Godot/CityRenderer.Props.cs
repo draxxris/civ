@@ -7,13 +7,14 @@ namespace Ariel.Client;
 /// What stands on a city's streets besides its buildings (<see cref="CityPlan.Props"/>): the campfire of an ancient
 /// town, the well of a classical to renaissance one, the gas lamps of an industrial one and the street lamps of a modern
 /// one, models of tools/art/city_props.py painted by the city_house shader. They have no far shells, so they draw only
-/// near the camera. A maglev station (<see cref="CityLotKind.Station"/>) is a model of the modern kit, raised to the
-/// line's deck.
+/// near the camera. An elevated station (<see cref="CityLotKind.ElevatedStation"/>) is a model of the modern kit, raised
+/// to the line's deck; a railway station (<see cref="CityLotKind.RailStation"/>) is one of the residences'.
 /// </summary>
 internal sealed partial class CityRenderer
 {
     private static readonly Color PropStone = new(0.72f, 0.69f, 0.62f), PropRoof = new(0.68f, 0.33f, 0.2f);
     private static readonly Color StationStone = new(0.82f, 0.78f, 0.7f), StationGlass = new(0.28f, 0.46f, 0.52f);
+    private static readonly Color RailStationBrick = new(0.62f, 0.3f, 0.2f), RailStationSlate = new(0.32f, 0.34f, 0.4f);
 
     /// <summary>The props' own city_house material: their patterns scaled to their size, and the foot darkening a wall
     /// gets over the props' first few millimetres only, not their whole height.</summary>
@@ -45,17 +46,26 @@ internal sealed partial class CityRenderer
         }
     }
 
-    /// <summary>A maglev station, standing on the ground under its outer end, where the line's deck comes in at its
-    /// height above the ground there; its piers and tower reach down past lower ground under the rest.</summary>
+    /// <summary>A station, standing on the ground under its outer end, where its line comes in: a maglev or jumplane deck
+    /// at its height above the ground there (the modern kit's maglev_station), or a railroad's track at ground level (the
+    /// residences' rail_station). Piers, plinths and foundations reach down past lower ground under the rest.</summary>
     private void AddStation(Dictionary<string, Batch> batches, int siteIndex, CitySite site, CityLot lot)
     {
-        var models = _modernModels ??= LotModels.Load(LotModels.ModernPath);
+        bool rail = lot.Kind == CityLotKind.RailStation;
         var turn = new Basis(Vector3.Up, (float)lot.Yaw);
-        var end = turn * new Vector3((float)lot.Width / 2, 0, 0);
+        // The outer end of the line, which lies off the lot's middle for a railway station.
+        var end = turn * new Vector3((float)lot.Width / 2, 0, rail ? -(float)CityLayout.RailStationTrackOffset : 0);
         float y = ground(site.Centre.X + (float)lot.X + end.X, site.Centre.Z + (float)lot.Z + end.Z) - site.Centre.Y;
-        var nominal = new Vector2((float)CityLayout.StationLength, (float)CityLayout.StationBreadth);
+        var nominal = rail
+            ? new Vector2((float)CityLayout.RailStationLength, (float)CityLayout.RailStationBreadth)
+            : new Vector2((float)CityLayout.StationLength, (float)CityLayout.StationBreadth);
         var basis = turn * Basis.FromScale(new Vector3((float)lot.Width / nominal.X, 1f, (float)lot.Depth / nominal.Y));
         var at = new Transform3D(basis, new Vector3((float)lot.X, y, (float)lot.Z));
-        Put(batches, siteIndex, site, models, ModernMaterial(), "maglev_station", at, StationStone, StationGlass, (uint)lot.Variant);
+        if (rail)
+            Put(batches, siteIndex, site, _lotModels ??= LotModels.Load(LotModels.Path), HouseMaterial(), "rail_station", at,
+                RailStationBrick, RailStationSlate, (uint)lot.Variant);
+        else
+            Put(batches, siteIndex, site, _modernModels ??= LotModels.Load(LotModels.ModernPath), ModernMaterial(), "maglev_station", at,
+                StationStone, StationGlass, (uint)lot.Variant);
     }
 }

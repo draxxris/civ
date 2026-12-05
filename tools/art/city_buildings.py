@@ -3,7 +3,8 @@
     blender -b --factory-startup -P tools/art/city_buildings.py -- [--out FILE] [--only NAME ...] [--preview DIR]
 
 Each top-level object of the GLB is one building variant, named for CityRenderer to pick by lot kind, floors and seed
-(`house_gable_2`, `terrace_mid_3`, `timber_2`, `hut`, `round_hut`, `church`; see MODELS at the bottom). Models stand
+(`house_gable_2`, `terrace_mid_3`, `timber_2`, `hut`, `round_hut`, `church`, `rail_station`; see models() at the bottom).
+Models stand
 on y = 0 (the lowest ground under the lot) with a stone foundation skirt reaching down FOUNDATION below it, so a house
 on a slope never floats; +X is the lot's width, +Z its depth and the front of a house. Sizes are world units, the same
 units CityLayout uses with BuildingScale 1.6 applied, so one storey is the city's own storey height and the renderer
@@ -24,10 +25,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from city_kit import FRONT, WORLD, Building, Frame, main  # noqa: E402
+import bmesh  # noqa: E402
+from city_kit import FRONT, WORLD, Building, Frame, P, main  # noqa: E402
 
 KINDS = {"plaster": 0, "brick": 1, "stone": 2, "timber": 3, "glass": 4, "thatch": 5, "tile": 6, "slate": 7,
-         "door": 8, "board": 9, "pot": 10, "trim": 11}
+         "door": 8, "board": 9, "pot": 10, "trim": 11, "iron": 12, "ballast": 15}
 FOUNDATION = 0.08
 STOREY_HUTS, STOREY_VICT = 0.064, 0.0576
 DEFAULT_OUT = Path("src/Ariel.Godot/models/city_lots.glb")
@@ -408,6 +410,175 @@ def church(far=False):
     return b
 
 
+# The railway station (CityLayout.RailStation*): +X runs along the line, outward, to where the railroad's track comes
+# in at ground level; the track lies RAIL_TRACK_Z off the lot's middle, the station building beside it on the +Z side.
+RAIL_STATION = (0.34, 0.28)
+RAIL_TRACK_Z = -0.05
+RAIL_GAUGE = 0.029  # half the gauge: road.gdshader's rails at 0.24 of the railroad's 0.12 ribbon half width
+PLATFORM_TOP = 0.024
+
+
+def shifted(b: Building, dx, dz, build):
+    """Runs build() (which models about the origin) and moves what it added by (dx, dz)."""
+    meshes = {id(m): m for m in (b.m, b.wall, b.cut)}.values()
+    before = [set(m.bm.verts) for m in meshes]
+    build()
+    for m, old in zip(meshes, before):
+        new = [v for v in m.bm.verts if v not in old]
+        bmesh.ops.translate(m.bm, vec=P(dx, 0, dz), verts=new)
+
+
+def arch_points(zc, hs, ys, rise, n):
+    """A segmental arch across Z, from z = zc - hs to zc + hs at height ys, rise above it at the crown."""
+    return [(zc - hs * math.cos(math.pi * i / n), ys + rise * math.sin(math.pi * i / n)) for i in range(n + 1)]
+
+
+def arch_band(b: Building, x0, x1, pts, t, kinds):
+    """A shell along X over the arch's points, t thick (outward), each segment of the kind kinds(i)."""
+    for i in range(len(pts) - 1):
+        (za, ya), (zb, yb) = pts[i], pts[i + 1]
+        nz, ny = -(yb - ya), zb - za
+        n = math.hypot(nz, ny)
+        nz, ny = nz / n * t, ny / n * t
+        # Outward is up and away from the arch's middle.
+        if ny < 0:
+            nz, ny = -nz, -ny
+        c = {}
+        for i_, x in enumerate((x0, x1)):
+            for j, (z, y) in enumerate(((za, ya), (zb, yb))):
+                for k, off in enumerate((0.0, 1.0)):
+                    c[(i_, j, k)] = (x, y + ny * off, z + nz * off)
+        b.m.hexa(c, kinds(i), skip=())
+
+
+def station_building(b: Building, W, D, H, ST):
+    """The booking hall: two brick storeys with sash windows and stone bands, doors to the forecourt (-X), the street (+Z)
+    and the platform (-Z), a hipped slate roof with chimneys, and a clock tower at its -X end. Modelled about the origin."""
+    K = KINDS
+    b.wall.box(WORLD, -W / 2, W / 2, 0, H, -D / 2, D / 2, K["brick"], skip=("j0",))
+    b.m.box(WORLD, -W / 2 - 0.005, W / 2 + 0.005, -FOUNDATION, 0.012, -D / 2 - 0.005, D / 2 + 0.005, K["stone"], skip=("j0",))
+    street, platform = Frame(0, D / 2, 0, 1), Frame(0, -D / 2, 0, -1)
+    inner, outer = Frame(-W / 2, 0, -1, 0), Frame(W / 2, 0, 1, 0)
+    bays = [-0.08, -0.04, 0.0, 0.04, 0.08]
+    for u in bays:
+        if u != 0.0:
+            window(b, street, u, 0.026, w=0.02, h=0.034)
+        window(b, street, u, ST + 0.02, w=0.018, h=0.03)
+        if abs(u) != 0.04:
+            window(b, platform, u, PLATFORM_TOP + 0.016, w=0.02, h=0.03)
+        window(b, platform, u, ST + 0.02, w=0.018, h=0.03)
+    door(b, street, 0.0, w=0.026, h=0.05)
+    for u in (-0.04, 0.04):
+        door(b, platform, u, w=0.022, h=0.042, canopy=False, y0=PLATFORM_TOP)
+    door(b, inner, 0.012, w=0.03, h=0.054)
+    window(b, inner, 0.012, ST + 0.02, w=0.02, h=0.03)
+    for u in (-0.022, 0.022):
+        window(b, outer, u, 0.026, w=0.018, h=0.032)
+        window(b, outer, u, ST + 0.02, w=0.018, h=0.03)
+    # A stone string course between the storeys and a cornice under the eaves.
+    stone = K["stone"]
+    for y0, y1, out in ((ST - 0.003, ST + 0.002, 0.0025), (H - 0.006, H, 0.004)):
+        b.d.box(WORLD, -W / 2 - out, W / 2 + out, y0, y1, -D / 2 - out, D / 2 + out, stone, skip=())
+    hip_roof(b, W, D, H, 0.04, 0.01, 0.0045, "slate")
+    for x in (-0.03, 0.065):
+        chimney(b, x, 0.0, H + 0.02, H + 0.052, w=0.022)
+    # The clock tower: brick up through the roof, a stone belt, a clock face on each side, a slate pyramid and a finial.
+    tx, tw, TH = -W / 2 + 0.03, 0.044, H + 0.085
+    b.m.box(WORLD, tx - tw / 2, tx + tw / 2, H - 0.01, TH, -tw / 2, tw / 2, K["brick"], skip=("j0",))
+    b.m.box(WORLD, tx - tw / 2 - 0.004, tx + tw / 2 + 0.004, TH - 0.006, TH, -tw / 2 - 0.004, tw / 2 + 0.004, stone, skip=())
+    b.m.box(WORLD, tx - tw / 2 - 0.003, tx + tw / 2 + 0.003, H + 0.03, H + 0.034, -tw / 2 - 0.003, tw / 2 + 0.003, stone, skip=())
+    clock_y = H + 0.058
+    for fr in (Frame(tx, tw / 2, 0, 1), Frame(tx, -tw / 2, 0, -1), Frame(tx + tw / 2, 0, 1, 0), Frame(tx - tw / 2, 0, -1, 0)):
+        ring = [(math.cos(i * math.tau / 12), math.sin(i * math.tau / 12)) for i in range(12)]
+        b.m.poly([fr.pt(c * 0.016, clock_y + s_ * 0.016, 0.0012) for c, s_ in ring], K["stone"], fr.pt(0, clock_y, -1))
+        b.m.poly([fr.pt(c * 0.013, clock_y + s_ * 0.013, 0.0022) for c, s_ in ring], K["trim"], fr.pt(0, clock_y, -1))
+        b.d.box(fr, -0.0008, 0.0008, clock_y - 0.001, clock_y + 0.011, 0.0022, 0.0032, K["iron"], skip=())
+        b.d.box(fr, -0.001, 0.008, clock_y - 0.0008, clock_y + 0.0008, 0.0022, 0.0032, K["iron"], skip=())
+    cap = tw / 2 + 0.006
+    top = TH + 0.05
+    corners = [(tx - cap, -cap), (tx + cap, -cap), (tx + cap, cap), (tx - cap, cap)]
+    for i in range(4):
+        (xa, za), (xb, zb) = corners[i], corners[(i + 1) % 4]
+        b.m.poly([(xa, TH, za), (xb, TH, zb), (tx, top, 0.0)], K["slate"], (tx, TH + 0.01, 0.0))
+    b.m.poly([(x, TH, z) for x, z in corners], K["board"], (tx, TH + 0.01, 0.0))
+    b.d.box(WORLD, tx - 0.0008, tx + 0.0008, top - 0.002, top + 0.014, -0.0008, 0.0008, K["iron"], skip=())
+
+
+def rail_station(far=False):
+    """A Victorian railway station at the end of the line: the track comes in from the +X end on its ballast, runs
+    between two stone platforms under an arched iron-and-glass train shed and stops at buffer stops; a concourse and a
+    stone forecourt at the -X end face the city's street, and the brick booking hall with its clock tower stands along
+    the +Z platform."""
+    b = Building(far)
+    K = KINDS
+    L, B = RAIL_STATION
+    x0, x1 = -L / 2, L / 2
+    z0, z1 = -B / 2, B / 2
+    tz = RAIL_TRACK_Z
+    ballast_hw = 0.047
+    plat_a = (z0, tz - ballast_hw)
+    plat_b = (tz + ballast_hw, 0.045)
+    shed_x0, shed_x1 = -0.125, 0.105
+    buffer_x = -0.122
+    # The forecourt toward the city and the concourse at platform height behind it.
+    b.m.box(WORLD, x0, shed_x0, -FOUNDATION, 0.012, z0, z1, K["stone"], skip=("j0",))
+    b.m.box(WORLD, -0.15, shed_x0, -FOUNDATION, PLATFORM_TOP, z0, plat_b[1], K["stone"], skip=("j0",))
+    # Platforms either side of the track, a pale coping along their edges.
+    for za, zb, edge in ((plat_a[0], plat_a[1], plat_a[1]), (plat_b[0], plat_b[1], plat_b[0])):
+        b.m.box(WORLD, shed_x0, 0.115, -FOUNDATION, PLATFORM_TOP, za, zb, K["stone"], skip=("j0",))
+        b.d.box(WORLD, shed_x0, 0.115, PLATFORM_TOP, PLATFORM_TOP + 0.0008, edge - 0.003, edge + 0.003, K["trim"], skip=("j0",))
+    # The ballast: between the platforms, then out to the end on the railroad bed's own sloping profile.
+    b.m.box(WORLD, buffer_x - 0.004, 0.115, -FOUNDATION, 0.006, tz - ballast_hw, tz + ballast_hw, K["ballast"], skip=("j0",))
+    outline = [(tz - 0.08, -FOUNDATION), (tz + 0.08, -FOUNDATION), (tz + 0.08, 0.0), (tz + 0.045, 0.006), (tz - 0.045, 0.006),
+               (tz - 0.08, 0.0)]
+    b.m.prism(outline, 0.115, x1, ([K["ballast"]] * len(outline), K["ballast"]), (x1 - 0.02, -0.01, tz))
+    if not far:
+        x = x1 - 0.008
+        while x > buffer_x + 0.01:
+            b.m.box(WORLD, x - 0.0045, x + 0.0045, 0.006, 0.0085, tz - 0.042, tz + 0.042, K["timber"], skip=("j0",))
+            x -= 0.022
+    for s in (-1, 1):
+        z = tz + s * RAIL_GAUGE
+        b.m.box(WORLD, buffer_x, x1, 0.0085, 0.0125, z - 0.0016, z + 0.0016, K["iron"], skip=("j0",))
+    # Buffer stops: a timber beam across the track and two iron buffers facing the train.
+    b.m.box(WORLD, buffer_x - 0.004, buffer_x + 0.004, 0.006, 0.024, tz - 0.036, tz + 0.036, K["timber"], skip=("j0",))
+    if not far:
+        for s in (-1, 1):
+            z = tz + s * 0.022
+            b.m.box(WORLD, buffer_x + 0.004, buffer_x + 0.011, 0.015, 0.02, z - 0.0035, z + 0.0035, K["iron"], skip=())
+    # The booking hall along the +Z platform.
+    W, D, ST = 0.215, z1 - plat_b[1], 0.064
+    shifted(b, -0.155 + W / 2, plat_b[1] + D / 2, lambda: station_building(b, W, D, 2 * ST, ST))
+    # The train shed: iron columns along the -Z platform, the arch springing from them and from the hall's wall; slated
+    # haunches, a glazed middle, iron ribs, and a raised smoke vent along the crown.
+    zc, hs, ys, rise = (z0 + 0.004 + plat_b[1]) / 2, (plat_b[1] - z0 - 0.004) / 2, 0.08, 0.055
+    n = 6 if far else 12
+    pts = arch_points(zc, hs, ys, rise, n)
+    def shell_kind(i):
+        return K["slate"] if i < n // 4 or i >= n - n // 4 else K["glass"]
+    arch_band(b, shed_x0, shed_x1, pts, 0.002, shell_kind)
+    if not far:
+        x = shed_x0
+        while x <= shed_x1 + 1e-6:
+            arch_band(b, x - 0.002, x + 0.002, pts, 0.0035, lambda i: K["iron"])
+            x += 0.046
+        x = shed_x0 + 0.004
+        while x <= shed_x1:
+            b.m.cylinder(x, z0 + 0.006, 0.0024, 0.0018, PLATFORM_TOP, ys, K["iron"], sides=8)
+            x += 0.046
+        b.m.box(WORLD, shed_x0, shed_x1, ys - 0.006, ys + 0.001, z0 + 0.002, z0 + 0.01, K["iron"], skip=())
+    crown = ys + rise
+    b.m.box(WORLD, shed_x0 + 0.01, shed_x1 - 0.01, crown - 0.002, crown + 0.008, zc - 0.012, zc + 0.012, K["glass"], skip=("j0",))
+    b.m.box(WORLD, shed_x0 + 0.006, shed_x1 - 0.006, crown + 0.008, crown + 0.011, zc - 0.016, zc + 0.016, K["slate"], skip=())
+    if not far:
+        # A signal post beside the line where it comes in.
+        sz = tz - 0.07
+        b.m.box(WORLD, 0.148, 0.152, 0.0, 0.085, sz - 0.002, sz + 0.002, K["iron"], skip=("j0",))
+        b.m.box(WORLD, 0.144, 0.156, 0.0, 0.006, sz - 0.006, sz + 0.006, K["stone"], skip=("j0",))
+        b.m.box(WORLD, 0.149, 0.152, 0.07, 0.077, sz - 0.002, sz + 0.03, K["trim"], skip=())
+    return b
+
+
 def terrace_models():
     out = {}
     for floors in (2, 3, 4):
@@ -427,6 +598,7 @@ def models():
     m["hut"] = hut
     m["round_hut"] = round_hut
     m["church"] = church
+    m["rail_station"] = rail_station
     # The far shell of each: the same call, with far=True.
     for name, make in list(m.items()):
         m[name + "_far"] = lambda make=make: make(far=True)
@@ -435,7 +607,8 @@ def models():
 
 KIND_COLOURS = {"plaster": (0.85, 0.75, 0.55), "brick": (0.6, 0.27, 0.18), "stone": (0.62, 0.6, 0.55), "timber": (0.25, 0.16, 0.1),
                 "glass": (0.08, 0.1, 0.14), "thatch": (0.72, 0.58, 0.28), "tile": (0.7, 0.32, 0.16), "slate": (0.3, 0.32, 0.38),
-                "door": (0.15, 0.25, 0.2), "board": (0.4, 0.32, 0.25), "pot": (0.7, 0.35, 0.2), "trim": (0.9, 0.88, 0.8)}
+                "door": (0.15, 0.25, 0.2), "board": (0.4, 0.32, 0.25), "pot": (0.7, 0.35, 0.2), "trim": (0.9, 0.88, 0.8),
+                "iron": (0.1, 0.11, 0.12), "ballast": (0.4, 0.37, 0.33)}
 
 
 if __name__ == "__main__":

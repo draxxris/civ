@@ -23,8 +23,12 @@ public enum CityLotKind
     Tower,
     /// <summary>A long rectangular mid-rise slab, shorter than the towers around it.</summary>
     Slab,
-    /// <summary>A raised maglev station where the line enters the city, Width along the line (CityLayout.Props.cs).</summary>
-    Station,
+    /// <summary>A raised station where a maglev or jumplane line enters the city, its deck at the line's height, Width
+    /// along the line (CityLayout.Props.cs).</summary>
+    ElevatedStation,
+    /// <summary>A railway station where a railroad enters the city: the track runs in at ground level under a train
+    /// shed to buffer stops facing the city's street, Width along the line (CityLayout.Props.cs).</summary>
+    RailStation,
 }
 
 /// <summary>
@@ -113,8 +117,12 @@ public sealed record CityLayoutInput(int Seed, int Population, CityStyle Style, 
 {
     /// <summary>What marks the city's streets (<see cref="CityPlan.Props"/>).</summary>
     public CityLandmark Landmark { get; init; }
-    /// <summary>A bit mask in <c>Hex.Directions</c> order of the roads that are maglev lines, each ending in a station.</summary>
-    public int Stations { get; init; }
+    /// <summary>A bit mask in <c>Hex.Directions</c> order of the roads raised on a deck (maglev and jumplane lines), each
+    /// ending in an elevated station.</summary>
+    public int ElevatedStations { get; init; }
+    /// <summary>A bit mask in <c>Hex.Directions</c> order of the roads that are railroads, each ending in a railway station.
+    /// A direction in both masks takes the elevated station.</summary>
+    public int RailStations { get; init; }
 }
 
 /// <summary>A planned city: its buildings and the outline the ground underlay must cover, a polygon star-shaped about

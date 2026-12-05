@@ -1,5 +1,5 @@
 {
- "// note": "Cities of each era (columns: ancient, renaissance, industrial, modern) at size 13 (row 6) and 20 (row 14), open, with a through route east-west and spurs north and south to see map routes meet city streets; row 22: a walled ancient city with a road, a modern city with no route near it, and a modern city with a maglev from the east and a highway from the west. Capture with tools/shots/poses/city-roads-poses.json.",
+ "// note": "Cities of each era (columns: ancient, renaissance, industrial, modern) at size 13 (row 6) and 20 (row 14), open, with a through route east-west and spurs north and south to see map routes meet city streets; row 22: a walled ancient city with a road, a modern city with no route near it, and a modern city with a maglev from the east, a jumplane from the north and a highway from the west. Capture with tools/shots/poses/city-roads-poses.json.",
  "fill": {
   "terrain": "world:grass",
   "kind": "Flat"
@@ -788,6 +788,23 @@
     [
      25,
      22
+    ]
+   ]
+  },
+  {
+   "route": "jumplane",
+   "path": [
+    [
+     22,
+     22
+    ],
+    [
+     22,
+     21
+    ],
+    [
+     23,
+     20
     ]
    ]
   },

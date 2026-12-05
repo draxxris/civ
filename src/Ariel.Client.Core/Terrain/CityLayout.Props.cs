@@ -13,8 +13,10 @@ public readonly record struct CityProp(CityPropKind Kind, double X, double Z, do
 /// What stands on a city's ground besides its buildings, placed once the buildings are, with a random stream of its own
 /// so the buildings never move for it:
 /// <list type="bullet">
-/// <item>A maglev station where a maglev line enters (<see cref="CityLayoutInput.Stations"/>): a lot along the line,
-/// its outer end where the line's deck stops (<see cref="RoutePlan.MouthDistance"/>); buildings under it give way.</item>
+/// <item>A station where a line enters: an elevated one for a maglev or jumplane line
+/// (<see cref="CityLayoutInput.ElevatedStations"/>), a railway station for a railroad
+/// (<see cref="CityLayoutInput.RailStations"/>). Each is a lot along the line, its outer end where the line stops
+/// (<see cref="RoutePlan.MouthDistance"/>); buildings under it give way.</item>
 /// <item>The era's landmark (<see cref="CityLayoutInput.Landmark"/>): a campfire or a well at the free spot nearest the
 /// centre, where the lanes meet; gas lamps along each lane; street lamps along the grid's streets, one to a block side.</item>
 /// </list>
@@ -22,11 +24,20 @@ public readonly record struct CityProp(CityPropKind Kind, double X, double Z, do
 /// </summary>
 public static partial class CityLayout
 {
-    /// <summary>A station's length along its line and its breadth (the station model's, tools/art/city_towers.py).</summary>
+    /// <summary>An elevated station's length along its line and its breadth (the maglev_station model's,
+    /// tools/art/city_towers.py).</summary>
     public const double StationLength = 0.34, StationBreadth = 0.21;
-    /// <summary>The line's deck runs this far into the station's outer end, so it meets the platform whatever the
-    /// curve's small offset at the tile edge.</summary>
-    private const double StationOverlap = 0.03;
+    /// <summary>A railway station's length along its line and its breadth (the rail_station model's,
+    /// tools/art/city_buildings.py).</summary>
+    public const double RailStationLength = 0.34, RailStationBreadth = 0.28;
+    /// <summary>How far a railway station's track lies off the middle of its lot, toward local -Z: the station building
+    /// stands beside the track on the +Z side, so the lot is shifted that way to keep the track on the line.</summary>
+    public const double RailStationTrackOffset = 0.05;
+    /// <summary>How far past the mouth a station's outer end lies. A deck runs a little into an elevated station, so it
+    /// meets the platform whatever the curve's small offset at the tile edge. A railway station's track runs out further,
+    /// across the city ground's feathered rim (CityRenderer.Ground), which covers the railroad's last stretch before the
+    /// mouth, to where the railroad shows in full.</summary>
+    public const double StationOverlap = 0.03, RailStationOverlap = 0.12;
     /// <summary>How far apart lamps stand along a town's lane and along a diagonal street across a modern grid.</summary>
     private const double GasLampStep = 0.26, DiagonalLampStep = 0.28;
     /// <summary>From a tile's centre to the middle of its edge (hexes of outer radius 1).</summary>
@@ -40,24 +51,34 @@ public static partial class CityLayout
         _ => 0.012,
     };
 
-    /// <summary>The plan with a station on each maglev line; the buildings it would stand on are left out.</summary>
+    /// <summary>The plan with a station on each maglev, jumplane and railroad line; the buildings it would stand on are left
+    /// out.</summary>
     private static CityPlan WithStations(CityLayoutInput input, CityPlan plan)
     {
-        var stations = plan.Entries.Where(e => (input.Stations & (1 << e.Direction)) != 0).Select(Station).ToList();
+        var stations = new List<CityLot>();
+        foreach (var entry in plan.Entries)
+        {
+            int bit = 1 << entry.Direction;
+            if ((input.ElevatedStations & bit) != 0) stations.Add(Station(entry, CityLotKind.ElevatedStation, StationLength, StationBreadth, StationOverlap, 0));
+            else if ((input.RailStations & bit) != 0)
+                stations.Add(Station(entry, CityLotKind.RailStation, RailStationLength, RailStationBreadth, RailStationOverlap,
+                    RailStationTrackOffset));
+        }
         if (stations.Count == 0) return plan;
         var lots = plan.Lots.Where(l => !stations.Any(s => Overlaps(Grow(s, 0.01), l.Extent.Corners()))).ToList();
         return plan with { Lots = [.. stations, .. lots] };
     }
 
-    /// <summary>The station on the line of an entry: along the line, its outer end just past where the deck stops.</summary>
-    private static CityLot Station(CityEntry entry)
+    /// <summary>A station on the line of an entry: along the line, its outer end <paramref name="overlap"/> past where
+    /// the line stops, its middle <paramref name="offset"/> to the side of the line (toward its local +Z).</summary>
+    private static CityLot Station(CityEntry entry, CityLotKind kind, double length, double breadth, double overlap, double offset)
     {
         double mouth = RoutePlan.MouthDistance((float)entry.Reach, (float)HexInside);
-        double centre = mouth + StationOverlap - StationLength / 2;
+        double centre = mouth + overlap - length / 2;
         var (ux, uz) = entry.Unit;
-        // Local +X along the line, outward: +X ends at (cos yaw, -sin yaw).
+        // Local +X along the line, outward: +X ends at (cos yaw, -sin yaw) and +Z at (sin yaw, cos yaw) = (-uz, ux).
         double yaw = -Math.Atan2(uz, ux);
-        return new CityLot(CityLotKind.Station, ux * centre, uz * centre, yaw, StationLength, StationBreadth, 0, 0, entry.Direction, false);
+        return new CityLot(kind, ux * centre - uz * offset, uz * centre + ux * offset, yaw, length, breadth, 0, 0, entry.Direction, false);
     }
 
     private static List<CityProp> Props(CityLayoutInput input, CityPlan plan)

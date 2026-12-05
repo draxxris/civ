@@ -68,7 +68,7 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
             var site = sites[i];
             foreach (var lot in site.Plan.Lots)
             {
-                if (lot.Kind == CityLotKind.Station) AddStation(batches, i, site, lot);
+                if (lot.Kind is CityLotKind.ElevatedStation or CityLotKind.RailStation) AddStation(batches, i, site, lot);
                 else
                 {
                     AddFoundation(batches, i, site, lot);

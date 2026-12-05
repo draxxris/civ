@@ -34,7 +34,8 @@ internal sealed partial class MapRenderer
                 (x, z) => Buildable(tile, cityTiles, centre.X + (float)x, centre.Z + (float)z))
             {
                 Landmark = look.Landmark,
-                Stations = Enumerable.Range(0, 6).Where(d => links[d] == RouteLook.Maglev).Aggregate(0, (m, d) => m | 1 << d),
+                ElevatedStations = Directions(links, l => l is RouteLook.Maglev or RouteLook.Jumplane),
+                RailStations = Directions(links, l => l is RouteLook.Railroad or RouteLook.ElectricRailroad),
             };
             var mouths = links.Select(l => l is { } drawn ? RouteLooks.Style(drawn).Surface : 0f).ToArray();
             sites.Add((tile, new CitySite(centre, CityLayout.Plan(input), style, look.Ground, walls != null,
@@ -42,6 +43,10 @@ internal sealed partial class MapRenderer
         }
         return sites;
     }
+
+    /// <summary>The bit mask of the directions whose link is drawn in a look that <paramref name="takes"/> accepts.</summary>
+    private static int Directions(RouteLook?[] links, Func<RouteLook, bool> takes) =>
+        Enumerable.Range(0, links.Length).Where(d => links[d] is { } look && takes(look)).Aggregate(0, (m, d) => m | 1 << d);
 
     private string? LiveEra(int player) =>
         _session.Sim.State.PlayerById(player).Extensions.Get<CityPlayerState>(_session.Sim.Content)?.CurrentEra;
@@ -80,7 +85,8 @@ internal sealed partial class MapRenderer
 
     /// <summary>Per direction, the look of the route link drawn into a city (<see cref="LinkLook"/>), null where there is
     /// none. It sets how wide the city's lane opens to meet it (<see cref="CitySite.Mouths"/>; 0 for a link raised on a
-    /// deck) and where a maglev line ends in a station (<see cref="CityLayoutInput.Stations"/>).</summary>
+    /// deck) and which station a line ends in (<see cref="CityLayoutInput.ElevatedStations"/>,
+    /// <see cref="CityLayoutInput.RailStations"/>).</summary>
     private RouteLook?[] CityLinks(TileId tile, HashSet<TileId> cityTiles)
     {
         var content = _session.Sim.Content;

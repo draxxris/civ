@@ -124,8 +124,12 @@ public sealed class CityLayoutTests
         Assert.All(lots, l => Assert.All(l.Corners(), c => Assert.True(c.X < 0)));
     }
 
-    private static CityPlan Marked(CityStyle style, CityLandmark landmark, int roads = 0b111111, int stations = 0, CityWalls? walls = null) =>
-        CityLayout.Plan(new CityLayoutInput(42, 16, style, walls, roads, (_, _) => true) { Landmark = landmark, Stations = stations });
+    private static CityPlan Marked(CityStyle style, CityLandmark landmark, int roads = 0b111111, int stations = 0, CityWalls? walls = null,
+        int railStations = 0) =>
+        CityLayout.Plan(new CityLayoutInput(42, 16, style, walls, roads, (_, _) => true)
+        {
+            Landmark = landmark, ElevatedStations = stations, RailStations = railStations,
+        });
 
     [Theory]
     [InlineData(CityStyle.Huts, CityLandmark.Campfire, CityPropKind.Campfire)]
@@ -167,22 +171,40 @@ public sealed class CityLayoutTests
     public void Props_are_repeatable() =>
         Assert.Equal(Marked(CityStyle.Modern, CityLandmark.StreetLamps).Props, Marked(CityStyle.Modern, CityLandmark.StreetLamps).Props);
 
-    [Fact]
-    public void A_maglev_line_ends_in_a_station_along_it_and_buildings_under_it_give_way()
+    [Theory]
+    [InlineData(CityStyle.Modern, CityLandmark.StreetLamps, false)]
+    [InlineData(CityStyle.Victorian, CityLandmark.GasLamps, true)]
+    [InlineData(CityStyle.Modern, CityLandmark.StreetLamps, true)]
+    public void A_line_ends_in_a_station_along_it_and_buildings_under_it_give_way(CityStyle style, CityLandmark landmark, bool rail)
     {
-        var plan = Marked(CityStyle.Modern, CityLandmark.StreetLamps, roads: 0b000011, stations: 0b000001);
-        var station = Assert.Single(plan.Lots, l => l.Kind == CityLotKind.Station);
+        var plan = rail ? Marked(style, landmark, roads: 0b000011, railStations: 0b000001)
+            : Marked(style, landmark, roads: 0b000011, stations: 0b000001);
+        var kind = rail ? CityLotKind.RailStation : CityLotKind.ElevatedStation;
+        var station = Assert.Single(plan.Lots, l => l.Kind is CityLotKind.ElevatedStation or CityLotKind.RailStation);
+        Assert.Equal(kind, station.Kind);
         var entry = Assert.Single(plan.Entries, e => e.Direction == 0);
         var (ux, uz) = entry.Unit;
-        // Along the line, its outer end where the deck stops (and a little past it).
-        Assert.True(Math.Abs(station.X * uz - station.Z * ux) < 1e-9);
-        double outer = station.X * ux + station.Z * uz + station.Width / 2;
+        // Its line (the lot's middle, or the railway station's track off it toward local -Z) is the entry's.
+        double offset = rail ? CityLayout.RailStationTrackOffset : 0;
+        double trackX = station.X - Math.Sin(station.Yaw) * offset, trackZ = station.Z - Math.Cos(station.Yaw) * offset;
+        Assert.True(Math.Abs(trackX * uz - trackZ * ux) < 1e-9);
+        // Its outer end where the line stops (and a little past it).
+        double outer = trackX * ux + trackZ * uz + station.Width / 2;
         double mouth = RoutePlan.MouthDistance((float)entry.Reach, (float)(Math.Sqrt(3) / 2));
-        Assert.InRange(outer - mouth, 0, 0.05);
+        Assert.Equal(rail ? CityLayout.RailStationOverlap : CityLayout.StationOverlap, outer - mouth, 9);
+        // Inside the tile: the shared edge lies sqrt(3) / 2 from the centre.
+        Assert.True(outer < Math.Sqrt(3) / 2, $"outer end {outer:F3} past the tile edge");
         // Local +X points outward along the line.
         Assert.True(Math.Cos(station.Yaw) * ux - Math.Sin(station.Yaw) * uz > 0.999);
         AssertApart(plan.Lots);
         Assert.DoesNotContain(plan.Props, p => InsideLot(station, p.X, p.Z));
+    }
+
+    [Fact]
+    public void A_line_raised_on_a_deck_takes_the_elevated_station_over_a_railway_station()
+    {
+        var plan = Marked(CityStyle.Modern, CityLandmark.StreetLamps, roads: 0b000011, stations: 0b000001, railStations: 0b000001);
+        Assert.Equal(CityLotKind.ElevatedStation, Assert.Single(plan.Lots, l => l.Kind is CityLotKind.ElevatedStation or CityLotKind.RailStation).Kind);
     }
 
     private static bool InsideLot(CityLot lot, double x, double z) => InsidePolygon(lot.Corners(), x, z);
