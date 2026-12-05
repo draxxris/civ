@@ -7,9 +7,12 @@
 // Ambient occlusion darkens walls against roofs, eave undersides most, and every wall toward the foot of the house.
 // Patterns are laid out in world units from the model's own coordinates (VERTEX times the instance scale) and fade to
 // their average colour when a pixel spans more than a few courses, so far views do not shimmer.
-// Thatch is the improvement models' straw texture (src/Ariel.Godot/Improvements/thatch.png) divided by its mean, so the
-// roof tint still sets its colour: courses of straw down the slope, tilting the normal, aged grey in broad patches,
-// streaked where rain runs off, and on the oldest roofs mossy. Its upright faces (eave bands, fascias) show the cut ends.
+// Thatch, plaster, dressed stone, clay tile and slate are the improvement and wall kits' textures (src/Ariel.Godot/
+// Improvements, src/Ariel.Godot/Walls) over their mean brightness, so the wall and roof tints still set their colours;
+// their height tilts the normal. Thatch runs in courses of straw down the slope, its upright faces (eave bands, fascias)
+// showing the cut ends. Every house weathers by its seed: walls grime in streaks running down from the eaves and darken
+// with damp toward the foot; roofs age grey in broad patches, streak where rain runs off, and on the oldest houses grow
+// moss and lichen. Glass mirrors the sky (sky_sheen.gdshaderinc).
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
@@ -20,11 +23,25 @@ uniform sampler2D thatch_texture : source_color, filter_linear_mipmap_anisotropi
 // World size of one thatch texture tile (about six courses), before building_scale.
 uniform float thatch_tile = 0.08;
 uniform float thatch_relief = 0.7;
+uniform sampler2D plaster_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ashlar_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tile_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D slate_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// World size of one texture tile, before building_scale: plaster, dressed stone (eight courses), clay tile (eight
+// courses), slate (about twelve).
+uniform float plaster_tile = 0.12;
+uniform float ashlar_tile = 0.06;
+uniform float tile_tile = 0.058;
+uniform float slate_tile = 0.069;
+uniform float surface_relief = 0.6;
+// How strongly a house shows its age: wall grime and damp, roof greying, moss and lichen.
+uniform float weathering = 1.0;
 // Ambient light reaching a wall, the underside of an eave, and the foot of a house, against 1 on a roof.
 uniform float upright_occlusion = 0.7;
 uniform float underside_occlusion = 0.3;
 uniform float foot_occlusion = 0.5;
 #include "res://shaders/surface_means.gdshaderinc"
+#include "res://shaders/sky_sheen.gdshaderinc"
 
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -67,10 +84,60 @@ float along_wall(vec3 p, vec3 n) {
 	return abs(n.x) > abs(n.z) ? p.z * sign(n.x) : -p.x * sign(n.z);
 }
 
+// A surface texture at uv: its brightness over its mean's (so `tint` keeps its colour), sharpened by `contrast`; and the
+// view normal tilted by its height times `relief`, uv rising along `right` and `down` on a face of normal n. The relief
+// fades where the texture is far below a pixel.
+vec3 textured(sampler2D tex, vec3 mean, vec2 uv, vec3 tint, float contrast, float relief, vec3 n, vec3 right, vec3 down,
+		mat4 to_view, inout vec3 view_normal, out float height) {
+	vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+	vec4 texel = texture(tex, uv);
+	height = texel.a;
+	float shade = dot(texel.rgb, luma) * mix(joint_shade, 1.0, texel.a) / dot(mean, luma);
+	float step_uv = 1.5 / 512.0;
+	float du = texture(tex, uv + vec2(step_uv, 0.0)).a - texel.a;
+	float dv = texture(tex, uv + vec2(0.0, step_uv)).a - texel.a;
+	float fade = clamp(1.5 - length(fwidth(uv)) * 300.0, 0.0, 1.0);
+	vec3 tilted = normalize(n - (right * du + down * dv) * relief * fade * 6.0);
+	view_normal = normalize((to_view * vec4(tilted, 0.0)).xyz);
+	return tint * max(mix(1.0, shade, contrast), 0.0);
+}
+
+// The world direction a wall's along_wall coordinate rises in.
+vec3 wall_right(vec3 n) {
+	return abs(n.x) > abs(n.z) ? vec3(0.0, 0.0, sign(n.x)) : vec3(-sign(n.z), 0.0, 0.0);
+}
+
+// A roof's weathering at point p on a slope running `along`: greyed in broad patches, rain runs down the slope, and on
+// the oldest roofs moss in clumps and pale lichen in spots. `height` (0 in joints) keeps moss to the hollows.
+vec3 roof_weather(vec3 colour, vec3 p, float along, float seed, float scale, float height) {
+	vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+	vec2 q = vec2(along, p.y) / scale + seed * 17.0;
+	float age = fract(seed * 3.71) * weathering;
+	float grey_patch = smoothstep(0.4, 0.8, vnoise(q * 30.0) * 0.7 + vnoise(q * 90.0) * 0.3);
+	vec3 aged = vec3(dot(colour, luma)) * vec3(1.0, 0.96, 0.9) * 0.85;
+	colour = mix(colour, aged, (0.08 + 0.35 * age) * mix(0.3, 1.0, grey_patch));
+	float run = smoothstep(0.55, 0.9, vnoise(vec2(along / scale * 160.0, p.y / scale * 8.0) + seed * 5.0));
+	colour *= 1.0 - 0.2 * run * (0.4 + age);
+	float moss = smoothstep(0.62, 0.85, vnoise(q * 22.0 + 3.0) * 0.75 + vnoise(q * 70.0) * 0.25) * smoothstep(0.5, 0.95, age);
+	colour = mix(colour, vec3(0.13, 0.17, 0.06) * (0.7 + 0.5 * height), moss * mix(0.75, 0.4, height));
+	float lichen = smoothstep(0.78, 0.9, vnoise(q * 260.0)) * smoothstep(0.3, 0.8, age);
+	return mix(colour, vec3(0.62, 0.6, 0.42), lichen * 0.45);
+}
+
+// A wall's weathering: grime streaking down from the eaves, unevenly per house, and damp darkening toward the foot.
+vec3 wall_weather(vec3 colour, float u, float high, float seed, float scale) {
+	float age = (0.3 + 0.7 * fract(seed * 5.13)) * weathering;
+	float streak = smoothstep(0.5, 0.9, vnoise(vec2(u / scale * 140.0 + seed * 31.0, high / scale * 7.0)));
+	float grime = streak * mix(0.4, 1.0, vnoise(vec2(u / scale * 20.0, seed * 9.0)));
+	colour *= 1.0 - 0.22 * grime * age;
+	float rise = (0.02 + 0.025 * vnoise(vec2(u / scale * 30.0, seed * 3.0))) * scale;
+	float damp = 1.0 - smoothstep(0.0, rise, high);
+	return mix(colour, colour * vec3(0.7, 0.72, 0.66), damp * age);
+}
+
 // Thatch at local point p on a face of normal n: the albedo, and the view normal tilted by the straw's relief.
 vec3 thatch(vec3 p, vec3 n, vec3 roof, float seed, float scale, mat4 to_view, inout vec3 view_normal) {
 	float tile = thatch_tile * scale;
-	vec3 luma = vec3(0.2126, 0.7152, 0.0722);
 	if (abs(n.y) < 0.2) {
 		// An upright face (eave band, fascia) shows the cut ends: dark, dense stubble in loose horizontal bundles.
 		float u = along_wall(p, n) / scale;
@@ -81,31 +148,13 @@ vec3 thatch(vec3 p, vec3 n, vec3 roof, float seed, float scale, mat4 to_view, in
 	vec3 across = vec3(-h.y, 0.0, h.x);
 	float along = dot(p.xz, across.xz);
 	// Down the slope (image rows run down the texture, and each course's fringe hangs at its foot); along X on a flat top.
-	vec2 uv = abs(n.y) > 0.97 ? vec2(p.x, p.z) / tile : vec2(along, -p.y / max(length(n.xz), 0.2)) / tile;
-	vec4 tex = texture(thatch_texture, uv);
-	// The texture's brightness over its mean's: the roof tint sets the colour, the straw only its light and shade.
-	float straw = dot(tex.rgb, luma) * mix(joint_shade, 1.0, tex.a) / dot(thatch_mean, luma);
-	vec3 colour = roof * mix(1.0, straw, 1.15);
-	// Relief: the height's slope across a texel tilts the normal, fading where the texture is far below a pixel.
-	float step_uv = 1.5 / 512.0;
-	float du = texture(thatch_texture, uv + vec2(step_uv, 0.0)).a - tex.a;
-	float dv = texture(thatch_texture, uv + vec2(0.0, step_uv)).a - tex.a;
-	float fade = clamp(1.5 - length(fwidth(uv)) * 300.0, 0.0, 1.0);
-	vec3 down = normalize(cross(across, n));
-	vec3 tilted = normalize(n - (across * du + down * dv) * thatch_relief * fade * 6.0);
-	view_normal = normalize((to_view * vec4(tilted, 0.0)).xyz);
-	// Weathering in the roof's own coordinates, offset per house so neighbours age differently.
-	vec2 q = vec2(along, p.y) / scale + seed * 17.0;
-	float age = fract(seed * 3.71);
-	float grey_patch = smoothstep(0.4, 0.8, vnoise(q * 30.0) * 0.7 + vnoise(q * 90.0) * 0.3);
-	vec3 aged = vec3(dot(colour, luma)) * vec3(1.0, 0.94, 0.84) * 0.8;
-	colour = mix(colour, aged, (0.1 + 0.4 * age) * mix(0.3, 1.0, grey_patch));
-	// Rain runs: darker streaks down the slope, narrow across it.
-	float run = smoothstep(0.55, 0.9, vnoise(vec2(along / scale * 160.0, p.y / scale * 8.0) + seed * 5.0));
-	colour *= 1.0 - 0.25 * run;
-	// Moss on the older roofs, in soft clumps.
-	float moss = smoothstep(0.62, 0.85, vnoise(q * 22.0 + 3.0) * 0.75 + vnoise(q * 70.0) * 0.25) * smoothstep(0.55, 0.95, age);
-	return mix(colour, vec3(0.15, 0.19, 0.07) * (0.7 + 0.5 * tex.a), moss * 0.7);
+	bool flat_top = abs(n.y) > 0.97;
+	vec2 uv = flat_top ? vec2(p.x, p.z) / tile : vec2(along, -p.y / max(length(n.xz), 0.2)) / tile;
+	vec3 down = flat_top ? vec3(0.0, 0.0, 1.0) : normalize(cross(across, n));
+	float height;
+	vec3 colour = textured(thatch_texture, thatch_mean, uv, roof, 1.15, thatch_relief, n,
+		flat_top ? vec3(1.0, 0.0, 0.0) : across, down, to_view, view_normal, height);
+	return roof_weather(colour, p, along, seed, scale, height);
 }
 
 void fragment() {
@@ -123,9 +172,16 @@ void fragment() {
 	float high = local_pos.y;
 	float mottle = vnoise(vec2(u / (0.02 * scale), high / (0.02 * scale)));
 
+	mat4 to_view = VIEW_MATRIX * MODEL_MATRIX;
+	float seed = roof_tint.a;
 	if (kind == 0) {
-		float layers = vnoise(vec2(u / (0.05 * scale), high / (0.007 * scale)));
-		albedo = wall * (0.82 + 0.22 * mottle + 0.12 * layers);
+		vec3 view_normal = NORMAL;
+		float height;
+		vec2 uv = (upright ? vec2(u, -high) : local_pos.xz) / (plaster_tile * scale) + seed * 7.0;
+		albedo = textured(plaster_texture, plaster_mean, uv, wall, 1.3, surface_relief, n, upright ? wall_right(n) : vec3(1.0, 0.0, 0.0),
+			upright ? vec3(0.0, -1.0, 0.0) : vec3(0.0, 0.0, 1.0), to_view, view_normal, height);
+		albedo *= 0.9 + 0.16 * mottle;
+		NORMAL = view_normal;
 		rough = 1.0;
 	} else if (kind == 1) {
 		float cy = high / (0.0042 * scale);
@@ -140,14 +196,13 @@ void fragment() {
 		albedo = upright ? mix(wall, laid, resolved(cy)) : wall * (0.85 + 0.2 * mottle);
 	} else if (kind == 2) {
 		// Dressed stone in courses of unequal blocks, each a little different.
-		float cy = high / (0.0075 * scale);
-		float row = floor(cy);
-		float cx = (upright ? u : local_pos.x) / (0.02 * scale) + 0.37 * row;
-		float block = band(cy, 0.0, 0.92) * band(cx, 0.0, 0.94);
-		float tint = hash(vec2(floor(cx), row));
-		vec3 base = vec3(0.72, 0.69, 0.62) * (0.86 + 0.26 * tint) * (0.94 + 0.1 * mottle) * fog;
-		vec3 laid = mix(base * 0.6, base, block);
-		albedo = mix(base, laid, resolved(cy));
+		vec3 view_normal = NORMAL;
+		float height;
+		vec2 uv = (upright ? vec2(u, -high) : local_pos.xz) / (ashlar_tile * scale) + vec2(seed * 5.0, 0.0);
+		vec3 base = vec3(0.72, 0.69, 0.62) * (0.94 + 0.1 * mottle) * fog;
+		albedo = textured(ashlar_texture, ashlar_mean, uv, base, 1.1, surface_relief, n, upright ? wall_right(n) : vec3(1.0, 0.0, 0.0),
+			upright ? vec3(0.0, -1.0, 0.0) : vec3(0.0, 0.0, 1.0), to_view, view_normal, height);
+		NORMAL = view_normal;
 		albedo = mix(albedo, albedo * vec3(0.78, 0.82, 0.7), 1.0 - smoothstep(-0.01, 0.014, high));
 		rough = 0.9;
 	} else if (kind == 3) {
@@ -157,12 +212,14 @@ void fragment() {
 	} else if (kind == 4) {
 		// Glass seen into a dark room: deep blue with a pale sky streak across it.
 		float streak = smoothstep(0.0, 1.0, vnoise(vec2((u + high * 0.6) / (0.012 * scale), 0.5)));
-		albedo = mix(vec3(0.06, 0.08, 0.11), vec3(0.3, 0.4, 0.5), 0.35 * streak) * fog;
+		albedo = mix(vec3(0.06, 0.08, 0.11), vec3(0.3, 0.4, 0.5), 0.2 * streak) * fog;
+		vec3 world_up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		EMISSION = sky_sheen(NORMAL, VIEW, world_up, streak) * 0.55 * fog;
 		rough = 0.12;
-		metal = 0.2;
+		metal = 0.0;
 	} else if (kind == 5) {
 		vec3 view_normal = NORMAL;
-		albedo = thatch(local_pos, n, roof, roof_tint.a, scale, VIEW_MATRIX * MODEL_MATRIX, view_normal);
+		albedo = thatch(local_pos, n, roof, seed, scale, to_view, view_normal);
 		NORMAL = view_normal;
 		rough = 1.0;
 	} else if (kind == 6 || kind == 7) {
@@ -171,23 +228,26 @@ void fragment() {
 			// A vertical face of a roof (gable cheek) is the wall's colour under boards.
 			albedo = wall * 0.85;
 		} else {
+			// Courses down the slope, along X on a flat top, as thatch.
 			vec2 h = normalize(n.xz + vec2(1e-5));
-			float along = dot(local_pos.xz, vec2(-h.y, h.x));
+			vec3 across = vec3(-h.y, 0.0, h.x);
+			float along = dot(local_pos.xz, across.xz);
 			float slope = high / max(length(n.xz), 0.2);
-			float course = kind == 7 ? 0.0055 : 0.0072;
-			float width = kind == 7 ? 0.0068 : 0.0085;
-			float rows = slope / (course * scale);
-			float row = floor(rows);
-			float cols = along / (width * scale) + 0.5 * mod(row, 2.0);
-			float tile = hash(vec2(floor(cols), row));
-			float fade = resolved(rows);
-			vec3 base = roof * (0.82 + 0.3 * tile);
-			float fr = fract(rows);
-			float gap = band(cols, 0.0, 0.93);
-			float edge = mix(0.55, 1.0, smoothstep(0.0, 0.3, fr)) * mix(0.75, 1.0, gap);
-			edge *= mix(1.0, 0.8, smoothstep(0.9, 1.0, fr));
+			float size = (kind == 7 ? slate_tile : tile_tile) * scale;
+			bool flat_top = abs(n.y) > 0.97;
+			vec2 uv = (flat_top ? local_pos.xz : vec2(along, -slope)) / size + vec2(seed * 3.0, 0.0);
+			vec3 right = flat_top ? vec3(1.0, 0.0, 0.0) : across;
+			vec3 down = flat_top ? vec3(0.0, 0.0, 1.0) : normalize(cross(across, n));
+			vec3 view_normal = NORMAL;
+			float height;
+			if (kind == 7) {
+				albedo = textured(slate_texture, slate_mean, uv, roof, 1.0, surface_relief, n, right, down, to_view, view_normal, height);
+			} else {
+				albedo = textured(tile_texture, tile_mean, uv, roof, 1.0, surface_relief, n, right, down, to_view, view_normal, height);
+			}
+			NORMAL = view_normal;
+			albedo = roof_weather(albedo, local_pos, along, seed, scale, height);
 			rough = kind == 7 ? 0.5 : 0.75;
-			albedo = mix(roof * 0.9, base * edge, fade);
 		}
 	} else if (kind == 8) {
 		float pick = fract(roof_tint.a * 7.31 + floor(local_pos.x * 40.0) * 0.17);
@@ -208,8 +268,11 @@ void fragment() {
 		albedo = vec3(0.88, 0.85, 0.78) * fog;
 		rough = 0.6;
 	}
-	// Dirt thrown up at the foot of a wall.
-	if (kind <= 2) albedo *= mix(0.66, 1.0, smoothstep(0.0, 0.016 * scale, high));
+	// Dirt thrown up at the foot of a wall, then grime and damp.
+	if (kind <= 2) {
+		albedo *= mix(0.66, 1.0, smoothstep(0.0, 0.016 * scale, high));
+		if (upright) albedo = wall_weather(albedo, u, high, seed, scale);
+	}
 	// Ambient occlusion, as on the wall kits: the sky reaches a roof fully, a wall less, the underside of an eave least,
 	// and less again toward the foot of the house, where the ground and the neighbours close in.
 	float occlusion = n.y >= 0.0 ? mix(upright_occlusion, 1.0, smoothstep(0.3, 0.95, n.y))

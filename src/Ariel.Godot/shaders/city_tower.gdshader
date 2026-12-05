@@ -6,6 +6,7 @@
 // Instance colour: rgb = the facade tint times fog, a = fog. Instance custom: rgb = the glass tint times fog, a = a seed
 // in 0..1. Patterns use each piece's own coordinates (VERTEX times the instance scale); every piece is a whole number
 // of storeys and the brick and stone courses divide the storey, so courses run on unbroken from one piece to the next.
+// Glass mirrors the sky (sky_sheen.gdshaderinc); concrete and render stain in streaks under each storey's ledge.
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
@@ -14,6 +15,9 @@ uniform float storey = 0.048;
 // Ambient light reaching a facade and the underside of a ledge or canopy, against 1 on a roof.
 uniform float upright_occlusion = 0.7;
 uniform float underside_occlusion = 0.3;
+// How strongly concrete and render stain where rain runs off the ledges.
+uniform float staining = 1.0;
+#include "res://shaders/sky_sheen.gdshaderinc"
 
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -77,12 +81,18 @@ void fragment() {
 	float y = upright ? local_pos.y : local_pos.z;
 	float mottle = vnoise(vec2(u, y) / 0.03);
 	vec3 albedo;
+	vec3 world_up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	// Rain off each storey's ledge stains the facade below it in streaks, fading down the storey.
+	float below_ledge = 1.0 - fract(local_pos.y / storey);
+	float stain = smoothstep(0.45, 0.85, vnoise(vec2(u / 0.0025 + accent.a * 41.0, floor(local_pos.y / storey) * 3.1)))
+		* smoothstep(0.3, 1.0, below_ledge) * staining * (upright ? 1.0 : 0.0);
 	float rough = 0.9;
 	float metal = 0.0;
 	if (kind == 0) {
 		// Precast panels: a fine joint every half storey up and every few metres along.
 		float joints = (1.0 - band(u / 0.03, 0.0, 0.97)) + (upright ? 1.0 - band(y / (storey * 0.5), 0.0, 0.96) : 0.0);
 		albedo = facade * (0.9 + 0.14 * mottle) * mix(1.0, 0.82, clamp(joints, 0.0, 1.0) * resolved(u / 0.03));
+		albedo *= 1.0 - 0.25 * stain;
 	} else if (kind == 1) {
 		vec3 mortar = vec3(0.6, 0.57, 0.52) * fog;
 		albedo = upright ? courses(facade * (0.94 + 0.1 * mottle), u, y, 7.0, 0.0145, 0.16, mortar) : facade * 0.9;
@@ -110,6 +120,7 @@ void fragment() {
 		rough = 0.7;
 	} else if (kind == 3) {
 		albedo = facade * (0.88 + 0.16 * mottle + 0.06 * vnoise(vec2(u, y) / 0.006));
+		albedo *= 1.0 - 0.2 * stain;
 		rough = 1.0;
 	} else if (kind == 4 || kind == 11) {
 		// A window into a room: dark, with a pale sky streak; a few panes lit warmer; shopfronts brighter.
@@ -119,15 +130,18 @@ void fragment() {
 		albedo = mix(mix(dark, glass_tint * 0.5, 0.35), vec3(0.42, 0.5, 0.58), 0.35 * streak);
 		albedo = mix(albedo, vec3(0.5, 0.42, 0.3), kind == 11 ? 0.3 : step(0.93, pane) * 0.5);
 		albedo *= fog;
+		EMISSION = sky_sheen(NORMAL, VIEW, world_up, streak) * (kind == 11 ? 0.35 : 0.55) * fog;
 		rough = 0.1;
-		metal = 0.25;
+		metal = 0.0;
 	} else if (kind == 5) {
 		// Curtain-wall glass: the building's tint, brighter toward the top of each pane where it mirrors the sky.
 		float sky = smoothstep(0.0, 1.0, fract(local_pos.y / storey));
 		float streak = vnoise(vec2((u + y * 0.5) / 0.05, accent.a * 7.0));
-		albedo = glass_tint * (0.75 + 0.35 * sky * streak + 0.15 * vnoise(vec2(floor(u / 0.0125), floor(local_pos.y / storey))));
+		float pane = vnoise(vec2(floor(u / 0.0125), floor(local_pos.y / storey)));
+		albedo = glass_tint * (0.6 + 0.25 * sky * streak + 0.15 * pane);
+		EMISSION = sky_sheen(NORMAL, VIEW, world_up, streak * 0.7 + pane * 0.3) * mix(vec3(1.0), glass_tint / max(fog, 0.05), 0.35) * 0.6 * fog;
 		rough = 0.08;
-		metal = 0.45;
+		metal = 0.2;
 	} else if (kind == 6) {
 		albedo = vec3(0.27, 0.29, 0.31) * (0.92 + 0.12 * mottle) * fog;
 		rough = 0.45;
