@@ -75,7 +75,8 @@ internal sealed partial class CityRenderer
                     var end = new Vector2((float)ux, (float)uz) * ((float)entry.Reach + feather / 2);
                     // A street along a grid axis crosses the grid's streets at the grid's pitch from the centre.
                     bool onGrid = Math.Abs(ux) < 1e-6 || Math.Abs(uz) < 1e-6;
-                    Strip(Of(Asphalt), site, Vector2.Zero, end, HalfWidthOf(Asphalt), feather, onGrid);
+                    // It widens to the route that comes in there, as a lane does (CityRenderer.Lanes.cs).
+                    Strip(Of(Asphalt), site, Vector2.Zero, end, HalfWidthOf(Asphalt), feather, onGrid, site.Mouths[entry.Direction]);
                 }
             }
             else
@@ -214,30 +215,38 @@ internal sealed partial class CityRenderer
 
     /// <summary>A street from <paramref name="a"/> to <paramref name="b"/> (tile-local): a strip
     /// <paramref name="halfWidth"/> each side of its centre line, cut into pieces so it follows the ground, fading out over
-    /// its last <paramref name="fade"/>. UV is the distance along the street and the side across it (-1 to 1), UV2.x the
-    /// street's length, so the shader paints lane markings and zebra crossings short of each crossing. On the grid
-    /// (<paramref name="grid"/>, UV2.y 1) the distance is the point's coordinate along the street's axis, so crossings lie
-    /// at whole multiples of <see cref="CityLayout.GridPitch"/>; elsewhere a street crosses the next at each end.</summary>
-    private void Strip(Surface s, CitySite site, Vector2 a, Vector2 b, float halfWidth, float fade, bool grid = false)
+    /// its last <paramref name="fade"/>. Where a route comes in at its end, it widens over <see cref="FlareLength"/> before
+    /// the fade to the route's surface half width (<paramref name="mouth"/>), so street and route meet at one width. UV is
+    /// the distance along the street and the side across it (-1 to 1 over the base width, more where it widens), UV2.x the street's length, so the shader paints
+    /// lane markings and zebra crossings short of each crossing. On the grid (<paramref name="grid"/>, UV2.y 1) the
+    /// distance is the point's coordinate along the street's axis, so crossings lie at whole multiples of
+    /// <see cref="CityLayout.GridPitch"/>; elsewhere a street crosses the next at each end.</summary>
+    private void Strip(Surface s, CitySite site, Vector2 a, Vector2 b, float halfWidth, float fade, bool grid = false, float mouth = 0)
     {
-        var across = (b - a).Normalized().Orthogonal() * halfWidth;
-        int steps = Mathf.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / EdgeStep));
-        int first = s.Vertices.Count;
+        var u = (b - a).Normalized();
+        var normal = u.Orthogonal();
         float length = a.DistanceTo(b);
-        float origin = grid ? a.Dot((b - a).Normalized()) : 0;
-        for (int k = 0; k <= steps; k++)
+        float rim = length - fade, wide = Mathf.Max(halfWidth, mouth);
+        int steps = Mathf.Max(1, Mathf.CeilToInt(length / EdgeStep));
+        // A piece ends where the widening begins and ends, so the edge bends there and not across a piece.
+        var stops = Enumerable.Range(0, steps + 1).Select(k => length * k / steps)
+            .Concat(wide > halfWidth ? [rim - FlareLength, rim] : []).Where(d => d >= 0 && d <= length).Distinct().Order().ToList();
+        int first = s.Vertices.Count;
+        float origin = grid ? a.Dot(u) : 0;
+        foreach (float d in stops)
         {
-            float t = k / (float)steps;
-            var p = a.Lerp(b, t);
-            float alpha = fade > 0 ? Mathf.Clamp((1 - t) * length / fade, 0, 1) : 1;
-            Seat(s, site.Centre + Flat(p - across), site.Fog, alpha);
-            Seat(s, site.Centre + Flat(p + across), site.Fog, alpha);
-            s.Uvs.Add(new Vector2(origin + t * length, -1));
-            s.Uvs.Add(new Vector2(origin + t * length, 1));
+            var p = a + u * d;
+            float width = Mathf.Lerp(halfWidth, wide, Mathf.SmoothStep(rim - FlareLength, rim, d));
+            float alpha = fade > 0 ? Mathf.Clamp((length - d) / fade, 0, 1) : 1;
+            Seat(s, site.Centre + Flat(p - normal * width), site.Fog, alpha);
+            Seat(s, site.Centre + Flat(p + normal * width), site.Fog, alpha);
+            // Across in base half widths, so markings keep their size where the street widens.
+            s.Uvs.Add(new Vector2(origin + d, -width / halfWidth));
+            s.Uvs.Add(new Vector2(origin + d, width / halfWidth));
             s.Uv2s.Add(new Vector2(length, grid ? 1 : 0));
             s.Uv2s.Add(new Vector2(length, grid ? 1 : 0));
         }
-        for (int k = 0; k < steps; k++)
+        for (int k = 0; k + 1 < stops.Count; k++)
         {
             int v = first + 2 * k;
             s.Indices.Add(v); s.Indices.Add(v + 1); s.Indices.Add(v + 3);
