@@ -2,7 +2,8 @@
 // ground routes, bridges, and the portal masts and contact wire over electric railroads. Opaque and lit. COLOR = sRGB albedo. UV = (along, across): along is the path's arc
 // length in pattern units (RoutePlan.PatternUnit), across the position on the deck profile in world units.
 // UV2.x = surface: 0 plain, 1 concrete with expansion joints, 2 glowing strip, 3 jumplane deck with light bars, 4 metal,
-// 5 masonry in courses, 6 timber planks.
+// 5 masonry in courses, 6 timber planks, 7 a maglev beam's precast side (UV.y is then the depth below the deck top),
+// 8 a maglev's steel running surface.
 // UV2.y = margin at a junction (large elsewhere): how much nearer the point is to this deck's centre line than to any other
 // deck's, less RouteJunction.Yield. A deck is cut where it is negative, so overlapping decks join as one.
 // Fog tones the parts per pixel, as it does the terrain under them.
@@ -12,6 +13,10 @@ render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 #include "res://shaders/terrain_common.gdshaderinc"
 
 const vec3 GLOW = vec3(0.35, 0.78, 1.0);
+// The line's colour: a thin stripe down each side of the maglev beam.
+const vec3 LINE_STRIPE = vec3(0.12, 0.34, 0.66);
+// Precast lengths of the maglev beam, in pattern units: a joint between each.
+const float BEAM_PANEL = 0.4;
 
 varying vec3 world_pos;
 varying vec2 pattern;
@@ -82,6 +87,35 @@ void fragment() {
 		albedo *= (0.92 + tint * 0.16 + grain * 0.08) * (1.0 - joints * 0.35);
 		rough = 0.92;
 		specular = 0.12;
+	} else if (kind == 7) {
+		// A precast beam side: pale concrete panels with dark joints, a thin stripe in the line's colour under the top
+		// edge, rain streaks run down from the top, and grime gathers toward the soffit.
+		float depth = -pattern.y;
+		float panel = pattern.x / BEAM_PANEL;
+		float detail = 1.0 - smoothstep(0.05, 0.2, along_px);
+		float joint = stripe(abs(fract(panel + 0.5) - 0.5), 0.012, fwidth(panel) * 1.5) * detail;
+		float tint = lattice_hash(ivec2(int(floor(panel)), 0), 41u) - 0.5;
+		float d_px = max(fwidth(depth), 1e-5);
+		float stripe_band = stripe(abs(depth - 0.013), 0.0028, d_px);
+		float streak = smoothstep(0.55, 0.9, periodic_noise(vec2(world_pos.x + world_pos.z, depth * 0.05) * 1.0, 260.0));
+		streak *= 1.0 - smoothstep(0.0, 0.045, depth - 0.016);
+		albedo *= (0.95 + tint * 0.08 + grain * 0.08) * (1.0 - joint * 0.4) * (1.0 - streak * 0.18 * detail);
+		albedo *= mix(1.0, 0.82, smoothstep(0.03, 0.05, depth));
+		albedo = mix(albedo, decode_colour(LINE_STRIPE, linear), stripe_band);
+		rough = mix(0.88, 0.5, stripe_band);
+		specular = 0.18;
+	} else if (kind == 8) {
+		// The running surface: dark steel stator plates with a joint at every panel, and two bright guide rails.
+		float v = abs(pattern.y);
+		float px = max(fwidth(pattern.y), 1e-5);
+		float rails = stripe(abs(v - 0.026), 0.0035, px);
+		float plate = stripe(abs(fract(pattern.x / (BEAM_PANEL * 0.25) + 0.5) - 0.5), 0.03, along_px * 6.0)
+			* (1.0 - smoothstep(0.03, 0.1, along_px));
+		albedo *= (0.9 + grain * 0.12) * (1.0 - plate * 0.3);
+		albedo = mix(albedo, vec3(0.72, 0.74, 0.76), rails);
+		rough = mix(0.55, 0.25, rails);
+		metal = mix(0.4, 0.8, rails);
+		specular = 0.3;
 	} else if (kind == 6) {
 		// Planks across the deck, with dark gaps and a fine grain along them.
 		float plank = pattern.x / 0.018;

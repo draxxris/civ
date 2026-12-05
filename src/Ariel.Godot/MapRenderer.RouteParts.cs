@@ -21,7 +21,7 @@ internal sealed partial class MapRenderer
     {
         private const float PierSpacing = 0.8f, MastSpacing = 0.8f;
         private const float MastHeight = 0.15f, MastReach = 0.105f, WireHeight = 0.13f;
-        private const float Concrete = 1, Glow = 2, Deck = 3, Metal = 4, Masonry = 5, Planks = 6;
+        private const float Concrete = 1, Glow = 2, Deck = 3, Metal = 4, Masonry = 5, Planks = 6, BeamSide = 7, Guideway = 8;
         /// <summary>A support stands where the underside of a deck is at least this high over the ground.</summary>
         private const float SupportClearance = 0.05f;
 
@@ -82,11 +82,12 @@ internal sealed partial class MapRenderer
         /// <summary>An outline placed at one frame: its points and the paint of each edge.</summary>
         private readonly record struct Shape(Flat[] Points, Paint[] Paints);
 
-        /// <summary>A concrete box beam with a sunken guideway down its top.</summary>
+        /// <summary>A concrete box beam with a sunken guideway down its top: precast sides with a stripe (edges 5 and 9),
+        /// a steel running surface (edge 2).</summary>
         private static readonly Outline MaglevOutline = new(
             [new(-0.075f, 0), new(-0.04f, 0), new(-0.04f, -0.016f), new(0.04f, -0.016f), new(0.04f, 0), new(0.075f, 0),
              new(0.075f, -0.05f), new(0.05f, -0.075f), new(-0.05f, -0.075f), new(-0.075f, -0.05f)],
-            k => k == 2 ? new(GuidewayColour, Metal) : new(ConcreteColour, Concrete));
+            k => k == 2 ? new(GuidewayColour, Guideway) : k is 5 or 9 ? new(ConcreteColour, BeamSide) : new(ConcreteColour, Concrete));
 
         /// <summary>A slim steel deck with glowing chamfers along both top edges and a keel underneath.</summary>
         private static readonly Outline JumplaneOutline = new(
@@ -496,10 +497,12 @@ internal sealed partial class MapRenderer
                 var na = Normal(a, a0, a1);
                 var nb = Normal(b, b0, b1);
                 var paint = sa.Paints[k];
-                int i0 = Vertex(a.Point(a0.X, a0.Y), na, new Vector2(a.Along, a0.X), paint);
-                int i1 = Vertex(a.Point(a1.X, a1.Y), na, new Vector2(a.Along, a1.X), paint);
-                int i2 = Vertex(b.Point(b1.X, b1.Y), nb, new Vector2(b.Along, b1.X), paint);
-                int i3 = Vertex(b.Point(b0.X, b0.Y), nb, new Vector2(b.Along, b0.X), paint);
+                // A beam side runs down from the deck top: its pattern takes the depth below the top instead of across.
+                bool side = paint.Surface == BeamSide;
+                int i0 = Vertex(a.Point(a0.X, a0.Y), na, new Vector2(a.Along, side ? a0.Y : a0.X), paint);
+                int i1 = Vertex(a.Point(a1.X, a1.Y), na, new Vector2(a.Along, side ? a1.Y : a1.X), paint);
+                int i2 = Vertex(b.Point(b1.X, b1.Y), nb, new Vector2(b.Along, side ? b1.Y : b1.X), paint);
+                int i3 = Vertex(b.Point(b0.X, b0.Y), nb, new Vector2(b.Along, side ? b0.Y : b0.X), paint);
                 Quad(i0, i1, i2, i3, na + nb);
             }
         }
