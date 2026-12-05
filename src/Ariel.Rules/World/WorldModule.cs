@@ -68,6 +68,12 @@ public sealed class WorldModule : IPreparableMod
             visibility.Recompute(sim);
         });
         context.Subscribe<Ariel.Game.TechDiscovered>("resource_reveal", ResourceTurnRules.RevealResources);
+        // A city's tile carries its owner's best researched route, free.
+        var cityRoutes = new CityRoutes(visibility);
+        context.Subscribe<Ariel.Game.CityFounded>("city_route", cityRoutes.Founded);
+        context.Subscribe<Ariel.Game.CityCaptured>("city_route_capture", (sim, e) => cityRoutes.ChangedHands(sim, e.City));
+        context.Subscribe<Ariel.Game.CitySeceded>("city_route_secession", (sim, e) => cityRoutes.ChangedHands(sim, e.City));
+        context.Subscribe<Ariel.Game.TechDiscovered>("city_route_tech", cityRoutes.Discovered);
         // Refresh at the mutation, not only at turn end: later map events can be out of sight.
         context.Subscribe<Ariel.Game.FeatureChanged>("feature_sight", (sim, _) => visibility.Recompute(sim));
         context.Subscribe<Ariel.Game.TerrainChanged>("terrain_sight", (sim, _) => visibility.Recompute(sim));
