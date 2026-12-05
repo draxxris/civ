@@ -3,7 +3,8 @@
 // sills, eaves and chimneys are real geometry, so the shader only supplies colour and the fine pattern.
 // Instance colour: rgb = the wall tint times fog, a = fog. Instance custom: rgb = the roof tint times fog, a = a
 // seed in 0..1 that picks door paint. Kinds: 0 plaster or cob, 1 brick, 2 dressed stone, 3 oak, 4 glass, 5 thatch,
-// 6 clay tile, 7 slate, 8 door, 9 weathered board, 10 chimney pot, 11 white paint.
+// 6 clay tile, 7 slate, 8 door, 9 weathered board, 10 chimney pot, 11 white paint; and for the street props
+// (tools/art/city_props.py, CityRenderer.Props.cs) 12 cast iron, 13 a flickering flame, 14 a lamp's lit glass.
 // Ambient occlusion darkens walls against roofs, eave undersides most, and every wall toward the foot of the house.
 // Patterns are laid out in world units from the model's own coordinates (VERTEX times the instance scale) and fade to
 // their average colour when a pixel spans more than a few courses, so far views do not shimmer.
@@ -264,6 +265,23 @@ void fragment() {
 	} else if (kind == 10) {
 		albedo = vec3(0.66, 0.34, 0.2) * (0.88 + 0.2 * mottle) * fog;
 		rough = 0.7;
+	} else if (kind == 12) {
+		// Cast iron, painted near black, a little worn to the metal on its edges.
+		albedo = vec3(0.07, 0.075, 0.08) * (0.85 + 0.3 * mottle) * fog;
+		rough = 0.45;
+		metal = 0.6;
+	} else if (kind == 13) {
+		// A flame: hot yellow at its root to orange at its tips, flickering.
+		float flicker = 0.8 + 0.2 * sin(TIME * 13.0 + seed * 40.0) * sin(TIME * 7.3 + high * 300.0);
+		vec3 hot = mix(vec3(1.0, 0.75, 0.25), vec3(1.0, 0.36, 0.08), smoothstep(0.0, 0.03, high));
+		albedo = hot * 0.4 * fog;
+		EMISSION = hot * 2.2 * flicker * fog;
+		rough = 1.0;
+	} else if (kind == 14) {
+		// A lamp's glass, lit warm from inside.
+		albedo = vec3(1.0, 0.86, 0.58) * 0.5 * fog;
+		EMISSION = vec3(1.0, 0.82, 0.5) * 1.2 * fog;
+		rough = 0.2;
 	} else {
 		albedo = vec3(0.88, 0.85, 0.78) * fog;
 		rough = 0.6;

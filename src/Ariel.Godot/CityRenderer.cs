@@ -42,8 +42,8 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
     private static readonly Color[] BrickTints = [new(0.62f, 0.27f, 0.19f), new(0.7f, 0.34f, 0.22f), new(0.5f, 0.3f, 0.24f), new(0.66f, 0.3f, 0.2f), new(0.72f, 0.45f, 0.3f), new(0.78f, 0.62f, 0.4f)];
     private static readonly Color[] SlateTints = [new(0.27f, 0.29f, 0.33f), new(0.36f, 0.27f, 0.26f), new(0.3f, 0.32f, 0.3f), new(0.32f, 0.34f, 0.4f)];
 
-    private LotModels? _lotModels, _modernModels;
-    private ShaderMaterial? _houseMaterial, _modernMaterial;
+    private LotModels? _lotModels, _modernModels, _propModels;
+    private ShaderMaterial? _houseMaterial, _modernMaterial, _propMaterial;
     /// <summary>Contact shadow boxes (<see cref="ContactShadows"/>) and their instance colours, one per building.</summary>
     private readonly List<(Transform3D Box, Color Colour)> _shadows = new();
 
@@ -68,12 +68,17 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
             var site = sites[i];
             foreach (var lot in site.Plan.Lots)
             {
-                AddFoundation(batches, i, site, lot);
-                if (lot.Kind is CityLotKind.Block or CityLotKind.Tower or CityLotKind.Slab) AddModern(batches, i, site, lot);
-                else AddResidence(batches, i, site, lot);
+                if (lot.Kind == CityLotKind.Station) AddStation(batches, i, site, lot);
+                else
+                {
+                    AddFoundation(batches, i, site, lot);
+                    if (lot.Kind is CityLotKind.Block or CityLotKind.Tower or CityLotKind.Slab) AddModern(batches, i, site, lot);
+                    else AddResidence(batches, i, site, lot);
+                }
                 Buildings++;
             }
             AddSpaces(batches, i, site);
+            AddStreetProps(batches, i, site);
         }
         Triangles = 0;
         foreach (var batch in batches.Values)

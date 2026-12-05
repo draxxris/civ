@@ -29,10 +29,16 @@ internal sealed partial class MapRenderer
             var look = LookOf(sight == Sight.Visible ? LiveEra(city.Owner) : _session.PerceivedPlot(tile)?.City?.Era);
             var style = look.Style;
             var walls = wallSites.TryGetValue(city.Id, out var wall) ? wall.Plan.Walls : null;
+            var links = CityLinks(tile, cityTiles);
             var input = new CityLayoutInput(CitySeed(city), city.Population, style, walls, RoadDirections(tile),
-                (x, z) => Buildable(tile, cityTiles, centre.X + (float)x, centre.Z + (float)z));
+                (x, z) => Buildable(tile, cityTiles, centre.X + (float)x, centre.Z + (float)z))
+            {
+                Landmark = look.Landmark,
+                Stations = Enumerable.Range(0, 6).Where(d => links[d] == RouteLook.Maglev).Aggregate(0, (m, d) => m | 1 << d),
+            };
+            var mouths = links.Select(l => l is { } drawn ? RouteLooks.Style(drawn).Surface : 0f).ToArray();
             sites.Add((tile, new CitySite(centre, CityLayout.Plan(input), style, look.Ground, walls != null,
-                sight == Sight.Visible ? 1f : 0.55f, MouthWidths(tile, cityTiles))));
+                sight == Sight.Visible ? 1f : 0.55f, mouths)));
         }
         return sites;
     }
@@ -72,19 +78,17 @@ internal sealed partial class MapRenderer
         return mask;
     }
 
-    /// <summary>Per direction, the surface half width of the route link drawn into a city (<see cref="LinkLook"/>), 0
-    /// where there is none or it is raised on a deck.</summary>
-    private float[] MouthWidths(TileId tile, HashSet<TileId> cityTiles)
+    /// <summary>Per direction, the look of the route link drawn into a city (<see cref="LinkLook"/>), null where there is
+    /// none. It sets how wide the city's lane opens to meet it (<see cref="CitySite.Mouths"/>; 0 for a link raised on a
+    /// deck) and where a maglev line ends in a station (<see cref="CityLayoutInput.Stations"/>).</summary>
+    private RouteLook?[] CityLinks(TileId tile, HashSet<TileId> cityTiles)
     {
         var content = _session.Sim.Content;
         var own = _session.PerceivedPlot(tile)?.Route is { } route ? RouteLooks.Of(content, route) : RouteLook.Road;
-        var widths = new float[6];
+        var links = new RouteLook?[6];
         foreach (var (d, n, theirs) in RoutedNeighbours(tile))
-        {
-            var look = LinkLook(own, RouteLooks.Of(content, theirs), true, cityTiles.Contains(n), tile.Value < n.Value);
-            widths[d] = RouteLooks.Style(look).Surface;
-        }
-        return widths;
+            links[d] = LinkLook(own, RouteLooks.Of(content, theirs), true, cityTiles.Contains(n), tile.Value < n.Value);
+        return links;
     }
 
     /// <summary>Where the routes toward each neighbour stop at a city's ground (<see cref="RouteCity"/>).</summary>

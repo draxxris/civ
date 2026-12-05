@@ -123,6 +123,72 @@ public sealed class CityLayoutTests
         Assert.NotEmpty(lots);
         Assert.All(lots, l => Assert.All(l.Corners(), c => Assert.True(c.X < 0)));
     }
+
+    private static CityPlan Marked(CityStyle style, CityLandmark landmark, int roads = 0b111111, int stations = 0, CityWalls? walls = null) =>
+        CityLayout.Plan(new CityLayoutInput(42, 16, style, walls, roads, (_, _) => true) { Landmark = landmark, Stations = stations });
+
+    [Theory]
+    [InlineData(CityStyle.Huts, CityLandmark.Campfire, CityPropKind.Campfire)]
+    [InlineData(CityStyle.Victorian, CityLandmark.Well, CityPropKind.Well)]
+    [InlineData(CityStyle.Victorian, CityLandmark.GasLamps, CityPropKind.GasLamp)]
+    [InlineData(CityStyle.Modern, CityLandmark.StreetLamps, CityPropKind.StreetLamp)]
+    public void A_landmark_stands_clear_of_the_buildings_on_the_city_ground(CityStyle style, CityLandmark landmark, CityPropKind kind)
+    {
+        foreach (var walls in new[] { null, Walls() })
+        {
+            var plan = Marked(style, landmark, walls: walls);
+            Assert.NotEmpty(plan.Props);
+            Assert.All(plan.Props, p => Assert.Equal(kind, p.Kind));
+            if (kind is CityPropKind.Campfire or CityPropKind.Well) Assert.Single(plan.Props);
+            foreach (var prop in plan.Props)
+            {
+                Assert.True(CityWalls.Beyond(plan.Ground, prop.X, prop.Z) < 0, $"{prop.Kind} at ({prop.X:F3}, {prop.Z:F3}) off the ground");
+                Assert.DoesNotContain(plan.Lots, l => InsideLot(l.Extent, prop.X, prop.Z));
+                if (walls != null)
+                    Assert.DoesNotContain(walls.Obstacles, o => InsidePolygon(o, prop.X, prop.Z));
+            }
+        }
+    }
+
+    [Fact]
+    public void A_campfire_or_well_stands_where_the_lanes_meet()
+    {
+        var prop = Assert.Single(Marked(CityStyle.Huts, CityLandmark.Campfire).Props);
+        Assert.True(Math.Sqrt(prop.X * prop.X + prop.Z * prop.Z) < 0.2, $"campfire at ({prop.X:F3}, {prop.Z:F3})");
+    }
+
+    [Theory]
+    [InlineData(CityStyle.Huts, CityLandmark.Campfire)]
+    [InlineData(CityStyle.Modern, CityLandmark.StreetLamps)]
+    public void Props_never_move_a_building(CityStyle style, CityLandmark landmark) =>
+        Assert.Equal(Marked(style, CityLandmark.None).Lots, Marked(style, landmark).Lots);
+
+    [Fact]
+    public void Props_are_repeatable() =>
+        Assert.Equal(Marked(CityStyle.Modern, CityLandmark.StreetLamps).Props, Marked(CityStyle.Modern, CityLandmark.StreetLamps).Props);
+
+    [Fact]
+    public void A_maglev_line_ends_in_a_station_along_it_and_buildings_under_it_give_way()
+    {
+        var plan = Marked(CityStyle.Modern, CityLandmark.StreetLamps, roads: 0b000011, stations: 0b000001);
+        var station = Assert.Single(plan.Lots, l => l.Kind == CityLotKind.Station);
+        var entry = Assert.Single(plan.Entries, e => e.Direction == 0);
+        var (ux, uz) = entry.Unit;
+        // Along the line, its outer end where the deck stops (and a little past it).
+        Assert.True(Math.Abs(station.X * uz - station.Z * ux) < 1e-9);
+        double outer = station.X * ux + station.Z * uz + station.Width / 2;
+        double mouth = RoutePlan.MouthDistance((float)entry.Reach, (float)(Math.Sqrt(3) / 2));
+        Assert.InRange(outer - mouth, 0, 0.05);
+        // Local +X points outward along the line.
+        Assert.True(Math.Cos(station.Yaw) * ux - Math.Sin(station.Yaw) * uz > 0.999);
+        AssertApart(plan.Lots);
+        Assert.DoesNotContain(plan.Props, p => InsideLot(station, p.X, p.Z));
+    }
+
+    private static bool InsideLot(CityLot lot, double x, double z) => InsidePolygon(lot.Corners(), x, z);
+
+    private static bool InsidePolygon(IReadOnlyList<(double X, double Z)> polygon, double x, double z) =>
+        CityWalls.Beyond(polygon, x, z) < 0;
 }
 
 public sealed class CityAppearanceTests(LoadedMods mods) : IClassFixture<LoadedMods>

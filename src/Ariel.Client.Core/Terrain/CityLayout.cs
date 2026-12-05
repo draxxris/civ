@@ -23,6 +23,8 @@ public enum CityLotKind
     Tower,
     /// <summary>A long rectangular mid-rise slab, shorter than the towers around it.</summary>
     Slab,
+    /// <summary>A raised maglev station where the line enters the city, Width along the line (CityLayout.Props.cs).</summary>
+    Station,
 }
 
 /// <summary>
@@ -107,7 +109,13 @@ public sealed record CityWalls(IReadOnlyList<(double X, double Z)> Outline, IRea
 /// hold a building (dry, flat enough, not on a river). The renderer adds more rules for points on neighbour tiles.
 /// </summary>
 public sealed record CityLayoutInput(int Seed, int Population, CityStyle Style, CityWalls? Walls, int Roads,
-    Func<double, double, bool> Buildable);
+    Func<double, double, bool> Buildable)
+{
+    /// <summary>What marks the city's streets (<see cref="CityPlan.Props"/>).</summary>
+    public CityLandmark Landmark { get; init; }
+    /// <summary>A bit mask in <c>Hex.Directions</c> order of the roads that are maglev lines, each ending in a station.</summary>
+    public int Stations { get; init; }
+}
 
 /// <summary>A planned city: its buildings and the outline the ground underlay must cover, a polygon star-shaped about
 /// the tile centre: the wall line, or a hex round the buildings of a city without walls. A modern city also has a grid of
@@ -118,6 +126,8 @@ public sealed record CityPlan(IReadOnlyList<CityLot> Lots, IReadOnlyList<(double
     public IReadOnlyList<CitySpace> Spaces { get; init; } = [];
     /// <summary>Where each road enters the city ground; the city draws its own street from the centre to each.</summary>
     public IReadOnlyList<CityEntry> Entries { get; init; } = [];
+    /// <summary>The landmark or the street lamps of the city (<see cref="CityLayoutInput.Landmark"/>).</summary>
+    public IReadOnlyList<CityProp> Props { get; init; } = [];
 }
 
 /// <summary>Where a road enters the city: the city's street toward neighbour <paramref name="Direction"/>
@@ -234,7 +244,9 @@ public static partial class CityLayout
     {
         var plan = input.Style == CityStyle.Modern ? GridPlan(input) : ScatteredPlan(input);
         var entries = Entries(input.Roads, plan.Ground);
-        return plan with { Entries = entries, Streets = plan.Streets.Where(s => !entries.Any(e => Along(e, s))).ToList() };
+        plan = plan with { Entries = entries, Streets = plan.Streets.Where(s => !entries.Any(e => Along(e, s))).ToList() };
+        plan = WithStations(input, plan);
+        return plan with { Props = Props(input, plan) };
     }
 
     /// <summary>An entry for each road direction, reaching the ground outline.</summary>

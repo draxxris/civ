@@ -263,8 +263,12 @@ public enum CityStyle { Huts, Victorian, Modern }
 /// <summary>What lies under a city's 3D buildings.</summary>
 public enum CityGround { Dirt, Cobblestone, Concrete }
 
+/// <summary>What marks a city's streets in an era: a campfire or a well where its lanes meet, or lamps along its
+/// streets.</summary>
+public enum CityLandmark { None, Campfire, Well, GasLamps, StreetLamps }
+
 /// <summary>The look of a city in an era. No renderer types cross the mod contract.</summary>
-public sealed record CityAppearance(CityStyle Style, CityGround Ground);
+public sealed record CityAppearance(CityStyle Style, CityGround Ground, CityLandmark Landmark = CityLandmark.None);
 
 /// <summary>Maps an era id to the look of its cities. Null leaves the era to other providers.</summary>
 public interface ICityAppearanceService

@@ -711,6 +711,90 @@ def fountain(far=False):
     return b
 
 
+# Maglev station -----------------------------------------------------------------------------------------------------
+
+STATION = (0.34, 0.21)  # CityLayout.StationLength, StationBreadth
+DECK_TOP = 0.25  # the maglev deck's top above the ground (RouteStyle.Lift)
+
+
+def arch(r_x, r_y, n=10):
+    """Points (z, y) of a half ellipse over the hall, from one side up over the top to the other."""
+    return [(-r_x * math.cos(i * math.pi / n), r_y * math.sin(i * math.pi / n)) for i in range(n + 1)]
+
+
+def maglev_station(far=False):
+    """Where a maglev line ends in a city: a hall raised to the deck on stone piers, under a barrel of glass between
+    heavy stone ribs, open at its outer end (+X), where the line's deck runs in between two platforms. At the inner
+    end a stone lift and escalator tower comes down to a glass entrance pavilion on a paved plaza, beside the lane
+    that runs on under the hall."""
+    b = Building(far)
+    L, W = STATION
+    x0, x1, hw = -L / 2, L / 2, W / 2
+    top, slab_y = DECK_TOP, DECK_TOP - 0.05
+    # The plaza and a footing for slopes.
+    b.m.box(WORLD, x0, x0 + 0.13, -FOUNDATION, 0.003, -hw, hw, K["cladding"], skip=("j0",))
+    # Stone piers under each side of the hall, and the deck's own beam on a central pier row at the outer end.
+    for x in (x0 + 0.02, x0 + 0.12, x0 + 0.22, x1 - 0.02):
+        for z in (-hw + 0.016, hw - 0.016):
+            b.m.box(WORLD, x - 0.011, x + 0.011, -FOUNDATION, slab_y, z - 0.011, z + 0.011, K["stone"], skip=("j0",))
+    # The platform slab, a cornice band round it, and the guideway trough between the platforms.
+    b.m.box(WORLD, x0, x1, slab_y, top, -hw, -0.04, K["concrete"], skip=())
+    b.m.box(WORLD, x0, x1, slab_y, top, 0.04, hw, K["concrete"], skip=())
+    b.m.box(WORLD, x0, x1, slab_y, top - 0.016, -0.04, 0.04, K["steel"], skip=())
+    for z0, z1 in ((-hw - 0.004, -hw), (hw, hw + 0.004)):
+        b.d.box(WORLD, x0, x1, slab_y - 0.004, slab_y + 0.012, z0, z1, K["stone"], skip=())
+    # Platform edges: a pale safety line along each.
+    for z in (-0.04, 0.04):
+        b.d.box(WORLD, x0, x1, top, top + 0.0012, z - 0.004 if z < 0 else z, z if z < 0 else z + 0.004, K["pad"], skip=("j0",))
+    # The hall: low glazed walls, then the glass barrel between stone ribs; the outer end is open for the deck.
+    wall = 0.03
+    rise = 0.065
+    curve = arch(hw, rise)
+    b.m.box(WORLD, x0, x1, top, top + wall, -hw, -hw + 0.003, K["curtain"], skip=("j0", "j1"))
+    b.m.box(WORLD, x0, x1, top, top + wall, hw - 0.003, hw, K["curtain"], skip=("j0", "j1"))
+    for i in range(len(curve) - 1):
+        (za, ya), (zb, yb) = curve[i], curve[i + 1]
+        ya, yb = top + wall + ya, top + wall + yb
+        b.m.poly([(x0, ya, za), (x1, ya, za), (x1, yb, zb), (x0, yb, zb)], K["curtain"], (0, top, 0))
+    # Close the inner end with glass under its arch.
+    b.m.poly([(x0, top + wall + y, z) for z, y in curve] + [(x0, top, hw), (x0, top, -hw)], K["curtain"], (0, top + 0.02, 0))
+    # Heavy stone ribs over the barrel: a portal at each end, lighter ribs between.
+    ribs = [(x0, 0.014, 0.008), (x1 - 0.014, 0.014, 0.008)] + [(x0 + L * k / 4 - 0.004, 0.008, 0.005) for k in (1, 2, 3)]
+    for xr, thick, depth in (ribs if not far else ribs[:2]):
+        for i in range(len(curve) - 1):
+            (za, ya), (zb, yb) = curve[i], curve[i + 1]
+            ua, ub = top + wall + ya, top + wall + yb
+            # Each rib segment: a band following the arch, depth thick outward from the glass.
+            na, nb = (za / hw, ya / rise), (zb / hw, yb / rise)
+            pa_out = (za + na[0] * depth, ua + na[1] * depth)
+            pb_out = (zb + nb[0] * depth, ub + nb[1] * depth)
+            outline = [(za, ua), (zb, ub), pb_out, pa_out]
+            b.m.prism(outline, xr, xr + thick, ([K["stone"]] * 4, K["stone"]), (xr + thick / 2, top, 0))
+        for z in (-hw, hw):
+            b.m.box(WORLD, xr, xr + thick, top, top + wall, z - depth if z < 0 else z, z if z < 0 else z + depth,
+                    K["stone"], skip=("j0",))
+    # Ridge: a slim metal vent along the top of the barrel.
+    b.d.box(WORLD, x0, x1, top + wall + rise, top + wall + rise + 0.004, -0.006, 0.006, K["metal"], skip=("j0",))
+    # The lift and escalator tower at the inner end, on the +Z side: stone corners, a glass shaft, a stone cap.
+    tx0, tx1, tz0, tz1 = x0, x0 + 0.05, hw - 0.05, hw
+    ttop = top + wall + rise * 0.7
+    b.m.box(WORLD, tx0, tx1, -FOUNDATION, ttop, tz0, tz1, K["curtain"], skip=("j0",))
+    for cx in (tx0, tx1 - 0.008):
+        for cz in (tz0, tz1 - 0.008):
+            b.m.box(WORLD, cx - 0.001, cx + 0.009, -FOUNDATION, ttop + 0.004, cz - 0.001, cz + 0.009, K["stone"], skip=("j0",))
+    b.m.box(WORLD, tx0 - 0.003, tx1 + 0.003, ttop + 0.004, ttop + 0.012, tz0 - 0.003, tz1 + 0.003, K["stone"], skip=())
+    for y in (0.06, 0.12, 0.18):
+        b.d.box(WORLD, tx0 - 0.0015, tx1 + 0.0015, y, y + 0.004, tz0 - 0.0015, tz1 + 0.0015, K["stone"], skip=())
+    # The glass entrance pavilion on the -Z side, under a thin canopy that reaches toward the plaza.
+    px0, px1, pz0, pz1, ph = x0 + 0.01, x0 + 0.1, -hw + 0.03, -0.045, 0.045
+    b.m.box(WORLD, px0, px1, 0.003, ph, pz0, pz1, K["curtain"], skip=("j0",))
+    b.m.box(WORLD, px0 - 0.025, px1 + 0.008, ph, ph + 0.004, pz0 - 0.008, pz1 + 0.008, K["metal"], skip=())
+    for x in (px0, px1 - 0.003):
+        b.d.box(WORLD, x, x + 0.003, 0.003, ph, pz0 - 0.0005, pz1 + 0.0005, K["metal"], skip=("j0", "j1"))
+    b.d.box(WORLD, px0 - 0.0005, px0 + 0.0005, 0.003, 0.03, (pz0 + pz1) / 2 - 0.01, (pz0 + pz1) / 2 + 0.01, K["shop"], skip=("j0",))
+    return b
+
+
 def models():
     m = {}
     for k, frac in enumerate(SECTIONS["glass"]):
@@ -764,6 +848,7 @@ def models():
     m["prop_tree"] = park_tree
     m["prop_conifer"] = park_conifer
     m["prop_fountain"] = fountain
+    m["maglev_station"] = maglev_station
     for name, make in list(m.items()):
         m[name + "_far"] = lambda make=make: make(far=True)
     return m

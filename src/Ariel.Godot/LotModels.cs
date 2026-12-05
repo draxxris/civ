@@ -17,6 +17,9 @@ internal sealed class LotModels
     /// <summary>The modern kit: per style a lobby, storey-high floors and crowns per shaft section, and setback ledges.</summary>
     public static string ModernPath => ProjectSettings.GlobalizePath("res://models/city_modern.glb");
 
+    /// <summary>The street props (tools/art/city_props.py): campfire, well, gas lamp and street lamp, near models only.</summary>
+    public static string PropsPath => ProjectSettings.GlobalizePath("res://models/city_props.glb");
+
     private readonly Dictionary<string, ArrayMesh> _meshes = new();
 
     /// <summary>The mesh called <paramref name="name"/>, or null when the file is missing or has no such model.</summary>

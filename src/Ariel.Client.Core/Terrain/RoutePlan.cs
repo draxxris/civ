@@ -148,6 +148,11 @@ public static class RoutePlan
     /// with the same point and tangent, and turns onto the city street's line as it reaches the mouth. The mouth is kept
     /// at least <see cref="MouthRoom"/> inside the shared edge, so the turn stays gentle; the city ground hides the rest.
     /// No hub: the city's streets meet at its centre.</summary>
+    /// <summary>How far from a city's centre its route toward a neighbour stops: at the city ground's
+    /// <paramref name="reach"/> that way (<see cref="MouthDefault"/> when it has no street there), but at least
+    /// <see cref="MouthRoom"/> inside the shared edge, which lies <paramref name="inside"/> from the centre.</summary>
+    public static float MouthDistance(float reach, float inside) => MathF.Min(reach > 0 ? reach : MouthDefault, inside - MouthRoom);
+
     private static RouteTilePlan CityPlan(Vector2 centre, IReadOnlyList<RouteLinkInput> links, RouteCity city)
     {
         var paths = new List<RoutePath>();
@@ -157,8 +162,7 @@ public static class RoutePlan
             var toward = link.NeighbourCentre - centre;
             var u = Vector2.Normalize(toward);
             float inside = Vector2.Dot(e.Point - centre, u);
-            float reach = city.Reach[link.Direction] > 0 ? city.Reach[link.Direction] : MouthDefault;
-            var mouth = centre + u * MathF.Min(reach, inside - MouthRoom);
+            var mouth = centre + u * MouthDistance(city.Reach[link.Direction], inside);
             float k = Vector2.Distance(e.Point, mouth);
             Vector2 At(float t) => Hermite(e.Point, -e.Out * k, mouth, -u * k, t);
             paths.Add(Path(link.Neighbour, link, Sample(At, 0f, 1f, HalfSteps), RouteEnd.Mouth, true));
