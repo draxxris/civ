@@ -4,12 +4,15 @@
 Run: mise run art:cover-textures
 
 The sources in tools/art/sources/improvements/<group>/ were generated with an OpenAI image model as top-down ground
-textures (see src/Ariel.Godot/Improvements/README.md). A patchwork source ("fields") was made to tile by repainting
-its seams with the model, so it is only shrunk. A source of rows ("vineyard", "plantation") is cut to a whole, even
+textures (see src/Ariel.Godot/Improvements/README.md). A patchwork source ("fields", "mud") was made to tile by
+repainting its seams with the model, so it is only shrunk. A source of rows ("vineyard", "plantation") is cut to a whole, even
 number of rows, found from the brightness repeating down the image, so the rows meet themselves across the top and
 bottom edge; then it is blended with a copy shifted half a tile (half the rows: the rows stay in step) to hide the
 left and right edges. Each is scaled by its brightness gain and saturation, so the covers sit in the terrain's tone,
 and written at SIZE with full alpha (the shader feathers the edges itself).
+
+The trampled mud of a fort's yard ("mud") was made to tile the same way as the fields, and the rows and columns of the
+repainted cross were then evened in brightness to its surroundings, so it too is only shrunk.
 """
 from __future__ import annotations
 
@@ -28,6 +31,7 @@ COVERS = {
     "fields": ("farming", "patchwork", 0.92, 0.9),
     "vineyard": ("farming", "rows", 0.9, 0.9),
     "plantation": ("farming", "rows", 0.82, 0.7),
+    "mud": ("military", "patchwork", 0.95, 0.9),
 }
 
 

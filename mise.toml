@@ -206,7 +206,7 @@ PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use
 """
 
 [tasks."art:cover-textures"]
-description = "Write the improvement ground cover textures (src/Ariel.Godot/Improvements/*.png: fields, vineyard and plantation rows) from the generated sources in tools/art/sources/improvements"
+description = "Write the improvement ground cover textures (src/Ariel.Godot/Improvements/*.png: fields, a fort's mud yard, and vineyard and plantation rows from the generated sources in tools/art/sources/improvements)"
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/cover_textures.py"
 

@@ -4,8 +4,12 @@ using Godot;
 
 namespace Ariel.Client;
 
-/// <summary>A tile improvement to draw: its content id, tile centre on the flat map, layout turn and fog shade.</summary>
-internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float Yaw, float Fog);
+/// <summary>A tile improvement to draw: its content id, tile centre on the flat map, layout turn and fog shade, and
+/// whether the local team last saw it in disrepair.</summary>
+internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float Yaw, float Fog)
+{
+    public bool Decayed { get; init; }
+}
 
 /// <summary>A city wall to draw: the wall kit's content id, the city tile centre, the planned parts and the fog shade.</summary>
 internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPlan Plan, float Fog);
@@ -26,6 +30,10 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
 /// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs, and textured covers
 /// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs.
+/// Scene extras <c>{"splash": 1}</c> ask the shader to muddy the model's upright faces near the ground, and
+/// <c>{"ruin": "flag,hall_b"}</c> name the parts an improvement in disrepair has lost; each instance's custom data carries
+/// (disrepair, splash) to the shader, which weathers a model in disrepair. A lost part keeps its earth patch, a scar where
+/// it stood.
 /// </summary>
 internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] copies, Func<float, float, float> ground) : Node3D
 {
@@ -40,10 +48,12 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// its measurements in Kit and the piece index of each kit part in KitPieces. Shader names the model's shader
     /// (scene extras <c>shader</c>), or is null for plain vertex colours.</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
-        IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader);
+        IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, bool[] Ruin);
     /// <summary>One part to draw: the model and piece, where it stands (seated on the ground at At), its turn and scale,
-    /// the fog shade and the seed of its ground patch's wobble.</summary>
-    private readonly record struct Placement(string Id, int Piece, Vector3 At, Basis Basis, float Fog, uint Seed);
+    /// the fog shade and the seed of its ground patch's wobble, whether its improvement is in disrepair, and whether the
+    /// part is lost to it (drawn as its earth patch only).</summary>
+    private readonly record struct Placement(string Id, int Piece, Vector3 At, Basis Basis, float Fog, uint Seed,
+        bool Decayed = false, bool Lost = false);
     private static readonly Dictionary<string, WallPartKind> KitPartNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ["curtain"] = WallPartKind.Curtain, ["tower"] = WallPartKind.Tower, ["gate"] = WallPartKind.Gate,
@@ -86,14 +96,15 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     {
         foreach (var child in GetChildren()) child.QueueFree();
         var placements = Placements(sites, walls);
-        var batches = new Dictionary<(string Id, int Piece), List<(Transform3D At, Color Fog)>>();
+        var batches = new Dictionary<(string Id, int Piece), List<(Transform3D At, Color Fog, Color Custom)>>();
         foreach (var placement in placements)
         {
-            if (_models[placement.Id]!.Pieces[placement.Piece].Cover != null) continue;
+            var model = _models[placement.Id]!;
+            if (model.Pieces[placement.Piece].Cover != null || placement.Lost) continue;
             var key = (placement.Id, placement.Piece);
             if (!batches.TryGetValue(key, out var list)) batches[key] = list = new();
-            list.Add((Seat(_models[placement.Id]!.Pieces[placement.Piece], placement),
-                new Color(placement.Fog, placement.Fog, placement.Fog)));
+            list.Add((Seat(model.Pieces[placement.Piece], placement), new Color(placement.Fog, placement.Fog, placement.Fog),
+                new Color(placement.Decayed ? 1 : 0, model.Splash, 0, 0)));
         }
         Instances = Triangles = 0;
         foreach (var ((id, index), list) in batches)
@@ -101,13 +112,14 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             var piece = _models[id]!.Pieces[index];
             var multi = new MultiMesh
             {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true,
                 Mesh = piece.Mesh, InstanceCount = list.Count,
             };
             for (int i = 0; i < list.Count; i++)
             {
                 multi.SetInstanceTransform(i, list[i].At);
                 multi.SetInstanceColor(i, list[i].Fog);
+                multi.SetInstanceCustomData(i, list[i].Custom);
             }
             Instances += list.Count;
             for (int s = 0; s < piece.Mesh.GetSurfaceCount(); s++)
@@ -147,7 +159,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             {
                 var piece = model.Pieces[i];
                 placements.Add(new Placement(site.Id, i, site.Centre + turn * piece.Offset, turn * piece.Basis, site.Fog,
-                    Seed(site.Centre, footprint)));
+                    Seed(site.Centre, footprint), site.Decayed, site.Decayed && model.Ruin[i]));
                 if (piece.Footprint != null) footprint++;
             }
         }
@@ -221,6 +233,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             var pieces = new List<Piece>();
             var kitPieces = new Dictionary<WallPartKind, int>();
             var outlines = new Dictionary<WallPartKind, (double X, double Z)[]>();
+            var pieceNames = new List<string>();
             foreach (var child in root.GetChildren())
             {
                 if (child is not Node3D part) continue;
@@ -235,12 +248,17 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 }
                 pieces.Add(new Piece(mesh, part.Position, part.Basis, name.StartsWith("ground", StringComparison.OrdinalIgnoreCase),
                     FootprintOf(name, mesh), CoverOf(name, mesh)));
+                pieceNames.Add(name);
             }
             if (pieces.Count == 0) throw new InvalidOperationException("Model has no renderable parts");
+            var lost = (ExtraOf(state, "ruin")?.AsString() ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (string name in lost)
+                if (!pieceNames.Contains(name)) throw new InvalidOperationException($"Ruin names no part {name}");
             int cityRing = ExtraOf(state, "cityRing")?.AsInt32() ?? 0;
             var kit = cityRing > 0 ? KitFrom(outlines) : null;
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
-                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString());
+                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
+                (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n)).ToArray());
         }
         catch (Exception e)
         {

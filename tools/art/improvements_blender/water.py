@@ -699,6 +699,7 @@ MODELS = {
     "improvement_improvement_offshore_platform": (offshore_platform, "tile", WATER),
     "improvement_improvement_extraction_facility": (extraction_facility, "tile", WATER),
     "improvement_improvement_sea_air_defense": (sea_air_defense, "tile", WATER),
-    "improvement_improvement_sea_fort": (sea_fort, "tile", WATER),
+    # In disrepair its shield is down and two pylons are gone.
+    "improvement_improvement_sea_fort": (sea_fort, "tile", {**WATER, "ruin": "shield,pylon_1,pylon_4"}),
     "improvement_improvement_submerged_town": (submerged_town, "tile", WATER),
 }

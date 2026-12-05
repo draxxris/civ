@@ -14,6 +14,10 @@
 // flat top. They tilt the normal and fade where a pixel spans several courses, so distant views do not shimmer.
 // The sky light is shaded by the face's facing (flat tops get all of it, upright faces less, undersides least) and by
 // the texture's joints, on top of the baked occlusion. It shades only the ambient light, so sunlit faces stay bright.
+// Each instance's custom data is (disrepair, splash) (ImprovementRenderer). Splash muddies the upright faces near the
+// ground, as rain throws mud up a wall's foot, to a ragged edge about splash_height high (the piece's origin stands on
+// the ground). An improvement in disrepair is weathered: dulled and darkened, streaked down its upright faces, mossy
+// on its tops, and its lights are out.
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
@@ -36,16 +40,24 @@ uniform float rib_spacing = 0.009;
 uniform float upright_occlusion = 0.6;
 uniform float underside_occlusion = 0.3;
 uniform float glow_strength = 2.2;
+uniform float splash_height = 0.09;
+uniform vec3 splash_colour : source_color = vec3(0.68, 0.55, 0.39);
+uniform vec3 moss_colour : source_color = vec3(0.22, 0.27, 0.12);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
 // The kind is read per vertex and not interpolated, so no face ever blends two surfaces.
 varying flat int kind_id;
+// Disrepair and splash of the instance, and the height of the point above the piece's ground.
+varying flat vec2 wear;
+varying float above_ground;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	kind_id = int((1.0 - COLOR.a) * 16.0 + 0.5);
+	wear = INSTANCE_CUSTOM.xy;
+	above_ground = world_pos.y - MODEL_MATRIX[3].y;
 }
 
 vec4 surface(int kind, vec2 uv) {
@@ -190,6 +202,27 @@ void fragment() {
 		colour *= 0.96 + 0.08 * hash3(floor(world_pos * 90.0));
 		rough = 0.85;
 	}
+	// Splash and weathering, branch-free so their noise stays smooth across faces.
+	float upright = 1.0 - smoothstep(0.5, 0.85, abs(n.y));
+	vec2 spot = vec2(dot(world_pos.xz, vec2(0.7071, 0.7071)) + world_pos.x * 0.3, world_pos.y);
+	float ragged = (vnoise(spot * vec2(90.0, 60.0)) - 0.5) * 0.6 + (vnoise(spot * 320.0) - 0.5) * 0.35;
+	float splashed = wear.y * upright * (1.0 - smoothstep(0.55, 1.0, above_ground / splash_height + ragged));
+	float specks = smoothstep(0.62, 0.8, vnoise(spot * 420.0)) * (1.0 - smoothstep(1.0, 1.8, above_ground / splash_height + ragged));
+	splashed = max(splashed, wear.y * upright * specks * 0.8);
+	float grey = dot(colour, vec3(0.3, 0.55, 0.15));
+	colour = mix(colour, splash_colour * (0.6 + 0.6 * vnoise(spot * 150.0)), splashed * 0.85);
+	occlusion = mix(occlusion, 1.0, splashed * 0.5);
+	float decay = wear.x;
+	float streaks = vnoise(vec2(dot(world_pos.xz, vec2(-n.z, n.x)) * 140.0, world_pos.y * 9.0));
+	float stain = upright * smoothstep(0.35, 0.85, streaks);
+	float moss = (1.0 - upright) * smoothstep(0.45, 0.75, vnoise(world_pos.xz * 70.0) * 0.7 + vnoise(world_pos.xz * 260.0) * 0.3);
+	moss = max(moss, upright * (1.0 - smoothstep(0.0, splash_height * 0.8, above_ground + ragged * 0.02)) * 0.7);
+	vec3 weathered = mix(vec3(grey), colour, 0.55) * (0.86 - 0.2 * stain);
+	weathered = mix(weathered, moss_colour * max(grey / 0.3, 0.5), moss * 0.75);
+	colour = mix(colour, weathered, decay);
+	emission *= 1.0 - decay;
+	colour = mix(colour, colour * 0.12, decay * float(kind == 8));
+	rough = mix(rough, 0.95, decay);
 	ALBEDO = colour;
 	AO = occlusion;
 	AO_LIGHT_AFFECT = 0.0;

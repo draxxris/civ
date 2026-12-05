@@ -97,5 +97,23 @@
   ],
   "distance": 4.5,
   "pitch": 50
+ },
+ {
+  "name": "disrepair_fort_sound",
+  "focusTile": [
+   13,
+   4
+  ],
+  "distance": 1.4,
+  "pitch": 40
+ },
+ {
+  "name": "disrepair_fort_decayed",
+  "focusTile": [
+   13,
+   7
+  ],
+  "distance": 1.4,
+  "pitch": 40
  }
 ]

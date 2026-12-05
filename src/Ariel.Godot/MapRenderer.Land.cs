@@ -36,7 +36,10 @@ internal sealed partial class MapRenderer
             if (PlanRoute(tile, centre, plot, mouths) is { } route) routes.Add(route);
             DrawImprovementIcon(icons, centre, plot, fog);
             if (plot.Improvement is { } improvement && _improvements.Has(improvement))
-                sites.Add(PlaceImprovement(improvement, centre, tile.Value, plot.RiverEdges, fog));
+                sites.Add(PlaceImprovement(improvement, centre, tile.Value, plot.RiverEdges, fog) with
+                {
+                    Decayed = (plot.Disrepair & PlotDisrepair.Improvement) != 0,
+                });
             if (PlaceBonus(plot, centre, tile.Value, fog) is { } bonus) sites.Add(bonus);
         }
         DrawRoutes(roads, routeParts, routes);

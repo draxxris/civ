@@ -57,6 +57,10 @@ class Part:
         self.paints: list[tuple] = []
         self.uv: dict | None = None  # a cover's texture placement
 
+    def finish(self) -> bpy.types.Object:
+        """The part as a scene object, so another kit's model may hold it (a fort's yard cover)."""
+        return _object(self)
+
     @property
     def m(self) -> Mesh:
         return self.b.m

@@ -10,11 +10,13 @@ from __future__ import annotations
 import math
 
 from . import kit_town as KIT
+from .kit_farm import cover
 from .kit_town import (ASHLAR, FOOT, GLOW, PLAIN, PLASTER, RUBBLE, TILE, WOOD, Part, at, grey, shade, srgb)
 
 STONE = srgb(0xD8D2C6)  # rubble tints
 STONE_TOP = srgb(0xE8E2D6)
 STONE_DARK = srgb(0xB8B2A6)
+WALK = srgb(0xF6F2EA)  # ashlar tints for the paving the garrison walks on: worn smooth and pale
 ROOF = srgb(0xE8A890)  # on the clay tile texture: a brighter red
 TIMBER = srgb(0x9A7A5E)
 TIMBER_DARK = srgb(0x6E5442)
@@ -62,17 +64,21 @@ def wall_segment(name, length):
     hl, ht = length / 2, WALL_T / 2
     p.box(-hl, hl, DEEP, 0.014, -ht - 0.006, ht + 0.006, RUBBLE, STONE_DARK, top=STONE_TOP, bevel=0.002)
     p.box(-hl, hl, 0.014, WALL_H, -ht, ht, RUBBLE, STONE, top=STONE_TOP, bevel=0.0015)
-    p.box(-hl, hl, WALL_H - 0.006, WALL_H, -ht - 0.003, ht + 0.003, RUBBLE, STONE_DARK, top=STONE_TOP)
+    # The wall-walk: smooth pale flags, worn by the patrols.
+    p.box(-hl, hl, WALL_H - 0.006, WALL_H, -ht - 0.003, ht + 0.003, ASHLAR, STONE_DARK, top=WALK)
     merlons(p, -hl, hl, WALL_H, ht - 0.006, ht + 0.003)
     merlons(p, -hl, hl, WALL_H, -ht - 0.003, -ht + 0.005)
     return p
 
 
-def tower(name, flag=False, seed=1):
+TOWER_T, TOWER_H = 0.04, 0.13
+
+
+def tower(name, seed=1):
     """A square corner tower: battered base, arrow slits cut into every face, a corbelled parapet and a red tiled
-    pyramid roof; one carries a flag."""
+    pyramid roof."""
     p = Part(name, seed)
-    t, h = 0.04, 0.13
+    t, h = TOWER_T, TOWER_H
     p.box(-t - 0.008, t + 0.008, DEEP, 0.02, -t - 0.008, t + 0.008, RUBBLE, STONE_DARK, top=STONE_TOP, bevel=0.002)
     with p.walls():
         p.box(-t, t, 0.02, h, -t, t, RUBBLE, STONE, bevel=0.0015)
@@ -88,13 +94,18 @@ def tower(name, flag=False, seed=1):
                 p.box(x - 0.004, x + 0.004, h - 0.014, h - 0.004, t, t + 0.005, RUBBLE, STONE_DARK)
     p.cone(0, 0, (t + 0.016) * math.sqrt(2), h + 0.008, h + 0.09, TILE, ROOF, n=4, phase=math.pi / 4, bevel=0.002)
     p.cone(0, 0, 0.006, h + 0.085, h + 0.1, PLAIN, IRON, n=4, phase=math.pi / 4)
-    if flag:
-        top = h + 0.09
-        p.box(-0.0018, 0.0018, top - 0.01, top + 0.08, -0.0018, 0.0018, PLAIN, IRON)
-        p.panel([(0.002, top + 0.078, 0.0), (0.07, top + 0.066, 0.0), (0.05, top + 0.055, 0.0), (0.066, top + 0.042, 0.0),
-                 (0.002, top + 0.045, 0.0)], PLAIN, FLAG, thick=0.003)
-        p.panel([(0.016, top + 0.066, 0.0), (0.026, top + 0.06, 0.0), (0.016, top + 0.054, 0.0), (0.008, top + 0.06, 0.0)],
-                PLAIN, FLAG_GOLD, thick=0.0045)
+    return p
+
+
+def tower_flag(name, seed=2):
+    """The flag on a tower's roof, a part of its own so a fort in disrepair can strike it."""
+    p = Part(name, seed)
+    top = TOWER_H + 0.09
+    p.box(-0.0018, 0.0018, top - 0.01, top + 0.08, -0.0018, 0.0018, PLAIN, IRON)
+    p.panel([(0.002, top + 0.078, 0.0), (0.07, top + 0.066, 0.0), (0.05, top + 0.055, 0.0), (0.066, top + 0.042, 0.0),
+             (0.002, top + 0.045, 0.0)], PLAIN, FLAG, thick=0.003)
+    p.panel([(0.016, top + 0.066, 0.0), (0.026, top + 0.06, 0.0), (0.016, top + 0.054, 0.0), (0.008, top + 0.06, 0.0)],
+            PLAIN, FLAG_GOLD, thick=0.0045)
     return p
 
 
@@ -117,7 +128,7 @@ def gatehouse(name):
     for k in range(5):  # the portcullis, raised, its teeth just showing under the arch
         x = -gw + (k + 0.5) * 2 * gw / 5
         p.box(x - 0.0018, x + 0.0018, gh + 0.004, gh + gw * 0.7, d - 0.008, d - 0.005, PLAIN, IRON)
-    p.box(-hw - 0.005, hw + 0.005, h - 0.004, h + 0.008, -d - 0.005, d + 0.005, RUBBLE, STONE_DARK, top=STONE_TOP)
+    p.box(-hw - 0.005, hw + 0.005, h - 0.004, h + 0.008, -d - 0.005, d + 0.005, ASHLAR, STONE_DARK, top=WALK)
     merlons(p, -hw - 0.005, hw + 0.005, h + 0.008, d - 0.004, d + 0.005)
     merlons(p, -hw - 0.005, hw + 0.005, h + 0.008, -d - 0.005, -d + 0.004)
     for sx in (-1, 1):
@@ -164,10 +175,16 @@ def fort():
                             ("wall_left_b", -s, -s / 2, math.pi / 2), ("wall_left_f", -s, s / 2, math.pi / 2),
                             ("wall_right_b", s, -s / 2, math.pi / 2), ("wall_right_f", s, s / 2, math.pi / 2)):
         parts.append(at(wall_segment(name, side + 0.01), x, z, yaw))
+    # The front walls run from the gatehouse to the corner towers, overlapping both a little so they meet.
     for sx in (-1, 1):
-        parts.append(at(wall_segment(f"wall_front_{'lr'[sx > 0]}", front / 2 + 0.01), sx * (gate + s) / 2, s))
-    parts += [at(tower(f"tower_{i}", flag=(i == 1), seed=i + 1), x, z) for i, (x, z) in
+        parts.append(at(wall_segment(f"wall_front_{'lr'[sx > 0]}", front + 0.01), sx * (gate + s) / 2, s))
+    parts += [at(tower(f"tower_{i}", seed=i + 1), x, z) for i, (x, z) in
               enumerate(((-s, -s), (s, -s), (-s, s), (s, s)))]
+    parts.append(at(tower_flag("flag"), s, -s))
+    # The yard, churned to mud by the garrison: square, reaching under the walls, out through the gate a little.
+    inner = s - 0.06
+    parts.append(cover("cover_mud", "mud", lambda a: inner / max(abs(math.cos(a)), abs(math.sin(a))), tile=0.6,
+                       rings=4, feather=0.06, seed=4))
     parts.append(at(gatehouse("gatehouse"), 0.0, s))
     parts.append(at(keep_house("hall"), -0.12, -0.18, 0.0))
     parts.append(at(keep_house("hall_b", seed=6), 0.2, -0.05, math.pi / 2))
@@ -409,8 +426,11 @@ def future_bunker():
     ]
 
 
+# A fort's walls are splashed with mud near the ground; in disrepair it loses its flag, a hall and two stretches of wall.
+FORT_EXTRAS = {"splash": 1.0, "ruin": "flag,hall_b,wall_left_f,wall_front_r"}
+
 MODELS = {
-    "improvement_improvement_fort": fort,
+    "improvement_improvement_fort": (fort, "tile", FORT_EXTRAS),
     "improvement_improvement_bunker": bunker,
     "improvement_improvement_future_bunker": future_bunker,
 }
