@@ -239,6 +239,31 @@ float lines = max(b.b > 0.5 ? hover_outline(d) : 0.0, grid_outline(d));
 	return lines;
 }
 
+// The grid, owner border and hover lines painted on a surface over the terrain at its own position, as the terrain
+// paints them under it: returns the colour toward which to mix, with its coverage in a; hover is the hover outline's
+// coverage, which glows. A raised surface (a road ribbon) paints the lines itself rather than letting the terrain's show
+// through: seen at a slant, the terrain behind a pixel of the ribbon is not the point under it.
+vec4 tile_line_paint(vec2 p, bool linear, out float hover) {
+	hover = 0.0;
+	ivec2 hex = containing_hex(p);
+	if (!on_map(hex)) return vec4(0.0);
+	vec4 b = texelFetch(tile_b, texel_of(hex), 0);
+	int sight = byte_of(b.r);
+	if (sight == 0) return vec4(0.0);
+	vec2 d = p - hex_centre(hex);
+	vec4 paint = vec4(vec3(0.08), grid_outline(d) * 0.65);
+	int owner = owner_of(hex);
+	if (show_borders && owner != 0) {
+		float border = 0.0;
+		for (int k = 0; k < 6; k++)
+			if (owner_of(hex + DIRECTION[k]) != owner) border = max(border, band(SQRT3 * 0.5 - dot(d, EDGE_NORMAL[k]), border_width));
+		vec3 own = palette_entry(owner, 2, linear).rgb * (sight == 1 ? 0.72 : 1.0);
+		if (border > paint.a) paint = vec4(own, border);
+	}
+	if (b.b > 0.5) hover = hover_outline(d);
+	return paint;
+}
+
 // Sight-only version of blend_tiles: the fogged and hidden shares at p, without any material sampling.
 void sight_blend(vec2 p, out float fogged, out float hidden) {
 	ivec2 base;

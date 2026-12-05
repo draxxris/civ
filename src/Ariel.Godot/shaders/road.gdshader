@@ -23,7 +23,7 @@
 // Where two looks meet, the width eases from one to the other and the surfaces crossfade along a ragged, noisy front.
 // The organic looks pick up the blended terrain colour under them: light earth over dark ground, a darker, browner take on
 // pale ground, faded over several tiles. Edges are broken up by wrap-safe noise, and fog and clouds follow sight per
-// pixel like the terrain. Owner borders and the hover outline show through.
+// pixel like the terrain. Owner borders, the grid and the hover outline are painted on it (tile_line_paint).
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_lambert, specular_schlick_ggx;
 
@@ -372,8 +372,12 @@ void fragment() {
 	if (shade_strength >= 0.0) alpha *= shade_strength;
 	// On a deck, nothing overhangs its sides.
 	alpha *= mix(1.0, 1.0 - smoothstep(DECK_HALF - max(fwidth(across), 0.002), DECK_HALF, abs(across)), raise);
-	alpha *= 1.0 - tile_lines(s.p);
+	float hover;
+	vec4 line = tile_line_paint(s.p, s.linear, hover);
+	colour = mix(colour, line.rgb, line.a);
 	if (hidden > 0.0) alpha *= 1.0 - clouds(s.p, hidden, TIME, s.linear).a;
+	colour *= 1.0 - hover;
+	EMISSION = vec3(0.9) * hover * alpha;
 	ALBEDO = colour;
 	ALPHA = alpha;
 	ROUGHNESS = 0.9;
