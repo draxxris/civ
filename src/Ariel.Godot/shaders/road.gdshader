@@ -298,7 +298,9 @@ vec4 shadow_look(float a, Surface s) {
 }
 
 vec4 look_colour(int look, float a, float px, Surface s) {
-	if ((s.layer > 0 && look <= ROAD) || (look > ELECTRIC && (s.layer == 2 || s.raised))) return vec4(0.0);
+	// The organic looks have no markings for a junction's marking layer; in its body layer they still draw, where a
+	// junction's spur fades into a track or road on the next tile.
+	if ((s.layer == 2 && look <= ROAD) || (look > ELECTRIC && (s.layer == 2 || s.raised))) return vec4(0.0);
 	if (look == TRACK) return track_look(a, px, s);
 	if (look == ROAD) return road_look(a, px, s);
 	if (look == PAVED) return paved_look(a, px, s);
