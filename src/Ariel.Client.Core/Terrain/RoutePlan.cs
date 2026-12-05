@@ -5,10 +5,12 @@ using Ariel.Game;
 namespace Ariel.Client.Terrain;
 
 /// <summary>The shape rules of one look, in world units (hexes have outer radius 1). Ribbon is the half width of the
-/// draped ground strip, out to the faint edge of its verge. Bow and Wiggle scale the hashed sideways bend of a link
+/// draped ground strip, out to the faint edge of its verge; Surface is the half width of its plain surface inside the verge
+/// (the road shader's track, paving, carriageway or ballast bed), which a city's street widens to where it takes over
+/// (CityRenderer.Lanes.cs). Bow and Wiggle scale the hashed sideways bend of a link
 /// (<see cref="RoutePlan"/>). Engineered routes run in smooth curves through a tile, organic ones meet at the tile
 /// centre. Elevated routes stand on supports; Lift is the height of their deck top over the ground.</summary>
-public readonly record struct RouteStyle(float Ribbon, float Bow, float Wiggle, bool Engineered, bool Elevated, float Lift);
+public readonly record struct RouteStyle(float Ribbon, float Surface, float Bow, float Wiggle, bool Engineered, bool Elevated, float Lift);
 
 /// <summary>The look of each route id and the shape rules of each look.</summary>
 public static class RouteLooks
@@ -20,12 +22,12 @@ public static class RouteLooks
 
     public static RouteStyle Style(RouteLook look) => look switch
     {
-        RouteLook.Track => new(0.11f, 0.22f, 0.11f, false, false, 0),
-        RouteLook.Road => new(0.14f, 0.17f, 0.08f, false, false, 0),
-        RouteLook.Paved => new(0.12f, 0.07f, 0.025f, true, false, 0),
-        RouteLook.Highway => new(0.13f, 0.03f, 0f, true, false, 0),
-        RouteLook.Railroad or RouteLook.ElectricRailroad => new(0.12f, 0.025f, 0f, true, false, 0),
-        RouteLook.Maglev or RouteLook.Jumplane => new(0.12f, 0.02f, 0f, true, true, 0.25f),
+        RouteLook.Track => new(0.11f, 0.05f, 0.22f, 0.11f, false, false, 0),
+        RouteLook.Road => new(0.14f, 0.064f, 0.17f, 0.08f, false, false, 0),
+        RouteLook.Paved => new(0.12f, 0.076f, 0.07f, 0.025f, true, false, 0),
+        RouteLook.Highway => new(0.13f, 0.086f, 0.03f, 0f, true, false, 0),
+        RouteLook.Railroad or RouteLook.ElectricRailroad => new(0.12f, 0.082f, 0.025f, 0f, true, false, 0),
+        RouteLook.Maglev or RouteLook.Jumplane => new(0.12f, 0f, 0.02f, 0f, true, true, 0.25f),
         _ => throw new ArgumentOutOfRangeException(nameof(look), look, null),
     };
 

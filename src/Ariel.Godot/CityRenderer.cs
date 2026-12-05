@@ -4,8 +4,11 @@ using Godot;
 
 namespace Ariel.Client;
 
-/// <summary>A city to draw: its tile centre on the flat map, the planned buildings, the ground under them and the fog shade.</summary>
-internal readonly record struct CitySite(Vector3 Centre, CityPlan Plan, CityStyle Style, CityGround Ground, bool Walled, float Fog);
+/// <summary>A city to draw: its tile centre on the flat map, the planned buildings, the ground under them and the fog shade.
+/// Mouths holds, per direction (<c>Hex.Directions</c> order), the surface half width of the route that comes in there
+/// (<see cref="RouteStyle.Surface"/>), 0 where none does or it is not drawn on the ground.</summary>
+internal readonly record struct CitySite(Vector3 Centre, CityPlan Plan, CityStyle Style, CityGround Ground, bool Walled, float Fog,
+    IReadOnlyList<float> Mouths);
 
 /// <summary>
 /// 3D city buildings from <see cref="CityLayout"/> plans, batched per mesh into MultiMeshes (one per wrap copy). Instance

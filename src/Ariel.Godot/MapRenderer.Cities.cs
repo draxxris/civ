@@ -32,7 +32,7 @@ internal sealed partial class MapRenderer
             var input = new CityLayoutInput(CitySeed(city), city.Population, style, walls, RoadDirections(tile),
                 (x, z) => Buildable(tile, cityTiles, centre.X + (float)x, centre.Z + (float)z));
             sites.Add((tile, new CitySite(centre, CityLayout.Plan(input), style, look.Ground, walls != null,
-                sight == Sight.Visible ? 1f : 0.55f)));
+                sight == Sight.Visible ? 1f : 0.55f, MouthWidths(tile, cityTiles))));
         }
         return sites;
     }
@@ -70,6 +70,21 @@ internal sealed partial class MapRenderer
         int mask = 0;
         foreach (var (d, _, _) in RoutedNeighbours(tile)) mask |= 1 << d;
         return mask;
+    }
+
+    /// <summary>Per direction, the surface half width of the route link drawn into a city (<see cref="LinkLook"/>), 0
+    /// where there is none or it is raised on a deck.</summary>
+    private float[] MouthWidths(TileId tile, HashSet<TileId> cityTiles)
+    {
+        var content = _session.Sim.Content;
+        var own = _session.PerceivedPlot(tile)?.Route is { } route ? RouteLooks.Of(content, route) : RouteLook.Road;
+        var widths = new float[6];
+        foreach (var (d, n, theirs) in RoutedNeighbours(tile))
+        {
+            var look = LinkLook(own, RouteLooks.Of(content, theirs), true, cityTiles.Contains(n), tile.Value < n.Value);
+            widths[d] = RouteLooks.Style(look).Surface;
+        }
+        return widths;
     }
 
     /// <summary>Where the routes toward each neighbour stop at a city's ground (<see cref="RouteCity"/>).</summary>

@@ -2,6 +2,8 @@
 // straw at the foot of a building on earth, 4 asphalt streets (src/Ariel.Godot/Ground/asphalt.png, with lane markings and
 // zebra crossings painted from the street coordinates CityRenderer.Strip gives it), 5 park lawn, 6 plaza paving, 7 a
 // lane trodden into earth and 8 a lane of setts, the streets a town without a grid runs from its centre to each road. The
+// lanes are one network (CityRenderer.Lanes.cs): round the centre a hub takes their smooth union, so edges and kerbs
+// bend round each corner and the lanes meet once; beyond it each lane is a strip that widens to the road it meets. The
 // mesh is draped
 // on the height field; vertex colour is the fog shade and alpha the feathered rim. The patterns are procedural in map
 // space, so every wrap copy shows the same ground, and fade to their mean colour where they get smaller than a pixel.
@@ -22,11 +24,16 @@ uniform float asphalt_tile = 0.05;
 // Half a grid street's width (CityLayout.GridStreetHalfWidth), and the paint of its markings.
 uniform float street_half_width = 0.025;
 uniform vec3 paint = vec3(0.72, 0.71, 0.66);
+// The lanes' directions (Hex.Directions order), and how far their union rounds the corners between them.
+uniform vec2 lane_directions[6];
+uniform float lane_fillet = 0.08;
 
 varying vec2 ground_pos;
 // On a street: the distance along it and the side across it (-1 to 1), and its length.
 varying vec2 street;
 varying float street_length;
+// On a lane: x the mask of the city's lanes, y the half width on a lane's strip, 0 on the hub.
+varying vec2 lane_info;
 
 #include "res://shaders/hash.gdshaderinc"
 #include "res://shaders/weathering.gdshaderinc"
@@ -151,6 +158,7 @@ void vertex() {
 	ground_pos = VERTEX.xz;
 	street = UV;
 	street_length = UV2.x;
+	lane_info = UV2;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	view.xyz *= 1.0 - depth_pull;
 	POSITION = PROJECTION_MATRIX * view;
@@ -177,6 +185,39 @@ float street_markings(vec2 s, float run) {
 	float dash = line(fract(s.x / 0.018) - 0.5, 0.25, wl / 0.018) * line(across, 0.0007, wa);
 	dash *= step(hw + 0.02, end);
 	return max(zebra, dash);
+}
+
+float smooth_min(float a, float b, float k) {
+	float h = max(k - abs(a - b), 0.0) / k;
+	return min(a, b) - h * h * k * 0.25;
+}
+
+// Where a point lies in the lane network: x along its nearest lane, y across it (world units, signed), z the distance
+// to the network's centre lines (the smooth union on the hub, so corners round off), w the half width there; and in
+// `ruts`, x the least |across| / half width over the lanes the point lies along, y how plain the ruts are: they fade
+// toward the centre, where the wheels coming from every lane churn the ground.
+vec4 lane_frame(out vec2 ruts) {
+	if (lane_info.y > 0.0) {
+		ruts = vec2(abs(street.y) / lane_info.y, 1.0);
+		return vec4(street.x, street.y, abs(street.y), lane_info.y);
+	}
+	int mask = int(lane_info.x + 0.5);
+	vec2 p = street;
+	float union_d = 1e3, nearest = 1e3;
+	vec2 frame = vec2(0.0);
+	float rut_side = 1e3;
+	for (int i = 0; i < 6; i++) {
+		if (((mask >> i) & 1) == 0) continue;
+		vec2 u = lane_directions[i];
+		float along = dot(p, u);
+		float across = u.x * p.y - u.y * p.x;
+		float d = along > 0.0 ? abs(across) : length(p);
+		if (d < nearest) { nearest = d; frame = vec2(along, across); }
+		union_d = union_d > 999.0 ? d : smooth_min(union_d, d, lane_fillet);
+		if (along > 0.0) rut_side = min(rut_side, abs(across) / street_half_width);
+	}
+	ruts = vec2(rut_side, smoothstep(street_half_width * 1.5, street_half_width * 4.0, length(p)));
+	return vec4(frame, max(union_d, 0.0), street_half_width);
 }
 
 // A ground's albedo with a crack from crack_cell over it: grime darkens a band round the crack by up to `grime`, and
@@ -230,17 +271,23 @@ void fragment() {
 		strength = 1.0;
 	} else if (ground_kind == 7) {
 		// A lane trodden into the earth: bare, darker, with two wheel ruts worn along it, frayed into the ground at its sides.
-		float side = abs(street.y);
+		vec2 ruts;
+		vec4 lane = lane_frame(ruts);
+		float side = lane.z / lane.w;
 		// Paler than the ground round it, as the dust of a road is, like the road that leads in.
 		albedo = mix(earth(p, n, 0.0, 0.0), vec3(0.7, 0.58, 0.41) * mix(0.88, 1.06, n), 0.7);
-		float wa = max(fwidth(street.y), 1e-4);
-		float rut = line(side - 0.4, 0.12, wa) * clamp(1.6 - wa * 4.0, 0.0, 1.0);
+		float wa = max(fwidth(ruts.x), 1e-4);
+		float rut = line(ruts.x - 0.4, 0.12, wa) * clamp(1.6 - wa * 4.0, 0.0, 1.0) * ruts.y;
 		albedo *= 1.0 - 0.25 * rut * mix(0.5, 1.0, value_noise(p * 70.0));
 		strength = 0.9 * (1.0 - smoothstep(0.6, 1.0, side + 0.3 * (n - 0.5)));
 	} else if (ground_kind == 8) {
 		// A lane of square setts in rows across it, laid tighter and greyer than the cobbles round it, with a kerb of
 		// long stones down each side.
-		vec2 q = vec2(street.x / (street_half_width * 0.55), street.y * 2.0);
+		// Rows keep their size where a lane widens; on the hub each lane's rows run to a mitre with the next lane's.
+		vec2 ruts;
+		vec4 lane = lane_frame(ruts);
+		float bw = street_half_width;
+		vec2 q = vec2(lane.x / (bw * 0.55), lane.y / bw * 2.0);
 		q.y += 0.5 * mod(floor(q.x), 2.0);
 		vec2 f = abs(fract(q) - 0.5);
 		float w = max(max(fwidth(q.x), fwidth(q.y)), 1e-4);
@@ -248,11 +295,12 @@ void fragment() {
 		float detail = clamp(1.6 - w * 2.0, 0.0, 1.0);
 		vec3 stone = vec3(0.38, 0.37, 0.36) * mix(0.84, 1.12, hash(floor(q))) * mix(0.92, 1.05, n);
 		albedo = mix(stone, vec3(0.22, 0.21, 0.19), joint * detail * 0.85);
-		float side = abs(street.y);
-		albedo = mix(albedo, vec3(0.66, 0.64, 0.6) * mix(0.9, 1.05, n), smoothstep(0.8, 0.83, side));
+		// The kerb follows the network's edge, a fixed width in from it.
+		float inset = lane.w - lane.z;
+		albedo = mix(albedo, vec3(0.66, 0.64, 0.6) * mix(0.9, 1.05, n), 1.0 - smoothstep(bw * 0.17, bw * 0.2, inset));
 		albedo = stained(albedo, p, vec3(0.72, 0.68, 0.6), 0.5);
 		albedo *= 1.0 - 0.3 * stain_blots(p, 20.0, 0.02);
-		strength = 1.0 - smoothstep(0.97, 1.0, side);
+		strength = smoothstep(0.0, bw * 0.03, inset);
 	} else if (ground_kind == 1) {
 		// Rounded setts in dark mortar.
 		vec2 q = p * 26.0;

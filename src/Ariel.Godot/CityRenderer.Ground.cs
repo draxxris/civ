@@ -10,7 +10,7 @@ namespace Ariel.Client;
 /// that covers the buildings of a city without walls, whose rim feathers out wider. Each building outside the walls gets a
 /// small round patch of its own, and a modern grid draws its streets, park lawns and plaza paving over the patch. A
 /// street runs from the centre to each road's entry (<see cref="CityPlan.Entries"/>): asphalt in a grid, else a lane
-/// trodden into earth or laid in setts. The city's ground draws over map routes, so a route fades out under its rim and
+/// trodden into earth or laid in setts, the lanes drawn as one merged network (CityRenderer.Lanes.cs). The city's ground draws over map routes, so a route fades out under its rim and
 /// the city's street takes over (MapRenderer.PlanRoute stops the route there). Every
 /// vertex is seated on the higher of the height field and the terrain as drawn (MapRenderer.DrawnGroundAt), so no hollow
 /// of the drawn terrain shows through. Vertex colour is the fog shade, and alpha is the feathered edge.
@@ -65,15 +65,21 @@ internal sealed partial class CityRenderer
                     Spot(Of(Hay), site, lot, 0.01f);
             foreach (var street in site.Plan.Streets)
                 Strip(Of(Asphalt), site, Point(street.X0, street.Z0), Point(street.X1, street.Z1), HalfWidthOf(Asphalt), 0);
-            int lane = site.Ground switch { CityGround.Dirt => Trodden, CityGround.Cobblestone => Setts, _ => Asphalt };
-            float half = HalfWidthOf(lane);
-            float feather = Feather(site);
-            foreach (var entry in site.Plan.Entries)
+            if (site.Ground == CityGround.Concrete)
             {
-                // Out to the middle of the feathered rim, fading over the rim's width, as the route fades in under it.
-                var (ux, uz) = entry.Unit;
-                var end = new Vector2((float)ux, (float)uz) * ((float)entry.Reach + feather / 2);
-                Strip(Of(lane), site, Vector2.Zero, end, half, feather);
+                float feather = Feather(site);
+                foreach (var entry in site.Plan.Entries)
+                {
+                    // Out to the middle of the feathered rim, fading over the rim's width, as the route fades in under it.
+                    var (ux, uz) = entry.Unit;
+                    var end = new Vector2((float)ux, (float)uz) * ((float)entry.Reach + feather / 2);
+                    Strip(Of(Asphalt), site, Vector2.Zero, end, HalfWidthOf(Asphalt), feather);
+                }
+            }
+            else
+            {
+                int lane = site.Ground == CityGround.Dirt ? Trodden : Setts;
+                Lanes(Of(lane), site, lane);
             }
             foreach (var space in site.Plan.Spaces)
                 Square(Of(space.Kind == CitySpaceKind.Park ? Lawn : Paving), site, space);
@@ -114,6 +120,8 @@ internal sealed partial class CityRenderer
             : SurfaceMaterials.Create("city_ground");
         material.SetShaderParameter("ground_kind", kind);
         material.SetShaderParameter("street_half_width", HalfWidthOf(kind));
+        material.SetShaderParameter("lane_directions", LaneDirections());
+        material.SetShaderParameter("lane_fillet", FilletShare * HalfWidthOf(kind));
         // The city's ground covers the map routes, straw lies over the ground, and the streets, lanes and open spaces over
         // both; the patches outside the walls stay under the routes.
         material.RenderPriority = key >= UnderRoutes ? DrawOrder.CityUnderRoutes
@@ -154,11 +162,18 @@ internal sealed partial class CityRenderer
             var p = outline[k];
             Seat(s, site.Centre + Flat(p + p.Normalized() * feather * wobble), site.Fog, 0);
         }
+        Rings(s, first, count, rings + 1);
+    }
+
+    /// <summary>Triangles for a centre vertex at <paramref name="first"/> followed by <paramref name="rings"/> rings of
+    /// <paramref name="count"/> vertices each, innermost first: a fan to the first ring, then quads between rings.</summary>
+    private static void Rings(Surface s, int first, int count, int rings)
+    {
         for (int k = 0; k < count; k++)
         {
             int next = (k + 1) % count;
             s.Indices.Add(first); s.Indices.Add(first + 1 + k); s.Indices.Add(first + 1 + next);
-            for (int ring = 0; ring < rings; ring++)
+            for (int ring = 0; ring + 1 < rings; ring++)
             {
                 int inner = first + 1 + ring * count, outer = inner + count;
                 s.Indices.Add(inner + k); s.Indices.Add(outer + k); s.Indices.Add(outer + next);

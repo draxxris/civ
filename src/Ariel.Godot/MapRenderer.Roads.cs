@@ -56,14 +56,17 @@ internal sealed partial class MapRenderer
             var other = PositionOf(hex.Neighbor(d));
             int low = Math.Min(tile.Value, n.Value), high = Math.Max(tile.Value, n.Value);
             bool first = tile.Value < n.Value;
-            var theirs = RouteLooks.Of(content, route);
-            bool intoCity = cities.ContainsKey(n);
-            var drawn = city == null ? (intoCity ? look : theirs) : intoCity ? (first ? look : theirs) : theirs;
+            var drawn = LinkLook(look, RouteLooks.Of(content, route), city != null, cities.ContainsKey(n), first);
             links.Add(new RouteLinkInput(d, drawn, new Flat(other.X, other.Z), Signed(Hash(low, 2 * high + 1)),
                 Signed(Hash(low, 2 * high + 2)), first));
         }
         return RoutePlan.Plan(look, new Flat(centre.X, centre.Z), links, city);
     }
+
+    /// <summary>The look a link is drawn in, both halves alike: the look of the tile outside a city's ground, or of the
+    /// link's first tile between two cities, so a city's own route never shows (see <see cref="PlanRoute"/>).</summary>
+    private static RouteLook LinkLook(RouteLook own, RouteLook theirs, bool cityHere, bool cityThere, bool first) =>
+        cityHere ? (cityThere && first ? own : theirs) : cityThere ? own : theirs;
 
     /// <summary>The neighbours (direction in <c>Hex.Directions</c> order, tile, route) the local team knows to carry a route.</summary>
     private IEnumerable<(int Direction, TileId Tile, string Route)> RoutedNeighbours(TileId tile)
