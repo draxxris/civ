@@ -78,11 +78,7 @@ internal sealed partial class GameView : Node3D
         _builtFor = (_session.Sim.State.Map, _session.Sim.Settings.Seed);
         _checkedSim = _session.Sim;
         _showsCheckedSim = true;
-        AddChild(new WorldEnvironment
-        {
-            Environment = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.03f, 0.04f, 0.06f),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = Colors.White, AmbientLightEnergy = 0.45f },
-        });
+        AddChild(new WorldEnvironment { Environment = SceneLighting.Environment() });
         using (Ariel.Modding.StartupTrace.Phase("game view map renderer"))
         {
             _map = new MapRenderer(_session, _icons, _assets);

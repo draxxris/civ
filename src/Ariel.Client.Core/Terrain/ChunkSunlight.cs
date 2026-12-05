@@ -6,7 +6,7 @@ namespace Ariel.Client.Terrain;
 public static class Sun
 {
     /// <summary>The sun's height above the horizon, in degrees.</summary>
-    public const double ElevationDegrees = 40;
+    public const double ElevationDegrees = 32;
 
     /// <summary>The sun's bearing as a turn about the up axis, in degrees (Godot's yaw: 0 shines toward -z): from the
     /// north-east.</summary>

@@ -111,7 +111,11 @@ internal sealed partial class MapRenderer : Node3D
         _selection = Layer();
         _path = Layer();
         _destination = Layer();
-        _sun = new DirectionalLight3D { RotationDegrees = SunRotationDegrees, LightEnergy = (float)Sun.FlatEnergy };
+        _sun = new DirectionalLight3D
+        {
+            RotationDegrees = SunRotationDegrees, LightEnergy = (float)Sun.FlatEnergy * SceneLighting.SunBoost,
+            LightColor = SceneLighting.SunColour,
+        };
         SunShadows.Configure(_sun);
         AddChild(_sun);
     }
