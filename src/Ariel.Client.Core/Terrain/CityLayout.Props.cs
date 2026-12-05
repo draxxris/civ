@@ -16,7 +16,7 @@ public readonly record struct CityProp(CityPropKind Kind, double X, double Z, do
 /// <item>A maglev station where a maglev line enters (<see cref="CityLayoutInput.Stations"/>): a lot along the line,
 /// its outer end where the line's deck stops (<see cref="RoutePlan.MouthDistance"/>); buildings under it give way.</item>
 /// <item>The era's landmark (<see cref="CityLayoutInput.Landmark"/>): a campfire or a well at the free spot nearest the
-/// centre, where the lanes meet; gas lamps along each lane; street lamps along the grid's streets.</item>
+/// centre, where the lanes meet; gas lamps along each lane; street lamps along the grid's streets, one to a block side.</item>
 /// </list>
 /// Every prop keeps clear of the buildings, the wall parts and other props, and stands on the city's ground.
 /// </summary>
@@ -27,6 +27,8 @@ public static partial class CityLayout
     /// <summary>The line's deck runs this far into the station's outer end, so it meets the platform whatever the
     /// curve's small offset at the tile edge.</summary>
     private const double StationOverlap = 0.03;
+    /// <summary>How far apart lamps stand along a town's lane and along a diagonal street across a modern grid.</summary>
+    private const double GasLampStep = 0.26, DiagonalLampStep = 0.28;
     /// <summary>From a tile's centre to the middle of its edge (hexes of outer radius 1).</summary>
     private const double HexInside = 0.8660254037844386;
     /// <summary>The space a prop keeps round its centre, half a square's side: the campfire's ring of benches, the well's
@@ -85,7 +87,7 @@ public static partial class CityLayout
                 break;
             case CityLandmark.GasLamps:
                 foreach (var entry in plan.Entries)
-                    LampsAlong(CityPropKind.GasLamp, (0, 0), entry.Unit, 0.15, entry.Reach - 0.06, 0.13, StreetHalfWidth + 0.01,
+                    LampsAlong(CityPropKind.GasLamp, (0, 0), entry.Unit, 0.15, entry.Reach - 0.06, GasLampStep, StreetHalfWidth + 0.01,
                         entry.Direction % 2 == 0, Add);
                 break;
             case CityLandmark.StreetLamps:
@@ -94,20 +96,20 @@ public static partial class CityLayout
                 {
                     double dx = street.X1 - street.X0, dz = street.Z1 - street.Z0, length = Math.Sqrt(dx * dx + dz * dz);
                     var u = (dx / length, dz / length);
-                    // A lamp a quarter of the way along each block side and three quarters, on alternate sides, so none
-                    // stands at a crossing. Positions are on the grid's own axis, so lamps of neighbouring runs line up.
+                    // One lamp halfway along each block side, on alternate sides from block to block, so none stands
+                    // at a crossing. Positions are on the grid's own axis, so lamps of neighbouring runs line up.
                     double origin = street.X0 * u.Item1 + street.Z0 * u.Item2;
-                    double first = Math.Ceiling((origin - GridPitch / 4) / (GridPitch / 2)) * (GridPitch / 2) + GridPitch / 4;
-                    for (double at = first; at < origin + length; at += GridPitch / 2)
+                    for (double block = Math.Ceiling(origin / GridPitch - 0.5); (block + 0.5) * GridPitch < origin + length; block++)
                     {
-                        bool left = Math.Abs(Math.IEEERemainder(at - GridPitch / 4, GridPitch)) < 1e-6;
-                        double t = at - origin;
+                        double t = (block + 0.5) * GridPitch - origin;
+                        if (t < 0) continue;
+                        bool left = ((long)block & 1) == 0;
                         LampAt(CityPropKind.StreetLamp, (street.X0 + u.Item1 * t, street.Z0 + u.Item2 * t), u, offset, left, Add);
                     }
                 }
                 // Entries across the grid run their own streets: lamps along them too.
                 foreach (var entry in plan.Entries.Where(e => Math.Abs(e.Unit.X) > 1e-6 && Math.Abs(e.Unit.Z) > 1e-6))
-                    LampsAlong(CityPropKind.StreetLamp, (0, 0), entry.Unit, 0.12, entry.Reach - 0.05, 0.14,
+                    LampsAlong(CityPropKind.StreetLamp, (0, 0), entry.Unit, 0.12, entry.Reach - 0.05, DiagonalLampStep,
                         GridStreetHalfWidth + 0.01, true, Add);
                 break;
         }
