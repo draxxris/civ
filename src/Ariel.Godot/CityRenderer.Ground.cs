@@ -32,6 +32,8 @@ internal sealed partial class CityRenderer
         public readonly List<Vector3> Vertices = new(), Normals = new();
         public readonly List<Color> Colours = new();
         public readonly List<int> Indices = new();
+        /// <summary>Street coordinates, filled only on the streets' surface (see <see cref="Strip"/>).</summary>
+        public readonly List<Vector2> Uvs = new(), Uv2s = new();
     }
 
     private void AddGround(IReadOnlyList<CitySite> sites)
@@ -64,6 +66,11 @@ internal sealed partial class CityRenderer
             arrays[(int)Mesh.ArrayType.Normal] = s.Normals.ToArray();
             arrays[(int)Mesh.ArrayType.Color] = s.Colours.ToArray();
             arrays[(int)Mesh.ArrayType.Index] = s.Indices.ToArray();
+            if (s.Uvs.Count == s.Vertices.Count)
+            {
+                arrays[(int)Mesh.ArrayType.TexUV] = s.Uvs.ToArray();
+                arrays[(int)Mesh.ArrayType.TexUV2] = s.Uv2s.ToArray();
+            }
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, GroundMaterial(kind));
             GroundTriangles += s.Indices.Count / 3;
@@ -83,6 +90,7 @@ internal sealed partial class CityRenderer
         material = _groundMaterials.Count > 0 ? (ShaderMaterial)_groundMaterials.Values.First().Duplicate()
             : SurfaceMaterials.Create("city_ground");
         material.SetShaderParameter("ground_kind", kind);
+        material.SetShaderParameter("street_half_width", (float)CityLayout.GridStreetHalfWidth);
         // Straw lies over the city's ground; the grid's streets and open spaces also cover a map road running down a grid
         // street (road.gdshader draws at priority 1).
         material.RenderPriority = kind >= Asphalt ? 2 : kind == Hay ? 1 : 0;
@@ -158,7 +166,9 @@ internal sealed partial class CityRenderer
     }
 
     /// <summary>A grid street: a strip <see cref="CityLayout.GridStreetHalfWidth"/> each side of its centre line, cut into
-    /// pieces so it follows the ground.</summary>
+    /// pieces so it follows the ground. UV is the distance along the street and the side across it (-1 to 1), UV2.x the
+    /// street's length, so the shader paints lane markings and crossings that stop short of each end, where the street
+    /// crosses the next.</summary>
     private void Strip(Surface s, CitySite site, CityStreet street)
     {
         var a = new Vector2((float)street.X0, (float)street.Z0);
@@ -166,11 +176,17 @@ internal sealed partial class CityRenderer
         var across = (b - a).Normalized().Orthogonal() * (float)CityLayout.GridStreetHalfWidth;
         int steps = Mathf.Max(1, Mathf.CeilToInt(a.DistanceTo(b) / EdgeStep));
         int first = s.Vertices.Count;
+        float length = a.DistanceTo(b);
         for (int k = 0; k <= steps; k++)
         {
-            var p = a.Lerp(b, k / (float)steps);
+            float t = k / (float)steps;
+            var p = a.Lerp(b, t);
             Seat(s, site.Centre + Flat(p - across), site.Fog, 1);
             Seat(s, site.Centre + Flat(p + across), site.Fog, 1);
+            s.Uvs.Add(new Vector2(t * length, -1));
+            s.Uvs.Add(new Vector2(t * length, 1));
+            s.Uv2s.Add(new Vector2(length, 0));
+            s.Uv2s.Add(new Vector2(length, 0));
         }
         for (int k = 0; k < steps; k++)
         {

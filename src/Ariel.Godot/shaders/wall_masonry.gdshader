@@ -69,7 +69,7 @@ vec3 weather(vec3 colour, vec3 p, vec2 face, bool flat_top, float height, inout 
 	colour = mix(colour, vec3(0.26, 0.33, 0.14), damp * smoothstep(0.65, 0.85, weather_noise(face * 45.0, 85u)) * 0.6);
 	rough = mix(rough, 1.0, damp);
 	// The odd lopsided stain of soot or rust.
-	return colour * (1.0 - 0.3 * stain_blots(face, 14.0, 0.04));
+	return colour * (1.0 - 0.3 * stain_blots(face, 14.0, 0.02));
 }
 
 vec4 surface(int kind, vec2 uv) {

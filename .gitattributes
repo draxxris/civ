@@ -9,3 +9,4 @@ tools/art/sources/**/*.png filter=lfs diff=lfs merge=lfs -text
 src/Ariel.Godot/models/*.glb filter=lfs diff=lfs merge=lfs -text
 src/Ariel.Godot/Improvements/*.png filter=lfs diff=lfs merge=lfs -text
 src/Ariel.Godot/Weathering/*.png filter=lfs diff=lfs merge=lfs -text
+src/Ariel.Godot/Ground/*.png filter=lfs diff=lfs merge=lfs -text

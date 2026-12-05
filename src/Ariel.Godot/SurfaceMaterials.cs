@@ -4,15 +4,15 @@ namespace Ariel.Client;
 
 /// <summary>Shader materials whose shader samples the project's plain surface textures. A shader asks for one by declaring
 /// a <c>&lt;name&gt;_texture</c> uniform, and <see cref="Create"/> binds every one it declares: the city wall textures
-/// (src/Ariel.Godot/Walls), the improvement textures (src/Ariel.Godot/Improvements) and the weathering marks
-/// (src/Ariel.Godot/Weathering). The improvement and wall kits, the city houses and the city ground share them.</summary>
+/// (src/Ariel.Godot/Walls), the improvement textures (src/Ariel.Godot/Improvements), the weathering marks
+/// (src/Ariel.Godot/Weathering) and the city ground textures (src/Ariel.Godot/Ground). The improvement and wall kits, the city houses and the city ground share them.</summary>
 internal static class SurfaceMaterials
 {
     private static readonly (string Name, string Folder)[] Textures =
     [
         ("rubble", "Walls"), ("ashlar", "Walls"), ("slate", "Walls"), ("wood", "Walls"), ("paving", "Walls"),
         ("thatch", "Improvements"), ("plaster", "Improvements"), ("tile", "Improvements"),
-        ("cracks", "Weathering"),
+        ("cracks", "Weathering"), ("asphalt", "Ground"),
     ];
 
     /// <summary>A material of <c>res://shaders/&lt;shader&gt;.gdshader</c> with each surface texture it declares bound.</summary>
