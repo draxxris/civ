@@ -60,8 +60,8 @@ internal sealed partial class MapRenderer
 
     /// <summary>Plans the routes on a tile (<see cref="RoutePlan"/>): each link to a neighbour with a route is a gently
     /// swerving curve hashed from the unordered tile pair, so each tile draws its own half and the halves meet exactly at the
-    /// shared edge. A route stops at the edge of a city's ground (<paramref name="cities"/>): both halves of a link into a
-    /// city are drawn in the look of the tile outside it, or of the link's first tile between two cities, so the city's
+    /// shared edge; a link into a city runs straight. A route stops at the edge of a city's ground (<paramref name="cities"/>):
+    /// both halves of a link into a city are drawn in the look of the tile outside it, or of the link's first tile between two cities, so the city's
     /// own route never shows. Null when the tile has no route.</summary>
     private RouteTilePlan? PlanRoute(TileId tile, Vector3 centre, RevealedPlotSnapshot plot, IReadOnlyDictionary<TileId, RouteCity> cities)
     {
@@ -77,9 +77,12 @@ internal sealed partial class MapRenderer
             var other = PositionOf(hex.Neighbor(d));
             int low = Math.Min(tile.Value, n.Value), high = Math.Max(tile.Value, n.Value);
             bool first = tile.Value < n.Value;
+            bool intoCity = city != null || cities.ContainsKey(n);
             var drawn = LinkLook(look, RouteLooks.Of(content, route), city != null, cities.ContainsKey(n), first);
-            links.Add(new RouteLinkInput(d, drawn, new Flat(other.X, other.Z), Signed(Hash(low, 2 * high + 1)),
-                Signed(Hash(low, 2 * high + 2)), first));
+            // A link into a city runs straight, so it reaches the city's mouth on the line of the city's street: a bow
+            // peaks at the shared edge, too close to the mouth to swing back before the city ground hides it.
+            links.Add(new RouteLinkInput(d, drawn, new Flat(other.X, other.Z), intoCity ? 0 : Signed(Hash(low, 2 * high + 1)),
+                intoCity ? 0 : Signed(Hash(low, 2 * high + 2)), first));
         }
         return RoutePlan.Plan(look, new Flat(centre.X, centre.Z), links, city);
     }
