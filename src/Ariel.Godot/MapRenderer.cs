@@ -37,7 +37,7 @@ internal sealed partial class WrapMesh : Node3D
 /// </summary>
 internal sealed partial class MapRenderer : Node3D
 {
-    public const float YRelief = 0.012f, YLines = 0.024f, YIcons = 0.036f, YOverlay = 0.048f, YTokens = 0.06f, YPath = 0.075f;
+    public const float YRelief = 0.012f, YIcons = 0.036f, YOverlay = 0.048f, YTokens = 0.06f, YPath = 0.075f;
 
     private readonly GameSession _session;
     private readonly IconCache _icons;

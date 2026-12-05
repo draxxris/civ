@@ -93,10 +93,16 @@ internal sealed partial class MapRenderer
         }
     }
 
-    /// <summary>Route ground ribbons draped on the terrain field, with the ground normal so they are lit like the terrain.
-    /// The vertex layout is described in road.gdshader.</summary>
-    private sealed class RoadMesh(TerrainField field)
+    /// <summary>Route ground ribbons draped on the terrain as drawn (<paramref name="drape"/>, <see cref="DrawnGroundAt"/>)
+    /// just above it, as the city ground is, with the field's normal so they are lit like the terrain. The road shader's
+    /// depth bias, not height, keeps them in front of the terrain triangles: a ribbon raised off the ground shifts sideways
+    /// on screen under a slanted camera, away from the city street it meets and the border painted under it. The vertex
+    /// layout is described in road.gdshader.</summary>
+    private sealed class RoadMesh(TerrainField field, Func<float, float, float> drape)
     {
+        /// <summary>How far a ribbon lies above the drawn ground (CityRenderer's ground lift).</summary>
+        private const float GroundLift = 0.004f;
+
         private readonly List<Vector3> _vertices = new();
         private readonly List<Vector3> _normals = new();
         private readonly List<Vector2> _uvs = new();
@@ -346,7 +352,7 @@ internal sealed partial class MapRenderer
             // Over water the surface is flat; elsewhere the field's own normal, as the terrain chunks use.
             var n = surface == field.HeightAt(p.X, p.Z) ? field.NormalAt(p.X, p.Z) : System.Numerics.Vector3.UnitY;
             float raise = looks.A >= 0.5f ? row.Raise : 0;
-            float y = Mathf.Lerp((float)surface + YLines, row.Point.Top + DeckSkin, raise);
+            float y = Mathf.Lerp(drape(p.X, p.Z) + GroundLift, row.Point.Top + DeckSkin, raise);
             _vertices.Add(new Vector3(p.X, y, p.Z));
             _normals.Add(new Vector3(n.X, n.Y, n.Z).Lerp(Vector3.Up, raise).Normalized());
             _uvs.Add(uv);

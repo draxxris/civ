@@ -18,7 +18,7 @@ internal sealed partial class MapRenderer
         var sim = _session.Sim;
         var marks = new MeshBuilder { Ground = GroundAt };
         var icons = new MeshBuilder { DefaultUv = _atlas.WhiteUv, Ground = GroundAt };
-        var roads = new RoadMesh(TerrainField);
+        var roads = new RoadMesh(TerrainField, DrawnGroundAt);
         var routeParts = new RouteParts(TerrainField);
         var sites = new List<ImprovementSite>();
         var routes = new List<Ariel.Client.Terrain.RouteTilePlan>();
