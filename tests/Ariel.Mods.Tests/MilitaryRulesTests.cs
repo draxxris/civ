@@ -227,6 +227,21 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         sim.State.Plots[40].Owner = 0;
         Assert.NotNull(Service<IPathfindingService>(sim).FindPath(sim, unit.Id, sim.State.Grid.HexOf(new(42))));
     }
+    [Fact]
+    public void A_route_in_disrepair_moves_like_no_route_until_it_is_sound_again()
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        var unit = Add(sim, 0, 39, "military:worker");
+        var movement = Service<IMovementService>(sim);
+        sim.State.Plots[40].Kind = PlotKind.Hills;
+        sim.State.Plots[39].Route = "world:route_route_road"; sim.State.Plots[40].Route = "world:route_route_road";
+        int sound = movement.StepCost(sim, unit.Id, new(39), new(40));
+        Assert.True(sound < 120);
+        sim.State.Plots[40].Disrepair = PlotDisrepair.Route;
+        Assert.Equal(240, movement.StepCost(sim, unit.Id, new(39), new(40)));
+        sim.State.Plots[40].Disrepair = PlotDisrepair.None;
+        Assert.Equal(sound, movement.StepCost(sim, unit.Id, new(39), new(40)));
+    }
     [Theory]
     [InlineData(0, 2, 2, 2)]
     [InlineData(1, 1, 2, 2)]

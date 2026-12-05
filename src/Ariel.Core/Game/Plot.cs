@@ -56,21 +56,49 @@ public sealed class Plot
         {
             if (_improvement != value)
             {
+                // Replacing or removing an improvement ends its disrepair. Building on an empty plot leaves the bit, which
+                // the getter masks while nothing stands there, so a save may hold the fields in any order.
+                if (_improvement is not null) _disrepair &= ~PlotDisrepair.Improvement;
                 _improvement = value;
                 _improvementTurns = 0;
             }
         }
     }
+    private string? _route;
     /// <summary>Optional route content id.</summary>
-    public string? Route { get; set; }
+    public string? Route
+    {
+        get => _route;
+        set
+        {
+            if (_route != value)
+            {
+                if (_route is not null) _disrepair &= ~PlotDisrepair.Route;
+                _route = value;
+            }
+        }
+    }
+    private PlotDisrepair _disrepair;
+    /// <summary>Which of the plot's route and improvement are in disrepair: built, but granting nothing until a worker
+    /// repairs them. A bit reads only while its route or improvement exists, and replacing or removing either clears it,
+    /// so no writer has to; set a bit only on what is built. Written only when set, so a game without disrepair saves
+    /// and hashes as before it existed.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public PlotDisrepair Disrepair
+    {
+        // Masked on reading, not writing, so a save may hold the fields in any order.
+        get => _disrepair & ((_route is null ? 0 : PlotDisrepair.Route) | (_improvement is null ? 0 : PlotDisrepair.Improvement));
+        set => _disrepair = value;
+    }
     /// <summary>The improvement whose effects apply here: its yields, defence, connections, irrigation, cargo and growth.
-    /// Rules that grant an improvement's benefit read this; <see cref="Improvement"/> says only what stands on the plot,
-    /// for building, pillaging, eligibility, memory and drawing.</summary>
-    [JsonIgnore] public string? ActiveImprovement => Improvement;
-    /// <summary>The route whose effects apply here: its movement, yields and network connection. Rules that grant a
-    /// route's benefit read this; <see cref="Route"/> says only what is laid on the plot, for building, upgrading,
-    /// pillaging, memory and drawing.</summary>
-    [JsonIgnore] public string? ActiveRoute => Route;
+    /// Null while it is in <see cref="Disrepair"/>. Rules that grant an improvement's benefit read this;
+    /// <see cref="Improvement"/> says only what stands on the plot, for building, pillaging, eligibility, memory and
+    /// drawing.</summary>
+    [JsonIgnore] public string? ActiveImprovement => (Disrepair & PlotDisrepair.Improvement) == 0 ? _improvement : null;
+    /// <summary>The route whose effects apply here: its movement, yields and network connection. Null while it is in
+    /// <see cref="Disrepair"/>. Rules that grant a route's benefit read this; <see cref="Route"/> says only what is laid on
+    /// the plot, for building, upgrading, pillaging, memory and drawing.</summary>
+    [JsonIgnore] public string? ActiveRoute => (Disrepair & PlotDisrepair.Route) == 0 ? _route : null;
     /// <summary>Six river-edge bits, mirrored on adjacent plots. Prefer GameState.SetRiver and GameState.HasRiver.</summary>
     public byte RiverEdges
     {
@@ -133,7 +161,7 @@ public sealed class Plot
         DepletedMine = DepletedMine,
         BuildProgress = new(BuildProgress, BuildProgress.Comparer), Feature = Feature, Bonus = Bonus,
         Improvement = Improvement, ImprovementTurns = ImprovementTurns,
-        Route = Route, _riverEdges = _riverEdges, _cliffEdges = _cliffEdges,
+        Route = Route, _disrepair = _disrepair, _riverEdges = _riverEdges, _cliffEdges = _cliffEdges,
         Owner = Owner, Culture = new(Culture, Culture.Comparer),
         Revealed = TeamMask.FromWords(Revealed.Words), Visible = TeamMask.FromWords(Visible.Words),
         RevealedSnapshots = new(RevealedSnapshots, RevealedSnapshots.Comparer), AreaId = AreaId,
@@ -146,7 +174,8 @@ public sealed class Plot
 public sealed record RevealedPlotSnapshot(
     string Terrain, PlotKind Kind, bool IsLake, sbyte Height, string? Feature,
     string? Bonus, string? Improvement, string? Route, int? Owner,
-    byte RiverEdges = 0, RevealedCitySnapshot? City = null, byte CliffEdges = 0, byte CliffLiftEdges = 0);
+    byte RiverEdges = 0, RevealedCitySnapshot? City = null, byte CliffEdges = 0, byte CliffLiftEdges = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] PlotDisrepair Disrepair = PlotDisrepair.None);
 
 /// <summary>Only the city fields used by map labels and settlement models.</summary>
 /// <param name="Era">The owner's era when the city was seen, which picks its building style; null in memories saved
@@ -192,6 +221,18 @@ public sealed class Team
 public sealed record ProductionOrder(int Id, string Kind, string ContentId, long Progress = 0)
 {
     public ProductionOrder(string kind, string contentId, long progress = 0) : this(0, kind, contentId, progress) { }
+}
+
+/// <summary>What on a plot is in disrepair (<see cref="Plot.Disrepair"/>): still built and drawn, but granting none of its
+/// effects until repaired.</summary>
+[Flags]
+public enum PlotDisrepair : byte
+{
+    None = 0,
+    /// <summary>The route grants no movement, yield or connection.</summary>
+    Route = 1,
+    /// <summary>The improvement grants no yield, defence, connection or other effect.</summary>
+    Improvement = 2,
 }
 
 /// <summary>Elevation is independent of terrain and features.</summary>

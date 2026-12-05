@@ -52,6 +52,9 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
             RiverEdges = plot.RiverEdges, Bonus = plot.Bonus, Owner = plot.Owner, AreaId = plot.AreaId,
             Improvement = build.ImprovementType ?? plot.Improvement, Route = build.RouteType ?? plot.Route,
             Feature = build.FeatureChange ?? (remove ? null : plot.Feature),
+            // What the build lays anew is sound; what it leaves keeps its disrepair.
+            Disrepair = plot.Disrepair & ~((build.ImprovementType is null ? PlotDisrepair.None : PlotDisrepair.Improvement)
+                | (build.RouteType is null ? PlotDisrepair.None : PlotDisrepair.Route)),
         };
     }
     public bool IsWorking(Simulation sim, int unitId)

@@ -105,6 +105,11 @@ route name per point:
 {"roads":[{"routes":["road","railroad"],"path":[[2,7],[3,7]]}]}
 ```
 
+Add `"disrepair": true` to a roads object to lay its routes in disrepair. On a tile,
+`"disrepair"` names what on it is in disrepair: `"route"`, `"improvement"`, or
+`"route, improvement"`; `""` makes both sound again. Set it after (or with) the tile's
+`route` and `improvement`.
+
 The generated start can leave owned land under the scene. Set `"owner": null` in `fill`
 (or on a tile) to clear it.
 

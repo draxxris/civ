@@ -212,11 +212,14 @@ public static class DebugScenario
                 var defaultRoute = entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("route", out var route)
                     ? RouteId(session, route.GetString()!)
                     : RouteId(session, "road");
+                bool decayed = entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("disrepair", out var d) && d.GetBoolean();
                 int index = 0;
                 foreach (var point in path.EnumerateArray())
                 {
                     var routeId = perPointRoutes ? RouteId(session, routeList[index++].GetString()!) : defaultRoute;
-                    state.Plots[state.Grid.TileAt(point[0].GetInt32(), point[1].GetInt32()).Value].Route = routeId;
+                    var plot = state.Plots[state.Grid.TileAt(point[0].GetInt32(), point[1].GetInt32()).Value];
+                    plot.Route = routeId;
+                    if (decayed) plot.Disrepair |= PlotDisrepair.Route;
                 }
             }
         }
@@ -261,6 +264,10 @@ public static class DebugScenario
         if (e.TryGetProperty("improvement", out var improvement)) plot.Improvement = ContentId<Schema.ImprovementDef>(session, Empty(improvement.GetString()), "improvement");
         if (e.TryGetProperty("bonus", out var bonus)) plot.Bonus = ContentId<Schema.BonusDef>(session, Empty(bonus.GetString()), "bonus");
         if (e.TryGetProperty("route", out var route)) plot.Route = Empty(route.GetString()) is { } id ? RouteId(session, id) : null;
+        // "route", "improvement" or "route, improvement": what on the tile is in disrepair; "" clears it.
+        if (e.TryGetProperty("disrepair", out var disrepair))
+            plot.Disrepair = string.IsNullOrWhiteSpace(disrepair.GetString()) ? PlotDisrepair.None
+                : Enum.Parse<PlotDisrepair>(disrepair.GetString()!, ignoreCase: true);
         if (e.TryGetProperty("river", out var river)) plot.RiverEdges = (byte)river.GetInt32();
         if (e.TryGetProperty("lake", out var lake)) plot.IsLake = lake.GetBoolean();
         if (e.TryGetProperty("owner", out var owner))

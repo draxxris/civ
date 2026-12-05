@@ -247,12 +247,12 @@ internal static class AiTurnSpeculator
     }
 
     internal readonly record struct PlotRecord(int? Owner, string? Improvement, string? Route, string? Feature, string Terrain,
-        PlotKind Kind, string? Bonus, bool DepletedMine, string BuildProgress)
+        PlotKind Kind, string? Bonus, bool DepletedMine, string BuildProgress, PlotDisrepair Disrepair)
     {
         public static PlotRecord Of(Plot p) => new(p.Owner, p.Improvement, p.Route, p.Feature, p.Terrain, p.Kind, p.Bonus, p.DepletedMine,
-            p.BuildProgress.Count == 0 ? "" : string.Join(';', p.BuildProgress.Select(e => e.Key + "=" + e.Value)));
+            p.BuildProgress.Count == 0 ? "" : string.Join(';', p.BuildProgress.Select(e => e.Key + "=" + e.Value)), p.Disrepair);
         public bool Matches(Plot p) => Owner == p.Owner && Improvement == p.Improvement && Route == p.Route && Feature == p.Feature
-            && Terrain == p.Terrain && Kind == p.Kind && Bonus == p.Bonus && DepletedMine == p.DepletedMine
+            && Terrain == p.Terrain && Kind == p.Kind && Bonus == p.Bonus && DepletedMine == p.DepletedMine && Disrepair == p.Disrepair
             && BuildProgress == (p.BuildProgress.Count == 0 ? "" : string.Join(';', p.BuildProgress.Select(e => e.Key + "=" + e.Value)));
     }
 

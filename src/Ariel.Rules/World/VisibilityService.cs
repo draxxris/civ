@@ -191,9 +191,10 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
             && previous.Kind == plot.Kind && previous.IsLake == plot.IsLake && previous.Height == plot.Height
             && previous.Feature == plot.Feature && previous.Bonus == bonus && previous.Improvement == plot.Improvement
             && previous.Route == plot.Route && previous.Owner == plot.Owner && previous.RiverEdges == plot.RiverEdges
-            && previous.CliffEdges == plot.CliffEdges && previous.CliffLiftEdges == lifts) return previous;
+            && previous.CliffEdges == plot.CliffEdges && previous.CliffLiftEdges == lifts
+            && previous.Disrepair == plot.Disrepair) return previous;
         return new(plot.Terrain, plot.Kind, plot.IsLake, plot.Height, plot.Feature, bonus,
-            plot.Improvement, plot.Route, plot.Owner, plot.RiverEdges, memory, plot.CliffEdges, lifts);
+            plot.Improvement, plot.Route, plot.Owner, plot.RiverEdges, memory, plot.CliffEdges, lifts, plot.Disrepair);
     }
 
     private static RevealedCitySnapshot CityMemory(City city, string? era, RevealedCitySnapshot? previous)
