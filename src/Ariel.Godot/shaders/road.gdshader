@@ -236,6 +236,11 @@ vec3 periodic_voronoi(vec2 p, float frequency) {
 	return vec3(f1, f2, id);
 }
 
+// The rail look turns simple (one steel line on a plain bed) as a pixel grows from this share of the ribbon half width
+// to that one: from about the middle zooms outward.
+const float RAIL_SIMPLE_FROM = 0.07;
+const float RAIL_SIMPLE_TO = 0.14;
+
 // The foot of a raised bed (RouteBed) at share `foot` across: where its flank meets the ground, the ground sees less sky.
 // toe is the band's strength, toe_shade the darkening it makes.
 float toe(float across, float foot) {
@@ -311,22 +316,31 @@ vec4 rail_look(float a, float px, Surface s, bool electric, out float relief) {
 	float shadow = stripe(abs(rail_at - 0.07), 0.035, max(px, 0.012)) * (s.hub ? 0.0 : 1.0);
 	float crown = stripe(abs(rail_at + 0.01), 0.018, max(px, 0.01));
 	vec3 steel = tone(STEEL, s);
+	// From afar (a pixel a sizeable share of the bed) the two rails and the sleepers blur into stripes, so the look turns
+	// to a simpler one: a plain bed, sleepers and ballast at their average colour, with one steel line down the middle.
+	float far = smoothstep(RAIL_SIMPLE_FROM, RAIL_SIMPLE_TO, px);
+	float spine = stripe(across, 0.13, max(px * 0.5, 0.01)) * far;
+	colour = mix(colour, mix(ballast, wood, 0.35) * 0.85, far);
+	rail *= 1.0 - far;
+	shadow *= 1.0 - far;
 	// Sleepers stand on the ballast and the rails on the sleepers: their edges catch the light. Both fade to the flat
 	// average once they are thinner than a pixel, so they do not shimmer.
 	float sleeper_top = stripe(cell, 0.2, max(spread, 0.07)) * stripe(across, 0.5, max(px, 0.04)) * (1.0 - smoothstep(0.2, 0.5, spread));
 	float rail_top = (1.0 - smoothstep(0.0, 0.06, abs(rail_at))) * (1.0 - smoothstep(0.012, 0.03, px));
-	relief = (s.hub ? 0.0 : sleeper_top * 0.0007) + (s.layer == 1 || s.hub ? 0.0 : rail_top * 0.0012)
-		+ s.grain * 0.0004 * (1.0 - sleeper_top);
+	relief = ((s.hub ? 0.0 : sleeper_top * 0.0007) + (s.layer == 1 || s.hub ? 0.0 : rail_top * 0.0012)
+		+ s.grain * 0.0004 * (1.0 - sleeper_top)) * (1.0 - far);
 	if (s.layer == 2) {
 		// The rails over a shadow: the shadow darkens what is under it, like the whole look's.
 		vec3 metal = mix(steel * 0.55, steel * 1.12, crown);
 		float shade = shadow * 0.55 * (1.0 - rail);
 		float cover = rail + shade;
-		return vec4((metal * rail + colour * 0.45 * shade) / max(cover, 1e-4), cover);
+		vec4 near = vec4((metal * rail + colour * 0.45 * shade) / max(cover, 1e-4), cover);
+		return mix(near, vec4(steel * 0.95, spine), far);
 	}
 	if (s.layer == 0) {
 		colour = mix(colour, colour * 0.45, shadow * 0.7);
 		colour = mix(colour, mix(steel * 0.55, steel * 1.12, crown), rail);
+		colour = mix(colour, steel * 0.95, spine);
 	}
 	vec3 soil = mix(s.land, tone(ROAD_VERGE, s), 0.4) * toe_shade(across, 0.72, s);
 	// The bank's flanks (RouteBed) are loose ballast, a little darker than the trodden top.
