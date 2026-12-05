@@ -260,6 +260,8 @@ public sealed class RouteProfile
                 bed.Add(half.Nodes[i], half.Floor(i), Rail(half), half.OnSpan(i));
                 if (i > 0) bed.Join(half.Nodes[i - 1], half.Nodes[i], half.Points[i].Distance - half.Points[i - 1].Distance);
             }
+        // A route that stops at a city's edge meets the city's street at ground level.
+        foreach (var half in halves.Where(h => !Elevated(h) && h.Path.End == RouteEnd.Mouth)) bed.Ground(half.Nodes[^1]);
         return bed.Solve();
     }
 

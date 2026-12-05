@@ -15,6 +15,7 @@ namespace Ariel.Client.Terrain;
 /// <item>Where a ramp meets the ground, the bend is rounded upwards over <see cref="RouteProfile.SagRadius"/>.</item>
 /// </list>
 /// Roads take the rail bed where they meet it, and leave it at the grade, so a road leaving a viaduct comes down with it.
+/// A grounded node (<see cref="Ground"/>) holds the bed down: it comes down at the grade to lie on the floor there.
 /// </summary>
 internal sealed class RailBed(int count)
 {
@@ -25,7 +26,7 @@ internal sealed class RailBed(int count)
     private const float TopTouch = 0.015f;
 
     private readonly float[] _floor = Enumerable.Repeat(float.NegativeInfinity, count).ToArray();
-    private readonly bool[] _rail = new bool[count], _span = new bool[count];
+    private readonly bool[] _rail = new bool[count], _span = new bool[count], _grounded = new bool[count];
     private readonly List<(int To, float Length)>[] _edges = new List<(int, float)>[count];
 
     private static float Grade => RouteProfile.RailGrade;
@@ -36,6 +37,10 @@ internal sealed class RailBed(int count)
         _rail[node] |= rail;
         _span[node] |= span;
     }
+
+    /// <summary>Holds the bed on its floor at a node: where a route stops at a city's edge and the city's street goes on
+    /// at ground level.</summary>
+    public void Ground(int node) => _grounded[node] = true;
 
     public void Join(int a, int b, float length)
     {
@@ -59,12 +64,25 @@ internal sealed class RailBed(int count)
         var bed = Bed(Spread(seed));
         Straighten(bed, n => apex[n] || (!onTop[n] && Touches(bed, n)));
         RoundSags(bed);
+        Lower(bed);
         // Roads meeting the rails take their bed and leave it at the grade.
         var rails = new float[count];
         for (int n = 0; n < count; n++) rails[n] = _rail[n] ? bed[n] : float.NegativeInfinity;
         var spread = Spread(rails);
         for (int n = 0; n < count; n++) bed[n] = _rail[n] ? bed[n] : MathF.Max(_floor[n], spread[n]);
         return bed;
+    }
+
+    /// <summary>Brings the bed down to every grounded node's floor, at no more than the grade toward it: the lowest
+    /// ceiling from those floors (a min-plus spread, run as a max-plus one on negated heights), never below the floor.</summary>
+    private void Lower(float[] bed)
+    {
+        if (!_grounded.Contains(true)) return;
+        var seed = new float[count];
+        for (int n = 0; n < count; n++) seed[n] = _grounded[n] ? -_floor[n] : float.NegativeInfinity;
+        var ceiling = Spread(seed);
+        for (int n = 0; n < count; n++)
+            if (ceiling[n] > float.NegativeInfinity) bed[n] = MathF.Max(_floor[n], MathF.Min(bed[n], -ceiling[n]));
     }
 
     private IEnumerable<(int To, float Length)> Edges(int n) => _edges[n] ?? [];

@@ -9,7 +9,10 @@ namespace Ariel.Mods.Tests;
 public sealed class RouteProfileTests
 {
     /// <summary>A straight east-west line of tiles 0..count-1 on row 0, each with its look.</summary>
-    private static List<RouteTilePlan> Line(params RouteLook[] looks)
+    private static List<RouteTilePlan> Line(params RouteLook[] looks) => Line(-1, looks);
+
+    /// <summary>The same line with a city on tile <paramref name="city"/>, whose streets reach 0.4 from its centre.</summary>
+    private static List<RouteTilePlan> Line(int city, params RouteLook[] looks)
     {
         var plans = new List<RouteTilePlan>();
         for (int q = 0; q < looks.Length; q++)
@@ -17,7 +20,7 @@ public sealed class RouteProfileTests
             var links = new List<RouteLinkInput>();
             if (q + 1 < looks.Length) links.Add(new RouteLinkInput(0, looks[q + 1], Centre(q + 1), 0, 0, true));
             if (q > 0) links.Add(new RouteLinkInput(3, looks[q - 1], Centre(q - 1), 0, 0, false));
-            plans.Add(RoutePlan.Plan(looks[q], Centre(q), links));
+            plans.Add(RoutePlan.Plan(looks[q], Centre(q), links, q == city ? new RouteCity([0.4f, 0, 0, 0.4f, 0, 0]) : null));
         }
         return plans;
     }
@@ -72,6 +75,23 @@ public sealed class RouteProfileTests
         float slope = (b.Top - a.Top) / (b.Sample.Position.X - a.Sample.Position.X);
         Assert.All(points, p => Assert.Equal(a.Top + slope * (p.Sample.Position.X - a.Sample.Position.X), p.Top, 3));
         return slope;
+    }
+
+    /// <summary>A city just past a hill: the line would still be coming down the far side, raised, but it comes down to
+    /// the ground at the city's edge, where the city's street goes on.</summary>
+    [Fact]
+    public void A_railroad_comes_down_to_the_ground_at_a_city_edge()
+    {
+        var plans = Line(5, Enumerable.Repeat(RouteLook.Railroad, 8).ToArray());
+        var profile = new RouteProfile(plans, TwoHills, (_, _) => false, (_, _) => false);
+        var mouths = plans[5].Paths.Select(p => profile.Of(p).Points[^1]).ToList();
+
+        Assert.Equal(2, mouths.Count);
+        Assert.All(mouths, m => Assert.True(m.Clearance < 1e-3f, $"the line meets the city {m.Clearance} over the ground"));
+        var free = Line(Enumerable.Repeat(RouteLook.Railroad, 8).ToArray());
+        var raised = All(free, new RouteProfile(free, TwoHills, (_, _) => false, (_, _) => false))
+            .Where(p => MathF.Abs(p.Sample.Position.X - mouths[1].Sample.Position.X) < 0.05f);
+        Assert.Contains(raised, p => p.Clearance > 0.01f);
     }
 
     [Fact]

@@ -91,22 +91,22 @@ internal sealed partial class TerrainRenderer : Node3D
         _riverMaterial.SetShaderParameter("water_normal", waterNormal);
         // The sea and lakes first: at a mouth the river lies over them and makes up exactly what the sea leaves out there
         // (see sea.gdshaderinc). At one priority the order would follow the meshes' distances and vary by chunk.
-        _waterMaterial.RenderPriority = -1;
+        _waterMaterial.RenderPriority = DrawOrder.Water;
         _fallMaterial = Material("res://shaders/waterfall.gdshader", warp, palette);
         _mistMaterial = Material("res://shaders/waterfall_mist.gdshader", warp, palette);
         // Over the rivers and the sea they pour into, and the mist over the falling water.
-        _fallMaterial.RenderPriority = 1;
-        _mistMaterial.RenderPriority = 2;
+        _fallMaterial.RenderPriority = DrawOrder.Falls;
+        _mistMaterial.RenderPriority = DrawOrder.Mist;
         // A spring's bubbles lie on its water, and its mist is the falls' mist made thin and slow.
         _bubbleMaterial = Material("res://shaders/spring_bubbles.gdshader", warp, palette);
         _springMistMaterial = Material("res://shaders/waterfall_mist.gdshader", warp, palette);
         _springMistMaterial.SetShaderParameter("cycle", SpringMistCycle);
         _springMistMaterial.SetShaderParameter("strength", SpringMistStrength);
-        _bubbleMaterial.RenderPriority = 1;
-        _springMistMaterial.RenderPriority = 2;
+        _bubbleMaterial.RenderPriority = DrawOrder.Falls;
+        _springMistMaterial.RenderPriority = DrawOrder.Mist;
         RoadMaterial = Material("res://shaders/road.gdshader", warp, palette);
         // After the rivers, so a road crossing one stays on top.
-        RoadMaterial.RenderPriority = 1;
+        RoadMaterial.RenderPriority = DrawOrder.Routes;
         RouteStructureMaterial = Material("res://shaders/route_structure.gdshader", warp, palette);
         _ground = _chunks.Chunks.Select(_ => Instances()).ToArray();
         _water = _chunks.Chunks.Select(_ => Instances()).ToArray();

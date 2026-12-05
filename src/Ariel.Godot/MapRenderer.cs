@@ -88,12 +88,12 @@ internal sealed partial class MapRenderer : Node3D
         _models = new ModelCache(icons.Catalog);
         Period = (float)session.WrapPeriod;
         _opaque = Material(null, false, 0);
-        _landIconMaterial = Material(_atlas.Texture, true, 2);
-        _tokenMaterial = Material(null, true, 3);
-        _tokenIconMaterial = Material(_atlas.Texture, true, 4);
-        _pathMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/path.gdshader"), RenderPriority = 5 };
-        _selectionMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/selection.gdshader"), RenderPriority = 4 };
-        _destinationMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/destination.gdshader"), RenderPriority = 6 };
+        _landIconMaterial = Material(_atlas.Texture, true, DrawOrder.LandIcons);
+        _tokenMaterial = Material(null, true, DrawOrder.Tokens);
+        _tokenIconMaterial = Material(_atlas.Texture, true, DrawOrder.TokenIcons);
+        _pathMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/path.gdshader"), RenderPriority = DrawOrder.Path };
+        _selectionMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/selection.gdshader"), RenderPriority = DrawOrder.Selection };
+        _destinationMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/destination.gdshader"), RenderPriority = DrawOrder.Destination };
         _improvements = new ImprovementRenderer(icons.Catalog, Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt);
         _terrain = new TerrainRenderer(session, icons.Catalog, assets, _improvements.ClearsTile, _improvements.Has);
         _cities = new CityRenderer(Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt, DrawnGroundAt);
@@ -262,7 +262,7 @@ internal sealed partial class MapRenderer : Node3D
         var label = new Label3D
         {
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, PixelSize = 0.0009f, OutlineSize = 10,
-            OutlineModulate = new Color(0, 0, 0, 0.9f), FixedSize = true, RenderPriority = 10,
+            OutlineModulate = new Color(0, 0, 0, 0.9f), FixedSize = true, RenderPriority = DrawOrder.Labels,
         };
         AddChild(label);
         _labelPool.Add(label);

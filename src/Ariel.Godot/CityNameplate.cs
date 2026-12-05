@@ -58,13 +58,13 @@ internal sealed partial class CityNameplate : Node3D
             Name = "Plate", Mesh = Build(plate, owner, selected), MaterialOverride = Flat,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
-        AddChild(Text(plate.Population.ToString(), 64, new Vector3(-HalfWidth + 0.03f, 0, 0.001f), 0.0026f, 13, true));
-        AddChild(Text(plate.Name, 56, new Vector3(0.03f, 0.065f, 0.001f), 0.0027f, 13, true));
+        AddChild(Text(plate.Population.ToString(), 64, new Vector3(-HalfWidth + 0.03f, 0, 0.001f), 0.0026f, DrawOrder.NameplateText, true));
+        AddChild(Text(plate.Name, 56, new Vector3(0.03f, 0.065f, 0.001f), 0.0027f, DrawOrder.NameplateText, true));
         if (plate.ProductionId != null && icon != null)
             AddChild(new Sprite3D
             {
                 Texture = icon, PixelSize = 0.27f / Math.Max(icon.GetWidth(), 1), Position = new Vector3(HalfWidth + 0.02f, 0, 0.001f),
-                Shaded = false, NoDepthTest = true, RenderPriority = 12, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
+                Shaded = false, NoDepthTest = true, RenderPriority = DrawOrder.NameplateBadge, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
             });
     }
 
@@ -156,7 +156,7 @@ internal sealed partial class CityNameplate : Node3D
     {
         var m = (StandardMaterial3D)UnitActor.OverlayMaterial.Duplicate();
         m.BillboardMode = BaseMaterial3D.BillboardModeEnum.Disabled;
-        m.RenderPriority = 11;
+        m.RenderPriority = DrawOrder.NameplatePlate;
         return m;
     }
 }

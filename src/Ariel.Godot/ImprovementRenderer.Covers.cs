@@ -90,7 +90,7 @@ internal sealed partial class ImprovementRenderer
     private ShaderMaterial CoverMaterial(string texture)
     {
         if (_coverMaterials.TryGetValue(texture, out var material)) return material;
-        material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground_cover.gdshader"), RenderPriority = -1 };
+        material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/ground_cover.gdshader"), RenderPriority = DrawOrder.GroundCover };
         if (PlainTexture.Load($"res://Improvements/{texture}.png", $"Improvement cover {texture} texture") is { } image)
             material.SetShaderParameter("cover_texture", image);
         return _coverMaterials[texture] = material;

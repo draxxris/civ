@@ -114,9 +114,10 @@ internal sealed partial class CityRenderer
             : SurfaceMaterials.Create("city_ground");
         material.SetShaderParameter("ground_kind", kind);
         material.SetShaderParameter("street_half_width", HalfWidthOf(kind));
-        // Map routes (road.gdshader) draw at priority 1. The city's ground covers them, straw lies over the ground, and the
-        // streets, lanes and open spaces over both; the patches outside the walls stay under the routes.
-        material.RenderPriority = key >= UnderRoutes ? 0 : kind >= Asphalt ? 4 : kind == Hay ? 3 : 2;
+        // The city's ground covers the map routes, straw lies over the ground, and the streets, lanes and open spaces over
+        // both; the patches outside the walls stay under the routes.
+        material.RenderPriority = key >= UnderRoutes ? DrawOrder.CityUnderRoutes
+            : kind >= Asphalt ? DrawOrder.CityStreets : kind == Hay ? DrawOrder.CityStraw : DrawOrder.CityGround;
         return _groundMaterials[key] = material;
     }
 

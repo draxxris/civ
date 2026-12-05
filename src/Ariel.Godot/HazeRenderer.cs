@@ -113,7 +113,7 @@ internal sealed partial class HazeRenderer : Node3D
     private static ShaderMaterial Material(string path, Texture3D noise, float frequency)
     {
         // After the water, so the sea shows through.
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>(path), RenderPriority = 2 };
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>(path), RenderPriority = DrawOrder.Mist };
         material.SetShaderParameter("cloud_noise", noise);
         material.SetShaderParameter("noise_frequency", frequency);
         material.SetShaderParameter("sun_direction", MapRenderer.SunToward);
