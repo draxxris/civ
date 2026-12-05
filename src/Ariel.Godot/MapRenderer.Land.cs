@@ -21,7 +21,7 @@ internal sealed partial class MapRenderer
         var roads = new RoadMesh(TerrainField, DrawnGroundAt);
         var routeParts = new RouteParts(TerrainField);
         var sites = new List<ImprovementSite>();
-        var routes = new List<Ariel.Client.Terrain.RouteTilePlan>();
+        var routes = new List<PlannedRoute>();
         // Cities first: a route stops at the edge of a city's ground, where the city's own street takes over.
         var walls = WallSites();
         var cities = CitySites(walls);

@@ -256,6 +256,9 @@ of the city's ground and the city's own street runs on to its centre. Capture it
 ## Routes
 
 `tools/shots/scenarios/roads-all.json` lays one straight row of each land route type.
+`disrepair.json` lays the same rows, sound for four tiles and then in disrepair, beside a
+sound fort and sea fort and one of each in disrepair; capture it with
+`--shots tools/shots/poses/disrepair-poses.json --world tiny --clean`.
 `roads-transitions.json` has rows that change type every three tiles, a winding
 railroad, two mixed junctions, and a railroad and a maglev over hills.
 `roads-junctions-ground.json` and `roads-junctions-raised.json` have junctions of three

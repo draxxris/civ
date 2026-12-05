@@ -172,6 +172,25 @@ public sealed class RoutePlanTests(LoadedMods mods) : IClassFixture<LoadedMods>
         return false;
     }
 
+    /// <summary>Each half path names the neighbour it runs toward, whatever shape the tile's links take, so the renderer can
+    /// give it that neighbour's state (its disrepair).</summary>
+    [Fact]
+    public void Each_half_path_names_the_neighbour_it_runs_toward()
+    {
+        foreach (var look in Enum.GetValues<RouteLook>())
+            foreach (int[] directions in new[] { new[] { 0 }, new[] { 0, 3 }, new[] { 0, 2 }, new[] { 0, 2, 4 }, new[] { 0, 1, 3, 5 } })
+            {
+                var plan = Plan(look, 3, 3, [], directions.Select(d => (d, look)));
+                Assert.Equal(directions, plan.Paths.Select(p => p.Direction).Order().ToArray());
+                foreach (var path in plan.Paths)
+                {
+                    var toward = Centre(new Hex(3, 3).Neighbor(path.Direction).Q, new Hex(3, 3).Neighbor(path.Direction).R);
+                    var edge = (Centre(3, 3) + toward) / 2;
+                    Assert.True(Vector2.Distance(path.Samples[0].Position, edge) < 0.3f, $"{look} {path.Direction}");
+                }
+            }
+    }
+
     /// <summary>A tile plan with explicit links (direction, neighbour look, neighbour q, r) and extra links to unnamed
     /// neighbours (direction, look). Tile ids are q + 10·r, as the hashes and the First flag need.</summary>
     private static RouteTilePlan Plan(RouteLook look, int q, int r, (int Direction, RouteLook Look, int Q, int R)[] named,

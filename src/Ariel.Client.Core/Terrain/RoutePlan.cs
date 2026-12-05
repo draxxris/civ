@@ -69,9 +69,9 @@ public sealed record RouteCity(IReadOnlyList<float> Reach);
 /// <summary>Half of a route on one tile: from the shared edge with one neighbour (sample 0) to the inner end. Own is this
 /// tile's look and Other the neighbour's. Primary marks the one half of a through pair that owns their shared inner end
 /// (so supports there are placed once). First is the link's <see cref="RouteLinkInput.First"/>: the owner of supports on
-/// the shared edge.</summary>
+/// the shared edge. Direction is the neighbour's, in <c>Hex.Directions</c> order (<see cref="RouteLinkInput.Direction"/>).</summary>
 public sealed record RoutePath(RouteLook Own, RouteLook Other, IReadOnlyList<RouteSample> Samples, RouteEnd End, bool Primary,
-    bool First)
+    bool First, int Direction = -1)
 {
     /// <summary>Scaled length of the path, a whole number of pattern units.</summary>
     public float Length => Samples[^1].Along;
@@ -244,7 +244,7 @@ public static class RoutePlan
         var samples = new RouteSample[points.Length];
         for (int i = 0; i < points.Length; i++)
             samples[i] = new RouteSample(points[i], curve.Tangents[i], lengths[i] * scale, BlendAt(own, link.Neighbour, lengths[i]));
-        return new RoutePath(own, link.Neighbour, samples, end, primary, link.First);
+        return new RoutePath(own, link.Neighbour, samples, end, primary, link.First, link.Direction);
     }
 
     /// <summary>Share of the neighbour's look at distance d inside this tile from the shared edge. The two tiles of a link

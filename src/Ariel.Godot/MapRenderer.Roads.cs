@@ -58,14 +58,30 @@ internal sealed partial class MapRenderer
 
     private static readonly Wedge Everywhere = new(Flat.UnitX, Flat.UnitX, WedgeKind.Everywhere);
 
+    /// <summary>How far each half path of a tile's routes has fallen into disrepair, 0 sound to 1: the hub's, and per
+    /// neighbour direction this tile's half and the neighbour's, chosen like the looks the link is drawn in
+    /// (<see cref="LinkLook"/>), so a link into a city wears the outside tile's state on both halves.</summary>
+    private sealed record RouteWear(float Hub, (float Own, float Other)[] Links)
+    {
+        public (float Own, float Other) Of(RoutePath path) => path.Direction is >= 0 and < 6 ? Links[path.Direction] : (Hub, Hub);
+    }
+
+    /// <summary>A tile's route plan and its wear.</summary>
+    private readonly record struct PlannedRoute(RouteTilePlan Plan, RouteWear Wear);
+
+    /// <summary>1 when the local team last saw the plot's route in disrepair.</summary>
+    private static float Wear(RevealedPlotSnapshot? plot) => plot is not null && (plot.Disrepair & PlotDisrepair.Route) != 0 ? 1 : 0;
+
     /// <summary>Plans the routes on a tile (<see cref="RoutePlan"/>): each link to a neighbour with a route is a gently
     /// swerving curve hashed from the unordered tile pair, so each tile draws its own half and the halves meet exactly at the
     /// shared edge; a link into a city runs straight. A route stops at the edge of a city's ground (<paramref name="cities"/>):
     /// both halves of a link into a city are drawn in the look of the tile outside it, or of the link's first tile between two cities, so the city's
     /// own route never shows. Null when the tile has no route.</summary>
-    private RouteTilePlan? PlanRoute(TileId tile, Vector3 centre, RevealedPlotSnapshot plot, IReadOnlyDictionary<TileId, RouteCity> cities)
+    private PlannedRoute? PlanRoute(TileId tile, Vector3 centre, RevealedPlotSnapshot plot, IReadOnlyDictionary<TileId, RouteCity> cities)
     {
         if (plot.Route == null) return null;
+        float wear = Wear(plot);
+        var wears = new (float, float)[6];
         var content = _session.Sim.Content;
         var hex = _session.Sim.State.Grid.HexOf(tile);
         var look = RouteLooks.Of(content, plot.Route);
@@ -79,17 +95,20 @@ internal sealed partial class MapRenderer
             bool first = tile.Value < n.Value;
             bool intoCity = city != null || cities.ContainsKey(n);
             var drawn = LinkLook(look, RouteLooks.Of(content, route), city != null, cities.ContainsKey(n), first);
+            float theirs = LinkLook(wear, Wear(_session.PerceivedPlot(n)), city != null, cities.ContainsKey(n), first);
+            // A city tile's half is drawn in the link's look, so it wears the link's state too.
+            wears[d] = (city != null ? theirs : wear, theirs);
             // A link into a city runs straight, so it reaches the city's mouth on the line of the city's street: a bow
             // peaks at the shared edge, too close to the mouth to swing back before the city ground hides it.
             links.Add(new RouteLinkInput(d, drawn, new Flat(other.X, other.Z), intoCity ? 0 : Signed(Hash(low, 2 * high + 1)),
                 intoCity ? 0 : Signed(Hash(low, 2 * high + 2)), first));
         }
-        return RoutePlan.Plan(look, new Flat(centre.X, centre.Z), links, city);
+        return new PlannedRoute(RoutePlan.Plan(look, new Flat(centre.X, centre.Z), links, city), new RouteWear(wear, wears));
     }
 
     /// <summary>The look a link is drawn in, both halves alike: the look of the tile outside a city's ground, or of the
     /// link's first tile between two cities, so a city's own route never shows (see <see cref="PlanRoute"/>).</summary>
-    private static RouteLook LinkLook(RouteLook own, RouteLook theirs, bool cityHere, bool cityThere, bool first) =>
+    private static T LinkLook<T>(T own, T theirs, bool cityHere, bool cityThere, bool first) =>
         cityHere ? (cityThere && first ? own : theirs) : cityThere ? own : theirs;
 
     /// <summary>The neighbours (direction in <c>Hex.Directions</c> order, tile, route) the local team knows to carry a route.</summary>
@@ -104,15 +123,16 @@ internal sealed partial class MapRenderer
     /// <summary>Lays all planned routes over the terrain (<see cref="RouteProfile"/>), then sends the ground ribbons to
     /// <paramref name="ground"/> and the decks, bridges, supports and masts to <paramref name="parts"/>. Fog is the shaders'
     /// job, per pixel, so a half link in fog meets one in sight without a step.</summary>
-    private void DrawRoutes(RoadMesh ground, RouteParts parts, IReadOnlyList<RouteTilePlan> plans)
+    private void DrawRoutes(RoadMesh ground, RouteParts parts, IReadOnlyList<PlannedRoute> routes)
     {
         var field = TerrainField;
+        var plans = routes.Select(r => r.Plan).ToList();
         var profile = new RouteProfile(plans, (x, z) => (float)field.SurfaceHeightAt(x, z), (x, z) => field.Rivers.Near(x, z),
             (from, to) => field.Rivers.Crosses(from.X, from.Y, to.X, to.Y),
             field.Snapshot.Grid.Spec.Wrap ? (float)field.Period : 0);
-        foreach (var plan in plans)
+        foreach (var (plan, wear) in routes)
         {
-            ground.Add(plan, profile);
+            ground.Add(plan, profile, wear);
             parts.Add(plan, profile);
         }
     }
@@ -134,6 +154,9 @@ internal sealed partial class MapRenderer
         private readonly List<Color> _colors = new();
         private readonly List<float> _sectors = new();
         private readonly List<float> _centres = new();
+        private readonly List<float> _wears = new();
+        // The wear of the path being drawn (CUSTOM2): this tile's half and the neighbour's.
+        private (float Own, float Other) _wear;
         // Triangles by layer (see road.gdshader), drawn in this order: whole looks, junction bodies, junction markings.
         private readonly List<int>[] _layers = [new(), new(), new()];
         // While drawing a junction tile: the other paths' centre lines, and whether this path is part of the through curve.
@@ -150,13 +173,13 @@ internal sealed partial class MapRenderer
         /// translucent layers stacking where the paths would overlap; on the bisector the distances to both paths match, so
         /// they meet without a seam. A hub tile without paths gets a disc. A raised ground route also casts a shadow, and
         /// where a deck meets a ground route, the ground look runs on over the deck top, fading out.</summary>
-        public void Add(RouteTilePlan plan, RouteProfile profile)
+        public void Add(RouteTilePlan plan, RouteProfile profile, RouteWear wear)
         {
             _centre = plan.Centre;
             _layer = 0;
             if (RouteJunction.Overlaps(plan))
             {
-                Junction(plan, profile);
+                Junction(plan, profile, wear);
                 return;
             }
             var hubbed = plan.Hub ? plan.Paths.Where(p => p.End is RouteEnd.Centre or RouteEnd.DeadEnd).ToList() : [];
@@ -165,6 +188,7 @@ internal sealed partial class MapRenderer
             {
                 int i = hubbed.IndexOf(path);
                 _wedge = i < 0 ? Everywhere : wedges[i];
+                _wear = wear.Of(path);
                 var laid = profile.Of(path);
                 Ribbon(path, laid, i >= 0);
                 _wedge = Everywhere;
@@ -175,6 +199,7 @@ internal sealed partial class MapRenderer
                 else if (laid.Raised) Overlay(path, laid, RibbonMode.Shadow);
             }
             _wedge = Everywhere;
+            _wear = (wear.Hub, wear.Hub);
             if (plan.Hub && hubbed.Count == 0) Hub(plan.Look, plan.Centre, RouteLooks.Style(plan.Look).Ribbon);
         }
 
@@ -182,7 +207,7 @@ internal sealed partial class MapRenderer
         /// where its centre line is the nearest, so they join as one surface and edge lines stop at the mouth of each spur;
         /// then all draw their markings on top, so the rails of every path run through a switch. Finely divided, so the
         /// distance to the other paths, interpolated between vertices, stays close to the truth.</summary>
-        private void Junction(RouteTilePlan plan, RouteProfile profile)
+        private void Junction(RouteTilePlan plan, RouteProfile profile, RouteWear wear)
         {
             foreach (int layer in new[] { 1, 2 })
             {
@@ -193,6 +218,7 @@ internal sealed partial class MapRenderer
                     _own = path.Samples.Select(s => s.Position).ToArray();
                     _yield = RouteJunction.Yield(path);
                     _through = path.End == RouteEnd.Through;
+                    _wear = wear.Of(path);
                     Ribbon(path, profile.Of(path), false, fine: true);
                 }
             }
@@ -401,6 +427,7 @@ internal sealed partial class MapRenderer
             _uvs.Add(uv);
             _uv2s.Add(uv2);
             _colors.Add(looks);
+            _wears.AddRange([_wear.Own, _wear.Other]);
             return _vertices.Count - 1;
         }
 
@@ -425,10 +452,12 @@ internal sealed partial class MapRenderer
             arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
             arrays[(int)Mesh.ArrayType.Custom0] = _sectors.ToArray();
             arrays[(int)Mesh.ArrayType.Custom1] = _centres.ToArray();
+            arrays[(int)Mesh.ArrayType.Custom2] = _wears.ToArray();
             arrays[(int)Mesh.ArrayType.Index] = indices;
             var mesh = new ArrayMesh();
             var format = (Mesh.ArrayFormat)(((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift)
-                | ((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift));
+                | ((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom1Shift)
+                | ((long)Mesh.ArrayCustomFormat.RgFloat << (int)Mesh.ArrayFormat.FormatCustom2Shift));
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: format);
             mesh.SurfaceSetMaterial(0, material);
             return mesh;

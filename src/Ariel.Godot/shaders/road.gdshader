@@ -20,6 +20,11 @@
 // margin being how much nearer the point is to this path's centre line than to any other's, less RouteJunction.Yield. Past is the distance beyond the path's inner end, where across becomes the
 // distance from that end, so the path ends in a round cap.
 //
+// CUSTOM2 = (this half's disrepair, the neighbour half's), 0 sound to 1 (MapRenderer.RouteWear). They meet halfway at the
+// shared edge along a ragged front. A route in disrepair keeps its line, but grass takes it back from the edges and in
+// patches, and each look decays its own way: ruts fade, grass grows down a road's middle, setts go missing and moss fills
+// their joints, asphalt bleaches, cracks and loses its lines, rails rust and sleepers go missing.
+//
 // Where two looks meet, the width eases from one to the other and the surfaces crossfade along a ragged, noisy front.
 // The organic looks pick up the blended terrain colour under them: light earth over dark ground, a darker, browner take on
 // pale ground, faded over several tiles. Edges are broken up by wrap-safe noise, and fog and clouds follow sight per
@@ -61,6 +66,7 @@ const vec3 SLEEPER_WOOD = vec3(0.37, 0.25, 0.15);
 const vec3 SLEEPER_CONCRETE = vec3(0.66, 0.64, 0.60);
 const vec3 STEEL = vec3(0.80, 0.81, 0.83);
 const vec3 DECK_GREY = vec3(0.62, 0.61, 0.58);
+const vec3 RUST = vec3(0.45, 0.25, 0.14);
 // Half width of the decks a raised ribbon lies on (MapRenderer.RouteParts.cs), in world units.
 const float DECK_HALF = 0.097;
 
@@ -73,6 +79,7 @@ varying float raise;
 varying float shade_strength;
 varying vec4 wedge;
 varying vec4 hub;
+varying vec2 wears;
 
 void vertex() {
 	world_pos = VERTEX;
@@ -84,6 +91,7 @@ void vertex() {
 	shade_strength = COLOR.a < 0.5 ? COLOR.a / 0.45 : -1.0;
 	wedge = CUSTOM0;
 	hub = CUSTOM1;
+	wears = CUSTOM2.xy;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	view.xyz += normalize(-view.xyz) * depth_bias;
 	POSITION = PROJECTION_MATRIX * view;
@@ -109,6 +117,10 @@ struct Surface {
 	bool centre_line;
 	// On a deck: elevated looks are not drawn.
 	bool raised;
+	// Disrepair, 0 sound to 1.
+	float decay;
+	// Seeds per-tile details (missing sleepers) from the tile centre.
+	ivec2 tile_seed;
 };
 
 vec3 tone(vec3 c, Surface s) {
@@ -189,7 +201,9 @@ vec4 road_look(float a, float px, Surface s, out float relief) {
 	colour = mix(trampled, colour, track);
 	// The ruts are pressed into the dirt and the middle is worn a little hollow.
 	relief = -(ruts * 0.0024 + middle * 0.0008) * track * detail;
-	return vec4(colour, max(track * 0.92, verge * 0.25));
+	// Neglected, grass comes up between the ruts first.
+	float crown = (1.0 - smoothstep(0.04, 0.2, across + s.fray * 0.1 + s.grain * 0.06)) * s.decay;
+	return vec4(colour, max(track * 0.92, verge * 0.25) * (1.0 - crown * 0.85));
 }
 
 // Two thin ruts that wander together over the grass, with a trampled strip between them. The wander settles near the tile
@@ -212,8 +226,9 @@ vec4 track_look(float a, float px, Surface s, out float relief) {
 	vec3 worn = mix(s.land, dirt, 0.4);
 	vec3 colour = mix(worn, mud, rut);
 	float alpha = max(rut * wet, max(strip * 0.24, verge * 0.1));
-	relief = -rut * 0.0022 * detail;
-	return mix(vec4(dirt, strip * 0.5), vec4(colour, alpha), detail);
+	relief = -rut * 0.0022 * detail * (1.0 - s.decay * 0.6);
+	// Unused, the ruts dry out and fade into the grass.
+	return mix(vec4(dirt, strip * 0.5), vec4(colour, alpha), detail) * vec4(1.0, 1.0, 1.0, 1.0 - s.decay * 0.55);
 }
 
 // Wrap-safe Voronoi cells on a grid with a whole number of cells per period: x = nearest distance, y = second nearest
@@ -259,9 +274,11 @@ vec4 paved_look(float a, float px, Surface s, out float relief) {
 	float detail = 1.0 - smoothstep(0.3, 0.7, stone_px);
 	float shade = mix(0.84, 1.04, smoothstep(0.0, 0.45, joint)) * (0.86 + v.z * 0.26);
 	vec3 stone = tone(STONE, s) * vec3(1.0 + (v.z - 0.5) * 0.06, 1.0, 1.0 - (v.z - 0.5) * 0.08) * shade;
-	vec3 mortar = tone(MORTAR, s);
+	vec3 mortar = mix(tone(MORTAR, s), s.land * 0.6, s.decay * 0.75);
 	vec3 surface = mix(stone, mortar, (1.0 - smoothstep(0.03, 0.1, joint)) * detail * 0.85);
 	surface = mix(tone(STONE, s) * 0.86, surface, detail);
+	// Neglected setts work loose and go missing one by one, leaving earth.
+	float lost = step(v.z, s.decay * 0.3) * detail;
 	float edge = abs(a) + s.fray * 0.1 + (v.z - 0.5) * 0.05 * detail;
 	float cover = 1.0 - smoothstep(0.6, 0.66, edge);
 	float verge = 1.0 - smoothstep(0.62, 1.0, abs(a) + s.fray * 0.2);
@@ -270,6 +287,8 @@ vec4 paved_look(float a, float px, Surface s, out float relief) {
 	relief = dome * (2.0 - dome) * 0.0009 * detail * cover;
 	if (s.layer == 2) return vec4(0.0);
 	vec3 soil = mix(s.land, tone(ROAD_VERGE, s), 0.45) * toe_shade(abs(a), 0.72, s);
+	surface = mix(surface, mix(soil, tone(MUD, s), 0.35), lost);
+	relief *= 1.0 - lost;
 	return vec4(mix(soil, surface, cover), max(cover * 0.96, verge * (0.35 + 0.3 * toe(abs(a), 0.72))));
 }
 
@@ -282,12 +301,22 @@ vec4 highway_look(float a, float px, Surface s, out float relief) {
 	float across = abs(a);
 	float tar = periodic_noise(s.p, 13.0);
 	vec3 asphalt = tone(ASPHALT, s) * (0.9 + s.grain * 0.25 + tar * 0.15);
+	// Neglected asphalt bleaches grey, cracks along a network of lines and breaks into potholes.
+	asphalt = mix(asphalt, asphalt * 1.7 + s.land * 0.05, s.decay * 0.45);
+	vec3 cracks = periodic_voronoi(s.p, 9.0);
+	float crack = (1.0 - smoothstep(0.0, 0.04 + px * 0.5, cracks.y - cracks.x)) * step(cracks.z, 0.75)
+		* smoothstep(0.35, 0.55, periodic_noise(s.p, 3.0)) * s.decay * (1.0 - smoothstep(0.2, 0.6, px));
+	vec3 holes = periodic_voronoi(s.p, 15.0);
+	float pothole = (1.0 - smoothstep(0.12, 0.2, holes.x)) * step(holes.z, s.decay * 0.22);
+	asphalt = mix(asphalt, asphalt * 0.45, crack);
+	asphalt = mix(asphalt, tone(MUD, s) * 0.8, pothole);
 	// Lines keep their average coverage once thinner than a pixel, so a far highway still reads as striped.
-	float white = stripe(abs(across - 0.56), 0.04, max(px, 0.01));
+	float white = stripe(abs(across - 0.56), 0.04, max(px, 0.01)) * (1.0 - s.decay * 0.8);
 	float dash = stripe(abs(fract(s.along / 0.2 + 0.5) - 0.5), 0.25, s.along_px * 5.0);
-	float yellow = stripe(across, 0.055, max(px, 0.01)) * mix(dash, 0.5, smoothstep(0.3, 0.8, s.along_px * 5.0));
+	float yellow = stripe(across, 0.055, max(px, 0.01)) * mix(dash, 0.5, smoothstep(0.3, 0.8, s.along_px * 5.0))
+		* (1.0 - s.decay * 0.85);
 	// The asphalt is smooth; only the gravel of the shoulders is rough.
-	relief = (s.grain + tar * 0.5) * 0.0005 * smoothstep(0.64, 0.75, across);
+	relief = (s.grain + tar * 0.5) * 0.0005 * smoothstep(0.64, 0.75, across) - (crack * 0.0004 + pothole * 0.0015);
 	yellow *= s.hub || !s.centre_line ? 0.0 : smoothstep(0.08, 0.2, s.inner);
 	if (s.layer == 2) return vec4(tone(LINE_YELLOW, s), yellow);
 	vec3 colour = mix(asphalt, tone(LINE_WHITE, s), white * 0.9);
@@ -307,7 +336,11 @@ vec4 rail_look(float a, float px, Surface s, bool electric, out float relief) {
 	// Sleepers every fifth of a pattern unit, faded to their average once they are thinner than a pixel.
 	float cell = abs(fract(s.along / 0.04 + 0.5) - 0.5);
 	float spread = s.along_px * 25.0;
-	float sleeper = mix(stripe(cell, 0.2, spread), 0.4, smoothstep(0.25, 0.6, spread));
+	// Neglected, sleepers rot and go missing, a few in a run.
+	float index = floor(s.along / 0.04 + 0.5);
+	float missing = step(lattice_hash(ivec2(int(index), s.tile_seed.x), uint(abs(s.tile_seed.y)) * 7u + 3u), s.decay * 0.3);
+	float sleeper = mix(stripe(cell, 0.2, spread), 0.4 * (1.0 - s.decay * 0.3), smoothstep(0.25, 0.6, spread))
+		* (1.0 - missing * (1.0 - smoothstep(0.25, 0.6, spread)));
 	sleeper *= stripe(across, 0.5, px) * (s.hub ? 0.0 : 1.0);
 	vec3 wood = tone(electric ? SLEEPER_CONCRETE : SLEEPER_WOOD, s) * (0.88 + s.grain * 0.25);
 	vec3 colour = mix(ballast, wood, sleeper);
@@ -315,7 +348,7 @@ vec4 rail_look(float a, float px, Surface s, bool electric, out float relief) {
 	float rail = stripe(abs(rail_at), 0.045, max(px, 0.012)) * (s.hub ? 0.0 : 1.0);
 	float shadow = stripe(abs(rail_at - 0.07), 0.035, max(px, 0.012)) * (s.hub ? 0.0 : 1.0);
 	float crown = stripe(abs(rail_at + 0.01), 0.018, max(px, 0.01));
-	vec3 steel = tone(STEEL, s);
+	vec3 steel = mix(tone(STEEL, s), tone(RUST, s), s.decay * 0.85);
 	// From afar (a pixel a sizeable share of the bed) the two rails and the sleepers blur into stripes, so the look turns
 	// to a simpler one: a plain bed, sleepers and ballast at their average colour, with one steel line down the middle.
 	float far = smoothstep(RAIL_SIMPLE_FROM, RAIL_SIMPLE_TO, px);
@@ -352,6 +385,16 @@ vec4 rail_look(float a, float px, Surface s, bool electric, out float relief) {
 vec4 shadow_look(float a, Surface s) {
 	float shade = 1.0 - smoothstep(0.15, 0.8, abs(a) + s.fray * 0.1);
 	return vec4(s.land * 0.35, shade * 0.3);
+}
+
+// Grass taking back a route in disrepair: from the edges inward and in patches over the middle, at scales that still
+// break the line from the strategy camera. 0 where the route shows, 1 where grass has it.
+float overgrowth(float a, Surface s) {
+	// Smooth noise gathers near 0.5, so it is stretched about there before it is cut.
+	float patches = (periodic_noise(s.p, 2.1) * 0.45 + periodic_noise(s.p, 6.3) * 0.35 + periodic_noise(s.p, 23.0) * 0.2 - 0.5) * 2.6;
+	float field = patches + smoothstep(0.1, 0.7, abs(a) + s.fray * 0.2) * 0.6;
+	float threshold = mix(1.6, 0.35, s.decay);
+	return smoothstep(threshold, threshold + 0.12, field);
 }
 
 vec4 look_colour(int look, float a, float px, Surface s, out float relief) {
@@ -399,6 +442,10 @@ void fragment() {
 	s.hub = extra.y < 0.0;
 	s.from_centre = length(rel);
 	s.layer = int(round(draw_layer));
+	// Each half's disrepair, meeting halfway at the shared edge along a ragged front.
+	float meet = smoothstep(0.0, 0.3, s.along + (periodic_noise(s.p, 11.0) - 0.5) * 0.25);
+	s.decay = s.hub ? wears.x : mix(mix(wears.x, wears.y, 0.5), wears.x, meet);
+	s.tile_seed = ivec2(floor(hub.xy * 8.0));
 	s.centre_line = owner || wedge.y > 0.5;
 
 	int own = int(round(looks.x * 15.0));
@@ -427,6 +474,13 @@ void fragment() {
 	float relief = mix(first_relief, second_relief, share) * (1.0 - raise);
 	float alpha = mix(first.a, second.a, share);
 	vec3 colour = (first.rgb * first.a * (1.0 - share) + second.rgb * second.a * share) / max(alpha, 1e-4);
+	// Worked out for every pixel, without a branch: the relief below takes screen derivatives of it. Only the ground
+	// looks grow over; the shade under a deck (an elevated look) does not.
+	float grown = own <= ELECTRIC ? overgrowth(a, s) * step(1e-3, s.decay) : 0.0;
+	alpha *= 1.0 - grown * 0.92;
+	relief *= 1.0 - grown;
+	// What still shows is grimed toward the ground under it.
+	colour = mix(colour, colour * 0.82 + s.land * 0.12, s.decay * 0.6);
 
 	// A shade ribbon (drawn as an elevated look) fades with the height of the route over it.
 	if (shade_strength >= 0.0) alpha *= shade_strength;
