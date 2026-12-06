@@ -163,8 +163,8 @@ public sealed partial class GameSession
             var build = Sim.Content.Get<Schema.BuildDef>(id);
             if (builds.Validate(Sim, LocalPlayer, unit.Id, id) != null) continue;
             int work = builds.RequiredWork(Sim, tile, id);
-            long upkeep = Sim.Rules().BuildUpkeep.Sum(source => source.PerTurn(Sim, LocalPlayer, tile, id));
-            string price = upkeep == 0 ? "" : $", {upkeep:+0;-0} gold per turn";
+            long upkeep = Sim.Rules().BuildUpkeep.Sum(source => source.PerTurnHundredths(Sim, LocalPlayer, tile, id));
+            string price = upkeep == 0 ? "" : FormattableString.Invariant($", {upkeep / 100m:+0.00;-0.00} gold per turn");
             yield return new("build:" + id, BuildLabel(build, Sim.State.Plots[tile.Value]),
                 new StartBuildCommand { Player = LocalPlayer, Unit = unit.Id, Build = id }, null, $"{work} work{price}");
         }

@@ -16,6 +16,8 @@ internal sealed class WorkerPlanner(AiContext ctx)
     private HashSet<TileId>? _roads;
     private readonly Dictionary<string, BuildDef[]> _builds = new(StringComparer.Ordinal);
     private int _buildRevision = -1;
+    private volatile int _debtRevision = -1;
+    private volatile bool _inDebt;
     // Mission evaluation (EvaluateMissions) runs on one unchanging state, inside the command's validation, and whether a
     // tile allows a build, a legal build's preview and a tile's present yields do not depend on which worker asks: every
     // worker shares them. Tiles of one batch are previewed on several threads.
@@ -204,9 +206,12 @@ internal sealed class WorkerPlanner(AiContext ctx)
             var preview = _previews.GetOrAdd((tile, build.Id), static (key, arg) =>
                 arg.World.PreviewAllowed(arg.Ctx.Sim, arg.Ctx.PlayerId, key.Tile, key.Build), (World: world, Ctx: ctx));
             before ??= _before.GetOrAdd(tile, static (key, ctx) => ctx.Service<IPlotYieldService>().Calculate(ctx.Sim, ctx.PlayerId, key).Yields, ctx);
-            long value = Gain(build, tile, before.Value, preview.Yields) - UpkeepCost(build, tile);
+            // In hundredths of a point, so a fraction of a gold in upkeep still counts.
+            long upkeep = UpkeepHundredths(build, tile);
+            if (upkeep > 0 && InDebt()) continue; // Never add a cost while decay is shedding them.
+            long value = Gain(build, tile, before.Value, preview.Yields) * 100 - upkeep * 5;
             if (value <= 0) continue;
-            value = value * 1000 / Math.Max(100, preview.RequiredWork);
+            value = value * 1000 / Math.Max(100, preview.RequiredWork) / 100;
             if (best is null || value > best.Value) best = new(tile, build.Id, value);
         }
         return best;
@@ -218,13 +223,29 @@ internal sealed class WorkerPlanner(AiContext ctx)
     /// <summary>Whether the build works on the plot's route, so it belongs on the planned road network.</summary>
     private static bool RouteWork(BuildDef build) => build.RouteType is not null || build.Repairs == PlotPart.Route;
 
-    /// <summary>What the upkeep a build would add is worth, on the yield scale <see cref="Gain"/> uses (gold as commerce).
-    /// Zero without a feature that charges for builds.</summary>
-    private long UpkeepCost(BuildDef build, TileId tile)
+    /// <summary>The upkeep a build would add, in hundredths of a gold per turn; <see cref="BestBuildAt"/> weighs it as
+    /// commerce. Zero without a feature that charges for builds.</summary>
+    private long UpkeepHundredths(BuildDef build, TileId tile)
     {
-        long gold = 0;
-        foreach (var source in ctx.Sim.Rules().BuildUpkeep) gold += source.PerTurn(ctx.Sim, ctx.PlayerId, tile, build.Id);
-        return gold * 5;
+        long hundredths = 0;
+        foreach (var source in ctx.Sim.Rules().BuildUpkeep) hundredths += source.PerTurnHundredths(ctx.Sim, ctx.PlayerId, tile, build.Id);
+        return hundredths;
+    }
+
+    /// <summary>Whether the player's net gold is negative, read once per state the planner sees. Asked only of builds
+    /// with upkeep, so never in a game without a feature that charges for them.</summary>
+    private bool InDebt()
+    {
+        if (_debtRevision == ctx.Revision) return _inDebt;
+        lock (_builds)
+        {
+            if (_debtRevision != ctx.Revision)
+            {
+                _inDebt = ctx.Service<IPlayerEconomyService>().Calculate(ctx.Sim, ctx.PlayerId).NetGold < 0;
+                _debtRevision = ctx.Revision;
+            }
+            return _inDebt;
+        }
     }
 
     private bool Unfinished(BuildDef build, TileId tile)

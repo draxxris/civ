@@ -40,9 +40,9 @@ public sealed class UpkeepProbe : IRecurringCost, IDeficitRelief, IBuildUpkeep
     public long Charge { get; set; }
     public bool Sheds { get; set; }
     public List<int> Strikes { get; } = [];
-    /// <summary>The upkeep a build would add; by default a road costs 3 and nothing else anything.</summary>
+    /// <summary>The upkeep a build would add, in hundredths; by default a road costs 0.25 and nothing else anything.</summary>
     public Func<string, long> Price { get; set; } = DefaultPrice;
-    private static long DefaultPrice(string build) => build == "world:build_build_road" ? 3 : 0;
+    private static long DefaultPrice(string build) => build == "world:build_build_road" ? 25 : 0;
     public void Reset() { Charge = 0; Sheds = false; Strikes.Clear(); Price = DefaultPrice; }
 
     public long Gold(Simulation sim, int player, List<LedgerLine> lines)
@@ -59,7 +59,7 @@ public sealed class UpkeepProbe : IRecurringCost, IDeficitRelief, IBuildUpkeep
         Charge = 0;
         return true;
     }
-    public long PerTurn(Simulation sim, int player, TileId tile, string build) => Price(build);
+    public long PerTurnHundredths(Simulation sim, int player, TileId tile, string build) => Price(build);
 }
 
 public sealed class EconomySeamTests(EconomySeamMods mods) : IClassFixture<EconomySeamMods>
@@ -134,6 +134,6 @@ public sealed class EconomySeamTests(EconomySeamMods mods) : IClassFixture<Econo
         var session = new GameSession(sim);
         session.SelectUnit(worker.Id);
         var road = Assert.Single(session.DescribeUnit(worker)!.Actions, a => a.Id == "build:world:build_build_road");
-        Assert.EndsWith(", +3 gold per turn", road.Tooltip);
+        Assert.EndsWith(", +0.25 gold per turn", road.Tooltip);
     }
 }

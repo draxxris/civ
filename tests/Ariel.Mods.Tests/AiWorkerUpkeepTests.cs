@@ -52,12 +52,16 @@ public sealed class AiWorkerUpkeepTests(EconomySeamMods mods) : IClassFixture<Ec
     }
 
     [Fact]
-    public void Upkeep_counts_against_a_build_until_nothing_is_worth_building()
+    public void A_worker_pays_a_small_upkeep_but_adds_none_while_the_player_is_in_debt()
     {
         var sim = Grass(out int worker);
         sim.State.PlotAt(HexGrid.FromOffset(3, 3)).Bonus = Pig;
+        mods.Probe.Price = build => build == "world:build_build_pasture" ? 25 : 0;
         Assert.Equal("world:build_build_pasture", Mission(sim, worker)?.Build);
-        mods.Probe.Price = _ => 1000;
-        Assert.Null(Mission(sim, worker));
+        mods.Probe.Charge = 100000;
+        Assert.True(sim.Rules().Economy.Calculate(sim, 0).NetGold < 0);
+        Assert.NotEqual("world:build_build_pasture", Mission(sim, worker)?.Build);
+        mods.Probe.Price = _ => 0;
+        Assert.Equal("world:build_build_pasture", Mission(sim, worker)?.Build);
     }
 }
