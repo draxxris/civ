@@ -29,6 +29,8 @@ public sealed class GameRules : IRuleset
     public IWaterService Water { get; private set; } = null!;
     /// <summary>Plot changes after the map exists, with the map kept consistent.</summary>
     public ITerrainChanges TerrainChanges { get; private set; } = null!;
+    /// <summary>Taking a route or improvement off a plot, for pillage, bombing and dismantling.</summary>
+    public IPlotClearance PlotClearance { get; private set; } = null!;
     /// <summary>Worker builds and their validation.</summary>
     public IWorkerBuildService WorkerBuilds { get; private set; } = null!;
     /// <summary>Resources connected to a city.</summary>
@@ -175,6 +177,7 @@ public sealed class GameRules : IRuleset
         PlotYields = services.Get<IPlotYieldService>().Single();
         Water = services.Get<IWaterService>().Single();
         TerrainChanges = services.Get<ITerrainChanges>().Single();
+        PlotClearance = services.Get<IPlotClearance>().Single();
         WorkerBuilds = services.Get<IWorkerBuildService>().Single();
         Resources = services.Get<IResourceNetwork>().Single();
         CityConnections = services.Get<ICityConnectionService>().Single();

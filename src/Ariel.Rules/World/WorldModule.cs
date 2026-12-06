@@ -51,6 +51,7 @@ public sealed class WorldModule : IPreparableMod
         context.RegisterService<Ariel.Game.IVisibilityService>("visibility", visibility);
         context.RegisterService<Ariel.Game.IWorkerBuildService>("workers", workers);
         context.RegisterService<Ariel.Game.ITerrainChanges>("terrain_changes", new TerrainChanges());
+        context.RegisterService<Ariel.Game.IPlotClearance>("plot_clearance", new PlotClearance());
         context.RegisterService<Ariel.Content.IRequirementEvaluator>("bonus_requirements", new BonusEvaluator());
         context.RegisterStateComponent<WorkerOrder>("worker_order");
         context.RegisterStateDomain("sight", "Plots/*/Visible", "Plots/*/RevealedSnapshots");

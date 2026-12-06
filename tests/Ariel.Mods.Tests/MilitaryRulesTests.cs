@@ -87,7 +87,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         plot.Route = null;
         plot.Improvement = mods.Content.Get<Ariel.Content.Schema.ImprovementDef>().All.First(i => i.Permanent && !i.Goody).Id;
         unit.MovesLeft = units.MaximumMoves(sim, unit.Id);
-        Assert.Equal("Cannot pillage a permanent improvement", units.Validate(sim, unit.Owner, unit.Id, UnitAction.Pillage, ""));
+        Assert.Equal("Cannot remove a permanent improvement", units.Validate(sim, unit.Owner, unit.Id, UnitAction.Pillage, ""));
 
         plot.Improvement = null;
         sim.State.Plots[40].Terrain = "world:coast";

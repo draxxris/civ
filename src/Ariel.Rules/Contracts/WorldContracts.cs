@@ -158,6 +158,27 @@ public interface ITerrainChangePass : IDisposable
     bool Change(TileId tile, string terrain, string? feature);
 }
 
+/// <summary>The parts of a plot that can be taken off it: its route and its improvement.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(Ariel.Content.CamelCaseEnumConverter<PlotPart>))]
+public enum PlotPart : byte { Route, Improvement }
+
+/// <summary>World's rule for taking a route or an improvement off a plot, which pillage, bombing and a worker's
+/// dismantling share. An improvement steps down to the one it leaves when pillaged
+/// (<c>ImprovementDef.ImprovementPillage</c>, often nothing); a route goes entirely.</summary>
+public interface IPlotClearance
+{
+    /// <summary>Why the part cannot come off the plot, or null: there is none, the plot is a city's, or the improvement
+    /// is a goody hut or permanent. Read-only.</summary>
+    string? Refusal(Simulation sim, TileId tile, PlotPart part);
+    /// <summary>Take the part off the plot and drop the plot's build progress. The caller has validated and widened its
+    /// write window; it settles sight when <see cref="PlotRemoval.ActedAsCity"/> says the plot stopped counting as one.
+    /// Publishes nothing: the caller knows why the part went.</summary>
+    PlotRemoval Remove(Simulation sim, TileId tile, PlotPart part);
+}
+/// <summary>What <see cref="IPlotClearance.Remove"/> took off a plot: the improvement and what replaced it, or the
+/// route; and whether the improvement had counted as a city.</summary>
+public sealed record PlotRemoval(string? Improvement, string? Replacement, string? Route, bool ActedAsCity);
+
 /// <summary>Start evaluation and setup-only normalization.</summary>
 public interface IStartingPositionService
 {

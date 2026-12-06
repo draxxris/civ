@@ -190,9 +190,8 @@ internal sealed partial class AirMissionService : IAirMissionService, IAirOperat
         }
         var plot = sim.State.PlotAt(target);
         string id = plot.Improvement!;
-        var improvement = sim.Content.Get<S.ImprovementDef>(id);
         if (sim.Rng.Next(rate) < sim.Rng.Next(Math.Max(1, (sim.Content.Attachment<ImprovementAirCombatDef>(id) ?? ImprovementAirCombatDef.None).AirBombDefense))) return report;
-        plot.Improvement = improvement.ImprovementPillage; plot.ImprovementTurns = 0; plot.BuildProgress.Clear();
+        sim.Rules().PlotClearance.Remove(sim, sim.State.Grid.TileAt(target), PlotPart.Improvement);
         return report with { DestroyedImprovement = id };
     }
 }

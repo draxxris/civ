@@ -775,6 +775,13 @@ Clients and mods reach these contracts through `sim.Rules()`:
   plot the whole stack can stand on, or loses them. The caller clears whatever else the
   change means, such as the plot's improvement. Worker terrain changes do not go
   through it yet.
+- `IPlotClearance` (`GameRules.PlotClearance`) is World's one rule for taking a
+  `PlotPart` (route or improvement) off a plot, shared by pillage and air bombing.
+  `Refusal(Simulation, TileId, PlotPart)` explains why it cannot (nothing there, a city
+  plot, a goody hut or permanent improvement). `Remove` drops the plot's build progress
+  and takes the route entirely or steps the improvement down to its
+  `ImprovementPillage` replacement, returning a `PlotRemoval`. It publishes nothing and
+  leaves sight to the caller when the improvement counted as a city.
 - `IStartingPositionService.Select(Simulation, int count)` selects locations without
   mutation.
 - `IStartingPositionService.Normalize(Simulation, IReadOnlyList<TileId>)` applies

@@ -96,14 +96,8 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
     private static string? ValidatePillagePlot(Simulation sim, Unit unit, S.UnitDef unitDef, Plot plot)
     {
         if (!ValidPillageDomain(sim, unitDef, plot)) return "Invalid domain for pillaging";
-        if (plot.Improvement is { } id)
-        {
-            var improvement = sim.Content.Get<S.ImprovementDef>(id);
-            if (improvement.Goody) return "Cannot pillage a goody hut";
-            if (improvement.Permanent) return "Cannot pillage a permanent improvement";
-        }
-        else if (plot.Route is null) return "Nothing to pillage";
-
+        if (plot.Improvement is null && plot.Route is null) return "Nothing to pillage";
+        if (sim.Rules().PlotClearance.Refusal(sim, sim.State.Grid.TileAt(unit.Position), PillagedPart(plot)) is { } refusal) return refusal;
         if (plot.Owner is { } owner && !MilitaryData.Enemy(sim, unit.Owner, owner)
             && (owner != unit.Owner || plot.Improvement is null)) return "Cannot pillage at peace";
         return null;
@@ -152,31 +146,20 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
     {
         var plot = sim.State.PlotAt(unit.Position);
         var tile = sim.State.Grid.TileAt(unit.Position);
-        string? improvementId = plot.Improvement;
-        string? routeId = plot.Route;
-        string? replacement = null;
         int gold = 0;
-        bool removedCityImprovement = false;
-        if (improvementId is { } id)
+        if (plot.Improvement is { } id && (plot.Owner is not { } owner || sim.TeamOf(owner).Id != sim.TeamOf(unit.Owner).Id))
         {
-            var improvement = sim.Content.Get<S.ImprovementDef>(id);
-            removedCityImprovement = improvement.ActsAsCity;
-            if (plot.Owner is not { } owner || sim.TeamOf(owner).Id != sim.TeamOf(unit.Owner).Id)
-            {
-                gold = PillageGold(sim, unit, improvement);
-                sim.State.PlayerById(unit.Owner).Treasury += gold;
-            }
-            plot.Improvement = replacement = improvement.ImprovementPillage;
-            plot.ImprovementTurns = 0;
+            gold = PillageGold(sim, unit, sim.Content.Get<S.ImprovementDef>(id));
+            sim.State.PlayerById(unit.Owner).Treasury += gold;
         }
-        else plot.Route = null;
-        plot.BuildProgress.Clear();
+        var removal = sim.Rules().PlotClearance.Remove(sim, tile, PillagedPart(plot));
         unit.MovesLeft = Math.Max(0, unit.MovesLeft - MilitaryData.Constants(sim).MoveDenominator);
         var state = MilitaryData.Edit(sim, unit); state.Moved = true; state.BreakActivity();
-        sim.Events.Publish(new PlotPillaged(unit.Id, unit.Owner, tile, improvementId, replacement,
-            improvementId is null ? routeId : null, gold));
-        if (removedCityImprovement) MilitaryData.Sight(sim);
+        sim.Events.Publish(new PlotPillaged(unit.Id, unit.Owner, tile, removal.Improvement, removal.Replacement, removal.Route, gold));
+        if (removal.ActedAsCity) MilitaryData.Sight(sim);
     }
+    /// <summary>Pillage takes a plot's improvement before its route.</summary>
+    private static PlotPart PillagedPart(Plot plot) => plot.Improvement is null ? PlotPart.Route : PlotPart.Improvement;
     private static int PillageGold(Simulation sim, Unit unit, S.ImprovementDef improvement)
     {
         if (improvement.PillageGold <= 0) return 0;
