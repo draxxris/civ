@@ -138,7 +138,15 @@ internal sealed class PlayerEconomy(CityCommerce commerce) : IPlayerEconomyServi
         }
         if (!PlayerRules.IsNation(sim, player) || !EconomyData.Cities(sim, player).Any()) return;
         state.StrikeTurns++;
+        if (Relieved(sim, player, state.StrikeTurns) && Calculate(sim, player).NetGold >= 0) return;
         if (state.StrikeTurns > 1) DisbandForDeficit(sim, player, state.StrikeTurns / 2);
+    }
+    /// <summary>Whether a feature's <see cref="IDeficitRelief"/> shed any cost. Every source is asked.</summary>
+    private static bool Relieved(Simulation sim, int player, int strikeTurns)
+    {
+        bool relieved = false;
+        foreach (var relief in sim.Rules().DeficitReliefs) relieved |= relief.Relieve(sim, player, strikeTurns);
+        return relieved;
     }
     private void DisbandForDeficit(Simulation sim, int player, int limit)
     {

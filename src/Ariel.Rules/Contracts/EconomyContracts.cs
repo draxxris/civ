@@ -25,6 +25,33 @@ public interface IEconomyForecast
     /// setting them. The rates need not be legal.</summary>
     long NetGold(CommerceVector rates);
 }
+/// <summary>A recurring cost a feature charges a player each turn beside Economy's own (city maintenance, civics,
+/// units, supply). Economy adds every source's gold to the expenses before inflation, so settlement, the forecast, the
+/// AI's affordability checks and the client total all include it.</summary>
+public interface IRecurringCost
+{
+    /// <summary>The gold per turn this source charges the player now, before inflation, never negative. Add ledger
+    /// lines under the source's own id for the breakdown. Read-only, RNG-free and cheap: planners ask it often.</summary>
+    long Gold(Simulation sim, int player, List<LedgerLine> lines);
+}
+/// <summary>A way for a feature to cut a player's recurring costs when the treasury runs dry, before Economy disbands
+/// units for the deficit. Economy asks every source, in registration order, on each turn the player ends in debt.</summary>
+public interface IDeficitRelief
+{
+    /// <summary>Shed some of the player's recurring costs. <paramref name="strikeTurns"/> counts the turns in debt in a
+    /// row, this one included. Returns whether anything changed; Economy then disbands units only while net gold stays
+    /// negative. Runs in the turn's reconcile phase, which declares no write domains.</summary>
+    bool Relieve(Simulation sim, int player, int strikeTurns);
+}
+/// <summary>The recurring cost one worker build would add on a plot, so a player or planner sees the price before
+/// building. A feature that charges for what workers build (<see cref="IRecurringCost"/>) answers for its own charge;
+/// the total is the sum over every source.</summary>
+public interface IBuildUpkeep
+{
+    /// <summary>The gold per turn the build would add to the player's costs once made on the tile, before inflation;
+    /// zero when the source charges nothing for it, negative when it removes a charge. Read-only and RNG-free.</summary>
+    long PerTurn(Simulation sim, int player, TileId tile, string build);
+}
 /// <summary>Infinite queue items. Conversion uses current production, never stored overflow.</summary>
 public interface ICityProcessService
 {

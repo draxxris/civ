@@ -26,13 +26,16 @@ internal static class RecurringCosts
         long upkeep = CivicUpkeep(sim, player, civics, population, lines);
         long units = UnitUpkeep(sim, player, civics, population, lines);
         long supply = Supply(sim, player, civics, lines);
-        long preInflated = maintenanceHundredths / 100 + units + supply;
+        long features = 0;
+        foreach (var source in sim.Rules().RecurringCosts) features += Math.Max(0, source.Gold(sim, player, lines));
+        long preInflated = maintenanceHundredths / 100 + units + supply + features;
         int inflation = Inflation.Rate(sim, player);
         long inflationCost = preInflated * Math.Max(0, 100 + inflation) / 100 - preInflated;
         // Civic upkeep already carries its own inflation, so the aggregate rate must not apply to it again.
         long total = preInflated + inflationCost + upkeep;
         lines.Add(new("economy:rules", "economy:maintenance", maintenanceHundredths / 100));
         lines.Add(new("economy:rules", "economy:corporate_maintenance", totalCorporateHundredths / 100));
+        if (sim.Rules().RecurringCosts.Count > 0) lines.Add(new("economy:rules", "economy:feature_costs", features));
         lines.Add(new("economy:rules", "economy:pre_inflated", preInflated));
         lines.Add(new("economy:rules", "economy:inflation_percent", inflation));
         lines.Add(new("economy:rules", "economy:inflation", inflationCost));

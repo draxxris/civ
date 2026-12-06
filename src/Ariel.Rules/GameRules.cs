@@ -120,6 +120,12 @@ public sealed class GameRules : IRuleset
     public IReadOnlyList<IVictoryCondition> VictoryConditions { get; private set; } = [];
     /// <summary>Every feature's unit orders, base and mod, in registration order.</summary>
     public IReadOnlyList<IUnitActionSource> UnitActions { get; private set; } = [];
+    /// <summary>Recurring costs features charge beside Economy's own.</summary>
+    public IReadOnlyList<IRecurringCost> RecurringCosts { get; private set; } = [];
+    /// <summary>Ways to shed costs in debt, asked before Economy disbands units.</summary>
+    public IReadOnlyList<IDeficitRelief> DeficitReliefs { get; private set; } = [];
+    /// <summary>The recurring cost a worker build would add, by source.</summary>
+    public IReadOnlyList<IBuildUpkeep> BuildUpkeep { get; private set; } = [];
     /// <summary>Every kind of fire that can support an assault, base and mod, in registration order.</summary>
     public IReadOnlyList<ISupportFire> SupportFire { get; private set; } = [];
     /// <summary>Every mod's terms of trade between teams (embargoes, free trade), in registration order. Rules ask
@@ -158,6 +164,9 @@ public sealed class GameRules : IRuleset
             if (!VictoryConditions.Any(c => c.Id == victory.Rule))
                 throw new InvalidDataException($"Victory '{victory.Id}' names the unregistered victory condition '{victory.Rule}'.");
         UnitActions = services.Get<IUnitActionSource>();
+        RecurringCosts = services.Get<IRecurringCost>();
+        DeficitReliefs = services.Get<IDeficitRelief>();
+        BuildUpkeep = services.Get<IBuildUpkeep>();
         SupportFire = services.Get<ISupportFire>();
         CapitalWeights = services.Get<ICapitalWeight>();
         TradeTerms = services.Get<ITradeTerms>();
