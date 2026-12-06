@@ -33,6 +33,10 @@ public interface IWorkerBuildService
     void Start(Simulation sim, int player, int unit, string build);
     /// <summary>Cancel an active build order on a worker.</summary>
     void Cancel(Simulation sim, int player, int unit);
+    /// <summary>A detached copy of the plot as the build would leave it: its terrain, feature, route, improvement and
+    /// disrepair (what the build lays, replaces or repairs is sound). Read-only; for a build the plot does not allow the
+    /// result means nothing.</summary>
+    Plot Projected(Simulation sim, TileId tile, string build);
     /// <summary>Integer work threshold after terrain, speed and starting-era scaling.</summary>
     int RequiredWork(Simulation sim, TileId tile, string build);
 }

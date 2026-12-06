@@ -1,0 +1,30 @@
+[
+  {
+    "id": "infrastructure:improvement_bunker",
+    "name": "",
+    "requirements": null,
+    "target": "world:improvement_improvement_bunker",
+    "upkeepHundredths": 75
+  },
+  {
+    "id": "infrastructure:improvement_fort",
+    "name": "",
+    "requirements": null,
+    "target": "world:improvement_improvement_fort",
+    "upkeepHundredths": 50
+  },
+  {
+    "id": "infrastructure:improvement_future_bunker",
+    "name": "",
+    "requirements": null,
+    "target": "world:improvement_improvement_future_bunker",
+    "upkeepHundredths": 100
+  },
+  {
+    "id": "infrastructure:improvement_sea_fort",
+    "name": "",
+    "requirements": null,
+    "target": "world:improvement_improvement_sea_fort",
+    "upkeepHundredths": 75
+  }
+]

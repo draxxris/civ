@@ -1,0 +1,65 @@
+[
+  {
+    "id": "infrastructure:route_gravtube",
+    "name": "",
+    "requirements": null,
+    "target": "world:route_route_gravtube",
+    "upkeepHundredths": 35
+  },
+  {
+    "id": "infrastructure:route_jumplane",
+    "name": "",
+    "requirements": null,
+    "target": "world:route_route_jumplane",
+    "upkeepHundredths": 40
+  },
+  {
+    "id": "infrastructure:route_modern_road",
+    "name": "",
+    "requirements": null,
+    "target": "world:route_route_modern_road",
+    "upkeepHundredths": 20
+  },
+  {
+    "id": "infrastructure:route_paved",
+    "name": "",
+    "requirements": null,
+    "target": "world:route_route_paved",
+    "upkeepHundredths": 15
+  },
+  {
+    "id": "infrastructure:route_railroad",
+    "name": "",
+    "requirements": null,
+    "target": "world:route_route_railroad",
+    "upkeepHundredths": 20
+  },
+  {
+    "id": "infrastructure:route_railroad_electric",
+    "name": "",
+    "requirements": null,
+    "target": "world:route_route_railroad_electric",
+    "upkeepHundredths": 25
+  },
+  {
+    "id": "infrastructure:route_road",
+    "name": "",
+    "requirements": null,
+    "target": "world:route_route_road",
+    "upkeepHundredths": 10
+  },
+  {
+    "id": "infrastructure:route_track",
+    "name": "",
+    "requirements": null,
+    "target": "world:route_route_track",
+    "upkeepHundredths": 5
+  },
+  {
+    "id": "infrastructure:route_tunnel",
+    "name": "",
+    "requirements": null,
+    "target": "world:route_route_tunnel",
+    "upkeepHundredths": 50
+  }
+]

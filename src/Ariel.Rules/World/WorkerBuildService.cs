@@ -39,12 +39,14 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
     }
     public WorkerBuildPreview PreviewAllowed(Simulation sim, int player, TileId tile, string build)
     {
-        var proposed = BuildResult(sim, sim.State.Plots[tile.Value], sim.Content.Get<S.BuildDef>(build));
+        var proposed = Projected(sim, tile, build);
         var yields = new PlotYieldService(water).CalculatePlot(sim, player, tile, proposed).Yields;
         return new(null, yields, RequiredWork(sim, tile, build));
     }
-    private static Plot BuildResult(Simulation sim, Plot plot, S.BuildDef build)
+    public Plot Projected(Simulation sim, TileId tile, string buildId)
     {
+        var plot = sim.State.Plots[tile.Value];
+        var build = sim.Content.Get<S.BuildDef>(buildId);
         bool remove = plot.Feature is { } feature && build.FeatureEffects.GetValueOrDefault(feature)?.Remove == true;
         string? improvement = build.Dismantles == PlotPart.Improvement
             ? plot.Improvement is { } standing ? sim.Content.Get<S.ImprovementDef>(standing).ImprovementPillage : null

@@ -439,9 +439,9 @@ Each seam lives in `Ariel.Rules/Contracts` beside the rules that ask it. A nulla
 | `ICombatLeaders` | `CombatLeaders` | Military, right after combat earns general points | GreatPeople (Great General births) | general points accumulate |
 | `IMovementBarrier` | `MovementBarriers` (list) | Military movement, before any unit moves without attacking | ScriptedWonders (border wonders, which bar only barbarians) | nothing bars a move |
 | `IEmbarkRule` | `EmbarkRules` (list) | Military movement, for a land or sea unit entering a plot its domain forbids (the cheapest `EntryCost` prices it, kept in the query's per-plot cost; routes do not count), for landing (`LandingEndsMoves`), for attacks from or onto such a plot (every `MayAttack` must allow), for whether an embarked unit has combat strength (`Defenceless` from any rule: it never defends, and an enemy entering its plot destroys it without a fight or capture) and, through `CanEmbark`, the pathfinder's guard against searching across water; also unloading and disbanding, which may leave cargo afloat | Embarkation (land units onto water once their team knows a technology) | no unit embarks: such plots are "Wrong domain" and land units only cross water as cargo |
-| `IRecurringCost` | `RecurringCosts` (list) | Economy's recurring costs, beside city maintenance, civics, units and supply; its total is added before inflation, so settlement, the forecast, AI affordability and the client total include it (ledger line `economy:feature_costs`) | none yet (the Infrastructure mod's upkeep) | Economy's own costs only |
-| `IDeficitRelief` | `DeficitReliefs` (list) | Economy's gold reconcile, every turn a nation ends in debt, before it disbands units; units are disbanded only while net gold stays negative after a source shed something | none yet (the Infrastructure mod's disrepair) | units are disbanded from the second turn in debt |
-| `IBuildUpkeep` | `BuildUpkeep` (list, summed; hundredths of gold) | the client's worker build tooltip ("+0.10 gold per turn"); the AI worker planner subtracts it from a job's value (gold counted as commerce) and takes no priced job while net gold is negative | none yet (the Infrastructure mod) | builds show no price |
+| `IRecurringCost` | `RecurringCosts` (list) | Economy's recurring costs, beside city maintenance, civics, units and supply; its total is added before inflation, so settlement, the forecast, AI affordability and the client total include it (ledger line `economy:feature_costs`) | Infrastructure (route and fort upkeep) | Economy's own costs only |
+| `IDeficitRelief` | `DeficitReliefs` (list) | Economy's gold reconcile, every turn a nation ends in debt, before it disbands units; units are disbanded only while net gold stays negative after a source shed something | Infrastructure (puts routes and forts in disrepair) | units are disbanded from the second turn in debt |
+| `IBuildUpkeep` | `BuildUpkeep` (list, summed; hundredths of gold) | the client's worker build tooltip ("+0.10 gold per turn"); the AI worker planner subtracts it from a job's value (gold counted as commerce) and takes no priced job while net gold is negative | Infrastructure (the upkeep a build adds or removes) | builds show no price |
 | `IBuildingFounder` | `Founders` (list) | Cities: production eligibility for a building that names something to found (`BuildingDef.Founds`, a `LeafReference` such as `{"kind": "religion", "id": "religion:buddhism"}`), and every `BuildingCompleted` | Religion (founding wonders, kind `religion`), Corporations (its own headquarters and Master Guilds, kind `corporation`) | such a building is refused with "Nothing founds what this building would found"; great people never construct one either way |
 | `IContentCheck` | (list, run once by `GameRules.Bind`) | the load, once content freezes, for invariants that read other mods' rows | Corporations (one founding building per corporation, no building or unit naming an undefined corporation, every executive trainable) | nothing is checked |
 | `ICityResourceSupply` | (list, read by `ResourceAccess.Supplied`) | `ResourceAccess.Counts` and Cities' city bonus set, for every city use of a resource (never for trade: `ResourceAccess.TradeCounts`) | Corporations (a branch's produced resource) | a city has only its network and deal copies |
@@ -892,6 +892,30 @@ bits and derived cliff lifts, features, bonuses, improvements, routes, and owner
 Missing fog memory hides tiles until real observation or explicit map reveal, preventing
 live state leaks. The client reads perceived snapshots for fogged tiles to hide unseen
 mutations.
+
+The optional **Infrastructure** mod (`src/Mods/Infrastructure`) charges upkeep for routes
+and defensive works on a player's own plots, so paving every tile has a price:
+
+- Prices are its own rows attached to the base content, in hundredths of a gold per
+  plot per turn: `RouteInfrastructureDef` (cart path 5, road 10, paved 15, railroad and
+  highway 20, electric railroad 25, maglev 35, jumplane 40, tunnel 50) and
+  `ImprovementInfrastructureDef` (fort 50, sea fort 75, bunker 75, command center 100).
+  Content without a row costs nothing.
+- The charge (`IRecurringCost`) sums the sound parts on the player's plots, city plots
+  aside, scales the sum by the game speed's `GoldModifier` and the
+  `infrastructure:upkeep_percent` modifier key, and rounds down to whole gold once for the
+  empire. Ledger source `infrastructure:upkeep` ("Infrastructure upkeep").
+- `IBuildUpkeep` prices a build as the difference between the plot now and World's
+  projection of it (`IWorkerBuildService.Projected`): a repair adds the part's price back,
+  a dismantle or an upgrade's difference may be negative.
+- Decay (`IDeficitRelief`) acts on every turn the player ends in debt, before units are
+  disbanded, and puts parts in `Plot.Disrepair` until net gold is no longer negative. It
+  builds one breadth-first tree per group of connected cities (from the lowest-id city,
+  through working routes and city plots, neighbours by tile id) whose targets are the
+  player's other cities and resource plots. In order it takes routes on no tree path,
+  then defensive works (dearest first, then farthest from a city), then whole branches,
+  resource spurs before city links, rebuilding the tree after each. It publishes
+  `InfrastructureDecayed`, which a notice reports.
 
 `military:pillage` (`PillageCommand`) validates cargo, domain, and, through
 `IPlotClearance.Refusal`, what may come off the plot. On the unit owner's own plot it is
@@ -1754,7 +1778,8 @@ game with no mod at all can be won. Its contracts are in `Contracts/VictoryContr
 ## Modular feature services
 
 Modular feature services include ProjectsVictory, Corporations, Espionage, Events,
-ScriptedWonders, Revolution and Embarkation (which, like CardResearch, publishes no API). Each mod registers its contracts, commands, and saved
+ScriptedWonders, Revolution, Embarkation and Infrastructure (which, like CardResearch,
+publish no API). Each mod registers its contracts, commands, and saved
 extension state, and publishes its contracts and content definitions in its own API
 assembly (`src/Mods/<Mod>/Api`). `Ariel.Rules/Contracts` holds only the base game's
 contracts and the seams mods answer.

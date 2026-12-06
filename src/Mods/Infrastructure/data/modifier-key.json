@@ -1,0 +1,8 @@
+[
+  {
+    "id": "infrastructure:upkeep_percent",
+    "name": "infrastructure upkeep",
+    "targeted": false,
+    "unit": "percent"
+  }
+]

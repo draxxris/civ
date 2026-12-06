@@ -1,0 +1,8 @@
+{
+  "id": "infrastructure",
+  "name": "Infrastructure",
+  "version": "1.0.0",
+  "assembly": "Ariel.Mods.Infrastructure.dll",
+  "dependencies": ["economy", "world"],
+  "references": ["foundation"]
+}
