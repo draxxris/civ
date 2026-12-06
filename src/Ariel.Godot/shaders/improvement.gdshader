@@ -17,7 +17,8 @@
 // Each instance's custom data is (disrepair, splash) (ImprovementRenderer). Splash muddies the upright faces near the
 // ground, as rain throws mud up a wall's foot, to a ragged edge about splash_height high (the piece's origin stands on
 // the ground). An improvement in disrepair is weathered: dulled and darkened, streaked down its upright faces, mossy
-// on its tops, and its lights are out.
+// on its tops, its masonry (rubble, ashlar, plaster) cracked from the crack atlas (weathering.gdshaderinc), and its
+// lights are out.
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
@@ -32,6 +33,12 @@ uniform sampler2D tile_texture : source_color, filter_linear_mipmap_anisotropic,
 uniform vec4 tile_size_a = vec4(0.12, 0.14, 0.09, 0.08);
 uniform vec3 tile_size_b = vec3(0.1, 0.2, 0.07);
 #include "res://shaders/surface_means.gdshaderinc"
+#include "res://shaders/hash.gdshaderinc"
+#include "res://shaders/weathering.gdshaderinc"
+uniform sampler2D cracks_texture : filter_linear_mipmap_anisotropic, repeat_disable;
+// World size of one crack cell on masonry in disrepair, and the share of cells that hold a crack.
+uniform float crack_size = 0.11;
+uniform float crack_share = 0.55;
 uniform float joint_occlusion = 0.65;
 uniform float relief = 0.8;
 // Brick course height and length, and the rib spacing of sheet metal, in world units.
@@ -220,6 +227,15 @@ void fragment() {
 	vec3 weathered = mix(vec3(grey), colour, 0.55) * (0.86 - 0.2 * stain);
 	weathered = mix(weathered, moss_colour * max(grey / 0.3, 0.5), moss * 0.75);
 	colour = mix(colour, weathered, decay);
+	// Cracks run through the masonry of upright faces, a band of grime round each. Disrepair and kind are the same
+	// across a triangle, so sound improvements skip the atlas without breaking its derivatives.
+	if (decay > 0.0 && (kind == 1 || kind == 2 || kind == 6)) {
+		vec3 crack = crack_cell(cracks_texture, plane / crack_size, crack_share, 71u);
+		float masonry = decay * upright;
+		colour *= 1.0 - 0.3 * masonry * crack.z;
+		colour = mix(colour, colour * mix(0.06, 0.5, crack.y), masonry * crack.x);
+		occlusion *= 1.0 - 0.5 * masonry * crack.x;
+	}
 	emission *= 1.0 - decay;
 	colour = mix(colour, colour * 0.12, decay * float(kind == 8));
 	rough = mix(rough, 0.95, decay);

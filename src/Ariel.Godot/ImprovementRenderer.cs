@@ -31,9 +31,10 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs, and textured covers
 /// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs.
 /// Scene extras <c>{"splash": 1}</c> ask the shader to muddy the model's upright faces near the ground, and
-/// <c>{"ruin": "flag,hall_b"}</c> name the parts an improvement in disrepair has lost; each instance's custom data carries
-/// (disrepair, splash) to the shader, which weathers a model in disrepair. A lost part keeps its earth patch, a scar where
-/// it stood.
+/// <c>{"ruin": "flag,hall_b"}</c> name the parts an improvement in disrepair has lost, and <c>{"wreck": "hall_b_burnt"}</c>
+/// the parts that stand only then (a breached wall, a burnt-out hall, in the place of a lost part or beside it); each
+/// instance's custom data carries (disrepair, splash) to the shader, which weathers a model in disrepair. A lost part
+/// keeps its earth patch, a scar where it stood.
 /// </summary>
 internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] copies, Func<float, float, float> ground) : Node3D
 {
@@ -46,9 +47,13 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// <summary>A loaded model. ClearsTile is false when the model asks (scene extras <c>"clear": "centre"</c>) to keep
     /// scatter props around it, as camps and lumbermills standing among trees do. A wall kit has CityRing above zero,
     /// its measurements in Kit and the piece index of each kit part in KitPieces. Shader names the model's shader
-    /// (scene extras <c>shader</c>), or is null for plain vertex colours.</summary>
+    /// (scene extras <c>shader</c>), or is null for plain vertex colours. Stands says, per piece, in which state of the
+    /// improvement the piece stands.</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
-        IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, bool[] Ruin);
+        IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands);
+    /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
+    /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
+    private enum Stands { Always, Sound, Decayed }
     /// <summary>One part to draw: the model and piece, where it stands (seated on the ground at At), its turn and scale,
     /// the fog shade and the seed of its ground patch's wobble, whether its improvement is in disrepair, and whether the
     /// part is lost to it (drawn as its earth patch only).</summary>
@@ -158,8 +163,10 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             for (int i = 0, footprint = 0; i < model.Pieces.Length; i++)
             {
                 var piece = model.Pieces[i];
-                placements.Add(new Placement(site.Id, i, site.Centre + turn * piece.Offset, turn * piece.Basis, site.Fog,
-                    Seed(site.Centre, footprint), site.Decayed, site.Decayed && model.Ruin[i]));
+                // A wreck is absent from a sound improvement altogether; a ruined part stays as its earth patch.
+                if (site.Decayed || model.Stands[i] != Stands.Decayed)
+                    placements.Add(new Placement(site.Id, i, site.Centre + turn * piece.Offset, turn * piece.Basis, site.Fog,
+                        Seed(site.Centre, footprint), site.Decayed, site.Decayed && model.Stands[i] == Stands.Sound));
                 if (piece.Footprint != null) footprint++;
             }
         }
@@ -251,14 +258,14 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 pieceNames.Add(name);
             }
             if (pieces.Count == 0) throw new InvalidOperationException("Model has no renderable parts");
-            var lost = (ExtraOf(state, "ruin")?.AsString() ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            foreach (string name in lost)
-                if (!pieceNames.Contains(name)) throw new InvalidOperationException($"Ruin names no part {name}");
+            string[] lost = PartsNamed(state, "ruin", pieceNames), wrecks = PartsNamed(state, "wreck", pieceNames);
+            if (lost.Intersect(wrecks).FirstOrDefault() is { } both)
+                throw new InvalidOperationException($"Part {both} is both a ruin and a wreck");
             int cityRing = ExtraOf(state, "cityRing")?.AsInt32() ?? 0;
             var kit = cityRing > 0 ? KitFrom(outlines) : null;
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
                 ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
-                (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n)).ToArray());
+                (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray());
         }
         catch (Exception e)
         {
@@ -266,6 +273,15 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             return null;
         }
         finally { root?.Free(); }
+    }
+
+    /// <summary>The part names a scene extra lists, comma separated; each must be a part of the model.</summary>
+    private static string[] PartsNamed(GltfState state, string extra, List<string> pieceNames)
+    {
+        string[] names = (ExtraOf(state, extra)?.AsString() ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (string name in names)
+            if (!pieceNames.Contains(name)) throw new InvalidOperationException($"Scene extra {extra} names no part {name}");
+        return names;
     }
 
     /// <summary>The convex hull, seen from above, of every vertex of a part, in part space (turned by its basis, not
