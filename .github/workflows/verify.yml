@@ -1,0 +1,48 @@
+# The slow checks: too slow for an agent's or a developer's edit-test loop, so they run here on every push instead.
+# See "Slow checks run in CI" in AGENTS.md. Watch a run with: gh run watch --exit-status $(gh run list --branch BRANCH
+# --workflow verify --limit 1 --json databaseId --jq '.[0].databaseId')
+name: verify
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      turns:
+        description: Industrial-era turns for the verified AI game
+        default: "20"
+
+# A newer push to the same branch supersedes a run still going.
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The headless checks never load art; skip the git-lfs pull (about 900 MB) that would spend LFS bandwidth.
+  ARIEL_ASSETS: skip
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: jdx/mise-action@v2
+        with:
+          # Only the SDK: the Godot editor and git-lfs in [tools] are for the game and art tasks.
+          install_args: dotnet
+      - name: Deterministic replay (check:sync)
+        run: mise run check:sync
+      - name: Verification tests and a verified AI game (check:verify)
+        run: mise run check:verify -- --turns ${{ inputs.turns || '20' }}
+      - name: Keep the final save of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-save
+          path: /var/tmp/ariel/verify/
+          if-no-files-found: ignore

@@ -52,6 +52,9 @@ description = "Fill in the git-lfs art (models, terrain textures) when the check
 hide = true
 run = '''
 set -u
+# CI sets ARIEL_ASSETS=skip: the headless checks it runs never load art, and pulling the store on every push would
+# spend the repository's LFS bandwidth.
+[ "${ARIEL_ASSETS:-}" = skip ] && exit 0
 command -v git-lfs >/dev/null || { echo "assets: git-lfs is not installed; art files stay pointers and model tests fail" >&2; exit 0; }
 # A worktree shares the main checkout's LFS store, so this copies files without the network and is a no-op once done.
 git lfs checkout >/dev/null 2>&1 || true
@@ -124,6 +127,21 @@ description = "Run the verification tests: they play real AI turns with a speed-
 depends = ["assets", "cool"]
 env = { DOTNET_gcServer = "1", DOTNET_TieredCompilation = "0" }
 run = "dotnet test Ariel.slnx --filter 'Category=Verify'"
+
+[tasks."check:verify"]
+description = "The slow checks CI runs on every push (.github/workflows/verify.yml): the verification tests, then a short industrial-era AI game with both kept-read checkers on. Not for the development loop: mise run check:verify -- [--turns N] (default 20)"
+depends = ["cool"]
+run = '''
+set -u
+turns=20
+[ "${1:-}" = --turns ] && turns="$2"
+mise run test:verify || exit 1
+out=/var/tmp/ariel/verify
+mkdir -p "$out"
+echo "check:verify: $turns industrial-era turns with --verify-read-epochs and --verify-modifier-cache" >&2
+mise run ai:play -- --save "$out/play.json" --seed 11 --players 4 --turns "$turns" --era foundation:era_industrial \
+    --verify-read-epochs --verify-modifier-cache
+'''
 
 [tasks."test:extractor"]
 description = "Run extractor tests"

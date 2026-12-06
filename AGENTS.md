@@ -48,14 +48,41 @@ Run tests using `mise`:
 - `mise run test:e2e`: Runs end-to-end simulation tests.
 - `mise run test:verify`: Runs the verification tests (`Category=Verify`): real AI turns with
   a speed-up cache's checker on, such as read epochs. Slower than the default suite and not
-  run by it. Run it when changing kept caches or write declarations, together with
-  `--verify-modifier-cache` and `--verify-read-epochs` on a late-game save.
+  run by it; CI runs it on every push (see below).
 - `mise run test:extractor`: Runs extractor tests.
 - `mise run check:exit`: Captures the revealed terrain stage on a cold start under Xvfb,
   then a tiny map 10 times. It fails on a client that does not exit within 180 s, exits
   nonzero or prints `Leaked unsafe reference`. Run it when changing shutdown, `_ExitTree`
   or predelete code, or anything that queues engine worker tasks (docs/OPTIMIZE.md,
   Passes S11 and S13).
+
+### Slow Checks Run in CI, Not in the Development Loop
+
+The verification checks are slow by design: they recompute every kept or cached answer
+the game reuses and fail on any mismatch. A verified AI game runs roughly a hundred times
+slower than a plain one (150 late-game turns took over half an hour). They catch a stale
+cache, a missed write declaration or nondeterminism, which no fast test sees, but they do
+not belong in rapid development.
+
+- **Do not run them locally while developing** unless the developer asks: `mise run
+  check:verify`, `mise run test:verify`, and `mise run ai:play` with
+  `--verify-read-epochs` or `--verify-modifier-cache`. Run the default suite (`mise run
+  test`) and the targeted tests for your change instead.
+- **CI runs them on every push** (`.github/workflows/verify.yml`): `mise run check:sync`,
+  then `mise run check:verify` (the verification tests and a 20-turn industrial-era AI
+  game with both checkers on). A newer push to a branch cancels the older run.
+- **Pushing does not notify an agent.** After pushing work that touches caches, write
+  declarations, turn order or AI planning, watch the run in the background, report its
+  result, and fix a failure:
+
+  ```sh
+  gh run list --branch <branch> --workflow verify --limit 1   # the run's id
+  gh run watch <id> --exit-status                             # blocks until done; nonzero on failure
+  gh run view <id> --log-failed                               # the failing step's log
+  ```
+
+  A failed run keeps the AI game's final save as the `verify-save` artifact (`gh run
+  download <id>`), to replay locally with the checker that failed.
 
 ### Running and Testing the Game
 
