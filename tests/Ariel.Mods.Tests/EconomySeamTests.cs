@@ -40,7 +40,10 @@ public sealed class UpkeepProbe : IRecurringCost, IDeficitRelief, IBuildUpkeep
     public long Charge { get; set; }
     public bool Sheds { get; set; }
     public List<int> Strikes { get; } = [];
-    public void Reset() { Charge = 0; Sheds = false; Strikes.Clear(); }
+    /// <summary>The upkeep a build would add; by default a road costs 3 and nothing else anything.</summary>
+    public Func<string, long> Price { get; set; } = DefaultPrice;
+    private static long DefaultPrice(string build) => build == "world:build_build_road" ? 3 : 0;
+    public void Reset() { Charge = 0; Sheds = false; Strikes.Clear(); Price = DefaultPrice; }
 
     public long Gold(Simulation sim, int player, List<LedgerLine> lines)
     {
@@ -56,7 +59,7 @@ public sealed class UpkeepProbe : IRecurringCost, IDeficitRelief, IBuildUpkeep
         Charge = 0;
         return true;
     }
-    public long PerTurn(Simulation sim, int player, TileId tile, string build) => build == "world:build_build_road" ? 3 : 0;
+    public long PerTurn(Simulation sim, int player, TileId tile, string build) => Price(build);
 }
 
 public sealed class EconomySeamTests(EconomySeamMods mods) : IClassFixture<EconomySeamMods>

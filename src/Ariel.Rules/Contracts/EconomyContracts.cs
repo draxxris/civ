@@ -49,7 +49,8 @@ public interface IDeficitRelief
 public interface IBuildUpkeep
 {
     /// <summary>The gold per turn the build would add to the player's costs once made on the tile, before inflation;
-    /// zero when the source charges nothing for it, negative when it removes a charge. Read-only and RNG-free.</summary>
+    /// zero when the source charges nothing for it, negative when it removes a charge. Read-only and RNG-free; the AI
+    /// worker planner asks it from several threads at once.</summary>
     long PerTurn(Simulation sim, int player, TileId tile, string build);
 }
 /// <summary>Infinite queue items. Conversion uses current production, never stored overflow.</summary>

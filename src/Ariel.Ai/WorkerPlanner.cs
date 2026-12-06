@@ -109,7 +109,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
         var build = AvailableBuilds(worker).FirstOrDefault(b => b.Id == mission.Build);
         if (build is null || !Unfinished(build, mission.Target)) return false;
         if (!ctx.Sim.State.Plots[mission.Target.Value].Revealed.Contains(ctx.Team.Id)) return false;
-        bool legalTile = build.RouteType is null ? Workable(mission.Target) : RoadPlot(mission.Target);
+        bool legalTile = RouteWork(build) ? RoadPlot(mission.Target) : Workable(mission.Target);
         return legalTile && ctx.Service<IWorkerBuildService>().ValidateAt(ctx.Sim, ctx.PlayerId, worker.Id, mission.Target, build.Id) is null;
     }
 
@@ -174,12 +174,14 @@ internal sealed class WorkerPlanner(AiContext ctx)
         if (VisibleBonus(plot) is { } bonus) priority += 20 + (Connected(plot, bonus) ? 0 : ctx.ResourceAdjustment(bonus, tile) / 2);
         if (plot.Improvement is { } id)
             priority += NeedsRepair(plot, id) ? 15 : -18;
+        if (plot.Disrepair != PlotDisrepair.None) priority += 15; // Restoring what was paid for beats building anew.
         if (plot.BuildProgress.Count > 0) priority += 100; // Finish work before starting another task.
         return priority;
     }
 
     private bool NeedsRepair(Plot plot, string id)
     {
+        if ((plot.Disrepair & PlotDisrepair.Improvement) != 0) return true;
         if (id is "world:city_ruins" or "world:city_ruins_arcology") return true;
         var improvement = ctx.Sim.Content.Get<ImprovementDef>(id);
         var yields = improvement.YieldChanges;
@@ -202,7 +204,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
             var preview = _previews.GetOrAdd((tile, build.Id), static (key, arg) =>
                 arg.World.PreviewAllowed(arg.Ctx.Sim, arg.Ctx.PlayerId, key.Tile, key.Build), (World: world, Ctx: ctx));
             before ??= _before.GetOrAdd(tile, static (key, ctx) => ctx.Service<IPlotYieldService>().Calculate(ctx.Sim, ctx.PlayerId, key).Yields, ctx);
-            long value = Gain(build, tile, before.Value, preview.Yields);
+            long value = Gain(build, tile, before.Value, preview.Yields) - UpkeepCost(build, tile);
             if (value <= 0) continue;
             value = value * 1000 / Math.Max(100, preview.RequiredWork);
             if (best is null || value > best.Value) best = new(tile, build.Id, value);
@@ -211,7 +213,19 @@ internal sealed class WorkerPlanner(AiContext ctx)
     }
 
     private bool CanPreview(BuildDef build, TileId tile, HashSet<TileId> roads) => Unfinished(build, tile)
-        && (build.RouteType is null || roads.Contains(tile));
+        && (!RouteWork(build) || roads.Contains(tile));
+
+    /// <summary>Whether the build works on the plot's route, so it belongs on the planned road network.</summary>
+    private static bool RouteWork(BuildDef build) => build.RouteType is not null || build.Repairs == PlotPart.Route;
+
+    /// <summary>What the upkeep a build would add is worth, on the yield scale <see cref="Gain"/> uses (gold as commerce).
+    /// Zero without a feature that charges for builds.</summary>
+    private long UpkeepCost(BuildDef build, TileId tile)
+    {
+        long gold = 0;
+        foreach (var source in ctx.Sim.Rules().BuildUpkeep) gold += source.PerTurn(ctx.Sim, ctx.PlayerId, tile, build.Id);
+        return gold * 5;
+    }
 
     private bool Unfinished(BuildDef build, TileId tile)
     {
@@ -246,7 +260,10 @@ internal sealed class WorkerPlanner(AiContext ctx)
     {
         long gain = (after.Food - before.Food) * 8 + (after.Production - before.Production) * 7 + (after.Commerce - before.Commerce) * 5;
         if (build.RouteType is not null) gain += 12;
+        if (build.Repairs == PlotPart.Route) gain += 16; // A repaired road reconnects what it carried at once.
         if (build.ImprovementType is { } id) gain += ConnectionValue(id, tile);
+        if (build.Repairs == PlotPart.Improvement && ctx.Sim.State.Plots[tile.Value].Improvement is { } repaired)
+            gain += ConnectionValue(repaired, tile);
         return gain;
     }
 
@@ -265,7 +282,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
     private bool ConnectsBonus(ImprovementDef candidate, Plot plot, BonusDef bonus) =>
         !Connected(plot, bonus) && candidate.BonusEffects.GetValueOrDefault(bonus.Id)?.Connects == true;
 
-    private bool Connected(Plot plot, BonusDef bonus) => plot.Improvement is { } existingId
+    private bool Connected(Plot plot, BonusDef bonus) => plot.ActiveImprovement is { } existingId
         && ctx.Sim.Content.Get<ImprovementDef>(existingId).BonusEffects.GetValueOrDefault(bonus.Id)?.Connects == true;
 
     private BonusDef? VisibleBonus(Plot plot)
@@ -290,7 +307,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
 
     private bool ConnectsResource(Plot plot)
     {
-        if (plot.Owner != ctx.PlayerId || plot.Route is not null || plot.Improvement is not { } id) return false;
+        if (plot.Owner != ctx.PlayerId || plot.ActiveRoute is not null || plot.Improvement is not { } id) return false;
         var bonus = VisibleBonus(plot);
         return bonus is not null && ctx.Sim.Content.Get<ImprovementDef>(id).BonusEffects.GetValueOrDefault(bonus.Id)?.Connects == true;
     }
@@ -317,7 +334,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
     private bool CanBuildRouteHere(TileId tile)
     {
         var plot = ctx.Sim.State.Plots[tile.Value];
-        if (plot.Route is not { } existing) return true;
+        if (plot.Route is not { } existing || (plot.Disrepair & PlotDisrepair.Route) != 0) return true;
         if (HasUnimprovedWorkedLandTile()) return false;
         int currentValue = ctx.Sim.Content.Get<RouteDef>(existing).Value;
         return ctx.UnitsWithRole(UnitRole.Worker).Any(worker => AvailableBuilds(worker).Any(build =>
