@@ -44,7 +44,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
     }
 
     [Fact]
-    public void Pillaging_an_owned_improvement_is_free_and_publishes_its_step_down()
+    public void Pillaging_an_owned_improvement_dismantles_it_for_free_and_publishes_its_step_down()
     {
         var sim = GameFactory.Scenario(mods.Content);
         var def = mods.Content.Get<Ariel.Content.Schema.UnitDef>().All.First(u => u.Pillage && u.Domain == "military:domain_land");
@@ -65,22 +65,22 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(0, plot.ImprovementTurns);
         Assert.Empty(plot.BuildProgress);
         Assert.Equal(treasury, sim.State.PlayerById(unit.Owner).Treasury);
-        var message = Assert.Single(sim.Events.Published.OfType<PlotPillaged>());
+        Assert.Empty(sim.Events.Published.OfType<PlotPillaged>());
+        var message = Assert.Single(sim.Events.Published.OfType<PlotDismantled>());
         Assert.Equal(improvement.Id, message.Improvement);
         Assert.Equal(improvement.ImprovementPillage, message.ReplacementImprovement);
-        Assert.Equal(0, message.Gold);
         Assert.Equal(movesBefore - moveDenominator, unit.MovesLeft);
     }
 
     [Fact]
-    public void Pillaging_rejects_loaded_units_permanent_improvements_and_owned_routes()
+    public void Pillaging_rejects_loaded_units_permanent_improvements_and_routes_at_peace()
     {
         var sim = GameFactory.Scenario(mods.Content);
         var units = Service<IUnitService>(sim);
         var land = mods.Content.Get<Ariel.Content.Schema.UnitDef>().All.First(u => u.Pillage && u.Domain == "military:domain_land");
         var unit = Add(sim, 0, 39, land.Id);
         var plot = sim.State.PlotAt(unit.Position);
-        plot.Owner = unit.Owner;
+        plot.Owner = 1;
         plot.Route = "world:route_route_road";
         Assert.Equal("Cannot pillage at peace", units.Validate(sim, unit.Owner, unit.Id, UnitAction.Pillage, ""));
 

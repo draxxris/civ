@@ -36,6 +36,7 @@ public sealed class MilitaryModule : IPreparableMod
         context.RegisterService<ICombatService>("combat", new CombatService());
         var missions = new MissionService();
         context.RegisterService<IMissionService>("missions", missions);
+        context.RegisterService<IUnitActionSource>("pillage", new PillageOffers());
         context.RegisterService<IUnitActionSource>("missions", missions);
         context.RegisterCommand<PerformMissionCommand>("perform_mission");
         context.RegisterService<IUnitService>("units", units);

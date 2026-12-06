@@ -315,6 +315,23 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(improvement.ImprovementPillage, pillage.ReplacementImprovement);
     }
 
+    [Fact]
+    public void A_worker_on_its_own_road_is_offered_to_dismantle_the_road_by_name()
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        var worker = Add(sim, "military:worker");
+        worker.MovesLeft = 1;
+        var plot = sim.State.PlotAt(worker.Position);
+        plot.Owner = worker.Owner; plot.Route = "world:route_route_road";
+        var session = new GameSession(sim);
+        session.SelectUnit(worker.Id);
+
+        var action = Assert.Single(session.DescribeUnit(worker)!.Actions, a => a.Id == "build:world:dismantle_route");
+        Assert.Equal("Dismantle: " + mods.Content.Get<Schema.RouteDef>("world:route_route_road").Name, action.Label);
+        Assert.IsType<StartBuildCommand>(action.Command);
+        Assert.DoesNotContain(session.DescribeUnit(worker)!.Actions, a => a.Id == "build:world:repair_route");
+    }
+
     /// <summary>The three activities a land combat unit can take are all offered as actions carrying the activity, and
     /// running one sets it. Intercept and blockade need aircraft and ships, and are covered by
     /// <see cref="Aircraft_panel_dispatches_patrol_and_recon_actions"/> and

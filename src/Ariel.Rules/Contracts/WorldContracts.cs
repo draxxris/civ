@@ -162,6 +162,13 @@ public interface ITerrainChangePass : IDisposable
 [System.Text.Json.Serialization.JsonConverter(typeof(Ariel.Content.CamelCaseEnumConverter<PlotPart>))]
 public enum PlotPart : byte { Route, Improvement }
 
+public static class PlotParts
+{
+    /// <summary>The disrepair bit of a part.</summary>
+    public static PlotDisrepair Disrepair(this PlotPart part) =>
+        part == PlotPart.Route ? PlotDisrepair.Route : PlotDisrepair.Improvement;
+}
+
 /// <summary>World's rule for taking a route or an improvement off a plot, which pillage, bombing and a worker's
 /// dismantling share. An improvement steps down to the one it leaves when pillaged
 /// (<c>ImprovementDef.ImprovementPillage</c>, often nothing); a route goes entirely.</summary>
@@ -193,6 +200,11 @@ public sealed record FeatureProduction(int Player, TileId Plot, int? City, int P
 /// <summary>A rule changed a plot's terrain or feature through <see cref="ITerrainChangePass.Change"/>. The plot is
 /// settled when this is published; areas and lake flags are rebuilt when the pass ends.</summary>
 public sealed record TerrainChanged(TileId Plot, string PreviousTerrain, string NewTerrain, string? PreviousFeature, string? NewFeature) : DomainEvent;
+/// <summary>A player took a route or improvement off their own plot, by a worker's build or a unit's pillage, for no gold.
+/// The improvement may leave a replacement, as pillage does.</summary>
+public sealed record PlotDismantled(int Unit, int Player, TileId Plot, string? Improvement, string? ReplacementImprovement, string? Route) : DomainEvent;
+/// <summary>A worker brought a plot's route or improvement back from disrepair.</summary>
+public sealed record PlotRepaired(int Unit, int Player, TileId Plot, PlotPart Part) : DomainEvent;
 public sealed record FeatureChanged(TileId Plot, string? PreviousFeature, string? NewFeature) : DomainEvent;
 public sealed record BonusDiscovered(TileId Plot, string Bonus, int Player) : DomainEvent;
 public sealed record BonusDepleted(TileId Plot, string Bonus, int Player) : DomainEvent;

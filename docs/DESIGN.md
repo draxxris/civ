@@ -776,7 +776,8 @@ Clients and mods reach these contracts through `sim.Rules()`:
   change means, such as the plot's improvement. Worker terrain changes do not go
   through it yet.
 - `IPlotClearance` (`GameRules.PlotClearance`) is World's one rule for taking a
-  `PlotPart` (route or improvement) off a plot, shared by pillage and air bombing.
+  `PlotPart` (route or improvement) off a plot, shared by pillage, air bombing and the
+  dismantle builds.
   `Refusal(Simulation, TileId, PlotPart)` explains why it cannot (nothing there, a city
   plot, a goody hut or permanent improvement). `Remove` drops the plot's build progress
   and takes the route entirely or steps the improvement down to its
@@ -834,7 +835,15 @@ subtracts the existing route's base build time under `ROUTES_UPGRADE`, with a mi
 floor of one. Known technologies and AI handicap fields modify work rates. Completion
 can remove a feature, create an improvement or route, change terrain, or consume a
 worker. A feature effect can permit removal without its production technology. Such
-removal grants no production. `FeatureProduction` names the nearest owned city and the
+removal grants no production. A build may instead name a `PlotPart` in
+`BuildDef.Dismantles` or `BuildDef.Repairs`. `world:dismantle_route` and
+`world:dismantle_improvement` take the part off through `IPlotClearance` (an improvement
+steps down as pillage would), pay nothing and publish `PlotDismantled`; they work only
+where `IPlotClearance.Refusal` allows and never in foreign territory.
+`world:repair_route` and `world:repair_improvement` are legal only while that part is in
+`Plot.Disrepair`, clear its bit and publish `PlotRepaired`. Previews project both. The
+client labels them with the part's name ("Dismantle: Road"). The AI worker catalog
+leaves them out until the worker planner weighs upkeep. `FeatureProduction` names the nearest owned city and the
 production grant. Cities must subscribe to apply overflow. Improvement upgrades require
 worked turns or an outside-borders target, plus the target's technology. City disorder
 or empire anarchy suspends discovery, mine exhaustion, and normal upgrades. Genuinely
@@ -880,9 +889,11 @@ Missing fog memory hides tiles until real observation or explicit map reveal, pr
 live state leaks. The client reads perceived snapshots for fogged tiles to hide unseen
 mutations.
 
-`military:pillage` (`PillageCommand`) validates cargo, domain, and improvement
-permanence. During peace, a player can demolish their own non-permanent improvement
-without a gold award. Wartime enemy pillaging awards gold from
+`military:pillage` (`PillageCommand`) validates cargo, domain, and, through
+`IPlotClearance.Refusal`, what may come off the plot. On the unit owner's own plot it is
+a dismantling: it works at peace on an improvement or a route, pays no gold and
+publishes `PlotDismantled` instead of `PlotPillaged`. Military's `IUnitActionSource`
+offers it as "Pillage", or "Dismantle: <name>" on an own plot. Wartime enemy pillaging awards gold from
 `ImprovementDef.PillageGold` scaled by `pillage_percent` and steps improvements down
 along `ImprovementDef.ImprovementPillage`. Pillaging routes removes the route and emits
 `PlotPillaged`. `WorkerPlanner` prioritizes repairing ruins, depleted mines, and severed
@@ -1173,7 +1184,12 @@ Command identities include:
 Domain events include:
 
 - `PlotPillaged(int Unit, int Player, TileId Plot, string? Improvement, string? ReplacementImprovement, string? Route, int Gold)`:
-  Published when an improvement or route is pillaged.
+  Published when an improvement or route is pillaged off a plot not the unit owner's own.
+- `PlotDismantled(int Unit, int Player, TileId Plot, string? Improvement, string? ReplacementImprovement, string? Route)`:
+  Published when a player takes a route or improvement off their own plot, by a worker's
+  dismantle build or a unit's pillage.
+- `PlotRepaired(int Unit, int Player, TileId Plot, PlotPart Part)`: Published when a
+  worker brings a route or improvement back from disrepair.
 - `CityBombarded(int Unit, int City, int DefenseReduction, int TotalDefenseDamage)`:
   Published upon successful city defense bombardment.
 - `GreatGeneralBorn(int Player, int Unit, string UnitType, int City)`: Dispatched when

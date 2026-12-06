@@ -119,7 +119,6 @@ public sealed partial class GameSession
         foreach (var activity in new[] { UnitActivity.Fortify, UnitActivity.Sleep, UnitActivity.Awake, UnitActivity.Intercept, UnitActivity.Blockade })
             actions.Add(Action(activity.ToString().ToLowerInvariant(), activity == UnitActivity.Awake ? "Wake" : activity.ToString(),
                 new SetUnitActivityCommand { Player = LocalPlayer, Unit = unit.Id, Activity = activity }));
-        if (def.Pillage) actions.Add(Action("pillage", "Pillage", new PillageCommand { Player = LocalPlayer, Unit = unit.Id }));
         foreach (var source in Sim.Rules().UnitActions)
             foreach (var offer in source.Offers(Sim, LocalPlayer, unit))
                 actions.Add(Action(offer.Id, offer.Label, offer.Command, offer.Tooltip));
@@ -164,8 +163,20 @@ public sealed partial class GameSession
             var build = Sim.Content.Get<Schema.BuildDef>(id);
             if (builds.Validate(Sim, LocalPlayer, unit.Id, id) != null) continue;
             int work = builds.RequiredWork(Sim, tile, id);
-            yield return new("build:" + id, build.Name, new StartBuildCommand { Player = LocalPlayer, Unit = unit.Id, Build = id }, null, $"{work} work");
+            yield return new("build:" + id, BuildLabel(build, Sim.State.Plots[tile.Value]),
+                new StartBuildCommand { Player = LocalPlayer, Unit = unit.Id, Build = id }, null, $"{work} work");
         }
+    }
+
+    /// <summary>A build's button text. A build that dismantles or repairs a part names the part it would work on, since one
+    /// build serves every route or every improvement.</summary>
+    private string BuildLabel(Schema.BuildDef build, Plot plot)
+    {
+        if ((build.Dismantles ?? build.Repairs) is not { } part) return build.Name;
+        string? name = part == PlotPart.Route
+            ? plot.Route is { } route ? Sim.Content.Get<Schema.RouteDef>(route).Name : null
+            : plot.Improvement is { } improvement ? Sim.Content.Get<Schema.ImprovementDef>(improvement).Name : null;
+        return name is null ? build.Name : $"{build.Name}: {name}";
     }
 
     private IEnumerable<UnitActionInfo> PromotionActions(Unit unit)

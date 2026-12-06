@@ -18,6 +18,11 @@ public sealed class BuildDef : GameContentDef
     public string? RouteType { get; init; } = null;
     [ContentReference(typeof(TerrainDef), ReferencePart.Values)]
     public string? TerrainChange { get; init; } = null;
+    /// <summary>The part the build takes off its plot, as pillage would but for no gold
+    /// (<see cref="Ariel.Game.IPlotClearance"/>).</summary>
+    public Ariel.Game.PlotPart? Dismantles { get; init; } = null;
+    /// <summary>The part the build brings back from disrepair (<see cref="Ariel.Game.Plot.Disrepair"/>).</summary>
+    public Ariel.Game.PlotPart? Repairs { get; init; } = null;
     public bool Kill { get; init; } = false;
     public bool Mine { get; init; } = false;
     public int Cost { get; init; } = 0;

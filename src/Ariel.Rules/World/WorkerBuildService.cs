@@ -39,22 +39,28 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
     }
     public WorkerBuildPreview PreviewAllowed(Simulation sim, int player, TileId tile, string build)
     {
-        var proposed = BuildResult(sim.State.Plots[tile.Value], sim.Content.Get<S.BuildDef>(build));
+        var proposed = BuildResult(sim, sim.State.Plots[tile.Value], sim.Content.Get<S.BuildDef>(build));
         var yields = new PlotYieldService(water).CalculatePlot(sim, player, tile, proposed).Yields;
         return new(null, yields, RequiredWork(sim, tile, build));
     }
-    private static Plot BuildResult(Plot plot, S.BuildDef build)
+    private static Plot BuildResult(Simulation sim, Plot plot, S.BuildDef build)
     {
         bool remove = plot.Feature is { } feature && build.FeatureEffects.GetValueOrDefault(feature)?.Remove == true;
+        string? improvement = build.Dismantles == PlotPart.Improvement
+            ? plot.Improvement is { } standing ? sim.Content.Get<S.ImprovementDef>(standing).ImprovementPillage : null
+            : build.ImprovementType ?? plot.Improvement;
+        string? route = build.Dismantles == PlotPart.Route ? null : build.RouteType ?? plot.Route;
+        // What the build lays, replaces or repairs is sound; what it leaves keeps its disrepair.
+        var renewed = (build.ImprovementType is not null || build.Dismantles == PlotPart.Improvement ? PlotDisrepair.Improvement : PlotDisrepair.None)
+            | (build.RouteType is null ? PlotDisrepair.None : PlotDisrepair.Route)
+            | (build.Repairs is { } repaired ? repaired.Disrepair() : PlotDisrepair.None);
         return new Plot
         {
             Terrain = build.TerrainChange ?? plot.Terrain, Kind = plot.Kind, Height = plot.Height, IsLake = plot.IsLake,
             RiverEdges = plot.RiverEdges, Bonus = plot.Bonus, Owner = plot.Owner, AreaId = plot.AreaId,
-            Improvement = build.ImprovementType ?? plot.Improvement, Route = build.RouteType ?? plot.Route,
+            Improvement = improvement, Route = route,
             Feature = build.FeatureChange ?? (remove ? null : plot.Feature),
-            // What the build lays anew is sound; what it leaves keeps its disrepair.
-            Disrepair = plot.Disrepair & ~((build.ImprovementType is null ? PlotDisrepair.None : PlotDisrepair.Improvement)
-                | (build.RouteType is null ? PlotDisrepair.None : PlotDisrepair.Route)),
+            Disrepair = plot.Disrepair & ~renewed,
         };
     }
     public bool IsWorking(Simulation sim, int unitId)
@@ -137,6 +143,16 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
             plot.Feature = null;
             bool gainsProduction = sim.Content.Requirements.Passes(effect.Requirements, new(sim, worker.Owner, Plot: tile, Unit: worker));
             FeatureProduction(sim, worker.Owner, tile, gainsProduction ? effect.Production : 0);
+        }
+        if (build.Dismantles is { } part)
+        {
+            var removal = sim.Rules().PlotClearance.Remove(sim, tile, part);
+            sim.Events.Publish(new PlotDismantled(worker.Id, worker.Owner, tile, removal.Improvement, removal.Replacement, removal.Route));
+        }
+        if (build.Repairs is { } repaired)
+        {
+            plot.Disrepair &= ~repaired.Disrepair();
+            sim.Events.Publish(new PlotRepaired(worker.Id, worker.Owner, tile, repaired));
         }
         if (build.ImprovementType is { } improvement) { plot.Improvement = improvement; plot.ImprovementTurns = 0; }
         if (build.RouteType is { } route) plot.Route = route;

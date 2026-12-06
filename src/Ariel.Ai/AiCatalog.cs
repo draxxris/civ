@@ -42,6 +42,7 @@ internal sealed class AiCatalog
         Units = content.Get<UnitDef>().All.Where(u => u.Cost > 0 || u.CanFoundCity).OrderBy(u => u.Id, StringComparer.Ordinal).ToArray();
         Techs = content.Get<TechDef>().All.Where(t => !t.Disable).OrderBy(t => t.Id, StringComparer.Ordinal).ToArray();
         Roles = content.Get<UnitDef>().All.ToDictionary(u => u.Id, Classify, StringComparer.Ordinal);
+        // Builds that lay an improvement or route. Dismantling and repair stay out until the worker planner weighs upkeep.
         WorkerBuilds = content.Get<BuildDef>().All.Where(b => b.ImprovementType is not null || b.RouteType is not null).OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
         CivicOptions = content.Get<CivicOptionDef>().All.OrderBy(o => o.Id, StringComparer.Ordinal)
             .Select(o => (o.Id, content.Get<CivicDef>().All.Where(c => c.Option == o.Id).ToArray())).ToArray();
