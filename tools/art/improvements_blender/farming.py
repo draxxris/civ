@@ -77,14 +77,14 @@ def cottage(name, x, z, yaw=0.0):
 
 
 def farm():
-    """Fields over the whole tile, a worker's cottage on them, a rick and bales by the house."""
+    """A worker's cottage, a rick and bales by the house. The fields are not part of the model: the scene extras ask the
+    renderer to lay them out over the tile (FARM_EXTRAS)."""
     yard = Part("yard", 0.3, -0.3)
     haystack(yard, 0.0, 0.0, seed=3)
     haystack(yard, 0.1, -0.06, r=0.038, h=0.078, seed=4)
     bale(yard, -0.02, 0.1, yaw=0.4)
     bale(yard, 0.04, 0.12, yaw=-0.2)
     return [
-        cover(None, "fields", patch(0.62, 0.05), tile=1.45, angle=0.0, feather=0.14, seed=1),
         cottage("cottage", -0.04, -0.3, 0.55),
         yard,
     ]
@@ -565,9 +565,12 @@ def oil_well():
     ]
 
 
+# The farm's fields are laid out by the renderer over its tile (ImprovementRenderer.Fields.cs), cut from this cover texture.
+FARM_EXTRAS = {"fields": "fields"}
+
 MODELS = {
     "improvement_improvement_pasture": pasture,
-    "improvement_improvement_farm": farm,
+    "improvement_improvement_farm": (farm, "tile", FARM_EXTRAS),
     "improvement_improvement_apple_farm": orchard,
     "improvement_improvement_plantation": plantation,
     "improvement_improvement_winery": winery,

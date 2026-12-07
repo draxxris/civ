@@ -27,6 +27,16 @@ and the trampled mud of a fort's yard.
 drapes over the terrain, one per GLB part named `cover_<texture>`. Each is 1024 × 1024, tiling,
 colour only.
 
+A farm does not use `fields.png` as one patch. Its model asks for fields (scene extras
+`{"fields": "fields"}`), and the game lays them out itself, tile by tile (`FieldPlan`): whole
+rectangular fields on one lattice fixed to the map, kept off rivers, roads, water, the farm's
+buildings and tiles that are not farmed, so neighbouring farms join into one patchwork.
+`ImprovementRenderer.Fields.cs` paints each field with one crop cut from `fields.png`; its
+`FieldSwatches` table lists, in texels, the pieces of the texture that hold a single crop
+(wheat, green rows, ploughed earth), so it must be updated if the texture is redrawn. The
+layout is procedural; the crops are the texture's. The groundwater well still lays a small
+patch of the whole texture, as before.
+
 They are built by `mise run art:cover-textures` (`tools/art/cover_textures.py`) from the
 sources in `tools/art/sources/improvements/farming/`, which were generated with an OpenAI image
 model (gpt-image-2.6-flare) from text prompts asking for seamless top-down ground textures, on

@@ -9,6 +9,8 @@ namespace Ariel.Client;
 internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float Yaw, float Fog)
 {
     public bool Decayed { get; init; }
+    /// <summary>The fields laid out on the site's tile (<see cref="FieldPlan"/>), for a model that asks for them.</summary>
+    public IReadOnlyList<FieldPlot> Fields { get; init; } = [];
 }
 
 /// <summary>A city wall to draw: the wall kit's content id, the city tile centre, the planned parts and the fog shade.</summary>
@@ -30,6 +32,7 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
 /// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs, and textured covers
 /// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs.
+/// Scene extras <c>{"fields": "&lt;texture&gt;"}</c> ask for fields laid out over the model's tile (ImprovementRenderer.Fields.cs).
 /// Scene extras <c>{"splash": 1}</c> ask the shader to muddy the model's upright faces near the ground, and
 /// <c>{"ruin": "flag,hall_b"}</c> name the parts an improvement in disrepair has lost, and <c>{"wreck": "hall_b_burnt"}</c>
 /// the parts that stand only then (a breached wall, a burnt-out hall, in the place of a lost part or beside it); each
@@ -50,7 +53,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// (scene extras <c>shader</c>), or is null for plain vertex colours. Stands says, per piece, in which state of the
     /// improvement the piece stands.</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
-        IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands);
+        IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
     private enum Stands { Always, Sound, Decayed }
@@ -97,7 +100,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// <summary>The measurements of a city ring's wall kit (<see cref="CityRing"/>), for planning its walls.</summary>
     public WallKit? WallKitOf(string ring) => ModelOf(ring)?.Kit;
 
-    public void Rebuild(IEnumerable<ImprovementSite> sites, IEnumerable<WallSite> walls)
+    public void Rebuild(IReadOnlyList<ImprovementSite> sites, IEnumerable<WallSite> walls)
     {
         foreach (var child in GetChildren()) child.QueueFree();
         var placements = Placements(sites, walls);
@@ -149,6 +152,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         }
         AddDecals(placements);
         AddCovers(placements);
+        AddFields(sites);
     }
 
     /// <summary>Every part to draw: each improvement model whole, at its pieces' places in the model, and each wall
@@ -265,7 +269,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             var kit = cityRing > 0 ? KitFrom(outlines) : null;
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
                 ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
-                (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray());
+                (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray(),
+                ExtraOf(state, "fields")?.AsString());
         }
         catch (Exception e)
         {

@@ -1,5 +1,7 @@
+using Ariel.Client.Terrain;
 using Ariel.Game;
 using Godot;
+using Flat = System.Numerics.Vector2;
 using Schema = Ariel.Content.Schema;
 
 namespace Ariel.Client;
@@ -22,6 +24,10 @@ internal sealed partial class MapRenderer
         var routeParts = new RouteParts(TerrainField);
         var sites = new List<ImprovementSite>();
         var routes = new List<PlannedRoute>();
+        // The sites whose models ask for fields, by tile, and every tile's route plan: fields are laid out last, once
+        // all that stands or runs on the ground is known.
+        var farmed = new Dictionary<TileId, int>();
+        var routeOf = new Dictionary<TileId, RouteTilePlan>();
         // Cities first: a route stops at the edge of a city's ground, where the city's own street takes over.
         var walls = WallSites();
         var cities = CitySites(walls);
@@ -33,16 +39,24 @@ internal sealed partial class MapRenderer
             var centre = PositionOf(sim.State.Grid.HexOf(tile));
             float fog = sight == Sight.Visible ? 1f : 0.55f;
             DrawFeature(marks, centre, tile.Value, plot, fog);
-            if (PlanRoute(tile, centre, plot, mouths) is { } route) routes.Add(route);
+            if (PlanRoute(tile, centre, plot, mouths) is { } route)
+            {
+                routes.Add(route);
+                routeOf[tile] = route.Plan;
+            }
             DrawImprovementIcon(icons, centre, plot, fog);
             if (plot.Improvement is { } improvement && _improvements.Has(improvement))
+            {
+                if (_improvements.FieldsOf(improvement) != null && !cities.Any(c => c.Tile == tile)) farmed[tile] = sites.Count;
                 sites.Add(PlaceImprovement(improvement, centre, tile.Value, plot.RiverEdges, fog) with
                 {
                     Decayed = (plot.Disrepair & PlotDisrepair.Improvement) != 0,
                 });
+            }
             if (PlaceBonus(plot, centre, tile.Value, fog) is { } bonus) sites.Add(bonus);
         }
         DrawRoutes(roads, routeParts, routes);
+        LayFields(sites, farmed, routeOf);
         _improvements.Rebuild(sites, walls.Values);
         _cities.Rebuild(cities.Select(c => c.Site).ToList());
         _land.Mesh = marks.Build(_opaque);
@@ -50,6 +64,60 @@ internal sealed partial class MapRenderer
         _routeParts.Mesh = routeParts.Build(_terrain.RouteStructureMaterial);
         _landIcons.Mesh = icons.Build(_landIconMaterial);
         _atlas.Flush();
+    }
+
+    /// <summary>Lays out the fields of every farmed tile (<see cref="FieldPlan"/>) and hands them to its site. A field
+    /// keeps off the sea, rivers, the routes of its tile and the tiles round it, and the buildings of any farm there, so
+    /// farms side by side share one patchwork and each tile's fields fit what is on it.</summary>
+    private void LayFields(List<ImprovementSite> sites, Dictionary<TileId, int> farmed, Dictionary<TileId, RouteTilePlan> routeOf)
+    {
+        // Clear ground kept round a building's footprint, beside a route's ribbon, and the height at or under which
+        // the ground is sea.
+        const float YardMargin = 0.03f, RouteMargin = 0.035f, SeaLevel = 0.0005f;
+        var grid = _session.Sim.State.Grid;
+        var field = TerrainField;
+        foreach (var (tile, index) in farmed)
+        {
+            var hex = grid.HexOf(tile);
+            var centre = PositionOf(hex);
+            var around = new List<TileId> { tile };
+            var neighbours = new List<(Flat Centre, bool Farmed)>();
+            for (int d = 0; d < 6; d++)
+            {
+                // Unwrapped neighbour centre, so a tile across the wrap seam lies beside this one.
+                var other = PositionOf(hex.Neighbor(d));
+                bool isFarmed = grid.Neighbor(tile, d) is TileId n && n != tile && farmed.ContainsKey(n);
+                if (grid.Neighbor(tile, d) is TileId near && near != tile) around.Add(near);
+                neighbours.Add((new Flat(other.X, other.Z), isFarmed));
+            }
+            // Buildings and routes of the tile and the tiles round it, moved beside this tile where the map wraps.
+            var yards = new List<(Flat At, float Radius)>();
+            var lines = new List<(Flat[] Line, float Reach)>();
+            foreach (var t in around)
+            {
+                float apart = centre.X - PositionOf(grid.HexOf(t)).X;
+                bool wraps = grid.Spec.Wrap && Math.Abs(apart) > field.Period / 2;
+                var move = new Flat(wraps ? (float)(Math.Round(apart / field.Period) * field.Period) : 0, 0);
+                if (farmed.TryGetValue(t, out int site))
+                    foreach (var (at, radius) in _improvements.Footprints(sites[site])) yards.Add((at + move, radius + YardMargin));
+                if (routeOf.TryGetValue(t, out var plan))
+                    foreach (var path in plan.Paths)
+                        lines.Add((path.Samples.Select(s => s.Position + move).ToArray(), RouteLooks.Style(path.Own).Ribbon + RouteMargin));
+            }
+            bool Taken(Flat p)
+            {
+                if (field.SurfaceHeightAt(p.X, p.Y) <= SeaLevel || field.Rivers.Near(p.X, p.Y)) return true;
+                foreach (var (at, radius) in yards)
+                    if (Flat.DistanceSquared(at, p) < radius * radius) return true;
+                foreach (var (line, reach) in lines)
+                    if (RouteJunction.Distance([line], p) < reach) return true;
+                return false;
+            }
+            sites[index] = sites[index] with
+            {
+                Fields = FieldPlan.Plots(new Flat(centre.X, centre.Z), neighbours, 1f, Taken),
+            };
+        }
     }
 
     /// <summary>Where an improvement model stands and how it turns. A model that faces the river (scene extras
