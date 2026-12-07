@@ -42,6 +42,8 @@ internal sealed partial class MapRenderer
         private static readonly Color StoneColour = new(0.70f, 0.65f, 0.56f);
         private static readonly Color GirderColour = new(0.36f, 0.40f, 0.44f);
         private static readonly Color TrussColour = new(0.30f, 0.35f, 0.38f);
+        /// <summary>The sand a support stands in.</summary>
+        private static readonly Color SandColour = new(0.66f, 0.58f, 0.43f);
         private static readonly Color RebarColour = new(0.40f, 0.25f, 0.17f);
         /// <summary>The bare inside of broken concrete.</summary>
         private static readonly Color CoreColour = new(0.50f, 0.48f, 0.44f);
@@ -122,6 +124,10 @@ internal sealed partial class MapRenderer
         private readonly List<Vector2> _uv2s = new();
         private readonly List<Color> _colors = new();
         private readonly List<int> _indices = new();
+        // The sand patches on the ground, a blended mesh of their own (route_ground.gdshader).
+        private readonly List<Vector3> _groundVertices = new();
+        private readonly List<Vector2> _groundUvs = new();
+        private readonly List<int> _groundIndices = new();
         // While sweeping a deck at a junction: the other decks' centre lines (RouteJunction).
         private IReadOnlyList<Flat[]>? _rivals;
         private Flat[] _own = [];
@@ -298,7 +304,7 @@ internal sealed partial class MapRenderer
                 var p = laid.At(s.Along);
                 // No support where the deck has come down close to the ground.
                 if (p.Top + depth - profile.GroundUnder(s.Position) < SupportClearance) continue;
-                Support(path.Own, s.Position, s.Tangent, p.Top + depth);
+                Support(path.Own, s.Position, s.Tangent, p.Top + depth, paved: path.End == RouteEnd.Mouth && s.Along > path.Length - 0.05f);
             }
         }
 
@@ -405,6 +411,7 @@ internal sealed partial class MapRenderer
             float top0 = Height(from) + (lowFirst ? sunk : proud), top1 = Height(to) + (lowFirst ? proud : sunk);
             var a = new Frame(from, tangent, top0, start * alongSign);
             var b = new Frame(to, tangent, top1, (start + length) * alongSign);
+            Scatter((from + to) / 2, length / 2 + 0.05f);
             // On the ground no other deck of a junction cuts it.
             var rivals = _rivals;
             (_fallen, _rivals) = (true, null);
@@ -725,15 +732,64 @@ internal sealed partial class MapRenderer
             return new Footing(foot, lowest, foot with { Y = bottom }, new Vector3(tangent.X, 0, tangent.Y), side);
         }
 
+        /// <summary>Bare sand on the ground about a point, where a support was sunk into it or a span fell on it: a disc
+        /// draped on the height field, which the shader fades into the terrain along a wandering edge (UV.x runs from 0 at
+        /// the middle to 1 at the rim). Nothing lies on water.</summary>
+        private void Scatter(Flat at, float radius)
+        {
+            const int Sides = 12, Rings = 3;
+            // Lifted off the sampled field, and more on a slope, where the drawn terrain's coarser lattice bulges above it
+            // (as the improvements' earth patches are).
+            const float Lift = 0.005f, SlopeLift = 0.06f, Reach = 0.03f, SeaLevel = 0.0005f;
+            if (Height(at) <= SeaLevel || field.Rivers.Near(at.X, at.Y)) return;
+            Vector3 On(Flat p)
+            {
+                float dx = (Height(p + Flat.UnitX * Reach) - Height(p - Flat.UnitX * Reach)) / (2 * Reach);
+                float dz = (Height(p + Flat.UnitY * Reach) - Height(p - Flat.UnitY * Reach)) / (2 * Reach);
+                float upright = 1 / MathF.Sqrt(1 + dx * dx + dz * dz);
+                return new Vector3(p.X, Height(p) + Lift + SlopeLift * (1 - upright), p.Y);
+            }
+            int middle = _groundVertices.Count;
+            void Vertex(Vector3 p, float rim)
+            {
+                _groundVertices.Add(p);
+                _groundUvs.Add(new Vector2(rim, 0));
+            }
+            // Wound to face up (clockwise seen from above is Godot's front face), or the light would take it from below.
+            void Triangle(int a, int b, int c) => _groundIndices.AddRange([a, b, c]);
+            Vertex(On(at), 0);
+            int first = _groundVertices.Count;
+            for (int ring = 1; ring <= Rings; ring++)
+                for (int k = 0; k < Sides; k++)
+                {
+                    float angle = MathF.Tau * k / Sides;
+                    var p = at + new Flat(MathF.Cos(angle), MathF.Sin(angle)) * (radius * ring / Rings);
+                    Vertex(On(p), ring / (float)Rings);
+                }
+            for (int k = 0; k < Sides; k++)
+            {
+                int next = (k + 1) % Sides;
+                Triangle(middle, first + k, first + next);
+                for (int ring = 1; ring < Rings; ring++)
+                {
+                    int inner = first + (ring - 1) * Sides, outer = first + ring * Sides;
+                    Triangle(inner + k, outer + k, outer + next);
+                    Triangle(inner + k, outer + next, inner + next);
+                }
+            }
+        }
+
         /// <summary>The support under an elevated deck whose underside is at height bottom, in cast concrete: a square
         /// column under a cap as wide as the beam for the maglev, a round tapering column that flares into a head under
         /// the keel for the jumplane, each on a footing and with a bracket out to each side under the deck.</summary>
-        private void Support(RouteLook look, Flat at, Flat tangent, float bottom)
+        private void Support(RouteLook look, Flat at, Flat tangent, float bottom, bool paved = false)
         {
             var (foot, lowest, top, along, side) = FootingAt(at, tangent, bottom);
             var cast = new Paint(ConcreteColour, Cast);
             var ground = foot with { Y = lowest };
             float sunk = foot.Y - lowest;
+            // Paved ground (a city's) keeps its paving.
+            if (!paved) Scatter(at, look == RouteLook.Maglev ? 0.105f : 0.08f);
             if (look == RouteLook.Maglev)
             {
                 Box(ground, top - new Vector3(0, 0.02f, 0), along, side, 0.024f, 0.03f, cast, -sunk);
@@ -799,7 +855,10 @@ internal sealed partial class MapRenderer
             Strut(rightFoot.Lerp(rightTop, 0.15f), tieLeft, along, 0.004f, steel);
             Box(top - new Vector3(0, 0.01f, 0), top, along, side, 0.02f, 0.04f, steel);
             foreach (var f in new[] { leftFoot, rightFoot })
+            {
                 Box(f, f + new Vector3(0, 0.045f, 0), along, side, 0.016f, 0.016f, new Paint(ConcreteColour, Cast), lowest - foot.Y);
+                Scatter(new Flat(f.X, f.Z), 0.045f);
+            }
         }
 
         /// <summary>Portal masts over an electric railroad and the contact wire strung between them, over the rails
@@ -965,6 +1024,23 @@ internal sealed partial class MapRenderer
             arrays[(int)Mesh.ArrayType.TexUV2] = _uv2s.ToArray();
             arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
             arrays[(int)Mesh.ArrayType.Index] = _indices.ToArray();
+            var mesh = new ArrayMesh();
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            mesh.SurfaceSetMaterial(0, material);
+            return mesh;
+        }
+
+        /// <summary>The sand patches about the supports' feet and under fallen spans, to draw blended over the terrain.</summary>
+        public ArrayMesh? BuildGround(Material material)
+        {
+            if (_groundIndices.Count == 0) return null;
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = _groundVertices.ToArray();
+            arrays[(int)Mesh.ArrayType.Normal] = Enumerable.Repeat(Vector3.Up, _groundVertices.Count).ToArray();
+            arrays[(int)Mesh.ArrayType.TexUV] = _groundUvs.ToArray();
+            arrays[(int)Mesh.ArrayType.Color] = Enumerable.Repeat(SandColour, _groundVertices.Count).ToArray();
+            arrays[(int)Mesh.ArrayType.Index] = _groundIndices.ToArray();
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             mesh.SurfaceSetMaterial(0, material);

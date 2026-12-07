@@ -62,6 +62,7 @@ internal sealed partial class MapRenderer
         _land.Mesh = marks.Build(_opaque);
         _roads.Mesh = roads.Build(_terrain.RoadMaterial);
         _routeParts.Mesh = routeParts.Build(_terrain.RouteStructureMaterial);
+        _routeGround.Mesh = routeParts.BuildGround(_terrain.RouteGroundMaterial);
         _landIcons.Mesh = icons.Build(_landIconMaterial);
         _atlas.Flush();
     }

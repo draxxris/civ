@@ -109,6 +109,7 @@ internal sealed partial class TerrainRenderer : Node3D
         // After the rivers, so a road crossing one stays on top.
         RoadMaterial.RenderPriority = DrawOrder.Routes;
         RouteStructureMaterial = Material("res://shaders/route_structure.gdshader", warp, palette);
+        RouteGroundMaterial = Material("res://shaders/route_ground.gdshader", warp, palette);
         _ground = _chunks.Chunks.Select(_ => Instances()).ToArray();
         _water = _chunks.Chunks.Select(_ => Instances()).ToArray();
         _rivers = _chunks.Chunks.Select(_ => Instances()).ToArray();
@@ -122,6 +123,8 @@ internal sealed partial class TerrainRenderer : Node3D
     public ShaderMaterial RoadMaterial { get; }
     /// <summary>Route decks, supports and masts (route_structure.gdshader), fogged per pixel.</summary>
     public ShaderMaterial RouteStructureMaterial { get; }
+    /// <summary>Sand about the feet of route supports (route_ground.gdshader), blended into the terrain.</summary>
+    public ShaderMaterial RouteGroundMaterial { get; }
     /// <summary>Material and scatter lookups for the loaded content.</summary>
     public TerrainPalette Palette { get; }
     /// <summary>The terrain inputs as the local team knows them, as of the last world refresh.</summary>

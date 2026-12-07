@@ -49,7 +49,7 @@ internal sealed partial class MapRenderer : Node3D
     private readonly GameSession _session;
     private readonly IconCache _icons;
     private readonly IconAtlas _atlas;
-    private readonly WrapMesh _land, _roads, _routeParts, _landIcons, _resources, _yieldBadges, _tokens, _tokenIcons, _selection, _path, _destination;
+    private readonly WrapMesh _land, _roads, _routeGround, _routeParts, _landIcons, _resources, _yieldBadges, _tokens, _tokenIcons, _selection, _path, _destination;
     private readonly TerrainRenderer _terrain;
     private readonly StandardMaterial3D _opaque, _landIconMaterial, _tokenIconMaterial, _tokenMaterial;
     private readonly ShaderMaterial _pathMaterial, _selectionMaterial, _destinationMaterial;
@@ -109,6 +109,8 @@ internal sealed partial class MapRenderer : Node3D
         AddChild(_cities);
         _land = Layer();
         _roads = Layer();
+        // Sand about the supports' feet: flat on the ground, so it shades nothing.
+        _routeGround = Layer();
         // Decks, columns and bridges stand over the ground, so they shade it.
         _routeParts = Layer().CastingSunShadow();
         _landIcons = Layer();
