@@ -105,6 +105,7 @@ internal sealed partial class TerrainRenderer : Node3D
         _bubbleMaterial.RenderPriority = DrawOrder.Falls;
         _springMistMaterial.RenderPriority = DrawOrder.Mist;
         RoadMaterial = Material("res://shaders/road.gdshader", warp, palette);
+        SurfaceMaterials.Bind(RoadMaterial);
         // After the rivers, so a road crossing one stays on top.
         RoadMaterial.RenderPriority = DrawOrder.Routes;
         RouteStructureMaterial = Material("res://shaders/route_structure.gdshader", warp, palette);

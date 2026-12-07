@@ -25,7 +25,9 @@ public static class RouteBed
     public static readonly float[] Columns = [0f, 0.3f, 0.42f, 0.56f, 0.64f, 0.72f, 0.82f, 0.92f, 1f];
 
     /// <summary>A look's break points, (share across, height), from the centre outward; heights between are linear.</summary>
-    private static readonly (float A, float H)[] Rail = [(0f, 0.009f), (0.42f, 0.008f), (0.72f, 0f)];
+    // The rail bank runs out gently under its loose stones to the ribbon's edge: a short, steep flank is lit as a straight
+    // dark or bright line along the ballast.
+    private static readonly (float A, float H)[] Rail = [(0f, 0.009f), (0.42f, 0.008f), (1f, 0f)];
     private static readonly (float A, float H)[] Highway = [(0f, 0.005f), (0.64f, 0.0035f), (0.92f, 0f)];
     private static readonly (float A, float H)[] Paved = [(0f, 0.0035f), (0.56f, 0.003f), (0.72f, 0f)];
     private static readonly (float A, float H)[] Flat = [(0f, 0f)];

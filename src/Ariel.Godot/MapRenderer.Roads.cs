@@ -46,6 +46,8 @@ internal sealed partial class MapRenderer
     /// <summary>Columns across a ribbon, -1 to 1 of its half width: the bed's break points mirrored about the centre, and
     /// at a junction as many more as keep every column at most 2 / (FineColumns - 1) apart.</summary>
     private static readonly float[] BedColumns = Mirrored(RouteBed.Columns);
+    /// <summary>The columns of strips with an apron, by fineness and reach (RoadMesh.Columns).</summary>
+    private static readonly Dictionary<(bool Fine, float Reach), float[]> ApronColumns = new();
     private static readonly float[] FineBedColumns = Mirrored(RouteBed.Columns
         .Concat(Enumerable.Range(0, FineColumns / 2 + 1).Select(k => k * 2f / (FineColumns - 1))).ToArray());
 
@@ -200,7 +202,8 @@ internal sealed partial class MapRenderer
             }
             _wedge = Everywhere;
             _wear = (wear.Hub, wear.Hub);
-            if (plan.Hub && hubbed.Count == 0) Hub(plan.Look, plan.Centre, RouteLooks.Style(plan.Look).Ribbon);
+            if (plan.Hub && hubbed.Count == 0)
+                Hub(plan.Look, plan.Centre, RouteLooks.Style(plan.Look).Ribbon + RouteLooks.Style(plan.Look).Apron);
         }
 
         /// <summary>The paths of a junction overlap (<see cref="RouteJunction"/>). Each draws its look without markings only
@@ -280,7 +283,7 @@ internal sealed partial class MapRenderer
             var tip = new Vector3(at.X, 0, at.Y) + beyond;
             var tipExtra = new Vector2(end.Blend, path.Length - end.Point.Sample.Along - halfWidth);
             // The tip lies a half width past the end, where the round cap's bed has run down to the ground.
-            var columns = fine ? FineBedColumns : BedColumns;
+            var columns = Columns(fine, path.Own, other);
             int last = _vertices.Count;
             foreach (float t in columns)
                 Vertex(tip + endSide * t, end, new Vector2(across * t, end.Point.Sample.Along + halfWidth), tipExtra, looks, halfWidth);
@@ -322,12 +325,25 @@ internal sealed partial class MapRenderer
         private static float HalfWidth(RouteLook own, RouteLook other) =>
             Math.Max(RouteLooks.Style(own).Ribbon, RouteLooks.Style(other).Ribbon);
 
+        /// <summary>A strip's columns across, in shares of its half width: the bed's break points and, where either look
+        /// has an apron (<see cref="RouteStyle.Apron"/>), one more column each side at the apron's outer edge.</summary>
+        private static float[] Columns(bool fine, RouteLook own, RouteLook other)
+        {
+            float apron = Math.Max(RouteLooks.Style(own).Apron, RouteLooks.Style(other).Apron);
+            var bed = fine ? FineBedColumns : BedColumns;
+            if (apron <= 0) return bed;
+            float reach = 1 + apron / HalfWidth(own, other);
+            if (!ApronColumns.TryGetValue((fine, reach), out var columns))
+                ApronColumns[(fine, reach)] = columns = [-reach, .. bed, reach];
+            return columns;
+        }
+
         /// <summary>The rows of a ribbon strip.</summary>
         private void Strip(RouteLook own, RouteLook other, RoutePath path, List<Row> rows, bool fine, RibbonMode mode = RibbonMode.Surface)
         {
-            var columns = fine ? FineBedColumns : BedColumns;
             // The shade is drawn as an elevated look, at the width of a deck's shade.
             if (mode == RibbonMode.Shadow) (own, other) = (RouteLook.Maglev, RouteLook.Maglev);
+            var columns = Columns(fine, own, other);
             float halfWidth = HalfWidth(own, other);
             // The samples run toward this tile's centre on both sides of an edge, so flip across on one side to keep its
             // sign over the edge.
