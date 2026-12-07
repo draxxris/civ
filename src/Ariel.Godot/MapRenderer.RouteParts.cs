@@ -15,13 +15,18 @@ internal sealed partial class MapRenderer
     /// another look, its outline morphs into the other's over the crossfade, so the two structures merge into one.
     /// Supports stand at evenly spaced stations whose spacing divides each half path, so they never crowd a tile edge; a
     /// station on a shared edge belongs to the link's first tile and the middle of a through curve to its primary half, so
-    /// no support is placed twice.
+    /// no support is placed twice. The deck of an elevated route in disrepair has fallen out in places
+    /// (<see cref="RouteBreaks"/>): its ends are broken off ragged with bars or cables hanging from them and the lost span
+    /// lies on the ground below; the vertex colour's alpha tells the shader how worn each part is.
     /// </summary>
     private sealed class RouteParts(TerrainField field)
     {
         private const float PierSpacing = 0.8f, MastSpacing = 0.8f;
+        /// <summary>Ribs stand this far apart along a deck (a pattern unit, so they are even across tiles), are this long,
+        /// stand this proud of it, leave the deck clear down to this depth, and keep this far from a lost stretch.</summary>
+        private const float RibSpacing = RoutePlan.PatternUnit, RibLength = 0.014f, RibProud = 0.007f, RibTop = 0.02f, RibClearance = 0.07f;
         private const float MastHeight = 0.15f, MastReach = 0.105f, WireHeight = 0.13f;
-        private const float Concrete = 1, Glow = 2, Deck = 3, Metal = 4, Masonry = 5, Planks = 6, BeamSide = 7, Guideway = 8;
+        private const float Plain = 0, Concrete = 1, Glow = 2, Deck = 3, Metal = 4, Masonry = 5, Planks = 6, BeamSide = 7, Guideway = 8, Cast = 9;
         /// <summary>A support stands where the underside of a deck is at least this high over the ground.</summary>
         private const float SupportClearance = 0.05f;
 
@@ -37,6 +42,9 @@ internal sealed partial class MapRenderer
         private static readonly Color StoneColour = new(0.70f, 0.65f, 0.56f);
         private static readonly Color GirderColour = new(0.36f, 0.40f, 0.44f);
         private static readonly Color TrussColour = new(0.30f, 0.35f, 0.38f);
+        private static readonly Color RebarColour = new(0.40f, 0.25f, 0.17f);
+        /// <summary>The bare inside of broken concrete.</summary>
+        private static readonly Color CoreColour = new(0.50f, 0.48f, 0.44f);
 
         /// <summary>The colour and surface (UV2.x) of a part.</summary>
         private readonly record struct Paint(Color Colour, float Surface);
@@ -118,6 +126,10 @@ internal sealed partial class MapRenderer
         private IReadOnlyList<Flat[]>? _rivals;
         private Flat[] _own = [];
         private float _yield;
+        // How far the parts now being added have fallen into disrepair, 0 sound to 1, and whether they have fallen off the
+        // deck. The vertex colour's alpha carries both: 1 sound, 0.5 standing in disrepair, 0 fallen.
+        private float _decay;
+        private bool _fallen;
 
         /// <summary>UV2.y (RouteJunction.Margin) of parts that no other deck can cut.</summary>
         private const float NoRival = 9;
@@ -128,7 +140,7 @@ internal sealed partial class MapRenderer
         /// <summary>At a junction the decks overlap. Each keeps only the parts nearer its own centre line than any other
         /// deck's (the shader cuts the rest), so their tops join as one deck with open channels and no curb or glowing edge
         /// across another deck.</summary>
-        public void Add(RouteTilePlan plan, RouteProfile profile)
+        public void Add(RouteTilePlan plan, RouteProfile profile, RouteWear wear)
         {
             bool junction = RouteJunction.Overlaps(plan);
             foreach (var path in plan.Paths)
@@ -137,7 +149,12 @@ internal sealed partial class MapRenderer
                 _rivals = junction ? RouteJunction.Others(plan, path) : null;
                 _own = path.Samples.Select(s => s.Position).ToArray();
                 _yield = RouteJunction.Yield(path);
-                if (RouteLooks.Elevated(path.Own)) DeckAlong(path, laid, profile);
+                if (RouteLooks.Elevated(path.Own))
+                {
+                    _decay = wear.Of(path).Own;
+                    DeckAlong(path, laid, profile, RouteBreaks.Of(plan, path, _decay));
+                    _decay = 0;
+                }
                 else Viaduct(path, laid, profile);
                 _rivals = null;
                 if (laid.Bridge is { } bridge) Bridge(bridge, path.Own);
@@ -149,12 +166,14 @@ internal sealed partial class MapRenderer
                 float top = profile.DeckTop(plan.Centre, RouteLooks.Style(plan.Look).Lift);
                 var outline = OutlineOf(plan.Look);
                 var shape = Place(outline, null, 0, Breaks(outline, null, false));
+                _decay = wear.Hub;
                 Support(plan.Look, plan.Centre, Flat.UnitX, top + Depth(outline));
                 var a = new Frame(plan.Centre - Flat.UnitX * 0.12f, Flat.UnitX, top, 0);
                 var b = new Frame(plan.Centre + Flat.UnitX * 0.12f, Flat.UnitX, top, 0.24f);
                 Sweep(a, shape, b, shape);
                 Cap(a, shape, -1);
                 Cap(b, shape, 1);
+                _decay = 0;
             }
         }
 
@@ -216,7 +235,7 @@ internal sealed partial class MapRenderer
         private List<RoutePoint> Points(RoutePath path, RoutePathProfile laid) =>
             _rivals != null ? RouteJunction.Resample(path, FineStep).Select(s => laid.At(s.Along)).ToList() : laid.Points.ToList();
 
-        private void DeckAlong(RoutePath path, RoutePathProfile laid, RouteProfile profile)
+        private void DeckAlong(RoutePath path, RoutePathProfile laid, RouteProfile profile, RouteBreak? gap)
         {
             var own = OutlineOf(path.Own);
             var other = path.Other == path.Own ? null : OutlineOf(path.Other);
@@ -224,17 +243,55 @@ internal sealed partial class MapRenderer
             // Along runs the same way on both sides of every edge (toward +x), so the deck's chevrons all point one way.
             float sign = path.Samples[^1].Position.X >= path.Samples[0].Position.X ? 1 : -1;
             var points = Points(path, laid);
+            float depth = Depth(own);
+            Frame FrameAt(RoutePoint p) => new(p.Sample.Position, p.Sample.Tangent, p.Top, p.Sample.Along * sign);
+            Shape ShapeAt(RoutePoint p) => Place(own, other, p.Sample.Blend, breaks);
+            // A deck in disrepair may have lost a stretch (gap): it stops at a broken end, and starts again at another.
+            bool broken = false, resumed = false;
             Frame? last = null;
             Shape lastShape = default;
             foreach (var p in points)
             {
-                var frame = new Frame(p.Sample.Position, p.Sample.Tangent, p.Top, p.Sample.Along * sign);
-                var shape = Place(own, other, p.Sample.Blend, breaks);
-                if (last is { } from) Sweep(from, lastShape, frame, shape);
-                (last, lastShape) = (frame, shape);
+                if (gap is { } g)
+                {
+                    if (!broken && p.Sample.Along >= g.From)
+                    {
+                        var at = laid.At(g.From);
+                        var (frame, shape) = (FrameAt(at), ShapeAt(at));
+                        if (last is { } before) Sweep(before, lastShape, frame, shape);
+                        BrokenEnd(path.Own, frame, shape, 1, sign, g, 10);
+                        broken = true;
+                    }
+                    if (broken && !resumed)
+                    {
+                        if (p.Sample.Along <= g.To) continue;
+                        var at = laid.At(g.To);
+                        (last, lastShape) = (FrameAt(at), ShapeAt(at));
+                        BrokenEnd(path.Own, last.Value, lastShape, -1, sign, g, 50);
+                        FallenSpan(path.Own, laid, ShapeAt(at), depth, sign, g);
+                        resumed = true;
+                    }
+                }
+                var next = FrameAt(p);
+                var nextShape = ShapeAt(p);
+                if (last is { } from) Sweep(from, lastShape, next, nextShape);
+                (last, lastShape) = (next, nextShape);
             }
             if (path.End is RouteEnd.DeadEnd or RouteEnd.Mouth && last is { } end) Cap(end, lastShape, 1);
-            float depth = Depth(own);
+            // Ribs round the deck's sides and underside at even distances, between the supports; none where the deck is
+            // morphing into another look or has fallen out.
+            var ribPaint = path.Own == RouteLook.Maglev ? new Paint(ConcreteColour, Concrete) : new Paint(SteelColour, Metal);
+            for (float along = RibSpacing / 2; along < path.Length; along += RibSpacing)
+            {
+                if (gap is { } lost && along > lost.From - RibClearance && along < lost.To + RibClearance) continue;
+                var middle = laid.At(along);
+                if (middle.Sample.Blend > 0) continue;
+                var rib = Rib(ShapeAt(middle), ribPaint);
+                var (near, far) = (FrameAt(laid.At(along - RibLength / 2)), FrameAt(laid.At(along + RibLength / 2)));
+                Sweep(near, rib, far, rib);
+                Cap(near, rib, -1);
+                Cap(far, rib, 1);
+            }
             foreach (var (s, owned) in Stations(path, PierSpacing))
             {
                 if (!owned) continue;
@@ -242,6 +299,137 @@ internal sealed partial class MapRenderer
                 // No support where the deck has come down close to the ground.
                 if (p.Top + depth - profile.GroundUnder(s.Position) < SupportClearance) continue;
                 Support(path.Own, s.Position, s.Tangent, p.Top + depth);
+            }
+        }
+
+        /// <summary>The section of a rib: a deck's section with its sides and underside pushed out and down, and the top,
+        /// which stays clear (the guideway, the glowing edges), drawn in so it hides inside the deck.</summary>
+        private static Shape Rib(Shape deck, Paint paint)
+        {
+            var centre = deck.Points.Aggregate(Flat.Zero, (sum, p) => sum + p) / deck.Points.Length;
+            var points = new Flat[deck.Points.Length];
+            for (int k = 0; k < points.Length; k++)
+            {
+                var p = deck.Points[k];
+                points[k] = p.Y < -RibTop
+                    ? new Flat(p.X + MathF.Sign(p.X) * RibProud, p.Y - RibProud)
+                    : p + Flat.Normalize(centre - p) * 0.004f;
+            }
+            return new Shape(points, Enumerable.Repeat(paint, points.Length).ToArray());
+        }
+
+        /// <summary>Where a deck has broken off at a frame, toward the tangent times <paramref name="toward"/>: every
+        /// corner of the section breaks off at its own distance and sags by it, round a rough face of bare material, with
+        /// bent reinforcing bars sticking out of a maglev's concrete and loose cables hanging from a jumplane's steel.</summary>
+        private void BrokenEnd(RouteLook look, Frame f, Shape shape, int toward, float alongSign, RouteBreak gap, uint salt)
+        {
+            int n = shape.Points.Length;
+            var outward = new Vector3(f.Tangent.X, 0, f.Tangent.Y) * toward;
+            var centre = shape.Points.Aggregate(Flat.Zero, (sum, p) => sum + p) / n;
+            var axis = f.Point(centre.X, centre.Y);
+            var tips = new Vector3[n];
+            var reach = new float[n];
+            for (int k = 0; k < n; k++)
+            {
+                reach[k] = 0.006f + 0.05f * gap.Chance(salt + 100 + (uint)k);
+                var p = Flat.Lerp(centre, shape.Points[k], 0.86f + 0.14f * gap.Chance(salt + 140 + (uint)k));
+                tips[k] = f.Point(p.X, p.Y) + outward * reach[k] + Vector3.Down * (reach[k] * 0.35f);
+            }
+            var core = look == RouteLook.Maglev ? new Paint(CoreColour, Plain) : new Paint(SteelColour * 0.6f, Metal);
+            var heart = axis + outward * (reach.Average() * 0.5f);
+            for (int k = 0; k < n; k++)
+            {
+                int j = (k + 1) % n;
+                var (p0, p1) = (shape.Points[k], shape.Points[j]);
+                if ((p1 - p0).LengthSquared() < 1e-10f) continue;
+                var paint = shape.Paints[k];
+                bool side = paint.Surface == BeamSide;
+                var (b0, b1) = (f.Point(p0.X, p0.Y), f.Point(p1.X, p1.Y));
+                var normal = (b1 - b0).Cross(tips[k] - b0).Normalized();
+                if (normal.Dot((b0 + b1) / 2 - axis) < 0) normal = -normal;
+                int i0 = Vertex(b0, normal, new Vector2(f.Along, side ? p0.Y : p0.X), paint);
+                int i1 = Vertex(b1, normal, new Vector2(f.Along, side ? p1.Y : p1.X), paint);
+                int i2 = Vertex(tips[j], normal, new Vector2(f.Along + toward * reach[j] * alongSign, side ? p1.Y : p1.X), paint);
+                int i3 = Vertex(tips[k], normal, new Vector2(f.Along + toward * reach[k] * alongSign, side ? p0.Y : p0.X), paint);
+                Quad(i0, i1, i2, i3, normal);
+                // The broken face: a facet from the heart of the section to this edge's two corners.
+                var facet = (tips[k] - heart).Cross(tips[j] - heart).Normalized();
+                if (facet.Dot(outward) < 0) facet = -facet;
+                Triangle(Vertex(heart, facet, Vector2.Zero, core), Vertex(tips[k], facet, Vector2.Zero, core),
+                    Vertex(tips[j], facet, Vector2.Zero, core), facet);
+            }
+            float depth = shape.Points.Min(p => p.Y);
+            if (look == RouteLook.Maglev)
+            {
+                var bar = new Paint(RebarColour, Metal);
+                for (uint k = 0; k < 4; k++)
+                {
+                    var from = heart + f.Side * ((gap.Chance(salt + 20 + k) - 0.5f) * 0.08f)
+                        + Vector3.Up * (depth * (gap.Chance(salt + 24 + k) - 0.5f) * 0.5f);
+                    float length = 0.03f + 0.03f * gap.Chance(salt + 28 + k);
+                    var to = from + outward * length + f.Side * ((gap.Chance(salt + 32 + k) - 0.5f) * 0.02f)
+                        + Vector3.Down * (length * (0.2f + 0.9f * gap.Chance(salt + 36 + k)));
+                    Strut(from - outward * 0.01f, to, f.Side, 0.0022f, bar);
+                }
+                return;
+            }
+            var cable = new Paint(WireColour, Metal);
+            for (uint k = 0; k < 2; k++)
+            {
+                var from = heart + f.Side * ((gap.Chance(salt + 20 + k) - 0.5f) * 0.07f);
+                float length = 0.04f + 0.07f * gap.Chance(salt + 24 + k);
+                var bend = from + outward * 0.03f + Vector3.Down * (length * 0.5f);
+                Strut(from - outward * 0.01f, bend, f.Side, 0.002f, cable);
+                Strut(bend, bend + Vector3.Down * (length * 0.5f) + f.Side * ((gap.Chance(salt + 28 + k) - 0.5f) * 0.02f), f.Side, 0.002f, cable);
+            }
+        }
+
+        /// <summary>The span a deck has lost, lying on the ground under the gap: a shorter length of the same deck, askew,
+        /// one end sunk into the ground and the other propped up, broken at both ends, and for the maglev lumps of concrete
+        /// about it. Nothing lies in a river or where the deck runs close over the ground.</summary>
+        private void FallenSpan(RouteLook look, RoutePathProfile laid, Shape shape, float depth, float alongSign, RouteBreak gap)
+        {
+            float length = gap.Length * (0.5f + 0.2f * gap.Chance(200));
+            float start = gap.From + (gap.Length - length) * gap.Chance(201);
+            var (p0, p1) = (laid.At(start), laid.At(start + length));
+            var middle = laid.At(start + length / 2);
+            if (field.Rivers.Near(middle.Sample.Position.X, middle.Sample.Position.Y)) return;
+            if (middle.Top + depth - Height(middle.Sample.Position) < 0.08f) return;
+            Flat Side(RoutePoint p) => new(-p.Sample.Tangent.Y, p.Sample.Tangent.X);
+            var from = p0.Sample.Position + Side(p0) * ((gap.Chance(202) - 0.5f) * 0.09f);
+            var to = p1.Sample.Position + Side(p1) * ((gap.Chance(203) - 0.5f) * 0.09f);
+            var tangent = Flat.Normalize(to - from);
+            // One end lies sunk in the ground, the other stands a little proud of it.
+            bool lowFirst = gap.Chance(204) < 0.5f;
+            float sunk = -depth * (0.45f + 0.25f * gap.Chance(205)), proud = -depth + 0.012f + 0.03f * gap.Chance(206);
+            float top0 = Height(from) + (lowFirst ? sunk : proud), top1 = Height(to) + (lowFirst ? proud : sunk);
+            var a = new Frame(from, tangent, top0, start * alongSign);
+            var b = new Frame(to, tangent, top1, (start + length) * alongSign);
+            // On the ground no other deck of a junction cuts it.
+            var rivals = _rivals;
+            (_fallen, _rivals) = (true, null);
+            Sweep(a, shape, b, shape);
+            BrokenEnd(look, a, shape, -1, alongSign, gap, 300);
+            BrokenEnd(look, b, shape, 1, alongSign, gap, 500);
+            if (look == RouteLook.Maglev) Lumps(from, to, tangent, gap);
+            (_fallen, _rivals) = (false, rivals);
+        }
+
+        /// <summary>Lumps of broken concrete on the ground to both sides of a fallen span.</summary>
+        private void Lumps(Flat from, Flat to, Flat tangent, RouteBreak gap)
+        {
+            var concrete = new Paint(ConcreteColour, Cast);
+            var along = new Vector3(tangent.X, 0, tangent.Y);
+            var across = new Vector3(-tangent.Y, 0, tangent.X);
+            for (uint k = 0; k < 4; k++)
+            {
+                float t = gap.Chance(210 + k);
+                float reach = (0.07f + 0.07f * gap.Chance(220 + k)) * (k % 2 == 0 ? 1 : -1);
+                var at = Flat.Lerp(from, to, t) + new Flat(across.X, across.Z) * reach;
+                float size = 0.008f + 0.012f * gap.Chance(230 + k);
+                var foot = new Vector3(at.X, Height(at) - 0.004f, at.Y);
+                var lean = (along * (gap.Chance(240 + k) - 0.5f) + across * (gap.Chance(250 + k) - 0.5f)) * size;
+                Box(foot, foot + new Vector3(0, size * 1.1f, 0) + lean, along, across, size, size * (0.6f + 0.6f * gap.Chance(260 + k)), concrete);
             }
         }
 
@@ -274,7 +462,7 @@ internal sealed partial class MapRenderer
                 var p = laid.At(s.Along);
                 if (laid.OnBridge(p.Distance, 0.08f) || field.Rivers.Near(s.Position.X, s.Position.Y)) continue;
                 if (p.Top + depth - profile.GroundUnder(s.Position) < SupportClearance) continue;
-                Support(RouteLook.Jumplane, s.Position, s.Tangent, p.Top + depth);
+                Trestle(s.Position, s.Tangent, p.Top + depth);
             }
         }
 
@@ -424,7 +612,7 @@ internal sealed partial class MapRenderer
         private void SteelBridge(RouteBridge bridge)
         {
             SweepAlong(bridge.Points, SteelOutline);
-            var concrete = new Paint(ConcreteColour, Concrete);
+            var concrete = new Paint(ConcreteColour, Cast);
             var truss = new Paint(TrussColour, Metal);
             foreach (float d in new[] { bridge.Start, bridge.End })
             {
@@ -523,27 +711,80 @@ internal sealed partial class MapRenderer
             }
         }
 
-        /// <summary>The support under a deck whose underside is at height bottom: a concrete column for the maglev,
-        /// splayed steel legs for everything else.</summary>
-        private void Support(RouteLook look, Flat at, Flat tangent, float bottom)
+        /// <summary>Where a support stands: the ground under its middle, the lowest ground under its footing less a little
+        /// (so the footing never hangs over a slope), and the underside of the deck it carries.</summary>
+        private readonly record struct Footing(Vector3 Foot, float Lowest, Vector3 Top, Vector3 Along, Vector3 Side);
+
+        private Footing FootingAt(Flat at, Flat tangent, float bottom)
         {
             var side = new Vector3(-tangent.Y, 0, tangent.X);
-            var along = new Vector3(tangent.X, 0, tangent.Y);
             var foot = new Vector3(at.X, (float)field.SurfaceHeightAt(at.X, at.Y), at.Y);
             float lowest = Math.Min(foot.Y, Math.Min(
                 (float)field.SurfaceHeightAt(at.X + side.X * 0.08f, at.Y + side.Z * 0.08f),
                 (float)field.SurfaceHeightAt(at.X - side.X * 0.08f, at.Y - side.Z * 0.08f))) - 0.03f;
-            var top = foot with { Y = bottom };
-            var concrete = new Paint(ConcreteColour, Concrete);
+            return new Footing(foot, lowest, foot with { Y = bottom }, new Vector3(tangent.X, 0, tangent.Y), side);
+        }
+
+        /// <summary>The support under an elevated deck whose underside is at height bottom, in cast concrete: a square
+        /// column under a cap as wide as the beam for the maglev, a round tapering column that flares into a head under
+        /// the keel for the jumplane, each on a footing and with a bracket out to each side under the deck.</summary>
+        private void Support(RouteLook look, Flat at, Flat tangent, float bottom)
+        {
+            var (foot, lowest, top, along, side) = FootingAt(at, tangent, bottom);
+            var cast = new Paint(ConcreteColour, Cast);
+            var ground = foot with { Y = lowest };
+            float sunk = foot.Y - lowest;
             if (look == RouteLook.Maglev)
             {
-                // A square column on a footing, under a cap as wide as the beam.
-                Box(foot with { Y = lowest }, top - new Vector3(0, 0.02f, 0), along, side, 0.024f, 0.03f, concrete);
-                Box(top - new Vector3(0, 0.026f, 0), top, along, side, 0.03f, 0.07f, concrete);
-                Box(foot with { Y = lowest }, foot + new Vector3(0, 0.012f, 0), along, side, 0.045f, 0.05f, concrete);
+                Box(ground, top - new Vector3(0, 0.02f, 0), along, side, 0.024f, 0.03f, cast, -sunk);
+                Box(top - new Vector3(0, 0.026f, 0), top, along, side, 0.03f, 0.07f, cast, top.Y - 0.026f - foot.Y);
+                Box(ground, foot + new Vector3(0, 0.012f, 0), along, side, 0.045f, 0.05f, cast, -sunk);
+                // A haunch each side, from the column out under the cap's ends.
+                var under = top - new Vector3(0, 0.026f, 0);
+                foreach (float k in new[] { -1f, 1f })
+                    Gusset(under + side * (0.03f * k) - new Vector3(0, 0.045f, 0), under + side * (0.03f * k), under + side * (0.07f * k),
+                        along * 0.02f, cast, foot.Y);
                 return;
             }
-            // Two splayed steel legs with a cross tie and an X brace, on pads.
+            const float Shaft = 0.019f, Neck = 0.014f, Head = 0.03f, Flare = 0.04f, Pad = 0.042f;
+            // The underside of the deck's wing, from the bottom of its keel (JumplaneOutline).
+            const float WingRise = 0.019f, WingReach = 0.058f;
+            var neck = top - new Vector3(0, Flare, 0);
+            Drum(ground, foot + new Vector3(0, 0.012f, 0), Pad, Pad, cast, -sunk, lid: true);
+            Drum(ground, neck, Shaft, Neck, cast, -sunk);
+            Drum(neck, top, Neck, Head, cast, neck.Y - foot.Y);
+            // An arm each side, from the neck up and out under the deck's wing: the column cradles the deck.
+            foreach (float k in new[] { -1f, 1f })
+                Gusset(neck - new Vector3(0, 0.02f, 0) + side * (Neck * 0.8f * k), top + side * (0.02f * k),
+                    top + new Vector3(0, WingRise, 0) + side * (WingReach * k), along * 0.007f, cast, foot.Y);
+        }
+
+        /// <summary>A three-cornered slab: the triangle a, b, c made thick by <paramref name="half"/> to both sides. UV.y
+        /// is the height over <paramref name="footHeight"/>, as for <see cref="Box"/>.</summary>
+        private void Gusset(Vector3 a, Vector3 b, Vector3 c, Vector3 half, Paint paint, float footHeight)
+        {
+            var middle = (a + b + c) / 3;
+            int Corner(Vector3 p, Vector3 normal) => Vertex(p, normal, new Vector2(0, p.Y - footHeight), paint);
+            foreach (float k in new[] { -1f, 1f })
+            {
+                var normal = half.Normalized() * k;
+                Triangle(Corner(a + half * k, normal), Corner(b + half * k, normal), Corner(c + half * k, normal), normal);
+            }
+            Vector3[] corners = [a, b, c];
+            for (int i = 0; i < 3; i++)
+            {
+                var (p, q) = (corners[i], corners[(i + 1) % 3]);
+                var normal = (q - p).Cross(half).Normalized();
+                if (normal.Dot((p + q) / 2 - middle) < 0) normal = -normal;
+                Quad(Corner(p - half, normal), Corner(q - half, normal), Corner(q + half, normal), Corner(p + half, normal), normal);
+            }
+        }
+
+        /// <summary>The support under a raised ground route: two splayed steel legs with a cross tie and an X brace, on
+        /// concrete pads.</summary>
+        private void Trestle(Flat at, Flat tangent, float bottom)
+        {
+            var (foot, lowest, top, along, side) = FootingAt(at, tangent, bottom);
             var steel = new Paint(SteelColour, Metal);
             var leftFoot = foot with { Y = lowest } + side * 0.078f;
             var rightFoot = foot with { Y = lowest } - side * 0.078f;
@@ -558,7 +799,7 @@ internal sealed partial class MapRenderer
             Strut(rightFoot.Lerp(rightTop, 0.15f), tieLeft, along, 0.004f, steel);
             Box(top - new Vector3(0, 0.01f, 0), top, along, side, 0.02f, 0.04f, steel);
             foreach (var f in new[] { leftFoot, rightFoot })
-                Box(f, f + new Vector3(0, 0.045f, 0), along, side, 0.016f, 0.016f, concrete);
+                Box(f, f + new Vector3(0, 0.045f, 0), along, side, 0.016f, 0.016f, new Paint(ConcreteColour, Cast), lowest - foot.Y);
         }
 
         /// <summary>Portal masts over an electric railroad and the contact wire strung between them, over the rails
@@ -601,20 +842,67 @@ internal sealed partial class MapRenderer
 
         private static Vector3 WireAt(RoutePoint p) => new(p.Sample.Position.X, p.Top + WireHeight, p.Sample.Position.Y);
 
-        /// <summary>A box from the middle of its base to the middle of its top, half sizes along and across.</summary>
-        private void Box(Vector3 from, Vector3 to, Vector3 along, Vector3 side, float halfAlong, float halfSide, Paint paint)
+        /// <summary>A box from the middle of its base to the middle of its top, half sizes along and across. UV is the
+        /// distance round the box and the height, which starts at <paramref name="rise"/> on the base (for a support, the
+        /// height of the base over the ground).</summary>
+        private void Box(Vector3 from, Vector3 to, Vector3 along, Vector3 side, float halfAlong, float halfSide, Paint paint, float rise = 0)
         {
             var a = along * halfAlong;
             var s = side * halfSide;
             Vector3[] corners = [-a - s, a - s, a + s, -a + s];
+            float height = rise + (to - from).Length();
+            float round = 0;
             for (int k = 0; k < 4; k++)
             {
                 var c0 = corners[k];
                 var c1 = corners[(k + 1) % 4];
                 var normal = (c0 + c1).Normalized();
-                Face(from + c0, from + c1, to + c1, to + c0, normal, paint);
+                float next = round + (c1 - c0).Length();
+                int i0 = Vertex(from + c0, normal, new Vector2(round, rise), paint);
+                int i1 = Vertex(from + c1, normal, new Vector2(next, rise), paint);
+                int i2 = Vertex(to + c1, normal, new Vector2(next, height), paint);
+                int i3 = Vertex(to + c0, normal, new Vector2(round, height), paint);
+                Quad(i0, i1, i2, i3, normal);
+                round = next;
             }
-            Face(to + corners[0], to + corners[1], to + corners[2], to + corners[3], Vector3.Up, paint);
+            int lid = Vertex(to + corners[0], Vector3.Up, new Vector2(0, height), paint);
+            Quad(lid, Vertex(to + corners[1], Vector3.Up, new Vector2(0, height), paint),
+                Vertex(to + corners[2], Vector3.Up, new Vector2(0, height), paint),
+                Vertex(to + corners[3], Vector3.Up, new Vector2(0, height), paint), Vector3.Up);
+        }
+
+        /// <summary>An upright round column from the middle of its base to the middle of its top, smooth all round, its
+        /// radius running from one to the other; with a lid, closed on top. UV as for <see cref="Box"/>.</summary>
+        private void Drum(Vector3 from, Vector3 to, float fromRadius, float toRadius, Paint paint, float rise, bool lid = false)
+        {
+            const int Sides = 12;
+            float height = to.Y - from.Y;
+            // The outward normal leans up where the column narrows and down where it flares.
+            float lean = (fromRadius - toRadius) / MathF.Max(height, 1e-5f);
+            float girth = MathF.Tau * MathF.Max(fromRadius, toRadius);
+            int first = _vertices.Count;
+            for (int k = 0; k <= Sides; k++)
+            {
+                float angle = MathF.Tau * k / Sides;
+                var spoke = new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle));
+                var normal = (spoke + Vector3.Up * lean).Normalized();
+                Vertex(from + spoke * fromRadius, normal, new Vector2(girth * k / Sides, rise), paint);
+                Vertex(to + spoke * toRadius, normal, new Vector2(girth * k / Sides, rise + height), paint);
+            }
+            for (int k = 0; k < Sides; k++)
+            {
+                int i = first + 2 * k;
+                Quad(i, i + 2, i + 3, i + 1, _normals[i] + _normals[i + 2]);
+            }
+            if (!lid) return;
+            int middle = Vertex(to, Vector3.Up, new Vector2(0, rise + height), paint);
+            int rim = _vertices.Count;
+            for (int k = 0; k <= Sides; k++)
+            {
+                float angle = MathF.Tau * k / Sides;
+                Vertex(to + new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle)) * toRadius, Vector3.Up, new Vector2(0, rise + height), paint);
+            }
+            for (int k = 0; k < Sides; k++) Triangle(middle, rim + k, rim + k + 1, Vector3.Up);
         }
 
         /// <summary>A thin square bar between two points; flat is any direction across the bar.</summary>
@@ -648,7 +936,7 @@ internal sealed partial class MapRenderer
             _normals.Add(normal);
             _uvs.Add(uv);
             _uv2s.Add(new Vector2(paint.Surface, _rivals != null ? Math.Min(NoRival, RouteJunction.Margin(_own, _rivals, new Flat(p.X, p.Z)) - _yield) : NoRival));
-            _colors.Add(paint.Colour);
+            _colors.Add(paint.Colour with { A = _fallen ? 0 : 1 - _decay * 0.5f });
             return _vertices.Count - 1;
         }
 

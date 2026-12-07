@@ -1,0 +1,18 @@
+[
+  {"name": "raised_overview", "focusTile": [12, 9], "distance": 22, "pitch": 62},
+  {"name": "raised_winding_maglev", "focusTile": [5, 5], "distance": 4.5, "pitch": 48},
+  {"name": "raised_winding_jumplane", "focusTile": [5, 11], "distance": 4.5, "pitch": 48},
+  {"name": "raised_junction_maglev", "focusTile": [13, 3], "distance": 3.6, "pitch": 45},
+  {"name": "raised_junction_jumplane", "focusTile": [13, 9], "distance": 3.6, "pitch": 45},
+  {"name": "raised_river_maglev", "focusTile": [20, 3], "distance": 3.6, "pitch": 42},
+  {"name": "raised_river_jumplane", "focusTile": [20, 8], "distance": 3.6, "pitch": 42},
+  {"name": "raised_changes_west", "focusTile": [5, 14], "distance": 4.5, "pitch": 45},
+  {"name": "raised_changes_east", "focusTile": [10, 14], "distance": 4.5, "pitch": 45},
+  {"name": "raised_city", "focusTile": [20, 13], "distance": 4.5, "pitch": 48},
+  {"name": "raised_lone", "focusTile": [23, 14], "distance": 3.2, "pitch": 45},
+  {"name": "raised_hills_maglev", "focusTile": [5, 17], "distance": 4.5, "pitch": 45},
+  {"name": "raised_hills_jumplane", "focusTile": [15, 17], "distance": 4.5, "pitch": 45},
+  {"name": "raised_mid_12", "focusTile": [9, 7], "distance": 12, "pitch": 62},
+  {"name": "raised_break_maglev", "focusTile": [7, 4], "distance": 1.6, "pitch": 35},
+  {"name": "raised_break_jumplane", "focusTile": [8, 10], "distance": 1.6, "pitch": 35}
+]

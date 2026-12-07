@@ -135,7 +135,7 @@ internal sealed partial class MapRenderer
         foreach (var (plan, wear) in routes)
         {
             ground.Add(plan, profile, wear);
-            parts.Add(plan, profile);
+            parts.Add(plan, profile, wear);
         }
     }
 

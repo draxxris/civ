@@ -17,6 +17,13 @@ internal sealed partial class WrapMesh : Node3D
         }
     }
 
+    /// <summary>Makes every copy cast the sun's shadow (<see cref="SunShadows.MakeCaster"/>).</summary>
+    public WrapMesh CastingSunShadow()
+    {
+        foreach (var copy in _copies) SunShadows.MakeCaster(copy);
+        return this;
+    }
+
     /// <summary>Triangles in the current mesh (one world copy).</summary>
     public int Triangles { get; private set; }
 
@@ -102,7 +109,8 @@ internal sealed partial class MapRenderer : Node3D
         AddChild(_cities);
         _land = Layer();
         _roads = Layer();
-        _routeParts = Layer();
+        // Decks, columns and bridges stand over the ground, so they shade it.
+        _routeParts = Layer().CastingSunShadow();
         _landIcons = Layer();
         _resources = Layer();
         _yieldBadges = Layer();

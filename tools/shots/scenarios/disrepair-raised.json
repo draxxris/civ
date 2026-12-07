@@ -1,0 +1,594 @@
+{
+ "// note": "Maglev and jumplane decks in disrepair, every way they are built: a winding line of each (rows 4 and 10), junctions of four and three arms, river crossings (column 20), a row that changes route type every few tiles (14), a line of each into a city and a lone tile of each (columns 17 to 23), and a line of each over hills (17). Capture with tools/shots/poses/disrepair-raised-poses.json.",
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "tiles": [
+  {
+   "at": [
+    20,
+    0
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    20,
+    1
+   ],
+   "river": 35
+  },
+  {
+   "at": [
+    20,
+    2
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    20,
+    3
+   ],
+   "river": 35
+  },
+  {
+   "at": [
+    20,
+    4
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    20,
+    5
+   ],
+   "river": 35
+  },
+  {
+   "at": [
+    20,
+    6
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    20,
+    7
+   ],
+   "river": 35
+  },
+  {
+   "at": [
+    20,
+    8
+   ],
+   "river": 1
+  },
+  {
+   "at": [
+    20,
+    9
+   ],
+   "river": 35
+  },
+  {
+   "at": [
+    20,
+    14
+   ],
+   "city": {
+    "owner": 0,
+    "name": "Worn",
+    "population": 13,
+    "buildings": [],
+    "era": "modern"
+   }
+  },
+  {
+   "rect": [
+    2,
+    16,
+    19,
+    18
+   ],
+   "kind": "Hills",
+   "terrain": "world:plains"
+  }
+ ],
+ "roads": [
+  {
+   "route": "gravtube",
+   "disrepair": true,
+   "path": [
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     4
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     6,
+     6
+    ],
+    [
+     6,
+     5
+    ],
+    [
+     7,
+     4
+    ],
+    [
+     8,
+     4
+    ],
+    [
+     9,
+     4
+    ]
+   ]
+  },
+  {
+   "route": "jumplane",
+   "disrepair": true,
+   "path": [
+    [
+     2,
+     10
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     4,
+     11
+    ],
+    [
+     5,
+     12
+    ],
+    [
+     6,
+     12
+    ],
+    [
+     6,
+     11
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     8,
+     10
+    ],
+    [
+     9,
+     10
+    ]
+   ]
+  },
+  {
+   "route": "gravtube",
+   "disrepair": true,
+   "path": [
+    [
+     13,
+     3
+    ],
+    [
+     14,
+     3
+    ],
+    [
+     15,
+     3
+    ]
+   ]
+  },
+  {
+   "route": "gravtube",
+   "disrepair": true,
+   "path": [
+    [
+     13,
+     3
+    ],
+    [
+     12,
+     3
+    ],
+    [
+     11,
+     3
+    ]
+   ]
+  },
+  {
+   "route": "gravtube",
+   "disrepair": true,
+   "path": [
+    [
+     13,
+     3
+    ],
+    [
+     13,
+     2
+    ],
+    [
+     12,
+     1
+    ]
+   ]
+  },
+  {
+   "route": "gravtube",
+   "disrepair": true,
+   "path": [
+    [
+     13,
+     3
+    ],
+    [
+     14,
+     4
+    ],
+    [
+     14,
+     5
+    ]
+   ]
+  },
+  {
+   "route": "jumplane",
+   "disrepair": true,
+   "path": [
+    [
+     13,
+     9
+    ],
+    [
+     14,
+     9
+    ],
+    [
+     15,
+     9
+    ]
+   ]
+  },
+  {
+   "route": "jumplane",
+   "disrepair": true,
+   "path": [
+    [
+     13,
+     9
+    ],
+    [
+     13,
+     8
+    ],
+    [
+     12,
+     7
+    ]
+   ]
+  },
+  {
+   "route": "jumplane",
+   "disrepair": true,
+   "path": [
+    [
+     13,
+     9
+    ],
+    [
+     13,
+     10
+    ],
+    [
+     12,
+     11
+    ]
+   ]
+  },
+  {
+   "route": "gravtube",
+   "disrepair": true,
+   "path": [
+    [
+     17,
+     3
+    ],
+    [
+     18,
+     3
+    ],
+    [
+     19,
+     3
+    ],
+    [
+     20,
+     3
+    ],
+    [
+     21,
+     3
+    ],
+    [
+     22,
+     3
+    ]
+   ]
+  },
+  {
+   "route": "jumplane",
+   "disrepair": true,
+   "path": [
+    [
+     17,
+     8
+    ],
+    [
+     18,
+     8
+    ],
+    [
+     19,
+     8
+    ],
+    [
+     20,
+     8
+    ],
+    [
+     21,
+     8
+    ],
+    [
+     22,
+     8
+    ]
+   ]
+  },
+  {
+   "routes": [
+    "road",
+    "road",
+    "gravtube",
+    "gravtube",
+    "gravtube",
+    "modern_road",
+    "modern_road",
+    "jumplane",
+    "jumplane",
+    "jumplane",
+    "railroad",
+    "railroad"
+   ],
+   "disrepair": true,
+   "path": [
+    [
+     2,
+     14
+    ],
+    [
+     3,
+     14
+    ],
+    [
+     4,
+     14
+    ],
+    [
+     5,
+     14
+    ],
+    [
+     6,
+     14
+    ],
+    [
+     7,
+     14
+    ],
+    [
+     8,
+     14
+    ],
+    [
+     9,
+     14
+    ],
+    [
+     10,
+     14
+    ],
+    [
+     11,
+     14
+    ],
+    [
+     12,
+     14
+    ],
+    [
+     13,
+     14
+    ]
+   ]
+  },
+  {
+   "route": "gravtube",
+   "disrepair": true,
+   "path": [
+    [
+     17,
+     14
+    ],
+    [
+     18,
+     14
+    ],
+    [
+     19,
+     14
+    ],
+    [
+     20,
+     14
+    ]
+   ]
+  },
+  {
+   "route": "jumplane",
+   "disrepair": true,
+   "path": [
+    [
+     20,
+     14
+    ],
+    [
+     20,
+     13
+    ],
+    [
+     21,
+     12
+    ],
+    [
+     21,
+     11
+    ]
+   ]
+  },
+  {
+   "route": "gravtube",
+   "disrepair": true,
+   "path": [
+    [
+     23,
+     13
+    ]
+   ]
+  },
+  {
+   "route": "jumplane",
+   "disrepair": true,
+   "path": [
+    [
+     23,
+     15
+    ]
+   ]
+  },
+  {
+   "route": "gravtube",
+   "disrepair": true,
+   "path": [
+    [
+     2,
+     17
+    ],
+    [
+     3,
+     17
+    ],
+    [
+     4,
+     17
+    ],
+    [
+     5,
+     17
+    ],
+    [
+     6,
+     17
+    ],
+    [
+     7,
+     17
+    ],
+    [
+     8,
+     17
+    ],
+    [
+     9,
+     17
+    ]
+   ]
+  },
+  {
+   "route": "jumplane",
+   "disrepair": true,
+   "path": [
+    [
+     12,
+     17
+    ],
+    [
+     13,
+     17
+    ],
+    [
+     14,
+     17
+    ],
+    [
+     15,
+     17
+    ],
+    [
+     16,
+     17
+    ],
+    [
+     17,
+     17
+    ],
+    [
+     18,
+     17
+    ],
+    [
+     19,
+     17
+    ]
+   ]
+  }
+ ],
+ "focus": [
+  12,
+  9
+ ]
+}
