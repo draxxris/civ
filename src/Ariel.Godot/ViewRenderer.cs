@@ -54,7 +54,6 @@ internal sealed class ViewRenderer(IconCache icons, Action<ScreenAction?> press)
         Paragraph t => TextOf(t),
         ListItem l => ListItemOf(l),
         StatLine s => StatOf(s),
-        Meter m => MeterOf(m),
         ActionButton b => ButtonOf(b),
         Picker p => PickerOf(p),
         Row r => RowOf(r),
@@ -109,14 +108,6 @@ internal sealed class ViewRenderer(IconCache icons, Action<ScreenAction?> press)
         if (s.Tooltip is { } tip) { value.TooltipText = tip; value.MouseFilter = Control.MouseFilterEnum.Pass; }
         row.AddChild(value);
         return row;
-    }
-
-    private static Control MeterOf(Meter m)
-    {
-        var box = Ui.VBox(2);
-        box.AddChild(Ui.Text(m.Label, 13));
-        box.AddChild(Ui.Bar(m.Value, m.Maximum, ColourOf(m.Tone), $"{m.Value}/{m.Maximum}"));
-        return box;
     }
 
     private Control ButtonOf(ActionButton b)

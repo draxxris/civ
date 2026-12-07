@@ -18,8 +18,6 @@ public sealed class PlotYieldResult
 {
     private readonly ModifierSink? _sink;
     private Ledger? _ledger;
-    /// <summary>Yields with the ledger that explains them.</summary>
-    public PlotYieldResult(YieldVector yields, Ledger ledger) { Yields = yields; _ledger = ledger; }
     /// <summary>Yields with the finished sink that explains them. Most readers want only the yields, so the ledger
     /// snapshot is built on first read; nothing adds to the sink afterwards.</summary>
     internal PlotYieldResult(YieldVector yields, ModifierSink sink) { Yields = yields; _sink = sink; }

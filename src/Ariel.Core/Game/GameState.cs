@@ -82,18 +82,6 @@ public sealed class City
         return order;
     }
 
-    /// <summary>Removes an order by its canonical identifier, returning true if removed.</summary>
-    public bool RemoveOrder(int orderId)
-    {
-        int index = IndexOfOrder(orderId);
-        if (index >= 0)
-        {
-            ProductionQueue.RemoveAt(index);
-            return true;
-        }
-        return false;
-    }
-
     /// <summary>Ensures all orders in the queue have unique, positive IDs.</summary>
     public void NormalizeOrderIds()
     {

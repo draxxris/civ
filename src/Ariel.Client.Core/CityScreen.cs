@@ -146,8 +146,6 @@ public sealed partial class GameSession
         return new(hex, name, y.Food, y.Production, y.Commerce);
     }
 
-    private TileRow TileRowOf(Hex hex) => TileRowOf(Sim.State.Grid.TileAt(hex));
-
     private IReadOnlyList<SpecialistRow> SpecialistRows(City city)
     {
         var rows = new List<SpecialistRow>();

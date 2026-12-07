@@ -223,12 +223,6 @@ public sealed class TerrainField
     private readonly bool[] _lifted;
     /// <summary>Hex distance from a sample's tile to the farthest cliff whose ramp can reach it.</summary>
     private const int CliffReach = 3;
-    private static readonly (double X, double Z)[] EdgeNormals = Enumerable.Range(0, 3).Select(d =>
-    {
-        var (x, z) = Hex.Directions[d].ToPixel(1);
-        double len = Math.Sqrt(x * x + z * z);
-        return (x / len, z / len);
-    }).ToArray();
 
     /// <summary>Field for a snapshot; the seed fixes the noise and the warp grid.</summary>
     public TerrainField(TerrainSnapshot snapshot, int seed, TerrainTuning? tuning = null)
@@ -893,30 +887,6 @@ public sealed class TerrainField
         return lifted;
     }
 
-    /// <summary>Every hex within <see cref="CliffReach"/> of the given lifted one that a walk from it reaches without
-    /// crossing a cliff edge, itself included. An edge is a wall exactly when this tile is its high side.</summary>
-    private IEnumerable<Hex> OpenGround(Hex start)
-    {
-        var s = Snapshot;
-        var seen = new HashSet<Hex> { start };
-        var open = new List<Hex> { start };
-        for (int head = 0; head < open.Count; head++)
-        {
-            var hex = open[head];
-            if (hex.DistanceTo(start) >= CliffReach) continue;
-            if (!s.TryTile(hex, out int here)) continue;
-            for (int d = 0; d < 6; d++)
-            {
-                var next = hex + Hex.Directions[d];
-                if (seen.Contains(next) || !s.TryTile(next, out int there)) continue;
-                if (CliffHigh(hex, here, next, there) == 0) continue;
-                seen.Add(next);
-                open.Add(next);
-            }
-        }
-        return open;
-    }
-
     /// <summary>Distance in warped space from the corner set's point to the hex edge between corners a and b.</summary>
     private static double EdgeDistance(in CornerSet corners, int a, int b)
     {
@@ -1538,16 +1508,8 @@ public sealed class TerrainField
         return (x, HeightAt(x, z), z);
     }
 
-    /// <summary>How deep into a volcano's crater floor (x, z) lies, in [0, 1]: 1 at the middle of the floor, 0 from the rim
-    /// outwards. The terrain shader draws the lava glow from it. Zero everywhere when no known tile has a crater.</summary>
-    public double CraterAt(double x, double z)
-    {
-        if (!_hasCrater) return 0;
-        if (_wrap) x -= Period * Math.Floor(x / Period);
-        return CraterOf(Corners(x, z));
-    }
-
-    /// <summary>See <see cref="CraterAt"/>: the same share for a corner set already in hand.</summary>
+    /// <summary>How deep into a volcano's crater floor a corner set lies, in [0, 1]: 1 at the middle of the floor, 0 from
+    /// the rim outwards. The terrain shader draws the lava glow from it.</summary>
     private double CraterOf(in CornerSet corners)
     {
         var w = HeightWeights(corners);

@@ -77,9 +77,6 @@ public sealed record ListItem(string Id, string Title, string? Detail = null, st
 /// <summary>A labelled value, as in the city screen's figures.</summary>
 public sealed record StatLine(string Id, string Label, string Value, Tone Tone = Tone.Normal, string? Tooltip = null) : ViewElement(Id);
 
-/// <summary>Progress toward a goal, such as points toward a threshold.</summary>
-public sealed record Meter(string Id, string Label, long Value, long Maximum, Tone Tone = Tone.Good) : ViewElement(Id);
-
 /// <summary>A control that does <see cref="Action"/>. It is disabled when <see cref="Action"/> is null or
 /// <see cref="Disabled"/> gives a reason, which the renderer shows as its tooltip. <see cref="Selected"/> marks the
 /// current tab or choice of a group.</summary>

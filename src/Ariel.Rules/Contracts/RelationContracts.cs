@@ -26,8 +26,6 @@ public readonly record struct TeamPair : IComparable<TeamPair>
         int cmp = First.CompareTo(other.First);
         return cmp != 0 ? cmp : Second.CompareTo(other.Second);
     }
-
-    public static implicit operator string(TeamPair pair) => pair.Key;
 }
 
 /// <summary>One player's view of another, the key of what the first remembers about the second.</summary>
@@ -54,8 +52,6 @@ public readonly record struct PlayerDirection : IComparable<PlayerDirection>
         int cmp = FromPlayer.CompareTo(other.FromPlayer);
         return cmp != 0 ? cmp : TowardPlayer.CompareTo(other.TowardPlayer);
     }
-
-    public static implicit operator string(PlayerDirection dir) => dir.Key;
 }
 
 /// <summary>How one player regards another, from worst to best: the tier of the Diplomacy module's attitude

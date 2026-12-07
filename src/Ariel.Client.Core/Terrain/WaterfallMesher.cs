@@ -54,8 +54,6 @@ public static class WaterfallMesher
     private const double PoolWidths = 1.6, MaxPoolRadius = 0.22;
     /// <summary>Largest pool radius in a river along the foot, as a share of that river's half width.</summary>
     private const double PoolInChannel = 0.65;
-    /// <summary>Share of a pool's radius out to which its foam is solid; beyond it the pool thins out to its rim.</summary>
-    private const double PoolSolid = 0.6;
     /// <summary>Spray where the sheet lands: small dense puffs that burst up from the pool, and their sizes in lip half
     /// widths.</summary>
     private const int SplashPuffs = 4;
@@ -308,11 +306,5 @@ public static class WaterfallMesher
 
         public WaterfallMeshData ToData() => new([.. _positions], [.. _normals], [.. _lanes], [.. _info], [.. _indices],
             _mist.ToData());
-    }
-
-    private static double SmoothStep(double edge0, double edge1, double x)
-    {
-        double t = Math.Clamp((x - edge0) / (edge1 - edge0), 0, 1);
-        return t * t * (3 - 2 * t);
     }
 }

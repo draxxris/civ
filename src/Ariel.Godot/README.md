@@ -188,7 +188,7 @@ more detail.
 - The scroll bar is one brass frame. The track is open at both ends, and the arrow cells
   close it. Each cell has a brass chevron and a brass rule.
 - The font is Noto Serif (`Fonts/`), a variable font, at weight 400. It is the default
-  font of the theme. `BrassSkin.SerifItalicFont()` gives the italic.
+  font of the theme.
 - A TabContainer page uses the softer well of the text areas.
 - `BrassSkin` sets the plates, icons and colours for these controls: Button,
   OptionButton and its PopupMenu, CheckBox (check and radio), ProgressBar, TabBar and

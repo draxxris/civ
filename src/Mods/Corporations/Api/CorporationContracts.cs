@@ -42,10 +42,6 @@ public interface ICorporationService
     /// <summary>Whether the city is the headquarters of the corporation: the city that completed its headquarters and
     /// founded it, or the one that has since taken that city's place by capture.</summary>
     bool IsHeadquartersOf(Simulation sim, int city, string corporation);
-    /// <summary>What a requirement calls the building that founds the corporation and is its seat, as running text ("the
-    /// headquarters of Cereal Mills", "the Masons Master Guild"), or null when no corporation has the id. Content alone
-    /// answers it, so requirement descriptions can ask.</summary>
-    string? SeatPhrase(ContentDb content, string corporation);
     /// <summary>The headquarters city while it exists; null once the corporation is unfounded or dissolved.</summary>
     int? Headquarters(Simulation sim, string corporation);
     bool IsFounded(Simulation sim, string corporation);

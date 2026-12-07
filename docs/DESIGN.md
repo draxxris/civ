@@ -663,20 +663,15 @@ outside the player interval.
 | Constant             | Order | Work                            |
 | -------------------- | ----: | ------------------------------- |
 | `GameBegin`          |     0 | Global begin hooks              |
-| `Properties`         |   100 | Global properties               |
-| `Deals`              |   200 | Deal settlement                 |
-| `Teams`              |   300 | Team maintenance                |
 | `PlayerBegin`        |  1000 | Player timers and caches        |
 | `AssignWork`         |  1100 | City work assignments           |
 | `Gold`               |  2000 | Treasury settlement             |
 | `Research`           |  2100 | Research and discoveries        |
 | `CommerceSpending`   |  2200 | Commerce a feature spends       |
 | `Economy`            |  2300 | Taxes, consumption, inflation   |
-| `CityBegin`          |  3000 | City preparation                |
 | `CityGrowth`         |  4000 | Food, growth, starvation        |
 | `CityCulture`        |  4100 | City culture                    |
 | `CityPlotCulture`    |  4200 | Plot culture and borders        |
-| `CityAutoBuildings`  |  4300 | Automatic buildings             |
 | `CityProduction`     |  5000 | Production eligibility and work |
 | `CityCompletion`     |  5100 | Completion effects              |
 | `CityPostProduction` |  6000 | Decay and later city rules      |
@@ -2143,7 +2138,7 @@ describes the event first; a mod's source is asked only for events it does not.
 **Vocabulary.** A view is a tree of `ViewElement` records, each with an id unique among
 its siblings: `Heading`, `Paragraph` (text with a `Tone`, a `TextSize`, an optional icon
 and tooltip), `ListItem` (an icon slot beside a title and a dim detail line),
-`StatLine` (label and value), `Meter`, `ActionButton`, `Picker` of
+`StatLine` (label and value), `ActionButton`, `Picker` of
 `PickerOption`s, `Table` of `TableRow`s (a row may be selectable), and the containers
 `Row` (flows left to right), `Section` (optional title) and `Columns` (weighted, each
 scrolls). Tones are semantic (`Dim`, `Accent`, `Good`, `Bad`, `Warn`); the renderer picks

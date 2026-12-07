@@ -39,8 +39,6 @@ internal sealed class ModifierCache
         else _entries[(source, context)] = entry;
     }
 
-    internal int Count => Volatile.Read(ref _count);
-
     internal void Clear()
     {
         if (_entries.IsEmpty) return;

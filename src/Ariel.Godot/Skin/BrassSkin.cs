@@ -82,16 +82,13 @@ internal static class BrassSkin
         ApplyBackdrop(theme);
     }
 
-    /// <summary>Noto Serif, upright and italic, as variable fonts. See src/Ariel.Godot/Fonts/README.md.</summary>
-    private const string FontPath = "res://Fonts/NotoSerif-VariableFont.ttf", ItalicFontPath = "res://Fonts/NotoSerif-Italic-VariableFont.ttf";
+    /// <summary>Noto Serif as a variable font. See src/Ariel.Godot/Fonts/README.md.</summary>
+    private const string FontPath = "res://Fonts/NotoSerif-VariableFont.ttf";
 
-    private static Font? _font, _italic;
+    private static Font? _font;
 
     /// <summary>The UI font, Noto Serif at weight 400 and normal width; the theme's default font.</summary>
     public static Font SerifFont() => _font ??= LoadSerif(FontPath);
-
-    /// <summary>Noto Serif Italic at weight 400 and normal width, for a control that sets it as its font.</summary>
-    public static Font SerifItalicFont() => _italic ??= LoadSerif(ItalicFontPath);
 
     /// <summary>
     /// A variable font file with a font variation that picks weight 400 and width 100; the file holds every weight.

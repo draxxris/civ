@@ -58,7 +58,6 @@ public interface IBuildUpkeep
 public interface ICityProcessService
 {
     RequirementResult Validate(Simulation sim, int city, string process);
-    CommerceVector Convert(Simulation sim, int city, string process, long production);
 }
 public sealed record HurryResult(long Gold, int Population, long Production, Ledger Ledger);
 public interface ICityHurryService

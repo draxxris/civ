@@ -51,11 +51,7 @@ internal sealed class CliffRules : IMapGeometry
 
     /// <summary>One edge seen as a place in the world: its middle, and the unit normal pointing from the high side to the
     /// low side. Hexes have circumradius 1, so two neighbouring centres are √3 apart and an edge is 1 long.</summary>
-    private readonly record struct EdgePoint(double MX, double MZ, double NX, double NZ)
-    {
-        public (double X, double Z) At(double forward, double side) =>
-            (MX + NX * forward - NZ * side, MZ + NZ * forward + NX * side);
-    }
+    private readonly record struct EdgePoint(double MX, double MZ, double NX, double NZ);
 
     private static EdgePoint EdgeBetween(GameState state, TileId high, TileId low)
     {
@@ -512,14 +508,6 @@ internal sealed class CliffRules : IMapGeometry
         foreach (int area in areas.Keys.OrderBy(id => id)) changed |= PruneArea(state, content, areas[area]);
         return changed;
     }
-
-    /// <summary>Keep the area walkable with its cliffs in place, then drop cliffs that stand too close. Opening a cliff only
-    /// adds a passable edge and dropping one only removes a cliff, so neither pass undoes the other.</summary>
-    internal static bool PruneArea(GameState state, ContentDb content, TileId member) =>
-        PruneArea(state, content, LandTiles(state, content, state.Plots[member.Value].AreaId));
-
-    private static List<TileId> LandTiles(GameState state, ContentDb content, int area) =>
-        state.Grid.Tiles.Where(t => !Geography.Water(content, state.Plots[t.Value]) && state.Plots[t.Value].AreaId == area).ToList();
 
     private static bool PruneArea(GameState state, ContentDb content, List<TileId> tiles)
     {

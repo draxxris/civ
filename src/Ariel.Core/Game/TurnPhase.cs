@@ -17,12 +17,6 @@ public static class TurnPhase
 {
     /// <summary>Begin the completed-turn boundary.</summary>
     public const int GameBegin = 0;
-    /// <summary>Global property calculations.</summary>
-    public const int Properties = 100;
-    /// <summary>Deal validation and settlement.</summary>
-    public const int Deals = 200;
-    /// <summary>Shared team maintenance.</summary>
-    public const int Teams = 300;
     /// <summary>Player timers and caches; start of the nested player interval.</summary>
     public const int PlayerBegin = 1000;
     /// <summary>Work assignments before settling commerce.</summary>
@@ -36,16 +30,12 @@ public static class TurnPhase
     public const int CommerceSpending = 2200;
     /// <summary>Taxes, resource consumption and inflation.</summary>
     public const int Economy = 2300;
-    /// <summary>Prepare all owned cities and refresh eligibility.</summary>
-    public const int CityBegin = 3000;
     /// <summary>City food, growth and starvation.</summary>
     public const int CityGrowth = 4000;
     /// <summary>City culture accumulation.</summary>
     public const int CityCulture = 4100;
     /// <summary>Plot culture and border changes.</summary>
     public const int CityPlotCulture = 4200;
-    /// <summary>Automatic buildings after growth and border changes.</summary>
-    public const int CityAutoBuildings = 4300;
     /// <summary>Production eligibility, selection and work.</summary>
     public const int CityProduction = 5000;
     /// <summary>Commit completion effects in stable entity order.</summary>

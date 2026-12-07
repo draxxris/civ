@@ -39,6 +39,4 @@ public static class MapStyle
 
     public static Rgb PlayerColor(int player) => Players[player % Players.Length];
 
-
-    public static readonly Rgb River = Rgb.Hex(0x2f7be0);
 }

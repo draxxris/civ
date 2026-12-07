@@ -115,6 +115,4 @@ public sealed partial class GameSession
         if (_myUnits.Contains(c.Winner)) return Note(turn, "combat", "Your unit won a battle", null, at, Tone.Bad);
         return _myUnits.Contains(loser) ? Note(turn, "combat", "Your unit was lost in battle", null, at, Tone.Bad) : null;
     }
-
-    private string PlayerName(int player) => player == LocalPlayer ? "You" : Sim.State.Players.FirstOrDefault(p => p.Id == player)?.Name ?? $"Player {player}";
 }

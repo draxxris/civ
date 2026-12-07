@@ -26,7 +26,6 @@ public static class ViewWalk
             case Paragraph t: Field(key, t.Text).Append((int)t.Tone).Append((int)t.Size); Field(key, t.Icon); Field(key, t.Tooltip); break;
             case ListItem l: Field(key, l.Title); Field(key, l.Detail); Field(key, l.Icon).Append((int)l.Tone); Field(key, l.Tooltip); break;
             case StatLine s: Field(key, s.Label); Field(key, s.Value).Append((int)s.Tone); Field(key, s.Tooltip); break;
-            case Meter m: Field(key, m.Label).Append(m.Value).Append('/').Append(m.Maximum).Append((int)m.Tone); break;
             case ActionButton b:
                 Field(key, b.Label); Field(key, b.Disabled); Field(key, b.Tooltip).Append(b.Selected).Append(b.Action is null);
                 actions.Add(b.Action);
@@ -73,9 +72,6 @@ public static class ViewWalk
         }
     }
 
-    /// <summary>Every element of a screen, header, body and footer, depth first.</summary>
-    public static IEnumerable<ViewElement> All(ScreenView view) => All(view.Elements);
-
     /// <summary>The first element of type <typeparamref name="T"/> with this id anywhere on the screen, or null.</summary>
     public static T? Find<T>(ScreenView view, string id) where T : ViewElement => Find<T>(view.Elements, id);
 
@@ -117,7 +113,6 @@ public static class ViewWalk
                 case Paragraph t: text.AppendLine(t.Text); break;
                 case ListItem l: text.AppendLine(l.Title); if (l.Detail is { } detail) text.AppendLine(detail); break;
                 case StatLine s: text.Append(s.Label).Append(": ").AppendLine(s.Value); break;
-                case Meter m: text.Append(m.Label).Append(' ').Append(m.Value).Append('/').Append(m.Maximum).AppendLine(); break;
                 case ActionButton b: text.AppendLine(b.Label); break;
                 case Section { Title: { } title }: text.AppendLine(title); break;
                 case Picker p: foreach (var o in p.Options) text.AppendLine(o.Label); break;

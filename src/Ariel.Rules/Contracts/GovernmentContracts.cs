@@ -76,7 +76,6 @@ public interface ICivicRestrictions
 public interface IPeoplesService
 {
     LeaderDef? Leader(Simulation sim, int player);
-    Ariel.Content.Schema.CivilizationDef? Civilization(Simulation sim, int player);
     IReadOnlyList<TraitDef> Traits(Simulation sim, int player);
     /// <summary>The player a faction plays as, created on first use through <see cref="AddPlayer"/>: on its own team,
     /// named after its civilization. Every caller gets the same player for the rest of the game. Changes state, so

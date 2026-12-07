@@ -12,8 +12,8 @@ namespace Ariel.Client;
 /// </summary>
 internal sealed class TileDataTexture
 {
-    /// <summary>Overlay marks in <c>tileB.G</c>.</summary>
-    public const byte MarkNone = 0, MarkWorkable = 1, MarkWorked = 2, MarkLocked = 3;
+    /// <summary>Overlay marks in <c>tileB.G</c>; zero is no mark.</summary>
+    public const byte MarkWorkable = 1, MarkWorked = 2, MarkLocked = 3;
 
     private readonly int _width, _height;
     private readonly byte[] _a, _b;

@@ -59,16 +59,6 @@ public sealed class GameCatalog
         OpponentAi = Content.PlayerAIs.All.OrderBy(a => a.Id, StringComparer.Ordinal).FirstOrDefault()?.Id;
     }
 
-    /// <summary>Base modules from <paramref name="rulesRoot"/> with every mod installed in <paramref name="modsRoot"/>.</summary>
-    public static GameCatalog Load(string rulesRoot, string modsRoot)
-    {
-        using var trace = StartupTrace.Phase("catalog load");
-        var catalog = new GameCatalog(Ariel.Composition.GameContent.Sources(rulesRoot, ModDiscovery.LoadMods(modsRoot)));
-        // Content is frozen; start the digest now so it overlaps the setup work instead of blocking the first reader.
-        catalog.Content.PrefetchContentHash();
-        return catalog;
-    }
-
     /// <summary>Base modules from <paramref name="rulesRoot"/> with the enabled subset of the installed mods.</summary>
     public static GameCatalog Load(string rulesRoot, IReadOnlyList<InstalledMod> installed, IEnumerable<string> enabledIds)
     {

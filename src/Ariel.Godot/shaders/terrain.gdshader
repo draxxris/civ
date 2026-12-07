@@ -58,7 +58,7 @@ varying float mouth_gap;
 varying float mouth_up;
 // ChunkSunlight: the sunlight the terrain between here and the sun lets through, 1 in full sun.
 varying float sunlight;
-// TerrainField.CraterAt: 1 at the middle of a crater floor, 0 from its rim outwards.
+// TerrainField.CraterOf: 1 at the middle of a crater floor, 0 from its rim outwards.
 varying float crater;
 
 // Snow cover in [0, 1]: altitude, wrap-safe drift noise and the gully bonus set how much snow can lie here; the face's

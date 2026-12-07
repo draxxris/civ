@@ -21,8 +21,6 @@ internal sealed class ArmyPlan(AiContext ctx)
         return Math.Clamp(baseline + threat, baseline, tuning.AiMaximumGarrison);
     }
 
-    /// <summary>Foreign land strength within two tiles of the city, counted only beyond a small escort's worth.</summary>
-    public int Pressure(CityView v) => Pressure(v.City.Position);
     private int Pressure(Hex position) => Math.Max(0, ctx.PressureAround(position, 2) - PressureAllowance);
     internal const int PressureAllowance = 6;
 

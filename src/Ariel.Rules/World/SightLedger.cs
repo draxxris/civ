@@ -46,7 +46,6 @@ internal sealed class SightLedger
     private readonly SightLevels _levels = new();
     private readonly Dictionary<ObserverKey, Observer> _observers = new();
     private readonly List<Observer> _arrived = new();
-    private readonly List<int> _tile = new();
     private readonly List<int> _relevelled = new(), _waterChanged = new();
     // Plots some team sees but has not revealed: only a host's edit leaves one, and a recompute reveals it again.
     private readonly List<int> _unrevealed = new();

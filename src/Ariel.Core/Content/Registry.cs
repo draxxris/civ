@@ -84,8 +84,6 @@ public sealed class ModRegistry<T> where T : class, IHasId
     public void Register(T item) => _inner.Register(item, _modId);
     /// <summary>Replace a previously registered entry, including another mod's content.</summary>
     public void Override(T item) => _inner.Override(item, _modId);
-    /// <summary>Whether an id exists.</summary>
-    public bool Contains(string id) => _inner.Contains(id);
     /// <summary>Resolve a previously registered entry.</summary>
     public T Get(string id) => _inner.Get(id);
     /// <summary>Entries in ordinal id order.</summary>

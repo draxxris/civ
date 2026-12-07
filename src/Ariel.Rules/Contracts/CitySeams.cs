@@ -21,7 +21,6 @@ public interface ICapitalWeight
 /// and one that reads less may say so.</summary>
 public interface IFreeBuildingGrants : Ariel.Content.IStateReader
 {
-    IReadOnlyList<string>? Ariel.Content.IStateReader.UnreadDomains(Ariel.Content.ContentDb content) => CityStateDomains.NeverReadByBuildings;
     /// <summary>Granted building categories for every city of this player, in any order.</summary>
     IReadOnlyList<string> Grants(Simulation sim, int player);
 }

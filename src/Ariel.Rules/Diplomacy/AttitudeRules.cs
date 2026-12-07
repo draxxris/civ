@@ -10,7 +10,6 @@ internal sealed partial class DiplomacyService
     private static int Growth(int turns, int divisor, int limit) => AttitudeGrowth.Of(turns, divisor, limit);
     private static bool FavoriteCivic(Simulation sim, int from, int toward, S.LeaderDef leader) => leader.FavoriteCivic is { } civic &&
         sim.State.PlayerById(from).Civics.Values.Contains(civic) && sim.State.PlayerById(toward).Civics.Values.Contains(civic);
-    private static PlayerDirection Direction(int from, int toward) => PlayerDirection.Of(from, toward);
     private static bool CloseBorders(Simulation sim, int teamA, int teamB) => sim.State.Grid.Tiles.Any(tile =>
         sim.State.Plots[tile.Value].Owner is { } owner && sim.TeamOf(owner).Id == teamA && sim.State.Grid.Neighbors(tile).Any(n =>
             sim.State.Plots[n.Value].Owner is { } other && sim.TeamOf(other).Id == teamB));

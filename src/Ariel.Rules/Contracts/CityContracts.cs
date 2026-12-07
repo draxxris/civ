@@ -121,8 +121,6 @@ public readonly record struct ProductionKey : IComparable<ProductionKey>
         if (slash < 0) throw new FormatException($"Invalid production key: {key}");
         return new(key[..slash], key[(slash + 1)..]);
     }
-
-    public static implicit operator string(ProductionKey key) => key.Key;
 }
 
 /// <summary>Queue and founding mutations owned by Cities. Commands call the same validation as previews.</summary>
@@ -205,9 +203,6 @@ public sealed class CityRuleState
     public long GetPausedProgress(ProductionKey key) =>
         PausedProduction.GetValueOrDefault(key.Key);
 
-    public long GetPausedProgress(string kind, string contentId) =>
-        GetPausedProgress(ProductionKey.Of(kind, contentId));
-
     public void SetPausedProgress(ProductionKey key, long progress) =>
         PausedProduction[key.Key] = progress;
 
@@ -266,7 +261,7 @@ public static class CityStateDomains
     /// calculation and never kept, and the recovery step read them.</summary>
     public const string Defense = "cities:defense";
     /// <summary>Declarations, one list each, so the kernel resolves each once.</summary>
-    public static readonly IReadOnlyList<string> WorkOnly = [Work], QueueOnly = [Queue], WorkAndQueue = [Work, Queue],
+    public static readonly IReadOnlyList<string> WorkOnly = [Work], QueueOnly = [Queue],
         GrowthAndWork = [Growth, Work], CultureOnly = [Culture], ProductionWrites = [Production, Queue, EconomyStateDomains.Treasury],
         BordersWrites = [PlotCulture, Work], ConscriptAngerOnly = [ConscriptAnger], OccupationOnly = [Occupation],
         DraftsOnly = [Drafts], DefenseOnly = [Defense];

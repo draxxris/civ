@@ -69,16 +69,6 @@ public sealed class CardHandState
         return false;
     }
 
-    /// <summary>Clears offered cards and advances Generation if not already empty.</summary>
-    public void Clear()
-    {
-        if (_offered.Count > 0)
-        {
-            _offered.Clear();
-            Generation++;
-        }
-    }
-
     private static List<string> Sanitize(IEnumerable<string> cards) =>
         cards.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(MaxCards).ToList();
 }

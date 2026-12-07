@@ -91,13 +91,6 @@ public sealed class ScreenHost
         return true;
     }
 
-    /// <summary>Opens the screen, or closes it when it is already open.</summary>
-    public void Toggle(string id)
-    {
-        if (OpenId == id) Close();
-        else Open(id);
-    }
-
     public void Close()
     {
         OpenId = null;

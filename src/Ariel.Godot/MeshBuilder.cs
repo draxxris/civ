@@ -53,42 +53,6 @@ internal sealed class MeshBuilder
         Tri(a, b, c, color); Tri(a, c, d, color);
     }
 
-    /// <summary>A flat hexagon (pointy top) with a centre colour and a rim colour.</summary>
-    public void Hex(Vector3 centre, float radius, Color inner, Color rim)
-    {
-        if (Ground != null)
-        {
-            for (int k = 0; k < 6; k++) Tri(centre, centre + Corner((k + 1) % 6, radius), centre + Corner(k, radius), inner);
-            return;
-        }
-        int c = Vertex(centre, inner);
-        int first = _vertices.Count;
-        for (int k = 0; k < 6; k++)
-            Vertex(centre + Corner(k, radius), rim);
-        for (int k = 0; k < 6; k++) Triangle(c, first + (k + 1) % 6, first + k);
-    }
-
-    /// <summary>Corner k of a pointy-top hex in (x, z) with z down: angle 60k-30 degrees.</summary>
-    public static Vector3 Corner(int k, float radius)
-    {
-        float a = Mathf.DegToRad(60f * k - 30f);
-        return new Vector3(Mathf.Cos(a) * radius, 0, Mathf.Sin(a) * radius);
-    }
-
-    public void Line(Vector3 a, Vector3 b, float width, Color color)
-    {
-        var dir = b - a;
-        if (dir.LengthSquared() < 1e-8f) return;
-        var side = new Vector3(-dir.Z, 0, dir.X).Normalized() * (width / 2);
-        int count = Ground == null ? 1 : Mathf.CeilToInt(dir.Length() / DrapeStep);
-        for (int i = 0; i < count; i++)
-        {
-            var start = a.Lerp(b, (float)i / count);
-            var end = a.Lerp(b, (float)(i + 1) / count);
-            Quad(start - side, start + side, end + side, end - side, color);
-        }
-    }
-
     public void Disc(Vector3 centre, float radius, Color color, int segments = 14)
     {
         for (int k = 0; k < segments; k++)

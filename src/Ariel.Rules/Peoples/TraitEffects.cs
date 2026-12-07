@@ -8,7 +8,6 @@ namespace Ariel.Rules.Peoples;
 internal sealed class PeoplesService : IPeoplesService
 {
     public S.LeaderDef? Leader(Simulation sim, int player) => sim.Content.TryGet<S.LeaderDef>(sim.State.PlayerById(player).Leader, out var def) ? def : null;
-    public S.CivilizationDef? Civilization(Simulation sim, int player) => sim.Content.TryGet<S.CivilizationDef>(sim.State.PlayerById(player).Civilization, out var def) ? def : null;
     /// <summary>The leader's traits in id order. They follow the leader's definition and the content's trait
     /// definitions alone, and every calculation of every scope asks them, so each database resolves each leader's list
     /// once (<see cref="TraitsOf"/>) and shares it.</summary>

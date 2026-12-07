@@ -250,9 +250,6 @@ internal sealed partial class SetupScreen : Control
         }
     }
 
-    public NewGameOptions Options() => TryOptions(out var options)
-        ? options : throw new ArgumentException("Seed must be an unsigned whole number.");
-
     /// <summary>The choices as they stand, or false while the seed field holds no whole number.</summary>
     private bool TryOptions(out NewGameOptions options)
     {

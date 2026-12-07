@@ -31,12 +31,6 @@ public readonly record struct Hex(int Q, int R)
     /// <summary>Unbounded neighbor; direction indices normalize modulo six.</summary>
     public Hex Neighbor(int direction) => this + Directions[((direction % 6) + 6) % 6];
 
-    /// <summary>Unbounded neighbors in direction order; map rules should use HexGrid.Neighbors.</summary>
-    public IEnumerable<Hex> Neighbors()
-    {
-        for (int i = 0; i < 6; i++) yield return Neighbor(i);
-    }
-
     /// <summary>Unwrapped cube distance; map rules should use HexGrid.Distance.</summary>
     public int DistanceTo(Hex other)
     {

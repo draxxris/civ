@@ -126,8 +126,6 @@ public sealed class Plot
         }
     }
     private byte _cliffEdges;
-    /// <summary>Whether a cliff edge bit is set in the given direction [0..5].</summary>
-    public bool HasCliffEdge(int direction) => direction >= 0 && direction < 6 && (_cliffEdges & (1 << direction)) != 0;
     /// <summary>Controlling player, or null.</summary>
     public int? Owner { get; set; }
     /// <summary>Accumulated culture by player id.</summary>
