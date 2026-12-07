@@ -12,7 +12,7 @@ public readonly record struct FieldPlot(Vector2 Centre, Vector2 Along, float Hal
     public Vector2 At(float along, float across) => Centre + Along * (HalfLength * along) + Across * (HalfWidth * across);
 
     /// <summary>A number in [0, 1) for one detail of this field, the same on every launch.</summary>
-    public float Chance(uint salt) => FieldPlan.Unit(Seed, salt);
+    public float Chance(uint salt) => Hash32.Unit(Seed, salt);
 }
 
 /// <summary>
@@ -50,15 +50,15 @@ public static class FieldPlan
         int firstRow = (int)MathF.Floor((middle - reach) / RowDepth), lastRow = (int)MathF.Floor((middle + reach) / RowDepth);
         for (int row = firstRow; row <= lastRow; row++)
         {
-            uint rowSeed = Mix(unchecked((uint)row) * 0x9E3779B9u + 0x51u);
-            float width = MinWidth + (MaxWidth - MinWidth) * Unit(rowSeed, 1);
-            float shift = width * Unit(rowSeed, 2);
+            uint rowSeed = Hash32.Mix(unchecked((uint)row) * 0x9E3779B9u + 0x51u);
+            float width = MinWidth + (MaxWidth - MinWidth) * Hash32.Unit(rowSeed, 1);
+            float shift = width * Hash32.Unit(rowSeed, 2);
             float along = Vector2.Dot(centre, AlongRows);
             int first = (int)MathF.Floor((along - reach - shift) / width), last = (int)MathF.Floor((along + reach - shift) / width);
             for (int cell = first; cell <= last; cell++)
             {
-                uint seed = Mix(rowSeed ^ (unchecked((uint)cell) * 0x85EBCA6Bu));
-                if (Unit(seed, 3) < Fallow) continue;
+                uint seed = Hash32.Mix(rowSeed ^ (unchecked((uint)cell) * 0x85EBCA6Bu));
+                if (Hash32.Unit(seed, 3) < Fallow) continue;
                 var at = AlongRows * (shift + (cell + 0.5f) * width) + AcrossRows * ((row + 0.5f) * RowDepth);
                 var plot = new FieldPlot(at, AlongRows, width / 2 - Verge, RowDepth / 2 - Verge, seed);
                 if (Owner(at, centre, neighbours) >= 0 || !Free(plot, centre, neighbours, taken)) continue;
@@ -94,17 +94,5 @@ public static class FieldPlan
                 if ((owner >= 0 && !neighbours[owner].Farmed) || taken(p)) return false;
             }
         return true;
-    }
-
-    internal static float Unit(uint seed, uint salt) => (Mix(seed ^ (salt * 0x9E3779B9u)) >> 8) / (float)(1 << 24);
-
-    private static uint Mix(uint h)
-    {
-        h ^= h >> 16;
-        h *= 0x7FEB352Du;
-        h ^= h >> 15;
-        h *= 0x846CA68Bu;
-        h ^= h >> 16;
-        return h;
     }
 }

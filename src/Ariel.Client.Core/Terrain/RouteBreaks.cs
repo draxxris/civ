@@ -9,7 +9,7 @@ public readonly record struct RouteBreak(float From, float To, uint Seed)
     public float Length => To - From;
 
     /// <summary>A number in [0, 1) for one detail of this break, the same on every launch.</summary>
-    public float Chance(uint salt) => RouteBreaks.Unit(Seed, salt);
+    public float Chance(uint salt) => Hash32.Unit(Seed, salt);
 }
 
 /// <summary>
@@ -41,7 +41,7 @@ public static class RouteBreaks
     {
         if (wear <= 0 || !RouteLooks.Elevated(path.Own) || path.End is RouteEnd.Merge or RouteEnd.Mouth) return null;
         uint seed = Seed(path);
-        if (Unit(seed, 1) >= Share) return null;
+        if (Hash32.Unit(seed, 1) >= Share) return null;
         float from = EdgeMargin;
         foreach (var s in path.Samples)
             if (s.Blend > 0) from = Math.Max(from, s.Along + EdgeMargin);
@@ -56,8 +56,8 @@ public static class RouteBreaks
                 }
         float room = to - from;
         if (room < MinLength) return null;
-        float length = Math.Min(room, MinLength + (MaxLength - MinLength) * Unit(seed, 2));
-        from += (room - length) * Unit(seed, 3);
+        float length = Math.Min(room, MinLength + (MaxLength - MinLength) * Hash32.Unit(seed, 2));
+        from += (room - length) * Hash32.Unit(seed, 3);
         return new RouteBreak(from, from + length, seed);
     }
 
@@ -67,19 +67,7 @@ public static class RouteBreaks
         Vector2 a = path.Samples[0].Position, b = path.Samples[^1].Position;
         uint h = 2166136261;
         foreach (uint v in (ReadOnlySpan<uint>)[Cell(a.X), Cell(a.Y), Cell(b.X), Cell(b.Y)])
-            h = Mix(h ^ v);
-        return h;
-    }
-
-    internal static float Unit(uint seed, uint salt) => (Mix(seed ^ (salt * 0x9E3779B9u)) >> 8) / (float)(1 << 24);
-
-    private static uint Mix(uint h)
-    {
-        h ^= h >> 16;
-        h *= 0x7FEB352Du;
-        h ^= h >> 15;
-        h *= 0x846CA68Bu;
-        h ^= h >> 16;
+            h = Hash32.Mix(h ^ v);
         return h;
     }
 }

@@ -19,7 +19,7 @@ internal static class CityData
     internal static S.HandicapDef Handicap(Simulation sim) => sim.Content.Get<S.HandicapDef>(sim.Settings.Handicap);
     internal static S.WorldSizeDef World(Simulation sim) => sim.Content.Get<S.WorldSizeDef>(sim.Settings.WorldSize!);
     internal static S.RuleConstants Constants(Simulation sim) => sim.Content.Get<S.RuleConstantsDef>().All.Single().Values;
-    internal static int Raw(Simulation sim, string key, int fallback) => sim.Content.Get<S.RuleConstantsDef>().All.Single().Raw.TryGetValue(key, out var value) && int.TryParse(value, out var n) ? n : fallback;
+    internal static int Raw(Simulation sim, string key, int fallback) => sim.Content.Get<S.RuleConstantsDef>().All.Single().Int(key, fallback);
     internal static IEnumerable<City> Owned(Simulation sim, int player) => sim.State.Cities.Where(c => c.Owner == player).OrderBy(c => c.Id);
     /// <summary>Constructed and granted buildings: every building the city could run. The running sets below only
     /// narrow it.</summary>

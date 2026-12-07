@@ -137,8 +137,7 @@ internal sealed class ScriptedWonderService : IScriptedWonderService, IModifierS
     private static bool Barbarian(Simulation sim, int player) => !PlayerRules.IsNation(sim, player);
 
     private static int BarbarianXpCap(Simulation sim) =>
-        sim.Content.Get<S.RuleConstantsDef>().All.Single().Raw.TryGetValue("BARBARIAN_MAX_XP_VALUE", out var v)
-        && int.TryParse(v, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 40;
+        sim.Content.Get<S.RuleConstantsDef>().All.Single().Int("BARBARIAN_MAX_XP_VALUE", 40);
 
     /// <summary>True when the unit is a barbarian land unit and an active border wonder bars it from entering the
     /// target hex. Every other unit passes: the base game asks this for every unit's move.</summary>

@@ -162,7 +162,7 @@ internal sealed partial class CityRenderer
             foreach (var p in outline) Seat(s, site.Centre + Flat(p * ring / rings), site.Fog, 1);
         for (int k = 0; k < count; k++)
         {
-            float wobble = 0.6f + 0.8f * Jitter(seed, k);
+            float wobble = 0.6f + 0.8f * Hash32.Jitter(seed, k);
             var p = outline[k];
             Seat(s, site.Centre + Flat(p + p.Normalized() * feather * wobble), site.Fog, 0);
         }
@@ -200,7 +200,7 @@ internal sealed partial class CityRenderer
             for (int k = 0; k < n; k++)
             {
                 float a = k * Mathf.Tau / n;
-                float r = ring == 0 ? radius : radius + 0.05f * (0.6f + 0.8f * Jitter((uint)lot.Variant, k));
+                float r = ring == 0 ? radius : radius + 0.05f * (0.6f + 0.8f * Hash32.Jitter((uint)lot.Variant, k));
                 Seat(s, centre + new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r), site.Fog, ring == 0 ? 1 : 0);
             }
         for (int k = 0; k < n; k++)
@@ -287,12 +287,5 @@ internal sealed partial class CityRenderer
         s.Vertices.Add(at);
         s.Normals.Add(normal);
         s.Colours.Add(new Color(fog, fog, fog, alpha));
-    }
-
-    private static float Jitter(uint seed, int k)
-    {
-        uint x = seed ^ (uint)k * 0x9E3779B9u;
-        x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
-        return (x & 0xffff) / 65535f;
     }
 }

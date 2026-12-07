@@ -339,7 +339,7 @@ public sealed class RiverGraph
             return (z << 32) ^ (x & 0xffffffffL);
         }
 
-        private uint TileHash(int tile) => Mix((uint)tile * 0x9e3779b9u + 0x7f4a7c15u);
+        private uint TileHash(int tile) => Hash32.Mix((uint)tile * 0x9e3779b9u + 0x7f4a7c15u);
     }
 
     /// <summary>Corner pairs of the gaps between runs of set bits in a six-bit edge mask, in order around the tile:
@@ -390,13 +390,6 @@ public sealed class RiverGraph
     private static uint Hash(long a, long b)
     {
         var (lo, hi) = Key(a, b);
-        return Mix((uint)lo ^ Mix((uint)(lo >> 32) ^ Mix((uint)hi ^ Mix((uint)(hi >> 32)))));
-    }
-
-    private static uint Mix(uint h)
-    {
-        h ^= h >> 16; h *= 0x7feb352du;
-        h ^= h >> 15; h *= 0x846ca68bu;
-        return h ^ (h >> 16);
+        return Hash32.Mix((uint)lo ^ Hash32.Mix((uint)(lo >> 32) ^ Hash32.Mix((uint)hi ^ Hash32.Mix((uint)(hi >> 32)))));
     }
 }

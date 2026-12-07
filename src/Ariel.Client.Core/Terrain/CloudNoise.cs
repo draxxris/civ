@@ -94,9 +94,6 @@ public static class CloudNoise
 
     private static uint Hash(int x, int y, int z, uint seed)
     {
-        uint h = (uint)x * 0x8da6b343u ^ (uint)y * 0xd8163841u ^ (uint)z * 0xcb1ab31fu ^ seed * 0x9e3779b9u;
-        h ^= h >> 16; h *= 0x7feb352du;
-        h ^= h >> 15; h *= 0x846ca68bu;
-        return h ^ (h >> 16);
+        return Hash32.Mix((uint)x * 0x8da6b343u ^ (uint)y * 0xd8163841u ^ (uint)z * 0xcb1ab31fu ^ seed * 0x9e3779b9u);
     }
 }

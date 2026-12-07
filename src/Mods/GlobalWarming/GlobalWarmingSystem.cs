@@ -34,8 +34,7 @@ internal sealed class GlobalWarmingSystem : ITurnSystem
     }
 
     private static int Raw(Simulation sim, string key, int fallback) =>
-        sim.Content.Get<S.RuleConstantsDef>().All.Single().Raw.TryGetValue(key, out var value)
-            && int.TryParse(value, out int parsed) ? parsed : fallback;
+        sim.Content.Get<S.RuleConstantsDef>().All.Single().Int(key, fallback);
 
     private static bool Water(Simulation sim, string terrain) => sim.Content.Get<S.TerrainDef>(terrain).IsWater;
 

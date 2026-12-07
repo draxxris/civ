@@ -12,7 +12,7 @@ public sealed class PeriodicNoise
     public PeriodicNoise(int seed, double period)
     {
         if (!(period > 0)) throw new ArgumentOutOfRangeException(nameof(period));
-        _seed = Mix((uint)seed ^ 0x9e3779b9u);
+        _seed = Hash32.Mix((uint)seed ^ 0x9e3779b9u);
         Period = period;
     }
 
@@ -32,7 +32,7 @@ public sealed class PeriodicNoise
         int i0 = Wrap((long)fu, cells), i1 = i0 + 1 == cells ? 0 : i0 + 1;
         int j0 = (int)fv;
         double tx = Fade(u - fu), tz = Fade(v - fv);
-        uint s = _seed ^ Mix((uint)salt * 0x85ebca6bu + 0x27d4eb2fu);
+        uint s = _seed ^ Hash32.Mix((uint)salt * 0x85ebca6bu + 0x27d4eb2fu);
         double a = Lattice(i0, j0, s), b = Lattice(i1, j0, s);
         double c = Lattice(i0, j0 + 1, s), d = Lattice(i1, j0 + 1, s);
         double top = a + (b - a) * tx, bottom = c + (d - c) * tx;
@@ -75,16 +75,8 @@ public sealed class PeriodicNoise
 
     private static double Lattice(int i, int j, uint seed)
     {
-        uint h = Mix((uint)i * 0x8da6b343u ^ Mix((uint)j * 0xd8163841u ^ seed));
+        uint h = Hash32.Mix((uint)i * 0x8da6b343u ^ Hash32.Mix((uint)j * 0xd8163841u ^ seed));
         return h / (double)uint.MaxValue * 2 - 1;
-    }
-
-    private static uint Mix(uint h)
-    {
-        h ^= h >> 16; h *= 0x7feb352du;
-        h ^= h >> 15; h *= 0x846ca68bu;
-        h ^= h >> 16;
-        return h;
     }
 }
 

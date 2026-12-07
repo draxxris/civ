@@ -1,4 +1,3 @@
-using System.Globalization;
 using Ariel.Content;
 using Ariel.Game;
 using S = Ariel.Content.Schema;
@@ -10,8 +9,7 @@ internal static class MilitaryData
     internal static S.UnitDef Definition(Simulation sim, Unit unit) => sim.Content.Get<S.UnitDef>(unit.Type);
     internal static S.RuleConstants Constants(Simulation sim) => sim.Content.Get<S.RuleConstantsDef>().All.Single().Values;
     internal static int Raw(Simulation sim, string key, int fallback) =>
-        sim.Content.Get<S.RuleConstantsDef>().All.Single().Raw.TryGetValue(key, out var value)
-        && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : fallback;
+        sim.Content.Get<S.RuleConstantsDef>().All.Single().Int(key, fallback);
     internal static MilitaryUnitState Read(Simulation sim, Unit unit) => unit.Extensions.Get<MilitaryUnitState>(sim.Content) ?? new();
     internal static MilitaryUnitState Edit(Simulation sim, Unit unit)
     {

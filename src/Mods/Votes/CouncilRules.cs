@@ -27,8 +27,7 @@ internal static class CouncilRules
     internal static int MinCandidates(Simulation sim) => Constant(sim, "TEAM_VOTE_MIN_CANDIDATES", DefaultMinCandidates);
     internal static int SecretaryTerm(Simulation sim) => Constant(sim, "DIPLO_VOTE_SECRETARY_GENERAL_INTERVAL", DefaultSecretaryTerm);
     private static int Constant(Simulation sim, string key, int fallback) =>
-        sim.Content.Get<RuleConstantsDef>().All.Single().Raw.TryGetValue(key, out var text) && int.TryParse(text, out int value)
-            ? value : fallback;
+        sim.Content.Get<RuleConstantsDef>().All.Single().Int(key, fallback);
 
     /// <summary>Turns between sessions: the council's interval scaled like training times.</summary>
     internal static int Interval(Simulation sim, string source) => Math.Max(1,

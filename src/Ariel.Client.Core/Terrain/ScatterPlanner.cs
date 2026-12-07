@@ -304,14 +304,7 @@ public sealed class ScatterPlanner(GameCatalog catalog)
 
     private static double Hash(int col, int row, int seed, uint channel)
     {
-        uint h = Mix((uint)col * 0x8da6b343u ^ Mix((uint)row * 0xd8163841u ^ (uint)seed));
-        return Mix(h ^ channel * 0x9e3779b9u) / 4294967296.0;
-    }
-
-    private static uint Mix(uint h)
-    {
-        h ^= h >> 16; h *= 0x7feb352du;
-        h ^= h >> 15; h *= 0x846ca68bu;
-        return h ^ (h >> 16);
+        uint h = Hash32.Mix((uint)col * 0x8da6b343u ^ Hash32.Mix((uint)row * 0xd8163841u ^ (uint)seed));
+        return Hash32.Mix(h ^ channel * 0x9e3779b9u) / 4294967296.0;
     }
 }

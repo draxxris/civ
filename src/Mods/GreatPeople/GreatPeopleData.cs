@@ -21,7 +21,7 @@ internal static class GreatPeopleData
         return state;
     }
     internal static S.RuleConstantsDef Constants(Simulation sim) => sim.Content.Get<S.RuleConstantsDef>().All.Single();
-    internal static int Raw(Simulation sim, string key, int fallback) => int.TryParse(Constants(sim).Raw.GetValueOrDefault(key), out int n) ? n : fallback;
+    internal static int Raw(Simulation sim, string key, int fallback) => Constants(sim).Int(key, fallback);
     internal static S.GameSpeedDef Speed(Simulation sim) => sim.Content.Get<S.GameSpeedDef>(sim.Settings.GameSpeed);
     /// <summary>What the game's speed means to great people.</summary>
     internal static GameSpeedGreatPeopleDef SpeedRules(Simulation sim) =>

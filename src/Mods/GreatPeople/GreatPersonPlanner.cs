@@ -204,8 +204,7 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
     private long GoldenAgeValue()
     {
         var constants = ctx.Sim.Content.Get<RuleConstantsDef>().All.Single();
-        int length = constants.Raw.TryGetValue("GOLDEN_AGE_LENGTH", out var raw)
-            && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var turns) ? turns : GreatPeopleData.Rules(ctx.Sim).GoldenAgeTurns;
+        int length = constants.Int("GOLDEN_AGE_LENGTH", GreatPeopleData.Rules(ctx.Sim).GoldenAgeTurns);
         long duration = Math.Max(1, length * ctx.Sim.Content.Get<GameSpeedDef>(ctx.Sim.Settings.GameSpeed).GoldenAgePercent / 100);
         long gain = ctx.Sim.Content.Get<YieldDef>().All.Select(y => GreatPeopleData.Yield(ctx.Sim.Content, y.Id))
             .Sum(y => (long)y.GoldenAgeYield * Math.Max(100, y.AiWeightPercent) / Math.Max(1, 1 + y.GoldenAgeYieldThreshold));

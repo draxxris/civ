@@ -165,8 +165,7 @@ internal sealed class SpyMissionRules(EspionageService service)
         var effects = ModifierSink.Collect(new(sim, ModifierScope.Unit, spy.Owner, sim.State.CityAt(spy.Position),
             sim.State.Grid.TileAt(spy.Position), spy, sim.TeamOf(spy.Owner)));
         var constants = sim.Content.Get<RuleConstantsDef>().All.Single();
-        int maximum = constants.Raw.TryGetValue("MAX_INTERCEPTION_PROBABILITY", out var raw)
-            && int.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int value) ? value : 100;
+        int maximum = constants.Int("MAX_INTERCEPTION_PROBABILITY", 100);
         int probability = checked((int)Math.Clamp(def.InterceptionPercent + effects.Ledger.Total("military:intercept"), 0, maximum));
         // Spies have one hit point: a wounded spy is a dead spy, so health never discounts interception.
         return probability;

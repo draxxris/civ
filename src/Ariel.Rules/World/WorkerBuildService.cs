@@ -108,8 +108,7 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         return checked((int)Math.Max(1, time));
     }
     private static int Raw(Simulation sim, string key, int fallback) =>
-        sim.Content.Get<S.RuleConstantsDef>().All.Single().Raw.TryGetValue(key, out var value)
-            && int.TryParse(value, out int parsed) ? parsed : fallback;
+        sim.Content.Get<S.RuleConstantsDef>().All.Single().Int(key, fallback);
     public void Run(Simulation sim, int player)
     {
         foreach (var unit in sim.State.Units.Where(u => u.Owner == player).OrderBy(u => u.Id).ToArray()) Work(sim, unit);

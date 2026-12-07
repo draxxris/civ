@@ -69,7 +69,6 @@ public sealed record RiverPond(double X, double Z, double Radius, uint Hash)
     }
 }
 
-
 /// <summary>Where the drawn cliffs stand, for laying rivers along them. <see cref="Face"/> snaps a point onto the nearest
 /// drawn cliff face and gives the face's outward normal (zero when there is none); <see cref="Lift"/> is how far the
 /// cliffs raise the ground at a point (0 at the foot of every cliff).</summary>
@@ -940,8 +939,8 @@ public sealed class RiverNetwork
             depth = new double[xs.Length];
             n = xs.Length;
         }
-        var startPond = Pond(rules.A) ? new RiverPond(xs[0], zs[0], radiusA, Mix(rules.Hash ^ 0x5bd1e995u)) { Spring = springA } : null;
-        var endPond = Pond(rules.B) ? new RiverPond(xs[^1], zs[^1], radiusB, Mix(rules.Hash ^ 0x1b873593u)) { Spring = springB } : null;
+        var startPond = Pond(rules.A) ? new RiverPond(xs[0], zs[0], radiusA, Hash32.Mix(rules.Hash ^ 0x5bd1e995u)) { Spring = springA } : null;
+        var endPond = Pond(rules.B) ? new RiverPond(xs[^1], zs[^1], radiusB, Hash32.Mix(rules.Hash ^ 0x1b873593u)) { Spring = springB } : null;
         for (int i = 0; i < n; i++)
         {
             if (startPond is { } a) ws[i] += (a.Radius - ws[i]) * SmoothStep(PondFlare * a.Radius, 0, arc[i]);
@@ -1485,7 +1484,7 @@ public sealed class RiverNetwork
             // A pond's bowl reaches past the far end of its one link, so one link from a cliff it would sink the lip of the
             // fall or the channel along the foot; such a river tapers out instead. A spring's pond lies clear of the walls.
             if (!Spring(node) && Graph.IsOnCliff(a ? link.B : link.A)) continue;
-            candidates.Add((Mix(link.Hash ^ (a ? 0x68e31da4u : 0xb5297a4du)), node, a ? link.AX : link.BX, a ? link.AZ : link.BZ));
+            candidates.Add((Hash32.Mix(link.Hash ^ (a ? 0x68e31da4u : 0xb5297a4du)), node, a ? link.AX : link.BX, a ? link.AZ : link.BZ));
         }
         candidates.Sort((p, q) => p.Order != q.Order ? p.Order.CompareTo(q.Order) : p.X != q.X ? p.X.CompareTo(q.X) : p.Z.CompareTo(q.Z));
         for (int i = 0; i < candidates.Count; i++)
@@ -1507,16 +1506,8 @@ public sealed class RiverNetwork
         return Math.Sqrt(dx * dx + (az - bz) * (az - bz));
     }
 
-    private static uint Mix(uint h)
-    {
-        h ^= h >> 16; h *= 0x7feb352du;
-        h ^= h >> 15; h *= 0x846ca68bu;
-        return h ^ (h >> 16);
-    }
-
     /// <summary>Water radius of a pond at the end of a link: smaller up in the hills and mountains.</summary>
     private double PondRadius(RiverLink link) => _tuning.RiverWidth * PondScale * Math.Max(link.Relief, 0.6);
-
 
     /// <summary>Water leaves sources and runs into the open water; elsewhere <see cref="RiverFlow"/> decides.</summary>
     private int Downstream(RiverLink link)

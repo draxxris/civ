@@ -7,7 +7,7 @@ namespace Ariel.Mods.Trade;
 internal static class TradeData
 {
     internal static S.RuleConstantsDef Constants(Simulation sim) => sim.Content.Get<S.RuleConstantsDef>().All.Single();
-    internal static int Raw(Simulation sim, string key, int fallback) => int.TryParse(Constants(sim).Raw.GetValueOrDefault(key), out int n) ? n : fallback;
+    internal static int Raw(Simulation sim, string key, int fallback) => Constants(sim).Int(key, fallback);
     /// <summary>The trade rule constants, attached to the base game's rule constants.</summary>
     internal static RuleConstantsTradeDef Rules(Simulation sim) =>
         sim.Content.Attachment<RuleConstantsTradeDef>(Constants(sim).Id) ?? RuleConstantsTradeDef.None;

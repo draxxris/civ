@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 
 namespace Ariel.Content.Schema;
 
@@ -7,6 +8,11 @@ public sealed class RuleConstantsDef : GameContentDef
 {
     public RuleConstants Values { get; init; } = new();
     public ImmutableDictionary<string, string> Raw { get; init; } = ImmutableDictionary<string, string>.Empty;
+
+    /// <summary>The integer a raw constant holds, or <paramref name="fallback"/> when it is absent or not an integer.</summary>
+    public int Int(string key, int fallback) =>
+        Raw.TryGetValue(key, out var text) && int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
+            ? value : fallback;
 }
 
 public sealed record RuleConstants

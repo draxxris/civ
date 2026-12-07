@@ -1,4 +1,3 @@
-using System.Globalization;
 using Ariel.Game;
 using S = Ariel.Content.Schema;
 
@@ -72,8 +71,7 @@ internal sealed class GreatGenerals(IGreatPeopleService service) : ICombatLeader
     }
 
     private static int Raw(Simulation sim, string key, int fallback) =>
-        sim.Content.Get<S.RuleConstantsDef>().All.Single().Raw.TryGetValue(key, out var value)
-        && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : fallback;
+        sim.Content.Get<S.RuleConstantsDef>().All.Single().Int(key, fallback);
 }
 
 /// <summary>Great people settled in a city weigh toward making it the new capital: two points each.</summary>

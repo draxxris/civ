@@ -88,7 +88,7 @@ internal static class RangedRules
         IReadOnlyList<CollateralHit> collateral = hit && defender is not null ? HitDefender(sim, unit, defender) : [];
         if (hit && BombardRate(sim, unit) > 0 && BombardTarget(sim, unit, target) is { } city) ReduceCityDefense(sim, unit, city);
         var constants = Constants(sim);
-        int volleyCost = constants.Raw.TryGetValue("VOLLEY_MP_COST_PERCENT", out var raw) && int.TryParse(raw, out int parsed) ? parsed : 65;
+        int volleyCost = constants.Int("VOLLEY_MP_COST_PERCENT", 65);
         rules.Units.SpendAttack(sim, unitId,
             Math.Max(constants.Values.MoveDenominator, rules.Units.MaximumMoves(sim, unitId) * volleyCost / 100));
         rules.Combat.RecordStrike(sim, unitId, defender?.Id, target, collateral);

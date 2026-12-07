@@ -1,4 +1,3 @@
-using System.Globalization;
 using Ariel.Game;
 using S = Ariel.Content.Schema;
 
@@ -19,8 +18,7 @@ internal sealed partial class AirMissionService : IAirMissionService, IAirOperat
     internal static RuleConstantsAirCombatDef AirConstants(Simulation sim) =>
         sim.Content.Attachment<RuleConstantsAirCombatDef>(sim.Content.Get<S.RuleConstantsDef>().All.Single().Id) ?? RuleConstantsAirCombatDef.None;
     internal static int Raw(Simulation sim, string key, int fallback) =>
-        sim.Content.Get<S.RuleConstantsDef>().All.Single().Raw.TryGetValue(key, out var value)
-        && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : fallback;
+        sim.Content.Get<S.RuleConstantsDef>().All.Single().Int(key, fallback);
     internal static MilitaryUnitState Read(Simulation sim, Unit unit) => unit.Extensions.Get<MilitaryUnitState>(sim.Content) ?? new();
     internal static MilitaryUnitState Edit(Simulation sim, Unit unit)
     {

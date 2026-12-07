@@ -1,3 +1,4 @@
+using Ariel.Client.Terrain;
 using Godot;
 
 namespace Ariel.Client;
@@ -156,13 +157,6 @@ internal sealed partial class ImprovementRenderer
     private static uint Seed(Vector3 centre, int footprint) =>
         (uint)(Mathf.RoundToInt(centre.X * 64) * 73856093 ^ Mathf.RoundToInt(centre.Z * 64) * 19349663 ^ footprint * 83492791);
 
-    private static float Jitter(uint seed, int k)
-    {
-        uint x = seed ^ (uint)k * 0x9E3779B9u;
-        x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
-        return (x & 0xffff) / 65535f;
-    }
-
     /// <summary>One patch: a fan over the grown hull, then two feathered rings, each vertex seated on the ground.</summary>
     private void Drape(Footprint footprint, Placement placement,
         List<Vector3> vertices, List<Vector3> normals, List<Color> colours, List<int> indices)
@@ -175,7 +169,7 @@ internal sealed partial class ImprovementRenderer
         float r = footprint.Radius;
         float margin = 0.03f + 0.15f * r;
         float feather = Mathf.Clamp(0.06f + 0.45f * r, 0.06f, 0.18f);
-        float strength = 0.48f * Mathf.Clamp(r / 0.1f, 0.5f, 1f) * (0.85f + 0.3f * Jitter(seed, -1));
+        float strength = 0.48f * Mathf.Clamp(r / 0.1f, 0.5f, 1f) * (0.85f + 0.3f * Hash32.Jitter(seed, -1));
         var tint = new Color(Earth.R * placement.Fog, Earth.G * placement.Fog, Earth.B * placement.Fog);
         int first = vertices.Count;
         void Add(Vector3 at, float alpha)
@@ -194,13 +188,13 @@ internal sealed partial class ImprovementRenderer
         for (int k = 0; k < count; k++)
         {
             var (at, dir) = outline[k];
-            float wobble = 0.75f + 0.5f * Jitter(seed, k);
+            float wobble = 0.75f + 0.5f * Hash32.Jitter(seed, k);
             Add(World(at + dir * (margin + 0.45f * feather * wobble)), strength * 0.45f);
         }
         for (int k = 0; k < count; k++)
         {
             var (at, dir) = outline[k];
-            float wobble = 0.7f + 0.6f * Jitter(seed, k + 997);
+            float wobble = 0.7f + 0.6f * Hash32.Jitter(seed, k + 997);
             Add(World(at + dir * (margin + feather * wobble)), 0f);
         }
         for (int k = 0; k < count; k++)

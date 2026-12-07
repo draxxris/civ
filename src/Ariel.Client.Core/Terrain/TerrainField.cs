@@ -1741,15 +1741,8 @@ public sealed class TerrainField
     /// <summary>Deterministic per-tile value in [0, 1) for the map seed.</summary>
     private double TileHash(int tile, uint channel)
     {
-        uint h = Mix((uint)tile * 0x8da6b343u ^ Mix((uint)Seed ^ channel * 0x9e3779b9u));
-        return Mix(h) / 4294967296.0;
-    }
-
-    private static uint Mix(uint h)
-    {
-        h ^= h >> 16; h *= 0x7feb352du;
-        h ^= h >> 15; h *= 0x846ca68bu;
-        return h ^ (h >> 16);
+        uint h = Hash32.Mix((uint)tile * 0x8da6b343u ^ Hash32.Mix((uint)Seed ^ channel * 0x9e3779b9u));
+        return Hash32.Mix(h) / 4294967296.0;
     }
 
     private double Profile(ReliefClass relief, double x, double z)

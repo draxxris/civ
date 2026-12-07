@@ -1,4 +1,3 @@
-using System.Globalization;
 using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Game;
@@ -9,8 +8,7 @@ namespace Ariel.Rules.Economy;
 internal static class EconomyData
 {
     internal static RuleConstantsDef Rules(Simulation sim) => sim.Content.Get<RuleConstantsDef>().All.Single();
-    internal static int Raw(Simulation sim, string key, int fallback) => Rules(sim).Raw.TryGetValue(key, out var text)
-        && int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : fallback;
+    internal static int Raw(Simulation sim, string key, int fallback) => Rules(sim).Int(key, fallback);
     internal static GameSpeedDef Speed(Simulation sim) => sim.Content.Get<GameSpeedDef>(sim.Settings.GameSpeed);
     internal static HandicapDef Handicap(Simulation sim) => sim.Content.Get<HandicapDef>(sim.Settings.Handicap);
     internal static IEnumerable<City> Cities(Simulation sim, int player) => sim.State.Cities.Where(c => c.Owner == player).OrderBy(c => c.Id);

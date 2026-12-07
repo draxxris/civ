@@ -1,4 +1,3 @@
-using System.Globalization;
 using Ariel.Content;
 using Ariel.Game;
 using S = Ariel.Content.Schema;
@@ -256,7 +255,6 @@ internal static class Barbarian
     internal static EraBarbariansDef Era(Simulation sim, string era) =>
         sim.Content.Attachment<EraBarbariansDef>(era) ?? EraBarbariansDef.None;
     internal static int Raw(Simulation sim, string key, int fallback) =>
-        sim.Content.Get<S.RuleConstantsDef>().All.Single().Raw.TryGetValue(key, out var value)
-        && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : fallback;
+        sim.Content.Get<S.RuleConstantsDef>().All.Single().Int(key, fallback);
     internal static bool Enemy(Simulation sim, int player, int other) => sim.TeamOf(player).Wars.Contains(sim.TeamOf(other).Id);
 }
