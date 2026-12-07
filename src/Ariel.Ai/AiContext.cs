@@ -386,10 +386,10 @@ public sealed class AiContext
         ? _segment.FindPathWithin(this, unit, goal, maxCost) : null;
 
     /// <summary>Move along a pathfinder route, truncated to the current turn by the movement rules themselves.</summary>
-    public bool MoveToward(Unit unit, Hex target, bool attack = false)
+    public bool MoveToward(Unit unit, Hex target)
     {
         if (unit.MovesLeft <= 0 || unit.Position == target) return false;
-        var path = FindPath(unit, target, attack);
+        var path = FindPath(unit, target, false);
         if (path is null || path.Steps.Count == 0) return false;
         return Issue(new MoveUnitPathCommand { Player = PlayerId, Unit = unit.Id, Path = path.Steps.ToArray() });
     }

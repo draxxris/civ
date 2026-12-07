@@ -10,13 +10,10 @@ public sealed class ReadEpochMemo<TKey, TValue> where TKey : notnull
     {
         public Simulation? Sim;
         public long Epoch;
-        public readonly Dictionary<TKey, TValue> Values;
-        public Table(IEqualityComparer<TKey>? comparer) => Values = new(comparer);
+        public readonly Dictionary<TKey, TValue> Values = new();
     }
 
-    private readonly ThreadLocal<Table> _tables;
-
-    public ReadEpochMemo(IEqualityComparer<TKey>? comparer = null) => _tables = new(() => new Table(comparer));
+    private readonly ThreadLocal<Table> _tables = new(() => new Table());
 
     /// <summary>The epoch's value for <paramref name="key"/>, made by <paramref name="create"/> on the first ask.</summary>
     public TValue GetOrAdd<TArg>(Simulation sim, TKey key, TArg arg, Func<Simulation, TKey, TArg, TValue> create)

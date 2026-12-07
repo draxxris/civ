@@ -191,7 +191,7 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             Assert.Equal((6 - step) * 120, path.Cost);
         }
         Assert.Equal(0, worker.MovesLeft);
-        Assert.False(Method<Func<Unit, Hex, bool, bool>>(ctx, "MoveToward")(worker, target, false));
+        Assert.False(Method<Func<Unit, Hex, bool>>(ctx, "MoveToward")(worker, target));
         sim.State.Plots[3].Kind = PlotKind.Peak;
         Call(ctx, "Refresh");
         Assert.Null(query(worker, target, false));

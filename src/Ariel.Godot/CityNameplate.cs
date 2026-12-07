@@ -58,8 +58,8 @@ internal sealed partial class CityNameplate : Node3D
             Name = "Plate", Mesh = Build(plate, owner, selected), MaterialOverride = Flat,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
-        AddChild(Text(plate.Population.ToString(), 64, new Vector3(-HalfWidth + 0.03f, 0, 0.001f), 0.0026f, DrawOrder.NameplateText, true));
-        AddChild(Text(plate.Name, 56, new Vector3(0.03f, 0.065f, 0.001f), 0.0027f, DrawOrder.NameplateText, true));
+        AddChild(Text(plate.Population.ToString(), 64, new Vector3(-HalfWidth + 0.03f, 0, 0.001f), 0.0026f, DrawOrder.NameplateText));
+        AddChild(Text(plate.Name, 56, new Vector3(0.03f, 0.065f, 0.001f), 0.0027f, DrawOrder.NameplateText));
         if (plate.ProductionId != null && icon != null)
             AddChild(new Sprite3D
             {
@@ -77,10 +77,10 @@ internal sealed partial class CityNameplate : Node3D
 
     public override void _Process(double delta) => OrientTo(GetViewport()?.GetCamera3D());
 
-    private static Label3D Text(string text, int size, Vector3 at, float pixel, int priority, bool outline) => new()
+    private static Label3D Text(string text, int size, Vector3 at, float pixel, int priority) => new()
     {
         Text = text, FontSize = size, PixelSize = pixel, Position = at, NoDepthTest = true, RenderPriority = priority,
-        OutlineSize = outline ? 12 : 0, OutlineModulate = new Color(0, 0, 0, 0.9f), Modulate = Colors.White,
+        OutlineSize = 12, OutlineModulate = new Color(0, 0, 0, 0.9f), Modulate = Colors.White,
     };
 
     private static Mesh Build(CityPlate plate, Color owner, bool selected)

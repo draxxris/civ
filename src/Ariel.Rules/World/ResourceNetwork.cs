@@ -78,7 +78,7 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
                 if (counts[i] is not null) continue;
                 var group = new List<int> { owned[i].Id };
                 groups.Add(group);
-                using var search = Reach(sim, player, owned[i], peacefulForeign: true);
+                using var search = Reach(sim, player, owned[i]);
                 var found = sources ? Count(sim, player, search) : None;
                 counts[i] = found;
                 for (int j = i + 1; j < owned.Length; j++)
@@ -131,7 +131,7 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         if (target is null || target.Owner != player) return new SortedDictionary<string, int>(StringComparer.Ordinal);
         // Foreign plots can carry the network, but ConnectedBonus only counts owned sources.
         if (!sim.State.Plots.Any(p => p.Owner == player && p.Bonus is not null)) return new SortedDictionary<string, int>(StringComparer.Ordinal);
-        using var search = Reach(sim, player, target, peacefulForeign: true);
+        using var search = Reach(sim, player, target);
         return Count(sim, player, search);
     }
     /// <summary>The player's connected copies among the plots a flood reached.</summary>
@@ -158,7 +158,7 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         var first = sim.State.CityById(city);
         var wars = sim.TeamOf(first.Owner).Wars;
         var result = new bool[others.Count];
-        using var search = Reach(sim, first.Owner, first, peacefulForeign: true);
+        using var search = Reach(sim, first.Owner, first);
         for (int i = 0; i < result.Length; i++)
         {
             var second = sim.State.CityById(others[i]);
@@ -186,7 +186,7 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
             grouped[i] = true;
             groups.Add(group);
             var wars = sim.TeamOf(first.Owner).Wars;
-            using var search = Reach(sim, first.Owner, first, peacefulForeign: true);
+            using var search = Reach(sim, first.Owner, first);
             for (int j = i + 1; j < members.Length; j++)
             {
                 if (grouped[j] || wars.Contains(sim.TeamOf(members[j].Owner).Id)
@@ -217,7 +217,7 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
     {
         var target = sim.State.FindCity(city);
         if (target is null || target.Owner != player) return new HashSet<TileId>();
-        using var search = Reach(sim, player, target, peacefulForeign: true);
+        using var search = Reach(sim, player, target);
         return search.Tiles.ToHashSet();
     }
     public bool IsTileBlockaded(Simulation sim, TileId tile, int team) =>
@@ -230,9 +230,9 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
     }
     /// <summary>Flood the network from a city. The result borrows this thread's buffers: dispose it before the next
     /// search on the thread, which every caller does by reading it at once.</summary>
-    private static Search Reach(Simulation sim, int player, City target, bool peacefulForeign = false)
+    private static Search Reach(Simulation sim, int player, City target)
     {
-        var search = Search.Begin(sim, player, peacefulForeign);
+        var search = Search.Begin(sim, player);
         var start = sim.State.Grid.TileAt(target.Position);
         if (search.ModeOf(start.Value) == NetworkMode.None) return search;
         var queue = search.Queue;
@@ -259,7 +259,7 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         [ThreadStatic] private static Search? _spare;
         private Simulation _sim = null!;
         private int _player;
-        private bool _river, _peacefulForeign, _open;
+        private bool _river, _open;
         private readonly HashSet<string> _terrainTrade = new(StringComparer.Ordinal);
         private IReadOnlySet<TileId>[] _blockaded = [];
         private NetworkMode[] _modes = [];
@@ -269,17 +269,17 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         /// <summary>Reached tiles, nearest first.</summary>
         public List<TileId> Tiles { get; } = new();
 
-        public static Search Begin(Simulation sim, int player, bool peacefulForeign)
+        public static Search Begin(Simulation sim, int player)
         {
             var search = _spare is { _open: false } spare ? spare : new Search();
             _spare ??= search;
-            search.Reset(sim, player, peacefulForeign);
+            search.Reset(sim, player);
             return search;
         }
 
-        private void Reset(Simulation sim, int player, bool peacefulForeign)
+        private void Reset(Simulation sim, int player)
         {
-            _sim = sim; _player = player; _peacefulForeign = peacefulForeign; _open = true;
+            _sim = sim; _player = player; _open = true;
             _river = false;
             _terrainTrade.Clear();
             foreach (var id in sim.TeamOf(player).Techs)
@@ -304,7 +304,7 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
         {
             var mode = _modes[tile];
             if (mode != NetworkMode.None) return mode & ~NetworkMode.Resolved;
-            mode = Mode(_sim, _player, new TileId(tile), _river, _terrainTrade, _peacefulForeign, _blockaded);
+            mode = Mode(_sim, _player, new TileId(tile), _river, _terrainTrade, _blockaded);
             _modes[tile] = mode | NetworkMode.Resolved;
             return mode;
         }
@@ -316,25 +316,25 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
             Array.Clear(_blockaded);
         }
     }
-    private static NetworkMode Mode(Simulation sim, int player, TileId tile, bool river, HashSet<string> terrains, bool peacefulForeign,
+    private static NetworkMode Mode(Simulation sim, int player, TileId tile, bool river, HashSet<string> terrains,
         IReadOnlySet<TileId>[] blockaded)
     {
         var plot = sim.State.Plots[tile.Value];
         foreach (var blockade in blockaded) if (blockade.Contains(tile)) return NetworkMode.None;
-        if (!Access(sim, player, tile, plot, peacefulForeign) || Geography.Impassable(sim.Content, plot))
+        if (!Access(sim, player, tile, plot) || Geography.Impassable(sim.Content, plot))
             return NetworkMode.None;
 
         if (Geography.Water(sim.Content, plot)) return terrains.Contains(plot.Terrain) || plot.Owner == player ? NetworkMode.Water : NetworkMode.None;
         var mode = NetworkMode.None;
         if (plot.ActiveRoute is not null) mode |= NetworkMode.Route;
         if (river && plot.RiverEdges != 0) mode |= NetworkMode.River;
-        if (CityNode(sim, player, tile, peacefulForeign)) mode |= NetworkMode.City;
+        if (CityNode(sim, player, tile, peacefulForeign: true)) mode |= NetworkMode.City;
         return mode;
     }
-    private static bool Access(Simulation sim, int player, TileId tile, Plot plot, bool peacefulForeign)
+    private static bool Access(Simulation sim, int player, TileId tile, Plot plot)
     {
         if (plot.Owner is { } owner) return sim.TeamOf(owner).Id == sim.TeamOf(player).Id
-            || (peacefulForeign && !sim.TeamOf(player).Wars.Contains(sim.TeamOf(owner).Id)
+            || (!sim.TeamOf(player).Wars.Contains(sim.TeamOf(owner).Id)
             && plot.Revealed.Contains(sim.State.PlayerById(player).TeamId));
         return plot.Revealed.Contains(sim.State.PlayerById(player).TeamId);
     }

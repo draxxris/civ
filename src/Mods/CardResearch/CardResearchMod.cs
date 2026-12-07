@@ -21,7 +21,7 @@ public sealed class CardResearchMod : IMod
         });
         context.Subscribe<TechDiscovered>("acquisition", (sim, e) =>
         {
-            if (!e.ResearchCompletion) rules.Reconcile(sim, e.Team, refillEmpty: true);
+            if (!e.ResearchCompletion) rules.Reconcile(sim, e.Team);
         });
         context.Subscribe<ResearchCompleted>("completion", (sim, e) => rules.Redraw(sim, e.Team));
     }
@@ -97,9 +97,9 @@ internal sealed class CardResearchRules : IResearchSelectionPolicy, IResearchSel
     public ResearchSelectionView? Describe(Simulation sim, int player) => !Enabled(sim) ? null :
         new("Choose a research card", ResearchChoiceLayout.Cards, Read(sim, sim.TeamOf(player))?.Offered.ToArray() ?? []);
 
-    public void Refresh(Simulation sim, int team) => Reconcile(sim, team, true);
+    public void Refresh(Simulation sim, int team) => Reconcile(sim, team);
 
-    internal void Reconcile(Simulation sim, int teamId, bool refillEmpty)
+    internal void Reconcile(Simulation sim, int teamId)
     {
         if (!Enabled(sim)) return;
         var team = sim.State.TeamById(teamId);
@@ -109,7 +109,7 @@ internal sealed class CardResearchRules : IResearchSelectionPolicy, IResearchSel
         hand.Prune(eligible.Contains);
         RestrictQueue(sim, team, hand);
         // Partial hands do not refill: acquisition cannot exchange the remaining cards.
-        if (refillEmpty && hand.IsEmpty && eligible.Count > 0) Redraw(sim, teamId);
+        if (hand.IsEmpty && eligible.Count > 0) Redraw(sim, teamId);
     }
 
     internal void Redraw(Simulation sim, int teamId)
