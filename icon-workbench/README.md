@@ -12,9 +12,7 @@ No existing artwork enters generation requests.
 - `layout/`: the pink-gutter generation baseline and edit mask.
 - `batches/`: source sheets, prompts, request records, mappings, and review crops.
 - `prompts/`: active JSON subject lists for generation, including original descriptions, revisions, and rejection reasons.
-- `audit/`: the original image inventory for catalog coverage. No active audit scripts remain.
 
-Active commands do not read `audit/`.
 
 The accepted workflow sample is `batches/cities-001-8x8/sheet.png`.
 It contains the first 64 revised Cities subjects.

@@ -1,3 +1,0 @@
-"""sea resources."""
-
-MODELS = {}

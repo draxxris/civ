@@ -2,7 +2,6 @@
   <PropertyGroup><OutputType>Exe</OutputType><IsPackable>false</IsPackable></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Ariel.Core/Ariel.Core.csproj" />
-    <ProjectReference Include="../../src/Ariel.Rules/Ariel.Rules.csproj" />
     <ProjectReference Include="../../src/Ariel.Composition/Ariel.Composition.csproj" />
     <ProjectReference Include="../../src/Ariel.Client.Core/Ariel.Client.Core.csproj" />
   </ItemGroup>
