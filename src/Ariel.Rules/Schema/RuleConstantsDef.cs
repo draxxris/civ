@@ -76,4 +76,7 @@ public sealed record RuleConstants
     public int ConscriptPopulationAnger { get; init; }
     public int PercentAngerDivisor { get; init; }
     public int MaximumCityDefenseDamage { get; init; }
+    /// <summary>Percentage of an era's technologies a team must know to reach that era in full. Hand-authored, not
+    /// imported; zero moves a team on at the first technology of a later era.</summary>
+    public int EraTransitionPercent { get; init; } = 15;
 }

@@ -14,7 +14,7 @@ internal static class CityData
         state = new(); city.Extensions.Set(sim.Content, state); return state;
     }
     internal static CityPlayerState PlayerState(Simulation sim, int player) => sim.State.PlayerById(player).Extensions.Get<CityPlayerState>(sim.Content) ?? new();
-    internal static S.EraDef Era(Simulation sim, int player) => sim.Content.Get<S.EraDef>(PlayerState(sim, player).CurrentEra ?? sim.Settings.StartingEra);
+    internal static S.EraDef Era(Simulation sim, int player) => EraStanding.Current(sim, player);
     internal static S.GameSpeedDef Speed(Simulation sim) => sim.Content.Get<S.GameSpeedDef>(sim.Settings.GameSpeed);
     internal static S.HandicapDef Handicap(Simulation sim) => sim.Content.Get<S.HandicapDef>(sim.Settings.Handicap);
     internal static S.WorldSizeDef World(Simulation sim) => sim.Content.Get<S.WorldSizeDef>(sim.Settings.WorldSize!);

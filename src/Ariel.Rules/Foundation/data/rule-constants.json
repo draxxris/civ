@@ -689,6 +689,7 @@
       "culturePercentAnger": 400,
       "dirtyPowerHealthChange": -4,
       "enemyHealRate": 5,
+      "eraTransitionPercent": 15,
       "foodConsumptionPerPopulation": 3,
       "foodWastageGrowthPermille": 50,
       "freeCityAdjacentCulture": 1,

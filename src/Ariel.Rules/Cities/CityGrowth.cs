@@ -38,7 +38,7 @@ internal sealed class CityGrowth(ICityYieldService yields, ICityWellbeingService
         long threshold = CityData.Constants(sim).BaseCityGrowthThreshold + city.Population * CityData.Constants(sim).CityGrowthMultiplier;
         ledger.Add("cities:population", "cities:growth_base", threshold);
         threshold = Step(threshold, CityData.Speed(sim).GrowthPercent, "cities:speed", ledger);
-        threshold = Step(threshold, CityData.Era(sim, city.Owner).GrowthPercent, "cities:era", ledger);
+        threshold = Step(threshold, EraStanding.Blend(sim, city.Owner, e => e.GrowthPercent), "cities:era", ledger);
         if (sim.State.PlayerById(city.Owner).Ai is not null) threshold = Step(threshold, CityData.Handicap(sim).AiGrowthPercent, "cities:handicap", ledger);
         if (CityData.PlayerState(sim, city.Owner).GoldenAge) threshold = Step(threshold, 100 + CityData.Raw(sim, "GOlDEN_AGE_PERCENT_LESS_FOOD_FOR_GROWTH", -25), "cities:golden_age", ledger);
         threshold = Step(threshold, 100 + ModifierSink.Collect(new(sim, ModifierScope.Player, city.Owner)).Ledger.Total("cities:growth_percent"), "cities:player", ledger);

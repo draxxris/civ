@@ -211,10 +211,19 @@ public sealed class CityRuleState
 
     public CompletedOrderBatch? PendingCommit { get; set; }
 }
-/// <summary>Research can update CurrentEra. Null uses the starting era until era progression is implemented.</summary>
+/// <summary>A player reached <paramref name="Era"/> in full (<see cref="EraStanding"/>).</summary>
+public sealed record EraEntered(int Player, string Era) : DomainEvent;
+
+/// <summary>A player's city-wide standing. The era fields are written by era progression; read them through
+/// <see cref="EraStanding"/>.</summary>
 public sealed class CityPlayerState
 {
+    /// <summary>The era reached in full; null until research first measures it, which reads as the starting era.</summary>
     public string? CurrentEra { get; set; }
+    /// <summary>The era after <see cref="CurrentEra"/>, null in the last era.</summary>
+    public string? NextEra { get; set; }
+    /// <summary>Progress towards a full transition into <see cref="NextEra"/>, in thousandths (0 to 999).</summary>
+    public int NextEraPermille { get; set; }
     public bool GoldenAge { get; set; }
     public int GreatPeopleBorn { get; set; }
     public int ConscriptCountThisTurn { get; set; }
