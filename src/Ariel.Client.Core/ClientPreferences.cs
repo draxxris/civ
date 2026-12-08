@@ -6,7 +6,7 @@ namespace Ariel.Client;
 
 /// <summary>Choices about how this computer runs the game, kept in the user's data folder. They are not game options:
 /// they never enter a save, the state hash or a lobby, so peers of one networked game may differ and no choice here
-/// can change what a game does, only how fast it runs.</summary>
+/// can change what a game does, only how it runs, looks and sounds.</summary>
 public sealed record ClientPreferences
 {
     /// <summary>The setup screen's label for <see cref="ParallelAiPlanning"/>.</summary>
@@ -18,6 +18,12 @@ public sealed record ClientPreferences
 
     /// <summary>Whether AI players plan in speculative parallel waves. Off by default.</summary>
     public bool ParallelAiPlanning { get; init; }
+
+    /// <summary>Volumes, as percentages: of everything, then of music, game sounds and interface clicks.</summary>
+    public int MasterVolume { get; init; } = 80;
+    public int MusicVolume { get; init; } = 60;
+    public int EffectsVolume { get; init; } = 80;
+    public int InterfaceVolume { get; init; } = 60;
 
     /// <summary>The wave width this preference asks of a simulation: one (strictly in turn) when off.</summary>
     [JsonIgnore]

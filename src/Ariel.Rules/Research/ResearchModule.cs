@@ -12,6 +12,7 @@ public sealed class ResearchModule : IPreparableMod
 
     public void Register(IModContext context)
     {
+        context.RegisterService<Ariel.Presentation.ISoundSource>("sounds", new ResearchSounds());
         ContentRegistration.Load(context, Technologies);
         ContentRegistration.Evaluator<TechDef>(context, "tech", (leaf, subject) => subject.Sim.KnowsTech(subject.Player, leaf.Id));
         var research = new ResearchService();

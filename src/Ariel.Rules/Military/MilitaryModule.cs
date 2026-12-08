@@ -21,6 +21,7 @@ public sealed class MilitaryModule : IPreparableMod
 
     public void Register(IModContext context)
     {
+        context.RegisterService<Ariel.Presentation.ISoundSource>("sounds", new MilitarySounds());
         ContentRegistration.Load(context, Domains);
         ContentRegistration.Load(context, Invisibility);
         ContentRegistration.Load(context, Promotions);

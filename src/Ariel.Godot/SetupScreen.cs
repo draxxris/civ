@@ -128,7 +128,31 @@ internal sealed partial class SetupScreen : Control
         col.AddChild(Ui.Text("This computer", 14, Ui.Dim, wrap: false));
         col.AddChild(ParallelPlanningCheck());
         col.AddChild(Ui.Text(ClientPreferences.ParallelAiPlanningHelp, 12, Ui.Dim));
+        col.AddChild(Volumes());
         return col;
+    }
+
+    /// <summary>Volume preferences, applied as the sliders move.</summary>
+    private GridContainer Volumes()
+    {
+        var table = new GridContainer { Columns = 2 };
+        table.AddThemeConstantOverride("h_separation", 10);
+        Row(table, "Volume", VolumeSlider(p => p.MasterVolume, (p, v) => p with { MasterVolume = v }));
+        Row(table, "Music", VolumeSlider(p => p.MusicVolume, (p, v) => p with { MusicVolume = v }));
+        Row(table, "Game sounds", VolumeSlider(p => p.EffectsVolume, (p, v) => p with { EffectsVolume = v }));
+        Row(table, "Interface", VolumeSlider(p => p.InterfaceVolume, (p, v) => p with { InterfaceVolume = v }));
+        return table;
+    }
+
+    private HSlider VolumeSlider(Func<ClientPreferences, int> read, Func<ClientPreferences, int, ClientPreferences> write)
+    {
+        var slider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = read(_preferences), CustomMinimumSize = new Vector2(160, 0) };
+        slider.ValueChanged += value =>
+        {
+            _preferences = write(_preferences, (int)value);
+            PreferencesChanged?.Invoke(_preferences);
+        };
+        return slider;
     }
 
     /// <summary>A preference, not a game option: it is kept on this computer, never in a game, and cannot change a game's outcome.</summary>

@@ -26,6 +26,9 @@ public partial class Main : Node3D
     private readonly ShaderWarmup _shaderWarmup = new();
     private SetupScreen? _setup;
     private GameView? _game;
+    /// <summary>Music and sounds for the whole run; null when audio is off (unattended runs and headless).</summary>
+    private AudioDirector? _audio;
+    private ISoundBoard Sounds => (ISoundBoard?)_audio ?? ISoundBoard.Silent;
     private int _framesSinceReady = -1;
     // Frames the current capture waits: --frames for the first, --pose-frames for each later --shots pose.
     private int _framesToWait = -1;
@@ -68,6 +71,7 @@ public partial class Main : Node3D
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         }
         _plan = PlanLaunch();
+        StartAudio();
         var layer = new CanvasLayer();
         _status.AddThemeFontSizeOverride("font_size", 24);
         _status.Position = new Vector2(40, 40);
@@ -88,6 +92,20 @@ public partial class Main : Node3D
         }
         RenderingServer.SetDefaultClearColor(new Color(0.05f, 0.07f, 0.1f));
     }
+
+    /// <summary>Music and sounds, except where nobody listens: headless, and unattended runs (captures, probes, smoke
+    /// tests) unless <c>ARIEL_AUDIO=1</c> asks for it, to check or time audio in those runs. Until the mods load, only the
+    /// client's own sounds (clicks, the menu theme) are found.</summary>
+    private void StartAudio()
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        if (_debug.Unattended && System.Environment.GetEnvironmentVariable("ARIEL_AUDIO") != "1") return;
+        _audio = new AudioDirector(new Audio.AudioLibrary(ClientSoundRoot, new Dictionary<string, string>()), Preferences);
+        AddChild(_audio);
+    }
+
+    /// <summary>The client's own sounds and music (docs/AUDIO.md): plain files the engine does not import.</summary>
+    private static string ClientSoundRoot => ProjectSettings.GlobalizePath("res://Sound");
 
     /// <summary>Stable bundled candidate order. User installations and ARIEL_MODS take priority per ID.</summary>
     private static IEnumerable<string> BundledRoots() => new[]
@@ -117,6 +135,7 @@ public partial class Main : Node3D
         try
         {
             PollLoading();
+            _audio?.Follow(_game?.Session);
             if (_debugMultiplayer?.Tick() is { } lobby) StartMultiplayer(lobby);
             PollStarting();
             // While a world generates the main thread only waits, so it compiles the game view's shaders. Not during the
@@ -155,6 +174,7 @@ public partial class Main : Node3D
         if (SetupError(_catalog) is { } error) { ModLoadFailed(error); return; }
         GD.Print($"Loaded {_catalog.Mods.Count} mods; content frozen.");
         _icons = new IconCache(_catalog);
+        _audio?.Use(new Audio.AudioLibrary(ClientSoundRoot, _catalog.ModRoots));
         _viewAssets = null; // a reloaded catalog prepares its own when its first game starts
         _status.Visible = false;
         Enter();
@@ -199,6 +219,7 @@ public partial class Main : Node3D
     private void SetPreferences(ClientPreferences preferences)
     {
         _preferences = preferences;
+        _audio?.Apply(preferences);
         try { preferences.Save(PreferencesPath); }
         catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
         {
@@ -366,7 +387,7 @@ public partial class Main : Node3D
     {
         RemoveChild(shown);
         shown.QueueFree();
-        _game = new GameView(shown.Session, _icons!, PrepareViewAssets(), _multiplayer);
+        _game = new GameView(shown.Session, _icons!, PrepareViewAssets(), Sounds, _multiplayer);
         AddChild(_game);
     }
 
@@ -378,7 +399,7 @@ public partial class Main : Node3D
             if (multiplayer == null) PrepareDebugStage(session); // debug stages edit the state directly, which would desync
         MapRenderer.LogTimings = _debug.Unattended || OS.GetCmdlineUserArgs().Contains("--trace-performance");
         TerrainRenderer.DebugMode = _debug.Unattended ? _debug.TerrainDebug : 0;
-        _game = new GameView(session, _icons!, PrepareViewAssets(), multiplayer);
+        _game = new GameView(session, _icons!, PrepareViewAssets(), Sounds, multiplayer);
         using (Ariel.Modding.StartupTrace.Phase("game view"))
             AddChild(_game);
         if (_debug.SaveToFile is { } saveTo && !session.SaveGame(saveTo)) GD.PrintErr(session.Message);

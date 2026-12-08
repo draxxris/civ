@@ -16,6 +16,7 @@ public sealed class VictoryModule : IPreparableMod
 
     public void Register(IModContext context)
     {
+        context.RegisterService<Ariel.Presentation.ISoundSource>("sounds", new VictorySounds());
         ContentRegistration.Load(context, Victories);
         var scores = new PlayerScores();
         var service = new VictoryService(scores);

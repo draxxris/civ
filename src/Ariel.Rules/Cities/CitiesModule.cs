@@ -16,6 +16,7 @@ public sealed class CitiesModule : IPreparableMod
 
     public void Register(IModContext context)
     {
+        context.RegisterService<Ariel.Presentation.ISoundSource>("sounds", new CitySounds());
         ContentRegistration.Load(context, BuildingCategories);
         ContentRegistration.Load(context, Buildings);
         ContentRegistration.Load(context, Hurry);

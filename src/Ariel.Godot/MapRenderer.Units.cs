@@ -164,7 +164,13 @@ internal sealed partial class MapRenderer
             a.Lunge = d.Lunge = a.Shake = d.Shake = 0;
             var (winner, loser) = b.Playback.WinnerId == b.Playback.AttackerId ? (a, d) : (d, a);
             winner.Play("idle");
-            if (b.Playback.LoserDied) loser.Play("die", FinaleTime); else loser.Play("idle");
+            if (b.Playback.LoserDied)
+            {
+                loser.Play("die", FinaleTime);
+                var p = b.Playback;
+                _sounds.Play(_session.Voice(p.LoserId == p.AttackerId ? p.AttackerType : p.DefenderType, Audio.UnitSound.Die));
+            }
+            else loser.Play("idle");
         }
         float f = Mathf.Clamp((b.Time - strikesEnd) / FinaleTime, 0f, 1f);
         if (b.Playback.LoserDied)
@@ -181,7 +187,7 @@ internal sealed partial class MapRenderer
         if (b.Time >= strikesEnd + FinaleTime + HoldTime) EndBattle(b);
     }
 
-    private static void Exchange(Battle b)
+    private void Exchange(Battle b)
     {
         int i = Mathf.Min((int)(b.Time / StrikeTime), b.Strikes.Length - 1);
         float f = Mathf.Clamp((b.Time - i * StrikeTime) / StrikeTime, 0f, 1f);
@@ -193,6 +199,9 @@ internal sealed partial class MapRenderer
             b.Strike = i;
             hitter.Play("attack", StrikeTime);
             victim.Play("hurt", StrikeTime);
+            var p = b.Playback;
+            _sounds.Play(_session.Voice(attackerHits ? p.AttackerType : p.DefenderType, Audio.UnitSound.Attack));
+            _sounds.Play(_session.Voice(attackerHits ? p.DefenderType : p.AttackerType, Audio.UnitSound.Hurt));
         }
         hitter.Lunge = hitter.HasClip("attack") ? 0 : Mathf.Sin(f * Mathf.Pi) * MaxLunge;
         hitter.Shake = 0;

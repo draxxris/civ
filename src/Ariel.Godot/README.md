@@ -116,6 +116,9 @@ defaults. The setup screen shows them under "This computer":
   conflict. It can be faster on a machine with many cores but is usually slower (see
   `docs/OPTIMIZE.md`, Pass 15), and it never changes the outcome of a game. It applies to
   games you start or load afterwards, in single player and as a host or guest.
+- **Volume**, **Music**, **Game sounds** and **Interface**: percentages, 80, 60, 80 and 60 by
+  default (`"MasterVolume"`, `"MusicVolume"`, `"EffectsVolume"`, `"InterfaceVolume"`). Each
+  sets an audio bus; zero mutes it. See `docs/AUDIO.md` for what plays and where its files go.
 
 ## Controls
 

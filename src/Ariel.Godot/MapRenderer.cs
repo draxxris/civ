@@ -87,9 +87,12 @@ internal sealed partial class MapRenderer : Node3D
     public float Period { get; }
     public float MapDepth => 1.5f * (_session.Sim.State.Map.Height - 1);
 
-    public MapRenderer(GameSession session, IconCache icons, ViewAssets assets)
+    private readonly ISoundBoard _sounds;
+
+    public MapRenderer(GameSession session, IconCache icons, ViewAssets assets, ISoundBoard sounds)
     {
         _session = session;
+        _sounds = sounds;
         _icons = icons;
         _atlas = new IconAtlas(icons);
         _models = new ModelCache(icons.Catalog);

@@ -18,9 +18,13 @@ internal sealed partial class MapRenderer
     /// records for every step of it.</summary>
     private readonly record struct Step(Vector3 From, Vector3 To, int After, string Art);
 
-    private sealed class Walker(UnitActor actor)
+    private sealed class Walker(UnitActor actor, string type)
     {
         public UnitActor Actor { get; set; } = actor;
+        /// <summary>The unit type, for its move sound.</summary>
+        public string Type { get; } = type;
+        /// <summary>Whether the walk has made its move sound: once a walk, when it first sets off.</summary>
+        public bool Heard { get; set; }
         public Queue<Step> Steps { get; } = new();
         public float Time { get; set; } = -1; // Negative until the first step may start.
     }
@@ -56,7 +60,7 @@ internal sealed partial class MapRenderer
                 actor.Position = actor.Anchor;
                 AddChild(actor);
                 actor.Play("idle");
-                walker = new Walker(actor);
+                walker = new Walker(actor, step.Type);
                 _walkers[step.UnitId] = walker;
                 _revision = -1; // Redraw the stacks without the walker.
             }
@@ -115,6 +119,7 @@ internal sealed partial class MapRenderer
                 actor.Anchor = step.From;
                 actor.FaceToward(step.To - step.From);
                 actor.Play("run");
+                if (!walker.Heard) { walker.Heard = true; _sounds.Play(_session.Voice(walker.Type, Audio.UnitSound.Move)); }
             }
             float duration = StepTime * Mathf.Min(1f, (float)FullSpeedSteps / walker.Steps.Count);
             walker.Time += delta;

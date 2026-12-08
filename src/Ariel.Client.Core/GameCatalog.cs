@@ -22,6 +22,8 @@ public sealed class GameCatalog
 {
 
     private readonly Dictionary<string, string> _modRoots;
+    /// <summary>Each loaded module's folder, by module id: where its art, sounds and music are.</summary>
+    public IReadOnlyDictionary<string, string> ModRoots => _modRoots;
     private readonly Dictionary<string, string?> _icons = new();
     private readonly Dictionary<string, string?> _models = new();
     private readonly Dictionary<string, string?> _textures = new();

@@ -49,9 +49,12 @@ internal sealed partial class GameView : Node3D
 
     private readonly MultiplayerGame? _multiplayer;
 
-    public GameView(GameSession session, IconCache icons, ViewAssets assets, MultiplayerGame? multiplayer = null)
+    private readonly ISoundBoard _sounds;
+
+    public GameView(GameSession session, IconCache icons, ViewAssets assets, ISoundBoard sounds, MultiplayerGame? multiplayer = null)
     {
         _session = session;
+        _sounds = sounds;
         _icons = icons;
         _assets = assets;
         _multiplayer = multiplayer;
@@ -82,7 +85,7 @@ internal sealed partial class GameView : Node3D
         AddChild(new WorldEnvironment { Environment = environment });
         using (Ariel.Modding.StartupTrace.Phase("game view map renderer"))
         {
-            _map = new MapRenderer(_session, _icons, _assets);
+            _map = new MapRenderer(_session, _icons, _assets, _sounds);
             AddChild(_map);
         }
         _camera = new CameraRig(_map.Period, _map.MapDepth);

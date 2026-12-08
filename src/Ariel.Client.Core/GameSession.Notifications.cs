@@ -31,6 +31,7 @@ public sealed partial class GameSession
         _myUnits = MyUnitIds();
         SnapshotUnits();
         _playback.Clear();
+        ResetSounds();
     }
 
     private HashSet<int> MyUnitIds() => Sim.State.Units.Where(u => u.Owner == LocalPlayer).Select(u => u.Id).ToHashSet();
@@ -40,6 +41,7 @@ public sealed partial class GameSession
     {
         var events = Sim.Events;
         int turn = Sim.State.Turn;
+        BeginSounds();
         if (!ReferenceEquals(events.PreviousTurn, _seenPrevious))
         {
             foreach (var e in events.PreviousTurn.Skip(_seenCount)) Notify(e, turn - 1);
@@ -57,6 +59,7 @@ public sealed partial class GameSession
     {
         if (e is CombatResolved combat) RecordBattle(combat);
         else if (e is UnitMoved moved) { RecordStep(moved); return; }
+        HearEvent(e);
         var note = Describe(e, turn) ?? FromSources(e, turn);
         if (note != null) _notifications.Add(note);
     }
@@ -100,6 +103,8 @@ public sealed partial class GameSession
                 return Note(turn, "city", $"{CityName(s.City)} broke away and founded {Sim.State.PlayerById(s.Player).Name}", s.City, null, Tone.Bad);
             case CitySeceded s:
                 return Note(turn, "city", $"{CityName(s.City)} broke away and founded {Sim.State.PlayerById(s.Player).Name}", s.City);
+            case EraEntered era when era.Player == LocalPlayer:
+                return Note(turn, "era", $"Entered the {(Sim.Content.TryGet<Schema.EraDef>(era.Era, out var entered) ? entered.Name : era.Era)} era", null, null, Tone.Good);
             case CityRazed c when c.Player == LocalPlayer:
                 return Note(turn, "city", "A city was razed", null, c.Position);
             case GoodyReceived g when _myUnits.Contains(g.Unit):

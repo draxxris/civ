@@ -100,3 +100,12 @@ public interface INotificationSource : IHasId
 {
     Notice? Describe(NoticeContext context, DomainEvent e);
 }
+
+/// <summary>Names the sound the local player hears for a domain event: a cue id <c>module:path</c> in the source's own
+/// module, the file <c>art/sounds/&lt;path&gt;</c> in that module's folder (a missing file is silent). Return null for an
+/// event the player should not hear, or one that is not this source's. Every module, base or mod, voices its own
+/// events this way; the first source that names a cue wins. docs/AUDIO.md lists the base game's cues.</summary>
+public interface ISoundSource : IHasId
+{
+    string? Cue(NoticeContext context, DomainEvent e);
+}

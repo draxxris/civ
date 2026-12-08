@@ -15,6 +15,7 @@ public sealed class RelationsModule : IPreparableMod
 
     public void Register(IModContext context)
     {
+        context.RegisterService<Ariel.Presentation.ISoundSource>("sounds", new RelationSounds());
         MemoryKinds.Load(context, Memories);
         var service = new RelationsService();
         context.RegisterService<IRelationsService>("relations", service);
