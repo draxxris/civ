@@ -737,6 +737,25 @@ public sealed class RiverFallTests
         Assert.True(sharpest.By < SharpestTurn, $"the foot river turns {sharpest.By * 180 / Math.PI:F0} degrees at {sharpest.Where}");
     }
 
+    [Theory, MemberData(nameof(Every))]
+    public void The_strips_of_a_river_along_a_zigzag_wall_meet_at_one_level_round_every_corner(string layout)
+    {
+        // Where two foot rivers meet at a corner of their walls, both strips end in the same section; its water is drawn
+        // at one height by both, so no step or crack shows across the river there.
+        var scene = Strip(layout, rivers: [(Below, 0), (East, 4), (High, 5), (High, 4), (new Hex(-1, 0), 5), (West, 3)]);
+        var water = new Dictionary<(long X, long Z), List<float>>();
+        foreach (var part in scene.RiverParts)
+            for (int v = 0; v < part.VertexCount; v++)
+            {
+                if (Math.Abs(part.Lanes[v * 2]) > 1) continue;
+                var key = ((long)Math.Round(part.Positions[v * 3] * 1e4), (long)Math.Round(part.Positions[v * 3 + 2] * 1e4));
+                if (!water.TryGetValue(key, out var ys)) water[key] = ys = [];
+                ys.Add(part.Positions[v * 3 + 1]);
+            }
+        var step = water.Select(p => (By: p.Value.Max() - p.Value.Min(), At: p.Key)).MaxBy(p => p.By);
+        Assert.True(step.By < 1e-4, $"the water steps {step.By:F4} at ({step.At.X / 1e4:F2}, {step.At.Z / 1e4:F2})");
+    }
+
     /// <summary>Sharpest a river along a zigzag wall may turn between two samples: a little over the wall's own turn at a
     /// corner, a sixth of a circle.</summary>
     private const double SharpestTurn = 70 * Math.PI / 180;
