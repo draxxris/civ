@@ -36,7 +36,9 @@ public sealed class ScatterPlanner(GameCatalog catalog)
     private readonly ConcurrentDictionary<(string Feature, string Terrain), (string? Set, double Density, FeatureLook? Look)> _appearances = new();
     private PeriodicNoise? _noise;
     private readonly ConcurrentDictionary<string, int> _modelCounts = new(StringComparer.Ordinal);
-    private readonly record struct Contributor(string Set, double Weight);
+    /// <summary>A tile's share of a scatter spot: its main set and weight, and its understory set and the weight of
+    /// that understory's draw in a spot the main sets leave empty.</summary>
+    private readonly record struct Contributor(string? Set, double Weight, string? Understory, double UnderstoryWeight);
 
     /// <summary>Plan the half-open chunk rectangle. Cells divide the wrap period exactly; hashing wrapped cell
     /// coordinates makes the candidate lattice repeat without an extra row at the seam.</summary>
@@ -209,8 +211,17 @@ public sealed class ScatterPlanner(GameCatalog catalog)
         if (field.CliffAt(x, z) > 0.2 && field.NormalAt(x, z).Y < 0.8f) return null;
         Gather(contributors, snapshot, field, palette, tri, weights, x, y, z, Grove(field, x, z));
         double total = contributors.Sum(c => c.Weight);
-        if (Hash(col, row, field.Seed, 3) >= total) return null;
-        string set = Choose(contributors, Hash(col, row, field.Seed, 4) * total);
+        string set;
+        if (Hash(col, row, field.Seed, 3) < total)
+            set = Choose(contributors, Hash(col, row, field.Seed, 4) * total, c => c.Weight, c => c.Set);
+        else
+        {
+            // The main draw left the spot empty: an understory may grow in it, on channels of its own, so the main props
+            // of every set stay where they were.
+            double under = contributors.Sum(c => c.UnderstoryWeight);
+            if (Hash(col, row, field.Seed, 8) >= under) return null;
+            set = Choose(contributors, Hash(col, row, field.Seed, 9) * under, c => c.UnderstoryWeight, c => c.Understory);
+        }
         int model = (int)(Hash(col, row, field.Seed, 5) * ModelCount(set));
         return new(set, model, (float)x, (float)y, (float)z,
             (float)(Hash(col, row, field.Seed, 6) * Math.Tau),
@@ -241,7 +252,10 @@ public sealed class ScatterPlanner(GameCatalog catalog)
                 double clumping = Math.Clamp(look.Clumping, 0, 100) / 100.0;
                 density *= 1 - clumping + clumping * grove * grove * (3 - 2 * grove);
             }
-            if (set != null && ModelCount(set) > 0) contributors.Add(new(set, weights[k] * density * DensityScale));
+            double main = set != null && ModelCount(set) > 0 ? weights[k] * density * DensityScale : 0;
+            string? understory = look?.Understory is { } u && ModelCount(u) > 0 ? u : null;
+            double under = understory is null ? 0 : weights[k] * Math.Clamp(look!.UnderstoryPercent, 0, 100) / 100.0;
+            if (main > 0 || under > 0) contributors.Add(new(main > 0 ? set : null, main, understory, under));
         }
     }
 
@@ -292,14 +306,18 @@ public sealed class ScatterPlanner(GameCatalog catalog)
         return dx * dx + dz * dz < BonusSpot.ClearRadius * BonusSpot.ClearRadius;
     }
 
-    private static string Choose(List<Contributor> contributors, double pick)
+    private static string Choose(List<Contributor> contributors, double pick, Func<Contributor, double> weight,
+        Func<Contributor, string?> set)
     {
+        string? last = null;
         foreach (var contributor in contributors)
         {
-            pick -= contributor.Weight;
-            if (pick < 0) return contributor.Set;
+            if (weight(contributor) <= 0) continue;
+            last = set(contributor);
+            pick -= weight(contributor);
+            if (pick < 0) return last!;
         }
-        return contributors[^1].Set;
+        return last!;
     }
 
     private static double Hash(int col, int row, int seed, uint channel)

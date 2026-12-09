@@ -267,11 +267,12 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
             {
                 using var tool = new SurfaceTool();
                 tool.AppendFrom(instance.Mesh, surface, transform);
-                var material = instance.GetActiveMaterial(surface)?.Duplicate() as StandardMaterial3D ?? new StandardMaterial3D();
+                var source = instance.GetActiveMaterial(surface);
+                var material = source?.Duplicate() as StandardMaterial3D ?? new StandardMaterial3D();
                 material.AlbedoTexture = ShareTexture(material.AlbedoTexture);
                 if (material.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor)
                 {
-                    material.AlbedoTexture = GradeFoliage(material.AlbedoTexture);
+                    if (!AuthoredColours(source)) material.AlbedoTexture = GradeFoliage(material.AlbedoTexture);
                     material.Roughness = 1f;
                     material.MetallicSpecular = 0.25f;
                 }
@@ -284,6 +285,13 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
         }
         foreach (var child in node.GetChildren()) Extract(child, transform, target);
     }
+
+    /// <summary>Whether a material's glTF extras say its colours are painted for the game as they are: the procedural
+    /// trees' toon foliage (tools/art/tree_models.py), which the pack grade would mute.</summary>
+    private static bool AuthoredColours(Material? material) =>
+        material is not null && material.HasMeta("extras")
+        && material.GetMeta("extras").AsGodotDictionary() is { } extras
+        && extras.TryGetValue("authoredColours", out var authored) && authored.AsBool();
 
     /// <summary>One graded copy per shared leaf texture, so batching and texture sharing are unchanged.</summary>
     private Texture2D? GradeFoliage(Texture2D? texture)

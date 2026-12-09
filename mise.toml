@@ -179,6 +179,14 @@ description = "Write the procedural resource (bonus) models into each module's a
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 --with scipy==1.16.3 python3 tools/art/improvement_models.py"
 
+[tasks."art:trees"]
+description = "Grow the procedural trees and undergrowth (tools/art/trees: ez-tree branch growth, toon crowns, frond cards and bark) into the World scatter sets forest, forest_undergrowth, forest_snow, jungle, swamp and oasis: mise run art:trees -- [--only NAME ...] [--preview DIR] (--preview renders the written trees in Blender to DIR/trees.png)"
+depends = ["assets"]
+run = """
+uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
+uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/tree_models.py "$@"
+"""
+
 [tasks."art:wall-textures"]
 description = "Write the city wall surface textures (src/Ariel.Godot/Walls/*.png) from the generated sources in tools/art/sources/walls"
 depends = ["assets"]

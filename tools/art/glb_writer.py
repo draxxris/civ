@@ -112,13 +112,20 @@ class Glb:
         if team_color:
             background = Image.new("RGBA", image.size, (110, 135, 165, 255))
             image = Image.alpha_composite(background, image)
-        stream = io.BytesIO()
-        image.save(stream, format="PNG", optimize=False)
-        self.doc["images"].append({"bufferView": self.view(stream.getvalue()), "mimeType": "image/png"})
-        self.doc["textures"].append({"sampler": 0, "source": len(self.doc["images"]) - 1})
-        result = len(self.doc["textures"]) - 1
+        result = self.image_texture(image)
         self.texture_cache[key] = result
         return result
+
+    def image_texture(self, image, name=None):
+        """Embed an in-memory PIL image as a PNG texture and return the texture index."""
+        stream = io.BytesIO()
+        image.save(stream, format="PNG", optimize=False)
+        entry = {"bufferView": self.view(stream.getvalue()), "mimeType": "image/png"}
+        if name:
+            entry["name"] = name
+        self.doc["images"].append(entry)
+        self.doc["textures"].append({"sampler": 0, "source": len(self.doc["images"]) - 1})
+        return len(self.doc["textures"]) - 1
 
     def write(self, path):
         # Binding uses indices, so neutral artist-authored names preserve the rig.

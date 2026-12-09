@@ -131,7 +131,10 @@ public sealed class TerrainPaletteTests(LoadedMods mods) : IClassFixture<LoadedM
         Assert.Equal("forest_snow", snowyForest?.Scatter);
         Assert.Equal(95, snowyForest?.ScatterDensity);
         Assert.Equal("forest", ordinaryForest?.Scatter);
-        Assert.Equal(95, ordinaryForest?.ScatterDensity);
+        Assert.Equal(100, ordinaryForest?.ScatterDensity);
+        // Green undergrowth belongs to the temperate wood only: none grows under the snowy firs.
+        Assert.Equal("forest_undergrowth", ordinaryForest?.Look?.Understory);
+        Assert.Null(snowyForest?.Look?.Understory);
     }
 
     /// <summary>The colour table is the C# half of the shader-parity formula: layer colour, spread, turn, riverbed and
