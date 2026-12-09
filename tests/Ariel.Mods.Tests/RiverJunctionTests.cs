@@ -120,6 +120,35 @@ public sealed class RiverJunctionTests
         Assert.Equal(3, at);
     }
 
+    /// <summary>Where rivers run into a fork the water of each lies level with the rest at the node, whatever cliff lift the
+    /// ground under it stands on: the higher ones ease down to the lowest (<see cref="RiverNetwork"/> measures their water
+    /// on the lift, as it draws the ground). Measured on maps of every relief with cliffs and rivers over them.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void Rivers_running_into_a_fork_meet_at_one_level_even_on_lifted_ground(int seed)
+    {
+        var field = new TerrainField(TerrainTestMaps.Mixed(seed: seed), 3);
+        var rivers = field.Rivers;
+        int forks = 0;
+        for (int node = 0; node < rivers.Graph.NodeCount; node++)
+        {
+            var links = rivers.Graph.LinksAt(node);
+            if (links.Count < 3 || links.Any(l => rivers.Curves[l].Fall != null || rivers.Curves[l].Feeds != null)) continue;
+            var into = links.Where(l => rivers.Flow.Downhill(rivers.Curves[l].Link, l) == node).ToArray();
+            // A fork: at least two rivers run in, and one runs on out of it.
+            if (into.Length < 2 || into.Length == links.Count) continue;
+            var water = into.Select(l => rivers.Curves[l].Water[rivers.Curves[l].Link.A == node ? 0 : rivers.Curves[l].Count - 1]).ToArray();
+            Assert.True(water.Max() - water.Min() < 1e-6, $"the rivers into node {node} meet {water.Max() - water.Min():F3} apart");
+            forks++;
+        }
+        Assert.True(forks > 0, "no fork on the map");
+    }
+
     /// <summary>The connected piece of the mesh each vertex belongs to, numbered from 0.</summary>
     private static int[] Pieces(RiverMeshData mesh)
     {

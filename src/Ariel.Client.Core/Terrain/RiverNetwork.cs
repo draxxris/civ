@@ -493,7 +493,7 @@ public sealed class RiverNetwork
             if (!met[up])
             {
                 met[up] = true;
-                Meet(up, level[up], floors);
+                Meet(up, level[up], floors, lift);
             }
             var floor = floors[k];
             double run = level[up];
@@ -515,8 +515,11 @@ public sealed class RiverNetwork
     private double Sink => 1 - SmoothStep(BedShare, 1, 1 / _tuning.RiverBankRatio);
 
     /// <summary>Ease the water of every river that runs into a junction down to the lowest of them,
-    /// <paramref name="level"/>, over its last <see cref="JoinReach"/>.</summary>
-    private void Meet(int node, double level, double[][] floors)
+    /// <paramref name="level"/>, over its last <see cref="JoinReach"/>. The water is measured on the cliff lift
+    /// (<paramref name="lift"/>) the ground is drawn with, as <see cref="Descend"/> measures it: a river that runs in over
+    /// the apron of a wall stands far higher than its floor says, and without the lift it would reach the node high and dry
+    /// over the lower rivers' water, with its ground standing through the fork.</summary>
+    private void Meet(int node, double level, double[][] floors, Func<int, int, double> lift)
     {
         var links = Graph.LinksAt(node);
         if (links.Any(l => Curves[l].Fall != null || Curves[l].Feeds != null)) return;
@@ -530,7 +533,7 @@ public sealed class RiverNetwork
             for (int i = 0; i < c.Count; i++)
             {
                 double fromEnd = c.Downstream > 0 ? c.Arc[^1] - c.Arc[i] : c.Arc[i];
-                double above = floor[i] - sink * c.Depth[i] - level;
+                double above = floor[i] + lift(l, i) - sink * c.Depth[i] - level;
                 if (above > 0) floor[i] -= above * SmoothStep(JoinReach, 0, fromEnd);
             }
         }
