@@ -10,6 +10,27 @@ public sealed class HexOverridesDef : ContentDef
     public int NoiseScale { get; init; }
     public int NoiseOctaves { get; init; }
     public int PolarPenalty { get; init; }
+    // The Continental layout (ContinentalLand). Distances are percentages of the spacing between continent centres, so
+    // a world of any size gets the same look.
+    /// <summary>First-octave cell of the coastline noise, in percent of the continent spacing.</summary>
+    public int ContinentNoiseScale { get; init; }
+    public int ContinentNoiseOctaves { get; init; }
+    /// <summary>How hard the coastline noise pushes a tile's height against its depth inside its continent: at 100 the
+    /// noise's full swing matches the whole climb from a border to the core.</summary>
+    public int ContinentNoisePercent { get; init; }
+    /// <summary>Depth inside a continent at which a tile is lifted fully, in percent of the continent spacing.</summary>
+    public int ContinentCorePercent { get; init; }
+    /// <summary>First-octave cell of the noise that makes continents grow faster one way than another, in percent of the
+    /// continent spacing.</summary>
+    public int ContinentBorderScale { get; init; }
+    /// <summary>How much slower growth is through the slowest ground than the fastest, in percent: 400 makes it five
+    /// times slower, which bends the borders between continents.</summary>
+    public int ContinentBorderNoise { get; init; }
+    /// <summary>Height taken from a tile at a pole (0..999 scale), falling with the square of the latitude to none at the
+    /// equator.</summary>
+    public int ContinentPolarPenalty { get; init; }
+    /// <summary>Farthest latitude a continent centre may lie at.</summary>
+    public int ContinentMaxLatitude { get; init; }
     public int HillsPercent { get; init; }
     public int PeaksPercent { get; init; }
     public int SnowLatitude { get; init; }

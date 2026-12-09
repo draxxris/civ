@@ -4,7 +4,7 @@ using Ariel.Game;
 namespace Ariel.Rules.World;
 
 /// <summary>Shared world pipeline with selectable land silhouettes and separate relief and moisture fields.
-/// The default Continental layout retains polar fractal land and the configured water percentage. Each registration
+/// The default Continental layout grows a chosen number of separate continents. Each registration
 /// declares its own setup options (<see cref="WorldModule"/>), so the class never looks at its id.</summary>
 internal sealed class ContinentsGenerator(string id = "world:continents", string name = "Continental",
     WorldLayout layout = WorldLayout.Continental, IReadOnlyList<MapOptionDef>? options = null) : IMapGenerator
@@ -15,8 +15,6 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
     public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content) => Generate(spec, plots, rng, content, 2);
     public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players) =>
         Generate(spec, plots, rng, content, players, new MapOptionValues(MapOptions.Defaults(Options)));
-    // The option values are not read yet: the layout rework (the Continental continent count first) reads them here
-    // and in PreviewLand alike, so the preview keeps matching the world.
     public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players, MapOptionValues options)
     {
         using var trace = Ariel.Modding.StartupTrace.Phase("world generation");
@@ -25,7 +23,7 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
         var tuning = Geography.Tuning(content);
         using (Ariel.Modding.StartupTrace.Phase("world terrain and rivers"))
         {
-            var (elevation, land) = BuildLand(grid, rng, tuning, layout);
+            var (elevation, land) = BuildLand(grid, rng, tuning, layout, options);
             var moisture = FractalNoise.Generate(grid, rng, tuning.NoiseScale / 2, tuning.NoiseOctaves);
             var relief = FractalNoise.Generate(grid, rng, tuning.NoiseScale / 4, tuning.NoiseOctaves);
             int hills = Percentile(relief, layout == WorldLayout.GreatPlains ? 94 : 100 - tuning.HillsPercent);
@@ -48,15 +46,20 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
     public bool[] PreviewLand(MapSpec spec, ulong seed, ContentDb content) =>
         PreviewLand(spec, seed, content, new MapOptionValues(MapOptions.Defaults(Options)));
     public bool[] PreviewLand(MapSpec spec, ulong seed, ContentDb content, MapOptionValues options) =>
-        BuildLand(new HexGrid(spec), new DeterministicRng(seed), Geography.Tuning(content), layout).Land;
-    /// <summary>The land step of generation: the elevation field, its high-latitude penalty and the layout silhouette.
-    /// It draws exactly what <see cref="Generate"/> draws first, so a preview of a seed is that seed's coastline.</summary>
+        BuildLand(new HexGrid(spec), new DeterministicRng(seed), Geography.Tuning(content), layout, options).Land;
+    /// <summary>The land step of generation: the elevation field and the land it leaves. Continental grows its chosen
+    /// number of continents (<see cref="ContinentalLand"/>); the other layouts cut a fixed silhouette from fractal
+    /// elevation with a high-latitude penalty. It draws exactly what <see cref="Generate"/> draws first, so a preview of
+    /// a seed is that seed's coastline.</summary>
     private static (int[] Elevation, bool[] Land) BuildLand(HexGrid grid, DeterministicRng rng,
-        Ariel.Content.Schema.HexOverridesDef tuning, WorldLayout layout)
+        Ariel.Content.Schema.HexOverridesDef tuning, WorldLayout layout, MapOptionValues options)
     {
+        if (layout == WorldLayout.Continental)
+            return ContinentalLand.Build(grid, rng, tuning, options.Integer(WorldModule.ContinentCount.Id),
+                options.Integer(WorldModule.ContinentDistance.Id));
         var elevation = FractalNoise.Generate(grid, rng, tuning.NoiseScale, tuning.NoiseOctaves);
         foreach (var tile in grid.Tiles) elevation[tile.Value] -= Geography.Latitude(grid, tile) * tuning.PolarPenalty / 90;
-        return (elevation, LandLayouts.Create(grid, elevation, tuning.WaterPercent, layout));
+        return (elevation, LandLayouts.Create(grid, elevation, layout));
     }
     private static int Percentile(int[] values, int percent) => values.Order().ElementAt(Math.Min(values.Length - 1, values.Length * percent / 100));
     private static void SetTerrain(HexGrid grid, Plot plot, TileId tile, bool land, int moisture, int relief,

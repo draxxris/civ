@@ -2,18 +2,13 @@ namespace Ariel.Rules.World;
 
 internal enum WorldLayout { Continental, InlandSea, KingOfTheHill, NewWorld, TwinContinents, GreatPlains }
 
-/// <summary>Integer-only land silhouettes. All layouts share climate, relief and placement rules.</summary>
+/// <summary>Integer-only land silhouettes for the shaped layouts. All layouts share climate, relief and placement rules.</summary>
 internal static class LandLayouts
 {
-    internal static bool[] Create(HexGrid grid, int[] elevation, int waterPercent, WorldLayout layout)
+    /// <summary>The silhouette of a shaped layout; Continental builds its land in <see cref="ContinentalLand"/>.</summary>
+    internal static bool[] Create(HexGrid grid, int[] elevation, WorldLayout layout)
     {
         var land = new bool[grid.Count];
-        if (layout == WorldLayout.Continental)
-        {
-            foreach (var tile in grid.Tiles.OrderByDescending(t => elevation[t.Value]).ThenBy(t => t.Value)
-                .Take(grid.Count * (100 - waterPercent) / 100)) land[tile.Value] = true;
-            return land;
-        }
         foreach (var tile in grid.Tiles)
         {
             var (col, row) = grid.OffsetOf(tile);

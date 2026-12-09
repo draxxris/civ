@@ -107,7 +107,7 @@ public sealed class LobbyTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal("5", guest.State.Setup.MapOptions!["continents"]);
         AssertSame(host.State, guest.State);
         var settings = guest.State.ToSettings(catalog);
-        Assert.Equal(new SortedDictionary<string, string> { ["continents"] = "5" }, settings.MapOptions);
+        Assert.Equal(new SortedDictionary<string, string> { ["continent_distance"] = "4", ["continents"] = "5" }, settings.MapOptions);
         Assert.Null(host.Start());
         Settle(host, guest);
         Assert.Equal("5", guest.Starting!.Settings!.MapOptions["continents"]);
