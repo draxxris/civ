@@ -24,7 +24,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from hexmap import (PALE_INK, RIVER_COLOUR, TERRAIN_FILL, TREES, UNKNOWN_FILL, HexCanvas, font, short_id)
+from hexmap import (PALE_INK, TERRAIN_FILL, TREES, UNKNOWN_FILL, HexCanvas, font, short_id)
 from world_stats import HILLS, PEAK, World, measure
 
 COAST = "#78b6ec"
@@ -34,6 +34,8 @@ HILL_SHADE = "#8b6b3a"
 FOREST_INK = "#1f5a1f"
 JUNGLE_INK = "#0f4a3a"
 START_FILL = "#e02020"
+# Bolder and brighter than the scenario plans' river line, so rivers read at whole-map scale.
+RIVER = "#0a4cff"
 PAGE = "#f2f0ea"
 TEXT = "#202020"
 MIN_HEX_FOR_TRIANGLE = 10
@@ -76,12 +78,12 @@ def render_map(world: World, hexes: int, supersample: int) -> Image.Image:
             canvas.disc(tile, 0.3, JUNGLE_INK if feature == "jungle" else FOREST_INK)
         if world.kind[tile] == HILLS and hexes >= MIN_HEX_FOR_TRIANGLE:
             canvas.hill_mark(tile)
-    river = canvas.stroke(0.2, 2)
+    river = canvas.stroke(0.32, 3)
     for tile in range(grid.count):
         bits = world.river[tile]
         for direction in range(6):
             if bits & (1 << direction):
-                canvas.edge_line(tile, direction, RIVER_COLOUR, river)
+                canvas.edge_line(tile, direction, RIVER, river)
     for start in world.starts:
         canvas.disc(start, 0.75, START_FILL, PALE_INK, canvas.stroke(0.12, 2))
     return canvas.finish()
@@ -89,8 +91,10 @@ def render_map(world: World, hexes: int, supersample: int) -> Image.Image:
 
 def headline(stats: dict) -> str:
     largest = stats["largest_landmasses"][0] if stats["largest_landmasses"] else 0
+    longest = stats["longest_rivers"][0] if stats["longest_rivers"] else 0
     return (f"land {stats['land_percent']:.0f}%  masses {stats['landmasses']} (largest {largest})  "
-            f"coast {stats['coast_complexity']:.2f}  rivers {stats['river_edges']}")
+            f"coast {stats['coast_complexity']:.2f}  rivers {stats['river_systems']} (longest {longest}, "
+            f"{stats['forked_rivers']} forked)")
 
 
 def tuning_line(tuning: dict) -> str:
@@ -112,6 +116,8 @@ def stats_lines(stats: dict) -> list[str]:
         f"coast edges {stats['coast_edges']}  complexity {stats['coast_complexity']} (1.0 = one round continent)",
         f"hills {stats['hills_percent_of_land']}% of land  peaks {stats['peaks_percent_of_land']}%  "
         f"forest/jungle {stats['forest_percent_of_land']}%  rivers {stats['river_edges']} edges  lakes {stats['lake_tiles']} tiles",
+        f"rivers {stats['river_systems']}  longest {stats['longest_rivers']} edges  median {stats['median_river']}  "
+        f"forks {stats['river_forks']} on {stats['forked_rivers']} rivers",
         f"terrain (of all tiles): {terrain}",
     ]
 

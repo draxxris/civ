@@ -8,6 +8,10 @@ disc of A tiles has about 4*sqrt(3)*sqrt(A) edges (A = 3n^2, edges = 12n), so 1.
 continent and a ragged or broken-up coast scores higher. Only edges to ocean and coast count: lakes
 are water for land area and landmasses but not for the coast. Edges off a bounded map's border are
 no coast; the east-west wrap is crossed.
+
+Rivers run along tile edges from corner to corner. A river system is a set of river edges joined
+at shared corners; its length is its main stem, the longest corner-to-corner path through it, and
+a fork is a corner where three river edges meet.
 """
 from __future__ import annotations
 
@@ -15,7 +19,7 @@ import json
 import math
 from pathlib import Path
 
-from hexmap import TREES, HexGrid, short_id
+from hexmap import CORNERS, SQRT3, TREES, HexGrid, short_id
 
 FLAT, HILLS, PEAK = 0, 1, 2
 LARGEST = 5  # landmass sizes listed
@@ -79,6 +83,50 @@ def landmasses(world: World) -> list[int]:
     return sorted(sizes, reverse=True)
 
 
+def corner_key(grid: HexGrid, tile: int, index: int) -> tuple[int, int]:
+    """A corner shared by up to three tiles, as whole half-hex-width and half-row units, wrapped."""
+    cx, cy = grid.centre(tile)
+    dx, dy = CORNERS[index % 6]
+    x, y = round((cx + dx) / (SQRT3 / 2)), round(2 * (cy + dy))
+    return (x % (2 * grid.width) if grid.wrap else x), y
+
+
+def river_systems(world: World) -> list[tuple[int, int]]:
+    """(main stem length, forks) per river system, longest first. Edge d of a tile runs between its
+    corners d and d - 1."""
+    grid, links = world.grid, {}
+    for tile in range(grid.count):
+        bits = world.river[tile]
+        for direction in range(6):
+            if bits & (1 << direction):
+                a, b = corner_key(grid, tile, direction), corner_key(grid, tile, direction - 1)
+                links.setdefault(a, set()).add(b)
+                links.setdefault(b, set()).add(a)
+
+    def farthest(start, members):
+        depth, stack = {start: 0}, [start]
+        while stack:
+            corner = stack.pop()
+            for other in links[corner]:
+                if other not in depth:
+                    depth[other] = depth[corner] + 1
+                    stack.append(other)
+        members.update(depth)
+        end = max(depth, key=depth.get)
+        return end, depth[end]
+
+    seen, systems = set(), []
+    for corner in links:
+        if corner in seen:
+            continue
+        members: set = set()
+        end, _ = farthest(corner, members)
+        _, stem = farthest(end, set())
+        seen |= members
+        systems.append((stem, sum(1 for c in members if len(links[c]) >= 3)))
+    return sorted(systems, reverse=True)
+
+
 def measure(world: World) -> dict:
     grid = world.grid
     land = [t for t in range(grid.count) if not world.is_water(t)]
@@ -89,6 +137,7 @@ def measure(world: World) -> dict:
             if other is not None and world.is_water(other) and not world.is_lake(other):
                 coast_edges += 1
     sizes = landmasses(world)
+    rivers = river_systems(world)
     terrain_count: dict[str, int] = {}
     for tile in range(grid.count):
         name = "lake" if world.is_lake(tile) else world.terrain_name(tile)
@@ -109,5 +158,10 @@ def measure(world: World) -> dict:
         "forest_percent_of_land": percent(trees, len(land)),
         "lake_tiles": sum(world.lake),
         "river_edges": sum(bin(bits).count("1") for bits in world.river) // 2,
+        "river_systems": len(rivers),
+        "longest_rivers": [length for length, _ in rivers[:LARGEST]],
+        "median_river": rivers[len(rivers) // 2][0] if rivers else 0,
+        "river_forks": sum(forks for _, forks in rivers),
+        "forked_rivers": sum(1 for _, forks in rivers if forks),
         "starts": len(world.starts),
     }
