@@ -2,6 +2,8 @@
 
 Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/Mods/*/data/unit.json`, civilization `unitOverrides`). No art file was opened or described; nothing here records how existing models look. Purpose: plan replacement 3D models with new original designs.
 
+Exception: 22 units the data could not classify were settled from their existing isometric shot (rows noted "from its shot"). Those notes say only what the model is, such as a cargo truck or a two-horse chariot, never how it looks.
+
 ## How to read this
 
 - **Art id**: the part of the unit id after the colon. `GameCatalog.ModelPath(id)` loads `<owning mod>/art/models/<art id>.glb`, so the art id always equals the unit id suffix. `NONE` means the mod ships no model for the unit.
@@ -60,7 +62,7 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 | military:mali_skirmisher | Skirmisher | mali_skirmisher | ancient | archery | land | archer | infantry | bow | unique unit; replaces archer for mali | 4/0 |
 | military:marine | Marine | marine | industrial | amphibious_warfare | land | gun | infantry | rifle |  | 42/0 |
 | military:maya_holkan | Holkan | maya_holkan | ancient | bronze_working | land | melee | infantry | spear/pike | unique unit; replaces spearman for maya | 5/0 |
-| military:modern_grenadier | Modern Grenadier | modern_grenadier | industrial | automatic_weapons | land | gun | infantry | launcher? |  | 34/0 |
+| military:modern_grenadier | Modern Grenadier | modern_grenadier | industrial | automatic_weapons | land | gun | infantry | launcher (grenade) + automatic | soldier with grenade and assault rifle (from its shot) | 34/0 |
 | military:modern_infantry | Modern Infantry | modern_infantry | modern | synthetic_fibers | land | gun | infantry | automatic |  | 50/0 |
 | military:modern_marine | Modern Marine | modern_marine | modern | modern_warfare | land | gun | infantry | automatic |  | 62/0 |
 | military:modern_paratrooper | Modern Paratrooper | modern_paratrooper | modern | synthetic_fibers | land | gun | infantry | automatic |  | 62/0 |
@@ -73,8 +75,8 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 | military:rifleman | Rifleman | rifleman | industrial | rifling | land | gun | infantry | rifle |  | 26/0 |
 | military:rome_praetorian | Praetorian | rome_praetorian | classical | iron_working | land | melee | infantry | sword | unique unit; replaces light_swordsman for rome | 9/0 |
 | military:sam_infantry | SAM Infantry | sam_infantry | modern | jet_propulsion | land | gun | infantry | launcher |  | 45/0 |
-| military:shaolin | Shaolin Monk | shaolin | classical | philosophy | land | melee | infantry | unarmed? |  | 10/0 |
-| military:slinger | Slinger | slinger | ancient | hunting | land | archer | infantry | launcher? (sling) |  | 2/0 |
+| military:shaolin | Shaolin Monk | shaolin | classical | philosophy | land | melee | infantry | staff/religious | monk on foot with a staff (from its shot) | 10/0 |
+| military:slinger | Slinger | slinger | ancient | hunting | land | archer | infantry | sling? | shot shows a shield but no weapon (from its shot) | 2/0 |
 | military:spearman | Spearman | spearman | ancient | bronze_working | land | melee | infantry | spear/pike |  | 4/0 |
 | military:special_forces | Special Forces | special_forces | modern | laser | land | gun | infantry | automatic |  | 60/0 |
 | military:special_infantry | Bolter Infantry | special_infantry | transhuman | railgun | land | hitech | infantry | automatic? (futuristic firearm) |  | 110/0 |
@@ -87,10 +89,11 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 | military:welsh_longbowman | Welsh Longbowman | welsh_longbowman | medieval | feudalism | land | archer | infantry | bow | unique unit; replaces longbowman for wales | 9/0 |
 | military:zulu_impi | Impi | zulu_impi | ancient | bronze_working | land | melee | infantry | spear/pike | unique unit; replaces spearman for zulu | 4/0 |
 
-### cavalry-horse (26)
+### cavalry-horse (28)
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
+| military:adventurer | Adventurer | adventurer | medieval | compass | land | recon | cavalry-horse | staff or lance? | rider with a long pole (from its shot) | 7/0 |
 | military:albanian_light_guerilla_cavalry | Kalorse | albanian_light_guerilla_cavalry | medieval | chivalry | land | mounted | cavalry-horse | spear/pike (lance)? | unique unit; replaces knight for albania | 12/0 |
 | military:bulgarian_konnik | Konnik | bulgarian_konnik | ancient | horseback_riding | land | mounted | cavalry-horse | spear/pike | unique unit; replaces horseman for bulgaria | 4/0 |
 | military:byzantine_cataphract | Cataphract | byzantine_cataphract | medieval | chivalry | land | mounted | cavalry-horse | spear/pike (lance)? | unique unit; replaces knight for byzantium | 13/0 |
@@ -114,23 +117,23 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 | military:mongol_keshik | Keshik | mongol_keshik | medieval | heraldry | land | mounted | cavalry-horse | spear/pike (lance)? | unique unit; replaces heavy_cavalry for mongol | 10/0 |
 | military:mounted_infantry | Mounted Infantry | mounted_infantry | classical | horse_breeding | land | mounted | cavalry-horse | spear/pike? |  | 6/0 |
 | military:mounted_rifleman | Mounted Rifleman | mounted_rifleman | industrial | rifling | land | mounted | cavalry-horse | rifle |  | 24/0 |
+| military:persia_immortal | Immortal | persia_immortal | ancient | animal_husbandry | land | mounted | cavalry-horse | spear/pike | unique unit; replaces chariot for persia; mounted spearman, not a chariot (from its shot) | 5/0 |
 | military:polish_heavy_hussar | Winged Hussar | polish_heavy_hussar | renaissance | flintlock | land | mounted | cavalry-horse | sword | unique unit; replaces cuirassier for poland | 18/0 |
 | military:russia_cossack | Cossack | russia_cossack | industrial | rifling | land | mounted | cavalry-horse | sword | unique unit; replaces cavalry for russia | 27/0 |
 | military:spanish_conquistador | Conquistador | spanish_conquistador | renaissance | matchlock | land | mounted | cavalry-horse | firearm-early | unique unit; replaces dragoon for spain | 15/0 |
 
-### cavalry-other (11)
+### cavalry-other (10)
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
 | military:arabia_camelarcher | Camel Archer | arabia_camelarcher | medieval | chivalry | land | mounted | cavalry-other | bow (camel) | unique unit; replaces knight for arabia | 11/0 |
-| military:chariot | Chariot | chariot | ancient | the_wheel | land | mounted | cavalry-other | bow/spear? (horse-drawn chariot) |  | 5/0 |
-| military:egypt_warchariot | War Chariot | egypt_warchariot | ancient | the_wheel | land | mounted | cavalry-other | bow/spear? (horse-drawn chariot) | unique unit; replaces chariot for egypt | 6/0 |
+| military:chariot | Chariot | chariot | ancient | the_wheel | land | mounted | cavalry-other | sword | chariot, one horse, one crew (from its shot) | 5/0 |
+| military:egypt_warchariot | War Chariot | egypt_warchariot | ancient | the_wheel | land | mounted | cavalry-other | spear/pike | unique unit; replaces chariot for egypt; chariot, two horses, driver and spearman (from its shot) | 6/0 |
 | military:elephant_bombard | Elephant Bombardier | elephant_bombard | renaissance | gunpowder | land | mounted | cavalry-other | launcher? (gun on elephant) |  | 16/0 |
 | military:elephant_cavalry | Elephant Cavalry | elephant_cavalry | industrial | rifling | land | mounted | cavalry-other | rifle? (elephant) |  | 32/0 |
 | military:elephant_rider | Elephant Rider | elephant_rider | ancient | military_training,horseback_riding | land | mounted | cavalry-other | spear/pike? (elephant) |  | 6/0 |
-| military:hittites_hittite_chariot | Hittite Chariot | hittites_hittite_chariot | ancient | the_wheel | land | mounted | cavalry-other | bow/spear? (horse-drawn chariot) | unique unit; replaces chariot for hittites | 5/0 |
-| military:khmer_ballista_elephant | Ballista Elephant | khmer_ballista_elephant | classical | stirrup | land | mounted | cavalry-other | launcher (ballista on elephant) | unique unit; replaces war_elephant for khmer | 9/0 |
-| military:persia_immortal | Immortal | persia_immortal | ancient | animal_husbandry | land | mounted | cavalry-other | bow/spear? (horse-drawn chariot) | unique unit; replaces chariot for persia | 5/0 |
+| military:hittites_hittite_chariot | Hittite Chariot | hittites_hittite_chariot | ancient | the_wheel | land | mounted | cavalry-other | spear/pike | unique unit; replaces chariot for hittites; chariot, two horses, driver and spearman (from its shot) | 5/0 |
+| military:khmer_ballista_elephant | Ballista Elephant | khmer_ballista_elephant | classical | stirrup | land | mounted | cavalry-other | bow (large) | unique unit; replaces war_elephant for khmer; elephant with one rider at a large bow (from its shot); the original military:ballista art pointed to this same model | 9/0 |
 | military:siam_elephant | Battle Elephant | siam_elephant | classical | stirrup | land | mounted | cavalry-other | spear/pike? (elephant) | unique unit; replaces war_elephant for siam | 10/0 |
 | military:war_elephant | War Elephant | war_elephant | classical | stirrup | land | mounted | cavalry-other | spear/pike? (elephant) |  | 9/0 |
 
@@ -138,28 +141,6 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
-| military:adventurer | Adventurer | adventurer | medieval | compass | land | recon | civilian/person | unarmed? |  | 7/0 |
-| military:ambassador | Ambassador | ambassador | industrial | telegraph | land | - | civilian/person | unarmed |  | 0/0 |
-| military:artist | Great Artist | artist | - | - | land | - | civilian/person | unarmed | great person | 0/0 |
-| military:clones | Clones | clones | transhuman | cloning | land | worker | civilian/person | tool? |  | 0/0 |
-| military:colonist | Colonist | colonist | renaissance | colonialism | land | settler | civilian/person | unarmed? | founds cities | 0/0 |
-| military:engineer | Great Engineer | engineer | - | - | land | - | civilian/person | tool? | great person | 0/0 |
-| military:envoy | Envoy | envoy | medieval | paper | land | - | civilian/person | unarmed |  | 0/0 |
-| military:explorer | Explorer | explorer | classical | alphabet | land | recon | civilian/person | unarmed? |  | 3/0 |
-| military:great_diplomat | TXT_UNIT_GREAT_DIPLOMAT | great_diplomat | - | - | land | - | civilian/person | unarmed | great person | 0/0 |
-| military:great_general | Great General | great_general | - | - | land | commander | civilian/person | unarmed? (commander) | great person | 0/0 |
-| military:great_spy | Great Spy | great_spy | - | - | land | - | civilian/person | unarmed | great person | 0/0 |
-| military:indian_fast_worker | Fast Worker | indian_fast_worker | - | - | land | worker | civilian/person | tool | unique unit; replaces worker for india | 0/0 |
-| military:med_caravan | Caravan | med_caravan | medieval | crop_rotation | land | trade | civilian/person | unarmed? (caravan, possibly cart/animal) |  | 3/0 |
-| military:merchant | Great Merchant | merchant | - | - | land | - | civilian/person | unarmed | great person | 0/0 |
-| military:pioneer | Pioneer | pioneer | industrial | steam_power | land | settler | civilian/person | unarmed? | founds cities | 0/0 |
-| military:prophet | Great Prophet | prophet | - | - | land | - | civilian/person | staff/religious? | great person | 0/0 |
-| military:scientist | Great Scientist | scientist | - | - | land | - | civilian/person | unarmed | great person | 0/0 |
-| military:scout | Scout | scout | ancient | hunting | land | recon | civilian/person | unarmed? |  | 1/0 |
-| military:settler | Settler | settler | - | - | land | settler | civilian/person | unarmed? | founds cities | 0/0 |
-| military:trade_caravan | Trader | trade_caravan | ancient | trade | land | trade | civilian/person | unarmed? (caravan, possibly cart/animal) |  | 2/0 |
-| military:worker | Worker | worker | - | - | land | worker | civilian/person | tool |  | 0/0 |
-| military:worker_android | Android | worker_android | transhuman | androids | land | worker | civilian/person | tool? |  | 0/0 |
 | corporations:executive_1 | Cereal Mills Executive | executive_1 | - | - | land | executive | civilian/person | unarmed | corporation executive | 0/0 |
 | corporations:executive_2 | Sid's Sushi Executive | executive_2 | - | - | land | executive | civilian/person | unarmed | corporation executive | 0/0 |
 | corporations:executive_3 | Std Ethanol Executive | executive_3 | - | - | land | executive | civilian/person | unarmed | corporation executive | 0/0 |
@@ -202,6 +183,28 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 | espionage:nanite_spy | Nanite Spy | nanite_spy | transhuman | nanobotics | land | spy | civilian/person | unarmed? | espionage unit | 0/0 |
 | espionage:special_agent | Special Agent | special_agent | modern | electronics | land | spy | civilian/person | unarmed? | espionage unit | 0/0 |
 | espionage:spy | Spy | spy | classical | alphabet | land | spy | civilian/person | unarmed? | espionage unit | 0/0 |
+| military:ambassador | Ambassador | ambassador | industrial | telegraph | land | - | civilian/person | unarmed |  | 0/0 |
+| military:artist | Great Artist | artist | - | - | land | - | civilian/person | unarmed | great person | 0/0 |
+| military:clones | Clones | clones | transhuman | cloning | land | worker | civilian/person | tool? |  | 0/0 |
+| military:colonist | Colonist | colonist | renaissance | colonialism | land | settler | civilian/person | unarmed? | founds cities | 0/0 |
+| military:engineer | Great Engineer | engineer | - | - | land | - | civilian/person | tool? | great person | 0/0 |
+| military:envoy | Envoy | envoy | medieval | paper | land | - | civilian/person | unarmed |  | 0/0 |
+| military:explorer | Explorer | explorer | classical | alphabet | land | recon | civilian/person | unarmed | on foot (from its shot) | 3/0 |
+| military:great_diplomat | TXT_UNIT_GREAT_DIPLOMAT | great_diplomat | - | - | land | - | civilian/person | unarmed | great person | 0/0 |
+| military:great_general | Great General | great_general | - | - | land | commander | civilian/person | unarmed? (commander) | great person | 0/0 |
+| military:great_spy | Great Spy | great_spy | - | - | land | - | civilian/person | unarmed | great person | 0/0 |
+| military:indian_fast_worker | Fast Worker | indian_fast_worker | - | - | land | worker | civilian/person | tool | unique unit; replaces worker for india | 0/0 |
+| military:med_caravan | Caravan | med_caravan | medieval | crop_rotation | land | trade | civilian/person | unarmed? (caravan, possibly cart/animal) |  | 3/0 |
+| military:merchant | Great Merchant | merchant | - | - | land | - | civilian/person | unarmed | great person | 0/0 |
+| military:pioneer | Pioneer | pioneer | industrial | steam_power | land | settler | civilian/person | unarmed? | founds cities | 0/0 |
+| military:prophet | Great Prophet | prophet | - | - | land | - | civilian/person | staff/religious? | great person | 0/0 |
+| military:scientist | Great Scientist | scientist | - | - | land | - | civilian/person | unarmed | great person | 0/0 |
+| military:scout | Scout | scout | ancient | hunting | land | recon | civilian/person | unarmed | on foot with a pack (from its shot) | 1/0 |
+| military:settler | Settler | settler | - | - | land | settler | civilian/person | unarmed? | founds cities | 0/0 |
+| military:trade_caravan | Trader | trade_caravan | ancient | trade | land | trade | civilian/person | unarmed? (caravan, possibly cart/animal) |  | 2/0 |
+| military:treasure | Treasure | treasure | - | - | land | - | civilian/person | unarmed | immobile? treasure item; hand cart with a chest, one person beside it (from its shot) | 0/0 |
+| military:worker | Worker | worker | - | - | land | worker | civilian/person | tool |  | 0/0 |
+| military:worker_android | Android | worker_android | transhuman | androids | land | worker | civilian/person | tool? |  | 0/0 |
 | religion:asatru_missionary | Gothi | asatru_missionary | - | - | land | missionary | civilian/person | staff/religious? | religion missionary | 0/0 |
 | religion:buddhist_missionary | Bodhisattva | buddhist_missionary | - | - | land | missionary | civilian/person | staff/religious? | religion missionary | 0/0 |
 | religion:christian_missionary | Priest | christian_missionary | - | - | land | missionary | civilian/person | staff/religious? | religion missionary | 0/0 |
@@ -284,7 +287,7 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 | military:armored_car | Armored Car | armored_car | industrial | motorized_transportation | land | tracked | vehicle-tracked/wheeled | - |  | 32/0 |
 | military:dreadnought | Dreadnought Armor | dreadnought | transhuman | advanced_warmachines | land | tracked | vehicle-tracked/wheeled | - |  | 240/0 |
 | military:early_tank | Early Tank | early_tank | industrial | motorized_transportation | land | tracked | vehicle-tracked/wheeled | - |  | 36/0 |
-| military:freight | Freight | freight | industrial | motorized_transportation | land | trade | vehicle-tracked/wheeled | - (trade; train or truck?) | trade unit | 5/0 |
+| military:freight | Freight | freight | industrial | motorized_transportation | land | trade | vehicle-tracked/wheeled | - | trade unit; cargo truck (from its shot) | 5/0 |
 | military:future_armor | Hover Tank | future_armor | transhuman | skyroads | land | tracked | vehicle-tracked/wheeled | - |  | 150/0 |
 | military:german_panzer | Panzer | german_panzer | industrial | mechanized_warfare | land | tracked | vehicle-tracked/wheeled | - | unique unit; replaces tank for germany | 50/0 |
 | military:halftrack | Anti-Air Halftrack | halftrack | modern | advanced_flight | land | siege | vehicle-tracked/wheeled | - |  | 45/0 |
@@ -323,7 +326,7 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
-| military:drekar | Drekar | drekar | medieval | rudder | sea | wooden_ships | ship-oared | - | unique unit; replaces cog for norway | 6/0 |
+| military:drekar | Drekar | drekar | medieval | rudder | sea | wooden_ships | ship-oared | - | unique unit; replaces cog for norway; oared ship with one sail (from its shot) | 6/0 |
 | military:galleas | Great Galeass | galleas | medieval | rudder | sea | wooden_ships | ship-oared | - | unique unit; replaces galleass for venezia | 8/0 |
 | military:galleass | Galleass | galleass | medieval | rudder | sea | wooden_ships | ship-oared | - |  | 7/0 |
 | military:galley | Galley | galley | ancient | ship_building | sea | wooden_ships | ship-oared | - |  | 2/0 |
@@ -395,10 +398,12 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 | military:stealth_submarine | Stealth Submarine | stealth_submarine | modern | stealth | sea | submarine | submarine | - |  | 170/0 |
 | military:submarine | Submarine | submarine | industrial | radio | sea | submarine | submarine | - |  | 60/0 |
 
-### aircraft-fixed (15)
+### aircraft-fixed (17)
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
+| military:airship | Airship | airship | industrial | flight | air | bombers | aircraft-fixed | - | rigid airship (from its shot) | 0/10 |
+| military:atomic | A-Bomb | atomic | industrial | aviation | air | bombers | aircraft-fixed | - | four-engine propeller bomber (from its shot) | 0/1 |
 | military:b52 | Strategic Bomber | b52 | modern | supersonic_flight | air | bombers | aircraft-fixed | - |  | 0/55 |
 | military:bomber | Bomber | bomber | modern | advanced_flight | air | bombers | aircraft-fixed | - |  | 0/40 |
 | military:f117 | Nighthawk | f117 | modern | stealth | air | bombers | aircraft-fixed | - |  | 0/60 |
@@ -419,33 +424,30 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
-| military:ah64_gunship | Gunship | ah64_gunship | modern | modern_warfare | air (rotor; domain=land in data) | helicopter | aircraft-rotor | - |  | 80/0 |
+| military:ah64_gunship | Gunship | ah64_gunship | modern | modern_warfare | air (rotor; domain=land in data) | helicopter | aircraft-rotor | launcher (rockets and missiles) | attack helicopter (from its shot) | 80/0 |
 | military:dropship | Dropship | dropship | transhuman | warmachines,skyroads | air (rotor; domain=land in data) | helicopter | aircraft-rotor | - |  | 150/100 |
-| military:gunship | Helicopter | gunship | modern | advanced_flight | air (rotor; domain=land in data) | helicopter | aircraft-rotor | - |  | 55/0 |
-| military:hybrid_gunship | Hybrid Gunship | hybrid_gunship | transhuman | skyroads | air (rotor; domain=land in data) | helicopter | aircraft-rotor | - |  | 115/0 |
+| military:gunship | Helicopter | gunship | modern | advanced_flight | air (rotor; domain=land in data) | helicopter | aircraft-rotor | automatic (gun and rockets) | attack helicopter (from its shot) | 55/0 |
+| military:hybrid_gunship | Hybrid Gunship | hybrid_gunship | transhuman | skyroads | air (rotor; domain=land in data) | helicopter | aircraft-rotor | launcher | tiltrotor gunship (from its shot) | 115/0 |
 
-### missile/other (20)
+### missile/other (17)
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
-| military:airship | Airship | airship | industrial | flight | air | bombers | missile/other | - |  | 0/10 |
-| military:atomic | A-Bomb | atomic | industrial | aviation | air | bombers | missile/other | - |  | 0/1 |
 | military:biological_warfare_missile | Biological Warfare Missile | biological_warfare_missile | modern | guided_weapons | air | missile | missile/other | - |  | 0/60 |
 | military:experimental | Peace Maker | experimental | transhuman | superstrong_alloys,invisibility | air | missile | missile/other | - |  | 0/0 |
 | military:fusion_nova | Fusion Nova | fusion_nova | transhuman | shielding | air | missile | missile/other | - |  | 0/0 |
 | military:fusion_nuke | Tactical Fusi | fusion_nuke | transhuman | fusion | air | missile | missile/other | - |  | 0/0 |
 | military:guided_missile | Cruise Missile | guided_missile | modern | guided_weapons | air | missile | missile/other | - |  | 0/200 |
 | military:hydrogen | Hydrogen Bomb | hydrogen | modern | rocketry,nuclear_power | air | missile | missile/other | - |  | 0/0 |
-| military:icbm | ICBM | icbm | modern | satellites | air (immobile; ICBM) | missile | missile/other | - |  | 0/0 |
+| military:icbm | ICBM | icbm | modern | satellites | air (immobile; ICBM) | missile | missile/other | - | upright ballistic missile (from its shot) | 0/0 |
 | military:irbm | Nuclear Missile | irbm | modern | rocketry | air | missile | missile/other | - |  | 0/0 |
 | military:mrbm | MRBM | mrbm | modern | jet_propulsion | air | missile | missile/other | - |  | 0/0 |
-| military:nanite_cloud | Nanite Cloud | nanite_cloud | transhuman | terra_computer | land | nanite | missile/other | - |  | 400/100 |
-| military:nanite_swarm | Nanite Swarm | nanite_swarm | transhuman | nanobotics | land | nanite | missile/other | - |  | 200/100 |
+| military:nanite_cloud | Nanite Cloud | nanite_cloud | transhuman | terra_computer | land | nanite | missile/other | - | shapeless particle swarm, maybe an effect rather than a model (from its shot) | 400/100 |
+| military:nanite_swarm | Nanite Swarm | nanite_swarm | transhuman | nanobotics | land | nanite | missile/other | - | shapeless particle swarm, maybe an effect rather than a model (from its shot) | 200/100 |
 | military:poison_nova | Plague Bringer | poison_nova | transhuman | artificial_life | air | missile | missile/other | - |  | 0/0 |
 | military:poison_nuke | BBM | poison_nuke | modern | genemanipulation | air | missile | missile/other | - |  | 0/0 |
 | military:precision_attack_missile | Smart Missile | precision_attack_missile | transhuman | cybernetics | air | missile | missile/other | - |  | 0/350 |
 | military:tactical_nuke | Tactical Nuke | tactical_nuke | modern | jet_propulsion | air | missile | missile/other | - |  | 0/0 |
-| military:treasure | Treasure | treasure | - | - | land | - | missile/other | - (item/chest, not a person?) | immobile? treasure item | 0/0 |
 | military:turn | Y.A.M. | turn | transhuman | mind_uploading,invisibility | air | missile | missile/other | - |  | 0/0 |
 | military:v1 | Missile | v1 | industrial | aviation | air | missile | missile/other | - |  | 0/75 |
 
@@ -456,8 +458,8 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 | archetype | units |
 |---|---|
 | infantry | 69 |
-| cavalry-horse | 26 |
-| cavalry-other | 11 |
+| cavalry-horse | 28 |
+| cavalry-other | 10 |
 | civilian/person | 78 |
 | animal (quadruped) | 34 |
 | siege-wheeled | 13 |
@@ -468,9 +470,9 @@ Built from the rules data (`src/Ariel.Rules/Military/data/unit*.json` and `src/M
 | ship-steam | 8 |
 | ship-modern | 18 |
 | submarine | 5 |
-| aircraft-fixed | 15 |
+| aircraft-fixed | 17 |
 | aircraft-rotor | 4 |
-| missile/other | 20 |
+| missile/other | 17 |
 | **total** | **356** |
 
 ### Count per (archetype, weapon class)
@@ -492,35 +494,36 @@ Weapon "-" means not applicable (vehicles, ships, aircraft, animals, missiles). 
 | infantry | crossbow | 2 |
 | infantry | firearm-early? (grenades) | 1 |
 | infantry | rifle/automatic? | 1 |
-| infantry | launcher? | 1 |
-| infantry | unarmed? | 1 |
-| infantry | launcher? (sling) | 1 |
+| infantry | launcher (grenade) + automatic | 1 |
+| infantry | staff/religious | 1 |
+| infantry | sling? | 1 |
 | cavalry-horse | spear/pike (lance)? | 8 |
 | cavalry-horse | sword | 7 |
+| cavalry-horse | spear/pike | 3 |
 | cavalry-horse | bow | 3 |
-| cavalry-horse | spear/pike | 2 |
 | cavalry-horse | firearm-early | 2 |
 | cavalry-horse | sword/rifle? | 1 |
 | cavalry-horse | sword? | 1 |
 | cavalry-horse | spear/pike? | 1 |
 | cavalry-horse | rifle | 1 |
-| cavalry-other | bow/spear? (horse-drawn chariot) | 4 |
+| cavalry-horse | staff or lance? | 1 |
 | cavalry-other | spear/pike? (elephant) | 3 |
+| cavalry-other | spear/pike | 2 |
 | cavalry-other | bow (camel) | 1 |
+| cavalry-other | sword | 1 |
 | cavalry-other | launcher? (gun on elephant) | 1 |
 | cavalry-other | rifle? (elephant) | 1 |
-| cavalry-other | launcher (ballista on elephant) | 1 |
-| civilian/person | unarmed | 43 |
+| cavalry-other | bow (large) | 1 |
+| civilian/person | unarmed | 46 |
 | civilian/person | staff/religious? | 15 |
-| civilian/person | unarmed? | 12 |
+| civilian/person | unarmed? | 9 |
 | civilian/person | tool? | 3 |
 | civilian/person | tool | 2 |
 | civilian/person | unarmed? (caravan, possibly cart/animal) | 2 |
 | civilian/person | unarmed? (commander) | 1 |
 | animal (quadruped) | - | 34 |
 | siege-wheeled | launcher | 13 |
-| vehicle-tracked/wheeled | - | 26 |
-| vehicle-tracked/wheeled | - (trade; train or truck?) | 1 |
+| vehicle-tracked/wheeled | - | 27 |
 | vehicle-tracked/wheeled | automatic? | 1 |
 | mech/robot-walker | - | 7 |
 | ship-oared | - | 6 |
@@ -528,10 +531,12 @@ Weapon "-" means not applicable (vehicles, ships, aircraft, animals, missiles). 
 | ship-steam | - | 8 |
 | ship-modern | - | 18 |
 | submarine | - | 5 |
-| aircraft-fixed | - | 15 |
-| aircraft-rotor | - | 4 |
-| missile/other | - | 19 |
-| missile/other | - (item/chest, not a person?) | 1 |
+| aircraft-fixed | - | 17 |
+| aircraft-rotor | launcher (rockets and missiles) | 1 |
+| aircraft-rotor | - | 1 |
+| aircraft-rotor | automatic (gun and rockets) | 1 |
+| aircraft-rotor | launcher | 1 |
+| missile/other | - | 17 |
 
 ### Shared art ids
 
@@ -543,8 +548,8 @@ None. `docs/models/` holds 354 folders and all 354 match a unit id exactly (cros
 
 ### Units without an art id
 
-- `military:ballista` (Ballista): siege-wheeled, classical era, tech mathematics. No model in `src/Ariel.Rules/Military/art/models` nor `docs/models`.
-- `military:battlecruiser` (Battlecruiser): ship-steam, industrial era, tech industrialism. No model in `src/Ariel.Rules/Military/art/models` nor `docs/models`.
+- `military:ballista` (Ballista): siege-wheeled, classical era, tech mathematics. No model in `src/Ariel.Rules/Military/art/models` nor `docs/models`. The original art definition pointed to the same model as `khmer_ballista_elephant`, so it never had one of its own.
+- `military:battlecruiser` (Battlecruiser): ship-steam, industrial era, tech industrialism. No model in `src/Ariel.Rules/Military/art/models` nor `docs/models`. The original has its own mesh but borrows the destroyer's animation file, which the converter likely skipped.
 
 ### Unique units (58)
 
@@ -629,10 +634,10 @@ H1 to H3 can share one skeleton with different animation clips (about 3 clip set
 
 | group | members | notes |
 |---|---|---|
-| M1 Horse + rider | cavalry-horse (26) and `captured_stallion`, `stallion` | one horse body and gallop/rear clips; rider reuses H1 or H3 rig; armor and barding variants |
+| M1 Horse + rider | cavalry-horse (28, including persia_immortal and adventurer) and `captured_stallion`, `stallion` | one horse body and gallop/rear clips; rider reuses H1 or H3 rig; armor and barding variants |
 | M2 Elephant + rider | war_elephant, siam_elephant, elephant_rider, khmer_ballista_elephant, elephant_bombard, elephant_cavalry, `elephant`, `captured_elephant` | one elephant body; howdah or weapon mount varies |
 | M3 Camel + rider | arabia_camelarcher | a single unit; could be cut or folded into M1 if a camel body is too costly |
-| M4 Chariot | chariot, egypt_warchariot, hittites_hittite_chariot, persia_immortal | one cart plus two-horse team; reuses the M1 horse and H1/H2 rider |
+| M4 Chariot | chariot (one horse, one crew), egypt_warchariot and hittites_hittite_chariot (two horses, driver and spearman) | one cart, one- or two-horse team; reuses the M1 horse and H1 rider |
 
 ### Animals (quadruped skeletons, 34 units including 17 `captured_*`)
 
@@ -663,10 +668,10 @@ Captured versions are the wild animal with a rope or halter prop (no new body).
 
 | group | members | variation |
 |---|---|---|
-| V1 Small wheeled | jeep, motorcycle, armored_car, motorized_infantry, halftrack | chassis; motorcycle could be its own base |
+| V1 Small wheeled | freight (cargo truck), jeep, motorcycle, armored_car, motorized_infantry, halftrack | chassis; motorcycle could be its own base |
 | V2 Tracked tank hull | early_tank, light_tank, tank, german_panzer, heavy_tank_m26, armor_m60, modern_armor, t95, mechanized_infantry, acv, acvsam, dreadnought (land), stealth_armor | turret and hull size by tier; about 3 hull sizes |
 | V3 Self-propelled artillery or missile | mobile_artillery, rocket_artillery, mobile_sam, nlos_cannon | launcher module on a V2 chassis |
-| V4 Hover or future | future_armor, plasma_armor, rover, freight? | needs a separate hover or rail concept |
+| V4 Hover or future | future_armor, plasma_armor, rover | needs a separate hover or rail concept |
 | X1 Walker mech | assault_mech, assault_droid, scout_mech, siege_droid, power_armored_infantry, walker, hitech_robot | one biped or walker rig, plus 1 to 2 extra (walker droid, power armor) |
 
 ### Ships (one hull per size class per era)
@@ -687,12 +692,12 @@ Captured versions are the wild animal with a rope or halter prop (no new body).
 |---|---|
 | F1 Early prop plane | fokkerdr1, fighter, il2, seaplane |
 | F2 Jet fighter | jet_fighter, f15, scramjet, orbital_fighter |
-| F3 Bomber | bomber, b52, stealth_bomber, f117, sr71, orbital_bomber, uav |
+| F3 Bomber | atomic (four-engine propeller bomber), bomber, b52, stealth_bomber, f117, sr71, orbital_bomber, uav |
 | F4 Rotor | gunship, ah64_gunship, hybrid_gunship, dropship |
 | F5 Airship | airship |
-| P1 Missile or rocket | v1, guided_missile, irbm, mrbm, icbm, tactical_nuke, biological_warfare_missile, poison_nuke, precision_attack_missile, fusion_nuke, fusion_nova, poison_nova, hydrogen, atomic, experimental, turn |
+| P1 Missile or rocket | v1, guided_missile, irbm, mrbm, icbm, tactical_nuke, biological_warfare_missile, poison_nuke, precision_attack_missile, fusion_nuke, fusion_nova, poison_nova, hydrogen, experimental, turn |
 | P2 Nanite swarm | nanite_cloud, nanite_swarm (possible particle effect instead of a model) |
-| O1 Other | treasure (item), freight? (train or truck, undecided) |
+| O1 Other | treasure (hand cart with a chest and one person: H4 person plus a rigid cart) |
 
 ### Estimate of distinct base models
 
@@ -713,7 +718,6 @@ Skeletons and animation sets needed: humanoid (1 skeleton, about 8 clip sets: me
 
 ### Notes for planners
 
-- 58 unique units replace a standard unit (table above); they are variants of the base unit, differing only by accent color and prop, which is why the humanoid and mounted groups carry most of the savings.
+- 58 unique units replace a standard unit (table above); they are variants of the base unit, differing by hat, weapon or clothing (the user's recollection of the original models), which is why the humanoid and mounted groups carry most of the savings.
 - The 36 corporation executives, 13 missionaries and 6 spies/agents (55 units) are all one civilian skeleton with a different prop and palette.
-- `treasure` and `freight` are not clearly a person or a machine in the data; decide design intent before assigning a group.
 - Two units, `ballista` (classical siege) and `battlecruiser` (industrial steam ship), have no model today.
