@@ -42,59 +42,23 @@ the scenario changes unless --full-map is given.
 from __future__ import annotations
 
 import argparse
-import functools
 import json
 import math
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
+
+from hexmap import (CLIFF_COLOUR, COORD_INK, DIRECTION_NAMES, GRID_COLOUR, INK, PALE_INK, RIVER_COLOUR,
+                    ROAD_COLOUR, TERRAIN_FILL, TREE_INK, TREES, UNKNOWN_FILL, WATER_FILL, HexCanvas, HexGrid,
+                    is_dark, short_id)
 
 REPO = Path(__file__).resolve().parents[2]
-SQRT3 = math.sqrt(3)
-
-# Fill by the part of the terrain id after the mod prefix.
-TERRAIN_FILL = {
-    "coast": "#3f7fd0", "ocean": "#3f7fd0", "slimy_coast": "#3f7fd0", "slimy_ocean": "#3f7fd0",
-    "grass": "#5c9e46", "plains": "#d9c85c", "desert": "#efe8a8", "tundra": "#cfcfcf",
-    "snow": "#cfe6f5", "marsh": "#3f8f80", "peak": "#2e2e33", "hill": "#8a9a58",
-    "none": "#808080",
-}
-WATER_FILL = "#3f7fd0"
-UNKNOWN_FILL = "#777777"
-TREES = {"forest", "jungle"}
 
 # Terrain tiers, copied from Ariel.Game.Levels: water is negative, land climbs by relief.
 FLAT, HILLS, PEAK = 0, 1, 2
 SHALLOW, DEEP = -1, -2
 DEEP_TERRAIN = {"ocean", "slimy_ocean"}
-DIRECTION_NAMES = ("E", "NE", "NW", "W", "SW", "SE")
-
-RIVER_COLOUR = "#2657a8"
-ROAD_COLOUR = "#46301f"
-CLIFF_COLOUR = "#8a8a90"
-GRID_COLOUR = "#28282c"
-TREE_INK = "#123a0f"
-HILL_INK = "#8d9270"
-INK = "#141414"
-PALE_INK = "#ffffff"
-COORD_INK = "#3c3c3c"
-
-# Corner c sits at 60c + 30 degrees measured with +Y up, so corner 0 is the upper right of a
-# pointy-top hex. Edge d runs between corners d and d - 1, which puts edge 0 east, 1 north-east,
-# 2 north-west, 3 west, 4 south-west and 5 south-east, the order of Hex.Directions.
-CORNERS = [(math.cos(math.radians(60 * c + 30)), -math.sin(math.radians(60 * c + 30))) for c in range(6)]
-
-# Odd-row offset neighbours (column, row) in Hex.Directions order, per row parity.
-NEIGHBOURS = {
-    0: ((1, 0), (0, -1), (-1, -1), (-1, 0), (-1, 1), (0, 1)),
-    1: ((1, 0), (1, -1), (0, -1), (-1, 0), (0, 1), (1, 1)),
-}
-
-
-def short_id(value: str) -> str:
-    """The part of a content id after the mod prefix: world:slimy_coast -> slimy_coast."""
-    return value.rsplit(":", 1)[-1]
 
 
 def implied_height(plot: Tile, water: dict[str, bool]) -> int:
@@ -104,42 +68,6 @@ def implied_height(plot: Tile, water: dict[str, bool]) -> int:
     if water.get(short_id(plot.terrain), False):
         return DEEP if short_id(plot.terrain) in DEEP_TERRAIN else SHALLOW
     return {"Peak": PEAK, "Hills": HILLS}.get(plot.kind, FLAT)
-
-
-class Grid:
-    """Row-major odd-row offset map; east-west wrap does not matter for a plan view."""
-
-    def __init__(self, width: int, height: int):
-        self.width, self.height = width, height
-
-    @property
-    def count(self) -> int:
-        return self.width * self.height
-
-    def tile(self, col: int, row: int) -> int | None:
-        return row * self.width + col if 0 <= row < self.height and 0 <= col < self.width else None
-
-    def offset(self, tile: int) -> tuple[int, int]:
-        return tile % self.width, tile // self.width
-
-    def neighbour(self, tile: int, direction: int) -> int | None:
-        col, row = self.offset(tile)
-        dc, dr = NEIGHBOURS[row & 1][direction]
-        return self.tile(col + dc, row + dr)
-
-    def centre(self, tile: int) -> tuple[float, float]:
-        col, row = self.offset(tile)
-        return SQRT3 * (col + 0.5 * (row & 1)), 1.5 * row
-
-    def axial(self, tile: int) -> tuple[int, int]:
-        col, row = self.offset(tile)
-        return col - (row - (row & 1)) // 2, row
-
-    def distance(self, a: int, b: int) -> int:
-        """Hex distance on the axial grid, the same metric GameState reports."""
-        (aq, ar), (bq, br) = self.axial(a), self.axial(b)
-        dq, dr = aq - bq, ar - br
-        return max(abs(dq), abs(dr), abs(dq + dr))
 
 
 class Tile:
@@ -161,7 +89,7 @@ class Tile:
 
 
 class Scenario:
-    def __init__(self, grid: Grid, tiles: list[Tile], fill_state: tuple, water: dict[str, bool], warnings: list[str]):
+    def __init__(self, grid: HexGrid, tiles: list[Tile], fill_state: tuple, water: dict[str, bool], warnings: list[str]):
         self.grid, self.tiles, self.fill_state = grid, tiles, fill_state
         self.water, self.warnings = water, warnings
 
@@ -184,7 +112,7 @@ def load_content(root: Path) -> tuple[dict[str, bool], dict[str, tuple[int, int]
     return water, sizes
 
 
-def targets(grid: Grid, entry: dict, warnings: list[str], name: str) -> list[int]:
+def targets(grid: HexGrid, entry: dict, warnings: list[str], name: str) -> list[int]:
     """Every tile an entry addresses, through `at` or `rect`."""
     result: list[int] = []
     if "at" in entry:
@@ -203,7 +131,7 @@ def targets(grid: Grid, entry: dict, warnings: list[str], name: str) -> list[int
     return result
 
 
-def set_edge(grid: Grid, tiles: list[Tile], tile: int, direction: int, present: bool) -> None:
+def set_edge(grid: HexGrid, tiles: list[Tile], tile: int, direction: int, present: bool) -> None:
     """Copy GameState.SetCliff: mirror the edge, raise the named side one tier above the other, refuse
     off-map edges. Lifts are derived from the heights afterwards, exactly as the game does."""
     other = grid.neighbour(tile, direction)
@@ -218,7 +146,7 @@ def set_edge(grid: Grid, tiles: list[Tile], tile: int, direction: int, present: 
         tiles[tile].height = max(tiles[tile].height, min(tiles[other].height + 1, PEAK))
 
 
-def derive_lifts(grid: Grid, tiles: list[Tile]) -> None:
+def derive_lifts(grid: HexGrid, tiles: list[Tile]) -> None:
     """Copy GameState.CliffLifts: a bit says this tile is the high side, derived from the heights."""
     for tile in range(grid.count):
         tiles[tile].lifts = 0
@@ -231,7 +159,7 @@ def derive_lifts(grid: Grid, tiles: list[Tile]) -> None:
                 tiles[tile].lifts |= 1 << direction
 
 
-def report(grid: Grid, tiles: list[Tile], water: dict[str, bool], warnings: list[str]) -> None:
+def report(grid: HexGrid, tiles: list[Tile], water: dict[str, bool], warnings: list[str]) -> None:
     """The contract rules `mise run validate` applies, as warnings naming the tile and direction.
 
     Report never edits the map: a scene is judged as written, so an illegal cliff still draws where the
@@ -343,7 +271,7 @@ def parse_scenario(path: Path, width: int, height: int, water: dict[str, bool]) 
         return None  # a shots pose list (tools/shots/poses/*.json), not a scenario
     if not isinstance(doc, dict):
         raise ValueError("not a scenario: a scenario is a JSON object with fill and tiles")
-    grid, warnings = Grid(width, height), []
+    grid, warnings = HexGrid(width, height), []
     fill = doc.get("fill", {})
     defaults = (fill.get("terrain", ""), str(fill.get("kind", "Flat")).capitalize(), fill.get("feature") or None,
                 bool(fill.get("lake", False)), int(fill.get("river", 0)))
@@ -421,23 +349,6 @@ def fill_colour(plot: Tile, water: dict[str, bool], warned: set[str]) -> str:
     return UNKNOWN_FILL
 
 
-def is_dark(colour: str) -> bool:
-    red, green, blue = (int(colour[index:index + 2], 16) / 255 for index in (1, 3, 5))
-    return 0.299 * red + 0.587 * green + 0.114 * blue < 0.4
-
-
-@functools.lru_cache(maxsize=16)
-def font(size: int):
-    for candidate in (
-        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Bold.ttf",
-    ):
-        if Path(candidate).exists():
-            return ImageFont.truetype(candidate, size)
-    return ImageFont.load_default(size)
-
-
 def markers(plot: Tile, water: dict[str, bool]) -> list[str]:
     letters = []
     if plot.feature and short_id(plot.feature) in TREES:
@@ -461,39 +372,19 @@ def render(scenario: Scenario, hexes: int, supersample: int, full_map: bool, coo
     drawn = [grid.tile(col, row) for row in row_range for col in col_range]
     shown = set(drawn)
 
-    scale = hexes * supersample
-    centres = {tile: grid.centre(tile) for tile in drawn}
-    margin = 0.62
-    left = min(x for x, _ in centres.values()) - 0.866 - margin
-    top = min(y for _, y in centres.values()) - 1 - margin
-    right = max(x for x, _ in centres.values()) + 0.866 + margin
-    bottom = max(y for _, y in centres.values()) + 1 + margin
-    out_width, out_height = math.ceil((right - left) * hexes), math.ceil((bottom - top) * hexes)
-    width, height = out_width * supersample, out_height * supersample
-    where = {tile: ((x - left) * scale, (y - top) * scale) for tile, (x, y) in centres.items()}
-
-    def corner(tile: int, index: int) -> tuple[float, float]:
-        cx, cy = where[tile]
-        dx, dy = CORNERS[index % 6]
-        return cx + dx * scale, cy + dy * scale
-
-    def edge(tile: int, direction: int) -> list[tuple[float, float]]:
-        return [corner(tile, direction), corner(tile, direction - 1)]
-
-    image = Image.new("RGB", (width, height), "#f2f0ea")
-    draw = ImageDraw.Draw(image)
+    canvas = HexCanvas(grid, drawn, hexes, supersample)
+    where, scale = canvas.where, canvas.scale
     warned: set[str] = set()
     colour = {tile: fill_colour(tiles[tile], scenario.water, warned) for tile in drawn}
-    grid_width = max(1, round(0.055 * scale))
     for tile in drawn:
-        draw.polygon([corner(tile, c) for c in range(6)], fill=colour[tile])
+        canvas.fill_hex(tile, colour[tile])
 
+    grid_width = canvas.stroke(0.055)
     for tile in drawn:
-        outline = [corner(tile, c) for c in range(6)]
-        draw.line(outline + [outline[0]], fill=GRID_COLOUR, width=grid_width, joint="curve")
+        canvas.outline_hex(tile, GRID_COLOUR, grid_width)
 
     # A road joins neighbouring tiles that both carry a route, which is how the client plans links.
-    road_width = max(2, round(0.22 * scale))
+    road_width = canvas.stroke(0.22, 2)
     for tile in drawn:
         if not tiles[tile].route:
             continue
@@ -501,13 +392,11 @@ def render(scenario: Scenario, hexes: int, supersample: int, full_map: bool, coo
             other = grid.neighbour(tile, direction)
             if other is None or other < tile or not tiles[other].route or other not in where:
                 continue
-            cx, cy = where[tile]
-            ox, oy = where[other]
-            draw.line([(cx, cy), (ox, oy)], fill=ROAD_COLOUR, width=road_width)
+            canvas.link(tile, other, ROAD_COLOUR, road_width)
 
     # Cliff rock, resolved like TerrainField.CliffHigh: a cliff bit alone draws nothing. Rock appears
     # where exactly one side of a cliffed edge stands higher, and the lifts are derived from heights.
-    rock = max(3, round(0.38 * scale))
+    rock = canvas.stroke(0.38, 3)
     for tile in drawn:
         for direction in range(6):
             other = grid.neighbour(tile, direction)
@@ -517,11 +406,11 @@ def render(scenario: Scenario, hexes: int, supersample: int, full_map: bool, coo
             lifted = bool(tiles[tile].lifts & (1 << direction)) != bool(tiles[other].lifts & (1 << mirror))
             cliffed = bool(tiles[tile].cliffs & (1 << direction) or tiles[other].cliffs & (1 << mirror))
             if lifted and cliffed:
-                draw.line(edge(tile, direction), fill=CLIFF_COLOUR, width=rock)
+                canvas.edge_line(tile, direction, CLIFF_COLOUR, rock)
 
     # Rivers run along hex edges, never through a tile: a river bit is an edge, mirrored on both
     # plots. Drawn over the rock so a river that leaves over a cliff still reads as water.
-    water_width = max(2, round(0.16 * scale))
+    water_width = canvas.stroke(0.16, 2)
     for tile in drawn:
         for direction in range(6):
             other, mirror = grid.neighbour(tile, direction), (direction + 3) % 6
@@ -529,23 +418,19 @@ def render(scenario: Scenario, hexes: int, supersample: int, full_map: bool, coo
                 continue
             if not (tiles[tile].rivers & (1 << direction) or tiles[other].rivers & (1 << mirror)):
                 continue
-            draw.line(edge(tile, direction), fill=RIVER_COLOUR, width=water_width)
+            canvas.edge_line(tile, direction, RIVER_COLOUR, water_width)
 
     if coords:
         for tile in drawn:
             col, row = grid.offset(tile)
             cx, cy = where[tile]
-            draw.text((cx, cy - 0.62 * scale), f"{col},{row}", font=font(round(0.26 * scale)),
-                      fill=PALE_INK if is_dark(colour[tile]) else COORD_INK, anchor="mm")
+            canvas.text((cx, cy - 0.62 * scale), f"{col},{row}", 0.26 * scale,
+                        PALE_INK if is_dark(colour[tile]) else COORD_INK)
 
     for tile in drawn:
         plot = tiles[tile]
         if plot.kind == "Hills" and plot.terrain and short_id(plot.terrain) != "peak":
-            # A faint triangle, drawn under the letters, so hill relief reads without a label.
-            cx, cy = where[tile]
-            size = 0.3 * scale
-            draw.polygon([(cx, cy - size), (cx - size * 0.95, cy + size * 0.62), (cx + size * 0.95, cy + size * 0.62)],
-                         outline=HILL_INK, width=max(2, round(0.05 * scale)))
+            canvas.hill_mark(tile)  # under the letters, so hill relief reads without a label
 
     for tile in drawn:
         letters = markers(tiles[tile], scenario.water)
@@ -560,11 +445,9 @@ def render(scenario: Scenario, hexes: int, supersample: int, full_map: bool, coo
             cy -= 0.3 * scale
         for index, letter in enumerate(letters):
             ink = PALE_INK if dark else (TREE_INK if letter == "T" else INK)
-            draw.text((cx + first + index * step, cy), letter, font=font(round(size)), fill=ink, anchor="mm")
+            canvas.text((cx + first + index * step, cy), letter, size, ink)
 
-    if supersample > 1:
-        image = image.resize((out_width, out_height), Image.Resampling.LANCZOS)
-    return image
+    return canvas.finish()
 
 
 def main(argv: list[str] | None = None) -> int:
