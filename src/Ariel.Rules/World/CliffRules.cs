@@ -950,6 +950,7 @@ internal static class CliffGenerator
             sbyte before = plots[high.Value].Height;
             plots[high.Value].Height = (sbyte)Math.Max(before, Math.Min(plots[low.Value].Height + 1, Levels.Peak));
             if (!CliffRules.StepsHold(state, content, high)) { plots[high.Value].Height = before; return false; }
+            if (LiftsRiver(high)) { plots[high.Value].Height = before; return false; }
             state.SetCliff(high, direction, true);
             // A terrace whose raised ground is walled in, or whose slope runs into a wall, is not worth keeping.
             if (!CliffRules.SlopesNear(state, content, high))
@@ -986,6 +987,38 @@ internal static class CliffGenerator
                     besideHigh = !cliffEdge && (edge.Tile == high || across == high);
                 }
                 if (rivers == 1 && besideHigh) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Whether the raised tile now lifts a river edge above the river on both sides of it, so the water would
+        /// climb onto the raise and fall straight back off it. An edge stands at the lower of its two tiles' heights; only
+        /// the edges of the raised tile can have gone up.</summary>
+        private bool LiftsRiver(TileId high)
+        {
+            var plots = state.Plots;
+            Span<CornerEdge> edges = stackalloc CornerEdge[3];
+            for (int direction = 0; direction < 6; direction++)
+            {
+                if ((plots[high.Value].RiverEdges & (1 << direction)) == 0) continue;
+                if (state.Grid.Neighbor(high, direction) is not { } across) continue;
+                int level = Math.Min(plots[high.Value].Height, plots[across.Value].Height);
+                var (from, to) = _corners.Ends(high, direction);
+                bool lowerAtBoth = true;
+                foreach (int corner in (ReadOnlySpan<int>)[from, to])
+                {
+                    int count = _corners.Edges(corner, edges);
+                    bool lower = false;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var edge = edges[i];
+                        if ((plots[edge.Tile.Value].RiverEdges & (1 << edge.Direction)) == 0) continue;
+                        if (state.Grid.Neighbor(edge.Tile, edge.Direction) is not { } other) continue;
+                        if (Math.Min(plots[edge.Tile.Value].Height, plots[other.Value].Height) < level) lower = true;
+                    }
+                    lowerAtBoth &= lower;
+                }
+                if (lowerAtBoth) return true;
             }
             return false;
         }

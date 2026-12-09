@@ -192,6 +192,53 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }
     }
 
+    /// <summary>A terrace never lifts a river: no river edge beside a cliff's raised tile stands above the river edges at
+    /// both of its ends, where the water would climb onto the raise and fall straight back off it. An edge stands at the
+    /// lower of its two tiles' heights.</summary>
+    [Theory]
+    [InlineData("world:continents")]
+    [InlineData("world:inland_sea")]
+    [InlineData("world:king_of_the_hill")]
+    [InlineData("world:new_world")]
+    [InlineData("world:twin_continents")]
+    [InlineData("world:great_plains")]
+    [Trait("Category", "WorldGen")]
+    public void Generated_terraces_never_lift_a_river_over_its_neighbours(string generator)
+    {
+        foreach (ulong seed in new ulong[] { 1, 2, 3, 42 })
+        {
+            var sim = new Simulation(mods.Content, GameFactory.Settings(seed) with { MapGenerator = generator });
+            var grid = sim.State.Grid;
+            var plots = sim.State.Plots;
+            var corners = new HexCorners(grid);
+            Span<CornerEdge> edges = stackalloc CornerEdge[3];
+            int? Level(TileId tile, int direction) =>
+                (plots[tile.Value].RiverEdges & (1 << direction)) != 0 && grid.Neighbor(tile, direction) is { } other
+                    ? Math.Min(plots[tile.Value].Height, plots[other.Value].Height) : null;
+            foreach (var high in grid.Tiles)
+            {
+                // Only terraces: a sea cliff stands on ground the land already had.
+                if (!Enumerable.Range(0, 6).Any(d => (LiftMask(sim, high) & (1 << d)) != 0 && !Water(sim, grid.Neighbor(high, d)!.Value)))
+                    continue;
+                for (int direction = 0; direction < 6; direction++)
+                {
+                    if (Level(high, direction) is not { } level) continue;
+                    var (from, to) = corners.Ends(high, direction);
+                    bool lowerAtBoth = true;
+                    foreach (int corner in new[] { from, to })
+                    {
+                        int count = corners.Edges(corner, edges);
+                        bool lower = false;
+                        for (int i = 0; i < count; i++)
+                            if (Level(edges[i].Tile, edges[i].Direction) is { } other && other < level) lower = true;
+                        lowerAtBoth &= lower;
+                    }
+                    Assert.False(lowerAtBoth, $"{generator} seed {seed}: the river on tile {high.Value} edge {direction} climbs onto a terrace");
+                }
+            }
+        }
+    }
+
     /// <summary>Generated cliffs read as ridges, not lumps or walls: a cliff, its edges joined end to end over the same
     /// kind of ground below (sea or land), raises from two to five tiles. The areas and slope passes can still wear one
     /// down to a single tile, so a few may be shorter, never longer. Inland cliffs mostly run past a tile rather than
