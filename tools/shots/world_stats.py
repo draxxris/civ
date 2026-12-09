@@ -38,6 +38,7 @@ class World:
         self.tuning = doc.get("tuning") or {}
         self.options = doc.get("options") or {}
         self.river, self.lake, self.starts = doc["river"], doc["lake"], doc["starts"]
+        self.cliff, self.level = doc["cliff"], doc["level"]
 
     @classmethod
     def load(cls, path: Path) -> "World":
@@ -93,6 +94,22 @@ def components(world: World, member) -> list[int]:
                     stack.append(other)
         sizes.append(size)
     return sorted(sizes, reverse=True)
+
+
+def cliff_edges(world: World) -> list[tuple[int, int]]:
+    """(tile, direction) of every cliff, once per edge: the edge carries a cliff bit on either side and the two tiles
+    stand at different heights, the rule the scenario plans and `mise run validate` use."""
+    grid, edges = world.grid, []
+    for tile in range(grid.count):
+        for direction in range(6):
+            other = grid.neighbour(tile, direction)
+            if other is None or other < tile:
+                continue
+            mirror = (direction + 3) % 6
+            cliffed = world.cliff[tile] & (1 << direction) or world.cliff[other] & (1 << mirror)
+            if cliffed and world.level[tile] != world.level[other]:
+                edges.append((tile, direction))
+    return edges
 
 
 def corner_key(grid: HexGrid, tile: int, index: int) -> tuple[int, int]:
@@ -172,6 +189,7 @@ def measure(world: World) -> dict:
         "forest_percent_of_land": percent(trees, len(land)),
         "lake_tiles": sum(world.lake),
         "river_edges": sum(bin(bits).count("1") for bits in world.river) // 2,
+        "cliff_edges": len(cliff_edges(world)),
         "river_systems": len(rivers),
         "longest_rivers": [length for length, _ in rivers[:LARGEST]],
         "median_river": rivers[len(rivers) // 2][0] if rivers else 0,

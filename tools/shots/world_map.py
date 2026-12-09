@@ -25,7 +25,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from hexmap import (PALE_INK, TERRAIN_FILL, TREES, UNKNOWN_FILL, HexCanvas, font, short_id)
-from world_stats import HILLS, PEAK, World, measure
+from world_stats import HILLS, PEAK, World, cliff_edges, measure
 
 COAST = "#78b6ec"
 OCEAN = "#3a78c4"
@@ -36,6 +36,8 @@ JUNGLE_INK = "#0f4a3a"
 START_FILL = "#e02020"
 # Bolder and brighter than the scenario plans' river line, so rivers read at whole-map scale.
 RIVER = "#0a4cff"
+# Dark brown rock, so a cliff reads against tundra grey and plains yellow alike.
+CLIFF = "#4a2c14"
 PAGE = "#f2f0ea"
 TEXT = "#202020"
 MIN_HEX_FOR_TRIANGLE = 10
@@ -78,6 +80,10 @@ def render_map(world: World, hexes: int, supersample: int) -> Image.Image:
             canvas.disc(tile, 0.3, JUNGLE_INK if feature == "jungle" else FOREST_INK)
         if world.kind[tile] == HILLS and hexes >= MIN_HEX_FOR_TRIANGLE:
             canvas.hill_mark(tile)
+    rock = canvas.stroke(0.38, 3)
+    for tile, direction in cliff_edges(world):
+        canvas.edge_line(tile, direction, CLIFF, rock)
+    # Rivers after the rock, so a river that runs along a cliff still reads as water.
     river = canvas.stroke(0.32, 3)
     for tile in range(grid.count):
         bits = world.river[tile]
@@ -119,7 +125,8 @@ def stats_lines(stats: dict) -> list[str]:
         f"seas {stats['seas']}  largest {stats['largest_seas']}",
         f"coast edges {stats['coast_edges']}  complexity {stats['coast_complexity']} (1.0 = one round continent)",
         f"hills {stats['hills_percent_of_land']}% of land  peaks {stats['peaks_percent_of_land']}%  "
-        f"forest/jungle {stats['forest_percent_of_land']}%  rivers {stats['river_edges']} edges  lakes {stats['lake_tiles']} tiles",
+        f"forest/jungle {stats['forest_percent_of_land']}%  rivers {stats['river_edges']} edges  cliffs {stats['cliff_edges']} edges  "
+        f"lakes {stats['lake_tiles']} tiles",
         f"rivers {stats['river_systems']}  longest {stats['longest_rivers']} edges  median {stats['median_river']}  "
         f"forks {stats['river_forks']} on {stats['forked_rivers']} rivers",
         f"terrain (of all tiles): {terrain}",
