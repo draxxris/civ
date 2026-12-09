@@ -239,6 +239,41 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }
     }
 
+    /// <summary>A river never runs on the slope at a cliff's end: where a terrace raised a tile, every edge of it that
+    /// carries a river and steps down to land is a cliff, so the river runs at the foot of the face rather than cutting a
+    /// channel into the slope. A tile counts as raised when it stands above the height its relief gives it.</summary>
+    [Theory]
+    [InlineData("world:continents")]
+    [InlineData("world:inland_sea")]
+    [InlineData("world:king_of_the_hill")]
+    [InlineData("world:new_world")]
+    [InlineData("world:twin_continents")]
+    [InlineData("world:great_plains")]
+    [Trait("Category", "WorldGen")]
+    public void Generated_rivers_never_run_on_the_slope_at_a_cliffs_end(string generator)
+    {
+        foreach (ulong seed in new ulong[] { 1, 2, 3, 42 })
+        {
+            var sim = new Simulation(mods.Content, GameFactory.Settings(seed) with { MapGenerator = generator });
+            var grid = sim.State.Grid;
+            var plots = sim.State.Plots;
+            foreach (var tile in grid.Tiles)
+            {
+                var plot = plots[tile.Value];
+                if (Water(sim, tile)) continue;
+                sbyte natural = plot.Kind switch { PlotKind.Peak => Levels.Peak, PlotKind.Hills => Levels.Hills, _ => Levels.Flat };
+                if (plot.Height <= natural) continue;
+                for (int direction = 0; direction < 6; direction++)
+                {
+                    if ((plot.RiverEdges & (1 << direction)) == 0 || Cliff(sim, tile, direction)) continue;
+                    if (grid.Neighbor(tile, direction) is not { } next || Water(sim, next)) continue;
+                    Assert.False(plots[next.Value].Height < plot.Height,
+                        $"{generator} seed {seed}: the river on tile {tile.Value} edge {direction} runs on the slope at a cliff's end");
+                }
+            }
+        }
+    }
+
     /// <summary>Generated cliffs read as ridges, not lumps or walls: a cliff, its edges joined end to end over the same
     /// kind of ground below (sea or land), raises from two to five tiles. The areas and slope passes can still wear one
     /// down to a single tile, so a few may be shorter, never longer. Inland cliffs mostly run past a tile rather than

@@ -784,6 +784,7 @@ internal static class CliffGenerator
             bool changed = CliffRules.PruneAllAreas(state, content);
             changed |= Legalize(state, content);
             changed |= DropShortTerraces(state, content);
+            changed |= DropRiverSlopes(state, content);
             if (!changed) break;
         }
     }
@@ -952,16 +953,53 @@ internal static class CliffGenerator
             if (!CliffRules.StepsHold(state, content, high)) { plots[high.Value].Height = before; return false; }
             if (LiftsRiver(high)) { plots[high.Value].Height = before; return false; }
             state.SetCliff(high, direction, true);
-            // A terrace whose raised ground is walled in, or whose slope runs into a wall, is not worth keeping.
-            if (!CliffRules.SlopesNear(state, content, high))
+            int turned = _turns.Count;
+            // A terrace whose raised ground is walled in, or whose slope runs into a wall, is not worth keeping; nor one
+            // that leaves a river on the slope at its end, when the cliff cannot turn to keep the river at its foot.
+            if (!FollowRivers(high, direction, before) || !CliffRules.SlopesNear(state, content, high))
             {
+                for (int i = _turns.Count - 1; i >= turned; i--) state.SetCliff(high, _turns[i].Direction, false);
+                _turns.RemoveRange(turned, _turns.Count - turned);
                 state.SetCliff(high, direction, false);
                 plots[high.Value].Height = before;
                 return false;
             }
             _placed.Add((high, direction, before));
+            for (int i = turned; i < _turns.Count; i++) _placed.Add((high, _turns[i].Direction, plots[high.Value].Height));
+            _turns.Clear();
             _high.Add(high.Value);
             _low.Add(low.Value);
+            for (int i = turned; i < _placed.Count; i++)
+                if (state.Grid.Neighbor(high, _placed[i].Direction) is { } under) _low.Add(under.Value);
+            return true;
+        }
+
+        // The edges FollowRivers stood for the cliff being placed, to take back if the cliff is refused.
+        private readonly List<(TileId High, int Direction)> _turns = new();
+
+        /// <summary>Turn the cliff with any river its raise would leave on a slope. Raising the tile steps it above the
+        /// ground across its other edges; where a river runs on such an edge, the step would be the slope at the cliff's
+        /// end and the river's channel would cut into it. So that edge becomes cliff too, and the river runs at its foot.
+        /// Returns false when one of those edges cannot carry a cliff, and the terrace is not placed.</summary>
+        private bool FollowRivers(TileId high, int direction, sbyte before)
+        {
+            var plots = state.Plots;
+            int height = plots[high.Value].Height;
+            for (int d = 0; d < 6; d++)
+            {
+                if (d == direction || (plots[high.Value].RiverEdges & (1 << d)) == 0) continue;
+                if (state.Grid.Neighbor(high, d) is not { } next) continue;
+                var other = plots[next.Value];
+                // Only a step this raise made: from level or below to above.
+                if (Geography.Water(content, other) || other.Height >= height || other.Height < before) continue;
+                if ((plots[high.Value].CliffEdges & (1 << d)) != 0) continue;
+                if (other.AreaId != plots[high.Value].AreaId || _high.Contains(next.Value) || !TerraceLegal(plots[high.Value], other))
+                    return false;
+                if (LandCliffs(state, content, high) >= MaxCurlCliffs || LandCliffs(state, content, next) >= MaxCurlCliffs) return false;
+                if (!accepted.Fits(state, high, d)) return false;
+                state.SetCliff(high, d, true);
+                _turns.Add((high, d));
+            }
             return true;
         }
 
@@ -1068,6 +1106,33 @@ internal static class CliffGenerator
                 dropped = true;
             }
             if (!dropped) break;
+            any = true;
+        }
+        return any;
+    }
+
+    /// <summary>Take back every terrace that leaves a river on the slope at its end: a raised tile with a river edge that
+    /// steps down to land without a cliff. The terrace pass turns its cliffs to follow such rivers; this catches the ones
+    /// a later pass, or a second raise of the same tile, left on a slope. Returns whether it took any back.</summary>
+    private static bool DropRiverSlopes(GameState state, ContentDb content)
+    {
+        var grid = state.Grid;
+        bool any = false;
+        foreach (var tile in grid.Tiles)
+        {
+            var plot = state.Plots[tile.Value];
+            if (Geography.Water(content, plot) || plot.Height <= Geography.HeightOf(content, plot)) continue;
+            bool slope = false;
+            for (int direction = 0; direction < 6 && !slope; direction++)
+                slope = (plot.RiverEdges & (1 << direction)) != 0 && (plot.CliffEdges & (1 << direction)) == 0
+                    && grid.Neighbor(tile, direction) is { } next && !Geography.Water(content, state.Plots[next.Value])
+                    && state.Plots[next.Value].Height < plot.Height;
+            if (!slope) continue;
+            for (int direction = 0; direction < 6; direction++)
+                if ((plot.CliffEdges & (1 << direction)) != 0 && grid.Neighbor(tile, direction) is { } low
+                    && !Geography.Water(content, state.Plots[low.Value]))
+                    state.SetCliff(tile, direction, false);
+            CliffRules.AfterTerrainChange(state, content, tile);
             any = true;
         }
         return any;
