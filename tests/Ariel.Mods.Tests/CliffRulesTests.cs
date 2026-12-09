@@ -151,6 +151,47 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }
     }
 
+    /// <summary>A river beside a cliff runs at its foot: no generated river ends on the brink, where its last edge runs
+    /// beside the raised tile up to a corner of the face with no river going on past it.</summary>
+    [Theory]
+    [InlineData("world:continents")]
+    [InlineData("world:inland_sea")]
+    [InlineData("world:king_of_the_hill")]
+    [InlineData("world:new_world")]
+    [InlineData("world:twin_continents")]
+    [InlineData("world:great_plains")]
+    [Trait("Category", "WorldGen")]
+    public void Generated_rivers_never_end_on_a_cliff_brink(string generator)
+    {
+        foreach (ulong seed in new ulong[] { 1, 2, 3, 42 })
+        {
+            var sim = new Simulation(mods.Content, GameFactory.Settings(seed) with { MapGenerator = generator });
+            var grid = sim.State.Grid;
+            var corners = new HexCorners(grid);
+            Span<CornerEdge> edges = stackalloc CornerEdge[3];
+            bool River(TileId tile, int direction) => (sim.State.Plots[tile.Value].RiverEdges & (1 << direction)) != 0;
+            foreach (var high in grid.Tiles)
+                for (int direction = 0; direction < 6; direction++)
+                {
+                    if ((LiftMask(sim, high) & (1 << direction)) == 0 || Water(sim, grid.Neighbor(high, direction)!.Value)) continue;
+                    var (from, to) = corners.Ends(high, direction);
+                    foreach (int corner in new[] { from, to })
+                    {
+                        int count = corners.Edges(corner, edges);
+                        var rivers = new List<CornerEdge>();
+                        for (int i = 0; i < count; i++) if (River(edges[i].Tile, edges[i].Direction)) rivers.Add(edges[i]);
+                        if (rivers.Count != 1) continue;
+                        var only = rivers[0];
+                        var across = grid.Neighbor(only.Tile, only.Direction);
+                        bool face = only.Tile == high && only.Direction == direction
+                            || across == high && (only.Direction + 3) % 6 == direction;
+                        Assert.False(!face && (only.Tile == high || across == high),
+                            $"{generator} seed {seed}: a river ends on the brink of the cliff on tile {high.Value} edge {direction}");
+                    }
+                }
+        }
+    }
+
     /// <summary>Generated cliffs read as ridges, not lumps or walls: a cliff, its edges joined end to end over the same
     /// kind of ground below (sea or land), raises from two to five tiles. The areas and slope passes can still wear one
     /// down to a single tile, so a few may be shorter, never longer. Inland cliffs mostly run past a tile rather than

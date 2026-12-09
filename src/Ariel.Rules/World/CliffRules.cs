@@ -946,6 +946,7 @@ internal static class CliffGenerator
             int most = _curl ? MaxCurlCliffs : MaxTileCliffs;
             if (LandCliffs(state, content, high) >= most || LandCliffs(state, content, low) >= most) return false;
             if (!accepted.Fits(state, high, direction) || TouchesOther(high)) return false;
+            if (RiverEndsOnBrink(high, direction)) return false;
             sbyte before = plots[high.Value].Height;
             plots[high.Value].Height = (sbyte)Math.Max(before, Math.Min(plots[low.Value].Height + 1, Levels.Peak));
             if (!CliffRules.StepsHold(state, content, high)) { plots[high.Value].Height = before; return false; }
@@ -961,6 +962,32 @@ internal static class CliffGenerator
             _high.Add(high.Value);
             _low.Add(low.Value);
             return true;
+        }
+
+        /// <summary>Whether a river would end on the brink of this cliff: at one of the edge's corners the only river edge
+        /// runs beside the raised tile, so the river stops at the top of the face with nothing below to fall into. A river
+        /// beside a cliff belongs at its foot, and one that reaches the brink must go on past it.</summary>
+        private bool RiverEndsOnBrink(TileId high, int direction)
+        {
+            var (from, to) = _corners.Ends(high, direction);
+            Span<CornerEdge> edges = stackalloc CornerEdge[3];
+            foreach (int corner in (ReadOnlySpan<int>)[from, to])
+            {
+                int count = _corners.Edges(corner, edges), rivers = 0;
+                bool besideHigh = false;
+                for (int i = 0; i < count; i++)
+                {
+                    var edge = edges[i];
+                    if ((state.Plots[edge.Tile.Value].RiverEdges & (1 << edge.Direction)) == 0) continue;
+                    rivers++;
+                    var across = state.Grid.Neighbor(edge.Tile, edge.Direction);
+                    bool cliffEdge = edge.Tile == high && edge.Direction == direction
+                        || across == high && (edge.Direction + 3) % 6 == direction;
+                    besideHigh = !cliffEdge && (edge.Tile == high || across == high);
+                }
+                if (rivers == 1 && besideHigh) return true;
+            }
+            return false;
         }
 
         /// <summary>Whether the tile, or a neighbour, is raised ground of another terrace.</summary>
