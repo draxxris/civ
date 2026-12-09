@@ -3,10 +3,12 @@ using Godot;
 
 namespace Ariel.Client;
 
-/// <summary>The settings a map generator declares (<see cref="IMapGenerator.Options"/>), one labelled row each: a
-/// whole-number range as a spin box, a list of choices as a drop-down. It knows no generator, only the descriptors it
-/// is built from, and raises <see cref="Changed"/> with every value, resolved, after each edit.</summary>
-internal sealed partial class MapOptionsPanel : VBoxContainer
+/// <summary>The settings a map generator declares (<see cref="IMapGenerator.Options"/>) as a two-column grid, a label
+/// and its editor on each row: a whole-number range as a spin box, a list of choices as a drop-down. The label column
+/// is as wide as its longest label (at least <c>labelWidth</c>), so every editor lines up whatever an option is called.
+/// It knows no generator, only the descriptors it is built from, and raises <see cref="Changed"/> with every value,
+/// resolved, after each edit.</summary>
+internal sealed partial class MapOptionsPanel : GridContainer
 {
     private readonly SortedDictionary<string, string> _values;
 
@@ -20,24 +22,23 @@ internal sealed partial class MapOptionsPanel : VBoxContainer
         float labelWidth = 140, float controlWidth = 220, int fontSize = 15, Color? labelColor = null)
     {
         _values = MapOptions.Resolve(options, values);
+        Columns = 2;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        AddThemeConstantOverride("separation", 2);
+        AddThemeConstantOverride("h_separation", 10);
+        AddThemeConstantOverride("v_separation", 2);
         foreach (var option in options)
         {
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 10);
             var label = Ui.Text(option.Name, fontSize, labelColor, wrap: false);
             label.VerticalAlignment = VerticalAlignment.Center;
             label.CustomMinimumSize = new Vector2(labelWidth, 0);
             label.SizeFlagsHorizontal = SizeFlags.Fill;
             label.TooltipText = option.Help;
             label.MouseFilter = MouseFilterEnum.Stop;
-            row.AddChild(label);
+            AddChild(label);
             var control = Editor(option);
             control.TooltipText = option.Help;
             control.CustomMinimumSize = new Vector2(controlWidth, 0);
-            row.AddChild(control);
-            AddChild(row);
+            AddChild(control);
         }
     }
 

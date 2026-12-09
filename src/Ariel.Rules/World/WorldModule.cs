@@ -13,9 +13,10 @@ public sealed class WorldModule : IPreparableMod
     /// <summary>Continental's setup option: the fewest water tiles across the narrowest strait between two continents.
     /// Early ships may sail only on coast (water next to land), so at three or more no chain of coast joins two
     /// continents and they meet only once ships can cross the ocean.</summary>
-    internal static readonly IntegerMapOption ContinentDistance = new("continent_distance", "Minimum distance between continents",
+    internal static readonly IntegerMapOption ContinentDistance = new("continent_distance", "Continent spacing",
         min: 1, max: 10, @default: 4,
-        help: "Fewest water tiles between two continents. At 3 or more, early ships that must keep to the coast cannot cross.");
+        help: "Minimum distance between continents: the fewest water tiles between any two. At 3 or more, early ships "
+            + "that must keep to the coast cannot sail from one continent to another.");
     private static readonly ModJsonFile<BonusClassDef[]> BonusClasses = new("data/bonus-class.json");
     private static readonly ModJsonFile<BonusDef[]> Bonuses = new("data/bonus.json");
     private static readonly ModJsonFile<BuildDef[]> Builds = new("data/build.json");
