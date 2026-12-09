@@ -49,6 +49,10 @@ public partial class Main : Node3D
         Ariel.Modding.StartupTrace.Mark("main ready");
         TerrainRenderer.Tuning = new TerrainTuning().WithOverrides(_debug.Tuning);
         TerrainRenderer.ScatterDensityScale = _debug.ScatterDensityScale;
+        // The preferences first, so the command line's own switches below (scatter keeps, a probe's VSync) win.
+        ScatterRenderer.SetDensity(Settings.Graphics.Scenery);
+        DisplaySettings.Apply(GetWindow(), Settings.Graphics);
+        Settings.Changed += OnSettingsChanged;
         if (_debug.TreeKeep is { } tree) ScatterRenderer.TreeKeep = tree;
         if (_debug.OtherKeep is { } other) ScatterRenderer.OtherKeep = other;
         if (_debug.FpsProbe)
@@ -100,7 +104,7 @@ public partial class Main : Node3D
     {
         if (DisplayServer.GetName() == "headless") return;
         if (_debug.Unattended && System.Environment.GetEnvironmentVariable("ARIEL_AUDIO") != "1") return;
-        _audio = new AudioDirector(new Audio.AudioLibrary(ClientSoundRoot, new Dictionary<string, string>()), Preferences);
+        _audio = new AudioDirector(new Audio.AudioLibrary(ClientSoundRoot, new Dictionary<string, string>()), Settings.Current);
         AddChild(_audio);
     }
 
@@ -211,27 +215,46 @@ public partial class Main : Node3D
         }
     }
 
-    private ClientPreferences? _preferences;
-    /// <summary>This computer's preferences, read once from the user data folder (see <see cref="ClientPreferences"/>).</summary>
-    private ClientPreferences Preferences => _preferences ??= ClientPreferences.Load(PreferencesPath);
+    private ClientSettings? _settings;
+    /// <summary>This computer's preferences, read once from the user data folder (see <see cref="ClientPreferences"/>).
+    /// An unattended run draws with the default graphics, so a player's choices never change a capture or a benchmark;
+    /// ARIEL_GRAPHICS names a preferences file whose graphics such a run uses instead, to capture a setting.</summary>
+    private ClientSettings Settings => _settings ??= new ClientSettings(ClientPreferences.Load(PreferencesPath),
+        !_debug.Unattended ? null
+        : System.Environment.GetEnvironmentVariable("ARIEL_GRAPHICS") is { Length: > 0 } file ? ClientPreferences.Load(file).Graphics
+        : new GraphicsPreferences());
+    private ClientPreferences Preferences => Settings.Current;
     private static string PreferencesPath => System.IO.Path.Combine(OS.GetUserDataDir(), "preferences.json");
 
-    private void SetPreferences(ClientPreferences preferences)
+    /// <summary>A preference changed, from the setup screen or the in-game settings: store it and apply what belongs to
+    /// the whole client. The game view applies its own graphics (<see cref="GameView"/>).</summary>
+    private void OnSettingsChanged(ClientPreferences before)
     {
-        _preferences = preferences;
+        var preferences = Settings.Current;
         _audio?.Apply(preferences);
         try { preferences.Save(PreferencesPath); }
         catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
         {
             GD.PrintErr("Could not save the preferences: " + error.Message);
         }
+        if (Settings.GraphicsFixed || before.Graphics == preferences.Graphics) return;
+        DisplaySettings.Apply(GetWindow(), Settings.Graphics);
+        if (before.Graphics.Scenery == preferences.Graphics.Scenery) return;
+        ScatterRenderer.SetDensity(preferences.Graphics.Scenery);
+        // The scenery is planted when the map is built, so a game on screen is built again; not from inside the
+        // settings control's own signal, which belongs to the view being replaced.
+        if (_game is not null) Callable.From(() =>
+        {
+            if (_game is not { } shown) return;
+            RebuildGameView(shown, keepCamera: true);
+            _game!.Ui.OpenSettings();
+        }).CallDeferred();
     }
 
     private void ShowSetup()
     {
         using var trace = Ariel.Modding.StartupTrace.Phase("setup screen");
-        _setup = new SetupScreen(_catalog!, Preferences);
-        _setup.PreferencesChanged += SetPreferences;
+        _setup = new SetupScreen(_catalog!, Settings);
         _setup.StartRequested += Start;
         _setup.ModsRequested += () => ShowModManager();
         _setup.MultiplayerRequested += ShowMultiplayer;
@@ -383,12 +406,34 @@ public partial class Main : Node3D
 
     /// <summary>A loaded save of another map or seed: build the in-game screen again for it, before anything draws the
     /// new world with renderers sized and seeded for the old one.</summary>
-    private void RebuildGameView(GameView shown)
+    /// <param name="keepCamera">The same map is drawn again (new scenery), so the camera stays where it was.</param>
+    private void RebuildGameView(GameView shown, bool keepCamera = false)
     {
+        var pose = keepCamera ? shown.CameraPose : (CameraRig.Pose?)null;
         RemoveChild(shown);
         shown.QueueFree();
-        _game = new GameView(shown.Session, _icons!, PrepareViewAssets(), Sounds, _multiplayer);
+        _game = NewGameView(shown.Session, _multiplayer, pose);
         AddChild(_game);
+    }
+
+    private GameView NewGameView(GameSession session, MultiplayerGame? multiplayer, CameraRig.Pose? pose = null)
+    {
+        var view = new GameView(session, _icons!, PrepareViewAssets(), Sounds, Settings, multiplayer) { CarriedPose = pose };
+        view.ExitRequested += ExitToSetup;
+        return view;
+    }
+
+    /// <summary>Leave the game on screen for the setup screen: a networked game is left (the others carry on), and the
+    /// session is dropped with any background turn it was running, which works on a copy of its own.</summary>
+    private void ExitToSetup()
+    {
+        if (_game is not { } shown) return;
+        _game = null;
+        RemoveChild(shown);
+        shown.QueueFree();
+        _multiplayer?.Dispose();
+        _multiplayer = null;
+        ShowSetup();
     }
 
     private void Launch(GameSession session, MultiplayerGame? multiplayer)
@@ -399,7 +444,7 @@ public partial class Main : Node3D
             if (multiplayer == null) PrepareDebugStage(session); // debug stages edit the state directly, which would desync
         MapRenderer.LogTimings = _debug.Unattended || OS.GetCmdlineUserArgs().Contains("--trace-performance");
         TerrainRenderer.DebugMode = _debug.Unattended ? _debug.TerrainDebug : 0;
-        _game = new GameView(session, _icons!, PrepareViewAssets(), Sounds, multiplayer);
+        _game = NewGameView(session, multiplayer);
         using (Ariel.Modding.StartupTrace.Phase("game view"))
             AddChild(_game);
         if (_debug.SaveToFile is { } saveTo && !session.SaveGame(saveTo)) GD.PrintErr(session.Message);

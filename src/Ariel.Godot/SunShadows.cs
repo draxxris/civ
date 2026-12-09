@@ -12,7 +12,8 @@ namespace Ariel.Client;
 ///
 /// Houses are about 0.1 world units wide and the strategy camera stands 6 to 44 units out, so the shadow range follows the
 /// camera's distance (<see cref="Fit"/>): the closer it is, the finer the shadow map. Set <see cref="Enabled"/> false
-/// to run without any of it.
+/// to run without any of it. The player's quality (<see cref="ShadowQuality"/>) only switches and sizes the sun's shadow
+/// map, live: casters stay marked, so shadows turned off and on again come back without rebuilding the map.
 /// </summary>
 internal static class SunShadows
 {
@@ -28,11 +29,17 @@ internal static class SunShadows
     /// <summary>Shadow blur at a camera this close or nearer, and at this far or further, eased between.</summary>
     private const float SharpBlur = 0.55f, FarBlur = 1.2f, SharpDistance = 4f, FarDistance = 18f;
 
-    public static void Configure(DirectionalLight3D sun)
+    /// <summary>The directional shadow atlas size at each quality; High is the engine's default the shadows were tuned at.</summary>
+    private const int LowAtlas = 2048, HighAtlas = 4096;
+
+    public static void Configure(DirectionalLight3D sun, ShadowQuality quality, float cameraDistance)
     {
-        sun.ShadowEnabled = Enabled;
-        if (!Enabled) return;
-        sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
+        sun.ShadowEnabled = Enabled && quality != ShadowQuality.Off;
+        if (!sun.ShadowEnabled) return;
+        RenderingServer.DirectionalShadowAtlasSetSize(quality == ShadowQuality.Low ? LowAtlas : HighAtlas, true);
+        // Low draws one shadow map over the whole range instead of a fine near split and a coarse far one.
+        sun.DirectionalShadowMode = quality == ShadowQuality.Low
+            ? DirectionalLight3D.ShadowMode.Orthogonal : DirectionalLight3D.ShadowMode.Parallel2Splits;
         sun.DirectionalShadowSplit1 = 0.22f;
         sun.DirectionalShadowBlendSplits = true;
         sun.DirectionalShadowFadeStart = 0.85f;
@@ -41,13 +48,13 @@ internal static class SunShadows
         sun.ShadowNormalBias = 0.6f;
         sun.ShadowOpacity = 0.8f;
         sun.ShadowCasterMask = CasterLayer;
-        Fit(sun, 18f);
+        Fit(sun, cameraDistance);
     }
 
     /// <summary>Sets the shadow range for a camera that stands <paramref name="cameraDistance"/> from its focus.</summary>
     public static void Fit(DirectionalLight3D sun, float cameraDistance)
     {
-        if (!Enabled) return;
+        if (!sun.ShadowEnabled) return;
         sun.DirectionalShadowMaxDistance = Mathf.Clamp(cameraDistance * RangePerDistance + RangeMargin, MinRange, MaxRange);
         // Up close the shadow map is fine enough for crisp edges, and a building's shadow should read as sharp as the
         // building; far out the blur hides the coarser texels.

@@ -13,6 +13,9 @@ internal sealed partial class GameUi : CanvasLayer
 
     private readonly GameSession _session;
     private readonly IconCache _icons;
+    private readonly ClientSettings _settings;
+    /// <summary>Whether this game is networked: leaving it drops this player from the game.</summary>
+    private readonly bool _networked;
     private readonly PanelContainer _top = Ui.Panel(margin: 6);
     private readonly PanelContainer _left = Ui.Panel();
     private readonly PanelContainer _hoverTip = Ui.Panel(new Color(0.05f, 0.06f, 0.08f, 0.92f), 6);
@@ -39,6 +42,7 @@ internal sealed partial class GameUi : CanvasLayer
     private Button _techTreeButton = null!;
     private Button _saveButton = null!;
     private Button _loadButton = null!;
+    private Button _menuButton = null!;
     private Label _citiesText = null!;
     private readonly PanelContainer _researchDialog = Ui.Panel(margin: 12);
     private readonly CityUi _city;
@@ -77,9 +81,9 @@ internal sealed partial class GameUi : CanvasLayer
         if (hovered == field || (hovered != null && field.IsAncestorOf(hovered))) return;
         field.ReleaseFocus();
     }
-    public GameUi(GameSession session, IconCache icons)
+    public GameUi(GameSession session, IconCache icons, ClientSettings settings, bool networked)
     {
-        _session = session; _icons = icons;
+        _session = session; _icons = icons; _settings = settings; _networked = networked;
         _top.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
         _top.OffsetBottom = TopBarHeight;
         _left.SetAnchorsPreset(Control.LayoutPreset.LeftWide);
@@ -183,7 +187,8 @@ internal sealed partial class GameUi : CanvasLayer
         // renders simulation state, which only WorldRevision moves.
         bool modalSessionChanged = _modalKind switch
         {
-            Modal.Pedia or Modal.Load => false,
+            // The menu and the settings show no simulation state, and a rebuild would pull a slider from under the pointer.
+            Modal.Pedia or Modal.Load or Modal.Menu or Modal.Settings => false,
             Modal.Screen => _session.Screens.IsStale,
             _ => worldRevision,
         };
@@ -307,6 +312,7 @@ internal sealed partial class GameUi : CanvasLayer
         _techTreeButton = Ui.Button("Tech Tree", () => OpenModal(Modal.TechTree), "Browse technology prerequisites");
         _saveButton = Ui.Button("Save", QuickSaveGame, "Quick save (F5)");
         _loadButton = Ui.Button("Load", () => OpenModal(Modal.Load), "Load a saved game (F9)");
+        _menuButton = Ui.Button("Menu", OpenMenu, "Settings, saving and leaving the game (Esc)");
         _citiesText = Ui.Text("", 14, Ui.Dim, wrap: false);
         _topRow.AddChild(_turnText);
         _topRow.AddChild(_goldText);
@@ -318,7 +324,7 @@ internal sealed partial class GameUi : CanvasLayer
         // child appear or disappear in a different position.
         _conquestButton.Visible = false;
         _techTreeButton.Visible = false;
-        foreach (var button in new[] { _conquestButton, _pediaButton, _techTreeButton, _saveButton, _loadButton })
+        foreach (var button in new[] { _conquestButton, _pediaButton, _techTreeButton, _saveButton, _loadButton, _menuButton })
             _topRow.AddChild(button);
         _topRow.AddChild(_citiesText);
         _top.AddChild(_topRow);

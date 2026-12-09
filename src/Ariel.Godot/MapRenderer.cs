@@ -129,7 +129,7 @@ internal sealed partial class MapRenderer : Node3D
             RotationDegrees = SunRotationDegrees, LightEnergy = (float)Sun.FlatEnergy * SceneLighting.SunBoost,
             LightColor = SceneLighting.SunColour,
         };
-        SunShadows.Configure(_sun);
+        SunShadows.Configure(_sun, ShadowQuality.High, 18f);
         AddChild(_sun);
     }
 
@@ -137,6 +137,9 @@ internal sealed partial class MapRenderer : Node3D
 
     /// <summary>Fits the sun's shadow range to the camera's distance from its focus (<see cref="SunShadows.Fit"/>).</summary>
     public void FitShadows(float cameraDistance) => SunShadows.Fit(_sun, cameraDistance);
+
+    /// <summary>Switches and sizes the sun's shadows for a quality preference, live.</summary>
+    public void SetShadows(ShadowQuality quality, float cameraDistance) => SunShadows.Configure(_sun, quality, cameraDistance);
 
     /// <summary>The sun's rotation, in degrees (<see cref="Sun"/>).</summary>
     public static readonly Vector3 SunRotationDegrees = new(-(float)Sun.ElevationDegrees, (float)Sun.YawDegrees, 0);

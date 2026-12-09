@@ -31,7 +31,8 @@ file needs no code change.
 - **Audio is off where nobody listens:** in unattended runs (captures, probes, smoke tests)
   and headless runs.
 - **The volume preferences** (master, music, game sounds, interface) live in
-  `ClientPreferences` and the setup screen. Each sets a Godot audio bus.
+  `ClientPreferences` and the Settings dialog (from the setup screen or the in-game menu).
+  Each sets a Godot audio bus.
 
 ## Where files go
 

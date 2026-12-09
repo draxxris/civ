@@ -97,6 +97,14 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
     /// <summary>Fraction of all other candidates (rocks, ...) drawn.</summary>
     public static double OtherKeep { get; set; } = 0.5;
 
+    /// <summary>Sets both keeps for a scenery preference; maps built afterwards use them. Normal is the tuned default.</summary>
+    public static void SetDensity(SceneryDensity density) => (TreeKeep, OtherKeep) = density switch
+    {
+        SceneryDensity.Low => (1.0 / 3.0, 0.25),
+        SceneryDensity.High => (1.0, 1.0),
+        _ => (2.0 / 3.0, 0.5),
+    };
+
     private static readonly Color SeaRockTint = new(1.25f, 1.0f, 0.92f);
 
     /// <summary>A prop's colour in full cast shadow: terrain.gdshader's cast_shadow and its cool tint.</summary>
