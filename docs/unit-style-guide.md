@@ -100,9 +100,9 @@ Briefs hold gameplay facts and original design intent only.
 |---|---|---|---|
 | Warrior | starting unit, melee, club or axe | Barefoot early fighter with a big wooden club, red hide tunic, short messy hair, tooth necklace; no shield. | hide tunic |
 | Horse Archer | classical, mounted, bow | Light rider in a blue quilted coat on a sturdy horse with a blue saddle blanket, short curved bow held up, quiver at the hip; padded cap. | coat and saddle blanket |
-| Catapult | classical, siege, wheeled | Squat four-wheeled wooden frame with one big throwing arm and a stone in its cup; thick ropes and iron bands. | a large pennant on top of the frame |
+| Catapult | classical, siege, wheeled | Onager-style torsion engine on a four-wheeled timber frame: the throwing arm pivots in a twisted rope skein, a padded crossbar at the front stops it, a stone sits in a sling at its tip, and a rope runs from a rear geared winch drum to the arm's tip. Iron bands at the joints. | a large pennant on top of the frame |
 | Galley | ancient, sea, oared | Short broad open boat, one square sail, a row of thick oars a side, raised curved stern. | the sail |
-| Tank | industrial, tracked | Boxy early tank with a single short-barrel turret and chunky tracks; rivets drawn as a few big bolts. | the turret and hull side panels |
+| Tank | industrial, tracked | Boxy early tank with a single turret whose long barrel reaches well past the front of the hull, and chunky tracks; rivets drawn as a few big bolts, worn edges. | the turret and hull side panels |
 
 Design notes stay open for change: these are starting points for the first concepts, to
 adjust once you see them.
