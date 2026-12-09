@@ -4,10 +4,10 @@ using Godot;
 namespace Ariel.Client;
 
 /// <summary>
-/// The shade the tree crowns cast on each chunk's ground (<see cref="ChunkSunlight.CanopyShade"/>), one layer of an R8
-/// texture array per chunk, by chunk id, with mipmaps so a distant wood averages its shadows rather than shimmering. The
+/// The shade the tree crowns cast on each chunk's ground and the sky they leave open over it
+/// (<see cref="ChunkSunlight.CanopyShade"/>), one layer of an RG8 texture array per chunk, by chunk id, with mipmaps so a distant wood averages its shadows rather than shimmering. The
 /// terrain, sea and river shaders pick a point's layer from its world position (<c>canopy_light</c> in
-/// terrain_common.gdshaderinc). The array is made whole at the first build and a layer replaced at each later one.
+/// terrain_common.gdshaderinc, and <c>canopy_sky</c> and <c>canopy_needles</c> for the leaf litter under the crowns). The array is made whole at the first build and a layer replaced at each later one.
 /// </summary>
 internal sealed class CanopyShadeTexture
 {
@@ -20,7 +20,7 @@ internal sealed class CanopyShadeTexture
     /// <summary>A chunk's shade as an image, with its mipmaps; safe on a worker thread.</summary>
     public static Image Image(byte[] shade)
     {
-        var image = Godot.Image.CreateFromData(ChunkSunlight.ShadeColumns, ChunkSunlight.ShadeRows, false, Godot.Image.Format.R8, shade);
+        var image = Godot.Image.CreateFromData(ChunkSunlight.ShadeColumns, ChunkSunlight.ShadeRows, false, Godot.Image.Format.Rgb8, shade);
         image.GenerateMipmaps();
         return image;
     }
@@ -54,7 +54,7 @@ internal sealed class CanopyShadeTexture
 
     private static Image Lit()
     {
-        var shade = new byte[ChunkSunlight.ShadeColumns * ChunkSunlight.ShadeRows];
+        var shade = new byte[ChunkSunlight.ShadeColumns * ChunkSunlight.ShadeRows * ChunkSunlight.ShadeChannels];
         Array.Fill(shade, (byte)255);
         return Image(shade);
     }

@@ -22,11 +22,16 @@ public sealed class TreeShadow
     private readonly int _columns, _rows;
     private readonly float[] _light;
 
-    private TreeShadow(double a0, double b0, int columns, int rows, float[] light)
+    private TreeShadow(double a0, double b0, int columns, int rows, float[] light, double crown)
     {
         (_a0, _b0, _columns, _rows, _light) = (a0, b0, columns, rows, light);
         (A0, B0, A1, B1) = (a0, b0, a0 + columns * Texel, b0 + rows * Texel);
+        Crown = crown;
     }
+
+    /// <summary>How far the model's foliage spreads from its upright axis, in model units: the radius of the ground its
+    /// crown roofs over, which is in shade whatever the sun's bearing. 0 for a bare tree.</summary>
+    public double Crown { get; }
 
     /// <summary>Extent of the shadow, in model units along and across it.</summary>
     public double A0 { get; }
@@ -48,9 +53,11 @@ public sealed class TreeShadow
         var a = new double[n];
         var b = new double[n];
         double a0 = double.MaxValue, a1 = double.MinValue, b0 = double.MaxValue, b1 = double.MinValue;
+        double crown = 0;
         for (int i = 0; i < n; i++)
         {
             double x = c[i * 3], y = c[i * 3 + 1] - bottom, z = c[i * 3 + 2];
+            if (model.Masked[i / 3]) crown = Math.Max(crown, Math.Sqrt(x * x + z * z));
             double xr = x * cos + z * sin, zr = -x * sin + z * cos;
             a[i] = xr * dx + zr * dz + y / Sun.Rise;
             b[i] = xr * px + zr * pz;
@@ -92,7 +99,7 @@ public sealed class TreeShadow
                     for (int x = 0; x < Fine; x++) sum += fine[(r * Fine + y) * fineColumns + col * Fine + x];
                 light[r * columns + col] = sum / (Fine * Fine);
             }
-        return new(a0, b0, columns, rows, light);
+        return new(a0, b0, columns, rows, light, crown);
     }
 
     /// <summary>The light let through at a point along and across the shadow, bilinear between texel middles; 1 beyond.</summary>

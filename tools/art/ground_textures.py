@@ -3,12 +3,13 @@
 
 Run: mise run art:ground-textures
 
-Each source in tools/art/sources/ground/ (asphalt, gravel) is a square, nearly seamless top-down texture made with an
+Each source in tools/art/sources/ground/ (asphalt, gravel, needles, leaves) is a square, nearly seamless top-down texture made with an
 image model (see src/Ariel.Godot/Ground/README.md). This tool makes it tile exactly (wall_textures.seamless), scales it
 so its mean brightness is MEAN (in sRGB bytes), and shrinks it to SIZE. The city_ground shader draws the asphalt as it
 is, so the texture alone sets the street's colour. The road shader tints the gravel (a railroad's ballast) by its own
 colours and divides it by the texture's linear mean, which this tool prints: keep GRAVEL_MEAN in
-src/Ariel.Godot/shaders/road.gdshader equal to it.
+src/Ariel.Godot/shaders/road.gdshader equal to it. The terrain draws the needles and leaves as they are, as the leaf
+litter under conifers and under broadleaf and jungle trees (shaders/litter.gdshaderinc).
 """
 from __future__ import annotations
 
@@ -23,15 +24,20 @@ from wall_textures import seamless
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = ROOT / "tools/art/sources/ground"
 OUT = ROOT / "src/Ariel.Godot/Ground"
-NAMES = ["asphalt", "gravel"]
+NAMES = ["asphalt", "gravel", "needles", "leaves"]
 SIZE = 512
-# The mean brightness of each texture in sRGB bytes: worn street asphalt, a little lighter than fresh, and pale crushed
-# stone.
-MEAN = {"asphalt": 96.0, "gravel": 150.0}
+# The mean brightness of each texture in sRGB bytes: worn street asphalt, a little lighter than fresh, pale crushed
+# stone, and the shaded litter of a forest floor, dark beside the sunlit grass around it.
+MEAN = {"asphalt": 96.0, "gravel": 150.0, "needles": 92.0, "leaves": 84.0}
+# How much of each texture's colour to keep about its grey: the image model paints dead pine needles a bright orange
+# that would glow under the trees, where shed needles are a dull, weathered brown.
+SATURATION = {"needles": 0.5}
 
 
 def build(name: str) -> Path:
     rgb = seamless(np.asarray(Image.open(SOURCES / f"{name}.png").convert("RGB"), dtype=np.float32))
+    grey = rgb.mean(axis=2, keepdims=True)
+    rgb = grey + (rgb - grey) * SATURATION.get(name, 1.0)
     rgb *= MEAN[name] / rgb.mean()
     image = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).resize((SIZE, SIZE), Image.LANCZOS)
     OUT.mkdir(parents=True, exist_ok=True)

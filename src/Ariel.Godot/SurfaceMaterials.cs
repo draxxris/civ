@@ -6,14 +6,14 @@ namespace Ariel.Client;
 /// a <c>&lt;name&gt;_texture</c> uniform, and <see cref="Create"/> binds every one it declares: the city wall textures
 /// (src/Ariel.Godot/Walls), the improvement textures (src/Ariel.Godot/Improvements), the weathering marks
 /// (src/Ariel.Godot/Weathering) and the ground textures (src/Ariel.Godot/Ground). The improvement and wall kits, the city
-/// houses, the city ground and the route ribbons share them.</summary>
+/// houses, the city ground, the route ribbons and the terrain's leaf litter share them.</summary>
 internal static class SurfaceMaterials
 {
     private static readonly (string Name, string Folder)[] Textures =
     [
         ("rubble", "Walls"), ("ashlar", "Walls"), ("slate", "Walls"), ("wood", "Walls"), ("paving", "Walls"),
         ("thatch", "Improvements"), ("plaster", "Improvements"), ("tile", "Improvements"),
-        ("cracks", "Weathering"), ("asphalt", "Ground"), ("gravel", "Ground"),
+        ("cracks", "Weathering"), ("asphalt", "Ground"), ("gravel", "Ground"), ("needles", "Ground"), ("leaves", "Ground"),
     ];
 
     /// <summary>A material of <c>res://shaders/&lt;shader&gt;.gdshader</c> with each surface texture it declares bound.</summary>

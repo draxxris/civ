@@ -86,6 +86,7 @@ internal sealed partial class TerrainRenderer : Node3D
         var warp = TileDataTexture.WarpTexture(Field.Warp);
         var palette = TileDataTexture.PaletteTexture(Palette, WaterTintOf);
         _terrainMaterial = Material("res://shaders/terrain.gdshader", warp, palette);
+        SurfaceMaterials.Bind(_terrainMaterial);
         _waterMaterial = Material("res://shaders/water.gdshader", warp, palette);
         _riverMaterial = Material("res://shaders/river.gdshader", warp, palette);
         foreach (var material in new[] { _terrainMaterial, _waterMaterial, _riverMaterial }) _canopyShade.Bind(material);

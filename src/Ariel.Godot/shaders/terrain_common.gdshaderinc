@@ -776,10 +776,24 @@ uniform sampler2DArray canopy_shade : hint_default_white, filter_linear_mipmap, 
 uniform ivec2 canopy_chunks = ivec2(1, 1);
 uniform vec2 canopy_chunk_size = vec2(6.9282, 6.0);
 uniform float canopy_z0 = -3.0;
-float canopy_light(vec2 p) {
+vec3 canopy(vec2 p) {
 	vec2 q = vec2(wrap_world_x(p.x), p.y - canopy_z0) / canopy_chunk_size;
 	ivec2 cell = clamp(ivec2(floor(q)), ivec2(0), canopy_chunks - 1);
 	vec2 g = p * vec2(textureSize(canopy_shade, 0).xy) / canopy_chunk_size;
 	float lod = max(0.0, log2(max(length(dFdx(g)), length(dFdy(g)))));
-	return textureLod(canopy_shade, vec3(q - vec2(cell), float(cell.y * canopy_chunks.x + cell.x)), lod).r;
+	return textureLod(canopy_shade, vec3(q - vec2(cell), float(cell.y * canopy_chunks.x + cell.x)), lod).rgb;
+}
+
+float canopy_light(vec2 p) {
+	return canopy(p).r;
+}
+
+// The sky the tree crowns leave open over the ground here: 0 under the middle of a crown, 1 in the open.
+float canopy_sky(vec2 p) {
+	return canopy(p).g;
+}
+
+// How much of the leaf litter here is shed needles, under conifers, rather than broad leaves: 1 under conifers only.
+float canopy_needles(vec2 p) {
+	return canopy(p).b;
 }

@@ -198,7 +198,7 @@ depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/crack_textures.py"
 
 [tasks."art:ground-textures"]
-description = "Write the ground textures (src/Ariel.Godot/Ground/*.png: city asphalt, railroad gravel) from the generated sources in tools/art/sources/ground"
+description = "Write the ground textures (src/Ariel.Godot/Ground/*.png: city asphalt, railroad gravel, forest needle and leaf litter) from the generated sources in tools/art/sources/ground"
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/ground_textures.py"
 

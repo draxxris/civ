@@ -7,6 +7,7 @@ render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 
 #include "res://shaders/terrain_common.gdshaderinc"
 #include "res://shaders/shore.gdshaderinc"
+#include "res://shaders/litter.gdshaderinc"
 
 // 0 = normal; 1 = sharpened blend weights as RGB; 2 = hidden weight; 3 = blended colour without lines or clouds;
 // 4 = white ground (lighting and relief only); 5 = height bands with contour lines every 0.05; 6 = slope (1 - normal.y); 7 = the mesh lattice
@@ -23,6 +24,9 @@ uniform float snow_shed = 0.62;
 // Mountain relief shading from the lattice cavity (UV2.x): gullies darken and ridges catch light, like ambient occlusion.
 // It applies only above the hills, so river channels and lowland folds keep their colour.
 uniform float cavity_shade = 0.3;
+// Grass does not grow in a wood's shade: under the tree crowns the ground is fallen leaves (litter.gdshaderinc), by
+// litter_strength where the crowns close the sky completely.
+uniform float litter_strength = 0.9;
 uniform float ridge_light = 0.12;
 // Snow reaches further down gullies (positive cavity) than over open faces, as height added to the snow test.
 uniform float gully_snow = 0.18;
@@ -191,12 +195,18 @@ void fragment() {
 		land = mix(land, mix(shore, fog_tone(shore), fogged), shore_cover);
 		wet = mix(wet, shine, shore_cover);
 	}
+	vec3 crowns = canopy(world_pos.xz);
+	float roofed = (1.0 - crowns.g) * (1.0 - snow) * (1.0 - hidden);
+	if (roofed > 0.001) {
+		vec3 litter = leaf_litter(p, world_pos.xz, crowns.b);
+		land = mix(land, mix(litter, fog_tone(litter), fogged), roofed * litter_strength);
+	}
 	float molten = lava(world_pos.xz, crater, TIME) * (1.0 - hidden) * mix(1.0, 0.35, fogged);
 	land = mix(land, land * 0.35, smoothstep(0.0, 0.3, crater));
 	vec3 colour = land * (1.0 - cavity_shade * smoothstep(0.0, 1.0, hollow) + ridge_light * smoothstep(0.0, 1.0, -hollow));
 	// A mountain face is in shade turned from the sun or in another's shadow, whichever is darker.
 	// The terrain's cast shadow, from the vertices, and the trees', per pixel.
-	float lit = sunlight * canopy_light(world_pos.xz);
+	float lit = sunlight * crowns.r;
 	float sun = min(smoothstep(-0.25, 0.75, dot(normal, sun_direction)), lit);
 	vec3 shade = mix(vec3(1.0 - mountain_shadow) * vec3(0.94, 0.97, 1.04), vec3(1.0 + mountain_light), sun);
 	vec3 cast = cast_shade(lit);

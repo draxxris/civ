@@ -119,8 +119,8 @@ public sealed class ChunkSunlight
         return cells;
     }
 
-    /// <summary>The ground a tree's shadow can fall on: its shadow's extent, grown by its scale from its foot, and run on
-    /// a little where the ground falls away.</summary>
+    /// <summary>The ground a tree darkens: its shadow's extent, grown by its scale from its foot, and run on a little where
+    /// the ground falls away, together with the ground its crown roofs over.</summary>
     private static (double X0, double Z0, double X1, double Z1) Footprint(in Canopy canopy)
     {
         var (ax, az) = Sun.Away;
@@ -133,7 +133,9 @@ public sealed class ChunkSunlight
                 double x = canopy.X + ax * a + bx * b, z = canopy.Z + az * a + bz * b;
                 (x0, z0, x1, z1) = (Math.Min(x0, x), Math.Min(z0, z), Math.Max(x1, x), Math.Max(z1, z));
             }
-        return (x0, z0, x1, z1);
+        double roof = shadow.Crown * canopy.Scale * LitterReach;
+        return (Math.Min(x0, canopy.X - roof), Math.Min(z0, canopy.Z - roof), Math.Max(x1, canopy.X + roof),
+            Math.Max(z1, canopy.Z + roof));
     }
 
     private static int Cell(double at) => (int)Math.Floor(at / CanopyCell);
@@ -168,16 +170,27 @@ public sealed class ChunkSunlight
         return (float)light;
     }
 
-    /// <summary>The light the trees let through to the ground (or the water over it) across the chunk, row by row
-    /// from its north-west corner, <see cref="ShadeColumns"/> by <see cref="ShadeRows"/> bytes (255 for full light), each
-    /// at the middle of its texel. The image covers the chunk's whole nominal size (<see cref="ShadeWidth"/>,
-    /// <see cref="ShadeDepth"/>) from its north-west corner. Each tree is drawn only over the texels its shadow can reach.</summary>
+    /// <summary>Bytes per texel of <see cref="CanopyShade"/>: the sunlight, the open sky, then the litter's needles.</summary>
+    public const int ShadeChannels = 3;
+
+    /// <summary>What the trees do to the ground (or the water over it) across the chunk, row by row from its north-west
+    /// corner, <see cref="ShadeColumns"/> by <see cref="ShadeRows"/> texels of <see cref="ShadeChannels"/> bytes, each at
+    /// the middle of its texel. The first byte is the sunlight the trees let through (255 for full light), the second the
+    /// sky left open above the ground: 0 under a crown, where no grass grows and the ground is leaf litter, and 255 in
+    /// the open; the third how much of that litter is needles (<see cref="Litter"/>): 255 under conifers only, 0 under
+    /// broadleaf trees and in the open. The image covers the chunk's whole nominal size (<see cref="ShadeWidth"/>,
+    /// <see cref="ShadeDepth"/>) from its north-west corner. Each tree is drawn only over the texels it can reach.</summary>
     public byte[] CanopyShade()
     {
         double dx = ShadeWidth / ShadeColumns, dz = ShadeDepth / ShadeRows;
         double x0 = _chunk.X0, z0 = _chunk.Z0;
         var light = new float[ShadeColumns * ShadeRows];
         Array.Fill(light, 1f);
+        var sky = new float[light.Length];
+        Array.Fill(sky, 1f);
+        // The litter each texel gets from all trees, and from conifers alone.
+        var cover = new float[light.Length];
+        var needles = new float[light.Length];
         var ground = new float[light.Length];
         Array.Fill(ground, float.NaN);
         foreach (var crown in _crowns)
@@ -193,11 +206,38 @@ public sealed class ChunkSunlight
                     // Water lies at the sea's level over ground below it.
                     if (float.IsNaN(ground[i])) ground[i] = (float)Math.Max(0, Height(x, z));
                     light[i] *= (float)Through(crown, x, ground[i], z);
+                    float open = (float)Open(crown, x, z);
+                    sky[i] *= open;
+                    cover[i] += 1 - open;
+                    if (crown.Litter == Litter.Needles) needles[i] += 1 - open;
                 }
         }
-        var bytes = new byte[light.Length];
-        for (int i = 0; i < light.Length; i++) bytes[i] = (byte)Math.Round(Math.Clamp(light[i], 0, 1) * 255);
+        var bytes = new byte[light.Length * ShadeChannels];
+        for (int i = 0; i < light.Length; i++)
+        {
+            bytes[i * ShadeChannels] = (byte)Math.Round(Math.Clamp(light[i], 0, 1) * 255);
+            bytes[i * ShadeChannels + 1] = (byte)Math.Round(Math.Clamp(sky[i], 0, 1) * 255);
+            if (cover[i] > 0) bytes[i * ShadeChannels + 2] = (byte)Math.Round(Math.Clamp(needles[i] / cover[i], 0, 1) * 255);
+        }
         return bytes;
+    }
+
+    /// <summary>How far, in crown radii, a tree's litter spreads: past its drip line, so that in a grove the litter of
+    /// neighbouring trees meets and covers the floor between them, while a glade keeps its grass.</summary>
+    private const double LitterReach = 1.23;
+
+    /// <summary>How far, in crown radii, a tree's litter lies unbroken before it starts to thin.</summary>
+    private const double LitterFull = 0.54;
+
+    /// <summary>The sky one tree leaves open above a point: none within <see cref="LitterFull"/> crown radii of its
+    /// trunk, opening out to <see cref="LitterReach"/>.</summary>
+    private static double Open(in Canopy tree, double x, double z)
+    {
+        double roof = tree.Shadow.Crown * tree.Scale;
+        if (roof <= 0) return 1;
+        double d = Math.Sqrt((x - tree.X) * (x - tree.X) + (z - tree.Z) * (z - tree.Z)) / roof;
+        double t = Math.Clamp((d - LitterFull) / (LitterReach - LitterFull), 0, 1);
+        return 1 - tree.Opacity * (1 - t * t * (3 - 2 * t));
     }
 
     /// <summary>The light one tree lets through to a point on the way to the sun. Its shadow is drawn for level ground at
