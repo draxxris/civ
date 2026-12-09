@@ -465,8 +465,8 @@ public sealed class RiverNetwork
             double nx = -c.TZ[i] * valley, nz = c.TX[i] * valley;
             floor[i] = Math.Min(ground(c.X[i], c.Z[i]), Math.Min(ground(c.X[i] + nx, c.Z[i] + nz), ground(c.X[i] - nx, c.Z[i] - nz)));
         }
-        if (c.StartPond is { Spring: true } a) LevelPool(c, floor, a, atStart: true);
-        if (c.EndPond is { Spring: true } b) LevelPool(c, floor, b, atStart: false);
+        if (c.StartPond is { } a) LevelPool(c, floor, a, atStart: true);
+        if (c.EndPond is { } b) LevelPool(c, floor, b, atStart: false);
         return floor;
     }
 
@@ -544,17 +544,18 @@ public sealed class RiverNetwork
         return link.A == node ? ground(link.AX, link.AZ) : ground(link.BX, link.BZ);
     }
 
-    /// <summary>Lay the valley floor level under a spring's still water: a spring rises on cramped, sloping ground, and its
-    /// shallow bowl would otherwise follow the slope, so the head of the pool would stand above the water the low side
-    /// sets. Over the reach where the river stills into the spring, the floor eases down to the lowest floor on that
-    /// reach, all of it where the water is still (as <see cref="RiverMesher"/> stills it).</summary>
-    private static void LevelPool(RiverCurve c, double[] floor, RiverPond spring, bool atStart)
+    /// <summary>Lay the valley floor level under a pond's still water. A pond lies on sloping ground (a spring on cramped
+    /// ground at a wall's foot, a source pond at the foot of a mountain), and its bowl would otherwise follow the slope: the
+    /// still water lies at the lowest ground on the shore (see <see cref="RiverMesher"/>), so the head of the pond would
+    /// stand above it, dry. Over the reach where the river stills into the pond, the floor eases down to the lowest floor
+    /// on that reach, all of it where the water is still (as <see cref="RiverMesher"/> stills it).</summary>
+    private static void LevelPool(RiverCurve c, double[] floor, RiverPond pond, bool atStart)
     {
-        double reach = PondFlare * spring.Radius, lowest = double.MaxValue;
+        double reach = PondFlare * pond.Radius, lowest = double.MaxValue;
         for (int i = 0; i < c.Count; i++)
             if (FromEnd(i) <= reach) lowest = Math.Min(lowest, floor[i]);
         for (int i = 0; i < c.Count; i++)
-            if (FromEnd(i) <= reach) floor[i] += (lowest - floor[i]) * SmoothStep(reach, StillFrom * spring.Radius, FromEnd(i));
+            if (FromEnd(i) <= reach) floor[i] += (lowest - floor[i]) * SmoothStep(reach, StillFrom * pond.Radius, FromEnd(i));
 
         double FromEnd(int i) => atStart ? c.Arc[i] : c.Arc[^1] - c.Arc[i];
     }
