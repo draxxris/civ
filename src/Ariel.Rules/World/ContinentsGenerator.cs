@@ -4,14 +4,20 @@ using Ariel.Game;
 namespace Ariel.Rules.World;
 
 /// <summary>Shared world pipeline with selectable land silhouettes and separate relief and moisture fields.
-/// The default Continental layout retains polar fractal land and the configured water percentage.</summary>
+/// The default Continental layout retains polar fractal land and the configured water percentage. Each registration
+/// declares its own setup options (<see cref="WorldModule"/>), so the class never looks at its id.</summary>
 internal sealed class ContinentsGenerator(string id = "world:continents", string name = "Continental",
-    WorldLayout layout = WorldLayout.Continental) : IMapGenerator
+    WorldLayout layout = WorldLayout.Continental, IReadOnlyList<MapOptionDef>? options = null) : IMapGenerator
 {
     public string Id => id;
     public string Name => name;
+    public IReadOnlyList<MapOptionDef> Options { get; } = options ?? [];
     public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content) => Generate(spec, plots, rng, content, 2);
-    public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players)
+    public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players) =>
+        Generate(spec, plots, rng, content, players, new MapOptionValues(MapOptions.Defaults(Options)));
+    // The option values are not read yet: the layout rework (the Continental continent count first) reads them here
+    // and in PreviewLand alike, so the preview keeps matching the world.
+    public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players, MapOptionValues options)
     {
         using var trace = Ariel.Modding.StartupTrace.Phase("world generation");
         var grid = new HexGrid(spec);
@@ -40,6 +46,8 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
             Placement.AddGoodies(grid, plots, rng, content);
     }
     public bool[] PreviewLand(MapSpec spec, ulong seed, ContentDb content) =>
+        PreviewLand(spec, seed, content, new MapOptionValues(MapOptions.Defaults(Options)));
+    public bool[] PreviewLand(MapSpec spec, ulong seed, ContentDb content, MapOptionValues options) =>
         BuildLand(new HexGrid(spec), new DeterministicRng(seed), Geography.Tuning(content), layout).Land;
     /// <summary>The land step of generation: the elevation field, its high-latitude penalty and the layout silhouette.
     /// It draws exactly what <see cref="Generate"/> draws first, so a preview of a seed is that seed's coastline.</summary>

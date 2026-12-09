@@ -149,7 +149,8 @@ internal static class StartupBenchmarks
     {
         var plots = Enumerable.Range(0, map.Width * map.Height).Select(_ => new Plot()).ToArray();
         var rng = new DeterministicRng(settings.Seed);
-        content.MapGenerators.Get(settings.MapGenerator).Generate(map, plots, rng, content, settings.PlayerCount);
+        content.MapGenerators.Get(settings.MapGenerator).Generate(map, plots, rng, content, settings.PlayerCount,
+            new MapOptionValues(settings.MapOptions));
         var (a, b, c, d) = rng.State;
         return (plots, new[] { a, b, c, d });
     }

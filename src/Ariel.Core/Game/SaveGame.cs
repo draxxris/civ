@@ -53,8 +53,15 @@ public static class SaveGame
         CanonicalJson.ValidateIntegers(json);
         save.State.RebuildIndexes();
         var rng = DeterministicRng.Restore(save.Rng[0], save.Rng[1], save.Rng[2], save.Rng[3]);
-        return new Simulation(content, save.Settings, save.State, rng);
+        return new Simulation(content, WithMapOptionDefaults(content, save.Settings), save.State, rng);
     }
+
+    /// <summary>A save written before its generator declared an option, or before saves carried map options at all,
+    /// gets that option's default; values it holds are kept. A generator a forced load cannot find leaves them alone.</summary>
+    private static SimulationSettings WithMapOptionDefaults(ContentDb content, SimulationSettings settings) =>
+        content.MapGenerators.TryGet(settings.MapGenerator, out var generator) && generator.Options.Count > 0
+            ? settings with { MapOptions = MapOptions.WithDefaults(generator.Options, settings.MapOptions) }
+            : settings;
 
     /// <summary>Failures a malformed document raises while it is read or indexed: a bad token, a null where a list
     /// belongs, a duplicate key, an out-of-range mask or an id at the top of the range.</summary>
