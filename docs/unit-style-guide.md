@@ -40,11 +40,13 @@ at that size before any detail matters.
   bright highlight.
 - **Shading:** soft hand-painted gradients and a light top-down highlight in the texture.
   No baked hard shadows, no ambient-occlusion grime, no photo textures.
-- **Owner color:** every unit has one clear area in the owner's color, large enough to read
-  at play distance: a tunic or cloak for people, a saddle blanket for mounts, a sail or
-  pennant for ships, a panel or turret band for vehicles. Concept art paints it plain red
-  as a placeholder, and the 3D model gives that area its own material named `owner`, so the
-  game can recolor it. Nothing else on the unit is red.
+- **Owner color:** the banner above every military unit shows its player, and the unit's
+  main garment or surface shows it too, large enough to read at play distance: a tunic,
+  coat or cloak for people, a saddle blanket for mounts, a sail for ships, a hull or turret
+  panel for vehicles. Concept art paints that area one strong, saturated color (the
+  warrior's tunic is red, the horse archer's coat and saddle blanket are blue), and nothing
+  else on the unit uses that color. The 3D model gives the area its own material named
+  `owner`, so the game can recolor it for each player.
 - **Against the terrain:** units stay brighter and more saturated than the ground around
   them, so they pop off grass, sand and snow.
 
@@ -68,7 +70,8 @@ Every concept prompt uses the same frame, filled in per unit:
 Stylized hand-painted 3D game character concept, bright saturated colors, high contrast,
 clean simple shapes, soft painted gradients, heroic proportions about 5 heads tall with
 slightly oversized head, hands and weapon. Subject: {subject}. Era: {era}.
-Holding: {equipment}. Wearing: {clothing}. The {owner area} is plain bright red.
+Holding: {equipment}. Wearing: {clothing}. The {owner area} is plain bright {owner color};
+nothing else is {owner color}.
 {design notes}
 Single full-body figure, three-quarter front view, relaxed A-pose, weapon held clear of the
 body, plain light grey background, soft even studio lighting, no ground shadow, no text.
@@ -95,11 +98,11 @@ Briefs hold gameplay facts and original design intent only.
 
 | Unit | Inventory facts | Brief | Owner area |
 |---|---|---|---|
-| Warrior | starting unit, melee, club or axe | Barefoot early fighter with a big wooden club and a small hide shield; wild hair, bone or tooth necklace. | hide tunic |
-| Horse Archer | classical, mounted, bow | Light rider on a sturdy pony-sized horse, short curved bow held up, quiver at the hip; padded cap. | saddle blanket and rider's coat |
-| Catapult | classical, siege, wheeled | Squat four-wheeled wooden frame with one big throwing arm and a stone in its cup; thick ropes and iron bands. | a pennant on the frame |
+| Warrior | starting unit, melee, club or axe | Barefoot early fighter with a big wooden club, red hide tunic, short messy hair, tooth necklace; no shield. | hide tunic |
+| Horse Archer | classical, mounted, bow | Light rider in a blue quilted coat on a sturdy horse with a blue saddle blanket, short curved bow held up, quiver at the hip; padded cap. | coat and saddle blanket |
+| Catapult | classical, siege, wheeled | Squat four-wheeled wooden frame with one big throwing arm and a stone in its cup; thick ropes and iron bands. | a large pennant on top of the frame |
 | Galley | ancient, sea, oared | Short broad open boat, one square sail, a row of thick oars a side, raised curved stern. | the sail |
-| Tank | industrial, tracked | Boxy early tank with a single short-barrel turret and chunky tracks; rivets drawn as a few big bolts. | a turret band |
+| Tank | industrial, tracked | Boxy early tank with a single short-barrel turret and chunky tracks; rivets drawn as a few big bolts. | the turret and hull side panels |
 
 Design notes stay open for change: these are starting points for the first concepts, to
 adjust once you see them.
