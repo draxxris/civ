@@ -93,10 +93,21 @@ def headline(stats: dict) -> str:
             f"coast {stats['coast_complexity']:.2f}  rivers {stats['river_edges']}")
 
 
+def tuning_line(tuning: dict) -> str:
+    return "tuning: " + " ".join(f"{key}={value}" for key, value in tuning.items()) if tuning else ""
+
+
+def cell_header(world: World, stats: dict, size: str) -> list[str]:
+    tuning = tuning_line(stats.get("tuning", {}))
+    return [f"{world.label}  seed {world.seed}  ({size})", headline(stats), *([tuning] if tuning else [])]
+
+
 def stats_lines(stats: dict) -> list[str]:
     terrain = "  ".join(f"{name} {value:g}%" for name, value in stats["terrain_percent"].items())
+    tuning = tuning_line(stats.get("tuning", {}))
     return [
         f"{short_id(stats['generator'])}  seed {stats['seed']}  {stats['world']}  {stats['map']}  {stats['starts']} starts",
+        *([tuning] if tuning else []),
         f"land {stats['land_percent']}%  landmasses {stats['landmasses']}  largest {stats['largest_landmasses']}",
         f"coast edges {stats['coast_edges']}  complexity {stats['coast_complexity']} (1.0 = one round continent)",
         f"hills {stats['hills_percent_of_land']}% of land  peaks {stats['peaks_percent_of_land']}%  "
@@ -125,12 +136,12 @@ def stack(images: list[Image.Image]) -> Image.Image:
     return sheet
 
 
-def contact_sheet(cells: list[tuple[Image.Image, str, str]], columns: int, cell_width: int) -> Image.Image:
-    """Cells of (map, title, headline) in a grid, each map scaled to `cell_width`."""
+def contact_sheet(cells: list[tuple[Image.Image, list[str]]], columns: int, cell_width: int) -> Image.Image:
+    """Cells of (map, header lines) in a grid, each map scaled to `cell_width`."""
     pieces = []
-    for image, title, line in cells:
+    for image, lines in cells:
         scaled = image.resize((cell_width, round(image.height * cell_width / image.width)), Image.Resampling.LANCZOS)
-        pieces.append(stack([text_block([title, line], cell_width, max(11, cell_width // 62), max(13, cell_width // 42)),
+        pieces.append(stack([text_block(lines, cell_width, max(11, cell_width // 62), max(13, cell_width // 42)),
                              scaled]))
     gap, rows = 8, -(-len(pieces) // columns)
     row_height = [max(p.height for p in pieces[r * columns:(r + 1) * columns]) for r in range(rows)]
@@ -177,12 +188,11 @@ def main(argv: list[str] | None = None) -> int:
         if not args.sheets:
             continue
         for label, entries in by_generator.items():
-            contact_sheet([(img, f"{label}  seed {w.seed}  ({size})", headline(s)) for w, s, img in entries],
+            contact_sheet([(img, cell_header(w, s, size)) for w, s, img in entries],
                           args.sheet_cols, args.sheet_width).save(out / f"sheet-{label}.png")
             print(out / f"sheet-{label}.png", file=sys.stderr)
         if len(by_generator) > 1:
-            first = [(g[0][2], f"{label}  seed {g[0][0].seed}  ({size})", headline(g[0][1]))
-                     for label, g in by_generator.items()]
+            first = [(g[0][2], cell_header(g[0][0], g[0][1], size)) for g in by_generator.values()]
             contact_sheet(first, args.sheet_cols, args.sheet_width).save(out / "overview.png")
             print(out / "overview.png", file=sys.stderr)
     print(json.dumps(all_stats, indent=1))

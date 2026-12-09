@@ -309,6 +309,7 @@ including the build.
 ```sh
 mise run world:map -- --generator all --world standard --seeds 1-9 --out /var/tmp/ariel/worlds
 mise run world:map -- --generator world:new_world --world small --seeds 1,4,7 --players 6
+mise run world:map -- --generator world:continents --seeds 1-3 --tuning /var/tmp/ariel/tune.json   # { "waterPercent": 60 }
 mise run world:dump -- --list                     # generators and world sizes
 mise run world:dump -- --out DIR --seeds 1-3      # the JSON only
 ```
@@ -317,6 +318,12 @@ mise run world:dump -- --out DIR --seeds 1-3      # the JSON only
   (human included, default 4) and `--out DIR` (default `/var/tmp/ariel/worlds`) belong to the dump
   (`tools/Ariel.WorldDump`); `--hex PX`, `--width PX`, `--sheet-cols N`, `--sheet-width PX` and `--no-sheets` to
   the drawing (`tools/shots/world_map.py`, also runnable alone on dump files).
+- `--tuning FILE.json` merges a partial `foundation:hex_overrides` object (`{ "waterPercent": 60, "noiseScale": 24 }`)
+  over the loaded record for that run only: the dump adds a small in-process mod (`TuningMod`) that overrides the
+  record the way any mod overrides another's content, so no content file or game code changes. An unknown field or a
+  value of the wrong type is an error. The overrides are written to each world JSON (`tuning`), to `stats.json`, and
+  printed as a `tuning: waterPercent=60 ...` line in every map and sheet header. A relative path is resolved from
+  where you ran `mise run world:map`; for `world:dump` use an absolute path.
 - Output under `DIR/SIZE/`: `GENERATOR/seed-N.json` (plot arrays: terrain, kind, feature, bonus, river and cliff
   edge bits, level, area, lake, plus the start tiles), `GENERATOR/seed-N.png` (the map with its stats beneath),
   `sheet-GENERATOR.png` (that generator's seeds in a grid), `overview.png` (seed 1 of each generator) and

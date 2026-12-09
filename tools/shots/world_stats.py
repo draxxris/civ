@@ -31,11 +31,17 @@ class World:
         self.terrain_water = [bool(t["water"]) for t in doc["terrains"]]
         self.features = [short_id(f) for f in doc["features"]]
         self.terrain, self.kind, self.feature = doc["terrain"], doc["kind"], doc["feature"]
+        self.tuning = doc.get("tuning") or {}
         self.river, self.lake, self.starts = doc["river"], doc["lake"], doc["starts"]
 
     @classmethod
     def load(cls, path: Path) -> "World":
         return cls(json.loads(path.read_text()))
+
+    @property
+    def tuning_text(self) -> str:
+        """The overrides this world was generated with, `waterPercent=65 noiseScale=24`; empty for the shipped tuning."""
+        return " ".join(f"{key}={value}" for key, value in self.tuning.items())
 
     @property
     def label(self) -> str:
@@ -91,6 +97,7 @@ def measure(world: World) -> dict:
     trees = sum(1 for t in land if world.feature_name(t) in TREES)
     return {
         "generator": world.generator, "world": world.size, "seed": world.seed,
+        **({"tuning": world.tuning} if world.tuning else {}),
         "map": f"{grid.width}x{grid.height}{' wrap' if grid.wrap else ''}", "tiles": grid.count,
         "land_percent": percent(len(land), grid.count),
         "landmasses": len(sizes), "largest_landmasses": sizes[:LARGEST],

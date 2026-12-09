@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Ariel.Client;
 using Ariel.Content.Schema;
 using Ariel.Game;
@@ -15,6 +16,7 @@ public static class Program
     private const string Usage = """
         usage: Ariel.WorldDump --list
                Ariel.WorldDump --out DIR [--generator ID|all] [--world SIZE] [--seeds 1-9|1,4,7] [--players N]
+                              [--tuning FILE.json]
 
           --list           print the map generators and world sizes the content registers, then exit
           --generator ID   map generator id, or `all` for every registered one (default all)
@@ -22,10 +24,12 @@ public static class Program
                            (default standard)
           --seeds LIST     game seeds: ranges and commas, e.g. 1-9 or 1,5,10-12 (default 1)
           --players N      players in the game, human included (default 4)
+          --tuning FILE    a partial foundation:hex_overrides record, e.g. { "waterPercent": 60, "noiseScale": 24 }, merged
+                           over the loaded one for this run only; an unknown field is an error. Recorded in each file.
           --out DIR        directory for the files, written as SIZE/GENERATOR/seed-N.json
         """;
 
-    private sealed record Options(string Generator, string World, ulong[] Seeds, int Players, string Out);
+    private sealed record Options(string Generator, string World, ulong[] Seeds, int Players, string Out, JsonObject? Tuning);
 
     public static int Main(string[] args)
     {
@@ -36,16 +40,18 @@ public static class Program
         }
         try
         {
-            var catalog = new GameCatalog(Ariel.Composition.GameContent.Staged(AppContext.BaseDirectory));
             if (args.Contains("--list"))
             {
-                List(catalog);
+                List(new GameCatalog(Ariel.Composition.GameContent.Staged(AppContext.BaseDirectory)));
                 return 0;
             }
-            Write(catalog, Parse(args));
+            var options = Parse(args);
+            var sources = Ariel.Composition.GameContent.Staged(AppContext.BaseDirectory).ToList();
+            if (options.Tuning is not null) sources.Add(TuningMod.Source(options.Tuning));
+            Write(new GameCatalog(sources), options);
             return 0;
         }
-        catch (Exception e) when (e is ArgumentException or IOException)
+        catch (Exception e) when (e is ArgumentException or IOException or JsonException)
         {
             Console.Error.WriteLine(e.Message);
             Console.Error.WriteLine(Usage);
@@ -73,7 +79,8 @@ public static class Program
         if (output.Length == 0) throw new ArgumentException("--out DIR is required");
         if (!int.TryParse(Value("--players", "4"), out int players) || players < 1)
             throw new ArgumentException("--players must be a positive number");
-        return new Options(Value("--generator", "all"), Value("--world", "standard"), Seeds(Value("--seeds", "1")), players, output);
+        return new Options(Value("--generator", "all"), Value("--world", "standard"), Seeds(Value("--seeds", "1")), players, output,
+            Value("--tuning", "") is { Length: > 0 } tuning ? TuningMod.Read(tuning) : null);
     }
 
     /// <summary>Seeds from "1-9", "1,4,7" or a mix such as "1-3,10".</summary>
@@ -113,13 +120,13 @@ public static class Program
                 }).ToSettings(catalog) with { PlayerAis = [] };
                 var sim = new Simulation(catalog.Content, settings);
                 string file = Path.Combine(folder, $"seed-{seed}.json");
-                using (var stream = File.Create(file)) Dump(sim, generator, size, seed, stream);
+                using (var stream = File.Create(file)) Dump(sim, generator, size, seed, options.Tuning, stream);
                 Console.WriteLine(file);
             }
         }
     }
 
-    private static void Dump(Simulation sim, string generator, string size, ulong seed, Stream stream)
+    private static void Dump(Simulation sim, string generator, string size, ulong seed, JsonObject? tuning, Stream stream)
     {
         var state = sim.State;
         var plots = state.Plots;
@@ -135,6 +142,11 @@ public static class Program
         json.WriteString("world", size);
         json.WriteNumber("seed", seed);
         json.WriteNumber("players", state.Players.Count);
+        if (tuning is not null)
+        {
+            json.WritePropertyName("tuning");
+            tuning.WriteTo(json);
+        }
         json.WriteNumber("width", state.Map.Width);
         json.WriteNumber("height", state.Map.Height);
         json.WriteBoolean("wrap", state.Map.Wrap);
