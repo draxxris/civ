@@ -73,6 +73,12 @@ class HexCanvas:
         self.draw.polygon([(cx, cy - size), (cx - size * 0.95, cy + size * 0.62), (cx + size * 0.95, cy + size * 0.62)],
                           outline=colour, width=max(2, round(width * self.scale)))
 
+    def disc(self, tile: int, radius: float, fill: str | None, outline: str | None = None, width: int = 1) -> None:
+        """A filled circle at a tile's centre; `radius` in hex radii."""
+        cx, cy = self.where[tile]
+        r = radius * self.scale
+        self.draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=fill, outline=outline, width=width)
+
     def finish(self) -> Image.Image:
         if self.supersample > 1:
             return self.image.resize((self.out_width, self.out_height), Image.Resampling.LANCZOS)

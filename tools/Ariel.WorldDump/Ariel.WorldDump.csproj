@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ariel.Core/Ariel.Core.csproj" />
+    <ProjectReference Include="../../src/Ariel.Composition/Ariel.Composition.csproj" />
+    <ProjectReference Include="../../src/Ariel.Client.Core/Ariel.Client.Core.csproj" />
+  </ItemGroup>
+  <!-- The same mod set the game loads, staged by build/ModPayloads.targets. The meshes are built from
+       content and rules alone, so the heavy art/ trees are not linked. -->
+  <PropertyGroup>
+    <LinkModArt>false</LinkModArt>
+  </PropertyGroup>
+  <Import Project="../../build/ModPayloads.targets" />
+</Project>

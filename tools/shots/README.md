@@ -299,3 +299,30 @@ field covers drape. Capture it with
 long meandering river, a lone edge, a river through a tile, a bend and a river on hills.
 The wheel must stand in the water, parallel to the river. Capture it with
 `--shots tools/shots/poses/watermills-poses.json --scenario tools/shots/scenarios/watermills.json --world tiny --clean`.
+
+## Generated worlds
+
+`mise run world:map` sets worlds up as a new game does (the path `WorldLayoutTests` takes, no turns, no AI),
+then draws them. A standard-size world takes under a second, so every generator at nine seeds is about 17 s
+including the build.
+
+```sh
+mise run world:map -- --generator all --world standard --seeds 1-9 --out /var/tmp/ariel/worlds
+mise run world:map -- --generator world:new_world --world small --seeds 1,4,7 --players 6
+mise run world:dump -- --list                     # generators and world sizes
+mise run world:dump -- --out DIR --seeds 1-3      # the JSON only
+```
+
+- `--generator ID|all`, `--world duel..gigantic` (default `standard`), `--seeds 1-9` or `1,4,7`, `--players N`
+  (human included, default 4) and `--out DIR` (default `/var/tmp/ariel/worlds`) belong to the dump
+  (`tools/Ariel.WorldDump`); `--hex PX`, `--width PX`, `--sheet-cols N`, `--sheet-width PX` and `--no-sheets` to
+  the drawing (`tools/shots/world_map.py`, also runnable alone on dump files).
+- Output under `DIR/SIZE/`: `GENERATOR/seed-N.json` (plot arrays: terrain, kind, feature, bonus, river and cliff
+  edge bits, level, area, lake, plus the start tiles), `GENERATOR/seed-N.png` (the map with its stats beneath),
+  `sheet-GENERATOR.png` (that generator's seeds in a grid), `overview.png` (seed 1 of each generator) and
+  `stats.json`. The stats also go to stdout as JSON.
+- Stats: land percentage, landmass count and the five largest, coastline complexity (land-water edges over
+  4*sqrt(3)*sqrt(land tiles), so 1.0 is one round continent; definition in `tools/shots/world_stats.py`),
+  terrain percentages, hills, peaks and forest as a share of land, river edges, lake tiles.
+- Both scripts and `scenario_map.py` draw through the shared `tools/shots/hexmap` package (grid geometry,
+  palette, `HexCanvas`).
