@@ -36,6 +36,7 @@ class World:
         self.features = [short_id(f) for f in doc["features"]]
         self.terrain, self.kind, self.feature = doc["terrain"], doc["kind"], doc["feature"]
         self.tuning = doc.get("tuning") or {}
+        self.options = doc.get("options") or {}
         self.river, self.lake, self.starts = doc["river"], doc["lake"], doc["starts"]
 
     @classmethod
@@ -147,6 +148,7 @@ def measure(world: World) -> dict:
     return {
         "generator": world.generator, "world": world.size, "seed": world.seed,
         **({"tuning": world.tuning} if world.tuning else {}),
+        **({"options": world.options} if world.options else {}),
         "map": f"{grid.width}x{grid.height}{' wrap' if grid.wrap else ''}", "tiles": grid.count,
         "land_percent": percent(len(land), grid.count),
         "landmasses": len(sizes), "largest_landmasses": sizes[:LARGEST],

@@ -97,21 +97,24 @@ def headline(stats: dict) -> str:
             f"{stats['forked_rivers']} forked)")
 
 
-def tuning_line(tuning: dict) -> str:
-    return "tuning: " + " ".join(f"{key}={value}" for key, value in tuning.items()) if tuning else ""
+def setting_lines(stats: dict) -> list[str]:
+    """The tuning overrides and the generator's options the world was made with, a line each when there are any."""
+    lines = []
+    for key in ("tuning", "options"):
+        if values := stats.get(key):
+            lines.append(f"{key}: " + " ".join(f"{name}={value}" for name, value in values.items()))
+    return lines
 
 
 def cell_header(world: World, stats: dict, size: str) -> list[str]:
-    tuning = tuning_line(stats.get("tuning", {}))
-    return [f"{world.label}  seed {world.seed}  ({size})", headline(stats), *([tuning] if tuning else [])]
+    return [f"{world.label}  seed {world.seed}  ({size})", headline(stats), *setting_lines(stats)]
 
 
 def stats_lines(stats: dict) -> list[str]:
     terrain = "  ".join(f"{name} {value:g}%" for name, value in stats["terrain_percent"].items())
-    tuning = tuning_line(stats.get("tuning", {}))
     return [
         f"{short_id(stats['generator'])}  seed {stats['seed']}  {stats['world']}  {stats['map']}  {stats['starts']} starts",
-        *([tuning] if tuning else []),
+        *setting_lines(stats),
         f"land {stats['land_percent']}%  landmasses {stats['landmasses']}  largest {stats['largest_landmasses']}",
         f"coast edges {stats['coast_edges']}  complexity {stats['coast_complexity']} (1.0 = one round continent)",
         f"hills {stats['hills_percent_of_land']}% of land  peaks {stats['peaks_percent_of_land']}%  "

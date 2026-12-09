@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Ariel.Client;
+using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Game;
 using Ariel.Modding;
@@ -16,9 +17,9 @@ public static class Program
     private const string Usage = """
         usage: Ariel.WorldDump --list
                Ariel.WorldDump --out DIR [--generator ID|all] [--world SIZE] [--seeds 1-9|1,4,7] [--players N]
-                              [--tuning FILE.json]
+                              [--tuning FILE.json] [--option ID=VALUE ...]
 
-          --list           print the map generators and world sizes the content registers, then exit
+          --list           print the map generators with their options, and the world sizes, then exit
           --generator ID   map generator id, or `all` for every registered one (default all)
           --world SIZE     duel, tiny, small, standard, large, huge, giant or gigantic, or a full content id
                            (default standard)
@@ -26,10 +27,14 @@ public static class Program
           --players N      players in the game, human included (default 4)
           --tuning FILE    a partial foundation:hex_overrides record, e.g. { "waterPercent": 60, "noiseScale": 24 }, merged
                            over the loaded one for this run only; an unknown field is an error. Recorded in each file.
+          --option ID=VALUE  a map generator setting, e.g. continents=5; repeat for more. It applies to every chosen
+                           generator that declares it (see --list), checked as the setup screen checks it; one that no
+                           chosen generator declares is an error. Every world records its generator's resolved values.
           --out DIR        directory for the files, written as SIZE/GENERATOR/seed-N.json
         """;
 
-    private sealed record Options(string Generator, string World, ulong[] Seeds, int Players, string Out, JsonObject? Tuning);
+    private sealed record Options(string Generator, string World, ulong[] Seeds, int Players, string Out, JsonObject? Tuning,
+        IReadOnlyDictionary<string, string> MapOptions);
 
     public static int Main(string[] args)
     {
@@ -62,9 +67,24 @@ public static class Program
     private static void List(GameCatalog catalog)
     {
         Console.WriteLine("map generators:");
-        foreach (var g in catalog.MapGenerators) Console.WriteLine($"  {g.Id}  {g.Name}");
+        foreach (var g in catalog.MapGenerators)
+        {
+            Console.WriteLine($"  {g.Id}  {g.Name}");
+            foreach (var option in g.Options) Console.WriteLine($"      --option {option.Id}=  {Describe(option)}");
+        }
         Console.WriteLine("world sizes:");
         foreach (var s in catalog.WorldSizes) Console.WriteLine($"  {s.Id}  {s.Name}");
+    }
+
+    private static string Describe(MapOptionDef option)
+    {
+        string values = option switch
+        {
+            IntegerMapOption n => $"{n.Min}-{n.Max}" + (n.Step == 1 ? "" : $" in steps of {n.Step}"),
+            ChoiceMapOption c => string.Join("|", c.Choices.Select(choice => choice.Id)),
+            _ => "?",
+        };
+        return $"{option.Name}: {values}, default {option.DefaultValue}" + (option.Help.Length > 0 ? $". {option.Help}" : "");
     }
 
     private static Options Parse(string[] args)
@@ -80,7 +100,22 @@ public static class Program
         if (!int.TryParse(Value("--players", "4"), out int players) || players < 1)
             throw new ArgumentException("--players must be a positive number");
         return new Options(Value("--generator", "all"), Value("--world", "standard"), Seeds(Value("--seeds", "1")), players, output,
-            Value("--tuning", "") is { Length: > 0 } tuning ? TuningMod.Read(tuning) : null);
+            Value("--tuning", "") is { Length: > 0 } tuning ? TuningMod.Read(tuning) : null, MapOptionArgs(args));
+    }
+
+    /// <summary>Every <c>--option ID=VALUE</c>, in order; a later one for the same id wins.</summary>
+    private static Dictionary<string, string> MapOptionArgs(string[] args)
+    {
+        var options = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i] != "--option") continue;
+            if (i + 1 >= args.Length) throw new ArgumentException("--option needs ID=VALUE");
+            string[] pair = args[++i].Split('=', 2);
+            if (pair.Length != 2 || pair[0].Length == 0) throw new ArgumentException($"--option: '{args[i]}' is not ID=VALUE");
+            options[pair[0]] = pair[1];
+        }
+        return options;
     }
 
     /// <summary>Seeds from "1-9", "1,4,7" or a mix such as "1-3,10".</summary>
@@ -107,6 +142,9 @@ public static class Program
             : [catalog.MapGenerators.FirstOrDefault(g => g.Id == options.Generator)?.Id
                 ?? throw new ArgumentException($"unknown map generator '{options.Generator}'; run with --list")];
         string size = sizeId[(sizeId.LastIndexOf('_') + 1)..];
+        foreach (string id in options.MapOptions.Keys)
+            if (!generators.Any(g => catalog.MapOptionsOf(g).Any(o => o.Id == id)))
+                throw new ArgumentException($"--option {id}: no chosen map generator has that option; run with --list");
         foreach (string generator in generators)
         {
             string folder = Path.Combine(options.Out, size, generator[(generator.LastIndexOf(':') + 1)..]);
@@ -117,6 +155,8 @@ public static class Program
                 var settings = (catalog.DefaultOptions() with
                 {
                     MapGenerator = generator, Seed = seed, Opponents = options.Players - 1, WorldSize = sizeId,
+                    MapOptions = options.MapOptions.Where(o => catalog.MapOptionsOf(generator).Any(d => d.Id == o.Key))
+                        .ToDictionary(o => o.Key, o => o.Value, StringComparer.Ordinal),
                 }).ToSettings(catalog) with { PlayerAis = [] };
                 var sim = new Simulation(catalog.Content, settings);
                 string file = Path.Combine(folder, $"seed-{seed}.json");
@@ -146,6 +186,12 @@ public static class Program
         {
             json.WritePropertyName("tuning");
             tuning.WriteTo(json);
+        }
+        if (sim.Settings.MapOptions.Count > 0)
+        {
+            json.WriteStartObject("options");
+            foreach (var (id, value) in sim.Settings.MapOptions) json.WriteString(id, value);
+            json.WriteEndObject();
         }
         json.WriteNumber("width", state.Map.Width);
         json.WriteNumber("height", state.Map.Height);

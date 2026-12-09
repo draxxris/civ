@@ -166,12 +166,12 @@ description = "Draw the terrain, river and waterfall meshes of a scenario region
 run = "python3 tools/shots/mesh_plot.py"
 
 [tasks."world:dump"]
-description = "Set up worlds as a new game does and write one JSON per world (terrain, relief, features, rivers, cliffs, areas, starts), no drawing: mise run world:dump -- --out DIR [--generator ID|all] [--world SIZE] [--seeds 1-9] [--players N] (--list names the generators and sizes)"
+description = "Set up worlds as a new game does and write one JSON per world (terrain, relief, features, rivers, cliffs, areas, starts), no drawing: mise run world:dump -- --out DIR [--generator ID|all] [--world SIZE] [--seeds 1-9] [--players N] [--option ID=VALUE ...] (--list names the generators, their options and the sizes)"
 depends = ["assets"]
 run = "dotnet run --project tools/Ariel.WorldDump/Ariel.WorldDump.csproj -v quiet --"
 
 [tasks."world:map"]
-description = "Generate worlds and draw them as PNGs with stats and a contact sheet per generator: mise run world:map -- [--generator ID|all] [--world SIZE] [--seeds 1-9] [--players N] [--out DIR] [--hex PX] (see tools/shots/README.md)"
+description = "Generate worlds and draw them as PNGs with stats and a contact sheet per generator: mise run world:map -- [--generator ID|all] [--world SIZE] [--seeds 1-9] [--players N] [--option ID=VALUE ...] [--out DIR] [--hex PX] (see tools/shots/README.md)"
 depends = ["assets"]
 run = "tools/shots/world-map.sh"
 
