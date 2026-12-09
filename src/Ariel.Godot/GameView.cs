@@ -50,11 +50,24 @@ internal sealed partial class GameView : Node3D
     private readonly MultiplayerGame? _multiplayer;
 
     private readonly ISoundBoard _sounds;
+    private readonly ClientSettings _settings;
+    private Godot.Environment _environment = null!;
 
-    public GameView(GameSession session, IconCache icons, ViewAssets assets, ISoundBoard sounds, MultiplayerGame? multiplayer = null)
+    /// <summary>A view built again for the same map (<see cref="Main"/>, for new scenery) keeps the old one's camera.</summary>
+    public CameraRig.Pose? CarriedPose { get; init; }
+
+    /// <summary>Where the camera stands now.</summary>
+    public CameraRig.Pose CameraPose => _camera.CurrentPose;
+
+    /// <summary>The player asked, from the in-game menu, to leave this game for the setup screen.</summary>
+    public event Action? ExitRequested;
+
+    public GameView(GameSession session, IconCache icons, ViewAssets assets, ISoundBoard sounds, ClientSettings settings,
+        MultiplayerGame? multiplayer = null)
     {
         _session = session;
         _sounds = sounds;
+        _settings = settings;
         _icons = icons;
         _assets = assets;
         _multiplayer = multiplayer;
@@ -74,6 +87,23 @@ internal sealed partial class GameView : Node3D
         return _showsCheckedSim;
     }
 
+    public override void _ExitTree() => _settings.Changed -= OnSettingsChanged;
+
+    private void OnSettingsChanged(ClientPreferences before)
+    {
+        if (before.Graphics != _settings.Graphics) ApplyGraphics();
+    }
+
+    /// <summary>The graphics preferences this view draws itself (the window's own are <see cref="DisplaySettings"/>):
+    /// shadows, haze and glow, all live. Scenery density needs the view built again (<see cref="Main"/> does that).</summary>
+    private void ApplyGraphics()
+    {
+        var graphics = _settings.Graphics;
+        _map.SetShadows(graphics.Shadows, _camera.Distance);
+        _map.Terrain.ShowHaze = graphics.Haze;
+        _environment.GlowEnabled = graphics.Glow;
+    }
+
     private (MapSpec Map, ulong Seed) _builtFor;
 
     public override void _Ready()
@@ -81,7 +111,7 @@ internal sealed partial class GameView : Node3D
         _builtFor = (_session.Sim.State.Map, _session.Sim.Settings.Seed);
         _checkedSim = _session.Sim;
         _showsCheckedSim = true;
-        var environment = SceneLighting.Environment(18f);
+        var environment = _environment = SceneLighting.Environment(18f);
         AddChild(new WorldEnvironment { Environment = environment });
         using (Ariel.Modding.StartupTrace.Phase("game view map renderer"))
         {
@@ -96,16 +126,23 @@ internal sealed partial class GameView : Node3D
         SceneLighting.FitHaze(environment, _camera.Distance);
         using (Ariel.Modding.StartupTrace.Phase("game view interface"))
         {
-            _ui = new GameUi(_session, _icons);
+            _ui = new GameUi(_session, _icons, _settings, _multiplayer != null);
+            _ui.ExitRequested += () => ExitRequested?.Invoke();
             AddChild(_ui);
             // Fill the interface before its first frame. Otherwise the first frame lays out empty labels and hidden
             // buttons, and a control can sit, for that frame, where the pointer rests: its tooltip then shows over the
             // real layout.
             _ui.Refresh();
         }
+        ApplyGraphics();
+        _settings.Changed += OnSettingsChanged;
         if (_multiplayer != null) AddChild(new MultiplayerOverlay(_multiplayer));
-        var start = _session.Unit?.Position ?? _session.Sim.State.Cities.FirstOrDefault(c => c.Owner == _session.LocalPlayer)?.Position ?? new Hex(0, 0);
-        _camera.FocusOn(MapRenderer.PositionOf(start));
+        if (CarriedPose is { } pose) _camera.Restore(pose);
+        else
+        {
+            var start = _session.Unit?.Position ?? _session.Sim.State.Cities.FirstOrDefault(c => c.Owner == _session.LocalPlayer)?.Position ?? new Hex(0, 0);
+            _camera.FocusOn(MapRenderer.PositionOf(start));
+        }
     }
 
     public override void _Process(double delta)
@@ -237,7 +274,11 @@ internal sealed partial class GameView : Node3D
         switch (key)
         {
             case Key.Enter or Key.KpEnter or Key.Space: _session.EndTurn(); break;
-            case Key.Escape: if (_ui.CloseDialogs()) break; _session.ClearSelection(); break;
+            // Esc backs out one step at a time: a dialog, then the selected unit or open city, then the menu.
+            case Key.Escape:
+                if (_ui.CloseDialogs()) break;
+                if (_session.Unit != null || _session.City != null) _session.ClearSelection(); else _ui.OpenMenu();
+                break;
             case Key.Tab: _session.SelectNextUnit(); FocusSelection(); break;
             case Key.F: _session.RunAction("fortify"); break;
             case Key.B: _session.RunAction("found"); break;

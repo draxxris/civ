@@ -32,6 +32,17 @@ internal sealed partial class CameraRig : Camera3D
 
     public void FocusOn(Vector3 world) { Focus = world; Clamp(); Apply(); }
 
+    /// <summary>Where the camera looks from, to hand to the camera of a view built again for the same map.</summary>
+    public readonly record struct Pose(Vector3 Focus, float Pitch, float Yaw, float Distance);
+
+    public Pose CurrentPose => new(Focus, _pitch, _yaw, _distance);
+
+    public void Restore(Pose pose)
+    {
+        _pitch = pose.Pitch; _yaw = pose.Yaw; _distance = pose.Distance;
+        FocusOn(pose.Focus);
+    }
+
     /// <summary>Capture aid: set the camera pitch and yaw (degrees; yaw 0 looks north) and distance outside the player's zoom limits.</summary>
     public void SetView(float? pitch, float? yaw, float? distance)
     {

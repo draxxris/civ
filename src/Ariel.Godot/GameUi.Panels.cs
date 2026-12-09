@@ -6,7 +6,7 @@ namespace Ariel.Client;
 /// notification feed.</summary>
 internal sealed partial class GameUi
 {
-    private enum Modal { None, Conquest, Pedia, TechTree, Load, Screen }
+    private enum Modal { None, Conquest, Pedia, TechTree, Load, Screen, Menu, Settings }
     internal const string SaveDirectory = "user://saves";
     private const string QuickSave = SaveDirectory + "/quicksave.json";
 
@@ -157,7 +157,7 @@ internal sealed partial class GameUi
         head.AddChild(Ui.Button("Close", CloseModal));
         box.AddChild(head);
         BuildModalContent(box);
-        float width = _modalKind == Modal.TechTree ? 1100 : view?.Width ?? 720;
+        float width = _modalKind switch { Modal.TechTree => 1100, Modal.Menu => 360, Modal.Settings => 520, _ => view?.Width ?? 720 };
         _modal.CustomMinimumSize = new Vector2(width, 0);
         _modal.AddChild(box);
         _modal.Position = (GetViewport().GetVisibleRect().Size - new Vector2(width, 560)) / 2;
@@ -172,6 +172,8 @@ internal sealed partial class GameUi
             case Modal.Pedia: BuildPedia(box); break;
             case Modal.Load: BuildLoad(box); break;
             case Modal.TechTree: BuildTechTree(box); break;
+            case Modal.Menu: BuildMenu(box); break;
+            case Modal.Settings: box.AddChild(new SettingsPanel(_settings)); break;
         }
     }
 
@@ -342,6 +344,64 @@ internal sealed partial class GameUi
             foreach (var text in new[] { e.Help, e.Strategy, e.Pedia }.Where(t => t.Length > 0))
                 body.AddChild(Ui.Text(StripMarkup(text), 13));
         }
+    }
+
+    // --- menu ---------------------------------------------------------------------------------------------------
+
+    /// <summary>What the menu asks to confirm before doing it, or null for the plain menu.</summary>
+    private enum Leaving { ToSetup, Quit }
+    private Leaving? _confirmLeaving;
+
+    /// <summary>The player asked to leave this game for the setup screen.</summary>
+    public event Action? ExitRequested;
+
+    /// <summary>Opens the settings dialog, as the menu's Settings button does.</summary>
+    public void OpenSettings()
+    {
+        if (_modalKind != Modal.Settings) OpenModal(Modal.Settings);
+    }
+
+    /// <summary>Opens the in-game menu (Esc with nothing else to close, or the top bar's Menu button).</summary>
+    public void OpenMenu()
+    {
+        _confirmLeaving = null;
+        if (_modalKind != Modal.Menu) OpenModal(Modal.Menu);
+    }
+
+    private void BuildMenu(VBoxContainer box)
+    {
+        if (_confirmLeaving is { } leaving)
+        {
+            string what = leaving == Leaving.Quit ? "Quit the game?" : "Leave this game for the main menu?";
+            box.AddChild(Ui.Text(what, 15, Colors.White));
+            box.AddChild(Ui.Text(_networked ? "You will leave the networked game; the other players carry on without you."
+                : "Anything since your last save will be lost.", 13, Ui.Dim));
+            if (!_networked) box.AddChild(MenuButton("Save and leave", () => { QuickSaveGame(); Leave(leaving); }));
+            box.AddChild(MenuButton(_networked ? "Leave" : "Leave without saving", () => Leave(leaving)));
+            box.AddChild(MenuButton("Cancel", () => { _confirmLeaving = null; _modalRevision++; }));
+            return;
+        }
+        box.AddChild(MenuButton("Resume", CloseModal));
+        box.AddChild(MenuButton("Save", () => { QuickSaveGame(); CloseModal(); }, "Quick save (F5)"));
+        box.AddChild(MenuButton("Load", () => OpenModal(Modal.Load), "Load a saved game (F9)"));
+        box.AddChild(MenuButton("Settings", () => OpenModal(Modal.Settings)));
+        box.AddChild(MenuButton("Exit to main menu", () => { _confirmLeaving = Leaving.ToSetup; _modalRevision++; }));
+        box.AddChild(MenuButton("Quit", () => { _confirmLeaving = Leaving.Quit; _modalRevision++; }));
+    }
+
+    private static Button MenuButton(string text, Action onPress, string? tooltip = null)
+    {
+        var button = Ui.Button(text, onPress, tooltip, size: 16);
+        button.CustomMinimumSize = new Vector2(0, 38);
+        return button;
+    }
+
+    private void Leave(Leaving leaving)
+    {
+        _confirmLeaving = null;
+        CloseModal();
+        if (leaving == Leaving.Quit) GetTree().Quit();
+        else ExitRequested?.Invoke();
     }
 
     // --- load ----------------------------------------------------------------------------------------------------

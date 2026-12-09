@@ -35,20 +35,20 @@ internal sealed partial class SetupScreen : Control
     private ulong _previewDue;
     private Task<(int Token, MapImage? Image, string? Note)>? _previewTask;
 
-    private ClientPreferences _preferences;
+    private readonly ClientSettings _settings;
+    /// <summary>The settings dialog over the setup screen, while it is open.</summary>
+    private Control? _settingsDialog;
 
     public event Action<NewGameOptions>? StartRequested;
-    /// <summary>The player changed a preference of this computer; the owner stores it.</summary>
-    public event Action<ClientPreferences>? PreferencesChanged;
     public event Action? ModsRequested;
     public event Action? MultiplayerRequested;
     /// <summary>The map picture (or the note that replaces it) for the current choice is showing.</summary>
     public event Action? PreviewShown;
 
-    public SetupScreen(GameCatalog catalog, ClientPreferences preferences)
+    public SetupScreen(GameCatalog catalog, ClientSettings settings)
     {
         _catalog = catalog;
-        _preferences = preferences;
+        _settings = settings;
         var defaults = catalog.DefaultOptions();
         _selected = catalog.LeaderById(defaults.Leader);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -128,31 +128,7 @@ internal sealed partial class SetupScreen : Control
         col.AddChild(Ui.Text("This computer", 14, Ui.Dim, wrap: false));
         col.AddChild(ParallelPlanningCheck());
         col.AddChild(Ui.Text(ClientPreferences.ParallelAiPlanningHelp, 12, Ui.Dim));
-        col.AddChild(Volumes());
         return col;
-    }
-
-    /// <summary>Volume preferences, applied as the sliders move.</summary>
-    private GridContainer Volumes()
-    {
-        var table = new GridContainer { Columns = 2 };
-        table.AddThemeConstantOverride("h_separation", 10);
-        Row(table, "Volume", VolumeSlider(p => p.MasterVolume, (p, v) => p with { MasterVolume = v }));
-        Row(table, "Music", VolumeSlider(p => p.MusicVolume, (p, v) => p with { MusicVolume = v }));
-        Row(table, "Game sounds", VolumeSlider(p => p.EffectsVolume, (p, v) => p with { EffectsVolume = v }));
-        Row(table, "Interface", VolumeSlider(p => p.InterfaceVolume, (p, v) => p with { InterfaceVolume = v }));
-        return table;
-    }
-
-    private HSlider VolumeSlider(Func<ClientPreferences, int> read, Func<ClientPreferences, int, ClientPreferences> write)
-    {
-        var slider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = read(_preferences), CustomMinimumSize = new Vector2(160, 0) };
-        slider.ValueChanged += value =>
-        {
-            _preferences = write(_preferences, (int)value);
-            PreferencesChanged?.Invoke(_preferences);
-        };
-        return slider;
     }
 
     /// <summary>A preference, not a game option: it is kept on this computer, never in a game, and cannot change a game's outcome.</summary>
@@ -161,12 +137,11 @@ internal sealed partial class SetupScreen : Control
         var check = new CheckBox
         {
             Text = ClientPreferences.ParallelAiPlanningLabel, TooltipText = ClientPreferences.ParallelAiPlanningHelp,
-            ButtonPressed = _preferences.ParallelAiPlanning,
+            ButtonPressed = _settings.Current.ParallelAiPlanning,
         };
         check.Toggled += on =>
         {
-            _preferences = _preferences with { ParallelAiPlanning = on };
-            PreferencesChanged?.Invoke(_preferences);
+            _settings.Set(p => p with { ParallelAiPlanning = on });
         };
         return check;
     }
@@ -231,6 +206,9 @@ internal sealed partial class SetupScreen : Control
         var row = Ui.HBox(10);
         _message.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_message);
+        var settings = Ui.Button("Settings", ToggleSettings, "Sound and graphics on this computer", size: 15);
+        settings.CustomMinimumSize = new Vector2(120, 44);
+        row.AddChild(settings);
         var mods = Ui.Button("Mods (restart required)", () => ModsRequested?.Invoke(), size: 15);
         mods.CustomMinimumSize = new Vector2(210, 44);
         row.AddChild(mods);
@@ -239,6 +217,31 @@ internal sealed partial class SetupScreen : Control
         row.AddChild(multiplayer);
         row.AddChild(_start);
         return row;
+    }
+
+    /// <summary>Opens the sound and graphics settings over the setup screen, or closes them.</summary>
+    private void ToggleSettings()
+    {
+        if (_settingsDialog is not null)
+        {
+            _settingsDialog.QueueFree();
+            _settingsDialog = null;
+            return;
+        }
+        var dialog = Ui.Panel(new Color(0.1f, 0.12f, 0.16f, 0.99f), 16);
+        dialog.SetAnchorsAndOffsetsPreset(LayoutPreset.Center, LayoutPresetMode.Minsize);
+        dialog.GrowHorizontal = GrowDirection.Both; dialog.GrowVertical = GrowDirection.Both;
+        dialog.CustomMinimumSize = new Vector2(520, 0);
+        var box = Ui.VBox(8);
+        var head = Ui.HBox();
+        head.AddChild(Ui.Heading("Settings"));
+        head.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        head.AddChild(Ui.Button("Close", ToggleSettings));
+        box.AddChild(head);
+        box.AddChild(new SettingsPanel(_settings));
+        dialog.AddChild(box);
+        AddChild(dialog);
+        _settingsDialog = dialog;
     }
 
     private void FillLeaders()

@@ -102,13 +102,18 @@ run, use a separate Godot user-data directory through `XDG_DATA_HOME` on Linux.
 
 - `ARIEL_MODS`: optional additional mod discovery root.
 - `ARIEL_TRACE_STARTUP`: set to `1` to output startup phase timings on stderr.
+- `ARIEL_GRAPHICS`: a preferences file whose graphics settings an unattended run uses
+  instead of the defaults (see "Preferences of this computer").
+- `ARIEL_AUDIO`: set to `1` to play sound in an unattended run, which is otherwise silent.
 
 ## Preferences of this computer
 
 `user://preferences.json` in the Godot user-data directory holds choices about how this
 computer runs the game. They are not game options: they never enter a save, the state hash or
 a multiplayer lobby, so peers of one game may differ. A missing or damaged file means the
-defaults. The setup screen shows them under "This computer":
+defaults. The setup screen shows the AI planning choice under "This computer"; the
+Settings dialog (the setup screen's Settings button, or Menu → Settings in a game) holds
+the rest. Each change is saved immediately:
 
 - **Parallel AI planning (experimental)**, off by default (`"ParallelAiPlanning": true`).
   It plans several AI players at once in speculative waves (`Simulation.AiWaveLimit`, a
@@ -119,6 +124,19 @@ defaults. The setup screen shows them under "This computer":
 - **Volume**, **Music**, **Game sounds** and **Interface**: percentages, 80, 60, 80 and 60 by
   default (`"MasterVolume"`, `"MusicVolume"`, `"EffectsVolume"`, `"InterfaceVolume"`). Each
   sets an audio bus; zero mutes it. See `docs/AUDIO.md` for what plays and where its files go.
+- **Graphics** (`"Graphics": {...}`):
+  - Shadows: Off, Low (a 2048 atlas, one split) or High (default; 4096, two splits).
+  - Scenery: Sparse, Normal (default) or Dense. Changing it redraws the map, keeping the
+    camera.
+  - Fog and clouds, and Glow: on by default.
+  - Render scale: 50, 67, 75, 85 or 100% (default). Below 100% upscales with FSR.
+  - Anti-aliasing: Off (default), FXAA, MSAA 2× or MSAA 4×.
+  - Window: Windowed (default) or Fullscreen.
+  - VSync: on by default.
+
+  Unattended runs (captures, benchmarks, probes) ignore the saved graphics and use the
+  defaults, so their output never depends on this computer. To capture a setting, set
+  `ARIEL_GRAPHICS` to a preferences file whose `Graphics` section the run uses instead.
 
 ## Controls
 
@@ -138,7 +156,8 @@ defaults. The setup screen shows them under "This computer":
 - R: open the research panel.
 - C: open the civics panel.
 - Enter or Space: end the turn.
-- Esc: close a panel or clear the selection.
+- Esc: close a panel, clear the selection, or else open the menu (save, load, settings,
+  exit to the main menu, quit).
 
 The unit panel lists legal worker builds and earned promotions. Move orders continue at
 the next turn boundary until the unit arrives or the route becomes invalid. Opponents
@@ -512,7 +531,5 @@ of every route path over the terrain:
   longer eligible.
 
 - The unavailable-production filter shows the first 40 blocked choices per category.
-
-- The client has no save/load screen, diplomacy screen, pedia, or sound controls yet.
 
 - Go-to orders belong to the client session and do not enter simulation saves.

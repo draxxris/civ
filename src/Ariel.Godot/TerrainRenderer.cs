@@ -22,6 +22,9 @@ internal sealed partial class TerrainRenderer : Node3D
     /// <summary>A spring's mist next to a waterfall's: seconds per billow, slower, and its opacity, fainter.</summary>
     private const float SpringMistCycle = 6.5f, SpringMistStrength = 0.3f;
     private readonly HazeRenderer _haze;
+
+    /// <summary>Whether fog, storm clouds and crater smoke are drawn (a graphics preference).</summary>
+    public bool ShowHaze { get => _haze.Visible; set => _haze.Visible = value; }
     private readonly float[] _copies;
     private readonly byte[] _marks;
     private readonly int _seed;
