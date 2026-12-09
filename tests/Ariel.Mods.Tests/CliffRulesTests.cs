@@ -151,6 +151,62 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }
     }
 
+    /// <summary>Generated cliffs read as ridges, not lumps or walls: a cliff, its edges joined end to end over the same
+    /// kind of ground below (sea or land), raises from two to five tiles. The areas and slope passes can still wear one
+    /// down to a single tile, so a few may be shorter, never longer.</summary>
+    [Theory]
+    [InlineData("world:continents")]
+    [InlineData("world:inland_sea")]
+    [InlineData("world:great_plains")]
+    [Trait("Category", "WorldGen")]
+    public void Generated_cliffs_run_two_to_five_tiles(string generator)
+    {
+        var lengths = new List<int>();
+        foreach (ulong seed in new ulong[] { 1, 2, 42 })
+        {
+            var sim = new Simulation(mods.Content, GameFactory.Settings(seed) with { MapGenerator = generator });
+            var grid = sim.State.Grid;
+            var corners = new HexCorners(grid);
+            foreach (bool sea in new[] { true, false })
+            {
+                // Each cliff edge once, from its high side, grouped where edges share a corner.
+                var edges = new List<(TileId High, int Direction)>();
+                foreach (var tile in grid.Tiles)
+                    for (int d = 0; d < 6; d++)
+                        if ((LiftMask(sim, tile) & (1 << d)) != 0 && Water(sim, grid.Neighbor(tile, d)!.Value) == sea)
+                            edges.Add((tile, d));
+                var at = new Dictionary<int, List<int>>();
+                for (int i = 0; i < edges.Count; i++)
+                {
+                    var (from, to) = corners.Ends(edges[i].High, edges[i].Direction);
+                    foreach (int corner in new[] { from, to })
+                        (at.TryGetValue(corner, out var list) ? list : at[corner] = []).Add(i);
+                }
+                var seen = new bool[edges.Count];
+                for (int start = 0; start < edges.Count; start++)
+                {
+                    if (seen[start]) continue;
+                    seen[start] = true;
+                    var stack = new Stack<int>([start]);
+                    var high = new HashSet<int>();
+                    while (stack.TryPop(out int i))
+                    {
+                        high.Add(edges[i].High.Value);
+                        var (from, to) = corners.Ends(edges[i].High, edges[i].Direction);
+                        foreach (int corner in new[] { from, to })
+                            foreach (int j in at[corner])
+                                if (!seen[j]) { seen[j] = true; stack.Push(j); }
+                    }
+                    lengths.Add(high.Count);
+                }
+            }
+        }
+        Assert.NotEmpty(lengths);
+        Assert.True(lengths.Max() <= 5, $"a cliff of {lengths.Max()} tiles");
+        int short_ = lengths.Count(n => n < 2);
+        Assert.True(short_ * 10 <= lengths.Count, $"{short_} of {lengths.Count} cliffs raise a single tile");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
