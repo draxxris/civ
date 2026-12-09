@@ -19,11 +19,14 @@ public sealed record LobbySetup(
     TurnMode TurnMode = TurnMode.Dynamic, IReadOnlyDictionary<string, bool>? GameOptions = null, int TurnTimerSeconds = 0,
     IReadOnlyDictionary<string, string>? MapOptions = null)
 {
-    /// <summary>The single-player defaults, with dynamic turns.</summary>
-    public static LobbySetup Default(GameCatalog catalog)
+    /// <summary>The single-player defaults, with dynamic turns, and the map generator and its values this computer
+    /// remembers when given (each checked against the catalog, see <see cref="MapSetupPreferences"/>).</summary>
+    public static LobbySetup Default(GameCatalog catalog, MapSetupPreferences? remembered = null)
     {
         var d = catalog.DefaultOptions();
-        return new(d.WorldSize, d.GameSpeed, d.Handicap, d.MapGenerator, d.StartingEra, (ulong)Environment.TickCount64);
+        string generator = remembered?.GeneratorIn(catalog, d.MapGenerator) ?? d.MapGenerator;
+        return new(d.WorldSize, d.GameSpeed, d.Handicap, generator, d.StartingEra, (ulong)Environment.TickCount64,
+            MapOptions: remembered?.ValuesFor(catalog.MapOptionsOf(generator), generator));
     }
 }
 

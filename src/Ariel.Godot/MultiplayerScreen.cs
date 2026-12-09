@@ -31,9 +31,13 @@ internal sealed partial class MultiplayerScreen : Control
     public event Action<Lobby>? Starting;
     public event Action? Back;
 
-    public MultiplayerScreen(GameCatalog catalog)
+    /// <summary>The world choices a hosted lobby starts from.</summary>
+    private readonly MapSetupPreferences _mapSetup;
+
+    public MultiplayerScreen(GameCatalog catalog, MapSetupPreferences mapSetup)
     {
         _catalog = catalog;
+        _mapSetup = mapSetup;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var backdrop = new ColorRect { Color = new Color(0.05f, 0.07f, 0.1f) };
         backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -134,7 +138,7 @@ internal sealed partial class MultiplayerScreen : Control
         try
         {
             var transport = TcpTransport.Host((int)_port.Value);
-            Enter(Lobby.Host(_catalog, transport, PlayerName(), LobbySetup.Default(_catalog)));
+            Enter(Lobby.Host(_catalog, transport, PlayerName(), LobbySetup.Default(_catalog, _mapSetup)));
         }
         catch (System.Net.Sockets.SocketException e) { Ui.Set(_status, "Could not host: " + e.Message); }
     }

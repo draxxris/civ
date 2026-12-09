@@ -26,7 +26,8 @@ internal sealed partial class SetupScreen : Control
     private readonly VBoxContainer _mapSettings = Ui.VBox(4);
     private readonly TabContainer _tabs = new();
     private readonly Dictionary<string, CheckBox> _gameOptions = new(StringComparer.Ordinal);
-    /// <summary>The map settings chosen on this screen, per generator id, so switching layouts and back keeps them.
+    /// <summary>The map settings chosen on this screen, per generator id, so switching layouts and back keeps them;
+    /// they start from the remembered ones and every change is remembered at once (<see cref="ClientSettings.RememberMapSetup"/>).
     /// Each entry is a copy the panel handed over and nothing changes later, so a preview worker may read it.</summary>
     private readonly Dictionary<string, IReadOnlyDictionary<string, string>> _mapOptions = new(StringComparer.Ordinal);
     private readonly MapPreviewPanel _preview = new(PreviewBox);
@@ -59,7 +60,10 @@ internal sealed partial class SetupScreen : Control
         backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(backdrop);
         Fill(_world, catalog.WorldSizes, defaults.WorldSize);
-        Fill(_mapGenerator, catalog.MapGenerators, defaults.MapGenerator);
+        // The world choices start where this computer's player left them; each value is checked against the catalog.
+        var remembered = settings.MapSetup;
+        Fill(_mapGenerator, catalog.MapGenerators, remembered.GeneratorIn(catalog, defaults.MapGenerator));
+        foreach (var (generator, values) in remembered.ValuesIn(catalog)) _mapOptions[generator] = values;
         Fill(_speed, catalog.GameSpeeds, defaults.GameSpeed);
         Fill(_handicap, catalog.Handicaps, defaults.Handicap);
         _start = Ui.Button("Start game", OnStart, size: 18);
@@ -72,6 +76,7 @@ internal sealed partial class SetupScreen : Control
         _world.ItemSelected += _ => PreviewChanged(immediate: true);
         _mapGenerator.ItemSelected += _ =>
         {
+            _settings.RememberMapSetup(m => m.With(MapGeneratorId));
             ShowMapSettings();
             PreviewChanged(immediate: true);
         };
@@ -224,6 +229,7 @@ internal sealed partial class SetupScreen : Control
         panel.Changed += values =>
         {
             _mapOptions[generator] = values;
+            _settings.RememberMapSetup(m => m.With(generator, values));
             PreviewChanged(immediate: false);
         };
         _mapSettings.AddChild(panel);
