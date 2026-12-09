@@ -153,7 +153,8 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
 
     /// <summary>Generated cliffs read as ridges, not lumps or walls: a cliff, its edges joined end to end over the same
     /// kind of ground below (sea or land), raises from two to five tiles. The areas and slope passes can still wear one
-    /// down to a single tile, so a few may be shorter, never longer.</summary>
+    /// down to a single tile, so a few may be shorter, never longer. Inland cliffs mostly run past a tile rather than
+    /// curl round it: few of the tiles they touch have cliffs to other land on three or more sides.</summary>
     [Theory]
     [InlineData("world:continents")]
     [InlineData("world:inland_sea")]
@@ -162,11 +163,18 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
     public void Generated_cliffs_run_two_to_five_tiles(string generator)
     {
         var lengths = new List<int>();
+        int touched = 0, curled = 0;
         foreach (ulong seed in new ulong[] { 1, 2, 42 })
         {
             var sim = new Simulation(mods.Content, GameFactory.Settings(seed) with { MapGenerator = generator });
             var grid = sim.State.Grid;
             var corners = new HexCorners(grid);
+            foreach (var tile in grid.Tiles.Where(t => !Water(sim, t)))
+            {
+                int sides = Enumerable.Range(0, 6).Count(d => Cliff(sim, tile, d) && !Water(sim, grid.Neighbor(tile, d)!.Value));
+                if (sides > 0) touched++;
+                if (sides >= 3) curled++;
+            }
             foreach (bool sea in new[] { true, false })
             {
                 // Each cliff edge once, from its high side, grouped where edges share a corner.
@@ -205,6 +213,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.True(lengths.Max() <= 5, $"a cliff of {lengths.Max()} tiles");
         int short_ = lengths.Count(n => n < 2);
         Assert.True(short_ * 10 <= lengths.Count, $"{short_} of {lengths.Count} cliffs raise a single tile");
+        Assert.True(curled * 10 <= touched, $"{curled} of the {touched} tiles beside inland cliffs are ringed by them");
     }
 
     [Theory]

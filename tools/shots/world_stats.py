@@ -208,7 +208,20 @@ def cliff_summary(world: World) -> dict:
         out[f"{kind}_cliff_single"] = sum(1 for n in lengths if n == 1)
         out[f"{kind}_cliff_longest"] = lengths[:LARGEST]
         out[f"{kind}_cliff_median"] = lengths[len(lengths) // 2] if lengths else 0
+    out["land_cliff_wraps"] = cliff_wraps(world)
     return out
+
+
+def cliff_wraps(world: World) -> int:
+    """Tiles that land cliffs wrap around: three or more of the tile's edges are cliffs over land, so the cliffs curl
+    around it (raised or sunken) rather than running past it as a line."""
+    edges = [0] * world.grid.count
+    for tile, direction in cliff_edges(world):
+        other = world.grid.neighbour(tile, direction)
+        if not world.is_water(tile) and not world.is_water(other):
+            edges[tile] += 1
+            edges[other] += 1
+    return sum(1 for n in edges if n >= 3)
 
 
 def measure(world: World) -> dict:

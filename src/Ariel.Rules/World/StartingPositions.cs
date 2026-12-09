@@ -56,11 +56,14 @@ internal sealed class StartingPositions(IWaterService water) : IStartingPosition
         using var trace = Ariel.Modding.StartupTrace.Phase("world normalize starts");
         var tuning = Geography.Tuning(sim.Content);
         int minimum = starts.Max(t => Score(sim, t, tuning)) * tuning.StartQualityPercent / 100;
+        bool opened = false;
         foreach (var start in starts)
         {
             NormalizeStart(sim, start, minimum, tuning);
-            CliffRules.EnsureAccess(sim.State, sim.Content, start);
+            opened |= CliffRules.EnsureAccess(sim.State, sim.Content, start);
         }
+        // Opening a start can take away the raise that joined two cliffs into one mass, leaving them too close.
+        if (opened) CliffGenerator.Tidy(sim.State, sim.Content);
     }
     private void NormalizeStart(Simulation sim, TileId center, int minimum, S.HexOverridesDef tuning)
     {
