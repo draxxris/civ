@@ -92,7 +92,7 @@ def render_map(world: World, hexes: int, supersample: int) -> Image.Image:
 def headline(stats: dict) -> str:
     largest = stats["largest_landmasses"][0] if stats["largest_landmasses"] else 0
     longest = stats["longest_rivers"][0] if stats["longest_rivers"] else 0
-    return (f"land {stats['land_percent']:.0f}%  masses {stats['landmasses']} (largest {largest})  "
+    return (f"land {stats['land_percent']:.0f}%  masses {stats['landmasses']} (largest {largest})  seas {stats['seas']}  "
             f"coast {stats['coast_complexity']:.2f}  rivers {stats['river_systems']} (longest {longest}, "
             f"{stats['forked_rivers']} forked)")
 
@@ -115,7 +115,8 @@ def stats_lines(stats: dict) -> list[str]:
     return [
         f"{short_id(stats['generator'])}  seed {stats['seed']}  {stats['world']}  {stats['map']}  {stats['starts']} starts",
         *setting_lines(stats),
-        f"land {stats['land_percent']}%  landmasses {stats['landmasses']}  largest {stats['largest_landmasses']}",
+        f"land {stats['land_percent']}%  landmasses {stats['landmasses']}  largest {stats['largest_landmasses']}  "
+        f"seas {stats['seas']}  largest {stats['largest_seas']}",
         f"coast edges {stats['coast_edges']}  complexity {stats['coast_complexity']} (1.0 = one round continent)",
         f"hills {stats['hills_percent_of_land']}% of land  peaks {stats['peaks_percent_of_land']}%  "
         f"forest/jungle {stats['forest_percent_of_land']}%  rivers {stats['river_edges']} edges  lakes {stats['lake_tiles']} tiles",

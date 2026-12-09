@@ -83,7 +83,8 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
     {
         // Water plots are "flat" plots, but sea resources allow neither flatlands nor hills: like the original rules,
         // the relief test applies to land only.
-        var sim = GameFactory.Create(mods.Content, 5);
+        // A seed whose world puts one of its oil deposits offshore (only some do).
+        var sim = GameFactory.Create(mods.Content, 1);
         var water = WaterTerrains();
         var sea = Bonuses.Where(b => SeaOnly(b, water)).Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
         var placed = sim.State.Plots.Where(p => p.Bonus is not null).Select(p => p.Bonus!).ToHashSet(StringComparer.Ordinal);

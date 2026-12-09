@@ -8,10 +8,12 @@ namespace Ariel.Rules.World;
 /// <list type="number">
 /// <item>Continent centres are spread over the temperate and tropical bands, each the best of several random candidates
 /// (the one farthest from the centres already placed).</item>
-/// <item>The continents grow outward from their centres at once, tile by tile, faster through some ground than other
-/// as slow noise decides, until they share the whole map. Each region is one piece, and its borders curve.</item>
-/// <item>A tile's depth is its distance in tiles to the nearest tile of another region. Depth places the coast
-/// parallel to the borders, gradient noise pushes it in and out along them, and latitude lowers the polar seas.</item>
+/// <item>The continents grow outward from their centres at once, tile by tile, each at its own pace and faster through
+/// some ground than other as slow noise decides, until they share the whole map. Each region is one piece, its
+/// borders curve, and the continents differ in size.</item>
+/// <item>A tile's depth is its distance in tiles to the nearest tile of another region or to the north or south edge.
+/// Depth places the coast parallel to the borders, gradient noise pushes it in and out along them, and latitude
+/// lowers the polar seas further.</item>
 /// <item>Tiles too shallow to keep the chosen distance stay water; of the rest, the highest become land up to the
 /// configured share.</item>
 /// </list>
@@ -33,8 +35,9 @@ internal static class ContinentalLand
         var shape = GradientNoise.Generate(grid, rng, spacing * tuning.ContinentNoiseScale / 100, tuning.ContinentNoiseOctaves);
         var ground = GradientNoise.Generate(grid, rng, spacing * tuning.ContinentBorderScale / 100, 3);
         var centres = Centres(grid, rng, continents, tuning.ContinentMaxLatitude);
-        var region = Grow(grid, centres, ground, tuning.ContinentBorderNoise);
-        var depth = Depth(grid, region, continents);
+        var pace = centres.Select(_ => 100 - tuning.ContinentSizeVariation + rng.Next(2 * tuning.ContinentSizeVariation + 1)).ToArray();
+        var region = Grow(grid, centres, pace, ground, tuning.ContinentBorderNoise);
+        var depth = Depth(grid, region);
 
         // Land at depth k or more lies at least 2k - 1 steps from any other continent's land, so 2k - 2 water tiles
         // separate them (any path between the two leaves one region at k steps and enters the other k steps before its end).
@@ -83,8 +86,9 @@ internal static class ContinentalLand
     }
 
     /// <summary>Which continent each tile belongs to: all grow at once from their centres, a step costing more through
-    /// slow ground, and each tile joins the continent that reaches it first.</summary>
-    private static int[] Grow(HexGrid grid, List<TileId> centres, int[] ground, int slowdown)
+    /// slow ground and scaled by each continent's own pace (percent; lower grows faster, so continents differ in size),
+    /// and each tile joins the continent that reaches it first.</summary>
+    private static int[] Grow(HexGrid grid, List<TileId> centres, int[] pace, int[] ground, int slowdown)
     {
         var region = Enumerable.Repeat(-1, grid.Count).ToArray();
         var queue = new PriorityQueue<(int Tile, int Region), (long Cost, int Tile)>();
@@ -96,23 +100,30 @@ internal static class ContinentalLand
             foreach (var next in grid.Neighbors(new TileId(entry.Tile)))
                 if (region[next.Value] < 0)
                 {
-                    long step = BaseCost + (long)ground[next.Value] * BaseCost * slowdown / (100 * 999);
+                    long step = (BaseCost + (long)ground[next.Value] * BaseCost * slowdown / (100 * 999)) * pace[entry.Region] / 100;
                     queue.Enqueue((next.Value, entry.Region), (priority.Cost + step, next.Value));
                 }
         }
         return region;
     }
 
-    /// <summary>Each tile's distance in tiles to the nearest tile of another continent's region; with one continent,
-    /// every tile is as deep as the map is large.</summary>
-    private static int[] Depth(HexGrid grid, int[] region, int continents)
+    /// <summary>Each tile's distance in tiles to the nearest tile of another continent's region or to the north or south
+    /// edge of the map, which counts as one: the polar seas round off each continent's ends and join the channels
+    /// between continents into one ocean, so no continent runs from pole to pole.</summary>
+    private static int[] Depth(HexGrid grid, int[] region)
     {
-        var depth = Enumerable.Repeat(continents == 1 ? grid.Count : -1, grid.Count).ToArray();
-        if (continents == 1) return depth;
+        var depth = Enumerable.Repeat(-1, grid.Count).ToArray();
         var frontier = new Queue<int>();
+        int lastRow = grid.Spec.Height - 1;
         foreach (var tile in grid.Tiles)
-            foreach (var next in grid.Neighbors(tile))
-                if (region[next.Value] != region[tile.Value]) { depth[tile.Value] = 1; frontier.Enqueue(tile.Value); break; }
+        {
+            int row = grid.OffsetOf(tile).Row;
+            bool edge = row == 0 || row == lastRow;
+            if (!edge)
+                foreach (var next in grid.Neighbors(tile))
+                    if (region[next.Value] != region[tile.Value]) { edge = true; break; }
+            if (edge) { depth[tile.Value] = 1; frontier.Enqueue(tile.Value); }
+        }
         while (frontier.TryDequeue(out int tile))
             foreach (var next in grid.Neighbors(new TileId(tile)))
                 if (depth[next.Value] < 0) { depth[next.Value] = depth[tile] + 1; frontier.Enqueue(next.Value); }

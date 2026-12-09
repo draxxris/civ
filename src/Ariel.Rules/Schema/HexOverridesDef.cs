@@ -26,6 +26,9 @@ public sealed class HexOverridesDef : ContentDef
     /// <summary>How much slower growth is through the slowest ground than the fastest, in percent: 400 makes it five
     /// times slower, which bends the borders between continents.</summary>
     public int ContinentBorderNoise { get; init; }
+    /// <summary>How far each continent's growth pace may differ from the average, in percent, so continents come out in
+    /// different sizes.</summary>
+    public int ContinentSizeVariation { get; init; }
     /// <summary>Height taken from a tile at a pole (0..999 scale), falling with the square of the latitude to none at the
     /// equator.</summary>
     public int ContinentPolarPenalty { get; init; }

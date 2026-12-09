@@ -67,9 +67,20 @@ class World:
 
 def landmasses(world: World) -> list[int]:
     """Sizes of the connected land areas (hex adjacency, across the wrap), largest first."""
+    return components(world, lambda t: not world.is_water(t))
+
+
+def seas(world: World) -> list[int]:
+    """Sizes of the connected bodies of sea water (lakes left out), largest first: one means a ship can reach every
+    shore."""
+    return components(world, lambda t: world.is_water(t) and not world.is_lake(t))
+
+
+def components(world: World, member) -> list[int]:
+    """Sizes of the connected groups of tiles `member` accepts, largest first."""
     grid, seen, sizes = world.grid, bytearray(world.grid.count), []
     for start in range(grid.count):
-        if seen[start] or world.is_water(start):
+        if seen[start] or not member(start):
             continue
         seen[start], stack, size = 1, [start], 0
         while stack:
@@ -77,7 +88,7 @@ def landmasses(world: World) -> list[int]:
             size += 1
             for direction in range(6):
                 other = grid.neighbour(tile, direction)
-                if other is not None and not seen[other] and not world.is_water(other):
+                if other is not None and not seen[other] and member(other):
                     seen[other] = 1
                     stack.append(other)
         sizes.append(size)
@@ -152,6 +163,7 @@ def measure(world: World) -> dict:
         "map": f"{grid.width}x{grid.height}{' wrap' if grid.wrap else ''}", "tiles": grid.count,
         "land_percent": percent(len(land), grid.count),
         "landmasses": len(sizes), "largest_landmasses": sizes[:LARGEST],
+        "seas": len(seas(world)), "largest_seas": seas(world)[:LARGEST],
         "coast_edges": coast_edges,
         "coast_complexity": round(coast_edges / (HEX_DISC_EDGES * math.sqrt(len(land))), 2) if land else 0.0,
         "terrain_percent": {k: percent(v, grid.count) for k, v in sorted(terrain_count.items(), key=lambda kv: -kv[1])},
