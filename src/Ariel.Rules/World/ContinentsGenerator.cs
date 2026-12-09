@@ -111,7 +111,20 @@ internal static class RiverGenerator
 
     /// <summary>The drainage: for every corner the next corner downstream and the edge to it (tile * 6 + direction), or
     /// -1, and how many edges it lies from its mouth (0 at a mouth, -1 where no water drains it).</summary>
-    private sealed record Flow(int[] Down, int[] Edge, int[] Reach);
+    private sealed record Flow(int[] Down, int[] Edge, int[] Reach)
+    {
+        /// <summary>The corners that drain straight into each corner, in corner order.</summary>
+        public List<int>[] Inflow { get; } = Children(Down);
+
+        private static List<int>[] Children(int[] down)
+        {
+            var children = new List<int>[down.Length];
+            for (int c = 0; c < down.Length; c++) children[c] = [];
+            for (int c = 0; c < down.Length; c++)
+                if (down[c] >= 0) children[down[c]].Add(c);
+            return children;
+        }
+    }
 
     internal static void Generate(HexGrid grid, Plot[] plots, int[] elevation, DeterministicRng rng, ContentDb content)
     {
@@ -123,13 +136,59 @@ internal static class RiverGenerator
         var upstream = Enumerable.Repeat(-1, corners.Count).ToArray();
         var course = new List<int>();
         var masks = new Dictionary<int, int>();
-        int oneIn = Geography.Tuning(content).RiverSourceOneIn;
+        var tuning = Geography.Tuning(content);
         foreach (var tile in grid.Tiles)
         {
             if (!land[tile.Value] || plots[tile.Value].Kind == PlotKind.Flat) continue;
-            if (rng.Next(oneIn) != 0) continue;
+            if (rng.Next(tuning.RiverSourceOneIn) != 0) continue;
             Draw(state, flow, Source(corners, flow, tile), upstream, course, masks);
         }
+        AddTributaries(flow, rng, tuning.RiverTributaryPercent, tuning.RiverTributaryMinEdges, state, upstream, course, masks);
+    }
+
+    /// <summary>Forks: wherever a side valley at least <paramref name="minEdges"/> long drains into a drawn river, draw
+    /// it, with a <paramref name="percent"/> chance per valley, from its farthest point upstream down to the join. Two
+    /// passes, so a tributary may gain tributaries of its own. Sources fall at random, so without this two rivers meet
+    /// only when two sources happen to share a basin, and long rivers would hardly ever fork.</summary>
+    private static void AddTributaries(Flow flow, DeterministicRng rng, int percent, int minEdges, GameState state,
+        int[] upstream, List<int> course, Dictionary<int, int> masks)
+    {
+        if (percent <= 0) return;
+        var deepest = Deepest(flow);
+        var joins = new List<int>();
+        for (int pass = 0; pass < 2; pass++)
+        {
+            joins.Clear();
+            for (int corner = 0; corner < flow.Down.Length; corner++)
+                if (upstream[corner] >= 0) joins.Add(corner);
+            foreach (int join in joins)
+                foreach (int branch in flow.Inflow[join])
+                {
+                    if (upstream[branch] >= 0) continue;
+                    int source = deepest[branch];
+                    if (flow.Reach[source] - flow.Reach[join] < minEdges || rng.Next(100) >= percent) continue;
+                    Draw(state, flow, source, upstream, course, masks);
+                }
+        }
+    }
+
+    /// <summary>For every drained corner, the corner farthest upstream among those that drain through it (itself when
+    /// none does); ties go to the lower corner index.</summary>
+    private static int[] Deepest(Flow flow)
+    {
+        var deepest = Enumerable.Range(0, flow.Down.Length).ToArray();
+        // Children lie one edge farther from the mouth than their parent, so visiting by falling reach settles each
+        // corner before the one it drains into.
+        foreach (int corner in Enumerable.Range(0, flow.Down.Length).Where(c => flow.Reach[c] > 0)
+                     .OrderByDescending(c => flow.Reach[c]).ThenBy(c => c))
+        {
+            int down = flow.Down[corner];
+            if (down < 0) continue;
+            int mine = deepest[corner], theirs = deepest[down];
+            if (flow.Reach[mine] > flow.Reach[theirs] || (flow.Reach[mine] == flow.Reach[theirs] && mine < theirs))
+                deepest[down] = mine;
+        }
+        return deepest;
     }
 
     private static Flow Drain(HexGrid grid, HexCorners corners, Plot[] plots, bool[] land, int[] elevation)

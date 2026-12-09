@@ -26,6 +26,8 @@
     "plainsMoisture": 530,
     "marshMoisture": 750,
     "riverSourceOneIn": 10,
+    "riverTributaryPercent": 50,
+    "riverTributaryMinEdges": 4,
     "lakeMaxSize": 12,
     "startRadius": 2,
     "startOuterRadius": 3,

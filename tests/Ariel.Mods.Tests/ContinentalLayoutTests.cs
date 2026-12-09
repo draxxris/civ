@@ -52,6 +52,35 @@ public sealed class ContinentalLayoutTests(LoadedMods mods) : IClassFixture<Load
         }
     }
 
+    /// <summary>Rivers fork: Continental worlds of the default setup carry corners where three river edges meet, a
+    /// tributary joining a river, about nine to a standard map. One map can fall short where its rivers leave no room
+    /// for a join, so the count is over six worlds.</summary>
+    [Fact]
+    [Trait("Category", "WorldGen")]
+    public void Continental_rivers_fork()
+    {
+        int forks = 0;
+        for (ulong seed = 1; seed <= 6; seed++)
+        {
+            var settings = (mods.Catalog.DefaultOptions() with { MapGenerator = "world:continents", Seed = seed })
+                .ToSettings(mods.Catalog) with { PlayerAis = [] };
+            var state = new Simulation(mods.Catalog.Content, settings).State;
+            var corners = new HexCorners(state.Grid);
+            var riverEdges = new int[corners.Count];
+            foreach (var tile in state.Grid.Tiles)
+                for (int d = 0; d < 6; d++)
+                    if ((state.Plots[tile.Value].RiverEdges & (1 << d)) != 0)
+                    {
+                        // Each river edge is listed on both of its tiles, so each end counts it twice.
+                        var (from, to) = corners.Ends(tile, d);
+                        riverEdges[from]++;
+                        riverEdges[to]++;
+                    }
+            forks += riverEdges.Count(n => n / 2 >= 3);
+        }
+        Assert.True(forks >= 30, $"{forks} river forks over six worlds");
+    }
+
     /// <summary>Connected groups of the tiles <paramref name="member"/> accepts, as a group number per tile (-1 outside).</summary>
     private static int[] Groups(HexGrid grid, Func<int, bool> member)
     {

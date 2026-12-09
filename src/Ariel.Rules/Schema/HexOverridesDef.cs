@@ -44,6 +44,10 @@ public sealed class HexOverridesDef : ContentDef
     public int PlainsMoisture { get; init; }
     public int MarshMoisture { get; init; }
     public int RiverSourceOneIn { get; init; }
+    /// <summary>Chance, in percent, that a side valley draining into a river becomes a tributary (a fork).</summary>
+    public int RiverTributaryPercent { get; init; }
+    /// <summary>Fewest edges a side valley needs to become a tributary.</summary>
+    public int RiverTributaryMinEdges { get; init; }
     public int LakeMaxSize { get; init; }
     public int StartRadius { get; init; }
     public int StartOuterRadius { get; init; }
