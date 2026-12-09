@@ -701,6 +701,34 @@ public sealed class RiverFallTests
         Assert.Null(foot.Fall);
     }
 
+    // Rivers at the inside corner of a low tile between two raised tiles, whose walls meet at the corner the three share.
+
+    [Theory, MemberData(nameof(FieldLayouts))]
+    public void A_river_round_the_inside_corner_of_two_walls_turns_at_their_feet_with_no_fall(string layout)
+    {
+        // It runs along the foot of the high tile's wall and on along the foot of its raised east neighbour's. Nothing comes
+        // down to the corner between them, so nothing falls there, though the third tile at it stands high for both.
+        var scene = Strip(layout, raised: [High, East], rivers: [(High, 5), (East, 4)]);
+        Assert.Equal(2, scene.Field.Rivers.Curves.Count(c => c.Foot != null));
+        Assert.Empty(scene.Field.Rivers.Falls);
+        Assert.Empty(scene.Falls);
+    }
+
+    [Theory, MemberData(nameof(FieldLayouts))]
+    public void A_river_that_comes_down_into_the_inside_corner_of_two_walls_falls_there_once(string layout)
+    {
+        // As above, with a river coming down between the two raised tiles to that corner. It falls there once, for one of
+        // the two rivers at the feet to run on from, and its ledge and sheet are built.
+        var scene = Strip(layout, raised: [High, East], rivers: [(High, 0), (High, 5), (East, 4)]);
+        var (field, at) = scene;
+        var fall = Assert.Single(field.Rivers.Falls);
+        var (cx, cz) = Corner(at, High, East, Below);
+        Assert.True(Math.Abs(Dx(field, fall.X - cx)) < 1e-6 && Math.Abs(fall.Z - cz) < 1e-6,
+            $"the fall is at ({fall.X:F2}, {fall.Z:F2}), not at the corner ({cx:F2}, {cz:F2})");
+        Assert.Single(field.Rivers.Curves, c => c.Fall != null);
+        Assert.NotEmpty(scene.Falls);
+    }
+
     [Fact]
     public void A_river_without_a_cliff_has_no_fall()
     {
