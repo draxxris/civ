@@ -112,6 +112,50 @@ def cliff_edges(world: World) -> list[tuple[int, int]]:
     return edges
 
 
+def cliff_runs(world: World) -> dict[str, list[int]]:
+    """Lengths of the cliffs, as one cliff per run of cliff edges joined end to end (at shared corners) with the same
+    kind of ground below, in tiles along the high side, longest first: "sea" where the low side is water, "land"
+    elsewhere. Edge d of a tile runs between its corners d and d - 1."""
+    runs: dict[str, list[int]] = {}
+    for kind in ("sea", "land"):
+        edges = [(t, d) for t, d in cliff_edges(world) if world.is_water(_low(world, t, d)) == (kind == "sea")]
+        at: dict = {}
+        for i, (t, d) in enumerate(edges):
+            for corner in (corner_key(world.grid, t, d), corner_key(world.grid, t, d - 1)):
+                at.setdefault(corner, []).append(i)
+        seen, lengths = set(), []
+        for start in range(len(edges)):
+            if start in seen:
+                continue
+            seen.add(start)
+            stack, high = [start], set()
+            while stack:
+                i = stack.pop()
+                t, d = edges[i]
+                high.add(_high(world, t, d))
+                for corner in (corner_key(world.grid, t, d), corner_key(world.grid, t, d - 1)):
+                    for j in at[corner]:
+                        if j not in seen:
+                            seen.add(j)
+                            stack.append(j)
+            lengths.append(len(high))
+        runs[kind] = sorted(lengths, reverse=True)
+    return runs
+
+
+def _ends(world: World, tile: int, direction: int) -> tuple[int, int]:
+    other = world.grid.neighbour(tile, direction)
+    return (tile, other) if world.level[tile] > world.level[other] else (other, tile)
+
+
+def _high(world: World, tile: int, direction: int) -> int:
+    return _ends(world, tile, direction)[0]
+
+
+def _low(world: World, tile: int, direction: int) -> int:
+    return _ends(world, tile, direction)[1]
+
+
 def corner_key(grid: HexGrid, tile: int, index: int) -> tuple[int, int]:
     """A corner shared by up to three tiles, as whole half-hex-width and half-row units, wrapped."""
     cx, cy = grid.centre(tile)
@@ -156,6 +200,17 @@ def river_systems(world: World) -> list[tuple[int, int]]:
     return sorted(systems, reverse=True)
 
 
+def cliff_summary(world: World) -> dict:
+    """Cliff counts and lengths (in tiles) for sea and land cliffs, with how many are a single tile long."""
+    out = {}
+    for kind, lengths in cliff_runs(world).items():
+        out[f"{kind}_cliffs"] = len(lengths)
+        out[f"{kind}_cliff_single"] = sum(1 for n in lengths if n == 1)
+        out[f"{kind}_cliff_longest"] = lengths[:LARGEST]
+        out[f"{kind}_cliff_median"] = lengths[len(lengths) // 2] if lengths else 0
+    return out
+
+
 def measure(world: World) -> dict:
     grid = world.grid
     land = [t for t in range(grid.count) if not world.is_water(t)]
@@ -190,6 +245,7 @@ def measure(world: World) -> dict:
         "lake_tiles": sum(world.lake),
         "river_edges": sum(bin(bits).count("1") for bits in world.river) // 2,
         "cliff_edges": len(cliff_edges(world)),
+        **cliff_summary(world),
         "river_systems": len(rivers),
         "longest_rivers": [length for length, _ in rivers[:LARGEST]],
         "median_river": rivers[len(rivers) // 2][0] if rivers else 0,
