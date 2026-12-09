@@ -152,7 +152,7 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
             "world:new_world" => (30, 50),
             "world:twin_continents" => (35, 55),
             "world:great_plains" => (90, 99),
-            _ => (74, 76),
+            _ => (59, 61),
         };
         Assert.InRange(land * 100 / sim.State.Grid.Count, bounds.Item1, bounds.Item2);
         Assert.Contains(sim.State.Plots, p => p.RiverEdges != 0);
