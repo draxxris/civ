@@ -715,6 +715,61 @@ public sealed class RiverFallTests
     }
 
     [Theory, MemberData(nameof(FieldLayouts))]
+    public void A_river_along_a_zigzag_wall_turns_round_every_corner_without_doubling_back(string layout)
+    {
+        // It comes down beside the east tile, runs along the feet of three raised tiles' walls, round the inside corners
+        // between them and the outside corner at the foot of the high tile, and leaves the wall again beside the west
+        // tile. Each foot river lays its course along its own wall; at a corner the two turn together, never running on
+        // past it into the next wall and back, nor bulging round it and pinching back in, so no turn along the way is
+        // much sharper than the wall's own sixth of a circle at a corner.
+        var scene = Strip(layout, rivers: [(Below, 0), (East, 4), (High, 5), (High, 4), (new Hex(-1, 0), 5), (West, 3)]);
+        var field = scene.Field;
+        Assert.Equal(4, field.Rivers.Curves.Count(c => c.Foot != null));
+        var course = FootCourse(field).ToArray();
+        var sharpest = (By: 0.0, Where: "");
+        for (int i = 1; i < course.Length - 1; i++)
+        {
+            double ax = Dx(field, course[i].X - course[i - 1].X), az = course[i].Z - course[i - 1].Z;
+            double bx = Dx(field, course[i + 1].X - course[i].X), bz = course[i + 1].Z - course[i].Z;
+            double turn = Math.Acos(Math.Clamp((ax * bx + az * bz) / Math.Sqrt((ax * ax + az * az) * (bx * bx + bz * bz)), -1, 1));
+            if (turn > sharpest.By) sharpest = (turn, course[i].Where);
+        }
+        Assert.True(sharpest.By < SharpestTurn, $"the foot river turns {sharpest.By * 180 / Math.PI:F0} degrees at {sharpest.Where}");
+    }
+
+    /// <summary>Sharpest a river along a zigzag wall may turn between two samples: a little over the wall's own turn at a
+    /// corner, a sixth of a circle.</summary>
+    private const double SharpestTurn = 70 * Math.PI / 180;
+
+    /// <summary>The samples of the foot rivers chained end to end along the wall, in order, each shared end once.</summary>
+    private static IEnumerable<(double X, double Z, string Where)> FootCourse(TerrainField field)
+    {
+        var rivers = field.Rivers;
+        var feet = rivers.Curves.Select((c, k) => (c, k)).Where(p => p.c.Foot != null).ToList();
+        // Start at a foot river's end that no other foot river shares, and walk on through the shared ends.
+        bool Shared(int node, int k) => feet.Any(p => p.k != k && (p.c.Link.A == node || p.c.Link.B == node));
+        var (c, k) = feet.First(p => !Shared(p.c.Link.A, p.k) || !Shared(p.c.Link.B, p.k));
+        int from = Shared(c.Link.A, k) ? c.Link.B : c.Link.A;
+        var seen = new HashSet<int>();
+        bool first = true;
+        while (seen.Add(k))
+        {
+            bool forward = c.Link.A == from;
+            for (int j = first ? 0 : 1; j < c.Count; j++)
+            {
+                int i = forward ? j : c.Count - 1 - j;
+                yield return (c.X[i], c.Z[i], $"link {k} sample {i} ({c.X[i]:F2}, {c.Z[i]:F2})");
+            }
+            first = false;
+            int to = forward ? c.Link.B : c.Link.A;
+            var next = feet.Where(p => p.k != k && (p.c.Link.A == to || p.c.Link.B == to)).ToList();
+            if (next.Count == 0) yield break;
+            (c, k) = next[0];
+            from = to;
+        }
+    }
+
+    [Theory, MemberData(nameof(FieldLayouts))]
     public void A_river_that_comes_down_into_the_inside_corner_of_two_walls_falls_there_once(string layout)
     {
         // As above, with a river coming down between the two raised tiles to that corner. It falls there once, for one of

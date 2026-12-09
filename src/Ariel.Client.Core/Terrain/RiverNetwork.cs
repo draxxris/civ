@@ -238,7 +238,7 @@ public sealed class RiverNetwork
             AX = l.AX + shifts[l.A].X, AZ = l.AZ + shifts[l.A].Z, BX = l.BX + shifts[l.B].X, BZ = l.BZ + shifts[l.B].Z,
         }).ToArray();
         _ponds = PlacePonds();
-        var curves = Aim(Gather(Rejoin(BuildCurves(noise).Select(c => Settle(snapshot, c, cliffs)).ToArray())));
+        var curves = Aim(Gather(Rejoin(BuildCurves(noise).Select(c => Settle(snapshot, c, cliffs)).ToArray(), cliffs)));
         Flow = RiverFlow.Of(Graph, curves.Select(c => c.Downstream).ToArray(), node => NodeGround(node, ground));
         Curves = curves.Select((c, k) => c with { Downstream = Flow.Downstream[k] }).ToArray();
         Falls = Curves.Where(c => c.Fall != null).Select(c => c.Fall!).ToArray();
@@ -1164,21 +1164,23 @@ public sealed class RiverNetwork
     /// fall at. The foot river's end lies along the foot of the face, off the corner of the rules edge under the wall, so the other
     /// river is first bent out to it (the bend fading over <see cref="RejoinReach"/>). The turn between the two is then
     /// rounded across both: their samples near the corner are smoothed as one chain, and both end at the same point with
-    /// the same tangent, so their strips meet in one section instead of crossing at an angle.</summary>
-    private RiverCurve[] Rejoin(RiverCurve[] curves)
+    /// the same tangent, so their strips meet in one section instead of crossing at an angle. Where the river it runs on
+    /// into runs along the foot of the next wall, the two turn round the corner of the walls together (see
+    /// <see cref="Turn"/>).</summary>
+    private RiverCurve[] Rejoin(RiverCurve[] curves, CliffShape? cliffs)
     {
         for (int k = 0; k < curves.Length; k++)
             foreach (bool farAtB in new[] { true, false })
             {
                 if (curves[k].Foot == null || curves[k].Fall is { } fall && fall.AtStart != farAtB) continue;
-                Join(curves, k, farAtB);
+                Join(curves, k, farAtB, cliffs);
             }
         return curves;
     }
 
     /// <summary>Joins foot river k to the river it runs on into at its end (B when <paramref name="farAtB"/>, else A); see
     /// <see cref="Rejoin"/>.</summary>
-    private void Join(RiverCurve[] curves, int k, bool farAtB)
+    private void Join(RiverCurve[] curves, int k, bool farAtB, CliffShape? cliffs)
     {
         var foot = curves[k];
         int node = farAtB ? foot.Link.B : foot.Link.A;
@@ -1186,9 +1188,16 @@ public sealed class RiverNetwork
             .Where(o => o != k && (curves[o].Link.A == node || curves[o].Link.B == node)).ToArray();
         // Only a plain continuation is rounded; where more rivers meet, or the next one runs along a foot or falls
         // too, the foot river keeps to the corner's own course instead.
-        if (others.Length != 1 || curves[others[0]].Fall != null || curves[others[0]].Foot != null) return;
+        if (others.Length != 1) return;
         int o = others[0];
         var other = curves[o];
+        // Two foot rivers that meet at a corner of their walls, neither falling there, turn round it together, once.
+        if (other.Foot != null)
+        {
+            if (k < o && !(other.Fall is { } fall && (fall.AtStart ? other.Link.A : other.Link.B) == node)) Turn(curves, k, o, node, cliffs);
+            return;
+        }
+        if (other.Fall != null) return;
         bool otherAtA = other.Link.A == node;
         double nx = farAtB ? foot.Link.BX : foot.Link.AX, nz = farAtB ? foot.Link.BZ : foot.Link.AZ;
         int fe = farAtB ? foot.Count - 1 : 0;
@@ -1197,6 +1206,198 @@ public sealed class RiverNetwork
         double shift = _snapshot.Nearest(other.X[otherAtA ? 0 : other.Count - 1], foot.X[fe]) - other.X[otherAtA ? 0 : other.Count - 1];
         var (rounded, back) = Round(foot, !farAtB, Shifted(other, shift), otherAtA);
         (curves[k], curves[o]) = (rounded, Shifted(back, -shift));
+    }
+
+    /// <summary>Turns foot rivers k and o round the corner of their walls at the node they share. Each lays its course
+    /// along the drawn face of its own wall, a sample at a time, and near the corner a sample finds the other wall's face
+    /// nearer, or none at all past the end of the low ground's view of it, so the two run on past the corner and double
+    /// back, or bulge and pinch round it. At the inside corner of a low tile between two raised ones, each keeps only the
+    /// samples that draw nearer the corner (see <see cref="Advancing"/>), and the turn there is rounded across both (see
+    /// <see cref="Round"/>), which only draws it further from the walls. Round the outside corner of a raised tile, each
+    /// course is laid anew within <see cref="TurnReach"/> of the corner where the walls run straight enough to read:
+    /// on along the line it runs along its wall, then round an arc <see cref="FootOffset"/> from the corner of the walls,
+    /// which both lines touch (see <see cref="Outside"/>); where they wind too much for that, each keeps only the samples
+    /// that draw nearer the corner, as at an inside one, but unrounded, which would draw it into the corner. Both end at
+    /// the same point with the same tangent. A pond at the corner keeps the courses as they are.</summary>
+    private void Turn(RiverCurve[] curves, int k, int o, int node, CliffShape? cliffs)
+    {
+        var a = curves[k];
+        bool aAtA = a.Link.A == node, bAtA = curves[o].Link.A == node;
+        int ae = aAtA ? 0 : a.Count - 1, be = bAtA ? 0 : curves[o].Count - 1;
+        double shift = _snapshot.Nearest(curves[o].X[be], a.X[ae]) - curves[o].X[be];
+        var b = Shifted(curves[o], shift);
+        if ((aAtA ? a.StartPond : a.EndPond) != null || (bAtA ? b.StartPond : b.EndPond) != null) return;
+        bool inside = a.Foot!.Low == b.Foot!.Low;
+        if (!inside && a.Foot.High != b.Foot.High) return;
+        if (!inside && Outside(a, aAtA, b, bAtA) is { } turned) (a, b) = turned;
+        else
+        {
+            (a, b) = Cleared(a, aAtA, b, bAtA, cliffs);
+            (a, b) = Round(Advancing(a, aAtA), aAtA, Advancing(b, bAtA), bAtA);
+        }
+        (curves[k], curves[o]) = (a, Shifted(b, -shift));
+    }
+
+    /// <summary>Two curves that share an end (a's start when <paramref name="aAtA"/>, likewise b), with that end moved
+    /// <see cref="FootOffset"/> out from the drawn face nearest it while it lies closer than that, a few times over: at
+    /// the inside corner of two walls, out from one moves it toward the other, and it settles where it clears both.</summary>
+    private static (RiverCurve A, RiverCurve B) Cleared(RiverCurve a, bool aAtA, RiverCurve b, bool bAtA, CliffShape? cliffs)
+    {
+        if (cliffs == null) return (a, b);
+        int ae = aAtA ? 0 : a.Count - 1, be = bAtA ? 0 : b.Count - 1;
+        double x = a.X[ae], z = a.Z[ae];
+        for (int pass = 0; pass < ClearPasses; pass++)
+        {
+            var (fx, fz, nx, nz) = cliffs.Face(x, z);
+            if (nx == 0 && nz == 0 || (x - fx) * nx + (z - fz) * nz >= FootOffset - 1e-6) break;
+            (x, z) = (fx + nx * FootOffset, fz + nz * FootOffset);
+        }
+        if (x == a.X[ae] && z == a.Z[ae]) return (a, b);
+        double[] ax = (double[])a.X.Clone(), az = (double[])a.Z.Clone(), bx = (double[])b.X.Clone(), bz = (double[])b.Z.Clone();
+        (ax[ae], az[ae]) = (x, z);
+        (bx[be], bz[be]) = (x, z);
+        return (Resampled(a, ax, az), Resampled(b, bx, bz));
+    }
+
+    /// <summary>Most times <see cref="Cleared"/> moves a shared end out from a face.</summary>
+    private const int ClearPasses = 4;
+
+    /// <summary>A curve with the samples within <see cref="TurnReach"/> of its end at a corner (its start when
+    /// <paramref name="atA"/>) that do not draw at least <see cref="TurnStep"/> nearer the end than the last one kept left
+    /// out: a course that runs on past the corner and back keeps only its way in.</summary>
+    private static RiverCurve Advancing(RiverCurve c, bool atA)
+    {
+        int e = atA ? 0 : c.Count - 1;
+        double Gap(int i) => Math.Sqrt((c.X[i] - c.X[e]) * (c.X[i] - c.X[e]) + (c.Z[i] - c.Z[e]) * (c.Z[i] - c.Z[e]));
+        var kept = new List<int>();
+        double last = double.PositiveInfinity;
+        // From the far end toward the corner.
+        for (int n = c.Count - 1; n > 0; n--)
+        {
+            int i = atA ? n : c.Count - 1 - n;
+            double gap = Gap(i);
+            if (gap >= TurnReach) { kept.Add(i); last = gap; continue; }
+            if (gap > last - TurnStep) continue;
+            kept.Add(i);
+            last = gap;
+        }
+        kept.Add(e);
+        if (kept.Count == c.Count) return c;
+        if (atA) kept.Reverse();
+        double[] Pick(double[] values) => [.. kept.Select(i => values[i])];
+        var xs = Pick(c.X);
+        var zs = Pick(c.Z);
+        return Resampled(c with { X = xs, Z = zs, TX = Pick(c.TX), TZ = Pick(c.TZ), Width = Pick(c.Width), Depth = Pick(c.Depth), Arc = Pick(c.Arc) },
+            xs, zs);
+    }
+
+    /// <summary>Foot rivers a and b turned round the outside corner of a raised tile at their shared end (a's start when
+    /// <paramref name="aAtA"/>, likewise b): each laid anew within <see cref="TurnReach"/> of the corner, on along the
+    /// line it runs along its wall to where an arc <see cref="FootOffset"/> round the corner of the walls touches it, and
+    /// round the arc to its middle, where both end with the arc's tangent. Null where the lines cannot be read or do not
+    /// reach the arc ahead of the samples they keep.</summary>
+    private static (RiverCurve A, RiverCurve B)? Outside(RiverCurve a, bool aAtA, RiverCurve b, bool bAtA)
+    {
+        if (Approach(a, aAtA) is not { } la || Approach(b, bAtA) is not { } lb) return null;
+        double cross = la.UX * lb.UZ - la.UZ * lb.UX;
+        if (Math.Abs(cross) < TurnSine) return null;
+        // Where the two lines meet, and the corner of the walls they run FootOffset out from.
+        double s = ((lb.X - la.X) * lb.UZ - (lb.Z - la.Z) * lb.UX) / cross;
+        double mx = la.X + la.UX * s, mz = la.Z + la.UZ * s;
+        double dot = la.NX * lb.NX + la.NZ * lb.NZ;
+        double cx = mx - FootOffset * (la.NX + lb.NX) / (1 + dot), cz = mz - FootOffset * (la.NZ + lb.NZ) / (1 + dot);
+        double from = Math.Atan2(la.NZ, la.NX), sweep = Math.Atan2(lb.NZ, lb.NX) - from;
+        sweep -= Math.Tau * Math.Round(sweep / Math.Tau);
+        int n = 2 * Math.Max(1, (int)Math.Ceiling(Math.Abs(sweep) * FootOffset / (2 * SampleStep)));
+        var arc = new (double X, double Z)[n + 1];
+        for (int i = 0; i <= n; i++)
+        {
+            double angle = from + sweep * i / n;
+            arc[i] = (cx + FootOffset * Math.Cos(angle), cz + FootOffset * Math.Sin(angle));
+        }
+        // Each line must reach its end of the arc ahead of the samples it keeps.
+        if ((arc[0].X - la.X) * la.UX + (arc[0].Z - la.Z) * la.UZ <= 0 || (arc[^1].X - lb.X) * lb.UX + (arc[^1].Z - lb.Z) * lb.UZ <= 0)
+            return null;
+        int mid = n / 2;
+        a = Relaid(a, aAtA, la, [.. arc.Take(mid + 1).Reverse()]);
+        b = Relaid(b, bAtA, lb, [.. arc.Skip(mid)]);
+        // The tangent along the arc at the shared point, from a into b; each curve's runs from its first sample to its last.
+        var (tx, tz) = Normalize(arc[mid + 1].X - arc[mid - 1].X, arc[mid + 1].Z - arc[mid - 1].Z);
+        int ae = aAtA ? 0 : a.Count - 1, be = bAtA ? 0 : b.Count - 1;
+        (a.TX[ae], a.TZ[ae]) = aAtA ? (-tx, -tz) : (tx, tz);
+        (b.TX[be], b.TZ[be]) = bAtA ? (tx, tz) : (-tx, -tz);
+        return (a, b);
+    }
+
+    /// <summary>How far from a corner of two walls <see cref="Turn"/> lays the courses of the foot rivers there anew, and
+    /// how far beyond that it reads the line each runs along its wall.</summary>
+    private const double TurnReach = 0.22, TurnLine = 0.25;
+    /// <summary>Least a sample within <see cref="TurnReach"/> of an inside corner must draw nearer it than the last to be
+    /// kept (see <see cref="Advancing"/>).</summary>
+    private const double TurnStep = 0.02;
+    /// <summary>Least sine of the angle between two walls' lines at a corner for <see cref="Turn"/> to turn round it.</summary>
+    private const double TurnSine = 0.2;
+
+    /// <summary>The line a foot river runs along its wall up to a corner at one end (its start when
+    /// <paramref name="atA"/>): its first sample <see cref="TurnReach"/> from its end there, the unit direction on toward the
+    /// corner (read from the first sample <see cref="TurnLine"/> further out) and the unit normal out across it toward the
+    /// low tile. Distances are straight from the end, not along the curve, which may wind about near the corner. Null on a
+    /// curve too short to read it from.</summary>
+    private static (double X, double Z, double UX, double UZ, double NX, double NZ)? Approach(RiverCurve c, bool atA)
+    {
+        int near = Reach(c, atA, TurnReach), far = Reach(c, atA, TurnReach + TurnLine);
+        if (near < 0 || far < 0 || near == far) return null;
+        var (ux, uz) = Normalize(c.X[near] - c.X[far], c.Z[near] - c.Z[far]);
+        double nx = -uz, nz = ux;
+        if (nx * c.Foot!.DirectionX + nz * c.Foot.DirectionZ < 0) (nx, nz) = (-nx, -nz);
+        return (c.X[near], c.Z[near], ux, uz, nx, nz);
+
+        // The first sample at least `distance` from the end at the corner, or -1.
+        static int Reach(RiverCurve c, bool atA, double distance)
+        {
+            int e = atA ? 0 : c.Count - 1;
+            for (int n = 0; n < c.Count; n++)
+            {
+                int i = atA ? n : c.Count - 1 - n;
+                double dx = c.X[i] - c.X[e], dz = c.Z[i] - c.Z[e];
+                if (dx * dx + dz * dz >= distance * distance) return i;
+            }
+            return -1;
+        }
+    }
+
+    /// <summary>A foot river with its course from the corner at one end (its start when <paramref name="atA"/>) laid anew:
+    /// <paramref name="turn"/>, listed from the corner out, then straight on along <paramref name="line"/> back to the
+    /// sample it is read from, in steps of no more than <see cref="SampleStep"/>, then the samples beyond. Widths and
+    /// depths ease from the corner's to that sample's; the tangent at the corner is left for the caller to set.</summary>
+    private static RiverCurve Relaid(RiverCurve c, bool atA,
+        (double X, double Z, double UX, double UZ, double NX, double NZ) line, (double X, double Z)[] turn)
+    {
+        // The samples kept, from the line's sample on, in order away from the corner.
+        int start = Enumerable.Range(0, c.Count).Select(n => atA ? n : c.Count - 1 - n)
+            .First(i => Math.Abs(c.X[i] - line.X) < 1e-12 && Math.Abs(c.Z[i] - line.Z) < 1e-12);
+        var kept = atA ? Enumerable.Range(start, c.Count - start).ToArray() : Enumerable.Range(0, start + 1).Reverse().ToArray();
+        var (ex, ez) = turn[^1];
+        double gap = Math.Sqrt((line.X - ex) * (line.X - ex) + (line.Z - ez) * (line.Z - ez));
+        int steps = Math.Max(1, (int)Math.Ceiling(gap / SampleStep));
+        var points = new List<(double X, double Z)>(turn);
+        for (int j = 1; j < steps; j++) points.Add((ex + (line.X - ex) * j / steps, ez + (line.Z - ez) * j / steps));
+        int added = points.Count;
+        // Listed from the corner out; a curve that ends at the corner runs the other way.
+        var xs = points.Select(p => p.X).Concat(kept.Select(i => c.X[i])).ToArray();
+        var zs = points.Select(p => p.Z).Concat(kept.Select(i => c.Z[i])).ToArray();
+        // Widths and depths run from the corner's, which the river on round it shares, to the line's sample's.
+        int end = atA ? 0 : c.Count - 1;
+        double Ease(double[] values, int j) => values[end] + (values[kept[0]] - values[end]) * j / added;
+        var ws = Enumerable.Range(0, added).Select(j => Ease(c.Width, j)).Concat(kept.Select(i => c.Width[i])).ToArray();
+        var ds = Enumerable.Range(0, added).Select(j => Ease(c.Depth, j)).Concat(kept.Select(i => c.Depth[i])).ToArray();
+        var txs = new double[xs.Length];
+        var tzs = new double[xs.Length];
+        // The far end keeps its tangent; the inner ones are read from the samples (see Resampled).
+        int farEnd = atA ? c.Count - 1 : 0;
+        (txs[^1], tzs[^1]) = (c.TX[farEnd], c.TZ[farEnd]);
+        if (!atA) { Array.Reverse(xs); Array.Reverse(zs); Array.Reverse(ws); Array.Reverse(ds); Array.Reverse(txs); Array.Reverse(tzs); }
+        return Resampled(c with { X = xs, Z = zs, TX = txs, TZ = tzs, Width = ws, Depth = ds, Arc = new double[xs.Length] }, xs, zs);
     }
 
     /// <summary>A curve moved east by <paramref name="dx"/>, a whole number of periods.</summary>
