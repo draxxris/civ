@@ -32,6 +32,7 @@ namespace Ariel.Client;
 /// --wireframe                draw the terrain mesh lattice (the compatibility renderer has no wireframe mode)
 /// --stats                    print and save props, triangles and height statistics next to each capture
 /// --world size --map-generator id|short-id|name --seed n --opponents n --reveal --zoom d --frames n --fps-probe
+/// --setup-tab map            a setup capture opens the Map tab (with --map-generator, on that generator's settings)
 /// --pose-frames n            frames each --shots pose after the first waits before its capture (default 3): the world is
 ///                            built and its shaders compiled by the first, and the camera jumps straight to each pose
 /// </code></summary>
@@ -44,6 +45,8 @@ internal sealed record DebugOptions
     public int Turns { get; private init; }
     public string World { get; private init; } = "";
     public string MapGenerator { get; private init; } = "";
+    /// <summary>The setup screen's tab a setup capture opens: "map", or empty for the first (leader) tab.</summary>
+    public string SetupTab { get; private init; } = "";
     public int Opponents { get; private init; } = 3;
     public ulong Seed { get; private init; } = 1;
     public bool Reveal { get; private init; }
@@ -109,6 +112,7 @@ internal sealed record DebugOptions
             ScreenshotPath = Value("--screenshot", ""), Stage = Raw("--stage") ?? "setup", Frames = int.Parse(Value("--frames", "60")),
             PoseFrames = int.Parse(Value("--pose-frames", "3")),
             Turns = int.Parse(Value("--turns", "0")), World = Value("--world", ""), MapGenerator = Value("--map-generator", ""),
+            SetupTab = Value("--setup-tab", ""),
             Opponents = int.Parse(Value("--opponents", "3")),
             Seed = ulong.Parse(Value("--seed", "1")), Reveal = args.Contains("--reveal"), Zoom = float.Parse(Value("--zoom", "0")),
             TerrainDebug = ParseTerrainDebug(Value("--terrain-debug", "0")), FpsProbe = args.Contains("--fps-probe"),

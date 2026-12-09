@@ -92,6 +92,53 @@ public sealed class LobbyTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal(new ChatLine(1, "Bo", "hello"), guest.Chat.Lines.Last());
     }
 
+    /// <summary>The host's map settings reach every peer in the lobby state and in the settings the game starts from,
+    /// with the generator's defaults filled in; a new generator starts from its own defaults.</summary>
+    [Fact]
+    public void Map_options_reach_every_peer_and_the_started_settings()
+    {
+        var catalog = Catalog();
+        var (host, guest) = Pair(catalog);
+        Assert.Contains(catalog.MapOptionsOf("world:continents"), o => o.Id == "continents");
+        host.SetSetup(host.State.Setup with { MapGenerator = "world:continents", MapOptions = new Dictionary<string, string> { ["continents"] = "5" } });
+        guest.TakeSeat(1);
+        Settle(host, guest);
+
+        Assert.Equal("5", guest.State.Setup.MapOptions!["continents"]);
+        AssertSame(host.State, guest.State);
+        var settings = guest.State.ToSettings(catalog);
+        Assert.Equal(new SortedDictionary<string, string> { ["continents"] = "5" }, settings.MapOptions);
+        Assert.Null(host.Start());
+        Settle(host, guest);
+        Assert.Equal("5", guest.Starting!.Settings!.MapOptions["continents"]);
+        Assert.Equal(SaveGame.SaveSettings(host.Starting!.Settings!), SaveGame.SaveSettings(guest.Starting.Settings));
+
+        // Defaults when the host never touched them; a value the generator does not accept stops the settings.
+        var plain = LobbySetup.Default(catalog) with { MapGenerator = "world:continents" };
+        Assert.Equal("3", (host.State with { Setup = plain }).ToSettings(catalog).MapOptions["continents"]);
+        var wrong = plain with { MapOptions = new Dictionary<string, string> { ["continents"] = "8" } };
+        Assert.Throws<ArgumentException>(() => (host.State with { Setup = wrong }).ToSettings(catalog));
+        Assert.Empty((host.State with { Setup = plain with { MapGenerator = "world:inland_sea" } }).ToSettings(catalog).MapOptions);
+    }
+
+    /// <summary>A loaded save puts its map settings back into the lobby setup.</summary>
+    [Fact]
+    public void A_loaded_save_keeps_its_map_options()
+    {
+        var catalog = Catalog();
+        var (host, _) = Pair(catalog);
+        var options = catalog.DefaultOptions() with
+        {
+            MapGenerator = "world:continents", WorldSize = "foundation:worldsize_duel", Opponents = 1,
+            MapOptions = new Dictionary<string, string> { ["continents"] = "6" },
+        };
+        var sim = new Simulation(catalog.Content, options.ToSettings(catalog));
+        Assert.Equal("6", sim.Settings.MapOptions["continents"]);
+
+        Assert.Null(host.LoadSave(SaveGame.Save(sim)));
+        Assert.Equal("6", host.State.Setup.MapOptions!["continents"]);
+    }
+
     [Fact]
     public void Starting_gives_every_peer_the_same_world_and_a_seat_to_play()
     {

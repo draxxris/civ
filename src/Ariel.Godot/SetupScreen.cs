@@ -26,6 +26,9 @@ internal sealed partial class SetupScreen : Control
     private readonly VBoxContainer _mapSettings = Ui.VBox(4);
     private readonly TabContainer _tabs = new();
     private readonly Dictionary<string, CheckBox> _gameOptions = new(StringComparer.Ordinal);
+    /// <summary>The map settings chosen on this screen, per generator id, so switching layouts and back keeps them.
+    /// Each entry is a copy the panel handed over and nothing changes later, so a preview worker may read it.</summary>
+    private readonly Dictionary<string, IReadOnlyDictionary<string, string>> _mapOptions = new(StringComparer.Ordinal);
     private readonly MapPreviewPanel _preview = new(PreviewBox);
     private readonly Button _start;
     private List<LeaderChoice> _shown = new();
@@ -61,13 +64,17 @@ internal sealed partial class SetupScreen : Control
         Fill(_handicap, catalog.Handicaps, defaults.Handicap);
         _start = Ui.Button("Start game", OnStart, size: 18);
         _start.CustomMinimumSize = new Vector2(230, 48);
-        _mapSettings.AddChild(Ui.Text("This map generator has no settings yet.", 13, Ui.Dim));
+        ShowMapSettings();
         BuildLayout();
         _search.TextChanged += _ => FillLeaders();
         _leaders.ItemSelected += OnLeaderSelected;
         _seed.TextChanged += _ => PreviewChanged(immediate: false);
         _world.ItemSelected += _ => PreviewChanged(immediate: true);
-        _mapGenerator.ItemSelected += _ => PreviewChanged(immediate: true);
+        _mapGenerator.ItemSelected += _ =>
+        {
+            ShowMapSettings();
+            PreviewChanged(immediate: true);
+        };
         FillLeaders();
         StartPreview();
     }
@@ -200,6 +207,42 @@ internal sealed partial class SetupScreen : Control
         return tab;
     }
 
+    private string MapGeneratorId => _catalog.MapGenerators.Count == 0 ? "" : _catalog.MapGenerators[_mapGenerator.Selected].Id;
+
+    /// <summary>The chosen generator's settings above the map picture, or a line saying it has none.</summary>
+    private void ShowMapSettings()
+    {
+        Ui.Clear(_mapSettings);
+        string generator = MapGeneratorId;
+        var options = _catalog.MapOptionsOf(generator);
+        if (options.Count == 0)
+        {
+            _mapSettings.AddChild(Ui.Text("This map generator has no settings yet.", 13, Ui.Dim));
+            return;
+        }
+        var panel = new MapOptionsPanel(options, _mapOptions.GetValueOrDefault(generator), labelWidth: 150, controlWidth: 200, fontSize: 14, labelColor: Ui.Dim);
+        panel.Changed += values =>
+        {
+            _mapOptions[generator] = values;
+            PreviewChanged(immediate: false);
+        };
+        _mapSettings.AddChild(panel);
+    }
+
+    /// <summary>Open the Map tab and show a generator, by id, as a capture of the map settings asks.</summary>
+    public void ShowMapTab(string? generator = null)
+    {
+        if (generator is not null)
+        {
+            int index = _catalog.MapGenerators.ToList().FindIndex(g => g.Id == generator);
+            if (index < 0) throw new ArgumentException($"Unknown map generator '{generator}'.");
+            _mapGenerator.Selected = index;
+            ShowMapSettings();
+            PreviewChanged(immediate: true);
+        }
+        _tabs.CurrentTab = 1;
+    }
+
     /// <summary>Mods and Start game sit right, at their own width, and the message line fills the space left of them.</summary>
     private Control ButtonRow()
     {
@@ -285,7 +328,8 @@ internal sealed partial class SetupScreen : Control
         var selected = _gameOptions.ToDictionary(option => option.Key, option => option.Value.ButtonPressed, StringComparer.Ordinal);
         options = new NewGameOptions(_catalog.WorldSizes[_world.Selected].Id, _catalog.GameSpeeds[_speed.Selected].Id,
             _catalog.Handicaps[_handicap.Selected].Id, _selected!.Id, (int)_opponents.Value, seed,
-            MapGenerator: _catalog.MapGenerators[_mapGenerator.Selected].Id, GameOptions: selected, Civilization: _selected!.CivilizationId);
+            MapGenerator: MapGeneratorId, GameOptions: selected, Civilization: _selected!.CivilizationId,
+            MapOptions: _mapOptions.GetValueOrDefault(MapGeneratorId));
         return true;
     }
 
@@ -301,8 +345,8 @@ internal sealed partial class SetupScreen : Control
 
     // --- the world picture ---------------------------------------------------------------------
 
-    /// <summary>A choice changed. The seed field is debounced so typing a number does not start a render per key; a
-    /// world size or layout change takes effect at once.</summary>
+    /// <summary>A choice changed. The seed field and the map settings are debounced so typing a number or stepping a
+    /// value does not start a render per key; a world size or layout change takes effect at once.</summary>
     private void PreviewChanged(bool immediate)
     {
         _previewToken++;

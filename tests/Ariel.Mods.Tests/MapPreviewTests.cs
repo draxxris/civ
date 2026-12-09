@@ -23,11 +23,13 @@ public sealed class MapPreviewTests(LoadedMods mods) : IClassFixture<LoadedMods>
         foreach (var choice in catalog.MapGenerators)
         {
             var options = catalog.DefaultOptions() with { MapGenerator = choice.Id, WorldSize = worldSize, Seed = seed, Opponents = 0 };
-            var map = options.ToSettings(catalog).ResolveMap(content);
+            var settings = options.ToSettings(catalog);
+            var map = settings.ResolveMap(content);
             var generator = content.MapGenerators.Get(choice.Id);
-            var preview = generator.PreviewLand(map, seed, content);
+            var values = new Ariel.Content.MapOptionValues(settings.MapOptions);
+            var preview = generator.PreviewLand(map, seed, content, values);
             var plots = Enumerable.Range(0, map.Width * map.Height).Select(_ => new Plot()).ToArray();
-            generator.Generate(map, plots, new DeterministicRng(seed), content, players: 1);
+            generator.Generate(map, plots, new DeterministicRng(seed), content, players: 1, values);
             Assert.Equal(plots.Length, preview.Length);
             for (int tile = 0; tile < plots.Length; tile++)
                 Assert.True(!content.Get<S.TerrainDef>(plots[tile].Terrain).IsWater == preview[tile],

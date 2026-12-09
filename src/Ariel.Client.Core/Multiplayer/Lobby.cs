@@ -137,7 +137,7 @@ public sealed class Lobby : IDisposable
         int hostSeat = seats.FindIndex(s => s.Kind == SeatKind.Human);
         if (hostSeat >= 0) seats[hostSeat] = seats[hostSeat] with { Peer = 0 };
         var setup = new LobbySetup(settings.WorldSize ?? "", settings.GameSpeed, settings.Handicap, settings.MapGenerator, settings.StartingEra,
-            settings.Seed, settings.TurnMode, settings.GameOptions, State.Setup.TurnTimerSeconds);
+            settings.Seed, settings.TurnMode, settings.GameOptions, State.Setup.TurnTimerSeconds, settings.MapOptions);
         _save = json;
         HostChange(s => s with { Setup = setup, Seats = seats, SavedTurn = sim.State.Turn });
         return null;

@@ -198,6 +198,9 @@ public partial class Main : Node3D
                 break;
             case LaunchEntry.SetupCapture:
                 ShowSetup();
+                if (_debug.SetupTab == "map")
+                    _setup!.ShowMapTab(_debug.MapGenerator.Length == 0 ? null : ResolveMapGenerator(_debug.MapGenerator));
+                else if (_debug.SetupTab.Length > 0) throw new ArgumentException($"Unknown setup tab '{_debug.SetupTab}'; use map.");
                 // The map picture renders on a worker; the capture counts its frames once it shows.
                 _setup!.PreviewShown += () => { if (_framesSinceReady < 0) _framesSinceReady = 0; };
                 break;

@@ -224,6 +224,12 @@ internal sealed partial class MultiplayerScreen : Control
             if (lobby.State.SavedTurn is int turn) _setup.AddChild(Ui.Text($"Continuing a saved game at turn {turn}.", 14, Ui.Accent));
             _setup.AddChild(Ui.Text($"{Name(_catalog.WorldSizes, setup.WorldSize)} world, {Name(_catalog.GameSpeeds, setup.GameSpeed)} speed, "
                 + $"{Name(_catalog.Handicaps, setup.Handicap)} difficulty, {setup.TurnMode} turns, seed {setup.Seed}{timer}", 14));
+            if (_catalog.MapGenerators.Count > 0)
+            {
+                string settings = MapOptionText.Summary(_catalog.MapOptionsOf(setup.MapGenerator), setup.MapOptions);
+                _setup.AddChild(Ui.Text($"Map: {Name(_catalog.MapGenerators, setup.MapGenerator)}"
+                    + (settings.Length > 0 ? $" ({settings})" : ""), 14));
+            }
             if (lobby.IsHost)
             {
                 _setup.AddChild(Row("Saved game", SaveChoice(lobby)));
@@ -234,7 +240,17 @@ internal sealed partial class MultiplayerScreen : Control
         _setup.AddChild(Row("Saved game", SaveChoice(lobby)));
         _setup.AddChild(Row("World size", Choice(_catalog.WorldSizes, setup.WorldSize, id => lobby.SetSetup(setup with { WorldSize = id }))));
         if (_catalog.MapGenerators.Count > 0)
-            _setup.AddChild(Row("Map", Choice(_catalog.MapGenerators, setup.MapGenerator, id => lobby.SetSetup(setup with { MapGenerator = id }))));
+        {
+            // A different generator starts from its own defaults: the old values belong to options it may not have.
+            _setup.AddChild(Row("Map", Choice(_catalog.MapGenerators, setup.MapGenerator,
+                id => lobby.SetSetup(setup with { MapGenerator = id, MapOptions = null }))));
+            if (_catalog.MapOptionsOf(setup.MapGenerator) is { Count: > 0 } mapOptions)
+            {
+                var panel = new MapOptionsPanel(mapOptions, setup.MapOptions);
+                panel.Changed += values => lobby.SetSetup(setup with { MapOptions = values });
+                _setup.AddChild(panel);
+            }
+        }
         _setup.AddChild(Row("Speed", Choice(_catalog.GameSpeeds, setup.GameSpeed, id => lobby.SetSetup(setup with { GameSpeed = id }))));
         _setup.AddChild(Row("Difficulty", Choice(_catalog.Handicaps, setup.Handicap, id => lobby.SetSetup(setup with { Handicap = id }))));
         var modes = Enum.GetValues<TurnMode>().Select(m => new SetupChoice(m.ToString(), m.ToString())).ToList();

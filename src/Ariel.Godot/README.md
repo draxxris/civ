@@ -341,6 +341,10 @@ to start ends an unattended run with exit code 1.
   flat land with scattered lakes, fewer hills, and no peaks. All layouts reuse the same
   climate, resource, river, relief, and start-position rules. The new layouts retain
   east–west wrapping and vary with the seed.
+- `--setup-tab map`: a `setup` capture opens the setup screen's **Map** tab, where the
+  chosen generator's settings sit above the world picture. With `--map-generator` it
+  shows that generator: `mise run shot -- --stage setup --setup-tab map --map-generator
+  continents --screenshot /var/tmp/ariel/shots/setup-map.png --frames 3`.
 - `--seed N`: map seed. The default is 1.
 - `--opponents N`: number of opponents. The default is 3.
 - `--turns N`: end this many turns before capture.

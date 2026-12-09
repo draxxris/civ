@@ -12,10 +12,12 @@ public sealed record LobbySeat(SeatKind Kind, int? Peer = null, string Leader = 
 /// <summary>A connected peer. One whose content differs from the host's cannot take a seat.</summary>
 public sealed record LobbyPeer(int Peer, string Name, bool ContentMatches);
 
-/// <summary>The host's game setup, apart from the seats.</summary>
+/// <summary>The host's game setup, apart from the seats. <see cref="MapOptions"/> holds the map generator's settings by
+/// option id; missing ones take their defaults, so a new generator starts from its own.</summary>
 public sealed record LobbySetup(
     string WorldSize, string GameSpeed, string Handicap, string MapGenerator, string StartingEra, ulong Seed,
-    TurnMode TurnMode = TurnMode.Dynamic, IReadOnlyDictionary<string, bool>? GameOptions = null, int TurnTimerSeconds = 0)
+    TurnMode TurnMode = TurnMode.Dynamic, IReadOnlyDictionary<string, bool>? GameOptions = null, int TurnTimerSeconds = 0,
+    IReadOnlyDictionary<string, string>? MapOptions = null)
 {
     /// <summary>The single-player defaults, with dynamic turns.</summary>
     public static LobbySetup Default(GameCatalog catalog)
@@ -67,7 +69,7 @@ public sealed record LobbyState(int Revision, LobbySetup Setup, IReadOnlyList<Lo
             Leaders = leaders.Select(l => l.Id).ToArray(), Civilizations = leaders.Select(l => l.CivilizationId).ToArray(),
             PlayerAis = Seats.Select(s => s.Kind == SeatKind.Ai ? catalog.OpponentAi : null).ToArray(),
             PlayerTeams = Seats.Select((s, i) => s.Team >= 0 ? s.Team : i).ToArray(),
-            GameOptions = gameOptions, TurnMode = Setup.TurnMode,
+            GameOptions = gameOptions, TurnMode = Setup.TurnMode, MapOptions = NewGameOptions.Chosen(Setup.MapOptions),
         }.Resolve(catalog.Content);
     }
 }
