@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- culture: a theatre mask in magenta -->
+  <defs>
+    <linearGradient id="mask" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff9cf2"/>
+      <stop offset="1" stop-color="#cf3fc4"/>
+    </linearGradient>
+    <g id="shape">
+      <path d="M6 9 Q20 15 32 8 Q44 15 58 9 Q62 46 32 61 Q2 46 6 9 Z" fill="url(#mask)"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#shape"/>
+  <g fill="#10141a">
+    <path d="M12 25 Q20 17 28 25 Q20 32 12 25 Z"/>
+    <path d="M36 25 Q44 17 52 25 Q44 32 36 25 Z"/>
+    <path d="M17 38 Q32 46 47 38 Q42 55 32 55 Q22 55 17 38 Z"/>
+  </g>
+</svg>

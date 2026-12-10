@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- happy: a round yellow face with a wide open smile -->
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff27a"/>
+      <stop offset="1" stop-color="#f7c21a"/>
+    </linearGradient>
+    <g id="shape">
+      <circle cx="32" cy="32" r="28" fill="url(#face)"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#shape"/>
+  <g fill="#10141a">
+    <ellipse cx="21" cy="24" rx="5" ry="6.500"/>
+    <ellipse cx="43" cy="24" rx="5" ry="6.500"/>
+    <path d="M13 35 Q32 41 51 35 Q46 55 32 55 Q18 55 13 35 Z"/>
+  </g>
+</svg>

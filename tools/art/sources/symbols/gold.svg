@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- gold: a thick gold coin seen from above its rim, a second one under it -->
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff2a0"/>
+      <stop offset="1" stop-color="#ffbe18"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f0a010"/>
+      <stop offset="1" stop-color="#b86a00"/>
+    </linearGradient>
+    <g id="shape">
+      <path d="M4 25 V42 A28 15 0 0 0 60 42 V25 Z" fill="url(#rim)"/>
+      <ellipse cx="32" cy="25" rx="28" ry="16" fill="url(#face)"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#shape"/>
+  <path d="M4 34 A28 15 0 0 0 60 34" fill="none" stroke="#7a4300" stroke-width="2.500"/>
+  <ellipse cx="32" cy="25" rx="18" ry="9" fill="none" stroke="#d98a00" stroke-width="3.500"/>
+</svg>

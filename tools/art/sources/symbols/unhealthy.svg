@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- unhealthy: a sickly green drop with a skull's hollow eyes -->
+  <defs>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d8f56a"/>
+      <stop offset="1" stop-color="#7fb81a"/>
+    </linearGradient>
+    <g id="shape">
+      <path d="M32 3 Q55 28 55 39 A23 22 0 0 1 9 39 Q9 28 32 3 Z" fill="url(#green)"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#shape"/>
+  <g fill="#10141a">
+    <ellipse cx="22" cy="37" rx="6.500" ry="7.500"/>
+    <ellipse cx="42" cy="37" rx="6.500" ry="7.500"/>
+    <path d="M32 43 L36 50 H28 Z"/>
+  </g>
+</svg>

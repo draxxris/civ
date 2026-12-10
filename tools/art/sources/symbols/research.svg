@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- research: a flask half full of a bright blue liquid -->
+  <defs>
+    <linearGradient id="liquid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7fe0ff"/>
+      <stop offset="1" stop-color="#1c9cf0"/>
+    </linearGradient>
+    <g id="shape">
+      <path d="M26 7 H38 V24 L58 52 Q61 60 53 60 H11 Q3 60 6 52 L26 24 Z" fill="#e4f6ff"/>
+      <rect x="21" y="3" width="22" height="8" rx="3" fill="#e4f6ff"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#shape"/>
+  <path d="M19 34 H45 L58 52 Q61 60 53 60 H11 Q3 60 6 52 Z" fill="url(#liquid)"/>
+  <circle cx="26" cy="47" r="4" fill="#e4f6ff"/>
+  <circle cx="39" cy="42" r="3" fill="#e4f6ff"/>
+  <circle cx="33" cy="24" r="3" fill="#48bdf8"/>
+</svg>

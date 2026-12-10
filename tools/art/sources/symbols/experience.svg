@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- experience: two rank chevrons -->
+  <defs>
+    <linearGradient id="rank" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe98a"/>
+      <stop offset="1" stop-color="#f2a516"/>
+    </linearGradient>
+    <g id="shape" fill="url(#rank)">
+      <path d="M5 27 L32 5 L59 27 V40 L32 18 L5 40 Z"/>
+      <path d="M5 47 L32 25 L59 47 V60 L32 38 L5 60 Z"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#shape"/>
+</svg>

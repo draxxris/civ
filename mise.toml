@@ -264,6 +264,10 @@ description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/
 depends = ["assets"]
 run = "uv run --script tools/art/boulders.py"
 
+[tasks."art:symbols"]
+description = "Rasterize the symbol icons the UI draws inline in text (src/Ariel.Godot/Symbols/*.png: food, gold, happy and so on) from the hand-drawn SVGs in tools/art/sources/symbols: mise run art:symbols -- [--sheet FILE] (--sheet also writes a proof sheet of every icon at 64, 18 and 14 pixels on the UI's colours)"
+run = "uv run --no-project --with cairosvg==2.9.1 --with Pillow==12.3.0 python3 tools/art/symbols.py"
+
 [tasks.validate]
 description = "Report the height and cliff rules a save file or a debug scene breaks: mise run validate -- <file> [--save|--scene] [--map id] [--size id]"
 run = "dotnet run --project tools/Ariel.Validate/Ariel.Validate.csproj --"

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- food: a wheat sheaf, tied with a green band -->
+  <defs>
+    <linearGradient id="straw" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe680"/>
+      <stop offset="1" stop-color="#e9a820"/>
+    </linearGradient>
+    <g id="shape">
+      <path d="M20 36 L4 15 Q11 4 20 9 Q25 2 32 6 Q39 2 44 9 Q53 4 60 15 L44 36 Z" fill="url(#straw)"/>
+      <path d="M22 42 L8 60 H56 L42 42 Z" fill="url(#straw)"/>
+      <rect x="17" y="33" width="30" height="11" rx="3" fill="#4fb548"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#shape"/>
+  <g fill="none" stroke="#b9770a" stroke-width="2.5" stroke-linecap="round">
+    <path d="M27 31 L18 13"/>
+    <path d="M32 31 V11"/>
+    <path d="M37 31 L46 13"/>
+    <path d="M29 47 L24 57"/>
+    <path d="M35 47 L40 57"/>
+  </g>
+  <path d="M20 36 H44" stroke="#8fe07a" stroke-width="2" stroke-linecap="round"/>
+</svg>

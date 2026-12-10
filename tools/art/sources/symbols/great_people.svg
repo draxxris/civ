@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- great_people: a marble bust crowned with a gold star -->
+  <defs>
+    <linearGradient id="marble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#cfc4ae"/>
+    </linearGradient>
+    <g id="bust" fill="url(#marble)">
+      <path d="M3 61 Q3 46 32 46 Q61 46 61 61 Z"/>
+      <circle cx="32" cy="36" r="14"/>
+    </g>
+    <g id="star">
+      <path d="M32 2 L35.500 11.100 L45.300 11.700 L37.700 17.900 L40.200 27.300 L32 22 L23.800 27.300 L26.300 17.900 L18.700 11.700 L28.500 11.100 Z" fill="#ffc81e"/>
+    </g>
+  </defs>
+  <use xlink:href="#bust" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#bust"/>
+  <use xlink:href="#star" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#star"/>
+</svg>
