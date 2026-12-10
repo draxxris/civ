@@ -4,7 +4,7 @@ using Ariel.Game;
 namespace Ariel.Rules.Cities;
 
 internal sealed class ProductionKind<T>(string id, string label, Func<T, long> cost, ICityProductionService production,
-    Func<T, QueueScope> scope, IReadOnlyList<ProductionCategory>? categories = null) : IProductionKind
+    Func<T, QueueScope> scope, Func<ContentDb, T, string> summary, IReadOnlyList<ProductionCategory>? categories = null) : IProductionKind
     where T : ContentDef
 {
     private static readonly string[] HiddenBlockers =
@@ -15,6 +15,7 @@ internal sealed class ProductionKind<T>(string id, string label, Func<T, long> c
     public bool IsContinuous => false;
     public IReadOnlyList<ProductionCategory> Categories { get; } = categories ?? [];
     public QueueScope QueuedScope(Simulation sim, int city, ContentDef definition) => scope((T)definition);
+    public string Summary(ContentDb content, ContentDef definition) => summary(content, (T)definition);
     public IEnumerable<ContentDef> Candidates(ContentDb content) => content.Get<T>().All.Where(d => cost(d) >= 0);
     public ContentDef Definition(ContentDb content, string contentId) => content.Get<T>(contentId);
     public long BaseCost(ContentDef definition) => cost((T)definition);

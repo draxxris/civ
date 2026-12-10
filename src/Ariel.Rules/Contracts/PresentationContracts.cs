@@ -37,6 +37,11 @@ public interface IProductionKind : IHasId
     /// <see cref="QueueScope.City"/>, the player's queues together for <see cref="QueueScope.Player"/>. Ignored for
     /// <see cref="QueueScope.None"/>. The default is one copy, which is what a wonder or a unique building may hold.</summary>
     int QueuedCopies(Simulation sim, int city, ContentDef definition) => 1;
+    /// <summary>A short line of what this candidate does, drawn under its name in the production list: at most about three
+    /// effects and 40 characters, most important first, generated from the definition and never written by hand. Empty
+    /// when there is nothing worth saying, which is the default. It depends on the definition and the content alone, so a
+    /// kind computes it once per definition.</summary>
+    string Summary(ContentDb content, ContentDef definition) => "";
     IEnumerable<ContentDef> Candidates(ContentDb content);
     ContentDef Definition(ContentDb content, string id);
     long BaseCost(ContentDef definition);

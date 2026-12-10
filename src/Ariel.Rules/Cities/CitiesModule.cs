@@ -62,9 +62,9 @@ public sealed class CitiesModule : IPreparableMod
         // A building is unique within its city; one whose limit allows a single copy is also one per player, so a second
         // city of the same player cannot queue it. Different players still race to finish the same wonder.
         context.RegisterService<IProductionKind>("building_kind", new ProductionKind<Ariel.Content.Schema.BuildingDef>("cities:building", "Buildings", b => b.Cost, production,
-            BuildingScope.Of, BuildingProductionCategories.All));
+            BuildingScope.Of, BuildingSummary.Of, BuildingProductionCategories.All));
         context.RegisterService<IProductionKind>("unit_kind", new ProductionKind<Ariel.Content.Schema.UnitDef>("cities:unit", "Units", u => u.Cost, production,
-            _ => QueueScope.None));
+            _ => QueueScope.None, UnitSummary.Of));
         context.RegisterService<ILedgerSourceLabel>("plot_labels", new PlotSourceLabel());
         context.RegisterService<ICityYieldService>("yields", yields);
         context.RegisterService<ICityWellbeingService>("wellbeing", wellbeing);
