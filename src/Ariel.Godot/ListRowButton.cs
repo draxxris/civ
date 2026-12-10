@@ -14,7 +14,9 @@ internal sealed partial class ListRowButton : Button
     public const int RowHeight = 36, IconSize = 30;
 
     private readonly TextureRect _icon = Ui.Icon(null, IconSize);
-    private readonly Label _title = Line(13, BrassSkin.Text), _detail = Line(11, Ui.Dim);
+    private readonly Label _title = Line(13, BrassSkin.Text);
+    // The second line names quantities by their symbols (food, happiness), so it draws icons inline.
+    private readonly SymbolLabel _detail = new(11, Ui.Dim);
     // The figures keep their full width; only the title and its second line give way to a narrow panel.
     private readonly Label _figure = Line(12, BrassSkin.Text, clip: false), _subFigure = Line(11, Ui.Dim, clip: false);
     private readonly HBoxContainer _content = Ui.HBox(6);
@@ -31,7 +33,7 @@ internal sealed partial class ListRowButton : Button
         margin.AddThemeConstantOverride("margin_right", 8);
         _content.MouseFilter = MouseFilterEnum.Ignore;
         _figure.HorizontalAlignment = _subFigure.HorizontalAlignment = HorizontalAlignment.Right;
-        _title.SizeFlagsHorizontal = _detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _icon.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _content.AddChild(_icon);
         _content.AddChild(Stack(_title, _detail, SizeFlags.ExpandFill));
@@ -46,7 +48,7 @@ internal sealed partial class ListRowButton : Button
     {
         if (_icon.Texture != icon) _icon.Texture = icon;
         Ui.Set(_title, title);
-        Ui.Set(_detail, detail);
+        _detail.Write(detail);
         _detail.Visible = detail.Length > 0;
         Ui.Set(_figure, figure);
         Ui.Set(_subFigure, subFigure);
@@ -64,7 +66,7 @@ internal sealed partial class ListRowButton : Button
         return label;
     }
 
-    private static VBoxContainer Stack(Label top, Label bottom, SizeFlags horizontal)
+    private static VBoxContainer Stack(Control top, Control bottom, SizeFlags horizontal)
     {
         var stack = Ui.VBox(0);
         stack.SizeFlagsHorizontal = horizontal;

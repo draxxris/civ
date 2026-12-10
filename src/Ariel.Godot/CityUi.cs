@@ -1,6 +1,7 @@
 using System.Text;
 using Ariel.Content;
 using Ariel.Game;
+using Ariel.Presentation;
 using Godot;
 
 namespace Ariel.Client;
@@ -28,12 +29,12 @@ internal sealed partial class CityUi : Control
     // item RIDs (and with them their scrape pattern) and their scroll position across a refresh.
     private readonly Label _leftTitle = Ui.Text("", 21, Colors.White, wrap: false);
     private readonly VBoxContainer _statusBox = Ui.VBox(6);
-    private readonly Label _foodText = Ui.Text("", 14);
+    private readonly SymbolLabel _foodText = new(14, BrassSkin.Text);
     private readonly ProgressBar _foodBar = Ui.Bar(0, 1, Ui.Good);
     // Production, commerce (gold and research), one row per other commerce type, maintenance: built for the loaded
     // commerce types (BuildStats), again when a loaded game brings other content.
     private readonly List<Control> _statCells = new();
-    private Label[] _statValues = [];
+    private SymbolLabel[] _statValues = [];
     private CommerceType[] _statTypes = [];
     private Ariel.Content.ContentDb? _statsContent;
     private readonly GridContainer _stats = new() { Columns = 2 };
@@ -44,8 +45,8 @@ internal sealed partial class CityUi : Control
     private readonly VBoxContainer _panelDetails = Ui.VBox(6);
     private readonly ViewRenderer _statusRenderer;
     private readonly ViewRenderer _detailsRenderer;
-    private readonly Label _happyText = Ui.Text("", 14);
-    private readonly Label _healthText = Ui.Text("", 14);
+    private readonly SymbolLabel _happyText = new(14, Ui.Good);
+    private readonly SymbolLabel _healthText = new(14, Ui.Good);
     private readonly VBoxContainer[] _ledgers = new VBoxContainer[5];
     private readonly string?[] _shownLedgerKeys = new string?[5];
     private string? _shownStatusKey;
@@ -170,11 +171,11 @@ internal sealed partial class CityUi : Control
         FillFood(c);
         FillStats(c);
         FillWellbeing(c);
-        RefreshLedger(0, "Food", c.FoodLedger);
-        RefreshLedger(1, "Production", c.ProductionLedger);
-        RefreshLedger(2, "Commerce", c.CommerceLedger);
-        RefreshLedger(3, "Happiness", c.HappinessLedger);
-        RefreshLedger(4, "Health", c.HealthLedger);
+        RefreshLedger(0, $"{Symbols.Of(Symbols.Food)} Food", c.FoodLedger);
+        RefreshLedger(1, $"{Symbols.Of(Symbols.Production)} Production", c.ProductionLedger);
+        RefreshLedger(2, $"{Symbols.Of(Symbols.Commerce)} Commerce", c.CommerceLedger);
+        RefreshLedger(3, $"{Symbols.Of(Symbols.Happy)} Happiness", c.HappinessLedger);
+        RefreshLedger(4, $"{Symbols.Of(Symbols.Health)} Health", c.HealthLedger);
     }
 
     /// <summary>Rebuilds the status block only when something it renders moved, then adds it in its original order.</summary>
@@ -217,7 +218,7 @@ internal sealed partial class CityUi : Control
     private void FillFood(CityScreen c)
     {
         string grow = c.FoodSurplus > 0 ? (c.TurnsToGrow is int t ? $"grows in {t} turns" : "") : c.FoodSurplus < 0 ? "starving" : "no growth";
-        Ui.Set(_foodText, $"Food {c.FoodStored}/{c.FoodThreshold}   ({Labels.Signed(c.FoodSurplus)} per turn, {grow})");
+        _foodText.Write($"{Symbols.Of(Symbols.Food)} {c.FoodStored}/{c.FoodThreshold}   ({Labels.Signed(c.FoodSurplus)} per turn, {grow})");
         Ui.SetBar(_foodBar, c.FoodStored, c.FoodThreshold, $"{c.FoodStored}/{c.FoodThreshold}");
         var tint = c.FoodSurplus < 0 ? Ui.Bad : Ui.Good;
         if (_foodFill != tint)
@@ -237,14 +238,17 @@ internal sealed partial class CityUi : Control
         foreach (var cell in _statCells.Concat(_modStats)) { _stats.RemoveChild(cell); cell.QueueFree(); }
         _statCells.Clear(); _modStats.Clear(); _shownModStatsKey = null;
         _statTypes = content.Commerce.Where(t => t.Key is not (FoundationCommerce.GoldKey or FoundationCommerce.ResearchKey)).ToArray();
-        var names = new List<string> { "Production", "Commerce" };
-        names.AddRange(_statTypes.Select(t => t.Definition is Ariel.Content.ContentDef { Name.Length: > 0 } def ? def.Name : t.Key));
+        // Each name leads with its symbol; a commerce type a mod adds shows its icon once the symbol set has one.
+        var names = new List<string> { $"{Symbols.Of(Symbols.Production)} Production", $"{Symbols.Of(Symbols.Commerce)} Commerce" };
+        names.AddRange(_statTypes.Select(t => $"{Symbols.Of(t.Key)} "
+            + (t.Definition is Ariel.Content.ContentDef { Name.Length: > 0 } def ? def.Name : t.Key)));
         names.Add("Maintenance");
-        _statValues = new Label[names.Count];
+        _statValues = new SymbolLabel[names.Count];
         for (int i = 0; i < names.Count; i++)
         {
-            var name = Ui.Text(names[i], 14, Ui.Dim);
-            _statValues[i] = Ui.Text("", 14);
+            var name = new SymbolLabel(14, Ui.Dim);
+            name.Write(names[i]);
+            _statValues[i] = new SymbolLabel(14, BrassSkin.Text);
             _statCells.Add(name); _statCells.Add(_statValues[i]);
             _stats.AddChild(name);
             _stats.AddChild(_statValues[i]);
@@ -254,15 +258,15 @@ internal sealed partial class CityUi : Control
     private void FillStats(CityScreen c)
     {
         BuildStats();
-        Ui.Set(_statValues[0], $"{c.Production} per turn");
-        Ui.Set(_statValues[1], $"{c.CommercePerTurn.Gold} gold, {c.CommercePerTurn.Research} research");
+        _statValues[0].Write($"{c.Production} per turn");
+        _statValues[1].Write($"{c.CommercePerTurn.Gold} {Symbols.Of(FoundationCommerce.GoldKey)}, {c.CommercePerTurn.Research} {Symbols.Of(FoundationCommerce.ResearchKey)}");
         for (int i = 0; i < _statTypes.Length; i++)
         {
             var type = _statTypes[i];
             string level = type.Key == FoundationCommerce.CultureKey && c.CultureLevel is { } l ? $"  ({l})" : "";
-            Ui.Set(_statValues[2 + i], $"{c.CommercePerTurn[type]} per turn" + level);
+            _statValues[2 + i].Write($"{c.CommercePerTurn[type]} per turn" + level);
         }
-        Ui.Set(_statValues[^1], $"{c.Maintenance} gold");
+        _statValues[^1].Write($"{c.Maintenance} {Symbols.Of(FoundationCommerce.GoldKey)}");
         FillModStats(c.Panels.Stats);
     }
 
@@ -291,10 +295,10 @@ internal sealed partial class CityUi : Control
 
     private void FillWellbeing(CityScreen c)
     {
-        Ui.Set(_happyText, $"Happy {c.Happy}  ·  Unhappy {c.Unhappy}" + (c.Angry > 0 ? $"  ·  Angry {c.Angry}" : ""));
-        Ui.Tint(_happyText, c.Unhappy > c.Happy ? Ui.Bad : Ui.Good);
-        Ui.Set(_healthText, $"Healthy {c.Healthy}  ·  Unhealthy {c.Unhealthy}");
-        Ui.Tint(_healthText, c.Unhealthy > c.Healthy ? Ui.Bad : Ui.Good);
+        _happyText.Write($"{c.Happy} {Symbols.Of(Symbols.Happy)}  ·  {c.Unhappy} {Symbols.Of(Symbols.Unhappy)}" + (c.Angry > 0 ? $"  ·  {c.Angry} angry" : ""));
+        _happyText.Tint(c.Unhappy > c.Happy ? Ui.Bad : Ui.Good);
+        _healthText.Write($"{c.Healthy} {Symbols.Of(Symbols.Health)}  ·  {c.Unhealthy} {Symbols.Of(Symbols.Unhealthy)}");
+        _healthText.Tint(c.Unhealthy > c.Healthy ? Ui.Bad : Ui.Good);
     }
 
     private void RefreshLedger(int slot, string title, IReadOnlyList<LedgerRow> rows)
@@ -307,8 +311,15 @@ internal sealed partial class CityUi : Control
         Ui.Clear(_ledgers[slot]);
         _ledgers[slot].Visible = rows.Count > 0;
         if (rows.Count == 0) return;
-        _ledgers[slot].AddChild(Ui.Text(title, 15, Ui.Accent));
-        foreach (var row in rows) _ledgers[slot].AddChild(Ui.Text(row.Text, 13, row.Amount < 0 ? Ui.Bad : Ui.Dim));
+        var heading = new SymbolLabel(15, Ui.Accent);
+        heading.Write(title);
+        _ledgers[slot].AddChild(heading);
+        foreach (var row in rows)
+        {
+            var line = new SymbolLabel(13, row.Amount < 0 ? Ui.Bad : Ui.Dim);
+            line.Write(row.Text);
+            _ledgers[slot].AddChild(line);
+        }
     }
 
 }

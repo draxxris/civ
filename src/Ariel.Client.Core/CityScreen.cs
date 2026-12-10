@@ -1,5 +1,6 @@
 using Ariel.Content;
 using Ariel.Game;
+using Ariel.Presentation;
 using Schema = Ariel.Content.Schema;
 
 namespace Ariel.Client;
@@ -132,7 +133,8 @@ public sealed partial class GameSession
 
     private IReadOnlyList<LedgerRow> CommerceRows(Ledger ledger) => ledger.Lines
         .Where(l => (l.Key.StartsWith("commerce.", StringComparison.Ordinal) || l.Key == "yield.flat.commerce") && l.Amount != 0)
-        .Select(l => new LedgerRow($"{Labels.Source(Sim, l.Source)} ({l.Key[(l.Key.LastIndexOf('.') + 1)..]})", l.Amount, l.Key.Contains(".percent."))).ToList();
+        // The commerce a line pays (gold, research, or all commerce) leads it as a symbol, ahead of the source's name.
+        .Select(l => new LedgerRow($"{Symbols.Of(l.Key[(l.Key.LastIndexOf('.') + 1)..])} {Labels.Source(Sim, l.Source)}", l.Amount, l.Key.Contains(".percent."))).ToList();
 
     private IReadOnlyList<LedgerRow> Wellbeing(Ledger ledger, string kind) => ledger.Lines
         .Where(l => l.Key.Contains(kind) && l.Amount != 0 && (l.Key.EndsWith("_good", StringComparison.Ordinal) || l.Key.EndsWith("_bad", StringComparison.Ordinal)))

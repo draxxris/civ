@@ -1,5 +1,6 @@
 using Ariel.Content;
 using Ariel.Game;
+using Ariel.Presentation;
 using Xunit;
 
 namespace Ariel.Mods.Tests;
@@ -16,28 +17,28 @@ public sealed class ProductionSummaryTests(LoadedMods mods) : IClassFixture<Load
     }
 
     [Theory]
-    [InlineData("cities:building", "cities:library", "+2 culture, +15% research")]
-    [InlineData("cities:building", "cities:university", "+3 culture, +25% research")]
-    [InlineData("cities:building", "cities:walls", "+30% defence")]
-    [InlineData("cities:building", "cities:edinburgh_castle", "+100% defence, +4 culture")]
-    [InlineData("cities:building", "cities:granary", "+1 health, Keeps 30% food on growth")]
-    [InlineData("cities:building", "cities:forge", "+15% production, -1 health")]
-    [InlineData("cities:building", "cities:market", "+25% gold, +1 merchant slot")]
+    [InlineData("cities:building", "cities:library", "+2 [icon=culture], +15% [icon=research], +1 scientist slot")]
+    [InlineData("cities:building", "cities:university", "+3 [icon=culture], +25% [icon=research], +1 scientist slot")]
+    [InlineData("cities:building", "cities:walls", "+30% [icon=defence]")]
+    [InlineData("cities:building", "cities:edinburgh_castle", "+100% [icon=defence], +4 [icon=culture]")]
+    [InlineData("cities:building", "cities:granary", "+1 [icon=health], Keeps 30% [icon=food] on growth")]
+    [InlineData("cities:building", "cities:forge", "+15% [icon=production], -1 [icon=health], +1 engineer slot")]
+    [InlineData("cities:building", "cities:market", "+25% [icon=gold], +1 merchant slot")]
     // Commerce a building keeps once obsolete is paid while it runs as well, so it reads as a plain effect.
-    [InlineData("cities:building", "cities:stonehenge", "+8 culture")]
-    [InlineData("cities:building", "cities:federal_reserve", "+10 gold, -10% maintenance in all cities")]
-    [InlineData("cities:unit", "military:warrior", "Str 2 · 1 move · Melee")]
-    [InlineData("cities:unit", "military:scout", "Str 1 · 2 moves · Recon")]
-    [InlineData("cities:unit", "military:worker", "2 moves · Worker")]
-    [InlineData("economy:process", "economy:process_wealth", "Production → gold")]
+    [InlineData("cities:building", "cities:stonehenge", "+8 [icon=culture]")]
+    [InlineData("cities:building", "cities:federal_reserve", "+10 [icon=gold], -10% maintenance in all cities")]
+    [InlineData("cities:unit", "military:warrior", "2 [icon=strength] · 1 [icon=moves] · Melee")]
+    [InlineData("cities:unit", "military:scout", "1 [icon=strength] · 2 [icon=moves] · Recon")]
+    [InlineData("cities:unit", "military:worker", "2 [icon=moves] · Worker")]
+    [InlineData("economy:process", "economy:process_wealth", "[icon=production] → [icon=gold]")]
     public void Real_items_summarize_their_leading_effects(string kind, string id, string expected) =>
         Assert.Equal(expected, Summary(kind, id));
 
     [Theory]
-    [InlineData("cities:meeting_hall", "+1 happy with Alcohol")]
-    [InlineData("cities:mill", "+1 food with Corn, +1 food with Rice")]
-    [InlineData("cities:replicator_plant", "+25% production with power")]
-    [InlineData("cities:kremlin", "+2 great people points")]
+    [InlineData("cities:meeting_hall", "+1 [icon=happy] with Alcohol")]
+    [InlineData("cities:mill", "+1 [icon=food] with Corn, +1 [icon=food] with Rice")]
+    [InlineData("cities:replicator_plant", "+25% [icon=production] with [icon=power]")]
+    [InlineData("cities:kremlin", "+2 [icon=great_people]")]
     public void A_building_with_only_conditional_effects_names_each_condition(string id, string expected) =>
         Assert.Equal(expected, Summary("cities:building", id));
 
@@ -46,7 +47,7 @@ public sealed class ProductionSummaryTests(LoadedMods mods) : IClassFixture<Load
     public void A_building_with_unconditional_effects_leaves_its_conditional_ones_out()
     {
         var summary = Summary("cities:building", "cities:bazaar");
-        Assert.Equal("+15% gold, +1 merchant slot", summary);
+        Assert.Equal("+15% [icon=gold], +1 merchant slot", summary);
         Assert.DoesNotContain(" with ", summary);
     }
 
@@ -64,7 +65,7 @@ public sealed class ProductionSummaryTests(LoadedMods mods) : IClassFixture<Load
             foreach (var def in kind.Candidates(Content))
             {
                 var summary = kind.Summary(Content, def);
-                Assert.True(summary.Length <= 40, $"{def.Id}: '{summary}' is {summary.Length} characters");
+                Assert.True(Symbols.VisibleLength(summary) <= 40, $"{def.Id}: '{summary}' is {Symbols.VisibleLength(summary)} characters");
                 Assert.True(summary.Split(", ").Length <= 3, $"{def.Id}: '{summary}' names more than three effects");
                 checkedItems++;
             }

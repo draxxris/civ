@@ -26,7 +26,8 @@ internal sealed class SummaryCache<T> where T : ContentDef
 /// The full effect list is <c>ContentDescription</c>'s; this is the part that fits beside a row.</summary>
 internal static class ProductionSummary
 {
-    /// <summary>The longest summary, in characters. Effects are added in rank order while they fit.</summary>
+    /// <summary>The longest summary, in characters a reader sees (an icon counts as <see cref="Symbols.IconWidth"/>).
+    /// Effects are added in rank order while they fit.</summary>
     public const int MaxLength = 40;
     private const int MaxEffects = 3;
 
@@ -39,10 +40,11 @@ internal static class ProductionSummary
         foreach (var effect in ranked)
         {
             if (count == MaxEffects) break;
-            int length = text.Length + (count > 0 ? 2 : 0) + effect.Length;
+            int length = Symbols.VisibleLength(text.ToString()) + (count > 0 ? 2 : 0) + Symbols.VisibleLength(effect);
             if (length > MaxLength)
             {
-                if (count == 0) text.Append(effect, 0, MaxLength - 1).Append('…');
+                // Cut in words, so the cut never splits an icon's marker.
+                if (count == 0) text.Append(Symbols.Plain(effect), 0, MaxLength - 1).Append('…');
                 break;
             }
             if (count > 0) text.Append(", ");
@@ -72,7 +74,7 @@ internal static class BuildingSummary
     {
         var lines = BuildingLines.Of(content, b);
         var all = new List<(int Rank, string Text)>();
-        if (b.DefensePercent != 0) all.Add((Defence, $"{ProductionSummary.Signed(b.DefensePercent)}% defence"));
+        if (b.DefensePercent != 0) all.Add((Defence, $"{ProductionSummary.Signed(b.DefensePercent)}% {Symbols.Of(Symbols.Defence)}"));
         Collect(content, lines.Yields, 0, "", all);
         // Commerce kept after obsolescence is paid while the building runs too, so it is an unconditional effect: it is
         // collected with the building's other numbers, which also sums it with any commerce they give of the same kind.
@@ -83,8 +85,8 @@ internal static class BuildingSummary
         // qualified so it does not read as a flat gain, or the great people points it gives.
         if (all.Count == 0)
         {
-            if (b.GreatPeopleRateChange != 0) all.Add((Other, $"{ProductionSummary.Signed(b.GreatPeopleRateChange)} great people points"));
-            Collect(content, lines.Power, 0, " with power", all);
+            if (b.GreatPeopleRateChange != 0) all.Add((Other, $"{ProductionSummary.Signed(b.GreatPeopleRateChange)} {Symbols.Of(Symbols.GreatPeople)}"));
+            Collect(content, lines.Power, 0, " with " + Symbols.Of(Symbols.Power), all);
             foreach (var (bonus, bonusLines) in lines.Bonuses) Collect(content, bonusLines, 0, " with " + Labels.Name<BonusDef>(content, bonus), all);
             foreach (var (bonus, nearLines) in lines.Vicinity) Collect(content, nearLines, 0, " near " + Labels.Name<BonusDef>(content, bonus), all);
             foreach (var (tech, techLines) in lines.Techs) Collect(content, techLines, 0, " with " + Labels.Name<TechDef>(content, tech), all);
@@ -114,21 +116,21 @@ internal static class BuildingSummary
         string signed = ProductionSummary.Signed(amount);
         switch (key)
         {
-            case "yield.flat.food": return (Flat, $"{signed} food");
-            case "yield.flat.production": return (Flat, $"{signed} production");
-            case "yield.flat.commerce": return (Flat, $"{signed} commerce");
-            case "yield.percent.food": return (Percent, $"{signed}% food");
-            case "yield.percent.production": return (Percent, $"{signed}% production");
-            case "yield.percent.commerce": return (Percent, $"{signed}% commerce");
-            case "cities:happiness": return (Wellbeing, $"{signed} happy");
-            case HealthKeys.Building or HealthKeys.Bonus: return (Wellbeing, $"{signed} health");
-            case "cities:no_unhappiness": return (Wellbeing, "No unhappiness");
-            case "cities:no_unhealthy_population": return (Wellbeing, "No unhealthiness");
-            case "cities:food_kept_percent": return (Other, $"Keeps {amount}% food on growth");
+            case "yield.flat.food": return (Flat, $"{signed} {Symbols.Of(Symbols.Food)}");
+            case "yield.flat.production": return (Flat, $"{signed} {Symbols.Of(Symbols.Production)}");
+            case "yield.flat.commerce": return (Flat, $"{signed} {Symbols.Of(Symbols.Commerce)}");
+            case "yield.percent.food": return (Percent, $"{signed}% {Symbols.Of(Symbols.Food)}");
+            case "yield.percent.production": return (Percent, $"{signed}% {Symbols.Of(Symbols.Production)}");
+            case "yield.percent.commerce": return (Percent, $"{signed}% {Symbols.Of(Symbols.Commerce)}");
+            case "cities:happiness": return (Wellbeing, $"{signed} {Symbols.Of(Symbols.Happy)}");
+            case HealthKeys.Building or HealthKeys.Bonus: return (Wellbeing, $"{signed} {Symbols.Of(Symbols.Health)}");
+            case "cities:no_unhappiness": return (Wellbeing, "No " + Symbols.Of(Symbols.Unhappy));
+            case "cities:no_unhealthy_population": return (Wellbeing, "No " + Symbols.Of(Symbols.Unhealthy));
+            case "cities:food_kept_percent": return (Other, $"Keeps {amount}% {Symbols.Of(Symbols.Food)} on growth");
             case "cities:growth_percent": return (Other, $"{signed}% growth");
             case "cities:free_specialists": return (Specialist, $"{signed} free specialist{(amount is 1 or -1 ? "" : "s")}");
-            case "cities:great_people_percent": return (Other, $"{signed}% great people");
-            case "cities:experience": return (Other, $"{signed} experience");
+            case "cities:great_people_percent": return (Other, $"{signed}% {Symbols.Of(Symbols.GreatPeople)}");
+            case "cities:experience": return (Other, $"{signed} {Symbols.Of(Symbols.Experience)}");
             case "cities:military_production_percent": return (Other, $"{signed}% military production");
             case "cities:maintenance_percent": return (Other, $"{signed}% maintenance");
         }
@@ -138,7 +140,7 @@ internal static class BuildingSummary
         if (key.StartsWith(free, StringComparison.Ordinal))
             return (Specialist, $"{signed} free {SpecialistName(content, key[free.Length..])}");
         if (content.Commerce.IsTypedKey(key) && ModifierSink.CommerceKeyOf(key, out bool percent) is { IsEmpty: false } type)
-            return (percent ? Percent : Flat, $"{signed}{(percent ? "%" : "")} {type.ToString()}");
+            return (percent ? Percent : Flat, $"{signed}{(percent ? "%" : "")} {Symbols.Of(type.ToString())}");
         return null;
     }
 
@@ -155,9 +157,9 @@ internal static class UnitSummary
     private static string Make(ContentDb content, UnitDef u)
     {
         var parts = new List<string>(3);
-        if (u.Strength > 0) parts.Add($"Str {u.Strength}");
+        if (u.Strength > 0) parts.Add($"{u.Strength} {Symbols.Of(Symbols.Strength)}");
         else if (u.AirCombat > 0) parts.Add($"Air {u.AirCombat}");
-        if (u.Moves > 0) parts.Add(u.Moves == 1 ? "1 move" : $"{u.Moves} moves");
+        if (u.Moves > 0) parts.Add($"{u.Moves} {Symbols.Of(Symbols.Moves)}");
         if (u.CombatType is { } combat) parts.Add(Labels.Name<UnitCombatDef>(content, combat).Replace(" Units", ""));
         else if (u.CanFoundCity) parts.Add("Founds cities");
         else if (u.Builds.Count > 0) parts.Add("Builds improvements");
@@ -175,6 +177,6 @@ internal static class ProcessSummary
     private static string Make(ContentDb content, ProcessDef p)
     {
         var targets = content.Commerce.Where(type => p.ProductionToCommerceModifiers[type] != 0).Select(type => type.Key).ToList();
-        return targets.Count == 0 ? "" : "Production → " + string.Join(", ", targets);
+        return targets.Count == 0 ? "" : Symbols.Of(Symbols.Production) + " → " + string.Join(", ", targets.Select(Symbols.Of));
     }
 }
