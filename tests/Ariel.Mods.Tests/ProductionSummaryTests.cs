@@ -32,6 +32,24 @@ public sealed class ProductionSummaryTests(LoadedMods mods) : IClassFixture<Load
         Assert.Equal(expected, Summary(kind, id));
 
     [Theory]
+    [InlineData("cities:meeting_hall", "+1 happy with Alcohol")]
+    [InlineData("cities:mill", "+1 food with Corn, +1 food with Rice")]
+    [InlineData("cities:replicator_plant", "+25% production with power")]
+    [InlineData("cities:stonehenge", "+8 culture when obsolete")]
+    [InlineData("cities:kremlin", "+2 great people points")]
+    public void A_building_with_only_conditional_effects_names_each_condition(string id, string expected) =>
+        Assert.Equal(expected, Summary("cities:building", id));
+
+    // The bazaar also gains health with a bonus, which its summary leaves out because it has effects of its own.
+    [Fact]
+    public void A_building_with_unconditional_effects_leaves_its_conditional_ones_out()
+    {
+        var summary = Summary("cities:building", "cities:bazaar");
+        Assert.Equal("+15% gold, +1 merchant slot", summary);
+        Assert.DoesNotContain(" with ", summary);
+    }
+
+    [Theory]
     [InlineData("economy:process", "economy:process_idle")]
     [InlineData("cities:building", "cities:railgun_turret")]
     public void An_item_with_nothing_to_say_has_an_empty_summary(string kind, string id) =>

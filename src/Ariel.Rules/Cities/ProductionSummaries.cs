@@ -57,7 +57,8 @@ internal static class ProductionSummary
 
 /// <summary>A building's summary, read from its <see cref="BuildingLines"/>, the lines the city calculation adds for it.
 /// Lines that apply only with a bonus, a tech, power or a vicinity are not in the short text, since what a city gets
-/// from them depends on the city. What a building does for all the owner's cities comes after what it does for its own.</summary>
+/// from them depends on the city, unless the building has nothing else to say, when they are given with their condition.
+/// What a building does for all the owner's cities comes after what it does for its own.</summary>
 internal static class BuildingSummary
 {
     private static readonly SummaryCache<BuildingDef> Cache = new();
@@ -76,6 +77,17 @@ internal static class BuildingSummary
         Collect(content, lines.Numbers, 0, "", all);
         Collect(content, lines.Specialists, 0, "", all);
         Collect(content, lines.Global, Global, " in all cities", all);
+        // A building that does nothing unconditionally says what it does with a bonus, a tech, power or great people points instead, each effect
+        // qualified so it does not read as a flat gain.
+        if (all.Count == 0)
+        {
+            if (b.GreatPeopleRateChange != 0) all.Add((Other, $"{ProductionSummary.Signed(b.GreatPeopleRateChange)} great people points"));
+            Collect(content, lines.Power, 0, " with power", all);
+            foreach (var (bonus, bonusLines) in lines.Bonuses) Collect(content, bonusLines, 0, " with " + Labels.Name<BonusDef>(content, bonus), all);
+            foreach (var (bonus, nearLines) in lines.Vicinity) Collect(content, nearLines, 0, " near " + Labels.Name<BonusDef>(content, bonus), all);
+            foreach (var (tech, techLines) in lines.Techs) Collect(content, techLines, 0, " with " + Labels.Name<TechDef>(content, tech), all);
+            Collect(content, lines.Safe, 0, " when obsolete", all);
+        }
         // Ordered by rank, then by where the effect came from, which is the order the lines are added in.
         return ProductionSummary.Join(all.Select((e, i) => (e.Rank, Index: i, e.Text)).OrderBy(e => e.Rank).ThenBy(e => e.Index).Select(e => e.Text));
     }
@@ -108,7 +120,7 @@ internal static class BuildingSummary
             case "yield.percent.production": return (Percent, $"{signed}% production");
             case "yield.percent.commerce": return (Percent, $"{signed}% commerce");
             case "cities:happiness": return (Wellbeing, $"{signed} happy");
-            case HealthKeys.Building: return (Wellbeing, $"{signed} health");
+            case HealthKeys.Building or HealthKeys.Bonus: return (Wellbeing, $"{signed} health");
             case "cities:no_unhappiness": return (Wellbeing, "No unhappiness");
             case "cities:no_unhealthy_population": return (Wellbeing, "No unhealthiness");
             case "cities:food_kept_percent": return (Other, $"Keeps {amount}% food on growth");
