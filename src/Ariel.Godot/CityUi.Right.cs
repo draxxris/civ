@@ -25,7 +25,7 @@ internal sealed partial class CityUi
     };
     private readonly Label _noMatches = Ui.Text("", 13, Ui.Dim);
     private readonly CheckBox _showBlockedCheck = new();
-    private readonly VBoxContainer _choicesBox = Ui.VBox(6);
+    private readonly VBoxContainer _choicesBox = Ui.VBox(3);
     private readonly Label _citizensHeading = Ui.Heading("");
     private readonly VBoxContainer _citizensBox = Ui.VBox(6);
     private readonly Label _buildingsText = Ui.Text("", 13, Ui.Dim);
@@ -237,7 +237,7 @@ internal sealed partial class CityUi
             .Append('\u001f').Append(tab.Label).Append('\u001f').Append(filter).Append('\u001e').Append(screen.IsPuppet);
         foreach (var choice in shown)
             key.Append('\n').Append(choice.Id).Append('|').Append(choice.Name).Append('|').Append(choice.Cost).Append('|')
-                .Append(choice.Turns).Append('|').Append(choice.Available).Append('|').Append(choice.IsContinuous).Append('|').Append(choice.Tooltip);
+                .Append(choice.Turns).Append('|').Append(choice.Available).Append('|').Append(choice.IsContinuous).Append('|').Append(choice.Tooltip).Append('|').Append(choice.Summary);
         string identity = key.ToString();
         if (identity != _shownChoicesKey)
         {
@@ -265,16 +265,13 @@ internal sealed partial class CityUi
     /// <summary>One choice as a single button: icon, name over its effect summary, turns over cost at the right.</summary>
     private Control ChoiceButton(int cityId, ProductionChoice choice, bool cityCanQueue)
     {
-        var row = Ui.HBox(6);
-        row.AddChild(Ui.Icon(_icons.TextureOf(choice.Id), 28));
-        string detail = choice.IsContinuous ? "converts production" : $"{choice.Cost}" + (choice.Turns is int t ? $" / {t}t" : "");
-        var button = Ui.Button($"{choice.Name}   {detail}", () => WithCity(cityId, city => _session.Enqueue(city, choice.Kind, choice.Id, append: true)), choice.Tooltip, choice.Available && cityCanQueue, 13);
-        button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        button.Alignment = HorizontalAlignment.Left;
-        button.ClipText = true;
-        button.CustomMinimumSize = new Vector2(220, 0);
-        row.AddChild(button);
-        return row;
+        var button = new ListRowButton { TooltipText = choice.Tooltip };
+        string turns = choice.IsContinuous ? "" : choice.Turns is int t ? $"{t}t" : "";
+        string cost = choice.IsContinuous ? "converts" : $"{choice.Cost}";
+        button.Set(_icons.TextureOf(choice.Id), choice.Name, choice.Summary, turns.Length > 0 ? turns : cost, turns.Length > 0 ? cost : "",
+            choice.Available && cityCanQueue);
+        button.Pressed += () => WithCity(cityId, city => _session.Enqueue(city, choice.Kind, choice.Id, append: true));
+        return button;
     }
 
     private void RefreshCitizens(CityScreen c)
