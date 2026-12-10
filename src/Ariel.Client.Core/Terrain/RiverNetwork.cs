@@ -71,10 +71,12 @@ public sealed record RiverPond(double X, double Z, double Radius, uint Hash)
 
 /// <summary>Where the drawn cliffs stand, for laying rivers along them. <see cref="Face"/> snaps a point onto the nearest
 /// drawn cliff face and gives the face's outward normal (zero when there is none); <see cref="Lift"/> is how far the
-/// cliffs raise the ground at a point (0 at the foot of every cliff).</summary>
+/// cliffs raise the ground at a point (0 at the foot of every cliff); <see cref="Ramps"/> says whether a raised tile's
+/// ground runs down over its edge to an adjacent tile in a slope rather than a wall (the shoulder where a wall ends).</summary>
 public sealed record CliffShape(
     Func<double, double, (double X, double Z, double NX, double NZ)> Face,
-    Func<double, double, double> Lift);
+    Func<double, double, double> Lift,
+    Func<int, int, bool> Ramps);
 
 /// <summary>A point on a river's waterline and the unit direction (<see cref="AcrossX"/>, <see cref="AcrossZ"/>) straight
 /// across the water from it, perpendicular to the river's course there.</summary>
@@ -176,6 +178,18 @@ public sealed class RiverNetwork
     /// <summary>Distance along a river, in world units, from the end of a river along a foot that it runs on from, over
     /// which its channel still takes the cliff lift away (see <see cref="Unlift"/>).</summary>
     private const double UnliftOn = 1.2;
+    /// <summary>How far past the end of a wall, in world units along the wall's line, a channel near that end takes the
+    /// lift of the shoulder away as gently as <see cref="ShoulderEase"/> allows (see <see cref="Shoulder"/>).</summary>
+    private const double ShoulderIn = 0.3;
+    /// <summary>How much further from its centre line, in world units, a channel past the end of a wall eases the lift of
+    /// the shoulder back in than its carve band reaches (see <see cref="Shoulder"/>). Within the reach
+    /// <see cref="Index"/> lists every segment for (the drawdown's), so no cell misses a segment that lowers it.</summary>
+    private const double ShoulderEase = 0.5;
+    /// <summary>Distance from the end of a wall, in world units, out to which a channel eases the shoulder down (see
+    /// <see cref="Shoulder"/>), fading over the last <see cref="ShoulderFade"/> of it. The shoulder's own slope lies within
+    /// it; further along the river a wall of another tile may stand within the eased reach (a sea cliff 0.93 from the end
+    /// of one in a generated world), and its bluff keeps its lift.</summary>
+    private const double ShoulderReach = 0.9, ShoulderFade = 0.5;
     /// <summary>Distance along a curve, in world units, over which its water narrows to a fall it runs into.</summary>
     private const double PinchReach = 0.5;
     /// <summary>Distance along a curve, in world units, over which its channel rises to the brink of a fall it runs into,
@@ -215,10 +229,19 @@ public sealed class RiverNetwork
     /// any other river. <see cref="UA"/> and <see cref="UB"/> are the share of the cliff lift its channel takes away at A
     /// and B (see <see cref="Unlift"/>): all of it along a foot, fading out along a river that runs on from one.
     /// <see cref="Spring"/> marks a piece where the river stills into a spring, which carves its bowl round on the wall's
-    /// side too.</remarks>
+    /// side too. <see cref="End"/> is the end of the wall a piece near one runs off past, where the raised ground runs out
+    /// in a shoulder (see <see cref="Shoulder"/>), with its point measured from A; zero direction when there is none.</remarks>
     private readonly record struct Segment(double AX, double AZ, double BX, double BZ, double WA, double WB, double DA, double DB,
         double FA, double FB, double WX = 0, double WZ = 0, double UA = 0, double UB = 0, bool Spring = false,
-        double LA = 0, double LB = 0, bool Across = false);
+        double LA = 0, double LB = 0, bool Across = false, WallEnd End = default);
+
+    /// <summary>Where a wall ends in a shoulder, the raised tile's ground ramping down past it instead of stepping: the end
+    /// of the river along its foot (<see cref="X"/>, <see cref="Z"/>), and the unit direction (<see cref="OX"/>,
+    /// <see cref="OZ"/>) along the wall's line, out past its end.</summary>
+    private readonly record struct WallEnd(double X, double Z, double OX, double OZ)
+    {
+        public bool Any => OX != 0 || OZ != 0;
+    }
 
     /// <summary>The network for a snapshot. <paramref name="noise"/> supplies the wrap-safe width variation, and
     /// <paramref name="ground"/> the uncarved terrain height below any cliff's lift, which sets each sample's valley
@@ -252,6 +275,7 @@ public sealed class RiverNetwork
         var footEnds = FootEnds();
         var floors = Curves.Select(c => Floors(c, ground)).ToArray();
         var unlifts = Curves.Select(c => Unlifts(c, footEnds)).ToArray();
+        var (curveEnds, nodeEnds) = WallEnds(cliffs, footEnds);
         // The cliff lift each sample's centre line stands on, less what the channel takes away; Across levels the ground
         // across the channel to it.
         var rises = Curves.Select((c, k) => Enumerable.Range(0, c.Count)
@@ -272,8 +296,13 @@ public sealed class RiverNetwork
             return Enumerable.Range(0, c.Count - 1).Select(i =>
             {
                 var (wx, wz) = WallSide(c);
+                // The end of a wall the piece runs off past: its own curve's, along a foot, or the one at the node it runs
+                // on from, along a river that leaves a foot; whichever end of the curve the piece lies nearer.
+                bool atA = c.Arc[i] + c.Arc[i + 1] <= c.Arc[^1];
+                var end = c.Foot != null ? curveEnds[k][atA ? 0 : 1] : nodeEnds.GetValueOrDefault(atA ? c.Link.A : c.Link.B);
+                if (end.Any) end = end with { X = Dx(end.X - c.X[i]), Z = end.Z - c.Z[i] };
                 return new Segment(c.X[i], c.Z[i], c.X[i + 1], c.Z[i + 1], c.Width[i], c.Width[i + 1], c.Depth[i], c.Depth[i + 1],
-                    floor[i], floor[i + 1], wx, wz, unlift[i], unlift[i + 1], InSpring(c, i), rise[i], rise[i + 1], across);
+                    floor[i], floor[i + 1], wx, wz, unlift[i], unlift[i + 1], InSpring(c, i), rise[i], rise[i + 1], across, end);
             });
         }).ToArray();
         (_cellStart, _entrySegment, _entryShift) = Index();
@@ -301,7 +330,9 @@ public sealed class RiverNetwork
     /// <see cref="TerrainTuning.RiverBankRatio"/> times the water half width around every curve. The bed under the water
     /// keeps nearly its full depth and the banks rise steeply just beyond the waterline, so the river sits down in the ground
     /// rather than in a shallow dip. Along the foot of a cliff
-    /// the trough runs out <see cref="WallSteep"/> times faster on the cliff's side, so it does not cut into the brink.</summary>
+    /// the trough runs out <see cref="WallSteep"/> times faster on the cliff's side, so it does not cut into the brink; past
+    /// the end of a wall that ends in a shoulder there is no brink, and it runs out alike on both sides (see
+    /// <see cref="Shoulder"/>).</summary>
     public double Carve(double x, double z)
     {
         double best = 0;
@@ -309,7 +340,7 @@ public sealed class RiverNetwork
         for (int e = from; e < to; e++)
         {
             var (s, t, distance, dx, dz) = Closest(e, x, z);
-            if (!s.Spring && dx * s.WX + dz * s.WZ > 0) distance *= WallSteep;
+            if (!s.Spring && dx * s.WX + dz * s.WZ > 0) distance *= Lerp(WallSteep, 1, Shoulder(s, t, dx, dz));
             double band = Lerp(s.WA, s.WB, t) * _tuning.RiverBankRatio;
             if (distance >= band) continue;
             best = Math.Max(best, Lerp(s.DA, s.DB, t) * (1 - SmoothStep(BedShare, 1, distance / band)));
@@ -383,7 +414,11 @@ public sealed class RiverNetwork
     /// edge of its carve band; on the cliff's side it runs out <see cref="WallSteep"/> times faster, as the carve does,
     /// so the face keeps its step. Past the end of the wall the river runs on round the raised tile's shoulder, with no
     /// rocks to hide water running in under the ground; the river it runs on into takes the lift away too, on both sides
-    /// of its centre line, fading out over <see cref="UnliftOn"/> along it. Zero away from those rivers.</summary>
+    /// of its centre line, fading out over <see cref="UnliftOn"/> along it. Where a wall ends in a shoulder, the raised
+    /// ground past its end has no face to keep: there the channels take the shoulder's lift away on the wall's side as on
+    /// the other, and ease it back in over <see cref="ShoulderEase"/> more than the carve band, so the shoulder slopes
+    /// down to the water instead of standing over it in a bank the channel cut (see <see cref="Shoulder"/>). Zero away
+    /// from those rivers.</summary>
     private double Unlift(double x, double z)
     {
         if (!_hasUnlift) return 0;
@@ -407,9 +442,10 @@ public sealed class RiverNetwork
         {
             var (s, t, distance, dx, dz) = Closest(e, x, z);
             if (s.UA == 0 && s.UB == 0) continue;
-            if (dx * s.WX + dz * s.WZ > 0) distance *= WallSteep;
+            double past = Shoulder(s, t, dx, dz);
+            if (dx * s.WX + dz * s.WZ > 0) distance *= Lerp(WallSteep, 1, past);
             double width = Lerp(s.WA, s.WB, t);
-            double share = 1 - SmoothStep(width, width * _tuning.RiverBankRatio, distance);
+            double share = 1 - SmoothStep(width, width * _tuning.RiverBankRatio + ShoulderEase * past, distance);
             best = Math.Max(best, share * Lerp(s.UA, s.UB, t));
         }
         return best;
@@ -1611,6 +1647,63 @@ public sealed class RiverNetwork
         }
         return ends;
     }
+
+    /// <summary>The ends of walls the rivers along their feet run off past where the raised tile's ground runs out in a
+    /// shoulder (<see cref="CliffShape.Ramps"/>) rather than turning into another wall: per curve along a foot, at its
+    /// first and last sample, and per graph node, for the river that runs on from there. Only ends in
+    /// <paramref name="footEnds"/> count: a river that falls at a corner does not run past it.</summary>
+    private (WallEnd[][] Curves, Dictionary<int, WallEnd> Nodes) WallEnds(CliffShape? cliffs, HashSet<int> footEnds)
+    {
+        var curves = Curves.Select(_ => new WallEnd[2]).ToArray();
+        var nodes = new Dictionary<int, WallEnd>();
+        if (cliffs == null) return (curves, nodes);
+        var grid = _snapshot.Grid;
+        for (int k = 0; k < Curves.Count; k++)
+        {
+            var c = Curves[k];
+            if (c.Foot is not { } foot) continue;
+            int d = Enumerable.Range(0, 6).FirstOrDefault(n => grid.Neighbor(new TileId(foot.High), n)?.Value == foot.Low, -1);
+            if (d < 0) continue;
+            var high = grid.HexOf(new TileId(foot.High));
+            var (ex, ez) = Hex.Directions[d].ToPixel(1);
+            for (int end = 0; end < 2; end++)
+            {
+                if (!footEnds.Contains(end == 0 ? c.Link.A : c.Link.B)) continue;
+                int i = end == 0 ? 0 : c.Count - 1, j = c.Count - 1 - i;
+                double runX = Dx(c.X[i] - c.X[j]), runZ = c.Z[i] - c.Z[j];
+                foreach (int turn in new[] { -1, 1 })
+                {
+                    // The corner the edge ends at, from the edge's midpoint: a third of the way to the side tile's centre
+                    // less a sixth of the way across the edge. The end this river reaches lies the way it runs.
+                    var (sx, sz) = Hex.Directions[(d + turn + 6) % 6].ToPixel(1);
+                    double ox = sx / 3 - ex / 6, oz = sz / 3 - ez / 6, length = Math.Sqrt(ox * ox + oz * oz);
+                    if (ox * runX + oz * runZ <= 0) continue;
+                    if (!_snapshot.TryTile(high.Neighbor(d + turn), out int side) || !cliffs.Ramps(foot.High, side)) continue;
+                    var wallEnd = new WallEnd(c.X[i], c.Z[i], ox / length, oz / length);
+                    curves[k][end] = wallEnd;
+                    nodes.TryAdd(end == 0 ? c.Link.A : c.Link.B, wallEnd);
+                }
+            }
+        }
+        return (curves, nodes);
+    }
+
+    /// <summary>How far (0..1) a point lies past the end of the wall a segment runs off past (<see cref="Segment.End"/>):
+    /// 0 alongside the wall and at its end, 1 from <see cref="ShoulderIn"/> on along its line, back to 0 out at
+    /// <see cref="ShoulderReach"/> from the end. (dx, dz) is the point
+    /// from the segment's closest point at t, as <see cref="Closest"/> gives them. There the raised ground has no face,
+    /// only the shoulder it ramps down over, so a channel has no brink to spare and takes that lift away gently instead
+    /// of cutting a trough into it (see <see cref="Unlift"/>, <see cref="Carve"/>).</summary>
+    private static double Shoulder(in Segment s, double t, double dx, double dz)
+    {
+        if (!s.End.Any) return 0;
+        double px = dx + t * (s.BX - s.AX) - s.End.X, pz = dz + t * (s.BZ - s.AZ) - s.End.Z;
+        return SmoothStep(0, ShoulderIn, px * s.End.OX + pz * s.End.OZ)
+            * (1 - SmoothStep(ShoulderReach - ShoulderFade, ShoulderReach, Math.Sqrt(px * px + pz * pz)));
+    }
+
+    /// <summary>An x difference taken the short way round a wrapping map.</summary>
+    private double Dx(double dx) => _wrap ? dx - _period * Math.Round(dx / _period) : dx;
 
     /// <summary>The share of the cliff lift a curve's channel takes away at each sample: all of it along a foot; from 1
     /// at an end where it runs away from the foot of a wall, fading to none over <see cref="UnliftOn"/>; none elsewhere.

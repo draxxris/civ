@@ -701,6 +701,86 @@ public sealed class RiverFallTests
         Assert.Null(foot.Fall);
     }
 
+    // A river that passes the end of a wall, where the raised ground runs out in a shoulder instead of a face.
+
+    [Theory, MemberData(nameof(FieldLayouts))]
+    public void A_river_past_the_end_of_a_wall_meets_the_shoulder_in_a_slope_and_leaves_the_wall_whole(string layout)
+    {
+        // The high tile and its east neighbour are raised; the high tile's west edge carries no cliff, so its ground ramps
+        // down over the west neighbour there: the shoulder at the wall's west end. A river comes round the west neighbour,
+        // reaches the corner the wall ends at and runs on along the foot.
+        var scene = Strip(layout, raised: [High, East], rivers: ShoulderRivers);
+        Check(scene, MeetsTheShoulderInASlopeNotABank, KeepsEveryColumnOfTheWallsLastEdge);
+    }
+
+    /// <summary>The tile west of the high tile, the low side of the shoulder at the wall's west end.</summary>
+    private static readonly Hex Left = new(-1, 0);
+
+    /// <summary>The river round the west neighbour, past the wall's west end and on along the foot.</summary>
+    private static readonly (Hex, int)[] ShoulderRivers = [(Left, 3), (Left, 4), (Left, 5), (High, 4), (High, 5), (East, 4)];
+
+    /// <summary>How much steeper than the river's own banks with no cliff the ground may stand past the end of the wall,
+    /// near the corner it ends at. The channel once took the shoulder's lift away inside its carve band only, and the
+    /// shoulder stood over the water in a bank 1.2 to 4 steeper than that; eased, it stands at most about 0.7 steeper.</summary>
+    private const double ShoulderSlope = 0.8;
+
+    private static void MeetsTheShoulderInASlopeNotABank(Scene scene)
+    {
+        // Measured against the banks the same rivers carve with no cliff at all, which are as steep as a narrow river's
+        // carve makes them.
+        var flat = Strip(scene.At.Name, cliff: false, raised: [High, East], rivers: ShoulderRivers);
+        var (slope, x, z) = SteepestPastTheWallsEnd(scene.Field, scene.At);
+        double bank = SteepestPastTheWallsEnd(flat.Field, flat.At).Slope;
+        Assert.True(slope <= bank + ShoulderSlope,
+            $"the ground past the end of the wall rises {slope:F2} at ({x:F2}, {z:F2}) from its corner, its banks {bank:F2} with no cliff");
+    }
+
+    /// <summary>The steepest the ground stands within 0.7 of the corner the wall ends at, out past that end along the
+    /// wall's line, and where, from the corner.</summary>
+    private static (double Slope, double X, double Z) SteepestPastTheWallsEnd(TerrainField field, Layout at)
+    {
+        var (cx, cz) = Corner(at, Left, High, West);
+        var (fx, fz) = Corner(at, High, West, Below);
+        double ox = Dx(field, cx - fx), oz = cz - fz, length = Math.Sqrt(ox * ox + oz * oz);
+        ox /= length; oz /= length;
+        const double Step = 0.01;
+        var steepest = (Slope: 0.0, X: 0.0, Z: 0.0);
+        for (double dx = -0.7; dx <= 0.7; dx += 0.02)
+            for (double dz = -0.7; dz <= 0.7; dz += 0.02)
+            {
+                if (dx * dx + dz * dz > 0.49 || dx * ox + dz * oz < 0.1) continue;
+                double x = cx + dx, z = cz + dz;
+                double gx = (field.HeightAt(x + Step, z) - field.HeightAt(x - Step, z)) / (2 * Step);
+                double gz = (field.HeightAt(x, z + Step) - field.HeightAt(x, z - Step)) / (2 * Step);
+                double slope = Math.Sqrt(gx * gx + gz * gz);
+                if (slope > steepest.Slope) steepest = (slope, dx, dz);
+            }
+        return steepest;
+    }
+
+    private static void KeepsEveryColumnOfTheWallsLastEdge(Scene scene)
+    {
+        // The channel eases the shoulder down past the end of the wall only, so the face keeps its full step to the corner
+        // and its last edge stands as many columns as it does with no river at all.
+        var dry = Strip(scene.At.Name, raised: [High, East], rivers: []);
+        int columns = LastEdgeColumns(scene.Field, scene.At), bare = LastEdgeColumns(dry.Field, dry.At);
+        Assert.True(columns >= bare, $"the wall's last edge has {columns} columns, {bare} with no river");
+    }
+
+    /// <summary>The wall columns along the high tile's south-west edge, the last of the wall before its west end.</summary>
+    private static int LastEdgeColumns(TerrainField field, Layout at)
+    {
+        var (cx, cz) = Corner(at, Left, High, West);
+        var (fx, fz) = Corner(at, High, West, Below);
+        double ex = Dx(field, fx - cx), ez = fz - cz, length = Math.Sqrt(ex * ex + ez * ez);
+        ex /= length; ez /= length;
+        return field.CliffRocks(0, field.Period, -3, 30).Count(rock =>
+        {
+            double rx = Dx(field, rock.X - cx), rz = rock.Z - cz, along = rx * ex + rz * ez;
+            return along >= -0.05 && along <= length + 0.05 && Math.Abs(rx * -ez + rz * ex) < 0.2;
+        });
+    }
+
     // Rivers at the inside corner of a low tile between two raised tiles, whose walls meet at the corner the three share.
 
     [Theory, MemberData(nameof(FieldLayouts))]
@@ -938,4 +1018,5 @@ public sealed class RiverFallTests
             Assert.True(gap > 0, $"a wall column stands {-gap:F3} into the spring's pond");
         }
     }
+
 }

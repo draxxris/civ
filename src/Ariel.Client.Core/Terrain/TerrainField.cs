@@ -249,7 +249,7 @@ public sealed class TerrainField
         {
             if (_wrap) x -= Period * Math.Floor(x / Period);
             return GroundAt(x, z, out _, out double rise) - rise;
-        }, new CliffShape((x, z) => DrawPoint(x, z, FaceSnap), CliffLiftAt));
+        }, new CliffShape((x, z) => DrawPoint(x, z, FaceSnap), CliffLiftAt, Ramps));
         MaxHeight = new[] { 0, tuning.DeepWater + tuning.WaterNoise, tuning.ShallowWater + tuning.WaterNoise,
             tuning.FlatBase + tuning.FlatNoise, tuning.HillsBase + tuning.HillsRise + tuning.HillsNoise,
             tuning.PeakBase + tuning.PeakRise + tuning.PeakNoise + tuning.PeakRoughness }.Max() + tuning.CliffRise;
@@ -800,8 +800,7 @@ public sealed class TerrainField
             for (int d = 0; d < 6; d++)
             {
                 var other = hex + Hex.Directions[d];
-                if (!s.TryTile(other, out int t) || _lifted[t]) continue;
-                if (CliffHigh(hex, tile, other, t) >= 0) continue;
+                if (!s.TryTile(other, out int t) || !Bare(hex, tile, other, t)) continue;
                 var (bx, bz) = other.ToPixel(1);
                 double nx = bx - ax, nz = bz - az, len = Math.Sqrt(nx * nx + nz * nz);
                 // An edge near the end of a run carries a lower rise and gets a longer descent, so the last of the bluff
@@ -828,6 +827,21 @@ public sealed class TerrainField
             }
         }
         return near.Select(list => list?.ToArray()).ToArray();
+    }
+
+    /// <summary>Whether the edge from lifted tile <paramref name="tile"/> to its neighbour <paramref name="t"/> is bare: no
+    /// cliff on it and the neighbour not raised, so the bluff ramps down over it instead of stepping.</summary>
+    private bool Bare(Hex hex, int tile, Hex other, int t) => _lifted[tile] && !_lifted[t] && CliffHigh(hex, tile, other, t) < 0;
+
+    /// <summary>Whether the ground of <paramref name="tile"/> ramps down over its edge to the adjacent tile
+    /// <paramref name="other"/> (see <see cref="Bare"/>): the shoulder a raised tile's bluff runs out in where its wall
+    /// ends.</summary>
+    private bool Ramps(int tile, int other)
+    {
+        var hex = Snapshot.Grid.HexOf(new TileId(tile));
+        for (int d = 0; d < 6; d++)
+            if (Snapshot.TryTile(hex + Hex.Directions[d], out int t) && t == other) return Bare(hex, tile, hex + Hex.Directions[d], t);
+        return false;
     }
 
     /// <summary>How far the ground at a point has climbed to a bluff along an edge with no cliff: full on the edge itself,
