@@ -8,9 +8,12 @@ internal sealed partial class CityUi
 {
     // The right panel skeleton, created once by InitRightPanel. RefreshRight writes values in place and rebuilds a
     // section only when the text it renders changed, so reordering the queue keeps every other plate's pattern.
-    private readonly VBoxContainer _queueBox = Ui.VBox(6);
+    private readonly VBoxContainer _queueBox = Ui.VBox(3);
     private readonly Label _queueEmpty = Ui.Text("Nothing queued. Pick something below.", 13, Ui.Bad);
-    private readonly List<QueueLine> _queueLines = new();
+    private readonly List<QueueRowView> _queueLines = new();
+    private readonly QueueDropMarker _dropMarker = new();
+    private readonly PopupMenu _queueMenu = new();
+    private int _queueMenuOrder;
     private readonly VBoxContainer _hurryBox = Ui.VBox(6);
     private readonly VBoxContainer _conscriptBox = Ui.VBox(6);
     private readonly HFlowContainer _choiceTabs = new();
@@ -30,18 +33,8 @@ internal sealed partial class CityUi
     private IReadOnlyList<ProductionTab> _shownTabs = [];
     private string? _shownHurryKey, _shownConscriptKey, _shownChoicesKey, _shownCitizensKey;
 
-    /// <summary>One production-queue row: created once per position and updated in place, so a reorder keeps its
-    /// widgets and its plate pattern. <see cref="Index"/> is rewritten on every refresh and the callbacks read it at
-    /// click time, so a row acts on the entry it currently shows.</summary>
-    private sealed class QueueLine
-    {
-        public VBoxContainer Line = null!;
-        public TextureRect Icon = null!;
-        public Label Text = null!;
-        public Button Earlier = null!, Later = null!, Remove = null!;
-        public ProgressBar Bar = null!;
-        public int Index;
-    }
+    // The queue menu's items, by id. Each moves or removes the order the menu was opened on.
+    private const int MenuBuildNext = 0, MenuUp = 1, MenuDown = 2, MenuToEnd = 3, MenuRemove = 4;
 
     /// <summary>Builds the right panel's one scroll container and its fixed widgets once.</summary>
     private void InitRightPanel()
@@ -77,6 +70,52 @@ internal sealed partial class CityUi
         box.AddChild(Ui.Heading("Buildings"));
         box.AddChild(_buildingsText);
         _right.AddChild(Ui.Scroll(box));
+        InitQueueMenu();
+    }
+
+    /// <summary>The one menu every queue row opens. It offers each move a drag makes, so reordering never needs one.</summary>
+    private void InitQueueMenu()
+    {
+        _queueMenu.Theme = Ui.Theme;
+        _queueMenu.AddItem("Build next", MenuBuildNext);
+        _queueMenu.AddItem("Move up", MenuUp);
+        _queueMenu.AddItem("Move down", MenuDown);
+        _queueMenu.AddItem("Move to end", MenuToEnd);
+        _queueMenu.AddSeparator();
+        _queueMenu.AddItem("Remove", MenuRemove);
+        _queueMenu.IdPressed += id => QueueMenuChosen((int)id);
+        AddChild(_queueMenu);
+    }
+
+    private void OpenQueueMenu(QueueRowView row, Vector2 at)
+    {
+        _queueMenuOrder = row.OrderId;
+        int last = _queueLines.Count - 1;
+        _queueMenu.SetItemDisabled(_queueMenu.GetItemIndex(MenuBuildNext), row.Index == 0);
+        _queueMenu.SetItemDisabled(_queueMenu.GetItemIndex(MenuUp), row.Index == 0);
+        _queueMenu.SetItemDisabled(_queueMenu.GetItemIndex(MenuDown), row.Index >= last);
+        _queueMenu.SetItemDisabled(_queueMenu.GetItemIndex(MenuToEnd), row.Index >= last);
+        _queueMenu.Position = (Vector2I)at;
+        _queueMenu.ResetSize();
+        _queueMenu.Popup();
+    }
+
+    private void QueueMenuChosen(int id)
+    {
+        int order = _queueMenuOrder;
+        WithCity(_queueCity, city =>
+        {
+            int index = city.IndexOfOrder(order);
+            if (index < 0) return;
+            switch (id)
+            {
+                case MenuBuildNext: _session.MoveOrderTo(city, order, 0); break;
+                case MenuUp: _session.MoveOrderTo(city, order, index - 1); break;
+                case MenuDown: _session.MoveOrderTo(city, order, index + 1); break;
+                case MenuToEnd: _session.MoveOrderTo(city, order, city.ProductionQueue.Count - 1); break;
+                case MenuRemove: _session.RemoveOrderFromQueue(city, order); break;
+            }
+        });
     }
 
     /// <summary>
@@ -101,54 +140,30 @@ internal sealed partial class CityUi
         // Row identity is the city and the row count: a reorder rewrites the rows in place and never replaces them.
         if (_queueCity != c.Id)
         {
-            foreach (var line in _queueLines) { _queueBox.RemoveChild(line.Line); line.Line.QueueFree(); }
+            foreach (var line in _queueLines) { _queueBox.RemoveChild(line); line.QueueFree(); }
             _queueLines.Clear();
             _queueCity = c.Id;
         }
         while (_queueLines.Count > c.Queue.Count)
         {
             var last = _queueLines[^1];
-            _queueBox.RemoveChild(last.Line);
-            last.Line.QueueFree();
+            _queueBox.RemoveChild(last);
+            last.QueueFree();
             _queueLines.RemoveAt(_queueLines.Count - 1);
         }
-        while (_queueLines.Count < c.Queue.Count) _queueBox.AddChild(NewQueueLine(c.Id).Line);
+        while (_queueLines.Count < c.Queue.Count) _queueBox.AddChild(NewQueueLine(c.Id));
         _queueEmpty.Visible = c.Queue.Count == 0;
-        for (int i = 0; i < c.Queue.Count; i++)
-        {
-            var row = c.Queue[i];
-            var line = _queueLines[i];
-            line.Index = row.Index;
-            var texture = _icons.TextureOf(row.Id);
-            if (line.Icon.Texture != texture) line.Icon.Texture = texture;
-            Ui.Set(line.Text, $"{row.Name}" + (row.Turns is int t ? $"  ({t} turns)" : "  (process)"));
-            line.Earlier.Disabled = c.IsPuppet || row.Index == 0;
-            line.Later.Disabled = c.IsPuppet || row.Index >= c.Queue.Count - 1;
-            if (line.Remove.Disabled != c.IsPuppet) line.Remove.Disabled = c.IsPuppet;
-            line.Bar.Visible = !row.IsContinuous;
-            if (!row.IsContinuous) Ui.SetBar(line.Bar, row.Progress, row.Cost, $"{row.Progress}/{row.Cost}");
-        }
+        for (int i = 0; i < c.Queue.Count; i++) _queueLines[i].Show(c.Id, c.Queue[i], _icons.TextureOf(c.Queue[i].Id), c.IsPuppet);
     }
 
-    private QueueLine NewQueueLine(int cityId)
+    private QueueRowView NewQueueLine(int cityId)
     {
-        QueueLine line = null!;
-        var icon = Ui.Icon(null, 28);
-        var text = Ui.Text("", 14);
-        var earlier = Ui.Button("▲", () => WithCity(cityId, city => _session.MoveInQueue(city, line.Index, -1)), "Earlier", size: 12);
-        var later = Ui.Button("▼", () => WithCity(cityId, city => _session.MoveInQueue(city, line.Index, 1)), "Later", size: 12);
-        var remove = Ui.Button("✕", () => WithCity(cityId, city => _session.RemoveFromQueue(city, line.Index)), "Remove", size: 12);
-        var head = Ui.HBox(4);
-        head.AddChild(icon);
-        head.AddChild(text);
-        head.AddChild(earlier);
-        head.AddChild(later);
-        head.AddChild(remove);
-        var bar = Ui.Bar(0, 1, Ui.Accent, "0/1");
-        var body = Ui.VBox(1);
-        body.AddChild(head);
-        body.AddChild(bar);
-        line = new QueueLine { Line = body, Icon = icon, Text = text, Earlier = earlier, Later = later, Remove = remove, Bar = bar };
+        var line = new QueueRowView(_dropMarker)
+        {
+            MoveTo = (order, target) => WithCity(cityId, city => _session.MoveOrderTo(city, order, target)),
+            Remove = order => WithCity(cityId, city => _session.RemoveOrderFromQueue(city, order)),
+            OpenMenu = OpenQueueMenu,
+        };
         _queueLines.Add(line);
         return line;
     }
@@ -247,6 +262,7 @@ internal sealed partial class CityUi
         LocalStateChanged();
     }
 
+    /// <summary>One choice as a single button: icon, name over its effect summary, turns over cost at the right.</summary>
     private Control ChoiceButton(int cityId, ProductionChoice choice, bool cityCanQueue)
     {
         var row = Ui.HBox(6);

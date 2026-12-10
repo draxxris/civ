@@ -157,6 +157,20 @@ public sealed partial class GameSession
         return MoveInQueue(city, index, delta);
     }
 
+    /// <summary>Moves the entry with <paramref name="orderId"/> to <paramref name="target"/> (clamped to the queue), shifting
+    /// the entries between by one, in a single command: a drag or a "Build next" never costs one command per step.</summary>
+    public bool MoveOrderTo(City city, int orderId, int target)
+    {
+        int index = city.IndexOfOrder(orderId);
+        if (index < 0) return false;
+        target = Math.Clamp(target, 0, city.ProductionQueue.Count - 1);
+        if (target == index) return false;
+        return Submit(new MoveCityQueueCommand
+        {
+            Player = LocalPlayer, CityId = city.Id, From = index, To = target, OrderId = orderId, TargetOrderId = city.ProductionQueue[target].Id,
+        });
+    }
+
     public bool Hurry(City city, string hurryId) => Submit(new HurryCityCommand { Player = LocalPlayer, CityId = city.Id, HurryId = hurryId });
 
     public IReadOnlyList<PendingCityConquest> DescribePendingConquests()
