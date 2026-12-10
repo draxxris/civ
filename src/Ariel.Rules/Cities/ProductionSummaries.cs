@@ -74,11 +74,13 @@ internal static class BuildingSummary
         var all = new List<(int Rank, string Text)>();
         if (b.DefensePercent != 0) all.Add((Defence, $"{ProductionSummary.Signed(b.DefensePercent)}% defence"));
         Collect(content, lines.Yields, 0, "", all);
-        Collect(content, lines.Numbers, 0, "", all);
+        // Commerce kept after obsolescence is paid while the building runs too, so it is an unconditional effect: it is
+        // collected with the building's other numbers, which also sums it with any commerce they give of the same kind.
+        Collect(content, [.. lines.Numbers, .. lines.Safe], 0, "", all);
         Collect(content, lines.Specialists, 0, "", all);
         Collect(content, lines.Global, Global, " in all cities", all);
-        // A building that does nothing unconditionally says what it does with a bonus, a tech, power or great people points instead, each effect
-        // qualified so it does not read as a flat gain.
+        // A building that does nothing unconditionally says what it does with a bonus, a tech or power instead, each effect
+        // qualified so it does not read as a flat gain, or the great people points it gives.
         if (all.Count == 0)
         {
             if (b.GreatPeopleRateChange != 0) all.Add((Other, $"{ProductionSummary.Signed(b.GreatPeopleRateChange)} great people points"));
@@ -86,7 +88,6 @@ internal static class BuildingSummary
             foreach (var (bonus, bonusLines) in lines.Bonuses) Collect(content, bonusLines, 0, " with " + Labels.Name<BonusDef>(content, bonus), all);
             foreach (var (bonus, nearLines) in lines.Vicinity) Collect(content, nearLines, 0, " near " + Labels.Name<BonusDef>(content, bonus), all);
             foreach (var (tech, techLines) in lines.Techs) Collect(content, techLines, 0, " with " + Labels.Name<TechDef>(content, tech), all);
-            Collect(content, lines.Safe, 0, " when obsolete", all);
         }
         // Ordered by rank, then by where the effect came from, which is the order the lines are added in.
         return ProductionSummary.Join(all.Select((e, i) => (e.Rank, Index: i, e.Text)).OrderBy(e => e.Rank).ThenBy(e => e.Index).Select(e => e.Text));

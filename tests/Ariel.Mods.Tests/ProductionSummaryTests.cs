@@ -19,10 +19,12 @@ public sealed class ProductionSummaryTests(LoadedMods mods) : IClassFixture<Load
     [InlineData("cities:building", "cities:library", "+2 culture, +15% research")]
     [InlineData("cities:building", "cities:university", "+3 culture, +25% research")]
     [InlineData("cities:building", "cities:walls", "+30% defence")]
-    [InlineData("cities:building", "cities:edinburgh_castle", "+100% defence")]
+    [InlineData("cities:building", "cities:edinburgh_castle", "+100% defence, +4 culture")]
     [InlineData("cities:building", "cities:granary", "+1 health, Keeps 30% food on growth")]
     [InlineData("cities:building", "cities:forge", "+15% production, -1 health")]
     [InlineData("cities:building", "cities:market", "+25% gold, +1 merchant slot")]
+    // Commerce a building keeps once obsolete is paid while it runs as well, so it reads as a plain effect.
+    [InlineData("cities:building", "cities:stonehenge", "+8 culture")]
     [InlineData("cities:building", "cities:federal_reserve", "+10 gold, -10% maintenance in all cities")]
     [InlineData("cities:unit", "military:warrior", "Str 2 · 1 move · Melee")]
     [InlineData("cities:unit", "military:scout", "Str 1 · 2 moves · Recon")]
@@ -35,7 +37,6 @@ public sealed class ProductionSummaryTests(LoadedMods mods) : IClassFixture<Load
     [InlineData("cities:meeting_hall", "+1 happy with Alcohol")]
     [InlineData("cities:mill", "+1 food with Corn, +1 food with Rice")]
     [InlineData("cities:replicator_plant", "+25% production with power")]
-    [InlineData("cities:stonehenge", "+8 culture when obsolete")]
     [InlineData("cities:kremlin", "+2 great people points")]
     public void A_building_with_only_conditional_effects_names_each_condition(string id, string expected) =>
         Assert.Equal(expected, Summary("cities:building", id));
