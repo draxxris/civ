@@ -32,7 +32,7 @@ internal sealed partial class MapRenderer
         if (_session.City?.Id == city.Id) b.Ring(at, 0.8f, 0.07f, new Color(1f, 0.85f, 0.25f), 24);
         var info = _session.PlateOf(city);
         bool selected = _session.City?.Id == city.Id;
-        var icon = _icons.TextureOf(info.ProductionId);
+        var icon = _icons.TextureOrMissing(info.ProductionId);
         var anchor = WorldOf(city.Position, YTokens) + new Vector3(0, 0.3f, 0.95f);
         if (!_stalePlates.Remove(city.Id, out var plate) || !plate.Matches(info, owner, selected, icon, anchor))
         {

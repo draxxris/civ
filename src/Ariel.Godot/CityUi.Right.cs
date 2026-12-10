@@ -153,7 +153,7 @@ internal sealed partial class CityUi
         }
         while (_queueLines.Count < c.Queue.Count) _queueBox.AddChild(NewQueueLine(c.Id));
         _queueEmpty.Visible = c.Queue.Count == 0;
-        for (int i = 0; i < c.Queue.Count; i++) _queueLines[i].Show(c.Id, c.Queue[i], _icons.TextureOf(c.Queue[i].Id), c.IsPuppet);
+        for (int i = 0; i < c.Queue.Count; i++) _queueLines[i].Show(c.Id, c.Queue[i], _icons.TextureOrMissing(c.Queue[i].Id), c.IsPuppet);
     }
 
     private QueueRowView NewQueueLine(int cityId)
@@ -268,7 +268,7 @@ internal sealed partial class CityUi
         var button = new ListRowButton { TooltipText = choice.Tooltip };
         string turns = choice.IsContinuous ? "" : choice.Turns is int t ? $"{t}t" : "";
         string cost = choice.IsContinuous ? "converts" : $"{choice.Cost}";
-        button.Set(_icons.TextureOf(choice.Id), choice.Name, choice.Summary, turns.Length > 0 ? turns : cost, turns.Length > 0 ? cost : "",
+        button.Set(_icons.TextureOrMissing(choice.Id), choice.Name, choice.Summary, turns.Length > 0 ? turns : cost, turns.Length > 0 ? cost : "",
             choice.Available && cityCanQueue);
         button.Pressed += () => WithCity(cityId, city => _session.Enqueue(city, choice.Kind, choice.Id, append: true));
         return button;

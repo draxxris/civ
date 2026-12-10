@@ -241,4 +241,8 @@ internal sealed class IconCache(GameCatalog catalog)
         var image = ImageOf(id);
         return _textures[path] = image == null ? null : ImageTexture.CreateFromImage(image);
     }
+
+    /// <summary>The content's icon, or the <see cref="MissingIcon"/> placeholder when it ships no art, for a slot that
+    /// is drawn either way. A null id means there is nothing to show, so it stays null.</summary>
+    public Texture2D? TextureOrMissing(string? id) => id == null ? null : TextureOf(id) ?? MissingIcon.Texture;
 }

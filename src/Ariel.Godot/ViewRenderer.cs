@@ -81,7 +81,7 @@ internal sealed class ViewRenderer(IconCache icons, Action<ScreenAction?> press)
         if (t.Tooltip is { } tip) { label.TooltipText = tip; label.MouseFilter = Control.MouseFilterEnum.Pass; }
         if (t.Icon is not { } icon) return label;
         var row = Ui.HBox(6);
-        row.AddChild(Ui.Icon(icons.TextureOf(icon), t.Size == TextSize.Title ? 32 : 24));
+        row.AddChild(Ui.Icon(icons.TextureOrMissing(icon), t.Size == TextSize.Title ? 32 : 24));
         row.AddChild(label);
         return row;
     }
@@ -89,7 +89,7 @@ internal sealed class ViewRenderer(IconCache icons, Action<ScreenAction?> press)
     private Control ListItemOf(ListItem l)
     {
         var line = Ui.HBox(6);
-        if (l.Icon is { } icon) line.AddChild(Ui.Icon(icons.TextureOf(icon), 32));
+        if (l.Icon is { } icon) line.AddChild(Ui.Icon(icons.TextureOrMissing(icon), 32));
         var info = Ui.VBox(0);
         info.AddChild(Ui.Text(l.Title, 15, l.Tone == Tone.Normal ? Colors.White : ColourOf(l.Tone)));
         if (l.Detail is { } detail) info.AddChild(Ui.Text(detail, 12, Ui.Dim));
@@ -203,7 +203,7 @@ internal sealed class ViewRenderer(IconCache icons, Action<ScreenAction?> press)
     {
         if (icon is null) return control;
         var row = Ui.HBox(6);
-        row.AddChild(Ui.Icon(icons.TextureOf(icon), 24));
+        row.AddChild(Ui.Icon(icons.TextureOrMissing(icon), 24));
         row.AddChild(control);
         row.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         return row;
