@@ -59,6 +59,10 @@ class Species:
     name: str
     build: Callable[[int], Model]
     variants: int
+    # What the species sheds on the ground under its crown, where no grass grows: "leaves" (broadleaf trees, shrubs and
+    # ferns), "needles" (conifers) or "fronds" (palms and bananas). The game draws the matching litter texture there
+    # (Canopies, shaders/litter.gdshaderinc).
+    litter: str = "leaves"
 
     def files(self):
         return [(f"{self.name}_{i + 1}", i) for i in range(self.variants)]
@@ -237,27 +241,29 @@ TEMPERATE = 0.40
 CONIFER = 0.42
 
 SPECIES = {
-    "Fir": Species("Fir", _conifer(FIR_SHAPE, height=CONIFER, tones=FIR, seed_base=4000, width=1.2), 8),
+    "Fir": Species("Fir", _conifer(FIR_SHAPE, height=CONIFER, tones=FIR, seed_base=4000, width=1.2), 8,
+                   litter="needles"),
     "Maple": Species("Maple", _broadleaf(MAPLE_SHAPE, height=0.36, bark_kind="furrowed", tones=MAPLE,
                                          bark_levels=1, seed_base=3000, clumps=4), 2),
     "Spruce": Species("Spruce", _conifer(SPRUCE_SHAPE, height=0.48, tones=SPRUCE, seed_base=1000, tiers=5,
-                                                width=1.15), 8),
+                                                width=1.15), 8, litter="needles"),
     "YoungFir": Species("YoungFir", _conifer(FIR_SHAPE, height=0.26, tones=YOUNG_FIR, seed_base=2000,
-                                                    tiers=3, width=1.2), 4),
-    "SnowFir": Species("SnowFir", _conifer(FIR_SHAPE, height=0.44, tones=FIR_SNOW, seed_base=5000), 5),
+                                                    tiers=3, width=1.2), 4, litter="needles"),
+    "SnowFir": Species("SnowFir", _conifer(FIR_SHAPE, height=0.44, tones=FIR_SNOW, seed_base=5000), 5,
+                          litter="needles"),
     "DeadTree": Species("DeadTree", _broadleaf(DEAD_SHAPE, height=TEMPERATE, bark_kind="weathered", tones=None,
                                                bark_levels=2, seed_base=6000, jitter=0.25), 10),
     "Rainforest": Species("Rainforest", _broadleaf(RAINFOREST_SHAPE, height=0.50, bark_kind="furrowed", tones=JUNGLE,
                                                    bark_levels=1, seed_base=7000, roots=5, clumps=6, spread=1.6,
                                                    squash=0.7), 5),
     "Palm": Species("Palm", _palm(height=0.48, lean=0.25, fronds=11, dry=2, tones=PALM, droop=1.6, seed_base=8000,
-                                  frond_length=0.3, frond_width=0.1, rise=(0.7, 0.15)), 5),
+                                  frond_length=0.3, frond_width=0.1, rise=(0.7, 0.15)), 5, litter="fronds"),
     "DatePalm": Species("DatePalm", _palm(height=0.48, lean=0.08, fronds=18, dry=6, tones=DATE_PALM, droop=1.5,
                                           seed_base=9000, frond_length=0.32, frond_width=0.09, rise=(1.05, 0.45),
-                                          girth=0.024, texture_droop=0.35), 5),
+                                          girth=0.024, texture_droop=0.35), 5, litter="fronds"),
     "Fern": Species("Fern", _fern(height=0.07, fronds=8, seed_base=10000), 3),
     "Shrub": Species("Shrub", _shrub(height=0.13, tones=SHRUB, seed_base=12000), 4),
-    "Banana": Species("Banana", _banana(height=0.15, leaves=6, seed_base=11000), 2),
+    "Banana": Species("Banana", _banana(height=0.15, leaves=6, seed_base=11000), 2, litter="fronds"),
     "JungleShrub": Species("JungleShrub", _shrub(height=0.1, tones=JUNGLE, seed_base=13000), 2),
 }
 

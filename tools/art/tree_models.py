@@ -9,7 +9,8 @@ the geometry in trees/mesh.py and the painted textures in trees/textures.py. Eac
 no node transform (Canopies reads its triangles as stored), its foot at y = 0, with up to three surfaces: "Bark",
 "Leaves" (alpha-cut frond cards) and "Crown" (opaque toon solids on a ramp texture). Both foliage surfaces are
 alpha-masked and double-sided, and their extras carry authoredColours, which tells the client to draw their toon colours
-as painted (ScatterRenderer). A species' textures are byte-identical in every file, so the client shares them between
+as painted (ScatterRenderer). The node's extras name the species' litter (Species.litter), which the game draws on
+the ground under the crown (Canopies). A species' textures are byte-identical in every file, so the client shares them between
 models. --preview renders every written model in Blender to DIR/trees.png.
 """
 from __future__ import annotations
@@ -34,7 +35,7 @@ SCATTER = REPO_ROOT / "src/Ariel.Rules/World/art/scatter"
 BLENDER_DEPS = "/var/tmp/ariel/blender-deps"
 
 
-def write(path: Path, name: str, model: Model) -> tuple[int, int]:
+def write(path: Path, name: str, model: Model, litter: str) -> tuple[int, int]:
     glb = Glb()
     glb.doc["asset"]["generator"] = GENERATOR
     primitives = []
@@ -63,7 +64,7 @@ def write(path: Path, name: str, model: Model) -> tuple[int, int]:
         })
         triangles += group.triangles
     glb.doc["meshes"].append({"name": name, "primitives": primitives})
-    glb.doc["nodes"] = [{"name": name, "mesh": 0}]
+    glb.doc["nodes"] = [{"name": name, "mesh": 0, "extras": {"litter": litter}}]
     glb.doc["scenes"] = [{"nodes": [0]}]
     return glb.write(path), triangles
 
@@ -131,7 +132,7 @@ def main():
             models[key] = species.build(variant)
         path = args.out / set_name / f"{stem}.glb"
         path.parent.mkdir(parents=True, exist_ok=True)
-        size, triangles = write(path, stem, models[key])
+        size, triangles = write(path, stem, models[key], species.litter)
         low = min(float(p[1]) for _, g in models[key].surfaces.groups() for p in g.positions)
         print(f"{label}: {triangles} triangles, {size} bytes, foot {low:+.4f}")
         written.append(path)

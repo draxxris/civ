@@ -20,11 +20,15 @@ It is built by the same task from `tools/art/sources/ground/gravel.png`, generat
 an OpenAI image model (gpt-image-2.6-flare) from a text prompt asking for a seamless
 top-down layer of small crushed grey granite stones under flat light, on 2026-12-06.
 
-`needles.png` and `leaves.png` are the leaf litter under tree crowns, where no grass grows:
-shed needles under conifers (the forest and snowy forest) and broad fallen leaves under
-jungle trees. `shaders/litter.gdshaderinc` draws them in map space, as they are, a whole
-number of tiles around the world, picking between them by the litter kind the canopy
-shade carries (`ChunkSunlight.CanopyShade`). They are colour only, 512 × 512, tiling; the
+`needles.png`, `leaves.png` and `fronds.png` are the leaf litter under tree crowns, where
+no grass grows: shed needles under conifers, dead fronds under palms and bananas, and
+broad fallen leaves under every other tree. Each tree model names its own litter in its
+glTF node extras (`tools/art/trees/species.py`, `Species.litter`).
+`shaders/litter.gdshaderinc` draws them in map space, as they are, a whole number of
+tiles around the world. Near by, each tree lays its own patch, its texture turned a
+quarter turn or mirrored and shifted by the tree's turn, blended with the next tree's
+where their litter meets (`ChunkSunlight.CanopyShade`); far away the kinds mix by their
+shares, unturned. They are colour only, 512 × 512, tiling; the
 build halves the needles' saturation, since the model paints them a bright orange.
 
 Both are built by the same task from sources generated with an OpenAI image model
@@ -32,3 +36,6 @@ Both are built by the same task from sources generated with an OpenAI image mode
 stylized, low-detail forest floor: thick fallen pine needles in rust-brown and tan with
 darker umber gaps, and large fallen jungle leaves in brown, dark olive and faded
 yellow-green on dark moist soil, under even light with no twigs, stones or grass.
+`fronds.png` followed on 2026-12-10 from a prompt for fallen strap-shaped palm leaflets
+and torn banana leaves in very dark green, deep forest green and dark brown on near-black
+moist soil, in the same style and low contrast.

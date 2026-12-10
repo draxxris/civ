@@ -195,10 +195,12 @@ void fragment() {
 		land = mix(land, mix(shore, fog_tone(shore), fogged), shore_cover);
 		wet = mix(wet, shine, shore_cover);
 	}
-	vec3 crowns = canopy(world_pos.xz);
+	vec4 crowns = canopy(world_pos.xz);
+	vec2 ground_dx = dFdx(world_pos.xz), ground_dy = dFdy(world_pos.xz);
 	float roofed = (1.0 - crowns.g) * (1.0 - snow) * (1.0 - hidden);
 	if (roofed > 0.001) {
-		vec3 litter = leaf_litter(p, world_pos.xz, crowns.b);
+		float texels = footprint * float(textureSize(canopy_owners, 0).x) / canopy_chunk_size.x;
+		vec3 litter = leaf_litter(p, world_pos.xz, ground_dx, ground_dy, crowns.ba, texels);
 		land = mix(land, mix(litter, fog_tone(litter), fogged), roofed * litter_strength);
 	}
 	float molten = lava(world_pos.xz, crater, TIME) * (1.0 - hidden) * mix(1.0, 0.35, fogged);

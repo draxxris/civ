@@ -3,16 +3,22 @@ using System.Text.Json;
 namespace Ariel.Client.Terrain;
 
 /// <summary>The triangles of a binary glTF model, as drawn at its origin (its node transforms are not applied: the scatter
-/// models have none), each marked whether its material is alpha-masked, as leaf cards are.</summary>
+/// models have none), each marked whether its material is alpha-masked, as leaf cards are, with the litter its node's
+/// extras name.</summary>
 public sealed class GlbTriangles
 {
-    private GlbTriangles(float[] corners, bool[] masked) => (Corners, Masked) = (corners, masked);
+    private GlbTriangles(float[] corners, bool[] masked, string? litter) =>
+        (Corners, Masked, Litter) = (corners, masked, litter);
 
     /// <summary>Nine floats per triangle: its three corners' x, y and z.</summary>
     public float[] Corners { get; }
 
     /// <summary>Per triangle, whether its material cuts it out by its texture's alpha.</summary>
     public bool[] Masked { get; }
+
+    /// <summary>What a tree model sheds on the ground under its crown, as the tree tool names it in a node's extras
+    /// (tools/art/tree_models.py): "leaves", "needles" or "fronds"; null when no node names one.</summary>
+    public string? Litter { get; }
 
     /// <summary>The triangles of every mesh primitive in the file; null when it cannot be read as a binary glTF model.</summary>
     public static GlbTriangles? Read(string path)
@@ -47,7 +53,13 @@ public sealed class GlbTriangles
                         masked.Add(mask);
                     }
                 }
-            return masked.Count == 0 ? null : new GlbTriangles(corners.ToArray(), masked.ToArray());
+            string? litter = null;
+            if (root.TryGetProperty("nodes", out var nodes))
+                foreach (var node in nodes.EnumerateArray())
+                    if (node.TryGetProperty("extras", out var extras) && extras.ValueKind == JsonValueKind.Object
+                        && extras.TryGetProperty("litter", out var named) && named.ValueKind == JsonValueKind.String)
+                        litter = named.GetString();
+            return masked.Count == 0 ? null : new GlbTriangles(corners.ToArray(), masked.ToArray(), litter);
         }
         catch (Exception e) when (e is IOException or JsonException or KeyNotFoundException or InvalidOperationException
                                       or IndexOutOfRangeException or ArgumentException)

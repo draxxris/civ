@@ -37,7 +37,7 @@ public static class Sun
 /// once per chunk build. The terrain's shadow (<see cref="TerrainLight"/>) is broad, so it comes from a coarse grid of
 /// heights over the chunk and the ground on its sunward side, as far as the highest ground could cast, and the meshes
 /// carry it at their vertices. Trees (<see cref="Canopy"/>) cast shadows far smaller than the mesh lattice, so they
-/// are drawn into a fine image over the chunk (<see cref="CanopyShade"/>) that the shaders sample per pixel; each is
+/// are drawn into fine images over the chunk (<see cref="CanopyShade"/>) that the shaders sample per pixel; each is
 /// its model's own shadow (<see cref="TreeShadow"/>), trunk, boughs and leaves. Shading of the ground's
 /// own slope away from the sun is the shader's; this is only what other ground and the trees cast.</summary>
 public sealed class ChunkSunlight
@@ -170,17 +170,34 @@ public sealed class ChunkSunlight
         return (float)light;
     }
 
-    /// <summary>Bytes per texel of <see cref="CanopyShade"/>: the sunlight, the open sky, then the litter's needles.</summary>
-    public const int ShadeChannels = 3;
+    /// <summary>Bytes per texel of <see cref="CanopyImages.Shade"/>: the sunlight, the open sky, then the litter's needles
+    /// and fronds.</summary>
+    public const int ShadeChannels = 4;
 
-    /// <summary>What the trees do to the ground (or the water over it) across the chunk, row by row from its north-west
-    /// corner, <see cref="ShadeColumns"/> by <see cref="ShadeRows"/> texels of <see cref="ShadeChannels"/> bytes, each at
-    /// the middle of its texel. The first byte is the sunlight the trees let through (255 for full light), the second the
+    /// <summary>Bytes per texel of <see cref="CanopyImages.Litter"/>: the litter codes (<see cref="LitterCode"/>) of the
+    /// two trees whose litter lies thickest there, the first's share of the blend between them, and a spare byte.</summary>
+    public const int LitterChannels = 4;
+
+    /// <summary>The byte that names a tree's litter in <see cref="CanopyImages.Litter"/>: its <see cref="Litter"/> kind in
+    /// the low two bits and its turn (0 to <see cref="Canopies.Turns"/> - 1) above them, from which the terrain shader
+    /// turns, mirrors and shifts the litter texture under it, so each tree's patch differs from its neighbours'.</summary>
+    public static byte LitterCode(in Canopy tree) => (byte)((int)tree.Litter | (tree.Turn & (Canopies.Turns - 1)) << 2);
+
+    /// <summary>What the trees do to the ground (or the water over it) across the chunk, as two images, each row by row
+    /// from the chunk's north-west corner, <see cref="ShadeColumns"/> by <see cref="ShadeRows"/> texels, each at the
+    /// middle of its texel. In <see cref="CanopyImages.Shade"/>, of <see cref="ShadeChannels"/> bytes a texel, the first byte is the sunlight the trees let through (255 for full light), the second the
     /// sky left open above the ground: 0 under a crown, where no grass grows and the ground is leaf litter, and 255 in
-    /// the open; the third how much of that litter is needles (<see cref="Litter"/>): 255 under conifers only, 0 under
-    /// broadleaf trees and in the open. The image covers the chunk's whole nominal size (<see cref="ShadeWidth"/>,
-    /// <see cref="ShadeDepth"/>) from its north-west corner. Each tree is drawn only over the texels it can reach.</summary>
-    public byte[] CanopyShade()
+    /// the open; the third and fourth how much of that litter is needles and fronds (<see cref="Litter"/>), the rest
+    /// being broad leaves: 255 under conifers (or palms) only, 0 under broadleaf trees and in the open. These all blend
+    /// smoothly between texels, for the shaders' filtering. <see cref="CanopyImages.Litter"/>, of
+    /// <see cref="LitterChannels"/> bytes a texel, names the trees whose own patches of litter meet there, which do not
+    /// blend between texels: the litter codes of the two trees whose litter lies thickest (by <see cref="Thickness"/>),
+    /// the first's share of the blend between their two patches (255 where it lies alone, at least 128), and a spare
+    /// zero; all zero where no tree's litter reaches. The share fades each tree out as a third overtakes it, so the
+    /// patches meet without a seam where the two thickest change. The images cover the chunk's whole nominal size
+    /// (<see cref="ShadeWidth"/>, <see cref="ShadeDepth"/>) from its north-west corner. Each tree is drawn only over the
+    /// texels it can reach.</summary>
+    public CanopyImages CanopyShade()
     {
         double dx = ShadeWidth / ShadeColumns, dz = ShadeDepth / ShadeRows;
         double x0 = _chunk.X0, z0 = _chunk.Z0;
@@ -188,9 +205,13 @@ public sealed class ChunkSunlight
         Array.Fill(light, 1f);
         var sky = new float[light.Length];
         Array.Fill(sky, 1f);
-        // The litter each texel gets from all trees, and from conifers alone.
+        // The litter each texel gets from all trees, from conifers alone and from palms alone.
         var cover = new float[light.Length];
         var needles = new float[light.Length];
+        var fronds = new float[light.Length];
+        // The three thickest litters at each texel, thickest first, and the codes of the first two.
+        var thick = new float[light.Length * 3];
+        var codes = new byte[light.Length * 2];
         var ground = new float[light.Length];
         Array.Fill(ground, float.NaN);
         foreach (var crown in _crowns)
@@ -210,6 +231,8 @@ public sealed class ChunkSunlight
                     sky[i] *= open;
                     cover[i] += 1 - open;
                     if (crown.Litter == Litter.Needles) needles[i] += 1 - open;
+                    else if (crown.Litter == Litter.Fronds) fronds[i] += 1 - open;
+                    Rank(thick, codes, i, (float)Thickness(crown, x, z), LitterCode(crown));
                 }
         }
         var bytes = new byte[light.Length * ShadeChannels];
@@ -217,9 +240,51 @@ public sealed class ChunkSunlight
         {
             bytes[i * ShadeChannels] = (byte)Math.Round(Math.Clamp(light[i], 0, 1) * 255);
             bytes[i * ShadeChannels + 1] = (byte)Math.Round(Math.Clamp(sky[i], 0, 1) * 255);
-            if (cover[i] > 0) bytes[i * ShadeChannels + 2] = (byte)Math.Round(Math.Clamp(needles[i] / cover[i], 0, 1) * 255);
+            if (cover[i] <= 0) continue;
+            bytes[i * ShadeChannels + 2] = (byte)Math.Round(Math.Clamp(needles[i] / cover[i], 0, 1) * 255);
+            bytes[i * ShadeChannels + 3] = (byte)Math.Round(Math.Clamp(fronds[i] / cover[i], 0, 1) * 255);
         }
-        return bytes;
+        var litter = new byte[light.Length * LitterChannels];
+        for (int i = 0; i < light.Length; i++)
+        {
+            float first = thick[i * 3] - thick[i * 3 + 2], second = thick[i * 3 + 1] - thick[i * 3 + 2];
+            if (first <= 0) continue;
+            litter[i * LitterChannels] = codes[i * 2];
+            litter[i * LitterChannels + 1] = second > 0 ? codes[i * 2 + 1] : codes[i * 2];
+            litter[i * LitterChannels + 2] = (byte)Math.Round(first / (first + Math.Max(0, second)) * 255);
+        }
+        return new(bytes, litter);
+    }
+
+    /// <summary>Files a tree's litter at texel i among the three thickest there, keeping the codes of the first two.</summary>
+    private static void Rank(float[] thick, byte[] codes, int i, float thickness, byte code)
+    {
+        if (thickness <= thick[i * 3 + 2]) return;
+        if (thickness <= thick[i * 3 + 1])
+        {
+            thick[i * 3 + 2] = thickness;
+            return;
+        }
+        thick[i * 3 + 2] = thick[i * 3 + 1];
+        if (thickness <= thick[i * 3])
+        {
+            (thick[i * 3 + 1], codes[i * 2 + 1]) = (thickness, code);
+            return;
+        }
+        (thick[i * 3 + 1], codes[i * 2 + 1]) = (thick[i * 3], codes[i * 2]);
+        (thick[i * 3], codes[i * 2]) = (thickness, code);
+    }
+
+    /// <summary>How thick one tree's litter lies at a point, to rank the trees whose litter meets there: falling
+    /// steadily from its trunk to nothing at <see cref="LitterReach"/> crown radii, so two overlapping crowns' litters
+    /// part about midway between them rather than tying where both are unbroken (as <see cref="Open"/> is).</summary>
+    private static double Thickness(in Canopy tree, double x, double z)
+    {
+        double roof = tree.Shadow.Crown * tree.Scale;
+        if (roof <= 0) return 0;
+        double d = Math.Sqrt((x - tree.X) * (x - tree.X) + (z - tree.Z) * (z - tree.Z)) / roof;
+        double t = Math.Clamp(d / LitterReach, 0, 1);
+        return tree.Opacity * (1 - t * t * (3 - 2 * t));
     }
 
     /// <summary>How far, in crown radii, a tree's litter spreads: past its drip line, so that in a grove the litter of
@@ -269,3 +334,7 @@ public sealed class ChunkSunlight
         return t * t * (3 - 2 * t);
     }
 }
+
+/// <summary>A chunk's canopy images (<see cref="ChunkSunlight.CanopyShade"/>): the shade and open sky the trees leave,
+/// which blends between texels, and the trees whose litter patches meet at each texel, which does not.</summary>
+public readonly record struct CanopyImages(byte[] Shade, byte[] Litter);

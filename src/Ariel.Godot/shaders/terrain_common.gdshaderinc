@@ -776,12 +776,30 @@ uniform sampler2DArray canopy_shade : hint_default_white, filter_linear_mipmap, 
 uniform ivec2 canopy_chunks = ivec2(1, 1);
 uniform vec2 canopy_chunk_size = vec2(6.9282, 6.0);
 uniform float canopy_z0 = -3.0;
-vec3 canopy(vec2 p) {
+// The trees whose litter patches meet here (CanopyShadeTexture), unfiltered, in the same layout as canopy_shade.
+uniform sampler2DArray canopy_owners : filter_nearest, repeat_disable;
+
+// A point's place in the canopy layout: its chunk's layer in z, and where it lies across that chunk (0 to 1) in xy.
+vec3 canopy_place(vec2 p) {
 	vec2 q = vec2(wrap_world_x(p.x), p.y - canopy_z0) / canopy_chunk_size;
 	ivec2 cell = clamp(ivec2(floor(q)), ivec2(0), canopy_chunks - 1);
+	return vec3(q - vec2(cell), float(cell.y * canopy_chunks.x + cell.x));
+}
+
+vec4 canopy(vec2 p) {
 	vec2 g = p * vec2(textureSize(canopy_shade, 0).xy) / canopy_chunk_size;
 	float lod = max(0.0, log2(max(length(dFdx(g)), length(dFdy(g)))));
-	return textureLod(canopy_shade, vec3(q - vec2(cell), float(cell.y * canopy_chunks.x + cell.x)), lod).rgb;
+	return textureLod(canopy_shade, canopy_place(p), lod);
+}
+
+// The trees whose own litter patches meet here, as bytes (ChunkSunlight.CanopyShade): the litter codes of the two whose
+// litter lies thickest, and the first's share of the blend between their patches; a zero share where no litter lies.
+ivec3 canopy_owners_at(vec2 p) {
+	vec3 place = canopy_place(p);
+	ivec2 size = textureSize(canopy_owners, 0).xy;
+	ivec2 texel = clamp(ivec2(floor(place.xy * vec2(size))), ivec2(0), size - 1);
+	vec4 owners = texelFetch(canopy_owners, ivec3(texel, int(place.z)), 0);
+	return ivec3(round(owners.rgb * 255.0));
 }
 
 float canopy_light(vec2 p) {
@@ -793,7 +811,8 @@ float canopy_sky(vec2 p) {
 	return canopy(p).g;
 }
 
-// How much of the leaf litter here is shed needles, under conifers, rather than broad leaves: 1 under conifers only.
-float canopy_needles(vec2 p) {
-	return canopy(p).b;
+// How much of the leaf litter here is shed needles (under conifers) and fallen fronds (under palms), the rest being
+// broad leaves: (1, 0) under conifers only.
+vec2 canopy_litter(vec2 p) {
+	return canopy(p).ba;
 }

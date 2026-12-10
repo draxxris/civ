@@ -13,7 +13,7 @@ internal static class SurfaceMaterials
     [
         ("rubble", "Walls"), ("ashlar", "Walls"), ("slate", "Walls"), ("wood", "Walls"), ("paving", "Walls"),
         ("thatch", "Improvements"), ("plaster", "Improvements"), ("tile", "Improvements"),
-        ("cracks", "Weathering"), ("asphalt", "Ground"), ("gravel", "Ground"), ("needles", "Ground"), ("leaves", "Ground"),
+        ("cracks", "Weathering"), ("asphalt", "Ground"), ("gravel", "Ground"), ("needles", "Ground"), ("leaves", "Ground"), ("fronds", "Ground"),
     ];
 
     /// <summary>A material of <c>res://shaders/&lt;shader&gt;.gdshader</c> with each surface texture it declares bound.</summary>

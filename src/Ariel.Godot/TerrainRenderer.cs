@@ -218,7 +218,7 @@ internal sealed partial class TerrainRenderer : Node3D
             if (logTimings) meshMs![i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             start = logTimings ? Stopwatch.GetTimestamp() : 0;
             var sunlight = ChunkSunlight.Build(chunk, field, Crowns(chunk));
-            prepared[i] = new(sunlight, CanopyShadeTexture.Image(sunlight.CanopyShade()), PrepareGround(mesh, field, sunlight), PrepareWater(mesh, field, sunlight), PrepareRiver(river, sunlight), PrepareFalls(falls),
+            prepared[i] = new(sunlight, CanopyShadeTexture.Images(sunlight.CanopyShade()), PrepareGround(mesh, field, sunlight), PrepareWater(mesh, field, sunlight), PrepareRiver(river, sunlight), PrepareFalls(falls),
                 PreparePuffs(falls?.Mist), PreparePuffs(springs?.Bubbles), PreparePuffs(springs?.Mist));
             if (logTimings) prepareMs![i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         });
@@ -374,7 +374,7 @@ internal sealed partial class TerrainRenderer : Node3D
         Vector2[]? Uv = null, Color[]? Colors = null, float[]? Custom0 = null, int Custom0Width = 1, float[]? Custom1 = null,
         int Custom1Width = 1);
 
-    private sealed record PreparedChunk(ChunkSunlight Sunlight, Image CanopyShade, SurfaceData Ground, SurfaceData? Water, SurfaceData? River, SurfaceData? Falls,
+    private sealed record PreparedChunk(ChunkSunlight Sunlight, (Image Shade, Image Litter) CanopyShade, SurfaceData Ground, SurfaceData? Water, SurfaceData? River, SurfaceData? Falls,
         SurfaceData? Mist, SurfaceData? Bubbles, SurfaceData? SpringMist);
 
     private sealed class UploadTimings
