@@ -36,15 +36,27 @@ public sealed record SimulationSettings
     public TurnMode TurnMode { get; init; } = TurnMode.Simultaneous;
     /// <summary>Per-session game option overrides. Missing options use their ruleset defaults.</summary>
     public SortedDictionary<string, bool> GameOptions { get; init; } = new(StringComparer.Ordinal);
+    /// <summary>The map generator's own settings by option id (<see cref="IMapGenerator.Options"/>), as text: a whole
+    /// number or a choice id. <see cref="Resolve"/> fills every declared option's default and rejects anything the
+    /// generator does not accept.</summary>
+    public SortedDictionary<string, string> MapOptions { get; init; } = new(StringComparer.Ordinal);
 
-    /// <summary>Resolve omitted identities once, before generation.</summary>
-    public SimulationSettings Resolve(ContentDb content) => this with
+    /// <summary>Resolve omitted identities and map option defaults once, before generation. Throws an
+    /// <see cref="ArgumentException"/> for a map option the chosen generator does not accept.</summary>
+    public SimulationSettings Resolve(ContentDb content)
     {
-        MapGenerator = Choose(content, SetupField.MapGenerator, MapGenerator, content.MapGenerators.All.FirstOrDefault()?.Id ?? ""),
-        GameSpeed = Choose(content, SetupField.GameSpeed, GameSpeed),
-        Handicap = Choose(content, SetupField.Handicap, Handicap),
-        StartingEra = Choose(content, SetupField.StartingEra, StartingEra),
-    };
+        string generator = Choose(content, SetupField.MapGenerator, MapGenerator, content.MapGenerators.All.FirstOrDefault()?.Id ?? "");
+        return this with
+        {
+            MapGenerator = generator,
+            GameSpeed = Choose(content, SetupField.GameSpeed, GameSpeed),
+            Handicap = Choose(content, SetupField.Handicap, Handicap),
+            StartingEra = Choose(content, SetupField.StartingEra, StartingEra),
+            // An unregistered generator fails where the world is generated; its options are left for that message.
+            MapOptions = content.MapGenerators.TryGet(generator, out var registered)
+                ? Ariel.Content.MapOptions.Resolve(registered.Options, MapOptions, generator) : MapOptions,
+        };
+    }
 
     /// <summary>Map dimensions and wrapping, as the ruleset resolves them from these settings.</summary>
     public MapSpec ResolveMap(ContentDb content) => MapOverride ?? content.Ruleset.ResolveMap(content, this);
@@ -79,7 +91,8 @@ public sealed partial class Simulation
         State.Map = settings.ResolveMap(content);
         InitializePlayers();
         State.Plots = Enumerable.Range(0, State.Grid.Count).Select(_ => new Plot()).ToArray();
-        content.MapGenerators.Get(settings.MapGenerator).Generate(State.Map, State.Plots, Rng, content, settings.PlayerCount);
+        content.MapGenerators.Get(settings.MapGenerator).Generate(State.Map, State.Plots, Rng, content, settings.PlayerCount,
+            new MapOptionValues(settings.MapOptions));
         Content.Ruleset.Validate(this);
         State.RebuildIndexes();
         Content.Ruleset.Complete(this);

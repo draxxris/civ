@@ -414,12 +414,23 @@ public interface IMapGenerator : IHasId
     void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content);
     /// <summary>Setup-aware placement. Legacy generators ignore player-dependent resource density.</summary>
     void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players) => Generate(spec, plots, rng, content);
+    /// <summary>Settings the player picks for this generator at setup, such as how many continents to build. Empty by
+    /// default: a generator that declares none is offered no settings and receives <see cref="MapOptionValues.None"/>.</summary>
+    IReadOnlyList<MapOptionDef> Options => [];
+    /// <summary>Generation with the resolved values of <see cref="Options"/> (see <see cref="MapOptions.Resolve"/>):
+    /// every declared option has a valid value. A generator without options keeps its older overloads.</summary>
+    void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players, MapOptionValues options) =>
+        Generate(spec, plots, rng, content, players);
     /// <summary>Land/water silhouette of the world <paramref name="seed"/> produces, in tile order, true where the plot is
     /// land. It must equal the mask <see cref="Generate"/> leaves for the same seed. Generation therefore has to draw
     /// its land first, before any other draw from the stream; a generator that rerolls anything ahead of the land breaks
     /// the match silently. Read the land step from a fresh <see cref="DeterministicRng"/> so previewing consumes no game
     /// RNG. Setup screens call it off the UI thread on every seed or size change, so it must not mutate state.</summary>
     bool[] PreviewLand(MapSpec spec, ulong seed, ContentDb content);
+    /// <summary><see cref="PreviewLand(MapSpec, ulong, ContentDb)"/> for the given option values: it must equal the
+    /// mask <see cref="Generate(MapSpec, Plot[], DeterministicRng, ContentDb, int, MapOptionValues)"/> leaves for the
+    /// same seed and values.</summary>
+    bool[] PreviewLand(MapSpec spec, ulong seed, ContentDb content, MapOptionValues options) => PreviewLand(spec, seed, content);
 }
 /// <summary>Deterministic player AI; called on every peer, returning ordinary validated commands.</summary>
 public interface IPlayerAI : IHasId

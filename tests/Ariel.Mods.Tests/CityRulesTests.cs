@@ -379,6 +379,13 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal(id3, city.ProductionQueue[1].Id);
         Assert.Equal(id2, city.ProductionQueue[2].Id);
 
+        // A move to a far position inserts the entry there and shifts the ones between, rather than swapping two.
+        Assert.True(session.MoveOrderTo(city, id1, 2));
+        Assert.Equal([id3, id2, id1], city.ProductionQueue.Select(o => o.Id));
+        Assert.True(session.MoveOrderTo(city, id1, 0));
+        Assert.Equal([id1, id3, id2], city.ProductionQueue.Select(o => o.Id));
+        Assert.False(session.MoveOrderTo(city, id1, -5)); // Clamped to its own place: nothing to do.
+
         // Removing specific order by OrderId removes only that order
         Assert.True(session.RemoveOrderFromQueue(city, id3));
         Assert.Equal(2, city.ProductionQueue.Count);

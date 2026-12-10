@@ -31,9 +31,13 @@ internal sealed partial class MultiplayerScreen : Control
     public event Action<Lobby>? Starting;
     public event Action? Back;
 
-    public MultiplayerScreen(GameCatalog catalog)
+    /// <summary>The world choices a hosted lobby starts from.</summary>
+    private readonly MapSetupPreferences _mapSetup;
+
+    public MultiplayerScreen(GameCatalog catalog, MapSetupPreferences mapSetup)
     {
         _catalog = catalog;
+        _mapSetup = mapSetup;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var backdrop = new ColorRect { Color = new Color(0.05f, 0.07f, 0.1f) };
         backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -134,7 +138,7 @@ internal sealed partial class MultiplayerScreen : Control
         try
         {
             var transport = TcpTransport.Host((int)_port.Value);
-            Enter(Lobby.Host(_catalog, transport, PlayerName(), LobbySetup.Default(_catalog)));
+            Enter(Lobby.Host(_catalog, transport, PlayerName(), LobbySetup.Default(_catalog, _mapSetup)));
         }
         catch (System.Net.Sockets.SocketException e) { Ui.Set(_status, "Could not host: " + e.Message); }
     }
@@ -224,6 +228,12 @@ internal sealed partial class MultiplayerScreen : Control
             if (lobby.State.SavedTurn is int turn) _setup.AddChild(Ui.Text($"Continuing a saved game at turn {turn}.", 14, Ui.Accent));
             _setup.AddChild(Ui.Text($"{Name(_catalog.WorldSizes, setup.WorldSize)} world, {Name(_catalog.GameSpeeds, setup.GameSpeed)} speed, "
                 + $"{Name(_catalog.Handicaps, setup.Handicap)} difficulty, {setup.TurnMode} turns, seed {setup.Seed}{timer}", 14));
+            if (_catalog.MapGenerators.Count > 0)
+            {
+                string settings = MapOptionText.Summary(_catalog.MapOptionsOf(setup.MapGenerator), setup.MapOptions);
+                _setup.AddChild(Ui.Text($"Map: {Name(_catalog.MapGenerators, setup.MapGenerator)}"
+                    + (settings.Length > 0 ? $" ({settings})" : ""), 14));
+            }
             if (lobby.IsHost)
             {
                 _setup.AddChild(Row("Saved game", SaveChoice(lobby)));
@@ -234,7 +244,17 @@ internal sealed partial class MultiplayerScreen : Control
         _setup.AddChild(Row("Saved game", SaveChoice(lobby)));
         _setup.AddChild(Row("World size", Choice(_catalog.WorldSizes, setup.WorldSize, id => lobby.SetSetup(setup with { WorldSize = id }))));
         if (_catalog.MapGenerators.Count > 0)
-            _setup.AddChild(Row("Map", Choice(_catalog.MapGenerators, setup.MapGenerator, id => lobby.SetSetup(setup with { MapGenerator = id }))));
+        {
+            // A different generator starts from its own defaults: the old values belong to options it may not have.
+            _setup.AddChild(Row("Map", Choice(_catalog.MapGenerators, setup.MapGenerator,
+                id => lobby.SetSetup(setup with { MapGenerator = id, MapOptions = null }))));
+            if (_catalog.MapOptionsOf(setup.MapGenerator) is { Count: > 0 } mapOptions)
+            {
+                var panel = new MapOptionsPanel(mapOptions, setup.MapOptions);
+                panel.Changed += values => lobby.SetSetup(setup with { MapOptions = values });
+                _setup.AddChild(panel);
+            }
+        }
         _setup.AddChild(Row("Speed", Choice(_catalog.GameSpeeds, setup.GameSpeed, id => lobby.SetSetup(setup with { GameSpeed = id }))));
         _setup.AddChild(Row("Difficulty", Choice(_catalog.Handicaps, setup.Handicap, id => lobby.SetSetup(setup with { Handicap = id }))));
         var modes = Enum.GetValues<TurnMode>().Select(m => new SetupChoice(m.ToString(), m.ToString())).ToList();

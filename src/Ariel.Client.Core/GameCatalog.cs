@@ -6,7 +6,10 @@ using Schema = Ariel.Content.Schema;
 
 namespace Ariel.Client;
 
-public sealed record SetupChoice(string Id, string Name);
+public record SetupChoice(string Id, string Name);
+
+/// <summary>A map generator to choose, with the settings it offers (<see cref="IMapGenerator.Options"/>).</summary>
+public sealed record MapGeneratorChoice(string Id, string Name, IReadOnlyList<MapOptionDef> Options) : SetupChoice(Id, Name);
 
 /// <summary>A selectable leader with the civilization they lead and the traits they bring.</summary>
 public sealed record LeaderChoice(string Id, string Name, string CivilizationId, string CivilizationName, IReadOnlyList<string> Traits)
@@ -33,7 +36,7 @@ public sealed class GameCatalog
     public ContentDb Content { get; }
     public IReadOnlyList<ModSource> Mods { get; }
     public IReadOnlyList<SetupChoice> WorldSizes { get; }
-    public IReadOnlyList<SetupChoice> MapGenerators { get; }
+    public IReadOnlyList<MapGeneratorChoice> MapGenerators { get; }
     public IReadOnlyList<SetupChoice> GameSpeeds { get; }
     public IReadOnlyList<SetupChoice> Handicaps { get; }
     public IReadOnlyList<SetupGameOption> GameOptions { get; }
@@ -53,7 +56,7 @@ public sealed class GameCatalog
         _modRoots = mods.ToDictionary(m => m.Manifest.Id, m => m.Root, StringComparer.Ordinal);
         WorldSizes = Choices(Content.Get<Schema.WorldSizeDef>().All.OrderBy(w => w.GridWidth * w.GridHeight));
         MapGenerators = Content.MapGenerators.All.OrderBy(g => g.Id, StringComparer.Ordinal)
-            .Select(g => new SetupChoice(g.Id, g.Name)).ToList();
+            .Select(g => new MapGeneratorChoice(g.Id, g.Name, g.Options)).ToList();
         GameSpeeds = Choices(Content.Get<Schema.GameSpeedDef>().All.OrderBy(s => s.GrowthPercent));
         Handicaps = Choices(Content.Get<Schema.HandicapDef>().All.OrderBy(h => SetupPolicies.SortOrder(Content, SetupField.Handicap, h.Id)).ThenBy(h => h.Id, StringComparer.Ordinal));
         GameOptions = SetupPolicies.GameOptions(Content);
@@ -131,6 +134,10 @@ public sealed class GameCatalog
         }
         return chosen!;
     }
+
+    /// <summary>The settings a map generator offers; none for an unknown id.</summary>
+    public IReadOnlyList<MapOptionDef> MapOptionsOf(string generator) =>
+        MapGenerators.FirstOrDefault(g => g.Id == generator)?.Options ?? [];
 
     public NewGameOptions DefaultOptions() => new(
         Pick(WorldSizes, SetupField.WorldSize), Pick(GameSpeeds, SetupField.GameSpeed), Pick(Handicaps, SetupField.Handicap),

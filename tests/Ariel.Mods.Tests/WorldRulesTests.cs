@@ -67,7 +67,7 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
     [Fact]
     public void Irrigation_reaches_a_plot_exactly_through_the_players_carriers()
     {
-        var sim = GameFactory.CreateAi(Content, seed: 5, players: 4, era: "foundation:era_industrial");
+        var sim = GameFactory.CreateAi(Content, seed: 6, players: 4, era: "foundation:era_industrial");
         for (int i = 0; i < 12; i++) sim.AdvanceTurn();
         // Every team but one knows how to carry irrigation.
         foreach (var team in sim.State.Teams.Where(t => t.Id != sim.TeamOf(1).Id)) team.Techs.Add("research:waterworks");
@@ -81,7 +81,7 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
                 Assert.True(expected == water.IsIrrigated(sim, player.Id, tile), $"player {player.Id} at {tile.Value}");
                 if (!ReferenceFresh(sim, tile)) { if (expected) carried++; else dry++; }
             }
-        Assert.True(carried > 0 && dry > 0);
+        Assert.True(carried > 0 && dry > 0, $"carried {carried}, dry {dry}");
     }
 
     private static bool ReferenceFresh(Simulation sim, TileId tile)
@@ -152,7 +152,7 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
             "world:new_world" => (30, 50),
             "world:twin_continents" => (35, 55),
             "world:great_plains" => (90, 99),
-            _ => (24, 26),
+            _ => (59, 61),
         };
         Assert.InRange(land * 100 / sim.State.Grid.Count, bounds.Item1, bounds.Item2);
         Assert.Contains(sim.State.Plots, p => p.RiverEdges != 0);

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- moves: a leather marching boot -->
+  <defs>
+    <linearGradient id="leather" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2ae6a"/>
+      <stop offset="1" stop-color="#c26a28"/>
+    </linearGradient>
+    <g id="shape">
+      <path d="M15 8 H39 V31 Q39 35 45 36 Q60 39 60 50 V60 H10 V42 Q16 30 15 8 Z" fill="url(#leather)"/>
+      <rect x="12" y="4" width="30" height="11" rx="3" fill="#ffe2b0"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#shape"/>
+  <path d="M10 53 H60 V60 H10 Z" fill="#6e3c14"/>
+  <path d="M10 53 H24 V60 H10 Z" fill="#4a260a"/>
+</svg>

@@ -701,6 +701,188 @@ public sealed class RiverFallTests
         Assert.Null(foot.Fall);
     }
 
+    // A river that passes the end of a wall, where the raised ground runs out in a shoulder instead of a face.
+
+    [Theory, MemberData(nameof(FieldLayouts))]
+    public void A_river_past_the_end_of_a_wall_meets_the_shoulder_in_a_slope_and_leaves_the_wall_whole(string layout)
+    {
+        // The high tile and its east neighbour are raised; the high tile's west edge carries no cliff, so its ground ramps
+        // down over the west neighbour there: the shoulder at the wall's west end. A river comes round the west neighbour,
+        // reaches the corner the wall ends at and runs on along the foot.
+        var scene = Strip(layout, raised: [High, East], rivers: ShoulderRivers);
+        Check(scene, MeetsTheShoulderInASlopeNotABank, KeepsEveryColumnOfTheWallsLastEdge);
+    }
+
+    /// <summary>The tile west of the high tile, the low side of the shoulder at the wall's west end.</summary>
+    private static readonly Hex Left = new(-1, 0);
+
+    /// <summary>The river round the west neighbour, past the wall's west end and on along the foot.</summary>
+    private static readonly (Hex, int)[] ShoulderRivers = [(Left, 3), (Left, 4), (Left, 5), (High, 4), (High, 5), (East, 4)];
+
+    /// <summary>How much steeper than the river's own banks with no cliff the ground may stand past the end of the wall,
+    /// near the corner it ends at. The channel once took the shoulder's lift away inside its carve band only, and the
+    /// shoulder stood over the water in a bank 1.2 to 4 steeper than that; eased, it stands at most about 0.7 steeper.</summary>
+    private const double ShoulderSlope = 0.8;
+
+    private static void MeetsTheShoulderInASlopeNotABank(Scene scene)
+    {
+        // Measured against the banks the same rivers carve with no cliff at all, which are as steep as a narrow river's
+        // carve makes them.
+        var flat = Strip(scene.At.Name, cliff: false, raised: [High, East], rivers: ShoulderRivers);
+        var (slope, x, z) = SteepestPastTheWallsEnd(scene.Field, scene.At);
+        double bank = SteepestPastTheWallsEnd(flat.Field, flat.At).Slope;
+        Assert.True(slope <= bank + ShoulderSlope,
+            $"the ground past the end of the wall rises {slope:F2} at ({x:F2}, {z:F2}) from its corner, its banks {bank:F2} with no cliff");
+    }
+
+    /// <summary>The steepest the ground stands within 0.7 of the corner the wall ends at, out past that end along the
+    /// wall's line, and where, from the corner.</summary>
+    private static (double Slope, double X, double Z) SteepestPastTheWallsEnd(TerrainField field, Layout at)
+    {
+        var (cx, cz) = Corner(at, Left, High, West);
+        var (fx, fz) = Corner(at, High, West, Below);
+        double ox = Dx(field, cx - fx), oz = cz - fz, length = Math.Sqrt(ox * ox + oz * oz);
+        ox /= length; oz /= length;
+        const double Step = 0.01;
+        var steepest = (Slope: 0.0, X: 0.0, Z: 0.0);
+        for (double dx = -0.7; dx <= 0.7; dx += 0.02)
+            for (double dz = -0.7; dz <= 0.7; dz += 0.02)
+            {
+                if (dx * dx + dz * dz > 0.49 || dx * ox + dz * oz < 0.1) continue;
+                double x = cx + dx, z = cz + dz;
+                double gx = (field.HeightAt(x + Step, z) - field.HeightAt(x - Step, z)) / (2 * Step);
+                double gz = (field.HeightAt(x, z + Step) - field.HeightAt(x, z - Step)) / (2 * Step);
+                double slope = Math.Sqrt(gx * gx + gz * gz);
+                if (slope > steepest.Slope) steepest = (slope, dx, dz);
+            }
+        return steepest;
+    }
+
+    private static void KeepsEveryColumnOfTheWallsLastEdge(Scene scene)
+    {
+        // The channel eases the shoulder down past the end of the wall only, so the face keeps its full step to the corner
+        // and its last edge stands as many columns as it does with no river at all.
+        var dry = Strip(scene.At.Name, raised: [High, East], rivers: []);
+        int columns = LastEdgeColumns(scene.Field, scene.At), bare = LastEdgeColumns(dry.Field, dry.At);
+        Assert.True(columns >= bare, $"the wall's last edge has {columns} columns, {bare} with no river");
+    }
+
+    /// <summary>The wall columns along the high tile's south-west edge, the last of the wall before its west end.</summary>
+    private static int LastEdgeColumns(TerrainField field, Layout at)
+    {
+        var (cx, cz) = Corner(at, Left, High, West);
+        var (fx, fz) = Corner(at, High, West, Below);
+        double ex = Dx(field, fx - cx), ez = fz - cz, length = Math.Sqrt(ex * ex + ez * ez);
+        ex /= length; ez /= length;
+        return field.CliffRocks(0, field.Period, -3, 30).Count(rock =>
+        {
+            double rx = Dx(field, rock.X - cx), rz = rock.Z - cz, along = rx * ex + rz * ez;
+            return along >= -0.05 && along <= length + 0.05 && Math.Abs(rx * -ez + rz * ex) < 0.2;
+        });
+    }
+
+    // Rivers at the inside corner of a low tile between two raised tiles, whose walls meet at the corner the three share.
+
+    [Theory, MemberData(nameof(FieldLayouts))]
+    public void A_river_round_the_inside_corner_of_two_walls_turns_at_their_feet_with_no_fall(string layout)
+    {
+        // It runs along the foot of the high tile's wall and on along the foot of its raised east neighbour's. Nothing comes
+        // down to the corner between them, so nothing falls there, though the third tile at it stands high for both.
+        var scene = Strip(layout, raised: [High, East], rivers: [(High, 5), (East, 4)]);
+        Assert.Equal(2, scene.Field.Rivers.Curves.Count(c => c.Foot != null));
+        Assert.Empty(scene.Field.Rivers.Falls);
+        Assert.Empty(scene.Falls);
+    }
+
+    [Theory, MemberData(nameof(FieldLayouts))]
+    public void A_river_along_a_zigzag_wall_turns_round_every_corner_without_doubling_back(string layout)
+    {
+        // It comes down beside the east tile, runs along the feet of three raised tiles' walls, round the inside corners
+        // between them and the outside corner at the foot of the high tile, and leaves the wall again beside the west
+        // tile. Each foot river lays its course along its own wall; at a corner the two turn together, never running on
+        // past it into the next wall and back, nor bulging round it and pinching back in, so no turn along the way is
+        // much sharper than the wall's own sixth of a circle at a corner.
+        var scene = Strip(layout, rivers: [(Below, 0), (East, 4), (High, 5), (High, 4), (new Hex(-1, 0), 5), (West, 3)]);
+        var field = scene.Field;
+        Assert.Equal(4, field.Rivers.Curves.Count(c => c.Foot != null));
+        var course = FootCourse(field).ToArray();
+        var sharpest = (By: 0.0, Where: "");
+        for (int i = 1; i < course.Length - 1; i++)
+        {
+            double ax = Dx(field, course[i].X - course[i - 1].X), az = course[i].Z - course[i - 1].Z;
+            double bx = Dx(field, course[i + 1].X - course[i].X), bz = course[i + 1].Z - course[i].Z;
+            double turn = Math.Acos(Math.Clamp((ax * bx + az * bz) / Math.Sqrt((ax * ax + az * az) * (bx * bx + bz * bz)), -1, 1));
+            if (turn > sharpest.By) sharpest = (turn, course[i].Where);
+        }
+        Assert.True(sharpest.By < SharpestTurn, $"the foot river turns {sharpest.By * 180 / Math.PI:F0} degrees at {sharpest.Where}");
+    }
+
+    [Theory, MemberData(nameof(Every))]
+    public void The_strips_of_a_river_along_a_zigzag_wall_meet_at_one_level_round_every_corner(string layout)
+    {
+        // Where two foot rivers meet at a corner of their walls, both strips end in the same section; its water is drawn
+        // at one height by both, so no step or crack shows across the river there.
+        var scene = Strip(layout, rivers: [(Below, 0), (East, 4), (High, 5), (High, 4), (new Hex(-1, 0), 5), (West, 3)]);
+        var water = new Dictionary<(long X, long Z), List<float>>();
+        foreach (var part in scene.RiverParts)
+            for (int v = 0; v < part.VertexCount; v++)
+            {
+                if (Math.Abs(part.Lanes[v * 2]) > 1) continue;
+                var key = ((long)Math.Round(part.Positions[v * 3] * 1e4), (long)Math.Round(part.Positions[v * 3 + 2] * 1e4));
+                if (!water.TryGetValue(key, out var ys)) water[key] = ys = [];
+                ys.Add(part.Positions[v * 3 + 1]);
+            }
+        var step = water.Select(p => (By: p.Value.Max() - p.Value.Min(), At: p.Key)).MaxBy(p => p.By);
+        Assert.True(step.By < 1e-4, $"the water steps {step.By:F4} at ({step.At.X / 1e4:F2}, {step.At.Z / 1e4:F2})");
+    }
+
+    /// <summary>Sharpest a river along a zigzag wall may turn between two samples: a little over the wall's own turn at a
+    /// corner, a sixth of a circle.</summary>
+    private const double SharpestTurn = 70 * Math.PI / 180;
+
+    /// <summary>The samples of the foot rivers chained end to end along the wall, in order, each shared end once.</summary>
+    private static IEnumerable<(double X, double Z, string Where)> FootCourse(TerrainField field)
+    {
+        var rivers = field.Rivers;
+        var feet = rivers.Curves.Select((c, k) => (c, k)).Where(p => p.c.Foot != null).ToList();
+        // Start at a foot river's end that no other foot river shares, and walk on through the shared ends.
+        bool Shared(int node, int k) => feet.Any(p => p.k != k && (p.c.Link.A == node || p.c.Link.B == node));
+        var (c, k) = feet.First(p => !Shared(p.c.Link.A, p.k) || !Shared(p.c.Link.B, p.k));
+        int from = Shared(c.Link.A, k) ? c.Link.B : c.Link.A;
+        var seen = new HashSet<int>();
+        bool first = true;
+        while (seen.Add(k))
+        {
+            bool forward = c.Link.A == from;
+            for (int j = first ? 0 : 1; j < c.Count; j++)
+            {
+                int i = forward ? j : c.Count - 1 - j;
+                yield return (c.X[i], c.Z[i], $"link {k} sample {i} ({c.X[i]:F2}, {c.Z[i]:F2})");
+            }
+            first = false;
+            int to = forward ? c.Link.B : c.Link.A;
+            var next = feet.Where(p => p.k != k && (p.c.Link.A == to || p.c.Link.B == to)).ToList();
+            if (next.Count == 0) yield break;
+            (c, k) = next[0];
+            from = to;
+        }
+    }
+
+    [Theory, MemberData(nameof(FieldLayouts))]
+    public void A_river_that_comes_down_into_the_inside_corner_of_two_walls_falls_there_once(string layout)
+    {
+        // As above, with a river coming down between the two raised tiles to that corner. It falls there once, for one of
+        // the two rivers at the feet to run on from, and its ledge and sheet are built.
+        var scene = Strip(layout, raised: [High, East], rivers: [(High, 0), (High, 5), (East, 4)]);
+        var (field, at) = scene;
+        var fall = Assert.Single(field.Rivers.Falls);
+        var (cx, cz) = Corner(at, High, East, Below);
+        Assert.True(Math.Abs(Dx(field, fall.X - cx)) < 1e-6 && Math.Abs(fall.Z - cz) < 1e-6,
+            $"the fall is at ({fall.X:F2}, {fall.Z:F2}), not at the corner ({cx:F2}, {cz:F2})");
+        Assert.Single(field.Rivers.Curves, c => c.Fall != null);
+        Assert.NotEmpty(scene.Falls);
+    }
+
     [Fact]
     public void A_river_without_a_cliff_has_no_fall()
     {
@@ -836,4 +1018,5 @@ public sealed class RiverFallTests
             Assert.True(gap > 0, $"a wall column stands {-gap:F3} into the spring's pond");
         }
     }
+
 }

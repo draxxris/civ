@@ -153,8 +153,9 @@ public static class RiverMesher
         private RiverCurve? _curve;
         private readonly List<(bool AtStart, RiverJunction Junction)> _joints = [];
         private (double X, double Z, RiverJunction.Blend? Blend)? _joined;
-        // The water level down the curve last asked for (see Run), with the frame it was drawn in.
-        private (RiverCurve Curve, double Shift, double[] Levels)? _run;
+        // The water levels down each curve asked for (see Walk and Run), with the frame each was drawn in.
+        private readonly Dictionary<RiverCurve, List<(double Shift, double[] Levels)>> _walks = new(ReferenceEqualityComparer.Instance),
+            _runs = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>Emit every run of consecutive curve pieces whose midpoints lie in the chunk.</summary>
         public void Add(RiverCurve curve, double shift, TerrainChunk chunk)
@@ -184,7 +185,6 @@ public static class RiverMesher
             _curve = c;
             _joints.Clear();
             _joined = null;
-            _run = null;
             foreach (bool atStart in new[] { true, false })
                 if (RiverJunction.Joins(field.Rivers, c, atStart)) _joints.Add((atStart, Junction(c, atStart, shift)));
             if (first == 0 && c.Feeds != null && c.FeedsAtStart) sections += RunOn(c, shift, sign);
@@ -195,7 +195,6 @@ public static class RiverMesher
             Join(start, sections, LanesAcross.Length);
             _curve = null;
             _joints.Clear();
-            _run = null;
         }
 
         /// <summary>The junction at one end of a curve, in its frame: every curve there with its flow and white water at
@@ -502,31 +501,95 @@ public static class RiverMesher
             }
         }
 
-        /// <summary>The level of the water at each sample of a curve as it is drawn, walking down it from its upstream end:
-        /// each section's own level (the ground of its lower waterline, no higher than <see cref="Ceiling"/>), and never
-        /// above the level upstream of it, from the pond it rises in if it has one. The drawn ground at the waterlines
-        /// wanders by a few thousandths from section to section, and the water would rise and fall with it. A waterline
-        /// that lies in another river's water at a junction sets nothing, as in <see cref="JunctionLevel"/>.</summary>
-        private double[] Run(RiverCurve c, double shift)
+        /// <summary>The level of the water at each sample of a curve as it is drawn: its <see cref="Walk"/>, with each end
+        /// where just one other plain river meets it (see <see cref="Beside"/>) brought down to that river's level there,
+        /// so the two strips end in one section at one level instead of a step across the water. Away from the node each
+        /// keeps its own level: carrying the lower one on down the course would let one low bank drain every river below
+        /// it.</summary>
+        private double[] Run(RiverCurve c, double shift) => Cached(_runs, c, shift, levels =>
         {
-            if (_run is { } last && ReferenceEquals(last.Curve, c) && last.Shift == shift) return last.Levels;
-            var levels = new double[c.Count];
+            Array.Copy(Walk(c, shift), levels, c.Count);
+            foreach (bool atA in new[] { true, false })
+                if (Beside(c, atA, shift) is var (other, end, otherShift))
+                {
+                    int own = atA ? 0 : c.Count - 1;
+                    levels[own] = Math.Min(levels[own], Walk(other, otherShift)[end]);
+                }
+        });
+
+        /// <summary>The level of the water at each sample of a curve on its own, walking down it from its upstream end:
+        /// each section's own level (see <see cref="Own"/>), and never above the level upstream of it, from the pond it
+        /// rises in if it has one. The drawn ground at the waterlines wanders by a few thousandths from section to
+        /// section, and the water would rise and fall with it.</summary>
+        private double[] Walk(RiverCurve c, double shift) => Cached(_walks, c, shift, levels =>
+        {
             bool down = c.Downstream > 0;
             double level = (down ? c.StartPond : c.EndPond) != null ? ShoreLevel(c, atStart: down, shift) : double.PositiveInfinity;
+            var joints = Joints(c, shift);
             for (int j = 0; j < c.Count; j++)
             {
                 int i = down ? j : c.Count - 1 - j;
-                var cut = new Cut(c.X[i] + shift, c.Z[i], c.TX[i], c.TZ[i], c.Width[i], c.Arc[i], 0, 0, 1, 0);
-                double own = Ceiling(c, c.Arc[i]);
-                foreach (int side in new[] { -1, 1 })
-                {
-                    var (x, z) = At(cut, side);
-                    if (!_joints.Any(j => j.Junction.InOtherWater(c, x, z))) own = Math.Min(own, lattice.Sample(x, z).Height);
-                }
-                levels[i] = level = Math.Min(level, own);
+                levels[i] = level = Math.Min(level, Own(c, i, shift, joints));
             }
-            _run = (c, shift, levels);
+        });
+
+        /// <summary>Levels down a curve in a frame, worked out once.</summary>
+        private static double[] Cached(Dictionary<RiverCurve, List<(double Shift, double[] Levels)>> cache, RiverCurve c,
+            double shift, Action<double[]> fill)
+        {
+            if (!cache.TryGetValue(c, out var known)) cache[c] = known = [];
+            foreach (var (s, l) in known)
+                if (s == shift) return l;
+            var levels = new double[c.Count];
+            fill(levels);
+            known.Add((shift, levels));
             return levels;
+        }
+
+        /// <summary>The other river at one end of a curve, where just the two meet in a plain bend of the course: no fall,
+        /// ledge, pond or junction at that node. Gives its sample at the node and the frame that brings it beside the
+        /// curve.</summary>
+        private (RiverCurve Curve, int End, double Shift)? Beside(RiverCurve c, bool atA, double shift)
+        {
+            var rivers = field.Rivers;
+            int node = atA ? c.Link.A : c.Link.B, own = atA ? 0 : c.Count - 1;
+            var links = rivers.Graph.LinksAt(node);
+            if (links.Count != 2 || rivers.Graph.IsOpen(node) || Ends(c, atA)) return null;
+            var other = rivers.Curves[links[0]] is var first && ReferenceEquals(first, c) ? rivers.Curves[links[1]] : first;
+            bool atStart = other.Link.A == node;
+            if (ReferenceEquals(other, c) || Ends(other, atStart)) return null;
+            int end = atStart ? 0 : other.Count - 1;
+            return (other, end, shift + field.Snapshot.Nearest(other.X[end], c.X[own]) - other.X[end]);
+        }
+
+        /// <summary>Whether something other than the plain river stands at one end of a curve: a fall, the ledge it feeds,
+        /// or a pond.</summary>
+        private static bool Ends(RiverCurve c, bool atStart) =>
+            c.Fall is { } fall && fall.AtStart == atStart || c.Feeds != null && c.FeedsAtStart == atStart
+            || (atStart ? c.StartPond : c.EndPond) != null;
+
+        /// <summary>The junctions at the ends of a curve, as <see cref="Strip"/> gathers them.</summary>
+        private List<(bool AtStart, RiverJunction Junction)> Joints(RiverCurve c, double shift)
+        {
+            if (ReferenceEquals(c, _curve)) return _joints;
+            var joints = new List<(bool AtStart, RiverJunction Junction)>();
+            foreach (bool atStart in new[] { true, false })
+                if (RiverJunction.Joins(field.Rivers, c, atStart)) joints.Add((atStart, Junction(c, atStart, shift)));
+            return joints;
+        }
+
+        /// <summary>A section's own level: the ground of its lower waterline, no higher than <see cref="Ceiling"/>,
+        /// leaving out a waterline that lies in another river's water at one of the junctions.</summary>
+        private double Own(RiverCurve c, int i, double shift, List<(bool AtStart, RiverJunction Junction)> joints)
+        {
+            var cut = new Cut(c.X[i] + shift, c.Z[i], c.TX[i], c.TZ[i], c.Width[i], c.Arc[i], 0, 0, 1, 0);
+            double own = Ceiling(c, c.Arc[i]);
+            foreach (int side in new[] { -1, 1 })
+            {
+                var (x, z) = At(cut, side);
+                if (!joints.Any(j => j.Junction.InOtherWater(c, x, z))) own = Math.Min(own, lattice.Sample(x, z).Height);
+            }
+            return own;
         }
 
         /// <summary>The drawn level of the water at arc length <paramref name="arc"/> along a curve (see <see cref="Run"/>),

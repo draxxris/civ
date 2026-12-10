@@ -335,7 +335,7 @@ internal sealed partial class GameUi
         else
         {
             var head = Ui.HBox(8);
-            head.AddChild(Ui.Icon(_icons.TextureOf(e.Id), 40));
+            head.AddChild(Ui.Icon(_icons.TextureOrMissing(e.Id), 40));
             head.AddChild(Ui.Text($"{e.Title}  ({e.Category})", 18, Colors.White));
             body.AddChild(head);
             if (e.Cost is int cost) body.AddChild(Ui.Text($"Cost: {cost}", 13, Ui.Accent));

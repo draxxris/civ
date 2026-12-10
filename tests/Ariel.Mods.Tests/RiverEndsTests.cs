@@ -160,6 +160,39 @@ public sealed class RiverEndsTests
         Assert.True(far > 0, "the strip does not close round the pond's far shore");
     }
 
+    /// <summary>A pond at the head of a river on rising ground (a source pond at the foot of a hill) is dug to the level of
+    /// its water, which lies at the lowest ground on its shore: the bowl does not follow the slope up, or the ground would
+    /// stand through the head of the pond.</summary>
+    [Fact]
+    public void A_pond_on_rising_ground_is_carved_down_to_its_water()
+    {
+        var s = Chain();
+        for (int row = 0; row < s.Height; row++)
+            for (int col = First + Length / 2; col < s.Width; col++)
+                s.Relief[row * s.Width + col] = ReliefClass.Hills;
+        var field = new TerrainField(s, 3);
+        var chunks = new TerrainChunks(field.Snapshot.Grid.Spec);
+        Assert.Equal(2, field.Rivers.Ponds.Count);
+        foreach (var pond in field.Rivers.Ponds)
+        {
+            var mesh = RiverMesher.Build(chunks.Chunks.Single(c => c.Contains(pond.X, pond.Z)), field)!;
+            double water = double.MinValue;
+            for (int v = 0; v < mesh.VertexCount; v++)
+            {
+                double dx = mesh.Positions[v * 3] - pond.X, dz = mesh.Positions[v * 3 + 2] - pond.Z;
+                if (dx * dx + dz * dz <= 0.25 * pond.Radius * pond.Radius && Math.Abs(mesh.Lanes[v * 2]) <= 1)
+                    water = Math.Max(water, mesh.Positions[v * 3 + 1]);
+            }
+            Assert.True(water > double.MinValue, "no water in the middle of the pond");
+            foreach (double r in new[] { 0.0, 0.5, 0.9 })
+                for (int k = 0; k < 8; k++)
+                {
+                    double ground = field.HeightAt(pond.X + r * pond.Radius * Math.Cos(k * Math.PI / 4), pond.Z + r * pond.Radius * Math.Sin(k * Math.PI / 4));
+                    Assert.True(ground <= water + 1e-3, $"ground stands {ground - water:F3} above the pond's water at {r} radii, direction {k}");
+                }
+        }
+    }
+
     [Fact]
     public void The_water_carries_its_depth_over_the_bed_and_the_banks_are_dry()
     {

@@ -165,6 +165,16 @@ run = "python3 tools/shots/scenario_map.py"
 description = "Draw the terrain, river and waterfall meshes of a scenario region from above, triangle by triangle: mise run shot:mesh -- <scenario.json> [--focus COL,ROW] [--fall] [--radius TILES] [--layers ...] [--out FILE.png]"
 run = "python3 tools/shots/mesh_plot.py"
 
+[tasks."world:dump"]
+description = "Set up worlds as a new game does and write one JSON per world (terrain, relief, features, rivers, cliffs, areas, starts), no drawing: mise run world:dump -- --out DIR [--generator ID|all] [--world SIZE] [--seeds 1-9] [--players N] [--option ID=VALUE ...] (--list names the generators, their options and the sizes)"
+depends = ["assets"]
+run = "dotnet run --project tools/Ariel.WorldDump/Ariel.WorldDump.csproj -v quiet --"
+
+[tasks."world:map"]
+description = "Generate worlds and draw them as PNGs with stats and a contact sheet per generator: mise run world:map -- [--generator ID|all] [--world SIZE] [--seeds 1-9] [--players N] [--option ID=VALUE ...] [--out DIR] [--hex PX] (see tools/shots/README.md)"
+depends = ["assets"]
+run = "tools/shots/world-map.sh"
+
 [tasks."shot:models"]
 description = "Render 5 views, composite sheet, and metadata JSON for unit GLBs: mise run shot:models -- [--units NAME ...]"
 depends = ["cool"]
@@ -253,6 +263,10 @@ PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use
 description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/sandstone) by recolouring the rocks set's texture"
 depends = ["assets"]
 run = "uv run --script tools/art/boulders.py"
+
+[tasks."art:symbols"]
+description = "Rasterize the symbol icons the UI draws inline in text (src/Ariel.Godot/Symbols/*.png: food, gold, happy and so on) from the hand-drawn SVGs in tools/art/sources/symbols: mise run art:symbols -- [--sheet FILE] (--sheet also writes a proof sheet of every icon at 64, 18 and 14 pixels on the UI's colours)"
+run = "uv run --no-project --with cairosvg==2.9.1 --with Pillow==12.3.0 python3 tools/art/symbols.py"
 
 [tasks.validate]
 description = "Report the height and cliff rules a save file or a debug scene breaks: mise run validate -- <file> [--save|--scene] [--map id] [--size id]"

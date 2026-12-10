@@ -358,6 +358,9 @@ public sealed class SetCityAssignmentsCommand : GameCommand
         sim.Rules().CityWork.Assign(sim, CityId);
     }
 }
+/// <summary>Moves one queue entry to another position: the entry is taken out and inserted where the target entry stands,
+/// so the entries between shift by one. <see cref="OrderId"/> and <see cref="TargetOrderId"/>, when set, name the two
+/// entries by order id and win over the indices, so a command sent from a stale screen still moves the entry it meant.</summary>
 public sealed class MoveCityQueueCommand : GameCommand
 {
     public override IReadOnlyList<string>? WriteDomains => CityStateDomains.QueueOnly;

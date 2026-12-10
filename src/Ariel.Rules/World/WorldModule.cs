@@ -1,3 +1,4 @@
+using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Modding;
 
@@ -6,6 +7,16 @@ namespace Ariel.Rules.World;
 /// <summary>World definitions and deterministic geography, worker and query rules.</summary>
 public sealed class WorldModule : IPreparableMod
 {
+    /// <summary>Continental's setup option: how many large landmasses the world is built from.</summary>
+    internal static readonly IntegerMapOption ContinentCount = new("continents", "Continents", min: 2, max: 7, @default: 3,
+        help: "How many large landmasses the world is built from.");
+    /// <summary>Continental's setup option: the fewest water tiles across the narrowest strait between two continents.
+    /// Early ships may sail only on coast (water next to land), so at three or more no chain of coast joins two
+    /// continents and they meet only once ships can cross the ocean.</summary>
+    internal static readonly IntegerMapOption ContinentDistance = new("continent_distance", "Continent spacing",
+        min: 1, max: 10, @default: 4,
+        help: "Minimum distance between continents: the fewest water tiles between any two. At 3 or more, early ships "
+            + "that must keep to the coast cannot sail from one continent to another.");
     private static readonly ModJsonFile<BonusClassDef[]> BonusClasses = new("data/bonus-class.json");
     private static readonly ModJsonFile<BonusDef[]> Bonuses = new("data/bonus.json");
     private static readonly ModJsonFile<BuildDef[]> Builds = new("data/build.json");
@@ -34,7 +45,7 @@ public sealed class WorldModule : IPreparableMod
         var network = new ResourceNetwork();
         var visibility = new VisibilityService();
         var workers = new WorkerBuildService(water);
-        context.MapGenerators.Register(new ContinentsGenerator());
+        context.MapGenerators.Register(new ContinentsGenerator(options: [ContinentCount, ContinentDistance]));
         context.MapGenerators.Register(new ContinentsGenerator("world:inland_sea", "Inland Sea", WorldLayout.InlandSea));
         context.MapGenerators.Register(new ContinentsGenerator("world:king_of_the_hill", "King of the Hill", WorldLayout.KingOfTheHill));
         context.MapGenerators.Register(new ContinentsGenerator("world:new_world", "New World", WorldLayout.NewWorld));

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- unhappy: a round red face with slanted brows and a frown -->
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a66"/>
+      <stop offset="1" stop-color="#e2402a"/>
+    </linearGradient>
+    <g id="shape">
+      <circle cx="32" cy="32" r="28" fill="url(#face)"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#shape"/>
+  <g fill="#10141a">
+    <path d="M11 16 L28 23 V33 Q20 37 15 30 Z"/>
+    <path d="M53 16 L36 23 V33 Q44 37 49 30 Z"/>
+  </g>
+  <path d="M17 51 Q32 34 47 51" fill="none" stroke="#10141a" stroke-width="6" stroke-linecap="round"/>
+</svg>

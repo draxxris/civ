@@ -6,8 +6,10 @@ using Ariel.Game;
 namespace Ariel.Client;
 
 /// <summary>Choices about how this computer runs the game, kept in the user's data folder. They are not game options:
-/// they never enter a save, the state hash or a lobby, so peers of one networked game may differ and no choice here
-/// can change what a game does, only how it runs, looks and sounds.</summary>
+/// they never enter a save, the state hash or a lobby, so peers of one networked game may differ. Most change only how
+/// the game runs, looks and sounds. <see cref="MapSetup"/> is the exception in kind but not in reach: it remembers the
+/// new-game screen's world choices to fill that screen in next time, and changes nothing until the player starts a
+/// game with them, which then carries them in its own settings like any other choice.</summary>
 public sealed record ClientPreferences
 {
     /// <summary>The setup screen's label for <see cref="ParallelAiPlanning"/>.</summary>
@@ -28,6 +30,10 @@ public sealed record ClientPreferences
 
     /// <summary>How the map is drawn on this computer.</summary>
     public GraphicsPreferences Graphics { get; init; } = new();
+
+    /// <summary>The world generation choices the setup screens start from: the last map generator and each
+    /// generator's last option values.</summary>
+    public MapSetupPreferences MapSetup { get; init; } = new();
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
@@ -54,7 +60,7 @@ public sealed record ClientPreferences
         var merged = (JsonObject)JsonSerializer.SerializeToNode(new ClientPreferences(), Json)!;
         foreach (var (name, value) in saved)
         {
-            // A section (Graphics) is taken value by value too, so one bad setting there keeps its neighbours.
+            // A section (Graphics, MapSetup) is taken value by value too, so one bad setting there keeps its neighbours.
             if (value is JsonObject section && merged[name] is JsonObject defaults)
                 foreach (var (inner, innerValue) in section) TryTake(merged, defaults, inner, innerValue);
             else TryTake(merged, merged, name, value);

@@ -4,14 +4,18 @@ using Ariel.Game;
 namespace Ariel.Rules.World;
 
 /// <summary>Shared world pipeline with selectable land silhouettes and separate relief and moisture fields.
-/// The default Continental layout retains polar fractal land and the configured water percentage.</summary>
+/// The default Continental layout grows a chosen number of separate continents. Each registration
+/// declares its own setup options (<see cref="WorldModule"/>), so the class never looks at its id.</summary>
 internal sealed class ContinentsGenerator(string id = "world:continents", string name = "Continental",
-    WorldLayout layout = WorldLayout.Continental) : IMapGenerator
+    WorldLayout layout = WorldLayout.Continental, IReadOnlyList<MapOptionDef>? options = null) : IMapGenerator
 {
     public string Id => id;
     public string Name => name;
+    public IReadOnlyList<MapOptionDef> Options { get; } = options ?? [];
     public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content) => Generate(spec, plots, rng, content, 2);
-    public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players)
+    public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players) =>
+        Generate(spec, plots, rng, content, players, new MapOptionValues(MapOptions.Defaults(Options)));
+    public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players, MapOptionValues options)
     {
         using var trace = Ariel.Modding.StartupTrace.Phase("world generation");
         var grid = new HexGrid(spec);
@@ -19,7 +23,7 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
         var tuning = Geography.Tuning(content);
         using (Ariel.Modding.StartupTrace.Phase("world terrain and rivers"))
         {
-            var (elevation, land) = BuildLand(grid, rng, tuning, layout);
+            var (elevation, land) = BuildLand(grid, rng, tuning, layout, options);
             var moisture = FractalNoise.Generate(grid, rng, tuning.NoiseScale / 2, tuning.NoiseOctaves);
             var relief = FractalNoise.Generate(grid, rng, tuning.NoiseScale / 4, tuning.NoiseOctaves);
             int hills = Percentile(relief, layout == WorldLayout.GreatPlains ? 94 : 100 - tuning.HillsPercent);
@@ -40,15 +44,22 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
             Placement.AddGoodies(grid, plots, rng, content);
     }
     public bool[] PreviewLand(MapSpec spec, ulong seed, ContentDb content) =>
-        BuildLand(new HexGrid(spec), new DeterministicRng(seed), Geography.Tuning(content), layout).Land;
-    /// <summary>The land step of generation: the elevation field, its high-latitude penalty and the layout silhouette.
-    /// It draws exactly what <see cref="Generate"/> draws first, so a preview of a seed is that seed's coastline.</summary>
+        PreviewLand(spec, seed, content, new MapOptionValues(MapOptions.Defaults(Options)));
+    public bool[] PreviewLand(MapSpec spec, ulong seed, ContentDb content, MapOptionValues options) =>
+        BuildLand(new HexGrid(spec), new DeterministicRng(seed), Geography.Tuning(content), layout, options).Land;
+    /// <summary>The land step of generation: the elevation field and the land it leaves. Continental grows its chosen
+    /// number of continents (<see cref="ContinentalLand"/>); the other layouts cut a fixed silhouette from fractal
+    /// elevation with a high-latitude penalty. It draws exactly what <see cref="Generate"/> draws first, so a preview of
+    /// a seed is that seed's coastline.</summary>
     private static (int[] Elevation, bool[] Land) BuildLand(HexGrid grid, DeterministicRng rng,
-        Ariel.Content.Schema.HexOverridesDef tuning, WorldLayout layout)
+        Ariel.Content.Schema.HexOverridesDef tuning, WorldLayout layout, MapOptionValues options)
     {
+        if (layout == WorldLayout.Continental)
+            return ContinentalLand.Build(grid, rng, tuning, options.Integer(WorldModule.ContinentCount.Id),
+                options.Integer(WorldModule.ContinentDistance.Id));
         var elevation = FractalNoise.Generate(grid, rng, tuning.NoiseScale, tuning.NoiseOctaves);
         foreach (var tile in grid.Tiles) elevation[tile.Value] -= Geography.Latitude(grid, tile) * tuning.PolarPenalty / 90;
-        return (elevation, LandLayouts.Create(grid, elevation, tuning.WaterPercent, layout));
+        return (elevation, LandLayouts.Create(grid, elevation, layout));
     }
     private static int Percentile(int[] values, int percent) => values.Order().ElementAt(Math.Min(values.Length - 1, values.Length * percent / 100));
     private static void SetTerrain(HexGrid grid, Plot plot, TileId tile, bool land, int moisture, int relief,
@@ -100,7 +111,20 @@ internal static class RiverGenerator
 
     /// <summary>The drainage: for every corner the next corner downstream and the edge to it (tile * 6 + direction), or
     /// -1, and how many edges it lies from its mouth (0 at a mouth, -1 where no water drains it).</summary>
-    private sealed record Flow(int[] Down, int[] Edge, int[] Reach);
+    private sealed record Flow(int[] Down, int[] Edge, int[] Reach)
+    {
+        /// <summary>The corners that drain straight into each corner, in corner order.</summary>
+        public List<int>[] Inflow { get; } = Children(Down);
+
+        private static List<int>[] Children(int[] down)
+        {
+            var children = new List<int>[down.Length];
+            for (int c = 0; c < down.Length; c++) children[c] = [];
+            for (int c = 0; c < down.Length; c++)
+                if (down[c] >= 0) children[down[c]].Add(c);
+            return children;
+        }
+    }
 
     internal static void Generate(HexGrid grid, Plot[] plots, int[] elevation, DeterministicRng rng, ContentDb content)
     {
@@ -112,13 +136,59 @@ internal static class RiverGenerator
         var upstream = Enumerable.Repeat(-1, corners.Count).ToArray();
         var course = new List<int>();
         var masks = new Dictionary<int, int>();
-        int oneIn = Geography.Tuning(content).RiverSourceOneIn;
+        var tuning = Geography.Tuning(content);
         foreach (var tile in grid.Tiles)
         {
             if (!land[tile.Value] || plots[tile.Value].Kind == PlotKind.Flat) continue;
-            if (rng.Next(oneIn) != 0) continue;
+            if (rng.Next(tuning.RiverSourceOneIn) != 0) continue;
             Draw(state, flow, Source(corners, flow, tile), upstream, course, masks);
         }
+        AddTributaries(flow, rng, tuning.RiverTributaryPercent, tuning.RiverTributaryMinEdges, state, upstream, course, masks);
+    }
+
+    /// <summary>Forks: wherever a side valley at least <paramref name="minEdges"/> long drains into a drawn river, draw
+    /// it, with a <paramref name="percent"/> chance per valley, from its farthest point upstream down to the join. Two
+    /// passes, so a tributary may gain tributaries of its own. Sources fall at random, so without this two rivers meet
+    /// only when two sources happen to share a basin, and long rivers would hardly ever fork.</summary>
+    private static void AddTributaries(Flow flow, DeterministicRng rng, int percent, int minEdges, GameState state,
+        int[] upstream, List<int> course, Dictionary<int, int> masks)
+    {
+        if (percent <= 0) return;
+        var deepest = Deepest(flow);
+        var joins = new List<int>();
+        for (int pass = 0; pass < 2; pass++)
+        {
+            joins.Clear();
+            for (int corner = 0; corner < flow.Down.Length; corner++)
+                if (upstream[corner] >= 0) joins.Add(corner);
+            foreach (int join in joins)
+                foreach (int branch in flow.Inflow[join])
+                {
+                    if (upstream[branch] >= 0) continue;
+                    int source = deepest[branch];
+                    if (flow.Reach[source] - flow.Reach[join] < minEdges || rng.Next(100) >= percent) continue;
+                    Draw(state, flow, source, upstream, course, masks);
+                }
+        }
+    }
+
+    /// <summary>For every drained corner, the corner farthest upstream among those that drain through it (itself when
+    /// none does); ties go to the lower corner index.</summary>
+    private static int[] Deepest(Flow flow)
+    {
+        var deepest = Enumerable.Range(0, flow.Down.Length).ToArray();
+        // Children lie one edge farther from the mouth than their parent, so visiting by falling reach settles each
+        // corner before the one it drains into.
+        foreach (int corner in Enumerable.Range(0, flow.Down.Length).Where(c => flow.Reach[c] > 0)
+                     .OrderByDescending(c => flow.Reach[c]).ThenBy(c => c))
+        {
+            int down = flow.Down[corner];
+            if (down < 0) continue;
+            int mine = deepest[corner], theirs = deepest[down];
+            if (flow.Reach[mine] > flow.Reach[theirs] || (flow.Reach[mine] == flow.Reach[theirs] && mine < theirs))
+                deepest[down] = mine;
+        }
+        return deepest;
     }
 
     private static Flow Drain(HexGrid grid, HexCorners corners, Plot[] plots, bool[] land, int[] elevation)

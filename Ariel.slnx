@@ -61,5 +61,6 @@
     <Project Path="tools/Ariel.MeshPlot/Ariel.MeshPlot.csproj" />
     <Project Path="tools/Ariel.SyncCheck/Ariel.SyncCheck.csproj" />
     <Project Path="tools/Ariel.Validate/Ariel.Validate.csproj" />
+    <Project Path="tools/Ariel.WorldDump/Ariel.WorldDump.csproj" />
   </Folder>
 </Solution>

@@ -8,7 +8,8 @@ namespace Ariel.Client.Terrain;
 /// (a <see cref="RiverFoot"/>) has the water arrive at the corner where both other tiles stand high; it falls there and
 /// runs on along the foot of the cliff to the edge's other corner (<see cref="AtStart"/> says which end of the curve the
 /// fall is at). Where neither corner has a raised third tile, the water reaches the edge already at the foot and runs
-/// along it without falling. A mouth that leaves a corner on a cliff coast falls at its start, straight out into the sea.
+/// along it without falling, and so it does round the inside of a corner where it only turns from the foot of one wall
+/// to the foot of the next. A mouth that leaves a corner on a cliff coast falls at its start, straight out into the sea.
 /// A river that simply ends at a corner on a cliff, above or below it, has no fall.</remarks>
 public sealed record RiverFall(double X, double Z, double DirectionX, double DirectionZ, double HalfWidth, bool AtStart)
 {
@@ -52,8 +53,8 @@ public sealed record RiverFall(double X, double Z, double DirectionX, double Dir
         // third tile stands above the low side too, because there it comes down between two raised tiles. When neither
         // corner does, the water is at the foot already and nothing falls. When both do, the corner the rest of the river
         // reaches decides, then the curve's start.
-        bool startHigh = ThirdStandsHigh(s, link.AX, link.AZ, -ux, -uz, foot.Low);
-        bool endHigh = ThirdStandsHigh(s, link.BX, link.BZ, ux, uz, foot.Low);
+        bool startHigh = ThirdStandsHigh(s, link.AX, link.AZ, -ux, -uz, foot.Low) && Pours(s, graph, link, link.A, foot.Low);
+        bool endHigh = ThirdStandsHigh(s, link.BX, link.BZ, ux, uz, foot.Low) && Pours(s, graph, link, link.B, foot.Low);
         if (!startHigh && !endHigh) return null;
         bool atStart = startHigh != endHigh ? startHigh : graph.LinksAt(link.A).Count >= graph.LinksAt(link.B).Count;
         double cx = atStart ? link.AX : link.BX, cz = atStart ? link.AZ : link.BZ;
@@ -85,6 +86,27 @@ public sealed record RiverFall(double X, double Z, double DirectionX, double Dir
     }
 
     private static double LipHalf(double width) => Math.Max(MinHalfWidth, LipWidths * width);
+
+    /// <summary>Whether the water can pour over the wall into a link's low tile at a corner of it whose third tile stands
+    /// high, as far as the other river edges there say. Where every one of them runs along the foot of a wall of the same
+    /// low tile, the corner is the low tile's inside corner between two raised tiles and no river comes down from above:
+    /// the water only turns there from the foot of one wall to the foot of the next. Where a river does come down into
+    /// such a corner, both feet would take its fall; the first of them in the graph's order does, and the other runs into
+    /// the corner along its foot.</summary>
+    private static bool Pours(TerrainSnapshot s, RiverGraph graph, RiverLink link, int node, int low)
+    {
+        int self = -1, others = 0;
+        var feet = new List<int>();
+        foreach (int l in graph.LinksAt(node))
+        {
+            var other = graph.Links[l];
+            if (other.A == link.A && other.B == link.B) { self = l; continue; }
+            others++;
+            if (RiverFoot.Of(s, other)?.Low == low) feet.Add(l);
+        }
+        if (others > 0 && feet.Count == others) return false;
+        return feet.TrueForAll(l => l > self);
+    }
 
     private static bool ThirdStandsHigh(TerrainSnapshot s, double x, double z, double ux, double uz, int low) =>
         s.TryTile(Hex.FromPixel(x + ux * 0.3, z + uz * 0.3, 1), out int third) && third != low &&

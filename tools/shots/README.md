@@ -299,3 +299,45 @@ field covers drape. Capture it with
 long meandering river, a lone edge, a river through a tile, a bend and a river on hills.
 The wheel must stand in the water, parallel to the river. Capture it with
 `--shots tools/shots/poses/watermills-poses.json --scenario tools/shots/scenarios/watermills.json --world tiny --clean`.
+
+## Generated worlds
+
+`mise run world:map` sets worlds up as a new game does (the path `WorldLayoutTests` takes, no turns, no AI),
+then draws them. A standard-size world takes under a second, so every generator at nine seeds is about 17 s
+including the build.
+
+```sh
+mise run world:map -- --generator all --world standard --seeds 1-9 --out /var/tmp/ariel/worlds
+mise run world:map -- --generator world:new_world --world small --seeds 1,4,7 --players 6
+mise run world:map -- --generator world:continents --seeds 1-3 --tuning /var/tmp/ariel/tune.json   # { "waterPercent": 60 }
+mise run world:map -- --generator world:continents --seeds 1-3 --option continents=5
+mise run world:dump -- --list                     # generators with their options, and world sizes
+mise run world:dump -- --out DIR --seeds 1-3      # the JSON only
+```
+
+- `--generator ID|all`, `--world duel..gigantic` (default `standard`), `--seeds 1-9` or `1,4,7`, `--players N`
+  (human included, default 4) and `--out DIR` (default `/var/tmp/ariel/worlds`) belong to the dump
+  (`tools/Ariel.WorldDump`); `--hex PX`, `--width PX`, `--sheet-cols N`, `--sheet-width PX` and `--no-sheets` to
+  the drawing (`tools/shots/world_map.py`, also runnable alone on dump files).
+- `--tuning FILE.json` merges a partial `foundation:hex_overrides` object (`{ "waterPercent": 60, "noiseScale": 24 }`)
+  over the loaded record for that run only: the dump adds a small in-process mod (`TuningMod`) that overrides the
+  record the way any mod overrides another's content, so no content file or game code changes. An unknown field or a
+  value of the wrong type is an error. The overrides are written to each world JSON (`tuning`), to `stats.json`, and
+  printed as a `tuning: waterPercent=60 ...` line in every map and sheet header. A relative path is resolved from
+  where you ran `mise run world:map`; for `world:dump` use an absolute path.
+- `--option ID=VALUE` (repeatable) sets one of a map generator's own settings, the ones the setup screen shows on
+  its Map tab, such as `continents=5` for Continental; `--list` prints each generator's options with their ranges or
+  choices and defaults. The value is checked as a new game checks it: an unknown id, an out-of-range or off-step
+  number or an unknown choice is an error. With several generators (`--generator all`) an option goes to each one
+  that declares it and the others ignore it; an option no chosen generator declares is an error. Each world JSON
+  records its generator's resolved values, defaults included (`options`), and so do `stats.json` and an
+  `options: continents=5` line in every map and sheet header. A generator with no options records none.
+- Output under `DIR/SIZE/`: `GENERATOR/seed-N.json` (plot arrays: terrain, kind, feature, bonus, river and cliff
+  edge bits, level, area, lake, plus the start tiles), `GENERATOR/seed-N.png` (the map with its stats beneath),
+  `sheet-GENERATOR.png` (that generator's seeds in a grid), `overview.png` (seed 1 of each generator) and
+  `stats.json`. The stats also go to stdout as JSON.
+- Stats: land percentage, landmass count and the five largest, coastline complexity (land-water edges over
+  4*sqrt(3)*sqrt(land tiles), so 1.0 is one round continent; definition in `tools/shots/world_stats.py`),
+  terrain percentages, hills, peaks and forest as a share of land, river edges, lake tiles.
+- Both scripts and `scenario_map.py` draw through the shared `tools/shots/hexmap` package (grid geometry,
+  palette, `HexCanvas`).

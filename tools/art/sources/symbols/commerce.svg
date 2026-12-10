@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- commerce: a pair of merchant's scales in teal -->
+  <defs>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8ff5e2"/>
+      <stop offset="1" stop-color="#1fb7a0"/>
+    </linearGradient>
+    <g id="shape" fill="url(#teal)">
+      <rect x="29" y="8" width="6" height="46" rx="2"/>
+      <path d="M17 60 Q17 51 32 51 Q47 51 47 60 Z"/>
+      <rect x="6" y="11" width="52" height="7" rx="3.5"/>
+      <circle cx="32" cy="10" r="6"/>
+      <path d="M12 16 L4 35 H24 L16 16 Z"/>
+      <path d="M48 16 L40 35 H60 L52 16 Z"/>
+      <path d="M2 34 H26 A12 12 0 0 1 2 34 Z"/>
+      <path d="M38 34 H62 A12 12 0 0 1 38 34 Z"/>
+    </g>
+  </defs>
+  <use xlink:href="#shape" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+  <use xlink:href="#shape"/>
+  <path d="M14 21 L9.500 32 H18.500 Z" fill="#10141a"/>
+  <path d="M50 21 L45.500 32 H54.500 Z" fill="#10141a"/>
+  <path d="M5 37 H23" stroke="#d9fff7" stroke-width="2" stroke-linecap="round"/>
+  <path d="M41 37 H59" stroke="#d9fff7" stroke-width="2" stroke-linecap="round"/>
+</svg>

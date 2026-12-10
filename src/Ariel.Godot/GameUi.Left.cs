@@ -87,7 +87,7 @@ internal sealed partial class GameUi
     /// <summary>Fills the unit row's already-built widgets.</summary>
     private void FillUnitRow(UnitPanel unit)
     {
-        var texture = _icons.TextureOf(_session.Unit!.Type);
+        var texture = _icons.TextureOrMissing(_session.Unit!.Type);
         if (_unitIcon.Texture != texture) _unitIcon.Texture = texture;
         Ui.Set(_unitName, unit.Name);
         Ui.Set(_unitStats, unit.Stats);
@@ -206,7 +206,7 @@ internal sealed partial class GameUi
             }
             var content = Ui.HBox(6);
             content.MouseFilter = Control.MouseFilterEnum.Ignore;
-            content.AddChild(Ui.Icon(_icons.TextureOf(entry.Type), unitIcon));
+            content.AddChild(Ui.Icon(_icons.TextureOrMissing(entry.Type), unitIcon));
             content.AddChild(name);
             content.AddChild(health);
             content.AddChild(ranks);

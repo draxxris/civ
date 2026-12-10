@@ -151,6 +151,194 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }
     }
 
+    /// <summary>A river beside a cliff runs at its foot: no generated river ends on the brink, where its last edge runs
+    /// beside the raised tile up to a corner of the face with no river going on past it.</summary>
+    [Theory]
+    [InlineData("world:continents")]
+    [InlineData("world:inland_sea")]
+    [InlineData("world:king_of_the_hill")]
+    [InlineData("world:new_world")]
+    [InlineData("world:twin_continents")]
+    [InlineData("world:great_plains")]
+    [Trait("Category", "WorldGen")]
+    public void Generated_rivers_never_end_on_a_cliff_brink(string generator)
+    {
+        foreach (ulong seed in new ulong[] { 1, 2, 3, 42 })
+        {
+            var sim = new Simulation(mods.Content, GameFactory.Settings(seed) with { MapGenerator = generator });
+            var grid = sim.State.Grid;
+            var corners = new HexCorners(grid);
+            Span<CornerEdge> edges = stackalloc CornerEdge[3];
+            bool River(TileId tile, int direction) => (sim.State.Plots[tile.Value].RiverEdges & (1 << direction)) != 0;
+            foreach (var high in grid.Tiles)
+                for (int direction = 0; direction < 6; direction++)
+                {
+                    if ((LiftMask(sim, high) & (1 << direction)) == 0 || Water(sim, grid.Neighbor(high, direction)!.Value)) continue;
+                    var (from, to) = corners.Ends(high, direction);
+                    foreach (int corner in new[] { from, to })
+                    {
+                        int count = corners.Edges(corner, edges);
+                        var rivers = new List<CornerEdge>();
+                        for (int i = 0; i < count; i++) if (River(edges[i].Tile, edges[i].Direction)) rivers.Add(edges[i]);
+                        if (rivers.Count != 1) continue;
+                        var only = rivers[0];
+                        var across = grid.Neighbor(only.Tile, only.Direction);
+                        bool face = only.Tile == high && only.Direction == direction
+                            || across == high && (only.Direction + 3) % 6 == direction;
+                        Assert.False(!face && (only.Tile == high || across == high),
+                            $"{generator} seed {seed}: a river ends on the brink of the cliff on tile {high.Value} edge {direction}");
+                    }
+                }
+        }
+    }
+
+    /// <summary>A terrace never lifts a river: no river edge beside a cliff's raised tile stands above the river edges at
+    /// both of its ends, where the water would climb onto the raise and fall straight back off it. An edge stands at the
+    /// lower of its two tiles' heights.</summary>
+    [Theory]
+    [InlineData("world:continents")]
+    [InlineData("world:inland_sea")]
+    [InlineData("world:king_of_the_hill")]
+    [InlineData("world:new_world")]
+    [InlineData("world:twin_continents")]
+    [InlineData("world:great_plains")]
+    [Trait("Category", "WorldGen")]
+    public void Generated_terraces_never_lift_a_river_over_its_neighbours(string generator)
+    {
+        foreach (ulong seed in new ulong[] { 1, 2, 3, 42 })
+        {
+            var sim = new Simulation(mods.Content, GameFactory.Settings(seed) with { MapGenerator = generator });
+            var grid = sim.State.Grid;
+            var plots = sim.State.Plots;
+            var corners = new HexCorners(grid);
+            Span<CornerEdge> edges = stackalloc CornerEdge[3];
+            int? Level(TileId tile, int direction) =>
+                (plots[tile.Value].RiverEdges & (1 << direction)) != 0 && grid.Neighbor(tile, direction) is { } other
+                    ? Math.Min(plots[tile.Value].Height, plots[other.Value].Height) : null;
+            foreach (var high in grid.Tiles)
+            {
+                // Only terraces: a sea cliff stands on ground the land already had.
+                if (!Enumerable.Range(0, 6).Any(d => (LiftMask(sim, high) & (1 << d)) != 0 && !Water(sim, grid.Neighbor(high, d)!.Value)))
+                    continue;
+                for (int direction = 0; direction < 6; direction++)
+                {
+                    if (Level(high, direction) is not { } level) continue;
+                    var (from, to) = corners.Ends(high, direction);
+                    bool lowerAtBoth = true;
+                    foreach (int corner in new[] { from, to })
+                    {
+                        int count = corners.Edges(corner, edges);
+                        bool lower = false;
+                        for (int i = 0; i < count; i++)
+                            if (Level(edges[i].Tile, edges[i].Direction) is { } other && other < level) lower = true;
+                        lowerAtBoth &= lower;
+                    }
+                    Assert.False(lowerAtBoth, $"{generator} seed {seed}: the river on tile {high.Value} edge {direction} climbs onto a terrace");
+                }
+            }
+        }
+    }
+
+    /// <summary>A river never runs on the slope at a cliff's end: where a terrace raised a tile, every edge of it that
+    /// carries a river and steps down to land is a cliff, so the river runs at the foot of the face rather than cutting a
+    /// channel into the slope. A tile counts as raised when it stands above the height its relief gives it.</summary>
+    [Theory]
+    [InlineData("world:continents")]
+    [InlineData("world:inland_sea")]
+    [InlineData("world:king_of_the_hill")]
+    [InlineData("world:new_world")]
+    [InlineData("world:twin_continents")]
+    [InlineData("world:great_plains")]
+    [Trait("Category", "WorldGen")]
+    public void Generated_rivers_never_run_on_the_slope_at_a_cliffs_end(string generator)
+    {
+        foreach (ulong seed in new ulong[] { 1, 2, 3, 42 })
+        {
+            var sim = new Simulation(mods.Content, GameFactory.Settings(seed) with { MapGenerator = generator });
+            var grid = sim.State.Grid;
+            var plots = sim.State.Plots;
+            foreach (var tile in grid.Tiles)
+            {
+                var plot = plots[tile.Value];
+                if (Water(sim, tile)) continue;
+                sbyte natural = plot.Kind switch { PlotKind.Peak => Levels.Peak, PlotKind.Hills => Levels.Hills, _ => Levels.Flat };
+                if (plot.Height <= natural) continue;
+                for (int direction = 0; direction < 6; direction++)
+                {
+                    if ((plot.RiverEdges & (1 << direction)) == 0 || Cliff(sim, tile, direction)) continue;
+                    if (grid.Neighbor(tile, direction) is not { } next || Water(sim, next)) continue;
+                    Assert.False(plots[next.Value].Height < plot.Height,
+                        $"{generator} seed {seed}: the river on tile {tile.Value} edge {direction} runs on the slope at a cliff's end");
+                }
+            }
+        }
+    }
+
+    /// <summary>Generated cliffs read as ridges, not lumps or walls: a cliff, its edges joined end to end over the same
+    /// kind of ground below (sea or land), raises from two to five tiles. The areas and slope passes can still wear one
+    /// down to a single tile, so a few may be shorter, never longer. Inland cliffs mostly run past a tile rather than
+    /// curl round it: few of the tiles they touch have cliffs to other land on three or more sides.</summary>
+    [Theory]
+    [InlineData("world:continents")]
+    [InlineData("world:inland_sea")]
+    [InlineData("world:great_plains")]
+    [Trait("Category", "WorldGen")]
+    public void Generated_cliffs_run_two_to_five_tiles(string generator)
+    {
+        var lengths = new List<int>();
+        int touched = 0, curled = 0;
+        foreach (ulong seed in new ulong[] { 1, 2, 42 })
+        {
+            var sim = new Simulation(mods.Content, GameFactory.Settings(seed) with { MapGenerator = generator });
+            var grid = sim.State.Grid;
+            var corners = new HexCorners(grid);
+            foreach (var tile in grid.Tiles.Where(t => !Water(sim, t)))
+            {
+                int sides = Enumerable.Range(0, 6).Count(d => Cliff(sim, tile, d) && !Water(sim, grid.Neighbor(tile, d)!.Value));
+                if (sides > 0) touched++;
+                if (sides >= 3) curled++;
+            }
+            foreach (bool sea in new[] { true, false })
+            {
+                // Each cliff edge once, from its high side, grouped where edges share a corner.
+                var edges = new List<(TileId High, int Direction)>();
+                foreach (var tile in grid.Tiles)
+                    for (int d = 0; d < 6; d++)
+                        if ((LiftMask(sim, tile) & (1 << d)) != 0 && Water(sim, grid.Neighbor(tile, d)!.Value) == sea)
+                            edges.Add((tile, d));
+                var at = new Dictionary<int, List<int>>();
+                for (int i = 0; i < edges.Count; i++)
+                {
+                    var (from, to) = corners.Ends(edges[i].High, edges[i].Direction);
+                    foreach (int corner in new[] { from, to })
+                        (at.TryGetValue(corner, out var list) ? list : at[corner] = []).Add(i);
+                }
+                var seen = new bool[edges.Count];
+                for (int start = 0; start < edges.Count; start++)
+                {
+                    if (seen[start]) continue;
+                    seen[start] = true;
+                    var stack = new Stack<int>([start]);
+                    var high = new HashSet<int>();
+                    while (stack.TryPop(out int i))
+                    {
+                        high.Add(edges[i].High.Value);
+                        var (from, to) = corners.Ends(edges[i].High, edges[i].Direction);
+                        foreach (int corner in new[] { from, to })
+                            foreach (int j in at[corner])
+                                if (!seen[j]) { seen[j] = true; stack.Push(j); }
+                    }
+                    lengths.Add(high.Count);
+                }
+            }
+        }
+        Assert.NotEmpty(lengths);
+        Assert.True(lengths.Max() <= 5, $"a cliff of {lengths.Max()} tiles");
+        int short_ = lengths.Count(n => n < 2);
+        Assert.True(short_ * 10 <= lengths.Count, $"{short_} of {lengths.Count} cliffs raise a single tile");
+        Assert.True(curled * 10 <= touched, $"{curled} of the {touched} tiles beside inland cliffs are ringed by them");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

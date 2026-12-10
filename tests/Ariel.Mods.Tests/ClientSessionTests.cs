@@ -695,6 +695,22 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
     }
 
     [Fact]
+    public void City_choices_carry_the_kinds_summary_for_available_and_blocked_rows()
+    {
+        var s = CitySession();
+        var city = Found(s);
+        var all = s.ProductionChoices(city);
+
+        Assert.Contains(all, c => c.Available && c.Summary.Length > 0);
+        Assert.Contains(all, c => !c.Available && c.Summary.Length > 0);
+        foreach (var choice in all)
+        {
+            var kind = s.ProductionKinds.Single(k => k.Id == choice.Kind);
+            Assert.Equal(kind.Summary(s.Sim.Content, kind.Definition(s.Sim.Content, choice.Id)), choice.Summary);
+        }
+    }
+
+    [Fact]
     public void Rows_show_every_matching_blocked_row_after_the_available_ones_when_asked()
     {
         var s = CitySession();

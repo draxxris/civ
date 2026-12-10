@@ -470,22 +470,23 @@ internal sealed class CliffRules : IMapGeometry
     }
 
     /// <summary>Guarantee a way out of a land tile: one open sea edge for a coastal tile, and at least one open edge for a
-    /// tile that cliffs had walled in.</summary>
-    internal static void EnsureAccess(GameState state, ContentDb content, TileId tile)
+    /// tile that cliffs had walled in. Returns whether it cleared a cliff.</summary>
+    internal static bool EnsureAccess(GameState state, ContentDb content, TileId tile)
     {
-        if (tile.Value < 0 || tile.Value >= state.Plots.Length) return;
-        if (Geography.Water(content, state.Plots[tile.Value])) return;
+        if (tile.Value < 0 || tile.Value >= state.Plots.Length) return false;
+        if (Geography.Water(content, state.Plots[tile.Value])) return false;
         var sea = Enumerable.Range(0, 6)
             .Where(d => state.Grid.Neighbor(tile, d) is { } next && Sea(content, state.Plots[next.Value])).ToArray();
         if (sea.Length > 0 && sea.All(d => Present(state, tile, d)))
         {
             state.SetCliff(tile, sea[0], false);
-            return;
+            return true;
         }
         var blocked = Enumerable.Range(0, 6).Where(d => Present(state, tile, d)).ToArray();
-        if (blocked.Length < state.Grid.Neighbors(tile).Count()) return;
+        if (blocked.Length < state.Grid.Neighbors(tile).Count()) return false;
         int open = blocked.FirstOrDefault(d => state.Grid.Neighbor(tile, d) is { } next && !Geography.Water(content, state.Plots[next.Value]), blocked[0]);
         state.SetCliff(tile, open, false);
+        return true;
     }
 
     internal static bool Sea(ContentDb content, Plot plot) => Geography.Water(content, plot) && !plot.IsLake;
@@ -661,11 +662,21 @@ internal static class CliffGenerator
     internal const int ReliefBonus = 400; // Noise range: 0..999; Hills and Peak receive the same bonus.
     internal const int SmallIslandTiles = 4;
     internal const int SmallIslandBeachPercent = 50;
+    /// <summary>Length of a run of sea cliffs, in coast tiles.</summary>
+    internal const int MinSeaCliffTiles = 2, MaxSeaCliffTiles = 5;
 
     /// <summary>Share of the candidate land-to-land edges that may become cliffs before thinning.</summary>
     internal const int TerracePercent = 8;
     internal const int TerraceNoiseScale = 9;
     internal const int TerraceNoiseOctaves = 2;
+    /// <summary>Length of an inland cliff, in tiles along its raised side: shorter ones read as a lump, longer as a wall.</summary>
+    internal const int MinTerraceTiles = 2, MaxTerraceTiles = 5;
+    /// <summary>Most cliff edges to other land around one tile, raised or below: two lets a ridge pass, three curls round it.</summary>
+    internal const int MaxTileCliffs = 2;
+    /// <summary>Share of terraces that may curl round a tile instead, with cliffs on up to <see cref="MaxCurlCliffs"/> of its
+    /// sides, so not every cliff is a straight ridge.</summary>
+    internal const int CurlPercent = 25;
+    internal const int MaxCurlCliffs = 4;
     /// <summary>Score bonus for a candidate edge that also carries a river, so some rivers run along the foot of a cliff and
     /// pour off its brink as waterfalls.</summary>
     internal const int RiverFallBonus = 70;
@@ -689,29 +700,100 @@ internal static class CliffGenerator
             return sizes[g.Key] <= SmallIslandTiles ? edges * (100 - SmallIslandBeachPercent) / 100 : edges - 1;
         });
         int remaining = coasts.Sum(c => c.Edges.Length) * TargetPercent / 100;
-        foreach (var coast in coasts.OrderByDescending(c => noise[c.Tile.Value] + (plots[c.Tile.Value].Kind == PlotKind.Flat ? 0 : ReliefBonus))
-            .ThenBy(c => c.Tile.Value))
+        var seaEdges = new int[]?[grid.Count];
+        foreach (var coast in coasts)
+            if (!RiverMouth(plots[coast.Tile.Value], coast.Edges)) seaEdges[coast.Tile.Value] = coast.Edges;
+        int Score(TileId t) => noise[t.Value] + (plots[t.Value].Kind == PlotKind.Flat ? 0 : ReliefBonus);
+        // Which run of sea cliffs each coast tile stands in, or 0.
+        var owner = new int[grid.Count];
+        var run = new List<TileId>();
+        int runs = 0;
+        foreach (var coast in coasts.OrderByDescending(c => Score(c.Tile)).ThenBy(c => c.Tile.Value))
         {
-            var plot = plots[coast.Tile.Value];
-            if (RiverMouth(plot, coast.Edges)) continue;
-            foreach (int direction in coast.Edges)
+            if (remaining <= 0) break;
+            int areaId = plots[coast.Tile.Value].AreaId;
+            if (!Free(coast.Tile, ++runs, areaId)) continue;
+            // Grow the run along the shore from either end, always to the higher scoring neighbour, until it spans its length.
+            int length = MinSeaCliffTiles + cliffRng.Next(MaxSeaCliffTiles - MinSeaCliffTiles + 1), edges = 0;
+            run.Clear();
+            run.Add(coast.Tile);
+            owner[coast.Tile.Value] = runs;
+            edges += seaEdges[coast.Tile.Value]!.Length;
+            while (run.Count < length && edges < budgets[areaId])
             {
-                if (remaining == 0) break;
-                if (budgets[plot.AreaId] == 0) break;
-                state.SetCliff(coast.Tile, direction, true);
-                budgets[plot.AreaId]--; remaining--;
+                TileId? best = null;
+                bool front = false;
+                for (int e = 0; e < 2; e++)
+                {
+                    var end = e == 0 ? run[^1] : run[0];
+                    foreach (var next in grid.Neighbors(end))
+                        if (Shore(end, next) && Free(next, runs, areaId) && (best is not { } held || Score(next) > Score(held)
+                            || Score(next) == Score(held) && next.Value < held.Value))
+                            (best, front) = (next, e == 1);
+                }
+                if (best is not { } chosen) break;
+                if (front) run.Insert(0, chosen); else run.Add(chosen);
+                owner[chosen.Value] = runs;
+                edges += seaEdges[chosen.Value]!.Length;
             }
-            if (remaining == 0) break;
+            if (run.Count < MinSeaCliffTiles || edges > budgets[areaId])
+            {
+                foreach (var t in run) owner[t.Value] = 0;
+                continue;
+            }
+            foreach (var t in run)
+                foreach (int direction in seaEdges[t.Value]!)
+                    state.SetCliff(t, direction, true);
+            budgets[areaId] -= edges;
+            remaining -= edges;
+        }
+
+        // A coast tile is free for run <paramref name="id"/> when it has sea edges to raise and no other run stands on it or
+        // beside it, so two runs never join into a longer one.
+        bool Free(TileId t, int id, int areaId)
+        {
+            if (seaEdges[t.Value] is null || owner[t.Value] != 0 || plots[t.Value].AreaId != areaId) return false;
+            foreach (var next in grid.Neighbors(t))
+                if (owner[next.Value] != 0 && owner[next.Value] != id) return false;
+            return true;
+        }
+
+        // Whether two neighbouring coast tiles follow one shore: the sea touches the corner where their edge meets it.
+        bool Shore(TileId from, TileId to)
+        {
+            for (int direction = 0; direction < 6; direction++)
+            {
+                if (grid.Neighbor(from, direction) != to) continue;
+                foreach (int side in (ReadOnlySpan<int>)[(direction + 5) % 6, (direction + 1) % 6])
+                    if (grid.Neighbor(from, side) is { } beside && Geography.Water(content, plots[beside.Value])) return true;
+            }
+            return false;
         }
         Terraces(state, content, cliffRng);
-        CliffRules.PruneAllAreas(state, content);
-        Legalize(state, content);
+        Tidy(state, content);
+    }
+
+    /// <summary>Bring the cliffs back within the rules after some were placed or cleared: walkable areas, spaced terraces,
+    /// slopes that reach the ground, no lone raised tile. Each pass only clears cliffs, but clearing one can break another
+    /// pass's rule (lowering a tile can part two raised tiles the spacing rule took for one mass, or leave a lone raised
+    /// tile), so the passes repeat until all hold.</summary>
+    internal static void Tidy(GameState state, ContentDb content)
+    {
+        for (int pass = 0; pass < 8; pass++)
+        {
+            bool changed = CliffRules.PruneAllAreas(state, content);
+            changed |= Legalize(state, content);
+            changed |= DropShortTerraces(state, content);
+            changed |= DropRiverSlopes(state, content);
+            if (!changed) break;
+        }
     }
 
     /// <summary>Thin the cliffs the slope control refuses. Walkability is not re-checked: every pass clears walls, and an
-    /// open edge never closes, so an area that had a way in keeps it.</summary>
-    private static void Legalize(GameState state, ContentDb content)
+    /// open edge never closes, so an area that had a way in keeps it. Returns whether it thinned any.</summary>
+    private static bool Legalize(GameState state, ContentDb content)
     {
+        bool any = false;
         for (int pass = 0; pass < 8; pass++)
         {
             bool thinned = false;
@@ -722,8 +804,10 @@ internal static class CliffGenerator
                 CliffRules.AfterTerrainChange(state, content, tile);
                 thinned = true;
             }
-            if (!thinned) return;
+            if (!thinned) break;
+            any = true;
         }
+        return any;
     }
 
     // A river reaches the sea at a corner of one of the plot's sea edges, its mouth: a river edge next to a sea edge
@@ -757,34 +841,323 @@ internal static class CliffGenerator
         }
         int remaining = candidates.Count * TerracePercent / 100;
         var accepted = new CliffRules.CliffSpacing();
+        var run = new TerraceRun(state, content, accepted);
         foreach (var (tile, next, direction, _) in candidates
             .OrderByDescending(c => c.Score).ThenBy(c => c.Tile.Value).ThenBy(c => c.Direction))
         {
-            if (remaining == 0) break;
+            if (remaining <= 0) break;
             // An earlier terrace may have raised ground under this edge, so the step and its high side are decided against
             // the heights as they stand now rather than the ones the edge was scored with.
             bool liftTile = Higher(plots[tile.Value].Height, plots[next.Value].Height,
                 noise[tile.Value], noise[next.Value], tile.Value, next.Value);
             var high = liftTile ? tile : next;
-            var low = liftTile ? next : tile;
             int highDirection = liftTile ? direction : (direction + 3) % 6;
-            if (!TerraceLegal(plots[high.Value], plots[low.Value])) continue;
-            if (!accepted.Fits(state, high, highDirection)) continue;
-            // Standing the cliff raises the high side, which must leave the cliffs that tile already carries legal.
+            int tiles = MinTerraceTiles + rng.Next(MaxTerraceTiles - MinTerraceTiles + 1);
+            remaining -= run.Grow(high, highDirection, tiles, rng.Next(100) < CurlPercent, noise);
+        }
+    }
+
+    /// <summary>One terrace grown edge by edge from a seed: each step continues the cliff from one of its two ends,
+    /// along an edge that either keeps the same raised tile (turning the rim around it) or lifts the next tile along,
+    /// until its raised side spans the target number of tiles or neither end can go on. Every edge passes the single
+    /// terrace checks; a terrace that cannot reach <see cref="MinTerraceTiles"/> is taken back whole. A finished terrace
+    /// is filed with the spacing rules only then, so its own edges are never measured against each other, and it may
+    /// not touch another terrace's raised ground, which would join the two into one longer cliff.</summary>
+    private sealed class TerraceRun(GameState state, ContentDb content, CliffRules.CliffSpacing accepted)
+    {
+        private readonly HexCorners _corners = new(state.Grid);
+        // Which terrace raised each tile, or 0.
+        private readonly int[] _owner = new int[state.Grid.Count];
+        private readonly List<(TileId High, int Direction, sbyte Before)> _placed = new();
+        private readonly HashSet<int> _high = new(), _low = new();
+        private int _id;
+        // Whether this terrace may curl round a tile; most run on as a line.
+        private bool _curl;
+
+        /// <summary>Grow a terrace from the edge <paramref name="direction"/> of <paramref name="high"/>; returns the
+        /// edges it kept (0 when it was taken back).</summary>
+        internal int Grow(TileId high, int direction, int tiles, bool curl, int[] noise)
+        {
+            _id++;
+            _curl = curl;
+            _placed.Clear(); _high.Clear(); _low.Clear();
+            if (!Place(high, direction)) return 0;
+            var (a, b) = _corners.Ends(high, direction);
+            Span<int> ends = [a, b];
+            Span<CornerEdge> edges = stackalloc CornerEdge[3];
+            for (bool grew = true; grew && _high.Count < tiles;)
+            {
+                grew = false;
+                for (int e = 0; e < 2 && _high.Count < tiles; e++)
+                {
+                    int corner = ends[e], count = _corners.Edges(corner, edges);
+                    // Of the edges at this end, try first the one whose tiles the noise ranks highest.
+                    int best = -1, bestScore = int.MinValue;
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (Next(edges[i], out var up, out _) is not { } d) continue;
+                        // Lifting the next tile along carries the cliff on as a line; turning around the same tile
+                        // curls it, so a terrace that may not curl turns only where the line cannot go on.
+                        int score = noise[up.Value] + (_curl || _high.Contains(up.Value) ? 0 : 1000);
+                        if (score > bestScore) (best, bestScore) = (i, score);
+                    }
+                    for (int pass = 0; pass < 2; pass++)
+                        for (int i = 0; i < count; i++)
+                        {
+                            if ((pass == 0) != (i == best) || Next(edges[i], out var up, out int other) is not { } d) continue;
+                            if (!Place(up, d)) continue;
+                            ends[e] = other;
+                            grew = true;
+                            pass = 2;
+                            break;
+                        }
+                }
+            }
+            if (_high.Count < MinTerraceTiles) { Undo(); return 0; }
+            foreach (var (tile, d, _) in _placed) accepted.Add(state, tile, d);
+            foreach (int tile in _high) _owner[tile] = _id;
+            return _placed.Count;
+        }
+
+        /// <summary>How an edge at the cliff's end continues it, as the raised tile and the direction of the edge from it:
+        /// it must divide this terrace's raised side from ground not raised by it, and touch a tile already on one side.
+        /// Returns null for an edge that is already a cliff or cannot continue this one. <paramref name="far"/> is the
+        /// edge's other corner, the cliff's new end.</summary>
+        private int? Next(CornerEdge edge, out TileId high, out int far)
+        {
+            high = default; far = edge.Other;
+            if (state.Grid.Neighbor(edge.Tile, edge.Direction) is not { } across) return null;
+            if ((state.Plots[edge.Tile.Value].CliffEdges & (1 << edge.Direction)) != 0) return null;
+            int t = edge.Tile.Value, o = across.Value;
+            if (_high.Contains(t) && !_high.Contains(o)) { high = edge.Tile; return edge.Direction; }
+            if (_high.Contains(o) && !_high.Contains(t)) { high = across; return (edge.Direction + 3) % 6; }
+            // Lifting a tile below this cliff would undercut it, so a new raised tile comes from beside the cliff.
+            if (_low.Contains(o) && !_high.Contains(t) && !_low.Contains(t)) { high = edge.Tile; return edge.Direction; }
+            if (_low.Contains(t) && !_high.Contains(o) && !_low.Contains(o)) { high = across; return (edge.Direction + 3) % 6; }
+            return null;
+        }
+
+        private bool Place(TileId high, int direction)
+        {
+            var plots = state.Plots;
+            if (state.Grid.Neighbor(high, direction) is not { } low) return false;
+            if (Geography.Water(content, plots[low.Value]) || plots[low.Value].AreaId != plots[high.Value].AreaId) return false;
+            if (_high.Contains(low.Value) || !TerraceLegal(plots[high.Value], plots[low.Value])) return false;
+            // A tile with cliffs on more than two sides is ringed by them rather than passed by a ridge.
+            int most = _curl ? MaxCurlCliffs : MaxTileCliffs;
+            if (LandCliffs(state, content, high) >= most || LandCliffs(state, content, low) >= most) return false;
+            if (!accepted.Fits(state, high, direction) || TouchesOther(high)) return false;
+            if (RiverEndsOnBrink(high, direction)) return false;
             sbyte before = plots[high.Value].Height;
             plots[high.Value].Height = (sbyte)Math.Max(before, Math.Min(plots[low.Value].Height + 1, Levels.Peak));
-            if (!CliffRules.StepsHold(state, content, high)) { plots[high.Value].Height = before; continue; }
-            state.SetCliff(high, highDirection, true);
-            // A terrace whose raised ground is walled in, or whose slope runs into a wall, is not worth keeping.
-            if (!CliffRules.SlopesNear(state, content, high))
+            if (!CliffRules.StepsHold(state, content, high)) { plots[high.Value].Height = before; return false; }
+            if (LiftsRiver(high)) { plots[high.Value].Height = before; return false; }
+            state.SetCliff(high, direction, true);
+            int turned = _turns.Count;
+            // A terrace whose raised ground is walled in, or whose slope runs into a wall, is not worth keeping; nor one
+            // that leaves a river on the slope at its end, when the cliff cannot turn to keep the river at its foot.
+            if (!FollowRivers(high, direction, before) || !CliffRules.SlopesNear(state, content, high))
             {
-                state.SetCliff(high, highDirection, false);
+                for (int i = _turns.Count - 1; i >= turned; i--) state.SetCliff(high, _turns[i].Direction, false);
+                _turns.RemoveRange(turned, _turns.Count - turned);
+                state.SetCliff(high, direction, false);
                 plots[high.Value].Height = before;
-                continue;
+                return false;
             }
-            accepted.Add(state, high, highDirection);
-            remaining--;
+            _placed.Add((high, direction, before));
+            for (int i = turned; i < _turns.Count; i++) _placed.Add((high, _turns[i].Direction, plots[high.Value].Height));
+            _turns.Clear();
+            _high.Add(high.Value);
+            _low.Add(low.Value);
+            for (int i = turned; i < _placed.Count; i++)
+                if (state.Grid.Neighbor(high, _placed[i].Direction) is { } under) _low.Add(under.Value);
+            return true;
         }
+
+        // The edges FollowRivers stood for the cliff being placed, to take back if the cliff is refused.
+        private readonly List<(TileId High, int Direction)> _turns = new();
+
+        /// <summary>Turn the cliff with any river its raise would leave on a slope. Raising the tile steps it above the
+        /// ground across its other edges; where a river runs on such an edge, the step would be the slope at the cliff's
+        /// end and the river's channel would cut into it. So that edge becomes cliff too, and the river runs at its foot.
+        /// Returns false when one of those edges cannot carry a cliff, and the terrace is not placed.</summary>
+        private bool FollowRivers(TileId high, int direction, sbyte before)
+        {
+            var plots = state.Plots;
+            int height = plots[high.Value].Height;
+            for (int d = 0; d < 6; d++)
+            {
+                if (d == direction || (plots[high.Value].RiverEdges & (1 << d)) == 0) continue;
+                if (state.Grid.Neighbor(high, d) is not { } next) continue;
+                var other = plots[next.Value];
+                // Only a step this raise made: from level or below to above.
+                if (Geography.Water(content, other) || other.Height >= height || other.Height < before) continue;
+                if ((plots[high.Value].CliffEdges & (1 << d)) != 0) continue;
+                if (other.AreaId != plots[high.Value].AreaId || _high.Contains(next.Value) || !TerraceLegal(plots[high.Value], other))
+                    return false;
+                if (LandCliffs(state, content, high) >= MaxCurlCliffs || LandCliffs(state, content, next) >= MaxCurlCliffs) return false;
+                if (!accepted.Fits(state, high, d)) return false;
+                state.SetCliff(high, d, true);
+                _turns.Add((high, d));
+            }
+            return true;
+        }
+
+        /// <summary>Whether a river would end on the brink of this cliff: at one of the edge's corners the only river edge
+        /// runs beside the raised tile, so the river stops at the top of the face with nothing below to fall into. A river
+        /// beside a cliff belongs at its foot, and one that reaches the brink must go on past it.</summary>
+        private bool RiverEndsOnBrink(TileId high, int direction)
+        {
+            var (from, to) = _corners.Ends(high, direction);
+            Span<CornerEdge> edges = stackalloc CornerEdge[3];
+            foreach (int corner in (ReadOnlySpan<int>)[from, to])
+            {
+                int count = _corners.Edges(corner, edges), rivers = 0;
+                bool besideHigh = false;
+                for (int i = 0; i < count; i++)
+                {
+                    var edge = edges[i];
+                    if ((state.Plots[edge.Tile.Value].RiverEdges & (1 << edge.Direction)) == 0) continue;
+                    rivers++;
+                    var across = state.Grid.Neighbor(edge.Tile, edge.Direction);
+                    bool cliffEdge = edge.Tile == high && edge.Direction == direction
+                        || across == high && (edge.Direction + 3) % 6 == direction;
+                    besideHigh = !cliffEdge && (edge.Tile == high || across == high);
+                }
+                if (rivers == 1 && besideHigh) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Whether the raised tile now lifts a river edge above the river on both sides of it, so the water would
+        /// climb onto the raise and fall straight back off it. An edge stands at the lower of its two tiles' heights; only
+        /// the edges of the raised tile can have gone up.</summary>
+        private bool LiftsRiver(TileId high)
+        {
+            var plots = state.Plots;
+            Span<CornerEdge> edges = stackalloc CornerEdge[3];
+            for (int direction = 0; direction < 6; direction++)
+            {
+                if ((plots[high.Value].RiverEdges & (1 << direction)) == 0) continue;
+                if (state.Grid.Neighbor(high, direction) is not { } across) continue;
+                int level = Math.Min(plots[high.Value].Height, plots[across.Value].Height);
+                var (from, to) = _corners.Ends(high, direction);
+                bool lowerAtBoth = true;
+                foreach (int corner in (ReadOnlySpan<int>)[from, to])
+                {
+                    int count = _corners.Edges(corner, edges);
+                    bool lower = false;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var edge = edges[i];
+                        if ((plots[edge.Tile.Value].RiverEdges & (1 << edge.Direction)) == 0) continue;
+                        if (state.Grid.Neighbor(edge.Tile, edge.Direction) is not { } other) continue;
+                        if (Math.Min(plots[edge.Tile.Value].Height, plots[other.Value].Height) < level) lower = true;
+                    }
+                    lowerAtBoth &= lower;
+                }
+                if (lowerAtBoth) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Whether the tile, or a neighbour, is raised ground of another terrace.</summary>
+        private bool TouchesOther(TileId tile)
+        {
+            if (_owner[tile.Value] != 0) return true;
+            foreach (var next in state.Grid.Neighbors(tile))
+                if (_owner[next.Value] != 0 && state.CliffLifts(next) != 0) return true;
+            return false;
+        }
+
+        private void Undo()
+        {
+            for (int i = _placed.Count - 1; i >= 0; i--)
+            {
+                var (tile, direction, before) = _placed[i];
+                state.SetCliff(tile, direction, false);
+                state.Plots[tile.Value].Height = before;
+            }
+        }
+    }
+
+    /// <summary>Take back every terrace the area and slope passes have worn down to a single raised tile: a cliff should
+    /// run along its land, not stand around one tile. Repeats, since lowering one tile can strand the cliff beside it.
+    /// Returns whether it took any back.</summary>
+    private static bool DropShortTerraces(GameState state, ContentDb content)
+    {
+        var grid = state.Grid;
+        bool any = false;
+        for (int pass = 0; pass < 8; pass++)
+        {
+            bool dropped = false;
+            foreach (var tile in grid.Tiles)
+            {
+                if (LandLifts(state, content, tile) == 0) continue;
+                bool joined = false;
+                foreach (var next in grid.Neighbors(tile))
+                    if (LandLifts(state, content, next) != 0) { joined = true; break; }
+                if (joined) continue;
+                for (int direction = 0; direction < 6; direction++)
+                    if (grid.Neighbor(tile, direction) is { } low && !Geography.Water(content, state.Plots[low.Value])
+                        && (state.Plots[tile.Value].CliffEdges & (1 << direction)) != 0)
+                        state.SetCliff(tile, direction, false);
+                CliffRules.AfterTerrainChange(state, content, tile);
+                dropped = true;
+            }
+            if (!dropped) break;
+            any = true;
+        }
+        return any;
+    }
+
+    /// <summary>Take back every terrace that leaves a river on the slope at its end: a raised tile with a river edge that
+    /// steps down to land without a cliff. The terrace pass turns its cliffs to follow such rivers; this catches the ones
+    /// a later pass, or a second raise of the same tile, left on a slope. Returns whether it took any back.</summary>
+    private static bool DropRiverSlopes(GameState state, ContentDb content)
+    {
+        var grid = state.Grid;
+        bool any = false;
+        foreach (var tile in grid.Tiles)
+        {
+            var plot = state.Plots[tile.Value];
+            if (Geography.Water(content, plot) || plot.Height <= Geography.HeightOf(content, plot)) continue;
+            bool slope = false;
+            for (int direction = 0; direction < 6 && !slope; direction++)
+                slope = (plot.RiverEdges & (1 << direction)) != 0 && (plot.CliffEdges & (1 << direction)) == 0
+                    && grid.Neighbor(tile, direction) is { } next && !Geography.Water(content, state.Plots[next.Value])
+                    && state.Plots[next.Value].Height < plot.Height;
+            if (!slope) continue;
+            for (int direction = 0; direction < 6; direction++)
+                if ((plot.CliffEdges & (1 << direction)) != 0 && grid.Neighbor(tile, direction) is { } low
+                    && !Geography.Water(content, state.Plots[low.Value]))
+                    state.SetCliff(tile, direction, false);
+            CliffRules.AfterTerrainChange(state, content, tile);
+            any = true;
+        }
+        return any;
+    }
+
+    /// <summary>How many of a tile's edges are cliffs to other land.</summary>
+    private static int LandCliffs(GameState state, ContentDb content, TileId tile)
+    {
+        int count = 0;
+        for (int direction = 0; direction < 6; direction++)
+            if ((state.Plots[tile.Value].CliffEdges & (1 << direction)) != 0 && state.Grid.Neighbor(tile, direction) is { } next
+                && !Geography.Water(content, state.Plots[next.Value]))
+                count++;
+        return count;
+    }
+
+    /// <summary>The cliff lifts of a tile over land, leaving out its sea cliffs.</summary>
+    private static int LandLifts(GameState state, ContentDb content, TileId tile)
+    {
+        int lifts = state.CliffLifts(tile);
+        for (int direction = 0; direction < 6; direction++)
+            if ((lifts & (1 << direction)) != 0 && state.Grid.Neighbor(tile, direction) is { } low
+                && Geography.Water(content, state.Plots[low.Value]))
+                lifts &= ~(1 << direction);
+        return lifts;
     }
 
     /// <summary>Whether an edge may carry a terrace. A peak may stand one or two tiers above any land and is never the low

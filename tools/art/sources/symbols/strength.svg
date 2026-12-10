@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64" width="64" height="64">
+  <!-- strength: two crossed swords with brass hilts -->
+  <defs>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#b4c2d2"/>
+    </linearGradient>
+    <g id="sword">
+      <path d="M32 -9 L38.500 0 V40 H25.500 V0 Z" fill="url(#blade)"/>
+      <rect x="16" y="38" width="32" height="9" rx="3" fill="#f0b83a"/>
+      <rect x="27" y="47" width="10" height="17" rx="3" fill="#f0b83a"/>
+    </g>
+  </defs>
+  <g transform="rotate(-45 32 32)">
+    <use xlink:href="#sword" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+    <use xlink:href="#sword"/>
+  </g>
+  <g transform="rotate(45 32 32)">
+    <use xlink:href="#sword" stroke="#10141a" stroke-width="4" stroke-linejoin="round"/>
+    <use xlink:href="#sword"/>
+  </g>
+</svg>

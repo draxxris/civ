@@ -9,6 +9,7 @@ internal sealed class ProcessKind(ICityProcessService processes) : IProductionKi
     public string Id => "economy:process";
     public string Label => "Processes";
     public bool IsContinuous => true;
+    public string Summary(ContentDb content, ContentDef definition) => Cities.ProcessSummary.Of(content, (ProcessDef)definition);
     public IEnumerable<ContentDef> Candidates(ContentDb content) => content.Get<ProcessDef>().All;
     public ContentDef Definition(ContentDb content, string id) => content.Get<ProcessDef>(id);
     public long BaseCost(ContentDef definition) => 0;

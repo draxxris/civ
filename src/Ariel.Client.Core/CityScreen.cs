@@ -1,5 +1,6 @@
 using Ariel.Content;
 using Ariel.Game;
+using Ariel.Presentation;
 using Schema = Ariel.Content.Schema;
 
 namespace Ariel.Client;
@@ -16,8 +17,9 @@ public sealed record SpecialistRow(string Id, string Name, int Count, int Slots,
 
 public sealed record QueueRow(int Index, string Kind, string Id, string Name, long Progress, long Cost, int? Turns, bool IsContinuous, int OrderId = 0);
 
-/// <summary>Something the city could produce. <see cref="Blockers"/> are the requirement failures, empty when it can be queued.</summary>
-public sealed record ProductionChoice(string Kind, string Id, string Name, long Cost, int? Turns, IReadOnlyList<string> Blockers, bool IsContinuous)
+/// <summary>Something the city could produce. <see cref="Blockers"/> are the requirement failures, empty when it can be queued.
+/// <see cref="Summary"/> is the short generated line of what the item does, empty when there is nothing worth saying.</summary>
+public sealed record ProductionChoice(string Kind, string Id, string Name, long Cost, int? Turns, IReadOnlyList<string> Blockers, bool IsContinuous, string Summary = "")
 {
     public bool Available => Blockers.Count == 0;
     public string Tooltip => Available ? $"{Name}: {Cost} production" : string.Join("\n", Blockers);
@@ -131,7 +133,8 @@ public sealed partial class GameSession
 
     private IReadOnlyList<LedgerRow> CommerceRows(Ledger ledger) => ledger.Lines
         .Where(l => (l.Key.StartsWith("commerce.", StringComparison.Ordinal) || l.Key == "yield.flat.commerce") && l.Amount != 0)
-        .Select(l => new LedgerRow($"{Labels.Source(Sim, l.Source)} ({l.Key[(l.Key.LastIndexOf('.') + 1)..]})", l.Amount, l.Key.Contains(".percent."))).ToList();
+        // The commerce a line pays (gold, research, or all commerce) leads it as a symbol, ahead of the source's name.
+        .Select(l => new LedgerRow($"{Symbols.Of(l.Key[(l.Key.LastIndexOf('.') + 1)..])} {Labels.Source(Sim, l.Source)}", l.Amount, l.Key.Contains(".percent."))).ToList();
 
     private IReadOnlyList<LedgerRow> Wellbeing(Ledger ledger, string kind) => ledger.Lines
         .Where(l => l.Key.Contains(kind) && l.Amount != 0 && (l.Key.EndsWith("_good", StringComparison.Ordinal) || l.Key.EndsWith("_bad", StringComparison.Ordinal)))
@@ -326,7 +329,7 @@ public sealed partial class GameSession
             var blockers = eligibility[i].Failures.Select(f => f.Explanation).Distinct().ToList();
             var def = defs[i];
             result.Add(new(def, blockers.Count > 0
-                ? new ProductionChoice(kind, def.Id, def.Name, production.BaseCost(def), null, blockers, production.IsContinuous)
+                ? new ProductionChoice(kind, def.Id, def.Name, production.BaseCost(def), null, blockers, production.IsContinuous, production.Summary(Sim.Content, def))
                 : Priced(city, production, def)));
         }
         return result;
@@ -336,7 +339,7 @@ public sealed partial class GameSession
     {
         var calc = production.Calculate(Sim, city.Id, def.Id);
         int? turns = production.IsContinuous ? null : TurnsToFinish(calc.Cost - ProgressOf(city, production.Id, def.Id), calc.Production);
-        return new(production.Id, def.Id, def.Name, calc.Cost, turns, [], production.IsContinuous);
+        return new(production.Id, def.Id, def.Name, calc.Cost, turns, [], production.IsContinuous, production.Summary(Sim.Content, def));
     }
 
     private long ProgressOf(City city, string kind, string id)

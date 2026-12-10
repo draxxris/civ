@@ -95,7 +95,7 @@ internal sealed class CityCommands(ICityProductionService production, ICityWorkS
         int toIndex = targetOrderId is { } toOid ? city.IndexOfOrder(toOid) : to;
         if (fromIndex < 0 || fromIndex >= city.ProductionQueue.Count || toIndex < 0 || toIndex >= city.ProductionQueue.Count || fromIndex == toIndex)
             return "Invalid queue index";
-        // Nothing else is checked: a swap moves two entries the queue already holds, so it can neither add an entry nor
+        // Nothing else is checked: a move reorders entries the queue already holds, so it can neither add an entry nor
         // make one less buildable. Re-checking the entries would refuse every reorder in a city whose queue still holds
         // an entry that has since gone obsolete, which is exactly the entry a player wants to move out of the way.
         return null;
@@ -106,11 +106,15 @@ internal sealed class CityCommands(ICityProductionService production, ICityWorkS
         var city = sim.State.CityById(cityId);
         int fromIndex = orderId is { } oid ? city.IndexOfOrder(oid) : from;
         int toIndex = targetOrderId is { } toOid ? city.IndexOfOrder(toOid) : to;
-        // Swapping the entries keeps each one's progress where it is: a move never changes what is being built.
+        // The entry leaves its place and is inserted at the target, so the entries between shift by one and keep their
+        // order: a drag from first to fourth place moves one entry rather than exchanging two. Between neighbours this is
+        // a swap. Progress belongs to each order, so a move never changes what any entry has stored.
         var queue = city.ProductionQueue;
         if (fromIndex >= 0 && fromIndex < queue.Count && toIndex >= 0 && toIndex < queue.Count && fromIndex != toIndex)
         {
-            (queue[fromIndex], queue[toIndex]) = (queue[toIndex], queue[fromIndex]);
+            var order = queue[fromIndex];
+            queue.RemoveAt(fromIndex);
+            queue.Insert(toIndex, order);
         }
     }
 

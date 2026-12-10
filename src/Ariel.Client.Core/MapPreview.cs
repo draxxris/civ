@@ -22,7 +22,8 @@ public static class MapPreview
         var content = catalog.Content;
         var settings = options.ToSettings(catalog);
         var map = settings.ResolveMap(content);
-        var mask = content.MapGenerators.Get(settings.MapGenerator).PreviewLand(map, settings.Seed, content);
+        var mask = content.MapGenerators.Get(settings.MapGenerator).PreviewLand(map, settings.Seed, content,
+            new MapOptionValues(settings.MapOptions));
         if (mask is null || mask.Length != map.Width * map.Height)
             throw new InvalidDataException($"Map generator '{settings.MapGenerator}' previewed " +
                 $"{mask?.Length ?? 0} plots for a {map.Width} by {map.Height} map.");

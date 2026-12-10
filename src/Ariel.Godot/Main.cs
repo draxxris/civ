@@ -198,6 +198,9 @@ public partial class Main : Node3D
                 break;
             case LaunchEntry.SetupCapture:
                 ShowSetup();
+                if (_debug.SetupTab == "map")
+                    _setup!.ShowMapTab(_debug.MapGenerator.Length == 0 ? null : ResolveMapGenerator(_debug.MapGenerator));
+                else if (_debug.SetupTab.Length > 0) throw new ArgumentException($"Unknown setup tab '{_debug.SetupTab}'; use map.");
                 // The map picture renders on a worker; the capture counts its frames once it shows.
                 _setup!.PreviewShown += () => { if (_framesSinceReady < 0) _framesSinceReady = 0; };
                 break;
@@ -217,12 +220,12 @@ public partial class Main : Node3D
 
     private ClientSettings? _settings;
     /// <summary>This computer's preferences, read once from the user data folder (see <see cref="ClientPreferences"/>).
-    /// An unattended run draws with the default graphics, so a player's choices never change a capture or a benchmark;
-    /// ARIEL_GRAPHICS names a preferences file whose graphics such a run uses instead, to capture a setting.</summary>
+    /// An unattended run draws with the default graphics and neither reads nor stores the remembered world choices, so a
+    /// player's choices never change a capture or a benchmark; ARIEL_GRAPHICS names a preferences file whose graphics such a run uses instead, to capture a setting.</summary>
     private ClientSettings Settings => _settings ??= new ClientSettings(ClientPreferences.Load(PreferencesPath),
         !_debug.Unattended ? null
         : System.Environment.GetEnvironmentVariable("ARIEL_GRAPHICS") is { Length: > 0 } file ? ClientPreferences.Load(file).Graphics
-        : new GraphicsPreferences());
+        : new GraphicsPreferences(), rememberSetup: !_debug.Unattended);
     private ClientPreferences Preferences => Settings.Current;
     private static string PreferencesPath => System.IO.Path.Combine(OS.GetUserDataDir(), "preferences.json");
 
@@ -334,7 +337,7 @@ public partial class Main : Node3D
     private void ShowMultiplayer()
     {
         if (_setup != null) _setup.Visible = false;
-        _multiplayerScreen = new MultiplayerScreen(_catalog!);
+        _multiplayerScreen = new MultiplayerScreen(_catalog!, Settings.MapSetup);
         _multiplayerScreen.Back += () =>
         {
             _multiplayerScreen?.QueueFree();

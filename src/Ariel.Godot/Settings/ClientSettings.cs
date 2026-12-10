@@ -3,7 +3,7 @@ namespace Ariel.Client;
 /// <summary>This computer's preferences while the client runs, with one owner (<see cref="Main"/>, which stores them)
 /// and any number of screens that show or change them (the setup screen, the in-game settings). A change reaches every
 /// listener through <see cref="Changed"/>.</summary>
-internal sealed class ClientSettings(ClientPreferences preferences, GraphicsPreferences? fixedGraphics)
+internal sealed class ClientSettings(ClientPreferences preferences, GraphicsPreferences? fixedGraphics, bool rememberSetup = true)
 {
     public ClientPreferences Current { get; private set; } = preferences;
 
@@ -26,4 +26,14 @@ internal sealed class ClientSettings(ClientPreferences preferences, GraphicsPref
     }
 
     public void Set(Func<ClientPreferences, ClientPreferences> change) => Set(change(Current));
+
+    /// <summary>The world choices the setup screens start from: the remembered ones, or none for an unattended run,
+    /// whose captures must not depend on what this computer's player last chose.</summary>
+    public MapSetupPreferences MapSetup => rememberSetup ? Current.MapSetup : new();
+
+    /// <summary>Remember a world choice for the next setup; an unattended run remembers nothing.</summary>
+    public void RememberMapSetup(Func<MapSetupPreferences, MapSetupPreferences> change)
+    {
+        if (rememberSetup) Set(p => p with { MapSetup = change(p.MapSetup) });
+    }
 }
