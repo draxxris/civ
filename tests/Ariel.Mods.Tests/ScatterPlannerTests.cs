@@ -81,6 +81,16 @@ public sealed class ScatterPlannerTests(LoadedMods mods) : IClassFixture<LoadedM
     }
 
     [Fact]
+    public void Forest_undergrowth_gathers_where_the_trees_thin_and_never_reaches_open_plains()
+    {
+        var props = BorderPlan(null);
+        int Undergrowth(double offset) => props.Count(p => p.Set == "forest_undergrowth" && InStrip(p, offset));
+        int interior = Undergrowth(-Sqrt3 / 2), border = Undergrowth(0), plains = Undergrowth(Sqrt3 / 2);
+        Assert.True(border > interior, $"Undergrowth: interior {interior}, border {border}");
+        Assert.Equal(0, plains);
+    }
+
+    [Fact]
     public void Forest_and_jungle_mix_species_within_point_three_of_their_shared_edge()
     {
         var edge = BorderPlan("world:jungle").Where(p => InStrip(p, 0, 0.3)).ToArray();

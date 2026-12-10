@@ -166,9 +166,21 @@ and scattered 3D nature props:
   clear of scatter props. Sea resources float at sea level. The resource icons remain as
   the resource overlay. Preview them with
   `--scenario tools/shots/scenarios/resources.json --world small`.
-- **Attribution:** 3D nature scatter models (trees, palms, rocks, bushes) are based on
-  the *Ultimate Stylized Nature* pack by Quaternius, dedicated to the public domain
-  under the CC0 1.0 Universal Public Domain Dedication.
+- **Procedural trees:** The map's trees and undergrowth (the forests' firs, spruces, young
+  firs, shrubs and rare red maples, snowy firs, dead trees, rainforest giants, coconut and
+  date palms, ferns, bananas and jungle shrubs) and the modern city's park trees are grown
+  by `mise run art:trees` (`tools/art/trees/`) and `mise run art:city-towers`. A species
+  is a set of branch-growth parameters; each variant grows from its own seed into bark
+  tubes and a few large toon-shaded crowns (toothed cone tiers for conifers, low toothed
+  domes for broadleaves and shrubs) or frond cards for palms and ferns, which read cleanly
+  at map distance. The client draws their painted colours ungraded. Preview them with
+  `mise run art:trees -- --preview DIR`.
+- **Attribution:** The remaining 3D nature scatter models (rocks, swamp grass and plants,
+  the oasis bush) are based on the *Ultimate Stylized Nature* pack by Quaternius,
+  dedicated to the public domain under the CC0 1.0 Universal Public Domain Dedication. The
+  procedural trees' branch growth is ported from
+  [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, under the MIT
+  License (notice in `tools/art/trees/growth.py`).
 - **Screenshots:** A visual showcase of the 3D blended terrain, mountain ridges, and
   feature scatter is captured in
   [docs/screenshots/terrain.png](docs/screenshots/terrain.png).

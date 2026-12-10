@@ -1,5 +1,9 @@
 #!/usr/bin/env blender --background --python
-"""Convert Quaternius FBX scatter models to compact, self-contained GLBs."""
+"""Convert Quaternius FBX scatter models to compact, self-contained GLBs.
+
+The trees are no longer converted: tools/art/tree_models.py grows them (mise run art:trees) into the same scatter sets,
+which this script writes the bushes, plants, grass and rocks into. Its tree handling (snow tint, leaf-card budgets) is
+kept for a set that lists a pack tree again."""
 
 from __future__ import annotations
 
@@ -52,11 +56,12 @@ def find_pack_root(source: Path) -> Path:
 
 def load_sets() -> dict[str, list[str]]:
     mapping = json.loads(SETS_PATH.read_text(encoding="utf-8"))
-    if set(mapping) != {"forest", "forest_snow", "jungle", "swamp", "oasis", "rocks"}:
-        raise ConversionError("nature_sets.json must define the six scatter sets")
+    if not set(mapping) <= {"forest", "forest_snow", "jungle", "swamp", "oasis", "rocks"}:
+        raise ConversionError("nature_sets.json may only name the six scatter sets")
+    # The trees of these sets come from tree_models.py, so only the rocks set is this script's alone.
+    if len(mapping.get("rocks", [])) < 4:
+        raise ConversionError("Scatter set rocks does not meet its minimum model count")
     for set_name, models in mapping.items():
-        if len(models) < (4 if set_name == "rocks" else 3):
-            raise ConversionError(f"Scatter set {set_name} does not meet its minimum model count")
         if len(models) != len(set(models)):
             raise ConversionError(f"Scatter set {set_name} contains duplicate model names")
     return mapping

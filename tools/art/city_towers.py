@@ -28,6 +28,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from city_kit import WORLD, Building, Frame, main  # noqa: E402
+from trees import solid  # noqa: E402
+from trees.shapes import FIR_SHAPE, OAK_SHAPE  # noqa: E402
 
 KINDS = {"concrete": 0, "brick": 1, "stone": 2, "render": 3, "window": 4, "curtain": 5, "metal": 6, "roof": 7,
          "steel": 8, "wood": 9, "beacon": 10, "shop": 11, "cladding": 12, "garden": 13, "foliage": 14, "pad": 15}
@@ -681,21 +683,20 @@ def plinth(far=False):
 
 
 def park_tree(far=False):
-    """A broadleaf street tree: a trunk under a rounded canopy of three stacked frusta."""
-    b = Building(far)
-    if not far:
-        b.m.cylinder(0, 0, 0.0028, 0.0022, 0, 0.022, K["wood"], sides=6)
-    for r0, r1, y0, y1 in ((0.012, 0.024, 0.016, 0.03), (0.024, 0.022, 0.03, 0.046), (0.022, 0.008, 0.046, 0.06)):
-        b.m.cylinder(0, 0, r0, r1, y0, y1, K["foliage"], sides=9 if not far else 6)
-    return b
+    """A broadleaf street tree grown from the scatter oak's skeleton (tools/art/trees): its trunk under a crown of
+    faceted foliage blobs round the clusters of its leaves, about 0.06 tall."""
+    return _solid_tree(solid.broadleaf(OAK_SHAPE, 1003, 0.06, blobs=6, branch_levels=0, far=far, girth=1.3))
 
 
 def park_conifer(far=False):
-    b = Building(far)
-    if not far:
-        b.m.cylinder(0, 0, 0.0024, 0.002, 0, 0.012, K["wood"], sides=6)
-    for r, y0, y1 in ((0.02, 0.01, 0.04), (0.015, 0.03, 0.058), (0.009, 0.05, 0.075)):
-        b.m.cylinder(0, 0, r, 0.0, y0, y1, K["foliage"], sides=8 if not far else 5)
+    """A park conifer grown from the scatter fir's skeleton: its trunk under four tiers of cones, about 0.075 tall."""
+    return _solid_tree(solid.conifer(FIR_SHAPE, 4003, 0.075, tiers=4, far=far, girth=1.6))
+
+
+def _solid_tree(faces):
+    b = Building()
+    for points, kind, inside in faces:
+        b.m.poly(points, K[kind], inside)
     return b
 
 

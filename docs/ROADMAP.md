@@ -388,8 +388,9 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
   - `terrain.gdshader` and `water.gdshader` with shore foam, depth transparency, and
     slope cliff rock.
   - Slope ray-marching bisection cursor picking.
-- **3D nature scatter**: Quaternius CC0 models converted to compact GLBs, jittered
-  Poisson-like lattice planning, and GPU MultiMesh instancing.
+- **3D nature scatter**: procedural toon-style trees grown from seeded branch-growth
+  species (`mise run art:trees`) and Quaternius CC0 rocks and swamp plants converted to
+  compact GLBs, jittered Poisson-like lattice planning, and GPU MultiMesh instancing.
 - **3D unit art & combat animations**: 357 converted unit models with `idle`, `run`,
   `fortify`, `attack`, `hurt`, and `die` animations rendered on the world map.
 - **Production queue categories**: The city building production queue has Wonders and

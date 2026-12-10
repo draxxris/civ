@@ -216,10 +216,12 @@ public enum FeatureHaze
 /// <summary>Extra feature look. <paramref name="GroundPercent"/> is the strength of the ground pattern. The haze has a
 /// colour and a density (0..100). <paramref name="ScatterInner"/> and <paramref name="ScatterOuter"/> limit props to a
 /// ring around the tile centre, in percent of the hex radius. <paramref name="Clumping"/> (0..100) gathers props into
-/// groves with glades between them.</summary>
+/// groves with glades between them. <paramref name="Understory"/> is a scatter set of low plants that grow where the
+/// feature's main props do not: in its glades and where it thins out at its border. Of the spots its main scatter leaves
+/// empty, <paramref name="UnderstoryPercent"/> (0..100) hold one, in proportion to how much the feature covers the spot.</summary>
 public sealed record FeatureLook(FeatureGround Ground = FeatureGround.Shade, int GroundPercent = 100,
     FeatureHaze Haze = FeatureHaze.None, int HazeRgb = 0, int HazePercent = 0,
-    int ScatterInner = 0, int ScatterOuter = 100, int Clumping = 0);
+    int ScatterInner = 0, int ScatterOuter = 100, int Clumping = 0, string? Understory = null, int UnderstoryPercent = 0);
 
 public enum TerrainSurface { Cliff, Seabed, DeepSeabed, Unexplored, Snow }
 

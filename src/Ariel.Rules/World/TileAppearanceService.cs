@@ -31,11 +31,14 @@ internal sealed class TileAppearanceService : ITileAppearanceService
     // Forest props gather into groves with small glades between them.
     private static readonly FeatureLook Groves = new(Clumping: 55);
 
+    // Woods: dense conifers in loose groves, with shrubs and ferns in the glades and along the wood's edge.
+    private static readonly FeatureLook Woods = new(Clumping: 30, Understory: "forest_undergrowth", UnderstoryPercent: 100);
+
     private static readonly IReadOnlyDictionary<string, TileAppearance> Features = new Dictionary<string, TileAppearance>(StringComparer.Ordinal)
     {
         // Muted, earthy forest floors: under the graded foliage they read as shade, not as painted green hexes.
         // Scatter densities are percent of candidates; forests and jungles run near full so groves read as dense canopy.
-        ["world:forest"] = new(ForestFloor, 40, 4, "forest", 95, Look: Groves), ["world:jungle"] = new(0x3a5236, 45, 5, "jungle", 100),
+        ["world:forest"] = new(ForestFloor, 40, 4, "forest", 100, Look: Woods), ["world:jungle"] = new(0x3a5236, 45, 5, "jungle", 100),
         // Dead trees and reeds stand in dark pools under a low mist.
         ["world:swamp"] = new(0x3f5a45, 35, 3, "swamp", 60,
             Look: new(FeatureGround.Pools, Haze: FeatureHaze.Mist, HazeRgb: 0xdce4df, HazePercent: 42)),
