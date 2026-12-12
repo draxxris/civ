@@ -134,19 +134,28 @@ public sealed class RiverNetwork
     /// wall's columns (<see cref="TerrainField.FaceOut"/> and their feet), so its water and shore stay clear of the
     /// rocks.</summary>
     private const double SpringClear = 0.16;
-    /// <summary>Clearance, in world units, the pond of a river that rises along a wall's foot keeps from the face: a little
-    /// more than <see cref="SpringClear"/>, because the face is read where the course found it, and the wall's columns
-    /// wander a little further out than that near the corner. Just enough that its shore clears the columns' feet, so the
-    /// pond hugs the foot of the wall.</summary>
-    private const double FootSpringClear = 0.17;
     /// <summary>Clearance, in world units, the pond of a river that rises in the corner of two walls keeps from both: the
-    /// columns of both walls crowd into the corner and wander more there, so it keeps the wider gap (see
-    /// <see cref="LeadOut"/>).</summary>
-    private const double ElbowSpringClear = 0.25;
+    /// columns of both walls crowd into the corner and wander more there, so it stands clear of them instead of seating
+    /// against them (see <see cref="SpringStandOff"/>).</summary>
+    private const double ElbowSpringClear = 0.26;
+
+    /// <summary>How far out from the drawn face, in world units, the shore of a spring's pond at the foot of a wall lies on
+    /// the wall's side: about where the fronts of the wall's columns stand, so the pond meets the rocks and they touch
+    /// its edge, without the pond tucking in under them.</summary>
+    private const double SpringShore = 0.01;
+
+    /// <summary>How far out from the drawn face a spring's pond at the foot of a wall stands its centre: its lobed radius
+    /// and <see cref="SpringShore"/>. In the corner of two walls it keeps <see cref="ElbowSpringClear"/> from both
+    /// instead.</summary>
+    private static double SpringStandOff(TerrainSnapshot snapshot, RiverCurve c, RiverFoot foot, RiverPond pond) =>
+        pond.Radius * (1 + RiverPond.Lobes) +
+        (BeyondCorner(snapshot, c, foot, ReferenceEquals(pond, c.StartPond)).Walled ? ElbowSpringClear : SpringShore);
+
     /// <summary>Length of a river along a wall's foot, from the pond it rises in, over which it bends out from the foot to
-    /// the pond (see <see cref="LeadOut"/>). Short, so the river is soon back against the foot: a longer bend leaves a strip
-    /// of bank between the water and the wall that shows through the gaps between its columns.</summary>
-    private const double LeadOutReach = 0.3;
+    /// the pond (see <see cref="LeadOut"/>). Long, so the river eases out to the pond in a gentle bend instead of hooking
+    /// out to it; its channel takes the lift away out to the wall meanwhile (see <see cref="OffTheFoot"/>), so no bank
+    /// stands between the water and the wall.</summary>
+    private const double LeadOutReach = 0.8;
     /// <summary>Distance along a wall's foot from the corner a river rises at to where <see cref="LeadOut"/> reads how far
     /// out the face stands.</summary>
     private const double FaceReach = 0.3;
@@ -190,9 +199,20 @@ public sealed class RiverNetwork
     /// <summary>How much faster the carve of a foot river runs out on the cliff's side of its centre line, so the trough
     /// stops at the face and leaves the brink above it whole.</summary>
     private const double WallSteep = 4;
+
+    /// <summary>How many times faster than on the open side a foot river's carve band runs out on the wall's side:
+    /// <see cref="WallSteep"/>, or where the river stands <paramref name="off"/> further out from the face than
+    /// <see cref="FootOffset"/>, leading out to its spring, and widens into the pond there, enough that the band still
+    /// ends at the wall's columns' feet (<see cref="TerrainField.FaceOut"/>), so the bowl does not cut into the face.</summary>
+    private static double WallScale(double band, double off) =>
+        off > 0 ? Math.Max(WallSteep, band / (FootOffset + off - TerrainField.FaceOut)) : WallSteep;
     /// <summary>Distance along a river, in world units, from the end of a river along a foot that it runs on from, over
     /// which its channel still takes the cliff lift away (see <see cref="Unlift"/>).</summary>
     private const double UnliftOn = 1.2;
+    /// <summary>How far short of the drawn face, in world units, a foot river's channel stops taking the cliff lift away
+    /// on the wall's side (see <see cref="Unlift"/>), easing it back in over <see cref="FaceFade"/> before that: the lift
+    /// rises to the brink over about this much either side of the face, so the brink keeps its edge.</summary>
+    private const double FaceKeep = 0.02, FaceFade = 0.04;
     /// <summary>How far past the end of a wall, in world units along the wall's line, a channel near that end takes the
     /// lift of the shoulder away as gently as <see cref="ShoulderEase"/> allows (see <see cref="Shoulder"/>).</summary>
     private const double ShoulderIn = 0.3;
@@ -243,12 +263,14 @@ public sealed class RiverNetwork
     /// <remarks>(<see cref="WX"/>, <see cref="WZ"/>) is the unit direction to the cliff a foot river runs along, zero for
     /// any other river. <see cref="UA"/> and <see cref="UB"/> are the share of the cliff lift its channel takes away at A
     /// and B (see <see cref="Unlift"/>): all of it along a foot, fading out along a river that runs on from one.
-    /// <see cref="Spring"/> marks a piece where the river stills into a spring, which carves its bowl round on the wall's
-    /// side too. <see cref="End"/> is the end of the wall a piece near one runs off past, where the raised ground runs out
-    /// in a shoulder (see <see cref="Shoulder"/>), with its point measured from A; zero direction when there is none.</remarks>
+    /// <see cref="End"/> is the end of the wall a piece near one runs off past, where the raised ground runs out
+    /// in a shoulder (see <see cref="Shoulder"/>), with its point measured from A; zero direction when there is none.
+    /// <see cref="OA"/> and <see cref="OB"/> are how much further than <see cref="FootOffset"/> a foot river stands out
+    /// from the drawn face at A and B (less where it runs nearer): its channel takes the lift away out to just short of
+    /// the face, so the ground between the water and the wall lies low and the face keeps its step.</remarks>
     private readonly record struct Segment(double AX, double AZ, double BX, double BZ, double WA, double WB, double DA, double DB,
-        double FA, double FB, double WX = 0, double WZ = 0, double UA = 0, double UB = 0, bool Spring = false,
-        double LA = 0, double LB = 0, bool Across = false, WallEnd End = default);
+        double FA, double FB, double WX = 0, double WZ = 0, double UA = 0, double UB = 0,
+        double LA = 0, double LB = 0, bool Across = false, WallEnd End = default, double OA = 0, double OB = 0);
 
     /// <summary>Where a wall ends in a shoulder, the raised tile's ground ramping down past it instead of stepping: the end
     /// of the river along its foot (<see cref="X"/>, <see cref="Z"/>), and the unit direction (<see cref="OX"/>,
@@ -290,6 +312,7 @@ public sealed class RiverNetwork
         var footEnds = FootEnds();
         var floors = Curves.Select(c => Floors(c, ground)).ToArray();
         var unlifts = Curves.Select(c => Unlifts(c, footEnds)).ToArray();
+        var outs = Curves.Select(c => OffTheFoot(c, cliffs)).ToArray();
         var (curveEnds, nodeEnds) = WallEnds(cliffs, footEnds);
         // The cliff lift each sample's centre line stands on, less what the channel takes away; Across levels the ground
         // across the channel to it.
@@ -307,6 +330,7 @@ public sealed class RiverNetwork
             var floor = floors[k];
             var unlift = unlifts[k];
             var rise = rises[k];
+            var off = outs[k];
             bool across = c.Foot == null && c.Fall == null;
             return Enumerable.Range(0, c.Count - 1).Select(i =>
             {
@@ -317,7 +341,7 @@ public sealed class RiverNetwork
                 var end = c.Foot != null ? curveEnds[k][atA ? 0 : 1] : nodeEnds.GetValueOrDefault(atA ? c.Link.A : c.Link.B);
                 if (end.Any) end = end with { X = Dx(end.X - c.X[i]), Z = end.Z - c.Z[i] };
                 return new Segment(c.X[i], c.Z[i], c.X[i + 1], c.Z[i + 1], c.Width[i], c.Width[i + 1], c.Depth[i], c.Depth[i + 1],
-                    floor[i], floor[i + 1], wx, wz, unlift[i], unlift[i + 1], InSpring(c, i), rise[i], rise[i + 1], across, end);
+                    floor[i], floor[i + 1], wx, wz, unlift[i], unlift[i + 1], rise[i], rise[i + 1], across, end, off[i], off[i + 1]);
             });
         }).ToArray();
         (_cellStart, _entrySegment, _entryShift) = Index();
@@ -355,8 +379,8 @@ public sealed class RiverNetwork
         for (int e = from; e < to; e++)
         {
             var (s, t, distance, dx, dz) = Closest(e, x, z);
-            if (!s.Spring && dx * s.WX + dz * s.WZ > 0) distance *= Lerp(WallSteep, 1, Shoulder(s, t, dx, dz));
             double band = Lerp(s.WA, s.WB, t) * _tuning.RiverBankRatio;
+            if (dx * s.WX + dz * s.WZ > 0) distance *= Lerp(WallScale(band, Lerp(s.OA, s.OB, t)), 1, Shoulder(s, t, dx, dz));
             if (distance >= band) continue;
             best = Math.Max(best, Lerp(s.DA, s.DB, t) * (1 - SmoothStep(BedShare, 1, distance / band)));
         }
@@ -427,7 +451,10 @@ public sealed class RiverNetwork
     /// reaches well out near the end of a run of wall; the river would lie on it and it would rise through the level
     /// water. So the channel takes all of it away from its centre line out to its open waterline, fading to none at the
     /// edge of its carve band; on the cliff's side it runs out <see cref="WallSteep"/> times faster, as the carve does,
-    /// so the face keeps its step. Past the end of the wall the river runs on round the raised tile's shoulder, with no
+    /// so the face keeps its step. Along a foot it also takes all the lift away out to <see cref="FaceKeep"/> short of
+    /// the drawn face, wherever that lies: near the end of a run the apron reaches out past the face, and a shelf of it
+    /// left between the water and the wall would stand round the wall's columns and bury their feet. Past the end of the
+    /// wall the river runs on round the raised tile's shoulder, with no
     /// rocks to hide water running in under the ground; the river it runs on into takes the lift away too, on both sides
     /// of its centre line, fading out over <see cref="UnliftOn"/> along it. Where a wall ends in a shoulder, the raised
     /// ground past its end has no face to keep: there the channels take the shoulder's lift away on the wall's side as on
@@ -443,7 +470,7 @@ public sealed class RiverNetwork
             // The short way round a wrapping map.
             double dx = x - pool.X, dz = z - pool.Z;
             if (_wrap) dx -= _period * Math.Round(dx / _period);
-            double shore = pool.Radius * (1 + RiverPond.Lobes), outer = pool.Reach + PoolMargin;
+            double shore = pool.Radius * (1 + RiverPond.Lobes), outer = Math.Max(pool.Reach, shore) + PoolMargin;
             if (Math.Abs(dx) > outer || Math.Abs(dz) > outer) continue;
             // Distance to the stretch from the pond's centre to where its shore would meet the wall. Past that, on the
             // wall's side, it runs out WallSteep times faster, as the channels do, so the face keeps its step.
@@ -458,9 +485,14 @@ public sealed class RiverNetwork
             var (s, t, distance, dx, dz) = Closest(e, x, z);
             if (s.UA == 0 && s.UB == 0) continue;
             double past = Shoulder(s, t, dx, dz);
-            if (dx * s.WX + dz * s.WZ > 0) distance *= Lerp(WallSteep, 1, past);
-            double width = Lerp(s.WA, s.WB, t);
-            double share = 1 - SmoothStep(width, width * _tuning.RiverBankRatio + ShoulderEase * past, distance);
+            double width = Lerp(s.WA, s.WB, t), off = Lerp(s.OA, s.OB, t), face = 0;
+            if (dx * s.WX + dz * s.WZ > 0)
+            {
+                double clear = FootOffset + off - FaceKeep;
+                face = 1 - SmoothStep(clear - FaceFade, clear, distance);
+                distance = Math.Max(0, distance - Math.Max(off, 0)) * Lerp(WallSteep, 1, past);
+            }
+            double share = Math.Max(face, 1 - SmoothStep(width, width * _tuning.RiverBankRatio + ShoulderEase * past, distance));
             best = Math.Max(best, share * Lerp(s.UA, s.UB, t));
         }
         return best;
@@ -1132,12 +1164,12 @@ public sealed class RiverNetwork
     }
 
     /// <summary>Lead the head of a river along a wall's foot out to the pond it rises in, and return the pond moved there.
-    /// The head already runs <see cref="FootOffset"/> out from the drawn face; the pond stands further out, by its lobed
-    /// radius and <see cref="FootSpringClear"/> from that face, so its shore hugs the foot of the wall just clear of the
-    /// rocks. Where the tile beyond the corner stands high too, walled or sloping, it also stands back along the wall from
-    /// the corner, as far out from that tile's edge as from this wall, so its bowl does not cut into that tile's ground;
-    /// where that tile is walled too, it keeps <see cref="ElbowSpringClear"/> instead. The course bends from the foot out
-    /// to it over <see cref="LeadOutReach"/>.</summary>
+    /// The head already runs <see cref="FootOffset"/> out from the drawn face; the pond stands <see cref="SpringStandOff"/>
+    /// from that face, its shore on the wall's side running on from the river's, so the wall's columns stand in its edge
+    /// as they stand in the river's (or, in the corner of two walls, clear of both). Where the tile beyond the corner
+    /// stands high too, walled or sloping, it also stands back along the wall from the corner, as far out from that tile's
+    /// edge as from this wall, so its bowl does not cut into that tile's ground. The course bends from the foot out to it
+    /// over <see cref="LeadOutReach"/>.</summary>
     private static RiverPond LeadOut(TerrainSnapshot snapshot, RiverCurve c, double[] xs, double[] zs, RiverPond pond,
         RiverFoot foot, bool atStart)
     {
@@ -1149,13 +1181,8 @@ public sealed class RiverNetwork
         // The next edge leaves the corner at 120 degrees to this one; a point this far back along the wall stands as far
         // out from that edge as from this wall.
         double cornerX = atStart ? link.AX : link.BX, cornerZ = atStart ? link.AZ : link.BZ;
-        bool rising = snapshot.TryTile(Hex.FromPixel(cornerX - ax * 0.3, cornerZ - az * 0.3, 1), out int third) &&
-            third != foot.Low && third != foot.High && snapshot.Heights[third] > snapshot.Heights[foot.Low];
-        // In the corner of two walls the columns of both crowd in, so it keeps the wider ElbowSpringClear from each; where
-        // that tile only slopes down, this wall's columns are the only ones near.
-        bool walled = rising && RiverFoot.HighSide(snapshot, third, foot.Low) == third;
-        double outward = pond.Radius * (1 + RiverPond.Lobes) + (walled ? ElbowSpringClear : FootSpringClear);
-        double aside = rising ? outward * Math.Tan(Math.PI / 6) : 0;
+        double outward = SpringStandOff(snapshot, c, foot, pond);
+        double aside = BeyondCorner(snapshot, c, foot, atStart).Rising ? outward * Math.Tan(Math.PI / 6) : 0;
         // Out from the face as the course found it at the corner and a little way along the wall, whichever stands further
         // out: at the corner itself the face can turn onto the next edge, or round the end of the wall.
         int reference = end;
@@ -1181,6 +1208,18 @@ public sealed class RiverNetwork
             zs[i] += dz * share;
         }
         return pond with { X = px, Z = pz };
+    }
+
+    /// <summary>Whether the tile beyond the corner a foot river rises at, past the end of its wall, stands higher than the
+    /// low tile (<paramref name="Rising"/>), and whether it is walled there too (<paramref name="Walled"/>).</summary>
+    private static (bool Rising, bool Walled) BeyondCorner(TerrainSnapshot snapshot, RiverCurve c, RiverFoot foot, bool atStart)
+    {
+        var link = c.Link;
+        double ax = (link.BX - link.AX) / link.Length * (atStart ? 1 : -1), az = (link.BZ - link.AZ) / link.Length * (atStart ? 1 : -1);
+        double cornerX = atStart ? link.AX : link.BX, cornerZ = atStart ? link.AZ : link.BZ;
+        bool rising = snapshot.TryTile(Hex.FromPixel(cornerX - ax * 0.3, cornerZ - az * 0.3, 1), out int third) &&
+            third != foot.Low && third != foot.High && snapshot.Heights[third] > snapshot.Heights[foot.Low];
+        return (rising, rising && RiverFoot.HighSide(snapshot, third, foot.Low) == third);
     }
 
     /// <summary>A foot river with its head laid under its fall. Along the face the course follows the foot, but where the
@@ -1697,7 +1736,7 @@ public sealed class RiverNetwork
     }
 
     /// <summary>The pools of the springs that rise along the foot of a wall: each reaches from its pond back to the face,
-    /// past the gap <see cref="LeadOut"/> left between them.</summary>
+    /// <see cref="SpringStandOff"/> away.</summary>
     private Pool[] Pools()
     {
         var pools = new List<Pool>();
@@ -1707,7 +1746,7 @@ public sealed class RiverNetwork
             foreach (var pond in new[] { c.StartPond, c.EndPond })
                 if (pond is { Spring: true })
                     pools.Add(new Pool(pond.X, pond.Z, pond.Radius, -foot.DirectionX, -foot.DirectionZ,
-                        pond.Radius * (1 + RiverPond.Lobes) + FootSpringClear));
+                        SpringStandOff(_snapshot, c, foot, pond)));
         }
         return [.. pools];
     }
@@ -1805,16 +1844,23 @@ public sealed class RiverNetwork
         return share;
     }
 
+    /// <summary>How much further than <see cref="FootOffset"/> each sample of a foot river stands out from the drawn face
+    /// (zero for any other river): more where it leads out to its spring (see <see cref="LeadOut"/>), less where its
+    /// course was faired in nearer the face.</summary>
+    private static double[] OffTheFoot(RiverCurve c, CliffShape? cliffs)
+    {
+        var off = new double[c.Count];
+        if (c.Foot == null || cliffs == null) return off;
+        for (int i = 0; i < c.Count; i++)
+            if (cliffs.Face(c.X[i], c.Z[i]) is var (fx, fz, nx, nz) && (nx != 0 || nz != 0))
+                off[i] = (c.X[i] - fx) * nx + (c.Z[i] - fz) * nz - FootOffset;
+        return off;
+    }
+
     /// <summary>The unit direction to the cliff a curve's river runs along the foot of, or zero: straight back across the
     /// edge from the low tile, whichever way the curve's own segments turn (a river led out from the wall to its spring
     /// turns away from it).</summary>
     private static (double X, double Z) WallSide(RiverCurve c) => c.Foot is { } foot ? (-foot.DirectionX, -foot.DirectionZ) : (0, 0);
-
-    /// <summary>Whether segment i of a curve lies where its river stills into a spring. The spring stands clear of the
-    /// wall, so its bowl is carved round on every side, not cut short on the wall's (see <see cref="Carve"/>).</summary>
-    private static bool InSpring(RiverCurve c, int i) =>
-        c.StartPond is { Spring: true } a && c.Arc[i] <= PondFlare * a.Radius ||
-        c.EndPond is { Spring: true } b && c.Arc[^1] - c.Arc[i + 1] <= PondFlare * b.Radius;
 
     private static double SmoothStep(double edge0, double edge1, double x)
     {

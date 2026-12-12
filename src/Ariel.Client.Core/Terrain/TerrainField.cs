@@ -1071,6 +1071,10 @@ public sealed class TerrainField
     /// face where the line wanders, and a column based there would stand at the brink with the face below it bare.</summary>
     private static readonly double[] WallProbe = { 0.12, 0.25, 0.4 };
 
+    /// <summary>How far out from a land wall's column the ground at its front is read, in world units: about the half width
+    /// of a typical column at its foot. The column's foot stands on that ground.</summary>
+    private const double FrontProbe = 0.05;
+
     /// <summary>Rock buttresses per coastal cliff edge. Few and broad: the wall reads as a run of separate blocks, not a
     /// smooth face and not a fence of spikes.</summary>
     public const int CliffRocksPerEdge = 12;
@@ -1255,15 +1259,14 @@ public sealed class TerrainField
             var (fx, fz, fnx, fnz) = DrawPoint(px, pz, FaceSnap);
             if (fnx == 0 && fnz == 0) { fx = px + (faceX - mx); fz = pz + (faceZ - mz); fnx = faceNX; fnz = faceNZ; }
             double sx = fx + fnx * FaceOut, sz = fz + fnz * FaceOut;
-            double above = HeightAt(sx, sz), floor = above;
-            // The foot is the first probe out that stands on the low ground, a mirror of the top below. Deeper probes only
-            // matter where the near ones still land on the face; taking the lowest of all of them would sink the column to
-            // the bed of a pond or river lying out from the wall, and the ground would bury its foot.
+            // The low ground below the face: the first probe out that stands on it, a mirror of the top below. Deeper
+            // probes only matter where the near ones still land on the face.
+            double above = HeightAt(sx, sz), low = above;
             double brink = HeightAt(fx - fnx * StepProbe, fz - fnz * StepProbe);
             foreach (double t in WallProbe)
             {
-                if (brink - floor >= 0.5 * drop) break;
-                floor = Math.Min(floor, HeightAt(sx + fnx * t, sz + fnz * t));
+                if (brink - low >= 0.5 * drop) break;
+                low = Math.Min(low, HeightAt(sx + fnx * t, sz + fnz * t));
             }
             // The top is the brink, the first probe inland that stands on the raised ground. Deeper probes only matter
             // where the line wanders and the near one still lands on the face; taking the highest of all of them would
@@ -1271,8 +1274,12 @@ public sealed class TerrainField
             foreach (double t in WallProbe)
             {
                 above = Math.Max(above, HeightAt(sx - fnx * t, sz - fnz * t));
-                if (above - floor >= 0.5 * drop) break;
+                if (above - low >= 0.5 * drop) break;
             }
+            // The foot is the ground at the column's own front: the low ground where the face steps, and the slope where
+            // the wall runs out over a shoulder, so the ground never buries the column's front. The low ground further
+            // out can lie lower still, at the bed of a pond or river out from the wall or down the shoulder's slope.
+            double floor = HeightAt(sx + fnx * FrontProbe, sz + fnz * FrontProbe);
             // The rock models are broadest at their foot and taper to the top, so one squat column per position covers
             // the foot of the face and its tip just reaches the brink.
             // Where the face has run out (the shoulder at the end of a run) a column would be a loose boulder on the grass.

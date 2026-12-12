@@ -277,13 +277,15 @@ both plots still gets exactly one wall.
   bluff just inland. It also gets sea stacks (`SeaStacks`) and surf in the water shader.
 - Inland cliff (`LandEdgeRocks`): 16 columns per edge. Each column asks `DrawPoint`
   where the face is, stands `FaceOut` (0.06) outside it at its foot, and probes the
-  ground on several rings (`WallProbe` = 0.12, 0.25, 0.4). Its foot is the nearest
-  outward ring that stands on the low ground (so a pond or river lying out from the wall
-  does not sink it to the water's bed with the bank burying it), and its top is the
-  nearest inland ring that stands on the raised ground (so a hill behind the brink does
-  not carry the wall up with it). It is buried 0.03 below the foot. A column whose drop
-  is under 0.3 `CliffRise` (the shoulder at a run end) is skipped, so no loose boulders
-  sit on the grass.
+  ground on several rings (`WallProbe` = 0.12, 0.25, 0.4). The nearest outward ring that
+  stands on the low ground tells it how far inland to look for its top, the nearest
+  inland ring that stands on the raised ground (so a hill behind the brink does not
+  carry the wall up with it). Its foot is the ground at its own front (`FrontProbe`,
+  0.05 out): the low ground where the face steps, and the slope where the wall runs out
+  over a shoulder, so the ground never buries the column's front; a pond or river out
+  from the wall does not sink it to the water's bed either. It is buried 0.03 below the
+  foot. A column whose top stands under 0.3 `CliffRise` above its foot (the shoulder at
+  a run end) is skipped, so no loose boulders sit on the grass.
 - `Column` solves the column scale from the height it must span: `CliffRockHeight` is
   0.16 world units at scale 1 and the stretch is only 0.8-1.1, so the models keep their
   own broad foot and narrow top and read as squat buttresses, not spikes. The top crests

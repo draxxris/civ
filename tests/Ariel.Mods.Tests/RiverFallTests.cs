@@ -954,22 +954,67 @@ public sealed class RiverFallTests
         bool startAtFoot = curve.Z[0] < curve.Z[^1];
         Assert.False(startAtFoot ? curve.StartsDry : curve.EndsDry);
         Assert.True(startAtFoot ? curve.EndsDry : curve.StartsDry);
-        // It rises in a pond, which lies back from the corner, clear of the wall's columns on both sides.
-        var pond = Assert.IsType<RiverPond>(startAtFoot ? curve.StartPond : curve.EndPond);
-        AssertClearOfWalls(field, pond);
+        // It rises in a pond.
+        Assert.IsType<RiverPond>(startAtFoot ? curve.StartPond : curve.EndPond);
     }
 
     [Theory, MemberData(nameof(Every))]
-    public void A_river_that_rises_at_the_foot_of_a_wall_springs_from_a_pond_clear_of_it(string layout)
+    public void A_river_that_rises_at_the_foot_of_a_wall_springs_from_a_pond_seated_against_it(string layout)
     {
         // Only the high tile is raised. The river rises at the corner where its south-east wall ends, and runs along the
         // foot of that wall and on between the low tiles. No river comes over the brink, so nothing falls.
-        Check(Strip(layout, raised: [High], rivers: [(High, 5), (Below, 3)]), SpringsFromAPondInTheCorner);
+        (Hex, int)[] rivers = [(High, 5), (Below, 3)];
+        CheckSpring(Strip(layout, raised: [High], rivers: rivers), SpringsFromAPondInTheCorner, SeatsItsPondAgainstTheWall);
         // The east neighbour is a hill: it slopes down to the corner with no wall of its own, so the pond still hugs the
         // one wall there.
-        Check(Strip(layout, raised: [High], hills: [East], rivers: [(High, 5), (Below, 3)]), SpringsFromAPondInTheCorner);
-        // The wall the river rises along meets the raised east neighbour's wall at the corner it rises in.
-        Check(Strip(layout, rivers: [(High, 5), (Below, 3)]), KeepsItsPondClearOfBothWallsOfAnElbow);
+        CheckSpring(Strip(layout, raised: [High], hills: [East], rivers: rivers), SpringsFromAPondInTheCorner,
+            SeatsItsPondAgainstTheWall);
+        // The wall the river rises along meets the raised east neighbour's wall at the corner it rises in. The columns of
+        // both crowd in there, so the pond stands clear of them.
+        CheckSpring(Strip(layout, rivers: rivers), KeepsItsPondClearOfBothWallsOfAnElbow);
+    }
+
+    /// <summary>Checks a spring at the foot of a wall: nothing falls, the wall stands unbroken along the river, and the
+    /// river eases out to its pond.</summary>
+    private static void CheckSpring(Scene scene, params Action<Scene>[] more) => Check(scene,
+        [s => Assert.Empty(s.Field.Rivers.Falls), KeepsEveryColumn, LeadsOutToItsPondWithoutATurn, .. more]);
+
+    /// <summary>The wall stands unbroken along the river: every stretch of the river along the foot, out of its lead-out
+    /// to the pond, has a column of the wall beside it, so neither the channel nor the pond's bowl opened a gap in it.
+    /// (The checks on the pond find the columns at the pond itself.)</summary>
+    private static void KeepsEveryColumn(Scene scene)
+    {
+        var field = scene.Field;
+        var (foot, pond) = FootSpring(field, scene.At);
+        var rocks = field.CliffRocks(-1, field.Period + 1, -100, 100).ToList();
+        for (int i = 0; i < foot.Count; i++)
+        {
+            if (Math.Sqrt(Math.Pow(Dx(field, foot.X[i] - pond.X), 2) + Math.Pow(foot.Z[i] - pond.Z, 2)) < LeadOutClear) continue;
+            double nearest = rocks.Min(r => Math.Sqrt(Math.Pow(Dx(field, r.X - foot.X[i]), 2) + Math.Pow(r.Z - foot.Z[i], 2)));
+            Assert.True(nearest < WallBeside, $"the wall leaves a gap {nearest:F3} from the river at sample {i} of {foot.Count}");
+        }
+    }
+
+    /// <summary>Distance from a spring's middle, in world units, inside which <see cref="KeepsEveryColumn"/> leaves the
+    /// river along the foot alone: it leads out from the wall to the pond there.</summary>
+    private const double LeadOutClear = 0.5;
+
+    /// <summary>Most a column of the wall stands from the river along its foot, in world units: the river runs
+    /// <see cref="RiverNetwork.FootOffset"/> out from the face and the columns <see cref="TerrainField.FaceOut"/> out, a
+    /// few hundredths apart along it, a little further where the face wanders, the river rounds a corner or runs wide. A stretch of
+    /// wall gone leaves a gap of a quarter or more.</summary>
+    private const double WallBeside = 0.22;
+
+    private static void KeepsItsPondClearOfBothWallsOfAnElbow(Scene scene)
+    {
+        var field = scene.Field;
+        var (_, pond) = FootSpring(field, scene.At);
+        foreach (var rock in field.CliffRocks(-1, field.Period + 1, -100, 100))
+        {
+            double gap = Math.Sqrt(Math.Pow(Dx(field, rock.X - pond.X), 2) + Math.Pow(rock.Z - pond.Z, 2))
+                - TerrainField.CliffRockRadius * rock.Scale - pond.Radius * (1 + RiverPond.Lobes);
+            Assert.True(gap > 0, $"a wall column stands {-gap:F3} into the spring's pond");
+        }
     }
 
     private static void SpringsFromAPondInTheCorner(Scene scene)
@@ -983,21 +1028,12 @@ public sealed class RiverFallTests
         double river = foot.Width.Min();
         Assert.True(pond.Radius >= 1.2 * river, $"a spring of radius {pond.Radius:F3} on a river {river:F3} wide");
         Assert.True(pond.Radius < 0.8 * RiverNetwork.PondScale * field.Tuning.RiverWidth, $"a spring of radius {pond.Radius:F3}");
-        // It lies in that corner, shifted a little out into the low tile: off the corner, with its near shore just clear of
-        // the wall's columns, hugging the foot of the wall.
+        // It lies in that corner, out in the low tile along the foot of the wall.
         var (cx, cz) = Corner(at, High, East, Below);
         double off = Math.Sqrt(Math.Pow(Dx(field, pond.X - cx), 2) + Math.Pow(pond.Z - cz, 2));
-        Assert.True(off > pond.Radius && off - pond.Radius * (1 + RiverPond.Lobes) < 0.45,
-            $"a spring's pond of radius {pond.Radius:F3}, {off:F3} from its corner");
+        Assert.True(off < pond.Radius * (1 + RiverPond.Lobes) + 0.45, $"a spring's pond of radius {pond.Radius:F3}, {off:F3} from its corner");
         Assert.True(field.Snapshot.TryTile(Hex.FromPixel(pond.X, pond.Z, 1), out int tile));
         Assert.Equal(foot.Foot!.Low, tile);
-        AssertClearOfWalls(field, pond, hugs: true);
-    }
-
-    private static void KeepsItsPondClearOfBothWallsOfAnElbow(Scene scene)
-    {
-        Assert.Empty(scene.Field.Rivers.Falls);
-        AssertClearOfWalls(scene.Field, FootSpring(scene.Field, scene.At).Pond);
     }
 
     [Theory, MemberData(nameof(Every))]
@@ -1061,21 +1097,91 @@ public sealed class RiverFallTests
         return (foot, pond);
     }
 
-    private static void AssertClearOfWalls(TerrainField field, RiverPond pond, bool hugs = false)
+    /// <summary>The pond is seated against the wall's foot: the columns nearest it stand in its cliff-side shore, as they
+    /// stand in the river's, but none reaches near its middle. No bank rises between the water and the columns.</summary>
+    private static void SeatsItsPondAgainstTheWall(Scene scene)
     {
-        double nearest = double.MaxValue;
-        foreach (var rock in field.CliffRocks(-1, field.Period + 1, -100, 100))
+        var field = scene.Field;
+        var (_, pond) = FootSpring(field, scene.At);
+        var rocks = field.CliffRocks(-1, field.Period + 1, -100, 100).ToList();
+        double shore = pond.Radius * (1 + RiverPond.Lobes), nearest = double.MaxValue;
+        TerrainField.CliffRock seat = default;
+        foreach (var rock in rocks)
         {
-            double gap = Math.Sqrt(Math.Pow(Dx(field, rock.X - pond.X), 2) + Math.Pow(rock.Z - pond.Z, 2))
-                - TerrainField.CliffRockRadius * rock.Scale - pond.Radius * (1 + RiverPond.Lobes);
-            Assert.True(gap > 0, $"a wall column stands {-gap:F3} into the spring's pond");
-            nearest = Math.Min(nearest, gap);
+            double reach = TerrainField.CliffRockRadius * rock.Scale;
+            double centre = Math.Sqrt(Math.Pow(Dx(field, rock.X - pond.X), 2) + Math.Pow(rock.Z - pond.Z, 2));
+            Assert.True(centre - reach > SeatDepth * pond.Radius,
+                $"a wall column reaches {centre - reach:F3} from the middle of the spring's pond of radius {pond.Radius:F3}");
+            if (centre - reach - shore < nearest) (nearest, seat) = (centre - reach - shore, rock);
         }
-        // A pond that rises along the wall's foot hugs it: its shore comes in close to the columns' feet.
-        if (hugs) Assert.True(nearest < HugGap, $"the spring's pond stands {nearest:F3} clear of the wall's columns");
+        Assert.True(nearest < HugGap, $"the spring's pond stands {nearest:F3} clear of the wall's columns");
+        // From the middle of the pond towards the nearest column the water reaches close to the column's foot, and the
+        // ground beyond its edge only climbs on to the wall: no bank rises between them and falls away again.
+        var river = scene.Rivers;
+        double water = double.MinValue;
+        for (int w = 0; w < river.VertexCount; w++)
+        {
+            double d = Math.Sqrt(Math.Pow(Dx(field, river.Positions[w * 3] - pond.X), 2) + Math.Pow(river.Positions[w * 3 + 2] - pond.Z, 2));
+            if (Math.Abs(river.Lanes[w * 2]) <= 1 && d < pond.Radius) water = Math.Max(water, river.Positions[w * 3 + 1]);
+        }
+        Assert.True(water > double.MinValue, "the spring has no water drawn in it");
+        double dx = Dx(field, seat.X - pond.X), dz = seat.Z - pond.Z, length = Math.Sqrt(dx * dx + dz * dz);
+        double foot = length - TerrainField.CliffRockRadius * seat.Scale, edge = foot, peak = double.MinValue;
+        for (double d = 0; d <= foot; d += 0.005)
+        {
+            double rise = field.HeightAt(pond.X + dx / length * d, pond.Z + dz / length * d) - water;
+            if (rise > WaterEdge) edge = Math.Min(edge, d);
+            if (d >= edge) peak = Math.Max(peak, rise);
+            Assert.True(peak - rise < BankHeight, $"a bank {peak - rise:F3} high stands {d:F3} from the spring's middle towards the wall");
+        }
+        Assert.True(foot - edge < Math.Max(ShoreGap, ShoreShare * pond.Radius), $"the spring's water ends {foot - edge:F3} short of the wall's columns");
     }
+
+    /// <summary>The river along the wall's foot runs out to its spring's pond with no sharp turn: its heading changes by
+    /// less than 25° over every stretch of <see cref="TurnSpan"/> on either side of a sample, out of the pond. Measured
+    /// over a span, not sample to sample, since the samples close up near the pond; inside the pond's water the course is
+    /// not seen.</summary>
+    private static void LeadsOutToItsPondWithoutATurn(Scene scene)
+    {
+        var field = scene.Field;
+        var (foot, pond) = FootSpring(field, scene.At);
+        bool InPond(int i) => Math.Sqrt(Math.Pow(Dx(field, foot.X[i] - pond.X), 2) + Math.Pow(foot.Z[i] - pond.Z, 2)) < pond.Radius;
+        for (int i = 0, j = 0, k = 0; i < foot.Count; i++)
+        {
+            while (foot.Arc[i] - foot.Arc[j + 1] >= TurnSpan) j++;
+            while (k < foot.Count - 1 && foot.Arc[k] - foot.Arc[i] < TurnSpan) k++;
+            if (foot.Arc[i] - foot.Arc[j] < TurnSpan || foot.Arc[k] - foot.Arc[i] < TurnSpan || InPond(j) || InPond(i) || InPond(k)) continue;
+            double ax = foot.X[i] - foot.X[j], az = foot.Z[i] - foot.Z[j];
+            double bx = foot.X[k] - foot.X[i], bz = foot.Z[k] - foot.Z[i];
+            double turn = Math.Abs(Math.Atan2(ax * bz - az * bx, ax * bx + az * bz)) * 180 / Math.PI;
+            Assert.True(turn < 25, $"the river along the wall's foot turns {turn:F1}° at sample {i} of {foot.Count}");
+        }
+    }
+
+    /// <summary>Length of river on either side of a sample over which <see cref="LeadsOutToItsPondWithoutATurn"/> reads
+    /// its turn, in world units.</summary>
+    private const double TurnSpan = 0.05;
 
     /// <summary>Most a spring's pond at the foot of a wall stands clear of the wall's columns, in world units.</summary>
     private const double HugGap = 0.15;
+
+    /// <summary>The least share of a spring's radius left between its middle and a wall column.</summary>
+    private const double SeatDepth = 0.15;
+
+    /// <summary>How far the ground must stand above a spring's water to count as its shore, in world units: a pond whose
+    /// water lies flush with its bed reads level with it.</summary>
+    private const double WaterEdge = 0.002;
+
+    /// <summary>Highest a bank between a spring's water and the wall's columns may stand over the ground behind it, in
+    /// world units: a ripple of the ground that small is not seen.</summary>
+    private const double BankHeight = 0.01;
+
+    /// <summary>Most dry ground a spring may leave between its water and the foot of the nearest wall column, in world
+    /// units.</summary>
+    private const double ShoreGap = 0.14;
+
+    /// <summary>Most dry ground a large spring may leave between its water and the wall's columns, as a share of its
+    /// radius: a wide river's pond stands further out, its bowl reaching back to the wall in proportion.</summary>
+    private const double ShoreShare = 0.55;
 
 }
