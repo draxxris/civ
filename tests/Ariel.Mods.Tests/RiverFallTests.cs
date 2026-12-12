@@ -965,6 +965,9 @@ public sealed class RiverFallTests
         // Only the high tile is raised. The river rises at the corner where its south-east wall ends, and runs along the
         // foot of that wall and on between the low tiles. No river comes over the brink, so nothing falls.
         Check(Strip(layout, raised: [High], rivers: [(High, 5), (Below, 3)]), SpringsFromAPondInTheCorner);
+        // The east neighbour is a hill: it slopes down to the corner with no wall of its own, so the pond still hugs the
+        // one wall there.
+        Check(Strip(layout, raised: [High], hills: [East], rivers: [(High, 5), (Below, 3)]), SpringsFromAPondInTheCorner);
         // The wall the river rises along meets the raised east neighbour's wall at the corner it rises in.
         Check(Strip(layout, rivers: [(High, 5), (Below, 3)]), KeepsItsPondClearOfBothWallsOfAnElbow);
     }

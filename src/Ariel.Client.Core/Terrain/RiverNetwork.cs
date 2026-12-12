@@ -138,7 +138,7 @@ public sealed class RiverNetwork
     /// more than <see cref="SpringClear"/>, because the face is read where the course found it, and the wall's columns
     /// wander a little further out than that near the corner. Just enough that its shore clears the columns' feet, so the
     /// pond hugs the foot of the wall.</summary>
-    private const double FootSpringClear = 0.18;
+    private const double FootSpringClear = 0.17;
     /// <summary>Clearance, in world units, the pond of a river that rises in the corner of two walls keeps from both: the
     /// columns of both walls crowd into the corner and wander more there, so it keeps the wider gap (see
     /// <see cref="LeadOut"/>).</summary>
@@ -167,9 +167,6 @@ public sealed class RiverNetwork
     /// <summary>Distance along a river, in world units, over which it bends out to meet a foot river's far end where
     /// that end has moved off their shared corner (see <see cref="Rejoin"/>).</summary>
     private const double RejoinReach = 0.4;
-    /// <summary>Length along a river over which <see cref="Bend"/> eases its end onto the foot river it runs on from,
-    /// and the most of a shorter river's length it takes for that.</summary>
-    private const double BendReach = 0.46, BendShare = 0.8;
     /// <summary>Length of a river over which it eases down to the river it joins, where that one runs lower.</summary>
     private const double JoinReach = 0.5;
     /// <summary>Distance along a river, in world units, over which it turns to run straight out over a fall it feeds.</summary>
@@ -1137,10 +1134,10 @@ public sealed class RiverNetwork
     /// <summary>Lead the head of a river along a wall's foot out to the pond it rises in, and return the pond moved there.
     /// The head already runs <see cref="FootOffset"/> out from the drawn face; the pond stands further out, by its lobed
     /// radius and <see cref="FootSpringClear"/> from that face, so its shore hugs the foot of the wall just clear of the
-    /// rocks. Where the tile beyond the corner stands high too, walled or sloping, it keeps <see cref="ElbowSpringClear"/>
-    /// instead, and also stands back along the wall from the corner, as far out from that tile's edge as from this wall,
-    /// so its bowl does not cut into that tile's ground. The course bends from the foot out to it over
-    /// <see cref="LeadOutReach"/>.</summary>
+    /// rocks. Where the tile beyond the corner stands high too, walled or sloping, it also stands back along the wall from
+    /// the corner, as far out from that tile's edge as from this wall, so its bowl does not cut into that tile's ground;
+    /// where that tile is walled too, it keeps <see cref="ElbowSpringClear"/> instead. The course bends from the foot out
+    /// to it over <see cref="LeadOutReach"/>.</summary>
     private static RiverPond LeadOut(TerrainSnapshot snapshot, RiverCurve c, double[] xs, double[] zs, RiverPond pond,
         RiverFoot foot, bool atStart)
     {
@@ -1154,8 +1151,10 @@ public sealed class RiverNetwork
         double cornerX = atStart ? link.AX : link.BX, cornerZ = atStart ? link.AZ : link.BZ;
         bool rising = snapshot.TryTile(Hex.FromPixel(cornerX - ax * 0.3, cornerZ - az * 0.3, 1), out int third) &&
             third != foot.Low && third != foot.High && snapshot.Heights[third] > snapshot.Heights[foot.Low];
-        // In the corner of two walls the columns of both crowd in, so it keeps the wider ElbowSpringClear from each.
-        double outward = pond.Radius * (1 + RiverPond.Lobes) + (rising ? ElbowSpringClear : FootSpringClear);
+        // In the corner of two walls the columns of both crowd in, so it keeps the wider ElbowSpringClear from each; where
+        // that tile only slopes down, this wall's columns are the only ones near.
+        bool walled = rising && RiverFoot.HighSide(snapshot, third, foot.Low) == third;
+        double outward = pond.Radius * (1 + RiverPond.Lobes) + (walled ? ElbowSpringClear : FootSpringClear);
         double aside = rising ? outward * Math.Tan(Math.PI / 6) : 0;
         // Out from the face as the course found it at the corner and a little way along the wall, whichever stands further
         // out: at the corner itself the face can turn onto the next edge, or round the end of the wall.
@@ -1484,15 +1483,15 @@ public sealed class RiverNetwork
     private static RiverCurve Shifted(RiverCurve c, double dx) => dx == 0 ? c : c with { X = [.. c.X.Select(x => x + dx)] };
 
     /// <summary>A curve with its samples near one end moved by (dx, dz), fully at the end and not at all from
-    /// <see cref="BendReach"/> along it on (or most of its length, on a shorter one): over a short stretch the ease
-    /// in and out of the move would crowd into a sharp bend where it stops.</summary>
+    /// <see cref="RejoinReach"/> along it on. The move eases in and out with a quintic, which ends unbent: the cubic
+    /// ease crowds its bend into the end of the stretch and leaves a kink there.</summary>
     private static RiverCurve Bend(RiverCurve c, bool atA, double dx, double dz)
     {
         double[] xs = (double[])c.X.Clone(), zs = (double[])c.Z.Clone();
-        double length = c.Arc[^1], reach = Math.Min(BendReach, BendShare * length);
+        double length = c.Arc[^1];
         for (int i = 0; i < c.Count; i++)
         {
-            double w = 1 - SmootherStep(0, reach, atA ? c.Arc[i] : length - c.Arc[i]);
+            double w = 1 - SmootherStep(0, RejoinReach, atA ? c.Arc[i] : length - c.Arc[i]);
             xs[i] += dx * w; zs[i] += dz * w;
         }
         return Resampled(c, xs, zs);

@@ -276,10 +276,12 @@ both plots still gets exactly one wall.
   outward from the edge; each column's foot is just under the water and its top is the
   bluff just inland. It also gets sea stacks (`SeaStacks`) and surf in the water shader.
 - Inland cliff (`LandEdgeRocks`): 16 columns per edge. Each column asks `DrawPoint`
-  where the face is, stands `FaceOut` (0.06) outside it at its foot, probes the ground
-  on several rings (`WallProbe` = 0.12, 0.25, 0.4) for its foot, takes its top from the
+  where the face is, stands `FaceOut` (0.06) outside it at its foot, and probes the
+  ground on several rings (`WallProbe` = 0.12, 0.25, 0.4). Its foot is the nearest
+  outward ring that stands on the low ground (so a pond or river lying out from the wall
+  does not sink it to the water's bed with the bank burying it), and its top is the
   nearest inland ring that stands on the raised ground (so a hill behind the brink does
-  not carry the wall up with it), and is buried 0.03 below the foot. A column whose drop
+  not carry the wall up with it). It is buried 0.03 below the foot. A column whose drop
   is under 0.3 `CliffRise` (the shoulder at a run end) is skipped, so no loose boulders
   sit on the grass.
 - `Column` solves the column scale from the height it must span: `CliffRockHeight` is

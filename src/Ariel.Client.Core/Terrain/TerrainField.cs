@@ -1256,7 +1256,15 @@ public sealed class TerrainField
             if (fnx == 0 && fnz == 0) { fx = px + (faceX - mx); fz = pz + (faceZ - mz); fnx = faceNX; fnz = faceNZ; }
             double sx = fx + fnx * FaceOut, sz = fz + fnz * FaceOut;
             double above = HeightAt(sx, sz), floor = above;
-            foreach (double t in WallProbe) floor = Math.Min(floor, HeightAt(sx + fnx * t, sz + fnz * t));
+            // The foot is the first probe out that stands on the low ground, a mirror of the top below. Deeper probes only
+            // matter where the near ones still land on the face; taking the lowest of all of them would sink the column to
+            // the bed of a pond or river lying out from the wall, and the ground would bury its foot.
+            double brink = HeightAt(fx - fnx * StepProbe, fz - fnz * StepProbe);
+            foreach (double t in WallProbe)
+            {
+                if (brink - floor >= 0.5 * drop) break;
+                floor = Math.Min(floor, HeightAt(sx + fnx * t, sz + fnz * t));
+            }
             // The top is the brink, the first probe inland that stands on the raised ground. Deeper probes only matter
             // where the line wanders and the near one still lands on the face; taking the highest of all of them would
             // carry the wall up any hill that rises behind the brink.
