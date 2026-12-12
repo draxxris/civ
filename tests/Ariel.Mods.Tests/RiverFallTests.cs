@@ -980,15 +980,15 @@ public sealed class RiverFallTests
         double river = foot.Width.Min();
         Assert.True(pond.Radius >= 1.2 * river, $"a spring of radius {pond.Radius:F3} on a river {river:F3} wide");
         Assert.True(pond.Radius < 0.8 * RiverNetwork.PondScale * field.Tuning.RiverWidth, $"a spring of radius {pond.Radius:F3}");
-        // It lies in that corner, shifted a little out into the low tile: off the corner, with its near shore no further
-        // from it than the wall's columns and the gap past them need.
+        // It lies in that corner, shifted a little out into the low tile: off the corner, with its near shore just clear of
+        // the wall's columns, hugging the foot of the wall.
         var (cx, cz) = Corner(at, High, East, Below);
         double off = Math.Sqrt(Math.Pow(Dx(field, pond.X - cx), 2) + Math.Pow(pond.Z - cz, 2));
         Assert.True(off > pond.Radius && off - pond.Radius * (1 + RiverPond.Lobes) < 0.45,
             $"a spring's pond of radius {pond.Radius:F3}, {off:F3} from its corner");
         Assert.True(field.Snapshot.TryTile(Hex.FromPixel(pond.X, pond.Z, 1), out int tile));
         Assert.Equal(foot.Foot!.Low, tile);
-        AssertClearOfWalls(field, pond);
+        AssertClearOfWalls(field, pond, hugs: true);
     }
 
     private static void KeepsItsPondClearOfBothWallsOfAnElbow(Scene scene)
@@ -1058,14 +1058,21 @@ public sealed class RiverFallTests
         return (foot, pond);
     }
 
-    private static void AssertClearOfWalls(TerrainField field, RiverPond pond)
+    private static void AssertClearOfWalls(TerrainField field, RiverPond pond, bool hugs = false)
     {
+        double nearest = double.MaxValue;
         foreach (var rock in field.CliffRocks(-1, field.Period + 1, -100, 100))
         {
             double gap = Math.Sqrt(Math.Pow(Dx(field, rock.X - pond.X), 2) + Math.Pow(rock.Z - pond.Z, 2))
                 - TerrainField.CliffRockRadius * rock.Scale - pond.Radius * (1 + RiverPond.Lobes);
             Assert.True(gap > 0, $"a wall column stands {-gap:F3} into the spring's pond");
+            nearest = Math.Min(nearest, gap);
         }
+        // A pond that rises along the wall's foot hugs it: its shore comes in close to the columns' feet.
+        if (hugs) Assert.True(nearest < HugGap, $"the spring's pond stands {nearest:F3} clear of the wall's columns");
     }
+
+    /// <summary>Most a spring's pond at the foot of a wall stands clear of the wall's columns, in world units.</summary>
+    private const double HugGap = 0.15;
 
 }

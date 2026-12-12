@@ -134,10 +134,15 @@ public sealed class RiverNetwork
     /// wall's columns (<see cref="TerrainField.FaceOut"/> and their feet), so its water and shore stay clear of the
     /// rocks.</summary>
     private const double SpringClear = 0.16;
-    /// <summary>Clearance, in world units, the pond of a river that rises along a wall's foot keeps from the face: more than
-    /// <see cref="SpringClear"/>, because the face is read where the course found it, and the wall's columns wander a little
-    /// further out than that near the corner.</summary>
-    private const double FootSpringClear = 0.25;
+    /// <summary>Clearance, in world units, the pond of a river that rises along a wall's foot keeps from the face: a little
+    /// more than <see cref="SpringClear"/>, because the face is read where the course found it, and the wall's columns
+    /// wander a little further out than that near the corner. Just enough that its shore clears the columns' feet, so the
+    /// pond hugs the foot of the wall.</summary>
+    private const double FootSpringClear = 0.18;
+    /// <summary>Clearance, in world units, the pond of a river that rises in the corner of two walls keeps from both: the
+    /// columns of both walls crowd into the corner and wander more there, so it keeps the wider gap (see
+    /// <see cref="LeadOut"/>).</summary>
+    private const double ElbowSpringClear = 0.25;
     /// <summary>Length of a river along a wall's foot, from the pond it rises in, over which it bends out from the foot to
     /// the pond (see <see cref="LeadOut"/>). Short, so the river is soon back against the foot: a longer bend leaves a strip
     /// of bank between the water and the wall that shows through the gaps between its columns.</summary>
@@ -162,14 +167,27 @@ public sealed class RiverNetwork
     /// <summary>Distance along a river, in world units, over which it bends out to meet a foot river's far end where
     /// that end has moved off their shared corner (see <see cref="Rejoin"/>).</summary>
     private const double RejoinReach = 0.4;
+    /// <summary>Length along a river over which <see cref="Bend"/> eases its end onto the foot river it runs on from,
+    /// and the most of a shorter river's length it takes for that.</summary>
+    private const double BendReach = 0.46, BendShare = 0.8;
     /// <summary>Length of a river over which it eases down to the river it joins, where that one runs lower.</summary>
     private const double JoinReach = 0.5;
     /// <summary>Distance along a river, in world units, over which it turns to run straight out over a fall it feeds.</summary>
     private const double AimReach = 0.35;
     /// <summary>Smoothing passes that round the turn where a foot river joins the river it runs on into.</summary>
     private const int RoundPasses = 24;
+    /// <summary>Smoothing passes over a turn round the outside corner of a raised tile once it is laid (see
+    /// <see cref="Turn"/>): few, since rounding there draws the course in toward the wall.</summary>
+    private const int OutsidePasses = 6;
+    /// <summary>Length along each river from the outside corner over which that rounding reaches: past the relaid
+    /// course, so it also eases the join onto the samples kept beyond it.</summary>
+    private const double OutsideReach = 0.6;
     /// <summary>Smoothing passes over a foot river's course along the drawn face.</summary>
     private const int FootSmoothing = 3;
+    /// <summary>Passes of <see cref="Fair"/> over a foot river's course along the drawn face, after that smoothing: they
+    /// take out the bends left where the face snap hands over from one stretch of the wall to the next, which plain
+    /// smoothing only spreads.</summary>
+    private const int FootFairing = 30;
     /// <summary>How far before the near side of its fall a foot river's head turns straight along the lip, in world units.</summary>
     private const double HeadIn = 0.08;
     /// <summary>How much faster the carve of a foot river runs out on the cliff's side of its centre line, so the trough
@@ -1099,6 +1117,7 @@ public sealed class RiverNetwork
                 (px, pz) = (x, z);
             }
         }
+        Fair(xs, zs, FootFairing);
         txs = new double[count]; tzs = new double[count];
         for (int i = 0; i < count; i++)
             (txs[i], tzs[i]) = Normalize(xs[Math.Min(i + 1, count - 1)] - xs[Math.Max(i - 1, 0)], zs[Math.Min(i + 1, count - 1)] - zs[Math.Max(i - 1, 0)]);
@@ -1117,9 +1136,11 @@ public sealed class RiverNetwork
 
     /// <summary>Lead the head of a river along a wall's foot out to the pond it rises in, and return the pond moved there.
     /// The head already runs <see cref="FootOffset"/> out from the drawn face; the pond stands further out, by its lobed
-    /// radius and <see cref="FootSpringClear"/> from that face, so its water and shore stay clear of the rocks. Where the
-    /// tile beyond the corner stands high too, walled or sloping, it also stands back along the wall from the corner, as
-    /// far out from that tile's edge as from this wall, so its bowl does not cut into that tile's ground. The course bends from the foot out to it over <see cref="LeadOutReach"/>.</summary>
+    /// radius and <see cref="FootSpringClear"/> from that face, so its shore hugs the foot of the wall just clear of the
+    /// rocks. Where the tile beyond the corner stands high too, walled or sloping, it keeps <see cref="ElbowSpringClear"/>
+    /// instead, and also stands back along the wall from the corner, as far out from that tile's edge as from this wall,
+    /// so its bowl does not cut into that tile's ground. The course bends from the foot out to it over
+    /// <see cref="LeadOutReach"/>.</summary>
     private static RiverPond LeadOut(TerrainSnapshot snapshot, RiverCurve c, double[] xs, double[] zs, RiverPond pond,
         RiverFoot foot, bool atStart)
     {
@@ -1128,12 +1149,13 @@ public sealed class RiverNetwork
         var link = c.Link;
         double ax = (link.BX - link.AX) / link.Length * (atStart ? 1 : -1), az = (link.BZ - link.AZ) / link.Length * (atStart ? 1 : -1);
         double nx = foot.DirectionX, nz = foot.DirectionZ;
-        double outward = pond.Radius * (1 + RiverPond.Lobes) + FootSpringClear;
         // The next edge leaves the corner at 120 degrees to this one; a point this far back along the wall stands as far
         // out from that edge as from this wall.
         double cornerX = atStart ? link.AX : link.BX, cornerZ = atStart ? link.AZ : link.BZ;
         bool rising = snapshot.TryTile(Hex.FromPixel(cornerX - ax * 0.3, cornerZ - az * 0.3, 1), out int third) &&
             third != foot.Low && third != foot.High && snapshot.Heights[third] > snapshot.Heights[foot.Low];
+        // In the corner of two walls the columns of both crowd in, so it keeps the wider ElbowSpringClear from each.
+        double outward = pond.Radius * (1 + RiverPond.Lobes) + (rising ? ElbowSpringClear : FootSpringClear);
         double aside = rising ? outward * Math.Tan(Math.PI / 6) : 0;
         // Out from the face as the course found it at the corner and a little way along the wall, whichever stands further
         // out: at the corner itself the face can turn onto the next edge, or round the end of the wall.
@@ -1269,7 +1291,10 @@ public sealed class RiverNetwork
         if ((aAtA ? a.StartPond : a.EndPond) != null || (bAtA ? b.StartPond : b.EndPond) != null) return;
         bool inside = a.Foot!.Low == b.Foot!.Low;
         if (!inside && a.Foot.High != b.Foot.High) return;
-        if (!inside && Outside(a, aAtA, b, bAtA) is { } turned) (a, b) = turned;
+        if (!inside && Outside(a, aAtA, b, bAtA) is { } turned)
+            // The relaid course meets the samples it keeps at a slight angle where the wall it follows curves round
+            // its corner; a light rounding takes the kinks out without drawing the course in toward the wall.
+            (a, b) = Round(turned.A, aAtA, turned.B, bAtA, OutsidePasses, OutsideReach);
         else
         {
             (a, b) = Cleared(a, aAtA, b, bAtA, cliffs);
@@ -1333,24 +1358,30 @@ public sealed class RiverNetwork
 
     /// <summary>Foot rivers a and b turned round the outside corner of a raised tile at their shared end (a's start when
     /// <paramref name="aAtA"/>, likewise b): each laid anew within <see cref="TurnReach"/> of the corner, on along the
-    /// line it runs along its wall to where an arc touches it, and round the arc to its middle, where both end with the arc's tangent. Null where the lines cannot be read or do not
-    /// reach the arc ahead of the samples they keep. The arc runs <see cref="FootOffset"/> round the corner of the walls,
-    /// or <see cref="TurnWidths"/> of the water's half width where that is wider, so its inner bank never folds over.</summary>
-    private static (RiverCurve A, RiverCurve B)? Outside(RiverCurve a, bool aAtA, RiverCurve b, bool bAtA)
+    /// line it runs along its wall to where an arc touches it, and round the arc to its middle, where both end with the
+    /// arc's tangent. The arc is as wide as the lines leave room for, up to the drawn corner's own rounding
+    /// (<see cref="TerrainTuning.CliffFillet"/>) plus <see cref="FootOffset"/>, so the river sweeps round the corner as the
+    /// wall does instead of running straight and then turning short; it is never narrower than
+    /// <see cref="TurnWidths"/> of the water's half width, so its inner bank never folds over. Null where the lines cannot
+    /// be read or do not reach the arc ahead of the samples they keep.</summary>
+    private (RiverCurve A, RiverCurve B)? Outside(RiverCurve a, bool aAtA, RiverCurve b, bool bAtA)
     {
         if (Approach(a, aAtA) is not { } la || Approach(b, bAtA) is not { } lb) return null;
         double cross = la.UX * lb.UZ - la.UZ * lb.UX;
         if (Math.Abs(cross) < TurnSine) return null;
-        // Where the two lines meet, and the centre of the arc: the corner of the walls they run FootOffset out from, or
-        // further out where the water is wider than that, so the inner bank turns round the corner rather than folding
-        // back over itself.
+        // Where the two lines meet, how far each line's sample stands back from there, and how much the course turns.
         double s = ((lb.X - la.X) * lb.UZ - (lb.Z - la.Z) * lb.UX) / cross;
         double mx = la.X + la.UX * s, mz = la.Z + la.UZ * s;
         double dot = la.NX * lb.NX + la.NZ * lb.NZ;
-        double radius = Math.Max(FootOffset, TurnWidths * Math.Max(a.Width[aAtA ? 0 : a.Count - 1], b.Width[bAtA ? 0 : b.Count - 1]));
-        double cx = mx - radius * (la.NX + lb.NX) / (1 + dot), cz = mz - radius * (la.NZ + lb.NZ) / (1 + dot);
         double from = Math.Atan2(la.NZ, la.NX), sweep = Math.Atan2(lb.NZ, lb.NX) - from;
         sweep -= Math.Tau * Math.Round(sweep / Math.Tau);
+        double room = Math.Min((mx - la.X) * la.UX + (mz - la.Z) * la.UZ, (mx - lb.X) * lb.UX + (mz - lb.Z) * lb.UZ);
+        // The arc touches each line its radius times tan(sweep / 2) from where they meet; it takes the widest radius whose
+        // touching points stay ahead of both samples, within the drawn corner's rounding and no narrower than the water.
+        double narrowest = Math.Max(FootOffset, TurnWidths * Math.Max(a.Width[aAtA ? 0 : a.Count - 1], b.Width[bAtA ? 0 : b.Count - 1]));
+        double fits = TurnRoom * room / Math.Tan(Math.Abs(sweep) / 2);
+        double radius = Math.Max(narrowest, Math.Min(fits, FootOffset + _tuning.CliffFillet));
+        double cx = mx - radius * (la.NX + lb.NX) / (1 + dot), cz = mz - radius * (la.NZ + lb.NZ) / (1 + dot);
         int n = 2 * Math.Max(1, (int)Math.Ceiling(Math.Abs(sweep) * radius / (2 * SampleStep)));
         var arc = new (double X, double Z)[n + 1];
         for (int i = 0; i <= n; i++)
@@ -1381,6 +1412,9 @@ public sealed class RiverNetwork
     /// <summary>Least radius of the arc round the outside corner of two walls, in the water's half widths there (see
     /// <see cref="Outside"/>): a little over one, so the inner bank keeps clear of folding over between the samples.</summary>
     private const double TurnWidths = 1.1;
+    /// <summary>Share of the room between a line's sample and the corner that the arc round an outside corner may take, so
+    /// a short straight still leads from the sample onto it (see <see cref="Outside"/>).</summary>
+    private const double TurnRoom = 0.8;
     /// <summary>Least sine of the angle between two walls' lines at a corner for <see cref="Turn"/> to turn round it.</summary>
     private const double TurnSine = 0.2;
 
@@ -1450,37 +1484,47 @@ public sealed class RiverNetwork
     private static RiverCurve Shifted(RiverCurve c, double dx) => dx == 0 ? c : c with { X = [.. c.X.Select(x => x + dx)] };
 
     /// <summary>A curve with its samples near one end moved by (dx, dz), fully at the end and not at all from
-    /// <see cref="RejoinReach"/> along it on.</summary>
+    /// <see cref="BendReach"/> along it on (or most of its length, on a shorter one): over a short stretch the ease
+    /// in and out of the move would crowd into a sharp bend where it stops.</summary>
     private static RiverCurve Bend(RiverCurve c, bool atA, double dx, double dz)
     {
         double[] xs = (double[])c.X.Clone(), zs = (double[])c.Z.Clone();
-        double length = c.Arc[^1];
+        double length = c.Arc[^1], reach = Math.Min(BendReach, BendShare * length);
         for (int i = 0; i < c.Count; i++)
         {
-            double w = 1 - SmoothStep(0, RejoinReach, atA ? c.Arc[i] : length - c.Arc[i]);
+            double w = 1 - SmootherStep(0, reach, atA ? c.Arc[i] : length - c.Arc[i]);
             xs[i] += dx * w; zs[i] += dz * w;
         }
         return Resampled(c, xs, zs);
     }
 
     /// <summary>Two curves that share an end (at a's start when <paramref name="aAtA"/>, else its end; likewise b),
-    /// with the samples within <see cref="RejoinReach"/> of it smoothed as one chain through it, so the turn between them
-    /// is a round arc. Both keep the shared end point, and take the chain's tangent there.</summary>
-    private static (RiverCurve A, RiverCurve B) Round(RiverCurve a, bool aAtA, RiverCurve b, bool bAtA)
+    /// with the samples within <paramref name="reach"/> of it smoothed as one chain through it, so the turn between them
+    /// is a round arc, then faired (see <see cref="Fair"/>) so the arc meets the course beyond it at the course's own
+    /// heading. Both keep the shared end point, and take the chain's tangent there.</summary>
+    private static (RiverCurve A, RiverCurve B) Round(RiverCurve a, bool aAtA, RiverCurve b, bool bAtA,
+        int passes = RoundPasses, double reach = RejoinReach)
     {
-        // The chain runs from inside a, through the shared end, into b.
+        // The chain runs from inside a, through the shared end, into b. It reaches FairHold samples further each way than
+        // the rounding, so the samples fairing holds still are the course's own, beyond it.
+        var nearA = Near(a, aAtA, reach, FairHold).ToArray();
+        var nearB = Near(b, bAtA, reach, FairHold).ToArray();
+        int heldA = nearA.Length - Near(a, aAtA, reach, 0).Count(), heldB = nearB.Length - Near(b, bAtA, reach, 0).Count();
         var chain = new List<(bool InA, int Index)>();
-        foreach (int i in Near(a, aAtA).Reverse()) chain.Add((true, i));
-        foreach (int i in Near(b, bAtA).Skip(1)) chain.Add((false, i));
-        int joint = Near(a, aAtA).Count() - 1;
+        foreach (int i in nearA.Reverse()) chain.Add((true, i));
+        foreach (int i in nearB.Skip(1)) chain.Add((false, i));
+        int joint = nearA.Length - 1;
         var px = chain.Select(p => p.InA ? a.X[p.Index] : b.X[p.Index]).ToArray();
         var pz = chain.Select(p => p.InA ? a.Z[p.Index] : b.Z[p.Index]).ToArray();
-        for (int pass = 0; pass < RoundPasses; pass++)
-            for (int j = 1; j < px.Length - 1; j++)
+        for (int pass = 0; pass < passes; pass++)
+            for (int j = heldA + 1; j < px.Length - 1 - heldB; j++)
             {
                 px[j] += ((px[j - 1] + px[j + 1]) / 2 - px[j]) * 0.5;
                 pz[j] += ((pz[j - 1] + pz[j + 1]) / 2 - pz[j]) * 0.5;
             }
+        // Averaging pulls the chain straight toward its fixed ends and leaves a kink where it meets the course there;
+        // fairing then turns the rounded stretch smoothly onto the course on either side.
+        Fair(px, pz, FairPasses);
         double[] ax = (double[])a.X.Clone(), az = (double[])a.Z.Clone(), bx = (double[])b.X.Clone(), bz = (double[])b.Z.Clone();
         for (int j = 0; j < chain.Count; j++)
             if (chain[j].InA) (ax[chain[j].Index], az[chain[j].Index]) = (px[j], pz[j]);
@@ -1498,18 +1542,52 @@ public sealed class RiverNetwork
         rb.TX[be] = tx * sb; rb.TZ[be] = tz * sb;
         return (ra, rb);
 
-        // Indices of a curve's samples within RejoinReach of its shared end, from that end inward.
-        static IEnumerable<int> Near(RiverCurve c, bool atA)
+        // Indices of a curve's samples within reach of its shared end, and the given number past them, from that end
+        // inward.
+        static IEnumerable<int> Near(RiverCurve c, bool atA, double reach, int more)
         {
             double length = c.Arc[^1];
             for (int n = 0; n < c.Count; n++)
             {
                 int i = atA ? n : c.Count - 1 - n;
-                if ((atA ? c.Arc[i] : length - c.Arc[i]) > RejoinReach && n > 1) yield break;
+                if ((atA ? c.Arc[i] : length - c.Arc[i]) > reach && n > 1 && more-- <= 0) yield break;
                 yield return i;
             }
         }
     }
+
+    /// <summary>Fairs a chain of points: each pass moves every point but the two at either end against the change in
+    /// the chain's bend through it, so the chain settles toward the curve of least bend that leaves its ends where they
+    /// lie and heading as they head. Plain averaging with the neighbours would pull the chain straight between its end
+    /// points and leave a kink at each where it meets the course beyond.</summary>
+    private static void Fair(double[] px, double[] pz, int passes)
+    {
+        int n = px.Length;
+        if (n < 5) return;
+        double[] lx = new double[n], lz = new double[n];
+        for (int pass = 0; pass < passes; pass++)
+        {
+            for (int j = 1; j < n - 1; j++)
+            {
+                lx[j] = (px[j - 1] + px[j + 1]) / 2 - px[j];
+                lz[j] = (pz[j - 1] + pz[j + 1]) / 2 - pz[j];
+            }
+            for (int j = 2; j < n - 2; j++)
+            {
+                px[j] -= FairRate * (lx[j - 1] + lx[j + 1] - 2 * lx[j]);
+                pz[j] -= FairRate * (lz[j - 1] + lz[j + 1] - 2 * lz[j]);
+            }
+        }
+    }
+
+    /// <summary>Share of the change in bend through a point that each pass of <see cref="Fair"/> moves it by: below the
+    /// quarter at which the passes overshoot and ring.</summary>
+    private const double FairRate = 0.12;
+    /// <summary>Passes of <see cref="Fair"/> after a turn is rounded.</summary>
+    private const int FairPasses = 200;
+    /// <summary>Samples of the course past the rounded stretch, each way, that <see cref="Round"/> holds still while it
+    /// fairs, so the faired stretch takes the course's heading there.</summary>
+    private const int FairHold = 2;
 
     /// <summary>A curve moved to new sample positions, with its inner tangents and arc lengths recomputed from them; the
     /// tangents at its ends are kept.</summary>
@@ -1743,6 +1821,14 @@ public sealed class RiverNetwork
     {
         double t = Math.Clamp((x - edge0) / (edge1 - edge0), 0, 1);
         return t * t * (3 - 2 * t);
+    }
+
+    /// <summary>The quintic ease from 0 at <paramref name="edge0"/> to 1 at <paramref name="edge1"/>: flat and unbent at
+    /// both, so a course moved by it turns in and out of the move without a kink.</summary>
+    private static double SmootherStep(double edge0, double edge1, double x)
+    {
+        double t = Math.Clamp((x - edge0) / (edge1 - edge0), 0, 1);
+        return t * t * t * (t * (6 * t - 15) + 10);
     }
 
     private bool DeadEnd(int node) => Graph.LinksAt(node).Count == 1 && !Graph.IsOpen(node);

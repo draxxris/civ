@@ -139,9 +139,10 @@ public sealed class ScatterPlannerTests(LoadedMods mods) : IClassFixture<LoadedM
     }
 
     /// <summary>A river along the foot of a wall into the sea: the wall's rock columns stand along the raised bank down to
-    /// the coast, so the mouth strews its boulders on the other bank only, instead of crowding them in among the columns.</summary>
+    /// the coast, so the mouth's boulders on that bank keep clear of the face, and still hide the rest of the seam between
+    /// the bank and the beach.</summary>
     [Fact]
-    public void A_mouth_at_the_foot_of_a_wall_leaves_the_raised_bank_to_the_walls_rocks()
+    public void A_mouth_at_the_foot_of_a_wall_keeps_its_boulders_clear_of_the_walls_rocks()
     {
         // Row 6 is raised over row 7, with walls on its south edges, and a river runs along their foot into the sea east
         // of the row.
@@ -165,8 +166,10 @@ public sealed class ScatterPlannerTests(LoadedMods mods) : IClassFixture<LoadedM
         string[] stones = [ScatterPlanner.BoulderSet(Boulders.RiverRock), ScatterPlanner.BoulderSet(Boulders.Sandstone)];
         var boulders = _planner.Plan(Whole(snapshot), snapshot, field, _palette).Where(p => stones.Contains(p.Set)).ToArray();
         Assert.Contains(corners, c => snapshot.Heights[c.Tile] == 1);
-        Assert.NotEmpty(boulders);
-        Assert.DoesNotContain(boulders, b => snapshot.Heights[b.Tile] == 1);
+        // Boulders lie on both banks, and none of them within reach of the wall's face.
+        Assert.Contains(boulders, b => snapshot.Heights[b.Tile] == 1);
+        Assert.Contains(boulders, b => snapshot.Heights[b.Tile] == 0);
+        Assert.DoesNotContain(boulders, b => field.DrawPoint(b.X, b.Z, 0.2) is { NX: not 0 } or { NZ: not 0 });
     }
 
     [Fact]
