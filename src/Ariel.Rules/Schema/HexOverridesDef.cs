@@ -38,6 +38,14 @@ public sealed class HexOverridesDef : ContentDef
     public int PeaksPercent { get; init; }
     public int SnowLatitude { get; init; }
     public int TundraLatitude { get; init; }
+    /// <summary>First-octave cell, in tiles, of the noise that moves the climate lines (snow, tundra, the desert band)
+    /// toward the poles in some places and toward the equator in others.</summary>
+    public int ClimateNoiseScale { get; init; }
+    /// <summary>How far, in degrees of latitude, the climate noise may move a tile's climate either way.</summary>
+    public int ClimateShift { get; init; }
+    /// <summary>Degrees of latitude added to the climate of a hills tile, so the cold reaches further toward the equator
+    /// on high ground.</summary>
+    public int HillsClimateShift { get; init; }
     public int DesertMinLatitude { get; init; }
     public int DesertMaxLatitude { get; init; }
     public int DesertMoisture { get; init; }

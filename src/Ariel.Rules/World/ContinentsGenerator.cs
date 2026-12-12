@@ -28,8 +28,10 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
             var relief = FractalNoise.Generate(grid, rng, tuning.NoiseScale / 4, tuning.NoiseOctaves);
             int hills = Percentile(relief, layout == WorldLayout.GreatPlains ? 94 : 100 - tuning.HillsPercent);
             int peaks = layout == WorldLayout.GreatPlains ? int.MaxValue : Percentile(relief, 100 - tuning.PeaksPercent);
+            var climate = ClimateShifts(grid, rng, tuning);
             foreach (var tile in grid.Tiles)
-                SetTerrain(grid, plots[tile.Value], tile, land[tile.Value], moisture[tile.Value], relief[tile.Value], hills, peaks, tuning);
+                SetTerrain(grid, plots[tile.Value], tile, land[tile.Value], moisture[tile.Value], relief[tile.Value],
+                    climate[tile.Value], hills, peaks, tuning);
             AddCoasts(grid, plots, content);
             Geography.AssignAreas(grid, plots, content);
             Geography.AssignHeights(content, plots);
@@ -62,19 +64,45 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
         return (elevation, LandLayouts.Create(grid, elevation, layout));
     }
     private static int Percentile(int[] values, int percent) => values.Order().ElementAt(Math.Min(values.Length - 1, values.Length * percent / 100));
+    /// <summary>Degrees of latitude to add to each tile's climate, from smooth noise: up to
+    /// <see cref="Ariel.Content.Schema.HexOverridesDef.ClimateShift"/> either way, so the snow, tundra and desert lines
+    /// wander around their latitudes instead of running straight across the map. The noise's own 5th and 95th
+    /// percentiles span the full swing, centred on their midpoint, so every map uses the whole range and the lines keep
+    /// their average latitude.</summary>
+    private static int[] ClimateShifts(HexGrid grid, DeterministicRng rng, Ariel.Content.Schema.HexOverridesDef tuning)
+    {
+        var noise = FractalNoise.Generate(grid, rng, tuning.ClimateNoiseScale, tuning.NoiseOctaves);
+        var sorted = (int[])noise.Clone();
+        Array.Sort(sorted);
+        int low = sorted[sorted.Length * 5 / 100], high = sorted[Math.Min(sorted.Length - 1, sorted.Length * 95 / 100)];
+        int middle = (low + high) / 2, half = Math.Max(1, (high - low) / 2), swing = tuning.ClimateShift;
+        for (int i = 0; i < noise.Length; i++)
+            noise[i] = Math.Clamp((noise[i] - middle) * swing / half, -swing, swing);
+        return noise;
+    }
     private static void SetTerrain(HexGrid grid, Plot plot, TileId tile, bool land, int moisture, int relief,
-        int hills, int peaks, Ariel.Content.Schema.HexOverridesDef tuning)
+        int climateShift, int hills, int peaks, Ariel.Content.Schema.HexOverridesDef tuning)
     {
         plot.Kind = PlotKind.Flat;
-        plot.Terrain = land ? Climate(Geography.Latitude(grid, tile), moisture, tuning) : "world:ocean";
-        if (!land) return;
+        if (!land)
+        {
+            plot.Terrain = "world:ocean";
+            return;
+        }
         if (relief >= peaks)
         {
             // Keep peak relief for capability/yield rules, but mountains have no underlying biome.
             plot.Kind = PlotKind.Peak;
             plot.Terrain = "world:peak";
+            return;
         }
-        else if (relief >= hills) plot.Kind = PlotKind.Hills;
+        if (relief >= hills)
+        {
+            plot.Kind = PlotKind.Hills;
+            climateShift += tuning.HillsClimateShift;
+        }
+        int latitude = Math.Clamp(Geography.Latitude(grid, tile) + climateShift, 0, 90);
+        plot.Terrain = Climate(latitude, moisture, tuning);
     }
     private static string Climate(int latitude, int moisture, Ariel.Content.Schema.HexOverridesDef tuning)
     {
