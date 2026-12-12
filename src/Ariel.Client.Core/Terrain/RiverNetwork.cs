@@ -1255,8 +1255,8 @@ public sealed class RiverNetwork
     /// samples that draw nearer the corner (see <see cref="Advancing"/>), and the turn there is rounded across both (see
     /// <see cref="Round"/>), which only draws it further from the walls. Round the outside corner of a raised tile, each
     /// course is laid anew within <see cref="TurnReach"/> of the corner where the walls run straight enough to read:
-    /// on along the line it runs along its wall, then round an arc <see cref="FootOffset"/> from the corner of the walls,
-    /// which both lines touch (see <see cref="Outside"/>); where they wind too much for that, each keeps only the samples
+    /// on along the line it runs along its wall, then round an arc about the corner of the walls, no tighter than the
+    /// water's half width, which both lines touch (see <see cref="Outside"/>); where they wind too much for that, each keeps only the samples
     /// that draw nearer the corner, as at an inside one, but unrounded, which would draw it into the corner. Both end at
     /// the same point with the same tangent. A pond at the corner keeps the courses as they are.</summary>
     private void Turn(RiverCurve[] curves, int k, int o, int node, CliffShape? cliffs)
@@ -1333,27 +1333,30 @@ public sealed class RiverNetwork
 
     /// <summary>Foot rivers a and b turned round the outside corner of a raised tile at their shared end (a's start when
     /// <paramref name="aAtA"/>, likewise b): each laid anew within <see cref="TurnReach"/> of the corner, on along the
-    /// line it runs along its wall to where an arc <see cref="FootOffset"/> round the corner of the walls touches it, and
-    /// round the arc to its middle, where both end with the arc's tangent. Null where the lines cannot be read or do not
-    /// reach the arc ahead of the samples they keep.</summary>
+    /// line it runs along its wall to where an arc touches it, and round the arc to its middle, where both end with the arc's tangent. Null where the lines cannot be read or do not
+    /// reach the arc ahead of the samples they keep. The arc runs <see cref="FootOffset"/> round the corner of the walls,
+    /// or <see cref="TurnWidths"/> of the water's half width where that is wider, so its inner bank never folds over.</summary>
     private static (RiverCurve A, RiverCurve B)? Outside(RiverCurve a, bool aAtA, RiverCurve b, bool bAtA)
     {
         if (Approach(a, aAtA) is not { } la || Approach(b, bAtA) is not { } lb) return null;
         double cross = la.UX * lb.UZ - la.UZ * lb.UX;
         if (Math.Abs(cross) < TurnSine) return null;
-        // Where the two lines meet, and the corner of the walls they run FootOffset out from.
+        // Where the two lines meet, and the centre of the arc: the corner of the walls they run FootOffset out from, or
+        // further out where the water is wider than that, so the inner bank turns round the corner rather than folding
+        // back over itself.
         double s = ((lb.X - la.X) * lb.UZ - (lb.Z - la.Z) * lb.UX) / cross;
         double mx = la.X + la.UX * s, mz = la.Z + la.UZ * s;
         double dot = la.NX * lb.NX + la.NZ * lb.NZ;
-        double cx = mx - FootOffset * (la.NX + lb.NX) / (1 + dot), cz = mz - FootOffset * (la.NZ + lb.NZ) / (1 + dot);
+        double radius = Math.Max(FootOffset, TurnWidths * Math.Max(a.Width[aAtA ? 0 : a.Count - 1], b.Width[bAtA ? 0 : b.Count - 1]));
+        double cx = mx - radius * (la.NX + lb.NX) / (1 + dot), cz = mz - radius * (la.NZ + lb.NZ) / (1 + dot);
         double from = Math.Atan2(la.NZ, la.NX), sweep = Math.Atan2(lb.NZ, lb.NX) - from;
         sweep -= Math.Tau * Math.Round(sweep / Math.Tau);
-        int n = 2 * Math.Max(1, (int)Math.Ceiling(Math.Abs(sweep) * FootOffset / (2 * SampleStep)));
+        int n = 2 * Math.Max(1, (int)Math.Ceiling(Math.Abs(sweep) * radius / (2 * SampleStep)));
         var arc = new (double X, double Z)[n + 1];
         for (int i = 0; i <= n; i++)
         {
             double angle = from + sweep * i / n;
-            arc[i] = (cx + FootOffset * Math.Cos(angle), cz + FootOffset * Math.Sin(angle));
+            arc[i] = (cx + radius * Math.Cos(angle), cz + radius * Math.Sin(angle));
         }
         // Each line must reach its end of the arc ahead of the samples it keeps.
         if ((arc[0].X - la.X) * la.UX + (arc[0].Z - la.Z) * la.UZ <= 0 || (arc[^1].X - lb.X) * lb.UX + (arc[^1].Z - lb.Z) * lb.UZ <= 0)
@@ -1375,6 +1378,9 @@ public sealed class RiverNetwork
     /// <summary>Least a sample within <see cref="TurnReach"/> of an inside corner must draw nearer it than the last to be
     /// kept (see <see cref="Advancing"/>).</summary>
     private const double TurnStep = 0.02;
+    /// <summary>Least radius of the arc round the outside corner of two walls, in the water's half widths there (see
+    /// <see cref="Outside"/>): a little over one, so the inner bank keeps clear of folding over between the samples.</summary>
+    private const double TurnWidths = 1.1;
     /// <summary>Least sine of the angle between two walls' lines at a corner for <see cref="Turn"/> to turn round it.</summary>
     private const double TurnSine = 0.2;
 

@@ -489,6 +489,30 @@ internal sealed class CliffRules : IMapGeometry
         return true;
     }
 
+    /// <summary>Whether a river runs on the high side of an end of the cliff on <paramref name="high"/>'s edge
+    /// <paramref name="direction"/>: at a corner of the edge where no other cliff meets it, the raised tile's other edge
+    /// carries a river. A river keeps at least an edge away from there, or it would run on the raised ground up to where
+    /// the face starts, with the foot just below it, and climb or fall at the very end of the wall.</summary>
+    internal static bool RiverAtHighEnd(GameState state, HexCorners corners, TileId high, int direction)
+    {
+        var (from, to) = corners.Ends(high, direction);
+        Span<CornerEdge> edges = stackalloc CornerEdge[3];
+        foreach (int corner in (ReadOnlySpan<int>)[from, to])
+        {
+            int count = corners.Edges(corner, edges), cliffs = 0;
+            bool river = false;
+            for (int i = 0; i < count; i++)
+            {
+                var edge = edges[i];
+                if (Present(state, edge.Tile, edge.Direction)) { cliffs++; continue; }
+                river |= (edge.Tile == high || state.Grid.Neighbor(edge.Tile, edge.Direction) == high)
+                    && (state.Plots[edge.Tile.Value].RiverEdges & (1 << edge.Direction)) != 0;
+            }
+            if (cliffs == 1 && river) return true;
+        }
+        return false;
+    }
+
     internal static bool Sea(ContentDb content, Plot plot) => Geography.Water(content, plot) && !plot.IsLake;
 
     internal static IEnumerable<int> SeaDirections(GameState state, ContentDb content, TileId land) =>
@@ -785,6 +809,7 @@ internal static class CliffGenerator
             changed |= Legalize(state, content);
             changed |= DropShortTerraces(state, content);
             changed |= DropRiverSlopes(state, content);
+            changed |= DropRiverEnds(state, content);
             if (!changed) break;
         }
     }
@@ -913,7 +938,7 @@ internal static class CliffGenerator
                         }
                 }
             }
-            if (_high.Count < MinTerraceTiles) { Undo(); return 0; }
+            if (_high.Count < MinTerraceTiles || RiverAtAnEnd()) { Undo(); return 0; }
             foreach (var (tile, d, _) in _placed) accepted.Add(state, tile, d);
             foreach (int tile in _high) _owner[tile] = _id;
             return _placed.Count;
@@ -1061,6 +1086,15 @@ internal static class CliffGenerator
             return false;
         }
 
+        /// <summary>Whether the finished terrace leaves a river on the high side of one of its ends. Checked only once it
+        /// stops growing: while it grows, an end with a river beside it may still go on round that corner.</summary>
+        private bool RiverAtAnEnd()
+        {
+            foreach (var (tile, direction, _) in _placed)
+                if (CliffRules.RiverAtHighEnd(state, _corners, tile, direction)) return true;
+            return false;
+        }
+
         /// <summary>Whether the tile, or a neighbour, is raised ground of another terrace.</summary>
         private bool TouchesOther(TileId tile)
         {
@@ -1132,6 +1166,29 @@ internal static class CliffGenerator
                 if ((plot.CliffEdges & (1 << direction)) != 0 && grid.Neighbor(tile, direction) is { } low
                     && !Geography.Water(content, state.Plots[low.Value]))
                     state.SetCliff(tile, direction, false);
+            CliffRules.AfterTerrainChange(state, content, tile);
+            any = true;
+        }
+        return any;
+    }
+
+    /// <summary>Take back every raised tile that leaves a river on the high side of a cliff's end (see
+    /// <see cref="CliffRules.RiverAtHighEnd"/>). A finished terrace is checked as it is grown; this catches the ends a later
+    /// pass opened by clearing part of a cliff. Returns whether it took any back.</summary>
+    private static bool DropRiverEnds(GameState state, ContentDb content)
+    {
+        var grid = state.Grid;
+        var corners = new HexCorners(grid);
+        bool any = false;
+        foreach (var tile in grid.Tiles)
+        {
+            int lifts = LandLifts(state, content, tile);
+            bool end = false;
+            for (int direction = 0; direction < 6 && !end; direction++)
+                end = (lifts & (1 << direction)) != 0 && CliffRules.RiverAtHighEnd(state, corners, tile, direction);
+            if (!end) continue;
+            for (int direction = 0; direction < 6; direction++)
+                if ((lifts & (1 << direction)) != 0) state.SetCliff(tile, direction, false);
             CliffRules.AfterTerrainChange(state, content, tile);
             any = true;
         }

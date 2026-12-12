@@ -86,9 +86,10 @@ public sealed class RiverFallTests
     /// river comes down between the high tile and its east neighbour, runs along the wall edge of the high tile and on
     /// between the low tiles below it. With <paramref name="sea"/>, the low side is sea instead and the river ends at the
     /// wall. <paramref name="rivers"/>, when given, replaces that river with these edges (a tile and a direction, in the
-    /// strip's frame).</summary>
+    /// strip's frame). <paramref name="hills"/> lists tiles that stand a tier higher as hills, with no cliff to any
+    /// neighbour.</summary>
     private static Scene Strip(string layout = "turned 0", bool cliff = true, bool river = true,
-        bool sea = false, (Hex Tile, int Direction)[]? rivers = null, Hex[]? raised = null)
+        bool sea = false, (Hex Tile, int Direction)[]? rivers = null, Hex[]? raised = null, Hex[]? hills = null)
     {
         var at = Layouts.Single(l => l.Name == layout);
         var s = new TerrainSnapshot(new MapSpec(Layout.Size, Layout.Size, at.Wrap));
@@ -98,6 +99,7 @@ public sealed class RiverFallTests
             s.Relief[i] = ReliefClass.Flat; s.Sight[i] = Sight.Visible;
             var h = at.Unplace(grid.HexOf(new TileId(i)));
             if (sea && h.R > 0) s.Relief[i] = ReliefClass.ShallowWater;
+            if (hills != null && hills.Contains(h)) { s.Relief[i] = ReliefClass.Hills; s.Heights[i] = 1; continue; }
             if (raised != null ? !raised.Contains(h) : h.R != 0 || Math.Abs(h.Q) > 3) continue;
             s.Heights[i] = 1;
             if (!cliff) continue;
@@ -681,6 +683,10 @@ public sealed class RiverFallTests
         // it, already at the foot, runs on under the high tile's south-east wall and on between the low tiles.
         Check(Strip(layout, raised: [High], rivers: [(East, 4), (High, 5), (Below, 3)]), RunsOnPastTheEndOfAWallWithNoFall,
             LiesLevelFromWaterlineToWaterline, GroundUnderTheRiverAlongTheFootStandsNoHigherThanItsWater);
+        // The same river, with the east neighbour a hill: it comes up the slope of the low tile's own edge to the corner on
+        // the wall, so it meets the wall at its foot and pours over nothing, though the third tile there stands high.
+        Check(Strip(layout, raised: [High], hills: [East], rivers: [(East, 4), (High, 5), (Below, 3)]),
+            RunsOnPastTheEndOfAWallWithNoFall, LiesLevelFromWaterlineToWaterline, GroundUnderTheRiverAlongTheFootStandsNoHigherThanItsWater);
         Check(Strip(layout, cliff: false), LiesLevelFromWaterlineToWaterline);
     }
 
@@ -815,6 +821,49 @@ public sealed class RiverFallTests
             if (turn > sharpest.By) sharpest = (turn, course[i].Where);
         }
         Assert.True(sharpest.By < SharpestTurn, $"the foot river turns {sharpest.By * 180 / Math.PI:F0} degrees at {sharpest.Where}");
+    }
+
+    [Theory, MemberData(nameof(FieldLayouts))]
+    public void A_river_round_the_outside_corner_of_a_wall_bends_no_tighter_than_its_water_is_wide(string layout)
+    {
+        // Round the outside corner of the high tile, the river's course bends on a circle no tighter than the water's half
+        // width, so the inner bank turns round the corner instead of folding back over itself. Measured over the turn
+        // itself, within a quarter of a unit of where the two rivers meet; further out each follows its own wall.
+        var scene = Strip(layout, rivers: [(Below, 0), (East, 4), (High, 5), (High, 4), (new Hex(-1, 0), 5), (West, 3)]);
+        var field = scene.Field;
+        var feet = field.Rivers.Curves.Where(c => c.Foot != null).ToArray();
+        var turn = feet.SelectMany(a => feet.Where(b => b != a && a.Foot!.High == b.Foot!.High && a.Foot.Low != b.Foot.Low)
+            .Select(b => (A: a, B: b))).First();
+        int node = turn.A.Link.A == turn.B.Link.A || turn.A.Link.A == turn.B.Link.B ? turn.A.Link.A : turn.A.Link.B;
+        // The two curves chained through their shared end, from a's far end to b's.
+        var points = new List<(double X, double Z, double W)>();
+        void Add(RiverCurve c, bool toward)
+        {
+            bool atA = c.Link.A == node;
+            for (int j = 0; j < c.Count; j++)
+            {
+                int i = toward == atA ? c.Count - 1 - j : j;
+                if (points.Count > 0 && j == 0) continue;
+                points.Add((c.X[i], c.Z[i], c.Width[i]));
+            }
+        }
+        Add(turn.A, true);
+        int joint = turn.A.Count - 1;
+        Add(turn.B, false);
+        var tightest = (Ratio: double.PositiveInfinity, Where: "");
+        for (int i = 1; i < points.Count - 1; i++)
+        {
+            if (Math.Sqrt(Math.Pow(Dx(field, points[i].X - points[joint].X), 2) + Math.Pow(points[i].Z - points[joint].Z, 2)) > 0.25)
+                continue;
+            double ax = Dx(field, points[i].X - points[i - 1].X), az = points[i].Z - points[i - 1].Z;
+            double bx = Dx(field, points[i + 1].X - points[i].X), bz = points[i + 1].Z - points[i].Z;
+            double cx = ax + bx, cz = az + bz, cross = Math.Abs(ax * bz - az * bx);
+            if (cross < 1e-12) continue;
+            double radius = Math.Sqrt((ax * ax + az * az) * (bx * bx + bz * bz) * (cx * cx + cz * cz)) / (2 * cross);
+            double ratio = radius / points[i].W;
+            if (ratio < tightest.Ratio) tightest = (ratio, $"({points[i].X:F2}, {points[i].Z:F2})");
+        }
+        Assert.True(tightest.Ratio >= 1, $"the river bends on a radius {tightest.Ratio:F2} of its half width at {tightest.Where}");
     }
 
     [Theory, MemberData(nameof(Every))]

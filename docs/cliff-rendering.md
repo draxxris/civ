@@ -150,7 +150,11 @@ for the enclosure and slope check.
 A river edge may also carry a cliff. `RiverMesher` turns the channel downhill over the
 face and the water shader foams where it does. The generator keeps river mouths and sea
 edge river endpoints open, and gives river edges a scoring bonus so some rivers pour
-over a cliff as waterfalls.
+over a cliff as waterfalls. A river keeps at least one edge away from the high side of a
+cliff's end: at a corner where a terrace's face stops, the raised tile's other edge
+carries no river (`CliffRules.RiverAtHighEnd`). A river that only meets a wall at its
+foot, coming along the low tile, runs on along the foot with no waterfall
+(`RiverFall`).
 
 ### Gameplay reads
 
@@ -251,7 +255,11 @@ rounds the corner with an arc of radius `CliffFillet` (0.6) tangent to both face
 `CliffWeights` biases that tile so the height field steps on the arc, and `DrawPoint`
 offsets the line by the same amount, so the drop and the rock wall follow it. Only a
 face that ends (a run end) or a three-way junction still snaps to the corner point
-itself. The rock walls use `DrawPoint`; the mesh does not.
+itself. The rock walls use `DrawPoint`; the mesh does not. Rivers ask with
+`aroundCorners`: past the ends of both faces of a rounded outside corner, where neither
+face's line reaches, the point moves onto the fillet arc, so a river along the foot turns
+round the drawn corner instead of jumping out to the hex corner. The rock walls stand no
+columns there.
 
 A cliff face is drawn only when the ground actually steps. `LandEdgeRocks` probes the
 drop across the face and yields no wall when it is less than half a `CliffRise`. An edge

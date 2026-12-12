@@ -192,6 +192,50 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }
     }
 
+    /// <summary>A river keeps at least an edge away from the high side of a cliff's end: at a corner where a terrace's
+    /// face stops, the raised tile's other edge carries no river. A river there would run on the raised ground right up to
+    /// where the face starts, with the foot below it, and climb or fall at the very end of the wall.</summary>
+    [Theory]
+    [InlineData("world:continents")]
+    [InlineData("world:inland_sea")]
+    [InlineData("world:king_of_the_hill")]
+    [InlineData("world:new_world")]
+    [InlineData("world:twin_continents")]
+    [InlineData("world:great_plains")]
+    [Trait("Category", "WorldGen")]
+    public void Generated_rivers_keep_off_the_high_side_of_a_cliffs_end(string generator)
+    {
+        foreach (ulong seed in new ulong[] { 1, 2, 3, 42 })
+        {
+            var sim = new Simulation(mods.Content, GameFactory.Settings(seed) with { MapGenerator = generator });
+            var grid = sim.State.Grid;
+            var corners = new HexCorners(grid);
+            Span<CornerEdge> edges = stackalloc CornerEdge[3];
+            foreach (var high in grid.Tiles)
+                for (int direction = 0; direction < 6; direction++)
+                {
+                    if ((LiftMask(sim, high) & (1 << direction)) == 0 || Water(sim, grid.Neighbor(high, direction)!.Value)) continue;
+                    var (from, to) = corners.Ends(high, direction);
+                    foreach (int corner in new[] { from, to })
+                    {
+                        int count = corners.Edges(corner, edges), cliffs = 0;
+                        bool river = false;
+                        for (int i = 0; i < count; i++)
+                        {
+                            var edge = edges[i];
+                            var across = grid.Neighbor(edge.Tile, edge.Direction);
+                            if (Cliff(sim, edge.Tile, edge.Direction)) { cliffs++; continue; }
+                            if ((edge.Tile == high || across == high)
+                                && (sim.State.Plots[edge.Tile.Value].RiverEdges & (1 << edge.Direction)) != 0) river = true;
+                        }
+                        var at = grid.OffsetOf(high);
+                        Assert.False(cliffs == 1 && river,
+                            $"{generator} seed {seed}: a river runs on the high side of the end of the cliff on tile ({at.Col}, {at.Row}) edge {direction}");
+                    }
+                }
+        }
+    }
+
     /// <summary>A terrace never lifts a river: no river edge beside a cliff's raised tile stands above the river edges at
     /// both of its ends, where the water would climb onto the raise and fall straight back off it. An edge stands at the
     /// lower of its two tiles' heights.</summary>

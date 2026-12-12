@@ -249,7 +249,7 @@ public sealed class TerrainField
         {
             if (_wrap) x -= Period * Math.Floor(x / Period);
             return GroundAt(x, z, out _, out double rise) - rise;
-        }, new CliffShape((x, z) => DrawPoint(x, z, FaceSnap), CliffLiftAt, Ramps));
+        }, new CliffShape((x, z) => DrawPoint(x, z, FaceSnap, aroundCorners: true), CliffLiftAt, Ramps));
         MaxHeight = new[] { 0, tuning.DeepWater + tuning.WaterNoise, tuning.ShallowWater + tuning.WaterNoise,
             tuning.FlatBase + tuning.FlatNoise, tuning.HillsBase + tuning.HillsRise + tuning.HillsNoise,
             tuning.PeakBase + tuning.PeakRise + tuning.PeakNoise + tuning.PeakRoughness }.Max() + tuning.CliffRise;
@@ -585,8 +585,11 @@ public sealed class TerrainField
     /// height field's drop is centred on, offset by the corner fillet like <see cref="CliffWeights"/>. Rock walls use it to
     /// stand their columns against the face. The mesh does not: its vertices stay on the lattice, because pulling them onto
     /// the line flips the triangles that cross it on a slant. X and Z are the position, NX/NZ the horizontal normal of the
-    /// face (zero when no face is in reach).</summary>
-    public (double X, double Z, double NX, double NZ) DrawPoint(double x, double z, double radius)
+    /// face (zero when no face is in reach). With <paramref name="aroundCorners"/>, a point past the ends of both faces
+    /// of a rounded outside corner, where neither face's line reaches, is moved onto the corner's fillet arc instead,
+    /// with the arc's normal there: the drawn face a river follows round the corner. Rock walls leave it out and stand
+    /// no columns there.</summary>
+    public (double X, double Z, double NX, double NZ) DrawPoint(double x, double z, double radius, bool aroundCorners = false)
     {
         if (!_hasCliffs) return (x, z, 0, 0);
         double CornerReach = 2 * radius;
@@ -637,6 +640,26 @@ public sealed class TerrainField
             best = d;
             drawX = x + dx; drawZ = z + dz; nx = -ux; nz = -uz;
             moved = true;
+        }
+        if (aroundCorners && !moved && fillet.Tile >= 0 && fillet.High)
+        {
+            // The arc's centre lies on the bisector into the raised tile, 2R/√3 from the corner (the faces meet at 120°),
+            // and the arc spans the sixth of a turn between the two faces' normals, 30° either side of the bisector.
+            double r = Tuning.CliffFillet;
+            var (hx, hz) = corners.Triangle[fillet.Tile].ToPixel(1);
+            var (bx, bz) = corners.Triangle[(fillet.Tile + 1) % 3].ToPixel(1);
+            var (ox, oz) = corners.Triangle[(fillet.Tile + 2) % 3].ToPixel(1);
+            double vx = (hx + bx + ox) / 3, vz = (hz + bz + oz) / 3;
+            double ix = hx - vx, iz = hz - vz, il = Math.Sqrt(ix * ix + iz * iz);
+            ix /= il; iz /= il;
+            double ax = vx + ix * 2 * r / Math.Sqrt(3), az = vz + iz * 2 * r / Math.Sqrt(3);
+            double px = corners.X - ax, pz = corners.Z - az, pl = Math.Sqrt(px * px + pz * pz);
+            if (pl > 1e-9 && -(px * ix + pz * iz) / pl >= Math.Sqrt(3) / 2 && Math.Abs(pl - r) < radius)
+            {
+                px /= pl; pz /= pl;
+                var (qx, qz) = Unwarp(ax + px * r, az + pz * r);
+                return (x + qx - cx, z + qz - cz, px, pz);
+            }
         }
         return moved ? (drawX, drawZ, nx, nz) : (x, z, 0, 0);
     }
