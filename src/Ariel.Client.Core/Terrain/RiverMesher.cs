@@ -59,6 +59,9 @@ public static class RiverMesher
     /// strip's triangles and only bend how its depth, foam and claim run across it. The bank keeps its lanes: past the
     /// waterline the strip drapes over the ground, and at a junction its claim changes too fast to span a wider lane.</summary>
     private static readonly float[] LanesAcross = [-BankExtent, -2.6f, -1.9f, -1.15f, -1f, 0f, 1f, 1.15f, 1.9f, 2.6f, BankExtent];
+    /// <summary>How far a section may stand from the line between its neighbours, in world units, and how far any other
+    /// value it draws may differ from theirs interpolated, for the strip to leave it out (see <see cref="Strips.Thin"/>).</summary>
+    private const double ThinPosition = 0.003, ThinValue = 0.02;
     /// <summary>Sections in each quarter of the cap round a pond's far shore.</summary>
     private const int CapSections = 9;
     /// <summary>Distance along a curve from a node over which its bend eases into the bend all curves there share.</summary>
@@ -149,6 +152,14 @@ public static class RiverMesher
     {
         private readonly List<float> _positions = [], _normals = [], _lanes = [], _flow = [], _info = [], _rock = [], _depth = [],
             _channel = [], _claim = [], _seaFloor = [], _shore = [];
+        // Every per-vertex list with its stride and how far a value in it may stray from its neighbours' for Thin.
+        private (List<float> Values, int Stride, double Tolerance)[]? _attributes;
+        private (List<float> Values, int Stride, double Tolerance)[] Attributes => _attributes ??=
+        [
+            (_positions, 3, ThinPosition), (_normals, 3, ThinValue), (_lanes, 2, ThinValue), (_flow, 2, ThinValue),
+            (_info, 2, ThinValue), (_rock, 1, ThinValue), (_depth, 1, ThinValue), (_channel, 1, ThinValue),
+            (_claim, 1, ThinValue), (_seaFloor, 1, ThinValue), (_shore, 1, ThinValue),
+        ];
         // How far from a point a column's foot can be and still have its side within the foam's reach.
         private readonly double _rockReach = RockFoam + (rocks.Length == 0 ? 0 : rocks.Max(r => r.Radius));
         public List<int> Indices { get; } = [];
@@ -192,7 +203,9 @@ public static class RiverMesher
                 if (RiverJunction.Joins(field.Rivers, c, atStart)) _joints.Add((atStart, Junction(c, atStart, shift)));
             if (first == 0 && c.Feeds != null && c.FeedsAtStart) sections += RunOn(c, shift, sign);
             if (first == 0 && c.StartPond != null) sections += Cap(c, atStart: true, shift, sign);
-            for (int i = first; i <= last; i++, sections++) Section(c, i, shift, sign);
+            int own = _positions.Count / 3;
+            for (int i = first; i <= last; i++) Section(c, i, shift, sign);
+            sections += Thin(own, last - first + 1, LanesAcross.Length);
             if (last == c.Count - 1 && c.Feeds != null && !c.FeedsAtStart) sections += RunOn(c, shift, sign);
             if (last == c.Count - 1 && c.EndPond != null) sections += Cap(c, atStart: false, shift, sign);
             Join(start, sections, LanesAcross.Length);
@@ -250,6 +263,55 @@ public static class RiverMesher
                 if (settle > best.Still) best = (settle, level);
             }
             return best;
+        }
+
+        /// <summary>Leaves out the sections of a run, the last ones written from vertex <paramref name="first"/> on, that
+        /// draw nothing their neighbours would not: where every value of every vertex lies on the line between the same
+        /// vertex of the sections either side (by arc length), within <see cref="ThinPosition"/> and
+        /// <see cref="ThinValue"/>. That keeps every section on a bend, a slope that steepens, a junction's seam, a pond,
+        /// rock foam or a fade, and drops every other one along a plain reach. The first and last are always kept: a
+        /// neighbouring chunk's strip meets them there. Never two in a row, so no gap spans more than two samples.
+        /// Returns the number kept.</summary>
+        private int Thin(int first, int sections, int lanes)
+        {
+            var attributes = Attributes;
+            Span<bool> keep = stackalloc bool[sections];
+            keep[0] = keep[^1] = true;
+            for (int s = 1; s < sections - 1; s++)
+                keep[s] = !keep[s - 1] || !Between(first, s, lanes, attributes);
+            int kept = 0;
+            foreach (var (values, stride, _) in attributes)
+            {
+                int size = stride * lanes, at = first * stride, write = 0;
+                for (int s = 0; s < sections; s++)
+                {
+                    if (!keep[s]) continue;
+                    if (write != s)
+                        for (int k = 0; k < size; k++) values[at + write * size + k] = values[at + s * size + k];
+                    write++;
+                }
+                values.RemoveRange(at + write * size, values.Count - at - write * size);
+                kept = write;
+            }
+            return kept;
+        }
+
+        /// <summary>Whether every value of section <paramref name="s"/> lies on the line between those of the sections
+        /// before and after it.</summary>
+        private bool Between(int first, int s, int lanes, (List<float> Values, int Stride, double Tolerance)[] attributes)
+        {
+            int a = first + (s - 1) * lanes, m = a + lanes, b = m + lanes;
+            double alongA = _lanes[a * 2 + 1], span = _lanes[b * 2 + 1] - alongA;
+            if (Math.Abs(span) < 1e-9) return false;
+            double t = (_lanes[m * 2 + 1] - alongA) / span;
+            foreach (var (values, stride, tolerance) in attributes)
+                for (int l = 0; l < lanes; l++)
+                    for (int k = 0; k < stride; k++)
+                    {
+                        float va = values[(a + l) * stride + k], vm = values[(m + l) * stride + k], vb = values[(b + l) * stride + k];
+                        if (Math.Abs(vm - (va + (vb - va) * t)) > tolerance) return false;
+                    }
+            return true;
         }
 
         /// <summary>Triangles between consecutive sections of <paramref name="lanes"/> vertices each.</summary>
