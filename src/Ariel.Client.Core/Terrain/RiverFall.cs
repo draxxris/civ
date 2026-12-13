@@ -9,7 +9,8 @@ namespace Ariel.Client.Terrain;
 /// runs on along the foot of the cliff to the edge's other corner (<see cref="AtStart"/> says which end of the curve the
 /// fall is at). Where neither corner has a raised third tile, the water reaches the edge already at the foot and runs
 /// along it without falling, and so it does round the inside of a corner where it only turns from the foot of one wall
-/// to the foot of the next. A mouth that leaves a corner on a cliff coast falls at its start, straight out into the sea.
+/// to the foot of the next, and where it comes up an edge of the low tile itself, on a slope to a raised third tile
+/// with no cliff between them. A mouth that leaves a corner on a cliff coast falls at its start, straight out into the sea.
 /// A river that simply ends at a corner on a cliff, above or below it, has no fall.</remarks>
 public sealed record RiverFall(double X, double Z, double DirectionX, double DirectionZ, double HalfWidth, bool AtStart)
 {
@@ -88,14 +89,15 @@ public sealed record RiverFall(double X, double Z, double DirectionX, double Dir
     private static double LipHalf(double width) => Math.Max(MinHalfWidth, LipWidths * width);
 
     /// <summary>Whether the water can pour over the wall into a link's low tile at a corner of it whose third tile stands
-    /// high, as far as the other river edges there say. Where every one of them runs along the foot of a wall of the same
-    /// low tile, the corner is the low tile's inside corner between two raised tiles and no river comes down from above:
-    /// the water only turns there from the foot of one wall to the foot of the next. Where a river does come down into
-    /// such a corner, both feet would take its fall; the first of them in the graph's order does, and the other runs into
-    /// the corner along its foot.</summary>
+    /// high, as far as the other river links there say. Water comes down from above only along the edge between the two
+    /// raised tiles. Where every other link borders the low tile or runs inside it, the water reaches the corner already at
+    /// the foot: along the foot of another wall of the low tile (its inside corner between two raised tiles, where the water
+    /// only turns from one foot to the next), or up the slope of an edge with no cliff between the low tile and the raised
+    /// third one, which meets the wall at its foot. Where a river does come down into such a corner, both feet would take
+    /// its fall; the first of them in the graph's order does, and the other runs into the corner along its foot.</summary>
     private static bool Pours(TerrainSnapshot s, RiverGraph graph, RiverLink link, int node, int low)
     {
-        int self = -1, others = 0;
+        int self = -1, others = 0, atFoot = 0;
         var feet = new List<int>();
         foreach (int l in graph.LinksAt(node))
         {
@@ -103,10 +105,20 @@ public sealed record RiverFall(double X, double Z, double DirectionX, double Dir
             if (other.A == link.A && other.B == link.B) { self = l; continue; }
             others++;
             if (RiverFoot.Of(s, other)?.Low == low) feet.Add(l);
+            if (OnLowSide(s, other, low)) atFoot++;
         }
-        if (others > 0 && feet.Count == others) return false;
+        if (others > 0 && atFoot == others) return false;
         return feet.TrueForAll(l => l > self);
     }
+
+    /// <summary>Whether a link's water lies at the level of the low tile: an edge of it, or a bridge inside it.</summary>
+    private static bool OnLowSide(TerrainSnapshot s, RiverLink link, int low) => link.Kind switch
+    {
+        RiverLinkKind.Edge => RiverFoot.EdgeTiles(s, link, out int plus, out int minus) && (plus == low || minus == low),
+        RiverLinkKind.Bridge => s.TryTile(Hex.FromPixel((link.AX + link.BX) / 2, (link.AZ + link.BZ) / 2, 1), out int inside)
+            && inside == low,
+        _ => false,
+    };
 
     private static bool ThirdStandsHigh(TerrainSnapshot s, double x, double z, double ux, double uz, int low) =>
         s.TryTile(Hex.FromPixel(x + ux * 0.3, z + uz * 0.3, 1), out int third) && third != low &&

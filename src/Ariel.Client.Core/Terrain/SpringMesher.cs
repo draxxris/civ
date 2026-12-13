@@ -17,9 +17,10 @@ public static class SpringMesher
     private const double BubbleSpread = 0.6, BubbleMin = 0.14, BubbleMax = 0.26;
     /// <summary>Height above the water the bubbles lie at, so the water never hides them.</summary>
     public const double BubbleLift = 0.004;
-    /// <summary>Wisps of mist per spring, their half sizes (shares of its radius) and how high they drift over a cycle.</summary>
+    /// <summary>Wisps of mist per spring, their half sizes (shares of its radius) and how high they drift over a cycle. Small,
+    /// so a spring against a wall breathes over its own water without veiling the rocks behind it.</summary>
     public const int Wisps = 3;
-    private const double WispMin = 1.0, WispMax = 1.6, WispRiseMin = 0.1, WispRiseMax = 0.18;
+    private const double WispMin = 0.6, WispMax = 1.0, WispRiseMin = 0.1, WispRiseMax = 0.18;
     /// <summary>How thick the wisps are, on the mist shader's density scale: thin and slow.</summary>
     private const double WispDensity = 0.15;
 

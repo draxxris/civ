@@ -150,7 +150,11 @@ for the enclosure and slope check.
 A river edge may also carry a cliff. `RiverMesher` turns the channel downhill over the
 face and the water shader foams where it does. The generator keeps river mouths and sea
 edge river endpoints open, and gives river edges a scoring bonus so some rivers pour
-over a cliff as waterfalls.
+over a cliff as waterfalls. A river keeps at least one edge away from the high side of a
+cliff's end: at a corner where a terrace's face stops, the raised tile's other edge
+carries no river (`CliffRules.RiverAtHighEnd`). A river that only meets a wall at its
+foot, coming along the low tile, runs on along the foot with no waterfall
+(`RiverFall`).
 
 ### Gameplay reads
 
@@ -251,7 +255,11 @@ rounds the corner with an arc of radius `CliffFillet` (0.6) tangent to both face
 `CliffWeights` biases that tile so the height field steps on the arc, and `DrawPoint`
 offsets the line by the same amount, so the drop and the rock wall follow it. Only a
 face that ends (a run end) or a three-way junction still snaps to the corner point
-itself. The rock walls use `DrawPoint`; the mesh does not.
+itself. The rock walls use `DrawPoint`; the mesh does not. Rivers ask with
+`aroundCorners`: past the ends of both faces of a rounded outside corner, where neither
+face's line reaches, the point moves onto the fillet arc, so a river along the foot turns
+round the drawn corner instead of jumping out to the hex corner. The rock walls stand no
+columns there.
 
 A cliff face is drawn only when the ground actually steps. `LandEdgeRocks` probes the
 drop across the face and yields no wall when it is less than half a `CliffRise`. An edge
@@ -268,12 +276,16 @@ both plots still gets exactly one wall.
   outward from the edge; each column's foot is just under the water and its top is the
   bluff just inland. It also gets sea stacks (`SeaStacks`) and surf in the water shader.
 - Inland cliff (`LandEdgeRocks`): 16 columns per edge. Each column asks `DrawPoint`
-  where the face is, stands `FaceOut` (0.06) outside it at its foot, probes the ground
-  on several rings (`WallProbe` = 0.12, 0.25, 0.4) for its foot, takes its top from the
-  nearest inland ring that stands on the raised ground (so a hill behind the brink does
-  not carry the wall up with it), and is buried 0.03 below the foot. A column whose drop
-  is under 0.3 `CliffRise` (the shoulder at a run end) is skipped, so no loose boulders
-  sit on the grass.
+  where the face is, stands `FaceOut` (0.06) outside it at its foot, and probes the
+  ground on several rings (`WallProbe` = 0.12, 0.25, 0.4). The nearest outward ring that
+  stands on the low ground tells it how far inland to look for its top, the nearest
+  inland ring that stands on the raised ground (so a hill behind the brink does not
+  carry the wall up with it). Its foot is the ground at its own front (`FrontProbe`,
+  0.05 out): the low ground where the face steps, and the slope where the wall runs out
+  over a shoulder, so the ground never buries the column's front; a pond or river out
+  from the wall does not sink it to the water's bed either. It is buried 0.03 below the
+  foot. A column whose top stands under 0.3 `CliffRise` above its foot (the shoulder at
+  a run end) is skipped, so no loose boulders sit on the grass.
 - `Column` solves the column scale from the height it must span: `CliffRockHeight` is
   0.16 world units at scale 1 and the stretch is only 0.8-1.1, so the models keep their
   own broad foot and narrow top and read as squat buttresses, not spikes. The top crests

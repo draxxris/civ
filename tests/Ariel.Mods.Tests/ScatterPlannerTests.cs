@@ -138,6 +138,40 @@ public sealed class ScatterPlannerTests(LoadedMods mods) : IClassFixture<LoadedM
         if (flag == ScatterPlanner.ClearTile) Assert.DoesNotContain(props, p => p.Tile == tile);
     }
 
+    /// <summary>A river along the foot of a wall into the sea: the wall's rock columns stand along the raised bank down to
+    /// the coast, so the mouth's boulders on that bank keep clear of the face, and still hide the rest of the seam between
+    /// the bank and the beach.</summary>
+    [Fact]
+    public void A_mouth_at_the_foot_of_a_wall_keeps_its_boulders_clear_of_the_walls_rocks()
+    {
+        // Row 6 is raised over row 7, with walls on its south edges, and a river runs along their foot into the sea east
+        // of the row.
+        var snapshot = TerrainTestMaps.Snapshot(TerrainTestMaps.RevealedSession(mods.Content, 16, 12));
+        const int row = 6;
+        int Tile(int col) => row * snapshot.Width + col;
+        for (int col = 11; col < snapshot.Width; col++) snapshot.Relief[Tile(col)] = ReliefClass.ShallowWater;
+        for (int col = 2; col <= 10; col++)
+        {
+            snapshot.Heights[Tile(col)] = 1;
+            foreach (int d in new[] { 4, 5 })
+            {
+                TerrainTestMaps.SetRiver(snapshot, Tile(col), d);
+                TerrainTestMaps.SetCliff(snapshot, Tile(col), d);
+                snapshot.CliffLifts[Tile(col)] |= (byte)(1 << d);
+            }
+        }
+        var field = new TerrainField(snapshot, 1);
+        var corners = field.MouthCorners;
+        Assert.Equal(2, corners.Count);
+        string[] stones = [ScatterPlanner.BoulderSet(Boulders.RiverRock), ScatterPlanner.BoulderSet(Boulders.Sandstone)];
+        var boulders = _planner.Plan(Whole(snapshot), snapshot, field, _palette).Where(p => stones.Contains(p.Set)).ToArray();
+        Assert.Contains(corners, c => snapshot.Heights[c.Tile] == 1);
+        // Boulders lie on both banks, and none of them within reach of the wall's face.
+        Assert.Contains(boulders, b => snapshot.Heights[b.Tile] == 1);
+        Assert.Contains(boulders, b => snapshot.Heights[b.Tile] == 0);
+        Assert.DoesNotContain(boulders, b => field.DrawPoint(b.X, b.Z, 0.2) is { NX: not 0 } or { NZ: not 0 });
+    }
+
     [Fact]
     public void A_cliff_wall_on_the_wrap_seam_is_drawn_whole_by_the_chunks()
     {

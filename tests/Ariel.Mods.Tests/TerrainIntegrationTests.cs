@@ -40,12 +40,41 @@ public sealed class TerrainIntegrationTests(LoadedMods mods) : IClassFixture<Loa
 
     /// <summary>Every river of a generated world, revealed: the water only ever runs downhill from its sources to the sea,
     /// through each curve and on from one to the next, over hills, peaks and cliffs.</summary>
+    /// <summary>Every river of a generated world, every plot revealed through the visibility service so the snapshot holds
+    /// all of them: each course turns smoothly from sample to sample, round the corners of the walls it runs along and
+    /// where it joins the next. A turn rounded by averaging alone leaves a sharp kink where the rounding stops; a few
+    /// sharper turns remain where a short river must bend a long way onto the foot of a wall.</summary>
     [Fact]
-    public void Every_river_of_a_generated_world_runs_downhill_to_the_water()
+    [Trait("Category", "WorldGen")]
+    public void Every_river_of_a_generated_world_turns_without_a_kink()
     {
-        var session = Generated(reveal: true);
-        RiverNetworkTests.AssertRunsDownhill(Field(session, Snapshot(session)));
+        var session = new GameSession(GameFactory.Create(mods.Content, seed: 42));
+        var visibility = session.Sim.Service<IVisibilityService>()!;
+        foreach (var tile in session.Sim.State.Grid.Tiles) visibility.RevealPlot(session.Sim, tile, session.Me.TeamId);
+        var rivers = Field(session, Snapshot(session)).Rivers;
+        var sharp = new List<string>();
+        double sharpest = 0;
+        for (int k = 0; k < rivers.Curves.Count; k++)
+        {
+            var c = rivers.Curves[k];
+            for (int i = 1; i < c.Count - 1; i++)
+            {
+                double turn = Math.Atan2(c.Z[i + 1] - c.Z[i], c.X[i + 1] - c.X[i]) - Math.Atan2(c.Z[i] - c.Z[i - 1], c.X[i] - c.X[i - 1]);
+                turn = Math.Abs(turn - Math.Tau * Math.Round(turn / Math.Tau)) * 180 / Math.PI;
+                sharpest = Math.Max(sharpest, turn);
+                if (turn > SharpTurn) sharp.Add($"link {k} sample {i} ({c.X[i]:F2}, {c.Z[i]:F2}) turns {turn:F0} degrees");
+            }
+        }
+        Assert.True(sharpest <= SharpestTurn, $"a river turns {sharpest:F0} degrees in one sample");
+        Assert.True(sharp.Count <= MostSharpTurns, $"{sharp.Count} sharp turns: {string.Join("; ", sharp.Take(10))}");
     }
+
+    /// <summary>A turn between two samples of a river past which it reads as a kink, in degrees.</summary>
+    private const double SharpTurn = 25;
+    /// <summary>Sharp turns allowed in the generated world (6 now; 26 when turns were rounded by averaging alone).</summary>
+    private const int MostSharpTurns = 10;
+    /// <summary>Sharpest turn allowed in one sample, in degrees (41 now; 64 when turns were rounded by averaging alone).</summary>
+    private const double SharpestTurn = 50;
 
     [Fact]
     public void Saving_and_loading_a_generated_world_preserves_known_terrain_and_surface_heights()

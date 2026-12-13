@@ -17,8 +17,8 @@ uniform float lattice_steps = 9.0;
 // Snow caps: altitude of the snow line and half width of its transition. Only mountain summits rise above the line;
 // lowland snow comes from tile terrain instead. Snow sticks to faces flatter than snow_shed (normal.y, after rock
 // relief) and slides off steeper ones, so the cap breaks up into cliffs and gullies as it fades out.
-uniform float snow_line = 0.95;
-uniform float snow_fade = 0.22;
+uniform float snow_line = 0.836;
+uniform float snow_fade = 0.194;
 uniform float snow_shed = 0.62;
 
 // Mountain relief shading from the lattice cavity (UV2.x): gullies darken and ridges catch light, like ambient occlusion.
@@ -29,7 +29,7 @@ uniform float cavity_shade = 0.3;
 uniform float litter_strength = 0.9;
 uniform float ridge_light = 0.12;
 // Snow reaches further down gullies (positive cavity) than over open faces, as height added to the snow test.
-uniform float gully_snow = 0.18;
+uniform float gully_snow = 0.158;
 // Mountain rock relief: the rock texture height bumps the normal (world units of relief per unit texture height).
 uniform float rock_bump = 0.03;
 // Mountains get a harder light than the lowlands: faces turned from the sun darken toward a cool shadow, faces toward it
@@ -69,7 +69,7 @@ varying float crater;
 // steepness then decides how much of it stays. Inside the transition both terms blend smoothly, so the cap thins out over
 // the rock instead of ending in a line.
 float snow_cover(vec2 p, float height, float flatness, float hollow) {
-	const float drift_height = 0.3;
+	const float drift_height = 0.264;
 	// Noise lies in [-0.5, 0.5], so lowlands cannot reach the snow line even at its lowest point.
 	height += gully_snow * hollow;
 	if (height <= snow_line - snow_fade - 0.5 * drift_height) return 0.0;

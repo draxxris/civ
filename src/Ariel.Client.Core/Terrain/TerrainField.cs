@@ -73,7 +73,7 @@ public sealed record TerrainTuning
     /// It stays above the hills so adjacent peaks keep one ridge.</summary>
     public double PeakBase { get; init; } = 0.38;
     /// <summary>Peaks: largest summit rise above <see cref="PeakBase"/>; each tile scales it by its own variation.</summary>
-    public double PeakRise { get; init; } = 1.15;
+    public double PeakRise { get; init; } = 0.976;
     /// <summary>Peaks: distance across the ridge axis at which a summit's rise reaches zero (along it, times
     /// <see cref="PeakStretch"/>).</summary>
     public double PeakRadius { get; init; } = 1.25;
@@ -110,12 +110,12 @@ public sealed record TerrainTuning
     /// <summary>Peaks: wander of the gullies across a face (in face widths), so they bend instead of running straight.</summary>
     public double PeakMeander { get; init; } = 0.25;
     /// <summary>Peaks: ridged-noise (crag) amplitude.</summary>
-    public double PeakNoise { get; init; } = 0.22;
+    public double PeakNoise { get; init; } = 0.187;
     /// <summary>Peaks: ridged-noise frequency.</summary>
     public double PeakFrequency { get; init; } = 1.3;
     /// <summary>Peaks: amplitude of the fine rock relief (cliffs, buttresses) on the upper slopes. It needs a fine mesh;
     /// see <see cref="TerrainMesher.PeakResolution"/>.</summary>
-    public double PeakRoughness { get; init; } = 0.09;
+    public double PeakRoughness { get; init; } = 0.076;
     /// <summary>Peaks: frequency of the fine rock relief.</summary>
     public double PeakRoughnessFrequency { get; init; } = 4.5;
     /// <summary>Volcanoes (peaks with a crater): crater radius at the rim, in the summit's normalised footprint units.</summary>
@@ -249,7 +249,7 @@ public sealed class TerrainField
         {
             if (_wrap) x -= Period * Math.Floor(x / Period);
             return GroundAt(x, z, out _, out double rise) - rise;
-        }, new CliffShape((x, z) => DrawPoint(x, z, FaceSnap), CliffLiftAt, Ramps));
+        }, new CliffShape((x, z) => DrawPoint(x, z, FaceSnap, aroundCorners: true), CliffLiftAt, Ramps));
         MaxHeight = new[] { 0, tuning.DeepWater + tuning.WaterNoise, tuning.ShallowWater + tuning.WaterNoise,
             tuning.FlatBase + tuning.FlatNoise, tuning.HillsBase + tuning.HillsRise + tuning.HillsNoise,
             tuning.PeakBase + tuning.PeakRise + tuning.PeakNoise + tuning.PeakRoughness }.Max() + tuning.CliffRise;
@@ -585,8 +585,11 @@ public sealed class TerrainField
     /// height field's drop is centred on, offset by the corner fillet like <see cref="CliffWeights"/>. Rock walls use it to
     /// stand their columns against the face. The mesh does not: its vertices stay on the lattice, because pulling them onto
     /// the line flips the triangles that cross it on a slant. X and Z are the position, NX/NZ the horizontal normal of the
-    /// face (zero when no face is in reach).</summary>
-    public (double X, double Z, double NX, double NZ) DrawPoint(double x, double z, double radius)
+    /// face (zero when no face is in reach). With <paramref name="aroundCorners"/>, a point past the ends of both faces
+    /// of a rounded outside corner, where neither face's line reaches, is moved onto the corner's fillet arc instead,
+    /// with the arc's normal there: the drawn face a river follows round the corner. Rock walls leave it out and stand
+    /// no columns there.</summary>
+    public (double X, double Z, double NX, double NZ) DrawPoint(double x, double z, double radius, bool aroundCorners = false)
     {
         if (!_hasCliffs) return (x, z, 0, 0);
         double CornerReach = 2 * radius;
@@ -637,6 +640,26 @@ public sealed class TerrainField
             best = d;
             drawX = x + dx; drawZ = z + dz; nx = -ux; nz = -uz;
             moved = true;
+        }
+        if (aroundCorners && !moved && fillet.Tile >= 0 && fillet.High)
+        {
+            // The arc's centre lies on the bisector into the raised tile, 2R/√3 from the corner (the faces meet at 120°),
+            // and the arc spans the sixth of a turn between the two faces' normals, 30° either side of the bisector.
+            double r = Tuning.CliffFillet;
+            var (hx, hz) = corners.Triangle[fillet.Tile].ToPixel(1);
+            var (bx, bz) = corners.Triangle[(fillet.Tile + 1) % 3].ToPixel(1);
+            var (ox, oz) = corners.Triangle[(fillet.Tile + 2) % 3].ToPixel(1);
+            double vx = (hx + bx + ox) / 3, vz = (hz + bz + oz) / 3;
+            double ix = hx - vx, iz = hz - vz, il = Math.Sqrt(ix * ix + iz * iz);
+            ix /= il; iz /= il;
+            double ax = vx + ix * 2 * r / Math.Sqrt(3), az = vz + iz * 2 * r / Math.Sqrt(3);
+            double px = corners.X - ax, pz = corners.Z - az, pl = Math.Sqrt(px * px + pz * pz);
+            if (pl > 1e-9 && -(px * ix + pz * iz) / pl >= Math.Sqrt(3) / 2 && Math.Abs(pl - r) < radius)
+            {
+                px /= pl; pz /= pl;
+                var (qx, qz) = Unwarp(ax + px * r, az + pz * r);
+                return (x + qx - cx, z + qz - cz, px, pz);
+            }
         }
         return moved ? (drawX, drawZ, nx, nz) : (x, z, 0, 0);
     }
@@ -1048,6 +1071,10 @@ public sealed class TerrainField
     /// face where the line wanders, and a column based there would stand at the brink with the face below it bare.</summary>
     private static readonly double[] WallProbe = { 0.12, 0.25, 0.4 };
 
+    /// <summary>How far out from a land wall's column the ground at its front is read, in world units: about the half width
+    /// of a typical column at its foot. The column's foot stands on that ground.</summary>
+    private const double FrontProbe = 0.05;
+
     /// <summary>Rock buttresses per coastal cliff edge. Few and broad: the wall reads as a run of separate blocks, not a
     /// smooth face and not a fence of spikes.</summary>
     public const int CliffRocksPerEdge = 12;
@@ -1232,16 +1259,27 @@ public sealed class TerrainField
             var (fx, fz, fnx, fnz) = DrawPoint(px, pz, FaceSnap);
             if (fnx == 0 && fnz == 0) { fx = px + (faceX - mx); fz = pz + (faceZ - mz); fnx = faceNX; fnz = faceNZ; }
             double sx = fx + fnx * FaceOut, sz = fz + fnz * FaceOut;
-            double above = HeightAt(sx, sz), floor = above;
-            foreach (double t in WallProbe) floor = Math.Min(floor, HeightAt(sx + fnx * t, sz + fnz * t));
+            // The low ground below the face: the first probe out that stands on it, a mirror of the top below. Deeper
+            // probes only matter where the near ones still land on the face.
+            double above = HeightAt(sx, sz), low = above;
+            double brink = HeightAt(fx - fnx * StepProbe, fz - fnz * StepProbe);
+            foreach (double t in WallProbe)
+            {
+                if (brink - low >= 0.5 * drop) break;
+                low = Math.Min(low, HeightAt(sx + fnx * t, sz + fnz * t));
+            }
             // The top is the brink, the first probe inland that stands on the raised ground. Deeper probes only matter
             // where the line wanders and the near one still lands on the face; taking the highest of all of them would
             // carry the wall up any hill that rises behind the brink.
             foreach (double t in WallProbe)
             {
                 above = Math.Max(above, HeightAt(sx - fnx * t, sz - fnz * t));
-                if (above - floor >= 0.5 * drop) break;
+                if (above - low >= 0.5 * drop) break;
             }
+            // The foot is the ground at the column's own front: the low ground where the face steps, and the slope where
+            // the wall runs out over a shoulder, so the ground never buries the column's front. The low ground further
+            // out can lie lower still, at the bed of a pond or river out from the wall or down the shoulder's slope.
+            double floor = HeightAt(sx + fnx * FrontProbe, sz + fnz * FrontProbe);
             // The rock models are broadest at their foot and taper to the top, so one squat column per position covers
             // the foot of the face and its tip just reaches the brink.
             // Where the face has run out (the shoulder at the end of a run) a column would be a loose boulder on the grass.

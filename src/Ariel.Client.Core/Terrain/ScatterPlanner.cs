@@ -114,7 +114,9 @@ public sealed class ScatterPlanner(GameCatalog catalog)
     /// <summary>A clump of boulders and reeds over each corner where a river's bank meets the coast's beach (see
     /// <see cref="RiverMouths"/>), which hides the join of the two grounds. The boulders lie down the corner's seam to the
     /// sea in the stone the terrain names (<see cref="TerrainPaletteLayer.Boulders"/>, <see cref="BoulderSet"/>); the reeds stand a little
-    /// upstream along the bank, and not on a coast of shore ice.</summary>
+    /// upstream along the bank, and not on a coast of shore ice. A corner on the raised side of a wall whose foot the river
+    /// runs along (see <see cref="UnderWall"/>) gets half the boulders, and none within <see cref="WallClear"/> of the
+    /// wall's face: its rock columns stand there, and the boulders still hide the rest of the seam.</summary>
     private void AddMouthClumps(TerrainChunk chunk, TerrainSnapshot snapshot, TerrainField field, TerrainPalette palette,
         List<ScatterInstance> result)
     {
@@ -126,7 +128,9 @@ public sealed class ScatterPlanner(GameCatalog catalog)
             var layer = palette.Layers[snapshot.Layer[corner.Tile]];
             string stone = BoulderSet(layer.Boulders);
             int boulders = ModelCount(stone);
+            bool underWall = UnderWall(snapshot, corner.Tile);
             int count = boulders == 0 ? 0 : (int)Math.Clamp(MouthBoulders + BouldersPerSeam * corner.SeamLength, MouthBoulders, MaxMouthBoulders);
+            if (underWall) count /= 2;
             for (int b = 0; b < count; b++)
             {
                 // Strewn down the seam from the corner to the sea, thickest and biggest at the corner, from the water's
@@ -136,6 +140,8 @@ public sealed class ScatterPlanner(GameCatalog catalog)
                 var (sx, sz) = corner.AlongSeam(along);
                 double across = -0.02 + 0.2 * Hash(corner.Key, b, field.Seed, 12), up = 0.05 * (Hash(corner.Key, b, field.Seed, 16) - 0.5);
                 double x = sx + corner.UpX * up + corner.OutX * across, z = sz + corner.UpZ * up + corner.OutZ * across;
+                // Under a wall, its rock columns keep the bank next to the face; the boulders cover the rest of the seam.
+                if (underWall && field.DrawPoint(x, z, WallClear) is { NX: not 0 } or { NZ: not 0 }) continue;
                 double ground = field.HeightAt(x, z);
                 if (ground < -MouthBoulderDepth) continue;
                 // Half buried on land, set into the slope with a little lean of its own; in the shallows they sit at the
@@ -174,6 +180,15 @@ public sealed class ScatterPlanner(GameCatalog catalog)
 
     /// <summary>Most lean a boulder takes of its own, in radians, on top of the ground's slope.</summary>
     private const double BoulderLean = 0.3;
+
+    /// <summary>Whether a mouth corner's bank, on <paramref name="tile"/>, lies on the raised side of a wall whose foot
+    /// carries the river: the tile lifts a cliff over an edge with a river on it. The wall's rock columns stand along that
+    /// bank, and they win over the mouth's boulders next to the face, which would only crowd in among them.</summary>
+    private static bool UnderWall(TerrainSnapshot snapshot, int tile) => (snapshot.CliffLifts[tile] & snapshot.Rivers[tile]) != 0;
+
+    /// <summary>How far from a wall's drawn face, in world units, a mouth's boulders keep: clear of the rock columns
+    /// standing against it.</summary>
+    private const double WallClear = 0.2;
 
     /// <summary>Boulders on each mouth corner at least, more for each world unit of its seam, and at most.</summary>
     private const int MouthBoulders = 10, BouldersPerSeam = 20, MaxMouthBoulders = 30;

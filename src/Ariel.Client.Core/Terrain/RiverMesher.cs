@@ -285,6 +285,15 @@ public static class RiverMesher
             double stillA = Still(c.StartPond, c.Arc[i]), stillB = Still(c.EndPond, c.Arc[^1] - c.Arc[i]);
             double still = Math.Max(stillA, stillB);
             var cut = new Cut(cx, cz, tx, tz, c.Width[i], c.Arc[i], speed, (float)foam, dry, SharedBend(c, i) * (1 - still), start);
+            // Leading out from the foot of a wall to its spring, the river stands further out from the rocks than along the
+            // foot, and its carve reaches them over the gap: its water widens on the wall's side to reach them too, as far
+            // as the pond, whose own shore takes over.
+            if (c.Foot is { } foot && i < c.OffFoot.Length && c.OffFoot[i] > 0)
+            {
+                double wider = 1 + c.OffFoot[i] * (1 - still) / c.Width[i];
+                bool plus = -tz * foot.DirectionX + tx * foot.DirectionZ <= 0;
+                cut = plus ? cut with { ShorePlus = wider } : cut with { ShoreMinus = wider };
+            }
             var (settle, level) = still > 0 ? (still, PondLevel(c, atStart: stillA >= stillB, shift)) : JunctionLevel(c, cut);
             Lanes(c, cut with { Still = settle, Level = level }, shift, sign);
         }
@@ -452,7 +461,9 @@ public static class RiverMesher
             // A river along the foot of a cliff runs its inner half under the wall. Its bank lanes on that side keep to the
             // water's level, so they slip under the face and the rocks instead of climbing onto the brink, and so do its
             // outer ones where they would climb a cliff rather than a bank.
-            // Not where it stills into a spring, which stands clear of the wall: its banks follow the ground like a pond's.
+            // Where it stills into a spring its banks follow the ground like a pond's, all round, except where they would
+            // climb a cliff: the pond lies against the wall's columns, and a bank drawn up the face would hang in front of
+            // them.
             bool spring = cut.Still > 0 && (c.StartPond is { Spring: true } || c.EndPond is { Spring: true });
             double wallSide = c.Foot is { } foot && !spring ? (-tz * foot.DirectionX + tx * foot.DirectionZ > 0 ? -1 : 1) : 0;
             // A river that feeds a fall keeps its water up to the ledge's brim over its last reach (see FallLedge.Brim).
@@ -472,7 +483,9 @@ public static class RiverMesher
                 var (y, nx, ny, nz) = lattice.Sample(x, z);
                 double ground = y;
                 bool wet = Math.Abs(across) <= 1;
-                bool level = wet || wallSide != 0 && (across * wallSide > 0 ? y > water : y > water + LiftedLane && Climbs(x, z));
+                bool level = wet || (wallSide != 0
+                    ? across * wallSide > 0 ? y > water : y > water + LiftedLane && Climbs(x, z)
+                    : spring && y > water + LiftedLane && Climbs(x, z));
                 // The water lies flat at its level all the way to its waterlines, as still water does, never riding up onto
                 // the ground; where the lattice only stands proud of it, it is drawn over that ground (Shore). Only running
                 // onto a fall does it lie on the ground.
