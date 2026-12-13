@@ -969,9 +969,9 @@ public sealed class RiverFallTests
         // one wall there.
         CheckSpring(Strip(layout, raised: [High], hills: [East], rivers: rivers), SpringsFromAPondInTheCorner,
             SeatsItsPondAgainstTheWall);
-        // The wall the river rises along meets the raised east neighbour's wall at the corner it rises in. The columns of
-        // both crowd in there, so the pond stands clear of them.
-        CheckSpring(Strip(layout, rivers: rivers), KeepsItsPondClearOfBothWallsOfAnElbow);
+        // The wall the river rises along meets the raised east neighbour's wall at the corner it rises in. The pond sits in
+        // the corner against both.
+        CheckSpring(Strip(layout, rivers: rivers), SeatsItsPondAgainstTheWall);
     }
 
     /// <summary>Checks a spring at the foot of a wall: nothing falls, the wall stands unbroken along the river, and the
@@ -1004,18 +1004,6 @@ public sealed class RiverFallTests
     /// few hundredths apart along it, a little further where the face wanders, the river rounds a corner or runs wide. A stretch of
     /// wall gone leaves a gap of a quarter or more.</summary>
     private const double WallBeside = 0.22;
-
-    private static void KeepsItsPondClearOfBothWallsOfAnElbow(Scene scene)
-    {
-        var field = scene.Field;
-        var (_, pond) = FootSpring(field, scene.At);
-        foreach (var rock in field.CliffRocks(-1, field.Period + 1, -100, 100))
-        {
-            double gap = Math.Sqrt(Math.Pow(Dx(field, rock.X - pond.X), 2) + Math.Pow(rock.Z - pond.Z, 2))
-                - TerrainField.CliffRockRadius * rock.Scale - pond.Radius * (1 + RiverPond.Lobes);
-            Assert.True(gap > 0, $"a wall column stands {-gap:F3} into the spring's pond");
-        }
-    }
 
     private static void SpringsFromAPondInTheCorner(Scene scene)
     {
