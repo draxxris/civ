@@ -863,9 +863,34 @@ public sealed class RiverNetwork
     {
         var tangents = NodeTangents();
         var widths = Enumerable.Range(0, Graph.NodeCount).Select(NodeWidth).ToArray();
+        var fromJunction = JunctionDistances();
         var curves = new RiverCurve[Graph.Links.Count];
-        for (int i = 0; i < curves.Length; i++) curves[i] = Curve(i, tangents, widths, noise);
+        for (int i = 0; i < curves.Length; i++) curves[i] = Curve(i, tangents, widths, fromJunction, noise);
         return curves;
+    }
+
+    /// <summary>Distance along the rivers from each node to the nearest junction of three or more curves, by the drawn
+    /// links' chords, out to <see cref="RiverNarrowing.JunctionHoldReach"/> (infinity beyond): how firmly the water there is
+    /// held toward the junction's full width (see <see cref="NarrowAlong"/>).</summary>
+    private double[] JunctionDistances()
+    {
+        var distance = new double[Graph.NodeCount];
+        Array.Fill(distance, double.PositiveInfinity);
+        var queue = new PriorityQueue<int, double>();
+        for (int node = 0; node < Graph.NodeCount; node++)
+            if (Joins(node)) { distance[node] = 0; queue.Enqueue(node, 0); }
+        while (queue.TryDequeue(out int at, out double d))
+        {
+            if (d > distance[at]) continue;
+            foreach (int l in Graph.LinksAt(at))
+            {
+                var link = _links[l];
+                int other = link.A == at ? link.B : link.A;
+                double next = d + link.Length;
+                if (next < distance[other] && next < RiverNarrowing.JunctionHoldReach) { distance[other] = next; queue.Enqueue(other, next); }
+            }
+        }
+        return distance;
     }
 
     /// <summary>Unit tangent leaving each node along each of its links: the direction to the link's far end, bent away from
@@ -1017,7 +1042,8 @@ public sealed class RiverNetwork
         return width;
     }
 
-    private RiverCurve Curve(int index, Dictionary<(int, int), (double X, double Z)> tangents, double[] widths, PeriodicNoise noise)
+    private RiverCurve Curve(int index, Dictionary<(int, int), (double X, double Z)> tangents, double[] widths,
+        double[] fromJunction, PeriodicNoise noise)
     {
         // The course runs between the link's drawn ends; the curve keeps the rules link, whose corners the waterfall and
         // cliff-foot code read (those corners are pinned, so the two agree wherever it matters).
@@ -1081,7 +1107,7 @@ public sealed class RiverNetwork
             if (endPond is { Spring: true } sb) depth[i] *= Shallow(sb, arc[^1] - arc[i]);
         }
         // The bed keeps the depth of the full width, so the water surface still runs downhill where the water narrows.
-        NarrowAlong(link, index, xs, zs, arc, ws, noise);
+        NarrowAlong(link, index, xs, zs, arc, ws, fromJunction, noise);
         // A dead end at the foot of a cliff is a spring: the water comes out from under the wall at full width.
         return new(rules, xs, zs, txs, tzs, ws, arc, depth, Downstream(rules))
         {
@@ -1094,28 +1120,31 @@ public sealed class RiverNetwork
     /// <summary>Narrows a curve's water by the slow swell of <see cref="RiverNarrowing"/>. Whole mouth links and links along a
     /// cliff foot keep their width, and so do the ends at a node fixed to the rules (a shore, a cliff corner where a fall
     /// stands), at the open end in the water and at a source or pond, which ease back to full width over
-    /// <see cref="RiverNarrowing.EaseReach"/> so the ledge, mouth and pond flare read as before.</summary>
-    private void NarrowAlong(RiverLink link, int index, double[] xs, double[] zs, double[] arc, double[] ws, PeriodicNoise noise)
+    /// <see cref="RiverNarrowing.EaseReach"/> so the ledge, mouth and pond flare read as before. Near a junction of three or
+    /// more curves, whose strips share out the water by its width, the water keeps the junction's full width and eases
+    /// into the narrowing by its distance along the rivers from it (<paramref name="fromJunction"/>, per node), on through
+    /// the nodes beyond, so a short curve off the junction does not squeeze the whole ease into its own length.</summary>
+    private void NarrowAlong(RiverLink link, int index, double[] xs, double[] zs, double[] arc, double[] ws,
+        double[] fromJunction, PeriodicNoise noise)
     {
         bool whole = KeepsWholeWidth(index);
         double? keepA = KeptWidth(link.A), keepB = KeptWidth(link.B);
-        double easeA = Joins(link.A) ? RiverNarrowing.JunctionEase : RiverNarrowing.EaseReach;
-        double easeB = Joins(link.B) ? RiverNarrowing.JunctionEase : RiverNarrowing.EaseReach;
         for (int i = 0; i < ws.Length; i++)
         {
-            double hold = whole ? 1 : RiverNarrowing.Hold(keepA, keepB, arc[i], arc[^1] - arc[i], easeA, easeB);
+            double junction = Math.Min(fromJunction[link.A] + arc[i], fromJunction[link.B] + arc[^1] - arc[i]);
+            double hold = whole ? 1 : Math.Max(RiverNarrowing.Hold(keepA, keepB, arc[i], arc[^1] - arc[i]),
+                RiverNarrowing.JunctionHold(junction));
             ws[i] *= RiverNarrowing.Apply(RiverNarrowing.Share(noise, xs[i], zs[i]), hold);
         }
     }
 
     /// <summary>How far along from a node a river keeps its full width, or null where it narrows freely: at the node itself
     /// where the node is fixed, open or an end, or where another curve that keeps its whole width meets it, so the water
-    /// runs on through the node at one width; and further at a junction of three or more curves, whose strips share out
-    /// the water by its width, there at the junction's own share (<see cref="RiverNarrowing.JunctionKept"/>).</summary>
+    /// runs on through the node at one width. A junction of three or more curves holds its width by distance instead (see
+    /// <see cref="NarrowAlong"/>).</summary>
     private double? KeptWidth(int node)
     {
         var links = Graph.LinksAt(node);
-        if (Joins(node)) return RiverNarrowing.JunctionKept;
         if (Graph.IsPinned(node) || Graph.IsOpen(node) || links.Count == 1) return 0;
         foreach (int l in links)
             if (KeepsWholeWidth(l)) return 0;

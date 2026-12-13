@@ -17,9 +17,13 @@ internal static class RiverNarrowing
     /// narrowing eases in: past where the strips share out the water there (RiverMesher's junction reach and ease-out,
     /// <see cref="RiverJunction"/>), whose lanes count in the curves' widths.</summary>
     public const double JunctionKept = 0.7;
-    /// <summary>How far past <see cref="JunctionKept"/> the narrowing takes to ease back in along a curve from a junction:
-    /// long, so a narrow river widens gradually into the junction's full width rather than swelling just short of it.</summary>
+    /// <summary>How far past <see cref="JunctionKept"/> the narrowing takes to ease back in along the river from a junction:
+    /// long, so a narrow river widens gradually into the junction's full width rather than swelling just short of it. It
+    /// runs on through the nodes past the junction (see <see cref="JunctionHold"/>), however short the curves there are.</summary>
     public const double JunctionEase = 2.0;
+
+    /// <summary>How far along the rivers from a junction of three or more curves its hold reaches at all.</summary>
+    public const double JunctionHoldReach = JunctionKept + JunctionEase;
 
     /// <summary>Share of its full width the water keeps at a point, in [<see cref="Least"/>, 1]. Value noise sits near the
     /// middle of its range, so the noise is stretched to reach both ends.</summary>
@@ -36,18 +40,23 @@ internal static class RiverNarrowing
 
     /// <summary>How firmly a sample is held at full width, in [0, 1], at distance <paramref name="fromStart"/> and
     /// <paramref name="fromEnd"/> along the curve from its ends. An end with a kept distance (<paramref name="keepStart"/>,
-    /// <paramref name="keepEnd"/>) holds full width that far along, then eases into the narrowing; null holds nothing.
-    /// Toward a free end the ease is over by that end, however short the curve, so every curve at a free node narrows
-    /// alike there and the water keeps one width through it. Each end eases over its own reach
-    /// (<paramref name="easeStart"/>, <paramref name="easeEnd"/>; <see cref="EaseReach"/> unless given).</summary>
-    public static double Hold(double? keepStart, double? keepEnd, double fromStart, double fromEnd,
-        double easeStart = EaseReach, double easeEnd = EaseReach)
+    /// <paramref name="keepEnd"/>) holds full width that far along, then eases into the narrowing over
+    /// <see cref="EaseReach"/>; null holds nothing. Toward a free end the ease is over by that end, however short the
+    /// curve, so every curve at a free node narrows alike there and the water keeps one width through it.</summary>
+    public static double Hold(double? keepStart, double? keepEnd, double fromStart, double fromEnd)
     {
         double length = fromStart + fromEnd, hold = 0;
-        if (keepStart is { } a) hold = Math.Max(hold, Ease(fromStart - a, easeStart, keepEnd != null ? easeStart : length - a));
-        if (keepEnd is { } b) hold = Math.Max(hold, Ease(fromEnd - b, easeEnd, keepStart != null ? easeEnd : length - b));
+        if (keepStart is { } a) hold = Math.Max(hold, Ease(fromStart - a, EaseReach, keepEnd != null ? EaseReach : length - a));
+        if (keepEnd is { } b) hold = Math.Max(hold, Ease(fromEnd - b, EaseReach, keepStart != null ? EaseReach : length - b));
         return hold;
     }
+
+    /// <summary>How firmly a sample is held at full width, in [0, 1], at a distance along the rivers from the nearest
+    /// junction of three or more curves: wholly for <see cref="JunctionKept"/>, past where the strips there share out the
+    /// water by its width, then easing into the narrowing over <see cref="JunctionEase"/>. The distance is measured through
+    /// the nodes beyond the junction, so curves meeting at a node agree on it there, and the ease is never cut short by a
+    /// short curve.</summary>
+    public static double JunctionHold(double distance) => Ease(distance - JunctionKept, JunctionEase, JunctionEase);
 
     /// <summary>1 up to a held distance, easing to 0 over <paramref name="reach"/>, or over <paramref name="room"/> where
     /// less is left before a free end.</summary>
