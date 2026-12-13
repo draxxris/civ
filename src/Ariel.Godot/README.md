@@ -334,10 +334,7 @@ to start ends an unattended run with exit code 1.
   layout** selector that discovers registered maps automatically. `continents` selects
   Continental, the existing fractal layout with several landmasses. `inland_sea` selects
   land around a central sea. `king_of_the_hill` selects a central land hub, eight
-  spokes, and an outer land rim with water between the spokes. `world:new_world`
-  (`new_world`) starts all players on the western continent. The eastern continent
-  starts unsettled. `world:twin_continents` (`twin_continents`) creates two large
-  continents separated by ocean. `world:great_plains` (`great_plains`) creates broad,
+  spokes, and an outer land rim with water between the spokes. `world:great_plains` (`great_plains`) creates broad,
   flat land with scattered lakes, fewer hills, and no peaks. All layouts reuse the same
   climate, resource, river, relief, and start-position rules. The new layouts retain
   east–west wrapping and vary with the seed.

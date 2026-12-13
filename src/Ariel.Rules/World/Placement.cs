@@ -27,7 +27,9 @@ internal static class Placement
         return !feature.NoRiver || plot.RiverEdges == 0;
     }
 
-    internal static void AddFeatures(HexGrid grid, Plot[] plots, DeterministicRng rng, ContentDb db)
+    /// <summary>Scatter features by their climate bands. <paramref name="moisture"/> is the moisture setting's level
+    /// (<see cref="Moisture.Level"/>), which widens or narrows the bands that follow it.</summary>
+    internal static void AddFeatures(HexGrid grid, Plot[] plots, DeterministicRng rng, ContentDb db, int moisture)
     {
         var tuning = Geography.Tuning(db);
         foreach (var feature in db.Get<S.FeatureDef>().All)
@@ -38,7 +40,8 @@ internal static class Placement
                 if (tuning.FeatureClimate.TryGetValue(feature.Id, out var climate))
                 {
                     int latitude = Geography.Latitude(grid, tile);
-                    if (latitude < climate.MinLatitude || latitude > climate.MaxLatitude) continue;
+                    int maxLatitude = climate.MaxLatitude + moisture * climate.MoistureLatitude;
+                    if (latitude < climate.MinLatitude || latitude > maxLatitude) continue;
                     appearance = climate.Appearance;
                 }
                 if (appearance > 0 && rng.Next(10000) < appearance) plots[tile.Value].Feature = feature.Id;

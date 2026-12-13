@@ -6,8 +6,9 @@ using Xunit;
 namespace Ariel.Mods.Tests;
 
 /// <summary>The Continental layout's promises to the player: the chosen number of continents, each big enough to start
-/// on, and at least the chosen number of water tiles between any two of them, so ships that must keep to the coast
-/// cannot sail from one to another.</summary>
+/// on, and at least the chosen number of water tiles between any two of them, so no chain of water next to land joins
+/// them. (The coast band itself runs one or two tiles wide, so coast-bound ships need a gap of five to be kept
+/// apart.)</summary>
 public sealed class ContinentalLayoutTests(LoadedMods mods) : IClassFixture<LoadedMods>
 {
     [Theory]

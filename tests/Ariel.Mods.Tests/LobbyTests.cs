@@ -107,7 +107,7 @@ public sealed class LobbyTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal("5", guest.State.Setup.MapOptions!["continents"]);
         AssertSame(host.State, guest.State);
         var settings = guest.State.ToSettings(catalog);
-        Assert.Equal(new SortedDictionary<string, string> { ["continent_distance"] = "4", ["continents"] = "5" }, settings.MapOptions);
+        Assert.Equal(new SortedDictionary<string, string> { ["continent_distance"] = "4", ["continents"] = "5", ["moisture"] = "normal" }, settings.MapOptions);
         Assert.Null(host.Start());
         Settle(host, guest);
         Assert.Equal("5", guest.Starting!.Settings!.MapOptions["continents"]);
@@ -118,7 +118,9 @@ public sealed class LobbyTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal("3", (host.State with { Setup = plain }).ToSettings(catalog).MapOptions["continents"]);
         var wrong = plain with { MapOptions = new Dictionary<string, string> { ["continents"] = "8" } };
         Assert.Throws<ArgumentException>(() => (host.State with { Setup = wrong }).ToSettings(catalog));
-        Assert.Empty((host.State with { Setup = plain with { MapGenerator = "world:inland_sea" } }).ToSettings(catalog).MapOptions);
+        // Another generator gets only the options it declares itself.
+        Assert.Equal(new SortedDictionary<string, string> { ["moisture"] = "normal" },
+            (host.State with { Setup = plain with { MapGenerator = "world:inland_sea" } }).ToSettings(catalog).MapOptions);
     }
 
     /// <summary>A loaded save puts its map settings back into the lobby setup.</summary>

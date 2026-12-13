@@ -14,11 +14,6 @@ public sealed class WorldLayoutTests(LoadedMods mods) : IClassFixture<LoadedMods
     [InlineData("world:inland_sea", "Inland Sea", 42UL)]
     [InlineData("world:king_of_the_hill", "King of the Hill", 1UL)]
     [InlineData("world:king_of_the_hill", "King of the Hill", 42UL)]
-    [InlineData("world:new_world", "New World", 1UL)]
-    [InlineData("world:new_world", "New World", 42UL)]
-    [InlineData("world:new_world", "New World", 987654UL)]
-    [InlineData("world:twin_continents", "Twin Continents", 1UL)]
-    [InlineData("world:twin_continents", "Twin Continents", 42UL)]
     [InlineData("world:great_plains", "Great Plains", 1UL)]
     [InlineData("world:great_plains", "Great Plains", 42UL)]
     [Trait("Category", "WorldGen")]
@@ -41,11 +36,6 @@ public sealed class WorldLayoutTests(LoadedMods mods) : IClassFixture<LoadedMods
                 Assert.False(Water(sim, sim.State.Plots[start.Value]));
                 Assert.NotEqual(PlotKind.Peak, sim.State.Plots[start.Value].Kind);
                 foreach (var other in starts.Where(t => t != start)) Assert.True(sim.State.Grid.Distance(start, other) >= 10);
-                if (generator == "world:new_world")
-                {
-                    Assert.Equal(At(sim, .25, .5).AreaId, sim.State.Plots[start.Value].AreaId);
-                    Assert.True(sim.State.Grid.OffsetOf(start).Col < sim.State.Map.Width / 2);
-                }
             }
         }
     }
@@ -72,10 +62,6 @@ public sealed class WorldLayoutTests(LoadedMods mods) : IClassFixture<LoadedMods
                 Assert.Equal(center.AreaId, At(sim, .925, .5).AreaId);
                 Assert.True(Water(sim, At(sim, .02, .02)));
                 break;
-            case "world:new_world":
-            case "world:twin_continents":
-                AssertContinents(sim);
-                break;
             case "world:great_plains":
                 Assert.True(Water(sim, At(sim, .25, .35)));
                 Assert.True(Water(sim, At(sim, .7, .65)));
@@ -85,19 +71,5 @@ public sealed class WorldLayoutTests(LoadedMods mods) : IClassFixture<LoadedMods
                 Assert.InRange(sim.State.Plots.Count(p => p.Kind == PlotKind.Hills), 1, sim.State.Plots.Length / 10);
                 break;
         }
-    }
-
-    private static void AssertContinents(Simulation sim)
-    {
-        var west = At(sim, .25, .5);
-        var east = At(sim, .75, .5);
-        Assert.False(Water(sim, west));
-        Assert.False(Water(sim, east));
-        Assert.NotEqual(west.AreaId, east.AreaId);
-        Assert.All(sim.State.Grid.Tiles.Where(t => sim.State.Grid.OffsetOf(t).Col == sim.State.Map.Width / 2),
-            t => Assert.True(Water(sim, sim.State.Plots[t.Value])));
-        // The wrap seam must not join the two landmasses either.
-        Assert.All(sim.State.Grid.Tiles.Where(t => sim.State.Grid.OffsetOf(t).Col == 0),
-            t => Assert.True(Water(sim, sim.State.Plots[t.Value])));
     }
 }

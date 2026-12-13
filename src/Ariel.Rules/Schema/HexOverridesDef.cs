@@ -51,6 +51,12 @@ public sealed class HexOverridesDef : ContentDef
     public int DesertMoisture { get; init; }
     public int PlainsMoisture { get; init; }
     public int MarshMoisture { get; init; }
+    /// <summary>How far each moisture setting level away from Normal moves the desert and plains moisture lines, in
+    /// moisture-noise units (0..999): a wetter world lowers them, so less land is dry enough for desert or plains.</summary>
+    public int MoistureStep { get; init; }
+    /// <summary>Share, in percent, of the water two tiles from land that is coast too, so the coast band is one or two
+    /// tiles wide.</summary>
+    public int CoastWidePercent { get; init; }
     public int RiverSourceOneIn { get; init; }
     /// <summary>Chance, in percent, that a side valley draining into a river becomes a tributary (a fork).</summary>
     public int RiverTributaryPercent { get; init; }
@@ -78,4 +84,7 @@ public sealed class HexOverridesDef : ContentDef
     [ContentReference(typeof(FeatureDef), ReferencePart.Keys)]
     public ImmutableDictionary<string, FeatureClimate> FeatureClimate { get; init; } = ImmutableDictionary<string, FeatureClimate>.Empty;
 }
-public sealed record FeatureClimate(int MinLatitude, int MaxLatitude, int Appearance);
+/// <summary>The latitude band a feature grows in and its chance per eligible tile. <see cref="MoistureLatitude"/> is
+/// how many degrees the band's far edge moves toward the poles per moisture setting level above Normal (and back toward
+/// the equator per level below it), for a feature such as jungle that spreads with rain.</summary>
+public sealed record FeatureClimate(int MinLatitude, int MaxLatitude, int Appearance, int MoistureLatitude = 0);

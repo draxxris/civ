@@ -124,12 +124,6 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
     [InlineData(1UL, "world:king_of_the_hill")]
     [InlineData(42UL, "world:king_of_the_hill")]
     [InlineData(987654UL, "world:king_of_the_hill")]
-    [InlineData(1UL, "world:new_world")]
-    [InlineData(42UL, "world:new_world")]
-    [InlineData(987654UL, "world:new_world")]
-    [InlineData(1UL, "world:twin_continents")]
-    [InlineData(42UL, "world:twin_continents")]
-    [InlineData(987654UL, "world:twin_continents")]
     [InlineData(1UL, "world:great_plains")]
     [InlineData(42UL, "world:great_plains")]
     [InlineData(987654UL, "world:great_plains")]
@@ -147,10 +141,8 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
         int land = sim.State.Plots.Count(p => !Content.Get<S.TerrainDef>(p.Terrain).IsWater);
         var bounds = generator switch
         {
-            "world:inland_sea" => (60, 75),
+            "world:inland_sea" => (78, 82),
             "world:king_of_the_hill" => (35, 65),
-            "world:new_world" => (30, 50),
-            "world:twin_continents" => (35, 55),
             "world:great_plains" => (90, 99),
             _ => (59, 61),
         };

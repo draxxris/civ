@@ -46,7 +46,7 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [Theory]
     [InlineData("world:continents", 3UL)]
     [InlineData("world:inland_sea", 42UL)]
-    [InlineData("world:twin_continents", 7UL)]
+    [InlineData("world:king_of_the_hill", 7UL)]
     [Trait("Category", "WorldGen")]
     public void Generated_resources_respect_their_terrain_and_shore(string generator, ulong seed)
     {

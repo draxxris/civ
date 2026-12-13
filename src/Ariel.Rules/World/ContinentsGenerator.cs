@@ -5,7 +5,8 @@ namespace Ariel.Rules.World;
 
 /// <summary>Shared world pipeline with selectable land silhouettes and separate relief and moisture fields.
 /// The default Continental layout grows a chosen number of separate continents. Each registration
-/// declares its own setup options (<see cref="WorldModule"/>), so the class never looks at its id.</summary>
+/// declares its own setup options (<see cref="WorldModule"/>), so the class never looks at its id; every registration
+/// declares <see cref="Moisture.Option"/>.</summary>
 internal sealed class ContinentsGenerator(string id = "world:continents", string name = "Continental",
     WorldLayout layout = WorldLayout.Continental, IReadOnlyList<MapOptionDef>? options = null) : IMapGenerator
 {
@@ -21,6 +22,7 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
         var grid = new HexGrid(spec);
         if (plots.Length != grid.Count) throw new ArgumentException("Plot count does not match the grid");
         var tuning = Geography.Tuning(content);
+        int wetness = Moisture.Level(options);
         using (Ariel.Modding.StartupTrace.Phase("world terrain and rivers"))
         {
             var (elevation, land) = BuildLand(grid, rng, tuning, layout, options);
@@ -31,15 +33,15 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
             var climate = ClimateShifts(grid, rng, tuning);
             foreach (var tile in grid.Tiles)
                 SetTerrain(grid, plots[tile.Value], tile, land[tile.Value], moisture[tile.Value], relief[tile.Value],
-                    climate[tile.Value], hills, peaks, tuning);
-            AddCoasts(grid, plots, content);
+                    climate[tile.Value], hills, peaks, wetness * tuning.MoistureStep, tuning);
+            AddCoasts(grid, plots, content, moisture, tuning.CoastWidePercent);
             Geography.AssignAreas(grid, plots, content);
             Geography.AssignHeights(content, plots);
             RiverGenerator.Generate(grid, plots, elevation, rng, content);
             CliffGenerator.Generate(grid, plots, rng, content);
         }
         using (Ariel.Modding.StartupTrace.Phase("world features"))
-            Placement.AddFeatures(grid, plots, rng, content);
+            Placement.AddFeatures(grid, plots, rng, content, wetness);
         using (Ariel.Modding.StartupTrace.Phase("world bonuses"))
             Placement.AddBonuses(grid, plots, rng, content, players);
         using (Ariel.Modding.StartupTrace.Phase("world goodies"))
@@ -81,7 +83,7 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
         return noise;
     }
     private static void SetTerrain(HexGrid grid, Plot plot, TileId tile, bool land, int moisture, int relief,
-        int climateShift, int hills, int peaks, Ariel.Content.Schema.HexOverridesDef tuning)
+        int climateShift, int hills, int peaks, int wetter, Ariel.Content.Schema.HexOverridesDef tuning)
     {
         plot.Kind = PlotKind.Flat;
         if (!land)
@@ -102,21 +104,35 @@ internal sealed class ContinentsGenerator(string id = "world:continents", string
             climateShift += tuning.HillsClimateShift;
         }
         int latitude = Math.Clamp(Geography.Latitude(grid, tile) + climateShift, 0, 90);
-        plot.Terrain = Climate(latitude, moisture, tuning);
+        plot.Terrain = Climate(latitude, moisture, wetter, tuning);
     }
-    private static string Climate(int latitude, int moisture, Ariel.Content.Schema.HexOverridesDef tuning)
+    /// <summary>A land tile's terrain from its latitude and moisture. <paramref name="wetter"/> lowers the desert and
+    /// plains lines (the moisture setting), never the marsh line, so a wetter world trades dry ground for grassland.</summary>
+    private static string Climate(int latitude, int moisture, int wetter, Ariel.Content.Schema.HexOverridesDef tuning)
     {
         if (latitude >= tuning.SnowLatitude) return "world:snow";
         if (latitude >= tuning.TundraLatitude) return "world:tundra";
-        if (latitude >= tuning.DesertMinLatitude && latitude <= tuning.DesertMaxLatitude && moisture < tuning.DesertMoisture) return "world:desert";
-        if (moisture < tuning.PlainsMoisture) return "world:plains";
+        if (latitude >= tuning.DesertMinLatitude && latitude <= tuning.DesertMaxLatitude
+            && moisture < tuning.DesertMoisture - wetter) return "world:desert";
+        if (moisture < tuning.PlainsMoisture - wetter) return "world:plains";
         return moisture >= tuning.MarshMoisture ? "world:marsh" : "world:grass";
     }
-    private static void AddCoasts(HexGrid grid, Plot[] plots, ContentDb content)
+    /// <summary>Turn the sea near land into coast: every water tile next to land, and, where the noise is high, the water
+    /// one tile further out, so the band runs one or two tiles wide along the shore. <paramref name="noise"/> is the
+    /// moisture field, which nothing reads at sea: the coast takes no random draws of its own, so a seed's rivers,
+    /// features and resources come out as they did before the band widened.</summary>
+    private static void AddCoasts(HexGrid grid, Plot[] plots, ContentDb content, int[] noise, int widePercent)
     {
+        var shore = new List<TileId>();
         foreach (var tile in grid.Tiles)
             if (Geography.Water(content, plots[tile.Value]) && grid.Neighbors(tile).Any(n => !Geography.Water(content, plots[n.Value])))
-                plots[tile.Value].Terrain = "world:coast";
+                shore.Add(tile);
+        int threshold = Percentile(noise, 100 - widePercent);
+        foreach (var tile in shore)
+            foreach (var next in grid.Neighbors(tile))
+                if (plots[next.Value].Terrain == "world:ocean" && noise[next.Value] >= threshold)
+                    plots[next.Value].Terrain = "world:coast";
+        foreach (var tile in shore) plots[tile.Value].Terrain = "world:coast";
     }
 }
 

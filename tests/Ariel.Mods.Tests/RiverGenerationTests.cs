@@ -15,8 +15,6 @@ public sealed class RiverGenerationTests(LoadedMods mods) : IClassFixture<Loaded
     [InlineData("world:continents")]
     [InlineData("world:inland_sea")]
     [InlineData("world:king_of_the_hill")]
-    [InlineData("world:new_world")]
-    [InlineData("world:twin_continents")]
     [InlineData("world:great_plains")]
     [Trait("Category", "WorldGen")]
     public void Generated_rivers_run_corner_to_corner_between_land_tiles(string generator)
@@ -102,8 +100,6 @@ public sealed class RiverGenerationTests(LoadedMods mods) : IClassFixture<Loaded
     [InlineData("world:continents")]
     [InlineData("world:inland_sea")]
     [InlineData("world:king_of_the_hill")]
-    [InlineData("world:new_world")]
-    [InlineData("world:twin_continents")]
     [InlineData("world:great_plains")]
     [Trait("Category", "WorldGen")]
     public void Generated_river_edges_are_mirrored_on_both_plots(string generator)

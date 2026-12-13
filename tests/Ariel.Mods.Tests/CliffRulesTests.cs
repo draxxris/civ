@@ -29,8 +29,6 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [InlineData("world:continents")]
     [InlineData("world:inland_sea")]
     [InlineData("world:king_of_the_hill")]
-    [InlineData("world:new_world")]
-    [InlineData("world:twin_continents")]
     [InlineData("world:great_plains")]
     [Trait("Category", "WorldGen")]
     public void Generated_cliffs_have_beaches_and_open_river_mouths(string generator)
@@ -157,8 +155,6 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [InlineData("world:continents")]
     [InlineData("world:inland_sea")]
     [InlineData("world:king_of_the_hill")]
-    [InlineData("world:new_world")]
-    [InlineData("world:twin_continents")]
     [InlineData("world:great_plains")]
     [Trait("Category", "WorldGen")]
     public void Generated_rivers_never_end_on_a_cliff_brink(string generator)
@@ -199,8 +195,6 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [InlineData("world:continents")]
     [InlineData("world:inland_sea")]
     [InlineData("world:king_of_the_hill")]
-    [InlineData("world:new_world")]
-    [InlineData("world:twin_continents")]
     [InlineData("world:great_plains")]
     [Trait("Category", "WorldGen")]
     public void Generated_rivers_keep_off_the_high_side_of_a_cliffs_end(string generator)
@@ -243,8 +237,6 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [InlineData("world:continents")]
     [InlineData("world:inland_sea")]
     [InlineData("world:king_of_the_hill")]
-    [InlineData("world:new_world")]
-    [InlineData("world:twin_continents")]
     [InlineData("world:great_plains")]
     [Trait("Category", "WorldGen")]
     public void Generated_terraces_never_lift_a_river_over_its_neighbours(string generator)
@@ -290,8 +282,6 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [InlineData("world:continents")]
     [InlineData("world:inland_sea")]
     [InlineData("world:king_of_the_hill")]
-    [InlineData("world:new_world")]
-    [InlineData("world:twin_continents")]
     [InlineData("world:great_plains")]
     [Trait("Category", "WorldGen")]
     public void Generated_rivers_never_run_on_the_slope_at_a_cliffs_end(string generator)

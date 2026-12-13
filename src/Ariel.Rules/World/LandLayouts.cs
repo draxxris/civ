@@ -1,6 +1,6 @@
 namespace Ariel.Rules.World;
 
-internal enum WorldLayout { Continental, InlandSea, KingOfTheHill, NewWorld, TwinContinents, GreatPlains }
+internal enum WorldLayout { Continental, InlandSea, KingOfTheHill, GreatPlains }
 
 /// <summary>Integer-only land silhouettes for the shaped layouts. All layouts share climate, relief and placement rules.</summary>
 internal static class LandLayouts
@@ -19,9 +19,6 @@ internal static class LandLayouts
             {
                 WorldLayout.InlandSea => InlandSea(x, y, noise),
                 WorldLayout.KingOfTheHill => Wheel(x, y, noise),
-                WorldLayout.NewWorld => Ellipse(x + 500, y, 390 + noise / 20, 880)
-                    || Ellipse(x - 540, y, 290 + noise / 20, 760),
-                WorldLayout.TwinContinents => Ellipse(Math.Abs(x) - 500, y, 370 + noise / 20, 860),
                 WorldLayout.GreatPlains => Plains(x, y, noise),
                 _ => throw new ArgumentOutOfRangeException(nameof(layout)),
             };
@@ -45,7 +42,7 @@ internal static class LandLayouts
 
     private static bool InlandSea(int x, int y, int noise)
     {
-        int shore = 650 + noise / 8;
+        int shore = 530 + noise / 8;
         return x * x + y * y >= shore * shore;
     }
 

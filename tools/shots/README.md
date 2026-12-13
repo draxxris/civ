@@ -313,7 +313,7 @@ including the build.
 
 ```sh
 mise run world:map -- --generator all --world standard --seeds 1-9 --out /var/tmp/ariel/worlds
-mise run world:map -- --generator world:new_world --world small --seeds 1,4,7 --players 6
+mise run world:map -- --generator world:inland_sea --world small --seeds 1,4,7 --players 6
 mise run world:map -- --generator world:continents --seeds 1-3 --tuning /var/tmp/ariel/tune.json   # { "waterPercent": 60 }
 mise run world:map -- --generator world:continents --seeds 1-3 --option continents=5
 mise run world:dump -- --list                     # generators with their options, and world sizes
