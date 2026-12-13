@@ -89,9 +89,12 @@ public sealed partial class Simulation
     {
         settings = Settings;
         State.Map = settings.ResolveMap(content);
+        var generator = content.MapGenerators.Get(settings.MapGenerator);
+        if (!generator.Fits(State.Map))
+            throw new ArgumentException($"Map generator '{generator.Id}' needs a larger world than {State.Map.Width} by {State.Map.Height}.");
         InitializePlayers();
         State.Plots = Enumerable.Range(0, State.Grid.Count).Select(_ => new Plot()).ToArray();
-        content.MapGenerators.Get(settings.MapGenerator).Generate(State.Map, State.Plots, Rng, content, settings.PlayerCount,
+        generator.Generate(State.Map, State.Plots, Rng, content, settings.PlayerCount,
             new MapOptionValues(settings.MapOptions));
         Content.Ruleset.Validate(this);
         State.RebuildIndexes();

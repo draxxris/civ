@@ -39,7 +39,7 @@ internal static class Placement
                 int appearance = feature.Appearance;
                 if (tuning.FeatureClimate.TryGetValue(feature.Id, out var climate))
                 {
-                    int latitude = Geography.Latitude(grid, tile);
+                    int latitude = grid.Latitude(tile);
                     int maxLatitude = climate.MaxLatitude + moisture * climate.MoistureLatitude;
                     if (latitude < climate.MinLatitude || latitude > maxLatitude) continue;
                     appearance = climate.Appearance;
@@ -60,7 +60,7 @@ internal static class Placement
         bool relief = Geography.Water(db, plot)
             || plot.Kind switch { PlotKind.Hills => bonus.Hills, PlotKind.Peak => bonus.Peaks, _ => bonus.Flatlands };
         if (!relief || (bonus.NoRiverSide && plot.RiverEdges != 0)) return false;
-        int latitude = Geography.Latitude(grid, tile);
+        int latitude = grid.Latitude(tile);
         return latitude >= bonus.MinLatitude && latitude <= bonus.MaxLatitude;
     }
 

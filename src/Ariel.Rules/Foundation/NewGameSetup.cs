@@ -14,7 +14,9 @@ internal sealed class NewGameSetup
         _ = content.Get<GameSpeedDef>(settings.GameSpeed);
         _ = content.Get<HandicapDef>(settings.Handicap);
         _ = content.Get<EraDef>(settings.StartingEra);
-        return new(checked(world.GridWidth * scale), checked(world.GridHeight * scale), true);
+        var sized = new MapSpec(checked(world.GridWidth * scale), checked(world.GridHeight * scale), true);
+        // The generator frames the map: a regional one spans its own latitudes and does not wrap.
+        return content.MapGenerators.TryGet(settings.MapGenerator, out var generator) ? generator.Frame(sized) : sized;
     }
 
     public void CreatePlayers(Simulation sim)

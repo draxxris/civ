@@ -9,8 +9,10 @@ public readonly record struct TileId(int Value) : IComparable<TileId>
     public override string ToString() => Value.ToString();
 }
 
-/// <summary>Rectangular pointy-top odd-row map; only east–west wrapping is supported.</summary>
-public sealed record MapSpec(int Width, int Height, bool Wrap = false);
+/// <summary>Rectangular pointy-top odd-row map; only east–west wrapping is supported. <see cref="NorthLatitude"/> and
+/// <see cref="SouthLatitude"/> are the signed latitudes, in degrees, of the first and last rows' centres: a whole globe
+/// runs from 90 to -90, and a regional map, such as one continent, spans only its own band.</summary>
+public sealed record MapSpec(int Width, int Height, bool Wrap = false, int NorthLatitude = 90, int SouthLatitude = -90);
 
 /// <summary>Coordinate conversion and bounded geometry. Enumeration is in ascending tile index,
 /// except neighbors, which follow Hex.Directions (east, northeast, northwest, west, southwest, southeast).</summary>
@@ -20,6 +22,8 @@ public sealed class HexGrid
     public HexGrid(MapSpec spec)
     {
         if (spec.Width <= 0 || spec.Height <= 0) throw new ArgumentOutOfRangeException(nameof(spec));
+        if (spec.NorthLatitude > 90 || spec.SouthLatitude < -90 || spec.SouthLatitude > spec.NorthLatitude)
+            throw new ArgumentOutOfRangeException(nameof(spec), "Latitudes must run from north to south within 90 degrees of the equator");
         _ = checked(spec.Width * spec.Height);
         Spec = spec;
     }
@@ -53,6 +57,14 @@ public sealed class HexGrid
     public TileId TileAt(Hex hex) => TryTile(hex, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(hex));
     /// <summary>Resolve an offset coordinate or throw when it is off-map.</summary>
     public TileId TileAt(int col, int row) => TryTile(col, row, out var id) ? id : throw new ArgumentOutOfRangeException(nameof(col));
+    /// <summary>A tile's distance from the equator in whole degrees (0..90), from its row's place between the map's
+    /// north and south latitudes. Climate, resources and buildings read this, so every rule agrees on where the poles
+    /// and the tropics lie.</summary>
+    public int Latitude(TileId tile)
+    {
+        int row = OffsetOf(tile).Row, span = Math.Max(1, Spec.Height - 1);
+        return Math.Abs(Spec.NorthLatitude * (Spec.Height - 1) + (Spec.SouthLatitude - Spec.NorthLatitude) * row) / span;
+    }
     /// <summary>Convert a valid tile index to offset coordinates.</summary>
     public (int Col, int Row) OffsetOf(TileId tile)
     {

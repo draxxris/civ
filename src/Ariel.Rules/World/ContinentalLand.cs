@@ -1,6 +1,28 @@
+using Ariel.Content;
 using Ariel.Content.Schema;
 
 namespace Ariel.Rules.World;
+
+/// <summary>The Continental layout: a whole globe of a chosen number of continents (<see cref="ContinentalLand"/>).</summary>
+internal sealed class ContinentalShape : IWorldShape
+{
+    /// <summary>How many large landmasses the world is built from.</summary>
+    internal static readonly IntegerMapOption ContinentCount = new("continents", "Continents", min: 2, max: 7, @default: 3,
+        help: "How many large landmasses the world is built from.");
+    /// <summary>The fewest water tiles across the narrowest strait between two continents.</summary>
+    internal static readonly IntegerMapOption ContinentDistance = new("continent_distance", "Continent spacing",
+        min: 1, max: 10, @default: 4,
+        help: "Minimum distance between continents: the fewest water tiles between any two. The coast reaches one or "
+            + "two tiles from land, so at 5 or more early ships that must keep to the coast cannot sail from one "
+            + "continent to another; below that some straits may let them across.");
+
+    public IReadOnlyList<MapOptionDef> Options => [ContinentCount, ContinentDistance];
+    public PolarCaps Poles => PolarCaps.Globe;
+
+    public (int[] Elevation, bool[] Land) BuildLand(HexGrid grid, DeterministicRng rng, HexOverridesDef tuning,
+        MapOptionValues options) =>
+        ContinentalLand.Build(grid, rng, tuning, Poles, options.Integer(ContinentCount.Id), options.Integer(ContinentDistance.Id));
+}
 
 /// <summary>The Continental layout's land: a chosen number of continents, with at least a chosen number of water tiles
 /// between any two of them however little water the world has.
@@ -27,7 +49,7 @@ internal static class ContinentalLand
     private const int BaseCost = 100;
 
     internal static (int[] Elevation, bool[] Land) Build(HexGrid grid, DeterministicRng rng, HexOverridesDef tuning,
-        int continents, int minimumWater)
+        PolarCaps poles, int continents, int minimumWater)
     {
         long area = (long)grid.Spec.Width * GradientNoise.One * grid.Spec.Height * GradientNoise.RowHeight;
         // The distance between neighbouring centres if the continents shared the map evenly, in fixed-point units.
@@ -37,7 +59,7 @@ internal static class ContinentalLand
         var centres = Centres(grid, rng, continents, tuning.ContinentMaxLatitude);
         var pace = centres.Select(_ => 100 - tuning.ContinentSizeVariation + rng.Next(2 * tuning.ContinentSizeVariation + 1)).ToArray();
         var region = Grow(grid, centres, pace, ground, tuning.ContinentBorderNoise);
-        var depth = Depth(grid, region);
+        var depth = Depth(grid, region, poles);
 
         // Land at depth k or more lies at least 2k - 1 steps from any other continent's land, so 2k - 2 water tiles
         // separate them (any path between the two leaves one region at k steps and enters the other k steps before its end).
@@ -51,7 +73,7 @@ internal static class ContinentalLand
             // Depth places the coast along the borders; the noise pushes it in and out, opening bays and capes, and only
             // where it runs very low inside a continent does it leave an inland sea.
             heights[i] = lift + (shape[i] - 500) * tuning.ContinentNoisePercent / 50
-                - Polar(Geography.Latitude(grid, tile), tuning.ContinentPolarPenalty);
+                - Polar(poles.Polarity(grid, tile), tuning.ContinentPolarPenalty);
         }
 
         // Ordered on the unclamped heights, so the cut never falls back on tile order between tiles of equal height.
@@ -67,7 +89,7 @@ internal static class ContinentalLand
     /// those already placed.</summary>
     private static List<TileId> Centres(HexGrid grid, DeterministicRng rng, int continents, int maxLatitude)
     {
-        var band = grid.Tiles.Where(t => Geography.Latitude(grid, t) <= maxLatitude).ToArray();
+        var band = grid.Tiles.Where(t => grid.Latitude(t) <= maxLatitude).ToArray();
         var centres = new List<TileId>(continents);
         for (int n = 0; n < continents; n++)
         {
@@ -107,18 +129,16 @@ internal static class ContinentalLand
         return region;
     }
 
-    /// <summary>Each tile's distance in tiles to the nearest tile of another continent's region or to the north or south
-    /// edge of the map, which counts as one: the polar seas round off each continent's ends and join the channels
-    /// between continents into one ocean, so no continent runs from pole to pole.</summary>
-    private static int[] Depth(HexGrid grid, int[] region)
+    /// <summary>Each tile's distance in tiles to the nearest tile of another continent's region or to a pole, which
+    /// counts as one: the polar seas round off each continent's ends and join the channels between continents into one
+    /// ocean, so no continent runs from pole to pole.</summary>
+    private static int[] Depth(HexGrid grid, int[] region, PolarCaps poles)
     {
         var depth = Enumerable.Repeat(-1, grid.Count).ToArray();
         var frontier = new Queue<int>();
-        int lastRow = grid.Spec.Height - 1;
         foreach (var tile in grid.Tiles)
         {
-            int row = grid.OffsetOf(tile).Row;
-            bool edge = row == 0 || row == lastRow;
+            bool edge = poles.AtPole(grid, tile);
             if (!edge)
                 foreach (var next in grid.Neighbors(tile))
                     if (region[next.Value] != region[tile.Value]) { edge = true; break; }

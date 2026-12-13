@@ -431,6 +431,13 @@ public interface IMapGenerator : IHasId
     /// mask <see cref="Generate(MapSpec, Plot[], DeterministicRng, ContentDb, int, MapOptionValues)"/> leaves for the
     /// same seed and values.</summary>
     bool[] PreviewLand(MapSpec spec, ulong seed, ContentDb content, MapOptionValues options) => PreviewLand(spec, seed, content);
+    /// <summary>The map this generator draws on, given the size the world size picks: it may set the latitudes the map
+    /// spans and whether it wraps east to west, never its width or height. A whole globe keeps the size as it is.</summary>
+    MapSpec Frame(MapSpec sized) => sized;
+    /// <summary>Whether this generator can draw a recognizable world on a framed map this big. A map drawn from real
+    /// geography needs enough tiles for its smaller lands to survive; setup offers only the sizes that fit, and a new
+    /// game on one that does not is refused.</summary>
+    bool Fits(MapSpec framed) => true;
 }
 /// <summary>Deterministic player AI; called on every peer, returning ordinary validated commands.</summary>
 public interface IPlayerAI : IHasId

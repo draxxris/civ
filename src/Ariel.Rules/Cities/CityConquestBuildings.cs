@@ -50,7 +50,7 @@ internal static class CityConquestBuildings
         bool coast = building.CoastalLocation && CityData.Coastal(sim, city, building.MinAreaSize);
         bool river = building.RiverLocation && sim.State.PlotAt(city.Position).RiverEdges != 0;
         if ((building.CoastalLocation || building.RiverLocation) && !coast && !river) return false;
-        int latitude = Math.Abs(2 * (CityData.Tile(sim, city).Value / sim.State.Map.Width) - (sim.State.Map.Height - 1)) * 90 / Math.Max(1, sim.State.Map.Height - 1);
+        int latitude = sim.State.Grid.Latitude(CityData.Tile(sim, city));
         return latitude >= building.MinLatitude && latitude <= building.MaxLatitude;
     }
 }

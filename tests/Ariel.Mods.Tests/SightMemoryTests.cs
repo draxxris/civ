@@ -317,8 +317,8 @@ public sealed class SightMemoryTests(LoadedMods mods) : IClassFixture<LoadedMods
         forks[2].State.Plots[grid.TileAt(4, 3).Value].Terrain = "world:peak";
         Relief(forks[2].State.Plots[grid.TileAt(4, 3).Value], PlotKind.Peak);
         forks[2].State.Plots[grid.TileAt(4, 3).Value].Height = Levels.Peak;
-// Canonical hashes include zero-valued cliff fields, sight, memory (with each remembered city's era), city and recon state.
-        ulong[] expectedHashes = [218189382921144317UL, 6606206277063948931UL, 14999647336276286418UL];
+// Canonical hashes include the map's latitude band, zero-valued cliff fields, sight, memory (with each remembered city's era), city and recon state.
+        ulong[] expectedHashes = [937724681267823092UL, 8528565767040485810UL, 11818286332759731953UL];
         ulong parentHash = sim.ComputeHash();
         var rng = sim.Rng.State;
         Parallel.For(0, forks.Length, i =>

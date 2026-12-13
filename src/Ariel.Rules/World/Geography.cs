@@ -28,8 +28,6 @@ internal static class Geography
     internal static bool Impassable(ContentDb db, Plot plot) => plot.Kind == PlotKind.Peak
         || db.Get<S.TerrainDef>(plot.Terrain).Impassable
         || (plot.Feature is { } f && db.Get<S.FeatureDef>(f).Impassable);
-    internal static int Latitude(HexGrid grid, TileId tile) =>
-        Math.Abs(2 * grid.OffsetOf(tile).Row - (grid.Spec.Height - 1)) * 90 / Math.Max(1, grid.Spec.Height - 1);
     internal static bool Coast(HexGrid grid, Plot[] plots, ContentDb db, TileId tile)
     {
         foreach (var neighbor in grid.Neighbors(tile))
@@ -54,9 +52,18 @@ internal static class Geography
             // Tiles run in ascending order, so the first unvisited plot of an area is its smallest.
             var members = FillArea(grid, plots, db, tile, tile.Value);
             bool lake = Water(db, plots[tile.Value]) && members.Count <= Tuning(db).LakeMaxSize
-                && members.All(t => grid.OffsetOf(t).Row > 0 && grid.OffsetOf(t).Row < grid.Spec.Height - 1);
+                && !members.Any(t => OpenEdge(grid, t));
             if (lake) foreach (var member in members) { plots[member.Value].IsLake = true; plots[member.Value].Terrain = "world:coast"; }
         }
+    }
+
+    /// <summary>Whether a tile lies on an edge the sea runs on past: the top and bottom rows, which are poles or cuts
+    /// through a larger world, and the east and west columns of a map that does not wrap. Water that touches one is open
+    /// sea, never a lake. Read from the map alone, so a terrain change in a running game agrees with generation.</summary>
+    internal static bool OpenEdge(HexGrid grid, TileId tile)
+    {
+        var (col, row) = grid.OffsetOf(tile);
+        return row == 0 || row == grid.Spec.Height - 1 || (!grid.Spec.Wrap && (col == 0 || col == grid.Spec.Width - 1));
     }
 
     private static List<TileId> FillArea(HexGrid grid, Plot[] plots, ContentDb db, TileId start, int area)

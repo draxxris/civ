@@ -191,7 +191,7 @@ internal static class ProductionEligibility
         bool location = (b.CoastalLocation && coast) || (b.RiverLocation && river);
         if ((b.CoastalLocation || b.RiverLocation) && !location) verdict.Fail("Requires coast or river location");
         if (verdict.Open && city.Population < b.MinimumPopulation) verdict.Fail("Requires population: " + b.MinimumPopulation);
-        int latitude = Math.Abs(2 * (CityData.Tile(sim, city).Value / sim.State.Map.Width) - (sim.State.Map.Height - 1)) * 90 / Math.Max(1, sim.State.Map.Height - 1);
+        int latitude = sim.State.Grid.Latitude(CityData.Tile(sim, city));
         if (verdict.Open && (latitude < b.MinLatitude || latitude > b.MaxLatitude)) verdict.Fail("Invalid latitude");
     }
     private static void WonderCapacity(Simulation sim, City city, S.BuildingDef b, Verdict verdict)

@@ -5,6 +5,44 @@ namespace Ariel.Tests;
 
 public class HexGridTests
 {
+    // A whole globe reads latitude as the rules always did: |2 row - (H - 1)| * 90 / (H - 1).
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(13)]
+    [InlineData(52)]
+    public void A_globe_spans_both_poles(int height)
+    {
+        var grid = new HexGrid(new(3, height, true));
+        foreach (var tile in grid.Tiles)
+        {
+            int row = grid.OffsetOf(tile).Row;
+            Assert.Equal(Math.Abs(2 * row - (height - 1)) * 90 / Math.Max(1, height - 1), grid.Latitude(tile));
+        }
+    }
+
+    // A regional map spans only its own band: rows run evenly from its north latitude to its south one.
+    [Fact]
+    public void A_regional_map_spans_its_own_latitudes()
+    {
+        var grid = new HexGrid(new(4, 25, false, NorthLatitude: 72, SouthLatitude: 24));
+        Assert.Equal(72, grid.Latitude(grid.TileAt(0, 0)));
+        Assert.Equal(48, grid.Latitude(grid.TileAt(0, 12)));
+        Assert.Equal(24, grid.Latitude(grid.TileAt(3, 24)));
+        var southern = new HexGrid(new(4, 5, false, NorthLatitude: 10, SouthLatitude: -30));
+        Assert.Equal([10, 0, 10, 20, 30], Enumerable.Range(0, 5).Select(r => southern.Latitude(southern.TileAt(0, r))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new HexGrid(new(4, 5, false, NorthLatitude: 10, SouthLatitude: 20)));
+    }
+
+    // Saves written before maps carried latitudes read as whole globes.
+    [Fact]
+    public void A_map_saved_without_latitudes_is_a_globe()
+    {
+        var map = System.Text.Json.JsonSerializer.Deserialize<MapSpec>("{\"Width\":8,\"Height\":6,\"Wrap\":true}",
+            CanonicalJson.Options)!;
+        Assert.Equal(new MapSpec(8, 6, true, 90, -90), map);
+    }
+
     [Theory]
     [InlineData(1, 3, true)]
     [InlineData(2, 4, true)]
