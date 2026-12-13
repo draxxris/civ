@@ -175,7 +175,12 @@ hides the shape of the triangles, and this shows it, with the river paths drawn 
 mise run shot:mesh -- tools/shots/scenarios/waterfalls.json --focus 9,9
 mise run shot:mesh -- tools/shots/scenarios/waterfalls.json --focus 9,9 --fall --radius 0.4
 mise run shot:mesh -- tools/shots/scenarios/waterfalls.json --focus 9,9 --layers river,courses
+mise run shot:mesh -- --world standard --opponents 1 --seed 42 --focus 62,36
 ```
+
+`--world SIZE` (with `--opponents N`, default 3, and `--seed N`) draws a generated world instead of a
+scenario, set up as `mise run shot -- --world SIZE --opponents N --seed N` sets it up, with every
+tile revealed; `--focus` is then required, in the map's own column and row.
 
 `tools/Ariel.MeshPlot` sets the world up exactly as `mise run shot -- --scenario` does
 (a scene-sized world, seed 1 unless `--seed` says otherwise) and runs the game's own

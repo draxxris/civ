@@ -7,15 +7,21 @@ using Ariel.Modding;
 
 namespace Ariel.MeshPlot;
 
-/// <summary>Write the meshes the game builds for one region of a capture scenario as JSON: the terrain lattice, the river
-/// strips, the waterfall water, the river courses and the falls, with the hex tiles for orientation. The world is set up
-/// exactly as <c>mise run shot -- --scenario</c> sets it up (a scene-sized world, the same seed), so the triangles are the
-/// ones on screen. tools/shots/mesh_plot.py draws the file; <c>mise run shot:mesh</c> runs both.</summary>
+/// <summary>Write the meshes the game builds for one region of a capture scenario, or of a generated world, as JSON: the
+/// terrain lattice, the river strips, the waterfall water, the river courses and the falls, with the hex tiles for
+/// orientation. A scenario's world is set up exactly as <c>mise run shot -- --scenario</c> sets it up (a scene-sized world,
+/// the same seed); a generated world as <c>mise run shot -- --world SIZE --seed N --opponents N</c> does, with every tile
+/// revealed. Either way the triangles are the ones on screen. tools/shots/mesh_plot.py draws the file;
+/// <c>mise run shot:mesh</c> runs both.</summary>
 public static class Program
 {
     private const string Usage = """
         usage: Ariel.MeshPlot <scenario.json> --out <file.json> [--focus COL,ROW] [--fall] [--radius TILES] [--seed N]
+               Ariel.MeshPlot --world SIZE [--opponents N] --out <file.json> --focus COL,ROW [--fall] [--radius TILES] [--seed N]
 
+          --world SIZE     a generated world of that size (id or name, as `mise run shot -- --world`), every tile revealed,
+                           instead of a scenario
+          --opponents N    computer players in the generated world (default 3, as `mise run shot`)
           --focus COL,ROW  tile at the centre, in the scenario's own coordinates (the poses' focusTile); the scenario's
                            focus by default
           --fall           centre on the brink of the waterfall nearest that tile instead of on the tile
@@ -53,15 +59,7 @@ public static class Program
     private static void Write(Options options)
     {
         var catalog = new GameCatalog(Discover());
-        var scene = DebugScenario.Frame(options.Scenario)
-            ?? throw new InvalidDataException("the scenario names no tile, so it has no world of its own to draw");
-        // As Main.DebugGame does for a capture: the scene's own world, nobody else in it.
-        var game = catalog.DefaultOptions() with
-        {
-            Seed = options.Seed, Opponents = 0, MapOverride = new MapSpec(scene.Width, scene.Height),
-        };
-        var session = GameSession.Start(catalog, game);
-        var focus = DebugScenario.Apply(session, options.Scenario, sceneWorld: true);
+        var (session, shiftCol, shiftRow, focus) = options.World is { } world ? Generated(catalog, world, options) : Scene(catalog, options);
         // As TerrainRenderer does.
         var palette = new TerrainPalette(catalog);
         var snapshot = TerrainSnapshot.From(session, palette.LayerOf, palette.FeatureGroundOf, palette.IsCrater);
@@ -72,8 +70,8 @@ public static class Program
         Hex centre;
         if (options.Focus is var (col, row))
         {
-            if (!grid.TryTile(col + scene.ShiftCol, row + scene.ShiftRow, out var id))
-                throw new ArgumentException($"--focus {col},{row} is off this {scene.Width} x {scene.Height} scene");
+            if (!grid.TryTile(col + shiftCol, row + shiftRow, out var id))
+                throw new ArgumentException($"--focus {col},{row} is off this {grid.Spec.Width} x {grid.Spec.Height} map");
             centre = grid.HexOf(id);
         }
         else centre = focus ?? throw new ArgumentException("the scenario has no focus of its own; pass --focus");
@@ -116,7 +114,7 @@ public static class Program
             var (x, z) = hex.ToPixel(1);
             if (x < region.X0 - Sqrt3 || x > region.X1 + Sqrt3 || z < region.Z0 - 2 || z > region.Z1 + 2) continue;
             var (c, r) = grid.OffsetOf(new TileId(i));
-            tiles.Add(new { col = c - scene.ShiftCol, row = r - scene.ShiftRow, x = Round(x), z = Round(z), height = snapshot.Heights[i] });
+            tiles.Add(new { col = c - shiftCol, row = r - shiftRow, x = Round(x), z = Round(z), height = snapshot.Heights[i] });
         }
 
         var courses = field.Rivers.Curves
@@ -144,7 +142,7 @@ public static class Program
 
         var document = new
         {
-            scenario = Path.GetFileName(options.Scenario),
+            scenario = options.World is { } size ? $"{size} world, {options.Opponents} opponents" : Path.GetFileName(options.Scenario),
             focus = new { col = options.Focus?.Col, row = options.Focus?.Row },
             seed = options.Seed,
             region = new[] { Round(region.X0), Round(region.Z0), Round(region.X1), Round(region.Z1) },
@@ -152,6 +150,33 @@ public static class Program
         };
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(options.Out))!);
         File.WriteAllText(options.Out, JsonSerializer.Serialize(document));
+    }
+
+    /// <summary>A scenario's own world, as Main.DebugGame sets it up for a capture: sized to the scene, nobody else in it,
+    /// with the scene's shift from its own coordinates and its focus.</summary>
+    private static (GameSession Session, int ShiftCol, int ShiftRow, Hex? Focus) Scene(GameCatalog catalog, Options options)
+    {
+        var scene = DebugScenario.Frame(options.Scenario)
+            ?? throw new InvalidDataException("the scenario names no tile, so it has no world of its own to draw");
+        var game = catalog.DefaultOptions() with
+        {
+            Seed = options.Seed, Opponents = 0, MapOverride = new MapSpec(scene.Width, scene.Height),
+        };
+        var session = GameSession.Start(catalog, game);
+        var focus = DebugScenario.Apply(session, options.Scenario, sceneWorld: true);
+        return (session, scene.ShiftCol, scene.ShiftRow, focus);
+    }
+
+    /// <summary>A generated world, as Main.DebugGame sets one up for a capture, with every tile revealed to the player.</summary>
+    private static (GameSession Session, int ShiftCol, int ShiftRow, Hex? Focus) Generated(GameCatalog catalog, string world, Options options)
+    {
+        var size = catalog.WorldSizes.FirstOrDefault(w => w.Id == world || w.Name.Equals(world, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"--world: no world size '{world}'");
+        var game = catalog.DefaultOptions() with { WorldSize = size.Id, Opponents = options.Opponents, Seed = options.Seed };
+        var session = GameSession.Start(catalog, game);
+        var visibility = session.Sim.Rules().Visibility;
+        foreach (var tile in session.Sim.State.Grid.Tiles) visibility.RevealPlot(session.Sim, tile, session.Me.TeamId);
+        return (session, 0, 0, null);
     }
 
     private static double Round(double value) => Math.Round(value, 5);
@@ -205,11 +230,13 @@ public static class Program
         public object Result() => new { positions = _positions, attributes = _attributes, stride = Math.Max(_width, 0), indices = _indices };
     }
 
-    private sealed record Options(string Scenario, string Out, (int Col, int Row)? Focus, bool Fall, double Radius, ulong Seed);
+    private sealed record Options(string Scenario, string? World, int Opponents, string Out, (int Col, int Row)? Focus, bool Fall,
+        double Radius, ulong Seed);
 
     private static bool TryParse(string[] args, out Options options, out string? error)
     {
-        string? scenario = null, output = null;
+        string? scenario = null, output = null, world = null;
+        int opponents = 3;
         (int, int)? focus = null;
         double radius = 1.5;
         bool fall = false;
@@ -231,6 +258,10 @@ public static class Program
                     if (!double.TryParse(Next(), NumberStyles.Float, CultureInfo.InvariantCulture, out radius) || radius <= 0)
                         error = "--radius needs a positive number of tiles";
                     break;
+                case "--world": world = Next() ?? (error = "--world needs a size"); break;
+                case "--opponents":
+                    if (!int.TryParse(Next(), out opponents) || opponents < 0) error = "--opponents needs a whole number";
+                    break;
                 case "--seed":
                     if (!ulong.TryParse(Next(), out seed)) error = "--seed needs a whole number";
                     break;
@@ -241,9 +272,10 @@ public static class Program
                     break;
             }
         }
-        if (error is null && scenario is null) error = "no scenario";
+        if (error is null && (scenario is null) == (world is null)) error = "give a scenario or --world, not both";
+        if (error is null && world is not null && focus is null) error = "--world needs --focus";
         if (error is null && output is null) error = "no --out file";
-        options = new(scenario ?? "", output ?? "", focus, fall, radius, seed);
+        options = new(scenario ?? "", world, opponents, output ?? "", focus, fall, radius, seed);
         return error is null;
     }
 }

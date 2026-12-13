@@ -43,7 +43,9 @@ FALL_PARTS = {0: ((235, 60, 60), "lip"), 1: ((250, 250, 250), "sheet"), 2: ((255
 def main() -> int:
     here = Path(os.environ.get("MISE_ORIGINAL_CWD", os.getcwd()))
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("scenario", help="capture scenario JSON (tools/shots/scenarios)")
+    p.add_argument("scenario", nargs="?", help="capture scenario JSON (tools/shots/scenarios); or use --world")
+    p.add_argument("--world", help="a generated world of this size instead of a scenario, every tile revealed, as mise run shot -- --world")
+    p.add_argument("--opponents", type=int, default=3, help="computer players in a --world map (default 3, as mise run shot)")
     p.add_argument("--focus", help="COL,ROW at the centre, in the scenario's coordinates (default: the scenario's focus)")
     p.add_argument("--fall", action="store_true", help="centre on the brink of the waterfall nearest the focus tile")
     p.add_argument("--radius", type=float, default=1.5, help="half the region's width in tiles (default 1.5)")
@@ -57,13 +59,19 @@ def main() -> int:
     unknown = [l for l in layers if l not in LAYERS]
     if unknown:
         p.error(f"unknown layer(s): {', '.join(unknown)}")
-    scenario = (here / a.scenario).resolve()
-    stem = scenario.stem + (f"-{a.focus.replace(',', '-')}" if a.focus else "") + ("-fall" if a.fall else "")
+    if (a.scenario is None) == (a.world is None):
+        p.error("give a scenario or --world, not both")
+    if a.world and not a.focus:
+        p.error("--world needs --focus")
+    scenario = (here / a.scenario).resolve() if a.scenario else None
+    base = scenario.stem if scenario else f"{a.world}-seed{a.seed}"
+    stem = base + (f"-{a.focus.replace(',', '-')}" if a.focus else "") + ("-fall" if a.fall else "")
     out = (here / a.out).resolve() if a.out else Path("/var/tmp/ariel/mesh") / f"{stem}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     dump = out.with_suffix(".json")
 
-    command = ["dotnet", "run", "--project", str(ROOT / "tools/Ariel.MeshPlot"), "--", str(scenario), "--out", str(dump),
+    source = [str(scenario)] if scenario else ["--world", a.world, "--opponents", str(a.opponents)]
+    command = ["dotnet", "run", "--project", str(ROOT / "tools/Ariel.MeshPlot"), "--", *source, "--out", str(dump),
                "--radius", str(a.radius), "--seed", str(a.seed)]
     if a.focus:
         command += ["--focus", a.focus]
