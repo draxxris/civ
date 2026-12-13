@@ -23,7 +23,7 @@ internal sealed class StartingPositions(IWaterService water) : IStartingPosition
 
         var tiles = candidates.Select(c => c.Tile).ToArray();
         var homes = Homes(sim, count);
-        if (homes.Any(h => h is not null)) return Historical(sim.State.Grid, tiles, homes, tuning.StartSpacing);
+        if (homes.Any(h => h is not null)) return Historical(sim.State.Grid, tiles, homes, tuning.StartSpacing, HistoricalStarts.Spacing(tuning));
         var starts = Separated(sim.State.Grid, tiles, count, tuning.StartSpacing);
         if (starts is not null) return starts;
         throw new InvalidOperationException("Map cannot supply fair separated starts for this player count; use a larger world or another seed");
@@ -42,14 +42,12 @@ internal sealed class StartingPositions(IWaterService water) : IStartingPosition
     }
 
     /// <summary>Historical starts: each player with a homeland, in player order, takes the best start within
-    /// <see cref="HomeReach"/> tiles of it, or else the nearest, at least <see cref="HistoricalSpacingPercent"/> of the usual
-    /// spacing from those taken (peoples lived closer than a fair game spaces them: Germany and France, England and
-    /// Scotland). The rest take the best starts left at the usual spacing, or at the closer one when the map is too
-    /// crowded.</summary>
-    private static List<TileId> Historical(HexGrid grid, TileId[] candidates, TileId?[] homes, int spacing)
+    /// <see cref="HomeReach"/> tiles of it, or else the nearest, <paramref name="close"/> tiles from those taken
+    /// (<see cref="HistoricalStarts.Spacing"/>). The rest take the best starts left at the usual spacing, or at the
+    /// closer one when the map is too crowded.</summary>
+    private static List<TileId> Historical(HexGrid grid, TileId[] candidates, TileId?[] homes, int spacing, int close)
     {
         var starts = new TileId?[homes.Length];
-        int close = Math.Max(3, spacing * HistoricalSpacingPercent / 100);
         for (int player = 0; player < homes.Length; player++)
         {
             if (homes[player] is not { } home) continue;
@@ -72,8 +70,6 @@ internal sealed class StartingPositions(IWaterService water) : IStartingPosition
     /// <summary>How far from its homeland, in tiles, a historical start looks for the best land before settling for the
     /// nearest.</summary>
     private const int HomeReach = 2;
-    /// <summary>How close, in percent of the usual start spacing, historical starts may stand.</summary>
-    private const int HistoricalSpacingPercent = 40;
     private static List<TileId>? Separated(HexGrid grid, IEnumerable<TileId> candidates, int count, int spacing)
     {
         var starts = new List<TileId>();

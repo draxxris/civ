@@ -205,20 +205,34 @@ public sealed class WorldAtlasTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }
     }
 
-    [Fact]
+    [Theory]
+    [InlineData(Europe, "tiny", 4, 1UL)]
+    [InlineData(Europe, "standard", 8, 2UL)]
+    [InlineData(Earth, "standard", 8, 3UL)]
+    [InlineData(Earth, "huge", 12, 4UL)]
     [Trait("Category", "WorldGen")]
-    public void Historical_starts_draw_the_opponents_from_the_peoples_of_the_map()
+    public void A_historical_game_seats_peoples_of_the_map_in_their_homelands(string generator, string size, int players, ulong seed)
     {
         var catalog = mods.Catalog;
-        var homelands = catalog.Homelands(Europe, new Dictionary<string, string> { ["starts"] = "historical" });
-        Assert.Contains("peoples:germany", homelands);
-        Assert.DoesNotContain("peoples:aztec", homelands);
-        Assert.Empty(catalog.Homelands(Europe, null));
-        Assert.Empty(catalog.Homelands("world:continents", null));
-        foreach (ulong seed in new[] { 1UL, 2UL, 3UL })
+        var historical = new Dictionary<string, string> { ["starts"] = "historical" };
+        Assert.Null(catalog.Homelands("foundation:worldsize_" + size, generator, null));
+        Assert.Null(catalog.Homelands("foundation:worldsize_" + size, "world:continents", null));
+        // The setup's own pick: the opponents come from the peoples of the map, their homelands apart.
+        var settings = (catalog.DefaultOptions() with
         {
-            var leaders = catalog.PickLeaders(catalog.Leaders[0].Id, 6, seed, homelands);
-            Assert.All(leaders.Skip(1), l => Assert.Contains(l.CivilizationId, homelands));
+            MapGenerator = generator, Seed = seed, Opponents = players - 1, WorldSize = "foundation:worldsize_" + size,
+            MapOptions = historical,
+        }).ToSettings(catalog) with { PlayerAis = [] };
+        var sim = new Simulation(catalog.Content, settings);
+        var map = catalog.Content.MapGenerators.Get(generator);
+        var options = new Ariel.Content.MapOptionValues(sim.Settings.MapOptions);
+        foreach (var player in sim.State.Players)
+        {
+            var home = map.Homeland(sim.State.Grid, player.Civilization, options);
+            if (player.Id == 0 && home is null) continue; // the human may play a people from elsewhere
+            Assert.True(home is not null, $"{player.Civilization} has no homeland on {generator}");
+            int away = sim.State.Grid.Distance(home!.Value, player.StartingPlot!.Value);
+            Assert.True(away <= 3, $"{player.Civilization} starts {away} tiles from its homeland on {generator} {size} seed {seed}");
         }
     }
 

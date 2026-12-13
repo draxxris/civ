@@ -25,7 +25,9 @@ public sealed record LobbySetup(
     {
         var d = catalog.DefaultOptions();
         string generator = remembered?.GeneratorIn(catalog, d.MapGenerator) ?? d.MapGenerator;
-        return new(d.WorldSize, d.GameSpeed, d.Handicap, generator, d.StartingEra, (ulong)Environment.TickCount64,
+        // A remembered map may need a larger world than the default (GameCatalog.Fits).
+        return new(catalog.FitWorldSize(d.WorldSize, generator), d.GameSpeed, d.Handicap, generator, d.StartingEra,
+            (ulong)Environment.TickCount64,
             MapOptions: remembered?.ValuesFor(catalog.MapOptionsOf(generator), generator));
     }
 }
@@ -61,7 +63,7 @@ public sealed record LobbyState(int Revision, LobbySetup Setup, IReadOnlyList<Lo
     public SimulationSettings ToSettings(GameCatalog catalog)
     {
         var leaders = catalog.AssignLeaders(Seats.Select(s => (s.Leader, s.Civilization)).ToList(), Setup.Seed,
-            catalog.Homelands(Setup.MapGenerator, Setup.MapOptions));
+            catalog.Homelands(Setup.WorldSize, Setup.MapGenerator, Setup.MapOptions));
         var gameOptions = new SortedDictionary<string, bool>(StringComparer.Ordinal);
         foreach (var option in catalog.GameOptions) gameOptions[option.Id] = option.Default;
         if (Setup.GameOptions is not null)

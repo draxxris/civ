@@ -33,8 +33,16 @@ internal sealed class AtlasShape(Atlas atlas, PolarCaps poles, bool wrap, int as
 
     public IReadOnlyList<MapOptionDef> Options => atlas.Homelands.Count > 0 ? [HistoricalStarts.Option] : [];
 
-    public IReadOnlyCollection<string> Homelands(MapOptionValues options) =>
-        HistoricalStarts.Chosen(options) ? atlas.Homelands.Keys.ToArray() : [];
+    public IReadOnlyCollection<string> Homelands(MapSpec framed, HexOverridesDef tuning, MapOptionValues options,
+        IReadOnlyCollection<string> chosen)
+    {
+        if (!HistoricalStarts.Chosen(options)) return [];
+        var grid = new HexGrid(framed);
+        var taken = chosen.Select(c => Homeland(grid, c, options)).OfType<TileId>().ToList();
+        int spacing = HistoricalStarts.Spacing(tuning);
+        return atlas.Homelands.Keys.Where(c => !chosen.Contains(c)
+            && taken.All(t => grid.Distance(t, Homeland(grid, c, options)!.Value) >= spacing)).ToArray();
+    }
 
     public TileId? Homeland(HexGrid grid, string civilization, MapOptionValues options) =>
         HistoricalStarts.Chosen(options) && atlas.Homelands.TryGetValue(civilization, out var point)

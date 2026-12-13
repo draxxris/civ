@@ -37,8 +37,9 @@ internal interface IWorldShape
     /// <see cref="RiverGenerator"/> to draw first. The seed still picks every other river.</summary>
     IReadOnlyList<IReadOnlyList<TileId>> LeanRivers(HexGrid grid, int[] elevation, bool[] land) => [];
 
-    /// <summary>The peoples the shape starts in their homelands (<see cref="IMapGenerator.Homelands"/>).</summary>
-    IReadOnlyCollection<string> Homelands(MapOptionValues options) => [];
+    /// <summary>The peoples the shape starts in their homelands, apart from those chosen (<see cref="IMapGenerator.Homelands"/>).</summary>
+    IReadOnlyCollection<string> Homelands(MapSpec framed, HexOverridesDef tuning, MapOptionValues options,
+        IReadOnlyCollection<string> chosen) => [];
     /// <summary>Where a people comes from on the map (<see cref="IMapGenerator.Homeland"/>).</summary>
     TileId? Homeland(HexGrid grid, string civilization, MapOptionValues options) => null;
 }

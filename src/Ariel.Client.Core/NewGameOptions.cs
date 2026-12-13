@@ -12,7 +12,7 @@ public sealed record NewGameOptions(
     /// <summary>Settings for a catalog: the human leader first, then distinct leaders of other civilizations picked from the seed.</summary>
     public SimulationSettings ToSettings(GameCatalog catalog)
     {
-        var leaders = catalog.PickLeaders(Leader, Opponents, Seed, catalog.Homelands(MapGenerator, MapOptions)).ToList();
+        var leaders = catalog.PickLeaders(Leader, Opponents, Seed, catalog.Homelands(WorldSize, MapGenerator, MapOptions)).ToList();
         // A leader may lead more than one civilization, so the civilization the player picked decides, not the
         // catalog's first entry for that leader.
         if (Civilization.Length > 0)

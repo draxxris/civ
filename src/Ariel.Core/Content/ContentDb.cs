@@ -439,9 +439,12 @@ public interface IMapGenerator : IHasId
     /// geography needs enough tiles for its smaller lands to survive; setup offers only the sizes that fit, and a new
     /// game on one that does not is refused.</summary>
     bool Fits(MapSpec framed) => true;
-    /// <summary>The civilizations this generator starts in their homelands under these option values (a map of real
-    /// geography with historical starts chosen); empty by default. Setup draws the opponents from them.</summary>
-    IReadOnlyCollection<string> Homelands(MapOptionValues options) => [];
+    /// <summary>The civilizations this generator starts in their homelands on a framed map under these option values (a
+    /// map of real geography with historical starts chosen), leaving out those already <paramref name="chosen"/> and any
+    /// whose homeland lies too close to one of theirs for both to start there; empty by default. Setup draws the
+    /// opponents from them, one at a time.</summary>
+    IReadOnlyCollection<string> Homelands(MapSpec framed, ContentDb content, MapOptionValues options,
+        IReadOnlyCollection<string> chosen) => [];
     /// <summary>The tile a civilization comes from on a map this generator drew, where a historical start settles it, or
     /// null when the generator does not place it (see <see cref="Homelands"/>).</summary>
     TileId? Homeland(HexGrid grid, string civilization, MapOptionValues options) => null;

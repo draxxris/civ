@@ -14,7 +14,8 @@ internal sealed class WorldGenerator(string id, string name, IWorldShape shape) 
     public IReadOnlyList<MapOptionDef> Options { get; } = [.. shape.Options, Moisture.Option];
     public MapSpec Frame(MapSpec sized) => shape.Frame(sized);
     public bool Fits(MapSpec framed) => shape.Fits(framed);
-    public IReadOnlyCollection<string> Homelands(MapOptionValues options) => shape.Homelands(options);
+    public IReadOnlyCollection<string> Homelands(MapSpec framed, ContentDb content, MapOptionValues options,
+        IReadOnlyCollection<string> chosen) => shape.Homelands(framed, Geography.Tuning(content), options, chosen);
     public TileId? Homeland(HexGrid grid, string civilization, MapOptionValues options) =>
         shape.Homeland(grid, civilization, options);
     public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content) => Generate(spec, plots, rng, content, 2);

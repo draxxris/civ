@@ -9,6 +9,8 @@ namespace Ariel.Client;
 public record SetupChoice(string Id, string Name);
 
 /// <summary>A map generator to choose, with the settings it offers (<see cref="IMapGenerator.Options"/>).</summary>
+/// <summary>The peoples a map still starts in their homelands, given those already chosen (<see cref="GameCatalog.Homelands"/>).</summary>
+public delegate IReadOnlyCollection<string> HomelandPool(IReadOnlyCollection<string> chosen);
 public sealed record MapGeneratorChoice(string Id, string Name, IReadOnlyList<MapOptionDef> Options) : SetupChoice(Id, Name);
 
 /// <summary>A selectable leader with the civilization they lead and the traits they bring.</summary>
@@ -92,17 +94,18 @@ public sealed class GameCatalog
     public LeaderChoice LeaderById(string id) => Leaders.First(l => l.Id == id);
 
     /// <summary>The human leader, then <paramref name="opponents"/> others from distinct civilizations, chosen
-    /// deterministically from the seed: from <paramref name="peoples"/> when given and enough of them are left (a map that
-    /// starts peoples in their homelands), else from every civilization.</summary>
-    public IReadOnlyList<LeaderChoice> PickLeaders(string human, int opponents, ulong seed, IReadOnlyCollection<string>? peoples = null)
+    /// deterministically from the seed. With <paramref name="homelands"/> (a map that starts peoples where they come
+    /// from, see <see cref="HomelandPool"/>), each pick comes from the peoples it leaves open, while any are left.</summary>
+    public IReadOnlyList<LeaderChoice> PickLeaders(string human, int opponents, ulong seed, HomelandPool? homelands = null)
     {
         var chosen = new List<LeaderChoice> { LeaderById(human) };
-        var pool = Native(Leaders.Where(l => l.CivilizationId != chosen[0].CivilizationId).ToList(), peoples, opponents);
+        var pool = Leaders.Where(l => l.CivilizationId != chosen[0].CivilizationId).ToList();
         ulong state = seed * 0x9E3779B97F4A7C15UL + 0xD1B54A32D192ED03UL;
         while (chosen.Count <= opponents && pool.Count > 0)
         {
             state = (state ^ (state >> 29)) * 0xBF58476D1CE4E5B9UL + 0x94D049BB133111EBUL;
-            var pick = pool[(int)((state >> 11) % (ulong)pool.Count)];
+            var open = Open(pool, homelands, chosen.Select(c => c.CivilizationId).ToList());
+            var pick = open[(int)((state >> 11) % (ulong)open.Count)];
             chosen.Add(pick);
             pool.RemoveAll(l => l.CivilizationId == pick.CivilizationId);
         }
@@ -113,7 +116,7 @@ public sealed class GameCatalog
     /// get distinct leaders of civilizations nobody else plays, drawn from the seed, and repeat only once every
     /// civilization is taken.</summary>
     public IReadOnlyList<LeaderChoice> AssignLeaders(IReadOnlyList<(string Leader, string Civilization)> seats, ulong seed,
-        IReadOnlyCollection<string>? peoples = null)
+        HomelandPool? homelands = null)
     {
         var chosen = new LeaderChoice?[seats.Count];
         for (int i = 0; i < seats.Count; i++)
@@ -124,36 +127,41 @@ public sealed class GameCatalog
                 : Leaders.FirstOrDefault(c => c.Id == leader && c.CivilizationId == civ)
                   ?? throw new ArgumentException($"Leader '{leader}' does not lead civilization '{civ}'.");
         }
-        var pool = Native(Leaders.Where(l => chosen.All(c => c?.CivilizationId != l.CivilizationId)).ToList(), peoples,
-            chosen.Count(c => c is null));
+        var pool = Leaders.Where(l => chosen.All(c => c?.CivilizationId != l.CivilizationId)).ToList();
         ulong state = seed * 0x9E3779B97F4A7C15UL + 0xD1B54A32D192ED03UL;
         for (int i = 0; i < seats.Count; i++)
         {
             if (chosen[i] != null) continue;
             if (pool.Count == 0) pool = Leaders.ToList();
             state = (state ^ (state >> 29)) * 0xBF58476D1CE4E5B9UL + 0x94D049BB133111EBUL;
-            var pick = pool[(int)((state >> 11) % (ulong)pool.Count)];
+            var open = Open(pool, homelands, chosen.OfType<LeaderChoice>().Select(c => c.CivilizationId).ToList());
+            var pick = open[(int)((state >> 11) % (ulong)open.Count)];
             chosen[i] = pick;
             pool.RemoveAll(l => l.CivilizationId == pick.CivilizationId);
         }
         return chosen!;
     }
 
-    /// <summary>The leaders of <paramref name="pool"/> whose civilization is one of <paramref name="peoples"/>, when they
-    /// lead at least <paramref name="needed"/> distinct civilizations; otherwise the whole pool.</summary>
-    private static List<LeaderChoice> Native(List<LeaderChoice> pool, IReadOnlyCollection<string>? peoples, int needed)
+    /// <summary>The leaders of <paramref name="pool"/> whose people <paramref name="homelands"/> leaves open after those
+    /// <paramref name="chosen"/>, or the whole pool when there are none.</summary>
+    private static List<LeaderChoice> Open(List<LeaderChoice> pool, HomelandPool? homelands, IReadOnlyCollection<string> chosen)
     {
-        if (peoples is null || peoples.Count == 0) return pool;
-        var native = pool.Where(l => peoples.Contains(l.CivilizationId)).ToList();
-        return native.Select(l => l.CivilizationId).Distinct().Count() >= needed ? native : pool;
+        if (homelands is null) return pool;
+        var peoples = homelands(chosen);
+        var open = pool.Where(l => peoples.Contains(l.CivilizationId)).ToList();
+        return open.Count > 0 ? open : pool;
     }
 
-    /// <summary>The civilizations a map generator starts in their homelands with these chosen option values (see
-    /// <see cref="IMapGenerator.Homelands"/>); empty for an unknown generator or a map without historical starts.</summary>
-    public IReadOnlyCollection<string> Homelands(string generator, IReadOnlyDictionary<string, string>? options)
+    /// <summary>The peoples a map starts in their homelands for this world size, generator and chosen option values,
+    /// given those already chosen (<see cref="IMapGenerator.Homelands"/>), or null for a map without historical
+    /// starts.</summary>
+    public HomelandPool? Homelands(string worldSize, string generator, IReadOnlyDictionary<string, string>? options)
     {
-        if (!Content.MapGenerators.TryGet(generator, out var chosen)) return [];
-        return chosen.Homelands(new MapOptionValues(MapOptions.Resolve(chosen.Options, options, generator)));
+        if (!Content.MapGenerators.TryGet(generator, out var chosen)) return null;
+        var values = new MapOptionValues(MapOptions.Resolve(chosen.Options, options, generator));
+        var framed = new SimulationSettings { WorldSize = worldSize, MapGenerator = generator }.Resolve(Content).ResolveMap(Content);
+        if (chosen.Homelands(framed, Content, values, []).Count == 0) return null;
+        return taken => chosen.Homelands(framed, Content, values, taken);
     }
 
     /// <summary>Whether a map generator can draw its world on a world size (<see cref="IMapGenerator.Fits"/>): a map of
