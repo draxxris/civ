@@ -28,6 +28,7 @@ internal sealed class WorldGenerator(string id, string name, IWorldShape shape) 
         if (plots.Length != grid.Count) throw new ArgumentException("Plot count does not match the grid");
         var tuning = Geography.Tuning(content);
         int wetness = Moisture.Level(options);
+        var biomes = shape.Biomes(grid);
         using (Ariel.Modding.StartupTrace.Phase("world terrain and rivers"))
         {
             var (elevation, land) = shape.BuildLand(grid, rng, tuning, options);
@@ -38,9 +39,11 @@ internal sealed class WorldGenerator(string id, string name, IWorldShape shape) 
             int hills = Percentile(relief, 100 - profile.HillsPercent);
             int peaks = profile.PeaksPercent <= 0 ? int.MaxValue : Percentile(relief, 100 - profile.PeaksPercent);
             var climate = ClimateShifts(grid, rng, tuning);
+            biomes?.Lean(moisture, climate, tuning);
             foreach (var tile in grid.Tiles)
                 SetTerrain(grid, plots[tile.Value], tile, land[tile.Value], moisture[tile.Value], relief[tile.Value],
-                    climate[tile.Value], hills, peaks, wetness * tuning.MoistureStep, tuning);
+                    climate[tile.Value], hills, peaks, wetness * tuning.MoistureStep, biomes?.DesertAnywhere(tile.Value) ?? false,
+                    tuning);
             AddCoasts(grid, plots, content, moisture, tuning.CoastWidePercent);
             shape.Poles.Cover(grid, plots, content);
             Geography.AssignAreas(grid, plots, content);
@@ -50,7 +53,7 @@ internal sealed class WorldGenerator(string id, string name, IWorldShape shape) 
             CliffGenerator.Generate(grid, plots, rng, content);
         }
         using (Ariel.Modding.StartupTrace.Phase("world features"))
-            Placement.AddFeatures(grid, plots, rng, content, wetness);
+            Placement.AddFeatures(grid, plots, rng, content, wetness, biomes);
         using (Ariel.Modding.StartupTrace.Phase("world bonuses"))
             Placement.AddBonuses(grid, plots, rng, content, players);
         using (Ariel.Modding.StartupTrace.Phase("world goodies"))
@@ -78,7 +81,7 @@ internal sealed class WorldGenerator(string id, string name, IWorldShape shape) 
         return noise;
     }
     private static void SetTerrain(HexGrid grid, Plot plot, TileId tile, bool land, int moisture, int relief,
-        int climateShift, int hills, int peaks, int wetter, Ariel.Content.Schema.HexOverridesDef tuning)
+        int climateShift, int hills, int peaks, int wetter, bool desertAnywhere, Ariel.Content.Schema.HexOverridesDef tuning)
     {
         plot.Kind = PlotKind.Flat;
         if (!land)
@@ -99,15 +102,18 @@ internal sealed class WorldGenerator(string id, string name, IWorldShape shape) 
             climateShift += tuning.HillsClimateShift;
         }
         int latitude = Math.Clamp(grid.Latitude(tile) + climateShift, 0, 90);
-        plot.Terrain = Climate(latitude, moisture, wetter, tuning);
+        plot.Terrain = Climate(latitude, moisture, wetter, desertAnywhere, tuning);
     }
     /// <summary>A land tile's terrain from its latitude and moisture. <paramref name="wetter"/> lowers the desert and
-    /// plains lines (the moisture setting), never the marsh line, so a wetter world trades dry ground for grassland.</summary>
-    private static string Climate(int latitude, int moisture, int wetter, Ariel.Content.Schema.HexOverridesDef tuning)
+    /// plains lines (the moisture setting), never the marsh line, so a wetter world trades dry ground for grassland.
+    /// <paramref name="desertAnywhere"/> (a named desert, see <see cref="BiomeLeans"/>) lifts the desert's latitude
+    /// band.</summary>
+    private static string Climate(int latitude, int moisture, int wetter, bool desertAnywhere,
+        Ariel.Content.Schema.HexOverridesDef tuning)
     {
         if (latitude >= tuning.SnowLatitude) return "world:snow";
         if (latitude >= tuning.TundraLatitude) return "world:tundra";
-        if (latitude >= tuning.DesertMinLatitude && latitude <= tuning.DesertMaxLatitude
+        if ((desertAnywhere || (latitude >= tuning.DesertMinLatitude && latitude <= tuning.DesertMaxLatitude))
             && moisture < tuning.DesertMoisture - wetter) return "world:desert";
         if (moisture < tuning.PlainsMoisture - wetter) return "world:plains";
         return moisture >= tuning.MarshMoisture ? "world:marsh" : "world:grass";

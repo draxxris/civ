@@ -31,6 +31,8 @@ internal sealed class AtlasShape(Atlas atlas, PolarCaps poles, bool wrap, int as
 
     public PolarCaps Poles => poles;
 
+    public BiomeLeans? Biomes(HexGrid grid) => atlas.Biomes(grid);
+
     public IReadOnlyList<MapOptionDef> Options => atlas.Homelands.Count > 0 ? [HistoricalStarts.Option] : [];
 
     public IReadOnlyCollection<string> Homelands(MapSpec framed, HexOverridesDef tuning, MapOptionValues options,

@@ -28,8 +28,10 @@ internal static class Placement
     }
 
     /// <summary>Scatter features by their climate bands. <paramref name="moisture"/> is the moisture setting's level
-    /// (<see cref="Moisture.Level"/>), which widens or narrows the bands that follow it.</summary>
-    internal static void AddFeatures(HexGrid grid, Plot[] plots, DeterministicRng rng, ContentDb db, int moisture)
+    /// (<see cref="Moisture.Level"/>), which widens or narrows the bands that follow it; <paramref name="biomes"/>, on a
+    /// map of real geography, leans each tile's chance toward its named biomes (<see cref="BiomeLeans.Feature"/>).</summary>
+    internal static void AddFeatures(HexGrid grid, Plot[] plots, DeterministicRng rng, ContentDb db, int moisture,
+        BiomeLeans? biomes = null)
     {
         var tuning = Geography.Tuning(db);
         foreach (var feature in db.Get<S.FeatureDef>().All)
@@ -37,13 +39,16 @@ internal static class Placement
             {
                 if (plots[tile.Value].Feature is not null || !FeatureValid(grid, plots, db, tile, feature)) continue;
                 int appearance = feature.Appearance;
+                bool inBand = true;
                 if (tuning.FeatureClimate.TryGetValue(feature.Id, out var climate))
                 {
                     int latitude = grid.Latitude(tile);
                     int maxLatitude = climate.MaxLatitude + moisture * climate.MoistureLatitude;
-                    if (latitude < climate.MinLatitude || latitude > maxLatitude) continue;
+                    inBand = latitude >= climate.MinLatitude && latitude <= maxLatitude;
                     appearance = climate.Appearance;
                 }
+                if (biomes is not null) (appearance, inBand) = biomes.Feature(feature.Id, tile.Value, appearance, inBand);
+                if (!inBand) continue;
                 if (appearance > 0 && rng.Next(10000) < appearance) plots[tile.Value].Feature = feature.Id;
             }
     }

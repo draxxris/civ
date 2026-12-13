@@ -236,6 +236,46 @@ public sealed class WorldAtlasTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }
     }
 
+    /// <summary>Named biomes, as boxes of real degrees inside each, the terrain or feature most of their land should take
+    /// and the least share, in percent, of their land tiles that take it.</summary>
+    public static TheoryData<string, string, string, double, double, double, double, string, int> NamedBiomes => new()
+    {
+        { Earth, "Gobi Desert", "huge", 100, 110, 45, 41, "world:desert", 45 },
+        { Earth, "Sahara", "huge", 0, 20, 28, 20, "world:desert", 70 },
+        { Earth, "Great Plains", "huge", -102, -97, 46 + Shift, 38 + Shift, "world:plains", 70 },
+        { Earth, "Kazakh Steppe", "huge", 62, 75, 51, 48, "world:plains", 55 },
+        { Earth, "Amazon rainforest", "huge", -68, -55, 0 + Shift, -6 + Shift, "world:jungle", 70 },
+        { Earth, "Congo rainforest", "huge", 16, 26, 3, -3, "world:jungle", 70 },
+        { Earth, "Great Plains", "standard", -102, -97, 46 + Shift, 38 + Shift, "world:plains", 70 },
+        { Earth, "Amazon rainforest", "standard", -68, -55, 0 + Shift, -6 + Shift, "world:jungle", 70 },
+        { Europe, "Pontic Steppe", "standard", 33, 40, 49, 46.5, "world:plains", 60 },
+        { Europe, "North European Plain", "standard", 8, 20, 54, 52, "world:grass", 45 },
+        { Europe, "Sahara", "standard", 0, 20, 30, 25, "world:desert", 80 },
+    };
+
+    [Theory]
+    [MemberData(nameof(NamedBiomes))]
+    [Trait("Category", "WorldGen")]
+    public void Named_biomes_lean_their_land(string generator, string biome, string size, double west, double east,
+        double north, double south, string expected, int percent)
+    {
+        foreach (ulong seed in new[] { 1UL, 2UL })
+        {
+            var sim = Create(generator, size, seed, players: 2);
+            var map = new Places(sim, Regions[generator]);
+            var tiles = new HashSet<int>();
+            for (double lat = south; lat <= north; lat += 0.25)
+                for (double lon = west; lon <= east; lon += 0.25)
+                    tiles.Add(map.TileOf(lon, lat).Value);
+            var land = tiles.Select(t => sim.State.Plots[t]).Where(p => !sim.Content.Get<TerrainDef>(p.Terrain).IsWater).ToList();
+            int matching = land.Count(p => p.Terrain == expected || p.Feature == expected);
+            Assert.True(land.Count > 0 && matching * 100 >= land.Count * percent,
+                $"{biome} on {generator} {size} seed {seed}: {matching} of {land.Count} land tiles are {expected}");
+            // Grassland leans away from desert too: the plain no longer dries out at the climate noise's whim.
+            if (biome == "North European Plain") Assert.DoesNotContain(land, p => p.Terrain == "world:desert");
+        }
+    }
+
     private Simulation Create(string generator, string size, ulong seed, int players)
     {
         var catalog = mods.Catalog;

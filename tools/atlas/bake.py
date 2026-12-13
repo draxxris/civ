@@ -7,6 +7,9 @@ and writes one JSON per region of tools/atlas/regions.json into src/Ariel.Rules/
   '.' water, 'l' land, 'm' land inside a named mountain range (lakes larger than minLakeArea are water, and so are the
   cells any named strait touches, so a sea joined to the ocean by a strait narrower than a cell, such as the Black Sea at
   the Bosporus, stays joined edge to edge);
+- a biome raster over the same cells, one run-length row per cell row, naming the biome each cell lies in (the
+  named regions of the region's biomes, later kinds over earlier): '.' none, 'p' plains, 'g' grassland, 't' tundra,
+  'd' desert, 'w' wetland, 'j' rainforest;
 - each named river as one course from source to mouth, in tenths of a cell from the window's north-west corner;
 - each people's homeland (tools/atlas/homelands.json) that lies in the window, as a point in tenths of a cell, for the
   historical starts. A homeland on land at full detail may fall just offshore on a coarse map; the game settles the
@@ -108,6 +111,28 @@ def raster(region: dict, land, ranges, channels) -> tuple[np.ndarray, int, int]:
     return cells, width, height
 
 
+# Each biome kind's code in the biome raster, in the order they are laid (later kinds over earlier where they overlap).
+BIOMES = {"plains": "p", "grassland": "g", "tundra": "t", "desert": "d", "wetland": "w", "rainforest": "j"}
+
+
+def biome_raster(region: dict, regions: dict) -> np.ndarray:
+    cpd = region["cellsPerDegree"]
+    width = (region["east"] - region["west"]) * cpd
+    height = (region["north"] - region["south"]) * cpd
+    lons = region["west"] + (np.arange(width) + 0.5) / cpd
+    lats = region["north"] - (np.arange(height) + 0.5) / cpd
+    x, y = np.meshgrid(lons, lats)
+    cells = np.full((height, width), ".", dtype="<U1")
+    for kind, code in BIOMES.items():
+        names = region.get("biomes", {}).get(kind, [])
+        shapes = [g for name in names for g in regions.get(name, [])]
+        for missing in sorted(set(names) - set(regions)):
+            print(f"  {kind} not found: {missing}")
+        if shapes:
+            cells[shapely.contains_xy(unary_union(shapes), x, y)] = code
+    return cells
+
+
 def course(name: str, segments: list[LineString], water_edge) -> list[tuple[float, float]] | None:
     """The river's longest course from its mouth up to its farthest source, through the junctions of its segments."""
     nodes: dict[tuple[int, int], int] = {}
@@ -198,6 +223,10 @@ def bake(region: dict, cache: pathlib.Path, out: pathlib.Path, homelands: dict) 
     for missing in sorted(range_names - set(found)):
         print(f"  range not found: {missing}")
     ranges = unary_union([g for gs in found.values() for g in gs]) if found else None
+    named: dict[str, list] = {}
+    for f in load(cache, "regions"):
+        named.setdefault(prop(f, "name"), []).append(shifted(shape(f["geometry"]), shift))
+    biomes = biome_raster(region, named)
     cells, width, height = raster(region, land, ranges, channels)
     print(f"  raster {width} x {height}, land {np.mean(cells != '.') * 100:.1f}%")
 
@@ -238,7 +267,10 @@ def bake(region: dict, cache: pathlib.Path, out: pathlib.Path, homelands: dict) 
         "source": "Made with Natural Earth (public domain), baked by tools/atlas/bake.py",
         "west": region["west"], "east": region["east"], "north": region["north"], "south": region["south"],
         "cellsPerDegree": cpd, "width": width, "height": height,
+        # The game gives land moved north the climate of where it really lies.
+        "shift": shift,
         "land": [run_length(row) for row in cells],
+        "biomes": [run_length(row) for row in biomes],
         "rivers": rivers,
         "homelands": places,
     }

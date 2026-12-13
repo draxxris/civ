@@ -3,10 +3,16 @@ namespace Ariel.Rules.World;
 /// <summary>One region's baked geography as <c>tools/atlas/bake.py</c> writes it (<c>mise run world:atlas</c>), from
 /// Natural Earth: a raster of cells over the region's window, a run-length row of text per cell row ('.' water,
 /// 'l' land, 'm' land in a named mountain range), and each famous river as a course from source to mouth in tenths of a
-/// cell from the window's north-west corner, and where each people in the window comes from (by civilization id, a
-/// point in tenths of a cell). <see cref="Source"/> credits the data.</summary>
+/// cell from the window's north-west corner, where each people in the window comes from (by civilization id, a point
+/// in tenths of a cell), and a second raster of the named biomes ('.' none, 'p' plains, 'g' grassland, 't' tundra,
+/// 'd' desert, 'w' wetland, 'j' rainforest). <see cref="Source"/> credits the data.</summary>
 internal sealed record AtlasFile(string Id, string Source, int West, int East, int North, int South, int CellsPerDegree,
-    int Width, int Height, string[] Land, AtlasRiver[] Rivers, IReadOnlyDictionary<string, int[]> Homelands);
+    int Width, int Height, AtlasShift? Shift, string[] Land, string[] Biomes, AtlasRiver[] Rivers,
+    IReadOnlyDictionary<string, int[]> Homelands);
+
+/// <summary>The land the bake moved north: whatever lies between <see cref="LonMin"/> and <see cref="LonMax"/> (the
+/// Americas on Earth), by <see cref="NorthDegrees"/>.</summary>
+internal sealed record AtlasShift(int LonMin, int LonMax, int NorthDegrees);
 
 /// <summary>A river's course from its source to its mouth, as points in tenths of a cell.</summary>
 internal sealed record AtlasRiver(string Name, int[][] Points);
@@ -18,16 +24,29 @@ internal sealed class Atlas
 {
     private const byte Water = 0, Land = 1, Range = 2;
     private readonly byte[] _cells;
+    private readonly AtlasShift? _shift;
+    /// <summary>Each cell's <see cref="Biome"/>.</summary>
+    private readonly byte[] _biomes;
     /// <summary>The raster's landmasses and reaches, found once, the first time a map is drawn from it.</summary>
     private readonly Lazy<RasterShape> _shape;
 
     internal Atlas(AtlasFile file)
     {
         (Id, West, East, North, South) = (file.Id, file.West, file.East, file.North, file.South);
-        (Width, Height, Rivers, Homelands) = (file.Width, file.Height, file.Rivers, file.Homelands);
+        (Width, Height, Rivers, Homelands, _shift) = (file.Width, file.Height, file.Rivers, file.Homelands, file.Shift);
         if (file.Land.Length != Height) throw new InvalidDataException($"Atlas '{Id}' has {file.Land.Length} rows, not {Height}.");
         _cells = new byte[Width * Height];
-        for (int y = 0; y < Height; y++) Decode(file.Land[y], y);
+        _biomes = new byte[Width * Height];
+        if (file.Biomes.Length != Height) throw new InvalidDataException($"Atlas '{Id}' has {file.Biomes.Length} biome rows, not {Height}.");
+        for (int y = 0; y < Height; y++)
+        {
+            Decode(file.Land[y], y, _cells, c => c switch { '.' => Water, 'l' => Land, 'm' => Range, _ => null });
+            Decode(file.Biomes[y], y, _biomes, c => c switch
+            {
+                '.' => (byte)Biome.None, 'p' => (byte)Biome.Plains, 'g' => (byte)Biome.Grassland, 't' => (byte)Biome.Tundra,
+                'd' => (byte)Biome.Desert, 'w' => (byte)Biome.Wetland, 'j' => (byte)Biome.Rainforest, _ => null,
+            });
+        }
         _shape = new(() => RasterShape.Of(_cells, Width, Height, Wraps), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
@@ -150,18 +169,49 @@ internal sealed class Atlas
 
     private int Column(int x) => ((x % Width) + Width) % Width;
 
-    private void Decode(string row, int y)
+    /// <summary>How much of each tile lies in each named biome (<see cref="BiomeLeans"/>).</summary>
+    internal BiomeLeans Biomes(HexGrid grid)
+    {
+        var leans = new BiomeLeans(grid.Count);
+        var counts = new int[Enum.GetValues<Biome>().Length];
+        foreach (var tile in grid.Tiles)
+        {
+            var (x0, x1, y0, y1) = Footprint(grid, tile);
+            Array.Clear(counts);
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++)
+                    counts[_biomes[y * Width + Column(x)]]++;
+            int cells = (x1 - x0) * (y1 - y0);
+            for (int kind = 1; kind < counts.Length; kind++)
+                leans[(Biome)kind][tile.Value] = counts[kind] * 1000 / cells;
+            leans.ClimateDegrees[tile.Value] = Unshift(grid, tile);
+        }
+        return leans;
+    }
+
+    /// <summary>Degrees to add to a tile's distance from the equator so land the bake moved north has the climate of
+    /// where it really lies: the Great Plains stay plains though the map draws them ten degrees nearer the pole.</summary>
+    private int Unshift(HexGrid grid, TileId tile)
+    {
+        if (_shift is not { } shift) return 0;
+        var (col, row) = grid.OffsetOf(tile);
+        int columns = grid.Spec.Width, rows = grid.Spec.Height;
+        // The tile's centre in whole degrees: longitude from its column (odd rows half a tile east), latitude signed.
+        int lon = West + (int)((2L * col + 1 + (row & 1)) * (East - West) / (2L * columns));
+        if (lon < shift.LonMin || lon > shift.LonMax) return 0;
+        int lat = North - (int)((long)row * (North - South) / Math.Max(1, rows - 1));
+        return Math.Abs(lat - shift.NorthDegrees) - Math.Abs(lat);
+    }
+
+    private void Decode(string row, int y, byte[] into, Func<char, byte?> code)
     {
         int x = 0, count = 0;
         foreach (char c in row)
         {
             if (char.IsAsciiDigit(c)) { count = count * 10 + (c - '0'); continue; }
-            byte cell = c switch
-            {
-                '.' => Water, 'l' => Land, 'm' => Range,
-                _ => throw new InvalidDataException($"Atlas '{Id}' row {y} holds an unknown cell '{c}'."),
-            };
-            for (int i = 0; i < count; i++) _cells[y * Width + x++] = cell;
+            byte cell = code(c) ?? throw new InvalidDataException($"Atlas '{Id}' row {y} holds an unknown cell '{c}'.");
+            if (x + count > Width) throw new InvalidDataException($"Atlas '{Id}' row {y} runs past {Width} cells.");
+            for (int i = 0; i < count; i++) into[y * Width + x++] = cell;
             count = 0;
         }
         if (x != Width) throw new InvalidDataException($"Atlas '{Id}' row {y} has {x} cells, not {Width}.");

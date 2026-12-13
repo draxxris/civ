@@ -1,5 +1,5 @@
 {
-  "_comment": "Regions baked from Natural Earth (public domain) by mise run world:atlas. Window bounds are degrees; shift moves north by northDegrees every land mass, lake, river and range whose centre lies between lonMin and lonMax (the Americas and Greenland, not the tip of Siberia across the date line). Rivers list the Natural Earth names of their segments; ranges the names of Range/mtn regions; straits the names of strait, channel and sound regions, kept open as water.",
+  "_comment": "Regions baked from Natural Earth (public domain) by mise run world:atlas. Window bounds are degrees; shift moves north by northDegrees every land mass, lake, river and range whose centre lies between lonMin and lonMax (the Americas and Greenland, not the tip of Siberia across the date line). Rivers list the Natural Earth names of their segments; ranges the names of Range/mtn regions; straits the names of strait, channel and sound regions, kept open as water; biomes the names of any regions that lean the climate, later kinds over earlier where they overlap: plains and grassland pull the moisture into their terrain's band, tundra makes the land colder, a desert dries it (even outside the usual desert latitudes, as the Gobi lies), a wetland soaks it toward marsh and a rainforest soaks it and grows jungle.",
   "regions": [
     {
       "id": "earth",
@@ -47,7 +47,21 @@
         "HINDU KUSH", "KARAKORAM RA.", "PAMIRS", "KUNLUN MOUNTAINS", "ETHIOPIAN HIGHLANDS", "PYRENEES",
         "CARPATHIAN MOUNTAINS", "KJØLEN MOUNTAINS", "SIERRA MADRE OCCIDENTAL", "SIERRA MADRE ORIENTAL",
         "DRAKENSBERG", "BROOKS RANGE", "ALASKA RANGE", "COAST MOUNTAINS", "WESTERN GHATS", "SOUTHERN ALPS",
-        "VERKHOYANSK RANGE", "STANOVOY RANGE", "ELBURZ MTS."]
+        "VERKHOYANSK RANGE", "STANOVOY RANGE", "ELBURZ MTS."],
+      "biomes": {
+        "plains": ["GREAT PLAINS", "CENTRAL LOWLAND", "Llano Estacado", "PAMPAS", "GRAN CHACO", "LLANOS",
+          "KAZAKH STEPPE", "PONTIC STEPPE", "TURAN LOWLAND", "SAHEL", "Serengeti Plains", "Masai Steppe",
+          "NULLARBOR PLAIN", "MANCHURIAN PLAIN", "Alföld"],
+        "grassland": ["NORTHERN EUROPEAN PLAIN", "Baltic Plains", "GANGES PLAIN", "NORTH CHINA PLAIN"],
+        "tundra": ["BARREN GROUNDS", "NORTH SLOPE", "Bol’shezemel’skaya Tundra", "NORTH SIBERIAN LOWLAND"],
+        "desert": ["SAHARA", "LIBYAN DESERT", "WESTERN DESERT", "NUBIAN DESERT", "RUB’ AL KHALI", "An Nafud Desert",
+          "SYRIAN DESERT", "LUT DESERT", "Kavir Desert", "GARAGUM DESERT", "QIZILQUM DESERT", "TAKLIMAKAN DESERT",
+          "GOBI DESERT", "THAR DESERT", "KALAHARI DESERT", "NAMIB DESERT", "DESIERTO DE ATACAMA", "SONORAN DESERT",
+          "CHIHUAHUAN DESERT", "Great Salt Lake Desert", "GREAT SANDY DESERT", "GREAT VICTORIA DESERT",
+          "Gibson Desert", "Simpson Desert", "Tanami Desert"],
+        "wetland": ["PANTANAL", "SUDD", "Sundarbans"],
+        "rainforest": ["AMAZON BASIN", "SELVAS", "CONGO BASIN"]
+      }
     },
     {
       "id": "europe",
@@ -81,7 +95,15 @@
         "Euphrates": ["Euphrates", "Firat", "Al Furat"]
       },
       "ranges": ["ALPS", "PYRENEES", "CARPATHIAN MOUNTAINS", "APPENNINI", "CAUCASUS MTS.", "ATLAS MOUNTAINS",
-        "HAUT ATLAS", "ATLAS SAHARIEN", "KJØLEN MOUNTAINS", "URAL MOUNTAINS", "ZAGROS MOUNTAINS", "ELBURZ MTS."]
+        "HAUT ATLAS", "ATLAS SAHARIEN", "KJØLEN MOUNTAINS", "URAL MOUNTAINS", "ZAGROS MOUNTAINS", "ELBURZ MTS."],
+      "biomes": {
+        "plains": ["PONTIC STEPPE", "KAZAKH STEPPE", "Alföld", "TURAN LOWLAND"],
+        "grassland": ["NORTHERN EUROPEAN PLAIN", "Baltic Plains"],
+        "tundra": ["Bol’shezemel’skaya Tundra"],
+        "desert": ["SAHARA", "LIBYAN DESERT", "WESTERN DESERT", "Grand Erg Oriental", "Grand Erg Occidental",
+          "SYRIAN DESERT", "Negev Desert", "An Nafud Desert", "Kavir Desert", "LUT DESERT", "GARAGUM DESERT",
+          "Hamada du Drâa"]
+      }
     }
   ]
 }

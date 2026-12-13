@@ -11,6 +11,11 @@ the integers it writes, so every machine draws the same world.
   touches is water, so the Black Sea stays joined at the Bosporus, Sea of Marmara and Dardanelles), the famous rivers
   (with the names Natural Earth gives their parts) and the named mountain ranges. Earth moves the Americas
   (`shift`) ten degrees north, toward Africa.
+- `regions.json` `biomes`: named Natural Earth regions (the Gobi, the Great Plains, the Amazon Basin) that lean the
+  climate: plains and grassland pull the moisture into their terrain's band, rainforest into the grassland's and grows
+  jungle, tundra chills the land, a desert dries it even outside the usual desert latitudes, a wetland soaks it toward
+  marsh. The seed's noise still draws every tile (`BiomeLeans`). Land the atlas moves north keeps the climate of its
+  real latitude, so the Great Plains stay plains on Earth.
 - `homelands.json`: where each people comes from, in real degrees, for the historical starts. A homeland lands in
   every atlas whose window holds it, shifted with its continent.
 
