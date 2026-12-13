@@ -14,16 +14,19 @@ internal sealed class StartingPositions(IWaterService water) : IStartingPosition
         // Selection reads an unchanged map. Reuse each tile's potential across overlapping start ranges.
         var potentials = sim.State.Grid.Tiles.Select(t => TilePotential(sim, t, tuning)).ToArray();
         var areas = sim.State.Plots.GroupBy(p => p.AreaId).ToDictionary(g => g.Key, g => g.Count());
-        var candidates = sim.State.Grid.Tiles
-            .Where(t => areas[sim.State.Plots[t.Value].AreaId] >= tuning.StartMinArea)
+        var habitable = sim.State.Grid.Tiles
             .Where(t => CanStart(sim, t))
             .Select(t => (Tile: t, Score: Score(sim, t, tuning, potentials)))
             .OrderByDescending(c => c.Score).ThenBy(c => c.Tile.Value).ToArray();
+        var candidates = habitable.Where(c => areas[sim.State.Plots[c.Tile.Value].AreaId] >= tuning.StartMinArea).ToArray();
         if (candidates.Length == 0) throw new InvalidOperationException("Map has no habitable starts");
 
         var tiles = candidates.Select(c => c.Tile).ToArray();
         var homes = Homes(sim, count);
-        if (homes.Any(h => h is not null)) return Historical(sim.State.Grid, tiles, homes, tuning.StartSpacing, HistoricalStarts.Spacing(tuning));
+        // A people starts in its homeland even on an island smaller than a fair start needs (Britain, Japan).
+        if (homes.Any(h => h is not null))
+            return Historical(sim.State.Grid, habitable.Select(c => c.Tile).ToArray(), tiles, homes, tuning.StartSpacing,
+                HistoricalStarts.Spacing(tuning));
         var starts = Separated(sim.State.Grid, tiles, count, tuning.StartSpacing);
         if (starts is not null) return starts;
         throw new InvalidOperationException("Map cannot supply fair separated starts for this player count; use a larger world or another seed");
@@ -41,17 +44,18 @@ internal sealed class StartingPositions(IWaterService water) : IStartingPosition
         return homes;
     }
 
-    /// <summary>Historical starts: each player with a homeland, in player order, takes the best start within
+    /// <summary>Historical starts: each player with a homeland, in player order, takes the best habitable start within
     /// <see cref="HomeReach"/> tiles of it, or else the nearest, <paramref name="close"/> tiles from those taken
     /// (<see cref="HistoricalStarts.Spacing"/>). The rest take the best starts left at the usual spacing, or at the
     /// closer one when the map is too crowded.</summary>
-    private static List<TileId> Historical(HexGrid grid, TileId[] candidates, TileId?[] homes, int spacing, int close)
+    private static List<TileId> Historical(HexGrid grid, TileId[] habitable, TileId[] candidates, TileId?[] homes, int spacing,
+        int close)
     {
         var starts = new TileId?[homes.Length];
         for (int player = 0; player < homes.Length; player++)
         {
             if (homes[player] is not { } home) continue;
-            var open = candidates.Where(t => starts.All(s => s is not { } taken || grid.Distance(taken, t) >= close)).ToArray();
+            var open = habitable.Where(t => starts.All(s => s is not { } taken || grid.Distance(taken, t) >= close)).ToArray();
             // Candidates come best first, so the first within reach is the best there.
             var near = open.Where(t => grid.Distance(home, t) <= HomeReach).Cast<TileId?>().FirstOrDefault();
             starts[player] = near ?? open.OrderBy(t => grid.Distance(home, t)).Cast<TileId?>().FirstOrDefault()
