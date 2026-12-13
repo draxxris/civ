@@ -54,6 +54,7 @@ public sealed class TerrainIntegrationTests(LoadedMods mods) : IClassFixture<Loa
         var rivers = Field(session, Snapshot(session)).Rivers;
         var sharp = new List<string>();
         double sharpest = 0;
+        string where = "";
         for (int k = 0; k < rivers.Curves.Count; k++)
         {
             var c = rivers.Curves[k];
@@ -61,12 +62,27 @@ public sealed class TerrainIntegrationTests(LoadedMods mods) : IClassFixture<Loa
             {
                 double turn = Math.Atan2(c.Z[i + 1] - c.Z[i], c.X[i + 1] - c.X[i]) - Math.Atan2(c.Z[i] - c.Z[i - 1], c.X[i] - c.X[i - 1]);
                 turn = Math.Abs(turn - Math.Tau * Math.Round(turn / Math.Tau)) * 180 / Math.PI;
-                sharpest = Math.Max(sharpest, turn);
-                if (turn > SharpTurn) sharp.Add($"link {k} sample {i} ({c.X[i]:F2}, {c.Z[i]:F2}) turns {turn:F0} degrees");
+                string at = $"link {k} sample {i} of {c.Count} ({c.X[i]:F2}, {c.Z[i]:F2}, tile {TileNear(session, c.X[i], c.Z[i])})";
+                if (turn > sharpest) (sharpest, where) = (turn, at);
+                if (turn > SharpTurn) sharp.Add($"{at} turns {turn:F0} degrees");
             }
         }
-        Assert.True(sharpest <= SharpestTurn, $"a river turns {sharpest:F0} degrees in one sample");
+        Assert.True(sharpest <= SharpestTurn, $"a river turns {sharpest:F0} degrees in one sample at {where}");
         Assert.True(sharp.Count <= MostSharpTurns, $"{sharp.Count} sharp turns: {string.Join("; ", sharp.Take(10))}");
+    }
+
+    /// <summary>The column and row of the tile whose centre is nearest a point on the map, as <c>--focus-tile</c> takes
+    /// them.</summary>
+    private static string TileNear(GameSession session, double x, double z)
+    {
+        var grid = session.Sim.State.Grid;
+        var nearest = grid.Tiles.MinBy(t =>
+        {
+            var (tx, tz) = grid.HexOf(t).ToPixel(1);
+            return (tx - x) * (tx - x) + (tz - z) * (tz - z);
+        });
+        var (col, row) = grid.OffsetOf(nearest);
+        return $"{col},{row}";
     }
 
     /// <summary>A turn between two samples of a river past which it reads as a kink, in degrees.</summary>
