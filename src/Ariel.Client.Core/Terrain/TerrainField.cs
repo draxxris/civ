@@ -73,7 +73,7 @@ public sealed record TerrainTuning
     /// It stays above the hills so adjacent peaks keep one ridge.</summary>
     public double PeakBase { get; init; } = 0.38;
     /// <summary>Peaks: largest summit rise above <see cref="PeakBase"/>; each tile scales it by its own variation.</summary>
-    public double PeakRise { get; init; } = 1.15;
+    public double PeakRise { get; init; } = 0.976;
     /// <summary>Peaks: distance across the ridge axis at which a summit's rise reaches zero (along it, times
     /// <see cref="PeakStretch"/>).</summary>
     public double PeakRadius { get; init; } = 1.25;
@@ -110,12 +110,12 @@ public sealed record TerrainTuning
     /// <summary>Peaks: wander of the gullies across a face (in face widths), so they bend instead of running straight.</summary>
     public double PeakMeander { get; init; } = 0.25;
     /// <summary>Peaks: ridged-noise (crag) amplitude.</summary>
-    public double PeakNoise { get; init; } = 0.22;
+    public double PeakNoise { get; init; } = 0.187;
     /// <summary>Peaks: ridged-noise frequency.</summary>
     public double PeakFrequency { get; init; } = 1.3;
     /// <summary>Peaks: amplitude of the fine rock relief (cliffs, buttresses) on the upper slopes. It needs a fine mesh;
     /// see <see cref="TerrainMesher.PeakResolution"/>.</summary>
-    public double PeakRoughness { get; init; } = 0.09;
+    public double PeakRoughness { get; init; } = 0.076;
     /// <summary>Peaks: frequency of the fine rock relief.</summary>
     public double PeakRoughnessFrequency { get; init; } = 4.5;
     /// <summary>Volcanoes (peaks with a crater): crater radius at the rim, in the summit's normalised footprint units.</summary>
