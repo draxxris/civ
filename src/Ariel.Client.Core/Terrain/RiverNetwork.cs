@@ -1218,6 +1218,8 @@ public sealed class RiverNetwork
             }
         }
         Fair(xs, zs, FootFairing);
+        (xs, zs, ws, depth) = Spaced(xs, zs, ws, depth);
+        count = xs.Length;
         txs = new double[count]; tzs = new double[count];
         for (int i = 0; i < count; i++)
             (txs[i], tzs[i]) = Normalize(xs[Math.Min(i + 1, count - 1)] - xs[Math.Max(i - 1, 0)], zs[Math.Min(i + 1, count - 1)] - zs[Math.Max(i - 1, 0)]);
@@ -1233,6 +1235,28 @@ public sealed class RiverNetwork
             Downstream = fall == null ? c.Downstream : fall.AtStart ? 1 : -1, StartPond = startPond, EndPond = endPond,
         };
     }
+
+    /// <summary>A settled course without the samples that crowd onto their neighbours. The lead-out holds the samples near
+    /// a pond back where they would pass it (see <see cref="LeadOut"/>), so they can bunch up on its centre, a hair apart;
+    /// the direction from one such sample to the next is noise, and the tangents read from it would twist the strip's last
+    /// sections and its pond's cap. Both ends stay, and every sample kept stands at least <see cref="MinSampleGap"/> from
+    /// the one before it and from the last.</summary>
+    private static (double[] X, double[] Z, double[] Width, double[] Depth) Spaced(double[] xs, double[] zs, double[] ws,
+        double[] depth)
+    {
+        int n = xs.Length;
+        double Gap(int a, int b) => Math.Sqrt((xs[a] - xs[b]) * (xs[a] - xs[b]) + (zs[a] - zs[b]) * (zs[a] - zs[b]));
+        var keep = new List<int>(n) { 0 };
+        for (int i = 1; i < n - 1; i++)
+            if (Gap(keep[^1], i) >= MinSampleGap) keep.Add(i);
+        while (keep.Count > 1 && Gap(keep[^1], n - 1) < MinSampleGap) keep.RemoveAt(keep.Count - 1);
+        keep.Add(n - 1);
+        if (keep.Count == n) return (xs, zs, ws, depth);
+        return ([.. keep.Select(i => xs[i])], [.. keep.Select(i => zs[i])], [.. keep.Select(i => ws[i])], [.. keep.Select(i => depth[i])]);
+    }
+
+    /// <summary>Least distance between neighbouring samples of a settled course (see <see cref="Spaced"/>).</summary>
+    private const double MinSampleGap = SampleStep / 4;
 
     /// <summary>Lead the head of a river along a wall's foot out to the pond it rises in, and return the pond moved there.
     /// The head already runs <see cref="FootOffset"/> out from the drawn face; the pond stands <see cref="SpringStandOff"/>
