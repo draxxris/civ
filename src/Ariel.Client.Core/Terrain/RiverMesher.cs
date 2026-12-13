@@ -54,8 +54,11 @@ public static class RiverMesher
     private const double BankLean = 0.5;
     private const double SlopeSpan = 0.2;
     /// <summary>Lanes across a strip: the water in half widths (with one lane on each waterline, so it stays level all the
-    /// way to the shore), then in bank widths the steep bank just above it and the riverbed beyond.</summary>
-    private static readonly float[] LanesAcross = [-BankExtent, -2.6f, -1.9f, -1.15f, -1f, -0.5f, 0f, 0.5f, 1f, 1.15f, 1.9f, 2.6f, BankExtent];
+    /// way to the shore), then in bank widths the steep bank just above it and the riverbed beyond. The water lies flat
+    /// across, so it takes one lane between the centre and each waterline: one more on each side would add a sixth of the
+    /// strip's triangles and only bend how its depth, foam and claim run across it. The bank keeps its lanes: past the
+    /// waterline the strip drapes over the ground, and at a junction its claim changes too fast to span a wider lane.</summary>
+    private static readonly float[] LanesAcross = [-BankExtent, -2.6f, -1.9f, -1.15f, -1f, 0f, 1f, 1.15f, 1.9f, 2.6f, BankExtent];
     /// <summary>Sections in each quarter of the cap round a pond's far shore.</summary>
     private const int CapSections = 9;
     /// <summary>Distance along a curve from a node over which its bend eases into the bend all curves there share.</summary>
