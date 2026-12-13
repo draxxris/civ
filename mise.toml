@@ -170,6 +170,10 @@ description = "Set up worlds as a new game does and write one JSON per world (te
 depends = ["assets"]
 run = "dotnet run --project tools/Ariel.WorldDump/Ariel.WorldDump.csproj -v quiet --"
 
+[tasks."world:atlas"]
+description = "Bake the Earth and Europe atlases (land, lakes, mountain ranges, famous rivers) from Natural Earth (public domain) into src/Ariel.Rules/World/data/atlas, as tools/atlas/regions.json lists them: mise run world:atlas -- [--cache DIR] (downloads the layers once into the cache, /var/tmp/ariel/natural-earth by default)"
+run = "uv run --no-project --with shapely==2.1.2 --with numpy==2.3.5 python3 -I tools/atlas/bake.py"
+
 [tasks."world:map"]
 description = "Generate worlds and draw them as PNGs with stats and a contact sheet per generator: mise run world:map -- [--generator ID|all] [--world SIZE] [--seeds 1-9] [--players N] [--option ID=VALUE ...] [--out DIR] [--hex PX] (see tools/shots/README.md)"
 depends = ["assets"]

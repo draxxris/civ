@@ -30,6 +30,7 @@
     "marshMoisture": 750,
     "moistureStep": 60,
     "coastWidePercent": 50,
+    "atlasCoastNoise": 50,
     "riverSourceOneIn": 10,
     "riverTributaryPercent": 50,
     "riverTributaryMinEdges": 4,

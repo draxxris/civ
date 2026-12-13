@@ -335,9 +335,12 @@ to start ends an unattended run with exit code 1.
   Continental, the existing fractal layout with several landmasses. `inland_sea` selects
   land around a central sea. `king_of_the_hill` selects a central land hub, eight
   spokes, and an outer land rim with water between the spokes. `world:great_plains` (`great_plains`) creates broad,
-  flat land with scattered lakes, fewer hills, and no peaks. All layouts reuse the same
-  climate, resource, river, relief, and start-position rules. The new layouts retain
-  east–west wrapping and vary with the seed.
+  flat land with scattered lakes, fewer hills, and no peaks. `earth` and `europe` draw
+  real geography (Europe with North Africa, not wrapping), with the famous rivers and
+  mountain ranges, from standard and tiny worlds up; the setup screen offers only the
+  world sizes a layout fits. Their **Starts** setting can start each people in its
+  homeland and draw the opponents from the peoples of the map. All layouts reuse the same
+  climate, resource, river, relief, and start-position rules, and vary with the seed.
 - `--setup-tab map`: a `setup` capture opens the setup screen's **Map** tab, where the
   chosen generator's settings sit above the world picture. With `--map-generator` it
   shows that generator: `mise run shot -- --stage setup --setup-tab map --map-generator

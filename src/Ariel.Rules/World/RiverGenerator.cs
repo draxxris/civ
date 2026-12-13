@@ -37,24 +37,25 @@ internal static class RiverGenerator
         }
     }
 
-    /// <summary>Draw the rivers. <paramref name="headwaters"/> are tiles where a river must rise (a map's famous rivers),
-    /// drawn first in order and without a draw from <paramref name="rng"/>; the seed then scatters the rest over the hills
-    /// and peaks.</summary>
-    internal static void Generate(HexGrid grid, Plot[] plots, int[] elevation, IReadOnlyList<TileId> headwaters,
+    /// <summary>Draw the rivers. <paramref name="courses"/> are a map's famous rivers, each a run of neighbouring land
+    /// tiles from source to mouth: each becomes a channel of corners (<see cref="Channel"/>) that the drainage follows,
+    /// drawn first in order and without a draw from <paramref name="rng"/>. The seed then scatters the rest over the hills
+    /// and peaks, and they drain into the famous rivers as into any other.</summary>
+    internal static void Generate(HexGrid grid, Plot[] plots, int[] elevation, IReadOnlyList<IReadOnlyList<TileId>> courses,
         DeterministicRng rng, ContentDb content)
     {
         var corners = new HexCorners(grid);
         var land = plots.Select(p => !Geography.Water(content, p)).ToArray();
-        var flow = Drain(grid, corners, plots, land, elevation);
+        var channels = Channels(grid, corners, land, courses);
+        var flow = Drain(grid, corners, plots, land, elevation, channels);
         var state = new GameState { Map = grid.Spec, Plots = plots };
         // Edges of drawn river above each corner along its longest branch, or -1 off the rivers.
         var upstream = Enumerable.Repeat(-1, corners.Count).ToArray();
         var course = new List<int>();
         var masks = new Dictionary<int, int>();
         var tuning = Geography.Tuning(content);
-        foreach (var tile in headwaters)
-            if (land[tile.Value] && Source(corners, flow, tile) is var source and >= 0)
-                Draw(state, flow, source, upstream, course, masks);
+        foreach (var channel in channels)
+            if (flow.Reach[channel.Corners[0]] > 0) Draw(state, flow, channel.Corners[0], upstream, course, masks);
         foreach (var tile in grid.Tiles)
         {
             if (!land[tile.Value] || plots[tile.Value].Kind == PlotKind.Flat) continue;
@@ -109,8 +110,131 @@ internal static class RiverGenerator
         return deepest;
     }
 
-    private static Flow Drain(HexGrid grid, HexCorners corners, Plot[] plots, bool[] land, int[] elevation)
+    /// <summary>A famous river's corners, source first, and whether it is anchored: it ends at the water or where it
+    /// joins a channel laid before it, so the flood can climb it from there corner by corner.</summary>
+    private sealed record RiverChannel(List<int> Corners, bool Anchored);
+
+    /// <summary>The famous rivers' channels, in order, none sharing a corner with another but where it ends: each keeps
+    /// the longest anchored stretch of its <see cref="Channel"/> clear of those laid before it, ending at the water or
+    /// where it meets one of them (a tributary's join, or where two rivers rising side by side would cross). A course
+    /// that reaches neither keeps its longest clear stretch unanchored, which only lies low for the flood to find.</summary>
+    private static List<RiverChannel> Channels(HexGrid grid, HexCorners corners, bool[] land, IReadOnlyList<IReadOnlyList<TileId>> courses)
     {
+        var channels = new List<RiverChannel>();
+        var taken = new HashSet<int>();
+        foreach (var course in courses)
+        {
+            var chain = Channel(grid, corners, land, course);
+            List<int> anchored = [], loose = [], run = [];
+            foreach (int corner in chain.Append(-1))
+            {
+                if (corner >= 0 && !taken.Contains(corner)) { run.Add(corner); continue; }
+                if (corner >= 0) run.Add(corner);
+                bool anchor = run.Count > 0 && (taken.Contains(run[^1]) || Wet(corners, land, run[^1]));
+                if (anchor && run.Count > anchored.Count) anchored = run;
+                if (!anchor && run.Count > loose.Count) loose = run;
+                run = [];
+            }
+            var best = anchored.Count > MinEdges ? new RiverChannel(anchored, true)
+                : loose.Count > MinEdges ? new RiverChannel(loose, false) : null;
+            if (best is null) continue;
+            channels.Add(best);
+            taken.UnionWith(best.Corners);
+        }
+        return channels;
+    }
+
+    /// <summary>The corners a famous river runs through, source first: from an end of the edge its first two tiles
+    /// share, around each later tile of its course the shorter way between two land tiles to an end of the edge it shares
+    /// with the next, and around the last to the nearest corner at the water, its mouth; it ends at the first corner
+    /// that touches water. Short of the mouth, it stops where the course breaks: a step to a tile that is not a
+    /// neighbour, or no way around a tile. Where it comes back to a corner it passed, the loop is cut out.</summary>
+    private static List<int> Channel(HexGrid grid, HexCorners corners, bool[] land, IReadOnlyList<TileId> course)
+    {
+        var chain = new List<int>();
+        for (int i = 1; i < course.Count; i++)
+        {
+            var tile = course[i];
+            Func<int, bool> stop;
+            if (i + 1 < course.Count)
+            {
+                if (Shared(grid, corners, tile, course[i + 1]) is not var (p, q)) break;
+                stop = c => c == p || c == q;
+            }
+            else stop = c => Wet(corners, land, c);
+            List<int>? way;
+            if (i == 1)
+            {
+                // The source: whichever end of the first shared edge gives the shorter way around the second tile.
+                if (Shared(grid, corners, course[0], tile) is not var (a, b)) break;
+                var (fromA, fromB) = (Around(grid, corners, land, tile, a, stop), Around(grid, corners, land, tile, b, stop));
+                bool useA = fromB is null || (fromA is not null && fromA.Count <= fromB.Count);
+                way = useA ? fromA : fromB;
+                if (way is null) break;
+                chain.Add(useA ? a : b);
+            }
+            else way = Around(grid, corners, land, tile, chain[^1], stop);
+            if (way is null) break;
+            foreach (int corner in way)
+            {
+                int seen = chain.IndexOf(corner);
+                if (seen >= 0) chain.RemoveRange(seen + 1, chain.Count - seen - 1);
+                else chain.Add(corner);
+                if (Wet(corners, land, corner)) return chain;
+            }
+        }
+        return chain;
+    }
+
+    /// <summary>The ends of the edge two tiles share, or null when they are not neighbours.</summary>
+    private static (int, int)? Shared(HexGrid grid, HexCorners corners, TileId a, TileId b)
+    {
+        for (int d = 0; d < 6; d++)
+            if (grid.Neighbor(a, d) == b) return corners.Ends(a, d);
+        return null;
+    }
+
+    /// <summary>The corners passed going around a tile from its corner <paramref name="from"/>, the shorter way along edges
+    /// with land on both sides, to the first that <paramref name="stop"/> accepts (none when <paramref name="from"/> is
+    /// one), or null when neither way gets there.</summary>
+    private static List<int>? Around(HexGrid grid, HexCorners corners, bool[] land, TileId tile, int from, Func<int, bool> stop)
+    {
+        int start = Enumerable.Range(0, 6).FirstOrDefault(k => corners.Of(tile, k) == from, -1);
+        if (start < 0) return null;
+        List<int>? best = null;
+        foreach (int step in new[] { 1, 5 })
+        {
+            var way = new List<int>();
+            int k = start;
+            bool open = true;
+            while (!stop(corners.Of(tile, k)) && way.Count < 6)
+            {
+                // Corner k starts edge k and ends edge k - 1.
+                int edge = step == 1 ? k : (k + 5) % 6;
+                if (grid.Neighbor(tile, edge) is not { } other || !land[other.Value]) { open = false; break; }
+                k = (k + step) % 6;
+                way.Add(corners.Of(tile, k));
+            }
+            if (open && stop(corners.Of(tile, k)) && (best is null || way.Count < best.Count)) best = way;
+        }
+        return best;
+    }
+
+    /// <summary>The drainage, as a priority flood from the water. A famous river's channel is climbed only from its own
+    /// next corner downstream, so every corner on it drains down it; it stands below everything else, falling to its
+    /// mouth, so the land around drains into it first.</summary>
+    private static Flow Drain(HexGrid grid, HexCorners corners, Plot[] plots, bool[] land, int[] elevation,
+        IReadOnlyList<RiverChannel> channels)
+    {
+        var channelLevel = new Dictionary<int, int>();
+        var channelDown = new Dictionary<int, int>();
+        foreach (var (channel, anchored) in channels)
+            for (int i = 0; i < channel.Count; i++)
+            {
+                channelLevel.TryAdd(channel[i], int.MinValue / 2 + channel.Count - 1 - i);
+                if (anchored && i + 1 < channel.Count) channelDown.TryAdd(channel[i], channel[i + 1]);
+            }
+        int Level(int corner) => channelLevel.TryGetValue(corner, out int level) ? level : Height(corners, plots, land, elevation, corner);
         var down = Enumerable.Repeat(-1, corners.Count).ToArray();
         var edge = Enumerable.Repeat(-1, corners.Count).ToArray();
         var reach = Enumerable.Repeat(-1, corners.Count).ToArray();
@@ -120,7 +244,7 @@ internal static class RiverGenerator
         {
             if (!corners.IsCorner(corner) || !Wet(corners, land, corner) || !Drains(corners, grid, land, corner)) continue;
             reach[corner] = 0;
-            queue.Enqueue(corner, (Height(corners, plots, land, elevation, corner), corner));
+            queue.Enqueue(corner, (Level(corner), corner));
         }
         while (queue.TryDequeue(out int corner, out var priority))
         {
@@ -129,10 +253,11 @@ internal static class RiverGenerator
             {
                 var e = edges[i];
                 if (reach[e.Other] >= 0 || !Dry(grid, land, e)) continue;
+                if (channelDown.TryGetValue(e.Other, out int below) && below != corner) continue;
                 reach[e.Other] = reach[corner] + 1;
                 down[e.Other] = corner;
                 edge[e.Other] = e.Tile.Value * 6 + e.Direction;
-                queue.Enqueue(e.Other, (Math.Max(priority.Level, Height(corners, plots, land, elevation, e.Other)), e.Other));
+                queue.Enqueue(e.Other, (Math.Max(priority.Level, Level(e.Other)), e.Other));
             }
         }
         return new(down, edge, reach);

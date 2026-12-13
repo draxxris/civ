@@ -91,11 +91,13 @@ public sealed class GameCatalog
 
     public LeaderChoice LeaderById(string id) => Leaders.First(l => l.Id == id);
 
-    /// <summary>The human leader, then <paramref name="opponents"/> others from distinct civilizations, chosen deterministically from the seed.</summary>
-    public IReadOnlyList<LeaderChoice> PickLeaders(string human, int opponents, ulong seed)
+    /// <summary>The human leader, then <paramref name="opponents"/> others from distinct civilizations, chosen
+    /// deterministically from the seed: from <paramref name="peoples"/> when given and enough of them are left (a map that
+    /// starts peoples in their homelands), else from every civilization.</summary>
+    public IReadOnlyList<LeaderChoice> PickLeaders(string human, int opponents, ulong seed, IReadOnlyCollection<string>? peoples = null)
     {
         var chosen = new List<LeaderChoice> { LeaderById(human) };
-        var pool = Leaders.Where(l => l.CivilizationId != chosen[0].CivilizationId).ToList();
+        var pool = Native(Leaders.Where(l => l.CivilizationId != chosen[0].CivilizationId).ToList(), peoples, opponents);
         ulong state = seed * 0x9E3779B97F4A7C15UL + 0xD1B54A32D192ED03UL;
         while (chosen.Count <= opponents && pool.Count > 0)
         {
@@ -110,7 +112,8 @@ public sealed class GameCatalog
     /// <summary>One leader per seat. A seat that names a leader (and optionally its civilization) gets it; the rest
     /// get distinct leaders of civilizations nobody else plays, drawn from the seed, and repeat only once every
     /// civilization is taken.</summary>
-    public IReadOnlyList<LeaderChoice> AssignLeaders(IReadOnlyList<(string Leader, string Civilization)> seats, ulong seed)
+    public IReadOnlyList<LeaderChoice> AssignLeaders(IReadOnlyList<(string Leader, string Civilization)> seats, ulong seed,
+        IReadOnlyCollection<string>? peoples = null)
     {
         var chosen = new LeaderChoice?[seats.Count];
         for (int i = 0; i < seats.Count; i++)
@@ -121,7 +124,8 @@ public sealed class GameCatalog
                 : Leaders.FirstOrDefault(c => c.Id == leader && c.CivilizationId == civ)
                   ?? throw new ArgumentException($"Leader '{leader}' does not lead civilization '{civ}'.");
         }
-        var pool = Leaders.Where(l => chosen.All(c => c?.CivilizationId != l.CivilizationId)).ToList();
+        var pool = Native(Leaders.Where(l => chosen.All(c => c?.CivilizationId != l.CivilizationId)).ToList(), peoples,
+            chosen.Count(c => c is null));
         ulong state = seed * 0x9E3779B97F4A7C15UL + 0xD1B54A32D192ED03UL;
         for (int i = 0; i < seats.Count; i++)
         {
@@ -134,6 +138,37 @@ public sealed class GameCatalog
         }
         return chosen!;
     }
+
+    /// <summary>The leaders of <paramref name="pool"/> whose civilization is one of <paramref name="peoples"/>, when they
+    /// lead at least <paramref name="needed"/> distinct civilizations; otherwise the whole pool.</summary>
+    private static List<LeaderChoice> Native(List<LeaderChoice> pool, IReadOnlyCollection<string>? peoples, int needed)
+    {
+        if (peoples is null || peoples.Count == 0) return pool;
+        var native = pool.Where(l => peoples.Contains(l.CivilizationId)).ToList();
+        return native.Select(l => l.CivilizationId).Distinct().Count() >= needed ? native : pool;
+    }
+
+    /// <summary>The civilizations a map generator starts in their homelands with these chosen option values (see
+    /// <see cref="IMapGenerator.Homelands"/>); empty for an unknown generator or a map without historical starts.</summary>
+    public IReadOnlyCollection<string> Homelands(string generator, IReadOnlyDictionary<string, string>? options)
+    {
+        if (!Content.MapGenerators.TryGet(generator, out var chosen)) return [];
+        return chosen.Homelands(new MapOptionValues(MapOptions.Resolve(chosen.Options, options, generator)));
+    }
+
+    /// <summary>Whether a map generator can draw its world on a world size (<see cref="IMapGenerator.Fits"/>): a map of
+    /// real geography needs enough tiles for its smaller lands to survive. True for an unknown generator.</summary>
+    public bool Fits(string worldSize, string generator)
+    {
+        if (!Content.MapGenerators.TryGet(generator, out var chosen)) return true;
+        var settings = (DefaultOptions() with { WorldSize = worldSize, MapGenerator = generator }).ToSettings(this);
+        return chosen.Fits(settings.ResolveMap(Content));
+    }
+
+    /// <summary><paramref name="worldSize"/> when the generator fits it, else the smallest world size it fits (or the
+    /// given one, when it fits none).</summary>
+    public string FitWorldSize(string worldSize, string generator) =>
+        Fits(worldSize, generator) ? worldSize : WorldSizes.FirstOrDefault(w => Fits(w.Id, generator))?.Id ?? worldSize;
 
     /// <summary>The settings a map generator offers; none for an unknown id.</summary>
     public IReadOnlyList<MapOptionDef> MapOptionsOf(string generator) =>

@@ -316,7 +316,8 @@ mise run world:map -- --generator all --world standard --seeds 1-9 --out /var/tm
 mise run world:map -- --generator world:inland_sea --world small --seeds 1,4,7 --players 6
 mise run world:map -- --generator world:continents --seeds 1-3 --tuning /var/tmp/ariel/tune.json   # { "waterPercent": 60 }
 mise run world:map -- --generator world:continents --seeds 1-3 --option continents=5
-mise run world:dump -- --list                     # generators with their options, and world sizes
+mise run world:map -- --generator world:europe --world tiny --seeds 1-3 --option starts=historical
+mise run world:dump -- --list                     # generators with their options and smallest worlds, and world sizes
 mise run world:dump -- --out DIR --seeds 1-3      # the JSON only
 ```
 
@@ -338,7 +339,7 @@ mise run world:dump -- --out DIR --seeds 1-3      # the JSON only
   records its generator's resolved values, defaults included (`options`), and so do `stats.json` and an
   `options: continents=5` line in every map and sheet header. A generator with no options records none.
 - Output under `DIR/SIZE/`: `GENERATOR/seed-N.json` (plot arrays: terrain, kind, feature, bonus, river and cliff
-  edge bits, level, area, lake, plus the start tiles), `GENERATOR/seed-N.png` (the map with its stats beneath),
+  edge bits, level, area, lake, plus the start tiles and whose they are, `peoples`), `GENERATOR/seed-N.png` (the map with its stats beneath),
   `sheet-GENERATOR.png` (that generator's seeds in a grid), `overview.png` (seed 1 of each generator) and
   `stats.json`. The stats also go to stdout as JSON.
 - Stats: land percentage, landmass count and the five largest, coastline complexity (land-water edges over

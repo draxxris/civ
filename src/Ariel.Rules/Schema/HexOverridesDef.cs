@@ -57,6 +57,9 @@ public sealed class HexOverridesDef : ContentDef
     /// <summary>Share, in percent, of the water two tiles from land that is coast too, so the coast band is one or two
     /// tiles wide.</summary>
     public int CoastWidePercent { get; init; }
+    /// <summary>How far the seed's noise moves a coast drawn from an atlas, in percent of the noise's swing against a
+    /// tile's share of land: at 50 a tile three-quarters land may still turn to sea, and one a quarter land to land.</summary>
+    public int AtlasCoastNoise { get; init; }
     public int RiverSourceOneIn { get; init; }
     /// <summary>Chance, in percent, that a side valley draining into a river becomes a tributary (a fork).</summary>
     public int RiverTributaryPercent { get; init; }

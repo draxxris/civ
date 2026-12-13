@@ -14,6 +14,9 @@ internal sealed class WorldGenerator(string id, string name, IWorldShape shape) 
     public IReadOnlyList<MapOptionDef> Options { get; } = [.. shape.Options, Moisture.Option];
     public MapSpec Frame(MapSpec sized) => shape.Frame(sized);
     public bool Fits(MapSpec framed) => shape.Fits(framed);
+    public IReadOnlyCollection<string> Homelands(MapOptionValues options) => shape.Homelands(options);
+    public TileId? Homeland(HexGrid grid, string civilization, MapOptionValues options) =>
+        shape.Homeland(grid, civilization, options);
     public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content) => Generate(spec, plots, rng, content, 2);
     public void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players) =>
         Generate(spec, plots, rng, content, players, new MapOptionValues(MapOptions.Defaults(Options)));
@@ -41,8 +44,8 @@ internal sealed class WorldGenerator(string id, string name, IWorldShape shape) 
             shape.Poles.Cover(grid, plots, content);
             Geography.AssignAreas(grid, plots, content);
             Geography.AssignHeights(content, plots);
-            var sources = shape.LeanRivers(grid, elevation, land);
-            RiverGenerator.Generate(grid, plots, elevation, sources, rng, content);
+            var courses = shape.LeanRivers(grid, elevation, land);
+            RiverGenerator.Generate(grid, plots, elevation, courses, rng, content);
             CliffGenerator.Generate(grid, plots, rng, content);
         }
         using (Ariel.Modding.StartupTrace.Phase("world features"))

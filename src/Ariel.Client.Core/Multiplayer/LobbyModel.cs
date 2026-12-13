@@ -60,7 +60,8 @@ public sealed record LobbyState(int Revision, LobbySetup Setup, IReadOnlyList<Lo
     /// <summary>The game settings every peer will build the same world from.</summary>
     public SimulationSettings ToSettings(GameCatalog catalog)
     {
-        var leaders = catalog.AssignLeaders(Seats.Select(s => (s.Leader, s.Civilization)).ToList(), Setup.Seed);
+        var leaders = catalog.AssignLeaders(Seats.Select(s => (s.Leader, s.Civilization)).ToList(), Setup.Seed,
+            catalog.Homelands(Setup.MapGenerator, Setup.MapOptions));
         var gameOptions = new SortedDictionary<string, bool>(StringComparer.Ordinal);
         foreach (var option in catalog.GameOptions) gameOptions[option.Id] = option.Default;
         if (Setup.GameOptions is not null)

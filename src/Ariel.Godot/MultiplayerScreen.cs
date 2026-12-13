@@ -242,12 +242,19 @@ internal sealed partial class MultiplayerScreen : Control
             return;
         }
         _setup.AddChild(Row("Saved game", SaveChoice(lobby)));
-        _setup.AddChild(Row("World size", Choice(_catalog.WorldSizes, setup.WorldSize, id => lobby.SetSetup(setup with { WorldSize = id }))));
+        var sizes = Choice(_catalog.WorldSizes, setup.WorldSize, id => lobby.SetSetup(setup with { WorldSize = id }));
+        // Only the world sizes the chosen map fits (GameCatalog.Fits).
+        for (int i = 0; i < _catalog.WorldSizes.Count; i++)
+            sizes.SetItemDisabled(i, !_catalog.Fits(_catalog.WorldSizes[i].Id, setup.MapGenerator));
+        _setup.AddChild(Row("World size", sizes));
         if (_catalog.MapGenerators.Count > 0)
         {
             // A different generator starts from its own defaults: the old values belong to options it may not have.
             _setup.AddChild(Row("Map", Choice(_catalog.MapGenerators, setup.MapGenerator,
-                id => lobby.SetSetup(setup with { MapGenerator = id, MapOptions = null }))));
+                id => lobby.SetSetup(setup with
+                {
+                    MapGenerator = id, MapOptions = null, WorldSize = _catalog.FitWorldSize(setup.WorldSize, id),
+                }))));
             if (_catalog.MapOptionsOf(setup.MapGenerator) is { Count: > 0 } mapOptions)
             {
                 var panel = new MapOptionsPanel(mapOptions, setup.MapOptions);

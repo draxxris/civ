@@ -1,0 +1,265 @@
+"""Bake the world atlases the Earth and Europe generators draw from.
+
+Reads Natural Earth (public domain, naturalearthdata.com) land, lakes, river centrelines and named mountain ranges,
+and writes one JSON per region of tools/atlas/regions.json into src/Ariel.Rules/World/data/atlas/:
+
+- a land raster over the region's window, cellsPerDegree cells to a degree, one row of run-length text per cell row:
+  '.' water, 'l' land, 'm' land inside a named mountain range (lakes larger than minLakeArea are water, and so are the
+  cells any named strait touches, so a sea joined to the ocean by a strait narrower than a cell, such as the Black Sea at
+  the Bosporus, stays joined edge to edge);
+- each named river as one course from source to mouth, in tenths of a cell from the window's north-west corner;
+- each people's homeland (tools/atlas/homelands.json) that lies in the window, as a point in tenths of a cell, for the
+  historical starts. A homeland on land at full detail may fall just offshore on a coarse map; the game settles the
+  nearest start that fits.
+
+Floating point stays here: the game reads only the integers this writes, so every machine draws the same world.
+Run through mise: mise run world:atlas [-- --cache DIR].
+"""
+
+import argparse
+import heapq
+import json
+import math
+import pathlib
+import urllib.request
+
+import numpy as np
+import shapely
+from shapely.affinity import translate
+from shapely.geometry import LineString, Point, box, shape
+from shapely.ops import unary_union
+
+SOURCE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/"
+LAYERS = {
+    "land": "ne_50m_land.geojson",
+    "lakes": "ne_50m_lakes.geojson",
+    "rivers": "ne_50m_rivers_lake_centerlines.geojson",
+    "regions": "ne_10m_geography_regions_polys.geojson",
+    "marine": "ne_10m_geography_marine_polys.geojson",
+}
+# Endpoints of river segments closer than this, in degrees, are one junction.
+SNAP = 0.02
+# River courses are simplified to this tolerance, in degrees, before writing.
+SIMPLIFY = 0.03
+# A river's mouth is the end of its course nearest open water: water that runs on past the window's edge, or a body at
+# least this large, in square degrees (the Caspian), never the lakes a river rises from or flows through (Victoria,
+# Baikal).
+MOUTH_WATER_AREA = 20
+
+
+def load(cache: pathlib.Path, layer: str) -> list[dict]:
+    path = cache / LAYERS[layer]
+    if not path.exists():
+        cache.mkdir(parents=True, exist_ok=True)
+        print(f"downloading {LAYERS[layer]}")
+        urllib.request.urlretrieve(SOURCE + LAYERS[layer], path)
+    return json.loads(path.read_text(encoding="utf-8"))["features"]
+
+
+def prop(feature: dict, key: str):
+    props = feature["properties"]
+    return props.get(key, props.get(key.upper(), props.get(key.lower())))
+
+
+def shifted(geometry, shift: dict | None):
+    """The geometry moved north when its centre lies in the shift's band of longitudes (the New World)."""
+    if not shift:
+        return geometry
+    lon = geometry.representative_point().x
+    if shift["lonMin"] <= lon <= shift["lonMax"]:
+        return translate(geometry, yoff=shift["northDegrees"])
+    return geometry
+
+
+def parts(geometry):
+    return list(getattr(geometry, "geoms", [geometry]))
+
+
+def run_length(row: np.ndarray) -> str:
+    out, i = [], 0
+    while i < len(row):
+        j = i
+        while j < len(row) and row[j] == row[i]:
+            j += 1
+        out.append(f"{j - i}{row[i]}")
+        i = j
+    return "".join(out)
+
+
+def raster(region: dict, land, ranges, channels) -> tuple[np.ndarray, int, int]:
+    cpd = region["cellsPerDegree"]
+    width = (region["east"] - region["west"]) * cpd
+    height = (region["north"] - region["south"]) * cpd
+    lons = region["west"] + (np.arange(width) + 0.5) / cpd
+    lats = region["north"] - (np.arange(height) + 0.5) / cpd
+    x, y = np.meshgrid(lons, lats)
+    is_land = shapely.contains_xy(land, x, y)
+    in_range = shapely.contains_xy(ranges, x, y) if ranges is not None else np.zeros_like(is_land)
+    cells = np.full((height, width), ".", dtype="<U1")
+    cells[is_land] = "l"
+    cells[is_land & in_range] = "m"
+    if channels is not None:
+        # Every cell a strait touches is water, not just those whose centre it covers: a strait running diagonally across
+        # the cells (the Dardanelles) would otherwise join its seas only corner to corner, which is no join at all.
+        rows, cols = np.nonzero(cells != ".")
+        boxes = shapely.box(lons[cols] - 0.5 / cpd, lats[rows] - 0.5 / cpd, lons[cols] + 0.5 / cpd, lats[rows] + 0.5 / cpd)
+        wet = shapely.intersects(channels, boxes)
+        cells[rows[wet], cols[wet]] = "."
+    return cells, width, height
+
+
+def course(name: str, segments: list[LineString], water_edge) -> list[tuple[float, float]] | None:
+    """The river's longest course from its mouth up to its farthest source, through the junctions of its segments."""
+    nodes: dict[tuple[int, int], int] = {}
+    points: list[tuple[float, float]] = []
+
+    def node(p):
+        key = (round(p[0] / SNAP), round(p[1] / SNAP))
+        if key not in nodes:
+            nodes[key] = len(points)
+            points.append(p)
+        return nodes[key]
+
+    edges: dict[int, list[tuple[int, float, list]]] = {}
+    for seg in segments:
+        coords = list(seg.coords)
+        a, b = node(coords[0]), node(coords[-1])
+        if a == b:
+            continue
+        edges.setdefault(a, []).append((b, seg.length, coords))
+        edges.setdefault(b, []).append((a, seg.length, coords[::-1]))
+    if not edges:
+        return None
+    # Keep the longest connected network: a name may also label a separate delta branch or a stray piece.
+    seen, best, best_length = set(), set(), -1.0
+    for start in edges:
+        if start in seen:
+            continue
+        group, stack, length = {start}, [start], 0.0
+        while stack:
+            n = stack.pop()
+            for other, piece, _ in edges[n]:
+                length += piece / 2
+                if other not in group:
+                    group.add(other)
+                    stack.append(other)
+        seen |= group
+        if length > best_length:
+            best, best_length = group, length
+    leaves = [n for n in best if len(edges[n]) == 1] or sorted(best)
+    # The mouth: the leaf nearest a sea.
+    mouth = min(leaves, key=lambda n: Point(points[n]).distance(water_edge))
+    dist, back = {mouth: 0.0}, {}
+    queue = [(0.0, mouth)]
+    while queue:
+        d, n = heapq.heappop(queue)
+        if d > dist[n]:
+            continue
+        for other, length, coords in edges[n]:
+            if d + length < dist.get(other, math.inf):
+                dist[other] = d + length
+                back[other] = (n, coords)
+                heapq.heappush(queue, (dist[other], other))
+    source = max(dist, key=dist.get)
+    path: list[tuple[float, float]] = []
+    n = source
+    while n != mouth:
+        prev, coords = back[n]
+        # coords run from prev to n; walking from the source we need n to prev.
+        piece = coords[::-1]
+        path.extend(piece if not path else piece[1:])
+        n = prev
+    if len(path) < 2:
+        print(f"  {name}: too short")
+        return None
+    return list(LineString(path).simplify(SIMPLIFY).coords)
+
+
+def bake(region: dict, cache: pathlib.Path, out: pathlib.Path, homelands: dict) -> None:
+    print(f"{region['id']}:")
+    shift = region.get("shift")
+    window = box(region["west"], region["south"], region["east"], region["north"])
+    land = unary_union([shifted(shape(f["geometry"]), shift) for f in load(cache, "land")])
+    lakes = [shifted(shape(f["geometry"]), shift) for f in load(cache, "lakes")]
+    lakes = unary_union([g for g in lakes if g.area >= region["minLakeArea"]])
+    straits = {prop(f, "name"): shifted(shape(f["geometry"]), shift) for f in load(cache, "marine")
+               if prop(f, "name") in set(region.get("straits", []))}
+    for missing in sorted(set(region.get("straits", [])) - set(straits)):
+        print(f"  strait not found: {missing}")
+    channels = unary_union(list(straits.values())) if straits else None
+    land = land.difference(lakes).intersection(window)
+    if channels is not None:
+        land = land.difference(channels)
+    range_names = set(region["ranges"])
+    found = {}
+    for f in load(cache, "regions"):
+        if prop(f, "featurecla") == "Range/mtn" and prop(f, "name") in range_names:
+            found.setdefault(prop(f, "name"), []).append(shifted(shape(f["geometry"]), shift))
+    for missing in sorted(range_names - set(found)):
+        print(f"  range not found: {missing}")
+    ranges = unary_union([g for gs in found.values() for g in gs]) if found else None
+    cells, width, height = raster(region, land, ranges, channels)
+    print(f"  raster {width} x {height}, land {np.mean(cells != '.') * 100:.1f}%")
+
+    water = window.difference(land)
+    open_water = [g for g in parts(water) if g.area >= MOUTH_WATER_AREA or g.intersects(window.exterior)]
+    water_edge = unary_union([g.boundary.difference(window.exterior) for g in open_water])
+    by_name: dict[str, list[LineString]] = {}
+    for f in load(cache, "rivers"):
+        by_name.setdefault(prop(f, "name") or "", []).append(f)
+    cpd = region["cellsPerDegree"]
+    rivers = []
+    for name, aliases in region["rivers"].items():
+        segments = []
+        for alias in aliases:
+            for f in by_name.get(alias, []):
+                for line in parts(shifted(shape(f["geometry"]), shift).intersection(window)):
+                    if isinstance(line, LineString) and len(line.coords) >= 2:
+                        segments.append(line)
+        if not segments:
+            print(f"  river not found: {name}")
+            continue
+        path = course(name, segments, water_edge)
+        if path is None:
+            continue
+        rivers.append({
+            "name": name,
+            "points": [[round((lon - region["west"]) * cpd * 10), round((region["north"] - lat) * cpd * 10)]
+                       for lon, lat in path],
+        })
+    places = {}
+    for people, (lon, lat) in sorted(homelands.items()):
+        point = shifted(Point(lon, lat), shift)
+        if window.contains(point):
+            places[people] = [round((point.x - region["west"]) * cpd * 10), round((region["north"] - point.y) * cpd * 10)]
+    print(f"  {len(places)} homelands")
+    atlas = {
+        "id": region["id"],
+        "source": "Made with Natural Earth (public domain), baked by tools/atlas/bake.py",
+        "west": region["west"], "east": region["east"], "north": region["north"], "south": region["south"],
+        "cellsPerDegree": cpd, "width": width, "height": height,
+        "land": [run_length(row) for row in cells],
+        "rivers": rivers,
+        "homelands": places,
+    }
+    out.mkdir(parents=True, exist_ok=True)
+    target = out / f"{region['id']}.json"
+    target.write_text(json.dumps(atlas, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    print(f"  {len(rivers)} rivers, wrote {target} ({target.stat().st_size // 1024} KiB)")
+
+
+def main() -> None:
+    root = pathlib.Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--cache", type=pathlib.Path, default=pathlib.Path("/var/tmp/ariel/natural-earth"))
+    parser.add_argument("--out", type=pathlib.Path, default=root / "src/Ariel.Rules/World/data/atlas")
+    parser.add_argument("--config", type=pathlib.Path, default=root / "tools/atlas/regions.json")
+    parser.add_argument("--homelands", type=pathlib.Path, default=root / "tools/atlas/homelands.json")
+    args = parser.parse_args()
+    homelands = json.loads(args.homelands.read_text(encoding="utf-8"))["homelands"]
+    for region in json.loads(args.config.read_text(encoding="utf-8"))["regions"]:
+        bake(region, args.cache, args.out, homelands)
+
+
+if __name__ == "__main__":
+    main()

@@ -69,7 +69,11 @@ public static class Program
         Console.WriteLine("map generators:");
         foreach (var g in catalog.MapGenerators)
         {
-            Console.WriteLine($"  {g.Id}  {g.Name}");
+            // A map of real geography needs a world big enough for its smaller lands (GameCatalog.Fits).
+            var smallest = catalog.WorldSizes.FirstOrDefault(s => catalog.Fits(s.Id, g.Id));
+            string needs = smallest is null ? "  (fits no world size)"
+                : smallest == catalog.WorldSizes[0] ? "" : $"  (worlds from {smallest.Name} up)";
+            Console.WriteLine($"  {g.Id}  {g.Name}{needs}");
             foreach (var option in g.Options) Console.WriteLine($"      --option {option.Id}=  {Describe(option)}");
         }
         Console.WriteLine("world sizes:");
@@ -147,6 +151,14 @@ public static class Program
                 throw new ArgumentException($"--option {id}: no chosen map generator has that option; run with --list");
         foreach (string generator in generators)
         {
+            if (!catalog.Fits(sizeId, generator))
+            {
+                // One generator asked for by name is an error; with all of them, the rest still draw.
+                if (options.Generator != "all")
+                    throw new ArgumentException($"map generator '{generator}' needs a larger world than '{size}'; run with --list");
+                Console.Error.WriteLine($"skipped {generator}: it needs a larger world than '{size}'");
+                continue;
+            }
             string folder = Path.Combine(options.Out, size, generator[(generator.LastIndexOf(':') + 1)..]);
             Directory.CreateDirectory(folder);
             foreach (ulong seed in options.Seeds)
@@ -221,6 +233,11 @@ public static class Program
         json.WriteStartArray("starts");
         foreach (var player in state.Players)
             if (player.StartingPlot is { } start) json.WriteNumberValue(start.Value);
+        json.WriteEndArray();
+        // Whose each start is, in the same order.
+        json.WriteStartArray("peoples");
+        foreach (var player in state.Players)
+            if (player.StartingPlot is not null) json.WriteStringValue(player.Civilization);
         json.WriteEndArray();
         json.WriteEndObject();
     }

@@ -69,6 +69,7 @@ internal sealed partial class SetupScreen : Control
         _start = Ui.Button("Start game", OnStart, size: 18);
         _start.CustomMinimumSize = new Vector2(230, 48);
         ShowMapSettings();
+        FitWorldSizes();
         BuildLayout();
         _search.TextChanged += _ => FillLeaders();
         _leaders.ItemSelected += OnLeaderSelected;
@@ -78,10 +79,25 @@ internal sealed partial class SetupScreen : Control
         {
             _settings.RememberMapSetup(m => m.With(MapGeneratorId));
             ShowMapSettings();
+            FitWorldSizes();
             PreviewChanged(immediate: true);
         };
         FillLeaders();
         StartPreview();
+    }
+
+    /// <summary>Offer only the world sizes the chosen map fits (<see cref="GameCatalog.Fits"/>), moving off a size too
+    /// small for it to the smallest that fits.</summary>
+    private void FitWorldSizes()
+    {
+        for (int i = 0; i < _catalog.WorldSizes.Count; i++)
+        {
+            bool fits = _catalog.Fits(_catalog.WorldSizes[i].Id, MapGeneratorId);
+            _world.SetItemDisabled(i, !fits);
+            _world.SetItemTooltip(i, fits ? "" : "Too small for this map");
+        }
+        var fit = _catalog.FitWorldSize(_catalog.WorldSizes[_world.Selected].Id, MapGeneratorId);
+        _world.Selected = _catalog.WorldSizes.ToList().FindIndex(w => w.Id == fit);
     }
 
     private static void Fill(OptionButton button, IReadOnlyList<SetupChoice> choices, string selected)
@@ -244,6 +260,7 @@ internal sealed partial class SetupScreen : Control
             if (index < 0) throw new ArgumentException($"Unknown map generator '{generator}'.");
             _mapGenerator.Selected = index;
             ShowMapSettings();
+            FitWorldSizes();
             PreviewChanged(immediate: true);
         }
         _tabs.CurrentTab = 1;

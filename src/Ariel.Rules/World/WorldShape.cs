@@ -33,8 +33,14 @@ internal interface IWorldShape
     void LeanRelief(HexGrid grid, int[] relief) { }
 
     /// <summary>Lean the drainage toward the shape's rivers: lower <paramref name="elevation"/> along their valleys and
-    /// return tiles where a river should rise. The seed still picks every other source and the courses' fine detail.</summary>
-    IReadOnlyList<TileId> LeanRivers(HexGrid grid, int[] elevation, bool[] land) => [];
+    /// return their courses, each a run of neighbouring land tiles from source to the last before the water, for
+    /// <see cref="RiverGenerator"/> to draw first. The seed still picks every other river.</summary>
+    IReadOnlyList<IReadOnlyList<TileId>> LeanRivers(HexGrid grid, int[] elevation, bool[] land) => [];
+
+    /// <summary>The peoples the shape starts in their homelands (<see cref="IMapGenerator.Homelands"/>).</summary>
+    IReadOnlyCollection<string> Homelands(MapOptionValues options) => [];
+    /// <summary>Where a people comes from on the map (<see cref="IMapGenerator.Homeland"/>).</summary>
+    TileId? Homeland(HexGrid grid, string civilization, MapOptionValues options) => null;
 }
 
 /// <summary>Shares of the land, in percent of all tiles' relief noise, that rise to hills and to peaks. A share of zero
