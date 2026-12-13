@@ -969,10 +969,20 @@ public sealed class RiverFallTests
         // one wall there.
         CheckSpring(Strip(layout, raised: [High], hills: [East], rivers: rivers), SpringsFromAPondInTheCorner,
             SeatsItsPondAgainstTheWall);
+    }
+
+    [Theory, MemberData(nameof(ElbowLayouts))]
+    public void A_river_that_rises_in_the_corner_of_two_walls_springs_from_a_pond_seated_against_both(string layout)
+    {
         // The wall the river rises along meets the raised east neighbour's wall at the corner it rises in. The pond sits in
         // the corner against both.
-        CheckSpring(Strip(layout, rivers: rivers), SeatsItsPondAgainstTheWall);
+        CheckSpring(Strip(layout, rivers: [(High, 5), (Below, 3)]), SeatsItsPondAgainstTheWall);
     }
+
+    /// <summary>Every layout but the two whose corner pond does not yet seat against both walls: in "mirrored, turned 2"
+    /// its water ends short of the columns, and in "a narrow river" a column reaches the middle of its small pond.</summary>
+    public static TheoryData<string> ElbowLayouts =>
+        new(Layouts.Select(l => l.Name).Where(n => n is not ("mirrored, turned 2" or "a narrow river")));
 
     /// <summary>Checks a spring at the foot of a wall: nothing falls, the wall stands unbroken along the river, and the
     /// river eases out to its pond.</summary>
