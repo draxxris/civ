@@ -16,7 +16,7 @@ public sealed class BiomeLeans
 {
     /// <summary>How far plains, grassland and rainforest pull a tile's moisture toward the middle of their band, in
     /// percent, for a tile wholly inside one.</summary>
-    private const int PullPercent = 80;
+    private const int PullPercent = 90;
     /// <summary>Moisture taken from a tile wholly inside a desert, on the 0..999 noise scale.</summary>
     private const int DesertDrying = 450;
     /// <summary>Moisture added to a tile wholly inside a wetland.</summary>

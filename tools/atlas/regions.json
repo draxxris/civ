@@ -1,13 +1,14 @@
 {
-  "_comment": "Regions baked from Natural Earth (public domain) by mise run world:atlas. Map is how the game draws a map from the region: its name in setup, whether it wraps east to west, its poles (globe, open, or capped with ice within capDegrees of the edge), its width in percent of its height, and the fewest tiles it keeps its landmarks on. Window bounds are degrees; shift moves north by northDegrees every land mass, lake, river and range whose centre lies between lonMin and lonMax (the Americas and Greenland, not the tip of Siberia across the date line). Rivers list the Natural Earth names of their segments; ranges the names of Range/mtn regions; straits the names of strait, channel and sound regions, kept open as water; biomes the names of any regions that lean the climate, later kinds over earlier where they overlap: plains and grassland pull the moisture into their terrain's band, tundra makes the land colder, a desert dries it (even outside the usual desert latitudes, as the Gobi lies), a wetland soaks it toward marsh and a rainforest soaks it and grows jungle.",
+  "_comment": "Regions baked from Natural Earth (public domain) by mise run world:atlas. Map is how the game draws a map from the region: its name in setup, whether it wraps east to west, its poles (globe, open, or capped with ice within capDegrees of the edge), its width in percent of its height, and the fewest tiles it keeps its landmarks on. Warp narrows the oceans: each degree of longitude is drawn in proportion to floor plus its share of land (smoothed over smooth degrees), and the hold ranges (New Zealand) keep at least their true width. Window bounds are degrees; shift moves north by northDegrees every land mass, lake, river and range whose centre lies between lonMin and lonMax (the Americas and Greenland, not the tip of Siberia across the date line). Rivers list the Natural Earth names of their segments; ranges the names of Range/mtn regions; straits the names of strait, channel and sound regions, kept open as water; biomes the names of any regions that lean the climate, later kinds over earlier where they overlap: plains and grassland pull the moisture into their terrain's band, tundra makes the land colder, a desert dries it (even outside the usual desert latitudes, as the Gobi lies), a wetland soaks it toward marsh and a rainforest soaks it and grows jungle.",
   "regions": [
     {
       "id": "earth",
       "map": { "name": "Earth", "wrap": true, "poles": "capped", "capDegrees": 4, "aspectPercent": 200, "minimumTiles": 4000 },
-      "west": -180, "east": 180, "north": 84, "south": -60,
+      "west": -180, "east": 180, "north": 84, "south": -53,
       "cellsPerDegree": 4,
       "minLakeArea": 1.5,
-      "shift": { "lonMin": -170, "lonMax": -26, "northDegrees": 10 },
+      "shift": { "lonMin": -170, "lonMax": -26, "latMin": -60, "northDegrees": 10 },
+      "warp": { "floor": 0.25, "smooth": 9, "hold": [[165, 180]] },
       "straits": ["Strait of Gibraltar", "Bosporus", "Sea of Marmara", "Dardanelles", "Bab el Mandeb", "English Channel", "Øresund",
         "Korea Strait", "Tsugaru Strait", "La Pérouse Strait", "Tatar Strait", "Strait of Malacca", "Strait of Singapore",
         "Bass Strait", "Cook Strait", "Estrecho de Magellanes", "Palk Strait", "Torres Strait", "Davis Strait",

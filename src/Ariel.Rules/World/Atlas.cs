@@ -5,9 +5,11 @@ namespace Ariel.Rules.World;
 /// 'l' land, 'm' land in a named mountain range), and each famous river as a course from source to mouth in tenths of a
 /// cell from the window's north-west corner, where each people in the window comes from (by civilization id, a point
 /// in tenths of a cell), and a second raster of the named biomes ('.' none, 'p' plains, 'g' grassland, 't' tundra,
-/// 'd' desert, 'w' wetland, 'j' rainforest). <see cref="Source"/> credits the data.</summary>
+/// 'd' desert, 'w' wetland, 'j' rainforest). <see cref="Source"/> credits the data. A warped region (Earth) draws its
+/// oceans narrower and its land wider, by longitude alone: <see cref="Columns"/> says where each whole degree of
+/// longitude lies across the columns, in tenths of a cell from the west edge; null spaces them evenly.</summary>
 internal sealed record AtlasFile(string Id, string Source, AtlasMapDef Map, int West, int East, int North, int South, int CellsPerDegree,
-    int Width, int Height, AtlasShift? Shift, string[] Land, string[] Biomes, AtlasRiver[] Rivers,
+    int Width, int Height, AtlasShift? Shift, int[]? Columns, string[] Land, string[] Biomes, AtlasRiver[] Rivers,
     IReadOnlyDictionary<string, int[]> Homelands);
 
 /// <summary>How the game draws a map from an atlas (<see cref="AtlasMap"/>): its name in setup, whether it wraps east to
@@ -16,11 +18,12 @@ internal sealed record AtlasFile(string Id, string Source, AtlasMapDef Map, int 
 internal sealed record AtlasMapDef(string Name, bool Wrap, string Poles, int CapDegrees, int AspectPercent, int MinimumTiles);
 
 /// <summary>The land the bake moved north: whatever lies between <see cref="LonMin"/> and <see cref="LonMax"/> (the
-/// Americas on Earth), by <see cref="NorthDegrees"/>.</summary>
-internal sealed record AtlasShift(int LonMin, int LonMax, int NorthDegrees);
+/// Americas on Earth), by <see cref="NorthDegrees"/>, apart from land south of <see cref="LatMin"/> (Antarctica).</summary>
+internal sealed record AtlasShift(int LonMin, int LonMax, int? LatMin, int NorthDegrees);
 
-/// <summary>A river's course from its source to its mouth, as points in tenths of a cell.</summary>
-internal sealed record AtlasRiver(string Name, int[][] Points);
+/// <summary>A river's course from its source to its mouth, as points in tenths of a cell. A <see cref="Tributary"/> ends
+/// in another river (the Missouri in the Mississippi), not at open water.</summary>
+internal sealed record AtlasRiver(string Name, bool Tributary, int[][] Points);
 
 /// <summary>A region's geography laid over a map. A map drawn from it spans the region's latitudes, north edge to south
 /// edge, and its longitudes, west edge to east edge; each tile covers the cells under its hexagon's box, and odd rows
@@ -30,6 +33,8 @@ internal sealed class Atlas
     private const byte Water = 0, Land = 1, Range = 2;
     private readonly byte[] _cells;
     private readonly AtlasShift? _shift;
+    /// <summary>Where each whole degree of longitude lies, in tenths of a cell (<see cref="AtlasFile.Columns"/>).</summary>
+    private readonly int[] _columns;
     /// <summary>Each cell's <see cref="Biome"/>.</summary>
     private readonly byte[] _biomes;
     /// <summary>The raster's landmasses and reaches, found once, the first time a map is drawn from it.</summary>
@@ -39,6 +44,9 @@ internal sealed class Atlas
     {
         (Id, West, East, North, South) = (file.Id, file.West, file.East, file.North, file.South);
         (Width, Height, Rivers, Homelands, _shift) = (file.Width, file.Height, file.Rivers, file.Homelands, file.Shift);
+        _columns = file.Columns ?? Enumerable.Range(0, East - West + 1).Select(d => d * file.CellsPerDegree * 10).ToArray();
+        if (_columns.Length != East - West + 1 || _columns[0] != 0 || _columns[^1] != Width * 10)
+            throw new InvalidDataException($"Atlas '{Id}' places its {_columns.Length} degrees of longitude off its {Width} columns.");
         if (file.Land.Length != Height) throw new InvalidDataException($"Atlas '{Id}' has {file.Land.Length} rows, not {Height}.");
         _cells = new byte[Width * Height];
         _biomes = new byte[Width * Height];
@@ -202,10 +210,18 @@ internal sealed class Atlas
         var (col, row) = grid.OffsetOf(tile);
         int columns = grid.Spec.Width, rows = grid.Spec.Height;
         // The tile's centre in whole degrees: longitude from its column (odd rows half a tile east), latitude signed.
-        int lon = West + (int)((2L * col + 1 + (row & 1)) * (East - West) / (2L * columns));
+        int lon = Longitude((2L * col + 1 + (row & 1)) * Width * 10 / (2L * columns));
         if (lon < shift.LonMin || lon > shift.LonMax) return 0;
         int lat = North - (int)((long)row * (North - South) / Math.Max(1, rows - 1));
         return Math.Abs(lat - shift.NorthDegrees) - Math.Abs(lat);
+    }
+
+    /// <summary>The whole degree of longitude a point lies in, from its place across the raster in tenths of a cell.</summary>
+    private int Longitude(long x10)
+    {
+        x10 %= Width * 10L;
+        int degree = Array.BinarySearch(_columns, (int)x10);
+        return West + (degree >= 0 ? degree : ~degree - 1);
     }
 
     private void Decode(string row, int y, byte[] into, Func<char, byte?> code)

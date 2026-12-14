@@ -7,19 +7,36 @@ namespace Ariel.Mods.Tests;
 /// <summary>The Earth and Europe maps are real geography drawn on the hex grid: from the smallest world they offer up,
 /// their famous lands stay land and keep apart where the sea parts them, their seas stay joined through the straits, the
 /// famous rivers run along their real courses and the named ranges stand high. Places are given by longitude and
-/// latitude; on Earth the Americas lie ten degrees north of where they are (the atlas shifts them toward Africa).</summary>
+/// latitude; on Earth the Americas lie ten degrees north of where they are (the atlas shifts them toward Africa), and
+/// the oceans are drawn narrower and the land wider (the atlas's column warp).</summary>
 public sealed class WorldAtlasTests(LoadedMods mods) : IClassFixture<LoadedMods>
 {
     private const string Earth = "world:earth", Europe = "world:europe";
     /// <summary>How far north the Earth atlas moves the Americas (tools/atlas/regions.json).</summary>
     private const double Shift = 10;
 
-    private sealed record Region(double West, double East, double North, double South);
+    /// <summary>A region's window in degrees, its raster's width in cells and, for a warped region, where each whole
+    /// degree of longitude lies across it, in tenths of a cell (read from the baked atlas itself).</summary>
+    private sealed record Region(int West, int East, int North, int South, int Width, int[]? Columns)
+    {
+        /// <summary>How far across the map a longitude lies, 0..1, through the region's warp.</summary>
+        public double Across(double lon)
+        {
+            if (Columns is null) return (lon - West) / (East - West);
+            int degree = Math.Clamp((int)Math.Floor(lon - West), 0, Columns.Length - 2);
+            double x10 = Columns[degree] + (lon - West - degree) * (Columns[degree + 1] - Columns[degree]);
+            return x10 / (Width * 10.0);
+        }
+    }
     private static readonly Dictionary<string, Region> Regions = new()
     {
-        [Earth] = new(-180, 180, 84, -60),
-        [Europe] = new(-25, 60, 72, 24),
+        [Earth] = Read("earth"),
+        [Europe] = Read("europe"),
     };
+
+    private static Region Read(string atlas) => System.Text.Json.JsonSerializer.Deserialize<Region>(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, Ariel.Composition.GameContent.RulesFolder, "World", "data",
+            "atlas", atlas + ".json")), new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
     private static readonly (string Name, double Lon, double Lat)[] EuropeLands =
     [
@@ -33,7 +50,7 @@ public sealed class WorldAtlasTests(LoadedMods mods) : IClassFixture<LoadedMods>
         ("Honshu", 138.5, 36.2), ("Korea", 127.8, 36.5), ("Beijing", 116.4, 39.9), ("Madagascar", 46.8, -19),
         ("Nairobi", 36.8, -1.3), ("NorthIsland", 175.8, -38.5), ("SouthIsland", 170.5, -43.8), ("Borneo", 114, 0.5),
         ("Florida", -81.6, 28.5 + Shift), ("Chicago", -87.6, 41.9 + Shift), ("Mexico", -102, 24 + Shift),
-        ("Colombia", -74, 4.6 + Shift),
+        ("Colombia", -74, 4.6 + Shift), ("Alaska", -150, 64 + Shift), ("Chukotka", 172, 66),
     ];
 
     public static TheoryData<string, string, ulong> Smallest => new()
@@ -60,11 +77,11 @@ public sealed class WorldAtlasTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }
         else
         {
-            foreach (var (name, lon, lat) in EarthLands) map.Land(name, lon, lat);
+            foreach (var (name, lon, lat) in EarthLands) map.Land(name, lon, lat, reach: name == "Honshu" ? 2 : 1);
             map.Same("Italy", "Paris"); map.Same("Korea", "Beijing"); map.Same("Florida", "Chicago");
-            map.Same("Mexico", "Colombia");
+            map.Same("Mexico", "Colombia"); map.Same("Alaska", "Chicago"); map.Same("Chukotka", "Beijing");
             map.Apart("England", "Paris"); map.Apart("Honshu", "Beijing"); map.Apart("Madagascar", "Nairobi");
-            map.Apart("NorthIsland", "SouthIsland");
+            map.Apart("NorthIsland", "SouthIsland"); map.Apart("Chukotka", "Alaska");
             map.Sea("Med", 18, 35); map.Sea("Atlantic", -30, 30); map.Sea("Black", 34, 43.5); map.Sea("SeaOfJapan", 134, 40);
             map.Joined("Med", "Atlantic"); map.Joined("Black", "Med"); map.Joined("SeaOfJapan", "Atlantic");
             // The Red Sea is a few degrees wide: it opens from huge worlds up.
@@ -294,27 +311,30 @@ public sealed class WorldAtlasTests(LoadedMods mods) : IClassFixture<LoadedMods>
         private HexGrid Grid => sim.State.Grid;
 
         /// <summary>The tile a point falls in, as the atlas lays the region over the map: rows evenly from north to
-        /// south, columns by half tiles, odd rows set half a tile east.</summary>
+        /// south, columns by half tiles through the region's warp, odd rows set half a tile east.</summary>
         public TileId TileOf(double lon, double lat)
         {
             var spec = sim.State.Map;
             int row = Math.Clamp((int)Math.Round((region.North - lat) * (spec.Height - 1) / (region.North - region.South)), 0, spec.Height - 1);
-            int col = (int)Math.Floor(((lon - region.West) / (region.East - region.West) * spec.Width * 2 - (row & 1)) / 2);
+            int col = (int)Math.Floor((region.Across(lon) * spec.Width * 2 - (row & 1)) / 2);
             col = spec.Wrap ? ((col % spec.Width) + spec.Width) % spec.Width : Math.Clamp(col, 0, spec.Width - 1);
             return Grid.TileAt(col, row);
         }
 
         private bool Water(TileId tile) => sim.Content.Get<TerrainDef>(sim.State.Plots[tile.Value].Terrain).IsWater;
 
-        /// <summary>A place on land: its tile, or the next tile when its own falls just offshore at this scale.</summary>
-        public void Land(string name, double lon, double lat) => Place(name, lon, lat, wet: false);
+        /// <summary>A place on land: its tile, or a tile within <paramref name="reach"/> when its own falls just offshore at
+        /// this scale. A long island drawn one tile wide (Honshu, some 1300 km, on a standard Earth) may keep that tile
+        /// anywhere along its length, so it reaches two.</summary>
+        public void Land(string name, double lon, double lat, int reach = 1) => Place(name, lon, lat, wet: false, reach);
         /// <summary>A place at sea, likewise.</summary>
-        public void Sea(string name, double lon, double lat) => Place(name, lon, lat, wet: true);
+        public void Sea(string name, double lon, double lat) => Place(name, lon, lat, wet: true, reach: 1);
 
-        private void Place(string name, double lon, double lat, bool wet)
+        private void Place(string name, double lon, double lat, bool wet, int reach)
         {
             var tile = TileOf(lon, lat);
-            var found = new[] { tile }.Concat(Grid.Neighbors(tile)).Where(t => Water(t) == wet).Cast<TileId?>().FirstOrDefault();
+            var found = Grid.Range(tile, reach).OrderBy(t => Grid.Distance(tile, t)).ThenBy(t => t.Value)
+                .Where(t => Water(t) == wet).Cast<TileId?>().FirstOrDefault();
             if (found is null) Failures.Add($"{name} is {(wet ? "land" : "sea")}");
             _tiles[name] = found ?? tile;
         }

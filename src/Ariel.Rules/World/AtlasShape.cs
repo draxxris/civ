@@ -7,8 +7,9 @@ namespace Ariel.Rules.World;
 /// noise moves each coast in and out, so small islands and narrow necks of land may come and go from seed to seed while
 /// the continents stay recognizable. Named mountain ranges lean the relief and famous rivers lean the drainage, but the
 /// seed still picks which tiles rise and how each course winds.</summary>
-/// <param name="aspectPercent">The region's true width over its height, in percent, so the map keeps the world size's
-/// number of tiles in the region's proportions (hex rows stand 0.866 of a tile apart).</param>
+/// <param name="aspectPercent">The map's width over its height, in percent, so the map keeps the world size's number of
+/// tiles in the region's proportions (hex rows stand 0.866 of a tile apart). A warped atlas draws its land wider than
+/// true, so its aspect is chosen rather than measured (the bake prints the aspect that would keep the land true).</param>
 /// <param name="minimumTiles">Fewest tiles on the map for the region's smaller lands and narrow seas to survive.</param>
 internal sealed class AtlasShape(Atlas atlas, PolarCaps poles, bool wrap, int aspectPercent, int minimumTiles) : IWorldShape
 {
@@ -109,7 +110,7 @@ internal sealed class AtlasShape(Atlas atlas, PolarCaps poles, bool wrap, int as
         var inland = Inland(grid, land);
         foreach (var river in atlas.Rivers)
         {
-            var course = Landward(atlas.Course(grid, river), land, inland);
+            var course = Landward(grid, atlas.Course(grid, river), land, inland, toWater: !river.Tributary);
             if (course.Count < 2) continue;
             for (int k = 0; k < course.Count; k++)
             {
@@ -131,8 +132,10 @@ internal sealed class AtlasShape(Atlas atlas, PolarCaps poles, bool wrap, int as
 
     /// <summary>The run of a course over land: from where it first stands two tiles from water (a source on a lake
     /// shore, such as the Nile's on Lake Victoria, would drain straight into the lake) to the last tile before the water
-    /// it ends in, with any loop back to a tile already passed cut out.</summary>
-    private static List<TileId> Landward(List<TileId> course, bool[] land, int[] inland)
+    /// it ends in, with any loop back to a tile already passed cut out. Unless <paramref name="toWater"/> is false (a
+    /// tributary, which ends in another river), a mouth the map draws inland (an estuary the coarse coast fills in, such
+    /// as the Amazon's) is led on downhill to the nearest water.</summary>
+    private static List<TileId> Landward(HexGrid grid, List<TileId> course, bool[] land, int[] inland, bool toWater)
     {
         var run = new List<TileId>();
         foreach (var tile in course.SkipWhile(t => !land[t.Value] || inland[t.Value] < 2))
@@ -141,6 +144,13 @@ internal sealed class AtlasShape(Atlas atlas, PolarCaps poles, bool wrap, int as
             int seen = run.IndexOf(tile);
             if (seen >= 0) run.RemoveRange(seen + 1, run.Count - seen - 1);
             else run.Add(tile);
+        }
+        while (toWater && run.Count > 0 && inland[run[^1].Value] > 1 && inland[run[^1].Value] < grid.Count)
+        {
+            int depth = inland[run[^1].Value];
+            var next = grid.Neighbors(run[^1]).First(n => inland[n.Value] < depth);
+            if (run.Contains(next)) break;
+            run.Add(next);
         }
         return run;
     }

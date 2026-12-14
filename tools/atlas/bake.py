@@ -10,7 +10,10 @@ and writes one JSON per region of tools/atlas/regions.json into src/Ariel.Rules/
 - a biome raster over the same cells, one run-length row per cell row, naming the biome each cell lies in (the
   named regions of the region's biomes, later kinds over earlier): '.' none, 'p' plains, 'g' grassland, 't' tundra,
   'd' desert, 'w' wetland, 'j' rainforest;
-- each named river as one course from source to mouth, in tenths of a cell from the window's north-west corner;
+- each named river as one course from source to mouth, in tenths of a cell from the window's north-west corner, and
+  whether it is a tributary, its mouth in another river rather than at open water;
+- for a region with a warp, where each whole degree of longitude lies across the columns (Columns): the oceans
+  narrow and the land widens, by longitude alone, so the map wastes fewer tiles on open sea;
 - each people's homeland (tools/atlas/homelands.json) that lies in the window, as a point in tenths of a cell, for the
   historical starts. A homeland on land at full detail may fall just offshore on a coarse map; the game settles the
   nearest start that fits.
@@ -48,6 +51,10 @@ SIMPLIFY = 0.03
 # least this large, in square degrees (the Caspian), never the lakes a river rises from or flows through (Victoria,
 # Baikal).
 MOUTH_WATER_AREA = 20
+# A river whose mouth lies farther than this from open water, in degrees, ends in another river (the Missouri in the
+# Mississippi, 3.9 degrees from the sea): a tributary, which the game never leads on to the water. A course that stops
+# at the head of its delta (the Nile, the Tigris and the Lena, a degree or so inland) is not one.
+TRIBUTARY_DISTANCE = 2.5
 
 
 def load(cache: pathlib.Path, layer: str) -> list[dict]:
@@ -65,13 +72,59 @@ def prop(feature: dict, key: str):
 
 
 def shifted(geometry, shift: dict | None):
-    """The geometry moved north when its centre lies in the shift's band of longitudes (the New World)."""
+    """The geometry moved north when its centre lies in the shift's band of longitudes (the New World) and north of its
+    latMin (not Antarctica)."""
     if not shift:
         return geometry
-    lon = geometry.representative_point().x
-    if shift["lonMin"] <= lon <= shift["lonMax"]:
+    centre = geometry.representative_point()
+    if shift["lonMin"] <= centre.x <= shift["lonMax"] and centre.y >= shift.get("latMin", -90):
         return translate(geometry, yoff=shift["northDegrees"])
     return geometry
+
+
+class Columns:
+    """Where each longitude lies across the raster's columns. Evenly spaced unless the region has a warp: then each
+    degree of longitude gets columns in proportion to warp.floor plus the share of its cells that are land (smoothed over
+    warp.smooth degrees), so the oceans narrow and the continents widen while every latitude stays where it is; the
+    longitudes warp.hold lists (an island alone in an ocean, such as New Zealand) keep at least their true width. The
+    warp is monotone and depends on longitude alone, so north and south stay true and coasts keep their shape across
+    rows."""
+
+    def __init__(self, region: dict, land):
+        cpd, west, east = region["cellsPerDegree"], region["west"], region["east"]
+        degrees = east - west
+        self.width = degrees * cpd
+        self.warp = region.get("warp")
+        weights = np.ones(degrees)
+        if self.warp:
+            height = (region["north"] - region["south"]) * cpd
+            x, y = np.meshgrid(west + (np.arange(self.width) + 0.5) / cpd, region["north"] - (np.arange(height) + 0.5) / cpd)
+            self.share = shapely.contains_xy(land, x, y).mean(axis=0).reshape(degrees, cpd).mean(axis=1)
+            smooth = self.warp["smooth"]
+            pad = (np.concatenate([self.share[-smooth:], self.share, self.share[:smooth]]) if degrees == 360
+                   else np.pad(self.share, smooth, mode="edge"))
+            weights = self.warp["floor"] + np.convolve(pad, np.ones(smooth) / smooth, "same")[smooth:-smooth]
+            true_width = weights.mean()
+            for lon_min, lon_max in self.warp.get("hold", []):
+                held = slice(lon_min - west, lon_max - west)
+                weights[held] = np.maximum(weights[held], true_width)
+        self.degrees = west + np.arange(degrees + 1, dtype=float)
+        cumulative = np.concatenate([[0.0], np.cumsum(weights)])
+        self.cells = cumulative / cumulative[-1] * self.width
+        # How much wider than true each degree is drawn.
+        self.stretch = weights / weights.mean()
+
+    def x(self, lon):
+        """The raster column position (in cells, from the west edge) of a longitude."""
+        return np.interp(lon, self.degrees, self.cells)
+
+    def lon(self, x):
+        """The longitude at a raster column position."""
+        return np.interp(x, self.cells, self.degrees)
+
+    def knots(self) -> list[int] | None:
+        """Where each whole degree of longitude lies, in tenths of a cell from the west edge, for a warped region."""
+        return [int(round(c * 10)) for c in self.cells] if self.warp else None
 
 
 def parts(geometry):
@@ -89,11 +142,11 @@ def run_length(row: np.ndarray) -> str:
     return "".join(out)
 
 
-def raster(region: dict, land, ranges, channels) -> tuple[np.ndarray, int, int]:
+def raster(region: dict, columns: Columns, land, ranges, channels) -> tuple[np.ndarray, int, int]:
     cpd = region["cellsPerDegree"]
-    width = (region["east"] - region["west"]) * cpd
+    width = columns.width
     height = (region["north"] - region["south"]) * cpd
-    lons = region["west"] + (np.arange(width) + 0.5) / cpd
+    lons = columns.lon(np.arange(width) + 0.5)
     lats = region["north"] - (np.arange(height) + 0.5) / cpd
     x, y = np.meshgrid(lons, lats)
     is_land = shapely.contains_xy(land, x, y)
@@ -105,7 +158,7 @@ def raster(region: dict, land, ranges, channels) -> tuple[np.ndarray, int, int]:
         # Every cell a strait touches is water, not just those whose centre it covers: a strait running diagonally across
         # the cells (the Dardanelles) would otherwise join its seas only corner to corner, which is no join at all.
         rows, cols = np.nonzero(cells != ".")
-        boxes = shapely.box(lons[cols] - 0.5 / cpd, lats[rows] - 0.5 / cpd, lons[cols] + 0.5 / cpd, lats[rows] + 0.5 / cpd)
+        boxes = shapely.box(columns.lon(cols), lats[rows] - 0.5 / cpd, columns.lon(cols + 1), lats[rows] + 0.5 / cpd)
         wet = shapely.intersects(channels, boxes)
         cells[rows[wet], cols[wet]] = "."
     return cells, width, height
@@ -115,11 +168,11 @@ def raster(region: dict, land, ranges, channels) -> tuple[np.ndarray, int, int]:
 BIOMES = {"plains": "p", "grassland": "g", "tundra": "t", "desert": "d", "wetland": "w", "rainforest": "j"}
 
 
-def biome_raster(region: dict, regions: dict) -> np.ndarray:
+def biome_raster(region: dict, columns: Columns, regions: dict) -> np.ndarray:
     cpd = region["cellsPerDegree"]
-    width = (region["east"] - region["west"]) * cpd
+    width = columns.width
     height = (region["north"] - region["south"]) * cpd
-    lons = region["west"] + (np.arange(width) + 0.5) / cpd
+    lons = columns.lon(np.arange(width) + 0.5)
     lats = region["north"] - (np.arange(height) + 0.5) / cpd
     x, y = np.meshgrid(lons, lats)
     cells = np.full((height, width), ".", dtype="<U1")
@@ -226,9 +279,17 @@ def bake(region: dict, cache: pathlib.Path, out: pathlib.Path, homelands: dict) 
     named: dict[str, list] = {}
     for f in load(cache, "regions"):
         named.setdefault(prop(f, "name"), []).append(shifted(shape(f["geometry"]), shift))
-    biomes = biome_raster(region, named)
-    cells, width, height = raster(region, land, ranges, channels)
+    columns = Columns(region, land)
+    biomes = biome_raster(region, columns, named)
+    cells, width, height = raster(region, columns, land, ranges, channels)
     print(f"  raster {width} x {height}, land {np.mean(cells != '.') * 100:.1f}%")
+    if columns.warp:
+        # How much wider than true the land is drawn, weighted by where the land lies: divide the true aspect by it to keep
+        # the continents' proportions.
+        land_stretch = float(np.sum(columns.share * columns.stretch) / np.sum(columns.share))
+        true_aspect = (region["east"] - region["west"]) / (region["north"] - region["south"]) * 100
+        print(f"  warp: degrees drawn {columns.stretch.min():.2f}..{columns.stretch.max():.2f} wide, land "
+              f"{land_stretch:.2f}; true aspect {true_aspect:.0f}%, with the land true {true_aspect / land_stretch:.0f}%")
 
     water = window.difference(land)
     open_water = [g for g in parts(water) if g.area >= MOUTH_WATER_AREA or g.intersects(window.exterior)]
@@ -253,14 +314,15 @@ def bake(region: dict, cache: pathlib.Path, out: pathlib.Path, homelands: dict) 
             continue
         rivers.append({
             "name": name,
-            "points": [[round((lon - region["west"]) * cpd * 10), round((region["north"] - lat) * cpd * 10)]
+            "tributary": Point(path[-1]).distance(water_edge) > TRIBUTARY_DISTANCE,
+            "points": [[round(float(columns.x(lon)) * 10), round((region["north"] - lat) * cpd * 10)]
                        for lon, lat in path],
         })
     places = {}
     for people, (lon, lat) in sorted(homelands.items()):
         point = shifted(Point(lon, lat), shift)
         if window.contains(point):
-            places[people] = [round((point.x - region["west"]) * cpd * 10), round((region["north"] - point.y) * cpd * 10)]
+            places[people] = [round(float(columns.x(point.x)) * 10), round((region["north"] - point.y) * cpd * 10)]
     print(f"  {len(places)} homelands")
     atlas = {
         "id": region["id"],
@@ -271,6 +333,8 @@ def bake(region: dict, cache: pathlib.Path, out: pathlib.Path, homelands: dict) 
         "cellsPerDegree": cpd, "width": width, "height": height,
         # The game gives land moved north the climate of where it really lies.
         "shift": shift,
+        # Where each whole degree of longitude lies across the columns, when the region is warped.
+        "columns": columns.knots(),
         "land": [run_length(row) for row in cells],
         "biomes": [run_length(row) for row in biomes],
         "rivers": rivers,
