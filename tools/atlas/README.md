@@ -10,7 +10,9 @@ the integers it writes, so every machine draws the same world.
   (`minLakeArea`, square degrees), the named straits kept open (Natural Earth marine names; every cell a strait
   touches is water, so the Black Sea stays joined at the Bosporus, Sea of Marmara and Dardanelles), the famous rivers
   (with the names Natural Earth gives their parts) and the named mountain ranges. Earth moves the Americas
-  (`shift`) ten degrees north, toward Africa, leaving Antarctica (south of `latMin`) where it is, and stops at 53°S, past
+  (`shift`) ten degrees north, toward Africa, and slides South America eight degrees west under North America
+  (`slide`: cut at the Panama border, so Panama stays in line with Central America and joins whatever part of South
+  America lies beneath it), leaving Antarctica (south of `latMin`) where it is, and stops at 53°S, past
   the last land (the Auckland Islands, 50.6°S): the Southern Ocean below held no land, and the ice cap within four
   degrees of the edge leaves Stewart Island and Tierra del Fuego (moved north with the Americas) clear.
 - `regions.json` `warp`: Earth draws its oceans narrower and its land wider, so less of the map is open sea (about 35%

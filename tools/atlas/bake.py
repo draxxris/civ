@@ -73,13 +73,20 @@ def prop(feature: dict, key: str):
 
 def shifted(geometry, shift: dict | None):
     """The geometry moved north when its centre lies in the shift's band of longitudes (the New World) and north of its
-    latMin (not Antarctica)."""
+    latMin (not Antarctica). With a slide, the part of it inside slide.area also moves east by slide.eastDegrees (west
+    when negative): South America cut from Central America at the Panama border and slid under North America, so
+    Panama stays in line with Central America and joins whatever part of South America now lies beneath it."""
     if not shift:
         return geometry
     centre = geometry.representative_point()
-    if shift["lonMin"] <= centre.x <= shift["lonMax"] and centre.y >= shift.get("latMin", -90):
-        return translate(geometry, yoff=shift["northDegrees"])
-    return geometry
+    if not (shift["lonMin"] <= centre.x <= shift["lonMax"] and centre.y >= shift.get("latMin", -90)):
+        return geometry
+    if slide := shift.get("slide"):
+        area = shapely.Polygon(slide["area"])
+        inside = geometry.intersection(area)
+        if not inside.is_empty:
+            geometry = unary_union([geometry.difference(area), translate(inside, xoff=slide["eastDegrees"])])
+    return translate(geometry, yoff=shift["northDegrees"])
 
 
 class Columns:

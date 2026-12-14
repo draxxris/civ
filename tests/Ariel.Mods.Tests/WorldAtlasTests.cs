@@ -7,13 +7,17 @@ namespace Ariel.Mods.Tests;
 /// <summary>The Earth and Europe maps are real geography drawn on the hex grid: from the smallest world they offer up,
 /// their famous lands stay land and keep apart where the sea parts them, their seas stay joined through the straits, the
 /// famous rivers run along their real courses and the named ranges stand high. Places are given by longitude and
-/// latitude; on Earth the Americas lie ten degrees north of where they are (the atlas shifts them toward Africa), and
+/// latitude; on Earth the Americas lie ten degrees north of where they are (the atlas shifts them toward Africa), South
+/// America eight degrees west (under North America), and
 /// the oceans are drawn narrower and the land wider (the atlas's column warp).</summary>
 public sealed class WorldAtlasTests(LoadedMods mods) : IClassFixture<LoadedMods>
 {
     private const string Earth = "world:earth", Europe = "world:europe";
     /// <summary>How far north the Earth atlas moves the Americas (tools/atlas/regions.json).</summary>
     private const double Shift = 10;
+    /// <summary>How far west the Earth atlas slides South America, cut at the Panama border, under North America
+    /// (tools/atlas/regions.json).</summary>
+    private const double South = -8;
 
     /// <summary>A region's window in degrees, its raster's width in cells and, for a warped region, where each whole
     /// degree of longitude lies across it, in tenths of a cell (read from the baked atlas itself).</summary>
@@ -50,7 +54,7 @@ public sealed class WorldAtlasTests(LoadedMods mods) : IClassFixture<LoadedMods>
         ("Honshu", 138.5, 36.2), ("Korea", 127.8, 36.5), ("Beijing", 116.4, 39.9), ("Madagascar", 46.8, -19),
         ("Nairobi", 36.8, -1.3), ("NorthIsland", 175.8, -38.5), ("SouthIsland", 170.5, -43.8), ("Borneo", 114, 0.5),
         ("Florida", -81.6, 28.5 + Shift), ("Chicago", -87.6, 41.9 + Shift), ("Mexico", -102, 24 + Shift),
-        ("Colombia", -74, 4.6 + Shift), ("Alaska", -150, 64 + Shift), ("Chukotka", 172, 66),
+        ("Colombia", -74 + South, 4.6 + Shift), ("Alaska", -150, 64 + Shift), ("Chukotka", 172, 66),
     ];
 
     public static TheoryData<string, string, ulong> Smallest => new()
@@ -118,7 +122,7 @@ public sealed class WorldAtlasTests(LoadedMods mods) : IClassFixture<LoadedMods>
         ("Nile", 32.9, 24.1), ("Nile", 32.5, 17.5), ("Nile", 32.3, 10.5), ("Danube", 19.0, 47.5), ("Danube", 22.5, 44.2),
         ("Volga", 49.1, 55.8), ("Volga", 45.0, 49.0), ("Yangtze", 114.3, 30.6), ("Yangtze", 106.5, 29.6),
         ("Ganges", 82.0, 25.3), ("Ganges", 87.0, 25.0), ("Mississippi", -90.2, 38.6 + Shift),
-        ("Mississippi", -91.0, 33.0 + Shift), ("Amazon", -60.0, -3.1 + Shift), ("Amazon", -55.0, -2.0 + Shift),
+        ("Mississippi", -91.0, 33.0 + Shift), ("Amazon", -60.0 + South, -3.1 + Shift), ("Amazon", -55.0 + South, -2.0 + Shift),
         ("Congo", 18.0, 2.0), ("Niger", -3.0, 16.5), ("Ob", 66.0, 61.0), ("Lena", 127.0, 64.0), ("Euphrates", 41.0, 34.5),
     ];
 
@@ -261,10 +265,10 @@ public sealed class WorldAtlasTests(LoadedMods mods) : IClassFixture<LoadedMods>
         { Earth, "Sahara", "huge", 0, 20, 28, 20, "world:desert", 70 },
         { Earth, "Great Plains", "huge", -102, -97, 46 + Shift, 38 + Shift, "world:plains", 70 },
         { Earth, "Kazakh Steppe", "huge", 62, 75, 51, 48, "world:plains", 55 },
-        { Earth, "Amazon rainforest", "huge", -68, -55, 0 + Shift, -6 + Shift, "world:jungle", 70 },
+        { Earth, "Amazon rainforest", "huge", -68 + South, -55 + South, 0 + Shift, -6 + Shift, "world:jungle", 70 },
         { Earth, "Congo rainforest", "huge", 16, 26, 3, -3, "world:jungle", 70 },
         { Earth, "Great Plains", "standard", -102, -97, 46 + Shift, 38 + Shift, "world:plains", 70 },
-        { Earth, "Amazon rainforest", "standard", -68, -55, 0 + Shift, -6 + Shift, "world:jungle", 70 },
+        { Earth, "Amazon rainforest", "standard", -68 + South, -55 + South, 0 + Shift, -6 + Shift, "world:jungle", 70 },
         { Europe, "Pontic Steppe", "standard", 33, 40, 49, 46.5, "world:plains", 60 },
         { Europe, "North European Plain", "standard", 8, 20, 54, 52, "world:grass", 45 },
         { Europe, "Sahara", "standard", 0, 20, 30, 25, "world:desert", 80 },

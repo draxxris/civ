@@ -18,8 +18,13 @@ internal sealed record AtlasFile(string Id, string Source, AtlasMapDef Map, int 
 internal sealed record AtlasMapDef(string Name, bool Wrap, string Poles, int CapDegrees, int AspectPercent, int MinimumTiles);
 
 /// <summary>The land the bake moved north: whatever lies between <see cref="LonMin"/> and <see cref="LonMax"/> (the
-/// Americas on Earth), by <see cref="NorthDegrees"/>, apart from land south of <see cref="LatMin"/> (Antarctica).</summary>
-internal sealed record AtlasShift(int LonMin, int LonMax, int? LatMin, int NorthDegrees);
+/// Americas on Earth), by <see cref="NorthDegrees"/>, apart from land south of <see cref="LatMin"/> (Antarctica), and the
+/// <see cref="Slide"/> that moved part of it sideways.</summary>
+internal sealed record AtlasShift(int LonMin, int LonMax, int? LatMin, int NorthDegrees, AtlasSlide? Slide);
+
+/// <summary>The part of a shift's land inside <see cref="Area"/> (real degrees) moved east by <see cref="EastDegrees"/>
+/// (west when negative): on Earth, South America cut at the Panama border and slid west under North America.</summary>
+internal sealed record AtlasSlide(int EastDegrees, double[][] Area);
 
 /// <summary>A river's course from its source to its mouth, as points in tenths of a cell. A <see cref="Tributary"/> ends
 /// in another river (the Missouri in the Mississippi), not at open water.</summary>
