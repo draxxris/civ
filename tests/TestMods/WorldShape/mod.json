@@ -1,0 +1,6 @@
+{
+  "id": "world_shape",
+  "name": "World Shape Probe",
+  "version": "1.0.0",
+  "assembly": "Ariel.TestMods.WorldShape.dll"
+}

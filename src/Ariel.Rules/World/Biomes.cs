@@ -4,7 +4,7 @@ namespace Ariel.Rules.World;
 
 /// <summary>The named biomes a map of real geography knows (the Gobi, the Great Plains, the Amazon), in the order an atlas
 /// lays them: a later kind wins a cell where two overlap.</summary>
-internal enum Biome : byte { None, Plains, Grassland, Tundra, Desert, Wetland, Rainforest }
+public enum Biome : byte { None, Plains, Grassland, Tundra, Desert, Wetland, Rainforest }
 
 /// <summary>How much of each tile lies in each named biome, 0..1000 by kind (<see cref="IWorldShape.Biomes"/>), and the
 /// lean that gives the world pipeline: it moves the moisture and climate fields toward the biome, so the seed's noise
@@ -12,7 +12,7 @@ internal enum Biome : byte { None, Plains, Grassland, Tundra, Desert, Wetland, R
 /// and so does a rainforest, into the grassland's, where it grows jungle; tundra makes the land colder; a desert dries
 /// it, even outside the usual desert latitudes (the Gobi lies far north of them); a wetland soaks it toward marsh. Open land (plains, desert) grows less
 /// forest.</summary>
-internal sealed class BiomeLeans
+public sealed class BiomeLeans
 {
     /// <summary>How far plains, grassland and rainforest pull a tile's moisture toward the middle of their band, in
     /// percent, for a tile wholly inside one.</summary>
@@ -32,7 +32,7 @@ internal sealed class BiomeLeans
 
     private readonly int[][] _shares;
 
-    internal BiomeLeans(int count)
+    public BiomeLeans(int count)
     {
         _shares = Enumerable.Range(0, Enum.GetValues<Biome>().Length).Select(_ => new int[count]).ToArray();
         ClimateDegrees = new int[count];
@@ -40,10 +40,10 @@ internal sealed class BiomeLeans
 
     /// <summary>Degrees each tile's climate lies from its map latitude, added to its distance from the equator: land the
     /// map draws away from where it really lies keeps its real climate.</summary>
-    internal int[] ClimateDegrees { get; }
+    public int[] ClimateDegrees { get; }
 
     /// <summary>Share of a tile, 0..1000, inside a biome.</summary>
-    internal int[] this[Biome biome] => _shares[(int)biome];
+    public int[] this[Biome biome] => _shares[(int)biome];
 
     /// <summary>Lean the moisture noise (0..999) and the climate shifts (degrees of latitude) toward each tile's biomes.</summary>
     internal void Lean(int[] moisture, int[] climate, HexOverridesDef tuning)

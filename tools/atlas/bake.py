@@ -265,6 +265,8 @@ def bake(region: dict, cache: pathlib.Path, out: pathlib.Path, homelands: dict) 
     atlas = {
         "id": region["id"],
         "source": "Made with Natural Earth (public domain), baked by tools/atlas/bake.py",
+        # How the game draws a map from it (Ariel.Rules.World.AtlasMap).
+        "map": region["map"],
         "west": region["west"], "east": region["east"], "north": region["north"], "south": region["south"],
         "cellsPerDegree": cpd, "width": width, "height": height,
         # The game gives land moved north the climate of where it really lies.

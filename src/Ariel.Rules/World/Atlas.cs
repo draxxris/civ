@@ -6,9 +6,14 @@ namespace Ariel.Rules.World;
 /// cell from the window's north-west corner, where each people in the window comes from (by civilization id, a point
 /// in tenths of a cell), and a second raster of the named biomes ('.' none, 'p' plains, 'g' grassland, 't' tundra,
 /// 'd' desert, 'w' wetland, 'j' rainforest). <see cref="Source"/> credits the data.</summary>
-internal sealed record AtlasFile(string Id, string Source, int West, int East, int North, int South, int CellsPerDegree,
+internal sealed record AtlasFile(string Id, string Source, AtlasMapDef Map, int West, int East, int North, int South, int CellsPerDegree,
     int Width, int Height, AtlasShift? Shift, string[] Land, string[] Biomes, AtlasRiver[] Rivers,
     IReadOnlyDictionary<string, int[]> Homelands);
+
+/// <summary>How the game draws a map from an atlas (<see cref="AtlasMap"/>): its name in setup, whether it wraps east to
+/// west, its poles ("globe", "open", or "capped" with ice within <see cref="CapDegrees"/> of latitude of the edge), its
+/// width in percent of its height, and the fewest tiles it keeps its landmarks on.</summary>
+internal sealed record AtlasMapDef(string Name, bool Wrap, string Poles, int CapDegrees, int AspectPercent, int MinimumTiles);
 
 /// <summary>The land the bake moved north: whatever lies between <see cref="LonMin"/> and <see cref="LonMax"/> (the
 /// Americas on Earth), by <see cref="NorthDegrees"/>.</summary>

@@ -7,7 +7,7 @@ namespace Ariel.Rules.World;
 /// map it is drawn on, its poles, its relief and its famous mountains and rivers. Climate comes from latitude and
 /// separate moisture and relief fields; coasts, rivers, cliffs, features and resources follow. Every generator offers
 /// the shape's own options and <see cref="Moisture.Option"/>, so the class never looks at its id.</summary>
-internal sealed class WorldGenerator(string id, string name, IWorldShape shape) : IMapGenerator
+public sealed class WorldGenerator(string id, string name, IWorldShape shape) : IMapGenerator
 {
     public string Id => id;
     public string Name => name;

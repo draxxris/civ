@@ -48,10 +48,11 @@
     <ProjectReference Include="../TestMods/CivicExtension/Ariel.TestMods.CivicExtension.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../TestMods/ResourceVariety/Ariel.TestMods.ResourceVariety.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../TestMods/Bulletin/Ariel.TestMods.Bulletin.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../TestMods/WorldShape/Ariel.TestMods.WorldShape.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <Target Name="CopyTestMods" AfterTargets="Build">
     <ItemGroup>
-      <_TestMod Include="ApiProvider;ApiConsumer;AiPlanner;MemoryKind;ProductionWish;CivicExtension;ResourceVariety;Bulletin" />
+      <_TestMod Include="ApiProvider;ApiConsumer;AiPlanner;MemoryKind;ProductionWish;CivicExtension;ResourceVariety;Bulletin;WorldShape" />
       <_TestModFile Include="../TestMods/%(_TestMod.Identity)/bin/$(Configuration)/net10.0/Ariel.TestMods.*.dll" ModDir="%(_TestMod.Identity)" />
       <_TestModFile Include="../TestMods/%(_TestMod.Identity)/mod.json" ModDir="%(_TestMod.Identity)" />
       <_TestModData Include="../TestMods/%(_TestMod.Identity)/data/*.json" ModDir="%(_TestMod.Identity)" />

@@ -5,8 +5,12 @@ namespace Ariel.Rules.World;
 
 /// <summary>What sets one world generator apart from another: where its land lies, what map it draws on, what its poles
 /// are, how rugged it is, and where it leans its mountains and rivers. <see cref="WorldGenerator"/> runs the steps every
-/// world shares (climate, coasts, rivers, cliffs, features, resources) around it.</summary>
-internal interface IWorldShape
+/// world shares (climate, coasts, rivers, cliffs, features, resources) around it.
+///
+/// This is the seam a mod draws its own worlds through: it implements the shape and registers
+/// <c>new WorldGenerator(id, name, shape)</c> with <see cref="Ariel.Modding.IModContext.MapGenerators"/>. A world drawn
+/// from real geography needs no shape of its own: <see cref="AtlasMap"/> registers one from a baked atlas file.</summary>
+public interface IWorldShape
 {
     /// <summary>The shape's own setup options. The generator adds those every world shares.</summary>
     IReadOnlyList<MapOptionDef> Options => [];
@@ -50,4 +54,4 @@ internal interface IWorldShape
 
 /// <summary>Shares of the land, in percent of all tiles' relief noise, that rise to hills and to peaks. A share of zero
 /// peaks means none.</summary>
-internal readonly record struct ReliefProfile(int HillsPercent, int PeaksPercent);
+public readonly record struct ReliefProfile(int HillsPercent, int PeaksPercent);

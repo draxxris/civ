@@ -16,17 +16,13 @@ public sealed class WorldModule : IPreparableMod
     private static readonly ModJsonFile<RouteDef[]> Routes = new("data/route.json");
     private static readonly ModJsonFile<TerrainDef[]> Terrains = new("data/terrain.json");
     private static readonly ModJsonFile<Ariel.Content.ModifierKeyDef[]> ModifierKeys = new("data/modifier-key.json");
-    private static readonly ModJsonFile<AtlasFile> EarthAtlas = new("data/atlas/earth.json");
-    private static readonly ModJsonFile<AtlasFile> EuropeAtlas = new("data/atlas/europe.json");
+    // Real geography (tools/atlas), with historical starts (HistoricalStarts). Each file's map block says how it is
+    // drawn: Earth is a globe cropped short of its poles, capped with ice; Europe with North Africa is a region cut from
+    // a larger world.
+    private static readonly AtlasMap Earth = new("data/atlas/earth.json");
+    private static readonly AtlasMap Europe = new("data/atlas/europe.json");
     public IReadOnlyList<ModJsonFile> PreparationFiles =>
-        [BonusClasses, Bonuses, Builds, Features, Goodies, Improvements, Routes, Terrains, ModifierKeys, EarthAtlas, EuropeAtlas];
-
-    /// <summary>Fewest tiles on an Earth map: a standard world (87 by 50). Smaller, New Zealand sinks, Britain joins
-    /// France and Japan thins away (WorldAtlasTests).</summary>
-    internal const int EarthMinimumTiles = 4000;
-    /// <summary>Fewest tiles on a Europe map: a tiny world (41 by 40). Smaller, Sicily, Sardinia and the toe of Italy
-    /// sink (WorldAtlasTests).</summary>
-    internal const int EuropeMinimumTiles = 1500;
+        [BonusClasses, Bonuses, Builds, Features, Goodies, Improvements, Routes, Terrains, ModifierKeys, Earth.File, Europe.File];
 
     public void Register(IModContext context)
     {
@@ -52,15 +48,8 @@ public sealed class WorldModule : IPreparableMod
         // Broad flat land: a few hills and no peaks.
         context.MapGenerators.Register(new WorldGenerator("world:great_plains", "Great Plains",
             new SilhouetteShape(LandLayouts.Plains, new ReliefProfile(6, 0))));
-        // Real geography (tools/atlas), with historical starts (HistoricalStarts). Earth is a globe cropped short of its
-        // poles, capped with ice, two parts wide to one high; Europe with North Africa is a region cut from a larger
-        // world, about as wide as it is high.
-        context.MapGenerators.Register(new WorldGenerator("world:earth", "Earth",
-            new AtlasShape(new Atlas(EarthAtlas.Read(context.Data)), PolarCaps.Capped(4), wrap: true, aspectPercent: 200,
-                minimumTiles: EarthMinimumTiles)));
-        context.MapGenerators.Register(new WorldGenerator("world:europe", "Europe",
-            new AtlasShape(new Atlas(EuropeAtlas.Read(context.Data)), PolarCaps.Open, wrap: false, aspectPercent: 118,
-                minimumTiles: EuropeMinimumTiles)));
+        Earth.Register(context);
+        Europe.Register(context);
         context.RegisterService<Ariel.Game.ISetupPolicy>("setup_policy", new SetupPolicy());
         context.RegisterService<Ariel.Game.ITileAppearanceService>("tile_appearance", new TileAppearanceService());
         context.RegisterService<Ariel.Game.IWaterService>("water", water);

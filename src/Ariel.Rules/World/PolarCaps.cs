@@ -10,18 +10,22 @@ namespace Ariel.Rules.World;
 /// (<see cref="Capped"/>) lays a cap of ice and snow along its edges, because its true poles lie beyond the map.
 ///
 /// Climate itself is not decided here: every rule reads latitude from the map (<see cref="HexGrid.Latitude"/>), so a
-/// regional map's band of latitudes already gives it the right snow, tundra and desert.</summary>
-internal abstract class PolarCaps
+/// regional map's band of latitudes already gives it the right snow, tundra and desert.
+///
+/// A mod's <see cref="IWorldShape"/> picks one of the three; the set is closed, as the generator relies on each.</summary>
+public abstract class PolarCaps
 {
+    private protected PolarCaps() { }
+
     /// <summary>True poles at the top and bottom edges, as on a whole globe made from noise.</summary>
-    internal static PolarCaps Globe { get; } = new GlobeCaps();
+    public static PolarCaps Globe { get; } = new GlobeCaps();
 
     /// <summary>No poles: the edges cut through a larger world.</summary>
-    internal static PolarCaps Open { get; } = new OpenCaps();
+    public static PolarCaps Open { get; } = new OpenCaps();
 
     /// <summary>Poles beyond the edges of a cropped globe, capped with ice on the water and snow on the land of every row
     /// within <paramref name="degrees"/> of latitude of the top or bottom edge (at least the edge row itself).</summary>
-    internal static PolarCaps Capped(int degrees) => new EdgeCaps(degrees);
+    public static PolarCaps Capped(int degrees) => new EdgeCaps(degrees);
 
     /// <summary>How polar a tile is for land drawn from noise, from 0 at the equator to 90 at a pole: the generator lowers
     /// such land by it, so the seas open toward the poles.</summary>
