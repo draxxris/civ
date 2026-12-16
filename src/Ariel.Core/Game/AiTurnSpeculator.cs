@@ -79,8 +79,12 @@ internal static class AiTurnSpeculator
         sim.MarkTurnEnded(player);
     }
 
-    private static void Report(Simulation sim, int wave, int player, SpeculationOutcome outcome, string? reason = null) =>
+    private static void Report(Simulation sim, int wave, int player, SpeculationOutcome outcome, string? reason = null)
+    {
+        if (outcome == SpeculationOutcome.Conflict && reason is not null)
+            sim.Profiler?.Add(ProfileKind.Kernel, "kernel:conflict:" + reason, 0);
         sim.SpeculationObserver?.Invoke(new SpeculationEvent(sim.State.Turn, wave, player, outcome, reason));
+    }
 
     /// <summary>Run one wave and return how many leading players ended their turns.</summary>
     private static int RunWave(Simulation sim, int[] players, int wave)

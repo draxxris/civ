@@ -42,7 +42,7 @@ public sealed class Plot
     /// <summary>Blocks mine builds until a resource discovery or reveal permits rebuilding.</summary>
     public bool DepletedMine { get; set; }
     /// <summary>Shared worker progress by build id.</summary>
-    public SortedDictionary<string, long> BuildProgress { get; set; } = new(StringComparer.Ordinal);
+    public SortedDictionary<string, long> BuildProgress { get; set; }
     /// <summary>Optional feature content id.</summary>
     public string? Feature { get; set; }
     /// <summary>Optional resource content id.</summary>
@@ -129,13 +129,13 @@ public sealed class Plot
     /// <summary>Controlling player, or null.</summary>
     public int? Owner { get; set; }
     /// <summary>Accumulated culture by player id.</summary>
-    public SortedDictionary<int, long> Culture { get; set; } = new();
+    public SortedDictionary<int, long> Culture { get; set; }
     /// <summary>Compact team-id bitset for explored plots.</summary>
-    public TeamMask Revealed { get; set; } = new();
+    public TeamMask Revealed { get; set; }
     /// <summary>Compact team-id bitset for current sight.</summary>
-    public TeamMask Visible { get; set; } = new();
+    public TeamMask Visible { get; set; }
     /// <summary>Last observed state per team. Missing memory stays unknown until observation.</summary>
-    public SortedDictionary<int, RevealedPlotSnapshot> RevealedSnapshots { get; set; } = new();
+    public SortedDictionary<int, RevealedPlotSnapshot> RevealedSnapshots { get; set; }
     /// <summary>Connected land or water area id, assigned by the world rules: the smallest TileId in the area, so a
     /// change to one area never renumbers another. An area is all land or all water.</summary>
     public int AreaId
@@ -152,18 +152,41 @@ public sealed class Plot
     private static long s_areaRevision;
     /// <summary>Bumped by every AreaId change on any plot, so derived area caches can tell when to rebuild.</summary>
     internal static long AreaRevision => Interlocked.Read(ref s_areaRevision);
-    // Revealed snapshots are immutable records, so the memory copy can share them.
-    internal Plot Clone() => new()
+    /// <summary>Create an empty plot with initialized collections.</summary>
+    public Plot()
     {
-        Terrain = Terrain, Kind = Kind, Height = Height, IsLake = IsLake,
-        DepletedMine = DepletedMine,
-        BuildProgress = new(BuildProgress, BuildProgress.Comparer), Feature = Feature, Bonus = Bonus,
-        Improvement = Improvement, ImprovementTurns = ImprovementTurns,
-        Route = Route, _disrepair = _disrepair, _riverEdges = _riverEdges, _cliffEdges = _cliffEdges,
-        Owner = Owner, Culture = new(Culture, Culture.Comparer),
-        Revealed = TeamMask.FromWords(Revealed.Words), Visible = TeamMask.FromWords(Visible.Words),
-        RevealedSnapshots = new(RevealedSnapshots, RevealedSnapshots.Comparer), AreaId = AreaId,
-    };
+        BuildProgress = new(StringComparer.Ordinal);
+        Culture = new();
+        Revealed = new();
+        Visible = new();
+        RevealedSnapshots = new();
+    }
+
+    private Plot(Plot other)
+    {
+        Terrain = other.Terrain; Kind = other.Kind; Height = other.Height; IsLake = other.IsLake;
+        DepletedMine = other.DepletedMine;
+        BuildProgress = other.BuildProgress.Count == 0
+            ? new(other.BuildProgress.Comparer)
+            : new(other.BuildProgress, other.BuildProgress.Comparer);
+        Feature = other.Feature; Bonus = other.Bonus;
+        _improvement = other._improvement; _improvementTurns = other._improvementTurns;
+        _route = other._route; _disrepair = other._disrepair;
+        _riverEdges = other._riverEdges; _cliffEdges = other._cliffEdges;
+        Owner = other.Owner;
+        Culture = other.Culture.Count == 0
+            ? new(other.Culture.Comparer)
+            : new(other.Culture, other.Culture.Comparer);
+        Revealed = TeamMask.FromWords(other.Revealed.Words);
+        Visible = TeamMask.FromWords(other.Visible.Words);
+        RevealedSnapshots = other.RevealedSnapshots.Count == 0
+            ? new(other.RevealedSnapshots.Comparer)
+            : new(other.RevealedSnapshots, other.RevealedSnapshots.Comparer);
+        _areaId = other._areaId;
+    }
+
+    // Revealed snapshots are immutable records, so the memory copy can share them.
+    internal Plot Clone() => new(this);
 }
 
 /// <summary>Immutable plot memory; rivers, cliffs and city marks must not use unseen live data either.</summary>
