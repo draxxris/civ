@@ -348,6 +348,10 @@ ______________________________________________________________________
        ▼
 [Pass 52: Dec 16, 2026] Copy-on-Write ModifierSink, CityReadScope Reuse, and Indexed Requirement Loops
                         (Commit: 49b39046)
+       │
+       ▼
+[Pass 53: Dec 16, 2026] Lazy Plot Collections and 8-Player Speculative Wave Analysis
+                        (Commit: 9a30c1de)
 ```
 
 ______________________________________________________________________
@@ -10326,6 +10330,37 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
+### Pass 53: Lazy `Plot` Collections and 8-Player Speculative Wave Analysis
+
+- **Date**: 2026-12-16
+- **Commit**: `9a30c1de` (*perf(core): lazily allocate Plot collections to cut GameState.Clone overhead*)
+
+#### What Was Built
+
+1. **Lazy `Plot` `SortedDictionary` fields** (`src/Ariel.Core/Game/Plot.cs`, `AiTurnSpeculator.cs`):
+   - Backed `BuildProgress`, `Culture`, and `RevealedSnapshots` with nullable fields allocated on
+     first access, exposed `Plot.HasBuildProgress`, and skipped allocating empty dictionaries in
+     `Plot(Plot other)` and `PlotRecord`.
+2. **8-player speculative wave evaluation (measured, state-merge reverted)**:
+   - Benchmarked 50 industrial-era turns on 8 players (seed 5, hash `cc027a663d08f674`).
+   - Even with lazy `Plot` collections and an experimental state-merge commit (which cut
+     `kernel:commit` by 65%, 1,781 → 617 ms, but diverged on cross-team `RevealedSnapshots` and
+     was reverted), `kernel:wave_plan` alone took **5,833 ms** vs **4,306 ms** for `--waves 1`'s
+     entire `kernel:ai_turns` due to 171 conflicts (102 `footprint`, 54 `entity aggregates`, 13
+     `global state`, 2 `city id`) forcing 1,066 AI runs for 400 player-turns.
+
+#### Results
+
+- **50-turn 8-player industrial-era `ai:play --waves max --profile`** (seed 5, hash
+  `cc027a663d08f674` unchanged):
+  - `kernel:fork`: **2,448 ms / 485.5 MiB → 1,861 ms / 339.9 MiB (-24.0% / -30.0%)**
+  - `kernel:commit_snapshot`: **642 ms / 307.1 MiB → 498 ms / 206.8 MiB (-22.4% / -32.7%)**
+  - Total allocated: **5,247 MiB → 4,584 MiB (-12.6% / -663 MiB)**
+  - GC pauses: **3.8 s → 2.9 s (-23.7%)**
+  - Wall time: **15.3 s → 14.5 s** (`--waves 1`: **9.1 s**, 1,403 MiB, 0.2 s GC)
+
+______________________________________________________________________
+
 ### Pass 50: Once-a-Turn Map Systems (Improvements and Global Warming)
 
 - **Date**: 2026-12-16
@@ -10443,6 +10478,37 @@ ______________________________________________________________________
     `cities:assign_work`: **53.4 → 49.0 MiB (-8.2%)**
   - Total profiled time: **5.7 s** (down from 7.3 s baseline, **-21.9% total**)
 - `mise run test` (2,428 tests) passed.
+
+______________________________________________________________________
+
+### Pass 53: Lazy `Plot` Collections and 8-Player Speculative Wave Analysis
+
+- **Date**: 2026-12-16
+- **Commit**: `9a30c1de` (*perf(core): lazily allocate Plot collections to cut GameState.Clone overhead*)
+
+#### What Was Built
+
+1. **Lazy `Plot` `SortedDictionary` fields** (`src/Ariel.Core/Game/Plot.cs`, `AiTurnSpeculator.cs`):
+   - Backed `BuildProgress`, `Culture`, and `RevealedSnapshots` with nullable fields allocated on
+     first access, exposed `Plot.HasBuildProgress`, and skipped allocating empty dictionaries in
+     `Plot(Plot other)` and `PlotRecord`.
+2. **8-player speculative wave evaluation (measured, state-merge reverted)**:
+   - Benchmarked 50 industrial-era turns on 8 players (seed 5, hash `cc027a663d08f674`).
+   - Even with lazy `Plot` collections and an experimental state-merge commit (which cut
+     `kernel:commit` by 65%, 1,781 → 617 ms, but diverged on cross-team `RevealedSnapshots` and
+     was reverted), `kernel:wave_plan` alone took **5,833 ms** vs **4,306 ms** for `--waves 1`'s
+     entire `kernel:ai_turns` due to 171 conflicts (102 `footprint`, 54 `entity aggregates`, 13
+     `global state`, 2 `city id`) forcing 1,066 AI runs for 400 player-turns.
+
+#### Results
+
+- **50-turn 8-player industrial-era `ai:play --waves max --profile`** (seed 5, hash
+  `cc027a663d08f674` unchanged):
+  - `kernel:fork`: **2,448 ms / 485.5 MiB → 1,861 ms / 339.9 MiB (-24.0% / -30.0%)**
+  - `kernel:commit_snapshot`: **642 ms / 307.1 MiB → 498 ms / 206.8 MiB (-22.4% / -32.7%)**
+  - Total allocated: **5,247 MiB → 4,584 MiB (-12.6% / -663 MiB)**
+  - GC pauses: **3.8 s → 2.9 s (-23.7%)**
+  - Wall time: **15.3 s → 14.5 s** (`--waves 1`: **9.1 s**, 1,403 MiB, 0.2 s GC)
 
 ______________________________________________________________________
 
@@ -10691,3 +10757,5 @@ passes:
 | **Pass 52: Copy-on-Write `ModifierSink`, `CityReadScope` Reuse, and Requirement Loops** | `49b39046` | 8-player allocation benchmark, turns 100–104 | Managed bytes per turn | 23 MiB | 21 MiB | **-8.7% (-22.2% vs Pass 48)** |
 |                                         |                      | 50-turn 4-player industrial-start AI game (seed 3)         | Total managed bytes      |            939 MiB |           885 MiB | **-5.8% (-17.1% vs Pass 48)** |
 |                                         |                      | Same (Pass 48 baseline → Pass 52)                          | Total profiled time      |              7.3 s |             5.7 s |                                **-21.9%** |
+| **Pass 53: Lazy `Plot` Collections**    | `9a30c1de`           | 50-turn 8-player industrial-start AI game (seed 5, `--waves max`) | `kernel:fork` / `commit_snapshot` | 2,448 / 642 ms | 1,861 / 498 ms | **-24.0% / -22.4%** |
+|                                         |                      | Same                                                       | Total managed bytes / GC | 5,247 MiB / 3.8 s | 4,584 MiB / 2.9 s | **-12.6% / -23.7%** |
