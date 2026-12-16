@@ -13,7 +13,14 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     private int _settlersQueued, _workersQueued, _wondersQueued, _soldiersQueued;
     public IReadOnlyList<CityView> Views { get; private set; } = [];
     private Dictionary<int, CityFocus> _focus = new();
+    private readonly Dictionary<int, int> _desiredGarrison = new();
     private CityFocus FocusOf(CityView v) => _focus.GetValueOrDefault(v.City.Id);
+    private int DesiredGarrison(CityView v)
+    {
+        if (!_desiredGarrison.TryGetValue(v.City.Id, out int wanted))
+            _desiredGarrison[v.City.Id] = wanted = army.DesiredGarrison(v);
+        return wanted;
+    }
     public AiOptions Options => _options.Value;
 
     public void Plan()
@@ -23,6 +30,10 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         bool favorGold = ctx.Weight("gold") > ctx.Weight("science");
         _focus = Views.ToDictionary(v => v.City.Id, v => CityFocusRules.Focus(v, Views, favorGold));
         CountQueued();
+        _desiredGarrison.Clear();
+        // Precompute desired garrisons before SetCityProductionCommand resets the segment and pressure grid.
+        foreach (var view in Views)
+            if (!IsPuppet(view.City)) _desiredGarrison[view.City.Id] = army.DesiredGarrison(view);
         foreach (var view in Views.OrderByDescending(v => v.Population).ThenBy(v => v.City.Id))
         {
             if (!IsPuppet(view.City) && NeedsChoice(view)) Choose(view);
@@ -74,9 +85,9 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         var head = v.City.ProductionQueue[0];
         if (head.Kind == "economy:process") return true;
         if (!ctx.CanProduce(v.City.Id, head.Kind, head.ContentId)) return true;
-        if (head.Kind != "cities:unit") return v.Garrison < army.DesiredGarrison(v) || NeedsEscort() || ReadyToColonize(v, head);
+        if (head.Kind != "cities:unit") return v.Garrison < DesiredGarrison(v) || NeedsEscort() || ReadyToColonize(v, head);
         var role = ctx.Catalog.Roles.GetValueOrDefault(head.ContentId);
-        if (v.Garrison < army.DesiredGarrison(v) && role != UnitRole.Melee) return true;
+        if (v.Garrison < DesiredGarrison(v) && role != UnitRole.Melee) return true;
         return role == UnitRole.Settler && !SettlerStillWanted(v);
     }
 
@@ -111,7 +122,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
 
     private IEnumerable<(string, string)> Emergency(CityView v)
     {
-        int garrisonWanted = army.DesiredGarrison(v);
+        int garrisonWanted = DesiredGarrison(v);
         if (NeedsEscort() && v.City.Id == ctx.Cities.Min(c => c.Id)) garrisonWanted++;
         if (v.Garrison >= garrisonWanted) yield break;
         // Even a warrior is better than leaving a city empty. City-defense types receive a preference, not a gate.

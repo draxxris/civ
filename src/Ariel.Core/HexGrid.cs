@@ -117,31 +117,13 @@ public sealed class HexGrid
     /// <summary>Wrapped distance for valid axial coordinates.</summary>
     public int Distance(Hex a, Hex b) => Distance(TileAt(a), TileAt(b));
     /// <summary>Clipped range, deduplicated at wrap seams, in tile order.</summary>
-    public IEnumerable<TileId> Range(TileId center, int radius)
+    public RangeTiles Range(TileId center, int radius)
     {
         if (radius < 0) throw new ArgumentOutOfRangeException(nameof(radius));
-        return RangeRows(HexOf(center), radius);
+        return new(this, HexOf(center), radius);
     }
 
-    private IEnumerable<TileId> RangeRows(Hex center, int radius)
-    {
-        // A hex disk intersects each axial row in one interval. Emit canonical columns directly
-        // in tile order, splitting wrapped intervals at the seam instead of sorting a hex disk.
-        int firstRow = (int)Math.Max(0, (long)center.R - radius);
-        int lastRow = (int)Math.Min(Spec.Height - 1, (long)center.R + radius);
-        for (int row = firstRow; row <= lastRow; row++)
-        {
-            long dr = (long)row - center.R;
-            long offset = (long)center.Q + (row - (row & 1)) / 2;
-            long first = offset + Math.Max(-(long)radius, -dr - radius);
-            long last = offset + Math.Min(radius, -dr + radius);
-            var columns = RangeColumns(first, last);
-            for (int col = 0; col <= columns.PrefixLast; col++) yield return new TileId(row * Spec.Width + col);
-            for (int col = columns.First; col <= columns.Last; col++) yield return new TileId(row * Spec.Width + col);
-        }
-    }
-
-    private (int First, int Last, int PrefixLast) RangeColumns(long first, long last)
+    internal (int First, int Last, int PrefixLast) RangeColumns(long first, long last)
     {
         if (!Spec.Wrap)
             return ((int)Math.Clamp(first, 0, Spec.Width), (int)Math.Clamp(last, -1, Spec.Width - 1), -1);
@@ -156,6 +138,84 @@ public sealed class HexGrid
     public IEnumerable<Hex> Range(Hex center, int radius) => Range(TileAt(center), radius).Select(HexOf);
     /// <summary>Ring expressed as canonical axial coordinates, in the same ascending TileId order.</summary>
     public IEnumerable<Hex> Ring(Hex center, int radius) => Ring(TileAt(center), radius).Select(HexOf);
+}
+
+/// <summary>Clipped hex range in ascending <see cref="TileId"/> order (<see cref="HexGrid.Range(TileId, int)"/>).
+/// A value type so <c>foreach</c> over a range allocates nothing.</summary>
+public readonly struct RangeTiles : IEnumerable<TileId>
+{
+    private readonly HexGrid _grid;
+    private readonly Hex _center;
+    private readonly int _radius;
+
+    internal RangeTiles(HexGrid grid, Hex center, int radius) { _grid = grid; _center = center; _radius = radius; }
+
+    public Enumerator GetEnumerator() => new(_grid, _center, _radius);
+    IEnumerator<TileId> IEnumerable<TileId>.GetEnumerator() => GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public struct Enumerator : IEnumerator<TileId>
+    {
+        private readonly HexGrid _grid;
+        private readonly Hex _center;
+        private readonly int _radius, _lastRow, _width;
+        private int _row, _col, _colEnd, _mainFirst, _mainLast;
+        private bool _inPrefix;
+        private TileId _current;
+
+        internal Enumerator(HexGrid grid, Hex center, int radius)
+        {
+            _grid = grid; _center = center; _radius = radius;
+            _width = grid.Spec.Width;
+            _row = (int)Math.Max(0, (long)center.R - radius) - 1;
+            _lastRow = (int)Math.Min(grid.Spec.Height - 1, (long)center.R + radius);
+            _col = 0; _colEnd = -1; _mainFirst = 0; _mainLast = -1; _inPrefix = false; _current = default;
+        }
+
+        public TileId Current => _current;
+        object System.Collections.IEnumerator.Current => _current;
+
+        public bool MoveNext()
+        {
+            while (true)
+            {
+                if (_col <= _colEnd)
+                {
+                    _current = new TileId(_row * _width + _col++);
+                    return true;
+                }
+                if (_inPrefix)
+                {
+                    _inPrefix = false;
+                    _col = _mainFirst;
+                    _colEnd = _mainLast;
+                    continue;
+                }
+                if (++_row > _lastRow) return false;
+                long dr = (long)_row - _center.R;
+                long offset = (long)_center.Q + (_row - (_row & 1)) / 2;
+                long first = offset + Math.Max(-(long)_radius, -dr - _radius);
+                long last = offset + Math.Min(_radius, -dr + _radius);
+                var cols = _grid.RangeColumns(first, last);
+                _mainFirst = cols.First;
+                _mainLast = cols.Last;
+                if (cols.PrefixLast >= 0)
+                {
+                    _inPrefix = true;
+                    _col = 0;
+                    _colEnd = cols.PrefixLast;
+                }
+                else
+                {
+                    _col = _mainFirst;
+                    _colEnd = _mainLast;
+                }
+            }
+        }
+
+        public void Reset() => throw new NotSupportedException();
+        public void Dispose() { }
+    }
 }
 
 /// <summary>A tile's distinct neighbors in <see cref="Hex.Directions"/> order (<see cref="HexGrid.Neighbors(TileId)"/>):
