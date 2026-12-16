@@ -180,7 +180,7 @@ internal sealed class CorporationService : ICorporationService, IUnitTrainingRul
         // is gathered only for a city with an active branch to pay for.
         if (active.Count == 0) return 0;
         long modifier = MaintenanceModifier.Get(sim, cityObj.Owner,
-            () => ModifierSink.Collect(new(sim, ModifierScope.Player, cityObj.Owner)).Ledger.Total(MaintenanceKey));
+            () => ModifierSink.Collect(new(sim, ModifierScope.Player, cityObj.Owner)).Total(MaintenanceKey));
         int inflation = InflationPercent(sim, cityObj.Owner) + 100;
         bool realistic = CorporationMode.Realistic(sim);
         long total = 0;

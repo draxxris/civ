@@ -17,8 +17,8 @@ internal sealed class CityReadScope
     // The last epoch's scope on this thread. Epoch values are never reused by a simulation, so a stale one never
     // matches.
     [ThreadStatic] private static CityReadScope? t_epoch;
-    private readonly Simulation _sim;
-    private readonly long _epoch;
+    private Simulation _sim;
+    private long _epoch;
     public readonly Dictionary<City, IReadOnlyList<S.BuildingDef>> Active = new(ReferenceEqualityComparer.Instance);
     public readonly Dictionary<City, IReadOnlyList<S.BuildingDef>> Effective = new(ReferenceEqualityComparer.Instance);
     public readonly Dictionary<City, S.CultureLevelDef> Level = new(ReferenceEqualityComparer.Instance);
@@ -52,11 +52,39 @@ internal sealed class CityReadScope
         finally { t_current = previous; }
     }
 
+    private void Reset(Simulation sim, long epoch)
+    {
+        _sim = sim;
+        _epoch = epoch;
+        Active.Clear();
+        Effective.Clear();
+        Level.Clear();
+        ActiveWithoutPower.Clear();
+        LocalPower.Clear();
+        FreeBuildings.Clear();
+        Available.Clear();
+        GrantCategories.Clear();
+        EmpireClasses.Clear();
+        Reaching.Clear();
+        AreaCleanPower.Clear();
+        Yields.Clear();
+        Wellbeing.Clear();
+        Growth.Clear();
+    }
+
     private static CityReadScope ForEpoch(Simulation sim)
     {
         long epoch = sim.ReadEpoch;
-        if (t_epoch is not { } scope || !ReferenceEquals(scope._sim, sim) || scope._epoch != epoch) t_epoch = scope = new(sim, epoch);
-        return scope;
+        if (t_epoch is { } scope)
+        {
+            if (ReferenceEquals(scope._sim, sim) && scope._epoch == epoch) return scope;
+            if (!ReferenceEquals(t_current, scope))
+            {
+                scope.Reset(sim, epoch);
+                return scope;
+            }
+        }
+        return t_epoch = new(sim, epoch);
     }
 
     /// <summary>Memoize one value in a scope table.</summary>

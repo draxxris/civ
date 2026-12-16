@@ -130,7 +130,7 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
     private static int WorkRate(Simulation sim, Unit unit)
     {
         int modifier = sim.TeamOf(unit.Owner).Techs.Sum(t => sim.Content.Get<S.TechDef>(t).WorkerSpeedModifier);
-        modifier += (int)ModifierSink.Collect(new(sim, ModifierScope.Player, unit.Owner)).Ledger.Total("world:worker_speed_percent");
+        modifier += (int)ModifierSink.Collect(new(sim, ModifierScope.Player, unit.Owner)).Total("world:worker_speed_percent");
         if (sim.State.PlayerById(unit.Owner).Ai is not null) modifier += sim.Content.Get<S.HandicapDef>(sim.Settings.Handicap).AiWorkRateModifier;
         return Math.Max(0, sim.Content.Get<S.UnitDef>(unit.Type).WorkRate * (100 + modifier) / 100);
     }

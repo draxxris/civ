@@ -105,10 +105,10 @@ public sealed class RequirementService
             case null: return true;
             case Requirement.Leaf leaf: return Evaluator(leaf.Kind).Passes(leaf, context);
             case Requirement.All all:
-                foreach (var item in all.Items) if (!Passes(item, context)) return false;
+                for (int i = 0; i < all.Items.Count; i++) if (!Passes(all.Items[i], context)) return false;
                 return true;
             case Requirement.Any any:
-                foreach (var item in any.Items) if (Passes(item, context)) return true;
+                for (int i = 0; i < any.Items.Count; i++) if (Passes(any.Items[i], context)) return true;
                 return false;
             case Requirement.Not not: return !Passes(not.Item, context);
             default: throw new InvalidDataException("Unknown requirement expression");
@@ -131,9 +131,9 @@ public sealed class RequirementService
             case Requirement.All all:
             {
                 bool? result = true;
-                foreach (var item in all.Items)
+                for (int i = 0; i < all.Items.Count; i++)
                 {
-                    var answer = Decide(item, context, kind);
+                    var answer = Decide(all.Items[i], context, kind);
                     if (answer == false) return false;
                     if (answer is null) result = null;
                 }

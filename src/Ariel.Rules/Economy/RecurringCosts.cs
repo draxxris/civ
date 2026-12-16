@@ -52,7 +52,7 @@ internal static class RecurringCosts
         long total = 0;
         var rules = EconomyData.Rules(sim).Values;
         int cities = EconomyData.Cities(sim, player).Count();
-        long upkeepModifier = EconomyData.Effects(sim, player).Ledger.Total("economy:upkeep_percent");
+        long upkeepModifier = EconomyData.Effects(sim, player).Total("economy:upkeep_percent");
         foreach (var civic in civics)
         {
             if (civic.Upkeep is null) continue;
@@ -133,7 +133,7 @@ internal static class Inflation
         var handicap = EconomyData.Handicap(sim);
         long perTurn = speed.InflationPercent * handicap.InflationPercent;
         perTurn = perTurn * Math.Max(0, 100 + state.HurriedCount) / 100;
-        long modifier = EconomyData.Effects(sim, player).Ledger.Total("economy:inflation_percent");
+        long modifier = EconomyData.Effects(sim, player).Total("economy:inflation_percent");
         if (sim.State.PlayerById(player).Ai is not null)
             modifier += handicap.AiInflationPercent * Math.Max(0, 100 + handicap.AiPerEraModifier * EconomyData.EraIndex(sim, player)) / 100 - 100;
         perTurn = perTurn * Math.Max(0, 100 + modifier) / 100;

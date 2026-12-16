@@ -17,7 +17,7 @@ internal sealed class GreatPeopleService : IGreatPeopleService, ICityGreatPeople
             var playerEffects = GreatPeopleData.Effects(sim, ModifierScope.Player, city.Owner).Ledger;
             foreach (var line in playerEffects.Lines.Where(l => IsRateModifier(l.Key))) sink.Add(line.Source, line.Key, line.Amount);
         }
-        long modifier = 100 + sink.Ledger.Total("cities:great_people_percent") + sink.Ledger.Total("cities:great_people_rate_percent");
+        long modifier = 100 + sink.Total("cities:great_people_percent") + sink.Total("cities:great_people_rate_percent");
         long rate = Math.Max(0, rates.Values.Sum() * Math.Max(0, modifier) / 100);
         if (GovernmentStatus.IsDisorder(sim, city)) rate = 0;
         sink.Add("great_people:total", "great_people:rate", rate);
@@ -61,7 +61,7 @@ internal sealed class GreatPeopleService : IGreatPeopleService, ICityGreatPeople
         foreach (var specialist in sim.Content.Get<S.SpecialistDef>().All.OrderBy(s => s.Id, StringComparer.Ordinal))
         {
             long count = Math.Max(0, city.Specialists.GetValueOrDefault(specialist.Id))
-                + Math.Max(0, sink.Ledger.Total("cities:free:" + specialist.Id));
+                + Math.Max(0, sink.Total("cities:free:" + specialist.Id));
             AddSource(sim, specialist.Id, (sim.Content.Attachment<SpecialistGreatPeopleDef>(specialist.Id) ?? SpecialistGreatPeopleDef.None).GreatPersonUnit, specialist.GreatPeopleRateChange * count, rates, sink);
         }
         foreach (var building in GreatPeopleData.Active(sim, city))

@@ -31,8 +31,8 @@ internal sealed class CityMaintenance : ICityMaintenanceService
         long worst = 0, best = long.MaxValue;
         var owned = CityData.Owned(sim, city.Owner).ToArray();
         var player = ModifierSink.Collect(new(sim, ModifierScope.Player, city.Owner));
-        long modifier = player.Ledger.Total("cities:distance_maintenance_percent") + CityData.Effect(effects, "distance_maintenance_percent");
-        long coastal = player.Ledger.Total("cities:coastal_maintenance_percent") + CityData.Effect(effects, "coastal_maintenance_percent");
+        long modifier = player.Total("cities:distance_maintenance_percent") + CityData.Effect(effects, "distance_maintenance_percent");
+        long coastal = player.Total("cities:coastal_maintenance_percent") + CityData.Effect(effects, "coastal_maintenance_percent");
         bool coast = CityData.Coastal(sim, city, CityData.Raw(sim, "MIN_WATER_SIZE_FOR_OCEAN", 10));
         foreach (var other in owned)
         {
@@ -62,7 +62,7 @@ internal sealed class CityMaintenance : ICityMaintenanceService
         BigInteger term = Scale, sum = 0;
         for (int i = 0; i < n; i++) { sum += term; term = term * root / Scale; }
         BigInteger value = sum * factor / n;
-        long modifier = CityData.Effect(effects, "count_maintenance_percent") + ModifierSink.Collect(new(sim, ModifierScope.Player, city.Owner)).Ledger.Total("cities:count_maintenance_percent");
+        long modifier = CityData.Effect(effects, "count_maintenance_percent") + ModifierSink.Collect(new(sim, ModifierScope.Player, city.Owner)).Total("cities:count_maintenance_percent");
         value = value * Math.Max(0, 100 + modifier) / 100;
         value = BigInteger.Min(value, (BigInteger)handicap.MaxNumCitiesMaintenance * 100 * Scale);
         int elapsed = Math.Max(0, sim.State.Turn - 1);

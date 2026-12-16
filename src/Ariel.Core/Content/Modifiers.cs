@@ -95,13 +95,20 @@ public sealed class Ledger
 /// <summary>Typed effect accumulator with an extensible namespaced bag and an explanation ledger.</summary>
 public sealed class ModifierSink
 {
-    private readonly List<LedgerLine> _lines;
+    private List<LedgerLine> _lines;
+    private bool _sharedLines;
     /// <summary>An empty sink. Its commerce vectors carry the keys of whatever is added.</summary>
     public ModifierSink() { _lines = new(); }
     /// <summary>An empty sink whose commerce vectors start with every loaded commerce type, so they and the ledger lines
     /// <see cref="AddCommerce"/> writes follow the database's commerce order.</summary>
     public ModifierSink(CommerceTypes commerce) { _lines = new(); FlatCommerce = PercentCommerce = commerce.Zero; }
-    private ModifierSink(List<LedgerLine> lines) { _lines = new(lines); }
+    private ModifierSink(List<LedgerLine> sharedLines) { _lines = sharedLines; _sharedLines = true; }
+    private void EnsureMutable()
+    {
+        if (!_sharedLines) return;
+        _lines = new(_lines);
+        _sharedLines = false;
+    }
     /// <summary>Summed flat yield effects.</summary>
     public YieldVector FlatYield { get; private set; }
     /// <summary>Summed percent yield effects.</summary>
@@ -224,18 +231,24 @@ public sealed class ModifierSink
     private void Line(string source, string key, long amount)
     {
         if (amount == 0) return;
+        EnsureMutable();
         _lines.Add(new(source, key, amount));
         _ledger = null; _totals = null;
     }
     /// <summary>A sink with the same lines and totals, which later additions to either leave apart.</summary>
-    private ModifierSink Copy() => new(_lines)
+    private ModifierSink Copy()
     {
-        FlatYield = FlatYield, PercentYield = PercentYield, FlatCommerce = FlatCommerce,
-        PercentCommerce = PercentCommerce, _ledger = _ledger, _totals = _totals, _totalQueried = _totalQueried
-    };
+        _sharedLines = true;
+        return new(_lines)
+        {
+            FlatYield = FlatYield, PercentYield = PercentYield, FlatCommerce = FlatCommerce,
+            PercentCommerce = PercentCommerce, _ledger = _ledger, _totals = _totals, _totalQueried = _totalQueried
+        };
+    }
     private void AddCached(ModifierCache.Entry entry)
     {
         if (entry.Lines.Length == 0) return;
+        EnsureMutable();
         _lines.AddRange(entry.Lines);
         FlatYield += entry.FlatYield;
         PercentYield += entry.PercentYield;
@@ -251,6 +264,7 @@ public sealed class ModifierSink
     public void AddLines(ReadOnlySpan<LedgerLine> lines)
     {
         if (lines.Length == 0) return;
+        EnsureMutable();
         foreach (var line in lines)
         {
             _lines.Add(line);

@@ -28,7 +28,7 @@ internal sealed class TradeRouteService : ITradeRouteService
                 sink.Add(b.Id, "trade:slots", trade.GlobalTradeRoutes);
                 if (coastal) sink.Add(b.Id, "trade:slots", trade.CoastalTradeRoutes);
             }
-        return (int)Math.Clamp(sink.Ledger.Total("trade:slots"), 0, Math.Max(0, TradeData.Raw(sim, "MAX_TRADE_ROUTES", 8)));
+        return (int)Math.Clamp(sink.Total("trade:slots"), 0, Math.Max(0, TradeData.Raw(sim, "MAX_TRADE_ROUTES", 8)));
     }
     public CityTradeResult Calculate(Simulation sim, int cityId)
     {
@@ -95,7 +95,7 @@ internal sealed class TradeRouteService : ITradeRouteService
         bool foreign = sim.TeamOf(city.Owner).Id != sim.TeamOf(partner.Owner).Id;
         bool overseas = sim.State.PlotAt(city.Position).AreaId != sim.State.PlotAt(partner.Position).AreaId;
         AddProfitModifiers(sim, city, partner, foreign, overseas, sink, civics);
-        long modifier = 100 + sink.Ledger.Total("trade:profit_percent") + effects.Total("trade:profit_percent");
+        long modifier = 100 + sink.Total("trade:profit_percent") + effects.Total("trade:profit_percent");
         if (foreign) modifier += effects.Total("trade:foreign_profit_percent");
         long profit = baseProfit * Math.Max(0, modifier) / 100;
         var percent = YieldModifiers(sim, city.Owner, effects, civics);
