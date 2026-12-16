@@ -165,10 +165,10 @@ internal static class AiTurnSpeculator
         public readonly PlotRecord[] Plots;
         public readonly Dictionary<int, CityRecord> Cities;
         private readonly Dictionary<int, UnitRecord> _units;
-        public readonly Dictionary<int, string> Players, Teams;
+        public readonly Dictionary<int, ulong> Players, Teams;
         public readonly Dictionary<int, int[]> Wars;
-        public readonly string Global;
-        private readonly string _entityAggregates;
+        public readonly ulong Global;
+        private readonly ulong _entityAggregates;
 
         public WaveBaseline(Simulation sim)
         {
@@ -184,7 +184,7 @@ internal static class AiTurnSpeculator
         // Power, settlement, production limits and great-person choices read entities across the whole map.
         // Keep movement and local activity spatial, but invalidate changes to identity, population and power
         // even when a later plan allocates no ids. Comparing individual records also catches offsetting changes.
-        private static string EntityAggregates(GameState state) => CanonicalJson.Serialize(new
+        private static ulong EntityAggregates(GameState state) => CanonicalJson.Fnv1a64(new
         {
             Units = state.Units.Select(u => new { u.Id, u.Owner, u.Type, u.Health, u.Experience, u.Promotions }),
             Cities = state.Cities.Select(c => new { c.Id, c.Owner, c.Position, c.Population, c.Buildings, c.Extensions }),
@@ -193,18 +193,30 @@ internal static class AiTurnSpeculator
         public bool EntityAggregatesChanged(GameState state) => state.NextUnitId != NextUnitId
             || state.NextCityId != NextCityId || _entityAggregates != EntityAggregates(state);
 
-        public static (Dictionary<int, string> Players, Dictionary<int, string> Teams, string Global) Digests(GameState state) => (
-            state.Players.ToDictionary(p => p.Id, p => CanonicalJson.Digest(new { p.Culture, p.Treasury, p.Civics, p.Extensions, p.StartingPlot })),
-            state.Teams.ToDictionary(t => t.Id, CanonicalJson.Digest),
-            CanonicalJson.Digest(state.Extensions));
+        public static (Dictionary<int, ulong> Players, Dictionary<int, ulong> Teams, ulong Global) Digests(GameState state)
+        {
+            var players = new Dictionary<int, ulong>(state.Players.Count);
+            foreach (var p in state.Players)
+                players[p.Id] = CanonicalJson.Fnv1a64(new { p.Culture, p.Treasury, p.Civics, p.Extensions, p.StartingPlot });
+            var teams = new Dictionary<int, ulong>(state.Teams.Count);
+            foreach (var t in state.Teams)
+                teams[t.Id] = CanonicalJson.Fnv1a64(t);
+            return (players, teams, CanonicalJson.Fnv1a64(state.Extensions));
+        }
 
         /// <summary>Players and teams whose shared records differ from the wave start, plus whether wars or global state changed.</summary>
         public (HashSet<int> Players, HashSet<int> Teams, bool Wars, bool Global) Changes(GameState state)
         {
             var (players, teams, global) = Digests(state);
-            var changedPlayers = players.Where(p => Players.GetValueOrDefault(p.Key) != p.Value).Select(p => p.Key).ToHashSet();
-            var changedTeams = teams.Where(t => Teams.GetValueOrDefault(t.Key) != t.Value).Select(t => t.Key).ToHashSet();
-            bool wars = state.Teams.Any(t => !t.Wars.SetEquals(Wars.GetValueOrDefault(t.Id) ?? []));
+            var changedPlayers = new HashSet<int>();
+            foreach (var (id, hash) in players)
+                if (!Players.TryGetValue(id, out var before) || before != hash) changedPlayers.Add(id);
+            var changedTeams = new HashSet<int>();
+            foreach (var (id, hash) in teams)
+                if (!Teams.TryGetValue(id, out var before) || before != hash) changedTeams.Add(id);
+            bool wars = false;
+            foreach (var t in state.Teams)
+                if (!t.Wars.SetEquals(Wars.GetValueOrDefault(t.Id) ?? [])) { wars = true; break; }
             return (changedPlayers, changedTeams, wars, global != Global);
         }
 
@@ -257,9 +269,9 @@ internal static class AiTurnSpeculator
     }
 
     // Include the full serialized unit contract, including mod components, rather than maintaining a partial field list.
-    private sealed record UnitRecord(int Tile, string State)
+    private readonly record struct UnitRecord(int Tile, ulong State)
     {
-        public static UnitRecord Of(GameState state, Unit unit) => new(state.Grid.TileAt(unit.Position).Value, CanonicalJson.Serialize(unit));
+        public static UnitRecord Of(GameState state, Unit unit) => new(state.Grid.TileAt(unit.Position).Value, CanonicalJson.Fnv1a64(unit));
     }
 
     // Citizen assignments are not shared: a city can only work plots its owner controls.
@@ -273,7 +285,8 @@ internal static class AiTurnSpeculator
     {
         private readonly WaveBaseline _baseline;
         private readonly HashSet<int> _tiles = new();
-        private Dictionary<int, TileId>? _before;
+        private readonly Dictionary<int, TileId> _before = new();
+        private bool _hasBefore;
         public IReadOnlyCollection<int> Tiles => _tiles;
         public bool UsedRng { get; private set; }
         public bool AllocatedCity { get; private set; }
@@ -300,26 +313,30 @@ internal static class AiTurnSpeculator
         public void Before(Simulation sim, GameCommand command)
         {
             using var scope = sim.Profiler.Measure(ProfileKind.Kernel, "kernel:command_trace");
-            _before = new Dictionary<int, TileId>(sim.State.Units.Count);
+            _before.Clear();
             foreach (var u in sim.State.Units) _before[u.Id] = sim.State.Grid.TileAt(u.Position);
+            _hasBefore = true;
         }
 
         public void After(Simulation sim, GameCommand command)
         {
             using var scope = sim.Profiler.Measure(ProfileKind.Kernel, "kernel:command_trace");
             var grid = sim.State.Grid;
-            var before = _before ?? new();
-            _before = null;
-            foreach (var u in sim.State.Units)
+            if (_hasBefore)
             {
-                var now = grid.TileAt(u.Position);
-                bool existed = before.Remove(u.Id, out var then);
-                if (existed && then == now) continue;
-                _tiles.Add(now.Value);
-                if (existed) _tiles.Add(then.Value);
-                if (sim.Content.Ruleset.IsScout(sim, u)) foreach (var t in grid.Range(now, ScoutRadius)) _tiles.Add(t.Value);
+                _hasBefore = false;
+                foreach (var u in sim.State.Units)
+                {
+                    var now = grid.TileAt(u.Position);
+                    bool existed = _before.Remove(u.Id, out var then);
+                    if (existed && then == now) continue;
+                    _tiles.Add(now.Value);
+                    if (existed) _tiles.Add(then.Value);
+                    if (sim.Content.Ruleset.IsScout(sim, u)) foreach (var t in grid.Range(now, ScoutRadius)) _tiles.Add(t.Value);
+                }
+                foreach (var removed in _before.Values) _tiles.Add(removed.Value);
+                _before.Clear();
             }
-            foreach (var removed in before.Values) _tiles.Add(removed.Value);
             AddCommandTiles(sim, command);
         }
 
@@ -486,11 +503,11 @@ internal static class AiTurnSpeculator
         }
 
         /// <summary>Digest of everything the player owns, which a faithful replay reproduces.</summary>
-        public string Fingerprint(Simulation sim)
+        public ulong Fingerprint(Simulation sim)
         {
             var state = sim.State;
             var self = state.PlayerById(player);
-            return CanonicalJson.Digest(new
+            return CanonicalJson.Fnv1a64(new
             {
                 Player = new { self.Culture, self.Treasury, self.Civics, self.Extensions, self.StartingPlot },
                 Team = state.TeamById(self.TeamId),
