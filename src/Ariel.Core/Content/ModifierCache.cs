@@ -19,10 +19,15 @@ internal sealed class ModifierCache
     /// <summary>The most entries kept before the table is emptied.</summary>
     internal const int Capacity = 32_768;
 
-    internal sealed class Entry(LedgerLine[] lines, long stamp)
+    internal sealed class Entry(LedgerLine[] lines, long stamp, YieldVector flatYield, YieldVector percentYield,
+        CommerceVector flatCommerce, CommerceVector percentCommerce)
     {
         public readonly LedgerLine[] Lines = lines;
         public readonly long Stamp = stamp;
+        public readonly YieldVector FlatYield = flatYield;
+        public readonly YieldVector PercentYield = percentYield;
+        public readonly CommerceVector FlatCommerce = flatCommerce;
+        public readonly CommerceVector PercentCommerce = percentCommerce;
     }
 
     private readonly ConcurrentDictionary<(int Source, ModifierContext Context), Entry> _entries = new();

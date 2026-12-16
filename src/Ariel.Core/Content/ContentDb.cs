@@ -38,6 +38,10 @@ public sealed class ContentDb
     public Registry<T> Get<T>() where T : ContentDef
     {
         if (_registries.TryGetValue(typeof(T), out var entry)) return (Registry<T>)entry.Registry;
+        return Register<T>();
+    }
+    private Registry<T> Register<T>() where T : ContentDef
+    {
         if (_frozen) throw new KeyNotFoundException($"Content type '{typeof(T).FullName}' is not registered");
         var registry = new Registry<T>(typeof(T).Name);
         _registries.Add(typeof(T), new(registry, registry.Freeze, () => registry.All,

@@ -159,9 +159,25 @@ internal static class CityData
         return false;
     }
     internal static long Effect(ModifierSink sink, string key) => sink.Total("cities:" + key);
-    internal static IReadOnlyList<S.CultureLevelDef> Levels(Simulation sim, int player = 0, City? city = null) => sim.Content.Get<S.CultureLevelDef>().All
-        .Where(l => sim.Content.Requirements.Passes(l.Requirements, new RequirementContext(sim, player, city)))
-        .OrderBy(l => l.SpeedThresholds[sim.Settings.GameSpeed]).ThenBy(l => l.Id, StringComparer.Ordinal).ToArray();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentDb, System.Collections.Concurrent.ConcurrentDictionary<string, (S.CultureLevelDef[] Levels, bool HasRequirements)>> SortedCultureLevels = new();
+    internal static IReadOnlyList<S.CultureLevelDef> Levels(Simulation sim, int player = 0, City? city = null)
+    {
+        var bySpeed = SortedCultureLevels.GetValue(sim.Content, static _ => new(StringComparer.Ordinal));
+        var entry = bySpeed.GetOrAdd(sim.Settings.GameSpeed, static (speed, content) =>
+        {
+            var sorted = content.Get<S.CultureLevelDef>().All
+                .OrderBy(l => l.SpeedThresholds[speed]).ThenBy(l => l.Id, StringComparer.Ordinal).ToArray();
+            bool hasReqs = false;
+            foreach (var l in sorted) if (l.Requirements is not Requirement.All { Items.Count: 0 }) { hasReqs = true; break; }
+            return (sorted, hasReqs);
+        }, sim.Content);
+        if (!entry.HasRequirements) return entry.Levels;
+        var filtered = new List<S.CultureLevelDef>(entry.Levels.Length);
+        var ctx = new RequirementContext(sim, player, city);
+        foreach (var l in entry.Levels)
+            if (sim.Content.Requirements.Passes(l.Requirements, ctx)) filtered.Add(l);
+        return filtered;
+    }
     internal static int LevelIndex(Simulation sim, City city) => LevelIndex(sim, city, Levels(sim, city.Owner, city));
     internal static int LevelIndex(Simulation sim, City city, IReadOnlyList<S.CultureLevelDef> levels) => LevelIndex(sim, levels, city.Culture);
     /// <summary>The index among <paramref name="levels"/> of the level a city with <paramref name="culture"/> points has.</summary>
@@ -173,7 +189,11 @@ internal static class CityData
         return result;
     }
     internal static S.CultureLevelDef Level(Simulation sim, City city) => CityReadScope.Run(sim, scope => CityReadScope.Memo(scope.Level, city,
-        () => Levels(sim, city.Owner, city)[LevelIndex(sim, city)]));
+        () =>
+        {
+            var levels = Levels(sim, city.Owner, city);
+            return levels[LevelIndex(sim, levels, city.Culture)];
+        }));
 }
 
 /// <summary>Reusable ordered player/city phase adapter; calculations remain in small owning services. A phase that

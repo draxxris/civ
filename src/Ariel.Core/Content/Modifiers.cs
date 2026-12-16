@@ -10,6 +10,8 @@ public readonly record struct YieldVector(long Food, long Production, long Comme
 {
     /// <summary>Component-wise sum.</summary>
     public static YieldVector operator +(YieldVector a, YieldVector b) => new(a.Food + b.Food, a.Production + b.Production, a.Commerce + b.Commerce);
+    /// <summary>Component-wise difference.</summary>
+    public static YieldVector operator -(YieldVector a, YieldVector b) => new(a.Food - b.Food, a.Production - b.Production, a.Commerce - b.Commerce);
     /// <summary>Integer scaling.</summary>
     public static YieldVector operator *(YieldVector a, long n) => new(a.Food * n, a.Production * n, a.Commerce * n);
     /// <summary>Apply percentage bonuses component-wise; 25 means +25%. Multipliers clamp at zero, so reductions below -100% yield nothing.</summary>
@@ -93,12 +95,13 @@ public sealed class Ledger
 /// <summary>Typed effect accumulator with an extensible namespaced bag and an explanation ledger.</summary>
 public sealed class ModifierSink
 {
-    private readonly List<LedgerLine> _lines = new();
+    private readonly List<LedgerLine> _lines;
     /// <summary>An empty sink. Its commerce vectors carry the keys of whatever is added.</summary>
-    public ModifierSink() { }
+    public ModifierSink() { _lines = new(); }
     /// <summary>An empty sink whose commerce vectors start with every loaded commerce type, so they and the ledger lines
     /// <see cref="AddCommerce"/> writes follow the database's commerce order.</summary>
-    public ModifierSink(CommerceTypes commerce) { FlatCommerce = PercentCommerce = commerce.Zero; }
+    public ModifierSink(CommerceTypes commerce) { _lines = new(); FlatCommerce = PercentCommerce = commerce.Zero; }
+    private ModifierSink(List<LedgerLine> lines) { _lines = new(lines); }
     /// <summary>Summed flat yield effects.</summary>
     public YieldVector FlatYield { get; private set; }
     /// <summary>Summed percent yield effects.</summary>
@@ -112,6 +115,7 @@ public sealed class ModifierSink
     // adding to see either nothing or a complete value.
     private Ledger? _ledger;
     private Dictionary<string, long>? _totals;
+    private bool _totalQueried;
     /// <summary>Ledger snapshot, including all typed effects and keyed values. Unchanged until the next line is
     /// added; a snapshot taken earlier never changes.</summary>
     public Ledger Ledger => _ledger ??= new(_lines);
@@ -122,9 +126,19 @@ public sealed class ModifierSink
     /// snapshot.</summary>
     public long Total(string key)
     {
+        if (_lines.Count == 0) return 0;
         var totals = _totals;
         if (totals is null)
         {
+            if (!_totalQueried)
+            {
+                _totalQueried = true;
+                long sum = 0;
+                var span = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_lines);
+                for (int i = 0; i < span.Length; i++)
+                    if (string.Equals(span[i].Key, key, StringComparison.Ordinal)) sum += span[i].Amount;
+                return sum;
+            }
             totals = new Dictionary<string, long>(StringComparer.Ordinal);
             foreach (var line in _lines) totals[line.Key] = totals.GetValueOrDefault(line.Key) + line.Amount;
             _totals = totals;
@@ -214,12 +228,20 @@ public sealed class ModifierSink
         _ledger = null; _totals = null;
     }
     /// <summary>A sink with the same lines and totals, which later additions to either leave apart.</summary>
-    private ModifierSink Copy()
+    private ModifierSink Copy() => new(_lines)
     {
-        var copy = new ModifierSink { FlatYield = FlatYield, PercentYield = PercentYield, FlatCommerce = FlatCommerce,
-            PercentCommerce = PercentCommerce, _ledger = _ledger, _totals = _totals };
-        copy._lines.AddRange(_lines);
-        return copy;
+        FlatYield = FlatYield, PercentYield = PercentYield, FlatCommerce = FlatCommerce,
+        PercentCommerce = PercentCommerce, _ledger = _ledger, _totals = _totals, _totalQueried = _totalQueried
+    };
+    private void AddCached(ModifierCache.Entry entry)
+    {
+        if (entry.Lines.Length == 0) return;
+        _lines.AddRange(entry.Lines);
+        FlatYield += entry.FlatYield;
+        PercentYield += entry.PercentYield;
+        FlatCommerce += entry.FlatCommerce;
+        PercentCommerce += entry.PercentCommerce;
+        _ledger = null; _totals = null;
     }
     /// <summary>Add lines another sink made, in order, updating the typed vectors exactly as the calls that made them
     /// did: a typed line carries one component of the vector its call added, and calls never add a zero line. Kept
@@ -328,14 +350,20 @@ public sealed class ModifierSink
             if (cache.TryGet(i, context, out var entry) && !sim.WrittenSince(mask, entry.Stamp))
             {
                 if (sim.VerifyWrites) Verify(sources[i], context, entry.Lines);
-                sink.AddLines(entry.Lines);
+                sink.AddCached(entry);
                 sim.Profiler?.Add(ProfileKind.Rule, "modifiers:reused", 0);
                 continue;
             }
             long stamp = sim.WriteStamp;
             int start = sink._lines.Count;
+            var fy0 = sink.FlatYield; var py0 = sink.PercentYield;
+            var fc0 = sink.FlatCommerce; var pc0 = sink.PercentCommerce;
             sources[i].Contribute(context, sink);
-            cache.Set(i, context, new(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(sink._lines)[start..].ToArray(), stamp));
+            var lines = sink._lines.Count == start
+                ? Array.Empty<LedgerLine>()
+                : System.Runtime.InteropServices.CollectionsMarshal.AsSpan(sink._lines)[start..].ToArray();
+            cache.Set(i, context, new(lines, stamp, sink.FlatYield - fy0, sink.PercentYield - py0,
+                sink.FlatCommerce - fc0, sink.PercentCommerce - pc0));
         }
     }
     private static void Verify(IModifierSource source, ModifierContext context, LedgerLine[] kept)

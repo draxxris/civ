@@ -365,6 +365,20 @@ public readonly struct CommerceVector : IEquatable<CommerceVector>
         Spread(b, merge.OtherMap, ref values);
         return new(merge.Result, values);
     }
+    /// <summary>Component-wise difference. The result carries the keys of both sides.</summary>
+    public static CommerceVector operator -(CommerceVector a, CommerceVector b)
+    {
+        if (b._layout is null) return a;
+        if (a._layout is null) return b * -1;
+        Amounts values;
+        if (ReferenceEquals(a._layout, b._layout))
+        {
+            values = a._amounts;
+            for (int i = 0; i < a._layout.Count; i++) values[i] -= b._amounts[i];
+            return new(a._layout, values);
+        }
+        return a + (b * -1);
+    }
     private static void Spread(in CommerceVector from, byte[]? map, ref Amounts into)
     {
         int count = from.Count;

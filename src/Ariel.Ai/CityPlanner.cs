@@ -145,6 +145,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     {
         var options = new List<(string Kind, string Id, long Score)>();
         var buildings = Options.Buildings;
+        if (buildings.Count >= ParallelBuildings) ctx.Service<ICityProductionService>().WarmEligibility(ctx.Sim);
         var rated = ParallelScoring.Select(ctx.Sim, buildings, ParallelBuildings, b => Rate(b, v));
         for (int i = 0; i < buildings.Count; i++)
             if (rated[i] is { } score) options.Add(("cities:building", buildings[i].Id, score));

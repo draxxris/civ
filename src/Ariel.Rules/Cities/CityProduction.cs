@@ -6,6 +6,7 @@ namespace Ariel.Rules.Cities;
 
 internal sealed class CityProduction(ICityYieldService yields, ICityGrowthService growth) : ICityProductionService
 {
+    public void WarmEligibility(Simulation sim) => ProductionEligibility.WarmClassOwners(sim);
     public RequirementResult Validate(Simulation sim, int cityId, string kind, string content) => ProductionEligibility.Validate(sim, sim.State.CityById(cityId), kind, content);
     public bool CanProduce(Simulation sim, int cityId, string kind, string content) => ProductionEligibility.Allows(sim, sim.State.CityById(cityId), kind, content);
     public CityProductionResult Calculate(Simulation sim, int cityId, string kind, string content) =>

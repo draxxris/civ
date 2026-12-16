@@ -72,6 +72,8 @@ public interface ICityProductionService
     /// <summary>Whether the city may produce the item: <see cref="Validate"/>'s success, without the failures. It stops
     /// at the first refusal, for a caller that weighs many items by eligibility alone.</summary>
     bool CanProduce(Simulation sim, int city, string kind, string content);
+    /// <summary>Warm kept eligibility tables (such as building-class owners) before parallel scoring.</summary>
+    void WarmEligibility(Simulation sim) { }
     CityProductionResult Calculate(Simulation sim, int city, string kind, string content);
 }
 public sealed record ConscriptResult(string UnitId, int PopulationCost, int MinPopulation, int Experience, int AngerTurns, int MaxPlayerDrafts, Ledger Ledger);

@@ -127,11 +127,9 @@ internal static class ProductionEligibility
     }
     private static void Substitution(Simulation sim, City city, string category, string id, bool unit, Verdict verdict)
     {
-        string? selected = CityData.ResolveBuilding(sim, city, category);
-        if (unit)
-        {
-            selected = sim.Content.Get<S.CivilizationDef>(CityTraining.Civilization(sim, city)).UnitOverrides.GetValueOrDefault(category, category);
-        }
+        string? selected = unit
+            ? sim.Content.Get<S.CivilizationDef>(CityTraining.Civilization(sim, city)).UnitOverrides.GetValueOrDefault(category, category)
+            : CityData.ResolveBuilding(sim, city, category);
         if (selected != id) verdict.Fail("Civilization class replacement required");
     }
     private static void Limits(Simulation sim, City city, string category, S.ClassLimits limits, bool units, Verdict verdict)
@@ -143,10 +141,25 @@ internal static class ProductionEligibility
             ? sim.State.Units.Where(u => sim.Content.Get<S.UnitDef>(u.Type).DefaultUnit == category).Select(u => u.Owner).ToArray()
             : ClassOwners(sim).GetValueOrDefault(category) ?? [];
         CheckLimit(verdict, limits.World, all.Count, "WorldLimitReached");
-        if (verdict.Open) CheckLimit(verdict, limits.Team, all.Count(p => sim.State.PlayerById(p).TeamId == sim.State.PlayerById(city.Owner).TeamId), "TeamLimitReached");
+        if (verdict.Open && limits.Team >= 0)
+        {
+            int teamId = sim.State.PlayerById(city.Owner).TeamId;
+            int teamCount = 0;
+            for (int i = 0; i < all.Count; i++)
+                if (sim.State.PlayerById(all[i]).TeamId == teamId) teamCount++;
+            CheckLimit(verdict, limits.Team, teamCount, "TeamLimitReached");
+        }
         int playerLimit = limits.Player < 0 ? -1 : limits.Player + limits.ExtraPlayer;
-        if (verdict.Open) CheckLimit(verdict, playerLimit, all.Count(p => p == city.Owner), "PlayerLimitReached");
+        if (verdict.Open && playerLimit >= 0)
+        {
+            int playerCount = 0;
+            for (int i = 0; i < all.Count; i++)
+                if (all[i] == city.Owner) playerCount++;
+            CheckLimit(verdict, playerLimit, playerCount, "PlayerLimitReached");
+        }
     }
+    /// <summary>Warm the kept building-class owner table before parallel rating so worker threads do not miss together.</summary>
+    public static void WarmClassOwners(Simulation sim) => _ = ClassOwners(sim);
     /// <summary>By building class, the owner of every constructed building of that class, one entry per copy, in city
     /// order. Every limited candidate of every city asks it, and each ask scanned all cities' buildings; one scan
     /// answers every class, and it is kept until buildings or city owners change.</summary>
