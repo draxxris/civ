@@ -18,12 +18,42 @@ namespace Ariel.Rules.World;
 /// founded, captured or lost, and reconnaissance cleared need no notice. Levels follow terrain, relief and features
 /// plot by plot (<see cref="SightLevels"/>). The kept sight is therefore always what a recompute from scratch would
 /// give, which <see cref="Verify"/> checks under <see cref="Simulation.VerifyWrites"/>.</para></summary>
+internal sealed class SightForkListener : ISpeculativeForkListener
+{
+    public void OnFork(Simulation source, Simulation fork) => SightLedger.CloneTo(source, fork);
+}
+
 internal sealed class SightLedger
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Simulation, SightLedger> Ledgers = new();
 
     /// <summary>The simulation's ledger; an empty one, which starts over at its first use, for a new simulation.</summary>
     internal static SightLedger For(Simulation sim) => Ledgers.GetValue(sim, static _ => new());
+
+    /// <summary>Copy a warm ledger from <paramref name="source"/> to a speculative <paramref name="fork"/> so the
+    /// fork's first sight recompute stays incremental instead of scanning the whole map. Observer <see cref="Observer.Sees"/>
+    /// arrays are never mutated after creation and are shared safely.</summary>
+    internal static void CloneTo(Simulation source, Simulation fork)
+    {
+        if (!Ledgers.TryGetValue(source, out var src) || src._fresh || src._plots is null) return;
+        var dst = new SightLedger
+        {
+            _plots = fork.State.Plots,
+            _span = src._span,
+            _blocks = src._blocks,
+            _visible = (ulong[])src._visible.Clone(),
+            _counts = new ushort[src._counts.Length][],
+            _levels = src._levels.Clone(),
+            _update = src._update,
+            _fresh = false,
+            _touchMark = new int[fork.State.Plots.Length],
+        };
+        for (int i = 0; i < src._counts.Length; i++)
+            dst._counts[i] = (ushort[])src._counts[i].Clone();
+        foreach (var (key, obs) in src._observers)
+            dst._observers[key] = new Observer(key) { Sees = obs.Sees, Seen = obs.Seen };
+        Ledgers.AddOrUpdate(fork, dst);
+    }
 
     /// <summary>One distinct observer: a team seeing from a tile with a radius, from the air or over terrain.</summary>
     private readonly record struct ObserverKey(int Team, int Tile, int Radius, bool Aerial);
@@ -43,7 +73,7 @@ internal sealed class SightLedger
     private ulong[] _visible = [];
     // Observers seeing each plot, by team id and then plot.
     private ushort[][] _counts = [];
-    private readonly SightLevels _levels = new();
+    private SightLevels _levels = new();
     private readonly Dictionary<ObserverKey, Observer> _observers = new();
     private readonly List<Observer> _arrived = new();
     private readonly List<int> _relevelled = new(), _waterChanged = new();

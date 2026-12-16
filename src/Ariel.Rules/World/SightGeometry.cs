@@ -112,6 +112,18 @@ internal sealed class SightLevels
     private bool[] _fromWater = [];
     private bool[] _waterSight = [];
 
+    internal SightLevels Clone() => new()
+    {
+        _terrain = (string[])_terrain.Clone(),
+        _feature = (string?[])_feature.Clone(),
+        _height = (sbyte[])_height.Clone(),
+        _known = (byte[])_known.Clone(),
+        _from = (int[])_from.Clone(),
+        _through = (int[])_through.Clone(),
+        _fromWater = (bool[])_fromWater.Clone(),
+        _waterSight = (bool[])_waterSight.Clone(),
+    };
+
     /// <summary>Forget every level and size the tables for <paramref name="plots"/> plots, keeping the buffers when
     /// they already fit.</summary>
     internal void Reset(Plot[] plots)

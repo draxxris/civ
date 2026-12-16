@@ -172,7 +172,7 @@ internal static class AiTurnSpeculator
         public readonly Dictionary<int, ulong> Players, Teams;
         public readonly Dictionary<int, int[]> Wars;
         public readonly ulong Global;
-        private readonly ulong _entityAggregates;
+        private readonly ulong _unitAggregates, _cityAggregates;
 
         public WaveBaseline(Simulation sim)
         {
@@ -182,20 +182,22 @@ internal static class AiTurnSpeculator
             _units = sim.State.Units.ToDictionary(u => u.Id, u => UnitRecord.Of(sim.State, u));
             Wars = sim.State.Teams.ToDictionary(t => t.Id, t => t.Wars.ToArray());
             (Players, Teams, Global) = Digests(sim.State);
-            _entityAggregates = EntityAggregates(sim.State);
+            (_unitAggregates, _cityAggregates) = EntityAggregates(sim.State);
         }
 
         // Power, settlement, production limits and great-person choices read entities across the whole map.
         // Keep movement and local activity spatial, but invalidate changes to identity, population and power
         // even when a later plan allocates no ids. Comparing individual records also catches offsetting changes.
-        private static ulong EntityAggregates(GameState state) => CanonicalJson.Fnv1a64(new
-        {
-            Units = state.Units.Select(u => new { u.Id, u.Owner, u.Type, u.Health, u.Experience, u.Promotions }),
-            Cities = state.Cities.Select(c => new { c.Id, c.Owner, c.Position, c.Population, c.Buildings, c.Extensions }),
-        });
+        private static (ulong Units, ulong Cities) EntityAggregates(GameState state) => (
+            CanonicalJson.Fnv1a64(state.Units.Select(u => new { u.Id, u.Owner, u.Type, u.Health, u.Experience, u.Promotions })),
+            CanonicalJson.Fnv1a64(state.Cities.Select(c => new { c.Id, c.Owner, c.Position, c.Population, c.Buildings })));
 
-        public bool EntityAggregatesChanged(GameState state) => state.NextUnitId != NextUnitId
-            || state.NextCityId != NextCityId || _entityAggregates != EntityAggregates(state);
+        public bool EntityAggregatesChanged(GameState state)
+        {
+            if (state.NextUnitId != NextUnitId || state.NextCityId != NextCityId) return true;
+            var (u, c) = EntityAggregates(state);
+            return u != _unitAggregates || c != _cityAggregates;
+        }
 
         public static (Dictionary<int, ulong> Players, Dictionary<int, ulong> Teams, ulong Global) Digests(GameState state)
         {

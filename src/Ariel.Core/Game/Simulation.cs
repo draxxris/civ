@@ -2,6 +2,15 @@ using Ariel.Content;
 
 namespace Ariel.Game;
 
+/// <summary>Notified when <see cref="Simulation.ForkSpeculative"/> creates an isolated fork, so modules can clone
+/// warm read-only caches (such as incremental sight) instead of rebuilding them from scratch on every fork.</summary>
+public interface ISpeculativeForkListener
+{
+    /// <summary>Copy any warm per-simulation caches from <paramref name="source"/> to <paramref name="fork"/>.
+    /// Called concurrently from worker threads while <paramref name="source"/> is read-only.</summary>
+    void OnFork(Simulation source, Simulation fork);
+}
+
 /// <summary>Deterministic game setup, included in versioned saves.</summary>
 public sealed record SimulationSettings
 {
@@ -226,13 +235,15 @@ public sealed partial class Simulation
     internal Simulation ForkSpeculative()
     {
         var (a, b, c, d) = Rng.State;
-        return new Simulation(Content, Settings, State.Clone(), DeterministicRng.Restore(a, b, c, d))
+        var fork = new Simulation(Content, Settings, State.Clone(), DeterministicRng.Restore(a, b, c, d))
         {
             _recordedCommands = new(),
             Profiler = Profiler,
             VerifyReadEpochs = VerifyReadEpochs,
             VerifyWrites = VerifyWrites,
         };
+        foreach (var listener in Content.Services.Get<ISpeculativeForkListener>()) listener.OnFork(this, fork);
+        return fork;
     }
     /// <summary>Top-level commands applied since recording started, with the RNG state before validation and after application.</summary>
     internal List<(GameCommand Command, (ulong, ulong, ulong, ulong) PreRng, (ulong, ulong, ulong, ulong) PostRng)>? _recordedCommands;

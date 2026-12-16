@@ -59,6 +59,7 @@ public sealed class WorldModule : IPreparableMod
         context.RegisterService<Ariel.Game.ICityConnectionService>("city_connections", network);
         context.RegisterService<Ariel.Game.IStartingPositionService>("starts", new StartingPositions(water));
         context.RegisterService<Ariel.Game.IVisibilityService>("visibility", visibility);
+        context.RegisterService<Ariel.Game.ISpeculativeForkListener>("sight_fork", new SightForkListener());
         context.RegisterService<Ariel.Game.IWorkerBuildService>("workers", workers);
         context.RegisterService<Ariel.Game.ITerrainChanges>("terrain_changes", new TerrainChanges());
         context.RegisterService<Ariel.Game.IPlotClearance>("plot_clearance", new PlotClearance());
