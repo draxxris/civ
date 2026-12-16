@@ -158,7 +158,9 @@ internal static class CityData
         }
         return false;
     }
-    internal static long Effect(ModifierSink sink, string key) => sink.Total("cities:" + key);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> EffectKeys = new(StringComparer.Ordinal);
+    internal static long Effect(ModifierSink sink, string key) =>
+        sink.Total(EffectKeys.GetOrAdd(key, static k => "cities:" + k));
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentDb, System.Collections.Concurrent.ConcurrentDictionary<string, (S.CultureLevelDef[] Levels, bool HasRequirements)>> SortedCultureLevels = new();
     internal static IReadOnlyList<S.CultureLevelDef> Levels(Simulation sim, int player = 0, City? city = null)
     {

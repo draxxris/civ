@@ -142,9 +142,9 @@ public sealed class RequirementService
             case Requirement.Any any:
             {
                 bool? result = false;
-                foreach (var item in any.Items)
+                for (int i = 0; i < any.Items.Count; i++)
                 {
-                    var answer = Decide(item, context, kind);
+                    var answer = Decide(any.Items[i], context, kind);
                     if (answer == true) return true;
                     if (answer is null) result = null;
                 }
@@ -179,11 +179,11 @@ public sealed class RequirementService
         {
             case Requirement.Leaf: return Passes(requirement, context);
             case Requirement.All all:
-                foreach (var item in all.Items) if (HasKind(item, kind) && !PassesKind(item, context, kind)) return false;
+                for (int i = 0; i < all.Items.Count; i++) if (HasKind(all.Items[i], kind) && !PassesKind(all.Items[i], context, kind)) return false;
                 return true;
             case Requirement.Any any:
-                foreach (var item in any.Items)
-                    if (HasKind(item, kind) ? PassesKind(item, context, kind) : Passes(item, context)) return true;
+                for (int i = 0; i < any.Items.Count; i++)
+                    if (HasKind(any.Items[i], kind) ? PassesKind(any.Items[i], context, kind) : Passes(any.Items[i], context)) return true;
                 return false;
             case Requirement.Not not: return !PassesKind(not.Item, context, kind);
             default: throw new InvalidDataException("Unknown requirement expression");
@@ -215,10 +215,10 @@ public sealed class RequirementService
         {
             case Requirement.Leaf leaf: return leaf.Kind == kind;
             case Requirement.All all:
-                foreach (var item in all.Items) if (HasKind(item, kind)) return true;
+                for (int i = 0; i < all.Items.Count; i++) if (HasKind(all.Items[i], kind)) return true;
                 return false;
             case Requirement.Any any:
-                foreach (var item in any.Items) if (HasKind(item, kind)) return true;
+                for (int i = 0; i < any.Items.Count; i++) if (HasKind(any.Items[i], kind)) return true;
                 return false;
             case Requirement.Not not: return HasKind(not.Item, kind);
             default: return false;

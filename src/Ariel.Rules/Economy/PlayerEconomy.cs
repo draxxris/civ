@@ -45,11 +45,17 @@ internal sealed class PlayerEconomy(CityCommerce commerce) : IPlayerEconomyServi
         var commerce = sim.Rules().Commerce;
         var keys = commerce.Names("economy:", "_hundredths");
         var total = commerce.Zero;
-        foreach (var city in EconomyData.Cities(sim, player))
+        var owned = EconomyData.Cities(sim, player).ToArray();
+        var cityResults = new CityCommerceResult[owned.Length];
+        if (owned.Length >= 10 && !sim.IsParallelAiTurn)
+            Parallel.For(0, owned.Length, i => cityResults[i] = CalculateCity(sim, owned[i].Id));
+        else
+            for (int i = 0; i < owned.Length; i++) cityResults[i] = CalculateCity(sim, owned[i].Id);
+        for (int c = 0; c < owned.Length; c++)
         {
-            var result = CalculateCity(sim, city.Id);
+            var result = cityResults[c];
             total += result.Hundredths;
-            string source = "economy:city:" + city.Id;
+            string source = "economy:city:" + owned[c].Id;
             for (int i = 0; i < keys.Length; i++) lines.Add(new(source, keys[i], result.Hundredths[commerce.Types[i]]));
         }
         long expenses = RecurringCosts.Calculate(sim, player, lines);
@@ -65,7 +71,13 @@ internal sealed class PlayerEconomy(CityCommerce commerce) : IPlayerEconomyServi
     }
     public IEconomyForecast Forecast(Simulation sim, int player)
     {
-        var cities = EconomyData.Cities(sim, player).Select(city => commerce.Read(sim, city.Id)).ToArray();
+        using var span = sim.OpenReadSpan();
+        var owned = EconomyData.Cities(sim, player).ToArray();
+        var cities = new CityCommerce.Inputs[owned.Length];
+        if (owned.Length >= 10 && !sim.IsParallelAiTurn)
+            Parallel.For(0, owned.Length, i => cities[i] = commerce.Read(sim, owned[i].Id));
+        else
+            for (int i = 0; i < owned.Length; i++) cities[i] = commerce.Read(sim, owned[i].Id);
         long expenses = RecurringCosts.Calculate(sim, player, []);
         var (dealIncome, dealExpenses) = DealGold(sim, player);
         return new Forecaster(cities, dealIncome, expenses + dealExpenses);
