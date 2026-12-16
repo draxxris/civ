@@ -332,6 +332,14 @@ ______________________________________________________________________
        ▼
 [Pass 48: Dec 3, 2026] Production Choice's Expansion Check and Bounded Reinforcement Searches
                        (Commits: 0b54e139 .. 8fd9ceff)
+       │
+       ▼
+[Pass 49: Dec 16, 2026] Content Lookup Closures, Modifier Cache Vectors, and City Rating Pre-Warm
+                        (Commit: 1a5ede29)
+       │
+       ▼
+[Pass 50: Dec 16, 2026] Once-a-Turn Map Systems (Improvements and Global Warming)
+                        (Commit: c40694f7)
 ```
 
 ______________________________________________________________________
@@ -10187,6 +10195,91 @@ At s550 `ai:cities` is now about 22 ms a turn and at p8-400 about 20 ms.
 
 ______________________________________________________________________
 
+### Pass 49: Content Lookup Closures, Modifier Cache Vectors, and City Rating Pre-Warm
+
+- **Date**: 2026-12-16
+- **Commit**: `1a5ede29` (*perf(sim): reduce turn allocations in content lookup, modifiers, and city rating*)
+
+#### What Was Built
+
+1. **Zero-allocation `ContentDb.Get<T>()` fast path** (`src/Ariel.Core/Content/ContentDb.cs`):
+   - Moved the slow registration path into `private Registry<T> Register<T>()` so the C# compiler no
+     longer hoists `<>c__DisplayClass11_0<T>` onto the heap on every cache-hit lookup (~3 MiB/turn).
+2. **Cached sorted culture levels** (`src/Ariel.Rules/Cities/CityData.cs`):
+   - Cached sorted `CultureLevelDef[]` per `(ContentDb, gameSpeed)` (skipping filtering when no
+     levels have requirements) and fixed `CityData.Level` to compute `Levels` once instead of twice.
+3. **Pre-summed vectors on `ModifierCache.Entry` and lazy `ModifierSink.Total`**
+   (`src/Ariel.Core/Content/ModifierCache.cs`, `Modifiers.cs`, `Commerce.cs`):
+   - Added `operator -` to `YieldVector` and `CommerceVector`, stored pre-summed typed vectors on
+     `ModifierCache.Entry`, and added `ModifierSink.AddCached` to skip per-line key parsing on
+     cache hits.
+   - `ModifierSink.Total(string key)` now short-circuits on empty sinks and uses a zero-allocation
+     linear scan on the first query before allocating `_totals`; `ModifierSink.Copy` pre-sizes
+     `_lines`.
+4. **Pre-warmed building-class owners and cleaner eligibility**
+   (`src/Ariel.Rules/Cities/ProductionEligibility.cs`, `CityProduction.cs`, `CityContracts.cs`,
+   `src/Ariel.Ai/CityPlanner.cs`):
+   - Skipped `CityData.ResolveBuilding` on unit substitution checks, replaced LINQ `Count` closures
+     in `Limits` with `for` loops, and added `ICityProductionService.WarmEligibility` called before
+     `ParallelScoring.Select` in `CityPlanner.Scored`.
+
+#### Results
+
+- **`mise run benchmark -- --allocations`** (8-player, turns 100–104): **27 MiB/turn → 23 MiB/turn
+  (-14.8%)**; all `<>c__DisplayClass11_0<T>` closures and `OrderedIterator<CultureLevelDef, int>`
+  dropped out of the top 40 allocating types.
+- **50-turn industrial-era `ai:play --profile`** (seed 3, 4 players, hash `3eb2432b32149a1e`
+  unchanged):
+  - Total allocated: **1,068 MiB → 941 MiB (-11.9%)**
+  - `kernel:ai_turns`: **2,898 ms → 2,764 ms (-4.6%)**, **426.4 → 383.2 MiB (-10.1%)**
+  - `ai:citizens`: **390 ms → 342 ms (-12.3%)**, `ai:military`: **456 ms → 402 ms (-11.8%)**
+  - `cities:growth`: **363 ms → 329 ms (-9.4%)**, `cities:assign_work`: **251 ms → 226 ms (-10.0%)**
+  - `cities:borders`: **42 ms → 33 ms (-21.4%)**, `victory:check`: **43 ms → 32 ms (-25.6%)**
+- `mise run test` (2,428 tests) passed.
+
+______________________________________________________________________
+
+### Pass 50: Once-a-Turn Map Systems (Improvements and Global Warming)
+
+- **Date**: 2026-12-16
+- **Commit**: `c40694f7` (*perf(world): reduce per-tile scan overhead in improvements and global warming*)
+
+#### What Was Built
+
+1. **Flat tile bitmask and cheaper upgrade modifier lookup** (`src/Ariel.Rules/World/WorkerBuildService.cs`,
+   `src/Ariel.Rules/World/FeatureTurnRules.cs`):
+   - Replaced the two per-turn `HashSet<TileId>` sets (`worked` and `productiveWorked`) in
+     `ImprovementTurnSystem.Run` with a single `byte[]` bitmask (`worked`, `productive`,
+     `city center`).
+   - Switched `AdvanceUpgrade` from `ModifierSink.Collect(...).Ledger.Total(...)` to
+     `.Total(...)`, avoiding full `Ledger` and `SortedDictionary` allocations.
+   - In `FeatureTurnRules.Advance`, checked the city-center bitmask flag instead of `CityAtTile`
+     and skipped `HasUnitsAt` and the growing-feature loop on bare tiles with no adjacent features
+     when no feature can grow anywhere.
+2. **Lazy candidate array and unsorted city sum in global warming**
+   (`src/Mods/GlobalWarming/GlobalWarmingSystem.cs`):
+   - Deferred building the non-city candidate tile array and opening `ITerrainChangePass` until a
+     warming roll actually succeeds, using a `bool[]` city mask instead of per-tile `CityAt`
+     lookups.
+   - Removed the unnecessary `.OrderBy(c => c.Owner).ThenBy(c => c.Id)` in `WarmingValue`
+     (`Int128` summation is exact and order-independent).
+3. **Lockstep state hash (`kernel:state_hash`)**:
+   - Confirmed `StateHasher.Hash` is already streaming UTF-8 directly into FNV-1a (Passes 8 and
+     33) and is only called in `tools/Ariel.SyncCheck/HashTrace.cs` (sync-check harness) and
+     lockstep multiplayer, not during normal single-player turns. Left unchanged.
+
+#### Results
+
+- **50-turn industrial-era `ai:play --profile`** (seed 3, 4 players, hash `3eb2432b32149a1e`
+  unchanged):
+  - `world:improvements`: **161 ms → 103 ms (-36.0%)**, **4.4 → 3.9 MiB**
+  - `global_warming:warming`: **109 ms → 86 ms (-21.1%)**
+  - Total 50-turn profiled time (Pass 48 baseline → Pass 50): **7.3 s → 5.8 s (-20.5%)**,
+    total allocated **1,068 MiB → 939 MiB (-12.1%)**
+- `mise run test` (2,428 tests) passed.
+
+______________________________________________________________________
+
 ### Passes 31 to 48 Together
 
 - **Date**: 2026-12-03
@@ -10420,3 +10513,9 @@ passes:
 | **Passes 31 to 48 together** | `7a7a80f2` → `f8ba024b` | Four-player AI game, turns 562 to 581 from a turn-551 save, JIT pinned | Wall time per turn | 618–621 ms | 266–269 ms | **-57%** |
 |                                         |                      | Same                                                       | Managed bytes per turn   |            571 MiB |           143 MiB |                                  **-75%** |
 |                                         |                      | 150-turn 8-player AI game (seed 5)                         | Profiled time            |    20.4–20.8 s |    14.2–14.3 s |                                  **-31%** |
+| **Pass 49: Content Lookup Closures, Modifier Cache Vectors, and City Rating Pre-Warm** | `1a5ede29` | 8-player allocation benchmark, turns 100–104 | Managed bytes per turn | 27 MiB | 23 MiB | **-14.8%** |
+|                                         |                      | 50-turn 4-player industrial-start AI game (seed 3)         | Total managed bytes      |          1,068 MiB |           941 MiB |                                **-11.9%** |
+|                                         |                      | Same                                                       | `kernel:ai_turns`        |           2,898 ms |          2,764 ms |                                 **-4.6%** |
+| **Pass 50: Once-a-Turn Map Systems (Improvements and Global Warming)** | `c40694f7` | 50-turn 4-player industrial-start AI game (seed 3) | `world:improvements` | 161 ms | 103 ms | **-36.0%** |
+|                                         |                      | Same                                                       | `global_warming:warming` |             109 ms |             86 ms |                                **-21.1%** |
+|                                         |                      | Same (Pass 48 baseline → Pass 50)                          | Total profiled time      |              7.3 s |             5.8 s |                                **-20.5%** |
