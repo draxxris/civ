@@ -41,8 +41,14 @@ public sealed class Plot
     }
     /// <summary>Blocks mine builds until a resource discovery or reveal permits rebuilding.</summary>
     public bool DepletedMine { get; set; }
+    private SortedDictionary<string, long>? _buildProgress;
     /// <summary>Shared worker progress by build id.</summary>
-    public SortedDictionary<string, long> BuildProgress { get; set; }
+    public SortedDictionary<string, long> BuildProgress
+    {
+        get => _buildProgress ??= new(StringComparer.Ordinal);
+        set => _buildProgress = value;
+    }
+    internal bool HasBuildProgress => _buildProgress is { Count: > 0 };
     /// <summary>Optional feature content id.</summary>
     public string? Feature { get; set; }
     /// <summary>Optional resource content id.</summary>
@@ -128,14 +134,24 @@ public sealed class Plot
     private byte _cliffEdges;
     /// <summary>Controlling player, or null.</summary>
     public int? Owner { get; set; }
+    private SortedDictionary<int, long>? _culture;
     /// <summary>Accumulated culture by player id.</summary>
-    public SortedDictionary<int, long> Culture { get; set; }
+    public SortedDictionary<int, long> Culture
+    {
+        get => _culture ??= new();
+        set => _culture = value;
+    }
     /// <summary>Compact team-id bitset for explored plots.</summary>
     public TeamMask Revealed { get; set; }
     /// <summary>Compact team-id bitset for current sight.</summary>
     public TeamMask Visible { get; set; }
+    private SortedDictionary<int, RevealedPlotSnapshot>? _revealedSnapshots;
     /// <summary>Last observed state per team. Missing memory stays unknown until observation.</summary>
-    public SortedDictionary<int, RevealedPlotSnapshot> RevealedSnapshots { get; set; }
+    public SortedDictionary<int, RevealedPlotSnapshot> RevealedSnapshots
+    {
+        get => _revealedSnapshots ??= new();
+        set => _revealedSnapshots = value;
+    }
     /// <summary>Connected land or water area id, assigned by the world rules: the smallest TileId in the area, so a
     /// change to one area never renumbers another. An area is all land or all water.</summary>
     public int AreaId
@@ -155,33 +171,24 @@ public sealed class Plot
     /// <summary>Create an empty plot with initialized collections.</summary>
     public Plot()
     {
-        BuildProgress = new(StringComparer.Ordinal);
-        Culture = new();
         Revealed = new();
         Visible = new();
-        RevealedSnapshots = new();
     }
 
     private Plot(Plot other)
     {
         Terrain = other.Terrain; Kind = other.Kind; Height = other.Height; IsLake = other.IsLake;
         DepletedMine = other.DepletedMine;
-        BuildProgress = other.BuildProgress.Count == 0
-            ? new(other.BuildProgress.Comparer)
-            : new(other.BuildProgress, other.BuildProgress.Comparer);
+        _buildProgress = other._buildProgress is { Count: > 0 } bp ? new(bp, bp.Comparer) : null;
         Feature = other.Feature; Bonus = other.Bonus;
         _improvement = other._improvement; _improvementTurns = other._improvementTurns;
         _route = other._route; _disrepair = other._disrepair;
         _riverEdges = other._riverEdges; _cliffEdges = other._cliffEdges;
         Owner = other.Owner;
-        Culture = other.Culture.Count == 0
-            ? new(other.Culture.Comparer)
-            : new(other.Culture, other.Culture.Comparer);
+        _culture = other._culture is { Count: > 0 } c ? new(c, c.Comparer) : null;
         Revealed = TeamMask.FromWords(other.Revealed.Words);
         Visible = TeamMask.FromWords(other.Visible.Words);
-        RevealedSnapshots = other.RevealedSnapshots.Count == 0
-            ? new(other.RevealedSnapshots.Comparer)
-            : new(other.RevealedSnapshots, other.RevealedSnapshots.Comparer);
+        _revealedSnapshots = other._revealedSnapshots is { Count: > 0 } rs ? new(rs, rs.Comparer) : null;
         _areaId = other._areaId;
     }
 
