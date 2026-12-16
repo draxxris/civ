@@ -352,6 +352,14 @@ ______________________________________________________________________
        ▼
 [Pass 53: Dec 16, 2026] Lazy Plot Collections and 8-Player Speculative Wave Analysis
                         (Commit: 9a30c1de)
+       │
+       ▼
+[Pass 54: Dec 16, 2026] Remaining Requirement Loops, CityData.Effect Keys, and Large-Empire Economy
+                        (Commit: 5bbe2942)
+       │
+       ▼
+[Pass 55: Dec 16, 2026] HexGrid.Range Struct Enumerator and CityPlanner Desired Garrison Cache
+                        (Commit: 1ea88f52)
 ```
 
 ______________________________________________________________________
@@ -10361,6 +10369,58 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
+### Pass 54: Remaining Requirement Loops, `CityData.Effect` Keys, and Large-Empire Economy
+
+- **Date**: 2026-12-16
+- **Commit**: `5bbe2942` (*perf(sim): eliminate remaining Requirement enumerators, cache CityData.Effect keys, and parallelize large-empire economy*)
+
+#### What Was Built
+
+1. **Remaining `RequirementService` indexed loops** (`src/Ariel.Core/Content/Requirements.cs`):
+   - Replaced the remaining `foreach` loops over `IReadOnlyList<Requirement>` in `Decide(Any)`,
+     `PassesKind`, and `HasKind` with indexed `for` loops.
+2. **Cached `CityData.Effect` keys** (`src/Ariel.Rules/Cities/CityData.cs`):
+   - Cached `"cities:" + key` in `EffectKeys` to eliminate hot-path string concatenations.
+3. **Parallel large-empire economy** (`src/Ariel.Rules/Economy/PlayerEconomy.cs`):
+   - Parallelized read-only per-city `CalculateCity` and `commerce.Read` calls when a player owns
+     at least 10 cities and is not in a parallel AI wave, preserving deterministic summation order.
+
+#### Results
+
+- **50-turn 8-player industrial-era `ai:play --waves 1 --profile`** (seed 5, hash
+  `cc027a663d08f674` unchanged):
+  - Total allocated: **1,403 MiB → 1,306 MiB (-6.9% / -97 MiB)**
+  - `ai:cities`: **699 ms / 69.4 MiB → 600 ms / 36.8 MiB (-14.2% / -47.0%)**
+  - `ai:workers`: **536 ms / 57.7 MiB → 467 ms / 47.5 MiB (-12.9% / -17.7%)**
+- `mise run test` (2,428 tests) passed.
+
+______________________________________________________________________
+
+### Pass 55: `HexGrid.Range` Struct Enumerator and `CityPlanner` Desired Garrison Cache
+
+- **Date**: 2026-12-16
+- **Commit**: `1ea88f52` (*perf(core,ai): add HexGrid.Range struct enumerator and cache CityPlanner desired garrisons*)
+
+#### What Was Built
+
+1. **Zero-allocation `HexGrid.Range` struct enumerator** (`src/Ariel.Core/HexGrid.cs`):
+   - Added `public readonly struct RangeTiles : IEnumerable<TileId>` with a value-type `Enumerator`
+     (matching `NeighborTiles`) and returned it from `HexGrid.Range(TileId, int)`, eliminating
+     `<RangeRows>d__29` iterator state-machine allocations on `foreach`.
+2. **`CityPlanner` desired garrison cache** (`src/Ariel.Ai/CityPlanner.cs`):
+   - Precomputed `_desiredGarrison` per non-puppet city once in `Plan()` before the
+     `SetCityProductionCommand` loop resets the AI segment and pressure grid.
+
+#### Results
+
+- **50-turn 8-player industrial-era `ai:play --waves 1 --profile`** (seed 5, hash
+  `cc027a663d08f674` unchanged):
+  - Total allocated: **1,306 MiB → 1,284 MiB** (down from 1,403 MiB pre-Pass 54, **-8.5% / -119 MiB**)
+  - `economy:gold`: **275 ms** (with parallel threshold raised to 10 cities)
+- `mise run test` (2,428 tests) passed.
+
+______________________________________________________________________
+
 ### Pass 50: Once-a-Turn Map Systems (Improvements and Global Warming)
 
 - **Date**: 2026-12-16
@@ -10509,6 +10569,58 @@ ______________________________________________________________________
   - Total allocated: **5,247 MiB → 4,584 MiB (-12.6% / -663 MiB)**
   - GC pauses: **3.8 s → 2.9 s (-23.7%)**
   - Wall time: **15.3 s → 14.5 s** (`--waves 1`: **9.1 s**, 1,403 MiB, 0.2 s GC)
+
+______________________________________________________________________
+
+### Pass 54: Remaining Requirement Loops, `CityData.Effect` Keys, and Large-Empire Economy
+
+- **Date**: 2026-12-16
+- **Commit**: `5bbe2942` (*perf(sim): eliminate remaining Requirement enumerators, cache CityData.Effect keys, and parallelize large-empire economy*)
+
+#### What Was Built
+
+1. **Remaining `RequirementService` indexed loops** (`src/Ariel.Core/Content/Requirements.cs`):
+   - Replaced the remaining `foreach` loops over `IReadOnlyList<Requirement>` in `Decide(Any)`,
+     `PassesKind`, and `HasKind` with indexed `for` loops.
+2. **Cached `CityData.Effect` keys** (`src/Ariel.Rules/Cities/CityData.cs`):
+   - Cached `"cities:" + key` in `EffectKeys` to eliminate hot-path string concatenations.
+3. **Parallel large-empire economy** (`src/Ariel.Rules/Economy/PlayerEconomy.cs`):
+   - Parallelized read-only per-city `CalculateCity` and `commerce.Read` calls when a player owns
+     at least 10 cities and is not in a parallel AI wave, preserving deterministic summation order.
+
+#### Results
+
+- **50-turn 8-player industrial-era `ai:play --waves 1 --profile`** (seed 5, hash
+  `cc027a663d08f674` unchanged):
+  - Total allocated: **1,403 MiB → 1,306 MiB (-6.9% / -97 MiB)**
+  - `ai:cities`: **699 ms / 69.4 MiB → 600 ms / 36.8 MiB (-14.2% / -47.0%)**
+  - `ai:workers`: **536 ms / 57.7 MiB → 467 ms / 47.5 MiB (-12.9% / -17.7%)**
+- `mise run test` (2,428 tests) passed.
+
+______________________________________________________________________
+
+### Pass 55: `HexGrid.Range` Struct Enumerator and `CityPlanner` Desired Garrison Cache
+
+- **Date**: 2026-12-16
+- **Commit**: `1ea88f52` (*perf(core,ai): add HexGrid.Range struct enumerator and cache CityPlanner desired garrisons*)
+
+#### What Was Built
+
+1. **Zero-allocation `HexGrid.Range` struct enumerator** (`src/Ariel.Core/HexGrid.cs`):
+   - Added `public readonly struct RangeTiles : IEnumerable<TileId>` with a value-type `Enumerator`
+     (matching `NeighborTiles`) and returned it from `HexGrid.Range(TileId, int)`, eliminating
+     `<RangeRows>d__29` iterator state-machine allocations on `foreach`.
+2. **`CityPlanner` desired garrison cache** (`src/Ariel.Ai/CityPlanner.cs`):
+   - Precomputed `_desiredGarrison` per non-puppet city once in `Plan()` before the
+     `SetCityProductionCommand` loop resets the AI segment and pressure grid.
+
+#### Results
+
+- **50-turn 8-player industrial-era `ai:play --waves 1 --profile`** (seed 5, hash
+  `cc027a663d08f674` unchanged):
+  - Total allocated: **1,306 MiB → 1,284 MiB** (down from 1,403 MiB pre-Pass 54, **-8.5% / -119 MiB**)
+  - `economy:gold`: **275 ms** (with parallel threshold raised to 10 cities)
+- `mise run test` (2,428 tests) passed.
 
 ______________________________________________________________________
 
@@ -10759,3 +10871,6 @@ passes:
 |                                         |                      | Same (Pass 48 baseline → Pass 52)                          | Total profiled time      |              7.3 s |             5.7 s |                                **-21.9%** |
 | **Pass 53: Lazy `Plot` Collections**    | `9a30c1de`           | 50-turn 8-player industrial-start AI game (seed 5, `--waves max`) | `kernel:fork` / `commit_snapshot` | 2,448 / 642 ms | 1,861 / 498 ms | **-24.0% / -22.4%** |
 |                                         |                      | Same                                                       | Total managed bytes / GC | 5,247 MiB / 3.8 s | 4,584 MiB / 2.9 s | **-12.6% / -23.7%** |
+| **Pass 54: Requirement Loops, Effect Keys & Large-Empire Economy** | `5bbe2942` | 50-turn 8-player industrial-start AI game (seed 5, `--waves 1`) | Total managed bytes | 1,403 MiB | 1,306 MiB | **-6.9% (-97 MiB)** |
+|                                         |                      | Same                                                       | `ai:cities` / `ai:workers` | 699 / 536 ms | 600 / 467 ms | **-14.2% / -12.9%** |
+| **Pass 55: `HexGrid.Range` Struct Enumerator & Garrison Cache** | `1ea88f52` | 50-turn 8-player industrial-start AI game (seed 5, `--waves 1`) | Total managed bytes | 1,306 MiB | 1,284 MiB | **-1.7% (-8.5% vs Pass 53)** |
