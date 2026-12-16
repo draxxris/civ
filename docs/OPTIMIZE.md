@@ -340,6 +340,10 @@ ______________________________________________________________________
        ▼
 [Pass 50: Dec 16, 2026] Once-a-Turn Map Systems (Improvements and Global Warming)
                         (Commit: c40694f7)
+       │
+       ▼
+[Pass 51: Dec 16, 2026] Speculative AI Waves (Fnv1a64 Bookkeeping, Plot Copy Constructor, Warm SightLedger, Narrower Conflicts)
+                        (Commits: fc7b9d8b, 7401f678, 22af4b4a)
 ```
 
 ______________________________________________________________________
@@ -10239,6 +10243,47 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
+### Pass 51: Speculative AI Waves (`--waves max`)
+
+- **Date**: 2026-12-16
+- **Commits**: `fc7b9d8b` (`Fnv1a64` bookkeeping & `_before` reuse), `7401f678` (`Plot` copy
+  constructor & conflict counters), `22af4b4a` (warm `SightLedger` cloning & removing
+  `City.Extensions` from `EntityAggregates`)
+
+#### What Was Built
+
+1. **Zero-string speculative wave bookkeeping** (`src/Ariel.Core/Game/AiTurnSpeculator.cs`):
+   - Switched `WaveBaseline.EntityAggregates`, `WaveBaseline.Digests`, `UnitRecord.State`, and
+     `SpeculativePlan.Fingerprint` from `CanonicalJson.Serialize` / SHA-256 `Digest` strings to
+     streaming `ulong` `CanonicalJson.Fnv1a64` hashes.
+   - Reused a single `_before` dictionary on `PlayerTrace` across commands and added
+     `kernel:conflict:<reason>` profiler counters.
+2. **Direct `Plot` copy constructor** (`src/Ariel.Core/Game/Plot.cs`):
+   - Moved collection initialization into `public Plot()` and added `private Plot(Plot other)` so
+     `Plot.Clone()` avoids allocating 3 discarded `SortedDictionary`s + 2 `TeamMask`s per plot and
+     avoids ~13,000 contended `Interlocked.Increment(ref s_areaRevision)` calls per wave.
+3. **Warm `SightLedger` cloning on forks** (`src/Ariel.Core/Game/Simulation.cs`,
+   `src/Ariel.Rules/World/SightGeometry.cs`, `SightLedger.cs`, `WorldModule.cs`):
+   - Added `ISpeculativeForkListener` invoked from `Simulation.ForkSpeculative()` and implemented
+     `SightLedger.CloneTo` / `SightLevels.Clone()` so forks keep incremental sight.
+4. **Removed `City.Extensions` from `EntityAggregates`** (`src/Ariel.Core/Game/AiTurnSpeculator.cs`):
+   - Profiling showed 43 of 78 conflicts (55%) were from `City.Extensions` on an earlier player's
+     own cities; removing it halved total conflicts while keeping `check:sync` and
+     `AiSpeculationTests` green.
+
+#### Results
+
+- **50-turn industrial-era `ai:play --waves max --profile`** (seed 3, 4 players, hash
+  `3eb2432b32149a1e` unchanged; `mise run check:sync` 61/61 hashes match):
+  - Total profiled wall time: **8.8 s → 7.4 s (-15.9%)** (`--waves 1`: 5.8 s)
+  - `kernel:ai_turns`: **4,991 ms → 3,576 ms (-28.4%)**
+  - `kernel:fork`: **921 ms / 305 MiB → 479 ms / 154 MiB (-48% / -50%)**
+  - `world:sight_recompute`: **717 ms / 49.0 MiB → 256 ms / 1.8 MiB (-64% / -96%)**
+  - Total allocated: **2,338 MiB → 1,757 MiB (-24.9%)**
+  - Speculative conflicts / wasted AI runs: **78 / 163 → 38 / 76 (-51%)**
+
+______________________________________________________________________
+
 ### Pass 50: Once-a-Turn Map Systems (Improvements and Global Warming)
 
 - **Date**: 2026-12-16
@@ -10277,6 +10322,47 @@ ______________________________________________________________________
   - Total 50-turn profiled time (Pass 48 baseline → Pass 50): **7.3 s → 5.8 s (-20.5%)**,
     total allocated **1,068 MiB → 939 MiB (-12.1%)**
 - `mise run test` (2,428 tests) passed.
+
+______________________________________________________________________
+
+### Pass 51: Speculative AI Waves (`--waves max`)
+
+- **Date**: 2026-12-16
+- **Commits**: `fc7b9d8b` (`Fnv1a64` bookkeeping & `_before` reuse), `7401f678` (`Plot` copy
+  constructor & conflict counters), `22af4b4a` (warm `SightLedger` cloning & removing
+  `City.Extensions` from `EntityAggregates`)
+
+#### What Was Built
+
+1. **Zero-string speculative wave bookkeeping** (`src/Ariel.Core/Game/AiTurnSpeculator.cs`):
+   - Switched `WaveBaseline.EntityAggregates`, `WaveBaseline.Digests`, `UnitRecord.State`, and
+     `SpeculativePlan.Fingerprint` from `CanonicalJson.Serialize` / SHA-256 `Digest` strings to
+     streaming `ulong` `CanonicalJson.Fnv1a64` hashes.
+   - Reused a single `_before` dictionary on `PlayerTrace` across commands and added
+     `kernel:conflict:<reason>` profiler counters.
+2. **Direct `Plot` copy constructor** (`src/Ariel.Core/Game/Plot.cs`):
+   - Moved collection initialization into `public Plot()` and added `private Plot(Plot other)` so
+     `Plot.Clone()` avoids allocating 3 discarded `SortedDictionary`s + 2 `TeamMask`s per plot and
+     avoids ~13,000 contended `Interlocked.Increment(ref s_areaRevision)` calls per wave.
+3. **Warm `SightLedger` cloning on forks** (`src/Ariel.Core/Game/Simulation.cs`,
+   `src/Ariel.Rules/World/SightGeometry.cs`, `SightLedger.cs`, `WorldModule.cs`):
+   - Added `ISpeculativeForkListener` invoked from `Simulation.ForkSpeculative()` and implemented
+     `SightLedger.CloneTo` / `SightLevels.Clone()` so forks keep incremental sight.
+4. **Removed `City.Extensions` from `EntityAggregates`** (`src/Ariel.Core/Game/AiTurnSpeculator.cs`):
+   - Profiling showed 43 of 78 conflicts (55%) were from `City.Extensions` on an earlier player's
+     own cities; removing it halved total conflicts while keeping `check:sync` and
+     `AiSpeculationTests` green.
+
+#### Results
+
+- **50-turn industrial-era `ai:play --waves max --profile`** (seed 3, 4 players, hash
+  `3eb2432b32149a1e` unchanged; `mise run check:sync` 61/61 hashes match):
+  - Total profiled wall time: **8.8 s → 7.4 s (-15.9%)** (`--waves 1`: 5.8 s)
+  - `kernel:ai_turns`: **4,991 ms → 3,576 ms (-28.4%)**
+  - `kernel:fork`: **921 ms / 305 MiB → 479 ms / 154 MiB (-48% / -50%)**
+  - `world:sight_recompute`: **717 ms / 49.0 MiB → 256 ms / 1.8 MiB (-64% / -96%)**
+  - Total allocated: **2,338 MiB → 1,757 MiB (-24.9%)**
+  - Speculative conflicts / wasted AI runs: **78 / 163 → 38 / 76 (-51%)**
 
 ______________________________________________________________________
 
@@ -10519,3 +10605,6 @@ passes:
 | **Pass 50: Once-a-Turn Map Systems (Improvements and Global Warming)** | `c40694f7` | 50-turn 4-player industrial-start AI game (seed 3) | `world:improvements` | 161 ms | 103 ms | **-36.0%** |
 |                                         |                      | Same                                                       | `global_warming:warming` |             109 ms |             86 ms |                                **-21.1%** |
 |                                         |                      | Same (Pass 48 baseline → Pass 50)                          | Total profiled time      |              7.3 s |             5.8 s |                                **-20.5%** |
+| **Pass 51: Speculative AI Waves (`--waves max`)** | `fc7b9d8b`..`22af4b4a` | 50-turn 4-player industrial-start AI game (seed 3, `--waves max`) | `kernel:ai_turns` | 4,991 ms | 3,576 ms | **-28.4%** |
+|                                         |                      | Same                                                       | `kernel:fork` / `world:sight_recompute` | 921 / 717 ms | 479 / 256 ms | **-48% / -64%** |
+|                                         |                      | Same                                                       | Total managed bytes / conflicts | 2,338 MiB / 78 | 1,757 MiB / 38 | **-24.9% / -51%** |
