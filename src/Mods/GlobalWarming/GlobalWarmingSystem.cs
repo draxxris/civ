@@ -21,16 +21,44 @@ internal sealed class GlobalWarmingSystem : ITurnSystem
         if (attempts <= 0) return;
         Int128 odds = ((Int128)Raw(sim, "GLOBAL_WARMING_PROB", 10) - Defense(sim)) * 100
             / Math.Max(1, sim.Content.Get<S.GameSpeedDef>(sim.Settings.GameSpeed).VictoryDelayPercent);
-        var candidates = sim.State.Grid.Tiles.Where(t => sim.State.CityAt(sim.State.Grid.HexOf(t)) is null).ToArray();
-        var terrain = sim.Rules().TerrainChanges;
-        // One pass: areas are rebuilt once after every flood, as nothing a degrade step reads depends on them.
-        using var pass = terrain.Begin(sim);
-        for (Int128 i = 0; i < attempts; i++)
+        TileId[]? candidates = null;
+        ITerrainChanges? terrain = null;
+        ITerrainChangePass? pass = null;
+        try
         {
-            // The reference consumes a probability roll even when defense makes warming impossible.
-            if (sim.Rng.Next(100) >= odds || candidates.Length == 0) continue;
-            Degrade(sim, terrain, pass, candidates[sim.Rng.Next(candidates.Length)]);
+            for (Int128 i = 0; i < attempts; i++)
+            {
+                // The reference consumes a probability roll even when defense makes warming impossible.
+                if (sim.Rng.Next(100) >= odds) continue;
+                candidates ??= NonCityTiles(sim);
+                if (candidates.Length == 0) continue;
+                if (pass is null)
+                {
+                    terrain = sim.Rules().TerrainChanges;
+                    // One pass: areas are rebuilt once after every flood, as nothing a degrade step reads depends on them.
+                    pass = terrain.Begin(sim);
+                }
+                Degrade(sim, terrain!, pass, candidates[sim.Rng.Next(candidates.Length)]);
+            }
         }
+        finally { pass?.Dispose(); }
+    }
+
+    private static TileId[] NonCityTiles(Simulation sim)
+    {
+        int total = sim.State.Plots.Length;
+        var hasCity = new bool[total];
+        int cityCount = 0;
+        foreach (var city in sim.State.Cities)
+        {
+            int idx = sim.State.Grid.TileAt(city.Position).Value;
+            if (!hasCity[idx]) { hasCity[idx] = true; cityCount++; }
+        }
+        var result = new TileId[total - cityCount];
+        int pos = 0;
+        for (int i = 0; i < total; i++)
+            if (!hasCity[i]) result[pos++] = new TileId(i);
+        return result;
     }
 
     private static int Raw(Simulation sim, string key, int fallback) =>
@@ -49,7 +77,7 @@ internal sealed class GlobalWarmingSystem : ITurnSystem
         // Nothing is written until every city is weighed, so one read span lets the cities share what they derive:
         // their owners' ledgers, building grants and resource networks.
         using var span = sim.OpenReadSpan();
-        foreach (var city in sim.State.Cities.OrderBy(c => c.Owner).ThenBy(c => c.Id))
+        foreach (var city in sim.State.Cities)
         {
             var health = wellbeing.EnvironmentalUnhealth(sim, city.Id);
             points += (Int128)health.Buildings * buildingWeight + (Int128)health.Bonuses * bonusWeight + (Int128)health.Power * powerWeight;

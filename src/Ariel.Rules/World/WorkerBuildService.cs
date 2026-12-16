@@ -188,18 +188,25 @@ internal sealed class ImprovementTurnSystem : ITurnSystem
     public IReadOnlyList<string>? WriteDomains => WorldStateDomains.PlotWorkOnly;
     public void Run(Simulation sim)
     {
-        var worked = sim.State.Cities.SelectMany(c => c.Worked.Append(sim.State.Grid.TileAt(c.Position))).ToHashSet();
-        // Disorder stops productive work, but assigned plots still resist feature overgrowth.
-        var productiveWorked = sim.State.Cities.Where(c => !GovernmentStatus.IsDisorder(sim, c))
-            .SelectMany(c => c.Worked.Append(sim.State.Grid.TileAt(c.Position))).ToHashSet();
-        var features = new FeatureTurnRules(sim, worked);
-        var resources = new ResourceTurnRules(sim);
-        foreach (var tile in sim.State.Grid.Tiles)
+        // Bit 1 = worked, bit 2 = productive worked (not in disorder), bit 4 = city center.
+        var tileWork = new byte[sim.State.Plots.Length];
+        foreach (var city in sim.State.Cities)
         {
-            features.Advance(tile);
-            bool productive = productiveWorked.Contains(tile);
+            byte mask = GovernmentStatus.IsDisorder(sim, city) ? (byte)1 : (byte)3;
+            int center = sim.State.Grid.TileAt(city.Position).Value;
+            tileWork[center] |= (byte)(mask | 4);
+            foreach (var w in city.Worked) tileWork[w.Value] |= mask;
+        }
+        var features = new FeatureTurnRules(sim, tileWork);
+        var resources = new ResourceTurnRules(sim);
+        for (int i = 0; i < tileWork.Length; i++)
+        {
+            var tile = new TileId(i);
+            byte flags = tileWork[i];
+            features.Advance(tile, flags);
+            bool productive = (flags & 2) != 0;
             resources.Advance(tile, productive); // Deposit exhaustion remains independent of work.
-            Upgrade(sim, tile, assigned: worked.Contains(tile), productive);
+            Upgrade(sim, tile, assigned: (flags & 1) != 0, productive);
         }
     }
     private static void Upgrade(Simulation sim, TileId tile, bool assigned, bool productive)
@@ -219,7 +226,7 @@ internal sealed class ImprovementTurnSystem : ITurnSystem
     {
         int time = improvement.UpgradeTime * sim.Content.Get<S.GameSpeedDef>(sim.Settings.GameSpeed).ImprovementPercent / 100;
         time = time * sim.Content.Get<S.EraDef>(sim.Settings.StartingEra).ImprovementPercent / 100;
-        int modifier = (int)ModifierSink.Collect(new(sim, ModifierScope.Player, plot.Owner!.Value)).Ledger.Total("world:improvement_upgrade_percent");
+        int modifier = (int)ModifierSink.Collect(new(sim, ModifierScope.Player, plot.Owner!.Value)).Total("world:improvement_upgrade_percent");
         time = time * 100 / Math.Max(1, 100 + modifier);
         plot.ImprovementTurns++;
         if (plot.ImprovementTurns < Math.Max(1, time)) return;

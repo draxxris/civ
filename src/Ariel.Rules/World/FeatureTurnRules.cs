@@ -4,7 +4,7 @@ using S = Ariel.Content.Schema;
 namespace Ariel.Rules.World;
 
 /// <summary>Single-feature disappearance and adjacent growth, in tile then ordinal feature order.</summary>
-internal sealed class FeatureTurnRules(Simulation sim, HashSet<TileId> worked)
+internal sealed class FeatureTurnRules(Simulation sim, byte[] tileWork)
 {
     private readonly int _odds = WorldTurnMath.Range((Int128)10000
         * sim.Content.Get<S.GameSpeedDef>(sim.Settings.GameSpeed).VictoryDelayPercent / 100);
@@ -12,11 +12,13 @@ internal sealed class FeatureTurnRules(Simulation sim, HashSet<TileId> worked)
     /// never passes <see cref="CanGrow"/>, so leaving it out draws nothing differently.</summary>
     private readonly S.FeatureDef[] _growing = sim.Content.Get<S.FeatureDef>().All
         .Where(f => f.Growth > 0 || f.Spread > 0).ToArray();
+    private readonly bool _anyGrowAnywhere = sim.Content.Get<S.FeatureDef>().All
+        .Any(f => (f.Growth > 0 || f.Spread > 0) && f.CanGrowAnywhere);
     // Rule constants are frozen content: read once per turn, not once per plot and feature.
     private readonly Int128 _growthPercent = Int128.Max(0, (Int128)100 + WorldTurnMath.Raw(sim, "FEATURE_GROWTH_MODIFIER", 25));
     private readonly Int128 _routePercent = Int128.Max(0, (Int128)100 + WorldTurnMath.Raw(sim, "ROUTE_FEATURE_GROWTH_MODIFIER", -25));
 
-    internal void Advance(TileId tile)
+    internal void Advance(TileId tile, byte flags)
     {
         var plot = sim.State.Plots[tile.Value];
         if (plot.Feature is { } current)
@@ -25,9 +27,10 @@ internal sealed class FeatureTurnRules(Simulation sim, HashSet<TileId> worked)
             if (disappearance > 0 && sim.Rng.Next(_odds) < disappearance) Change(tile, current, null);
             return; // A disappeared feature cannot regrow in the same turn.
         }
-        if (sim.State.CityAtTile(tile) is not null) return;
-        bool occupied = sim.State.HasUnitsAt(tile);
+        if ((flags & 4) != 0) return; // City center.
         int adjacent = AdjacentFeatures(tile);
+        if (adjacent == 0 && !_anyGrowAnywhere) return;
+        bool occupied = sim.State.HasUnitsAt(tile);
         foreach (var feature in _growing)
         {
             // Without the feature next door, only a feature that grows anywhere has a chance to appear here.
@@ -61,7 +64,7 @@ internal sealed class FeatureTurnRules(Simulation sim, HashSet<TileId> worked)
     }
 
     private bool CanOvergrow(TileId tile, Plot plot, S.FeatureDef feature) => plot.Improvement is null
-        || (feature.CanGrowAnywhere && !worked.Contains(tile) && !Geography.Water(sim.Content, plot));
+        || (feature.CanGrowAnywhere && (tileWork[tile.Value] & 1) == 0 && !Geography.Water(sim.Content, plot));
 
     private Int128 GrowthProbability(TileId tile, Plot plot, S.FeatureDef feature)
     {
