@@ -344,6 +344,10 @@ ______________________________________________________________________
        ▼
 [Pass 51: Dec 16, 2026] Speculative AI Waves (Fnv1a64 Bookkeeping, Plot Copy Constructor, Warm SightLedger, Narrower Conflicts)
                         (Commits: fc7b9d8b, 7401f678, 22af4b4a)
+       │
+       ▼
+[Pass 52: Dec 16, 2026] Copy-on-Write ModifierSink, CityReadScope Reuse, and Indexed Requirement Loops
+                        (Commit: 49b39046)
 ```
 
 ______________________________________________________________________
@@ -10284,6 +10288,44 @@ ______________________________________________________________________
 
 ______________________________________________________________________
 
+### Pass 52: Copy-on-Write `ModifierSink`, `CityReadScope` Reuse, and Indexed Requirement Loops
+
+- **Date**: 2026-12-16
+- **Commit**: `49b39046` (*perf(sim): add copy-on-write ModifierSink, reuse CityReadScope, and use indexed requirement loops*)
+
+#### What Was Built
+
+1. **Copy-on-write `ModifierSink._lines` and direct `.Total(...)` calls**
+   (`src/Ariel.Core/Content/Modifiers.cs`, `CityMaintenance.cs`, `CityGrowth.cs`,
+   `RecurringCosts.cs`, `TradeRouteService.cs`, `GreatPeopleService.cs`, `WorkerBuildService.cs`,
+   `CorporationService.cs`):
+   - `ModifierSink.Copy()` now shares `_lines` copy-on-write via `EnsureMutable()`, eliminating
+     `List<LedgerLine>` copies on read-epoch hits.
+   - Switched hot-path `.Ledger.Total(...)` callers to `ModifierSink.Total(...)` to avoid building
+     full `Ledger` + `SortedDictionary` snapshots.
+2. **Indexed requirement loops and `[ThreadStatic]` `CityReadScope` reuse**
+   (`src/Ariel.Core/Content/Requirements.cs`, `src/Ariel.Rules/Cities/CityReadScope.cs`):
+   - Replaced `foreach` over `IReadOnlyList<Requirement>` in `Passes` and `Decide` with indexed
+     `for` loops.
+   - Reused the `[ThreadStatic]` `CityReadScope` across epoch transitions via `Reset(...)` instead
+     of allocating 14 fresh `Dictionary` instances per epoch.
+
+#### Results
+
+- **`mise run benchmark -- --allocations`** (8-player, turns 100–104): **23 MiB/turn → 21 MiB/turn**
+  (down from 27 MiB/turn baseline, **-22.2% total**). All `CityReadScope` `Dictionary<City, ...>`
+  types dropped out of the top 40.
+- **50-turn industrial-era `ai:play --profile`** (seed 3, 4 players, hash `3eb2432b32149a1e`
+  unchanged):
+  - Total allocated: **939 MiB → 885 MiB (-5.8%)** (down from 1,068 MiB baseline, **-17.1% total**)
+  - `modifiers:collect`: **192.9 → 177.1 MiB (-8.2%)**
+  - `cities:growth`: **89.1 → 81.6 MiB (-8.4%)**, `ai:citizens`: **82.0 → 74.6 MiB (-9.0%)**,
+    `cities:assign_work`: **53.4 → 49.0 MiB (-8.2%)**
+  - Total profiled time: **5.7 s** (down from 7.3 s baseline, **-21.9% total**)
+- `mise run test` (2,428 tests) passed.
+
+______________________________________________________________________
+
 ### Pass 50: Once-a-Turn Map Systems (Improvements and Global Warming)
 
 - **Date**: 2026-12-16
@@ -10363,6 +10405,44 @@ ______________________________________________________________________
   - `world:sight_recompute`: **717 ms / 49.0 MiB → 256 ms / 1.8 MiB (-64% / -96%)**
   - Total allocated: **2,338 MiB → 1,757 MiB (-24.9%)**
   - Speculative conflicts / wasted AI runs: **78 / 163 → 38 / 76 (-51%)**
+
+______________________________________________________________________
+
+### Pass 52: Copy-on-Write `ModifierSink`, `CityReadScope` Reuse, and Indexed Requirement Loops
+
+- **Date**: 2026-12-16
+- **Commit**: `49b39046` (*perf(sim): add copy-on-write ModifierSink, reuse CityReadScope, and use indexed requirement loops*)
+
+#### What Was Built
+
+1. **Copy-on-write `ModifierSink._lines` and direct `.Total(...)` calls**
+   (`src/Ariel.Core/Content/Modifiers.cs`, `CityMaintenance.cs`, `CityGrowth.cs`,
+   `RecurringCosts.cs`, `TradeRouteService.cs`, `GreatPeopleService.cs`, `WorkerBuildService.cs`,
+   `CorporationService.cs`):
+   - `ModifierSink.Copy()` now shares `_lines` copy-on-write via `EnsureMutable()`, eliminating
+     `List<LedgerLine>` copies on read-epoch hits.
+   - Switched hot-path `.Ledger.Total(...)` callers to `ModifierSink.Total(...)` to avoid building
+     full `Ledger` + `SortedDictionary` snapshots.
+2. **Indexed requirement loops and `[ThreadStatic]` `CityReadScope` reuse**
+   (`src/Ariel.Core/Content/Requirements.cs`, `src/Ariel.Rules/Cities/CityReadScope.cs`):
+   - Replaced `foreach` over `IReadOnlyList<Requirement>` in `Passes` and `Decide` with indexed
+     `for` loops.
+   - Reused the `[ThreadStatic]` `CityReadScope` across epoch transitions via `Reset(...)` instead
+     of allocating 14 fresh `Dictionary` instances per epoch.
+
+#### Results
+
+- **`mise run benchmark -- --allocations`** (8-player, turns 100–104): **23 MiB/turn → 21 MiB/turn**
+  (down from 27 MiB/turn baseline, **-22.2% total**). All `CityReadScope` `Dictionary<City, ...>`
+  types dropped out of the top 40.
+- **50-turn industrial-era `ai:play --profile`** (seed 3, 4 players, hash `3eb2432b32149a1e`
+  unchanged):
+  - Total allocated: **939 MiB → 885 MiB (-5.8%)** (down from 1,068 MiB baseline, **-17.1% total**)
+  - `modifiers:collect`: **192.9 → 177.1 MiB (-8.2%)**
+  - `cities:growth`: **89.1 → 81.6 MiB (-8.4%)**, `ai:citizens`: **82.0 → 74.6 MiB (-9.0%)**,
+    `cities:assign_work`: **53.4 → 49.0 MiB (-8.2%)**
+  - Total profiled time: **5.7 s** (down from 7.3 s baseline, **-21.9% total**)
+- `mise run test` (2,428 tests) passed.
 
 ______________________________________________________________________
 
@@ -10608,3 +10688,6 @@ passes:
 | **Pass 51: Speculative AI Waves (`--waves max`)** | `fc7b9d8b`..`22af4b4a` | 50-turn 4-player industrial-start AI game (seed 3, `--waves max`) | `kernel:ai_turns` | 4,991 ms | 3,576 ms | **-28.4%** |
 |                                         |                      | Same                                                       | `kernel:fork` / `world:sight_recompute` | 921 / 717 ms | 479 / 256 ms | **-48% / -64%** |
 |                                         |                      | Same                                                       | Total managed bytes / conflicts | 2,338 MiB / 78 | 1,757 MiB / 38 | **-24.9% / -51%** |
+| **Pass 52: Copy-on-Write `ModifierSink`, `CityReadScope` Reuse, and Requirement Loops** | `49b39046` | 8-player allocation benchmark, turns 100–104 | Managed bytes per turn | 23 MiB | 21 MiB | **-8.7% (-22.2% vs Pass 48)** |
+|                                         |                      | 50-turn 4-player industrial-start AI game (seed 3)         | Total managed bytes      |            939 MiB |           885 MiB | **-5.8% (-17.1% vs Pass 48)** |
+|                                         |                      | Same (Pass 48 baseline → Pass 52)                          | Total profiled time      |              7.3 s |             5.7 s |                                **-21.9%** |
