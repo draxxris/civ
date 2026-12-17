@@ -272,7 +272,8 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
             StrategicPosture.Stabilize => -15,
             _ => 0,
         };
-        long drive = 80 + Math.Min(4, shortage) * 40 + (ctx.Leader?.BuildUnitProbability ?? 25) + (ctx.AtWarWithPlayers ? 50 : 0) + strategyShift;
+        long drive = 80 + Math.Min(4, shortage) * 40 + (ctx.Leader?.BuildUnitProbability ?? 25)
+            + (ctx.Personality.Aggression - 50) / 2 + (ctx.AtWarWithPlayers ? 50 : 0) + strategyShift;
         if (FocusOf(v) == CityFocus.Military) drive += 40;
         if (Options.Best(v.City, UnitRole.Melee, u => AiOptions.Quality(u) + OperationalWar.CounterBonus(u, _dominantEnemyCombat), AiOptions.Attacks) is { } attacker) yield return ("cities:unit", attacker.Id, drive);
         if (ctx.CountUnits(UnitRole.Siege) < 1 + ctx.Cities.Count / 3 && Options.Best(v.City, UnitRole.Siege, AiOptions.Quality) is { } siege)
@@ -303,7 +304,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         bool wonder = CityBuildingRules.IsWonder(b);
         if (wonder && !WonderAffordable(b, v)) return null;
         if (!ctx.CanProduce(v.City.Id, "cities:building", b.Id)) return null;
-        int value = _worth.Value(b, v) + ctx.Adjustment(new BuildingSubject(b, v.City));
+        int value = _worth.Value(b, v) + (int)ctx.Personality.BuildingBonus(b) + ctx.Adjustment(new BuildingSubject(b, v.City));
         if (wonder) value += 30 + (ctx.Leader?.WonderConstructRand ?? 0) / 2;
         if (value < 14) return null;
         value = value * FocusPercent(b, v) / 100;

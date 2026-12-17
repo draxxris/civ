@@ -9,19 +9,24 @@ namespace Ariel.Ai;
 /// is returned for the engine to apply again. A turn runs every registered <see cref="IAiPlanner"/>, the AI's own
 /// and those mods contribute, in <see cref="IAiPlanner.Order"/>. Retained goals and missions live in the saved player
 /// component, not on this shared service. Every decision depends on authoritative state and <c>sim.Rng</c>.</summary>
-public sealed class StandardAi : IPlayerAI
+public class StandardAi(string id = "ai:standard", IReadOnlyDictionary<string, string>? options = null) : IPlayerAI
 {
-    public string Id => "ai:standard";
+    public string Id { get; } = id;
+
+    /// <summary>Planners executed for a turn. Benchmark subclasses ("Jill") can override this to swap or wrap a
+    /// single planner while inheriting the rest of <see cref="StandardAi"/> ("Jack").</summary>
+    protected virtual IEnumerable<IAiPlanner> SelectPlanners(AiContext ctx) => ctx.Catalog.Planners;
 
     public IEnumerable<GameCommand> Decide(Simulation sim, int playerId)
     {
         var ctx = AiContext.ForTurn(sim, playerId);
+        ctx.VariantOptions = options;
         try
         {
             if (ctx.Self.Extensions.Get<AiPlayerState>(sim.Content) is not null)
                 ctx.Issue(new PruneAiIntentCommand { Player = playerId });
             if (ctx.Cities.Count == 0 && ctx.Units.Count == 0) return [];
-            foreach (var planner in ctx.Catalog.Planners)
+            foreach (var planner in SelectPlanners(ctx))
                 using (sim.Profiler.Measure(ProfileKind.AiPlanner, planner)) planner.Plan(ctx);
             return [];
         }

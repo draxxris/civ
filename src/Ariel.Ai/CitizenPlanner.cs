@@ -24,7 +24,16 @@ internal sealed class CitizenPlanner(AiContext ctx, ArmyPlan army)
                 Emphasize(city, wellbeing, avoid, prodWeight: 12, foodWeight: 4, commerceWeight: 1);
             else if (!avoid && ctx.Strategy?.Posture is StrategicPosture.Develop or StrategicPosture.Stabilize
                 && city.Population >= 6 && !TrainingExpansion(city))
-                Emphasize(city, wellbeing, avoid, prodWeight: 8, foodWeight: 6, commerceWeight: 8);
+            {
+                var (pw, fw, cw) = ctx.Personality.Archetype switch
+                {
+                    PersonalityArchetype.Scientific => (6, 6, 12),
+                    PersonalityArchetype.Aggressive => (10, 6, 6),
+                    PersonalityArchetype.Cultural or PersonalityArchetype.Economic => (7, 6, 10),
+                    _ => (8, 6, 8),
+                };
+                Emphasize(city, wellbeing, avoid, prodWeight: pw, foodWeight: fw, commerceWeight: cw);
+            }
         }
     }
 

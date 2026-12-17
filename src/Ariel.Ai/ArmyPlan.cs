@@ -33,6 +33,7 @@ internal sealed class ArmyPlan(AiContext ctx)
         int target = 1 + (cities * ctx.Weight("military") + 19) / 20;
         if (ctx.AtWarWithPlayers) target += 3 + cities / 2;
         else if (AiIntent.Read(ctx).War is not null) target += 3 + cities / 3;
+        target = Math.Max(1, target * ctx.Personality.ArmyTargetPercent / 100);
         return target;
     }
 

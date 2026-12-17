@@ -64,7 +64,7 @@ internal sealed class ResearchPlanner(AiContext ctx)
     {
         long value = 40 + ctx.FlavorScore(tech.Flavors) * 3 + Math.Min(tech.AiWeight, 1000) / 20;
         return value + UnlockValue(tech.Id) + ResourceValue(tech.Id, ownedBonuses) + CapabilityValue(tech)
-            + StrategicBonus(tech) + ctx.Adjustment(new TechSubject(tech));
+            + StrategicBonus(tech) + ctx.Personality.TechBonus(tech) + ctx.Adjustment(new TechSubject(tech));
     }
 
     private long StrategicBonus(TechDef tech)
@@ -81,6 +81,7 @@ internal sealed class ResearchPlanner(AiContext ctx)
         };
         if (strategy.VictoryGoal == "victory:science") bonus += Flavor("science") * 3;
         else if (strategy.VictoryGoal == "victory:domination") bonus += Flavor("military") * 3;
+        else if (strategy.VictoryGoal == "victory:culture") bonus += Flavor("culture") * 3;
         return bonus;
     }
 

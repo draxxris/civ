@@ -18,15 +18,19 @@ public static class ArenaCli
     {
         if (args.Contains("--help"))
         {
-            Console.WriteLine("Mirror-seat AI arena: --ai-a ai:standard --ai-b ai:standard [--boost-a 20] [--gp-a bulb] [--gp-b settle] --seeds 1,2 --turns 100 --players 4 --world small [--output DIR]");
+            Console.WriteLine("Mirror-seat AI arena (Jack vs Jill): --ai-a ai:standard --ai-b ai:standard [--opt-a k=v,...] [--opt-b k=v,...] [--personality-a aggressive] [--personality-b scientific] [--boost-a 20] [--gp-a bulb] [--gp-b settle] --seeds 1,2 --turns 100 --players 4 --world small [--output DIR]");
             return 0;
         }
 
         string aiA = EvaluationConfig.Argument(args, "--ai-a") ?? "ai:standard";
         string aiB = EvaluationConfig.Argument(args, "--ai-b") ?? "ai:standard";
         int boostA = int.Parse(EvaluationConfig.Argument(args, "--boost-a") ?? "0");
-        string? gpA = EvaluationConfig.Argument(args, "--gp-a");
-        string? gpB = EvaluationConfig.Argument(args, "--gp-b");
+        var optsA = ParseOptions(EvaluationConfig.Argument(args, "--opt-a"));
+        var optsB = ParseOptions(EvaluationConfig.Argument(args, "--opt-b"));
+        if (EvaluationConfig.Argument(args, "--gp-a") is { } gpA) optsA["great_people:strategy"] = gpA;
+        if (EvaluationConfig.Argument(args, "--gp-b") is { } gpB) optsB["great_people:strategy"] = gpB;
+        if (EvaluationConfig.Argument(args, "--personality-a") is { } persA) optsA["ai:personality"] = persA;
+        if (EvaluationConfig.Argument(args, "--personality-b") is { } persB) optsB["ai:personality"] = persB;
         bool diagWar = args.Contains("--diag-war");
         ulong[] seeds = ParseSeeds(EvaluationConfig.Argument(args, "--seeds") ?? "1,2");
         int turns = int.Parse(EvaluationConfig.Argument(args, "--turns") ?? "100");
@@ -44,14 +48,15 @@ public static class ArenaCli
 
         Directory.CreateDirectory(output);
         var sources = GameContent.Staged(hostRoot).ToList();
-        if (boostA > 0)
+        ArenaBoostSource? boostSource = boostA > 0 ? new ArenaBoostSource(boostA) : null;
+        if (boostSource is not null)
             sources.Add(new ModSource
             {
                 Manifest = new ModManifest { Id = "arena_boost", Name = "Arena Boost", Version = "1.0.0" },
-                Instance = new ArenaBoostMod(aiA, boostA),
+                Instance = new ArenaBoostMod(boostSource),
                 Root = "",
             });
-        ArenaPolicyOverride? policy = (gpA is not null || gpB is not null) ? new ArenaPolicyOverride(gpA, gpB) : null;
+        ArenaPolicyOverride? policy = (optsA.Count > 0 || optsB.Count > 0) ? new ArenaPolicyOverride(optsA, optsB) : null;
         if (policy is not null)
             sources.Add(new ModSource
             {
@@ -77,13 +82,13 @@ public static class ArenaCli
 
         foreach (ulong seed in seeds)
         {
-            results.Add(RunMatch(content, seed, swapped: false, aiA, aiB, policy, diagWar, players, world, turns));
-            results.Add(RunMatch(content, seed, swapped: true, aiA, aiB, policy, diagWar, players, world, turns));
+            results.Add(RunMatch(content, seed, swapped: false, aiA, aiB, boostSource, policy, diagWar, players, world, turns));
+            results.Add(RunMatch(content, seed, swapped: true, aiA, aiB, boostSource, policy, diagWar, players, world, turns));
         }
 
         totalClock.Stop();
-        string labelA = gpA is not null ? $"{aiA} [gp={gpA}]" : aiA;
-        string labelB = gpB is not null ? $"{aiB} [gp={gpB}]" : aiB;
+        string labelA = FormatLabel(aiA, optsA);
+        string labelB = FormatLabel(aiB, optsB);
         var summary = Summarize(labelA, labelB, boostA, seeds, turns, players, world, results, totalClock.Elapsed.TotalSeconds);
         File.WriteAllText(Path.Combine(output, "arena.json"), JsonSerializer.Serialize(summary, Json));
         string report = FormatReport(summary);
@@ -97,8 +102,27 @@ public static class ArenaCli
         raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(ulong.Parse).ToArray();
 
-    private static MatchResult RunMatch(ContentDb content, ulong seed, bool swapped, string aiA, string aiB, ArenaPolicyOverride? policy, bool diagWar, int players, string world, int turns)
+    private static Dictionary<string, string> ParseOptions(string? raw)
     {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(raw)) return map;
+        foreach (var pair in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int eq = pair.IndexOf('=');
+            if (eq > 0 && eq < pair.Length - 1)
+                map[pair[..eq].Trim()] = pair[(eq + 1)..].Trim();
+            else
+                map[pair] = "true";
+        }
+        return map;
+    }
+
+    private static string FormatLabel(string ai, Dictionary<string, string> opts) =>
+        opts.Count == 0 ? ai : $"{ai} [{string.Join(", ", opts.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}]";
+
+    private static MatchResult RunMatch(ContentDb content, ulong seed, bool swapped, string aiA, string aiB, ArenaBoostSource? boost, ArenaPolicyOverride? policy, bool diagWar, int players, string world, int turns)
+    {
+        if (boost is not null) boost.Swapped = swapped;
         if (policy is not null) policy.Swapped = swapped;
         var clock = Stopwatch.StartNew();
         var sim = GameFactory.CreateAi(content, seed, players, world);
@@ -250,19 +274,21 @@ public static class ArenaCli
         double ElapsedSeconds, int WinsA, int WinsB, int Draws, SideAverages AvgA, SideAverages AvgB,
         List<MatchResult> Matches);
 
-    private sealed class ArenaBoostMod(string targetAi, int percent) : IMod
+    private sealed class ArenaBoostMod(ArenaBoostSource source) : IMod
     {
         public void Register(IModContext context) =>
-            context.RegisterService<IModifierSource>("yield_boost", new ArenaBoostSource(targetAi, percent));
+            context.RegisterService<IModifierSource>("yield_boost", source);
     }
 
-    private sealed class ArenaBoostSource(string targetAi, int percent) : IModifierSource
+    private sealed class ArenaBoostSource(int percent) : IModifierSource
     {
+        public bool Swapped { get; set; }
         public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.City;
         public void Contribute(ModifierContext context, ModifierSink sink)
         {
             if (context.Scope != ModifierScope.City || context.Player < 0) return;
-            if (context.Sim.State.PlayerById(context.Player).Ai != targetAi) return;
+            bool isA = Swapped ? (context.Player % 2 == 1) : (context.Player % 2 == 0);
+            if (!isA) return;
             sink.AddYield("arena_boost:yield_boost", new YieldVector(percent, percent, percent), percent: true);
         }
     }
@@ -273,14 +299,15 @@ public static class ArenaCli
             context.RegisterService<IAiPolicyOverride>("policy_override", policy);
     }
 
-    private sealed class ArenaPolicyOverride(string? gpA, string? gpB) : IAiPolicyOverride
+    private sealed class ArenaPolicyOverride(Dictionary<string, string> optsA, Dictionary<string, string> optsB) : IAiPolicyOverride
     {
         public bool Swapped { get; set; }
         public string? Option(Simulation sim, int playerId, string key)
         {
-            if (key != "great_people:strategy" || playerId < 0) return null;
+            if (playerId < 0) return null;
             bool isA = Swapped ? (playerId % 2 == 1) : (playerId % 2 == 0);
-            return isA ? gpA : gpB;
+            var map = isA ? optsA : optsB;
+            return map.TryGetValue(key, out var value) ? value : null;
         }
     }
 }

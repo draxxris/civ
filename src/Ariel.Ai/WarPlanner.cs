@@ -73,8 +73,8 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         return ctx.Sim.Rng.Next(delay) == 0;
     }
 
-    /// <summary>The power advantage (percent) this leader wants before any war, from its love of peace.</summary>
-    private int Need => 125 + 6 * (ctx.Leader?.BasePeaceWeight ?? 3);
+    /// <summary>The power advantage (percent) this leader wants before any war, from its love of peace and aggression.</summary>
+    private int Need => 125 + 6 * (ctx.Leader?.BasePeaceWeight ?? 3) + ctx.Personality.WarPowerShift;
 
     private long Ratio(int player) => AiContext.Power(ctx.Sim, ctx.PlayerId) * 100 / Math.Max(1, AiContext.Power(ctx.Sim, player));
 

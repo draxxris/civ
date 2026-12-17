@@ -164,9 +164,15 @@ internal sealed class StrategyPlanner(AiContext ctx)
         if (!ctx.AtWarWithPlayers && !preparingWar)
         {
             if (cityCount < 5 && ctx.Turn < 90 && !inStrike && !unpaidGold)
-                advice.AddPostureScore(StrategicPosture.Expand, 82 - cityCount * 7);
-            advice.AddPostureScore(StrategicPosture.Develop, 55 + Math.Min(35, cityCount * 6));
+                advice.AddPostureScore(StrategicPosture.Expand, 82 - cityCount * 7 + ctx.Personality.PostureTilt(StrategicPosture.Expand));
+            advice.AddPostureScore(StrategicPosture.Develop, 55 + Math.Min(35, cityCount * 6) + ctx.Personality.PostureTilt(StrategicPosture.Develop));
         }
+
+        // 4b. Personality posture tilt (bounded so survival/emergencies always win)
+        if (preparingWar && !ctx.AtWarWithPlayers)
+            advice.AddPostureScore(StrategicPosture.PrepareWar, ctx.Personality.PostureTilt(StrategicPosture.PrepareWar));
+        if (ctx.AtWarWithPlayers)
+            advice.AddPostureScore(StrategicPosture.TotalWar, ctx.Personality.PostureTilt(StrategicPosture.TotalWar));
 
         // 5. Runaway-rival detection: focus espionage, embargoes, and war planning on a rival pulling far ahead
         if (ctx.Turn >= 100 && FindRunawayRival() is { } runaway)
@@ -202,12 +208,14 @@ internal sealed class StrategyPlanner(AiContext ctx)
         var rivals = ctx.Sim.State.Players
             .Where(p => p.Id != ctx.PlayerId && p.TeamId != ctx.Team.Id && PlayerRules.IsNation(ctx.Sim, p.Id))
             .ToArray();
-        if (rivals.Length == 0) return "victory:science";
+        if (rivals.Length == 0) return ctx.Personality.PreferredVictory;
         double avgCities = rivals.Average(p => ctx.Sim.State.Cities.Count(c => c.Owner == p.Id));
         double avgTechs = rivals.Average(p => ctx.Sim.State.TeamById(p.TeamId).Techs.Count);
         if (ctx.Cities.Count >= avgCities + 2 && ctx.Team.Techs.Count < avgTechs + 2)
             return "victory:domination";
-        return "victory:science";
+        if (ctx.Personality.Archetype == PersonalityArchetype.Aggressive && ctx.Cities.Count >= avgCities)
+            return "victory:domination";
+        return ctx.Personality.PreferredVictory;
     }
 
     private static (int Military, int Economy) BudgetsFor(StrategicPosture posture) => posture switch
