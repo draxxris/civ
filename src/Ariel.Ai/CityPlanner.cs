@@ -17,6 +17,8 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     private int? _gpFarmCityId, _topCommerceCityId;
     private readonly HashSet<int> _topProductionCities = new();
     private readonly HashSet<int> _topCultureCities = new();
+    private readonly HashSet<int> _warHubs = new();
+    private readonly OperationalWar _ops = new(ctx);
     private string? _dominantEnemyCombat;
     private CityFocus FocusOf(CityView v) => _focus.GetValueOrDefault(v.City.Id);
     private int DesiredGarrison(CityView v)
@@ -33,8 +35,10 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         Views = ParallelScoring.Select(ctx.Sim, ctx.Cities, ParallelCities, ctx.ViewOf);
         bool favorGold = ctx.Weight("gold") > ctx.Weight("science");
         _focus = Views.ToDictionary(v => v.City.Id, v => CityFocusRules.Focus(v, Views, favorGold));
-        _dominantEnemyCombat = new OperationalWar(ctx).DominantEnemyCombatType();
+        _dominantEnemyCombat = _ops.DominantEnemyCombatType();
         UpdateSpecialCities();
+        _warHubs.Clear();
+        _warHubs.UnionWith(_ops.WarHubs(Views));
         CountQueued();
         _desiredGarrison.Clear();
         // Precompute desired garrisons before SetCityProductionCommand resets the segment and pressure grid.
@@ -203,10 +207,9 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         if (targets.Coastal(view.City))
             foreach (var option in NavalOptions(view, targets, war)) yield return option;
         if (!war) yield break;
-        var ops = new OperationalWar(ctx);
-        if (ops.IsWarHub(view, Views))
+        if (_warHubs.Contains(view.City.Id))
         {
-            var quota = ops.Quota();
+            var quota = _ops.Quota();
             if (quota.NeedsSiege
                 && Options.Best(view.City, UnitRole.Siege, u => AiOptions.Quality(u) + u.BombardRate + u.BombRange * 10) is { } opSiege)
                 yield return ("cities:unit", opSiege.Id, 600);

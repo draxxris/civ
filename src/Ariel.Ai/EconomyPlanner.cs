@@ -20,7 +20,8 @@ internal sealed class EconomyPlanner(AiContext ctx)
             .With(FoundationCommerce.GoldKey, gold).With(FoundationCommerce.ResearchKey, research).With(FoundationCommerce.CultureKey, culture);
         return espionage > 0 && HasEspionageCommerce() ? vec.With(EspionageKey, espionage) : vec;
     }
-    private bool HasEspionageCommerce() => ctx.Sim.Rules().Commerce.Types.Any(t => t.Key == EspionageKey);
+    private bool? _hasEspionageCommerce;
+    private bool HasEspionageCommerce() => _hasEspionageCommerce ??= ctx.Sim.Rules().Commerce.Types.Any(t => t.Key == EspionageKey);
     private int Step => Math.Max(1, int.TryParse(ctx.Sim.Content.Get<Ariel.Content.Schema.RuleConstantsDef>().All.Single()
         .Raw.GetValueOrDefault("COMMERCE_PERCENT_CHANGE_INCREMENTS", "5"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : 5);
 

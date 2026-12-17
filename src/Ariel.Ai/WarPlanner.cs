@@ -46,10 +46,9 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     /// For an overseas-only target, stages at the closest coastal port.</summary>
     public City? BorderCity(int target)
     {
-        var shared = SharedLandmassCities(target).ToList();
+        var (shared, overseas) = Known(target);
         if (shared.Count > 0)
             return ctx.Cities.OrderBy(c => shared.Min(t => ctx.Grid.Distance(c.Position, t.Position))).ThenBy(c => c.Id).FirstOrDefault();
-        var overseas = OverseasCities(target).ToList();
         if (overseas.Count == 0) return null;
         return ctx.Cities.Where(ctx.Targets.PortAccess)
             .OrderBy(c => overseas.Min(t => ctx.Grid.Distance(c.Position, t.Position))).ThenBy(c => c.Id).FirstOrDefault();
@@ -153,26 +152,32 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     /// lift capacity and naval parity.</summary>
     private IEnumerable<City> KnownCities(int player)
     {
-        var shared = SharedLandmassCities(player).ToList();
-        return shared.Count > 0 ? shared : OverseasCities(player);
+        var (shared, overseas) = Known(player);
+        return shared.Count > 0 ? shared : overseas;
     }
 
-    private IEnumerable<City> SharedLandmassCities(int player)
+    private HashSet<int>? _ownAreas;
+    private readonly Dictionary<int, (List<City> Shared, List<City> Overseas)> _known = [];
+
+    /// <summary>The player's revealed cities on our landmasses and, beyond them, its revealed beachhead cities
+    /// overseas. Worked out once per player for this planner: nothing it issues moves a city.</summary>
+    private (List<City> Shared, List<City> Overseas) Known(int player)
     {
-        var areas = ctx.Cities.Select(c => ctx.Sim.State.PlotAt(c.Position).AreaId).ToHashSet();
-        return ctx.Sim.State.Cities.Where(c => c.Owner == player && areas.Contains(ctx.Sim.State.PlotAt(c.Position).AreaId)
-            && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id));
+        if (_known.TryGetValue(player, out var known)) return known;
+        _ownAreas ??= ctx.Cities.Select(c => ctx.Sim.State.PlotAt(c.Position).AreaId).ToHashSet();
+        List<City> shared = [], overseas = [];
+        foreach (var city in ctx.Sim.State.Cities)
+        {
+            if (city.Owner != player) continue;
+            var plot = ctx.Sim.State.PlotAt(city.Position);
+            if (!plot.Revealed.Contains(ctx.Team.Id)) continue;
+            if (_ownAreas.Contains(plot.AreaId)) shared.Add(city);
+            else if (ctx.Targets.Beaches(city).Any()) overseas.Add(city);
+        }
+        return _known[player] = (shared, overseas);
     }
 
-    private IEnumerable<City> OverseasCities(int player)
-    {
-        var areas = ctx.Cities.Select(c => ctx.Sim.State.PlotAt(c.Position).AreaId).ToHashSet();
-        return ctx.Sim.State.Cities.Where(c => c.Owner == player && !areas.Contains(ctx.Sim.State.PlotAt(c.Position).AreaId)
-            && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id)
-            && ctx.Targets.Beaches(c).Any());
-    }
-
-    private bool IsOverseasOnly(int player) => !SharedLandmassCities(player).Any() && OverseasCities(player).Any();
+    private bool IsOverseasOnly(int player) => Known(player) is { Shared.Count: 0, Overseas.Count: > 0 };
 
     /// <summary>Overseas invasions are risky: require cross-water lift (embarkation or >= 2 transports + escort from a
     /// coastal port) and naval combat parity against the target before considering an overseas war.</summary>
@@ -197,13 +202,12 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     {
         if (player == ctx.PlayerId || !PlayerRules.IsNation(ctx.Sim, player) || ctx.Sim.State.PlayerById(player).TeamId == ctx.Self.TeamId) return false;
         if (ctx.Cities.Count == 0) return false;
-        var shared = SharedLandmassCities(player).ToList();
+        var (shared, overseas) = Known(player);
         if (shared.Count > 0)
             return shared.Min(c => ctx.Cities.Min(own => ctx.Grid.Distance(own.Position, c.Position))) <= 22;
         if (!CanProjectOverseas(player)) return false;
         var ports = ctx.Cities.Where(ctx.Targets.PortAccess).ToList();
         if (ports.Count == 0) return false;
-        var overseas = OverseasCities(player).ToList();
         return overseas.Count > 0 && overseas.Min(c => ports.Min(p => ctx.Grid.Distance(p.Position, c.Position))) <= OverseasRange;
     }
 

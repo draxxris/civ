@@ -159,60 +159,58 @@ internal sealed partial class UnitActor : Node3D
         }
     }
 
+    private const float GlyphRadius = 0.052f;
+    // Spine of the '?' hook in the XY plane, standing upright above the dot.
+    private static readonly Vector3[] Spine =
+    [
+        new(0.00f, 0.29f, 0),
+        new(0.00f, 0.41f, 0),
+        new(0.09f, 0.48f, 0),
+        new(0.15f, 0.58f, 0),
+        new(0.13f, 0.70f, 0),
+        new(0.04f, 0.78f, 0),
+        new(-0.08f, 0.77f, 0),
+        new(-0.15f, 0.68f, 0),
+        new(-0.14f, 0.59f, 0),
+    ];
+    // The placeholder's meshes and materials are shared by every unit that shows it: the glyph material once per
+    // owner colour, and one cylinder per spine segment, since each segment has its own length.
+    private static readonly StandardMaterial3D PlinthMaterial = new() { AlbedoColor = new Color(0.14f, 0.13f, 0.15f), Roughness = 0.7f, Metallic = 0.2f };
+    private static readonly CylinderMesh PlinthMesh = new() { TopRadius = 0.19f, BottomRadius = 0.22f, Height = 0.05f, RadialSegments = 20 };
+    private static readonly SphereMesh DotMesh = new() { Radius = GlyphRadius * 1.15f, Height = GlyphRadius * 2.3f, RadialSegments = 16, Rings = 10 };
+    private static readonly SphereMesh JointMesh = new() { Radius = GlyphRadius, Height = GlyphRadius * 2, RadialSegments = 12, Rings = 8 };
+    private static readonly CylinderMesh?[] SegmentMeshes = new CylinderMesh?[Spine.Length - 1];
+    private static readonly Dictionary<Color, StandardMaterial3D> GlyphMaterials = [];
+
     /// <summary>Generic 3D question-mark placeholder used when a unit has no dedicated .glb model.</summary>
     private static Node3D QuestionMark(Color owner)
     {
         var root = new Node3D { Name = "QuestionMark" };
-        var plinth = new StandardMaterial3D { AlbedoColor = new Color(0.14f, 0.13f, 0.15f), Roughness = 0.7f, Metallic = 0.2f };
-        var glyph = new StandardMaterial3D { AlbedoColor = owner.Lightened(0.18f), Roughness = 0.35f, Metallic = 0.25f };
-        root.AddChild(new MeshInstance3D
+        if (!GlyphMaterials.TryGetValue(owner, out var glyph))
+            GlyphMaterials[owner] = glyph = new StandardMaterial3D { AlbedoColor = owner.Lightened(0.18f), Roughness = 0.35f, Metallic = 0.25f };
+        root.AddChild(new MeshInstance3D { Mesh = PlinthMesh, Position = new Vector3(0, 0.025f, 0), MaterialOverride = PlinthMaterial });
+        root.AddChild(new MeshInstance3D { Mesh = DotMesh, Position = new Vector3(0, 0.16f, 0), MaterialOverride = glyph });
+        for (int i = 0; i < Spine.Length; i++)
         {
-            Mesh = new CylinderMesh { TopRadius = 0.19f, BottomRadius = 0.22f, Height = 0.05f, RadialSegments = 20 },
-            Position = new Vector3(0, 0.025f, 0), MaterialOverride = plinth,
-        });
-        const float r = 0.052f;
-        root.AddChild(new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = r * 1.15f, Height = r * 2.3f, RadialSegments = 16, Rings = 10 },
-            Position = new Vector3(0, 0.16f, 0), MaterialOverride = glyph,
-        });
-        // Spine of the '?' hook in the XY plane, standing upright above the dot.
-        Vector3[] spine =
-        [
-            new(0.00f, 0.29f, 0),
-            new(0.00f, 0.41f, 0),
-            new(0.09f, 0.48f, 0),
-            new(0.15f, 0.58f, 0),
-            new(0.13f, 0.70f, 0),
-            new(0.04f, 0.78f, 0),
-            new(-0.08f, 0.77f, 0),
-            new(-0.15f, 0.68f, 0),
-            new(-0.14f, 0.59f, 0),
-        ];
-        for (int i = 0; i < spine.Length; i++)
-        {
-            root.AddChild(new MeshInstance3D
-            {
-                Mesh = new SphereMesh { Radius = r, Height = r * 2, RadialSegments = 12, Rings = 8 },
-                Position = spine[i], MaterialOverride = glyph,
-            });
-            if (i + 1 < spine.Length) AddSegment(root, spine[i], spine[i + 1], r, glyph);
+            root.AddChild(new MeshInstance3D { Mesh = JointMesh, Position = Spine[i], MaterialOverride = glyph });
+            if (i + 1 < Spine.Length) AddSegment(root, i, glyph);
         }
         return root;
     }
 
-    private static void AddSegment(Node3D root, Vector3 a, Vector3 b, float radius, Material material)
+    private static void AddSegment(Node3D root, int index, Material material)
     {
+        Vector3 a = Spine[index], b = Spine[index + 1];
         var delta = b - a;
         float length = delta.Length();
         if (length < 1e-5f) return;
         var dir = delta / length;
         // CylinderMesh extends along local +Y: rotate +Y onto dir around the Z axis (spine lies in XY).
         float angle = Mathf.Atan2(-dir.X, dir.Y);
+        var mesh = SegmentMeshes[index] ??= new CylinderMesh { TopRadius = GlyphRadius, BottomRadius = GlyphRadius, Height = length, RadialSegments = 12 };
         root.AddChild(new MeshInstance3D
         {
-            Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = 12 },
-            Position = (a + b) * 0.5f, Rotation = new Vector3(0, 0, angle), MaterialOverride = material,
+            Mesh = mesh, Position = (a + b) * 0.5f, Rotation = new Vector3(0, 0, angle), MaterialOverride = material,
         });
     }
 }

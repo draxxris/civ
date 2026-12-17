@@ -17,7 +17,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
 
     public void Plan()
     {
-        foreach (var unit in Promotable().ToList()) Promote(unit);
+        PromoteAll();
         AssignGarrisons();
 
         var navy = new NavalPlanner(ctx, _orders, attack);
@@ -37,8 +37,18 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         foreach (var scout in ctx.UnitsWithRole(UnitRole.Explorer).Where(u => !ctx.Done.Contains(u.Id)).ToList()) Scout(scout);
         Upgrades();
         // Fights this turn can earn another level: spend it now rather than leave it waiting a turn.
+        PromoteAll();
+    }
+
+    /// <summary>Promote every unit in play. The count of healers (<see cref="NeedsMedic"/>) is taken once per pass and
+    /// kept up to date as promotions are bought, rather than recounted over every unit for every promotion.</summary>
+    private void PromoteAll()
+    {
+        _medics = null;
         foreach (var unit in Promotable().ToList()) Promote(unit);
     }
+
+    private int? _medics;
 
     /// <summary>Every unit still in play for this player: alive, not dead on health, and not loaded as cargo.</summary>
     private IEnumerable<Unit> Promotable() => ctx.Units.Where(u => ctx.Alive(u) && u.Health > 0
@@ -141,17 +151,18 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
                     && service.CanPromote(ctx.Sim, ctx.PlayerId, unit.Id, p.Id))
                 .OrderByDescending(p => Value(p, role) + (wantMedic ? (p.SameTileHealChange + p.AdjacentTileHealChange) * 8 : 0))
                 .ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault();
+            bool wasMedic = _medics is not null && IsMedic(unit);
             if (best is null || !ctx.Issue(new PromoteMilitaryUnitCommand { Player = ctx.PlayerId, Unit = unit.Id, Promotion = best.Id })) return;
+            if (_medics is not null && !wasMedic && IsMedic(unit)) _medics++;
         }
     }
 
+    /// <summary>Whether too few units heal others: under one per ten soldiers in an army of ten or more.</summary>
     private bool NeedsMedic()
     {
         if (army.Soldiers < 10) return false;
-        int medics = 0;
-        foreach (var u in Promotable())
-            if (IsMedic(u)) medics++;
-        return medics < army.Soldiers / 10;
+        _medics ??= Promotable().Count(IsMedic);
+        return _medics < army.Soldiers / 10;
     }
 
     private bool IsMedic(Unit unit) => unit.Promotions.Any(id =>
@@ -160,19 +171,27 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         return p.SameTileHealChange > 0 || p.AdjacentTileHealChange > 0;
     });
 
-    private bool HealsAt(Unit unit, Hex position)
+    /// <summary>Tiles where some unit of ours heals others: its own tile when it heals there, and its neighbours when
+    /// it heals beside it. Built once per <see cref="Heal"/> pass instead of scanning every unit per wounded unit.</summary>
+    private HashSet<Hex> MedicCover()
     {
-        int dist = ctx.Grid.Distance(unit.Position, position);
-        if (dist > 1) return false;
-        foreach (var id in unit.Promotions)
+        var cover = new HashSet<Hex>();
+        foreach (var unit in ctx.Units)
         {
-            var p = ctx.Sim.Content.Get<PromotionDef>(id);
-            if (dist == 0 ? p.SameTileHealChange > 0 : p.AdjacentTileHealChange > 0) return true;
+            if (!ctx.Alive(unit) || unit.Health <= 0) continue;
+            bool same = false, adjacent = false;
+            foreach (var id in unit.Promotions)
+            {
+                var p = ctx.Sim.Content.Get<PromotionDef>(id);
+                same |= p.SameTileHealChange > 0;
+                adjacent |= p.AdjacentTileHealChange > 0;
+            }
+            if (same) cover.Add(unit.Position);
+            if (adjacent)
+                foreach (var tile in ctx.Grid.Neighbors(ctx.Tile(unit.Position))) cover.Add(ctx.Grid.HexOf(tile));
         }
-        return false;
+        return cover;
     }
-
-    private bool HasNearbyMedic(Hex position) => ctx.Units.Any(u => ctx.Alive(u) && u.Health > 0 && HealsAt(u, position));
 
     /// <summary>Dedicated zero-strength medics accompany wounded or campaigning soldier stacks and retreat to safety
     /// when unescorted.</summary>
@@ -286,6 +305,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
     private List<Unit> Heal(List<Unit> free)
     {
         var remaining = new List<Unit>();
+        HashSet<Hex>? cover = null;
         foreach (var unit in free)
         {
             if (!ctx.Alive(unit)) continue;
@@ -294,9 +314,11 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
             // Afloat there is no healing in place: an embarked soldier always heads for a city.
             bool afloat = ctx.Embarked(unit);
             bool medicCover = !afloat && unit.Health >= 45
-                && ctx.ThreatAround(unit.Position, 1) == 0 && HasNearbyMedic(unit.Position);
-            if (ctx.CityAtUnit(unit) is not null || medicCover || (!afloat && ctx.ThreatAround(unit.Position, HavenThreatRadius) == 0) || !Retreat(unit))
+                && ctx.ThreatAround(unit.Position, 1) == 0 && (cover ??= MedicCover()).Contains(unit.Position);
+            if (ctx.CityAtUnit(unit) is not null || medicCover || (!afloat && ctx.ThreatAround(unit.Position, HavenThreatRadius) == 0))
                 _orders.Fortify(unit);
+            else if (Retreat(unit)) cover = null; // A healer that moved takes its cover with it.
+            else _orders.Fortify(unit);
         }
         return remaining;
     }

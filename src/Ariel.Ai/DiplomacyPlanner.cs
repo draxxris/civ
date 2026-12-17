@@ -245,8 +245,16 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         .SelectMany(d => d.Items).Where(i => i.FromPlayer != ctx.PlayerId && !i.Mutual && i.Kind != TradeItemKind.Embargo)
         .Sum(ReceiveValue);
 
-    private long TechCost(string tech) => ctx.Sim.Rules().Research
-        ?.CalculateCost(ctx.Sim, ctx.Team.Id, tech).Cost ?? 0;
+    private readonly Dictionary<string, long> _techCosts = new(StringComparer.Ordinal);
+
+    /// <summary>What researching <paramref name="tech"/> would cost our team, worked out once per tech for this
+    /// planner: the sorts and pairings of tech brokering ask for the same costs many times.</summary>
+    private long TechCost(string tech)
+    {
+        if (!_techCosts.TryGetValue(tech, out long cost))
+            _techCosts[tech] = cost = ctx.Sim.Rules().Research?.CalculateCost(ctx.Sim, ctx.Team.Id, tech).Cost ?? 0;
+        return cost;
+    }
 
     /// <summary>Gold-equivalent worth of one more copy of <paramref name="bonus"/> to this player, which holds
     /// <paramref name="held"/> copies without it: its happiness and health, and what the computer player's resource

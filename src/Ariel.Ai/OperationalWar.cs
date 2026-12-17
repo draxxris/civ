@@ -28,17 +28,11 @@ internal sealed class OperationalWar(AiContext ctx)
         return new(wantedSiege, wantedAttackers, haveSiege, haveAttackers);
     }
 
-    /// <summary>Whether <paramref name="city"/> is one of the top two production hubs mobilized for the Strike Force.</summary>
-    public bool IsWarHub(CityView city, IReadOnlyList<CityView> allViews)
-    {
-        if (!Active || city.Production < 4) return false;
-        int rank = 0;
-        foreach (var v in allViews)
-            if (v.City.Id != city.City.Id && (v.Production > city.Production
-                || (v.Production == city.Production && v.City.Id < city.City.Id)))
-                rank++;
-        return rank < 2;
-    }
+    /// <summary>The top two production hubs mobilized for the Strike Force: none unless the strategy is offensive,
+    /// and only cities making at least 4 production.</summary>
+    public IEnumerable<int> WarHubs(IReadOnlyList<CityView> views) => Active
+        ? views.Where(v => v.Production >= 4).OrderByDescending(v => v.Production).ThenBy(v => v.City.Id).Take(2).Select(v => v.City.Id)
+        : [];
 
     /// <summary>Scores an enemy city as a conquest target: lower is better (closer, weaker garrison, higher population).</summary>
     public long TargetScore(City city, int distanceFromHome)
