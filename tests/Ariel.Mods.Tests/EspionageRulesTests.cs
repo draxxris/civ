@@ -463,6 +463,30 @@ public sealed class EspionageRulesTests
     }
 
     [Fact]
+    public void A_destroyed_building_is_named_to_the_victim_and_to_the_spys_owner()
+    {
+        var sim = P6RulesScenario.Create();
+        var city = sim.State.Cities[2];
+        var spy = Spy(sim);
+        Fund(sim);
+        var defenseBuilding = sim.Content.Get<BuildingDef>().All
+            .First(b => b.DefensePercent > 0 && !b.Capital && !CityBuildingRules.IsWonder(b));
+        city.Buildings.Add(defenseBuilding.Id);
+        int published = sim.Events.Published.Count;
+
+        P6RulesScenario.Apply(sim, Mission(spy, city, EspionageMissionKind.DestroyBuilding, defenseBuilding.Id));
+
+        var result = sim.Events.Published.Skip(published).OfType<EspionageMissionResult>().Single();
+        Assert.Equal(defenseBuilding.Id, result.Subject);
+        string? Notice(int player, IReadOnlySet<int> units) => sim.Content.Services.Get<Ariel.Presentation.INotificationSource>()
+            .Select(source => source.Describe(new Ariel.Presentation.NoticeContext(sim, player, units), result)?.Text)
+            .Single(text => text is not null);
+        Assert.Equal($"A spy of {sim.State.PlayerById(0).Name} destroyed the {defenseBuilding.Name} in {city.Name}",
+            Notice(1, new HashSet<int>()));
+        Assert.Equal($"Your spy destroyed the {defenseBuilding.Name} in {city.Name}", Notice(0, new HashSet<int> { spy.Id }));
+    }
+
+    [Fact]
     public void Destroy_building_removes_building_returns_spy_and_resumes_identically()
     {
         var sim = P6RulesScenario.Create();

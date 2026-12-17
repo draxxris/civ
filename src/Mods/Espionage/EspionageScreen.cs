@@ -255,15 +255,24 @@ internal sealed class EspionageScreen : IGameScreen
     }
 }
 
-/// <summary>Tells the player how their spies' missions went, and about missions run in their cities.</summary>
+/// <summary>Tells the player how their spies' missions went, and about missions run in their cities. A demolition
+/// names the building lost, to its spy's owner and to the city's.</summary>
 internal sealed class EspionageNotices : INotificationSource
 {
     public string Id => "espionage:notices";
 
     public Notice? Describe(NoticeContext context, DomainEvent e) => e switch
     {
+        EspionageMissionResult { Mission: EspionageMissionKind.DestroyBuilding, Success: true } m when m.Unit >= 0
+            && context.Sim.Content.TryGet<BuildingDef>(m.Subject, out var building) && Demolition(context, m, building.Name) is { } text =>
+            new("espionage", text, m.City),
         EspionageMissionResult m when m.Unit >= 0 && (context.WasMine(m.Unit) || context.OwnsCity(m.City)) =>
             new("espionage", $"Spy mission {Labels.Humanize(m.Mission.ToString())} in {context.CityName(m.City)} {(m.Success ? "succeeded" : "failed")}", m.City),
         _ => null,
     };
+
+    private static string? Demolition(NoticeContext context, EspionageMissionResult m, string building) =>
+        context.OwnsCity(m.City) ? $"A spy of {context.PlayerName(m.Player)} destroyed the {building} in {context.CityName(m.City)}"
+        : context.WasMine(m.Unit) ? $"Your spy destroyed the {building} in {context.CityName(m.City)}"
+        : null;
 }

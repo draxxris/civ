@@ -122,7 +122,7 @@ internal sealed class SpyMissionRules(EspionageService service)
             sim.State.MoveUnit(spy.Id, home.Position);
             sim.State.UnitById(spy.Id).MovesLeft = 0;
         }
-        sim.Events.Publish(new EspionageMissionResult(spy.Id, city.Id, mission, success, cost, player));
+        sim.Events.Publish(new EspionageMissionResult(spy.Id, city.Id, mission, success, cost, player, subject ?? ""));
     }
 
     /// <summary>Nearest owned city by hex distance; ties go to the lower city id. Validation guarantees one exists.</summary>

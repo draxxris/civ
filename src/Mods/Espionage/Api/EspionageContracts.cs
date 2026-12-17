@@ -53,8 +53,10 @@ public sealed class EspionagePlayerState
 /// <summary>Threshold and unlock state for one passive tier, computed once per rival.</summary>
 public sealed record PassiveEspionageStatus(PassiveEspionageKind Kind, long Threshold, bool Unlocked);
 
-/// <summary>A spy of <paramref name="Player"/> ran a mission; a failed spy is destroyed.</summary>
-public sealed record EspionageMissionResult(int Unit, int City, EspionageMissionKind Mission, bool Success, long Cost, int Player) : DomainEvent;
+/// <summary>A spy of <paramref name="Player"/> ran a mission; a failed spy is destroyed. <paramref name="Subject"/> is
+/// what the mission named: the technology stolen or the building destroyed, empty for the other missions.</summary>
+public sealed record EspionageMissionResult(int Unit, int City, EspionageMissionKind Mission, bool Success, long Cost, int Player,
+    string Subject = "") : DomainEvent;
 
 /// <summary>The commerce type this mod registers (<c>data/commerce.json</c>): its vector key and a player's output of it.</summary>
 public static class EspionageCommerce
