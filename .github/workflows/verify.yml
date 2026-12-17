@@ -28,10 +28,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           lfs: false
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
         with:
           # Only the SDK: the Godot editor and git-lfs in [tools] are for the game and art tasks.
           install_args: dotnet
@@ -41,7 +41,7 @@ jobs:
         run: mise run check:verify -- --turns ${{ inputs.turns || '20' }}
       - name: Keep the final save of a failed run
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: verify-save
           path: /var/tmp/ariel/verify/
