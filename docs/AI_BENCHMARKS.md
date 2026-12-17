@@ -288,3 +288,13 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - Record: **`5-3-0`** | **Score Delta: `+5.5%`** (`11,316.8` vs `10,727.5`, **`+589.3`** — new best!)
   - Cities: `-0.8` (`12.8`, narrowed from `-1.8`) | Pop: `-5.8` (`49.4`) | **Techs: `+6.5`** (`71.6` vs `65.1`)
   - Buildings: `-3.5` (`75.0`) | Prod/turn: `-22.5` (`68.9`) | **Research: `+751.8`** (`4,848.0`) | Units: `-2.9` (`46.6`) | Alive: `+0.1` (`2.0` vs `1.9`)
+
+### Iteration 23 (400-Turn) — `CivicPlanner` `c.Hurrys` Lifecycle + `HurryPlanner` Taper
+- **Changes:**
+  - `CivicPlanner`: switched to `c.Hurrys` (`cities:hurry_population` decaying with `avgPop`, `cities:hurry_gold` weighted higher in mid/late game and war).
+  - `HurryPlanner`: tapered late-game whipping (`pop >= 9` or `turn >= 180` restricted to urgent defense or unhappy cities) and raised mid/late-game gold hurry throughput (up to 4 cities/turn, `1.5x` reserve floor).
+- **Benchmark:** `ai:baseline (+20% all yields)` vs `ai:standard (0%)`, 4 seeds (8 paired games), 400 turns, `small` (150.2s).
+- **Result (`ai:standard` − `ai:baseline +20%`):** Record `4-4-0`, Score Delta `-11.1%` (`43020.6` vs `48367.6`) — bit-for-bit identical to Iter 22 at 400t.
+- **Root Cause Discovery:**
+  1. `cities:hurry_population` is not granted by any civic in `src/Ariel.Rules/Government/data/civic.json` (`government:slavery` has `"hurrys": {}`).
+  2. `EconomyPlanner` sets `TargetIncome = 0` once `treasury >= reserve`, so surplus per-turn gold goes into the research slider rather than accumulating past `HurryPlanner`'s `1.5x` reserve floor.

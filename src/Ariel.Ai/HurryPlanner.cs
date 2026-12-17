@@ -14,12 +14,15 @@ internal sealed class HurryPlanner(AiContext ctx, CityPlanner cities)
     {
         var hurry = ctx.Service<ICityHurryService>();
         if (ctx.Strategy is not null) WhipPopulation(hurry);
-        long spare = ctx.Self.Treasury - 2 * EconomyPlanner.Reserve(ctx.Cities.Count);
+        long reserve = EconomyPlanner.Reserve(ctx.Cities.Count);
+        long floor = ctx.Strategy is not null && ctx.Turn >= 120 ? reserve * 3 / 2 : 2 * reserve;
+        long spare = ctx.Self.Treasury - floor;
         if (spare <= 0) return;
+        int limit = ctx.Strategy is not null && ctx.Turn >= 120 ? 4 : MaxPerTurn;
         int done = 0;
         foreach (var view in cities.Views.OrderByDescending(Urgency).ThenByDescending(v => v.Population).ThenBy(v => v.City.Id))
         {
-            if (done >= MaxPerTurn || spare <= 0) return;
+            if (done >= limit || spare <= 0) return;
             if (view.City.ProductionQueue.FirstOrDefault() is not { } head || head.Kind == "economy:process") continue;
             if (hurry.Validate(ctx.Sim, ctx.PlayerId, view.City.Id, HurryGold) is not null) continue;
             long gold = hurry.Calculate(ctx.Sim, view.City.Id, HurryGold).Gold;
@@ -28,11 +31,12 @@ internal sealed class HurryPlanner(AiContext ctx, CityPlanner cities)
         }
     }
 
-    /// <summary>Use Slavery / population hurry when a city has spare population near its happy cap or faces an
-    /// immediate threat, converting capped citizens into settlers, core infrastructure, or war units.</summary>
+    /// <summary>Use Slavery / population hurry early when cities are small and near their happy cap, tapering down
+    /// in mid/late game (pop >= 9 or turn >= 180) to emergency defense or unhappy cities only.</summary>
     private void WhipPopulation(ICityHurryService hurry)
     {
         int whipped = 0;
+        bool lateGame = ctx.Turn >= 180;
         foreach (var view in cities.Views.OrderByDescending(Urgency).ThenByDescending(v => v.Population).ThenBy(v => v.City.Id))
         {
             if (whipped >= MaxPerTurn) return;
@@ -44,7 +48,13 @@ internal sealed class HurryPlanner(AiContext ctx, CityPlanner cities)
             int happy = ctx.HappyMargin(view.City);
             bool urgentDefense = view.Threat > 0 && head.Kind == "cities:unit"
                 && ctx.Catalog.Roles.GetValueOrDefault(head.ContentId) == UnitRole.Melee;
-            bool worthWhip = urgentDefense || (happy <= 1 && happy >= -2 && WorthWhipping(head));
+            bool worthWhip;
+            if (urgentDefense)
+                worthWhip = true;
+            else if (lateGame || view.Population >= 9)
+                worthWhip = happy < 0 && happy >= -2 && WorthWhipping(head);
+            else
+                worthWhip = happy <= 1 && happy >= -2 && WorthWhipping(head);
             if (!worthWhip) continue;
             if (ctx.Issue(new HurryCityCommand { Player = ctx.PlayerId, CityId = view.City.Id, HurryId = HurryPopulation }))
                 whipped++;
