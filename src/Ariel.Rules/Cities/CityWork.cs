@@ -67,7 +67,7 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
         if (state.ManualWork) { Prune(sim, city); return; }
         city.Worked.Clear(); city.Specialists.Clear();
         // Choosing the assignment only reads state; the city changes after the choice.
-        var (available, candidates) = CityReadScope.Run(sim, _ => Candidates(sim, city));
+        var (available, neededFood, candidates) = CityReadScope.Run(sim, _ => Candidates(sim, city, state.AvoidGrowth));
         // Best score first, then plot, then specialist: plots are distinct and repeated specialist slots are alike, so
         // the order is total and an unstable sort gives the same choice.
         candidates.Sort(static (a, b) =>
@@ -76,36 +76,96 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
             if (order == 0) order = a.Tile.CompareTo(b.Tile);
             return order != 0 ? order : StringComparer.Ordinal.Compare(a.Specialist, b.Specialist);
         });
-        for (int i = 0; i < Math.Min(available, candidates.Count); i++)
+        int count = Math.Min(available, candidates.Count);
+        var chosen = candidates.GetRange(0, count);
+        var unchosen = candidates.GetRange(count, candidates.Count - count);
+        SupplyFood(chosen, unchosen, neededFood);
+        foreach (var choice in chosen)
         {
-            var choice = candidates[i];
             if (choice.Specialist is { } specialist) city.Specialists[specialist] = city.Specialists.GetValueOrDefault(specialist) + 1;
             else city.Worked.Add(new(choice.Tile));
         }
         city.Worked.Sort();
     }
-    private (int Available, List<WorkChoice> Candidates) Candidates(Simulation sim, City city)
+    private (int Available, long NeededFood, List<WorkChoice> Candidates) Candidates(Simulation sim, City city, bool avoidGrowth)
     {
-        int available = city.Population - wellbeing.Calculate(sim, city.Id).Angry;
+        var wb = wellbeing.Calculate(sim, city.Id);
+        int available = city.Population - wb.Angry;
         var yields = sim.Rules().PlotYields;
         var effects = CityData.Effects(sim, city);
         var tuning = sim.Content.Get<S.HexOverridesDef>().All.Single();
+        var rules = sim.Content.Get<S.RuleConstantsDef>().All.Single().Values;
         var area = Area.Of(sim, city);
+        long centerFood = Math.Max(yields.Calculate(sim, city.Owner, area.Center).Yields.Food,
+            sim.Content.Get<S.YieldDef>("foundation:yield_food").MinCity);
+        long neededFood = Math.Max(0, (long)rules.FoodConsumptionPerPopulation * city.Population + wb.FoodPenalty - centerFood);
+        int foodWeight = avoidGrowth ? 1 : tuning.GovernorFoodWeight;
         var candidates = new List<WorkChoice>();
         foreach (var t in sim.State.Grid.Range(area.Center, area.Radius))
-            if (CanWork(sim, city, area, t)) candidates.Add(new(t.Value, null, Score(tuning, yields.Calculate(sim, city.Owner, t).Yields)));
+            if (CanWork(sim, city, area, t))
+            {
+                var y = yields.Calculate(sim, city.Owner, t).Yields;
+                candidates.Add(new(t.Value, null, Score(foodWeight, tuning, y), y.Food));
+            }
         foreach (var specialist in sim.Content.Get<S.SpecialistDef>().All)
         {
             int slots = Math.Min(available, Specialists.Slots(sim, city, specialist.Id, effects));
-            long score = Score(tuning, specialist.Yields) + 4 * specialist.Commerces.Total;
-            for (int i = 0; i < slots; i++) candidates.Add(new(int.MaxValue, specialist.Id, score));
+            if (slots <= 0) continue;
+            long score = SpecialistScore(foodWeight, tuning, specialist, effects);
+            long food = specialist.Yields.Food + SpecialistBonus(effects, "cities:specialist_food_hundredths", specialist.Id) / 100;
+            for (int i = 0; i < slots; i++) candidates.Add(new(int.MaxValue, specialist.Id, score, food));
         }
-        return (available, candidates);
+        return (available, neededFood, candidates);
     }
-    private readonly record struct WorkChoice(int Tile, string? Specialist, long Score);
-    private static long Score(S.HexOverridesDef tuning, YieldVector y)
+    private readonly record struct WorkChoice(int Tile, string? Specialist, long Score, long Food);
+    private static long Score(int foodWeight, S.HexOverridesDef tuning, YieldVector y) =>
+        y.Food * foodWeight + y.Production * tuning.GovernorProductionWeight + y.Commerce * tuning.GovernorCommerceWeight;
+
+    private static long SpecialistBonus(ModifierSink effects, string key, string specialistId)
     {
-        return y.Food * tuning.GovernorFoodWeight + y.Production * tuning.GovernorProductionWeight + y.Commerce * tuning.GovernorCommerceWeight;
+        long total = 0;
+        foreach (var line in effects.Lines)
+            if (line.Key == key || (line.Key.StartsWith(key, StringComparison.Ordinal) && line.Key.EndsWith(specialistId, StringComparison.Ordinal)))
+                total += line.Amount;
+        return total;
+    }
+
+    private static long SpecialistScore(int foodWeight, S.HexOverridesDef tuning, S.SpecialistDef s, ModifierSink effects)
+    {
+        long foodH = s.Yields.Food * 100 + SpecialistBonus(effects, "cities:specialist_food_hundredths", s.Id);
+        long prodH = s.Yields.Production * 100 + SpecialistBonus(effects, "cities:specialist_production_hundredths", s.Id);
+        long commH = s.Yields.Commerce * 100 + SpecialistBonus(effects, "cities:specialist_commerce_hundredths", s.Id);
+        long resGoldH = (s.Commerces.Research + s.Commerces.Gold) * 100
+            + SpecialistBonus(effects, "cities:specialist_research_hundredths", s.Id)
+            + SpecialistBonus(effects, "cities:specialist_gold_hundredths", s.Id);
+        long cultH = s.Commerces.Culture * 100 + SpecialistBonus(effects, "cities:specialist_culture_hundredths", s.Id);
+        long yieldScore = (foodH * foodWeight + prodH * tuning.GovernorProductionWeight + commH * tuning.GovernorCommerceWeight) / 100;
+        long commerceScore = (resGoldH * tuning.GovernorCommerceWeight + cultH * Math.Max(1, tuning.GovernorCommerceWeight / 2)) / 100;
+        long gpScore = s.GreatPeopleRateChange;
+        return yieldScore + commerceScore + gpScore;
+    }
+
+    private static void SupplyFood(List<WorkChoice> chosen, List<WorkChoice> unchosen, long neededFood)
+    {
+        if (chosen.Count == 0 || unchosen.Count == 0) return;
+        long food = chosen.Sum(c => c.Food);
+        while (food < neededFood)
+        {
+            int worstIdx = -1;
+            for (int i = 0; i < chosen.Count; i++)
+                if (worstIdx < 0 || chosen[i].Food < chosen[worstIdx].Food
+                    || (chosen[i].Food == chosen[worstIdx].Food && chosen[i].Score < chosen[worstIdx].Score))
+                    worstIdx = i;
+            int bestIdx = -1;
+            for (int i = 0; i < unchosen.Count; i++)
+                if (unchosen[i].Food > chosen[worstIdx].Food
+                    && (bestIdx < 0 || unchosen[i].Food > unchosen[bestIdx].Food
+                        || (unchosen[i].Food == unchosen[bestIdx].Food && unchosen[i].Score > unchosen[bestIdx].Score)))
+                    bestIdx = i;
+            if (bestIdx < 0) break;
+            food += unchosen[bestIdx].Food - chosen[worstIdx].Food;
+            (chosen[worstIdx], unchosen[bestIdx]) = (unchosen[bestIdx], chosen[worstIdx]);
+        }
     }
     private void Prune(Simulation sim, City city)
     {

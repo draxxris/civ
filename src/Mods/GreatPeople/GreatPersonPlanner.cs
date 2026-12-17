@@ -47,23 +47,40 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
 
     private void PlanUnit(Unit unit, IGreatPeopleService service)
     {
+        string? gpPolicy = ctx.Sim.Service<IAiPolicyOverride>()?.Option(ctx.Sim, ctx.PlayerId, "great_people:strategy");
         long goldenAgeValue = GoldenAgeValue() / Math.Max(1, service.GoldenAgeUnitsRequired(ctx.Sim, ctx.PlayerId));
         var choices = new List<Choice>();
-        CityChoices(unit, goldenAgeValue, choices);
+        CityChoices(unit, goldenAgeValue, gpPolicy, choices);
         LeadChoices(unit, choices);
         var actions = service.AvailableActions(ctx.Sim, ctx.PlayerId, unit.Id);
         var discover = actions.FirstOrDefault(a => a.Mission == GreatPersonMissions.Discover);
         long amount = discover?.Amount ?? 0;
-        if (goldenAgeValue * 100 / Math.Max(1, amount) > 60 && service.GoldenAgeTurnsRemaining(ctx.Sim, ctx.PlayerId) == 0
-            && ctx.Self.Extensions.Get<CityPlayerState>(ctx.Sim.Content)?.GoldenAge != true
+        bool canGoldenAge = service.GoldenAgeTurnsRemaining(ctx.Sim, ctx.PlayerId) == 0
+            && ctx.Self.Extensions.Get<CityPlayerState>(ctx.Sim.Content)?.GoldenAge != true;
+        if (canGoldenAge
+            && (gpPolicy is "golden_age" or "construct_ga" || (gpPolicy is null && ctx.Cities.Count >= 3) || goldenAgeValue * 100 / Math.Max(1, amount) > 60)
             && actions.FirstOrDefault(a => a.Mission == GreatPersonMissions.GoldenAge) is { } goldenAge)
         {
-            long gaScore = ctx.Strategy is not null && ctx.Cities.Count >= 5 ? 7500 : 5000;
+            long gaScore = gpPolicy switch
+            {
+                "golden_age" => 8500,
+                "construct_ga" => ctx.Cities.Count >= 5 ? 7500 : 5000,
+                null => ctx.Cities.Count >= 3 ? 8500 : 5000,
+                _ => 5000,
+            };
             choices.Add(new(unit.Position, Command(unit, goldenAge), gaScore, "golden-age"));
         }
-        if (discover is not null && (ctx.Turn > 80 || amount >= goldenAgeValue))
+        if (discover is not null && (gpPolicy is "bulb" or "construct_bulb" or "bulb_fallback" || ctx.Turn > 80 || amount >= goldenAgeValue))
         {
-            long bulbScore = ctx.Strategy is not null && amount >= 200 ? 7200 : 4000;
+            long bulbScore = gpPolicy switch
+            {
+                "bulb" => 8500,
+                "construct_bulb" => 7500,
+                "bulb_fallback" => 5500,
+                "construct_ga" => amount >= 200 ? 7200 : 4000,
+                null => 4500,
+                _ => 4000,
+            };
             choices.Add(new(unit.Position, Command(unit, discover), bulbScore, discover.Mission));
         }
         // The choices above every trade mission are tried first, in the order the whole list sorts them; one that could
@@ -72,7 +89,7 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
         int next = 0;
         for (; next < ordered.Count && ordered[next].Score > TradeCeiling; next++)
             if (Take(unit, ordered[next])) return;
-        if (TradeChoices(unit, goldenAgeValue, choices)) ordered = Ordered(unit, choices);
+        if (TradeChoices(unit, goldenAgeValue, gpPolicy, choices)) ordered = Ordered(unit, choices);
         for (; next < ordered.Count; next++)
             if (Take(unit, ordered[next])) return;
     }
@@ -89,7 +106,7 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
         return true;
     }
 
-    private void CityChoices(Unit unit, long goldenAgeValue, List<Choice> choices)
+    private void CityChoices(Unit unit, long goldenAgeValue, string? gpPolicy, List<Choice> choices)
     {
         var def = ctx.Def(unit);
         foreach (var city in ctx.Sim.State.Cities.OrderBy(c => c.Id))
@@ -98,12 +115,12 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
             foreach (var shrine in Shrines(unit, city)) choices.Add(shrine);
             _actions.Clear();
             GreatPersonActions.OwnCityActions(ctx.Sim, unit, def, city, _actions);
-            foreach (var action in _actions) Add(unit, city, action, goldenAgeValue, choices);
+            foreach (var action in _actions) Add(unit, city, action, goldenAgeValue, gpPolicy, choices);
         }
     }
 
     /// <summary>Trade missions to every city that offers one; whether any was added.</summary>
-    private bool TradeChoices(Unit unit, long goldenAgeValue, List<Choice> choices)
+    private bool TradeChoices(Unit unit, long goldenAgeValue, string? gpPolicy, List<Choice> choices)
     {
         var def = ctx.Def(unit);
         if (def.BaseTrade <= 0 && def.TradeMultiplier <= 0) return false;
@@ -111,13 +128,13 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
         // Held until the next command, so the player's other caravans weigh the same routes without pricing them again.
         var terms = ctx.Derived("great_people:trade_terms", () => new GreatPersonActions.TradeTerms(ctx.Sim, ctx.PlayerId));
         foreach (var city in ctx.Sim.State.Cities.OrderBy(c => c.Id))
-            if (GreatPersonActions.Trade(ctx.Sim, unit, def, city, terms) is { } trade) Add(unit, city, trade, goldenAgeValue, choices);
+            if (GreatPersonActions.Trade(ctx.Sim, unit, def, city, terms) is { } trade) Add(unit, city, trade, goldenAgeValue, gpPolicy, choices);
         return choices.Count > count;
     }
 
-    private void Add(Unit unit, City city, GreatPersonAction action, long goldenAgeValue, List<Choice> choices)
+    private void Add(Unit unit, City city, GreatPersonAction action, long goldenAgeValue, string? gpPolicy, List<Choice> choices)
     {
-        long score = CityActionScore(unit, city, action, goldenAgeValue);
+        long score = CityActionScore(unit, city, action, goldenAgeValue, gpPolicy);
         if (score > 0)
             choices.Add(new(city.Position, Command(unit, action), score, city.Id.ToString("D10", CultureInfo.InvariantCulture) + action.Mission + action.Subject));
     }
@@ -137,12 +154,12 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
         }
     }
 
-    private long CityActionScore(Unit unit, City city, GreatPersonAction action, long goldenAgeValue) => action.Mission switch
+    private long CityActionScore(Unit unit, City city, GreatPersonAction action, long goldenAgeValue, string? gpPolicy) => action.Mission switch
     {
         GreatPersonMissions.Construct => 8000 + ConstructionValue(city, action.Subject),
         GreatPersonMissions.Hurry => HurryScore(city, action),
         GreatPersonMissions.Trade => action.Amount >= goldenAgeValue ? TradeScore + Math.Min(500, action.Amount / 10) + (IsCapital(city) ? 100 : 0) : 0,
-        GreatPersonMissions.Join => 1000 + SettlementValue(unit, city, action.Subject),
+        GreatPersonMissions.Join => (gpPolicy switch { "settle" => 8500, "construct_settle" => 7500, "settle_fallback" => 5500, _ => 1000 }) + SettlementValue(unit, city, action.Subject),
         GreatPersonMissions.Culture => Frontier(city) && city.Culture < action.Amount / 5 ? 3000 : 0,
         _ => 0,
     };

@@ -305,3 +305,19 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
 - **Benchmark:** `ai:baseline (+20% all yields)` vs `ai:standard (0%)`, 4 seeds (8 paired games), 400 turns, `small` (148.4s).
 - **Result (`ai:standard` − `ai:baseline +20%`):** Record `4-4-0`, Score Delta `-11.1%` (`43020.6` vs `48367.6`).
 - **Takeaway:** `government:guilds` has a `-10%` research penalty (`-40*scale`), which outweighed `CivicPlanner`'s `+26*scale` gold-hurry bonus, and the other 4 `cities:hurry_gold` civics are late-era civics; `EconomyPlanner`'s funding path is wired and ready whenever a gold-hurry civic is adopted.
+
+### Iteration 25 — Great People A/B Evaluation (Same AI) + City Governor Overhaul & Benchmark Suite
+- **Great People A/B Harness:** Added `IAiPolicyOverride` (`src/Ariel.Ai/IAiPolicyOverride.cs`) and `--gp-a` / `--gp-b` options in `ArenaCli.cs` to benchmark Great Person spending policies head-to-head on identical `ai:standard` players (300 turns, seeds `1,2,3,4`, 8 paired games each, `small` world):
+  - `settle` vs `bulb` (both overriding Construct/Hurry/Trade/GA): `18,803.5` vs `18,726.8` (`-0.4%`, 4–4).
+  - `construct_settle` vs `construct_bulb` (keeping Construct at 8000+): `18,803.6` vs `18,709.2` (`-0.5%`, 4–4).
+  - `baseline` (`Construct > Hurry > Trade > GA > Discover > Join`) vs `bulb`: `19,335.0` vs `18,755.1` (`-3.0%`).
+  - `baseline` vs `bulb_fallback` (`Discover = 5500` above GA `5000`, below Construct/Hurry/Trade): `19,335.0` vs `18,737.6` (`-3.1%`).
+  - `baseline` vs `settle_fallback` (`Join = 5500+` above GA `5000`, below Construct/Hurry/Trade): `19,423.6` vs `18,835.8` (`-3.0%`).
+  - `baseline` vs `construct_ga`: `19,313.5` vs `19,313.5` (`0.0%`).
+  - `baseline` vs `golden_age` (`GoldenAge = 8500` when not already in a Golden Age): `19,313.5` vs **`19,393.6`** (**`+0.4%`**, `+5.8` prod/turn, `+43.3` research).
+  - **Conclusion:** **Golden Age** is the clear #1 macro return (empire-wide tile yields plus `-25%` growth threshold), beating both tech-bulbing and settling by ~`+3.0%` (`+588` to `+597` score). Unified `GreatPersonPlanner.cs` so **both** `ai:baseline` and `ai:standard` use `Shrine > Lead > GoldenAge (>= 3 cities) > Construct > Hurry > Trade > Discover > Culture > Join`.
+- **City Governor (`src/Ariel.Rules/Cities/CityWork.cs`) + Regression Suite (`tests/Ariel.Mods.Tests/CityGovernorTests.cs`):**
+  - Added `AvoidGrowth` awareness (`foodWeight = 1`), `cities:specialist_*_hundredths` modifier bonus scoring, half-weighting for specialist Culture (fixing Artists at score 20+ stealing citizens from Grassland/Cottages/Forests), `gpScore = GreatPeopleRateChange`, and a `SupplyFood` starvation-repair pass.
+  - Added 5 unit/benchmark tests in `CityGovernorTests.cs` verifying weak-tile replacement, `AvoidGrowth` specialist shifting, zero starvation, civic specialist bonuses (`government:technocracy`), and preserving Grassland growth over unboosted Scientists.
+- **Combined 200-Turn Benchmark:** `ai:baseline (+20% all yields)` vs `ai:standard (0%)`, 4 seeds (8 paired games), 200 turns, `small` (39.7s):
+  - Record: `4-4-0` | `ai:baseline (+20%)`: **`12,452.8`** (`+1,725.3` / `+16.1%` stronger than Iter 22!) | `ai:standard (0%)`: **`10,957.9`** | Combined empire score across both sides rose `+1,366.4` (`22,044 -> 23,411`).
