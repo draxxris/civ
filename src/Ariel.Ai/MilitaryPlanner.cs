@@ -49,6 +49,17 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
     }
 
     private int? _medics;
+    private (bool Known, City? City) _staging;
+
+    /// <summary>The border city where the army gathers for the war being prepared (<see cref="WarPlanner.BorderCity"/>),
+    /// or null when none is. Chosen once per pass: it ranks every own city against the target's cities, and is asked
+    /// for each supporting medic.</summary>
+    private City? StagingCity()
+    {
+        if (!_staging.Known)
+            _staging = (true, AiIntent.Read(ctx).War is { } war ? new WarPlanner(ctx, army).BorderCity(war.Target) : null);
+        return _staging.City;
+    }
 
     /// <summary>Every unit still in play for this player: alive, not dead on health, and not loaded as cargo.</summary>
     private IEnumerable<Unit> Promotable() => ctx.Units.Where(u => ctx.Alive(u) && u.Health > 0
@@ -262,8 +273,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
             var fieldStack = stacks.Where(s => !s.InCity)
                 .OrderByDescending(s => s.Score).ThenBy(s => s.Pos.Q).ThenBy(s => s.Pos.R).FirstOrDefault();
             if (fieldStack.Count > 0) return fieldStack.Pos;
-            if (AiIntent.Read(ctx).War is { } war && new WarPlanner(ctx, army).BorderCity(war.Target) is { } border
-                && reach.Reaches(ctx.Sim.State.PlotAt(border.Position)))
+            if (StagingCity() is { } border && reach.Reaches(ctx.Sim.State.PlotAt(border.Position)))
                 return border.Position;
         }
         return null;
@@ -410,8 +420,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
     /// <summary>While a war is being prepared, the field army gathers at the border city nearest the target.</summary>
     private List<Unit> Stage(List<Unit> free)
     {
-        if (ctx.AtWarWithPlayers || AiIntent.Read(ctx).War is not { } war) return free;
-        if (new WarPlanner(ctx, army).BorderCity(war.Target) is not { } border) return free;
+        if (ctx.AtWarWithPlayers || StagingCity() is not { } border) return free;
         foreach (var unit in free.Where(ctx.Alive).ToList())
         {
             ctx.Done.Add(unit.Id);
