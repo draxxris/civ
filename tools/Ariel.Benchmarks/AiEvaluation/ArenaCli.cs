@@ -17,12 +17,13 @@ public static class ArenaCli
     {
         if (args.Contains("--help"))
         {
-            Console.WriteLine("Mirror-seat AI arena: --ai-a ai:standard --ai-b ai:standard --seeds 1,2 --turns 100 --players 4 --world small [--output DIR]");
+            Console.WriteLine("Mirror-seat AI arena: --ai-a ai:baseline --ai-b ai:standard [--boost-a 20] --seeds 1,2 --turns 100 --players 4 --world small [--output DIR]");
             return 0;
         }
 
         string aiA = EvaluationConfig.Argument(args, "--ai-a") ?? "ai:standard";
         string aiB = EvaluationConfig.Argument(args, "--ai-b") ?? "ai:standard";
+        int boostA = int.Parse(EvaluationConfig.Argument(args, "--boost-a") ?? "0");
         ulong[] seeds = ParseSeeds(EvaluationConfig.Argument(args, "--seeds") ?? "1,2");
         int turns = int.Parse(EvaluationConfig.Argument(args, "--turns") ?? "100");
         int players = int.Parse(EvaluationConfig.Argument(args, "--players") ?? "4");
@@ -38,7 +39,14 @@ public static class ArenaCli
         }
 
         Directory.CreateDirectory(output);
-        var sources = GameContent.Staged(hostRoot).ToArray();
+        var sources = GameContent.Staged(hostRoot).ToList();
+        if (boostA > 0)
+            sources.Add(new ModSource
+            {
+                Manifest = new ModManifest { Id = "arena_boost", Name = "Arena Boost", Version = "1.0.0" },
+                Instance = new ArenaBoostMod(aiA, boostA),
+                Root = "",
+            });
         var content = ModLoader.Build(sources);
 
         if (!content.PlayerAIs.All.Any(a => a.Id == aiA))
@@ -62,7 +70,7 @@ public static class ArenaCli
         }
 
         totalClock.Stop();
-        var summary = Summarize(aiA, aiB, seeds, turns, players, world, results, totalClock.Elapsed.TotalSeconds);
+        var summary = Summarize(aiA, aiB, boostA, seeds, turns, players, world, results, totalClock.Elapsed.TotalSeconds);
         File.WriteAllText(Path.Combine(output, "arena.json"), JsonSerializer.Serialize(summary, Json));
         string report = FormatReport(summary);
         File.WriteAllText(Path.Combine(output, "report.md"), report);
@@ -142,13 +150,13 @@ public static class ArenaCli
         return new SideStats(alive, cities, pop, techs, buildings, units, prod, researchTotal / 100, captures, score);
     }
 
-    private static ArenaSummary Summarize(string aiA, string aiB, ulong[] seeds, int turns, int players, string world,
+    private static ArenaSummary Summarize(string aiA, string aiB, int boostA, ulong[] seeds, int turns, int players, string world,
         List<MatchResult> matches, double elapsedSeconds)
     {
         int winsA = matches.Count(m => m.Winner == "A");
         int winsB = matches.Count(m => m.Winner == "B");
         int draws = matches.Count(m => m.Winner == "Draw");
-        return new ArenaSummary(aiA, aiB, seeds, turns, players, world, elapsedSeconds, winsA, winsB, draws,
+        return new ArenaSummary(aiA, aiB, boostA, seeds, turns, players, world, elapsedSeconds, winsA, winsB, draws,
             Average(matches.Select(m => m.SideA)), Average(matches.Select(m => m.SideB)), matches);
     }
 
@@ -172,9 +180,11 @@ public static class ArenaCli
     private static string FormatReport(ArenaSummary s)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"# Mirror-Seat AI Arena: `{s.AiA}` (A) vs `{s.AiB}` (B)");
+        string boostTag = s.BoostA > 0 ? $" (+{s.BoostA}% yields)" : "";
+        sb.AppendLine($"# Mirror-Seat AI Arena: `{s.AiA}`{boostTag} (A) vs `{s.AiB}` (B)");
         sb.AppendLine($"Seeds: `{string.Join(",", s.Seeds)}` | Turns: {s.Turns} | Players: {s.Players} | World: {s.World} | Elapsed: {s.ElapsedSeconds:F1}s");
-        sb.AppendLine($"**Record (A-B-Draw): {s.WinsA}-{s.WinsB}-{s.Draws}** (out of {s.Matches.Count} paired games)");
+        double pct = s.AvgA.CompositeScore > 0 ? (s.AvgB.CompositeScore - s.AvgA.CompositeScore) * 100.0 / s.AvgA.CompositeScore : 0;
+        sb.AppendLine($"**Record (A-B-Draw): {s.WinsA}-{s.WinsB}-{s.Draws}** (out of {s.Matches.Count} paired games) | **Score Delta: {pct:+0.0;-0.0;0.0}%**");
         sb.AppendLine();
         sb.AppendLine("| Metric | A (`" + s.AiA + "`) | B (`" + s.AiB + "`) | Delta (B - A) |");
         sb.AppendLine("|---|---:|---:|---:|");
@@ -200,7 +210,24 @@ public static class ArenaCli
         double Units, double Production, double SettledResearch, double Captures, double CompositeScore);
     private sealed record MatchResult(ulong Seed, bool Swapped, int FinalTurn, double ElapsedSeconds, string Winner,
         SideStats SideA, SideStats SideB);
-    private sealed record ArenaSummary(string AiA, string AiB, ulong[] Seeds, int Turns, int Players, string World,
+    private sealed record ArenaSummary(string AiA, string AiB, int BoostA, ulong[] Seeds, int Turns, int Players, string World,
         double ElapsedSeconds, int WinsA, int WinsB, int Draws, SideAverages AvgA, SideAverages AvgB,
         List<MatchResult> Matches);
+
+    private sealed class ArenaBoostMod(string targetAi, int percent) : IMod
+    {
+        public void Register(IModContext context) =>
+            context.RegisterService<IModifierSource>("yield_boost", new ArenaBoostSource(targetAi, percent));
+    }
+
+    private sealed class ArenaBoostSource(string targetAi, int percent) : IModifierSource
+    {
+        public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.City;
+        public void Contribute(ModifierContext context, ModifierSink sink)
+        {
+            if (context.Scope != ModifierScope.City || context.Player < 0) return;
+            if (context.Sim.State.PlayerById(context.Player).Ai != targetAi) return;
+            sink.AddYield("arena_boost:yield_boost", new YieldVector(percent, percent, percent), percent: true);
+        }
+    }
 }

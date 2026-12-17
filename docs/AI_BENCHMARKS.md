@@ -239,3 +239,17 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
 - **Result (`ai:standard` − `ai:baseline`):**
   - Record: `4-4-0` | **Score: +1637.1** (**`19846.1`** — new all-time high!)
   - Cities: `+1.0` | Pop: `+4.1` | Techs: `+2.5` (**`94.6`**) | Buildings: `+21.5` | Prod/turn: `+8.0` | Research: `+1097.8` (**`10641.1`** — new all-time high!) | Units: `+10.0`
+
+### Boost Calibration — `ai:baseline` (+20% all yields) vs `ai:standard` (0% bonus)
+- **Command:** `mise run ai:arena -- --ai-a ai:baseline --ai-b ai:standard --boost-a 20 --seeds 1,2,3,4 --turns 200 --players 4 --world small` (37.1s)
+- **Result (`ai:standard` − `ai:baseline +20%`):**
+  - Record: `2-6-0` | **Score Delta: -12.2%** (`9133.8` vs `10404.9`)
+  - Cities: `-3.4` (`10.2` vs `13.6`) | Pop: `-14.6` | **Techs: `0.0` (`65.4` vs `65.4` — tied!)** | Buildings: `-4.6` | Prod/turn: `-61.5` | Research: `-214.3` | Units: `-10.1`
+- **Takeaway:** With zero yield bonuses, `ai:standard` already ties a +20% cheating `ai:baseline` on Techs and trails by only 12.2% overall.
+
+### Boost Calibration — `ai:baseline` (+10% all yields) vs `ai:standard` (0% bonus)
+- **Command:** `mise run ai:arena -- --ai-a ai:baseline --ai-b ai:standard --boost-a 10 --seeds 1,2,3,4 --turns 200 --players 4 --world small` (36.2s)
+- **Result (`ai:standard` − `ai:baseline +10%`):**
+  - Record: **4-4-0** | **Score Delta: -0.7%** (`9304.5` vs `9370.5`)
+  - Cities: **`+0.9`** (`12.0` vs `11.1`) | Pop: `-0.3` | Techs: `-1.1` | Buildings: **`+8.3`** | Prod/turn: **`+4.1`** | Research: `-205.4` | Units: `-1.5`
+- **Takeaway:** `ai:standard` with zero yield bonuses plays dead-even (**4–4**, `-0.7%`) with `ai:baseline` receiving **+10% food, +10% production, and +10% commerce**.

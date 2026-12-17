@@ -332,7 +332,7 @@ depends = ["cool"]
 run = "dotnet run --project tools/Ariel.Benchmarks/Ariel.Benchmarks.csproj --configuration Release -- --ai-eval"
 
 [tasks."ai:arena"]
-description = "Run paired mirror-seat head-to-head AI arena matches: mise run ai:arena -- [--ai-a ID] [--ai-b ID] [--seeds 1,2] [--turns 100] [--players 4] [--world small] [--output DIR]"
+description = "Run paired mirror-seat head-to-head AI arena matches: mise run ai:arena -- [--ai-a ID] [--ai-b ID] [--boost-a PCT] [--seeds 1,2] [--turns 100] [--players 4] [--world small] [--output DIR]"
 depends = ["cool"]
 run = "dotnet run --project tools/Ariel.Benchmarks/Ariel.Benchmarks.csproj --configuration Release -- --ai-arena"
 
