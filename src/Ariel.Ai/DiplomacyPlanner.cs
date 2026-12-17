@@ -12,7 +12,7 @@ namespace Ariel.Ai;
 /// Every answer honours the leader's refusal thresholds (<see cref="LeaderDef"/>).</summary>
 internal sealed class DiplomacyPlanner(AiContext ctx)
 {
-    internal const int ReviewInterval = 5, ProposalsPerTurn = 2, GoldPerTurnTurns = 10;
+    internal const int ReviewInterval = 5, ProposalsPerTurn = 3, GoldPerTurnTurns = 10;
     /// <summary>Turns before the same kind of proposal goes to the same partner again.</summary>
     internal const int RepeatTurns = 20;
     /// <summary>War score from which a winning player offers peace for tribute.</summary>
@@ -282,7 +282,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
 
     // ---- Proposing ----
 
-    private bool CanPropose => _proposed < ProposalsPerTurn + 1;
+    private bool CanPropose => _proposed < ProposalsPerTurn;
 
     private bool Propose(int target, List<DiplomaticTradeItem> items, DealIntent intent = DealIntent.Trade)
     {

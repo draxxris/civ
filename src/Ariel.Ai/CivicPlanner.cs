@@ -121,19 +121,22 @@ internal sealed class CivicPlanner(AiContext ctx)
         if (atWar) score += WarValue(c, scale);
         if (ctx.Strategy is { } strategy)
         {
-            double avgPop = ctx.Cities.Count > 0 ? ctx.Cities.Average(city => (double)city.Population) : 1.0;
+            // Average population as a total over a count, so the weights below stay in whole numbers.
+            int cityCount = ctx.Cities.Count;
+            long totalPop = ctx.Cities.Sum(city => (long)city.Population);
             if (c.Hurrys.GetValueOrDefault("cities:hurry_population"))
             {
                 // Slavery shines early when cities are small and hammer-poor, then decays to 0 as cities mature.
-                double decay = Math.Clamp((8.0 - avgPop) / 4.0, 0.0, 1.0);
-                if (ctx.Turn >= 180) decay *= 0.25;
+                // In percent: 100 at an average of 4 or less, 0 at 8 or more; a quarter of that from turn 180.
+                long decayPercent = cityCount == 0 ? 100 : Math.Clamp((8L * cityCount - totalPop) * 100 / (4L * cityCount), 0, 100);
+                if (ctx.Turn >= 180) decayPercent /= 4;
                 int baseWeight = strategy.Posture == StrategicPosture.Expand || strategy.Posture.IsMilitary() ? 32 : 16;
-                score += (int)(scale * baseWeight * decay);
+                score += (int)(scale * baseWeight * decayPercent / 100);
             }
             if (c.Hurrys.GetValueOrDefault("cities:hurry_gold"))
             {
                 // Gold-hurrying becomes increasingly valuable in mid/late game as commerce and tech-sale gold grow.
-                bool midOrLate = ctx.Turn >= 110 || avgPop >= 5.5;
+                bool midOrLate = ctx.Turn >= 110 || (cityCount > 0 && 2 * totalPop >= 11L * cityCount); // average >= 5.5
                 int goldWeight = strategy.Posture.IsMilitary()
                     ? 36 : midOrLate ? 26 : 12;
                 score += scale * goldWeight;
