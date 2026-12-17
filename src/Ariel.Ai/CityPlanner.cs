@@ -205,10 +205,10 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
                 var quota = ops.Quota();
                 if (quota.NeedsSiege
                     && Options.Best(view.City, UnitRole.Siege, u => AiOptions.Quality(u) + u.BombardRate + u.BombRange * 10) is { } opSiege)
-                    yield return ("cities:unit", opSiege.Id, 420);
+                    yield return ("cities:unit", opSiege.Id, 600);
                 if (quota.NeedsAttackers
                     && Options.Best(view.City, UnitRole.Melee, AiOptions.Quality, AiOptions.Attacks) is { } opAttacker)
-                    yield return ("cities:unit", opAttacker.Id, 380);
+                    yield return ("cities:unit", opAttacker.Id, 550);
             }
         }
         int land = ctx.CountUnits(UnitRole.Melee) + ctx.CountUnits(UnitRole.Siege);
@@ -249,8 +249,8 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         int shortage = army.Want(Views) - army.Soldiers - _soldiersQueued;
         long strategyShift = ctx.Strategy?.Posture switch
         {
-            StrategicPosture.PrepareWar => 40,
-            StrategicPosture.TotalWar or StrategicPosture.Defend => 60,
+            StrategicPosture.PrepareWar => 100,
+            StrategicPosture.TotalWar or StrategicPosture.Defend => 140,
             StrategicPosture.Stabilize => -15,
             _ => 0,
         };
@@ -279,6 +279,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         if (ctx.Strategy is not { } strategy) return 100;
         bool coreEcon = b.CommerceModifiers.Research > 0 || b.CommerceChanges.Research > 0
             || b.YieldChanges.Food > 0 || b.YieldModifiers.Food > 0
+            || b.YieldChanges.Production > 0 || b.YieldModifiers.Production > 0
             || b.CommerceModifiers.Gold > 0;
         return strategy.Posture switch
         {

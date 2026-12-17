@@ -335,3 +335,11 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - Active wars: **5/8 games** (`534` war turns vs `96` before, **5.6x**).
   - Total city captures: **`1 -> 9`** (**9x**; `1.0` avg for `ai:baseline`, `0.1` for `ai:standard`; seed 4 alone had `8` captures and `4` razes).
   - Record: `4-4-0` | Score Delta: `-2.2%` (`20,742.6` vs `21,200.5`) — now that wars actually capture cities, `ai:standard`'s smaller army (`46.5` vs `62.4` units) is exposed as the next bottleneck.
+
+### Iteration 27 — Production `coreEcon` + Wartime War Hub Mobilization
+- **Changes (`CityPlanner.cs`):**
+  - Added Production buildings (`YieldChanges.Production` / `YieldModifiers.Production`) to `Develop`'s `coreEcon` `+25%` boost so `ai:standard` builds Forges/Factories alongside Libraries/Granaries.
+  - Raised `OperationalWar` War Hub unit scores (`opSiege = 600`, `opAttacker = 550`) and wartime `ArmyOptions` shifts (`PrepareWar = +100`, `TotalWar`/`Defend` = `+140`) so designated war hubs outbid routine buildings during wars.
+- **Benchmark:** `ai:baseline` vs `ai:standard`, 4 seeds (8 paired games), 300 turns, `small` (`--diag-war`, 75.8s):
+  - Record: **`3-5-0`** (`ai:standard` wins **5–3**) | **Score Delta: `+3.6%`** (`21,810.9` vs `21,055.2`, **`+755.6`**, a `+1,213.5` swing from Iter 26!)
+  - `ai:standard` captures jumped **5x** (`0.1 -> 0.5`, capturing cities in 4 of 8 games; `13` total captures across both sides), Production/turn rose `108.4 -> 120.8`, Units rose `46.5 -> 52.5`, and Research advantage reached **`+1,758.8`**.
