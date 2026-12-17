@@ -57,8 +57,12 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     private bool Roll(int target)
     {
         long theirs = Math.Max(1, AiContext.Power(ctx.Sim, target));
-        int advantage = (int)Math.Clamp(AiContext.Power(ctx.Sim, ctx.PlayerId) / theirs, 1, 8);
+        long ours = AiContext.Power(ctx.Sim, ctx.PlayerId);
+        int advantage = (int)Math.Clamp(ours / theirs, 1, 8);
         int delay = Math.Max(2, (ctx.Leader?.MaxWarRand ?? 100) / (8 * advantage));
+        // If we have siege units ready and a decisive power advantage, commit without waiting on peace-weight RNG.
+        if (ctx.Strategy is not null && ctx.CountUnits(UnitRole.Siege) >= 2 && ours * 100 >= theirs * 165)
+            return true;
         return ctx.Sim.Rng.Next(delay) == 0;
     }
 
@@ -158,6 +162,14 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         {
             var enemies = ctx.Sim.State.TeamById(teamId).Members.Where(m => PlayerRules.IsNation(ctx.Sim, m)).ToList();
             if (enemies.Count == 0) continue;
+            // Press the advantage: don't sign premature peace while clearly stronger and not losing the war.
+            if (ctx.Strategy is not null)
+            {
+                long mine = ctx.Team.Members.Sum(m => AiContext.Power(ctx.Sim, m));
+                long theirs = Math.Max(1, enemies.Sum(m => AiContext.Power(ctx.Sim, m)));
+                int score = WarRecord.Score(ctx.Sim, ctx.Team.Id, teamId);
+                if (mine * 100 >= theirs * 130 && score >= -50) continue;
+            }
             if (ctx.WantsPeace(teamId) && ctx.Issue(new MakePeaceCommand { Player = ctx.PlayerId, Target = enemies[0] })) signed = true;
         }
         return signed;

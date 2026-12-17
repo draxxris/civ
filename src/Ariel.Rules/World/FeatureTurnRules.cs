@@ -53,8 +53,17 @@ internal sealed class FeatureTurnRules(Simulation sim, byte[] tileWork)
     }
     private readonly string[] _adjacent = new string[6];
 
+    private const string ForestId = "world:forest";
+    private const int ForestSpreadMtth = 25;
+
     private bool CanGrow(TileId tile, Plot plot, S.FeatureDef feature, bool occupied)
     {
+        if (feature.Id == ForestId)
+        {
+            // Forests spread only into unimproved tiles inside city borders (routes alone do not block spread).
+            if (plot.Owner < 0 || plot.Improvement is not null || plot.BuildProgress.Count > 0)
+                return false;
+        }
         bool grows = feature.Growth > 0 && !occupied;
         if (!grows && feature.Spread <= 0) return false;
         if (!CanOvergrow(tile, plot, feature)) return false;
@@ -68,6 +77,8 @@ internal sealed class FeatureTurnRules(Simulation sim, byte[] tileWork)
 
     private Int128 GrowthProbability(TileId tile, Plot plot, S.FeatureDef feature)
     {
+        if (feature.Id == ForestId)
+            return Math.Max(1, _odds / ForestSpreadMtth);
         Int128 probability = feature.CanGrowAnywhere ? feature.Growth : 0;
         foreach (var neighbor in sim.State.Grid.Neighbors(tile))
         {

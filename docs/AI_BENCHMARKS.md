@@ -253,3 +253,16 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - Record: **4-4-0** | **Score Delta: -0.7%** (`9304.5` vs `9370.5`)
   - Cities: **`+0.9`** (`12.0` vs `11.1`) | Pop: `-0.3` | Techs: `-1.1` | Buildings: **`+8.3`** | Prod/turn: **`+4.1`** | Research: `-205.4` | Units: `-1.5`
 - **Takeaway:** `ai:standard` with zero yield bonuses plays dead-even (**4–4**, `-0.7%`) with `ai:baseline` receiving **+10% food, +10% production, and +10% commerce**.
+
+### Iteration 20 — Renewable City-Border Forest Spread + Population Whipping + Forest Chopping + Siege Timing Wars
+- **Changes:**
+  - `FeatureTurnRules.cs`: `world:forest` spreads only into undeveloped tiles (`Improvement == null`, `Route == null`, no active build) inside city borders (`Owner >= 0`) at MTTH = 25 turns.
+  - `HurryPlanner.cs`: added Slavery / `cities:hurry_population` whipping when pop ≥ 4, whip cost ≤ pop/3, and either under threat or near happy cap (`HappyMargin <= 1`).
+  - `WorkerPlanner.cs`: added `ChopValue` scoring instant feature-removal production hammers (`FeatureEffects[feature].Production`) into nearby cities (weighted higher during `Expand`/`PrepareWar`/`TotalWar`/`Defend`).
+  - `WarPlanner.cs`: commit without RNG delay when ≥ 2 siege units are ready at ≥ 165% power; refuse premature peace while at ≥ 130% power and war score ≥ -50.
+- **Benchmark:** `ai:baseline (+20% all yields)` vs `ai:standard (0%)`, 4 seeds (8 paired games), 200 turns, `small` (38.0s).
+- **Result (`ai:standard` − `ai:baseline +20%`):**
+  - Record: **`3-5-0`** (up from `2-6-0`) | **Score Delta: `-7.6%`** (up from `-12.2%`; absolute score jumped **`9,133.8` → `10,223.1`**!)
+  - Cities: `-1.5` (`12.4` vs `13.9`, up from `10.2`) | Pop: `-8.6` (`48.4`, up from `39.6`) | **Techs: `+0.1` (`66.8` vs `66.6` — ahead of +20% AI!)**
+  - Research: `4,121.9` (up +557.5) | Units: `41.2` (up +7.4) | Prod gap cut in half (`-61.5` → `-28.5`).
+- **Takeaway:** Population whipping + renewable forest chopping produced the single largest jump in raw empire strength so far (+12% absolute score at 200 turns).

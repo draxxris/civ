@@ -285,7 +285,22 @@ internal sealed class WorkerPlanner(AiContext ctx)
         if (build.ImprovementType is { } id) gain += ConnectionValue(id, tile);
         if (build.Repairs == PlotPart.Improvement && ctx.Sim.State.Plots[tile.Value].Improvement is { } repaired)
             gain += ConnectionValue(repaired, tile);
+        if (ctx.Strategy is not null) gain += ChopValue(build, tile);
         return gain;
+    }
+
+    /// <summary>Value instant production hammers delivered by chopping a forest (or other removable feature)
+    /// into the nearest city—especially during expansion or war mobilization.</summary>
+    private long ChopValue(BuildDef build, TileId tile)
+    {
+        var plot = ctx.Sim.State.Plots[tile.Value];
+        if (plot.Feature is not { } feature) return 0;
+        if (!build.FeatureEffects.TryGetValue(feature, out var effect) || !effect.Remove || effect.Production <= 0) return 0;
+        var nearest = ctx.NearestCity(ctx.Grid.HexOf(tile));
+        if (nearest is null || ctx.Grid.Distance(ctx.Grid.HexOf(tile), nearest.Position) > 4) return 0;
+        long scale = ctx.Strategy?.Posture is StrategicPosture.Expand or StrategicPosture.PrepareWar
+            or StrategicPosture.TotalWar or StrategicPosture.Defend ? 75 : 50;
+        return effect.Production * scale / 100;
     }
 
     /// <summary>The leader's taste for the improvement, and the worth of a resource it would connect: the AI's own

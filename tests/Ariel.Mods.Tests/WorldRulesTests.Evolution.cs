@@ -106,6 +106,42 @@ public sealed partial class WorldRulesTests
         Assert.Equal(grows ? 1 : 0, sim.Events.Published.OfType<FeatureChanged>().Count());
     }
 
+    [Fact]
+    public void Forest_spreads_only_into_undeveloped_tiles_within_city_borders_at_mtth_25()
+    {
+        var sim = GameFactory.Scenario(Content);
+        var center = sim.State.Grid.TileAt(3, 3);
+        var neighbor = sim.State.Grid.Neighbors(center).First();
+        sim.State.Plots[neighbor.Value].Terrain = "world:grass";
+        sim.State.Plots[neighbor.Value].Feature = "world:forest";
+        var plot = sim.State.Plots[center.Value];
+        plot.Terrain = "world:grass";
+        plot.Feature = null;
+
+        // Outside city borders (Owner < 0): never spreads.
+        plot.Owner = -1;
+        for (int t = 0; t < 100; t++) MapTurn(sim);
+        Assert.Null(plot.Feature);
+
+        // Inside city borders with an improvement (farm, hamlet, etc.): never spreads.
+        plot.Owner = 0;
+        plot.Improvement = "world:improvement_improvement_cottage";
+        for (int t = 0; t < 100; t++) MapTurn(sim);
+        Assert.Null(plot.Feature);
+
+        // Inside city borders with only a route (no improvement): spreads at MTTH 25 (~10 times in 250 turns).
+        plot.Improvement = null;
+        plot.Route = "world:road";
+        int spreads = 0;
+        for (int t = 0; t < 250; t++)
+        {
+            plot.Feature = null;
+            MapTurn(sim);
+            if (plot.Feature == "world:forest") spreads++;
+        }
+        Assert.InRange(spreads, 3, 25);
+    }
+
     [Theory]
     [InlineData(false, 10)]
     [InlineData(true, 1)]
