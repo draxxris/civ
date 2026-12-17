@@ -144,6 +144,36 @@ public sealed class CityGovernorTests(LoadedMods mods) : IClassFixture<LoadedMod
     }
 
     [Fact]
+    public void Governor_counts_what_buildings_give_specialists()
+    {
+        // Einstein's lab gives each scientist 2 research through the building's own specialist changes, which the
+        // city's totals count: the governor values the scientist by the same rule, so it beats the plains forest.
+        Simulation Run(bool lab) => SetupCity(pop: 3, terrain: "world:plains", building: Library, customize: (s, city) =>
+        {
+            var center = s.State.Grid.TileAt(city.Position);
+            s.State.Plots[center.Value].RiverEdges = 1;
+            int given = 0;
+            foreach (var n in s.State.Grid.Neighbors(center))
+            {
+                if (given++ < 2)
+                {
+                    s.State.Plots[n.Value].Terrain = "world:grass";
+                    s.State.Plots[n.Value].Feature = "world:flood_plains";
+                    s.State.Plots[n.Value].Bonus = "world:corn";
+                    s.State.Plots[n.Value].Improvement = "world:improvement_improvement_farm";
+                    s.State.Plots[n.Value].RiverEdges = 1;
+                }
+                else s.State.Plots[n.Value].Feature = "world:forest";
+            }
+            if (lab) city.Buildings.Add("cities:einstein_lab");
+        });
+
+        Assert.Equal(0, Run(lab: false).State.Cities[0].Specialists.GetValueOrDefault("foundation:specialist_scientist"));
+        Assert.True(Run(lab: true).State.Cities[0].Specialists.GetValueOrDefault("foundation:specialist_scientist") >= 1,
+            "Expected Einstein's lab (+2 research per scientist) to tip the governor from a plains forest to a Scientist.");
+    }
+
+    [Fact]
     public void Governor_grows_on_grassland_before_assigning_unboosted_scientist()
     {
         var sim = SetupCity(pop: 3, terrain: "world:grass", building: Library, avoidGrowth: false, customize: (s, city) =>

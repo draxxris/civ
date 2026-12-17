@@ -111,9 +111,9 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
         {
             int slots = Math.Min(available, Specialists.Slots(sim, city, specialist.Id, effects));
             if (slots <= 0) continue;
-            var bonus = SpecialistBonuses.Of(effects, specialist.Id);
-            long score = SpecialistScore(foodWeight, tuning, specialist, bonus);
-            long food = specialist.Yields.Food + bonus.Food / 100;
+            var worth = Specialists.Worth(sim, city, effects, specialist);
+            long score = SpecialistScore(foodWeight, tuning, specialist, worth);
+            long food = worth.YieldHundredths.Food / 100;
             for (int i = 0; i < slots; i++) candidates.Add(new(int.MaxValue, specialist.Id, score, food));
         }
         return (available, neededFood, candidates);
@@ -122,44 +122,18 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
     private static long Score(int foodWeight, S.HexOverridesDef tuning, YieldVector y) =>
         y.Food * foodWeight + y.Production * tuning.GovernorProductionWeight + y.Commerce * tuning.GovernorCommerceWeight;
 
-    /// <summary>The bonus hundredths a specialist earns from the city's effects, by yield and commerce. A line counts
-    /// when its key is the bonus key itself (every specialist) or starts with it and ends with the specialist's id.
-    /// One pass over the lines collects all six.</summary>
-    private readonly record struct SpecialistBonuses(long Food, long Production, long Commerce, long Research, long Gold, long Culture)
+    /// <summary>How much the governor wants one more specialist of this kind, from what it adds to the city
+    /// (<see cref="Specialists.Worth"/>): yields at their weights, research and gold at the commerce weight, culture
+    /// at half of it, and its great people points.</summary>
+    private static long SpecialistScore(int foodWeight, S.HexOverridesDef tuning, S.SpecialistDef s, SpecialistWorth worth)
     {
-        private const string Prefix = "cities:specialist_";
-
-        public static SpecialistBonuses Of(ModifierSink effects, string specialistId)
-        {
-            long food = 0, production = 0, commerce = 0, research = 0, gold = 0, culture = 0;
-            foreach (var line in effects.Lines)
-            {
-                if (!line.Key.StartsWith(Prefix, StringComparison.Ordinal)) continue;
-                if (Matches(line.Key, "cities:specialist_food_hundredths", specialistId)) food += line.Amount;
-                else if (Matches(line.Key, "cities:specialist_production_hundredths", specialistId)) production += line.Amount;
-                else if (Matches(line.Key, "cities:specialist_commerce_hundredths", specialistId)) commerce += line.Amount;
-                else if (Matches(line.Key, "cities:specialist_research_hundredths", specialistId)) research += line.Amount;
-                else if (Matches(line.Key, "cities:specialist_gold_hundredths", specialistId)) gold += line.Amount;
-                else if (Matches(line.Key, "cities:specialist_culture_hundredths", specialistId)) culture += line.Amount;
-            }
-            return new(food, production, commerce, research, gold, culture);
-        }
-
-        private static bool Matches(string lineKey, string key, string specialistId) => lineKey == key
-            || (lineKey.StartsWith(key, StringComparison.Ordinal) && lineKey.EndsWith(specialistId, StringComparison.Ordinal));
-    }
-
-    private static long SpecialistScore(int foodWeight, S.HexOverridesDef tuning, S.SpecialistDef s, SpecialistBonuses bonus)
-    {
-        long foodH = s.Yields.Food * 100 + bonus.Food;
-        long prodH = s.Yields.Production * 100 + bonus.Production;
-        long commH = s.Yields.Commerce * 100 + bonus.Commerce;
-        long resGoldH = (s.Commerces.Research + s.Commerces.Gold) * 100 + bonus.Research + bonus.Gold;
-        long cultH = s.Commerces.Culture * 100 + bonus.Culture;
-        long yieldScore = (foodH * foodWeight + prodH * tuning.GovernorProductionWeight + commH * tuning.GovernorCommerceWeight) / 100;
+        var y = worth.YieldHundredths;
+        var c = worth.CommerceHundredths;
+        long resGoldH = c[FoundationCommerce.ResearchKey] + c[FoundationCommerce.GoldKey];
+        long cultH = c[FoundationCommerce.CultureKey];
+        long yieldScore = (y.Food * foodWeight + y.Production * tuning.GovernorProductionWeight + y.Commerce * tuning.GovernorCommerceWeight) / 100;
         long commerceScore = (resGoldH * tuning.GovernorCommerceWeight + cultH * Math.Max(1, tuning.GovernorCommerceWeight / 2)) / 100;
-        long gpScore = s.GreatPeopleRateChange;
-        return yieldScore + commerceScore + gpScore;
+        return yieldScore + commerceScore + s.GreatPeopleRateChange;
     }
 
     private static void SupplyFood(List<WorkChoice> chosen, List<WorkChoice> unchosen, long neededFood)
