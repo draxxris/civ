@@ -14,6 +14,9 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     public IReadOnlyList<CityView> Views { get; private set; } = [];
     private Dictionary<int, CityFocus> _focus = new();
     private readonly Dictionary<int, int> _desiredGarrison = new();
+    private int? _gpFarmCityId, _topCommerceCityId;
+    private readonly HashSet<int> _topProductionCities = new();
+    private string? _dominantEnemyCombat;
     private CityFocus FocusOf(CityView v) => _focus.GetValueOrDefault(v.City.Id);
     private int DesiredGarrison(CityView v)
     {
@@ -29,6 +32,8 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         Views = ParallelScoring.Select(ctx.Sim, ctx.Cities, ParallelCities, ctx.ViewOf);
         bool favorGold = ctx.Weight("gold") > ctx.Weight("science");
         _focus = Views.ToDictionary(v => v.City.Id, v => CityFocusRules.Focus(v, Views, favorGold));
+        _dominantEnemyCombat = ctx.Strategy is not null ? new OperationalWar(ctx).DominantEnemyCombatType() : null;
+        UpdateSpecialCities();
         CountQueued();
         _desiredGarrison.Clear();
         // Precompute desired garrisons before SetCityProductionCommand resets the segment and pressure grid.
@@ -127,7 +132,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         if (NeedsEscort() && v.City.Id == ctx.Cities.Min(c => c.Id)) garrisonWanted++;
         if (v.Garrison >= garrisonWanted) yield break;
         // Even a warrior is better than leaving a city empty. City-defense types receive a preference, not a gate.
-        if (Options.Best(v.City, UnitRole.Melee, u => AiOptions.DefenderQuality(u) + (v.Threat > 0 ? u.Strength * 30 : 0) + (AiOptions.Defends(u) ? 30 : 0)) is { } defender)
+        if (Options.Best(v.City, UnitRole.Melee, u => AiOptions.DefenderQuality(u) + (v.Threat > 0 ? u.Strength * 30 + OperationalWar.CounterBonus(u, _dominantEnemyCombat) : 0) + (AiOptions.Defends(u) ? 30 : 0)) is { } defender)
             yield return ("cities:unit", defender.Id);
     }
 
@@ -207,7 +212,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
                     && Options.Best(view.City, UnitRole.Siege, u => AiOptions.Quality(u) + u.BombardRate + u.BombRange * 10) is { } opSiege)
                     yield return ("cities:unit", opSiege.Id, 600);
                 if (quota.NeedsAttackers
-                    && Options.Best(view.City, UnitRole.Melee, AiOptions.Quality, AiOptions.Attacks) is { } opAttacker)
+                    && Options.Best(view.City, UnitRole.Melee, u => AiOptions.Quality(u) + OperationalWar.CounterBonus(u, _dominantEnemyCombat), AiOptions.Attacks) is { } opAttacker)
                     yield return ("cities:unit", opAttacker.Id, 550);
             }
         }
@@ -257,9 +262,28 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         };
         long drive = 80 + Math.Min(4, shortage) * 40 + (ctx.Leader?.BuildUnitProbability ?? 25) + (ctx.AtWarWithPlayers ? 50 : 0) + strategyShift;
         if (FocusOf(v) == CityFocus.Military) drive += 40;
-        if (Options.Best(v.City, UnitRole.Melee, AiOptions.Quality, AiOptions.Attacks) is { } attacker) yield return ("cities:unit", attacker.Id, drive);
+        if (Options.Best(v.City, UnitRole.Melee, u => AiOptions.Quality(u) + OperationalWar.CounterBonus(u, _dominantEnemyCombat), AiOptions.Attacks) is { } attacker) yield return ("cities:unit", attacker.Id, drive);
         if (ctx.CountUnits(UnitRole.Siege) < 1 + ctx.Cities.Count / 3 && Options.Best(v.City, UnitRole.Siege, AiOptions.Quality) is { } siege)
             yield return ("cities:unit", siege.Id, drive + (ctx.Team.Wars.Count > 0 && army.Soldiers >= 5 ? 20 : -5));
+    }
+
+    private void UpdateSpecialCities()
+    {
+        _gpFarmCityId = null;
+        _topCommerceCityId = null;
+        _topProductionCities.Clear();
+        if (ctx.Strategy is null || Views.Count < 3) return;
+        var active = Views.Where(v => !IsPuppet(v.City)).ToList();
+        if (active.Count < 3) return;
+        _gpFarmCityId = active.Count >= 5
+            ? active.Where(v => v.Population >= 6 && !v.City.Buildings.Any(b => ctx.Sim.Content.Get<BuildingDef>(b).Capital))
+                .OrderByDescending(v => v.Food).ThenByDescending(v => v.Population).ThenBy(v => v.City.Id)
+                .Select(v => (int?)v.City.Id).FirstOrDefault()
+            : null;
+        _topCommerceCityId = active.OrderByDescending(v => v.Commerce).ThenBy(v => v.City.Id)
+            .Select(v => (int?)v.City.Id).FirstOrDefault();
+        foreach (var v in active.OrderByDescending(v => v.Production).ThenBy(v => v.City.Id).Take(2))
+            _topProductionCities.Add(v.City.Id);
     }
 
     private long? Rate(BuildingDef b, CityView v)
@@ -272,7 +296,18 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         if (value < 14) return null;
         value = value * FocusPercent(b, v) / 100;
         value = value * StrategyBuildingPercent(b) / 100;
+        value = value * NationalWonderPercent(b, v) / 100;
         return value * 1000L / BuildCost(b.Cost, v);
+    }
+
+    /// <summary>Boost National Wonders (player-limited, non-world) in the city where their multiplier compounds best.</summary>
+    private int NationalWonderPercent(BuildingDef b, CityView v)
+    {
+        if (ctx.Strategy is null || b.Limits.Player != 1 || b.Limits.World >= 0 || Views.Count < 3) return 100;
+        if (b.GreatPeopleRateModifier > 0 && _gpFarmCityId == v.City.Id) return 140;
+        if ((b.CommerceModifiers.Research > 0 || b.CommerceModifiers.Gold > 0) && _topCommerceCityId == v.City.Id) return 135;
+        if ((b.YieldModifiers.Production > 0 || b.MilitaryProductionModifier > 0) && _topProductionCities.Contains(v.City.Id)) return 135;
+        return 100;
     }
 
     private int StrategyBuildingPercent(BuildingDef b)

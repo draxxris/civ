@@ -371,3 +371,12 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - Equal footing (300t): Record `4-4-0`, **Score Delta: `+11.8%`** (`20,228.6` vs `18,093.0`, **`+2,135.6`**, up from `+7.0%` after overseas colonization) | **Buildings `+29.5`** | **Prod/turn `+30.3`** | **Research `+1,081.3`** | Techs `+3.3` | Cities `+2.9` | Pop `+10.6` | Units `+17.5` (+53%) | Alive `2.0` vs `1.9`.
   - Equal footing (400t): Record `4-4-0`, **Score Delta: `+4.3%`** (`37,351.6` vs `35,803.2`, `+1,548.4`) | **Prod/turn `+91.8`** (`416.8` vs `325.0`, +28%) | **Buildings `+42.5`** (`298.5`) | Pop `+15.1` | Cities `+2.5` | Units `+15.1` | Techs `+2.5` | Alive `2.0` vs `1.9` | 3 live overseas colonies (`seed=1` x2, `seed=2`).
   - Boosted calibration (`ai:baseline +20%` vs `ai:standard`, 200t): Record **`4-4-0`**, Score Delta `-13.9%`, `2.0/2.0` alive, `0.8` captures.
+
+### Iteration 31 — National Wonder Specialization, GP Farm, Counter-Units, Pillaging & Field Medics (Items 1–4)
+- **Changes (`ai:standard`):**
+  - **National Wonder placement (`CityPlanner.cs`):** Boost player-limited National Wonders in the city where their multiplier compounds best (`+40%` for Great People National Wonders in the GP Farm, `+35%` for Research/Gold in top commerce city, `+35%` for Production/Military in top 2 production cities).
+  - **Dedicated Great Person Farm (`CitizenPlanner.cs`):** Designate one mature non-capital high-food city (`Cities >= 5`, `Pop >= 10`, non-citizen specialist slots) with `AvoidGrowth = true` so `CityWork` shifts its food surplus into Great People for Golden Ages.
+  - **Counter-unit composition (`OperationalWar.cs` + `CityPlanner.cs`):** Detect the enemy's dominant visible combat type (`DominantEnemyCombatType`) and apply a strength-scaled `CounterBonus` (`Strength * CombatTypeModifier / 20`) when training attackers and threatened defenders.
+  - **Tactical warfare (`MilitaryPlanner.cs`):** Add wartime strategic-resource pillaging (`Pillage`, `TryPillageHere`, `TryRaidResource`) for spare mobile units, wartime field Medic promotions (`ctx.AtWarWithPlayers && army.Soldiers >= 10`), and in-place healing under Medic cover (`HasNearbyMedic`).
+- **Benchmark:** Equal footing (300t, 4 seeds / 8 paired games, `small`, 80.3s):
+  - Record `4-4-0`, **Score Delta: `+10.4%`** (`20,009.1` vs `18,125.2`, **`+1,883.9`**) | Cities **`+3.0`** | Pop **`+9.1`** | Buildings **`+24.0`** | Prod/turn **`+12.6`** | Research **`+1,003.9`** | Techs **`+2.6`** | Units **`+17.0`** | Alive `2.0` vs `1.9`.

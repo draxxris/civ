@@ -27,6 +27,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         free = Escort(free);
         free = Hunt(free);
         free = attack.Plan(free, Views);
+        free = Pillage(free);
         free = Stage(free);
         free = navy.Sealift(free);
         navy.Plan();
@@ -132,14 +133,34 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         while (ctx.Alive(unit) && unit.MovesLeft > 0 && unit.Experience >= service.ExperienceNeeded(ctx.Sim, unit.Id))
         {
             var role = PromotionRoleOf(unit);
+            bool wantMedic = ctx.Strategy is not null && ctx.AtWarWithPlayers && role == PromotionRole.Attacker && NeedsMedic();
             // The other combat types' promotions are not validated: each validation recomputes the experience the unit
             // needs from its modifiers.
             var best = promotions.Where(p => p.CombatTypes.GetValueOrDefault(combat)
                     && service.CanPromote(ctx.Sim, ctx.PlayerId, unit.Id, p.Id))
-                .OrderByDescending(p => Value(p, role)).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault();
+                .OrderByDescending(p => Value(p, role) + (wantMedic ? (p.SameTileHealChange + p.AdjacentTileHealChange) * 8 : 0))
+                .ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault();
             if (best is null || !ctx.Issue(new PromoteMilitaryUnitCommand { Player = ctx.PlayerId, Unit = unit.Id, Promotion = best.Id })) return;
         }
     }
+
+    private bool NeedsMedic()
+    {
+        if (army.Soldiers < 10) return false;
+        int medics = 0;
+        foreach (var u in Soldiers())
+            if (IsMedic(u)) medics++;
+        return medics < army.Soldiers / 10;
+    }
+
+    private bool IsMedic(Unit unit) => unit.Promotions.Any(id =>
+    {
+        var p = ctx.Sim.Content.Get<PromotionDef>(id);
+        return p.SameTileHealChange > 0 || p.AdjacentTileHealChange > 0;
+    });
+
+    private bool HasNearbyMedic(Hex position) => ctx.Units.Any(u => ctx.Alive(u) && u.Health > 0
+        && ctx.Grid.Distance(u.Position, position) <= 1 && IsMedic(u));
 
     /// <summary>The job the unit's next promotion should serve.</summary>
     public PromotionRole PromotionRoleOf(Unit unit)
@@ -184,7 +205,9 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
             ctx.Done.Add(unit.Id);
             // Afloat there is no healing in place: an embarked soldier always heads for a city.
             bool afloat = ctx.Embarked(unit);
-            if (ctx.CityAtUnit(unit) is not null || (!afloat && ctx.ThreatAround(unit.Position, HavenThreatRadius) == 0) || !Retreat(unit))
+            bool medicCover = ctx.Strategy is not null && !afloat && unit.Health >= 45
+                && ctx.ThreatAround(unit.Position, 1) == 0 && HasNearbyMedic(unit.Position);
+            if (ctx.CityAtUnit(unit) is not null || medicCover || (!afloat && ctx.ThreatAround(unit.Position, HavenThreatRadius) == 0) || !Retreat(unit))
                 _orders.Fortify(unit);
         }
         return remaining;
@@ -222,6 +245,56 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
             else _orders.Fortify(guard);
         }
         return free.Where(u => !ctx.Done.Contains(u.Id)).ToList();
+    }
+
+    /// <summary>During war, <c>ai:standard</c> uses spare mobile raiders to pillage undefended enemy resource
+    /// improvements (or any enemy improvement a spare unit is already standing on).</summary>
+    private List<Unit> Pillage(List<Unit> free)
+    {
+        if (ctx.Strategy is null || !ctx.AtWarWithPlayers || free.Count == 0) return free;
+        var remaining = new List<Unit>();
+        foreach (var unit in free)
+        {
+            if (!ctx.Alive(unit) || ctx.Embarked(unit) || unit.MovesLeft <= 0) { remaining.Add(unit); continue; }
+            if (TryPillageHere(unit)) { ctx.Done.Add(unit.Id); continue; }
+            if (ctx.Role(unit) == UnitRole.Melee && ctx.Def(unit).Moves >= 2 && TryRaidResource(unit))
+            {
+                ctx.Done.Add(unit.Id);
+                continue;
+            }
+            remaining.Add(unit);
+        }
+        return remaining;
+    }
+
+    private bool TryPillageHere(Unit unit)
+    {
+        var plot = ctx.Sim.State.PlotAt(unit.Position);
+        if (plot.Owner is not { } owner || !ctx.IsEnemy(owner) || !PlayerRules.IsNation(ctx.Sim, owner)) return false;
+        if (plot.Improvement is null) return false;
+        return ctx.Issue(new PillageCommand { Player = ctx.PlayerId, Unit = unit.Id });
+    }
+
+    private bool TryRaidResource(Unit unit)
+    {
+        var reach = ctx.Reach(unit);
+        var target = ctx.Grid.Range(ctx.Tile(unit.Position), 3)
+            .Where(t =>
+            {
+                var p = ctx.Sim.State.Plots[t.Value];
+                return p.Owner is { } owner && ctx.IsEnemy(owner) && PlayerRules.IsNation(ctx.Sim, owner)
+                    && p.Bonus is not null && p.Improvement is not null
+                    && reach.Reaches(p) && ctx.Sim.State.CityAtTile(t) is null
+                    && ctx.ThreatAround(ctx.Grid.HexOf(t), 1) == 0;
+            })
+            .OrderBy(t => ctx.Grid.Distance(ctx.Tile(unit.Position), t)).ThenBy(t => t.Value)
+            .Cast<TileId?>().FirstOrDefault();
+        if (target is null) return false;
+        var hex = ctx.Grid.HexOf(target.Value);
+        if (hex == unit.Position) return TryPillageHere(unit);
+        if (!ctx.MoveToward(unit, hex)) return false;
+        if (ctx.Alive(unit) && unit.Position == hex && unit.MovesLeft > 0) TryPillageHere(unit);
+        return true;
     }
 
     /// <summary>While a war is being prepared, the field army gathers at the border city nearest the target.</summary>

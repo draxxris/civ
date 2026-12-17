@@ -12,10 +12,12 @@ internal sealed class CitizenPlanner(AiContext ctx, ArmyPlan army)
 
     public void Plan()
     {
+        int? gpFarmId = SelectGreatPersonFarm();
         foreach (var city in ctx.Cities.OrderBy(c => c.Id))
         {
             var wellbeing = ctx.Service<ICityWellbeingService>().Calculate(ctx.Sim, city.Id);
-            bool avoid = wellbeing.Happy <= wellbeing.Unhappy && city.Population >= 4;
+            bool isGpFarm = gpFarmId == city.Id && !TrainingSoldiers(city) && city.Population >= 10 && wellbeing.FoodPenalty == 0;
+            bool avoid = (wellbeing.Happy <= wellbeing.Unhappy && city.Population >= 4) || isGpFarm;
             ctx.Issue(new SetCityAssignmentsCommand { Player = ctx.PlayerId, CityId = city.Id, Automatic = true, AvoidGrowth = avoid });
             // Only the garrison and threat matter here; the full view would recalculate yields and wellbeing.
             if (CityView.GarrisonOf(ctx, city) < army.DesiredGarrisonAt(city.Position, CityView.ThreatOf(ctx, city)) || TrainingSoldiers(city))
@@ -25,6 +27,27 @@ internal sealed class CitizenPlanner(AiContext ctx, ArmyPlan army)
                 Emphasize(city, wellbeing, avoid, prodWeight: 8, foodWeight: 6, commerceWeight: 8);
         }
     }
+
+    /// <summary>Designate one mature, non-capital high-food city with non-citizen specialist slots as the empire's
+    /// Great Person farm so <see cref="ICityWorkService"/> converts its food surplus into Great People for Golden Ages.</summary>
+    private int? SelectGreatPersonFarm()
+    {
+        if (ctx.Strategy is null || ctx.Cities.Count < 5) return null;
+        var yields = ctx.Service<ICityYieldService>();
+        int? bestId = null;
+        long bestFood = -1;
+        foreach (var city in ctx.Cities.OrderBy(c => c.Id))
+        {
+            if (city.Population < 10 || !HasGreatPersonSlots(city)) continue;
+            if (city.Buildings.Any(b => ctx.Sim.Content.Get<BuildingDef>(b).Capital)) continue;
+            long food = yields.Calculate(ctx.Sim, city.Id).Yields.Food;
+            if (food > bestFood) { bestFood = food; bestId = city.Id; }
+        }
+        return bestId;
+    }
+
+    private bool HasGreatPersonSlots(City city) => city.Buildings.Any(b =>
+        ctx.Sim.Content.Get<BuildingDef>(b).SpecialistSlots.Any(kv => kv.Value > 0 && kv.Key != "foundation:specialist_citizen"));
 
     private bool TrainingSoldiers(City city) => city.ProductionQueue.FirstOrDefault() is { Kind: "cities:unit" } head
         && ctx.Catalog.Roles.GetValueOrDefault(head.ContentId) is UnitRole.Melee or UnitRole.Siege;
