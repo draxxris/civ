@@ -52,6 +52,29 @@ internal sealed class CouncilPlanner : IAiPlanner
     private static bool Backs(Ballot ballot, int team) => ballot.Choice == VoteChoice.Yes && (ballot.Candidate < 0 || ballot.Candidate == team);
 }
 
+/// <summary>Advises <see cref="StrategyPlanner"/> to favor peaceful development during active council sessions so the
+/// AI preserves diplomatic standing ahead of key votes.</summary>
+internal sealed class CouncilStrategicAdvisor : IStrategicAdvisor
+{
+    public string Id => "votes:strategic_advisor";
+
+    public void Advise(AiContext ctx, StrategicAdvice advice)
+    {
+        if (ctx.Sim.Service<IVotesService>() is not { } votes) return;
+        foreach (var source in votes.Councils(ctx.Sim))
+        {
+            var council = votes.Council(ctx.Sim, source);
+            if (council is null || !votes.IsVotingMember(ctx.Sim, ctx.PlayerId, source)) continue;
+            if (council.AwaitingProposal || council.Session is not null)
+            {
+                advice.AddPostureScore(StrategicPosture.Develop, 20);
+                advice.AddPostureScore(StrategicPosture.PrepareWar, -15);
+                return;
+            }
+        }
+    }
+}
+
 /// <summary>How one leader votes on one resolution. A projection (<c>projecting</c>) answers without the RNG and never
 /// defies, so a secretary can weigh what others will do without changing the game.</summary>
 internal static class CouncilJudgement

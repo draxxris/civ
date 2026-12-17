@@ -14,6 +14,26 @@ internal sealed class ReligionAiPlanner : IAiPlanner
     public void Plan(AiContext ctx) => new ReligionPlanner(ctx).Plan();
 }
 
+/// <summary>Advises <see cref="StrategyPlanner"/> when a rival holds the holy city of our state religion.</summary>
+internal sealed class ReligionStrategicAdvisor : IStrategicAdvisor
+{
+    public string Id => "religion:strategic_advisor";
+
+    public void Advise(AiContext ctx, StrategicAdvice advice)
+    {
+        if (ctx.Sim.Service<IReligionService>() is not { } religion) return;
+        if (religion.StateReligion(ctx.Sim, ctx.PlayerId) is not { } faith) return;
+        if (religion.HolyCity(ctx.Sim, faith) is not { } holyId || ctx.Sim.State.FindCity(holyId) is not { } holy) return;
+        if (holy.Owner == ctx.PlayerId || ctx.Sim.TeamOf(holy.Owner).Id == ctx.Team.Id) return;
+        if (!PlayerRules.IsNation(ctx.Sim, holy.Owner)) return;
+        if (!ctx.Sim.State.PlotAt(holy.Position).Revealed.Contains(ctx.Team.Id)) return;
+        var relations = ctx.Sim.Rules().Relations;
+        if (relations.Allied(ctx.Sim, ctx.Team.Id, ctx.Sim.TeamOf(holy.Owner).Id)) return;
+        if (relations.DispositionToward(ctx.Sim, ctx.PlayerId, holy.Owner) >= Disposition.Friendly) return;
+        advice.SuggestTarget(holy.Owner, 40);
+    }
+}
+
 internal sealed class ReligionPlanner(AiContext ctx)
 {
     public void Plan()

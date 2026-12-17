@@ -217,3 +217,13 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - Record: `4-4-0` | **Score: +1945.3** (down from Iter 17's `+3043.1`)
   - Cities: `-2.4` | Techs: **`94.8`** (`+4.0`) | Research: **`10480.2`** (`+2197.8`)
 - **Takeaway:** Deep 7-step beelines maximized raw research (`10,480`) but delayed early utility/expansion techs and cost cities. Reverted `ResearchPlanner.GoalScores`; kept `DiplomacyPlanner`'s pre-war embargo.
+
+### Promotion & Full Mod Integration (`ai:baseline` vs `ai:standard`)
+- **Changes:**
+  - Promoted `StrategyPlanner` into default `ai:standard`; registered `ai:baseline` (without `StrategyPlanner`) for A/B benchmarking.
+  - Wired `AirCombat` (pre-war rebasing toward `PrepareWar` target), `Religion` (`ReligionStrategicAdvisor` targeting rival holy cities), and `Votes` (`CouncilStrategicAdvisor` favoring development during active council sessions).
+  - Added runaway-rival detection in `StrategyPlanner` (`FindRunawayRival`) and anti-runaway embargo targeting in `DiplomacyPlanner`.
+- **Benchmark:** 8 seeds (16 paired games), 200 turns, `small` (63.8s).
+- **Result (`ai:standard` − `ai:baseline`):**
+  - **Score: +565.9** (`9228.5` vs `8662.6`)
+  - Cities: `+0.7` | Pop: `+5.6` | Techs: `+1.5` | Buildings: `+5.0` | Prod/turn: `+2.9` | Research: `+231.8` | Units: `+5.8` | Alive: `+0.1` (`2.0` vs `1.9`)

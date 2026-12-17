@@ -417,7 +417,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     private void AskForEmbargo(IDiplomacyService diplomacy)
     {
         var enemy = Rivals().Where(p => ctx.Team.Wars.Contains(p.TeamId)).OrderBy(p => p.Id).FirstOrDefault();
-        if (enemy is null && ctx.Strategy?.Posture == StrategicPosture.PrepareWar && ctx.Strategy.TargetPlayer is { } target)
+        if (enemy is null && ctx.Strategy?.TargetPlayer is { } target)
             enemy = Rivals().FirstOrDefault(p => p.Id == target);
         if (enemy is null) return;
         foreach (var friend in Partners(diplomacy))

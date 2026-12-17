@@ -42,6 +42,7 @@ public sealed class VotesMod : IPreparableMod
         context.RegisterService<ICivicRestrictions>("civic_restrictions", service);
         context.RegisterService<IVictoryCondition>("council_victory", new CouncilVictory());
         context.RegisterService<IAiPlanner>("planner", new CouncilPlanner());
+        context.RegisterService<IStrategicAdvisor>("strategic_advisor", new CouncilStrategicAdvisor());
         context.RegisterService<Ariel.Presentation.IGameScreen>("councils_screen", new CouncilScreen());
         context.RegisterService<Ariel.Presentation.INotificationSource>("notices", new CouncilNotices());
         context.RegisterService<Ariel.Presentation.IPediaSource>("pedia", new CouncilPedia());

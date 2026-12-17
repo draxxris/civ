@@ -104,6 +104,7 @@ public sealed class ReligionMod : IPreparableMod
         context.RegisterService<ISetupPolicy>("setup", new ReligionSetupPolicy());
         context.RegisterService<IContentCheck>("rule_constants", new ReligionConstantCheck());
         context.RegisterService<Ariel.Ai.IAiPlanner>("planner", new ReligionAiPlanner());
+        context.RegisterService<Ariel.Ai.IStrategicAdvisor>("strategic_advisor", new ReligionStrategicAdvisor());
         context.RegisterService<Ariel.Ai.IProductionWishes>("inquisitors", new InquisitorWishes());
         context.RegisterService<Ariel.Ai.IAiBuildingExclusion>("ai_buildings", new ReligiousBuildingExclusion());
         context.RegisterService<Ariel.Ai.IAiValuer<Ariel.Ai.BuildingSubject>>("founding_valuer", new FoundingWonderValuer());

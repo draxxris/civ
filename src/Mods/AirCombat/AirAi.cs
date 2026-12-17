@@ -70,6 +70,10 @@ internal sealed class AirPlanner(AiContext ctx, IAirMissionService air)
     private bool Rebase(Unit unit)
     {
         var target = ctx.CampaignCities.OrderBy(c => ctx.Grid.Distance(unit.Position, c.Position)).ThenBy(c => c.Id).FirstOrDefault();
+        if (target is null && ctx.Strategy?.Posture == StrategicPosture.PrepareWar && ctx.Strategy.TargetPlayer is { } prepTarget)
+            target = ctx.Sim.State.Cities.Where(c => c.Owner == prepTarget
+                && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id))
+                .OrderBy(c => ctx.Grid.Distance(unit.Position, c.Position)).ThenBy(c => c.Id).FirstOrDefault();
         if (target is null || ctx.Grid.Distance(unit.Position, target.Position) <= air.AirRange(ctx.Sim, unit.Id)) return false;
         int current = ctx.Grid.Distance(unit.Position, target.Position);
         foreach (var city in ctx.Cities.Where(c => ctx.Grid.Distance(c.Position, target.Position) < current)

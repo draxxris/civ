@@ -169,9 +169,32 @@ internal sealed class StrategyPlanner(AiContext ctx)
             advice.AddPostureScore(StrategicPosture.Develop, 55 + Math.Min(35, cityCount * 6));
         }
 
-        // 5. Hysteresis: avoid flip-flopping between non-emergency postures
+        // 5. Runaway-rival detection: focus espionage, embargoes, and war planning on a rival pulling far ahead
+        if (ctx.Turn >= 100 && FindRunawayRival() is { } runaway)
+            advice.SuggestTarget(runaway, 50);
+
+        // 6. Hysteresis: avoid flip-flopping between non-emergency postures
         if (current is not null && ctx.Turn < current.ReviewTurn && !inStrike && !ctx.AtWarWithPlayers)
             advice.AddPostureScore(current.Posture, HysteresisBonus);
+    }
+
+    private int? FindRunawayRival()
+    {
+        int ourCities = ctx.Cities.Count;
+        int ourTechs = ctx.Team.Techs.Count;
+        var relations = ctx.Sim.Rules().Relations;
+        int? best = null;
+        int bestLead = 0;
+        foreach (var other in ctx.Sim.State.Players)
+        {
+            if (other.Id == ctx.PlayerId || other.TeamId == ctx.Team.Id || !PlayerRules.IsNation(ctx.Sim, other.Id)) continue;
+            if (!relations.HasMet(ctx.Sim, ctx.Team.Id, other.TeamId) || relations.Allied(ctx.Sim, ctx.Team.Id, other.TeamId)) continue;
+            int theirCities = ctx.Sim.State.Cities.Count(c => c.Owner == other.Id);
+            int theirTechs = ctx.Sim.State.TeamById(other.TeamId).Techs.Count;
+            int lead = (theirCities - ourCities) * 3 + (theirTechs - ourTechs);
+            if (lead >= 8 && lead > bestLead) { best = other.Id; bestLead = lead; }
+        }
+        return best;
     }
 
     private static (int Military, int Economy) BudgetsFor(StrategicPosture posture) => posture switch
@@ -186,17 +209,16 @@ internal sealed class StrategyPlanner(AiContext ctx)
     };
 }
 
-/// <summary>Strategic computer player (<c>ai:strategic</c>): runs the same deterministic planner pipeline as
-/// <see cref="StandardAi"/>, with <see cref="StrategyPlanner"/> enabled so all core and mod planners coordinate
-/// around a shared multi-turn <see cref="StrategicPlan"/>.</summary>
-public sealed class StrategicAi : IPlayerAI
+/// <summary>Baseline computer player (<c>ai:baseline</c>): runs the standard planner pipeline without
+/// <see cref="StrategyPlanner"/> for head-to-head A/B arena benchmarking against <see cref="StandardAi"/>.</summary>
+public sealed class BaselineAi : IPlayerAI
 {
-    public string Id => "ai:strategic";
+    public string Id => "ai:baseline";
 
     public IEnumerable<GameCommand> Decide(Simulation sim, int playerId)
     {
         var ctx = AiContext.ForTurn(sim, playerId);
-        ctx.StrategicEnabled = true;
+        ctx.StrategicEnabled = false;
         try
         {
             if (ctx.Self.Extensions.Get<AiPlayerState>(sim.Content) is not null)
