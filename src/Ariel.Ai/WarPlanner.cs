@@ -60,9 +60,13 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         long ours = AiContext.Power(ctx.Sim, ctx.PlayerId);
         int advantage = (int)Math.Clamp(ours / theirs, 1, 8);
         int delay = Math.Max(2, (ctx.Leader?.MaxWarRand ?? 100) / (8 * advantage));
-        // If we have siege units ready and a decisive power advantage, commit without waiting on peace-weight RNG.
-        if (ctx.Strategy is not null && ctx.CountUnits(UnitRole.Siege) >= 2 && ours * 100 >= theirs * 165)
-            return true;
+        // If we have siege units ready and a decisive power or tech advantage, commit without waiting on peace-weight RNG.
+        if (ctx.Strategy is not null)
+        {
+            int techLead = ctx.Team.Techs.Count - ctx.Sim.TeamOf(target).Techs.Count;
+            if (ctx.CountUnits(UnitRole.Siege) >= 2 && ours * 100 >= theirs * 165) return true;
+            if (techLead >= 5 && ctx.CountUnits(UnitRole.Siege) >= 1 && ours * 100 >= theirs * 130) return true;
+        }
         return ctx.Sim.Rng.Next(delay) == 0;
     }
 
@@ -82,7 +86,10 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         {
             if (AttitudeNeed(other.Id) is not { } shift) continue;
             long ratio = Ratio(other.Id);
-            long need = Need + shift + AllyShift(other.Id);
+            long techShift = ctx.Strategy is not null
+                ? -Math.Min(35, Math.Max(0, ctx.Team.Techs.Count - ctx.Sim.TeamOf(other.Id).Techs.Count - 4) * 5)
+                : 0;
+            long need = Need + shift + AllyShift(other.Id) + techShift;
             if (ratio < need) continue;
             long score = TargetValue(other.Id) + Math.Min(300, ratio - need) / 2;
             if (score <= bestScore) continue;

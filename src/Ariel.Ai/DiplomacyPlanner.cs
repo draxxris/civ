@@ -274,7 +274,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
 
     // ---- Proposing ----
 
-    private bool CanPropose => _proposed < ProposalsPerTurn;
+    private bool CanPropose => _proposed < (ctx.Strategy is not null ? ProposalsPerTurn + 1 : ProposalsPerTurn);
 
     private bool Propose(int target, List<DiplomaticTradeItem> items, DealIntent intent = DealIntent.Trade)
     {
@@ -319,10 +319,19 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     private void ProposeTechBrokering(IDiplomacyService diplomacy)
     {
         int? warTarget = ctx.Strategy?.TargetPlayer;
+        int? leadingRival = Rivals()
+            .OrderByDescending(p => ctx.Sim.State.Cities.Count(c => c.Owner == p.Id) * 3 + ctx.Sim.TeamOf(p.Id).Techs.Count)
+            .ThenBy(p => p.Id)
+            .Select(p => (int?)p.Id)
+            .FirstOrDefault();
+        int ourScore = ctx.Cities.Count * 3 + ctx.Team.Techs.Count;
         foreach (var partner in Partners(diplomacy))
         {
             if (!CanPropose) return;
             if (partner.Id == warTarget || Pending(diplomacy, partner.Id) || Attitude(partner.Id) == Disposition.Furious) continue;
+            // Don't feed techs to the #1 rival when they are already ahead of or close to us.
+            int partnerScore = ctx.Sim.State.Cities.Count(c => c.Owner == partner.Id) * 3 + ctx.Sim.TeamOf(partner.Id).Techs.Count;
+            if (partner.Id == leadingRival && partnerScore >= ourScore - 3) continue;
             var partnerTechs = ctx.Sim.TeamOf(partner.Id).Techs;
             var wanted = partnerTechs.Where(t => !ctx.Team.Techs.Contains(t))
                 .OrderByDescending(TechCost).ThenBy(t => t, StringComparer.Ordinal).ToArray();

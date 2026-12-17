@@ -57,6 +57,7 @@ internal sealed class CivicPlanner(AiContext ctx)
             Cities = ctx.Cities.OrderBy(c => c.Id).Select(c => new { c.Id, c.Position, c.Buildings }),
             Anarchy = timers?.AnarchyTurns > 0, Cooldown = timers?.RevolutionTimer > 0,
             age?.CurrentEra, age?.GoldenAge, Economy = AiIntent.EconomicStatus(ctx),
+            Posture = ctx.Strategy?.Posture,
         });
     }
 
@@ -118,6 +119,17 @@ internal sealed class CivicPlanner(AiContext ctx)
         score += c.BaseFreeUnits * 2 + c.BaseFreeMilitaryUnits * 2 + City("cities:free_specialists") * 8 + Player("world:worker_speed_percent") / 4;
         score -= UpkeepCost(c) * cities / 25 + Math.Max(0, City("cities:war_weariness_percent") / 10);
         if (atWar) score += WarValue(c, scale);
+        if (ctx.Strategy is { } strategy)
+        {
+            if (Player("economy:hurry_population") > 0)
+            {
+                int whipScale = strategy.Posture is StrategicPosture.Expand or StrategicPosture.PrepareWar
+                    or StrategicPosture.TotalWar or StrategicPosture.Defend ? 35 : 15;
+                score += scale * whipScale;
+            }
+            if (!atWar && strategy.Posture == StrategicPosture.PrepareWar)
+                score += WarValue(c, scale) / 2;
+        }
         return score + ctx.Adjustment(new CivicSubject(c));
     }
 

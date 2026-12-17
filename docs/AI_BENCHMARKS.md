@@ -277,3 +277,14 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - **Techs: `+6.6`** (`71.6` vs `65.0`) | **Research: `+795.4` (+19.6%)** (`4,848.4` vs `4,053.0`)
   - Cities: `-1.8` (`12.2`) | Pop: `-5.5` (`48.2`) | Buildings: `-3.8` (`72.8`) | Units: `-2.5` (`45.8`) | Alive: `+0.1` (`2.0` vs `1.9`)
 - **Takeaway:** With zero yield or combat bonuses, `ai:standard` now beats `ai:baseline` even when `ai:baseline` gets **+20% food, +20% production, and +20% commerce**.
+
+### Iteration 22 — Asymmetric Tech Brokering + Slavery/War Civic Synergy + Tech-Spike Blitz Wars (New Best!)
+- **Changes:**
+  - `DiplomacyPlanner`: allow 3 proposals/turn for `ai:standard`, and refuse to trade/sell techs to the #1 rival when they are near or ahead of us.
+  - `CivicPlanner`: value `economy:hurry_population` civics (`+35*scale` in `Expand`/`PrepareWar`/`TotalWar`/`Defend`, `+15*scale` in `Develop`), add `WarValue/2` during `PrepareWar`, and include `Posture` in review dependencies.
+  - `WarPlanner`: lower required power ratio by up to 35 points when ≥ 5 techs ahead, and commit without RNG delay when ≥ 5 techs ahead with siege at ≥ 130% power.
+- **Benchmark:** `ai:baseline (+20% all yields)` vs `ai:standard (0%)`, 4 seeds (8 paired games), 200 turns, `small` (38.5s).
+- **Result (`ai:standard` − `ai:baseline +20%`):**
+  - Record: **`5-3-0`** | **Score Delta: `+5.5%`** (`11,316.8` vs `10,727.5`, **`+589.3`** — new best!)
+  - Cities: `-0.8` (`12.8`, narrowed from `-1.8`) | Pop: `-5.8` (`49.4`) | **Techs: `+6.5`** (`71.6` vs `65.1`)
+  - Buildings: `-3.5` (`75.0`) | Prod/turn: `-22.5` (`68.9`) | **Research: `+751.8`** (`4,848.0`) | Units: `-2.9` (`46.6`) | Alive: `+0.1` (`2.0` vs `1.9`)
