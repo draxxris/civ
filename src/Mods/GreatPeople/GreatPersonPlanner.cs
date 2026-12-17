@@ -57,9 +57,15 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
         if (goldenAgeValue * 100 / Math.Max(1, amount) > 60 && service.GoldenAgeTurnsRemaining(ctx.Sim, ctx.PlayerId) == 0
             && ctx.Self.Extensions.Get<CityPlayerState>(ctx.Sim.Content)?.GoldenAge != true
             && actions.FirstOrDefault(a => a.Mission == GreatPersonMissions.GoldenAge) is { } goldenAge)
-            choices.Add(new(unit.Position, Command(unit, goldenAge), 5000, "golden-age"));
+        {
+            long gaScore = ctx.Strategy is not null && ctx.Cities.Count >= 5 ? 7500 : 5000;
+            choices.Add(new(unit.Position, Command(unit, goldenAge), gaScore, "golden-age"));
+        }
         if (discover is not null && (ctx.Turn > 80 || amount >= goldenAgeValue))
-            choices.Add(new(unit.Position, Command(unit, discover), 4000, discover.Mission));
+        {
+            long bulbScore = ctx.Strategy is not null && amount >= 200 ? 7200 : 4000;
+            choices.Add(new(unit.Position, Command(unit, discover), bulbScore, discover.Mission));
+        }
         // The choices above every trade mission are tried first, in the order the whole list sorts them; one that could
         // not be taken changed nothing, so the trade missions weighed after them are the same and sort after them.
         var ordered = Ordered(unit, choices);

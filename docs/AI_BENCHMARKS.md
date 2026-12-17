@@ -266,3 +266,14 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - Cities: `-1.5` (`12.4` vs `13.9`, up from `10.2`) | Pop: `-8.6` (`48.4`, up from `39.6`) | **Techs: `+0.1` (`66.8` vs `66.6` — ahead of +20% AI!)**
   - Research: `4,121.9` (up +557.5) | Units: `41.2` (up +7.4) | Prod gap cut in half (`-61.5` → `-28.5`).
 - **Takeaway:** Population whipping + renewable forest chopping produced the single largest jump in raw empire strength so far (+12% absolute score at 200 turns).
+
+### Iteration 21 — Multi-Partner Tech Brokering + Great Person Bulbing / Golden Ages (Beats +20% AI!)
+- **Changes:**
+  - `DiplomacyPlanner.ProposeTechBrokering`: proposes fair tech-for-tech swaps (70%–140% cost ratio) and tech-for-gold sales to peaceful trading partners (excluding war `TargetPlayer`).
+  - `GreatPersonPlanner`: boosted `GreatPersonMissions.Discover` (tech bulbing, ≥ 200 beakers) from `4000` to `7200` (above `TradeCeiling`) and `GreatPersonMissions.GoldenAge` (when ≥ 5 cities) from `5000` to `7500`.
+- **Benchmark:** `ai:baseline (+20% all yields)` vs `ai:standard (0%)`, 4 seeds (8 paired games), 200 turns, `small` (38.9s).
+- **Result (`ai:standard` − `ai:baseline +20%`):**
+  - Record: **`5-3-0`** | **Score Delta: `+4.8%`** (`11,212.1` vs `10,701.1`, **`+511.0`** — +17.0pp swing from `-12.2%`!)
+  - **Techs: `+6.6`** (`71.6` vs `65.0`) | **Research: `+795.4` (+19.6%)** (`4,848.4` vs `4,053.0`)
+  - Cities: `-1.8` (`12.2`) | Pop: `-5.5` (`48.2`) | Buildings: `-3.8` (`72.8`) | Units: `-2.5` (`45.8`) | Alive: `+0.1` (`2.0` vs `1.9`)
+- **Takeaway:** With zero yield or combat bonuses, `ai:standard` now beats `ai:baseline` even when `ai:baseline` gets **+20% food, +20% production, and +20% commerce**.

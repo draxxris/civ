@@ -35,6 +35,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         Agreements(diplomacy);
         DemandPeaceTribute(diplomacy);
         ProposeSwaps(diplomacy);
+        if (ctx.Strategy is not null) ProposeTechBrokering(diplomacy);
         DemandTribute(diplomacy);
         AskForHelp(diplomacy);
         AskForEmbargo(diplomacy);
@@ -310,6 +311,56 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
             // Without gold trading, a spare copy goes to a partner this leader likes: a running deal builds goodwill.
             if (Attitude(partner.Id) >= Disposition.Pleased)
                 Propose(partner.Id, [new(ctx.PlayerId, TradeItemKind.Resource, give.Id)]);
+        }
+    }
+
+    /// <summary>Multi-partner tech brokering for <c>ai:standard</c>: trade technologies we know for technologies
+    /// peaceful partners know, or sell older techs for treasury gold to accelerate research and upgrades.</summary>
+    private void ProposeTechBrokering(IDiplomacyService diplomacy)
+    {
+        int? warTarget = ctx.Strategy?.TargetPlayer;
+        foreach (var partner in Partners(diplomacy))
+        {
+            if (!CanPropose) return;
+            if (partner.Id == warTarget || Pending(diplomacy, partner.Id) || Attitude(partner.Id) == Disposition.Furious) continue;
+            var partnerTechs = ctx.Sim.TeamOf(partner.Id).Techs;
+            var wanted = partnerTechs.Where(t => !ctx.Team.Techs.Contains(t))
+                .OrderByDescending(TechCost).ThenBy(t => t, StringComparer.Ordinal).ToArray();
+            var offerable = ctx.Team.Techs.Where(t => !partnerTechs.Contains(t))
+                .OrderBy(TechCost).ThenBy(t => t, StringComparer.Ordinal).ToArray();
+            if (offerable.Length == 0) continue;
+
+            bool traded = false;
+            foreach (var get in wanted)
+            {
+                long getCost = TechCost(get);
+                // Pick the cheapest tech of ours that is close enough in value for a fair swap.
+                var give = offerable.FirstOrDefault(t => TechCost(t) * 10 >= getCost * 7 && TechCost(t) * 10 <= getCost * 14);
+                if (give is null) continue;
+                List<DiplomaticTradeItem> items =
+                [
+                    new(ctx.PlayerId, TradeItemKind.Technology, give),
+                    new(partner.Id, TradeItemKind.Technology, get),
+                ];
+                if (diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, items) is null && Propose(partner.Id, items))
+                {
+                    traded = true;
+                    break;
+                }
+            }
+            if (traded || !CanPropose) continue;
+
+            // Sell a cheaper known tech for lump-sum gold when the partner has spare treasury.
+            long goldAsk = (partner.Treasury * 2 / 3) / 10 * 10;
+            if (goldAsk < 40) continue;
+            var saleTech = offerable[0];
+            List<DiplomaticTradeItem> saleItems =
+            [
+                new(ctx.PlayerId, TradeItemKind.Technology, saleTech),
+                new(partner.Id, TradeItemKind.Gold, Amount: goldAsk),
+            ];
+            if (diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, saleItems) is null)
+                Propose(partner.Id, saleItems);
         }
     }
 
