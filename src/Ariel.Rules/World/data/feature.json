@@ -167,6 +167,7 @@
     "addsFreshWater": false,
     "advancedStartRemoveCost": 0,
     "appearance": 0,
+    "borderSpreadTurns": 25,
     "canGrowAnywhere": false,
     "cultureDistance": 1,
     "defensePercent": 25,

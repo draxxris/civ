@@ -118,8 +118,8 @@ public sealed partial class WorldRulesTests
         plot.Terrain = "world:grass";
         plot.Feature = null;
 
-        // Outside city borders (Owner < 0): never spreads.
-        plot.Owner = -1;
+        // Outside city borders (no owner, as the game leaves unclaimed plots): never spreads.
+        plot.Owner = null;
         for (int t = 0; t < 100; t++) MapTurn(sim);
         Assert.Null(plot.Feature);
 

@@ -47,7 +47,7 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
 
     private void PlanUnit(Unit unit, IGreatPeopleService service)
     {
-        string? gpPolicy = ctx.Sim.Service<IAiPolicyOverride>()?.Option(ctx.Sim, ctx.PlayerId, "great_people:strategy");
+        string? gpPolicy = ctx.PolicyOption("great_people:strategy");
         long goldenAgeValue = GoldenAgeValue() / Math.Max(1, service.GoldenAgeUnitsRequired(ctx.Sim, ctx.PlayerId));
         var choices = new List<Choice>();
         CityChoices(unit, goldenAgeValue, gpPolicy, choices);

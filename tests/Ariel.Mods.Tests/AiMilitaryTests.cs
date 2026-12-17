@@ -112,6 +112,11 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.True(Wants(100, 100, 50, 45));
         Assert.False(Wants(100, 100, 400, 60));
         Assert.True(Wants(100, 100, 200, 80));
+        // A clearly stronger side that is not losing presses on past the usual stall...
+        Assert.False(Wants(200, 100, 0, 60));
+        // ...but a war that stalls long enough still ends, however strong the side is.
+        Assert.True(Wants(200, 100, 0, 81));
+        Assert.True(Wants(200, 100, 100, 200));
     }
 
     [Fact]

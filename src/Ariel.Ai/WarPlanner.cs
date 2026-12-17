@@ -14,7 +14,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
 
     public void Plan()
     {
-        // A treaty signed this turn also blocks new wars this turn, so one turn never holds both peace and war.
+        // A peace proposal sent this turn also blocks new wars this turn, so one turn never offers peace and war.
         if (MakePeace()) return;
         if (AiIntent.Read(ctx).War is { } preparation) { Prepare(preparation); return; }
         if (ctx.Turn < MinimumTurn || (ctx.Turn + ctx.PlayerId) % CheckInterval != 0 || ctx.AtWarWithPlayers) return;
@@ -216,11 +216,6 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         {
             var enemies = ctx.Sim.State.TeamById(teamId).Members.Where(m => PlayerRules.IsNation(ctx.Sim, m)).ToList();
             if (enemies.Count == 0) continue;
-            // Press the advantage: don't seek premature peace while clearly stronger and not losing the war.
-            long mine = ctx.Team.Members.Sum(m => AiContext.Power(ctx.Sim, m));
-            long theirs = Math.Max(1, enemies.Sum(m => AiContext.Power(ctx.Sim, m)));
-            int score = WarRecord.Score(ctx.Sim, ctx.Team.Id, teamId);
-            if (mine * 100 >= theirs * 130 && score >= -50) continue;
             if (!ctx.WantsPeace(teamId)) continue;
             int target = enemies[0];
             if (relations.ValidatePeace(ctx.Sim, ctx.PlayerId, target) is not null) continue;
@@ -238,8 +233,15 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     {
         bool outgunned = mine * 100 < theirs * 85;
         bool beaten = score <= LosingScore;
-        // The longer the war, the more it must be paying to go on.
-        bool stalled = length > LongWarTurns && score < (long)WinningScore * length / LongWarTurns;
+        // The longer the war, the more it must be paying to go on. A side clearly stronger and not losing presses its
+        // advantage for longer before a stall counts, but a stall still ends even its war.
+        bool pressing = mine * 100 >= theirs * PressAdvantagePercent && score >= PressAdvantageScore;
+        int patience = pressing ? 2 * LongWarTurns : LongWarTurns;
+        bool stalled = length > patience && score < (long)WinningScore * length / patience;
         return outgunned || beaten || stalled;
     }
+
+    /// <summary>Power (percent of the enemy's) and least war score at which a side presses its advantage: it waits
+    /// twice <see cref="LongWarTurns"/> before a stalled war counts against it.</summary>
+    internal const int PressAdvantagePercent = 130, PressAdvantageScore = -50;
 }

@@ -26,6 +26,10 @@ public sealed class FeatureDef : GameContentDef
     public bool RequiresRiver { get; init; } = false;
     public int AdvancedStartRemoveCost { get; init; } = 0;
     public int Appearance { get; init; } = 0;
+    /// <summary>When positive, the feature spreads only into unimproved plots inside a player's borders that border it,
+    /// with a mean time of this many turns per such plot, in place of <see cref="Growth"/> and <see cref="Spread"/>.
+    /// Plots outside every border never gain it this way.</summary>
+    public int BorderSpreadTurns { get; init; } = 0;
     public int CultureDistance { get; init; } = 0;
     public int DefensePercent { get; init; } = 0;
     public int Disappearance { get; init; } = 0;

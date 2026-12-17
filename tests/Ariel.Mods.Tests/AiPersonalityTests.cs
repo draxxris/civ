@@ -1,6 +1,7 @@
 using Ariel.Ai;
 using Ariel.Content;
 using Ariel.Content.Schema;
+using Ariel.Modding;
 using Xunit;
 
 namespace Ariel.Mods.Tests;
@@ -53,12 +54,34 @@ public sealed class AiPersonalityTests(LoadedMods mods) : IClassFixture<LoadedMo
     }
 
     [Fact]
-    public void JackVsJill_StandardAiSupportsCustomVariantIdAndOptions()
+    public void JackVsJill_VariantOptionsReachEveryContextOfThePlayer()
     {
-        var jack = new StandardAi();
-        var jill = new StandardAi("ai:jill", new Dictionary<string, string> { ["ai:personality"] = "scientific" });
+        var content = ModLoader.Build(Ariel.Composition.GameContent.Staged(AppContext.BaseDirectory).Append(new ModSource
+        {
+            Manifest = new ModManifest { Id = "variant_test", Name = "Variant test", Version = "1.0.0" },
+            Instance = new VariantMod(),
+            Root = "",
+        }));
+        var sim = GameFactory.Scenario(content);
+        sim.State.PlayerById(0).Ai = "variant_test:jill";
+        sim.State.PlayerById(1).Ai = "ai:standard";
 
-        Assert.Equal("ai:standard", jack.Id);
-        Assert.Equal("ai:jill", jill.Id);
+        // A context built the way a command builds one, outside the AI's own turn, still plays the variant.
+        var jill = NewContext(sim, 0);
+        Assert.Equal("settle", jill.PolicyOption("great_people:strategy"));
+        Assert.Equal(PersonalityArchetype.Scientific, jill.Personality.Archetype);
+        var jack = NewContext(sim, 1);
+        Assert.Null(jack.PolicyOption("great_people:strategy"));
+        Assert.Empty(new StandardAi().Options);
+    }
+
+    private static AiContext NewContext(Ariel.Game.Simulation sim, int player) =>
+        (AiContext)Activator.CreateInstance(typeof(AiContext), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
+            null, [sim, player], null)!;
+
+    private sealed class VariantMod : IMod
+    {
+        public void Register(IModContext context) => context.PlayerAIs.Register(new StandardAi("variant_test:jill",
+            new Dictionary<string, string> { ["ai:personality"] = "scientific", ["great_people:strategy"] = "settle" }));
     }
 }

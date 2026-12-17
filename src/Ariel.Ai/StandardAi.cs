@@ -11,7 +11,18 @@ namespace Ariel.Ai;
 /// component, not on this shared service. Every decision depends on authoritative state and <c>sim.Rng</c>.</summary>
 public class StandardAi(string id = "ai:standard", IReadOnlyDictionary<string, string>? options = null) : IPlayerAI
 {
+    private static readonly IReadOnlyDictionary<string, string> NoOptions = new Dictionary<string, string>(StringComparer.Ordinal);
+
     public string Id { get; } = id;
+
+    /// <summary>Variant options this instance plays with (such as <c>ai:personality</c>), read through
+    /// <see cref="AiContext.PolicyOption"/>. Empty for the shipped AI; an evaluation harness registers a variant under
+    /// its own id to play a second configuration beside it.</summary>
+    public IReadOnlyDictionary<string, string> Options { get; } = options ?? NoOptions;
+
+    /// <summary>The options of the AI registered under <paramref name="aiId"/>, empty for none or another kind of AI.</summary>
+    internal static IReadOnlyDictionary<string, string> OptionsOf(Simulation sim, string? aiId) =>
+        aiId is not null && sim.Content.PlayerAIs.TryGet(aiId, out var ai) && ai is StandardAi standard ? standard.Options : NoOptions;
 
     /// <summary>Planners executed for a turn. Benchmark subclasses ("Jill") can override this to swap or wrap a
     /// single planner while inheriting the rest of <see cref="StandardAi"/> ("Jack").</summary>
@@ -20,7 +31,6 @@ public class StandardAi(string id = "ai:standard", IReadOnlyDictionary<string, s
     public IEnumerable<GameCommand> Decide(Simulation sim, int playerId)
     {
         var ctx = AiContext.ForTurn(sim, playerId);
-        ctx.VariantOptions = options;
         try
         {
             if (ctx.Self.Extensions.Get<AiPlayerState>(sim.Content) is not null)

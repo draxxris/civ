@@ -118,9 +118,9 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
             }
             // Fall back to advancing non-adjacent units individually toward the best land tile beside the city.
             var fallback = ctx.Grid.Neighbors(ctx.Tile(target.Position)).Where(_targets.Land)
-                .OrderByDescending(TileDefense).ThenBy(t => t.Value).Select(ctx.Grid.HexOf).FirstOrDefault();
+                .OrderByDescending(TileDefense).ThenBy(t => t.Value).Select(t => (Hex?)ctx.Grid.HexOf(t)).FirstOrDefault();
             foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1))
-                ctx.MoveToward(unit, fallback != default ? fallback : stage);
+                ctx.MoveToward(unit, fallback ?? stage);
             Prepare(target.Position);
             return;
         }

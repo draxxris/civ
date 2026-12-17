@@ -15,25 +15,17 @@ public sealed class AiContext
 {
     private Segment _segment;
     private AiPersonality? _personality;
-    /// <summary>Optional per-variant key/value overrides supplied by a Jack-vs-Jill <see cref="StandardAi"/> instance.</summary>
-    internal IReadOnlyDictionary<string, string>? VariantOptions { get; set; }
+    private IReadOnlyDictionary<string, string>? _variantOptions;
     /// <summary>The player's current multi-turn strategic plan, or null before <see cref="StrategyPlanner"/> has run.</summary>
     public StrategicPlan? Strategy => AiIntent.Read(this).Strategy;
     /// <summary>Data-driven leader personality (derived from <see cref="Leader"/> or overridden via <c>ai:personality</c>).</summary>
     public AiPersonality Personality => _personality ??= AiPersonality.FromLeader(Leader, PolicyOption("ai:personality"));
 
-    /// <summary>Resolves an optional A/B policy override for this player, checking variant options first and then any
-    /// harness-registered <see cref="IAiPolicyOverride"/>.</summary>
+    /// <summary>A variant option of the <see cref="StandardAi"/> this player runs (<see cref="StandardAi.Options"/>),
+    /// or null. Resolved from the player's AI id, so every context sees the same options: the planning turn's and
+    /// those commands build to validate or apply AI intent.</summary>
     public string? PolicyOption(string key) =>
-        (VariantOptions is not null && VariantOptions.TryGetValue(key, out var v) ? v : null)
-        ?? Sim.Service<IAiPolicyOverride>()?.Option(Sim, PlayerId, key);
-
-    public bool PolicyFlag(string key, bool defaultValue = false) => PolicyOption(key) is { } raw
-        ? raw.Equals("1", StringComparison.Ordinal) || raw.Equals("true", StringComparison.OrdinalIgnoreCase)
-        : defaultValue;
-
-    public int PolicyInt(string key, int defaultValue) =>
-        PolicyOption(key) is { } raw && int.TryParse(raw, out int value) ? value : defaultValue;
+        (_variantOptions ??= StandardAi.OptionsOf(Sim, Self.Ai)).TryGetValue(key, out var value) ? value : null;
     /// <summary>The threat grid every segment refills in place: one map-sized array for the whole turn instead of
     /// one per issued command, which on large maps is a large-object-heap allocation each time.</summary>
     private int[]? _threat;

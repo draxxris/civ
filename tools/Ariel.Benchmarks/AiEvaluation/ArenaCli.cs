@@ -49,33 +49,22 @@ public static class ArenaCli
         }
 
         Directory.CreateDirectory(output);
+        // Each side plays under an AI id of its own, so everything that tells the sides apart (variant options, the
+        // yield boost) reads the simulation's own state: a seat's Player.Ai. Nothing depends on the thread a match runs on.
+        string seatA = SeatOf(aiA, ArenaMod.SideA), seatB = SeatOf(aiB, ArenaMod.SideB);
         var sources = GameContent.Staged(hostRoot, optionalMods).ToList();
-        ArenaBoostSource? boostSource = boostA > 0 ? new ArenaBoostSource(boostA) : null;
-        if (boostSource is not null)
-            sources.Add(new ModSource
-            {
-                Manifest = new ModManifest { Id = "arena_boost", Name = "Arena Boost", Version = "1.0.0" },
-                Instance = new ArenaBoostMod(boostSource),
-                Root = "",
-            });
-        ArenaPolicyOverride? policy = (optsA.Count > 0 || optsB.Count > 0) ? new ArenaPolicyOverride(optsA, optsB) : null;
-        if (policy is not null)
-            sources.Add(new ModSource
-            {
-                Manifest = new ModManifest { Id = "arena_policy", Name = "Arena Policy", Version = "1.0.0" },
-                Instance = new ArenaPolicyMod(policy),
-                Root = "",
-            });
+        sources.Add(new ModSource
+        {
+            Manifest = new ModManifest { Id = ArenaMod.Id, Name = "Arena", Version = "1.0.0" },
+            Instance = new ArenaMod(optsA, optsB, boostA, seatA),
+            Root = "",
+        });
         var content = ModLoader.Build(sources);
 
-        if (!content.PlayerAIs.All.Any(a => a.Id == aiA))
+        if (!ValidSeat(content, aiA, optsA, "--ai-a") || !ValidSeat(content, aiB, optsB, "--ai-b")) return 1;
+        if (seatA == seatB && boostA > 0)
         {
-            Console.Error.WriteLine($"Unknown --ai-a '{aiA}'. Available: {string.Join(", ", content.PlayerAIs.All.Select(a => a.Id))}");
-            return 1;
-        }
-        if (!content.PlayerAIs.All.Any(a => a.Id == aiB))
-        {
-            Console.Error.WriteLine($"Unknown --ai-b '{aiB}'. Available: {string.Join(", ", content.PlayerAIs.All.Select(a => a.Id))}");
+            Console.Error.WriteLine("--boost-a needs the two sides to play under different AI ids.");
             return 1;
         }
 
@@ -87,7 +76,7 @@ public static class ArenaCli
         Parallel.For(0, matchSpecs.Length, new ParallelOptions { MaxDegreeOfParallelism = parallelism }, i =>
         {
             var spec = matchSpecs[i];
-            matchResults[i] = RunMatch(content, spec.Seed, spec.Swapped, aiA, aiB, boostSource, policy, diagWar, players, world, turns);
+            matchResults[i] = RunMatch(content, spec.Seed, spec.Swapped, seatA, seatB, diagWar, players, world, turns);
         });
         var results = matchResults.ToList();
 
@@ -101,6 +90,22 @@ public static class ArenaCli
         Console.WriteLine(report);
         Console.WriteLine($"Arena output: {output}");
         return 0;
+    }
+
+    /// <summary>The AI id a side's seats play under: the shipped standard AI becomes the arena's own variant of it, so
+    /// each side has an id of its own and carries its options; any other registered AI plays as itself, without options.</summary>
+    private static string SeatOf(string ai, string variant) => ai == "ai:standard" ? variant : ai;
+
+    private static bool ValidSeat(ContentDb content, string ai, Dictionary<string, string> options, string flag)
+    {
+        if (!content.PlayerAIs.TryGet(ai, out _))
+        {
+            Console.Error.WriteLine($"Unknown {flag} '{ai}'. Available: {string.Join(", ", content.PlayerAIs.All.Select(a => a.Id))}");
+            return false;
+        }
+        if (ai == "ai:standard" || options.Count == 0) return true;
+        Console.Error.WriteLine($"{flag} '{ai}' takes no options; options apply to ai:standard only.");
+        return false;
     }
 
     private static ulong[] ParseSeeds(string raw) =>
@@ -125,16 +130,14 @@ public static class ArenaCli
     private static string FormatLabel(string ai, Dictionary<string, string> opts) =>
         opts.Count == 0 ? ai : $"{ai} [{string.Join(", ", opts.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}]";
 
-    private static MatchResult RunMatch(ContentDb content, ulong seed, bool swapped, string aiA, string aiB, ArenaBoostSource? boost, ArenaPolicyOverride? policy, bool diagWar, int players, string world, int turns)
+    private static MatchResult RunMatch(ContentDb content, ulong seed, bool swapped, string seatA, string seatB, bool diagWar, int players, string world, int turns)
     {
-        if (boost is not null) boost.SetSwapped(swapped);
-        if (policy is not null) policy.SetSwapped(swapped);
         var clock = Stopwatch.StartNew();
         var sim = GameFactory.CreateAi(content, seed, players, world);
         for (int i = 0; i < players; i++)
         {
             bool isA = swapped ? (i % 2 == 1) : (i % 2 == 0);
-            sim.State.PlayerById(i).Ai = isA ? aiA : aiB;
+            sim.State.PlayerById(i).Ai = isA ? seatA : seatB;
         }
 
         var settledResearch = new long[players];
@@ -143,14 +146,18 @@ public static class ArenaCli
         for (int t = 0; t < turns; t++)
         {
             int settlingTurn = sim.State.Turn;
+            // The rollover moves this turn's events into PreviousTurn before the new turn's AI moves: the part after
+            // what was already counted is the turn systems' events, then Published holds the AI's.
+            int counted = sim.Events.Published.Count;
             sim.AdvanceTurn();
+            var turnEvents = sim.Events.PreviousTurn.Skip(counted).Concat(sim.Events.Published);
             if (diagWar)
             {
                 for (int p = 0; p < players; p++)
                     if (sim.TeamOf(p).Wars.Any(wt => sim.State.TeamById(wt).Members.Any(m => m >= 0 && m < players)))
                         warTurns++;
             }
-            foreach (var ev in sim.Events.Published)
+            foreach (var ev in turnEvents)
             {
                 if (ev is CityCaptured cap && cap.Player >= 0 && cap.Player < players)
                 {
@@ -313,42 +320,30 @@ public static class ArenaCli
         double ElapsedSeconds, int WinsA, int WinsB, int Draws, double MeanSeedDelta, double SeedStdErr, double TStat, int SeedsPositive,
         SideAverages AvgA, SideAverages AvgB, List<MatchResult> Matches);
 
-    private sealed class ArenaBoostMod(ArenaBoostSource source) : IMod
+    /// <summary>The arena's own mod: a standard-AI variant per side, carrying that side's options, and the optional
+    /// yield boost for side A's seats.</summary>
+    private sealed class ArenaMod(Dictionary<string, string> optionsA, Dictionary<string, string> optionsB, int boostA, string seatA) : IMod
     {
-        public void Register(IModContext context) =>
-            context.RegisterService<IModifierSource>("yield_boost", source);
+        public const string Id = "arena", SideA = "arena:a", SideB = "arena:b";
+
+        public void Register(IModContext context)
+        {
+            context.PlayerAIs.Register(new StandardAi(SideA, optionsA));
+            context.PlayerAIs.Register(new StandardAi(SideB, optionsB));
+            if (boostA > 0) context.RegisterService<IModifierSource>("yield_boost", new ArenaBoostSource(boostA, seatA));
+        }
     }
 
-    private sealed class ArenaBoostSource(int percent) : IModifierSource
+    /// <summary>Side A's yield handicap. Which seats are side A comes from the state (their AI id), so the
+    /// contribution depends only on the context and the state, as a modifier source must.</summary>
+    private sealed class ArenaBoostSource(int percent, string seatA) : IModifierSource
     {
-        private readonly AsyncLocal<bool> _swapped = new();
-        public void SetSwapped(bool swapped) => _swapped.Value = swapped;
         public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.City;
         public void Contribute(ModifierContext context, ModifierSink sink)
         {
             if (context.Scope != ModifierScope.City || context.Player < 0) return;
-            bool isA = _swapped.Value ? (context.Player % 2 == 1) : (context.Player % 2 == 0);
-            if (!isA) return;
-            sink.AddYield("arena_boost:yield_boost", new YieldVector(percent, percent, percent), percent: true);
-        }
-    }
-
-    private sealed class ArenaPolicyMod(ArenaPolicyOverride policy) : IMod
-    {
-        public void Register(IModContext context) =>
-            context.RegisterService<IAiPolicyOverride>("policy_override", policy);
-    }
-
-    private sealed class ArenaPolicyOverride(Dictionary<string, string> optsA, Dictionary<string, string> optsB) : IAiPolicyOverride
-    {
-        private readonly AsyncLocal<bool> _swapped = new();
-        public void SetSwapped(bool swapped) => _swapped.Value = swapped;
-        public string? Option(Simulation sim, int playerId, string key)
-        {
-            if (playerId < 0) return null;
-            bool isA = _swapped.Value ? (playerId % 2 == 1) : (playerId % 2 == 0);
-            var map = isA ? optsA : optsB;
-            return map.TryGetValue(key, out var value) ? value : null;
+            if (context.Sim.State.PlayerById(context.Player).Ai != seatA) return;
+            sink.AddYield("arena:yield_boost", new YieldVector(percent, percent, percent), percent: true);
         }
     }
 }

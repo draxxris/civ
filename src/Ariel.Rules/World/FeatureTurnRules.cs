@@ -11,7 +11,7 @@ internal sealed class FeatureTurnRules(Simulation sim, byte[] tileWork)
     /// <summary>The features that can ever appear on a bare plot, in ordinal order: one that neither grows nor spreads
     /// never passes <see cref="CanGrow"/>, so leaving it out draws nothing differently.</summary>
     private readonly S.FeatureDef[] _growing = sim.Content.Get<S.FeatureDef>().All
-        .Where(f => f.Growth > 0 || f.Spread > 0).ToArray();
+        .Where(f => f.Growth > 0 || f.Spread > 0 || f.BorderSpreadTurns > 0).ToArray();
     private readonly bool _anyGrowAnywhere = sim.Content.Get<S.FeatureDef>().All
         .Any(f => (f.Growth > 0 || f.Spread > 0) && f.CanGrowAnywhere);
     // Rule constants are frozen content: read once per turn, not once per plot and feature.
@@ -53,18 +53,13 @@ internal sealed class FeatureTurnRules(Simulation sim, byte[] tileWork)
     }
     private readonly string[] _adjacent = new string[6];
 
-    private const string ForestId = "world:forest";
-    private const int ForestSpreadMtth = 25;
-
     private bool CanGrow(TileId tile, Plot plot, S.FeatureDef feature, bool occupied)
     {
-        if (feature.Id == ForestId)
-        {
-            // Forests spread only into unimproved tiles inside city borders (routes alone do not block spread).
-            if (plot.Owner < 0 || plot.Improvement is not null || plot.BuildProgress.Count > 0)
-                return false;
-        }
-        bool grows = feature.Growth > 0 && !occupied;
+        // A border-spreading feature takes only unimproved plots inside a player's borders; a route alone does not
+        // block it. Unowned plots have no owner (null), not a negative one.
+        if (feature.BorderSpreadTurns > 0 && (plot.Owner is null || plot.Improvement is not null || plot.BuildProgress.Count > 0))
+            return false;
+        bool grows = (feature.Growth > 0 || feature.BorderSpreadTurns > 0) && !occupied;
         if (!grows && feature.Spread <= 0) return false;
         if (!CanOvergrow(tile, plot, feature)) return false;
         if (!Placement.FeatureValid(sim.State.Grid, sim.State.Plots, sim.Content, tile, feature)) return false;
@@ -77,8 +72,8 @@ internal sealed class FeatureTurnRules(Simulation sim, byte[] tileWork)
 
     private Int128 GrowthProbability(TileId tile, Plot plot, S.FeatureDef feature)
     {
-        if (feature.Id == ForestId)
-            return Math.Max(1, _odds / ForestSpreadMtth);
+        if (feature.BorderSpreadTurns > 0)
+            return Math.Max(1, _odds / feature.BorderSpreadTurns);
         Int128 probability = feature.CanGrowAnywhere ? feature.Growth : 0;
         foreach (var neighbor in sim.State.Grid.Neighbors(tile))
         {
