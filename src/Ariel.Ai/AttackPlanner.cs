@@ -37,8 +37,13 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
     /// against the current best defender, and siege adds credit for the collateral and bombard damage it deals first.</summary>
     public bool Ready(List<Unit> force, City target)
     {
-        if (force.Count < MinimumForce) return false;
         int defenders = ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
+        if (ctx.Strategy is not null)
+        {
+            if (defenders == 0 && force.Count >= 1) return true;
+            if (defenders == 1 && force.Count >= 2 && ExpectedWins(force, target.Position) >= 1_400_000) return true;
+        }
+        if (force.Count < MinimumForce) return false;
         long reserve = ctx.Strategy?.Posture == StrategicPosture.TotalWar && force.Any(u => ctx.Role(u) == UnitRole.Siege)
             ? 800_000 : ReserveNeed;
         return ExpectedWins(force, target.Position) >= (long)defenders * DefenderNeed + reserve;
