@@ -331,9 +331,15 @@ description = "Run repeatable headless AI economic evaluation without AI edits"
 depends = ["cool"]
 run = "dotnet run --project tools/Ariel.Benchmarks/Ariel.Benchmarks.csproj --configuration Release -- --ai-eval"
 
+[tasks."ai:arena"]
+description = "Run paired mirror-seat head-to-head AI arena matches: mise run ai:arena -- [--ai-a ID] [--ai-b ID] [--seeds 1,2] [--turns 100] [--players 4] [--world small] [--output DIR]"
+depends = ["cool"]
+run = "dotnet run --project tools/Ariel.Benchmarks/Ariel.Benchmarks.csproj --configuration Release -- --ai-arena"
+
 [tools]
 dotnet = "10"
 git-lfs = "latest"
+"github:elevenlabs/cli" = "latest"
 # Godot 4.7.2-stable .NET (mono) build, matching Godot.NET.Sdk/4.7.2 in src/Ariel.Godot. Run as `godot-mono`.
 "github:godotengine/godot" = { version = "4.7.2-stable", asset_pattern = "Godot_v4.7.2-stable_mono_linux_x86_64.zip", rename_exe = "godot-mono" }
 

@@ -1,0 +1,206 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using Ariel.Composition;
+using Ariel.Content;
+using Ariel.Game;
+using Ariel.Modding;
+using Ariel.Mods.Tests;
+
+namespace Ariel.Benchmarks.AiEvaluation;
+
+public static class ArenaCli
+{
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static int Run(string[] args, string hostRoot)
+    {
+        if (args.Contains("--help"))
+        {
+            Console.WriteLine("Mirror-seat AI arena: --ai-a ai:standard --ai-b ai:standard --seeds 1,2 --turns 100 --players 4 --world small [--output DIR]");
+            return 0;
+        }
+
+        string aiA = EvaluationConfig.Argument(args, "--ai-a") ?? "ai:standard";
+        string aiB = EvaluationConfig.Argument(args, "--ai-b") ?? "ai:standard";
+        ulong[] seeds = ParseSeeds(EvaluationConfig.Argument(args, "--seeds") ?? "1,2");
+        int turns = int.Parse(EvaluationConfig.Argument(args, "--turns") ?? "100");
+        int players = int.Parse(EvaluationConfig.Argument(args, "--players") ?? "4");
+        string worldArg = EvaluationConfig.Argument(args, "--world") ?? "small";
+        string world = worldArg.Contains(':') ? worldArg : "foundation:worldsize_" + worldArg;
+        string output = EvaluationConfig.Argument(args, "--output")
+            ?? Path.Combine("/var/tmp/ariel/ai-arena", DateTime.UtcNow.ToString("yyyyMMddTHHmmss") + "-" + Guid.NewGuid().ToString("N")[..6]);
+
+        if (players < 2 || players % 2 != 0)
+        {
+            Console.Error.WriteLine($"--players must be an even number >= 2 (got {players}).");
+            return 1;
+        }
+
+        Directory.CreateDirectory(output);
+        var sources = GameContent.Staged(hostRoot).ToArray();
+        var content = ModLoader.Build(sources);
+
+        if (!content.PlayerAIs.All.Any(a => a.Id == aiA))
+        {
+            Console.Error.WriteLine($"Unknown --ai-a '{aiA}'. Available: {string.Join(", ", content.PlayerAIs.All.Select(a => a.Id))}");
+            return 1;
+        }
+        if (!content.PlayerAIs.All.Any(a => a.Id == aiB))
+        {
+            Console.Error.WriteLine($"Unknown --ai-b '{aiB}'. Available: {string.Join(", ", content.PlayerAIs.All.Select(a => a.Id))}");
+            return 1;
+        }
+
+        var results = new List<MatchResult>();
+        var totalClock = Stopwatch.StartNew();
+
+        foreach (ulong seed in seeds)
+        {
+            results.Add(RunMatch(content, seed, swapped: false, aiA, aiB, players, world, turns));
+            results.Add(RunMatch(content, seed, swapped: true, aiA, aiB, players, world, turns));
+        }
+
+        totalClock.Stop();
+        var summary = Summarize(aiA, aiB, seeds, turns, players, world, results, totalClock.Elapsed.TotalSeconds);
+        File.WriteAllText(Path.Combine(output, "arena.json"), JsonSerializer.Serialize(summary, Json));
+        string report = FormatReport(summary);
+        File.WriteAllText(Path.Combine(output, "report.md"), report);
+        Console.WriteLine(report);
+        Console.WriteLine($"Arena output: {output}");
+        return 0;
+    }
+
+    private static ulong[] ParseSeeds(string raw) =>
+        raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(ulong.Parse).ToArray();
+
+    private static MatchResult RunMatch(ContentDb content, ulong seed, bool swapped, string aiA, string aiB, int players, string world, int turns)
+    {
+        var clock = Stopwatch.StartNew();
+        var sim = GameFactory.CreateAi(content, seed, players, world);
+        for (int i = 0; i < players; i++)
+        {
+            bool isA = swapped ? (i % 2 == 1) : (i % 2 == 0);
+            sim.State.PlayerById(i).Ai = isA ? aiA : aiB;
+        }
+
+        var settledResearch = new long[players];
+        int capturesA = 0, capturesB = 0;
+        for (int t = 0; t < turns; t++)
+        {
+            int settlingTurn = sim.State.Turn;
+            sim.AdvanceTurn();
+            foreach (var ev in sim.Events.Published)
+            {
+                if (ev is CityCaptured cap && cap.Player >= 0 && cap.Player < players)
+                {
+                    bool capIsA = swapped ? (cap.Player % 2 == 1) : (cap.Player % 2 == 0);
+                    if (capIsA) capturesA++;
+                    else capturesB++;
+                }
+            }
+            for (int p = 0; p < players; p++)
+            {
+                var econ = sim.State.PlayerById(p).Extensions.TryGet<EconomyPlayerState>(sim.Content);
+                if (econ?.SettledTurn == settlingTurn)
+                    settledResearch[p] += econ.SettledCommerceHundredths.Research;
+            }
+        }
+
+        var sideA = AggregateSide(sim, swapped, wantA: true, settledResearch, capturesA);
+        var sideB = AggregateSide(sim, swapped, wantA: false, settledResearch, capturesB);
+        clock.Stop();
+
+        string winner = sideA.CompositeScore > sideB.CompositeScore ? "A"
+            : sideB.CompositeScore > sideA.CompositeScore ? "B" : "Draw";
+
+        return new MatchResult(seed, swapped, sim.State.Turn, clock.Elapsed.TotalSeconds, winner, sideA, sideB);
+    }
+
+    private static SideStats AggregateSide(Simulation sim, bool swapped, bool wantA, long[] settledResearch, int captures)
+    {
+        long cities = 0, pop = 0, techs = 0, buildings = 0, units = 0, prod = 0, researchTotal = 0, alive = 0;
+        var yields = sim.Rules().CityYields;
+        foreach (var p in sim.State.Players)
+        {
+            if (p.Id < 0 || p.Id >= settledResearch.Length) continue;
+            bool isA = swapped ? (p.Id % 2 == 1) : (p.Id % 2 == 0);
+            if (isA != wantA) continue;
+            var pCities = sim.State.Cities.Where(c => c.Owner == p.Id).ToArray();
+            if (pCities.Length > 0) alive++;
+            cities += pCities.Length;
+            pop += pCities.Sum(c => c.Population);
+            buildings += pCities.Sum(c => c.Buildings.Count);
+            foreach (var c in pCities) prod += yields.Calculate(sim, c.Id).Yields.Production;
+            techs += sim.State.TeamById(p.TeamId).Techs.Count;
+            units += sim.State.Units.Count(u => u.Owner == p.Id);
+            researchTotal += settledResearch[p.Id];
+        }
+        // Composite score: balanced proxy for empire strength when games end before formal victory.
+        long score = cities * 100 + pop * 25 + techs * 40 + buildings * 10 + prod * 5 + (researchTotal / 100) + captures * 150;
+        return new SideStats(alive, cities, pop, techs, buildings, units, prod, researchTotal / 100, captures, score);
+    }
+
+    private static ArenaSummary Summarize(string aiA, string aiB, ulong[] seeds, int turns, int players, string world,
+        List<MatchResult> matches, double elapsedSeconds)
+    {
+        int winsA = matches.Count(m => m.Winner == "A");
+        int winsB = matches.Count(m => m.Winner == "B");
+        int draws = matches.Count(m => m.Winner == "Draw");
+        return new ArenaSummary(aiA, aiB, seeds, turns, players, world, elapsedSeconds, winsA, winsB, draws,
+            Average(matches.Select(m => m.SideA)), Average(matches.Select(m => m.SideB)), matches);
+    }
+
+    private static SideAverages Average(IEnumerable<SideStats> items)
+    {
+        var list = items.ToArray();
+        double n = Math.Max(1, list.Length);
+        return new SideAverages(
+            list.Sum(x => x.Alive) / n,
+            list.Sum(x => x.Cities) / n,
+            list.Sum(x => x.Population) / n,
+            list.Sum(x => x.Techs) / n,
+            list.Sum(x => x.Buildings) / n,
+            list.Sum(x => x.Units) / n,
+            list.Sum(x => x.Production) / n,
+            list.Sum(x => x.SettledResearch) / n,
+            list.Sum(x => x.Captures) / n,
+            list.Sum(x => x.CompositeScore) / n);
+    }
+
+    private static string FormatReport(ArenaSummary s)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"# Mirror-Seat AI Arena: `{s.AiA}` (A) vs `{s.AiB}` (B)");
+        sb.AppendLine($"Seeds: `{string.Join(",", s.Seeds)}` | Turns: {s.Turns} | Players: {s.Players} | World: {s.World} | Elapsed: {s.ElapsedSeconds:F1}s");
+        sb.AppendLine($"**Record (A-B-Draw): {s.WinsA}-{s.WinsB}-{s.Draws}** (out of {s.Matches.Count} paired games)");
+        sb.AppendLine();
+        sb.AppendLine("| Metric | A (`" + s.AiA + "`) | B (`" + s.AiB + "`) | Delta (B - A) |");
+        sb.AppendLine("|---|---:|---:|---:|");
+        Row(sb, "Composite Score", s.AvgA.CompositeScore, s.AvgB.CompositeScore);
+        Row(sb, "Cities", s.AvgA.Cities, s.AvgB.Cities);
+        Row(sb, "Population", s.AvgA.Population, s.AvgB.Population);
+        Row(sb, "Techs", s.AvgA.Techs, s.AvgB.Techs);
+        Row(sb, "Buildings", s.AvgA.Buildings, s.AvgB.Buildings);
+        Row(sb, "Production/turn", s.AvgA.Production, s.AvgB.Production);
+        Row(sb, "Total Research", s.AvgA.SettledResearch, s.AvgB.SettledResearch);
+        Row(sb, "Units", s.AvgA.Units, s.AvgB.Units);
+        Row(sb, "City Captures", s.AvgA.Captures, s.AvgB.Captures);
+        Row(sb, "Alive Players", s.AvgA.Alive, s.AvgB.Alive);
+        return sb.ToString();
+    }
+
+    private static void Row(StringBuilder sb, string label, double a, double b) =>
+        sb.AppendLine($"| {label} | {a:F1} | {b:F1} | {b - a:+0.0;-0.0;0.0} |");
+
+    private sealed record SideStats(long Alive, long Cities, long Population, long Techs, long Buildings, long Units,
+        long Production, long SettledResearch, long Captures, long CompositeScore);
+    private sealed record SideAverages(double Alive, double Cities, double Population, double Techs, double Buildings,
+        double Units, double Production, double SettledResearch, double Captures, double CompositeScore);
+    private sealed record MatchResult(ulong Seed, bool Swapped, int FinalTurn, double ElapsedSeconds, string Winner,
+        SideStats SideA, SideStats SideB);
+    private sealed record ArenaSummary(string AiA, string AiB, ulong[] Seeds, int Turns, int Players, string World,
+        double ElapsedSeconds, int WinsA, int WinsB, int Draws, SideAverages AvgA, SideAverages AvgB,
+        List<MatchResult> Matches);
+}

@@ -11,6 +11,11 @@ if (args.FirstOrDefault() == "--ai-eval")
     Environment.ExitCode = Ariel.Benchmarks.AiEvaluation.EvaluationCli.Run(args.Skip(1).ToArray(), root);
     return;
 }
+if (args.FirstOrDefault() == "--ai-arena")
+{
+    Environment.ExitCode = Ariel.Benchmarks.AiEvaluation.ArenaCli.Run(args.Skip(1).ToArray(), root);
+    return;
+}
 if (args.Contains("--world"))
 {
     StartupBenchmarks.RunWorld(root);

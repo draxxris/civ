@@ -23,8 +23,9 @@ internal sealed class SpyWishes : IProductionWishes
     public IEnumerable<ProductionWish> Wishes(AiContext ctx, City city)
     {
         if (!new EspionagePlanner(ctx).WantsSpy()) yield break;
+        long bonus = ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar ? 30 : 0;
         foreach (var unit in ctx.Sim.Content.Get<UnitDef>().All.Where(u => EspionageService.UnitRules(ctx.Sim.Content, u.Id).Spy))
-            yield return new("cities:unit", unit.Id, SpyScore + 1000L / Math.Max(1, unit.Cost));
+            yield return new("cities:unit", unit.Id, SpyScore + bonus + 1000L / Math.Max(1, unit.Cost));
     }
 }
 
@@ -58,10 +59,12 @@ internal sealed class EspionagePlanner(AiContext ctx)
     /// <summary>An enemy team when at war, otherwise the known rival whose nearest city is closest to ours.</summary>
     public int? FocusTeam()
     {
+        int? strategicTeam = ctx.Strategy?.TargetPlayer is { } target ? ctx.Sim.TeamOf(target).Id : null;
         var rivals = KnownRivalCities().GroupBy(c => ctx.Sim.TeamOf(c.Owner).Id)
             .Select(g => (Team: g.Key, Enemy: ctx.Team.Wars.Contains(g.Key),
                 Distance: g.Min(c => ctx.Cities.Min(own => ctx.Grid.Distance(own.Position, c.Position)))))
-            .OrderByDescending(r => r.Enemy).ThenBy(r => r.Distance).ThenBy(r => r.Team).ToList();
+            .OrderByDescending(r => r.Enemy).ThenByDescending(r => r.Team == strategicTeam)
+            .ThenBy(r => r.Distance).ThenBy(r => r.Team).ToList();
         return rivals.Count == 0 ? null : rivals[0].Team;
     }
 

@@ -304,7 +304,8 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
     private void Upgrades()
     {
         var threat = Views.ToDictionary(v => v.City.Id, v => v.Threat);
-        bool urgent = threat.Values.Any(t => t > 0);
+        bool urgent = threat.Values.Any(t => t > 0)
+            || ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar or StrategicPosture.Defend;
         if (!urgent && ctx.Turn % 3 != ctx.PlayerId % 3) return;
         long spare = ctx.Self.Treasury - EconomyPlanner.Reserve(ctx.Cities.Count);
         if (spare <= 0) return;

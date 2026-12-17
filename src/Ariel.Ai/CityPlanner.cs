@@ -147,6 +147,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
 
 
     private bool CanExpand(CityView v) => v.Threat == 0 && v.Population >= 2
+        && ctx.Strategy?.Posture is not StrategicPosture.Defend
         && sites.WantsMoreCities(ctx.CountUnits(UnitRole.Settler), _settlersQueued);
 
     private bool NeedsExplorer(CityView v) => ctx.Turn < 40 && ctx.CountUnits(UnitRole.Explorer) == 0
@@ -191,10 +192,24 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     private IEnumerable<(string, string, long)> StrategicOptions(CityView view)
     {
         var targets = ctx.Targets;
-        bool war = ctx.Team.Wars.Count > 0;
+        bool war = ctx.Team.Wars.Count > 0 || ctx.Strategy?.Posture == StrategicPosture.PrepareWar;
         if (targets.Coastal(view.City))
             foreach (var option in NavalOptions(view, targets, war)) yield return option;
         if (!war) yield break;
+        if (ctx.Strategy is not null)
+        {
+            var ops = new OperationalWar(ctx);
+            if (ops.IsWarHub(view, Views))
+            {
+                var quota = ops.Quota();
+                if (quota.NeedsSiege
+                    && Options.Best(view.City, UnitRole.Siege, u => AiOptions.Quality(u) + u.BombardRate + u.BombRange * 10) is { } opSiege)
+                    yield return ("cities:unit", opSiege.Id, 420);
+                if (quota.NeedsAttackers
+                    && Options.Best(view.City, UnitRole.Melee, AiOptions.Quality, AiOptions.Attacks) is { } opAttacker)
+                    yield return ("cities:unit", opAttacker.Id, 380);
+            }
+        }
         int land = ctx.CountUnits(UnitRole.Melee) + ctx.CountUnits(UnitRole.Siege);
         if (CountRole(UnitRole.Siege) < Math.Max(1, land / 4)
             && Options.Best(view.City, UnitRole.Siege, u => AiOptions.Quality(u) + u.BombardRate + u.BombRange * 10) is { } siege)
@@ -228,7 +243,14 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     private IEnumerable<(string, string, long)> ArmyOptions(CityView v)
     {
         int shortage = army.Want(Views) - army.Soldiers - _soldiersQueued;
-        long drive = 80 + Math.Min(4, shortage) * 40 + (ctx.Leader?.BuildUnitProbability ?? 25) + (ctx.AtWarWithPlayers ? 50 : 0);
+        long strategyShift = ctx.Strategy?.Posture switch
+        {
+            StrategicPosture.PrepareWar => 40,
+            StrategicPosture.TotalWar or StrategicPosture.Defend => 60,
+            StrategicPosture.Stabilize => -15,
+            _ => 0,
+        };
+        long drive = 80 + Math.Min(4, shortage) * 40 + (ctx.Leader?.BuildUnitProbability ?? 25) + (ctx.AtWarWithPlayers ? 50 : 0) + strategyShift;
         if (FocusOf(v) == CityFocus.Military) drive += 40;
         if (Options.Best(v.City, UnitRole.Melee, AiOptions.Quality, AiOptions.Attacks) is { } attacker) yield return ("cities:unit", attacker.Id, drive);
         if (ctx.CountUnits(UnitRole.Siege) < 1 + ctx.Cities.Count / 3 && Options.Best(v.City, UnitRole.Siege, AiOptions.Quality) is { } siege)
@@ -244,7 +266,26 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         if (wonder) value += 30 + (ctx.Leader?.WonderConstructRand ?? 0) / 2;
         if (value < 14) return null;
         value = value * FocusPercent(b, v) / 100;
+        value = value * StrategyBuildingPercent(b) / 100;
         return value * 1000L / BuildCost(b.Cost, v);
+    }
+
+    private int StrategyBuildingPercent(BuildingDef b)
+    {
+        if (ctx.Strategy is not { } strategy) return 100;
+        bool coreEcon = b.CommerceModifiers.Research > 0 || b.CommerceChanges.Research > 0
+            || b.YieldChanges.Food > 0 || b.YieldModifiers.Food > 0
+            || b.CommerceModifiers.Gold > 0;
+        return strategy.Posture switch
+        {
+            StrategicPosture.Develop when coreEcon => 125,
+            StrategicPosture.Stabilize when b.CommerceModifiers.Gold > 0 || b.CommerceChanges.Gold > 0
+                || b.YieldModifiers.Commerce > 0 => 135,
+            StrategicPosture.PrepareWar or StrategicPosture.TotalWar or StrategicPosture.Defend
+                when b.Experience > 0 || b.DefensePercent > 0 => 125,
+            StrategicPosture.TotalWar or StrategicPosture.Defend => 80,
+            _ => 100,
+        };
     }
 
     internal const int SlowBuildTurns = 15;

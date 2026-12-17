@@ -19,18 +19,24 @@ internal sealed class CitizenPlanner(AiContext ctx, ArmyPlan army)
             ctx.Issue(new SetCityAssignmentsCommand { Player = ctx.PlayerId, CityId = city.Id, Automatic = true, AvoidGrowth = avoid });
             // Only the garrison and threat matter here; the full view would recalculate yields and wellbeing.
             if (CityView.GarrisonOf(ctx, city) < army.DesiredGarrisonAt(city.Position, CityView.ThreatOf(ctx, city)) || TrainingSoldiers(city))
-                EmphasizeProduction(city, wellbeing, avoid);
+                Emphasize(city, wellbeing, avoid, prodWeight: 12, foodWeight: 4, commerceWeight: 1);
+            else if (ctx.Strategy?.Posture is StrategicPosture.Develop or StrategicPosture.Stabilize
+                && city.Population >= 6 && !TrainingExpansion(city))
+                Emphasize(city, wellbeing, avoid, prodWeight: 8, foodWeight: 6, commerceWeight: 8);
         }
     }
 
     private bool TrainingSoldiers(City city) => city.ProductionQueue.FirstOrDefault() is { Kind: "cities:unit" } head
         && ctx.Catalog.Roles.GetValueOrDefault(head.ContentId) is UnitRole.Melee or UnitRole.Siege;
 
-    private void EmphasizeProduction(City city, CityWellbeing wellbeing, bool avoid)
+    private bool TrainingExpansion(City city) => city.ProductionQueue.FirstOrDefault() is { Kind: "cities:unit" } head
+        && ctx.Catalog.Roles.GetValueOrDefault(head.ContentId) is UnitRole.Settler or UnitRole.Worker;
+
+    private void Emphasize(City city, CityWellbeing wellbeing, bool avoid, int prodWeight, int foodWeight, int commerceWeight)
     {
         int citizens = Math.Max(0, city.Population - wellbeing.Angry);
         var choices = Choices(city);
-        var chosen = choices.OrderByDescending(c => c.Yield.Production * 12 + c.Yield.Food * 4 + c.Yield.Commerce)
+        var chosen = choices.OrderByDescending(c => c.Yield.Production * prodWeight + c.Yield.Food * foodWeight + c.Yield.Commerce * commerceWeight)
             .ThenBy(c => c.Tile.Value).Take(citizens).ToList();
         // Repair a production-heavy assignment before it starves the city. Consumption and center minima come from content.
         var rules = ctx.Sim.Content.Get<RuleConstantsDef>().All.Single().Values;

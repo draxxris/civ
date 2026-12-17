@@ -27,6 +27,8 @@ public interface IAiPlanner : IHasId
 /// or after another contributed planner says so in its own value.</summary>
 public static class AiPlannerOrder
 {
+    /// <summary>Evaluate the global multi-turn strategic posture and budgets.</summary>
+    public const int Strategy = 50;
     /// <summary>Choose research.</summary>
     public const int Research = 100;
     /// <summary>Declare war and make peace.</summary>

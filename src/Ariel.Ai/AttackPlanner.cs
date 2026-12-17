@@ -39,7 +39,9 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
     {
         if (force.Count < MinimumForce) return false;
         int defenders = ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
-        return ExpectedWins(force, target.Position) >= (long)defenders * DefenderNeed + ReserveNeed;
+        long reserve = ctx.Strategy?.Posture == StrategicPosture.TotalWar && force.Any(u => ctx.Role(u) == UnitRole.Siege)
+            ? 800_000 : ReserveNeed;
+        return ExpectedWins(force, target.Position) >= (long)defenders * DefenderNeed + reserve;
     }
 
     /// <summary>Sum of success odds (millionths) of every unit against the tile's best defender, with collateral credit.</summary>
@@ -61,6 +63,18 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
     {
         var stage = StagingTile(force, target);
         foreach (var unit in force) ctx.Done.Add(unit.Id);
+        // For ai:strategic, don't let newly spawned rear reinforcements paralyze a front-line vanguard that is
+        // already strong enough to take the city.
+        if (ctx.Strategy is not null)
+        {
+            var vanguard = force.Where(u => ctx.Grid.Distance(u.Position, target.Position) <= 4).ToList();
+            if (vanguard.Count < force.Count && Ready(vanguard, target))
+            {
+                foreach (var rear in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 4 && u.Position != stage))
+                    ctx.MoveToward(rear, stage);
+                force = vanguard;
+            }
+        }
         // Units already at the front wait for the rear and for slow siege pieces.
         if (force.Any(u => ctx.Grid.Distance(u.Position, target.Position) > 2))
         {
@@ -77,7 +91,11 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         }
         foreach (var unit in force.Where(u => u.Position != assault.Value)) ctx.MoveToward(unit, assault.Value);
         Prepare(target.Position);
-        if (force.Any(u => ctx.Role(u) == UnitRole.Melee && u.MovesLeft <= 0)) return;
+        if (ctx.Strategy is not null)
+        {
+            if (force.Count(u => ctx.Role(u) == UnitRole.Melee && u.MovesLeft > 0) == 0) return;
+        }
+        else if (force.Any(u => ctx.Role(u) == UnitRole.Melee && u.MovesLeft <= 0)) return;
         Assault(force, target.Position);
     }
 

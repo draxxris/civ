@@ -12,6 +12,28 @@ internal sealed class StabilityAiPlanner : IAiPlanner
     public void Plan(AiContext ctx) => new StabilityPlanner(ctx).Plan();
 }
 
+/// <summary>Advises <see cref="StrategyPlanner"/> to shift toward <see cref="StrategicPosture.Stabilize"/> and avoid
+/// starting new wars when cities are approaching rebellion.</summary>
+internal sealed class StabilityStrategicAdvisor : IStrategicAdvisor
+{
+    public string Id => "revolution:strategic_advisor";
+
+    public void Advise(AiContext ctx, StrategicAdvice advice)
+    {
+        var revolution = ctx.Sim.Service<IRevolutionService>();
+        if (revolution is null || ctx.Cities.Count == 0) return;
+        int unstable = 0;
+        foreach (var city in ctx.Cities)
+        {
+            if ((city.Extensions.Get<RevolutionCityState>(ctx.Sim.Content)?.InstabilityIndex ?? 0) <= 0) continue;
+            if (revolution.DescribeCityStability(ctx.Sim, city.Id).Status >= CityStabilityStatus.Warning) unstable++;
+        }
+        if (unstable == 0) return;
+        advice.AddPostureScore(StrategicPosture.Stabilize, Math.Min(120, unstable * 50));
+        advice.AddPostureScore(StrategicPosture.PrepareWar, -40);
+    }
+}
+
 /// <summary>Suppresses rebellion in the computer player's own cities: a free garrison when one qualifies, otherwise
 /// gold, city id order first. Runs every few turns because describing a city's stability costs a wellbeing ledger.</summary>
 internal sealed class StabilityPlanner(AiContext ctx)

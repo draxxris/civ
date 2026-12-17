@@ -34,6 +34,8 @@ internal sealed class HurryPlanner(AiContext ctx, CityPlanner cities)
             var role = ctx.Catalog.Roles.GetValueOrDefault(head.ContentId);
             if (view.Threat > 0 && role is UnitRole.Melee) return 3;
             if (role == UnitRole.Settler) return 2;
+            if (ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar or StrategicPosture.Defend
+                && role is UnitRole.Melee or UnitRole.Siege) return 2;
             return 0;
         }
         return head.Kind == "cities:building"

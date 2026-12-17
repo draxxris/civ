@@ -47,6 +47,7 @@ public sealed class RevolutionMod : IPreparableMod
         context.TurnSystems.Register(new RebellionTurns(service));
         context.RegisterService<ICityUnrest>("unrest_level", service);
         context.RegisterService<Ariel.Ai.IAiPlanner>("planner", new StabilityAiPlanner());
+        context.RegisterService<Ariel.Ai.IStrategicAdvisor>("strategic_advisor", new StabilityStrategicAdvisor());
     }
 
     private static void ValidateThresholds(RevolutionRulesDef rules)

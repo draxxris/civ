@@ -78,7 +78,8 @@ internal sealed class SitePlanner
         bool worker = ctx.CountUnits(UnitRole.Worker) > 0;
         int soldiers = ctx.CountUnits(UnitRole.Melee);
         if (!worker || soldiers < 2) return false;
-        if (ctx.Turn >= CapitalGateTurn) return true;
+        int gateTurn = ctx.Strategy?.Posture == StrategicPosture.Expand ? CapitalGateTurn - 10 : CapitalGateTurn;
+        if (ctx.Turn >= gateTurn) return true;
         // A capital that has reached a working size and its happy cap gains little from waiting for the turn gate.
         return ctx.Cities.Count == 1 && ctx.Cities[0] is var capital && capital.Population >= CapitalGatePopulation
             && ctx.HappyMargin(capital) <= 0;

@@ -14,6 +14,11 @@ namespace Ariel.Ai;
 public sealed class AiContext
 {
     private Segment _segment;
+    /// <summary>Whether this turn's AI runs the global <see cref="StrategyPlanner"/>.</summary>
+    internal bool StrategicEnabled { get; set; }
+    /// <summary>The player's current multi-turn strategic plan, or null when running without
+    /// <see cref="StrategyPlanner"/>.</summary>
+    public StrategicPlan? Strategy => AiIntent.Read(this).Strategy;
     /// <summary>The threat grid every segment refills in place: one map-sized array for the whole turn instead of
     /// one per issued command, which on large maps is a large-object-heap allocation each time.</summary>
     private int[]? _threat;

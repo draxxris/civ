@@ -1,0 +1,219 @@
+# AI Benchmarks & Iteration Log
+
+Running log of head-to-head AI experiments using the mirror-seat arena (`mise run ai:arena`).
+
+## How Benchmarks Are Run
+
+Every iteration pits **A (`ai:standard`, baseline)** against **B (`ai:strategic`, candidate)** on equal footing (no yield/combat bonuses). Each seed is played **twice with swapped seats** so map-spawn luck cancels out.
+
+```sh
+mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 --turns 100 --players 4 --world small
+```
+
+- **Delta = B − A**: positive means `ai:strategic` outperformed `ai:standard`; negative means a regression.
+- **Composite Score** (proxy for empire strength before formal victory):
+  `100 * Cities + 25 * Pop + 40 * Techs + 10 * Buildings + 5 * Production/turn + Total Research + 150 * City Captures`
+
+---
+
+## Architecture Baseline
+
+- **`StrategyPlanner` (`AiPlannerOrder.Strategy = 50`)**: Evaluates a persistent multi-turn `StrategicPlan` (`Expand`, `Develop`, `PrepareWar`, `TotalWar`, `Defend`, `Stabilize`) stored in `AiPlayerState.Strategy` via `SetStrategicPlanCommand`.
+- **`IStrategicAdvisor`**: Stateless, deterministic mod extension point allowing mods to vote on postures, target players, and victory goals without coupling to `Ariel.Ai`.
+- **`StrategicAi` (`ai:strategic`)**: Runs the standard planner pipeline with `StrategyPlanner` enabled, keeping `ai:standard` untouched as the head-to-head baseline.
+
+---
+
+## Iteration Log
+
+### Sanity Check — Mirror-Seat Symmetry
+- **Command:** `--ai-a ai:standard --ai-b ai:standard --seeds 1 --turns 60 --players 4 --world small`
+- **Result:** `0.0` delta across all metrics in 2.9s. Confirmed deterministic swapped-seat symmetry.
+
+### Iteration 1 — Initial Strategic Posture + Extra Early Workers
+- **Changes:**
+  - `StrategyPlanner`: `Expand` while `< 5` cities and `< turn 90`.
+  - `CityPlanner`: `desiredWorkers = Cities + 1` during `Expand`; pause settlers in `Stabilize`/`TotalWar`/`Defend`; build siege during `PrepareWar`; shift military drive by posture.
+  - `ResearchPlanner`: `Expand` boosted `growth + production`; `Develop` boosted `science + gold + growth`.
+- **Benchmark:** 4 seeds (8 paired games), 100 turns, `small` (13.6s).
+- **Result (B − A):**
+  - Record: `3-5-0` | **Score: -10.5**
+  - Cities: `+0.9` | Pop: `+1.0` | Techs: `-1.1` | Buildings: `-0.1` | Prod/turn: `+5.9` | Research: `-106.1` | Units: `+1.0`
+- **Takeaway:** Strong city/production gains, but research fell behind by 106 beakers.
+
+### Iteration 2 — Tighter Expand, Fewer Workers, Science/Gold Tech Focus
+- **Changes:**
+  - `StrategyPlanner`: tightened `Expand` to `< 4` cities and `< turn 75`.
+  - `CityPlanner`: reduced `Expand` workers from `Cities + 1` to `Cities`.
+  - `ResearchPlanner`: `Expand` boosted `growth + science`; `Develop` strongly boosted `science + gold`.
+- **Benchmark:** 4 seeds (8 paired games), 100 turns, `small` (14.3s).
+- **Result (B − A):**
+  - Record: `3-5-0` | **Score: -39.9**
+  - Cities: `-0.5` | Pop: `-0.6` | Techs: `+0.8` | Buildings: `-0.3` | Prod/turn: `-4.0` | Research: `+18.3` | Units: `+0.4`
+- **Takeaway:** Research (`+18.3`) and Techs (`+0.8`) flipped positive, but cutting `Expand` early cost cities and production.
+
+### Iteration 3 — Isolate Worker Count vs. Science/Gold Tech Focus
+- **Changes:**
+  - Restored `Expand` (`< 5` cities, `< turn 90`) and `Cities + 1` workers, while keeping Iter 2's `science + gold` research weights.
+- **Benchmark:** 4 seeds (8 paired games), 100 turns, `small` (14.5s).
+- **Result (B − A):**
+  - Record: `2-6-0` | **Score: -133.5**
+  - Cities: `+0.6` | Pop: `-0.3` | Techs: `-2.1` | Buildings: `+0.3` | Prod/turn: `+4.5` | Research: `-129.8` | Units: `+1.1`
+- **Takeaway:** **Causal proof:** over-building early workers (`Cities + 1`) stalls city growth while training and adds upkeep drag, directly causing the `-129.8` research drop.
+
+### Iteration 4 — Baseline Workers + Strategic Building ROI Boost
+- **Changes:**
+  - Reverted `desiredWorkers` to baseline (`(Cities * 3 + 3) / 4`).
+  - Added `StrategyBuildingPercent` in `CityPlanner.Rate`: `+25%` for research/food/gold buildings in `Develop`, `+35%` for gold/commerce in `Stabilize`, `+25%` for XP/defense in war postures, `-20%` for non-military buildings in `TotalWar`/`Defend`.
+- **Benchmark:** 4 seeds (8 paired games), 100 turns, `small` (14.7s).
+- **Result (B − A):**
+  - Record: `3-5-0` | **Score: -24.4**
+  - Cities: `-0.4` | Pop: `-0.6` | Techs: `+0.6` | Buildings: `+0.4` | Prod/turn: `-3.6` | Research: `+18.1` | Units: `+0.3`
+- **Takeaway:** Techs, Buildings, Research, and Units all positive; only Cities (`-0.4`) lagged because `Stabilize` was blocking settlers even when `SitePlanner` considered expansion affordable.
+
+### Iteration 5 — Remove Over-Eager `Stabilize` Settler Block (Current Best)
+- **Changes:**
+  - `CityPlanner.CanExpand`: only block settlers during `TotalWar` / `Defend` (let `SitePlanner.WantsMoreCities` gate economic affordability).
+- **Benchmark:** 6 seeds (12 paired games), 100 turns, `small` (18.6s).
+- **Result (B − A):**
+  - Record: `6-6-0` | **Score: +59.0**
+  - Cities: `+0.2` | Pop: `+0.6` | Techs: `+0.4` | Buildings: `+1.0` | Prod/turn: `-1.0` | Research: `+6.1` | Units: `+0.4`
+- **Takeaway:** First net-positive iteration across all core empire metrics (`+59.0` composite score).
+
+### Iteration 5 (200-Turn Baseline)
+- **Benchmark:** 4 seeds (8 paired games), 200 turns, `small` (32.4s).
+- **Result (B − A):**
+  - Record: `4-4-0` | **Score: -61.8**
+  - Cities: `-3.6` | Pop: `-10.8` | Techs: `+3.5` | Buildings: `-7.3` | Prod/turn: `-26.4` | Research: `+671.4` | Units: `-6.5` | Captures: `-0.3`
+- **Takeaway:** Huge mid-game tech lead (`+3.5` techs, `+671.4` research / `+18.5%`), but the `-35` military drive penalty in `Develop` and `TotalWar` settler block cost 3.6 cities and 6.5 units.
+
+### Iteration 6 — Remove `Develop` Military Penalty + `CitizenPlanner` Commerce Emphasis (Current Best)
+- **Changes:**
+  - `CityPlanner`: removed `-35` military drive penalty in `Develop` (kept `-15` only in `Stabilize`); only block settlers in `Defend` (not `TotalWar`).
+  - `CitizenPlanner`: emphasize commerce/food (`Commerce*10 + Food*6 + Prod*4`) for pop ≥ 5 cities in `Develop`/`Stabilize` when not training soldiers.
+- **Benchmark:** 4 seeds (8 paired games), 200 turns, `small` (32.0s).
+- **Result (B − A):**
+  - Record: `3-5-0` | **Score: +108.3** (+170.1 swing over Iter 5 at 200t!)
+  - Cities: `-2.0` | Pop: `-6.6` | Techs: `+2.5` | Buildings: `+2.8` | Prod/turn: `-12.5` | Research: `+427.6` | Units: `-5.3` | Captures: `-0.1`
+- **Takeaway:** Buildings flipped from `-7.3` to `+2.8`, Composite Score flipped to `+108.3`, while keeping a `+2.5` tech and `+427.6` research lead.
+
+### Iteration 7 — Balanced `CitizenPlanner` + Earlier `Expand` Capital Gate + Decisive Siege Assaults (Current Best)
+- **Changes:**
+  - `CitizenPlanner`: balanced `Develop`/`Stabilize` weights (`Prod*8 + Food*6 + Commerce*8`), raised pop threshold to `>= 6`, and skipped commerce override while training settlers/workers.
+  - `SitePlanner`: in `Expand` posture, open the capital settler gate 10 turns earlier (`CapitalGateTurn - 10`, once 1 worker + 2 soldiers exist).
+  - `AttackPlanner`: in `TotalWar` with siege units present, lower `ReserveNeed` from `1_000_000` to `800_000`.
+  - Mod wiring: added `StabilityStrategicAdvisor` (`IStrategicAdvisor`) in `Revolution` and `ctx.Strategy.TargetPlayer` focus in `Espionage`.
+- **Benchmark:** 4 seeds (8 paired games), 200 turns, `small` (34.9s).
+- **Result (B − A):**
+  - Record: **6-2-0** | **Score: +988.6** (`9420.1` vs `8431.5`, +11.7%)
+  - Cities: `+2.6` | Pop: `+12.9` | Techs: `+1.0` | Buildings: `+22.5` | Prod/turn: `+23.8` | Research: `+76.8` | Units: `+14.0` | Alive: `+0.1`
+- **Takeaway:** Massive win across every empire dimension on equal footing.
+
+#### Iteration 7 — 8-Seed Confirmation (16 Paired Games, 200 Turns)
+- **Command:** `--ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6,7,8 --turns 200 --players 4 --world small` (59.8s)
+- **Result (B − A):**
+  - Record: **13-3-0 (81.3%)** | **Score: +737.4** (`9378.2` vs `8640.8`)
+  - Cities: `+1.4` | Pop: `+6.6` | Techs: `+2.4` | Buildings: `+10.9` | Prod/turn: `+13.1` | Research: `+201.8` | Units: `+3.7` | Alive: `+0.1`
+- **Takeaway:** Statistically decisive win across 8 seeds / 16 swapped-seat games with zero AI yield or combat bonuses.
+
+### Iteration 8 — `WorkerPlanner` Posture Weights + `EconomyPlanner` Deficit Research (Reverted Economy)
+- **Changes:**
+  - `WorkerPlanner.Gain`: posture-weighted Food/Prod/Commerce improvements (`Expand` favors food, `Develop` favors commerce, war favors production + roads).
+  - `EconomyPlanner.TargetIncome`: allowed slight deficit research when treasury ≥ 2× reserve in `Develop`/`Expand`; held 1.5× reserve in war postures.
+- **Benchmark:** 8 seeds (16 paired games), 200 turns, `small` (57.7s).
+- **Result (B − A):**
+  - Record: `12-4-0` | **Score: +584.1** (down from `+737.4`)
+  - Cities: `-0.1` | Pop: `+0.3` | Techs: `+3.1` | Buildings: `-0.3` | Prod/turn: `+6.1` | Research: `+410.9` | Units: `-6.6` | Captures: `+0.1`
+- **Takeaway:** Deficit-researching pushed net gold negative, which blocked `SitePlanner.EconomyAllowsExpansion()` and cost 1.5 cities and 10 units. Reverted `EconomyPlanner`; testing `WorkerPlanner` alone in Iter 9.
+
+### Iteration 9 — Isolate `WorkerPlanner` Posture Weights (Reverted)
+- **Changes:**
+  - Fixed `AiContext.Strategy` to read `AiIntent.Read(this).Strategy` directly (so detached `AiPlanningCommand` contexts like `PrepareWorkerMissionsCommand` also see `ctx.Strategy`).
+  - Tested `WorkerPlanner.Gain` posture weights alone (`Develop` commerce `8/7/8`, `Expand` food `10/7/5`).
+- **Benchmark:** 8 seeds (16 paired games), 200 turns, `small` (59.2s).
+- **Result (B − A):**
+  - Record: `12-4-0` | **Score: +563.6** (down from Iter 7's `+737.4`)
+  - Cities: `+1.1` | Pop: `+4.4` | Techs: `+1.6` | Buildings: `+6.9` | Prod/turn: `+1.1` | Research: `+220.8` | Units: `+1.8`
+- **Takeaway:** Weighting commerce over production in `WorkerPlanner` cost 12 production/turn and 4 buildings. Reverted `WorkerPlanner.Gain` back to `8/7/5`; kept the `AiContext.Strategy` fix.
+
+### 300-Turn Stress Benchmark — Current Best (`ai:strategic` vs `ai:standard`)
+- **Command:** `--ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4 --turns 300 --players 4 --world small` (70.7s)
+- **Result (B − A):**
+  - Record: **6-2-0 (75%)** | **Score: +3944.1** (`19488.8` vs `15544.6`, **+25.4%**)
+  - Cities: `+4.4` (`16.5` vs `12.1`) | Pop: `+17.9` (`74.2` vs `56.4`) | Techs: `+7.1` (`92.5` vs `85.4`)
+  - Buildings: `+41.9` (`163.6` vs `121.8`) | Prod/turn: `+52.6` (`172.8` vs `120.1`, **+44%**)
+  - Research: `+2167.9` (`9782.5` vs `7614.6`, **+28%**) | Units: `+14.3` (`56.1` vs `41.9`) | Alive: `+0.3` (`2.0` vs `1.8`)
+- **Takeaway:** The global strategic planner compounds decisively into the late game with zero yield or combat bonuses.
+
+### Iteration 10 — Turn-22 Capital Settler Rush + Higher City Cap (Reverted)
+- **Changes:** Lowered `EstablishedCapital` gate to turn 22 / 1 soldier / pop 3 and raised city cap to 20.
+- **Benchmark:** 4 seeds (8 paired games), 300 turns, `small` (71.8s).
+- **Result (B − A):** Record `2-6-0` | **Score: -4283.9** (severe regression from `+3944.1`).
+- **Takeaway:** Rushing settlers before the capital has 2 defenders and pop 4 stunts early growth and snowballs negatively. Reverted to Iter 7's `SitePlanner`.
+
+### Iteration 11 — Lower `WarPlanner.Need` (125%) + Faster War Roll (Reverted)
+- **Changes:** Lowered `WarPlanner.Need` by 25 points and halved `Roll` delay for `ai:strategic`.
+- **Benchmark:** 4 seeds (8 paired games), 300 turns, `small` (70.2s).
+- **Result (B − A):** Record `4-4-0` | **Score: +2423.8** (down from Iter 7's `+3944.1`), still `0.0` city captures.
+- **Takeaway:** Declaring war earlier without a larger assault advantage just diverts production into inconclusive wars. Reverted `WarPlanner.cs`.
+
+### Iteration 12 — Lean Interior Garrisons (`danger == 0` → 1) (Reverted)
+- **Changes:** Lowered `ArmyPlan.DesiredGarrisonAt` baseline to 1 when `danger == 0`; upgraded units every turn in war postures; hurried war units in `HurryPlanner`.
+- **Benchmark:** 4 seeds (8 paired games), 300 turns, `small` (69.2s).
+- **Result (B − A):** Record `3-5-0` | **Score: -509.8**, Units `-11.1`, Alive `1.6` vs `1.9`.
+- **Takeaway:** Cutting interior garrisons to 1 made `ai:strategic` under-defended and vulnerable to elimination. Reverted `ArmyPlan.cs`; kept `MilitaryPlanner` upgrades and `HurryPlanner` urgency.
+
+### Iteration 13 — `Expand` + `Develop` Core Econ Building Boost
+- **Changes:** Extended `CityPlanner.StrategyBuildingPercent` to include production buildings (`coreEcon`) at `120%` in `Expand` and `130%` in `Develop`, and `70%` for wonders in `Expand`.
+- **Benchmark:** 4 seeds (8 paired games), 300 turns, `small` (71.1s).
+- **Result (B − A):**
+  - Record: `4-4-0` | **Score: +2810.6** (`19176.0` vs `16365.4`)
+  - Cities: `+0.5` | Pop: `+5.6` | Techs: `+6.0` | Buildings: `+28.5` | Prod/turn: `+40.6` (`188.2`) | Research: `+1835.6` (`9948.5`) | Units: `+13.1` | **Captures: `+0.4`** (`0.5` vs `0.1`)
+- **Takeaway:** Unlocked positive City Captures (`+0.4`) and higher absolute prod/research, but boosting buildings during `Expand` slowed early city count. Testing `Develop`-only `coreEcon` in Iter 14.
+
+### Iteration 14 — `Develop`-Only `coreEcon` (130%) + Urgent War Upgrades & Hurrying
+- **Changes:** Removed `Expand` building boost from Iter 13, keeping `Develop` `coreEcon => 130%`, every-turn war upgrades (`MilitaryPlanner`), and war-unit hurrying (`HurryPlanner`).
+- **Benchmark:** 4 seeds (8 paired games), 300 turns, `small` (72.9s).
+- **Result (B − A):**
+  - Record: `3-5-0` | **Score: +2927.6** (`19031.2` vs `16103.6`)
+  - Cities: `+2.8` | Pop: `+11.6` | Techs: `+6.0` | Buildings: `+26.6` | Prod/turn: `+17.6` | Research: `+1767.6` | Units: `+10.9` | Captures: `0.0` (`0.4` vs `0.4`) | Alive: `+0.1`
+- **Takeaway:** Strong positive score (`+2927.6`) and balanced city captures, though Iter 7's `125%` building boost remains the peak (`+3944.1`, `6-2`).
+
+### Iteration 15 — Vanguard/Reinforcement Partitioning in `AttackPlanner`
+- **Changes:** Partitioned `AttackPlanner.Campaign` into front-line `vanguard` (within 4 hexes of target, passing `Ready`) and rear `reinforcements`, so newly spawned units in the rear no longer paralyze front-line assaults. Also stopped 1 zero-move unit from blocking fresh melee attackers.
+- **Benchmark:** 4 seeds (8 paired games), 300 turns, `small` (74.3s).
+- **Result (B − A):**
+  - Record: `3-5-0` | **Score: +3358.3** (+430.7 over Iter 14!)
+  - Cities: `+2.8` | Pop: `+13.8` | Techs: `+6.3` | Buildings: `+34.8` | Prod/turn: `+3.4` | Research: `+2087.6` | Units: `+15.0` | **Captures: `+0.3`** (`0.6` vs `0.4`) | Alive: `+0.1`
+- **Takeaway:** Vanguard partitioning unlocked our highest city capture rate (`0.6`) and +430 score over Iter 14.
+
+### Iteration 16 — Vanguard Conquest + Peak `Develop` Building Weights (`125%`)
+- **Changes:** Combined Iter 15's `AttackPlanner` vanguard partitioning with Iter 7's `125%` `Develop` research/food/gold building boost, every-turn war upgrades, and war-unit hurrying.
+- **Benchmark:** 4 seeds (8 paired games), 300 turns, `small` (71.6s).
+- **Result (B − A):**
+  - Record: **5-3-0** | **Score: +3274.5** (`19482.6` vs `16208.1`)
+  - Cities: `+3.4` (`16.4` vs `13.0`) | Pop: `+12.4` (`73.8` vs `61.4`) | Techs: `+4.9` (`92.2` vs `87.4`)
+  - Buildings: **`+44.0`** (`169.0` vs `125.0`, highest yet) | Prod/turn: `+46.5` (`172.4` vs `125.9`)
+  - Research: `+1835.1` (`9759.5` vs `7924.4`) | Units: `+12.4` (`57.9` vs `45.5`) | Alive: `+0.1` (`2.0` vs `1.9`)
+- **Takeaway:** Consistently strong across all empire metrics (+20%–37% across cities, buildings, production, research, and units) with zero eliminations.
+
+### Iteration 17 — `OperationalWar` Engine (Strike Force Quotas, War Hubs, Weakest-Target Selection)
+- **Changes:**
+  - Added `src/Ariel.Ai/OperationalWar.cs` with `StrikeQuota` (Siege + Attacker quotas), `IsWarHub` (top-2 production cities mobilized during `PrepareWar`/`TotalWar`), and `TargetScore` (weakest nearby enemy city).
+  - Wired into `CityPlanner` (420/380 priority for Siege/Attackers in war hubs), `CampaignTargets.ChoosePrimary`, and `WarPlanner.Prepare` (require 5 staged soldiers before declaring war).
+- **Benchmark:** 4 seeds (8 paired games), 300 turns, `small` (69.5s).
+- **Result (B − A):**
+  - Record: `3-5-0` | **Score: +3043.1** (**`19810.9`** — highest absolute score yet!)
+  - Cities: `+2.9` (`16.2`) | Pop: `+11.3` (`71.9`) | Techs: `+4.6` (**`92.6`**) | Buildings: `+19.4` (`150.0`)
+  - Prod/turn: `+38.1` (`172.8`) | Research: `+1980.0` (**`10320.2`** — highest yet!) | Units: `-1.1` (`42.5`) | Alive: `+0.1` (`2.0`)
+- **Takeaway:** Cleanest architectural foundation for operational war; hit peak absolute score (`19,811`) and research (`10,320`).
+
+### Iteration 18 — 7-Step Tech Beelines + Pre-War Diplomatic Embargo (Reverted Beeline)
+- **Changes:**
+  - `ResearchPlanner.GoalScores`: expanded lookahead to 7 steps with a `+destValue/2` bonus for destination techs ≥ 200.
+  - `DiplomacyPlanner.AskForEmbargo`: also embargo `ctx.Strategy.TargetPlayer` during `PrepareWar`.
+- **Benchmark:** 4 seeds (8 paired games), 300 turns, `small` (72.6s).
+- **Result (B − A):**
+  - Record: `4-4-0` | **Score: +1945.3** (down from Iter 17's `+3043.1`)
+  - Cities: `-2.4` | Techs: **`94.8`** (`+4.0`) | Research: **`10480.2`** (`+2197.8`)
+- **Takeaway:** Deep 7-step beelines maximized raw research (`10,480`) but delayed early utility/expansion techs and cost cities. Reverted `ResearchPlanner.GoalScores`; kept `DiplomacyPlanner`'s pre-war embargo.

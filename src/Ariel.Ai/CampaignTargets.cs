@@ -59,8 +59,17 @@ internal sealed class CampaignTargets(AiContext ctx)
     private bool Reusable(CampaignGoal? goal, string dependencies) => goal is not null
         && goal.Dependencies == dependencies && AiIntent.Reusable(ctx, goal.EvaluatedTurn, goal.ReviewTurn);
 
-    private City? ChoosePrimary(int area) => Enemies.Where(c => Area(c.Position) == area)
-        .OrderBy(c => DistanceFromHome(c)).ThenBy(c => c.Id).FirstOrDefault();
+    private City? ChoosePrimary(int area)
+    {
+        if (ctx.Strategy is not null)
+        {
+            var ops = new OperationalWar(ctx);
+            return Enemies.Where(c => Area(c.Position) == area)
+                .OrderBy(c => ops.TargetScore(c, DistanceFromHome(c))).ThenBy(c => c.Id).FirstOrDefault();
+        }
+        return Enemies.Where(c => Area(c.Position) == area)
+            .OrderBy(c => DistanceFromHome(c)).ThenBy(c => c.Id).FirstOrDefault();
+    }
 
     /// <summary>A campaign review (<see cref="ReviewCampaignGoalsCommand"/>) for <paramref name="area"/> just succeeded:
     /// its validation evaluated the dependencies on the state as it stands now, since the review wrote only the AI's

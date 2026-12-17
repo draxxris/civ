@@ -17,6 +17,7 @@ public sealed class AiModule : IMod
     public void Register(IModContext context)
     {
         context.PlayerAIs.Register(new StandardAi());
+        context.PlayerAIs.Register(new StrategicAi());
         StandardPlanners.Register(context);
         context.RegisterService<IAiValuer<CivicSubject>>("diplomacy_civic_valuer", new DiplomacyCivicValuer());
         context.RegisterService<IDealAppraiser>("deal_appraiser", new DealAppraiser());
@@ -30,6 +31,7 @@ public sealed class AiModule : IMod
         context.RegisterCommand<ForgetUnitMissionCommand>("forget_unit_mission");
         context.RegisterCommand<PruneAiIntentCommand>("prune_intent");
         context.RegisterCommand<PrepareWarCommand>("prepare_war");
+        context.RegisterCommand<SetStrategicPlanCommand>("set_strategic_plan");
         context.Subscribe<CombatResolved>("war_score_combat", WarRecord.Combat);
         context.Subscribe<CityCaptured>("war_score_capture", WarRecord.Capture);
         context.Subscribe<WarDeclared>("war_score_declared", WarRecord.Declared);

@@ -64,7 +64,21 @@ internal sealed class ResearchPlanner(AiContext ctx)
     {
         long value = 40 + ctx.FlavorScore(tech.Flavors) * 3 + Math.Min(tech.AiWeight, 1000) / 20;
         return value + UnlockValue(tech.Id) + ResourceValue(tech.Id, ownedBonuses) + CapabilityValue(tech)
-            + ctx.Adjustment(new TechSubject(tech));
+            + StrategicBonus(tech) + ctx.Adjustment(new TechSubject(tech));
+    }
+
+    private long StrategicBonus(TechDef tech)
+    {
+        if (ctx.Strategy is not { } strategy) return 0;
+        long Flavor(string key) => tech.Flavors.GetValueOrDefault(key);
+        return strategy.Posture switch
+        {
+            StrategicPosture.Expand => (Flavor("growth") + Flavor("science")) * 4,
+            StrategicPosture.Develop => (Flavor("science") + Flavor("gold")) * 6 + Flavor("growth") * 3,
+            StrategicPosture.PrepareWar or StrategicPosture.TotalWar or StrategicPosture.Defend => Flavor("military") * 6,
+            StrategicPosture.Stabilize => (Flavor("gold") + Flavor("science")) * 5,
+            _ => 0,
+        };
     }
 
     private long RemainingCost(IResearchCosts costs, TechDef tech)
