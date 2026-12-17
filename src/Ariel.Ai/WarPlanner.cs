@@ -10,6 +10,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     private const int CheckInterval = 5, MinimumTurn = 45;
     internal const int PreparationTurns = 5, MaximumPreparationTurns = 16, StagedSoldiers = 3, StagingRadius = 3;
     internal const int LongWarTurns = 40, WinningScore = 150, LosingScore = -150;
+    internal const int OverseasPowerSurcharge = 45, OverseasRange = 26;
 
     public void Plan()
     {
@@ -38,12 +39,17 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
             ctx.Issue(new PrepareWarCommand { Player = ctx.PlayerId });
     }
 
-    /// <summary>The own city closest to the target's nearest known city: where the army gathers before a declaration.</summary>
+    /// <summary>The own city closest to the target's nearest known city: where the army gathers before a declaration.
+    /// For an overseas-only target, stages at the closest coastal port.</summary>
     public City? BorderCity(int target)
     {
-        var theirs = KnownCities(target).ToList();
-        if (theirs.Count == 0) return null;
-        return ctx.Cities.OrderBy(c => theirs.Min(t => ctx.Grid.Distance(c.Position, t.Position))).ThenBy(c => c.Id).FirstOrDefault();
+        var shared = SharedLandmassCities(target).ToList();
+        if (shared.Count > 0)
+            return ctx.Cities.OrderBy(c => shared.Min(t => ctx.Grid.Distance(c.Position, t.Position))).ThenBy(c => c.Id).FirstOrDefault();
+        var overseas = OverseasCities(target).ToList();
+        if (overseas.Count == 0) return null;
+        return ctx.Cities.Where(ctx.Targets.PortAccess)
+            .OrderBy(c => overseas.Min(t => ctx.Grid.Distance(c.Position, t.Position))).ThenBy(c => c.Id).FirstOrDefault();
     }
 
     /// <summary>Soldiers within reach of the border city, beyond the ones it keeps as its garrison.</summary>
@@ -63,8 +69,9 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         if (ctx.Strategy is not null)
         {
             int techLead = ctx.Team.Techs.Count - ctx.Sim.TeamOf(target).Techs.Count;
-            if (ctx.CountUnits(UnitRole.Siege) >= 2 && ours * 100 >= theirs * 165) return true;
-            if (techLead >= 5 && ctx.CountUnits(UnitRole.Siege) >= 1 && ours * 100 >= theirs * 130) return true;
+            int surcharge = IsOverseasOnly(target) ? OverseasPowerSurcharge : 0;
+            if (ctx.CountUnits(UnitRole.Siege) >= 2 && ours * 100 >= theirs * (165 + surcharge)) return true;
+            if (techLead >= 5 && ctx.CountUnits(UnitRole.Siege) >= 1 && ours * 100 >= theirs * (130 + surcharge)) return true;
         }
         return ctx.Sim.Rng.Next(delay) == 0;
     }
@@ -75,7 +82,8 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     private long Ratio(int player) => AiContext.Power(ctx.Sim, ctx.PlayerId) * 100 / Math.Max(1, AiContext.Power(ctx.Sim, player));
 
     /// <summary>Still strong enough, with a little slack so preparation does not flicker on and off.</summary>
-    private bool Favourable(int player) => AttitudeNeed(player) is { } shift && Ratio(player) >= Need + shift + AllyShift(player) - 20;
+    private bool Favourable(int player) => AttitudeNeed(player) is { } shift
+        && Ratio(player) >= Need + shift + AllyShift(player) + (IsOverseasOnly(player) ? OverseasPowerSurcharge : 0) - 20;
 
     /// <summary>Among rivals weak enough to attack, the one whose nearby cities are worth the most.</summary>
     public int? ChooseTarget()
@@ -88,7 +96,8 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
             long techShift = ctx.Strategy is not null
                 ? -Math.Min(35, Math.Max(0, ctx.Team.Techs.Count - ctx.Sim.TeamOf(other.Id).Techs.Count - 4) * 5)
                 : 0;
-            long need = Need + shift + AllyShift(other.Id) + techShift;
+            long overseasShift = IsOverseasOnly(other.Id) ? OverseasPowerSurcharge : 0;
+            long need = Need + shift + AllyShift(other.Id) + techShift + overseasShift;
             if (ratio < need) continue;
             long score = TargetValue(other.Id) + Math.Min(300, ratio - need) / 2;
             if (score <= bestScore) continue;
@@ -142,20 +151,62 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         };
     }
 
-    /// <summary>The player's cities on a landmass we have cities on, on plots our team has revealed.</summary>
+    /// <summary>The player's revealed cities on a landmass we share, or beachhead cities overseas when we have
+    /// lift capacity and naval parity.</summary>
     private IEnumerable<City> KnownCities(int player)
+    {
+        var shared = SharedLandmassCities(player).ToList();
+        return shared.Count > 0 ? shared : OverseasCities(player);
+    }
+
+    private IEnumerable<City> SharedLandmassCities(int player)
     {
         var areas = ctx.Cities.Select(c => ctx.Sim.State.PlotAt(c.Position).AreaId).ToHashSet();
         return ctx.Sim.State.Cities.Where(c => c.Owner == player && areas.Contains(ctx.Sim.State.PlotAt(c.Position).AreaId)
             && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id));
     }
 
+    private IEnumerable<City> OverseasCities(int player)
+    {
+        var areas = ctx.Cities.Select(c => ctx.Sim.State.PlotAt(c.Position).AreaId).ToHashSet();
+        return ctx.Sim.State.Cities.Where(c => c.Owner == player && !areas.Contains(ctx.Sim.State.PlotAt(c.Position).AreaId)
+            && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id)
+            && ctx.Targets.Beaches(c).Any());
+    }
+
+    private bool IsOverseasOnly(int player) => !SharedLandmassCities(player).Any() && OverseasCities(player).Any();
+
+    /// <summary>Overseas invasions are risky: require cross-water lift (embarkation or >= 2 transports + escort from a
+    /// coastal port) and naval combat parity against the target before considering an overseas war.</summary>
+    public bool CanProjectOverseas(int target)
+    {
+        bool embarkLift = ctx.Sim.Rules().EmbarkRules.Count > 0
+            && ctx.Units.Count(u => ctx.Alive(u) && u.Health > 0 && ctx.Role(u) is UnitRole.Melee or UnitRole.Siege && ctx.CanEmbark(u)) >= 4;
+        bool fleetLift = ctx.Cities.Any(ctx.Targets.PortAccess)
+            && ctx.CountUnits(UnitRole.NavalTransport) >= 2
+            && ctx.CountUnits(UnitRole.NavalCombat) >= 1;
+        if (!embarkLift && !fleetLift) return false;
+        long ourNavy = NavalCombatStrength(ctx.PlayerId);
+        long theirNavy = NavalCombatStrength(target);
+        return ourNavy >= theirNavy;
+    }
+
+    private long NavalCombatStrength(int player) => ctx.Sim.State.Units
+        .Where(u => u.Owner == player && u.Health > 0 && ctx.Role(u) == UnitRole.NavalCombat)
+        .Sum(u => (long)ctx.Def(u).Strength * u.Health / 100);
+
     private bool Candidate(int player)
     {
         if (player == ctx.PlayerId || !PlayerRules.IsNation(ctx.Sim, player) || ctx.Sim.State.PlayerById(player).TeamId == ctx.Self.TeamId) return false;
         if (ctx.Cities.Count == 0) return false;
-        var theirs = KnownCities(player).ToList();
-        return theirs.Count > 0 && theirs.Min(c => ctx.Cities.Min(own => ctx.Grid.Distance(own.Position, c.Position))) <= 22;
+        var shared = SharedLandmassCities(player).ToList();
+        if (shared.Count > 0)
+            return shared.Min(c => ctx.Cities.Min(own => ctx.Grid.Distance(own.Position, c.Position))) <= 22;
+        if (!CanProjectOverseas(player)) return false;
+        var ports = ctx.Cities.Where(ctx.Targets.PortAccess).ToList();
+        if (ports.Count == 0) return false;
+        var overseas = OverseasCities(player).ToList();
+        return overseas.Count > 0 && overseas.Min(c => ports.Min(p => ctx.Grid.Distance(p.Position, c.Position))) <= OverseasRange;
     }
 
     /// <summary>Propose a bilateral peace treaty when the war is being lost (in power or in results), or when a long
