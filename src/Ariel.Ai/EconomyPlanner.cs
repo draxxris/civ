@@ -13,8 +13,14 @@ internal sealed class EconomyPlanner(AiContext ctx)
     /// <summary>The commerce types the planner ever sets a rate on: gold and research, and culture for unrest. Every other
     /// loaded type stays at zero.</summary>
     internal static readonly string[] Funded = [FoundationCommerce.GoldKey, FoundationCommerce.ResearchKey, FoundationCommerce.CultureKey];
-    private CommerceVector Rates(long gold, long research, long culture = 0) => ctx.Sim.Rules().Commerce.Zero
-        .With(FoundationCommerce.GoldKey, gold).With(FoundationCommerce.ResearchKey, research).With(FoundationCommerce.CultureKey, culture);
+    private const string EspionageKey = "espionage";
+    private CommerceVector Rates(long gold, long research, long culture = 0, long espionage = 0)
+    {
+        var vec = ctx.Sim.Rules().Commerce.Zero
+            .With(FoundationCommerce.GoldKey, gold).With(FoundationCommerce.ResearchKey, research).With(FoundationCommerce.CultureKey, culture);
+        return espionage > 0 && HasEspionageCommerce() ? vec.With(EspionageKey, espionage) : vec;
+    }
+    private bool HasEspionageCommerce() => ctx.Sim.Rules().Commerce.Types.Any(t => t.Key == EspionageKey);
     private int Step => Math.Max(1, int.TryParse(ctx.Sim.Content.Get<Ariel.Content.Schema.RuleConstantsDef>().All.Single()
         .Raw.GetValueOrDefault("COMMERCE_PERCENT_CHANGE_INCREMENTS", "5"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : 5);
 
@@ -36,7 +42,26 @@ internal sealed class EconomyPlanner(AiContext ctx)
             rates = next; net = nextNet;
         }
         rates = WithCulture(economy, forecast, rates, target);
+        rates = WithEspionage(economy, forecast, rates, target);
         Apply(economy, rates);
+    }
+
+    /// <summary>When the espionage commerce type is loaded and the empire knows a rival, invest a modest share of
+    /// commerce into espionage (5% peacetime, 10% during war/preparation) without starving research or income.</summary>
+    private CommerceVector WithEspionage(IPlayerEconomyService economy, IEconomyForecast forecast, CommerceVector rates, long target)
+    {
+        if (!HasEspionageCommerce() || ctx.Cities.Count < 2) return rates;
+        bool hasMetRival = ctx.Sim.State.Players.Any(p => p.Id != ctx.PlayerId && p.TeamId != ctx.Team.Id
+            && PlayerRules.IsNation(ctx.Sim, p.Id) && ctx.Sim.Rules().Relations.HasMet(ctx.Sim, ctx.Team.Id, p.TeamId));
+        if (!hasMetRival) return rates;
+        bool war = ctx.AtWarWithPlayers || ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar;
+        int wantSteps = war && rates.Research >= 50 ? 2 : rates.Research >= 40 ? 1 : 0;
+        if (wantSteps <= 0) return rates;
+        long esp = Math.Min(rates.Research, (long)Step * wantSteps);
+        if (esp <= 0) return rates;
+        var next = Rates(rates.Gold, rates.Research - esp, rates.Culture, esp);
+        if (economy.ValidateRates(ctx.Sim, ctx.PlayerId, next) is not null) return rates;
+        return forecast.NetGold(next) >= Math.Min(target, forecast.NetGold(rates)) ? next : rates;
     }
 
     internal const int CultureSteps = 2;

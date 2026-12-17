@@ -72,11 +72,19 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         {
             Prepare(target.Position);
             int defenders = ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
-            if (defenders == 0 || Ready(adjacent, target) || (adjacent.Count >= MinimumForce && adjacent.Count >= defenders + 1))
+            bool holdForBombard = ShouldHoldForBombard(adjacent, target, defenders);
+            if (!holdForBombard && (defenders == 0 || Ready(adjacent, target) || (adjacent.Count >= MinimumForce && adjacent.Count >= defenders + 1)))
             {
                 Assault(adjacent, target.Position);
                 var rear = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) > 1).ToList();
                 var reinforceTile = AssaultTile(rear, target) ?? stage;
+                foreach (var u in rear.Where(u => u.Position != reinforceTile)) ctx.MoveToward(u, reinforceTile);
+                return;
+            }
+            if (holdForBombard)
+            {
+                var rear = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) > 1).ToList();
+                var reinforceTile = AssaultTile(rear, target) ?? adjacent[0].Position;
                 foreach (var u in rear.Where(u => u.Position != reinforceTile)) ctx.MoveToward(u, reinforceTile);
                 return;
             }
@@ -100,6 +108,14 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         var assault = AssaultTile(force, target);
         if (assault is null)
         {
+            if (force.Any(u => u.Position != stage && ctx.Grid.Distance(u.Position, target.Position) > 1))
+            {
+                // Gather the whole force onto the staging tile first so fast cavalry don't outrun 1-move siege on rough terrain.
+                foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1 && u.Position != stage))
+                    ctx.MoveToward(unit, stage);
+                Prepare(target.Position);
+                return;
+            }
             // Fall back to advancing non-adjacent units individually toward the best land tile beside the city.
             var fallback = ctx.Grid.Neighbors(ctx.Tile(target.Position)).Where(_targets.Land)
                 .OrderByDescending(TileDefense).ThenBy(t => t.Value).Select(ctx.Grid.HexOf).FirstOrDefault();
@@ -111,9 +127,27 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1 && u.Position != assault.Value))
             ctx.MoveToward(unit, assault.Value);
         Prepare(target.Position);
-        if (force.Count(u => ctx.Grid.Distance(u.Position, target.Position) == 1 && u.MovesLeft > 0) == 0)
+        var readyAdjacent = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) == 1 && u.MovesLeft > 0).ToList();
+        if (readyAdjacent.Count == 0)
+            return;
+        int currentDefenders = ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
+        if (ShouldHoldForBombard(force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) == 1).ToList(), target, currentDefenders))
             return;
         Assault(force, target.Position);
+    }
+
+    /// <summary>When siege bombarders are adjacent and the city still has substantial defenses, hold the melee assault
+    /// so bombarders can strip walls first — unless the adjacent force already has overwhelming odds.</summary>
+    private bool ShouldHoldForBombard(List<Unit> adjacent, City target, int defenders)
+    {
+        if (defenders == 0) return false;
+        int defense = ctx.Sim.Rules().Combat.CityDefense(ctx.Sim, target.Id);
+        if (defense < 20 || (defenders < 2 && defense < 35)) return false;
+        bool hasAdjacentBombarder = adjacent.Any(u => ctx.Alive(u) && ctx.Def(u).BombardRate > 0);
+        if (!hasAdjacentBombarder) return false;
+        // Don't delay if the adjacent stack can already crush the garrison cleanly.
+        if (ExpectedWins(adjacent, target.Position) >= (long)defenders * 1_100_000 + 600_000) return false;
+        return true;
     }
 
     /// <summary>Attack one unit at a time, choosing again after every fight. Collateral siege goes first while more than

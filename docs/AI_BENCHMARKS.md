@@ -384,3 +384,19 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
 ### Retirement of `ai:baseline`
 - **Decision:** Retired `ai:baseline` (`BaselineAi` in `Strategy.cs`, registration in `AiModule.cs`, and `AiContext.StrategicEnabled`) and removed all `ctx.Strategy is not null` feature-gate branches across `src/Ariel.Ai/` (`ArmyPlan`, `AttackPlanner`, `CampaignTargets`, `CitizenPlanner`, `CityPlanner`, `DiplomacyPlanner`, `HurryPlanner`, `MilitaryPlanner`, `NavalPlanner`, `SitePlanner`, `WarPlanner`).
 - **Next Benchmarking Model:** `ai:standard` is now the single shipped computer player. Future A/B benchmarks will use Jack-vs-Jill variant/policy comparisons on `ai:standard` (orthogonal to leader personalities).
+
+### Iteration 32 — Pre-Assault Spy Breaching, Siege Bombardment Hold & Synchronized Stack March (Jack vs Jill)
+- **Changes:**
+  - **Pre-assault spy breaching (`src/Mods/Espionage/EspionagePlanner.cs`):** Moved `EspionageAiPlanner.Order` to `AiPlannerOrder.Military - 50` (before combat), aimed wartime/preparing spies at besieged/front-line enemy cities instead of the interior capital, and prioritized `DestroyBuilding` (Walls/Castles) and `InciteRevolt` whenever friendly attackers are within 2 tiles of the city.
+  - **Siege bombardment & synchronized march (`src/Ariel.Ai/AttackPlanner.cs`):** Added `ShouldHoldForBombard` (hold melee assault while adjacent siege strips defenses >= 20% on multi-defender or >= 35% fortified cities unless already overwhelming) and synchronized staging onto `stage` when rough terrain prevents simultaneous arrival on the assault tile.
+- **Jack vs Jill Benchmark (`--personality-a aggressive --personality-b aggressive --opt-b war:siege_sync=1`, 300t, 4 seeds / 8 paired games, `small`, 76.3s):**
+  - Record: **`3-5-0`** (Jill wins 5 of 8) | **Score Delta: `+0.4%`** (`16,751.9` vs `16,681.1`, `+70.8`) | Cities `+0.4` | Buildings `+2.3` | Prod/turn **`+8.3`** (`135.9` vs `127.6`) | Research `+45.1` | Units **`+3.9`** (`43.9` vs `40.0`) | Alive `2.0` vs `2.0`. Promoted into default `AttackPlanner.cs`.
+
+### Iteration 33 — Active Espionage (First-Spy Priority + Commerce Slider) & Upgraded 16-Game Arena
+- **Benchmark Harness (`tools/Ariel.Benchmarks/AiEvaluation/ArenaCli.cs`):**
+  - Added 4-way parallel match execution, `--mods <list>` optional mod loading, paired seed-level statistics (`Mean Delta ± SE`, `t`-stat, seeds positive), and spy telemetry (`Spies`, `Spy Missions OK`).
+- **AI Changes:**
+  - **Spy training (`src/Mods/Espionage/EspionagePlanner.cs`):** Raised `SpyWishes` first-spy score from `150` to `1200` (when `have == 0 && Cities >= 2`) and subsequent spies to `450` (`+40` during war/preparation) so cities reliably train at least 1 spy once Alphabet is researched.
+  - **Espionage commerce slider (`src/Ariel.Ai/EconomyPlanner.cs`):** Added mod-agnostic `WithEspionage` allocating 5% commerce in peacetime (`Research >= 40`) and 10% during war/preparation (`Research >= 50`) when the `"espionage"` commerce type is loaded and a rival is met.
+- **Jack vs Jill Benchmark (`--mods Espionage --personality-a aggressive --personality-b aggressive --opt-b espionage:active=1`, 300t, 8 seeds / 16 paired games, 6 players, `small`, 119.5s):**
+  - Record: `8-8-0` | **Score Delta: `+2.7%`** (`27,358.2` vs `26,639.9`, **`+718.3 ± 510.3`**, `t = +1.41`, `4/8` seeds positive) | **Spies:** `0.6 -> 2.1` (**3.5x**) | **Spy Missions OK:** `0.2 -> 1.9` (**9.5x**) | Cities **`+1.1`** | Pop **`+6.6`** | Techs **`+1.6`** | Buildings **`+18.4`** | Prod/turn **`+34.1`** (+14.4%) | Units **`+5.9`** | Captures `+0.2` | Alive `3.0` vs `2.9`. Promoted into default `ai:standard`.

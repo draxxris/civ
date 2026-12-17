@@ -4,12 +4,13 @@ using Ariel.Game;
 
 namespace Ariel.Mods.Espionage;
 
-/// <summary>The computer player's espionage, run in the standard AI's turn just after the military planner
-/// (<see cref="AiPlannerOrder.Military"/> + 100) has moved its army.</summary>
+/// <summary>The computer player's espionage, run just before the military planner
+/// (<see cref="AiPlannerOrder.Military"/> - 50) so spies can destroy walls or incite a revolt before the army
+/// assaults on the same turn.</summary>
 internal sealed class EspionageAiPlanner : IAiPlanner
 {
     public string Id => "espionage:planner";
-    public int Order => AiPlannerOrder.Military + 100;
+    public int Order => AiPlannerOrder.Military - 50;
     public void Plan(AiContext ctx) => new EspionagePlanner(ctx).Plan();
 }
 
@@ -22,10 +23,13 @@ internal sealed class SpyWishes : IProductionWishes
 
     public IEnumerable<ProductionWish> Wishes(AiContext ctx, City city)
     {
-        if (!new EspionagePlanner(ctx).WantsSpy()) yield break;
-        long bonus = ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar ? 30 : 0;
+        var planner = new EspionagePlanner(ctx);
+        if (!planner.WantsSpy()) yield break;
+        int have = planner.SpyCount();
+        long baseScore = have == 0 && ctx.Cities.Count >= 2 ? 1200 : 450;
+        long bonus = ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar ? 40 : 0;
         foreach (var unit in ctx.Sim.Content.Get<UnitDef>().All.Where(u => EspionageService.UnitRules(ctx.Sim.Content, u.Id).Spy))
-            yield return new("cities:unit", unit.Id, SpyScore + bonus + 1000L / Math.Max(1, unit.Cost));
+            yield return new("cities:unit", unit.Id, baseScore + bonus + 1000L / Math.Max(1, unit.Cost));
     }
 }
 
@@ -47,10 +51,15 @@ internal sealed class EspionagePlanner(AiContext ctx)
             Act(spy, focus);
     }
 
+    /// <summary>Total spies owned or currently queued across all cities.</summary>
+    public int SpyCount() =>
+        ctx.Units.Count(u => EspionageService.UnitRules(ctx.Sim.Content, u.Type).Spy)
+        + ctx.Cities.Sum(c => c.ProductionQueue.Count(o => o.Kind == "cities:unit"
+            && EspionageService.UnitRules(ctx.Sim.Content, o.ContentId).Spy));
+
     /// <summary>Spies wanted: one per <see cref="CitiesPerSpy"/> cities once a rival is known.</summary>
     public bool WantsSpy() => Espionage is not null && FocusTeam() is not null
-        && ctx.Units.Count(u => EspionageService.UnitRules(ctx.Sim.Content, u.Type).Spy) + ctx.Cities.Sum(c => c.ProductionQueue.Count(o => o.Kind == "cities:unit"
-            && EspionageService.UnitRules(ctx.Sim.Content, o.ContentId).Spy)) < Math.Max(1, ctx.Cities.Count / CitiesPerSpy);
+        && SpyCount() < Math.Max(1, ctx.Cities.Count / CitiesPerSpy);
 
     private IEnumerable<City> KnownRivalCities() => ctx.Sim.State.Cities.Where(c => ctx.Sim.TeamOf(c.Owner).Id != ctx.Team.Id
         && PlayerRules.IsNation(ctx.Sim, c.Owner) && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id)
@@ -89,11 +98,23 @@ internal sealed class EspionagePlanner(AiContext ctx)
             return;
         }
         if (focus is not { } team) return;
-        var target = KnownRivalCities().Where(c => ctx.Sim.TeamOf(c.Owner).Id == team)
-            .Where(c => ctx.Sim.State.PlotAt(c.Position).AreaId == ctx.Sim.State.PlotAt(spy.Position).AreaId)
-            .OrderByDescending(c => c.Population).ThenBy(c => ctx.Grid.Distance(spy.Position, c.Position)).ThenBy(c => c.Id).FirstOrDefault();
+        bool hostile = ctx.Team.Wars.Contains(team)
+            || (ctx.Strategy?.TargetPlayer is { } targetPlayer && ctx.Sim.TeamOf(targetPlayer).Id == team);
+        var candidates = KnownRivalCities().Where(c => ctx.Sim.TeamOf(c.Owner).Id == team)
+            .Where(c => ctx.Sim.State.PlotAt(c.Position).AreaId == ctx.Sim.State.PlotAt(spy.Position).AreaId);
+        var target = hostile
+            ? candidates
+                .OrderByDescending(ArmyAtGates)
+                .ThenBy(c => ctx.Cities.Min(own => ctx.Grid.Distance(own.Position, c.Position)))
+                .ThenByDescending(c => c.Population)
+                .ThenBy(c => c.Id).FirstOrDefault()
+            : candidates
+                .OrderByDescending(c => c.Population).ThenBy(c => ctx.Grid.Distance(spy.Position, c.Position)).ThenBy(c => c.Id).FirstOrDefault();
         if (target is not null) ctx.MoveToward(spy, target.Position);
     }
+
+    private bool ArmyAtGates(City city) => ctx.Units.Any(u => ctx.Alive(u) && u.Health > 0
+        && ctx.Def(u).Strength > 0 && ctx.Grid.Distance(u.Position, city.Position) <= 2);
 
     /// <summary>Missions in order of worth. Candidates are the target's own stealable technologies, cheapest first, so
     /// each spy prices tens of technologies instead of the whole catalog. Every mission is still checked by the
@@ -119,6 +140,18 @@ internal sealed class EspionagePlanner(AiContext ctx)
     {
         var service = Espionage!;
         var research = ctx.Sim.Rules().Research;
+        bool hostile = IsHostileTarget(city.Owner);
+        bool breaching = hostile && ArmyAtGates(city);
+
+        // When our army is at the gates of a hostile city, breach defenses BEFORE the assault:
+        // permanently destroy Walls/Castles, or incite a revolt to zero city defense for this turn's attack.
+        if (breaching)
+        {
+            foreach (var bId in DefensiveBuildings(city))
+                yield return (EspionageMissionKind.DestroyBuilding, bId);
+            yield return (EspionageMissionKind.InciteRevolt, null);
+        }
+
         // Only what this rival knows and this player can research; cheapest first, so the first candidate is the
         // most likely to be affordable.
         var stealable = service.StealableTechnologies(ctx.Sim, ctx.PlayerId, city.Id);
@@ -129,16 +162,20 @@ internal sealed class EspionagePlanner(AiContext ctx)
         if (city.ProductionQueue.FirstOrDefault() is { Kind: "cities:building" } head
             && CityBuildingRules.IsWonder(ctx.Sim.Content.Get<BuildingDef>(head.ContentId)))
             yield return (EspionageMissionKind.SabotageProduction, null);
-        if (IsHostileTarget(city.Owner))
-            foreach (var building in city.Buildings
-                .Select(id => ctx.Sim.Content.TryGet<BuildingDef>(id, out var b) ? b : null)
-                .Where(b => b is not null && b.DefensePercent > 0 && !b.Capital && !CityBuildingRules.IsWonder(b))
-                .OrderByDescending(b => b!.DefensePercent).ThenBy(b => b!.Id, StringComparer.Ordinal))
-                yield return (EspionageMissionKind.DestroyBuilding, building!.Id);
-        yield return (EspionageMissionKind.InciteRevolt, null);
+        if (hostile && !breaching)
+            foreach (var bId in DefensiveBuildings(city))
+                yield return (EspionageMissionKind.DestroyBuilding, bId);
+        if (!breaching)
+            yield return (EspionageMissionKind.InciteRevolt, null);
         yield return (EspionageMissionKind.CounterEspionage, null);
         if (!AtWarWith(city.Owner)) yield break;
         yield return (EspionageMissionKind.FomentUnhappiness, null);
         yield return (EspionageMissionKind.StealTreasury, null);
     }
+
+    private IEnumerable<string> DefensiveBuildings(City city) => city.Buildings
+        .Select(id => ctx.Sim.Content.TryGet<BuildingDef>(id, out var b) ? b : null)
+        .Where(b => b is not null && b.DefensePercent > 0 && !b.Capital && !CityBuildingRules.IsWonder(b))
+        .OrderByDescending(b => b!.DefensePercent).ThenBy(b => b!.Id, StringComparer.Ordinal)
+        .Select(b => b!.Id);
 }
