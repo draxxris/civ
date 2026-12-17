@@ -5,13 +5,13 @@ using Ariel.Content.Schema;
 namespace Ariel.Ai;
 
 /// <summary>What the AI uses a unit definition for.</summary>
-internal enum UnitRole { Other, Settler, Worker, Explorer, Melee, Siege, NavalExplorer, NavalCombat, NavalTransport, Air }
+internal enum UnitRole { Other, Settler, Worker, Explorer, Melee, Siege, Medic, NavalExplorer, NavalCombat, NavalTransport, Air }
 
 /// <summary>Immutable per-ruleset lookups derived from content. Safe to share between games.</summary>
 internal sealed class AiCatalog
 {
     private static readonly ConditionalWeakTable<ContentDb, AiCatalog> Cache = new();
-    internal const string Explore = "military:unitai_explore", CityDefense = "military:unitai_city_defense", Attack = "military:unitai_attack";
+    internal const string Explore = "military:unitai_explore", CityDefense = "military:unitai_city_defense", Attack = "military:unitai_attack", Medic = "military:unitai_medic";
     public IReadOnlyList<BuildingDef> Buildings { get; }
     public IReadOnlyList<UnitDef> Units { get; }
     public IReadOnlyList<TechDef> Techs { get; }
@@ -41,7 +41,7 @@ internal sealed class AiCatalog
         Buildings = content.Get<BuildingDef>().All.Where(b => b.Cost > 0).OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
         Units = content.Get<UnitDef>().All.Where(u => u.Cost > 0 || u.CanFoundCity).OrderBy(u => u.Id, StringComparer.Ordinal).ToArray();
         Techs = content.Get<TechDef>().All.Where(t => !t.Disable).OrderBy(t => t.Id, StringComparer.Ordinal).ToArray();
-        Roles = content.Get<UnitDef>().All.ToDictionary(u => u.Id, Classify, StringComparer.Ordinal);
+        Roles = content.Get<UnitDef>().All.ToDictionary(u => u.Id, u => Classify(content, u), StringComparer.Ordinal);
         // Builds that lay or repair an improvement or route. Dismantling stays out: decay sheds unpaid upkeep instead.
         WorkerBuilds = content.Get<BuildDef>().All.Where(b => b.ImprovementType is not null || b.RouteType is not null || b.Repairs is not null).OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
         CivicOptions = content.Get<CivicOptionDef>().All.OrderBy(o => o.Id, StringComparer.Ordinal)
@@ -91,17 +91,28 @@ internal sealed class AiCatalog
         }
     }
 
-    private static UnitRole Classify(UnitDef u)
+    private static UnitRole Classify(ContentDb content, UnitDef u)
     {
         if (u.Domain == "military:domain_air") return UnitRole.Air;
         if (u.Domain == "military:domain_sea") return NavalRole(u);
         if (u.Domain != "military:domain_land") return UnitRole.Other;
         if (u.CanFoundCity) return UnitRole.Settler;
         if (u.WorkRate > 0 && u.Builds.Count > 0) return UnitRole.Worker;
-        if (u.Strength <= 0) return UnitRole.Other;
+        if (u.Strength <= 0) return IsDedicatedMedic(content, u) ? UnitRole.Medic : UnitRole.Other;
         if (u.UnitAiTypes.ContainsKey(Explore) && u.Strength <= 2) return UnitRole.Explorer;
         if (IsSiege(u)) return UnitRole.Siege;
         return UnitRole.Melee;
+    }
+
+    private static bool IsDedicatedMedic(ContentDb content, UnitDef u)
+    {
+        if (u.UnitAiTypes.ContainsKey(Medic)) return true;
+        foreach (var (promoId, enabled) in u.FreePromotions)
+        {
+            if (!enabled || !content.TryGet<PromotionDef>(promoId, out var p)) continue;
+            if (p.SameTileHealChange > 0 || p.AdjacentTileHealChange > 0) return true;
+        }
+        return false;
     }
 
     private static UnitRole NavalRole(UnitDef u)

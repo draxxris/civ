@@ -220,6 +220,21 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         if (CountRole(UnitRole.Siege) < Math.Max(1, land / 4)
             && Options.Best(view.City, UnitRole.Siege, u => AiOptions.Quality(u) + u.BombardRate + u.BombRange * 10) is { } siege)
             yield return ("cities:unit", siege.Id, 340);
+        int wantMedics = Math.Clamp(land / 8, 1, 3);
+        if (land >= 6 && CountRole(UnitRole.Medic) < wantMedics
+            && Options.Best(view.City, UnitRole.Medic, MedicQuality) is { } medic)
+            yield return ("cities:unit", medic.Id, 320);
+    }
+
+    private int MedicQuality(UnitDef u)
+    {
+        int heal = 0;
+        foreach (var (promoId, enabled) in u.FreePromotions)
+        {
+            if (!enabled || !ctx.Sim.Content.TryGet<PromotionDef>(promoId, out var p)) continue;
+            heal += p.SameTileHealChange + p.AdjacentTileHealChange;
+        }
+        return heal * 10 + u.Moves * 25 - u.Cost / 20;
     }
 
     private IEnumerable<(string, string, long)> NavalOptions(CityView view, CampaignTargets targets, bool war)

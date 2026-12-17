@@ -267,6 +267,17 @@
     "era": null,
     "help": "",
     "icon": "",
+    "id": "military:unitai_medic",
+    "name": "UNITAI_MEDIC",
+    "pedia": "",
+    "requirements": null,
+    "strategy": "",
+    "unsupported": []
+  },
+  {
+    "era": null,
+    "help": "",
+    "icon": "",
     "id": "military:unitai_merchant",
     "name": "UNITAI_MERCHANT",
     "pedia": "",

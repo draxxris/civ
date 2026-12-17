@@ -5,20 +5,17 @@ namespace Ariel.Client;
 
 internal sealed partial class MapRenderer
 {
-    private static readonly Color Ink = new(0.05f, 0.05f, 0.07f, 0.95f);
-
     private void BuildTokens()
     {
         var shapes = new MeshBuilder { Ground = GroundAt };
-        var icons = new MeshBuilder { DefaultUv = _atlas.WhiteUv, Ground = GroundAt };
         foreach (var city in _session.KnownCities()) DrawCity(shapes, city);
         _standing.Clear();
         _selectionAt = null;
         foreach (var group in _session.VisibleUnits().Where(u => !_battleIds.Contains(u.Id) && !_walkers.ContainsKey(u.Id)).GroupBy(u => u.Position))
-            DrawUnitStack(shapes, icons, group.OrderBy(u => u.Id).ToList());
+            DrawUnitStack(group.OrderBy(u => u.Id).ToList());
         SyncActors();
         _tokens.Mesh = shapes.Build(_tokenMaterial);
-        _tokenIcons.Mesh = icons.Build(_tokenIconMaterial);
+        _tokenIcons.Mesh = null;
         ShowSelection(_selectionAt?.At, _selectionAt?.Radius ?? 0);
     }
 
@@ -46,7 +43,7 @@ internal sealed partial class MapRenderer
         _plates.Add(plate);
     }
 
-    private void DrawUnitStack(MeshBuilder shapes, MeshBuilder icons, List<Unit> stack)
+    private void DrawUnitStack(List<Unit> stack)
     {
         var selected = stack.FirstOrDefault(u => u.Id == _session.SelectedUnitId);
         var top = selected ?? stack.OrderByDescending(u => _session.DefOf(u).Strength).First();
@@ -54,27 +51,14 @@ internal sealed partial class MapRenderer
         bool inCity = city != null;
         var offset = _improvements.CityRing(city) != null ? new Vector3(0.25f, 0, 0.2f) : new Vector3(0.42f, 0, 0.36f);
         var at = PositionOf(top.Position, YTokens + 0.01f) + (inCity ? offset : Vector3.Zero);
-        float radius = inCity ? 0.3f : 0.4f;
-        var owner = Ui.ToColor(MapStyle.PlayerColor(top.Owner));
-        float shade = top.Owner == _session.LocalPlayer && top.MovesLeft <= 0 ? 0.62f : 1f;
         var art = _session.ArtOf(top);
-        if (_models.Has(art))
-        {
-            // The 3D model carries its own banner and health bar; the flat layer only adds selection and the stack count.
-            var anchor = at;
-            anchor.Y = GroundAt(anchor.X, anchor.Z) + 0.015f;
-            _standing.Add((top, art, anchor, StackHealth(stack)));
-            radius = 0.4f;
-            if (selected != null) _selectionAt = (at, 0.44f);
-        }
-        else
-        {
-            shapes.Disc(at, radius + 0.06f, Ink, 16);
-            if (selected != null) _selectionAt = (at, radius + 0.1f);
-            shapes.Disc(at + Up(0.002f), radius, owner * shade, 16);
-            if (_atlas.UvOf(art) is Rect2 uv) icons.Icon(at + Up(0.03f), radius * 1.6f, uv, new Color(shade, shade, shade));
-            DrawHealth(shapes, stack, at + new Vector3(0, 0.004f, radius + 0.16f));
-        }
+        // Every unit stands as a 3D actor (its .glb model, or UnitActor's generic question-mark mesh when it has none),
+        // carrying its own banner and health bar; the flat layer only adds selection and the stack count.
+        var anchor = at;
+        anchor.Y = GroundAt(anchor.X, anchor.Z) + 0.015f;
+        _standing.Add((top, art, anchor, StackHealth(stack)));
+        const float radius = 0.4f;
+        if (selected != null) _selectionAt = (at, 0.44f);
         if (stack.Count > 1) AddLabel($"×{stack.Count}", at + Up(GroundAt(at.X, at.Z)) + new Vector3(radius, 0.2f, -radius), 22, Colors.White);
     }
 
@@ -83,16 +67,6 @@ internal sealed partial class MapRenderer
     {
         float average = (float)stack.Average(u => u.Health);
         return average >= 100 ? null : average / 100f;
-    }
-
-    /// <summary>Flat ground bar for tokens without a 3D model; see <see cref="StackHealth"/>.</summary>
-    private static void DrawHealth(MeshBuilder b, List<Unit> stack, Vector3 at)
-    {
-        if (StackHealth(stack) is not { } frac) return;
-        float w = 0.64f;
-        b.Quad(at + new Vector3(-w / 2 - 0.03f, 0, -0.07f), at + new Vector3(w / 2 + 0.03f, 0, -0.07f), at + new Vector3(w / 2 + 0.03f, 0, 0.07f), at + new Vector3(-w / 2 - 0.03f, 0, 0.07f), Ink);
-        var fill = frac > 0.5f ? new Color(0.35f, 0.85f, 0.35f) : frac > 0.25f ? new Color(0.95f, 0.75f, 0.2f) : new Color(0.9f, 0.25f, 0.2f);
-        b.Quad(at + new Vector3(-w / 2, 0.001f, -0.045f), at + new Vector3(-w / 2 + w * frac, 0.001f, -0.045f), at + new Vector3(-w / 2 + w * frac, 0.001f, 0.045f), at + new Vector3(-w / 2, 0.001f, 0.045f), fill);
     }
 
     // --- city screen overlay --------------------------------------------------------------------

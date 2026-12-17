@@ -31,6 +31,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         free = Stage(free);
         free = navy.Sealift(free);
         navy.Plan();
+        SupportMedics();
         free = ExploreWith(free);
         foreach (var unit in free) Rest(unit);
         foreach (var scout in ctx.UnitsWithRole(UnitRole.Explorer).Where(u => !ctx.Done.Contains(u.Id)).ToList()) Scout(scout);
@@ -148,7 +149,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
     {
         if (army.Soldiers < 10) return false;
         int medics = 0;
-        foreach (var u in Soldiers())
+        foreach (var u in Promotable())
             if (IsMedic(u)) medics++;
         return medics < army.Soldiers / 10;
     }
@@ -159,8 +160,95 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         return p.SameTileHealChange > 0 || p.AdjacentTileHealChange > 0;
     });
 
-    private bool HasNearbyMedic(Hex position) => ctx.Units.Any(u => ctx.Alive(u) && u.Health > 0
-        && ctx.Grid.Distance(u.Position, position) <= 1 && IsMedic(u));
+    private bool HealsAt(Unit unit, Hex position)
+    {
+        int dist = ctx.Grid.Distance(unit.Position, position);
+        if (dist > 1) return false;
+        foreach (var id in unit.Promotions)
+        {
+            var p = ctx.Sim.Content.Get<PromotionDef>(id);
+            if (dist == 0 ? p.SameTileHealChange > 0 : p.AdjacentTileHealChange > 0) return true;
+        }
+        return false;
+    }
+
+    private bool HasNearbyMedic(Hex position) => ctx.Units.Any(u => ctx.Alive(u) && u.Health > 0 && HealsAt(u, position));
+
+    /// <summary>Dedicated zero-strength medics accompany wounded or campaigning soldier stacks and retreat to safety
+    /// when unescorted.</summary>
+    private void SupportMedics()
+    {
+        var medics = ctx.UnitsWithRole(UnitRole.Medic)
+            .Where(u => ctx.Alive(u) && u.Health > 0 && !ctx.Done.Contains(u.Id) && u.MovesLeft > 0
+                && ctx.MilitaryState(u).TransportId is null)
+            .OrderBy(u => u.Id).ToList();
+        if (medics.Count == 0) return;
+
+        var soldiers = Soldiers().ToList();
+        var claimedTiles = new HashSet<Hex>();
+        foreach (var medic in medics)
+        {
+            ctx.Done.Add(medic.Id);
+            if (ctx.Embarked(medic)) { Retreat(medic); continue; }
+            bool escortedHere = soldiers.Any(s => s.Position == medic.Position);
+            if (!escortedHere && ctx.CityAtUnit(medic) is null && ctx.ThreatAround(medic.Position, 2) > 0)
+            {
+                if (!MoveToNearestEscort(medic, soldiers)) Retreat(medic);
+                continue;
+            }
+            var target = BestMedicAnchor(medic, soldiers, claimedTiles);
+            if (target is not { } anchor)
+            {
+                if (ctx.CityAtUnit(medic) is null) Retreat(medic);
+                continue;
+            }
+            claimedTiles.Add(anchor);
+            if (medic.Position != anchor) ctx.MoveToward(medic, anchor);
+        }
+    }
+
+    private bool MoveToNearestEscort(Unit medic, List<Unit> soldiers)
+    {
+        var reach = ctx.Reach(medic);
+        var nearest = soldiers.Select(s => s.Position).Distinct()
+            .Where(pos => reach.Reaches(ctx.Sim.State.PlotAt(pos)))
+            .OrderBy(pos => ctx.Grid.Distance(medic.Position, pos))
+            .Cast<Hex?>().FirstOrDefault();
+        return nearest is { } hex && ctx.MoveToward(medic, hex);
+    }
+
+    private Hex? BestMedicAnchor(Unit medic, List<Unit> soldiers, HashSet<Hex> claimedTiles)
+    {
+        var reach = ctx.Reach(medic);
+        var stacks = soldiers.GroupBy(s => s.Position)
+            .Where(g => reach.Reaches(ctx.Sim.State.PlotAt(g.Key)))
+            .Select(g =>
+            {
+                int wounded = g.Count(s => s.Health < 95);
+                int missingHp = g.Sum(s => 100 - s.Health);
+                bool inCity = ctx.Sim.State.CityAt(g.Key) is not null;
+                int dist = ctx.Grid.Distance(medic.Position, g.Key);
+                long score = missingHp * 10L + wounded * 120L + g.Count() * (inCity ? 15L : 60L) - dist * 25L;
+                if (claimedTiles.Contains(g.Key)) score -= 500;
+                return (Pos: g.Key, Wounded: wounded, InCity: inCity, Count: g.Count(), Score: score);
+            }).ToList();
+
+        var woundedStack = stacks.Where(s => s.Wounded > 0)
+            .OrderByDescending(s => s.Score).ThenBy(s => s.Pos.Q).ThenBy(s => s.Pos.R).FirstOrDefault();
+        if (woundedStack.Count > 0) return woundedStack.Pos;
+
+        bool warActive = ctx.AtWarWithPlayers || AiIntent.Read(ctx).War is not null;
+        if (warActive)
+        {
+            var fieldStack = stacks.Where(s => !s.InCity)
+                .OrderByDescending(s => s.Score).ThenBy(s => s.Pos.Q).ThenBy(s => s.Pos.R).FirstOrDefault();
+            if (fieldStack.Count > 0) return fieldStack.Pos;
+            if (AiIntent.Read(ctx).War is { } war && new WarPlanner(ctx, army).BorderCity(war.Target) is { } border
+                && reach.Reaches(ctx.Sim.State.PlotAt(border.Position)))
+                return border.Position;
+        }
+        return null;
+    }
 
     /// <summary>The job the unit's next promotion should serve.</summary>
     public PromotionRole PromotionRoleOf(Unit unit)
@@ -384,7 +472,8 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         if (spare <= 0) return;
         var service = ctx.Service<IUnitService>();
         var options = new List<(Unit Unit, string Target, long Price, int Threat, long Value)>();
-        foreach (var unit in Soldiers().Where(u => ctx.CityAtUnit(u) is not null).ToList())
+        foreach (var unit in Soldiers().Concat(ctx.UnitsWithRole(UnitRole.Medic).Where(u => ctx.Alive(u) && u.Health > 0 && ctx.MilitaryState(u).TransportId is null))
+            .Where(u => ctx.CityAtUnit(u) is not null).ToList())
             foreach (var target in ctx.Def(unit).Upgrades.Keys)
             {
                 // An upgrade the rules must refuse is not offered: its command would change nothing, not even what a
@@ -392,8 +481,12 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
                 // test reads but the upgraded unit, which is offered nothing more.
                 if (!service.MayUpgrade(ctx.Sim, unit.Id, target)) continue;
                 long price = service.UpgradePrice(ctx.Sim, unit.Id, target);
-                if (UpgradeValue(ctx.Def(unit), ctx.Sim.Content.Get<UnitDef>(target), price) is not { } value) continue;
-                options.Add((unit, target, price, threat.GetValueOrDefault(ctx.CityAtUnit(unit)!.Id), value));
+                var toDef = ctx.Sim.Content.Get<UnitDef>(target);
+                long? value = ctx.Role(unit) == UnitRole.Medic
+                    ? MedicUpgradeValue(ctx.Def(unit), toDef, price)
+                    : UpgradeValue(ctx.Def(unit), toDef, price);
+                if (value is not { } v) continue;
+                options.Add((unit, target, price, threat.GetValueOrDefault(ctx.CityAtUnit(unit)!.Id), v));
             }
         var upgraded = new HashSet<int>();
         foreach (var option in options.OrderByDescending(o => o.Threat).ThenByDescending(o => o.Value).ThenBy(o => o.Unit.Id)
@@ -412,5 +505,13 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
     {
         int gain = to.Strength - from.Strength;
         return gain <= 0 ? null : gain * 100_000L / Math.Max(1, price);
+    }
+
+    private long? MedicUpgradeValue(UnitDef from, UnitDef to, long price)
+    {
+        int HealOf(UnitDef d) => d.FreePromotions.Where(p => p.Value)
+            .Select(p => ctx.Sim.Content.TryGet<PromotionDef>(p.Key, out var pr) ? pr.SameTileHealChange + pr.AdjacentTileHealChange : 0).Sum();
+        int gain = (HealOf(to) - HealOf(from)) + (to.Moves - from.Moves) * 5;
+        return gain <= 0 ? null : gain * 50_000L / Math.Max(1, price);
     }
 }

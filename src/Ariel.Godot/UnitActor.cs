@@ -3,8 +3,9 @@ using Godot;
 namespace Ariel.Client;
 
 /// <summary>
-/// One unit standing on the map: a 3D model (or a plain figurine when the unit has no .glb) under a floating faction banner.
-/// Plays the model's idle/fortify/attack/hurt/die clips, and falls back to simple code-driven motion for any clip it lacks.
+/// One unit standing on the map: a 3D model (or a 3D question-mark placeholder when the unit has no .glb) under a
+/// floating faction banner. Plays the model's idle/fortify/attack/hurt/die clips, and falls back to simple code-driven
+/// motion for any clip it lacks.
 /// </summary>
 internal sealed partial class UnitActor : Node3D
 {
@@ -52,7 +53,7 @@ internal sealed partial class UnitActor : Node3D
         _banner = Banner(owner);
         AddChild(_banner);
         AddChild(_health);
-        model ??= Figurine(owner);
+        model ??= QuestionMark(owner);
         _pivot.AddChild(model);
         AddShadows(model);
         _player = FindPlayer(model);
@@ -158,15 +159,60 @@ internal sealed partial class UnitActor : Node3D
         }
     }
 
-    private static Node3D Figurine(Color owner)
+    /// <summary>Generic 3D question-mark placeholder used when a unit has no dedicated .glb model.</summary>
+    private static Node3D QuestionMark(Color owner)
     {
-        var root = new Node3D { Name = "Figurine" };
-        var body = new StandardMaterial3D { AlbedoColor = owner.Lightened(0.15f), Roughness = 0.6f };
-        var skin = new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.7f, 0.55f), Roughness = 0.8f };
-        var metal = new StandardMaterial3D { AlbedoColor = new Color(0.7f, 0.72f, 0.78f), Metallic = 0.6f, Roughness = 0.35f };
-        root.AddChild(new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.14f, Height = 0.5f }, Position = new Vector3(0, 0.3f, 0), MaterialOverride = body });
-        root.AddChild(new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.1f, Height = 0.2f }, Position = new Vector3(0, 0.66f, 0), MaterialOverride = skin });
-        root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.04f, 0.04f, 0.4f) }, Position = new Vector3(0.18f, 0.4f, 0.18f), MaterialOverride = metal });
+        var root = new Node3D { Name = "QuestionMark" };
+        var plinth = new StandardMaterial3D { AlbedoColor = new Color(0.14f, 0.13f, 0.15f), Roughness = 0.7f, Metallic = 0.2f };
+        var glyph = new StandardMaterial3D { AlbedoColor = owner.Lightened(0.18f), Roughness = 0.35f, Metallic = 0.25f };
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 0.19f, BottomRadius = 0.22f, Height = 0.05f, RadialSegments = 20 },
+            Position = new Vector3(0, 0.025f, 0), MaterialOverride = plinth,
+        });
+        const float r = 0.052f;
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = r * 1.15f, Height = r * 2.3f, RadialSegments = 16, Rings = 10 },
+            Position = new Vector3(0, 0.16f, 0), MaterialOverride = glyph,
+        });
+        // Spine of the '?' hook in the XY plane, standing upright above the dot.
+        Vector3[] spine =
+        [
+            new(0.00f, 0.29f, 0),
+            new(0.00f, 0.41f, 0),
+            new(0.09f, 0.48f, 0),
+            new(0.15f, 0.58f, 0),
+            new(0.13f, 0.70f, 0),
+            new(0.04f, 0.78f, 0),
+            new(-0.08f, 0.77f, 0),
+            new(-0.15f, 0.68f, 0),
+            new(-0.14f, 0.59f, 0),
+        ];
+        for (int i = 0; i < spine.Length; i++)
+        {
+            root.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = r, Height = r * 2, RadialSegments = 12, Rings = 8 },
+                Position = spine[i], MaterialOverride = glyph,
+            });
+            if (i + 1 < spine.Length) AddSegment(root, spine[i], spine[i + 1], r, glyph);
+        }
         return root;
+    }
+
+    private static void AddSegment(Node3D root, Vector3 a, Vector3 b, float radius, Material material)
+    {
+        var delta = b - a;
+        float length = delta.Length();
+        if (length < 1e-5f) return;
+        var dir = delta / length;
+        // CylinderMesh extends along local +Y: rotate +Y onto dir around the Z axis (spine lies in XY).
+        float angle = Mathf.Atan2(-dir.X, dir.Y);
+        root.AddChild(new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = length, RadialSegments = 12 },
+            Position = (a + b) * 0.5f, Rotation = new Vector3(0, 0, angle), MaterialOverride = material,
+        });
     }
 }

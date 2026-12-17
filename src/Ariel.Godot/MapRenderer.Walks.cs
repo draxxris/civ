@@ -50,11 +50,11 @@ internal sealed partial class MapRenderer
             }
             var step = (StepPlayback)item;
             _stepsQueued++;
-            if (Clean || !_models.Has(step.Art) || (!Seen(step.From) && !Seen(step.To))) { _stepsDone++; continue; }
+            if (Clean || (!Seen(step.From) && !Seen(step.To))) { _stepsDone++; continue; }
             if (!_walkers.TryGetValue(step.UnitId, out var walker))
             {
                 // The walk starts as the unit stood (its standing model's art), not as it ends up.
-                string art = _actors.TryGetValue(step.UnitId, out var standing) && _models.Has(standing.Art) ? standing.Art : step.Art;
+                string art = _actors.TryGetValue(step.UnitId, out var standing) ? standing.Art : step.Art;
                 var actor = new UnitActor(_models.Instantiate(art), OwnerColor(step.Owner)) { Ground = GroundAt, Art = art };
                 actor.Anchor = WorldOf(step.From, WalkLift);
                 actor.Position = actor.Anchor;
@@ -115,7 +115,7 @@ internal sealed partial class MapRenderer
                 walker.Time = 0;
                 // Embarking, landing and boarding each end the unit's moves, so its look changes only on the last step
                 // of a move: take on the art it ends with there.
-                if (walker.Steps.Count == 1 && step.Art != actor.Art && _models.Has(step.Art)) actor = Restyle(walker, step.Art);
+                if (walker.Steps.Count == 1 && step.Art != actor.Art) actor = Restyle(walker, step.Art);
                 actor.Anchor = step.From;
                 actor.FaceToward(step.To - step.From);
                 actor.Play("run");
