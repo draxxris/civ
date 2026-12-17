@@ -361,3 +361,13 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
 - **Benchmarks:**
   - Equal footing (300t, 4 seeds / 8 paired games, `small`): Record **`3-5-0`** (`ai:standard` wins **5–3**), **Score Delta: `+8.8%`** (`21,177.1` vs `19,464.8`, **`+1,712.4`** — new all-time high 300t empire score!) | **Cities `+2.4`** (`15.5` vs `13.1`) | **Pop `+9.8`** (`72.9`) | **Production/turn `+31.6`** (`217.4`) | **Units `+17.9`** (`63.1` vs `45.2`, +40%!) | **Research `+984.3`** | Alive `2.0/2.0`.
   - Equal footing (400t, 4 seeds / 8 paired games, with 1.1x tech-swap variant): `ai:standard` reached **`39,366.8`** score, **`+5.3` cities (`20.0` vs `14.8`)**, **`+18.1` pop**, **`+36.0` prod/turn (`420.6`)**, **`+10.5` units**, **`+0.3` city captures (`1.2` vs `1.0`, capturing in 7 of 8 games)**, and `2.0/2.0` alive.
+
+### Iteration 30 — Overseas Colonization (Both AIs) + Safe Interior Garrison Economy (`ai:standard`)
+- **Changes:**
+  - Overseas colonization (shared, committed as `6766ca20`): `SitePlanner.cs`, `SettlerPlanner.cs`, `NavalPlanner.cs`, `CityPlanner.cs` + `AiOverseasColonizationTests.cs` (both AIs now discover overseas islands > 9 tiles, pre-build peacetime transports, sealift settlers + escort, and found overseas colonies — observed live on `seed=1` and `seed=2`).
+  - `ArmyPlan.cs`: allow `ai:standard` to use a 1-unit garrison in completely safe interior cities (`danger == 0`, `Cities >= 5`), freeing up garrison production and upkeep while keeping threatened/border cities fully defended.
+  - `WarPlanner.cs`: align `ai:standard`'s `minStaged` to `StagedSoldiers` (`3`).
+- **Benchmarks (`4` seeds / `8` paired games, `small`):**
+  - Equal footing (300t): Record `4-4-0`, **Score Delta: `+11.8%`** (`20,228.6` vs `18,093.0`, **`+2,135.6`**, up from `+7.0%` after overseas colonization) | **Buildings `+29.5`** | **Prod/turn `+30.3`** | **Research `+1,081.3`** | Techs `+3.3` | Cities `+2.9` | Pop `+10.6` | Units `+17.5` (+53%) | Alive `2.0` vs `1.9`.
+  - Equal footing (400t): Record `4-4-0`, **Score Delta: `+4.3%`** (`37,351.6` vs `35,803.2`, `+1,548.4`) | **Prod/turn `+91.8`** (`416.8` vs `325.0`, +28%) | **Buildings `+42.5`** (`298.5`) | Pop `+15.1` | Cities `+2.5` | Units `+15.1` | Techs `+2.5` | Alive `2.0` vs `1.9` | 3 live overseas colonies (`seed=1` x2, `seed=2`).
+  - Boosted calibration (`ai:baseline +20%` vs `ai:standard`, 200t): Record **`4-4-0`**, Score Delta `-13.9%`, `2.0/2.0` alive, `0.8` captures.

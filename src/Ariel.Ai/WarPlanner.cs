@@ -33,8 +33,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
             ctx.Issue(new PrepareWarCommand { Player = ctx.PlayerId });
             return;
         }
-        int minStaged = ctx.Strategy is not null ? 4 : StagedSoldiers;
-        if (age < PreparationTurns || Staged(preparation.Target) < minStaged) return;
+        if (age < PreparationTurns || Staged(preparation.Target) < StagedSoldiers) return;
         if (ctx.Issue(new DeclareWarCommand { Player = ctx.PlayerId, Target = preparation.Target }))
             ctx.Issue(new PrepareWarCommand { Player = ctx.PlayerId });
     }
