@@ -1,4 +1,4 @@
-using System.Reflection;
+using Ariel.Ai;
 using Ariel.Content;
 using Ariel.Game;
 using Xunit;
@@ -73,16 +73,10 @@ public sealed class AiOverseasWarTests(LoadedMods mods) : IClassFixture<LoadedMo
         return sim;
     }
 
-    private static (object WarPlanner, Type Type) CreateWarPlanner(Simulation sim, int player)
+    private static WarPlanner CreateWarPlanner(Simulation sim, int player)
     {
-        var aiAsm = sim.Content.PlayerAIs.All.First(a => a.Id == "ai:standard").GetType().Assembly;
-        var ctxType = aiAsm.GetType("Ariel.Ai.AiContext", throwOnError: true)!;
-        var armyType = aiAsm.GetType("Ariel.Ai.ArmyPlan", throwOnError: true)!;
-        var warType = aiAsm.GetType("Ariel.Ai.WarPlanner", throwOnError: true)!;
-        var ctx = Activator.CreateInstance(ctxType, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, [sim, player], null)!;
-        var army = Activator.CreateInstance(armyType, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, [ctx], null)!;
-        var war = Activator.CreateInstance(warType, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, [ctx, army], null)!;
-        return (war, warType);
+        var ctx = new AiContext(sim, player);
+        return new WarPlanner(ctx, ctx.Army);
     }
 
     [Fact]
@@ -90,22 +84,20 @@ public sealed class AiOverseasWarTests(LoadedMods mods) : IClassFixture<LoadedMo
     {
         // Only 1 transport (need >= 2): must refuse overseas war even with 15 swordsmen vs 1 warrior.
         var noLift = SetupOverseasScenario(transports: 1, ourWarships: 2, enemyWarships: 0, ourSoldiers: 15);
-        var (warNoLift, warType) = CreateWarPlanner(noLift, 0);
-        Assert.Null(warType.GetMethod("ChooseTarget")!.Invoke(warNoLift, null));
+        Assert.Null(CreateWarPlanner(noLift, 0).ChooseTarget());
 
         // Enough transports, but enemy navy is stronger (2 triremes vs 1): must refuse overseas war.
         var outgunnedAtSea = SetupOverseasScenario(transports: 2, ourWarships: 1, enemyWarships: 2, ourSoldiers: 15);
-        var (warOutgunned, _) = CreateWarPlanner(outgunnedAtSea, 0);
-        Assert.Null(warType.GetMethod("ChooseTarget")!.Invoke(warOutgunned, null));
+        Assert.Null(CreateWarPlanner(outgunnedAtSea, 0).ChooseTarget());
     }
 
     [Fact]
     public void Overseas_war_selected_and_staged_at_coastal_port_when_fleet_and_power_ready()
     {
         var sim = SetupOverseasScenario(transports: 2, ourWarships: 2, enemyWarships: 1, ourSoldiers: 15);
-        var (war, warType) = CreateWarPlanner(sim, 0);
-        Assert.Equal(1, (int?)warType.GetMethod("ChooseTarget")!.Invoke(war, null));
-        var border = (City?)warType.GetMethod("BorderCity")!.Invoke(war, [1]);
+        var war = CreateWarPlanner(sim, 0);
+        Assert.Equal(1, war.ChooseTarget());
+        var border = war.BorderCity(1);
         Assert.NotNull(border);
         Assert.Equal(sim.State.Grid.HexOf(sim.State.Grid.TileAt(3, 4)), border!.Position);
     }

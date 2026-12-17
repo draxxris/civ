@@ -6,6 +6,7 @@ using Ariel.Composition;
 using Ariel.Content;
 using Ariel.Game;
 using Ariel.Modding;
+using Ariel.Mods.Espionage;
 using Ariel.Mods.Tests;
 
 namespace Ariel.Benchmarks.AiEvaluation;
@@ -165,19 +166,11 @@ public static class ArenaCli
                     if (capIsA) capturesA++;
                     else capturesB++;
                 }
-                else if (ev.GetType().Name == "EspionageMissionResult")
+                else if (ev is EspionageMissionResult { Success: true, Player: var sp } && sp >= 0 && sp < players)
                 {
-                    var et = ev.GetType();
-                    if ((bool)(et.GetProperty("Success")?.GetValue(ev) ?? false))
-                    {
-                        int sp = (int)(et.GetProperty("Player")?.GetValue(ev) ?? -1);
-                        if (sp >= 0 && sp < players)
-                        {
-                            bool spIsA = swapped ? (sp % 2 == 1) : (sp % 2 == 0);
-                            if (spIsA) spyOkA++;
-                            else spyOkB++;
-                        }
-                    }
+                    bool spIsA = swapped ? (sp % 2 == 1) : (sp % 2 == 0);
+                    if (spIsA) spyOkA++;
+                    else spyOkB++;
                 }
                 else if (diagWar)
                 {

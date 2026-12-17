@@ -75,9 +75,7 @@ public sealed class AiPersonalityTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Empty(new StandardAi().Options);
     }
 
-    private static AiContext NewContext(Ariel.Game.Simulation sim, int player) =>
-        (AiContext)Activator.CreateInstance(typeof(AiContext), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
-            null, [sim, player], null)!;
+    private static AiContext NewContext(Ariel.Game.Simulation sim, int player) => new(sim, player);
 
     private sealed class VariantMod : IMod
     {

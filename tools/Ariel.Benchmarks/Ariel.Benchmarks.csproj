@@ -7,6 +7,9 @@
     <ProjectReference Include="../../src/Ariel.Rules/Ariel.Rules.csproj" />
     <ProjectReference Include="../../src/Ariel.Composition/Ariel.Composition.csproj" />
     <ProjectReference Include="../../src/Ariel.Client.Core/Ariel.Client.Core.csproj" />
+    <!-- The arena counts spy missions from the Espionage mod's published events: a mod's Api is the seam the
+         loader shares with the host, as the tests use it. -->
+    <ProjectReference Include="../../src/Mods/Espionage/Api/Ariel.Mods.Espionage.Api.csproj" />
   </ItemGroup>
   <!-- Optional mods are staged too, so a workload can load a save that ai:play wrote (it plays every optional
        feature mod of build/Mods.props, which the build writes into this assembly). Generated workloads leave them out. -->
