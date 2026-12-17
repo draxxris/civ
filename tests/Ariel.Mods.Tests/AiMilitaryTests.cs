@@ -1,3 +1,4 @@
+using Ariel.Ai;
 using Ariel.Content;
 using Ariel.Game;
 using Xunit;
@@ -189,9 +190,18 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
         {
             sim.Content.PlayerAIs.Get("ai:standard").Decide(sim, 0).ToArray();
             captureScore = (int)score.Invoke(null, [sim, sim.TeamOf(0).Id, sim.TeamOf(1).Id])!;
-            if (prepared is null && Component(sim, sim.State.PlayerById(0).Extensions, "AiPlayerState") is { } state
-                && state.GetType().GetProperty("War")!.GetValue(state) is not null) prepared = sim.State.Turn;
-            if (declared is null && sim.TeamOf(0).Wars.Contains(sim.TeamOf(1).Id)) declared = sim.State.Turn;
+            // The posture follows the war decision the same turn: the strategy planner decides war before posture.
+            var intent = sim.State.PlayerById(0).Extensions.Get<AiPlayerState>(sim.Content);
+            if (prepared is null && intent?.War is not null)
+            {
+                prepared = sim.State.Turn;
+                Assert.Equal(StrategicPosture.PrepareWar, intent.Strategy?.Posture);
+            }
+            if (declared is null && sim.TeamOf(0).Wars.Contains(sim.TeamOf(1).Id))
+            {
+                declared = sim.State.Turn;
+                Assert.True(intent?.Strategy?.Posture.IsFighting() == true, $"posture {intent?.Strategy?.Posture} on declaring");
+            }
             sim.AdvanceTurn();
         }
         Assert.NotNull(prepared);
@@ -202,9 +212,6 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
         // as long as the war lasts.
         Assert.True(captureScore > 0, $"score at capture {captureScore}");
     }
-
-    private static object? Component(Simulation sim, object extensions, string type) => extensions.GetType().GetMethod("Get")!
-        .MakeGenericMethod(AiType(sim, type)).Invoke(extensions, [sim.Content]);
 
     private static void Military(Simulation sim)
     {

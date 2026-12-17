@@ -181,9 +181,10 @@ internal static class StrategyStateMachine
 }
 
 /// <summary>Evaluates the empire's global <see cref="StrategicPlan"/> at the start of the turn
-/// (<see cref="AiPlannerOrder.Strategy"/>) so every downstream core and mod planner shares one coherent posture. The
-/// posture comes from <see cref="StrategyStateMachine"/>; the target and victory goal are reconsidered on review
-/// turns only, and a command is issued only when the plan changes.</summary>
+/// (<see cref="AiPlannerOrder.Strategy"/>) so every downstream core and mod planner shares one coherent posture: it
+/// gathers the advice, lets <see cref="WarPlanner"/> decide on war and peace with it, then sets the posture from
+/// <see cref="StrategyStateMachine"/>. The target and victory goal are reconsidered on review turns only, and a
+/// command is issued only when the plan changes.</summary>
 internal sealed class StrategyPlanner(AiContext ctx)
 {
     internal const int ReviewInterval = 8;
@@ -197,6 +198,10 @@ internal sealed class StrategyPlanner(AiContext ctx)
         // Query mod-contributed strategic advisors in deterministic ordinal Id order.
         foreach (var advisor in ctx.Sim.Content.Services.Get<IStrategicAdvisor>().OrderBy(a => a.Id, StringComparer.Ordinal))
             advisor.Advise(ctx, advice);
+        // War and peace are decided before the posture, so the posture reads this turn's decision: a preparation
+        // started, ended or turned into a declaration here sets PrepareWar, the peacetime postures or TotalWar now,
+        // not a turn later.
+        new WarPlanner(ctx, ctx.Army).Plan(advice.WarDiscouraged);
 
         var war = AiIntent.Read(ctx).War;
         bool atWar = ctx.AtWarWithPlayers;

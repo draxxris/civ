@@ -65,7 +65,7 @@ public sealed class AiPlannerTests
 
         Assert.Equal(
         [
-            "ai:strategy", "ai:research", "ai:war", "ai:civics", "ai:diplomacy", "ai:settlers", "ai:citizens", "religion:planner",
+            "ai:strategy", "ai:research", "ai:civics", "ai:diplomacy", "ai:settlers", "ai:citizens", "religion:planner",
             "corporations:planner", "ai_planner_probe:planner", "great_people:planner",
             "ai:cities", "ai:workers", "air_combat:planner", "espionage:planner", "ai:military", "revolution:planner", "ai:economy", "ai:hurry",
         ], ids);

@@ -2219,8 +2219,8 @@ planners register the same way, at the slots `AiPlannerOrder` publishes, a hundr
 
 | Order | Planner | Order | Planner |
 | ---: | --- | ---: | --- |
-| 100 | `ai:research` | 1000 | `ai:cities` (renews cached views first) |
-| 200 | `ai:war` | 1100 | `ai:workers` |
+| 50 | `ai:strategy` (war and peace, then the posture) | 1000 | `ai:cities` (renews cached views first) |
+| 100 | `ai:research` | 1100 | `ai:workers` |
 | 300 | `ai:civics` | 1200 | (`air_combat:planner`) |
 | 400 | `ai:diplomacy` | 1300 | `ai:military` |
 | 500 | `ai:settlers` | 1500 | (`revolution:planner`) |
@@ -2275,7 +2275,9 @@ planner ranks content in, so a contributed planner values things on the same sca
 Everything else (roles, threat maps, city views, campaign targets, the shared site, army
 and production plans) stays internal to the built-in planners.
 
-Planners still choose what a feature's actions are worth themselves. War and peace are the AI's own (`ai:war`): the war planner issues the
+Planners still choose what a feature's actions are worth themselves. War and peace are the AI's own, decided inside `ai:strategy` after the strategic advice and before
+the posture, so every later planner reads a posture that already reflects this turn's preparation,
+declaration or peace (slot 200 is left to contributed planners): the war planner issues the
 base commands and weighs targets by `Relations.DispositionToward` and `Allied`, which the
 Diplomacy module answers. It picks the rival whose nearby cities are worth most
 (`CitySubject`) among those it is strong enough to beat, saves the choice as a war

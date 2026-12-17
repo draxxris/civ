@@ -4,21 +4,27 @@ using Ariel.Game;
 namespace Ariel.Ai;
 
 /// <summary>Chooses wars by what can be won, prepares the army at the border before declaring, and ends wars by how
-/// they are going rather than by how long they have lasted.</summary>
+/// they are going rather than by how long they have lasted. Run by <see cref="StrategyPlanner"/> between gathering
+/// the advice and choosing the posture, so the posture every later planner reads already reflects this turn's
+/// preparation, declaration or peace.</summary>
 internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
 {
     private const int CheckInterval = 5, MinimumTurn = 45;
     internal const int PreparationTurns = 5, MaximumPreparationTurns = 16, StagedSoldiers = 3, StagingRadius = 3;
     internal const int LongWarTurns = 40, WinningScore = 150, LosingScore = -150;
     internal const int OverseasPowerSurcharge = 45, OverseasRange = 26;
+    private bool _warDiscouraged;
 
-    public void Plan()
+    /// <param name="warDiscouraged">An advisor's reason to avoid war this turn (<see cref="StrategicAdvice.WarDiscouraged"/>):
+    /// no new preparation starts, and one under way ends.</param>
+    public void Plan(bool warDiscouraged)
     {
+        _warDiscouraged = warDiscouraged;
         // A peace proposal sent this turn also blocks new wars this turn, so one turn never offers peace and war.
         if (MakePeace()) return;
         if (AiIntent.Read(ctx).War is { } preparation) { Prepare(preparation); return; }
         if (ctx.Turn < MinimumTurn || (ctx.Turn + ctx.PlayerId) % CheckInterval != 0 || ctx.AtWarWithPlayers) return;
-        if (ctx.Strategy?.WarDiscouraged == true) return;
+        if (_warDiscouraged) return;
         if (army.Soldiers < 5 + ctx.Cities.Count) return;
         var target = ChooseTarget();
         if (target is { } victim && Roll(victim)) ctx.Issue(new PrepareWarCommand { Player = ctx.PlayerId, Target = victim });
@@ -30,7 +36,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     {
         int age = ctx.Turn - preparation.StartedTurn;
         // An advisor's reason to avoid war (unrest, a council session) ends the preparation, as the posture does.
-        bool still = !ctx.AtWarWithPlayers && ctx.Strategy?.WarDiscouraged != true
+        bool still = !ctx.AtWarWithPlayers && !_warDiscouraged
             && Candidate(preparation.Target) && Favourable(preparation.Target);
         if (!still || age > MaximumPreparationTurns)
         {

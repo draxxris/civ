@@ -27,11 +27,13 @@ public interface IAiPlanner : IHasId
 /// or after another contributed planner says so in its own value.</summary>
 public static class AiPlannerOrder
 {
-    /// <summary>Evaluate the global multi-turn strategic posture and budgets.</summary>
+    /// <summary>Decide on war and peace, then set the global multi-turn strategic posture from that decision.</summary>
     public const int Strategy = 50;
     /// <summary>Choose research.</summary>
     public const int Research = 100;
-    /// <summary>Declare war and make peace.</summary>
+    /// <summary>The slot war and peace used to have. They are now decided inside <see cref="Strategy"/>, before the
+    /// posture, and no standard planner runs here; a contributed planner placed here still runs after research and
+    /// before civics.</summary>
     public const int War = 200;
     /// <summary>Change civics.</summary>
     public const int Civics = 300;
