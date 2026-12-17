@@ -37,7 +37,7 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
     /// against the current best defender, and siege adds credit for the collateral and bombard damage it deals first.</summary>
     public bool Ready(List<Unit> force, City target)
     {
-        int defenders = ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
+        int defenders = Defenders(target);
         if (defenders == 0 && force.Count >= 1) return true;
         if (defenders == 1 && force.Count >= 2 && ExpectedWins(force, target.Position) >= 1_400_000) return true;
         if (force.Count < MinimumForce) return false;
@@ -61,80 +61,117 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         return total;
     }
 
+    /// <summary>What a campaign's force does this turn, decided afresh from where it stands. A force with units beside the
+    /// target is at the front (<see cref="Siege"/> or <see cref="Storm"/>, else it carries on approaching); an approaching
+    /// force first gathers at the staging tile (<see cref="Muster"/>), then takes the assault tile and attacks from it
+    /// (<see cref="Close"/>), or edges in beside the city when no assault tile is reachable (<see cref="Infiltrate"/>).</summary>
+    internal enum CampaignPhase
+    {
+        /// <summary>Units beside the city hold while siege strips its defenses; the rear moves up.</summary>
+        Siege,
+        /// <summary>Units beside the city attack now; the rear moves up.</summary>
+        Storm,
+        /// <summary>Units still far off (or not yet gathered) walk to the staging tile; units beside the city hold.</summary>
+        Muster,
+        /// <summary>No assault tile: units not yet beside the city advance to the best land tile beside it.</summary>
+        Infiltrate,
+        /// <summary>The force moves onto the assault tile and attacks, unless siege should bombard first.</summary>
+        Close,
+    }
+
     private void Campaign(List<Unit> force, City target)
     {
         var stage = StagingTile(force, target);
         foreach (var unit in force) ctx.Done.Add(unit.Id);
-        // If front-line units are already adjacent to the target city, never walk them backwards or sideways:
-        // bombard and assault immediately if strong enough, while rear reinforcements march up.
-        var adjacent = force.Where(u => ctx.Grid.Distance(u.Position, target.Position) == 1).ToList();
-        if (adjacent.Count > 0)
+        // Front-line units beside the city never walk backwards or sideways: they bombard and assault when strong
+        // enough while the rear marches up.
+        var front = force.Where(u => ctx.Grid.Distance(u.Position, target.Position) == 1).ToList();
+        if (front.Count > 0)
         {
             Prepare(target.Position);
-            int defenders = ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
-            bool holdForBombard = ShouldHoldForBombard(adjacent, target, defenders);
-            if (!holdForBombard && (defenders == 0 || Ready(adjacent, target) || (adjacent.Count >= MinimumForce && adjacent.Count >= defenders + 1)))
+            switch (FrontPhase(front, target))
             {
-                Assault(adjacent, target.Position);
-                var rear = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) > 1).ToList();
-                var reinforceTile = AssaultTile(rear, target) ?? stage;
-                foreach (var u in rear.Where(u => u.Position != reinforceTile)) ctx.MoveToward(u, reinforceTile);
-                return;
-            }
-            if (holdForBombard)
-            {
-                var rear = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) > 1).ToList();
-                var reinforceTile = AssaultTile(rear, target) ?? adjacent[0].Position;
-                foreach (var u in rear.Where(u => u.Position != reinforceTile)) ctx.MoveToward(u, reinforceTile);
-                return;
+                case CampaignPhase.Siege:
+                    Reinforce(force, target, front[0].Position);
+                    return;
+                case CampaignPhase.Storm:
+                    Assault(front, target.Position);
+                    Reinforce(force, target, stage);
+                    return;
             }
         }
-        // Don't let newly spawned rear reinforcements paralyze a front-line vanguard that is already strong enough.
-        var vanguard = force.Where(u => ctx.Grid.Distance(u.Position, target.Position) <= 4).ToList();
-        if (vanguard.Count < force.Count && Ready(vanguard, target))
+        force = DetachRear(force, target, stage);
+        switch (ApproachPhase(force, target, stage, out var assault))
         {
-            foreach (var rear in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 4 && u.Position != stage))
-                ctx.MoveToward(rear, stage);
-            force = vanguard;
-        }
-        // Units at staging wait for rear units and slow siege pieces, but units already adjacent hold their ground.
-        if (force.Any(u => ctx.Grid.Distance(u.Position, target.Position) > 2))
-        {
-            foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1 && u.Position != stage))
-                ctx.MoveToward(unit, stage);
-            Prepare(target.Position);
-            return;
-        }
-        var assault = AssaultTile(force, target);
-        if (assault is null)
-        {
-            if (force.Any(u => u.Position != stage && ctx.Grid.Distance(u.Position, target.Position) > 1))
-            {
-                // Gather the whole force onto the staging tile first so fast cavalry don't outrun 1-move siege on rough terrain.
+            case CampaignPhase.Muster:
                 foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1 && u.Position != stage))
                     ctx.MoveToward(unit, stage);
                 Prepare(target.Position);
                 return;
-            }
-            // Fall back to advancing non-adjacent units individually toward the best land tile beside the city.
-            var fallback = ctx.Grid.Neighbors(ctx.Tile(target.Position)).Where(_targets.Land)
-                .OrderByDescending(TileDefense).ThenBy(t => t.Value).Select(t => (Hex?)ctx.Grid.HexOf(t)).FirstOrDefault();
-            foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1))
-                ctx.MoveToward(unit, fallback ?? stage);
-            Prepare(target.Position);
-            return;
+            case CampaignPhase.Infiltrate:
+                var beside = ctx.Grid.Neighbors(ctx.Tile(target.Position)).Where(_targets.Land)
+                    .OrderByDescending(TileDefense).ThenBy(t => t.Value).Select(t => (Hex?)ctx.Grid.HexOf(t)).FirstOrDefault();
+                foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1))
+                    ctx.MoveToward(unit, beside ?? stage);
+                Prepare(target.Position);
+                return;
+            case CampaignPhase.Close:
+                foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1 && u.Position != assault!.Value))
+                    ctx.MoveToward(unit, assault!.Value);
+                Prepare(target.Position);
+                if (!force.Any(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) == 1 && u.MovesLeft > 0)) return;
+                var adjacent = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) == 1).ToList();
+                if (ShouldHoldForBombard(adjacent, target, Defenders(target))) return;
+                Assault(force, target.Position);
+                return;
         }
-        foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1 && u.Position != assault.Value))
-            ctx.MoveToward(unit, assault.Value);
-        Prepare(target.Position);
-        var readyAdjacent = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) == 1 && u.MovesLeft > 0).ToList();
-        if (readyAdjacent.Count == 0)
-            return;
-        int currentDefenders = ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
-        if (ShouldHoldForBombard(force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) == 1).ToList(), target, currentDefenders))
-            return;
-        Assault(force, target.Position);
     }
+
+    /// <summary><see cref="CampaignPhase.Siege"/> while bombarding should come first, <see cref="CampaignPhase.Storm"/>
+    /// when the front can take the city (no defenders, ready odds, or outnumbering them with a full force), else
+    /// <see cref="CampaignPhase.Muster"/>: the front holds and the force carries on approaching.</summary>
+    private CampaignPhase FrontPhase(List<Unit> front, City target)
+    {
+        int defenders = Defenders(target);
+        if (ShouldHoldForBombard(front, target, defenders)) return CampaignPhase.Siege;
+        return defenders == 0 || Ready(front, target) || (front.Count >= MinimumForce && front.Count >= defenders + 1)
+            ? CampaignPhase.Storm : CampaignPhase.Muster;
+    }
+
+    /// <summary>Muster while any unit is more than two tiles off, or no assault tile is reachable and some unit is
+    /// neither staged nor beside the city; infiltrate when no assault tile is reachable; otherwise close in from
+    /// <paramref name="assault"/>.</summary>
+    private CampaignPhase ApproachPhase(List<Unit> force, City target, Hex stage, out Hex? assault)
+    {
+        assault = null;
+        if (force.Any(u => ctx.Grid.Distance(u.Position, target.Position) > 2)) return CampaignPhase.Muster;
+        assault = AssaultTile(force, target);
+        if (assault is not null) return CampaignPhase.Close;
+        // Gather the whole force onto the staging tile first so fast cavalry don't outrun 1-move siege on rough terrain.
+        return force.Any(u => u.Position != stage && ctx.Grid.Distance(u.Position, target.Position) > 1)
+            ? CampaignPhase.Muster : CampaignPhase.Infiltrate;
+    }
+
+    /// <summary>A vanguard within four tiles that is already strong enough goes on alone, so newly trained rear units
+    /// do not hold it back; the rear walks to the staging tile.</summary>
+    private List<Unit> DetachRear(List<Unit> force, City target, Hex stage)
+    {
+        var vanguard = force.Where(u => ctx.Grid.Distance(u.Position, target.Position) <= 4).ToList();
+        if (vanguard.Count == force.Count || !Ready(vanguard, target)) return force;
+        foreach (var rear in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 4 && u.Position != stage))
+            ctx.MoveToward(rear, stage);
+        return vanguard;
+    }
+
+    /// <summary>Units not beside the city move to the assault tile, or to <paramref name="fallback"/> without one.</summary>
+    private void Reinforce(List<Unit> force, City target, Hex fallback)
+    {
+        var rear = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) > 1).ToList();
+        var tile = AssaultTile(rear, target) ?? fallback;
+        foreach (var u in rear.Where(u => u.Position != tile)) ctx.MoveToward(u, tile);
+    }
+
+    private int Defenders(City target) => ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
 
     /// <summary>When siege bombarders are adjacent and the city still has substantial defenses, hold the melee assault
     /// so bombarders can strip walls first — unless the adjacent force already has overwhelming odds.</summary>

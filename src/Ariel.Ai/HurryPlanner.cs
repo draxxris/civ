@@ -67,7 +67,7 @@ internal sealed class HurryPlanner(AiContext ctx, CityPlanner cities)
         {
             var role = ctx.Catalog.Roles.GetValueOrDefault(head.ContentId);
             if (role is UnitRole.Settler or UnitRole.Worker) return true;
-            return ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar or StrategicPosture.Defend
+            return ctx.Strategy?.Posture.IsMilitary() == true
                 && role is UnitRole.Melee or UnitRole.Siege;
         }
         if (head.Kind == "cities:building")
@@ -88,7 +88,7 @@ internal sealed class HurryPlanner(AiContext ctx, CityPlanner cities)
             var role = ctx.Catalog.Roles.GetValueOrDefault(head.ContentId);
             if (view.Threat > 0 && role is UnitRole.Melee) return 3;
             if (role == UnitRole.Settler) return 2;
-            if (ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar or StrategicPosture.Defend
+            if (ctx.Strategy?.Posture.IsMilitary() == true
                 && role is UnitRole.Melee or UnitRole.Siege) return 2;
             return 0;
         }

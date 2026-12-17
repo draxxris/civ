@@ -132,14 +132,10 @@ public sealed record AiPersonality(
         return Math.Clamp(bonus, 0, 90);
     }
 
-    /// <summary>Posture score tilt for <see cref="StrategyPlanner"/>.</summary>
-    public int PostureTilt(StrategicPosture posture) => posture switch
-    {
-        StrategicPosture.PrepareWar or StrategicPosture.TotalWar => (Aggression - 50) / 2,
-        StrategicPosture.Develop => (Math.Max(Science, Math.Max(Culture, Economy)) - 50) / 3,
-        StrategicPosture.Expand => (Expansion - 50) / 3,
-        _ => 0,
-    };
+    /// <summary>Below this many cities the empire stays in <see cref="StrategicPosture.Expand"/>
+    /// (<see cref="StrategyStateMachine"/>): three for a balanced leader, one more or fewer as expansion outweighs or
+    /// trails the leader's strongest peaceful interest, between two and five.</summary>
+    public int ExpandCityLimit => Math.Clamp(3 + (Expansion - Math.Max(Science, Math.Max(Culture, Economy))) / 30, 2, 5);
 
     /// <summary>Preferred victory goal based on the leader's archetype.</summary>
     public string PreferredVictory => Archetype switch

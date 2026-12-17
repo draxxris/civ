@@ -18,6 +18,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         if (MakePeace()) return;
         if (AiIntent.Read(ctx).War is { } preparation) { Prepare(preparation); return; }
         if (ctx.Turn < MinimumTurn || (ctx.Turn + ctx.PlayerId) % CheckInterval != 0 || ctx.AtWarWithPlayers) return;
+        if (ctx.Strategy?.WarDiscouraged == true) return;
         if (army.Soldiers < 5 + ctx.Cities.Count) return;
         var target = ChooseTarget();
         if (target is { } victim && Roll(victim)) ctx.Issue(new PrepareWarCommand { Player = ctx.PlayerId, Target = victim });
@@ -28,7 +29,9 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     private void Prepare(WarPreparation preparation)
     {
         int age = ctx.Turn - preparation.StartedTurn;
-        bool still = !ctx.AtWarWithPlayers && Candidate(preparation.Target) && Favourable(preparation.Target);
+        // An advisor's reason to avoid war (unrest, a council session) ends the preparation, as the posture does.
+        bool still = !ctx.AtWarWithPlayers && ctx.Strategy?.WarDiscouraged != true
+            && Candidate(preparation.Target) && Favourable(preparation.Target);
         if (!still || age > MaximumPreparationTurns)
         {
             ctx.Issue(new PrepareWarCommand { Player = ctx.PlayerId });

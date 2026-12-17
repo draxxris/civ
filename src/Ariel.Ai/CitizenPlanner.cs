@@ -12,7 +12,8 @@ internal sealed class CitizenPlanner(AiContext ctx, ArmyPlan army)
 
     public void Plan()
     {
-        int? gpFarmId = SelectGreatPersonFarm();
+        // The farm grows to a working size first, then holds its growth so its food runs specialists instead.
+        int? gpFarmId = ctx.Strategy?.GreatPersonFarm;
         foreach (var city in ctx.Cities.OrderBy(c => c.Id))
         {
             var wellbeing = ctx.Service<ICityWellbeingService>().Calculate(ctx.Sim, city.Id);
@@ -36,27 +37,6 @@ internal sealed class CitizenPlanner(AiContext ctx, ArmyPlan army)
             }
         }
     }
-
-    /// <summary>Designate one mature, non-capital high-food city with non-citizen specialist slots as the empire's
-    /// Great Person farm so <see cref="ICityWorkService"/> converts its food surplus into Great People for Golden Ages.</summary>
-    private int? SelectGreatPersonFarm()
-    {
-        if (ctx.Cities.Count < 5) return null;
-        var yields = ctx.Service<ICityYieldService>();
-        int? bestId = null;
-        long bestFood = -1;
-        foreach (var city in ctx.Cities.OrderBy(c => c.Id))
-        {
-            if (city.Population < 10 || !HasGreatPersonSlots(city)) continue;
-            if (city.Buildings.Any(b => ctx.Sim.Content.Get<BuildingDef>(b).Capital)) continue;
-            long food = yields.Calculate(ctx.Sim, city.Id).Yields.Food;
-            if (food > bestFood) { bestFood = food; bestId = city.Id; }
-        }
-        return bestId;
-    }
-
-    private bool HasGreatPersonSlots(City city) => city.Buildings.Any(b =>
-        ctx.Sim.Content.Get<BuildingDef>(b).SpecialistSlots.Any(kv => kv.Value > 0 && kv.Key != "foundation:specialist_citizen"));
 
     private bool TrainingSoldiers(City city) => city.ProductionQueue.FirstOrDefault() is { Kind: "cities:unit" } head
         && ctx.Catalog.Roles.GetValueOrDefault(head.ContentId) is UnitRole.Melee or UnitRole.Siege;

@@ -12,25 +12,27 @@ internal sealed class StabilityAiPlanner : IAiPlanner
     public void Plan(AiContext ctx) => new StabilityPlanner(ctx).Plan();
 }
 
-/// <summary>Advises <see cref="StrategyPlanner"/> to shift toward <see cref="StrategicPosture.Stabilize"/> and avoid
-/// starting new wars when cities are approaching rebellion.</summary>
+/// <summary>Advises <see cref="StrategyPlanner"/> when cities approach rebellion: a crisis (mild for two unstable
+/// cities, severe from three) and no new war while any is unstable. Runs every turn, so it reads only each city's
+/// instability index against the warning threshold, not the full stability description and its wellbeing ledger.</summary>
 internal sealed class StabilityStrategicAdvisor : IStrategicAdvisor
 {
+    internal const int MildCrisisCities = 2, SevereCrisisCities = 3;
+
     public string Id => "revolution:strategic_advisor";
 
     public void Advise(AiContext ctx, StrategicAdvice advice)
     {
-        var revolution = ctx.Sim.Service<IRevolutionService>();
-        if (revolution is null || ctx.Cities.Count == 0) return;
+        if (ctx.Sim.Service<IRevolutionService>() is null || ctx.Cities.Count == 0) return;
+        int warning = RevolutionService.Rules(ctx.Sim).WarningThreshold;
         int unstable = 0;
         foreach (var city in ctx.Cities)
-        {
-            if ((city.Extensions.Get<RevolutionCityState>(ctx.Sim.Content)?.InstabilityIndex ?? 0) <= 0) continue;
-            if (revolution.DescribeCityStability(ctx.Sim, city.Id).Status >= CityStabilityStatus.Warning) unstable++;
-        }
+            if ((city.Extensions.Get<RevolutionCityState>(ctx.Sim.Content)?.InstabilityIndex ?? 0) >= Math.Max(1, warning))
+                unstable++;
         if (unstable == 0) return;
-        advice.AddPostureScore(StrategicPosture.Stabilize, Math.Min(120, unstable * 50));
-        advice.AddPostureScore(StrategicPosture.PrepareWar, -40);
+        advice.DiscourageWar();
+        if (unstable >= SevereCrisisCities) advice.ReportCrisis(StrategicCrisis.Severe);
+        else if (unstable >= MildCrisisCities) advice.ReportCrisis(StrategicCrisis.Mild);
     }
 }
 

@@ -27,7 +27,7 @@ internal sealed class SpyWishes : IProductionWishes
         if (!planner.WantsSpy()) yield break;
         int have = planner.SpyCount();
         long baseScore = have == 0 && ctx.Cities.Count >= 2 ? 1200 : 450;
-        long bonus = ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar ? 40 : 0;
+        long bonus = ctx.Strategy?.Posture.IsOffensive() == true ? 40 : 0;
         foreach (var unit in ctx.Sim.Content.Get<UnitDef>().All.Where(u => EspionageService.UnitRules(ctx.Sim.Content, u.Id).Spy))
             yield return new("cities:unit", unit.Id, baseScore + bonus + 1000L / Math.Max(1, unit.Cost));
     }

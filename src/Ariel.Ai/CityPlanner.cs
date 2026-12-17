@@ -290,11 +290,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         if (Views.Count < 3) return;
         var active = Views.Where(v => !IsPuppet(v.City)).ToList();
         if (active.Count < 3) return;
-        _gpFarmCityId = active.Count >= 5
-            ? active.Where(v => v.Population >= 6 && !v.City.Buildings.Any(b => ctx.Sim.Content.Get<BuildingDef>(b).Capital))
-                .OrderByDescending(v => v.Food).ThenByDescending(v => v.Population).ThenBy(v => v.City.Id)
-                .Select(v => (int?)v.City.Id).FirstOrDefault()
-            : null;
+        _gpFarmCityId = ctx.Strategy?.GreatPersonFarm;
         _topCommerceCityId = active.OrderByDescending(v => v.Commerce).ThenBy(v => v.City.Id)
             .Select(v => (int?)v.City.Id).FirstOrDefault();
         foreach (var v in active.OrderByDescending(v => v.Production).ThenBy(v => v.City.Id).Take(2))
@@ -346,9 +342,8 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
             StrategicPosture.Develop when coreEcon => 125,
             StrategicPosture.Stabilize when b.CommerceModifiers.Gold > 0 || b.CommerceChanges.Gold > 0
                 || b.YieldModifiers.Commerce > 0 => 135,
-            StrategicPosture.PrepareWar or StrategicPosture.TotalWar or StrategicPosture.Defend
-                when b.Experience > 0 || b.DefensePercent > 0 => 125,
-            StrategicPosture.TotalWar or StrategicPosture.Defend => 80,
+            var p when p.IsMilitary() && (b.Experience > 0 || b.DefensePercent > 0) => 125,
+            var p when p.IsFighting() => 80,
             _ => 100,
         };
     }

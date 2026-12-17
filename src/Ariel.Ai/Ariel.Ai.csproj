@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="../Ariel.Core/Ariel.Core.csproj" />
     <ProjectReference Include="../Ariel.Rules/Ariel.Rules.csproj" />
+    <InternalsVisibleTo Include="Ariel.Mods.Tests" />
     <None Update="mod.json" CopyToOutputDirectory="PreserveNewest" TargetPath="rules/Ai/mod.json" />
   </ItemGroup>
 </Project>

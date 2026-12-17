@@ -54,7 +54,7 @@ internal sealed class EconomyPlanner(AiContext ctx)
         bool hasMetRival = ctx.Sim.State.Players.Any(p => p.Id != ctx.PlayerId && p.TeamId != ctx.Team.Id
             && PlayerRules.IsNation(ctx.Sim, p.Id) && ctx.Sim.Rules().Relations.HasMet(ctx.Sim, ctx.Team.Id, p.TeamId));
         if (!hasMetRival) return rates;
-        bool war = ctx.AtWarWithPlayers || ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar;
+        bool war = ctx.AtWarWithPlayers || ctx.Strategy?.Posture.IsOffensive() == true;
         int wantSteps = war && rates.Research >= 50 ? 2 : rates.Research >= 40 ? 1 : 0;
         if (wantSteps <= 0) return rates;
         long esp = Math.Min(rates.Research, (long)Step * wantSteps);
@@ -92,7 +92,7 @@ internal sealed class EconomyPlanner(AiContext ctx)
         if (treasury < reserve) return 2 + ctx.Cities.Count / 2;
         if (ctx.Strategy is { } strategy && CanHurryGold() && treasury < 3 * reserve)
         {
-            if (strategy.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar or StrategicPosture.Defend)
+            if (strategy.Posture.IsMilitary())
                 return Math.Max(4, ctx.Cities.Count * 2);
             if (ctx.Turn >= 120)
                 return Math.Max(3, ctx.Cities.Count);

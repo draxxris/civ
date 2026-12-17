@@ -52,8 +52,8 @@ internal sealed class CouncilPlanner : IAiPlanner
     private static bool Backs(Ballot ballot, int team) => ballot.Choice == VoteChoice.Yes && (ballot.Candidate < 0 || ballot.Candidate == team);
 }
 
-/// <summary>Advises <see cref="StrategyPlanner"/> to favor peaceful development during active council sessions so the
-/// AI preserves diplomatic standing ahead of key votes.</summary>
+/// <summary>Advises <see cref="StrategyPlanner"/> against new wars during active council sessions so the AI preserves
+/// diplomatic standing ahead of key votes.</summary>
 internal sealed class CouncilStrategicAdvisor : IStrategicAdvisor
 {
     public string Id => "votes:strategic_advisor";
@@ -67,8 +67,7 @@ internal sealed class CouncilStrategicAdvisor : IStrategicAdvisor
             if (council is null || !votes.IsVotingMember(ctx.Sim, ctx.PlayerId, source)) continue;
             if (council.AwaitingProposal || council.Session is not null)
             {
-                advice.AddPostureScore(StrategicPosture.Develop, 20);
-                advice.AddPostureScore(StrategicPosture.PrepareWar, -15);
+                advice.DiscourageWar();
                 return;
             }
         }

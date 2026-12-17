@@ -2,7 +2,7 @@ using Ariel.Game;
 
 namespace Ariel.Ai;
 
-/// <summary>Operational war coordination for <c>ai:strategic</c>: computes concrete Strike Force quotas
+/// <summary>Operational war coordination while the strategy is offensive (<see cref="StrategicPostures.IsOffensive(StrategicPosture?)"/>): computes concrete Strike Force quotas
 /// (siege + attackers) for a war target and designates the empire's top production hubs to fulfill them.</summary>
 internal sealed class OperationalWar(AiContext ctx)
 {
@@ -13,7 +13,7 @@ internal sealed class OperationalWar(AiContext ctx)
         public bool Ready => HaveSiege >= Math.Min(2, WantedSiege) && HaveAttackers >= Math.Min(4, WantedAttackers);
     }
 
-    public bool Active => ctx.Strategy?.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar;
+    public bool Active => ctx.Strategy?.Posture.IsOffensive() == true;
 
     public StrikeQuota Quota()
     {

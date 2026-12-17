@@ -13,7 +13,7 @@ internal sealed class ProjectWishes(ProjectService service) : IProductionWishes
 
     public IEnumerable<ProductionWish> Wishes(AiContext ctx, City city)
     {
-        if (ctx.Strategy?.Posture is StrategicPosture.Defend or StrategicPosture.Stabilize) yield break;
+        if (ctx.Strategy?.Posture.IsEmergency() == true) yield break;
         bool scienceGoal = ctx.Strategy?.VictoryGoal == "victory:science"
             || ctx.Personality.Archetype == PersonalityArchetype.Scientific;
         bool aggressive = ctx.Personality.Archetype == PersonalityArchetype.Aggressive;

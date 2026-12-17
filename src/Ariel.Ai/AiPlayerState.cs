@@ -48,13 +48,19 @@ internal static class AiIntent
     internal static bool Reusable(AiContext ctx, int evaluated, int review) => evaluated <= ctx.Turn
         && ctx.Turn < review && ctx.Turn - evaluated < MaximumAge;
 
+    /// <summary>Bits of <see cref="EconomicStatus"/>: the treasury is below the reserve, gold went unpaid, units are on
+    /// strike, and income is negative.</summary>
+    internal const int LowTreasury = 1, UnpaidGold = 2, InStrike = 4, Deficit = 8;
+
+    /// <summary>The economy's trouble as a set of <see cref="LowTreasury"/>, <see cref="UnpaidGold"/>,
+    /// <see cref="InStrike"/> and <see cref="Deficit"/> bits.</summary>
     internal static int EconomicStatus(AiContext ctx)
     {
         var economy = ctx.Self.Extensions.Get<EconomyPlayerState>(ctx.Sim.Content);
-        int status = ctx.Self.Treasury < EconomyPlanner.Reserve(ctx.Cities.Count) ? 1 : 0;
-        if (economy?.UnpaidGold > 0) status |= 2;
-        if (economy?.StrikeTurns > 0) status |= 4;
-        if (ctx.Service<IPlayerEconomyService>().Calculate(ctx.Sim, ctx.PlayerId).NetGold < 0) status |= 8;
+        int status = ctx.Self.Treasury < EconomyPlanner.Reserve(ctx.Cities.Count) ? LowTreasury : 0;
+        if (economy?.UnpaidGold > 0) status |= UnpaidGold;
+        if (economy?.StrikeTurns > 0) status |= InStrike;
+        if (ctx.Service<IPlayerEconomyService>().Calculate(ctx.Sim, ctx.PlayerId).NetGold < 0) status |= Deficit;
         return status;
     }
 
