@@ -14,9 +14,9 @@ internal sealed class ArmyPlan(AiContext ctx)
     {
         if (ctx.Turn < 8 && nearby == 0) return 0;
         var tuning = ctx.Sim.Content.Get<HexOverridesDef>("foundation:hex_overrides");
-        int baseline = ctx.Turn < 20 ? 1 : tuning.AiMinimumGarrison;
         // Foreign troops massed nearby in peacetime count at half weight: they could attack the turn war is declared.
         int danger = nearby + Pressure(position) / 2;
+        int baseline = ctx.Turn < 20 || (ctx.AtWarWithPlayers && danger == 0) ? 1 : tuning.AiMinimumGarrison;
         int threat = (danger + tuning.AiThreatStrengthPerDefender - 1) / tuning.AiThreatStrengthPerDefender;
         return Math.Clamp(baseline + threat, baseline, tuning.AiMaximumGarrison);
     }

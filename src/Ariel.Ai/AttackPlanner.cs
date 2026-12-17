@@ -31,7 +31,7 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         return remaining;
     }
 
-    internal const int MinimumForce = 3, CollateralCredit = 300_000, DefenderNeed = 800_000, ReserveNeed = 1_000_000, UnknownOdds = 500_000;
+    internal const int MinimumForce = 3, CollateralCredit = 500_000, DefenderNeed = 800_000, ReserveNeed = 1_000_000, UnknownOdds = 500_000;
 
     /// <summary>A force launches when its expected wins clear the defending stack: each unit counts its success odds
     /// against the current best defender, and siege adds credit for the collateral and bombard damage it deals first.</summary>
@@ -63,39 +63,54 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
     {
         var stage = StagingTile(force, target);
         foreach (var unit in force) ctx.Done.Add(unit.Id);
-        // For ai:strategic, don't let newly spawned rear reinforcements paralyze a front-line vanguard that is
-        // already strong enough to take the city.
-        if (ctx.Strategy is not null)
+        // If front-line units are already adjacent to the target city, never walk them backwards or sideways:
+        // bombard and assault immediately if strong enough, while rear reinforcements march up.
+        var adjacent = force.Where(u => ctx.Grid.Distance(u.Position, target.Position) == 1).ToList();
+        if (adjacent.Count > 0)
         {
-            var vanguard = force.Where(u => ctx.Grid.Distance(u.Position, target.Position) <= 4).ToList();
-            if (vanguard.Count < force.Count && Ready(vanguard, target))
+            Prepare(target.Position);
+            int defenders = ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
+            if (defenders == 0 || Ready(adjacent, target) || (adjacent.Count >= MinimumForce && adjacent.Count >= defenders + 1))
             {
-                foreach (var rear in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 4 && u.Position != stage))
-                    ctx.MoveToward(rear, stage);
-                force = vanguard;
+                Assault(adjacent, target.Position);
+                var rear = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) > 1).ToList();
+                var reinforceTile = AssaultTile(rear, target) ?? stage;
+                foreach (var u in rear.Where(u => u.Position != reinforceTile)) ctx.MoveToward(u, reinforceTile);
+                return;
             }
         }
-        // Units already at the front wait for the rear and for slow siege pieces.
+        // Don't let newly spawned rear reinforcements paralyze a front-line vanguard that is already strong enough.
+        var vanguard = force.Where(u => ctx.Grid.Distance(u.Position, target.Position) <= 4).ToList();
+        if (vanguard.Count < force.Count && Ready(vanguard, target))
+        {
+            foreach (var rear in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 4 && u.Position != stage))
+                ctx.MoveToward(rear, stage);
+            force = vanguard;
+        }
+        // Units at staging wait for rear units and slow siege pieces, but units already adjacent hold their ground.
         if (force.Any(u => ctx.Grid.Distance(u.Position, target.Position) > 2))
         {
-            foreach (var unit in force.Where(u => u.Position != stage)) ctx.MoveToward(unit, stage);
+            foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1 && u.Position != stage))
+                ctx.MoveToward(unit, stage);
             Prepare(target.Position);
             return;
         }
         var assault = AssaultTile(force, target);
         if (assault is null)
         {
-            foreach (var unit in force.Where(u => u.Position != stage)) ctx.MoveToward(unit, stage);
+            // Fall back to advancing non-adjacent units individually toward the best land tile beside the city.
+            var fallback = ctx.Grid.Neighbors(ctx.Tile(target.Position)).Where(_targets.Land)
+                .OrderByDescending(TileDefense).ThenBy(t => t.Value).Select(ctx.Grid.HexOf).FirstOrDefault();
+            foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1))
+                ctx.MoveToward(unit, fallback != default ? fallback : stage);
             Prepare(target.Position);
             return;
         }
-        foreach (var unit in force.Where(u => u.Position != assault.Value)) ctx.MoveToward(unit, assault.Value);
+        foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1 && u.Position != assault.Value))
+            ctx.MoveToward(unit, assault.Value);
         Prepare(target.Position);
-        if (ctx.Strategy is not null)
-        {
-            if (force.Count(u => ctx.Role(u) == UnitRole.Melee && u.MovesLeft > 0) == 0) return;
-        }
-        else if (force.Any(u => ctx.Role(u) == UnitRole.Melee && u.MovesLeft <= 0)) return;
+        if (force.Count(u => ctx.Grid.Distance(u.Position, target.Position) == 1 && u.MovesLeft > 0) == 0)
+            return;
         Assault(force, target.Position);
     }
 
@@ -120,9 +135,7 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
             }
             var pick = pending.Select(u => (Unit: u, Odds: orders.Odds(u, target) ?? 0,
                     IsCollateral: defenders > 1 && ctx.Def(u).CollateralDamage > 0))
-                .Where(x => x.Odds >= (ctx.Strategy is not null && x.IsCollateral
-                    ? Math.Min(orders.ThresholdFor(x.Unit), 300_000)
-                    : orders.ThresholdFor(x.Unit)))
+                .Where(x => x.Odds >= AssaultThreshold(x.Unit, x.IsCollateral, defenders, pending.Count))
                 .OrderByDescending(x => x.IsCollateral)
                 .ThenByDescending(x => ctx.Strategy is not null && x.Odds >= 800_000 ? 1 : 0)
                 .ThenBy(x => ctx.Strategy is not null && x.Odds >= 800_000 ? ctx.Def(x.Unit).Strength : 0)
@@ -131,6 +144,18 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
             pending.Remove(pick.Unit);
             orders.Attack(pick.Unit, target);
         }
+    }
+
+    private int AssaultThreshold(Unit unit, bool isCollateral, int defenders, int attackers)
+    {
+        int baseThreshold = orders.ThresholdFor(unit);
+        if (isCollateral && attackers > defenders)
+            return Math.Min(baseThreshold, 50_000);
+        if (defenders == 1 && attackers >= 3)
+            return Math.Min(baseThreshold, 250_000);
+        if (attackers >= defenders + 2)
+            return Math.Min(baseThreshold, 400_000);
+        return baseThreshold;
     }
 
     /// <summary>All legal support fire is resolved before any close combat, including opportunistic stack attacks.</summary>

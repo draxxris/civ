@@ -33,7 +33,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
             ctx.Issue(new PrepareWarCommand { Player = ctx.PlayerId });
             return;
         }
-        int minStaged = ctx.Strategy is not null ? 5 : StagedSoldiers;
+        int minStaged = ctx.Strategy is not null ? 4 : StagedSoldiers;
         if (age < PreparationTurns || Staged(preparation.Target) < minStaged) return;
         if (ctx.Issue(new DeclareWarCommand { Player = ctx.PlayerId, Target = preparation.Target }))
             ctx.Issue(new PrepareWarCommand { Player = ctx.PlayerId });
@@ -71,7 +71,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     }
 
     /// <summary>The power advantage (percent) this leader wants before any war, from its love of peace.</summary>
-    private int Need => 150 + 8 * (ctx.Leader?.BasePeaceWeight ?? 3);
+    private int Need => 125 + 6 * (ctx.Leader?.BasePeaceWeight ?? 3);
 
     private long Ratio(int player) => AiContext.Power(ctx.Sim, ctx.PlayerId) * 100 / Math.Max(1, AiContext.Power(ctx.Sim, player));
 
@@ -156,20 +156,22 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         if (player == ctx.PlayerId || !PlayerRules.IsNation(ctx.Sim, player) || ctx.Sim.State.PlayerById(player).TeamId == ctx.Self.TeamId) return false;
         if (ctx.Cities.Count == 0) return false;
         var theirs = KnownCities(player).ToList();
-        return theirs.Count > 0 && theirs.Min(c => ctx.Cities.Min(own => ctx.Grid.Distance(own.Position, c.Position))) <= 14;
+        return theirs.Count > 0 && theirs.Min(c => ctx.Cities.Min(own => ctx.Grid.Distance(own.Position, c.Position))) <= 22;
     }
 
-    /// <summary>Peace with a team when the war is being lost (in power or in results), or when a long war has stopped
-    /// paying: after <see cref="LongWarTurns"/> turns only a war whose score keeps growing goes on. Returns true when a
-    /// treaty was signed.</summary>
+    /// <summary>Propose a bilateral peace treaty when the war is being lost (in power or in results), or when a long
+    /// war has stopped paying: after <see cref="LongWarTurns"/> turns only a war whose score keeps growing goes on.
+    /// Returns true when a peace proposal was sent.</summary>
     private bool MakePeace()
     {
-        bool signed = false;
+        bool proposed = false;
+        var diplomacy = ctx.Sim.Rules().Diplomacy;
+        var relations = ctx.Sim.Rules().Relations;
         foreach (var teamId in ctx.Team.Wars.ToList())
         {
             var enemies = ctx.Sim.State.TeamById(teamId).Members.Where(m => PlayerRules.IsNation(ctx.Sim, m)).ToList();
             if (enemies.Count == 0) continue;
-            // Press the advantage: don't sign premature peace while clearly stronger and not losing the war.
+            // Press the advantage: don't seek premature peace while clearly stronger and not losing the war.
             if (ctx.Strategy is not null)
             {
                 long mine = ctx.Team.Members.Sum(m => AiContext.Power(ctx.Sim, m));
@@ -177,9 +179,16 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
                 int score = WarRecord.Score(ctx.Sim, ctx.Team.Id, teamId);
                 if (mine * 100 >= theirs * 130 && score >= -50) continue;
             }
-            if (ctx.WantsPeace(teamId) && ctx.Issue(new MakePeaceCommand { Player = ctx.PlayerId, Target = enemies[0] })) signed = true;
+            if (!ctx.WantsPeace(teamId)) continue;
+            int target = enemies[0];
+            if (relations.ValidatePeace(ctx.Sim, ctx.PlayerId, target) is not null) continue;
+            if (diplomacy.Deals(ctx.Sim).Any(d => d.Proposer == ctx.PlayerId && d.Recipient == target
+                && d.Items.Any(i => i.Kind == TradeItemKind.PeaceTreaty)
+                && (d.Status == DiplomaticDealStatus.Proposed || ctx.Turn - d.ProposedTurn < 10))) continue;
+            if (ctx.Issue(new ProposeDealCommand { Player = ctx.PlayerId, Target = target, Items = [new(ctx.PlayerId, TradeItemKind.PeaceTreaty)] }))
+                proposed = true;
         }
-        return signed;
+        return proposed;
     }
 
     /// <summary>Whether a war with this balance of power, score and length should end.</summary>

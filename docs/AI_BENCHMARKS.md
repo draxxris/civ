@@ -321,3 +321,17 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - Added 5 unit/benchmark tests in `CityGovernorTests.cs` verifying weak-tile replacement, `AvoidGrowth` specialist shifting, zero starvation, civic specialist bonuses (`government:technocracy`), and preserving Grassland growth over unboosted Scientists.
 - **Combined 200-Turn Benchmark:** `ai:baseline (+20% all yields)` vs `ai:standard (0%)`, 4 seeds (8 paired games), 200 turns, `small` (39.7s):
   - Record: `4-4-0` | `ai:baseline (+20%)`: **`12,452.8`** (`+1,725.3` / `+16.1%` stronger than Iter 22!) | `ai:standard (0%)`: **`10,957.9`** | Combined empire score across both sides rose `+1,366.4` (`22,044 -> 23,411`).
+
+### Iteration 26 — War & City Capture Root-Cause Diagnosis and Fixes (9x Captures)
+- **Diagnosis (`--diag-war` + `AttackPlanner` funnel trace on 300-turn games):**
+  1. **Unilateral peace abort (`WarPlanner.MakePeace`):** `WarPlanner` issued unilateral `MakePeaceCommand`, so the weaker defender immediately forced peace at `MinimumWarTurns` (10–12 turns) before the attacker's siege stack could take a city.
+  2. **Stalled assaults (`AttackPlanner.Campaign` / `Assault`):** Out of 441 war turns on seed 4, `AttackPlanner` reached `Assault()` only **once** (`attacks = 0`, `walkIn = 1`): `tooSmall = 258` (58.5%, because `AiMinimumGarrison = 2` locked 28+ units in safe interior cities), `waitStage = 128` (front-line units adjacent to the target city walked *backwards* to distance-2 `stage` whenever a new soldier spawned in the rear), and `waitMoves = 18` (adjacent units walked sideways to a single `AssaultTile` and burned their moves).
+  3. **Rare war declarations (`WarPlanner`):** `Need = 150 + 8*peaceWeight` (`174%–214%`) and `Candidate` range `<= 14` kept 6 of 8 games at `wars = 0`.
+- **Fixes:**
+  - `WarPlanner.cs`: replaced unilateral `MakePeaceCommand` with bilateral `ProposeDealCommand` (`TradeItemKind.PeaceTreaty`), lowered `Need` to `125 + 6*peaceWeight`, expanded `Candidate` range to `22`, and trimmed `minStaged` for `ai:standard` from `5` to `4`.
+  - `ArmyPlan.cs`: mobilized the 2nd garrison from completely safe interior cities (`danger == 0`) during active wars.
+  - `AttackPlanner.cs`: adjacent units (`dist == 1`) now bombard and assault immediately without walking backwards to `stage` or sideways to another tile; raised siege `CollateralCredit` (`300k -> 500k`); allowed collateral siege to commit at `>= 5%` odds when attackers outnumber defenders and lowered melee assault threshold (`40%`, or `25%` vs a lone defender) when outnumbering the garrison.
+- **Benchmark:** `ai:baseline` vs `ai:standard`, 4 seeds (8 paired games), 300 turns, `small` (`--diag-war`, 75.5s):
+  - Active wars: **5/8 games** (`534` war turns vs `96` before, **5.6x**).
+  - Total city captures: **`1 -> 9`** (**9x**; `1.0` avg for `ai:baseline`, `0.1` for `ai:standard`; seed 4 alone had `8` captures and `4` razes).
+  - Record: `4-4-0` | Score Delta: `-2.2%` (`20,742.6` vs `21,200.5`) — now that wars actually capture cities, `ai:standard`'s smaller army (`46.5` vs `62.4` units) is exposed as the next bottleneck.

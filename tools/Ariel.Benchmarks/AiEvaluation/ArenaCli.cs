@@ -27,6 +27,7 @@ public static class ArenaCli
         int boostA = int.Parse(EvaluationConfig.Argument(args, "--boost-a") ?? "0");
         string? gpA = EvaluationConfig.Argument(args, "--gp-a");
         string? gpB = EvaluationConfig.Argument(args, "--gp-b");
+        bool diagWar = args.Contains("--diag-war");
         ulong[] seeds = ParseSeeds(EvaluationConfig.Argument(args, "--seeds") ?? "1,2");
         int turns = int.Parse(EvaluationConfig.Argument(args, "--turns") ?? "100");
         int players = int.Parse(EvaluationConfig.Argument(args, "--players") ?? "4");
@@ -76,8 +77,8 @@ public static class ArenaCli
 
         foreach (ulong seed in seeds)
         {
-            results.Add(RunMatch(content, seed, swapped: false, aiA, aiB, policy, players, world, turns));
-            results.Add(RunMatch(content, seed, swapped: true, aiA, aiB, policy, players, world, turns));
+            results.Add(RunMatch(content, seed, swapped: false, aiA, aiB, policy, diagWar, players, world, turns));
+            results.Add(RunMatch(content, seed, swapped: true, aiA, aiB, policy, diagWar, players, world, turns));
         }
 
         totalClock.Stop();
@@ -96,7 +97,7 @@ public static class ArenaCli
         raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(ulong.Parse).ToArray();
 
-    private static MatchResult RunMatch(ContentDb content, ulong seed, bool swapped, string aiA, string aiB, ArenaPolicyOverride? policy, int players, string world, int turns)
+    private static MatchResult RunMatch(ContentDb content, ulong seed, bool swapped, string aiA, string aiB, ArenaPolicyOverride? policy, bool diagWar, int players, string world, int turns)
     {
         if (policy is not null) policy.Swapped = swapped;
         var clock = Stopwatch.StartNew();
@@ -109,10 +110,17 @@ public static class ArenaCli
 
         var settledResearch = new long[players];
         int capturesA = 0, capturesB = 0;
+        int warsDeclared = 0, peaceSigned = 0, warTurns = 0, bombards = 0, combats = 0, razed = 0;
         for (int t = 0; t < turns; t++)
         {
             int settlingTurn = sim.State.Turn;
             sim.AdvanceTurn();
+            if (diagWar)
+            {
+                for (int p = 0; p < players; p++)
+                    if (sim.TeamOf(p).Wars.Any(wt => sim.State.TeamById(wt).Members.Any(m => m >= 0 && m < players)))
+                        warTurns++;
+            }
             foreach (var ev in sim.Events.Published)
             {
                 if (ev is CityCaptured cap && cap.Player >= 0 && cap.Player < players)
@@ -121,6 +129,14 @@ public static class ArenaCli
                     if (capIsA) capturesA++;
                     else capturesB++;
                 }
+                else if (diagWar)
+                {
+                    if (ev is WarDeclared wd && wd.AggressorTeam < players && wd.DefenderTeam < players) warsDeclared++;
+                    else if (ev is PeaceSigned ps && ps.FirstTeam < players && ps.SecondTeam < players) peaceSigned++;
+                    else if (ev is CityBombarded) bombards++;
+                    else if (ev is CombatResolved) combats++;
+                    else if (ev is CityRazed) razed++;
+                }
             }
             for (int p = 0; p < players; p++)
             {
@@ -128,6 +144,12 @@ public static class ArenaCli
                 if (econ?.SettledTurn == settlingTurn)
                     settledResearch[p] += econ.SettledCommerceHundredths.Research;
             }
+        }
+        if (diagWar)
+        {
+            var areas = Enumerable.Range(0, players)
+                .Select(p => $"P{p}:areas=[{string.Join(",", sim.State.Cities.Where(c => c.Owner == p).Select(c => sim.State.PlotAt(c.Position).AreaId).Distinct())}]");
+            Console.WriteLine($"[diag-war] seed={seed} swapped={swapped}: wars={warsDeclared} peace={peaceSigned} warTurns={warTurns} bombards={bombards} combats={combats} capA={capturesA} capB={capturesB} razed={razed} | {string.Join(" ", areas)}");
         }
 
         var sideA = AggregateSide(sim, swapped, wantA: true, settledResearch, capturesA);
