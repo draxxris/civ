@@ -18,7 +18,7 @@ public static class ArenaCli
     {
         if (args.Contains("--help"))
         {
-            Console.WriteLine("Mirror-seat AI arena: --ai-a ai:baseline --ai-b ai:standard [--boost-a 20] [--gp-a bulb] [--gp-b settle] --seeds 1,2 --turns 100 --players 4 --world small [--output DIR]");
+            Console.WriteLine("Mirror-seat AI arena: --ai-a ai:standard --ai-b ai:standard [--boost-a 20] [--gp-a bulb] [--gp-b settle] --seeds 1,2 --turns 100 --players 4 --world small [--output DIR]");
             return 0;
         }
 

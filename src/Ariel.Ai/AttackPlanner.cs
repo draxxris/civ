@@ -38,11 +38,8 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
     public bool Ready(List<Unit> force, City target)
     {
         int defenders = ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
-        if (ctx.Strategy is not null)
-        {
-            if (defenders == 0 && force.Count >= 1) return true;
-            if (defenders == 1 && force.Count >= 2 && ExpectedWins(force, target.Position) >= 1_400_000) return true;
-        }
+        if (defenders == 0 && force.Count >= 1) return true;
+        if (defenders == 1 && force.Count >= 2 && ExpectedWins(force, target.Position) >= 1_400_000) return true;
         if (force.Count < MinimumForce) return false;
         long reserve = ctx.Strategy?.Posture == StrategicPosture.TotalWar && force.Any(u => ctx.Role(u) == UnitRole.Siege)
             ? 800_000 : ReserveNeed;
@@ -142,8 +139,8 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
                     IsCollateral: defenders > 1 && ctx.Def(u).CollateralDamage > 0))
                 .Where(x => x.Odds >= AssaultThreshold(x.Unit, x.IsCollateral, defenders, pending.Count))
                 .OrderByDescending(x => x.IsCollateral)
-                .ThenByDescending(x => ctx.Strategy is not null && x.Odds >= 800_000 ? 1 : 0)
-                .ThenBy(x => ctx.Strategy is not null && x.Odds >= 800_000 ? ctx.Def(x.Unit).Strength : 0)
+                .ThenByDescending(x => x.Odds >= 800_000 ? 1 : 0)
+                .ThenBy(x => x.Odds >= 800_000 ? ctx.Def(x.Unit).Strength : 0)
                 .ThenByDescending(x => x.Odds).ThenBy(x => x.Unit.Id).FirstOrDefault();
             if (pick.Unit is null) return;
             pending.Remove(pick.Unit);

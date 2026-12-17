@@ -32,7 +32,7 @@ internal sealed class CitizenPlanner(AiContext ctx, ArmyPlan army)
     /// Great Person farm so <see cref="ICityWorkService"/> converts its food surplus into Great People for Golden Ages.</summary>
     private int? SelectGreatPersonFarm()
     {
-        if (ctx.Strategy is null || ctx.Cities.Count < 5) return null;
+        if (ctx.Cities.Count < 5) return null;
         var yields = ctx.Service<ICityYieldService>();
         int? bestId = null;
         long bestFood = -1;

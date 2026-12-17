@@ -32,7 +32,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         Views = ParallelScoring.Select(ctx.Sim, ctx.Cities, ParallelCities, ctx.ViewOf);
         bool favorGold = ctx.Weight("gold") > ctx.Weight("science");
         _focus = Views.ToDictionary(v => v.City.Id, v => CityFocusRules.Focus(v, Views, favorGold));
-        _dominantEnemyCombat = ctx.Strategy is not null ? new OperationalWar(ctx).DominantEnemyCombatType() : null;
+        _dominantEnemyCombat = new OperationalWar(ctx).DominantEnemyCombatType();
         UpdateSpecialCities();
         CountQueued();
         _desiredGarrison.Clear();
@@ -98,7 +98,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
 
     private bool ReadyToColonize(CityView view, ProductionOrder head) => ctx.Cities.Count < 3 && CanExpand(view)
         && !CityBuildingRules.IsWonder(ctx.Sim.Content.Get<BuildingDef>(head.ContentId))
-        && (ctx.Strategy is null || head.Progress * 2 < ctx.Sim.Content.Get<BuildingDef>(head.ContentId).Cost);
+        && head.Progress * 2 < ctx.Sim.Content.Get<BuildingDef>(head.ContentId).Cost;
 
     private bool SettlerStillWanted(CityView v) => sites.WantsMoreCities(ctx.CountUnits(UnitRole.Settler), 0) && v.Population >= 2;
 
@@ -202,19 +202,16 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         if (targets.Coastal(view.City))
             foreach (var option in NavalOptions(view, targets, war)) yield return option;
         if (!war) yield break;
-        if (ctx.Strategy is not null)
+        var ops = new OperationalWar(ctx);
+        if (ops.IsWarHub(view, Views))
         {
-            var ops = new OperationalWar(ctx);
-            if (ops.IsWarHub(view, Views))
-            {
-                var quota = ops.Quota();
-                if (quota.NeedsSiege
-                    && Options.Best(view.City, UnitRole.Siege, u => AiOptions.Quality(u) + u.BombardRate + u.BombRange * 10) is { } opSiege)
-                    yield return ("cities:unit", opSiege.Id, 600);
-                if (quota.NeedsAttackers
-                    && Options.Best(view.City, UnitRole.Melee, u => AiOptions.Quality(u) + OperationalWar.CounterBonus(u, _dominantEnemyCombat), AiOptions.Attacks) is { } opAttacker)
-                    yield return ("cities:unit", opAttacker.Id, 550);
-            }
+            var quota = ops.Quota();
+            if (quota.NeedsSiege
+                && Options.Best(view.City, UnitRole.Siege, u => AiOptions.Quality(u) + u.BombardRate + u.BombRange * 10) is { } opSiege)
+                yield return ("cities:unit", opSiege.Id, 600);
+            if (quota.NeedsAttackers
+                && Options.Best(view.City, UnitRole.Melee, u => AiOptions.Quality(u) + OperationalWar.CounterBonus(u, _dominantEnemyCombat), AiOptions.Attacks) is { } opAttacker)
+                yield return ("cities:unit", opAttacker.Id, 550);
         }
         int land = ctx.CountUnits(UnitRole.Melee) + ctx.CountUnits(UnitRole.Siege);
         if (CountRole(UnitRole.Siege) < Math.Max(1, land / 4)
@@ -287,7 +284,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         _gpFarmCityId = null;
         _topCommerceCityId = null;
         _topProductionCities.Clear();
-        if (ctx.Strategy is null || Views.Count < 3) return;
+        if (Views.Count < 3) return;
         var active = Views.Where(v => !IsPuppet(v.City)).ToList();
         if (active.Count < 3) return;
         _gpFarmCityId = active.Count >= 5
@@ -318,7 +315,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     /// <summary>Boost National Wonders (player-limited, non-world) in the city where their multiplier compounds best.</summary>
     private int NationalWonderPercent(BuildingDef b, CityView v)
     {
-        if (ctx.Strategy is null || b.Limits.Player != 1 || b.Limits.World >= 0 || Views.Count < 3) return 100;
+        if (b.Limits.Player != 1 || b.Limits.World >= 0 || Views.Count < 3) return 100;
         if (b.GreatPeopleRateModifier > 0 && _gpFarmCityId == v.City.Id) return 140;
         if ((b.CommerceModifiers.Research > 0 || b.CommerceModifiers.Gold > 0) && _topCommerceCityId == v.City.Id) return 135;
         if ((b.YieldModifiers.Production > 0 || b.MilitaryProductionModifier > 0) && _topProductionCities.Contains(v.City.Id)) return 135;

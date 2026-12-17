@@ -16,7 +16,6 @@ public sealed class StandardAi : IPlayerAI
     public IEnumerable<GameCommand> Decide(Simulation sim, int playerId)
     {
         var ctx = AiContext.ForTurn(sim, playerId);
-        ctx.StrategicEnabled = true;
         try
         {
             if (ctx.Self.Extensions.Get<AiPlayerState>(sim.Content) is not null)

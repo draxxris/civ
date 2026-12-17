@@ -25,7 +25,7 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
             var overseas = _targets.OverseasTarget(area);
             if (_targets.HasPrimaryTarget(area) || overseas is null)
             { remaining.Add(unit); continue; }
-            if (embarkMod && ctx.Strategy is not null && ctx.CanEmbark(unit))
+            if (embarkMod && ctx.CanEmbark(unit))
             {
                 ctx.Done.Add(unit.Id);
                 ctx.MoveToward(unit, overseas.Position);

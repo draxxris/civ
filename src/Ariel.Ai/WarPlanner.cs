@@ -66,13 +66,10 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         int advantage = (int)Math.Clamp(ours / theirs, 1, 8);
         int delay = Math.Max(2, (ctx.Leader?.MaxWarRand ?? 100) / (8 * advantage));
         // If we have siege units ready and a decisive power or tech advantage, commit without waiting on peace-weight RNG.
-        if (ctx.Strategy is not null)
-        {
-            int techLead = ctx.Team.Techs.Count - ctx.Sim.TeamOf(target).Techs.Count;
-            int surcharge = IsOverseasOnly(target) ? OverseasPowerSurcharge : 0;
-            if (ctx.CountUnits(UnitRole.Siege) >= 2 && ours * 100 >= theirs * (165 + surcharge)) return true;
-            if (techLead >= 5 && ctx.CountUnits(UnitRole.Siege) >= 1 && ours * 100 >= theirs * (130 + surcharge)) return true;
-        }
+        int techLead = ctx.Team.Techs.Count - ctx.Sim.TeamOf(target).Techs.Count;
+        int surcharge = IsOverseasOnly(target) ? OverseasPowerSurcharge : 0;
+        if (ctx.CountUnits(UnitRole.Siege) >= 2 && ours * 100 >= theirs * (165 + surcharge)) return true;
+        if (techLead >= 5 && ctx.CountUnits(UnitRole.Siege) >= 1 && ours * 100 >= theirs * (130 + surcharge)) return true;
         return ctx.Sim.Rng.Next(delay) == 0;
     }
 
@@ -93,9 +90,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         {
             if (AttitudeNeed(other.Id) is not { } shift) continue;
             long ratio = Ratio(other.Id);
-            long techShift = ctx.Strategy is not null
-                ? -Math.Min(35, Math.Max(0, ctx.Team.Techs.Count - ctx.Sim.TeamOf(other.Id).Techs.Count - 4) * 5)
-                : 0;
+            long techShift = -Math.Min(35, Math.Max(0, ctx.Team.Techs.Count - ctx.Sim.TeamOf(other.Id).Techs.Count - 4) * 5);
             long overseasShift = IsOverseasOnly(other.Id) ? OverseasPowerSurcharge : 0;
             long need = Need + shift + AllyShift(other.Id) + techShift + overseasShift;
             if (ratio < need) continue;
@@ -222,13 +217,10 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
             var enemies = ctx.Sim.State.TeamById(teamId).Members.Where(m => PlayerRules.IsNation(ctx.Sim, m)).ToList();
             if (enemies.Count == 0) continue;
             // Press the advantage: don't seek premature peace while clearly stronger and not losing the war.
-            if (ctx.Strategy is not null)
-            {
-                long mine = ctx.Team.Members.Sum(m => AiContext.Power(ctx.Sim, m));
-                long theirs = Math.Max(1, enemies.Sum(m => AiContext.Power(ctx.Sim, m)));
-                int score = WarRecord.Score(ctx.Sim, ctx.Team.Id, teamId);
-                if (mine * 100 >= theirs * 130 && score >= -50) continue;
-            }
+            long mine = ctx.Team.Members.Sum(m => AiContext.Power(ctx.Sim, m));
+            long theirs = Math.Max(1, enemies.Sum(m => AiContext.Power(ctx.Sim, m)));
+            int score = WarRecord.Score(ctx.Sim, ctx.Team.Id, teamId);
+            if (mine * 100 >= theirs * 130 && score >= -50) continue;
             if (!ctx.WantsPeace(teamId)) continue;
             int target = enemies[0];
             if (relations.ValidatePeace(ctx.Sim, ctx.PlayerId, target) is not null) continue;

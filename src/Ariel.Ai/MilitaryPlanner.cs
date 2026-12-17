@@ -134,7 +134,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         while (ctx.Alive(unit) && unit.MovesLeft > 0 && unit.Experience >= service.ExperienceNeeded(ctx.Sim, unit.Id))
         {
             var role = PromotionRoleOf(unit);
-            bool wantMedic = ctx.Strategy is not null && ctx.AtWarWithPlayers && role == PromotionRole.Attacker && NeedsMedic();
+            bool wantMedic = ctx.AtWarWithPlayers && role == PromotionRole.Attacker && NeedsMedic();
             // The other combat types' promotions are not validated: each validation recomputes the experience the unit
             // needs from its modifiers.
             var best = promotions.Where(p => p.CombatTypes.GetValueOrDefault(combat)
@@ -293,7 +293,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
             ctx.Done.Add(unit.Id);
             // Afloat there is no healing in place: an embarked soldier always heads for a city.
             bool afloat = ctx.Embarked(unit);
-            bool medicCover = ctx.Strategy is not null && !afloat && unit.Health >= 45
+            bool medicCover = !afloat && unit.Health >= 45
                 && ctx.ThreatAround(unit.Position, 1) == 0 && HasNearbyMedic(unit.Position);
             if (ctx.CityAtUnit(unit) is not null || medicCover || (!afloat && ctx.ThreatAround(unit.Position, HavenThreatRadius) == 0) || !Retreat(unit))
                 _orders.Fortify(unit);
@@ -339,7 +339,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
     /// improvements (or any enemy improvement a spare unit is already standing on).</summary>
     private List<Unit> Pillage(List<Unit> free)
     {
-        if (ctx.Strategy is null || !ctx.AtWarWithPlayers || free.Count == 0) return free;
+        if (!ctx.AtWarWithPlayers || free.Count == 0) return free;
         var remaining = new List<Unit>();
         foreach (var unit in free)
         {

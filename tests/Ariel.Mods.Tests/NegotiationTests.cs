@@ -156,8 +156,7 @@ public sealed class NegotiationTests
         while ((sim.State.Turn + 0) % 5 != 0) sim.State.Turn++;
 
         Plan(sim, 0);
-        var offer = Latest(sim);
-        Assert.Equal((0, 1), (offer.Proposer, offer.Recipient));
+        var offer = Diplomacy(sim).Deals(sim).Single(d => d.Proposer == 0 && d.Recipient == 1);
         Assert.Contains(offer.Items, i => i.Kind == TradeItemKind.PeaceTreaty);
         Assert.Contains(offer.Items, i => i.FromPlayer == 1 && i.Kind is TradeItemKind.Gold or TradeItemKind.Technology);
 

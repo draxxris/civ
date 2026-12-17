@@ -4,14 +4,13 @@ using Xunit;
 
 namespace Ariel.Mods.Tests;
 
-/// <summary>Verifies that both <c>ai:baseline</c> and <c>ai:standard</c> discover overseas colonization sites beyond
-/// the 9-tile local radius, sealift settlers aboard naval transports, and found overseas cities.</summary>
+/// <summary>Verifies that <c>ai:standard</c> discovers overseas colonization sites beyond the 9-tile local radius,
+/// sealifts settlers aboard naval transports, and founds overseas cities.</summary>
 public sealed class AiOverseasColonizationTests(LoadedMods mods) : IClassFixture<LoadedMods>
 {
     private readonly ContentDb _content = mods.Content;
 
     [Theory]
-    [InlineData("ai:baseline")]
     [InlineData("ai:standard")]
     public void Ai_colonizes_overseas_island_beyond_nine_tiles_by_transport(string aiId)
     {

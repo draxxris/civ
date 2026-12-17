@@ -91,7 +91,6 @@ internal sealed class StrategyPlanner(AiContext ctx)
 
     public void Plan()
     {
-        if (!ctx.StrategicEnabled) return;
         var current = AiIntent.Read(ctx).Strategy;
         var advice = new StrategicAdvice();
 
@@ -221,27 +220,4 @@ internal sealed class StrategyPlanner(AiContext ctx)
         StrategicPosture.Stabilize => (15, 85),
         _ => (30, 70),
     };
-}
-
-/// <summary>Baseline computer player (<c>ai:baseline</c>): runs the standard planner pipeline without
-/// <see cref="StrategyPlanner"/> for head-to-head A/B arena benchmarking against <see cref="StandardAi"/>.</summary>
-public sealed class BaselineAi : IPlayerAI
-{
-    public string Id => "ai:baseline";
-
-    public IEnumerable<GameCommand> Decide(Simulation sim, int playerId)
-    {
-        var ctx = AiContext.ForTurn(sim, playerId);
-        ctx.StrategicEnabled = false;
-        try
-        {
-            if (ctx.Self.Extensions.Get<AiPlayerState>(sim.Content) is not null)
-                ctx.Issue(new PruneAiIntentCommand { Player = playerId });
-            if (ctx.Cities.Count == 0 && ctx.Units.Count == 0) return [];
-            foreach (var planner in ctx.Catalog.Planners)
-                using (sim.Profiler.Measure(ProfileKind.AiPlanner, planner)) planner.Plan(ctx);
-            return [];
-        }
-        finally { ctx.EndTurn(); }
-    }
 }

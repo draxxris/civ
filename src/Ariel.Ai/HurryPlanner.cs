@@ -13,12 +13,12 @@ internal sealed class HurryPlanner(AiContext ctx, CityPlanner cities)
     public void Plan()
     {
         var hurry = ctx.Service<ICityHurryService>();
-        if (ctx.Strategy is not null) WhipPopulation(hurry);
+        WhipPopulation(hurry);
         long reserve = EconomyPlanner.Reserve(ctx.Cities.Count);
-        long floor = ctx.Strategy is not null && ctx.Turn >= 120 ? reserve * 3 / 2 : 2 * reserve;
+        long floor = ctx.Turn >= 120 ? reserve * 3 / 2 : 2 * reserve;
         long spare = ctx.Self.Treasury - floor;
         if (spare <= 0) return;
-        int limit = ctx.Strategy is not null && ctx.Turn >= 120 ? 4 : MaxPerTurn;
+        int limit = ctx.Turn >= 120 ? 4 : MaxPerTurn;
         int done = 0;
         foreach (var view in cities.Views.OrderByDescending(Urgency).ThenByDescending(v => v.Population).ThenBy(v => v.City.Id))
         {

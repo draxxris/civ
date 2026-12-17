@@ -380,3 +380,7 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - **Tactical warfare (`MilitaryPlanner.cs`):** Add wartime strategic-resource pillaging (`Pillage`, `TryPillageHere`, `TryRaidResource`) for spare mobile units, wartime field Medic promotions (`ctx.AtWarWithPlayers && army.Soldiers >= 10`), and in-place healing under Medic cover (`HasNearbyMedic`).
 - **Benchmark:** Equal footing (300t, 4 seeds / 8 paired games, `small`, 80.3s):
   - Record `4-4-0`, **Score Delta: `+10.4%`** (`20,009.1` vs `18,125.2`, **`+1,883.9`**) | Cities **`+3.0`** | Pop **`+9.1`** | Buildings **`+24.0`** | Prod/turn **`+12.6`** | Research **`+1,003.9`** | Techs **`+2.6`** | Units **`+17.0`** | Alive `2.0` vs `1.9`.
+
+### Retirement of `ai:baseline`
+- **Decision:** Retired `ai:baseline` (`BaselineAi` in `Strategy.cs`, registration in `AiModule.cs`, and `AiContext.StrategicEnabled`) and removed all `ctx.Strategy is not null` feature-gate branches across `src/Ariel.Ai/` (`ArmyPlan`, `AttackPlanner`, `CampaignTargets`, `CitizenPlanner`, `CityPlanner`, `DiplomacyPlanner`, `HurryPlanner`, `MilitaryPlanner`, `NavalPlanner`, `SitePlanner`, `WarPlanner`).
+- **Next Benchmarking Model:** `ai:standard` is now the single shipped computer player. Future A/B benchmarks will use Jack-vs-Jill variant/policy comparisons on `ai:standard` (orthogonal to leader personalities).

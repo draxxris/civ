@@ -35,7 +35,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         Agreements(diplomacy);
         DemandPeaceTribute(diplomacy);
         ProposeSwaps(diplomacy);
-        if (ctx.Strategy is not null) ProposeTechBrokering(diplomacy);
+        ProposeTechBrokering(diplomacy);
         DemandTribute(diplomacy);
         AskForHelp(diplomacy);
         AskForEmbargo(diplomacy);
@@ -274,7 +274,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
 
     // ---- Proposing ----
 
-    private bool CanPropose => _proposed < (ctx.Strategy is not null ? ProposalsPerTurn + 1 : ProposalsPerTurn);
+    private bool CanPropose => _proposed < ProposalsPerTurn + 1;
 
     private bool Propose(int target, List<DiplomaticTradeItem> items, DealIntent intent = DealIntent.Trade)
     {

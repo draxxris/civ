@@ -61,14 +61,9 @@ internal sealed class CampaignTargets(AiContext ctx)
 
     private City? ChoosePrimary(int area)
     {
-        if (ctx.Strategy is not null)
-        {
-            var ops = new OperationalWar(ctx);
-            return Enemies.Where(c => Area(c.Position) == area)
-                .OrderBy(c => ops.TargetScore(c, DistanceFromHome(c))).ThenBy(c => c.Id).FirstOrDefault();
-        }
+        var ops = new OperationalWar(ctx);
         return Enemies.Where(c => Area(c.Position) == area)
-            .OrderBy(c => DistanceFromHome(c)).ThenBy(c => c.Id).FirstOrDefault();
+            .OrderBy(c => ops.TargetScore(c, DistanceFromHome(c))).ThenBy(c => c.Id).FirstOrDefault();
     }
 
     /// <summary>A campaign review (<see cref="ReviewCampaignGoalsCommand"/>) for <paramref name="area"/> just succeeded:
