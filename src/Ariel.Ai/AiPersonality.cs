@@ -21,7 +21,7 @@ public sealed record AiPersonality(
 
     public static AiPersonality FromLeader(LeaderDef? leader, string? overrideName = null)
     {
-        if (!string.IsNullOrWhiteSpace(overrideName) && TryPreset(overrideName, out var preset))
+        if (!string.IsNullOrWhiteSpace(overrideName) && Preset(overrideName) is { } preset)
             return preset;
         if (leader is null) return Balanced;
 
@@ -49,20 +49,17 @@ public sealed record AiPersonality(
         return new(archetype, aggression, sciAxis, culAxis, econAxis, expAxis);
     }
 
-    private static bool TryPreset(string name, out AiPersonality preset)
+    /// <summary>The named preset personality, or null for a name that is none.</summary>
+    private static AiPersonality? Preset(string name) => name.Trim().ToLowerInvariant() switch
     {
-        preset = name.Trim().ToLowerInvariant() switch
-        {
-            "aggressive" or "military" or "warmonger" => new(PersonalityArchetype.Aggressive, 90, 40, 25, 45, 55),
-            "scientific" or "science" or "tech" => new(PersonalityArchetype.Scientific, 25, 92, 45, 60, 50),
-            "cultural" or "culture" or "wonder" => new(PersonalityArchetype.Cultural, 25, 50, 92, 50, 45),
-            "economic" or "economy" or "commercial" => new(PersonalityArchetype.Economic, 40, 60, 45, 90, 55),
-            "expansionist" or "expansion" or "growth" => new(PersonalityArchetype.Expansionist, 55, 45, 35, 50, 90),
-            "balanced" or "neutral" => Balanced,
-            _ => null!,
-        };
-        return preset is not null;
-    }
+        "aggressive" or "military" or "warmonger" => new(PersonalityArchetype.Aggressive, 90, 40, 25, 45, 55),
+        "scientific" or "science" or "tech" => new(PersonalityArchetype.Scientific, 25, 92, 45, 60, 50),
+        "cultural" or "culture" or "wonder" => new(PersonalityArchetype.Cultural, 25, 50, 92, 50, 45),
+        "economic" or "economy" or "commercial" => new(PersonalityArchetype.Economic, 40, 60, 45, 90, 55),
+        "expansionist" or "expansion" or "growth" => new(PersonalityArchetype.Expansionist, 55, 45, 35, 50, 90),
+        "balanced" or "neutral" => Balanced,
+        _ => null,
+    };
 
     private static PersonalityArchetype DominantArchetype(int aggression, int science, int culture, int economy, int expansion)
     {
