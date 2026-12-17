@@ -192,7 +192,8 @@ internal sealed class EspionageScreen : IGameScreen
         }
     }
 
-    /// <summary>The selected spy's legal missions where it stands, and the technology theft, which needs a target.</summary>
+    /// <summary>The selected spy's legal missions where it stands, and the technology theft and the demolition, which
+    /// need a target.</summary>
     private static Section SpyMissions(ScreenContext context, IEspionageService service)
     {
         var sim = context.Sim;
@@ -211,7 +212,10 @@ internal sealed class EspionageScreen : IGameScreen
             buttons.Add(new Paragraph("none", "Select a spy in a rival city with moves and enough points for a legal mission.", Tone.Dim, TextSize.Small));
         items.Add(new Row("missions", buttons));
         if (unit is not null && unit.Owner == context.Player && sim.State.CityAt(unit.Position) is { } city)
+        {
             items.AddRange(TechTheft(context, service, unit, city));
+            items.AddRange(Demolition(context, service, unit, city));
+        }
         return new("spy", null, items);
     }
 
@@ -229,6 +233,24 @@ internal sealed class EspionageScreen : IGameScreen
             new ActionButton("steal_tech", "Steal technology",
                 new SubmitCommand(EspionageMissions.Order(context.Player, unit.Id, EspionageMissionKind.StealTech, chosen)),
                 Tooltip: "Steal a technology this rival knows"),
+        ]);
+    }
+
+    /// <summary>The building to destroy, chosen in a picker like the technology to steal: a built-up city holds too
+    /// many buildings to offer one action each. Offered only when the order would be legal now.</summary>
+    private static IEnumerable<ViewElement> Demolition(ScreenContext context, IEspionageService service, Unit unit, City city)
+    {
+        var sim = context.Sim;
+        var buildings = service.DestroyableBuildings(sim, city.Id);
+        if (buildings.Count == 0) yield break;
+        string chosen = buildings.Contains(context.Local.Get("building") ?? "") ? context.Local.Get("building")! : buildings[0];
+        var order = EspionageMissions.Order(context.Player, unit.Id, EspionageMissionKind.DestroyBuilding, chosen);
+        if (order.Validate(sim) is not null) yield break;
+        yield return new Row("destroy", [
+            new Picker("building", buildings.Select(b => new PickerOption(b, Labels.Name<BuildingDef>(sim.Content, b),
+                new ChangeState(context.Local.With("building", b)), b == chosen)).ToList()),
+            new ActionButton("destroy_building", "Destroy building", new SubmitCommand(order),
+                Tooltip: $"Destroy a building in this city for {service.MissionCost(sim, context.Player, city.Id, EspionageMissionKind.DestroyBuilding, chosen)} points"),
         ]);
     }
 }

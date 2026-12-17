@@ -86,6 +86,14 @@ internal sealed class SpyMissionRules(EspionageService service)
         return sim.Rules().Research.CanResearch(sim, player, tech) ? null : "Technology prerequisites are not met";
     }
 
+    public IReadOnlyList<string> DestroyableBuildings(Simulation sim, int city)
+    {
+        var target = sim.State.FindCity(city);
+        if (target is null) return [];
+        return target.Buildings.Order(StringComparer.Ordinal)
+            .Where(building => ValidateDestroyBuilding(sim, target, building) is null).ToArray();
+    }
+
     public IReadOnlyList<string> StealableTechnologies(Simulation sim, int player, int city)
     {
         var target = sim.State.FindCity(city);
@@ -206,20 +214,11 @@ internal sealed class SpyMission(EspionageService service, SpyMissionRules rules
 {
     public string Id => EspionageMissions.Of(kind);
 
-    /// <summary>One order per building the city stands to lose for a demolition, of which validation keeps the
-    /// eligible ones (not a capital, not a wonder), and one order without a subject for the other missions. A
-    /// technology theft is chosen in the technology picker, which issues the order itself, so it is not listed as one
-    /// order per technology.</summary>
-    public IEnumerable<string> Subjects(Simulation sim, Unit unit, City? city)
-    {
-        if (!EspionageService.UnitRules(sim.Content, unit.Type).Spy) return [];
-        return kind switch
-        {
-            EspionageMissionKind.StealTech => [],
-            EspionageMissionKind.DestroyBuilding => city is null ? [] : city.Buildings.Order(StringComparer.Ordinal),
-            _ => [""],
-        };
-    }
+    /// <summary>A technology theft and a demolition are chosen in the espionage screen's pickers, which issue the
+    /// order themselves, so they are not listed as one order per technology or per building.</summary>
+    public IEnumerable<string> Subjects(Simulation sim, Unit unit, City? city) =>
+        kind is not (EspionageMissionKind.StealTech or EspionageMissionKind.DestroyBuilding)
+        && EspionageService.UnitRules(sim.Content, unit.Type).Spy ? [""] : [];
 
     public string Label(Simulation sim, string subject) => kind switch
     {

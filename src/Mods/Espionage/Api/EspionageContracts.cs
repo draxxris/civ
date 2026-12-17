@@ -93,7 +93,12 @@ public interface IEspionageService
     long PassiveThreshold(Simulation sim, int team, int targetTeam, PassiveEspionageKind kind);
     /// <summary>Every passive tier against one rival, with one investment calculation instead of four.</summary>
     IReadOnlyList<PassiveEspionageStatus> PassiveStatus(Simulation sim, int team, int targetTeam);
-    long MissionCost(Simulation sim, int player, int city, EspionageMissionKind mission, string? tech = null);
+    /// <summary>The espionage points a mission costs. <paramref name="subject"/> names the technology to steal or the
+    /// building to destroy; the other missions take none.</summary>
+    long MissionCost(Simulation sim, int player, int city, EspionageMissionKind mission, string? subject = null);
+    /// <summary>Buildings a spy may destroy in the city: every one it holds except the capital's and wonders. Lowest
+    /// id first.</summary>
+    IReadOnlyList<string> DestroyableBuildings(Simulation sim, int city);
     /// <summary>Technologies the target city's team knows, this player does not, and this player could research.
     /// Lowest id first; the caller prices and orders them.</summary>
     IReadOnlyList<string> StealableTechnologies(Simulation sim, int player, int city);
@@ -137,6 +142,6 @@ public static class EspionageMissions
     };
 
     /// <summary>The order for a spy to run a mission where it stands.</summary>
-    public static PerformMissionCommand Order(int player, int spy, EspionageMissionKind kind, string? tech = null) =>
-        new() { Player = player, Unit = spy, Mission = Of(kind), Subject = tech ?? "" };
+    public static PerformMissionCommand Order(int player, int spy, EspionageMissionKind kind, string? subject = null) =>
+        new() { Player = player, Unit = spy, Mission = Of(kind), Subject = subject ?? "" };
 }

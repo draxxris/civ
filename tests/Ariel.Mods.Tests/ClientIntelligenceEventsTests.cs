@@ -229,6 +229,37 @@ public sealed class ClientIntelligenceEventsTests
     }
 
     [Fact]
+    public void Spies_choose_a_building_to_destroy_in_the_espionage_screen()
+    {
+        var session = Session("Espionage");
+        AddCity(session.Sim, 0, 14);
+        var target = AddCity(session.Sim, 1, 57);
+        session.Sim.Rules().Relations.EstablishContact(session.Sim, session.MyTeam.Id, session.Sim.TeamOf(1).Id);
+        var state = new EspionageTeamState();
+        state.Points[1] = 100000;
+        session.MyTeam.Extensions.Set(session.Sim.Content, state);
+        var buildings = session.Sim.Content.Get<S.BuildingDef>().All;
+        var ordinary = buildings.Where(b => !b.Capital && !Ariel.Game.CityBuildingRules.IsWonder(b)).OrderBy(b => b.Id, StringComparer.Ordinal).Take(2).ToList();
+        var wonder = buildings.First(Ariel.Game.CityBuildingRules.IsWonder);
+        foreach (var building in ordinary) target.Buildings.Add(building.Id);
+        target.Buildings.Add(wonder.Id);
+        var spy = AddUnit(session.Sim, target, session.Sim.Content.Get<S.UnitDef>().All.First(u => u.Id.EndsWith(":spy", StringComparison.Ordinal)).Id, 0);
+
+        // The unit bar is not flooded with one demolition per building: the screen's picker chooses it.
+        Assert.DoesNotContain(session.UnitActions(spy, session.DefOf(spy)), a => a.Id.StartsWith("espionage:destroy_building", StringComparison.Ordinal));
+        session.SelectUnit(spy.Id);
+        var body = ScreenProbe.Body(session, EspionageId);
+        var picker = ViewWalk.All(body).OfType<Picker>().Single(p => p.Id == "building");
+        Assert.Equal(ordinary.Select(b => b.Id), picker.Options.Select(o => o.Id));
+        var order = Assert.IsType<PerformMissionCommand>(Assert.IsType<SubmitCommand>(ViewWalk.ActionOf(body, "destroy_building")).Command);
+        Assert.Equal(ordinary[0].Id, order.Subject);
+        Assert.True(session.Screens.Open(EspionageId));
+        Assert.True(session.Screens.Press(picker.Options[1].Action));
+        order = Assert.IsType<PerformMissionCommand>(Assert.IsType<SubmitCommand>(ViewWalk.ActionOf(ScreenProbe.Body(session, EspionageId), "destroy_building")).Command);
+        Assert.Equal(ordinary[1].Id, order.Subject);
+    }
+
+    [Fact]
     public void Spies_in_rival_cities_get_mission_actions()
     {
         var session = Session("Espionage");

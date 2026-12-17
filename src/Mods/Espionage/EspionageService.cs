@@ -11,8 +11,9 @@ internal sealed class EspionageService : IEspionageService
     internal SpyMissionRules Missions => missions;
     public EspionageService() => missions = new(this);
 
-    public long MissionCost(Simulation sim, int player, int city, EspionageMissionKind mission, string? tech = null) =>
-        missions.MissionCost(sim, player, city, mission, tech);
+    public long MissionCost(Simulation sim, int player, int city, EspionageMissionKind mission, string? subject = null) =>
+        missions.MissionCost(sim, player, city, mission, subject);
+    public IReadOnlyList<string> DestroyableBuildings(Simulation sim, int city) => missions.DestroyableBuildings(sim, city);
     public IReadOnlyList<string> StealableTechnologies(Simulation sim, int player, int city) =>
         missions.StealableTechnologies(sim, player, city);
 

@@ -449,27 +449,17 @@ public sealed class EspionageRulesTests
     }
 
     [Fact]
-    public void Destroy_building_is_offered_to_a_human_spy_for_each_eligible_building()
+    public void Destroyable_buildings_leave_out_the_capital_and_wonders()
     {
         var sim = P6RulesScenario.Create();
         var city = sim.State.Cities[2];
-        var spy = Spy(sim);
-        Fund(sim);
         var defenseBuilding = sim.Content.Get<BuildingDef>().All
             .First(b => b.DefensePercent > 0 && !b.Capital && !CityBuildingRules.IsWonder(b));
-        var wonder = sim.Content.Get<BuildingDef>().All.First(CityBuildingRules.IsWonder);
         city.Buildings.Add(defenseBuilding.Id);
-        city.Buildings.Add(wonder.Id);
+        city.Buildings.Add(sim.Content.Get<BuildingDef>().All.First(CityBuildingRules.IsWonder).Id);
         city.Buildings.Add("cities:palace");
 
-        var offers = sim.Rules().UnitActions.SelectMany(source => source.Offers(sim, 0, spy))
-            .Where(offer => offer.Id.StartsWith(EspionageMissions.Of(EspionageMissionKind.DestroyBuilding), StringComparison.Ordinal))
-            .ToList();
-
-        // Only the building a spy may destroy is offered: never the capital's palace or a wonder.
-        var offer = Assert.Single(offers);
-        Assert.Equal("Destroy " + defenseBuilding.Name, offer.Label);
-        Assert.Equal(defenseBuilding.Id, Assert.IsType<PerformMissionCommand>(offer.Command).Subject);
+        Assert.Equal([defenseBuilding.Id], Spies(sim).DestroyableBuildings(sim, city.Id));
     }
 
     [Fact]
