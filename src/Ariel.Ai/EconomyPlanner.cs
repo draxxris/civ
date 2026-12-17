@@ -61,7 +61,22 @@ internal sealed class EconomyPlanner(AiContext ctx)
     {
         long reserve = Reserve(ctx.Cities.Count), treasury = ctx.Self.Treasury;
         if (treasury < reserve) return 2 + ctx.Cities.Count / 2;
+        if (ctx.Strategy is { } strategy && CanHurryGold() && treasury < 3 * reserve)
+        {
+            if (strategy.Posture is StrategicPosture.PrepareWar or StrategicPosture.TotalWar or StrategicPosture.Defend)
+                return Math.Max(4, ctx.Cities.Count * 2);
+            if (ctx.Turn >= 120)
+                return Math.Max(3, ctx.Cities.Count);
+        }
         return 0;
+    }
+
+    private bool CanHurryGold()
+    {
+        foreach (var civicId in ctx.Self.Civics.Values)
+            if (ctx.Sim.Content.Get<Ariel.Content.Schema.CivicDef>(civicId).Hurrys.GetValueOrDefault("cities:hurry_gold"))
+                return true;
+        return false;
     }
 
     private bool TryShift(IPlayerEconomyService economy, IEconomyForecast forecast, CommerceVector rates, CommerceVector next,

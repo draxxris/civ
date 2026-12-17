@@ -298,3 +298,10 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
 - **Root Cause Discovery:**
   1. `cities:hurry_population` is not granted by any civic in `src/Ariel.Rules/Government/data/civic.json` (`government:slavery` has `"hurrys": {}`).
   2. `EconomyPlanner` sets `TargetIncome = 0` once `treasury >= reserve`, so surplus per-turn gold goes into the research slider rather than accumulating past `HurryPlanner`'s `1.5x` reserve floor.
+
+### Iteration 24 (400-Turn) — `EconomyPlanner` Gold-Hurry Funding
+- **Changes:**
+  - `EconomyPlanner.TargetIncome`: when running a `cities:hurry_gold` civic and `treasury < 3 * reserve`, bank gold (`Math.Max(4, Cities * 2)` in war postures, `Math.Max(3, Cities)` from turn 120+) so `HurryPlanner` has surplus gold to spend.
+- **Benchmark:** `ai:baseline (+20% all yields)` vs `ai:standard (0%)`, 4 seeds (8 paired games), 400 turns, `small` (148.4s).
+- **Result (`ai:standard` − `ai:baseline +20%`):** Record `4-4-0`, Score Delta `-11.1%` (`43020.6` vs `48367.6`).
+- **Takeaway:** `government:guilds` has a `-10%` research penalty (`-40*scale`), which outweighed `CivicPlanner`'s `+26*scale` gold-hurry bonus, and the other 4 `cities:hurry_gold` civics are late-era civics; `EconomyPlanner`'s funding path is wired and ready whenever a gold-hurry civic is adopted.
