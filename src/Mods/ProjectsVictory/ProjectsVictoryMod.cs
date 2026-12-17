@@ -28,6 +28,8 @@ public sealed class ProjectsVictoryMod : IPreparableMod
         context.RegisterService<Ariel.Presentation.IPediaSource>("projects", new ProjectPedia());
         context.RegisterService<IProductionKind>("project_kind", new ProjectKind(service));
         context.RegisterService<IProductionCompletion>("project_completion", new ProjectCompletion(service));
+        context.RegisterService<Ariel.Ai.IProductionWishes>("project_wishes", new ProjectWishes(service));
+        context.RegisterService<Ariel.Ai.IAiValuer<Ariel.Ai.TechSubject>>("project_tech_valuer", new ProjectTechValuer());
         context.RegisterStateComponent<TeamProjectState>("team_state");
         context.Subscribe<ProjectCompleted>("check_project", (sim, _) => sim.Rules().Victory.Evaluate(sim, false));
     }

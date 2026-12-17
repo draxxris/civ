@@ -406,3 +406,10 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - `war:pacing_upgrades=1` (hub `+60` / weak-city `-75` unit drive + field upgrades with `Reserve / 2` floor): `7-9-0`, **`-3.9%`** (`-1,020.7 ± 1,391.8`, `t = -0.73`). Hub unit drive crowded out buildings (`-12.3`), and dipping below `Reserve` dropped research (`-664.1`).
   - `war:field_upgrades=1` (start-of-turn field upgrades within `Reserve`): **`9-7-0`** game wins, `+0.4` city captures, `+5.7` buildings, `+2.3` units — but spending treasury down to `Reserve` still cost `-645.3` research (`-2.1%`, `-545.9 ± 596.5`, `t = -0.92`).
 - **Decision:** Reverted both experiments to keep `ai:standard` strictly monotonic on composite score. Takeaway: unit upgrades should only spend treasury *comfortably above* `Reserve` (e.g. `2 * Reserve`) so they never force `EconomyPlanner` to cut the research slider.
+
+### Iteration 35 — Buffered Field Upgrades (Reverted) & Late-Game Victory Commitment
+- **Buffered Field Upgrades (`war:buffered_upgrades=1`, 16 paired games, 8 seeds, 6 players, 300t, `--mods Espionage`):**
+  - Record `7-9-0` (Jill 9–7), Score Delta `+1.0%` (`+263.0 ± 1,485.5`, `t = +0.18`, `5/8` seeds positive). Recovered `+983.9` research and `+2.0` techs, but `2 * Reserve` under-upgraded during wars (`-1.9` cities, `-1.1` captures). Reverted as statistically inconclusive.
+- **Late-Game Victory Commitment (Kept — missing capability):**
+  - **Space Race (`src/Mods/ProjectsVictory/ProjectWishes.cs`):** Added `ProjectWishes` (`IProductionWishes`) so the AI actually builds Apollo Program and all Spaceship parts (concentrated in stronger production hubs, boosted for `victory:science` / Scientific leaders) plus strategic projects (SDI, Manhattan Project), and `ProjectTechValuer` (`IAiValuer<TechSubject>`) to prioritize Space Race prerequisite technologies.
+  - **Culture Victory (`CityPlanner.cs` + `EconomyPlanner.cs`):** When `VictoryGoal == "victory:culture"`, boost Culture buildings by `+50%` in the top 3 culture cities and shift 20–30% surplus commerce into the Culture slider during late-game peacetime (`Turn >= 200`).

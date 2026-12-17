@@ -16,6 +16,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     private readonly Dictionary<int, int> _desiredGarrison = new();
     private int? _gpFarmCityId, _topCommerceCityId;
     private readonly HashSet<int> _topProductionCities = new();
+    private readonly HashSet<int> _topCultureCities = new();
     private string? _dominantEnemyCombat;
     private CityFocus FocusOf(CityView v) => _focus.GetValueOrDefault(v.City.Id);
     private int DesiredGarrison(CityView v)
@@ -285,6 +286,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         _gpFarmCityId = null;
         _topCommerceCityId = null;
         _topProductionCities.Clear();
+        _topCultureCities.Clear();
         if (Views.Count < 3) return;
         var active = Views.Where(v => !IsPuppet(v.City)).ToList();
         if (active.Count < 3) return;
@@ -297,6 +299,13 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
             .Select(v => (int?)v.City.Id).FirstOrDefault();
         foreach (var v in active.OrderByDescending(v => v.Production).ThenBy(v => v.City.Id).Take(2))
             _topProductionCities.Add(v.City.Id);
+        if (ctx.Strategy?.VictoryGoal == "victory:culture")
+        {
+            var cultureSvc = ctx.Sim.Rules().CityCulture;
+            foreach (var v in active.OrderByDescending(v => cultureSvc.LevelIndex(ctx.Sim, v.City.Id))
+                .ThenByDescending(v => v.Commerce).ThenBy(v => v.City.Id).Take(3))
+                _topCultureCities.Add(v.City.Id);
+        }
     }
 
     private long? Rate(BuildingDef b, CityView v)
@@ -310,6 +319,8 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         value = value * FocusPercent(b, v) / 100;
         value = value * StrategyBuildingPercent(b) / 100;
         value = value * NationalWonderPercent(b, v) / 100;
+        if (_topCultureCities.Contains(v.City.Id) && (b.CommerceModifiers.Culture > 0 || b.CommerceChanges.Culture > 0))
+            value = value * 150 / 100;
         return value * 1000L / BuildCost(b.Cost, v);
     }
 

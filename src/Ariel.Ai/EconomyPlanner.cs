@@ -67,11 +67,15 @@ internal sealed class EconomyPlanner(AiContext ctx)
     internal const int CultureSteps = 2;
 
     /// <summary>Unrest wants culture: while a city is in disorder (not from anarchy or occupation) or has more angry
-    /// citizens than content ones, move a little research into culture, keeping income on target.</summary>
+    /// citizens than content ones, move a little research into culture, keeping income on target. When committed to a
+    /// late-game Cultural victory in peacetime, invest a larger share of commerce into culture.</summary>
     private CommerceVector WithCulture(IPlayerEconomyService economy, IEconomyForecast forecast, CommerceVector rates, long target)
     {
-        if (!Unrest()) return rates;
-        long culture = Math.Min(rates.Research, (long)Step * CultureSteps);
+        bool culturePush = ctx.Strategy?.VictoryGoal == "victory:culture" && ctx.Turn >= 200
+            && !ctx.AtWarWithPlayers && ctx.Cities.Count >= 3 && rates.Research >= 30;
+        if (!Unrest() && !culturePush) return rates;
+        long want = culturePush ? Math.Max((long)Step * CultureSteps, rates.Research >= 50 ? 30 : 20) : (long)Step * CultureSteps;
+        long culture = Math.Min(rates.Research, want);
         if (culture <= 0) return rates;
         var next = Rates(rates.Gold, rates.Research - culture, culture);
         if (economy.ValidateRates(ctx.Sim, ctx.PlayerId, next) is not null) return rates;
