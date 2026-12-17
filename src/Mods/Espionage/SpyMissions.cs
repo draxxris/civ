@@ -29,7 +29,7 @@ internal sealed class SpyMissionRules(EspionageService service)
     }
 
     /// <summary>A technology steal without a technology cannot be priced. Callers that offer the mission must
-    /// supply one; <see cref="ValidateMission"/> rejects the mission before it is costed.</summary>
+    /// supply one; <see cref="Validate"/> rejects the mission before it is costed.</summary>
     private static long ResearchCost(Simulation sim, int player, string? tech) => tech is not null
         ? sim.Rules().Research.CalculateCost(sim, sim.TeamOf(player).Id, tech).Cost
         : throw new ArgumentException("Technology theft requires a technology id", nameof(tech));

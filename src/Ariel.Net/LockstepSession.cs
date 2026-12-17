@@ -59,6 +59,12 @@ public sealed class LockstepSession : IDisposable
     public string? LastFault { get; private set; }
 
     /// <summary>Start a new game: every peer is a member from tick 0, and ticks [0, delay) carry no input by agreement.</summary>
+    /// <param name="sim">The local simulation instance.</param>
+    /// <param name="codec">Codec used to serialize and deserialize commands.</param>
+    /// <param name="transport">Network transport shared by the peers.</param>
+    /// <param name="peers">Initial member peer ids, including <paramref name="localPeer"/>.</param>
+    /// <param name="localPeer">This peer's id.</param>
+    /// <param name="inputDelay">Number of ticks of input delay.</param>
     /// <param name="seats">The player each peer plays, for <paramref name="authority"/>.</param>
     /// <param name="authority">Which commands a peer may issue; without it every member may issue any command.</param>
     public LockstepSession(Simulation sim, CommandCodec codec, ITransport transport, IEnumerable<int> peers, int localPeer, int inputDelay = 2,

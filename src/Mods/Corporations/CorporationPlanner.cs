@@ -142,7 +142,7 @@ internal sealed class CorporationPlanner(AiContext ctx, CorporationService servi
 
     internal static long NetGold(AiContext ctx) => ctx.Service<IPlayerEconomyService>().Calculate(ctx.Sim, ctx.PlayerId).NetGold;
 
-    /// <summary>Whether the player should pay a spread cost now (<see cref="CorporationService.SpreadCost"/>, the
+    /// <summary>Whether the player should pay a spread cost now (<see cref="CorporationService.SpreadCost(Simulation, int, int, string)"/>, the
     /// same price the spread charges): it leaves twice the gold reserve, and income is not negative.</summary>
     internal static bool Affordable(AiContext ctx, long cost, long netGold) =>
         ctx.Self.Treasury - cost >= 2 * ctx.GoldReserve && netGold >= 0;

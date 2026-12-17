@@ -32,6 +32,10 @@ public sealed partial class GameSession
     /// <summary>Counts only changes to the simulation, for the map to rebuild its meshes.</summary>
     public int WorldRevision { get; private set; }
 
+    /// <summary>Create a front-end session over a simulation.</summary>
+    /// <param name="sim">The simulation this session drives.</param>
+    /// <param name="localPlayer">The player id this front end controls.</param>
+    /// <param name="channel">Command channel to submit commands through, or null for local execution.</param>
     /// <param name="backgroundTurns">See <see cref="BackgroundTurns"/>.</param>
     public GameSession(Simulation sim, int localPlayer = DefaultLocalPlayer, ICommandChannel? channel = null, bool backgroundTurns = false)
     {

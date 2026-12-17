@@ -283,7 +283,7 @@ public sealed class GameState
         newTeam.Members.Add(playerId);
     }
     /// <summary>Add a city and update its indexes. Duplicate ids or plots throw before any state changes.
-    /// Unassigned ids (<= 0) are allocated from NextCityId; explicit ids advance NextCityId monotonically.</summary>
+    /// Unassigned ids (&lt;= 0) are allocated from NextCityId; explicit ids advance NextCityId monotonically.</summary>
     public void AddCity(City city)
     {
         var position = Grid.Normalize(city.Position);
@@ -306,7 +306,7 @@ public sealed class GameState
     /// <summary>Remove a city and its indexes.</summary>
     public void RemoveCity(int id) { var c = _cities[id]; _cities.Remove(id); _cityPlots.Remove(Grid.TileAt(c.Position)); Cities.Remove(c); }
     /// <summary>Add a unit at a canonicalized position. Duplicate ids throw before any state changes.
-    /// Unassigned ids (<= 0) are allocated from NextUnitId; explicit ids advance NextUnitId monotonically.</summary>
+    /// Unassigned ids (&lt;= 0) are allocated from NextUnitId; explicit ids advance NextUnitId monotonically.</summary>
     public void AddUnit(Unit unit)
     {
         var position = Grid.Normalize(unit.Position);

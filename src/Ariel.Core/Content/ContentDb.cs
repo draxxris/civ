@@ -426,7 +426,7 @@ public interface IMapGenerator : IHasId
     void Generate(MapSpec spec, Plot[] plots, DeterministicRng rng, ContentDb content, int players, MapOptionValues options) =>
         Generate(spec, plots, rng, content, players);
     /// <summary>Land/water silhouette of the world <paramref name="seed"/> produces, in tile order, true where the plot is
-    /// land. It must equal the mask <see cref="Generate"/> leaves for the same seed. Generation therefore has to draw
+    /// land. It must equal the mask <see cref="Generate(MapSpec, Plot[], DeterministicRng, ContentDb)"/> leaves for the same seed. Generation therefore has to draw
     /// its land first, before any other draw from the stream; a generator that rerolls anything ahead of the land breaks
     /// the match silently. Read the land step from a fresh <see cref="DeterministicRng"/> so previewing consumes no game
     /// RNG. Setup screens call it off the UI thread on every seed or size change, so it must not mutate state.</summary>

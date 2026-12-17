@@ -62,6 +62,7 @@ public sealed class TcpTransport : ITransport
     public static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(20);
 
     /// <summary>Listen for clients as peer 0.</summary>
+    /// <param name="port">TCP port to listen on, or 0 for an ephemeral port.</param>
     /// <param name="silenceTimeout">How long a client may send nothing before it counts as lost.</param>
     public static TcpTransport Host(int port, TimeSpan? silenceTimeout = null)
     {
@@ -76,9 +77,12 @@ public sealed class TcpTransport : ITransport
     }
 
     /// <summary>Connect to a host and wait until it assigns this peer an id.</summary>
+    /// <param name="host">Host name or address to connect to.</param>
+    /// <param name="port">TCP port the host is listening on.</param>
     /// <param name="connectTimeout">How long to wait for the connection and the host's welcome.</param>
     /// <param name="silenceTimeout">Once connected, how long the host may send nothing before it counts as lost. It is
     /// separate from <paramref name="connectTimeout"/>: a short wait to connect must not make a running game fragile.</param>
+    /// <param name="cancel">Token to cancel the connection attempt.</param>
     public static async Task<TcpTransport> JoinAsync(string host, int port, TimeSpan? connectTimeout = null, TimeSpan? silenceTimeout = null,
         CancellationToken cancel = default)
     {

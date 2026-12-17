@@ -250,7 +250,7 @@ public static class CityStateDomains
     /// <summary>A city's culture points: its culture, the hundredths carried over, last turn's rate and the points
     /// each player has earned in it. A reader may depend on them through the city's culture level alone and still
     /// count this domain as unread, because every writer that declares this domain widens its window
-    /// (<see cref="Simulation.WidenWriteWindow"/>) before the level changes.</summary>
+    /// (<see cref="Simulation.WidenWriteWindow()"/>) before the level changes.</summary>
     public const string Culture = "cities:culture";
     /// <summary>A city's production bookkeeping between the production and completion steps: the order due to complete,
     /// the overflow and the production granted by cleared features.</summary>
@@ -302,7 +302,7 @@ public static class CityStateDomains
 
     /// <summary>What a reader that resolves cities' running buildings or resource counts may declare unread, given its
     /// own list: the part of <paramref name="own"/> that every resource supplier and building grant provider also
-    /// declares (<see cref="StateDomainRegistry.UnreadByAll"/>).</summary>
+    /// declares (<see cref="StateDomainRegistry.UnreadByAll(IReadOnlyList{string}, ContentDb, IEnumerable{object})"/>).</summary>
     public static IReadOnlyList<string> UnreadThroughBuildings(IReadOnlyList<string> own, ContentDb content) =>
         StateDomainRegistry.UnreadByAll(own, content,
             content.Services.Get<ICityResourceSupply>().Concat<object>(content.Services.Get<IFreeBuildingGrants>()));

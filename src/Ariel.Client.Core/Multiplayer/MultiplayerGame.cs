@@ -77,6 +77,10 @@ public sealed class MultiplayerGame : IDisposable
 
     /// <summary>Build the agreed world, or load the agreed save, and join lockstep. Generating the world takes a while,
     /// so call it off the game thread; input from faster peers waits in the transport until then.</summary>
+    /// <param name="catalog">Loaded game content catalog.</param>
+    /// <param name="transport">Connected peer transport.</param>
+    /// <param name="start">Agreed game start payload from the lobby.</param>
+    /// <param name="chat">Shared chat log for the match.</param>
     /// <param name="aiWaveLimit">This peer's own AI wave width. It is not part of what peers agree on: the width changes
     /// wall time only, so each peer may choose.</param>
     public static MultiplayerGame Create(GameCatalog catalog, ITransport transport, GameStart start, ChatLog chat,

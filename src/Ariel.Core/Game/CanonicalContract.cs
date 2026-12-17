@@ -114,6 +114,7 @@ internal static class CanonicalContract
     /// carries such dictionaries and the state hash writes them all.</summary>
     private abstract class OrdinalDictionaryConverter<TDictionary, TKey, TValue> : JsonConverter<TDictionary>
         where TDictionary : IEnumerable<KeyValuePair<TKey, TValue>>
+        where TKey : notnull
     {
         private readonly Comparison<KeyValuePair<TKey, TValue>> _byKeyText;
 
@@ -188,7 +189,7 @@ internal static class CanonicalContract
     /// <summary>Integer keys: the text is the invariant decimal form, compared without formatting it.</summary>
     private sealed class IntegerKeyDictionaryConverter<TDictionary, TKey, TValue> : OrdinalDictionaryConverter<TDictionary, TKey, TValue>
         where TDictionary : IEnumerable<KeyValuePair<TKey, TValue>>
-        where TKey : IBinaryInteger<TKey>
+        where TKey : notnull, IBinaryInteger<TKey>
     {
         protected override int CompareKeyText(TKey left, TKey right) =>
             DecimalText.Compare(Int128.CreateTruncating(left), Int128.CreateTruncating(right));

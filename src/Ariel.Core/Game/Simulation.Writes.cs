@@ -25,7 +25,7 @@ public readonly struct KernelEntry : IDisposable
 }
 
 /// <summary>Write windows and write stamps: the kernel's record of what may have changed, for answers kept across
-/// writes (the per-source modifier cache, <see cref="ModifierSink.Collect"/>).
+/// writes (the per-source modifier cache, <see cref="ModifierSink.Collect(ModifierContext)"/>).
 /// <para>Every write the rules make happens inside a window the kernel opens: a command's application
 /// (<see cref="TryApply"/>), one turn system's run, and the kernel's own bookkeeping (the turn rollover, the turn
 /// order, ended turns, wholesale state replacement). A window declares the state domains it writes

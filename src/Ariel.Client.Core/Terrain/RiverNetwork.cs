@@ -1313,8 +1313,8 @@ public sealed class RiverNetwork
     }
 
     /// <summary>Whether the tile beyond the corner a foot river rises at, past the end of its wall, stands higher than the
-    /// low tile (<paramref name="Rising"/>), whether it is walled there too (<paramref name="Walled"/>), and that tile
-    /// (<paramref name="Third"/>, -1 when the corner is off the map).</summary>
+    /// low tile (<c>Rising</c>), whether it is walled there too (<c>Walled</c>), and that tile
+    /// (<c>Third</c>, -1 when the corner is off the map).</summary>
     private static (bool Rising, bool Walled, int Third) BeyondCorner(TerrainSnapshot snapshot, RiverCurve c, RiverFoot foot,
         bool atStart)
     {

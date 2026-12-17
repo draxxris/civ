@@ -134,11 +134,12 @@ internal sealed class Timers : ITimers
         return !timer.IsActive(turn);
     }
 
+    /// <summary>What the expiry steps declare: nothing, as an expiry widens.</summary>
+    internal static readonly IReadOnlyList<string> WritesNothing = [];
+
     /// <summary>Drop the timers that ended: at the start of a turn (<paramref name="turnEnd"/> false) those whose time
     /// is up or whose holder is gone, at the end of a player's turn the owner's <see cref="TimerExpiry.OwnerTurnEnd"/>
     /// ones. Nothing is allocated when nothing ends.</summary>
-    /// <summary>What the expiry steps declare: nothing, as an expiry widens.</summary>
-    internal static readonly IReadOnlyList<string> WritesNothing = [];
     internal void Expire(Simulation sim, bool turnEnd, int player = -1)
     {
         if (Read(sim) is not { Timers.Count: > 0 } state) return;

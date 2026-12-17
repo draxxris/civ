@@ -196,18 +196,17 @@ public sealed class Plot
     internal Plot Clone() => new(this);
 }
 
-/// <summary>Immutable plot memory; rivers, cliffs and city marks must not use unseen live data either.</summary>
-/// <param name="CliffLiftEdges">Derived when the memory was captured: bit d is set when this plot stood higher than its
-/// neighbour across the cliff on edge d. Stored so a memory of a cliff still says which way it drops.</param>
+/// <summary>Immutable plot memory; rivers, cliffs and city marks must not use unseen live data either.
+/// <paramref name="CliffLiftEdges"/> is derived when the memory was captured: bit d is set when this plot stood higher
+/// than its neighbour across the cliff on edge d, so a memory of a cliff still says which way it drops.</summary>
 public sealed record RevealedPlotSnapshot(
     string Terrain, PlotKind Kind, bool IsLake, sbyte Height, string? Feature,
     string? Bonus, string? Improvement, string? Route, int? Owner,
     byte RiverEdges = 0, RevealedCitySnapshot? City = null, byte CliffEdges = 0, byte CliffLiftEdges = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] PlotDisrepair Disrepair = PlotDisrepair.None);
 
-/// <summary>Only the city fields used by map labels and settlement models.</summary>
-/// <param name="Era">The owner's era when the city was seen, which picks its building style; null in memories saved
-/// before it was recorded.</param>
+/// <summary>Only the city fields used by map labels and settlement models. <paramref name="Era"/> is the owner's era
+/// when the city was seen, which picks its building style; null in memories saved before it was recorded.</summary>
 public sealed record RevealedCitySnapshot(int Id, int Owner, string Name, int Population,
     System.Collections.Immutable.ImmutableArray<string> Buildings, string? Era = null);
 

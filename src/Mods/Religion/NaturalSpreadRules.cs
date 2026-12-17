@@ -109,6 +109,9 @@ internal sealed partial class ReligionService
     }
 
     private static bool TradeConnected(Simulation sim, City city, City source) => TradeConnected(sim, city, source, null);
+    /// <param name="sim">The simulation.</param>
+    /// <param name="city">The destination city.</param>
+    /// <param name="source">The source city spreading the religion.</param>
     /// <param name="network">The network connection from <paramref name="city"/> to <paramref name="source"/>, when the
     /// caller already knows it; asked otherwise.</param>
     private static bool TradeConnected(Simulation sim, City city, City source, bool? network)

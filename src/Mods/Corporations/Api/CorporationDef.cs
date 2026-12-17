@@ -6,7 +6,7 @@ namespace Ariel.Mods.Corporations;
 
 /// <summary>Corporation rules, imported from the source's corporation records: the industrial and modern
 /// corporations and the medieval guilds, which follow the same rules (see <see cref="Seat"/>).
-/// <para><see cref="Id"/> is the one id of the corporation, in services, effects, saves and content alike: the stores it
+/// <para><see cref="ContentDef.Id"/> is the one id of the corporation, in services, effects, saves and content alike: the stores it
 /// gates name it in <c>corporation</c> requirement leaves (this type declares that kind), its founding building in
 /// <c>Founds</c>, executives in <see cref="UnitCorporationsDef.CorporationSpreads"/>. All of those rows are this mod's
 /// own, so the base game names no corporation.</para>
@@ -91,5 +91,5 @@ public sealed class CorporationDef : GameContentDef, Ariel.Game.IDescribedConten
         if (ObsoleteTech is { } tech) yield return $"Obsolete with {Name(content, tech)}";
     }
 
-    private static string Name(ContentDb content, string id) => content.Find(id)?.Name is { Length: > 0 } name ? name : id;
+    private static new string Name(ContentDb content, string id) => content.Find(id)?.Name is { Length: > 0 } name ? name : id;
 }

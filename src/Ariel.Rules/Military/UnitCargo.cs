@@ -95,7 +95,7 @@ internal sealed partial class UnitService
     }
     /// <summary>Whether cargo could stand on <paramref name="to"/>, its transport's plot or a neighbour, after leaving
     /// the transport; moves left are the caller's concern. Water counts where an <see cref="IEmbarkRule"/> lets the unit
-    /// embark (<see cref="MovementService.TerrainEntry"/>): cargo unloaded there stands embarked.</summary>
+    /// embark (<see cref="MovementService.TerrainEntry(Simulation, Unit, S.UnitDef, TileId, Ariel.Content.ModifierSink)"/>): cargo unloaded there stands embarked.</summary>
     private static string? UnloadError(Simulation sim, Unit unit, TileId to)
     {
         if (sim.State.Grid.HexOf(to) == unit.Position) return UnloadLocation(sim, unit);

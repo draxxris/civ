@@ -272,9 +272,9 @@ public sealed class TerrainField
     public WarpGrid Warp { get; }
     /// <summary>Map period in world units.</summary>
     public double Period => Snapshot.Period;
-    /// <summary>Upper bound of <see cref="HeightAt"/> anywhere.</summary>
+    /// <summary>Upper bound of <see cref="HeightAt(double, double)"/> anywhere.</summary>
     public double MaxHeight { get; }
-    /// <summary>Lower bound of <see cref="HeightAt"/> anywhere.</summary>
+    /// <summary>Lower bound of <see cref="HeightAt(double, double)"/> anywhere.</summary>
     public double MinHeight { get; }
 
     /// <summary>A field over a newer snapshot of the same map that reuses this field's noise and warp grid.</summary>
@@ -1420,7 +1420,7 @@ public sealed class TerrainField
         return height < 0 && Flooded(x, z) ? 0 : height;
     }
 
-    /// <summary>Unit surface normal from central differences of <see cref="HeightAt"/>.</summary>
+    /// <summary>Unit surface normal from central differences of <see cref="HeightAt(double, double)"/>.</summary>
     public Vector3 NormalAt(double x, double z)
     {
         double e = Tuning.NormalStep;

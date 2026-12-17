@@ -9,7 +9,7 @@ namespace Ariel.Game;
 /// is meaningful; entries of different kinds do nest (a command inside an AI planner, a valuer inside a planner).</summary>
 public enum ProfileKind
 {
-    /// <summary>One registered <see cref="ITurnSystem"/>; a player-interval system counts one call per player.</summary>
+    /// <summary>One registered <see cref="Content.ITurnSystem"/>; a player-interval system counts one call per player.</summary>
     TurnSystem,
     /// <summary>One AI planner for one player. Planners of different players run on several threads at once, so the
     /// kind's sum is processor time, larger than the wall time it took.</summary>
@@ -29,7 +29,7 @@ public enum ProfileKind
 /// step by id, with cumulative time and calls, plus one sample per turn the host records. A host attaches one to
 /// <see cref="Simulation.Profiler"/>; the simulation copies the reference into the forks it plans AI turns on, so
 /// parallel work lands in the same profiler. Never saved or hashed, and it changes nothing the rules decide.
-/// <para>Off costs nothing: with no profiler attached, <see cref="ProfilerExtensions.Measure"/> returns an empty scope
+/// <para>Off costs nothing: with no profiler attached, <see cref="ProfilerExtensions.Measure(SimulationProfiler?, ProfileKind, string)"/> returns an empty scope
 /// without reading the clock or allocating. On, each measured call costs two clock reads, two reads of the thread's
 /// allocation counter and a dictionary lookup. Bytes are those the measuring thread allocated inside the span, so work
 /// a span hands to other threads (a parallel scoring loop) is not in its bytes, only in its time.</para></summary>
@@ -109,7 +109,7 @@ public sealed class SimulationProfiler
         _turnStart = now; _turnAllocated = allocated; _turnGen2 = gen2; _turnPause = pause;
     }
 
-    /// <summary>The kernel entry that times whole AI waves (<see cref="Simulation.RunAi"/>), wall time.</summary>
+    /// <summary>The kernel entry that times whole AI waves (<see cref="Simulation.RunAi()"/>), wall time.</summary>
     public const string AiWaves = "kernel:ai_turns";
 
     /// <summary>A readable report: the run, a per-turn curve at a few turns, and every entry sorted by cost.</summary>

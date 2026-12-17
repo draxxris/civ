@@ -43,7 +43,7 @@ public sealed record RiverMeshData(float[] Positions, float[] Normals, float[] L
 /// midpoint, which shares wrap copies and dirty signatures with the chunk meshes; a cap goes with the piece at its end.</summary>
 public static class RiverMesher
 {
-    /// <summary>Outer edge of the riverbed band, in lanes (see <see cref="Lanes"/>): a little past the carved channel's rim,
+    /// <summary>Outer edge of the riverbed band, in lanes (see <see cref="LanesAcross"/>): a little past the carved channel's rim,
     /// where the bare bed thins out into the ground.</summary>
     public const float BankExtent = 3.6f;
     /// <summary>Width of one lane of bank past the waterline, in world units, for water of half width
@@ -327,12 +327,10 @@ public static class RiverMesher
         }
 
         /// <summary>One cross-section of a strip: centre, unit tangent along the curve, water half width, arc length,
-        /// flow speed, white water, and how much of the water shows there.</summary>
-        /// <summary>One cross-section of a strip: centre, unit tangent along the curve, water half width, arc length,
         /// flow speed, white water, how much of the water shows there, and how far it has settled to the level of a pond it
         /// runs into (<see cref="Still"/> of the way to <see cref="Level"/>). A section of a pond's cap turns its two halves
         /// <see cref="Turn"/> radians from straight across toward <see cref="Out"/> times the tangent, the way out past the
-        /// end, with its water's edge on each side at <see cref="Shore"/> times the half width.</summary>
+        /// end, with its water's edge on each side at <see cref="ShorePlus"/> and <see cref="ShoreMinus"/> times the half width.</summary>
         private readonly record struct Cut(double X, double Z, double TX, double TZ, double Width, double Arc, double Speed,
             float Foam, double Dry, double Bend, double FromStart = double.MaxValue, double Still = 0, double Level = 0,
             double Turn = 0, int Out = 1, double ShorePlus = 1, double ShoreMinus = 1);
@@ -670,7 +668,7 @@ public static class RiverMesher
             return own;
         }
 
-        /// <summary>The drawn level of the water at arc length <paramref name="arc"/> along a curve (see <see cref="Run"/>),
+        /// <summary>The drawn level of the water at arc length <paramref name="arc"/> along a curve (see <see cref="Run(RiverCurve, double)"/>),
         /// between its samples.</summary>
         private double RunAt(RiverCurve c, double arc, double shift)
         {

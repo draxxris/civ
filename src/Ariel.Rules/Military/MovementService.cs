@@ -486,7 +486,7 @@ internal sealed class MovementService : IMovementService
             Store(to, facts);
             return value;
         }
-        /// <summary>The cost of entering the plot off any route (<see cref="MovementService.RegularCost"/>).</summary>
+        /// <summary>The cost of entering the plot off any route (<see cref="MovementService.RegularCost(MovementQuery, TileId, out bool)"/>).</summary>
         internal int RegularCost(TileId to) => Cost(to).RegularCost;
         /// <summary>Whether the unit would enter the plot embarked, priced by the embark rules.</summary>
         internal bool Embarked(TileId to) => Cost(to).Embarked;

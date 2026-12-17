@@ -87,7 +87,7 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
         }
     }
 
-    /// <summary>What plot memories record (<see cref="Capture"/>): plots' terrain, relief, features, resources,
+    /// <summary>What plot memories record (<see cref="Capture(Simulation, TileId, int, RevealedPlotSnapshot?)"/>): plots' terrain, relief, features, resources,
     /// improvements, routes, owners, rivers and cliffs; cities' ids, owners, names, sizes, buildings and places, and their
     /// owners' eras; and teams' technologies, which hide resources. None of these lies in a domain listed here, and every
     /// other domain counts as read. Plot owners follow plot culture only through the widening its writers make before an

@@ -33,7 +33,7 @@ internal sealed class StartingPositions(IWaterService water) : IStartingPosition
     }
 
     /// <summary>Each player's homeland on this map, by player id, where the map generator starts peoples where they come
-    /// from (<see cref="IMapGenerator.Homeland"/>); null for every other player.</summary>
+    /// from (<see cref="Ariel.Content.IMapGenerator.Homeland"/>); null for every other player.</summary>
     private static TileId?[] Homes(Simulation sim, int count)
     {
         var homes = new TileId?[count];

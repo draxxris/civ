@@ -118,6 +118,8 @@ internal sealed partial class DiplomacyService
         private readonly Dictionary<int, IReadOnlyDictionary<string, int>> _counts = new();
         private readonly List<List<City>> _groups = [];
 
+        /// <param name="sim">The simulation.</param>
+        /// <param name="player">The player whose connected city groups are gathered.</param>
         /// <param name="known">A member's connected copies the caller has already gathered, if any.</param>
         public CityGroups(Simulation sim, int player, (int City, IReadOnlyDictionary<string, int> Counts)? known = null)
         {

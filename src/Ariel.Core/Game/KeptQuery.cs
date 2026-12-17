@@ -3,7 +3,7 @@ using Ariel.Content;
 
 namespace Ariel.Game;
 
-/// <summary>A derived answer a rule keeps across writes, as <see cref="ModifierSink.Collect"/> keeps modifier
+/// <summary>A derived answer a rule keeps across writes, as <see cref="ModifierSink.Collect(ModifierContext)"/> keeps modifier
 /// contributions: the answer for a key is kept with the write stamp it was computed at and used again while nothing its
 /// reader may read was written since. The reader declares what it never reads (<see cref="IStateReader.UnreadDomains"/>),
 /// and writers declare what they write, exactly as for modifier sources ("Kept contributions, state domains and write

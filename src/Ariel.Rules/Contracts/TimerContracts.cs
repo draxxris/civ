@@ -37,7 +37,7 @@ public sealed record GameTimer
 {
     /// <summary>Assigned when the timer starts; unique for the game and rising in start order.</summary>
     public int Id { get; init; }
-    /// <summary>The registered <see cref="ITimerKind.Id"/>.</summary>
+    /// <summary>The registered <see cref="ITimerKind"/>'s <see cref="IHasId.Id"/>.</summary>
     public string Kind { get; init; } = "";
     /// <summary>Tells apart timers of one kind and holder that are not the same thing (an event option's id), and
     /// names the ledger source of the modifiers. Empty: the kind's id is the source.</summary>

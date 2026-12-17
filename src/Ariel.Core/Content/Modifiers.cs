@@ -45,14 +45,14 @@ public sealed record ModifierContext(Simulation Sim, ModifierScope Scope, int Pl
 /// only on the context and the state: not on the sink it adds to, nor on anything outside the simulation.
 /// <para>A source may declare the state domains it never reads (<see cref="IStateReader.UnreadDomains"/>). Inside
 /// kernel work a contribution is kept and used again until something it may read is written
-/// (<see cref="ModifierSink.Collect"/>), so a write confined to those domains leaves it valid. A source that declares
+/// (<see cref="ModifierSink.Collect(ModifierContext)"/>), so a write confined to those domains leaves it valid. A source that declares
 /// nothing may read everything, and any write makes it compute again.</para></summary>
 public interface IModifierSource : IStateReader
 {
     /// <summary>Append typed effects to a calculation's sink; ignore unsupported scopes.</summary>
     void Contribute(ModifierContext context, ModifierSink sink);
     /// <summary>Whether the source may add anything to a calculation of this scope. True, the default, for every
-    /// scope. A source that adds nothing to some scope says so, and <see cref="ModifierSink.Collect"/> does not ask it
+    /// scope. A source that adds nothing to some scope says so, and <see cref="ModifierSink.Collect(ModifierContext)"/> does not ask it
     /// there: a reader that collects a nested calculation of a scope then depends only on the sources that contribute
     /// to it (<see cref="ModifierSources.UnreadThroughCalculation"/>). Answered once per content database.
     /// <see cref="Game.Simulation.VerifyWrites"/> asks a skipped source anyway and throws if it adds a line.</summary>
@@ -100,7 +100,7 @@ public sealed class ModifierSink
     /// <summary>An empty sink. Its commerce vectors carry the keys of whatever is added.</summary>
     public ModifierSink() { _lines = new(); }
     /// <summary>An empty sink whose commerce vectors start with every loaded commerce type, so they and the ledger lines
-    /// <see cref="AddCommerce"/> writes follow the database's commerce order.</summary>
+    /// <see cref="AddCommerce(string, CommerceVector, bool)"/> writes follow the database's commerce order.</summary>
     public ModifierSink(CommerceTypes commerce) { _lines = new(); FlatCommerce = PercentCommerce = commerce.Zero; }
     private ModifierSink(List<LedgerLine> sharedLines) { _lines = sharedLines; _sharedLines = true; }
     private void EnsureMutable()
@@ -188,7 +188,7 @@ public sealed class ModifierSink
         Line(source, key, amount);
     }
     /// <summary>Add one data-driven effect. A typed key (<see cref="CommerceTypes.IsTypedKey"/>) feeds the matching yield or commerce
-    /// vector exactly as <see cref="AddYield"/> or <see cref="AddCommerce"/> would; any other key is added as
+    /// vector exactly as <see cref="AddYield"/> or <see cref="AddCommerce(string, CommerceVector, bool)"/> would; any other key is added as
     /// <see cref="ModifierEffect.LineKey"/>. The caller has already matched the effect's scope.</summary>
     public void Apply(string source, ModifierEffect effect)
     {
@@ -210,7 +210,7 @@ public sealed class ModifierSink
     /// <summary>Whether a key names one component of the sink's own yield vectors, flat or percent
     /// (<c>yield.percent.food</c>, ...). Typed commerce keys depend on the loaded commerce types
     /// (<see cref="CommerceTypes.IsTypedKey"/>). These are the ledger keys <see cref="AddYield"/> and
-    /// <see cref="AddCommerce"/> write, and need no <see cref="ModifierKeyDef"/>.</summary>
+    /// <see cref="AddCommerce(string, CommerceVector, bool)"/> write, and need no <see cref="ModifierKeyDef"/>.</summary>
     public static bool IsYieldKey(string key) => key is "yield.flat.food" or "yield.flat.production" or "yield.flat.commerce"
         or "yield.percent.food" or "yield.percent.production" or "yield.percent.commerce";
     /// <summary>The commerce type key of a typed commerce key (<c>commerce.flat.gold</c> gives <c>gold</c>), or an empty

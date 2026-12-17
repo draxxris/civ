@@ -54,6 +54,7 @@ public sealed class RiverJunction
     private readonly double _nodeLevel;
 
     /// <param name="arms">Every curve at the node that draws a strip.</param>
+    /// <param name="tuning">Terrain height and river width tuning.</param>
     public RiverJunction(Arm[] arms, TerrainTuning tuning)
     {
         _arms = arms;

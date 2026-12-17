@@ -5,6 +5,11 @@ using S = Ariel.Content.Schema;
 
 namespace Ariel.Rules.World;
 
+internal sealed class SightForkListener : ISpeculativeForkListener
+{
+    public void OnFork(Simulation source, Simulation fork) => SightLedger.CloneTo(source, fork);
+}
+
 /// <summary>One simulation's sight, kept between recomputes so that a recompute does only what changed: who observes
 /// (each distinct team, tile, radius and kind of sight among units, cities and reconnaissance), the plots each observer
 /// sees, and for every team and plot how many observers see it. A recompute (<see cref="Update"/>) lists the observers
@@ -18,11 +23,6 @@ namespace Ariel.Rules.World;
 /// founded, captured or lost, and reconnaissance cleared need no notice. Levels follow terrain, relief and features
 /// plot by plot (<see cref="SightLevels"/>). The kept sight is therefore always what a recompute from scratch would
 /// give, which <see cref="Verify"/> checks under <see cref="Simulation.VerifyWrites"/>.</para></summary>
-internal sealed class SightForkListener : ISpeculativeForkListener
-{
-    public void OnFork(Simulation source, Simulation fork) => SightLedger.CloneTo(source, fork);
-}
-
 internal sealed class SightLedger
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Simulation, SightLedger> Ledgers = new();

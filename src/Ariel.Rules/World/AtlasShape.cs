@@ -7,6 +7,9 @@ namespace Ariel.Rules.World;
 /// noise moves each coast in and out, so small islands and narrow necks of land may come and go from seed to seed while
 /// the continents stay recognizable. Named mountain ranges lean the relief and famous rivers lean the drainage, but the
 /// seed still picks which tiles rise and how each course winds.</summary>
+/// <param name="atlas">Geographic atlas guiding land, mountain ranges, and rivers.</param>
+/// <param name="poles">Polar cap placement settings.</param>
+/// <param name="wrap">Whether the map wraps east to west.</param>
 /// <param name="aspectPercent">The map's width over its height, in percent, so the map keeps the world size's number of
 /// tiles in the region's proportions (hex rows stand 0.866 of a tile apart). A warped atlas draws its land wider than
 /// true, so its aspect is chosen rather than measured (the bake prints the aspect that would keep the land true).</param>

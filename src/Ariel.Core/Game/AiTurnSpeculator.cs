@@ -12,7 +12,7 @@ internal interface ICommandObserver
     void Rejected(Simulation sim, GameCommand command);
 }
 
-/// <summary>How one AI player's turn was resolved inside <see cref="Simulation.RunAi"/>.</summary>
+/// <summary>How one AI player's turn was resolved inside <see cref="Simulation.RunAi()"/>.</summary>
 internal enum SpeculationOutcome { Direct, Committed, Conflict }
 
 /// <summary>Diagnostic record of one AI turn decision; never saved or hashed.</summary>
