@@ -10,7 +10,7 @@ namespace Ariel.Mods.Espionage;
 /// components, so a mission can only be run through the same paths a query uses.</summary>
 internal sealed class SpyMissionRules(EspionageService service)
 {
-    public long MissionCost(Simulation sim, int player, int city, EspionageMissionKind mission, string? tech = null)
+    public long MissionCost(Simulation sim, int player, int city, EspionageMissionKind mission, string? subject = null)
     {
         var rules = EspionageService.Rules(sim);
         long baseline = mission switch
@@ -21,7 +21,7 @@ internal sealed class SpyMissionRules(EspionageService service)
             EspionageMissionKind.InciteRevolt => rules.InciteRevoltCost,
             EspionageMissionKind.FomentUnhappiness => rules.FomentUnhappinessCost,
             EspionageMissionKind.CounterEspionage => rules.CounterEspionageCost,
-            EspionageMissionKind.StealTech => EspionageService.Percent(ResearchCost(sim, player, tech), rules.StealTechCostPercent),
+            EspionageMissionKind.StealTech => EspionageService.Percent(ResearchCost(sim, player, subject), rules.StealTechCostPercent),
             _ => throw new ArgumentOutOfRangeException(nameof(mission))
         };
         int target = sim.TeamOf(sim.State.CityById(city).Owner).Id;
@@ -43,17 +43,18 @@ internal sealed class SpyMissionRules(EspionageService service)
         if (sim.TeamOf(city.Owner).Id == sim.TeamOf(player).Id) return "Requires a rival city";
         if (!sim.Rules().Relations.HasMet(sim, sim.TeamOf(player).Id, sim.TeamOf(city.Owner).Id))
             return "Requires a known rival team";
-        string? tech = Tech(order);
-        if (MissionAvailability(sim, player, city, mission, tech) is { } error) return error;
-        if (service.Points(sim, sim.TeamOf(player).Id, sim.TeamOf(city.Owner).Id) < MissionCost(sim, player, city.Id, mission, tech))
+        string? subject = Subject(order);
+        if (MissionAvailability(sim, player, city, mission, subject) is { } error) return error;
+        if (service.Points(sim, sim.TeamOf(player).Id, sim.TeamOf(city.Owner).Id) < MissionCost(sim, player, city.Id, mission, subject))
             return "Insufficient espionage points";
         return sim.State.Cities.Any(c => c.Owner == player) ? null : "Requires a return city";
     }
 
-    /// <summary>The technology an order names, or null for a mission without one.</summary>
-    public static string? Tech(MissionOrder order) => order.Subject.Length == 0 ? null : order.Subject;
+    /// <summary>What an order names: the technology to steal or the building to destroy, or null for a mission
+    /// without a subject.</summary>
+    public static string? Subject(MissionOrder order) => order.Subject.Length == 0 ? null : order.Subject;
 
-    private string? MissionAvailability(Simulation sim, int player, City city, EspionageMissionKind mission, string? tech) => mission switch
+    private string? MissionAvailability(Simulation sim, int player, City city, EspionageMissionKind mission, string? subject) => mission switch
     {
         EspionageMissionKind.CounterEspionage => service.CounterEspionage(sim, sim.TeamOf(player).Id, sim.TeamOf(city.Owner).Id) is not null
             ? "Counter-espionage is already active against this team" : null,
@@ -62,8 +63,8 @@ internal sealed class SpyMissionRules(EspionageService service)
             ? "No production to sabotage" : null,
         // A revolt is a state, not an event: inciting one in a city that is already in disorder cannot stack.
         EspionageMissionKind.InciteRevolt => InRevolt(sim, city) ? "The city is already in revolt" : null,
-        EspionageMissionKind.StealTech => ValidateStolenTech(sim, player, city, tech),
-        EspionageMissionKind.DestroyBuilding => ValidateDestroyBuilding(sim, city, tech),
+        EspionageMissionKind.StealTech => ValidateStolenTech(sim, player, city, subject),
+        EspionageMissionKind.DestroyBuilding => ValidateDestroyBuilding(sim, city, subject),
         _ => null
     };
 
@@ -98,16 +99,16 @@ internal sealed class SpyMissionRules(EspionageService service)
     public void Resolve(Simulation sim, MissionOrder order, EspionageMissionKind mission, bool success)
     {
         var (player, city, spy) = (order.Player, order.City, order.Unit);
-        string? tech = Tech(order);
-        long cost = MissionCost(sim, player, city.Id, mission, tech);
+        string? subject = Subject(order);
+        long cost = MissionCost(sim, player, city.Id, mission, subject);
         var team = EspionageService.Edit(sim, sim.TeamOf(player).Id);
         int target = sim.TeamOf(city.Owner).Id;
         team.Points[target] = checked(team.Points[target] - cost);
         if (success)
         {
             // A technology theft awards the technology's own research cost, priced once here.
-            long effect = mission == EspionageMissionKind.StealTech ? ResearchCost(sim, player, tech) : cost;
-            ApplyEffect(sim, player, spy, city, mission, tech, effect);
+            long effect = mission == EspionageMissionKind.StealTech ? ResearchCost(sim, player, subject) : cost;
+            ApplyEffect(sim, player, spy, city, mission, subject, effect);
             // Nearest owned city: success is still a retreat, but not a free intercontinental extraction.
             var home = NearestOwnedCity(sim, player, city.Position);
             sim.State.MoveUnit(spy.Id, home.Position);
@@ -121,7 +122,7 @@ internal sealed class SpyMissionRules(EspionageService service)
         sim.State.Cities.Where(c => c.Owner == player)
             .OrderBy(c => sim.State.Grid.Distance(from, c.Position)).ThenBy(c => c.Id).First();
 
-    private static void ApplyEffect(Simulation sim, int player, Unit spy, City city, EspionageMissionKind mission, string? tech, long amount)
+    private static void ApplyEffect(Simulation sim, int player, Unit spy, City city, EspionageMissionKind mission, string? subject, long amount)
     {
         var rules = EspionageService.Rules(sim);
         switch (mission)
@@ -144,10 +145,10 @@ internal sealed class SpyMissionRules(EspionageService service)
                 });
                 break;
             case EspionageMissionKind.StealTech:
-                sim.Rules().Research.AddProgress(sim, player, tech!, amount);
+                sim.Rules().Research.AddProgress(sim, player, subject!, amount);
                 break;
             case EspionageMissionKind.DestroyBuilding:
-                city.Buildings.Remove(tech!);
+                city.Buildings.Remove(subject!);
                 break;
             case EspionageMissionKind.InciteRevolt:
                 // Tell the Revolution mod first: it refuses cities that are already in disorder, and this mission
@@ -205,11 +206,20 @@ internal sealed class SpyMission(EspionageService service, SpyMissionRules rules
 {
     public string Id => EspionageMissions.Of(kind);
 
-    /// <summary>A technology theft is chosen in the technology picker, which issues the order itself, so it is not
-    /// listed as one order per technology.</summary>
-    public IEnumerable<string> Subjects(Simulation sim, Unit unit, City? city) =>
-        kind is not (EspionageMissionKind.StealTech or EspionageMissionKind.DestroyBuilding)
-        && EspionageService.UnitRules(sim.Content, unit.Type).Spy ? [""] : [];
+    /// <summary>One order per building the city stands to lose for a demolition, of which validation keeps the
+    /// eligible ones (not a capital, not a wonder), and one order without a subject for the other missions. A
+    /// technology theft is chosen in the technology picker, which issues the order itself, so it is not listed as one
+    /// order per technology.</summary>
+    public IEnumerable<string> Subjects(Simulation sim, Unit unit, City? city)
+    {
+        if (!EspionageService.UnitRules(sim.Content, unit.Type).Spy) return [];
+        return kind switch
+        {
+            EspionageMissionKind.StealTech => [],
+            EspionageMissionKind.DestroyBuilding => city is null ? [] : city.Buildings.Order(StringComparer.Ordinal),
+            _ => [""],
+        };
+    }
 
     public string Label(Simulation sim, string subject) => kind switch
     {
@@ -226,7 +236,7 @@ internal sealed class SpyMission(EspionageService service, SpyMissionRules rules
 
     public MissionTerms Terms(Simulation sim, MissionOrder order) => new(
         service.SuccessChance(sim, order.Player, order.City.Id),
-        $"{rules.MissionCost(sim, order.Player, order.City.Id, kind, SpyMissionRules.Tech(order))} points",
+        $"{rules.MissionCost(sim, order.Player, order.City.Id, kind, SpyMissionRules.Subject(order))} points",
         MissionUnitFate.SpentOnFailure);
 
     public void Resolve(Simulation sim, MissionOrder order, bool success) => rules.Resolve(sim, order, kind, success);
