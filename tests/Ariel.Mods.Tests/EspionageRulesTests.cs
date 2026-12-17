@@ -1,4 +1,6 @@
+using Ariel.Ai;
 using Ariel.Content;
+using Ariel.Content.Schema;
 using Ariel.Game;
 using Ariel.Mods.Espionage;
 using Xunit;
@@ -420,5 +422,80 @@ public sealed class EspionageRulesTests
         Assert.Null(Spies(loaded).CounterEspionage(loaded, 0, 1));
         Assert.Equal(4, (int)EspionageMissionKind.StealTech);
         Assert.Equal(5, (int)EspionageMissionKind.CounterEspionage);
+        Assert.Equal(6, (int)EspionageMissionKind.DestroyBuilding);
+    }
+
+    [Fact]
+    public void Destroy_building_validates_subject_and_rejects_missing_capital_and_wonder()
+    {
+        var sim = P6RulesScenario.Create();
+        var city = sim.State.Cities[2];
+        var spy = Spy(sim);
+        Fund(sim);
+
+        var defenseBuilding = sim.Content.Get<BuildingDef>().All
+            .First(b => b.DefensePercent > 0 && !b.Capital && !CityBuildingRules.IsWonder(b));
+        var wonder = sim.Content.Get<BuildingDef>().All.First(CityBuildingRules.IsWonder);
+
+        Assert.Contains("building", P6RulesScenario.Reject(sim, Mission(spy, city, EspionageMissionKind.DestroyBuilding)));
+        Assert.Contains("building", P6RulesScenario.Reject(sim, Mission(spy, city, EspionageMissionKind.DestroyBuilding, "cities:nonexistent")));
+        Assert.Contains("does not have", P6RulesScenario.Reject(sim, Mission(spy, city, EspionageMissionKind.DestroyBuilding, defenseBuilding.Id)));
+
+        city.Buildings.Add("cities:palace");
+        Assert.Contains("capital", P6RulesScenario.Reject(sim, Mission(spy, city, EspionageMissionKind.DestroyBuilding, "cities:palace")));
+
+        city.Buildings.Add(wonder.Id);
+        Assert.Contains("wonder", P6RulesScenario.Reject(sim, Mission(spy, city, EspionageMissionKind.DestroyBuilding, wonder.Id)));
+    }
+
+    [Fact]
+    public void Destroy_building_removes_building_returns_spy_and_resumes_identically()
+    {
+        var sim = P6RulesScenario.Create();
+        var city = sim.State.Cities[2];
+        var spy = Spy(sim);
+        Fund(sim);
+
+        var defenseBuilding = sim.Content.Get<BuildingDef>().All
+            .First(b => b.DefensePercent > 0 && !b.Capital && !CityBuildingRules.IsWonder(b));
+        city.Buildings.Add(defenseBuilding.Id);
+
+        var command = Mission(spy, city, EspionageMissionKind.DestroyBuilding, defenseBuilding.Id);
+        long cost = Spies(sim).MissionCost(sim, 0, city.Id, EspionageMissionKind.DestroyBuilding, defenseBuilding.Id);
+        var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
+
+        P6RulesScenario.Apply(sim, command);
+        P6RulesScenario.Apply(loaded, command);
+
+        Assert.Equal(sim.ComputeHash(), loaded.ComputeHash());
+        Assert.True(sim.Events.Published.OfType<EspionageMissionResult>().Single().Success);
+        Assert.Equal(100000 - cost, Spies(sim).Points(sim, 0, 1));
+        Assert.DoesNotContain(defenseBuilding.Id, city.Buildings);
+        Assert.DoesNotContain(defenseBuilding.Id, loaded.State.CityById(city.Id).Buildings);
+        Assert.Equal(sim.State.Cities[1].Position, sim.State.UnitById(spy.Id).Position);
+        Assert.Equal(0, sim.State.UnitById(spy.Id).MovesLeft);
+    }
+
+    [Fact]
+    public void Espionage_planner_destroys_defensive_building_during_war()
+    {
+        var sim = P6RulesScenario.Create();
+        var city = sim.State.Cities[2];
+        var spy = Spy(sim);
+        Fund(sim);
+        sim.TeamOf(0).Wars.Add(sim.TeamOf(1).Id);
+        sim.TeamOf(1).Wars.Add(sim.TeamOf(0).Id);
+
+        var defenseBuilding = sim.Content.Get<BuildingDef>().All
+            .First(b => b.DefensePercent > 0 && !b.Capital && !CityBuildingRules.IsWonder(b));
+        city.Buildings.Add(defenseBuilding.Id);
+
+        int before = sim.Events.Published.Count;
+        new StandardAi().Decide(sim, 0);
+
+        var result = Assert.Single(sim.Events.Published.Skip(before).OfType<EspionageMissionResult>());
+        Assert.Equal(EspionageMissionKind.DestroyBuilding, result.Mission);
+        Assert.Equal(city.Id, result.City);
+        Assert.DoesNotContain(defenseBuilding.Id, city.Buildings);
     }
 }

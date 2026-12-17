@@ -113,6 +113,7 @@ internal sealed class EspionagePlanner(AiContext ctx)
     }
 
     private bool AtWarWith(int player) => player != ctx.PlayerId && ctx.Team.Wars.Contains(ctx.Sim.TeamOf(player).Id);
+    private bool IsHostileTarget(int player) => AtWarWith(player) || ctx.Strategy?.TargetPlayer == player;
 
     private IEnumerable<(EspionageMissionKind, string?)> Missions(City city)
     {
@@ -128,6 +129,12 @@ internal sealed class EspionagePlanner(AiContext ctx)
         if (city.ProductionQueue.FirstOrDefault() is { Kind: "cities:building" } head
             && CityBuildingRules.IsWonder(ctx.Sim.Content.Get<BuildingDef>(head.ContentId)))
             yield return (EspionageMissionKind.SabotageProduction, null);
+        if (IsHostileTarget(city.Owner))
+            foreach (var building in city.Buildings
+                .Select(id => ctx.Sim.Content.TryGet<BuildingDef>(id, out var b) ? b : null)
+                .Where(b => b is not null && b.DefensePercent > 0 && !b.Capital && !CityBuildingRules.IsWonder(b))
+                .OrderByDescending(b => b!.DefensePercent).ThenBy(b => b!.Id, StringComparer.Ordinal))
+                yield return (EspionageMissionKind.DestroyBuilding, building!.Id);
         yield return (EspionageMissionKind.InciteRevolt, null);
         yield return (EspionageMissionKind.CounterEspionage, null);
         if (!AtWarWith(city.Owner)) yield break;

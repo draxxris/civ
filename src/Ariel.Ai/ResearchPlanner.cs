@@ -71,7 +71,7 @@ internal sealed class ResearchPlanner(AiContext ctx)
     {
         if (ctx.Strategy is not { } strategy) return 0;
         long Flavor(string key) => tech.Flavors.GetValueOrDefault(key);
-        return strategy.Posture switch
+        long bonus = strategy.Posture switch
         {
             StrategicPosture.Expand => (Flavor("growth") + Flavor("science")) * 4,
             StrategicPosture.Develop => (Flavor("science") + Flavor("gold")) * 6 + Flavor("growth") * 3,
@@ -79,6 +79,9 @@ internal sealed class ResearchPlanner(AiContext ctx)
             StrategicPosture.Stabilize => (Flavor("gold") + Flavor("science")) * 5,
             _ => 0,
         };
+        if (strategy.VictoryGoal == "victory:science") bonus += Flavor("science") * 3;
+        else if (strategy.VictoryGoal == "victory:domination") bonus += Flavor("military") * 3;
+        return bonus;
     }
 
     private long RemainingCost(IResearchCosts costs, TechDef tech)

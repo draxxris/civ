@@ -17,6 +17,7 @@ internal sealed class SpyMissionRules(EspionageService service)
         {
             EspionageMissionKind.StealTreasury => rules.StealTreasuryCost,
             EspionageMissionKind.SabotageProduction => rules.SabotageProductionCost,
+            EspionageMissionKind.DestroyBuilding => rules.DestroyBuildingCost,
             EspionageMissionKind.InciteRevolt => rules.InciteRevoltCost,
             EspionageMissionKind.FomentUnhappiness => rules.FomentUnhappinessCost,
             EspionageMissionKind.CounterEspionage => rules.CounterEspionageCost,
@@ -62,8 +63,17 @@ internal sealed class SpyMissionRules(EspionageService service)
         // A revolt is a state, not an event: inciting one in a city that is already in disorder cannot stack.
         EspionageMissionKind.InciteRevolt => InRevolt(sim, city) ? "The city is already in revolt" : null,
         EspionageMissionKind.StealTech => ValidateStolenTech(sim, player, city, tech),
+        EspionageMissionKind.DestroyBuilding => ValidateDestroyBuilding(sim, city, tech),
         _ => null
     };
+
+    private static string? ValidateDestroyBuilding(Simulation sim, City city, string? buildingId)
+    {
+        if (buildingId is null || !sim.Content.TryGet<BuildingDef>(buildingId, out var building)) return "Choose a building";
+        if (!city.Buildings.Contains(buildingId)) return "City does not have this building";
+        if (building.Capital || CityBuildingRules.IsWonder(building)) return "Cannot destroy a capital or wonder";
+        return null;
+    }
 
     private static bool InRevolt(Simulation sim, City city) =>
         GovernmentStatus.IsDisorder(sim, city) || sim.Rules().Timers.IsActive(sim, RevoltKind, TimerHolder.OfCity(city.Id));
@@ -136,6 +146,9 @@ internal sealed class SpyMissionRules(EspionageService service)
             case EspionageMissionKind.StealTech:
                 sim.Rules().Research.AddProgress(sim, player, tech!, amount);
                 break;
+            case EspionageMissionKind.DestroyBuilding:
+                city.Buildings.Remove(tech!);
+                break;
             case EspionageMissionKind.InciteRevolt:
                 // Tell the Revolution mod first: it refuses cities that are already in disorder, and this mission
                 // is about to make this one disordered.
@@ -195,12 +208,14 @@ internal sealed class SpyMission(EspionageService service, SpyMissionRules rules
     /// <summary>A technology theft is chosen in the technology picker, which issues the order itself, so it is not
     /// listed as one order per technology.</summary>
     public IEnumerable<string> Subjects(Simulation sim, Unit unit, City? city) =>
-        kind != EspionageMissionKind.StealTech && EspionageService.UnitRules(sim.Content, unit.Type).Spy ? [""] : [];
+        kind is not (EspionageMissionKind.StealTech or EspionageMissionKind.DestroyBuilding)
+        && EspionageService.UnitRules(sim.Content, unit.Type).Spy ? [""] : [];
 
     public string Label(Simulation sim, string subject) => kind switch
     {
         EspionageMissionKind.StealTreasury => "Steal treasury",
         EspionageMissionKind.SabotageProduction => "Sabotage production",
+        EspionageMissionKind.DestroyBuilding => "Destroy " + sim.Content.Get<BuildingDef>(subject).Name,
         EspionageMissionKind.InciteRevolt => "Incite revolt",
         EspionageMissionKind.FomentUnhappiness => "Foment unhappiness",
         EspionageMissionKind.CounterEspionage => "Counter-espionage",

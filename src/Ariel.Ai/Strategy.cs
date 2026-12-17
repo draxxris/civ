@@ -107,7 +107,7 @@ internal sealed class StrategyPlanner(AiContext ctx)
             .First();
 
         int? target = AiIntent.Read(ctx).War?.Target ?? advice.BestTarget();
-        string? victoryGoal = advice.BestVictoryGoal() ?? current?.VictoryGoal;
+        string? victoryGoal = advice.BestVictoryGoal() ?? current?.VictoryGoal ?? ChooseVictoryGoal();
         var (milBudget, econBudget) = BudgetsFor(bestPosture);
 
         // Keep existing plan if posture, target, and victory goal haven't changed and review isn't due.
@@ -195,6 +195,20 @@ internal sealed class StrategyPlanner(AiContext ctx)
             if (lead >= 8 && lead > bestLead) { best = other.Id; bestLead = lead; }
         }
         return best;
+    }
+
+    private string? ChooseVictoryGoal()
+    {
+        if (ctx.Turn < 180) return null;
+        var rivals = ctx.Sim.State.Players
+            .Where(p => p.Id != ctx.PlayerId && p.TeamId != ctx.Team.Id && PlayerRules.IsNation(ctx.Sim, p.Id))
+            .ToArray();
+        if (rivals.Length == 0) return "victory:science";
+        double avgCities = rivals.Average(p => ctx.Sim.State.Cities.Count(c => c.Owner == p.Id));
+        double avgTechs = rivals.Average(p => ctx.Sim.State.TeamById(p.TeamId).Techs.Count);
+        if (ctx.Cities.Count >= avgCities + 2 && ctx.Team.Techs.Count < avgTechs + 2)
+            return "victory:domination";
+        return "victory:science";
     }
 
     private static (int Military, int Economy) BudgetsFor(StrategicPosture posture) => posture switch

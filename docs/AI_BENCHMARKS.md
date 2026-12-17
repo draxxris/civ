@@ -227,3 +227,15 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
 - **Result (`ai:standard` − `ai:baseline`):**
   - **Score: +565.9** (`9228.5` vs `8662.6`)
   - Cities: `+0.7` | Pop: `+5.6` | Techs: `+1.5` | Buildings: `+5.0` | Prod/turn: `+2.9` | Research: `+231.8` | Units: `+5.8` | Alive: `+0.1` (`2.0` vs `1.9`)
+
+### Iteration 19 — `DestroyBuilding` Spy Mission + Tactical Combat + `VictoryGoal` + Embarkation-Aware Naval
+- **Changes:**
+  - Added `EspionageMissionKind.DestroyBuilding` (pricing, validation, resolution, AI usage against defensive buildings during war, and 3 unit tests).
+  - `AttackPlanner.Assault`: collateral siege fires first at a lower odds floor (`300_000`), and melee attackers preserve high-strength units when a weaker attacker already has ≥ 80% odds.
+  - `CityPlanner.ReadyToColonize`: avoid interrupting buildings ≥ 50% complete to switch to a settler.
+  - `StrategyPlanner.ChooseVictoryGoal`: commits to `victory:science` or `victory:domination` at turn ≥ 180 and weights `ResearchPlanner` accordingly.
+  - Embarkation-aware naval (`CityPlanner.NavalOptions`, `NavalPlanner.Sealift`): when `Embarkation` mod is enabled and units can embark, skip building `NavalTransport`, build `NavalCombat` escorts, and embark directly toward overseas targets; otherwise use transport sealift.
+- **Benchmark:** 4 seeds (8 paired games), 300 turns, `small` (72.1s).
+- **Result (`ai:standard` − `ai:baseline`):**
+  - Record: `4-4-0` | **Score: +1637.1** (**`19846.1`** — new all-time high!)
+  - Cities: `+1.0` | Pop: `+4.1` | Techs: `+2.5` (**`94.6`**) | Buildings: `+21.5` | Prod/turn: `+8.0` | Research: `+1097.8` (**`10641.1`** — new all-time high!) | Units: `+10.0`

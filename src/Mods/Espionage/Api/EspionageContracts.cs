@@ -16,7 +16,8 @@ public enum EspionageMissionKind
     InciteRevolt = 2,
     FomentUnhappiness = 3,
     StealTech = 4,
-    CounterEspionage = 5
+    CounterEspionage = 5,
+    DestroyBuilding = 6
 }
 
 /// <summary>Mission order offered by the spy panel, independent of the persisted ordinals above.</summary>
@@ -25,7 +26,8 @@ public static class EspionageMissionOrder
     public static readonly IReadOnlyList<EspionageMissionKind> Display =
     [
         EspionageMissionKind.StealTreasury, EspionageMissionKind.StealTech, EspionageMissionKind.SabotageProduction,
-        EspionageMissionKind.InciteRevolt, EspionageMissionKind.FomentUnhappiness, EspionageMissionKind.CounterEspionage
+        EspionageMissionKind.DestroyBuilding, EspionageMissionKind.InciteRevolt, EspionageMissionKind.FomentUnhappiness,
+        EspionageMissionKind.CounterEspionage
     ];
 }
 
@@ -130,6 +132,7 @@ public static class EspionageMissions
         EspionageMissionKind.FomentUnhappiness => "espionage:foment_unhappiness",
         EspionageMissionKind.StealTech => "espionage:steal_tech",
         EspionageMissionKind.CounterEspionage => "espionage:counter_espionage",
+        EspionageMissionKind.DestroyBuilding => "espionage:destroy_building",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 

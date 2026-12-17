@@ -17,12 +17,21 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
 
     public List<Unit> Sealift(List<Unit> free)
     {
+        bool embarkMod = ctx.Sim.Rules().EmbarkRules.Count > 0;
         var remaining = new List<Unit>();
         foreach (var unit in free)
         {
             int area = _targets.Area(unit.Position);
-            if (_targets.HasPrimaryTarget(area) || _targets.OverseasTarget(area) is null || _targets.Port(area) is not { } port)
+            var overseas = _targets.OverseasTarget(area);
+            if (_targets.HasPrimaryTarget(area) || overseas is null)
             { remaining.Add(unit); continue; }
+            if (embarkMod && ctx.Strategy is not null && ctx.CanEmbark(unit))
+            {
+                ctx.Done.Add(unit.Id);
+                ctx.MoveToward(unit, overseas.Position);
+                continue;
+            }
+            if (_targets.Port(area) is not { } port) { remaining.Add(unit); continue; }
             ctx.Done.Add(unit.Id);
             if (unit.Position != port.Position) ctx.MoveToward(unit, port.Position);
             if (unit.Position == port.Position) _embarking.Add(unit.Id);

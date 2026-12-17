@@ -12,6 +12,7 @@ public sealed class EspionageRulesDef : ContentDef
 
     public int StealTreasuryCost { get; init; } = 50;
     public int SabotageProductionCost { get; init; } = 80;
+    public int DestroyBuildingCost { get; init; } = 80;
     public int InciteRevoltCost { get; init; } = 100;
     public int FomentUnhappinessCost { get; init; } = 60;
     /// <summary>Flat price. Unlike the research budget, counter-espionage does not get cheaper on fast speeds.</summary>

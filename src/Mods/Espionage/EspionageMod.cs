@@ -101,8 +101,8 @@ public sealed class EspionageMod : IPreparableMod
             || rules.InspectResearchThreshold < rules.CityVisibilityThreshold
             || rules.InvestigateCityThreshold < rules.InspectResearchThreshold)
             throw new InvalidDataException("Espionage passive thresholds must be non-negative and ascending");
-        if (rules.StealTreasuryCost <= 0 || rules.SabotageProductionCost <= 0 || rules.InciteRevoltCost <= 0
-            || rules.FomentUnhappinessCost <= 0 || rules.CounterEspionageCost <= 0)
+        if (rules.StealTreasuryCost <= 0 || rules.SabotageProductionCost <= 0 || rules.DestroyBuildingCost <= 0
+            || rules.InciteRevoltCost <= 0 || rules.FomentUnhappinessCost <= 0 || rules.CounterEspionageCost <= 0)
             throw new InvalidDataException("Espionage mission costs must be positive");
         if (rules.StealTechCostPercent <= 0 || rules.StealTreasuryPercent is < 0 or > 100
             || rules.SabotagePercent is < 0 or > 100)

@@ -118,9 +118,14 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
                 orders.Attack(taker, target);
                 return;
             }
-            var pick = pending.Select(u => (Unit: u, Odds: orders.Odds(u, target) ?? 0))
-                .Where(x => x.Odds >= orders.ThresholdFor(x.Unit))
-                .OrderByDescending(x => defenders > 1 && ctx.Def(x.Unit).CollateralDamage > 0)
+            var pick = pending.Select(u => (Unit: u, Odds: orders.Odds(u, target) ?? 0,
+                    IsCollateral: defenders > 1 && ctx.Def(u).CollateralDamage > 0))
+                .Where(x => x.Odds >= (ctx.Strategy is not null && x.IsCollateral
+                    ? Math.Min(orders.ThresholdFor(x.Unit), 300_000)
+                    : orders.ThresholdFor(x.Unit)))
+                .OrderByDescending(x => x.IsCollateral)
+                .ThenByDescending(x => ctx.Strategy is not null && x.Odds >= 800_000 ? 1 : 0)
+                .ThenBy(x => ctx.Strategy is not null && x.Odds >= 800_000 ? ctx.Def(x.Unit).Strength : 0)
                 .ThenByDescending(x => x.Odds).ThenBy(x => x.Unit.Id).FirstOrDefault();
             if (pick.Unit is null) return;
             pending.Remove(pick.Unit);

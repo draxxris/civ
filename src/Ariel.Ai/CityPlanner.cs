@@ -92,7 +92,8 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     }
 
     private bool ReadyToColonize(CityView view, ProductionOrder head) => ctx.Cities.Count < 3 && CanExpand(view)
-        && !CityBuildingRules.IsWonder(ctx.Sim.Content.Get<BuildingDef>(head.ContentId));
+        && !CityBuildingRules.IsWonder(ctx.Sim.Content.Get<BuildingDef>(head.ContentId))
+        && (ctx.Strategy is null || head.Progress * 2 < ctx.Sim.Content.Get<BuildingDef>(head.ContentId).Cost);
 
     private bool SettlerStillWanted(CityView v) => sites.WantsMoreCities(ctx.CountUnits(UnitRole.Settler), 0) && v.Population >= 2;
 
@@ -219,16 +220,19 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     private IEnumerable<(string, string, long)> NavalOptions(CityView view, CampaignTargets targets, bool war)
     {
         int land = ctx.CountUnits(UnitRole.Melee) + ctx.CountUnits(UnitRole.Siege);
-        bool needTransport = war && CountRole(UnitRole.NavalTransport) < Math.Max(1, land / 4)
-            && (targets.OverseasTarget(targets.Area(view.City.Position)) is not null
-                || ctx.Cities.Select(c => targets.Area(c.Position)).Distinct().Count() > 1);
+        bool embarkActive = ctx.Sim.Rules().EmbarkRules.Count > 0
+            && ctx.Units.Any(u => ctx.Role(u) is UnitRole.Melee or UnitRole.Siege && ctx.CanEmbark(u));
+        bool overseas = targets.OverseasTarget(targets.Area(view.City.Position)) is not null
+            || ctx.Cities.Select(c => targets.Area(c.Position)).Distinct().Count() > 1;
+        bool needTransport = war && !embarkActive && CountRole(UnitRole.NavalTransport) < Math.Max(1, land / 4) && overseas;
         if (needTransport && Options.Best(view.City, UnitRole.NavalTransport, u => Math.Max(u.Cargo, u.TotalCargo) * 100 - u.Cost,
                 u => u.CargoDomain is null or "military:domain_land") is { } transport)
             yield return ("cities:unit", transport.Id, 390);
         int escorts = CountRole(UnitRole.NavalCombat) + CountRole(UnitRole.NavalExplorer);
-        if (war && escorts < Math.Max(1, CountRole(UnitRole.NavalTransport))
+        int wantEscorts = embarkActive && overseas ? Math.Max(2, land / 5) : Math.Max(1, CountRole(UnitRole.NavalTransport));
+        if (war && escorts < wantEscorts
             && Options.Best(view.City, UnitRole.NavalCombat, AiOptions.Quality) is { } ship)
-            yield return ("cities:unit", ship.Id, needTransport ? 380 : 300);
+            yield return ("cities:unit", ship.Id, needTransport || embarkActive ? 380 : 300);
         foreach (var option in NavalExploration(view, targets, escorts)) yield return option;
     }
 
