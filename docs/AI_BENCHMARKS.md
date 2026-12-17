@@ -343,3 +343,13 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
 - **Benchmark:** `ai:baseline` vs `ai:standard`, 4 seeds (8 paired games), 300 turns, `small` (`--diag-war`, 75.8s):
   - Record: **`3-5-0`** (`ai:standard` wins **5–3**) | **Score Delta: `+3.6%`** (`21,810.9` vs `21,055.2`, **`+755.6`**, a `+1,213.5` swing from Iter 26!)
   - `ai:standard` captures jumped **5x** (`0.1 -> 0.5`, capturing cities in 4 of 8 games; `13` total captures across both sides), Production/turn rose `108.4 -> 120.8`, Units rose `46.5 -> 52.5`, and Research advantage reached **`+1,758.8`**.
+
+### Iteration 28 — Remove Forest Clear-Cutting (`ChopValue`), Preserve `AvoidGrowth` Specialists, Raise City Cap (`+15.3%` at 300t!)
+- **Root Cause Discovery:** `WorkerPlanner.ChopValue` added `+15..22` to any forest-removing build, causing `ai:standard` to clear-cut its forests and permanently lose `+1 Production/turn` and `+0.5 Health` per forested tile (~45% of empire production).
+- **Changes:**
+  - `WorkerPlanner.cs`: removed `ChopValue` forest clear-cutting bias.
+  - `CitizenPlanner.cs`: preserved `CityWork` `AvoidGrowth` specialist assignment (`!avoid` guard on `Develop`/`Stabilize` emphasis).
+  - `SitePlanner.cs`: raised `ai:standard` city cap to `Math.Min(18, 5 + ctx.Turn / 12 + growth / 10)`.
+- **Benchmarks:**
+  - Equal footing (300t, 4 seeds / 8 paired games, `small`): Record **`3-5-0`** (`ai:standard` wins **5–3**), **Score Delta: `+15.3%`** (`19,881.4` vs `17,240.6`, **`+2,640.8`**) | Cities `+0.4` (`14.0`) | Pop **`+9.1`** (`67.2`) | Techs **`+5.0`** (`95.8`) | Buildings **`+12.9`** (`159.9`) | **Production/turn `+39.5`** (`184.2` vs `144.8`) | **Research `+1,867.6`** | Units **`+7.4`** (`57.1`) | Alive `2.0/2.0`.
+  - Boosted calibration (`ai:baseline +20%` vs `ai:standard`, 200t, 4 seeds / 8 paired games): Record `5-3-0`, Score Delta `-5.7%` (`9,711.4` vs `10,293.2`), with `ai:standard` Production/turn jumping `47.6 -> 86.5` (`+82%`), beating `ai:baseline (+20%)` in Buildings (`+3.8`) and Units (`+3.1`).

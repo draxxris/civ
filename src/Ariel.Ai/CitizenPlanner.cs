@@ -20,7 +20,7 @@ internal sealed class CitizenPlanner(AiContext ctx, ArmyPlan army)
             // Only the garrison and threat matter here; the full view would recalculate yields and wellbeing.
             if (CityView.GarrisonOf(ctx, city) < army.DesiredGarrisonAt(city.Position, CityView.ThreatOf(ctx, city)) || TrainingSoldiers(city))
                 Emphasize(city, wellbeing, avoid, prodWeight: 12, foodWeight: 4, commerceWeight: 1);
-            else if (ctx.Strategy?.Posture is StrategicPosture.Develop or StrategicPosture.Stabilize
+            else if (!avoid && ctx.Strategy?.Posture is StrategicPosture.Develop or StrategicPosture.Stabilize
                 && city.Population >= 6 && !TrainingExpansion(city))
                 Emphasize(city, wellbeing, avoid, prodWeight: 8, foodWeight: 6, commerceWeight: 8);
         }
