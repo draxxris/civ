@@ -21,6 +21,7 @@ internal sealed class SitePlanner
     private sealed class Segment
     {
         public readonly int Revision;
+        public readonly HashSet<int> OwnAreas;
         public readonly Lazy<int[]> TileValue;
         public readonly Lazy<bool[]> Claimed;
         /// <summary>Plots too near a city to found on.</summary>
@@ -32,6 +33,7 @@ internal sealed class SitePlanner
         public Segment(SitePlanner planner)
         {
             Revision = planner.ctx.Revision;
+            OwnAreas = planner.ctx.Cities.Select(c => planner.ctx.Sim.State.PlotAt(c.Position).AreaId).ToHashSet();
             TileValue = new(() => BuildTileValues(planner.ctx));
             Claimed = new(() => BuildClaimed(planner.ctx));
             Excluded = new(planner.BuildExcluded);
@@ -107,6 +109,33 @@ internal sealed class SitePlanner
     /// <summary>Greedy non-overlapping best sites.</summary>
     internal IReadOnlyList<Site> DistinctSites() => Current.Distinct.Value;
 
+    /// <summary>Revealed overseas sites on landmasses where this player has no city yet.</summary>
+    internal IEnumerable<Site> OverseasSites()
+    {
+        var ownAreas = Current.OwnAreas;
+        return DistinctSites().Where(s => !ownAreas.Contains(s.Area));
+    }
+
+    internal bool HasOverseasSite() => OverseasSites().Any();
+
+    /// <summary>Whether this player can reach overseas landmasses, either by embarking settlers or via naval transports.</summary>
+    internal bool CanColonizeOverseas()
+    {
+        if (ctx.Cities.Count == 0) return false;
+        if (ctx.Sim.Rules().EmbarkRules.Count > 0
+            && ctx.Units.Any(u => ctx.Role(u) is UnitRole.Settler or UnitRole.Melee && ctx.CanEmbark(u)))
+            return true;
+        var ports = ctx.Cities.Where(ctx.Targets.PortAccess).ToList();
+        if (ports.Count == 0) return false;
+        if (ctx.CountUnits(UnitRole.NavalTransport) > 0) return true;
+        foreach (var unit in ctx.Catalog.Units)
+            if (ctx.Catalog.Roles.GetValueOrDefault(unit.Id) == UnitRole.NavalTransport
+                && (unit.CargoDomain is null or "military:domain_land")
+                && ports.Any(p => ctx.CanProduce(p.Id, "cities:unit", unit.Id)))
+                return true;
+        return false;
+    }
+
     private IReadOnlyList<Site> PickDistinctSites(IReadOnlyList<Site> sites)
     {
         var picked = new List<Site>();
@@ -143,7 +172,7 @@ internal sealed class SitePlanner
 
     private IReadOnlyList<Site> FindSites(Segment segment)
     {
-        var candidates = CandidateTiles(segment.Excluded.Value).ToArray();
+        var candidates = CandidateTiles(segment.Excluded.Value, segment.OwnAreas).ToArray();
         if (candidates.Length == 0) return [];
         // Build the shared tables once before scoring threads read them.
         _ = segment.TileValue.Value;
@@ -153,14 +182,27 @@ internal sealed class SitePlanner
             .OrderByDescending(s => s.Score).ThenBy(s => s.Tile.Value).ToArray();
     }
 
-    private IEnumerable<TileId> CandidateTiles(bool[] excluded)
+    private IEnumerable<TileId> CandidateTiles(bool[] excluded, HashSet<int> ownAreas)
     {
         var seen = new HashSet<TileId>();
         IEnumerable<Hex> anchors = ctx.Cities.Count > 0 ? ctx.Cities.Select(c => c.Position) : ctx.Units.Select(u => u.Position);
         foreach (var anchor in anchors)
             foreach (var tile in ctx.Grid.Range(ctx.Grid.TileAt(anchor), SearchRadius))
                 if (seen.Add(tile) && Eligible(tile, excluded)) yield return tile;
+        if (!CanColonizeOverseas()) yield break;
+        foreach (var tile in ctx.Grid.Tiles)
+        {
+            if (seen.Contains(tile) || !Eligible(tile, excluded)) continue;
+            int area = ctx.Sim.State.Plots[tile.Value].AreaId;
+            if (ownAreas.Contains(area)) continue;
+            if (!HasLandingBeach(tile, area)) continue;
+            seen.Add(tile);
+            yield return tile;
+        }
     }
+
+    private bool HasLandingBeach(TileId site, int area) => ctx.Grid.Range(site, 3)
+        .Any(t => ctx.Targets.Land(t) && ctx.Sim.State.Plots[t.Value].AreaId == area && ctx.Targets.BeachWater(t).Any());
 
     private bool Eligible(TileId tile, bool[] excluded) => !excluded[tile.Value]
         && ctx.Sim.State.Plots[tile.Value].Revealed.Contains(ctx.Team.Id) && CanFound(tile);
@@ -187,7 +229,11 @@ internal sealed class SitePlanner
         var distances = segment.Distances.Value;
         int nearest = distances.NearestCity[tile.Value];
         score += ContestedValue(distances.NearestRival[tile.Value]);
-        return new(tile, score - Math.Max(0, nearest - 6) * 12, center.AreaId);
+        bool overseas = segment.OwnAreas.Count > 0 && !segment.OwnAreas.Contains(center.AreaId);
+        int distPenalty = overseas
+            ? 20 + Math.Min(48, Math.Max(0, nearest - 6) * 4)
+            : Math.Max(0, nearest - 6) * 12;
+        return new(tile, score - distPenalty, center.AreaId);
     }
 
     internal const int ContestedRange = 7, ContestedEarlyBonus = 18, ContestedLatePenalty = 12, ContestedLateTurn = 150;

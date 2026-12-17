@@ -225,9 +225,10 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         bool overseas = targets.OverseasTarget(targets.Area(view.City.Position)) is not null
             || ctx.Cities.Select(c => targets.Area(c.Position)).Distinct().Count() > 1;
         bool needTransport = war && !embarkActive && CountRole(UnitRole.NavalTransport) < Math.Max(1, land / 4) && overseas;
-        if (needTransport && Options.Best(view.City, UnitRole.NavalTransport, u => Math.Max(u.Cargo, u.TotalCargo) * 100 - u.Cost,
+        bool needColonyTransport = !embarkActive && CountRole(UnitRole.NavalTransport) == 0 && sites.HasOverseasSite();
+        if ((needTransport || needColonyTransport) && Options.Best(view.City, UnitRole.NavalTransport, u => Math.Max(u.Cargo, u.TotalCargo) * 100 - u.Cost,
                 u => u.CargoDomain is null or "military:domain_land") is { } transport)
-            yield return ("cities:unit", transport.Id, 390);
+            yield return ("cities:unit", transport.Id, needTransport ? 390 : 260);
         int escorts = CountRole(UnitRole.NavalCombat) + CountRole(UnitRole.NavalExplorer);
         int wantEscorts = embarkActive && overseas ? Math.Max(2, land / 5) : Math.Max(1, CountRole(UnitRole.NavalTransport));
         if (war && escorts < wantEscorts

@@ -25,9 +25,26 @@ internal sealed class SettlerPlanner(AiContext ctx, SitePlanner sites)
         if (ctx.Cities.Count == 0) { FoundFirst(settler); return; }
         if (Threatened(settler, settler.Position)) { Retreat(settler); return; }
         var mission = CurrentMission(settler);
-        if (mission is null) { if (ctx.Turn > 5) TryFound(settler); return; }
+        if (mission is null)
+        {
+            if (HeadToPortForOverseas(settler)) return;
+            if (ctx.Turn > 5) TryFound(settler);
+            return;
+        }
         if (mission.Target == ctx.Tile(settler.Position)) { TryFound(settler); return; }
         MoveAndFound(settler, mission.Target);
+    }
+
+    private bool HeadToPortForOverseas(Unit settler)
+    {
+        if (!sites.HasOverseasSite()) return false;
+        if (ctx.Sim.Rules().EmbarkRules.Count > 0 && ctx.CanEmbark(settler)) return false;
+        var reach = ctx.Reach(settler);
+        var port = ctx.Cities.Where(c => ctx.Targets.PortAccess(c) && reach.Reaches(ctx.Sim.State.PlotAt(c.Position)))
+            .OrderBy(c => ctx.Grid.Distance(settler.Position, c.Position)).ThenBy(c => c.Id).FirstOrDefault();
+        if (port is null) return false;
+        if (settler.Position != port.Position) ctx.MoveToward(settler, port.Position);
+        return true;
     }
 
     private UnitMission? CurrentMission(Unit settler)

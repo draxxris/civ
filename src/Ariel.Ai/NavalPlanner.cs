@@ -50,9 +50,14 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
     private void Transport(Unit transport)
     {
         ctx.Done.Add(transport.Id);
-        if (Units.CargoUnits(ctx.Sim, transport.Id).Count == 0 && !Pickup(transport)) return;
+        if (Units.CargoUnits(ctx.Sim, transport.Id).Count == 0 && !Pickup(transport) && !PickupColony(transport)) return;
         var cargo = Units.CargoUnits(ctx.Sim, transport.Id).Select(ctx.Sim.State.UnitById).ToArray();
         if (cargo.Length == 0) return;
+        if (cargo.Any(u => ctx.Role(u) == UnitRole.Settler))
+        {
+            DeliverColony(transport, cargo);
+            return;
+        }
         // Loaded ships have a water area id. Cargo must use the enemy land area rather than the ship's area.
         var target = _targets.Enemies.Where(c => !ctx.Cities.Any(own => _targets.Area(own.Position) == _targets.Area(c.Position)))
             .OrderBy(c => ctx.Grid.Distance(transport.Position, c.Position)).ThenBy(c => c.Id).FirstOrDefault()
@@ -77,6 +82,80 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
             return Units.CargoUnits(ctx.Sim, transport.Id).Count > 0;
         }
         return false;
+    }
+
+    private bool PickupColony(Unit transport)
+    {
+        if (!ctx.Sites.HasOverseasSite()) return false;
+        foreach (var port in ctx.Cities.Where(_targets.PortAccess).Where(p => WaitingSettlers(p).Any())
+            .OrderBy(c => ctx.Grid.Distance(transport.Position, c.Position)).ThenBy(c => c.Id))
+        {
+            if (transport.Position != port.Position && !ctx.MoveToward(transport, port.Position)) continue;
+            if (transport.Position != port.Position) return false;
+            var settler = WaitingSettlers(port).OrderBy(u => u.Id).FirstOrDefault();
+            if (settler is null) continue;
+            if (!ctx.Issue(new LoadUnitCommand { Player = ctx.PlayerId, Unit = settler.Id, Transport = transport.Id })) continue;
+            ctx.Done.Add(settler.Id);
+            // Bring one spare escort if the ship has room and the port still keeps at least one defender.
+            if (Units.CargoUnits(ctx.Sim, transport.Id).Count < Units.CargoCapacity(ctx.Sim, transport.Id))
+            {
+                var defenders = ctx.Sim.State.UnitsAt(port.Position)
+                    .Where(u => u.Owner == ctx.PlayerId && ctx.Alive(u) && u.Health > 0
+                        && ctx.Role(u) == UnitRole.Melee && ctx.MilitaryState(u).TransportId is null)
+                    .OrderBy(u => u.Id).ToList();
+                if (defenders.Count >= 2 && defenders[0].MovesLeft > 0
+                    && ctx.Issue(new LoadUnitCommand { Player = ctx.PlayerId, Unit = defenders[0].Id, Transport = transport.Id }))
+                    ctx.Done.Add(defenders[0].Id);
+            }
+            return Units.CargoUnits(ctx.Sim, transport.Id).Count > 0;
+        }
+        return false;
+    }
+
+    private IEnumerable<Unit> WaitingSettlers(City port) => ctx.Units.Where(u => ctx.Alive(u) && u.Position == port.Position
+        && ctx.Role(u) == UnitRole.Settler && ctx.MilitaryState(u).TransportId is null && u.MovesLeft > 0);
+
+    private void DeliverColony(Unit transport, Unit[] cargo)
+    {
+        var site = ctx.Sites.OverseasSites()
+            .OrderByDescending(s => s.Score - 4 * ctx.Grid.Distance(transport.Position, ctx.Grid.HexOf(s.Tile)))
+            .ThenBy(s => s.Tile.Value).FirstOrDefault();
+        if (site is null) { ReturnCargo(transport, cargo); return; }
+        var landing = ColonyLanding(transport, site);
+        if (landing is null) { ReturnCargo(transport, cargo); return; }
+        if (transport.Position != landing.Value.Sea) ctx.MoveToward(transport, landing.Value.Sea);
+        if (transport.Position != landing.Value.Sea) return;
+        foreach (var unit in cargo)
+        {
+            if (!ctx.Alive(unit)) continue;
+            ctx.Done.Add(unit.Id);
+            ctx.Issue(new UnloadUnitCommand { Player = ctx.PlayerId, Unit = unit.Id, Destination = landing.Value.Land });
+        }
+    }
+
+    private (Hex Sea, Hex Land)? ColonyLanding(Unit transport, Site site)
+    {
+        var options = new List<(Hex Sea, Hex Land, long Cost)>();
+        var targetHex = ctx.Grid.HexOf(site.Tile);
+        foreach (var tile in ctx.Grid.Range(site.Tile, 3)
+            .Where(t => _targets.Land(t) && ctx.Sim.State.Plots[t.Value].AreaId == site.Area && _targets.BeachWater(t).Any()))
+        {
+            var beach = ctx.Grid.HexOf(tile);
+            if (ctx.Sim.State.CityAt(beach) is { } city && city.Owner != ctx.PlayerId) continue;
+            if (ctx.Sim.State.UnitsAt(beach).Any(u => ctx.IsEnemy(u.Owner))) continue;
+            foreach (var water in _targets.BeachWater(tile))
+            {
+                var sea = ctx.Grid.HexOf(water);
+                if (Units.CargoUnits(ctx.Sim, transport.Id).Any(id =>
+                    ctx.Service<IMovementService>().CanEnter(ctx.Sim, id, water, tile) is not null)) continue;
+                var path = ctx.FindPath(transport, sea);
+                if (path is not null) options.Add((sea, beach, path.Cost));
+            }
+        }
+        if (options.Count == 0) return null;
+        var best = options.OrderBy(o => o.Cost + ctx.Grid.Distance(o.Land, targetHex) * 100L)
+            .ThenBy(o => ctx.Tile(o.Sea).Value).ThenBy(o => ctx.Tile(o.Land).Value).First();
+        return (best.Sea, best.Land);
     }
 
     private IEnumerable<Unit> Waiting(City port) => ctx.Units.Where(u => ctx.Alive(u) && u.Position == port.Position
