@@ -72,10 +72,11 @@ internal sealed class EconomyPlanner(AiContext ctx)
     /// late-game Cultural victory in peacetime, invest a larger share of commerce into culture.</summary>
     private CommerceVector WithCulture(IPlayerEconomyService economy, IEconomyForecast forecast, CommerceVector rates, long target)
     {
-        bool culturePush = ctx.Strategy?.VictoryGoal == "victory:culture" && ctx.Turn >= 200
-            && !ctx.AtWarWithPlayers && ctx.Cities.Count >= 3 && rates.Research >= 30;
+        bool culturePush = ctx.Strategy?.VictoryGoal == "victory:culture" && ctx.Turn >= 250
+            && !ctx.AtWarWithPlayers && ctx.Cities.Count >= 3 && rates.Research >= 40;
         if (!Unrest() && !culturePush) return rates;
-        long want = culturePush ? Math.Max((long)Step * CultureSteps, rates.Research >= 50 ? 30 : 20) : (long)Step * CultureSteps;
+        long ramp = ctx.Turn >= 275 ? 20 : 10;
+        long want = culturePush ? Math.Max((long)Step * CultureSteps, ramp) : (long)Step * CultureSteps;
         long culture = Math.Min(rates.Research, want);
         if (culture <= 0) return rates;
         var next = Rates(rates.Gold, rates.Research - culture, culture);

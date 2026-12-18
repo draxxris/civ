@@ -78,23 +78,24 @@ public sealed record AiPersonality(
     }
 
     /// <summary>Additive war power-ratio shift (percent): negative makes the leader declare war more readily.</summary>
-    public int WarPowerShift => (50 - Aggression) * 3 / 8;
+    public int WarPowerShift => (50 - Aggression) / 5;
 
-    /// <summary>Multiplier (percent, 85..125) applied to <see cref="ArmyPlan.FieldTarget"/>.</summary>
-    public int ArmyTargetPercent => Math.Clamp(100 + (Aggression - 50) * 5 / 8, 85, 125);
+    /// <summary>Multiplier (percent, 90..115) applied to <see cref="ArmyPlan.FieldTarget"/>.</summary>
+    public int ArmyTargetPercent => Math.Clamp(100 + (Aggression - 50) * 3 / 8, 90, 115);
 
-    /// <summary>Score bonus applied to a tech in <see cref="ResearchPlanner"/> based on flavor alignment.</summary>
+    /// <summary>Score bonus applied to a tech in <see cref="ResearchPlanner"/> based on flavor alignment.
+    /// Bounded modestly so specialist personalities prefer their signature techs without skipping core economy.</summary>
     public long TechBonus(TechDef tech)
     {
         long bonus = 0;
-        if (tech.Flavors.TryGetValue("military", out int mil)) bonus += mil * (Aggression - 40) * 2 / 5;
-        if (tech.Flavors.TryGetValue("science", out int sci)) bonus += sci * (Science - 40) * 2 / 5;
-        if (tech.Flavors.TryGetValue("culture", out int cul)) bonus += cul * (Culture - 40) * 2 / 5;
-        if (tech.Flavors.TryGetValue("religion", out int rel)) bonus += rel * (Culture - 45) / 4;
-        if (tech.Flavors.TryGetValue("gold", out int gld)) bonus += gld * (Economy - 40) / 3;
-        if (tech.Flavors.TryGetValue("production", out int prd)) bonus += prd * (Economy - 45) / 4;
-        if (tech.Flavors.TryGetValue("growth", out int grw)) bonus += grw * (Expansion - 40) / 3;
-        return Math.Clamp(bonus, -30, 120);
+        if (tech.Flavors.TryGetValue("military", out int mil) && Aggression > 50) bonus += mil * (Aggression - 50) / 8;
+        if (tech.Flavors.TryGetValue("science", out int sci) && Science > 50) bonus += sci * (Science - 50) / 8;
+        if (tech.Flavors.TryGetValue("culture", out int cul) && Culture > 50) bonus += cul * (Culture - 50) / 8;
+        if (tech.Flavors.TryGetValue("religion", out int rel) && Culture > 55) bonus += rel * (Culture - 55) / 10;
+        if (tech.Flavors.TryGetValue("gold", out int gld) && Economy > 50) bonus += gld * (Economy - 50) / 8;
+        if (tech.Flavors.TryGetValue("production", out int prd) && Economy > 50) bonus += prd * (Economy - 50) / 10;
+        if (tech.Flavors.TryGetValue("growth", out int grw) && Expansion > 50) bonus += grw * (Expansion - 50) / 8;
+        return Math.Clamp(bonus, 0, 45);
     }
 
     /// <summary>Score bonus applied to a building or wonder in <see cref="CityPlanner"/>.</summary>
@@ -110,7 +111,7 @@ public sealed record AiPersonality(
         }
         if (Culture > 55)
         {
-            long culSignal = b.CommerceModifiers.Culture + b.CommerceChanges.Culture * 3 + (isWonder ? 25 : 0);
+            long culSignal = b.CommerceModifiers.Culture + b.CommerceChanges.Culture * 3 + (isWonder ? 10 : 0);
             if (culSignal > 0) bonus += culSignal * (Culture - 50) / 25;
         }
         if (Aggression > 55)
@@ -118,7 +119,8 @@ public sealed record AiPersonality(
             long xp = b.Experience + b.GlobalExperience
                 + b.DomainFreeExperiences.Values.Sum()
                 + Math.Min(6, b.UnitCombatFreeExperiences.Values.Sum());
-            long milSignal = xp * 5 + b.MilitaryProductionModifier + b.YieldModifiers.Production;
+            long upkeep = Math.Max(0, -b.MaintenanceModifier) / 2;
+            long milSignal = xp * 5 + b.MilitaryProductionModifier + b.YieldModifiers.Production + upkeep;
             if (milSignal > 0) bonus += milSignal * (Aggression - 50) / 25;
         }
         if (Economy > 55)
@@ -126,13 +128,19 @@ public sealed record AiPersonality(
             long econSignal = b.CommerceModifiers.Gold + b.CommerceChanges.Gold * 3 + b.YieldModifiers.Production;
             if (econSignal > 0) bonus += econSignal * (Economy - 50) / 25;
         }
+        if (Expansion > 55)
+        {
+            long expSignal = b.YieldChanges.Food * 6 + b.YieldModifiers.Food + b.FoodKept / 2
+                + Math.Max(0, -b.MaintenanceModifier) / 2 + b.YieldModifiers.Production / 2;
+            if (expSignal > 0) bonus += expSignal * (Expansion - 50) / 25;
+        }
         return Math.Clamp(bonus, 0, 90);
     }
 
     /// <summary>Below this many cities the empire stays in <see cref="StrategicPosture.Expand"/>
-    /// (<see cref="StrategyStateMachine"/>): three for a balanced leader, one more or fewer as expansion outweighs or
-    /// trails the leader's strongest peaceful interest, between two and five.</summary>
-    public int ExpandCityLimit => Math.Clamp(3 + (Expansion - Math.Max(Science, Math.Max(Culture, Economy))) / 30, 2, 5);
+    /// (<see cref="StrategyStateMachine"/>): three for most leaders, four for expansionists so no archetype stalls
+    /// early expansion at two cities.</summary>
+    public int ExpandCityLimit => Math.Clamp(3 + (Expansion - Math.Max(Science, Math.Max(Culture, Economy))) / 40, 3, 4);
 
     /// <summary>Preferred victory goal based on the leader's archetype.</summary>
     public string PreferredVictory => Archetype switch

@@ -29,7 +29,7 @@ internal sealed class CitizenPlanner(AiContext ctx, ArmyPlan army)
                 var (pw, fw, cw) = ctx.Personality.Archetype switch
                 {
                     PersonalityArchetype.Scientific => (6, 6, 12),
-                    PersonalityArchetype.Aggressive => (10, 6, 6),
+                    PersonalityArchetype.Aggressive => (9, 6, 8),
                     PersonalityArchetype.Cultural or PersonalityArchetype.Economic => (7, 6, 10),
                     _ => (8, 6, 8),
                 };

@@ -52,7 +52,7 @@ public sealed class StrategyStateMachineTests
     {
         Assert.Equal(3, AiPersonality.Balanced.ExpandCityLimit);
         Assert.Equal(4, AiPersonality.FromLeader(null, "expansionist").ExpandCityLimit);
-        Assert.Equal(2, AiPersonality.FromLeader(null, "scientific").ExpandCityLimit);
+        Assert.Equal(3, AiPersonality.FromLeader(null, "scientific").ExpandCityLimit);
     }
 
     [Fact]

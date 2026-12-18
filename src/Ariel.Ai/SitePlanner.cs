@@ -65,7 +65,8 @@ internal sealed class SitePlanner
     {
         int pending = settlersInFlight + queued;
         if (ctx.Cities.Count <= 1 && !EstablishedCapital()) return false;
-        int cap = Math.Min(18, 5 + ctx.Turn / 12 + ctx.Weight("growth") / 10);
+        int expansionBonus = ctx.Personality.Expansion >= 70 ? 2 : 0;
+        int cap = Math.Min(20, 5 + ctx.Turn / 12 + ctx.Weight("growth") / 10 + expansionBonus);
         // Late in a full map's game the site table answers "no site" in nearly every segment, and it answers more cheaply
         // than the player economy: ask it before the economy. Each part only reads.
         if (pending >= 2 || ctx.Cities.Count + pending >= cap || !TreasuryAllowsExpansion()) return false;
