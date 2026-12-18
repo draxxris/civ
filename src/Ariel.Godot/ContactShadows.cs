@@ -84,13 +84,31 @@ internal static class ContactShadows
         return new Transform3D(Basis.Identity.Scaled(new Vector3(radius, half, radius)), Vector3.Zero);
     }
 
+    /// <summary>How a prop's contact shadow is shaped: how far it spreads past the prop's footprint (a share of it), whether
+    /// it lies flat on the ground rather than reaching up the prop, and how dark it is (a share of the material's).</summary>
+    public readonly record struct Style(float Spread, bool Flat, float Strength);
+
+    /// <summary>A rock or boulder: a wide shadow that also darkens its own base, so it reads as sunk into the ground.</summary>
+    public static readonly Style Rock = new(Spread, false, 1f);
+
+    /// <summary>A tree: a shadow under its crown, kept to the ground (the trunk and crown are already darkened toward the
+    /// foot, see ScatterRenderer.DarkenBase) where a forest's overlapping shadows build up into the shade under its canopy.</summary>
+    public static readonly Style Tree = new(1.4f, true, 1f);
+
+    /// <summary>A rock in a packed row, such as a cliff's foot or a sea stack's: its neighbours' shadows overlap and multiply,
+    /// so each is flat and faint, and together they darken the seam where the row meets the ground.</summary>
+    public static readonly Style Row = new(1.5f, true, 0.55f);
+
     /// <summary>The shadow's box for a prop standing at <paramref name="ground"/> whose model has the given bounds at the
     /// given scale.</summary>
-    public static Transform3D Box(Vector3 ground, Aabb bounds, float scale)
+    public static Transform3D Box(Vector3 ground, Aabb bounds, float scale, Style style)
     {
-        float radius = Math.Max(bounds.Size.X, bounds.Size.Z) * 0.5f * scale * Spread;
+        float radius = Math.Max(bounds.Size.X, bounds.Size.Z) * 0.5f * scale * style.Spread;
         var sun = MapRenderer.SunDirection;
         var away = new Vector3(sun.X, 0, sun.Z).Normalized() * (Cast * radius);
-        return new Transform3D(Basis.Identity.Scaled(new Vector3(radius, bounds.Size.Y * scale * Reach, radius)), ground + away);
+        float half = bounds.Size.Y * scale * Reach;
+        // A flat shadow reaches no further up than across, as a figure's does (see Foot).
+        if (style.Flat) half = Math.Min(half, radius * 0.5f);
+        return new Transform3D(Basis.Identity.Scaled(new Vector3(radius, half, radius)), ground + away);
     }
 }

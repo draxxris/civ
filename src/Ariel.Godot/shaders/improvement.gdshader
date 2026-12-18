@@ -14,6 +14,9 @@
 // flat top. They tilt the normal and fade where a pixel spans several courses, so distant views do not shimmer.
 // The sky light is shaded by the face's facing (flat tops get all of it, upright faces less, undersides least) and by
 // the texture's joints, on top of the baked occlusion. It shades only the ambient light, so sunlit faces stay bright.
+// Every face also darkens toward the ground it stands on (foot_darkness over foot_height): the ground reflects little
+// light up into the wall's foot, and the walls round it shade each other. It darkens the colour itself, ambient and sun
+// alike, so it shows on sunlit walls too, and it is the same on every improvement (above_ground, below).
 // Each instance's custom data is (disrepair, splash) (ImprovementRenderer). Splash muddies the upright faces near the
 // ground, as rain throws mud up a wall's foot, to a ragged edge about splash_height high (the piece's origin stands on
 // the ground). An improvement in disrepair is weathered: dulled and darkened, streaked down its upright faces, mossy
@@ -48,6 +51,11 @@ uniform float upright_occlusion = 0.6;
 uniform float underside_occlusion = 0.3;
 uniform float glow_strength = 2.2;
 uniform float splash_height = 0.09;
+// How dark a wall's foot is, how far up it the darkening reaches (world units), and the curve it follows (higher is
+// darker near the ground and fades out faster).
+uniform float foot_darkness = 0.55;
+uniform float foot_height = 0.09;
+uniform float foot_curve = 1.6;
 uniform vec3 splash_colour : source_color = vec3(0.68, 0.55, 0.39);
 uniform vec3 moss_colour : source_color = vec3(0.22, 0.27, 0.12);
 
@@ -236,6 +244,11 @@ void fragment() {
 		colour = mix(colour, colour * mix(0.06, 0.5, crack.y), masonry * crack.x);
 		occlusion *= 1.0 - 0.5 * masonry * crack.x;
 	}
+	// Ground-level occlusion: walls and steep roofs darken toward their foot. A flat top (a table, a roof's ridge) takes none.
+	float side = 1.0 - smoothstep(0.6, 0.95, n.y);
+	float foot = 1.0 - foot_darkness * side * pow(1.0 - smoothstep(0.0, foot_height, above_ground), foot_curve);
+	colour *= foot;
+	occlusion *= foot;
 	emission *= 1.0 - decay;
 	colour = mix(colour, colour * 0.12, decay * float(kind == 8));
 	rough = mix(rough, 0.95, decay);

@@ -55,7 +55,7 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
                 var bounds = mesh.GetAabb();
                 // Sink the model's base Bury of its height below the ground, along its own leaning up.
                 multi.SetInstanceTransform(i, new Transform3D(basis, ground - basis.Y * (bounds.Position.Y + prop.Bury * bounds.Size.Y)));
-                if (prop.Shadow) shadows.Add((prop, ContactShadows.Box(ground, bounds, prop.Scale)));
+                if (ShadowOf(prop) is { } style) shadows.Add((prop, ContactShadows.Box(ground, bounds, prop.Scale, style)));
             }
             // A prop takes the sunlight at its middle, a little above the ground, as a tree's crown does.
             var light = props.Select(p => sunlight.At(p.X, p.Y + PropLightAbove, p.Z)).ToArray();
@@ -88,6 +88,16 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
                 VisibilityRangeEnd = 34f, MaterialOverride = material,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
+    }
+
+    /// <summary>The contact shadow that sets a prop on the ground, if it has one: the planner's own choice (river-mouth
+    /// boulders), else every tree and every cliff or sea-stack rock, which would otherwise seem to float above the ground.</summary>
+    private static ContactShadows.Style? ShadowOf(ScatterInstance prop)
+    {
+        if (TreeSets.Contains(prop.Set)) return ContactShadows.Tree;
+        if (prop.Shadow) return ContactShadows.Rock;
+        if (prop.Set == ScatterPlanner.SeaStackSet) return ContactShadows.Row;
+        return null;
     }
 
     private static readonly HashSet<string> TreeSets = new(StringComparer.Ordinal) { "forest", "forest_snow", "jungle" };
@@ -147,7 +157,8 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
             if (batch.Shadows)
             {
                 // A contact shadow's colour is its strength; fogged ground is already dim.
-                batch.Mesh.SetInstanceColor(i, new Color(fog, fog, fog));
+                float strength = fog * (ShadowOf(batch.Instances[i])?.Strength ?? 1f);
+                batch.Mesh.SetInstanceColor(i, new Color(strength, strength, strength));
                 batch.Sight[i] = sight;
                 continue;
             }
