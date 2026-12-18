@@ -10,7 +10,7 @@ namespace Ariel.Ai;
 internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
 {
     private const int CheckInterval = 5, MinimumTurn = 45;
-    internal const int PreparationTurns = 5, MaximumPreparationTurns = 16, StagedSoldiers = 3, StagingRadius = 3;
+    internal const int PreparationTurns = 5, MaximumPreparationTurns = 20, StagedSoldiers = 5, StagingRadius = 3;
     internal const int LongWarTurns = 40, WinningScore = 150, LosingScore = -150;
     internal const int OverseasPowerSurcharge = 45, OverseasRange = 26;
     private bool _warDiscouraged;
@@ -72,7 +72,8 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         long theirs = Math.Max(1, AiContext.Power(ctx.Sim, target));
         long ours = AiContext.Power(ctx.Sim, ctx.PlayerId);
         int advantage = (int)Math.Clamp(ours / theirs, 1, 8);
-        int delay = Math.Max(2, (ctx.Leader?.MaxWarRand ?? 100) / (8 * advantage));
+        int warRand = ctx.Personality.EffectiveWarRand(ctx.Leader?.MaxWarRand ?? 100);
+        int delay = Math.Max(2, warRand / (8 * advantage));
         // If we have siege units ready and a decisive power or tech advantage, commit without waiting on peace-weight RNG.
         int techLead = ctx.Team.Techs.Count - ctx.Sim.TeamOf(target).Techs.Count;
         int surcharge = IsOverseasOnly(target) ? OverseasPowerSurcharge : 0;
@@ -82,7 +83,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     }
 
     /// <summary>The power advantage (percent) this leader wants before any war, from its love of peace and aggression.</summary>
-    private int Need => 125 + 6 * (ctx.Leader?.BasePeaceWeight ?? 3) + ctx.Personality.WarPowerShift;
+    private int Need => 125 + 6 * ctx.Personality.EffectivePeaceWeight(ctx.Leader?.BasePeaceWeight ?? 3) + ctx.Personality.WarPowerShift;
 
     private long Ratio(int player) => AiContext.Power(ctx.Sim, ctx.PlayerId) * 100 / Math.Max(1, AiContext.Power(ctx.Sim, player));
 
@@ -148,7 +149,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         {
             Disposition.Furious => -40,
             Disposition.Annoyed => -20,
-            Disposition.Pleased => 40,
+            Disposition.Pleased => ctx.Personality.PleasedWarPenalty,
             Disposition.Friendly => null,
             _ => 0,
         };
@@ -241,8 +242,8 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         return proposed;
     }
 
-    /// <summary>Whether a war with this balance of power, score and length should end.</summary>
-    public static bool WantsPeace(long mine, long theirs, int score, int length)
+    /// <summary>Whether a war with this balance of power, score, length and attrition should end.</summary>
+    public static bool WantsPeace(long mine, long theirs, int score, int length, int attrition = 0)
     {
         bool outgunned = mine * 100 < theirs * 85;
         bool beaten = score <= LosingScore;
@@ -251,7 +252,8 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
         bool pressing = mine * 100 >= theirs * PressAdvantagePercent && score >= PressAdvantageScore;
         int patience = pressing ? 2 * LongWarTurns : LongWarTurns;
         bool stalled = length > patience && score < (long)WinningScore * length / patience;
-        return outgunned || beaten || stalled;
+        bool exhausted = (attrition >= 120 && score < WinningScore) || attrition >= 220;
+        return outgunned || beaten || stalled || exhausted;
     }
 
     /// <summary>Power (percent of the enemy's) and least war score at which a side presses its advantage: it waits

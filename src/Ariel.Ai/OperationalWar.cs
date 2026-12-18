@@ -15,7 +15,7 @@ internal sealed class OperationalWar(AiContext ctx)
 
     public bool Active => ctx.Strategy?.Posture.IsOffensive() == true;
 
-    public StrikeQuota Quota()
+    public StrikeQuota Quota(int reservedGarrisons = 0)
     {
         int enemyCities = ctx.EnemyCities.Count;
         if (enemyCities == 0 && ctx.Strategy?.TargetPlayer is { } target)
@@ -24,7 +24,8 @@ internal sealed class OperationalWar(AiContext ctx)
         int wantedSiege = Math.Clamp(2 + enemyCities / 3, 2, 5);
         int wantedAttackers = Math.Clamp(4 + enemyCities / 2, 4, 8);
         int haveSiege = ctx.CountUnits(UnitRole.Siege) + ctx.CountQueued(UnitRole.Siege);
-        int haveAttackers = ctx.CountUnits(UnitRole.Melee) + ctx.CountQueued(UnitRole.Melee);
+        int totalMelee = ctx.CountUnits(UnitRole.Melee) + ctx.CountQueued(UnitRole.Melee);
+        int haveAttackers = Math.Max(0, totalMelee - reservedGarrisons);
         return new(wantedSiege, wantedAttackers, haveSiege, haveAttackers);
     }
 

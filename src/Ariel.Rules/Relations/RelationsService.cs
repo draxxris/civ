@@ -166,6 +166,17 @@ internal sealed class RelationsService : IRelationsService
     public IReadOnlyDictionary<string, int> Memories(Simulation sim, int fromPlayer, int towardPlayer) =>
         Read(sim).GetMemories(fromPlayer, towardPlayer) ?? Nothing;
 
+    public int WarAttrition(Simulation sim, int team, int enemyTeam) =>
+        team == enemyTeam ? 0 : Relation(sim, team, enemyTeam)?.AttritionOf(team) ?? 0;
+
+    public int TotalWarAttrition(Simulation sim, int team)
+    {
+        int total = 0;
+        foreach (int enemy in sim.State.TeamById(team).Wars)
+            total += WarAttrition(sim, team, enemy);
+        return total;
+    }
+
     /// <summary>Each remembered kind loses one count with a chance of one in its decay, rolled in player order and then
     /// in ordinal order of the kind's leader-table name; a kind at zero is forgotten. Players who remember nothing draw
     /// nothing, and memories fade once a turn, never on turn 0.</summary>

@@ -85,6 +85,10 @@ public sealed class TeamRelation
     public int? WarStarted { get; set; }
     public int FirstOffensiveWars { get; set; }
     public int SecondOffensiveWars { get; set; }
+    /// <summary>Accumulated war attrition for <see cref="First"/> in the current war with <see cref="Second"/>; zero at peace.</summary>
+    public int FirstWarAttrition { get; set; }
+    /// <summary>Accumulated war attrition for <see cref="Second"/> in the current war with <see cref="First"/>; zero at peace.</summary>
+    public int SecondWarAttrition { get; set; }
 
     [JsonIgnore]
     public bool AtWar => WarStarted is not null;
@@ -96,9 +100,22 @@ public sealed class TeamRelation
     public int OffensiveWarsBy(int team) =>
         team == First ? FirstOffensiveWars : team == Second ? SecondOffensiveWars : 0;
 
+    /// <summary>Current war attrition suffered by <paramref name="team"/> in this war; zero at peace.</summary>
+    public int AttritionOf(int team) =>
+        !AtWar ? 0 : team == First ? FirstWarAttrition : team == Second ? SecondWarAttrition : 0;
+
+    internal void AddAttrition(int team, int delta)
+    {
+        if (!AtWar || delta == 0) return;
+        if (team == First) FirstWarAttrition = Math.Clamp(FirstWarAttrition + delta, 0, 1000);
+        else if (team == Second) SecondWarAttrition = Math.Clamp(SecondWarAttrition + delta, 0, 1000);
+    }
+
     internal void StartWar(int turn, int aggressor, bool offensive)
     {
         WarStarted = turn;
+        FirstWarAttrition = 0;
+        SecondWarAttrition = 0;
         if (!offensive) return;
         if (aggressor == First) FirstOffensiveWars++;
         else if (aggressor == Second) SecondOffensiveWars++;
@@ -107,6 +124,8 @@ public sealed class TeamRelation
     internal void MakePeace(int turn)
     {
         WarStarted = null;
+        FirstWarAttrition = 0;
+        SecondWarAttrition = 0;
         PeaceStarted = turn;
         TreatyStarted = turn;
     }
@@ -196,6 +215,11 @@ public interface IRelationsService
     void Remember(Simulation sim, int fromPlayer, int towardPlayer, string kind);
     /// <summary>Remembered counts by memory kind id, in ordinal id order; empty when nothing is remembered.</summary>
     IReadOnlyDictionary<string, int> Memories(Simulation sim, int fromPlayer, int towardPlayer);
+
+    /// <summary>Current war attrition suffered by <paramref name="team"/> in its war against <paramref name="enemyTeam"/>; zero at peace.</summary>
+    int WarAttrition(Simulation sim, int team, int enemyTeam);
+    /// <summary>Total war attrition suffered by <paramref name="team"/> across all active wars.</summary>
+    int TotalWarAttrition(Simulation sim, int team);
 }
 
 /// <summary>Terms of trade between teams that mods set beyond war, borders and deals: sanctions a world council

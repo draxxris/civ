@@ -20,11 +20,16 @@ public sealed class RelationsModule : IPreparableMod
         var service = new RelationsService();
         context.RegisterService<IRelationsService>("relations", service);
         context.RegisterStateComponent<RelationsState>("state");
+        context.RegisterService<IModifierSource>("war_attrition", new WarAttrition());
         context.RegisterCommand<DeclareWarCommand>("declare_war");
         context.RegisterCommand<MakePeaceCommand>("make_peace");
         context.Subscribe<TurnStarted>("contact_turn", (sim, _) => service.DiscoverContacts(sim));
         context.Subscribe<CityFounded>("contact_city", (sim, _) => service.DiscoverContacts(sim));
         context.Subscribe<CityRazed>("memory_raze", RelationsService.RememberRaze);
+        context.Subscribe<CombatResolved>("war_attrition_combat", WarAttrition.OnCombat);
+        context.Subscribe<CityCaptured>("war_attrition_capture", WarAttrition.OnCityCaptured);
+        context.Subscribe<CityRazed>("war_attrition_raze", WarAttrition.OnCityRazed);
+        context.Subscribe<ProductionHurried>("war_attrition_hurry", WarAttrition.OnProductionHurried);
         context.TurnSystems.Register(new RelationsTurn(service));
     }
 }
@@ -40,5 +45,6 @@ internal sealed class RelationsTurn(RelationsService service) : ITurnSystem
     {
         service.DiscoverContacts(sim);
         RelationsService.FadeMemories(sim);
+        WarAttrition.TickSieges(sim);
     }
 }

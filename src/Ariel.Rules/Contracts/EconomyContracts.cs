@@ -104,6 +104,9 @@ public sealed class SetCommerceRatesCommand : GameCommand
     public override string? Validate(Simulation sim) => sim.Rules().Economy.ValidateRates(sim, Player, Rates);
     public override void Apply(Simulation sim) => sim.Rules().Economy.SetRates(sim, Player, Rates);
 }
+public sealed record ProductionHurried(
+    int City, int Player, string Kind, string ContentId, string Hurry, long Gold, int Population, long Production) : DomainEvent;
+
 public sealed class HurryCityCommand : GameCommand
 {
     public int CityId { get; init; }

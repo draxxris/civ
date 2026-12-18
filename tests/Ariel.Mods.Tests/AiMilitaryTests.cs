@@ -106,7 +106,7 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
     {
         var sim = Scenario(_ => { });
         var wants = AiType(sim, "WarPlanner").GetMethod("WantsPeace")!;
-        bool Wants(long mine, long theirs, int score, int length) => (bool)wants.Invoke(null, [mine, theirs, score, length])!;
+        bool Wants(long mine, long theirs, int score, int length) => (bool)wants.Invoke(null, [mine, theirs, score, length, 0])!;
         Assert.False(Wants(100, 100, 0, 20));
         Assert.True(Wants(80, 100, 0, 20));
         Assert.True(Wants(100, 100, -200, 20));

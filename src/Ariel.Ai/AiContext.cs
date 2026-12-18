@@ -26,6 +26,7 @@ public sealed class AiContext
     /// those commands build to validate or apply AI intent.</summary>
     public string? PolicyOption(string key) =>
         (_variantOptions ??= StandardAi.OptionsOf(Sim, Self.Ai)).TryGetValue(key, out var value) ? value : null;
+    public bool PolicyFlag(string key) => PolicyOption(key) is "1" or "true";
     /// <summary>The threat grid every segment refills in place: one map-sized array for the whole turn instead of
     /// one per issued command, which on large maps is a large-object-heap allocation each time.</summary>
     private int[]? _threat;
@@ -439,15 +440,18 @@ public sealed class AiContext
     /// units destroyed plus cities taken, less the same suffered (see <see cref="AiTeamState"/>); zero at peace.</summary>
     public int WarScore(int enemyTeam) => WarRecord.Score(Sim, Team.Id, enemyTeam);
 
+    /// <summary>Accumulated war attrition suffered by this player's team in its war against <paramref name="enemyTeam"/>.</summary>
+    public int WarAttrition(int enemyTeam) => Sim.Rules().Relations.WarAttrition(Sim, Team.Id, enemyTeam);
+
     /// <summary>Whether the computer player would end its team's war against <paramref name="enemyTeam"/> now: it is
-    /// outgunned, beaten on score, or a long war has stopped paying. False at peace.</summary>
+    /// outgunned, beaten on score, exhausted by attrition, or a long war has stopped paying. False at peace.</summary>
     public bool WantsPeace(int enemyTeam)
     {
         if (!Team.Wars.Contains(enemyTeam)) return false;
         long mine = Team.Members.Where(m => PlayerRules.IsNation(Sim, m)).Sum(m => Power(Sim, m));
         long theirs = Sim.State.TeamById(enemyTeam).Members.Where(m => PlayerRules.IsNation(Sim, m)).Sum(m => Power(Sim, m));
         int length = Turn - (Sim.Rules().Relations.Relation(Sim, Team.Id, enemyTeam)?.WarStarted ?? 0);
-        return WarPlanner.WantsPeace(mine, theirs, WarScore(enemyTeam), length);
+        return WarPlanner.WantsPeace(mine, theirs, WarScore(enemyTeam), length, WarAttrition(enemyTeam));
     }
 
     /// <summary>A player's military strength as the computer player weighs it: unit strength weighted by health, plus a

@@ -31,7 +31,7 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         return remaining;
     }
 
-    internal const int MinimumForce = 3, CollateralCredit = 500_000, DefenderNeed = 800_000, ReserveNeed = 1_000_000, UnknownOdds = 500_000;
+    internal const int MinimumForce = 3, DoomstackMinForce = 5, CollateralCredit = 500_000, DefenderNeed = 800_000, ReserveNeed = 1_000_000, UnknownOdds = 500_000;
 
     /// <summary>A force launches when its expected wins clear the defending stack: each unit counts its success odds
     /// against the current best defender, and siege adds credit for the collateral and bombard damage it deals first.</summary>
@@ -40,7 +40,8 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         int defenders = Defenders(target);
         if (defenders == 0 && force.Count >= 1) return true;
         if (defenders == 1 && force.Count >= 2 && ExpectedWins(force, target.Position) >= 1_400_000) return true;
-        if (force.Count < MinimumForce) return false;
+        int minForce = PlayerRules.IsNation(ctx.Sim, target.Owner) ? DoomstackMinForce : MinimumForce;
+        if (force.Count < minForce) return false;
         long reserve = ctx.Strategy?.Posture == StrategicPosture.TotalWar && force.Any(u => ctx.Role(u) == UnitRole.Siege)
             ? 800_000 : ReserveNeed;
         return ExpectedWins(force, target.Position) >= (long)defenders * DefenderNeed + reserve;
@@ -89,7 +90,7 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         if (front.Count > 0)
         {
             Prepare(target.Position);
-            switch (FrontPhase(front, target))
+            switch (FrontPhase(front, force, target))
             {
                 case CampaignPhase.Siege:
                     Reinforce(force, target, front[0].Position);
@@ -121,7 +122,7 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
                 Prepare(target.Position);
                 if (!force.Any(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) == 1 && u.MovesLeft > 0)) return;
                 var adjacent = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) == 1).ToList();
-                if (ShouldHoldForBombard(adjacent, target, Defenders(target))) return;
+                if (ShouldHoldForBombard(adjacent, force, target, Defenders(target))) return;
                 Assault(force, target.Position);
                 return;
         }
@@ -130,12 +131,14 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
     /// <summary><see cref="CampaignPhase.Siege"/> while bombarding should come first, <see cref="CampaignPhase.Storm"/>
     /// when the front can take the city (no defenders, ready odds, or outnumbering them with a full force), else
     /// <see cref="CampaignPhase.Muster"/>: the front holds and the force carries on approaching.</summary>
-    private CampaignPhase FrontPhase(List<Unit> front, City target)
+    private CampaignPhase FrontPhase(List<Unit> front, List<Unit> force, City target)
     {
         int defenders = Defenders(target);
-        if (ShouldHoldForBombard(front, target, defenders)) return CampaignPhase.Siege;
-        return defenders == 0 || Ready(front, target) || (front.Count >= MinimumForce && front.Count >= defenders + 1)
-            ? CampaignPhase.Storm : CampaignPhase.Muster;
+        if (ShouldHoldForBombard(front, force, target, defenders)) return CampaignPhase.Siege;
+        bool allowSmallBypass = !PlayerRules.IsNation(ctx.Sim, target.Owner);
+        bool storm = defenders == 0 || Ready(front, target)
+            || (allowSmallBypass && front.Count >= MinimumForce && front.Count >= defenders + 1);
+        return storm ? CampaignPhase.Storm : CampaignPhase.Muster;
     }
 
     /// <summary>Muster while any unit is more than two tiles off, or no assault tile is reachable and some unit is
@@ -173,15 +176,19 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
 
     private int Defenders(City target) => ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
 
-    /// <summary>When siege bombarders are adjacent and the city still has substantial defenses, hold the melee assault
-    /// so bombarders can strip walls first — unless the adjacent force already has overwhelming odds.</summary>
-    private bool ShouldHoldForBombard(List<Unit> adjacent, City target, int defenders)
+    /// <summary>When siege bombarders are adjacent or closing in (within 2 tiles), or a friendly spy is at a walled
+    /// city ready to breach defenses, hold the melee assault so defenses can be stripped first — unless the adjacent
+    /// force already has overwhelming odds.</summary>
+    private bool ShouldHoldForBombard(List<Unit> adjacent, List<Unit> force, City target, int defenders)
     {
         if (defenders == 0) return false;
         int defense = ctx.Sim.Rules().Combat.CityDefense(ctx.Sim, target.Id);
         if (defense < 20 || (defenders < 2 && defense < 35)) return false;
-        bool hasAdjacentBombarder = adjacent.Any(u => ctx.Alive(u) && ctx.Def(u).BombardRate > 0);
-        if (!hasAdjacentBombarder) return false;
+        bool hasNearbyBombarder = force.Any(u => ctx.Alive(u) && ctx.Def(u).BombardRate > 0
+            && ctx.Grid.Distance(u.Position, target.Position) <= 2);
+        bool hasSpyAtTarget = defense >= 40 && ctx.Units.Any(u => ctx.Alive(u) && ctx.Def(u).DefaultUnitAi == "military:unitai_spy"
+            && ctx.Grid.Distance(u.Position, target.Position) == 1);
+        if (!hasNearbyBombarder && !hasSpyAtTarget) return false;
         // Don't delay if the adjacent stack can already crush the garrison cleanly.
         if (ExpectedWins(adjacent, target.Position) >= (long)defenders * 1_100_000 + 600_000) return false;
         return true;
@@ -206,9 +213,10 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
                 orders.Attack(taker, target);
                 return;
             }
+            int cityDefense = ctx.Sim.State.CityAt(target) is { } city ? ctx.Sim.Rules().Combat.CityDefense(ctx.Sim, city.Id) : 0;
             var pick = pending.Select(u => (Unit: u, Odds: orders.Odds(u, target) ?? 0,
                     IsCollateral: defenders > 1 && ctx.Def(u).CollateralDamage > 0))
-                .Where(x => x.Odds >= AssaultThreshold(x.Unit, x.IsCollateral, defenders, pending.Count))
+                .Where(x => x.Odds >= AssaultThreshold(x.Unit, x.IsCollateral, defenders, pending.Count, cityDefense))
                 .OrderByDescending(x => x.IsCollateral)
                 .ThenByDescending(x => x.Odds >= 800_000 ? 1 : 0)
                 .ThenBy(x => x.Odds >= 800_000 ? ctx.Def(x.Unit).Strength : 0)
@@ -219,14 +227,15 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         }
     }
 
-    private int AssaultThreshold(Unit unit, bool isCollateral, int defenders, int attackers)
+    private int AssaultThreshold(Unit unit, bool isCollateral, int defenders, int attackers, int cityDefense)
     {
         int baseThreshold = orders.ThresholdFor(unit);
         if (isCollateral && attackers > defenders)
             return Math.Min(baseThreshold, 50_000);
         if (defenders == 1 && attackers >= 3)
             return Math.Min(baseThreshold, 250_000);
-        if (attackers >= defenders + 2)
+        // Never lower melee assault odds against intact high walls (>= 40% defense): wait for bombardment or spy breach.
+        if (cityDefense < 40 && attackers >= defenders + 2)
             return Math.Min(baseThreshold, 400_000);
         return baseThreshold;
     }

@@ -71,16 +71,20 @@ internal sealed class CityHurry : ICityHurryService, IModifierSource
     public void Hurry(Simulation sim, int cityId, string hurry)
     {
         var city = sim.State.CityById(cityId);
+        var order = city.ProductionQueue[0];
         var result = Calculate(sim, cityId, hurry);
         sim.State.PlayerById(city.Owner).Treasury -= result.Gold;
         city.Population -= result.Population;
         if (result.Population > 0) sim.Rules().CityWork.Assign(sim, cityId);
-        city.ProductionQueue[0] = city.ProductionQueue[0] with { Progress = city.ProductionQueue[0].Progress + result.Production };
+        city.ProductionQueue[0] = order with { Progress = order.Progress + result.Production };
         EconomyData.Edit(sim, city.Owner).HurriedCount++;
-        if (!sim.Content.Get<HurryDef>(hurry).Anger) return;
-        var state = city.Extensions.Get<EconomyCityState>(sim.Content) ?? new();
-        state.HurryAngerTurns += AngerLength(sim, city);
-        city.Extensions.Set(sim.Content, state);
+        if (sim.Content.Get<HurryDef>(hurry).Anger)
+        {
+            var state = city.Extensions.Get<EconomyCityState>(sim.Content) ?? new();
+            state.HurryAngerTurns += AngerLength(sim, city);
+            city.Extensions.Set(sim.Content, state);
+        }
+        sim.Events.Publish(new ProductionHurried(cityId, city.Owner, order.Kind, order.ContentId, hurry, result.Gold, result.Population, result.Production));
     }
     internal static int AngerLength(Simulation sim, City city)
     {

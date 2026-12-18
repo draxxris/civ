@@ -78,7 +78,18 @@ public sealed record AiPersonality(
     }
 
     /// <summary>Additive war power-ratio shift (percent): negative makes the leader declare war more readily.</summary>
-    public int WarPowerShift => (50 - Aggression) / 5;
+    public int WarPowerShift => (50 - Aggression) * 2 / 5;
+
+    /// <summary>Extra power-ratio penalty (percent) for attacking a Pleased rival: warmongers backstab more readily.</summary>
+    public int PleasedWarPenalty => Aggression >= 75 ? 15 : Aggression >= 60 ? 25 : 40;
+
+    /// <summary>Effective peace weight used in war power checks: high-aggression personalities cap peaceful leader bias.</summary>
+    public int EffectivePeaceWeight(int leaderPeaceWeight) =>
+        Aggression >= 75 ? Math.Min(leaderPeaceWeight, Math.Max(0, (100 - Aggression) / 5)) : leaderPeaceWeight;
+
+    /// <summary>Effective war-roll delay numerator: high-aggression personalities cap reluctant leader RNG.</summary>
+    public int EffectiveWarRand(int leaderMaxWarRand) =>
+        Aggression >= 75 ? Math.Min(leaderMaxWarRand, Math.Max(20, (110 - Aggression) * 2)) : leaderMaxWarRand;
 
     /// <summary>Multiplier (percent, 90..115) applied to <see cref="ArmyPlan.FieldTarget"/>.</summary>
     public int ArmyTargetPercent => Math.Clamp(100 + (Aggression - 50) * 3 / 8, 90, 115);

@@ -209,7 +209,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         if (!war) yield break;
         if (_warHubs.Contains(view.City.Id))
         {
-            var quota = _ops.Quota();
+            var quota = _ops.Quota(Views.Sum(DesiredGarrison));
             if (quota.NeedsSiege
                 && Options.Best(view.City, UnitRole.Siege, u => AiOptions.Quality(u) + u.BombardRate + u.BombRange * 10) is { } opSiege)
                 yield return ("cities:unit", opSiege.Id, 600);
@@ -245,16 +245,25 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
             && ctx.Units.Any(u => ctx.Role(u) is UnitRole.Melee or UnitRole.Siege && ctx.CanEmbark(u));
         bool overseas = targets.OverseasTarget(targets.Area(view.City.Position)) is not null
             || ctx.Cities.Select(c => targets.Area(c.Position)).Distinct().Count() > 1;
+        bool hasOverseasRival = !overseas && !war && !embarkActive && ctx.Cities.Count >= 3
+            && (ctx.Personality.Aggression >= 65 || ctx.Weight("military") >= 6)
+            && ctx.Sim.State.Cities.Any(c => c.Owner != ctx.PlayerId && PlayerRules.IsNation(ctx.Sim, c.Owner)
+                && ctx.Sim.State.PlayerById(c.Owner).TeamId != ctx.Self.TeamId
+                && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id)
+                && targets.Area(c.Position) != targets.Area(view.City.Position));
         bool needTransport = war && !embarkActive && CountRole(UnitRole.NavalTransport) < Math.Max(1, land / 4) && overseas;
+        bool needPeacetimeFleet = hasOverseasRival && CountRole(UnitRole.NavalTransport) < 2;
         bool needColonyTransport = !embarkActive && CountRole(UnitRole.NavalTransport) == 0 && sites.HasOverseasSite();
-        if ((needTransport || needColonyTransport) && Options.Best(view.City, UnitRole.NavalTransport, u => Math.Max(u.Cargo, u.TotalCargo) * 100 - u.Cost,
+        if ((needTransport || needPeacetimeFleet || needColonyTransport)
+            && Options.Best(view.City, UnitRole.NavalTransport, u => Math.Max(u.Cargo, u.TotalCargo) * 100 - u.Cost,
                 u => u.CargoDomain is null or "military:domain_land") is { } transport)
-            yield return ("cities:unit", transport.Id, needTransport ? 390 : 260);
+            yield return ("cities:unit", transport.Id, needTransport ? 390 : needPeacetimeFleet ? 270 : 260);
         int escorts = CountRole(UnitRole.NavalCombat) + CountRole(UnitRole.NavalExplorer);
         int wantEscorts = embarkActive && overseas ? Math.Max(2, land / 5) : Math.Max(1, CountRole(UnitRole.NavalTransport));
-        if (war && escorts < wantEscorts
+        bool needPeacetimeEscort = hasOverseasRival && CountRole(UnitRole.NavalTransport) > 0 && CountRole(UnitRole.NavalCombat) == 0;
+        if ((war && escorts < wantEscorts || needPeacetimeEscort)
             && Options.Best(view.City, UnitRole.NavalCombat, AiOptions.Quality) is { } ship)
-            yield return ("cities:unit", ship.Id, needTransport || embarkActive ? 380 : 300);
+            yield return ("cities:unit", ship.Id, needTransport || embarkActive ? 380 : war ? 300 : 260);
         foreach (var option in NavalExploration(view, targets, escorts)) yield return option;
     }
 
