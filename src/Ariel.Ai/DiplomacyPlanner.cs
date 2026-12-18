@@ -199,8 +199,10 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     private long TreatyValue(DiplomaticTradeItem item, int enemy) => item.Kind switch
     {
         // Peace is worth having when the war should end, and costs what a winning war would still bring otherwise.
+        // Per-war attrition raises willingness to accept peace or offer concessions, and tempers demands.
         TradeItemKind.PeaceTreaty => ctx.WantsPeace(enemy)
-            ? PeaceWorth + Math.Max(0, -ctx.WarScore(enemy)) : -(PeaceWorth + Math.Max(0, ctx.WarScore(enemy))),
+            ? PeaceWorth + Math.Max(0, -ctx.WarScore(enemy)) + ctx.WarAttrition(enemy)
+            : -(PeaceWorth + Math.Max(0, ctx.WarScore(enemy)) - ctx.WarAttrition(enemy) / 2),
         TradeItemKind.OpenBorders => 10,
         TradeItemKind.DefensivePact => 20,
         _ => 0,
@@ -423,7 +425,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         {
             if (!CanPropose) return;
             int score = ctx.WarScore(enemy.TeamId);
-            if (score < TributeForPeaceScore || ctx.WantsPeace(enemy.TeamId)) continue;
+            if (score < TributeForPeaceScore || ctx.WantsPeace(enemy.TeamId) || ctx.WarAttrition(enemy.TeamId) >= 100) continue;
             if (Pending(diplomacy, enemy.Id, d => d.Items.Any(i => i.Kind == TradeItemKind.PeaceTreaty))) continue;
             foreach (var tribute in Tribute(enemy, Math.Min(enemy.Treasury / 2, 20 + score / 2)))
             {

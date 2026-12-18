@@ -95,19 +95,39 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
     public int? ChooseTarget()
     {
         int? best = null; long bestScore = long.MinValue;
+        int ourQuality = TopFieldedStrength(ctx.PlayerId);
         foreach (var other in ctx.Sim.State.Players.Where(p => Candidate(p.Id)).OrderBy(p => p.Id))
         {
             if (AttitudeNeed(other.Id) is not { } shift) continue;
             long ratio = Ratio(other.Id);
             long techShift = -Math.Min(35, Math.Max(0, ctx.Team.Techs.Count - ctx.Sim.TeamOf(other.Id).Techs.Count - 4) * 5);
+            // Penalize attacking rivals that have actually fielded stronger combat units (not merely unlocked techs
+            // without the strategic resources to build them).
+            int theirQuality = TopFieldedStrength(other.Id);
+            long qualityShift = theirQuality > ourQuality && ourQuality > 0
+                ? Math.Min(45, (long)(theirQuality - ourQuality) * 100 / ourQuality / 2) : 0;
             long overseasShift = IsOverseasOnly(other.Id) ? OverseasPowerSurcharge : 0;
-            long need = Need + shift + AllyShift(other.Id) + techShift + overseasShift;
+            long need = Need + shift + AllyShift(other.Id) + techShift + qualityShift + overseasShift;
             if (ratio < need) continue;
             long score = TargetValue(other.Id) + Math.Min(300, ratio - need) / 2;
             if (score <= bestScore) continue;
             best = other.Id; bestScore = score;
         }
         return best;
+    }
+
+    /// <summary>Average base strength of a player's top four living combat units (hundredths), measuring fielded
+    /// military quality rather than paper tech unlocks.</summary>
+    private int TopFieldedStrength(int player)
+    {
+        var top = ctx.Sim.State.Units
+            .Where(u => u.Owner == player && u.Health > 0)
+            .Select(u => ctx.Def(u).Strength)
+            .Where(s => s > 0)
+            .OrderByDescending(s => s)
+            .Take(4)
+            .ToArray();
+        return top.Length == 0 ? 0 : top.Sum() * 100 / top.Length;
     }
 
     /// <summary>What the target's three nearest known cities are worth (<see cref="CitySubject"/>): population,

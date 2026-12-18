@@ -142,7 +142,7 @@ public static class ArenaCli
         }
 
         var settledResearch = new long[players];
-        int capturesA = 0, capturesB = 0, spyOkA = 0, spyOkB = 0;
+        int capturesA = 0, capturesB = 0, natCapA = 0, natCapB = 0, barbCap = 0, autoRazed = 0, spyOkA = 0, spyOkB = 0;
         int warsDeclared = 0, peaceSigned = 0, warTurns = 0, bombards = 0, combats = 0, razed = 0;
         for (int t = 0; t < turns; t++)
         {
@@ -160,11 +160,17 @@ public static class ArenaCli
             }
             foreach (var ev in turnEvents)
             {
-                if (ev is CityCaptured cap && cap.Player >= 0 && cap.Player < players)
+                if (ev is CityCaptured cap)
                 {
-                    bool capIsA = swapped ? (cap.Player % 2 == 1) : (cap.Player % 2 == 0);
-                    if (capIsA) capturesA++;
-                    else capturesB++;
+                    if (cap.AutoRazed) autoRazed++;
+                    if (cap.Player >= 0 && cap.Player < players)
+                    {
+                        bool capIsA = swapped ? (cap.Player % 2 == 1) : (cap.Player % 2 == 0);
+                        bool fromNation = cap.PreviousOwner >= 0 && cap.PreviousOwner < players;
+                        if (capIsA) { capturesA++; if (fromNation) natCapA++; }
+                        else { capturesB++; if (fromNation) natCapB++; }
+                        if (!fromNation) barbCap++;
+                    }
                 }
                 else if (ev is EspionageMissionResult { Success: true, Player: var sp } && sp >= 0 && sp < players)
                 {
@@ -194,7 +200,8 @@ public static class ArenaCli
         {
             var areas = Enumerable.Range(0, players)
                 .Select(p => $"P{p}:areas=[{string.Join(",", sim.State.Cities.Where(c => c.Owner == p).Select(c => sim.State.PlotAt(c.Position).AreaId).Distinct())}]");
-            Console.WriteLine($"[diag-war] seed={seed} swapped={swapped}: wars={warsDeclared} peace={peaceSigned} warTurns={warTurns} bombards={bombards} combats={combats} capA={capturesA} capB={capturesB} razed={razed} spiesA={sideA.Spies} spiesB={sideB.Spies} spyOkA={spyOkA} spyOkB={spyOkB} | {string.Join(" ", areas)}");
+            int aiRazed = Math.Max(0, razed - autoRazed);
+            Console.WriteLine($"[diag-war] seed={seed} swapped={swapped}: wars={warsDeclared} peace={peaceSigned} warTurns={warTurns} bombards={bombards} combats={combats} natCapA={natCapA} natCapB={natCapB} barbCap={barbCap} autoRazed={autoRazed} aiRazed={aiRazed} spiesA={sideA.Spies} spiesB={sideB.Spies} spyOkA={spyOkA} spyOkB={spyOkB} | {string.Join(" ", areas)}");
         }
         clock.Stop();
 

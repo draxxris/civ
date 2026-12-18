@@ -285,6 +285,10 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
             StrategicPosture.Stabilize => -15,
             _ => 0,
         };
+        // Safe interior non-hub cities ease off military mobilization once the empire's army quota is nearly met,
+        // so War Hubs build the strike force while interior cities keep developing science and economy.
+        bool safeInterior = v.Threat == 0 && !_warHubs.Contains(v.City.Id) && Views.Count >= 4 && shortage <= 2;
+        if (safeInterior && strategyShift > 0) strategyShift /= 2;
         long drive = 80 + Math.Min(4, shortage) * 40 + (ctx.Leader?.BuildUnitProbability ?? 25)
             + (ctx.Personality.Aggression - 50) / 2 + (ctx.AtWarWithPlayers ? 50 : 0) + strategyShift;
         if (FocusOf(v) == CityFocus.Military) drive += 40;
@@ -325,7 +329,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         if (wonder) value += 30 + (ctx.Leader?.WonderConstructRand ?? 0) / 2;
         if (value < 14) return null;
         value = value * FocusPercent(b, v) / 100;
-        value = value * StrategyBuildingPercent(b) / 100;
+        value = value * StrategyBuildingPercent(b, v) / 100;
         value = value * NationalWonderPercent(b, v) / 100;
         if (_topCultureCities.Contains(v.City.Id) && (b.CommerceModifiers.Culture > 0 || b.CommerceChanges.Culture > 0))
             value = value * 150 / 100;
@@ -342,19 +346,21 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
         return 100;
     }
 
-    private int StrategyBuildingPercent(BuildingDef b)
+    private int StrategyBuildingPercent(BuildingDef b, CityView v)
     {
         if (ctx.Strategy is not { } strategy) return 100;
         bool coreEcon = b.CommerceModifiers.Research > 0 || b.CommerceChanges.Research > 0
             || b.YieldChanges.Food > 0 || b.YieldModifiers.Food > 0
             || b.YieldChanges.Production > 0 || b.YieldModifiers.Production > 0
             || b.CommerceModifiers.Gold > 0;
+        bool safeInterior = v.Threat == 0 && !_warHubs.Contains(v.City.Id) && Views.Count >= 4;
         return strategy.Posture switch
         {
             StrategicPosture.Develop when coreEcon => 125,
             StrategicPosture.Stabilize when b.CommerceModifiers.Gold > 0 || b.CommerceChanges.Gold > 0
                 || b.YieldModifiers.Commerce > 0 => 135,
             var p when p.IsMilitary() && (b.Experience > 0 || b.DefensePercent > 0) => 125,
+            var p when p.IsFighting() && safeInterior && coreEcon => 100,
             var p when p.IsFighting() => 80,
             _ => 100,
         };
