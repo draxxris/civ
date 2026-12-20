@@ -137,9 +137,9 @@ public interface ILedgerSourceLabel
 /// large area of one terrain does not look uniform. <paramref name="TurnDegrees"/> (terrains and surfaces, 0..180) is
 /// the largest random turn the renderer may give the ground texture to hide its repeat; ground with a direction, such
 /// as wind-blown sand ripples, keeps a small value so its pattern stays roughly parallel. <paramref name="CurveDegrees"/>
-/// (terrains and surfaces, 0..90) sweeps that direction across the map in broad curves, by up to this much either way:
-/// every layer with it follows one shared flow, so the pattern bends gently from tile to tile and across neighbouring
-/// layers instead of keeping one heading everywhere. <paramref name="Riverbed"/>
+/// (terrains and surfaces, 0..90) draws a ground whose pattern runs in lines as one unbroken texture instead of randomly
+/// placed pieces: its lines carry on from tile to tile and bend in broad curves, at most this steeply. Every such layer
+/// follows one shared flow, so neighbouring layers' lines agree; <paramref name="TurnDegrees"/> does not apply to it. <paramref name="Riverbed"/>
 /// (terrains only) is the ground the renderer shows along a river's banks where it runs through this terrain.
 /// <paramref name="Shore"/> (terrains only) is the ground it shows where this terrain meets the sea or a lake without a
 /// cliff; <see cref="Game.Shore.None"/> lets the ground run straight into the water. <paramref name="Boulders"/> (terrains

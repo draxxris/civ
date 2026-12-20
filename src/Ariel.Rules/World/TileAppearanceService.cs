@@ -5,13 +5,13 @@ namespace Ariel.Rules.World;
 internal sealed class TileAppearanceService : ITileAppearanceService
 {
     private const int ForestFloor = 0x4a5736;
-    // How far the sea floor's ripples sweep either way as they curve from tile to tile.
-    private const int SeabedCurve = 45;
+    // The steepest bend of the sea floor's unbroken ripple lines; steeper bends bunch the lines where they turn.
+    private const int SeabedCurve = 35;
 
     private static readonly IReadOnlyDictionary<string, TileAppearance> Terrains = new Dictionary<string, TileAppearance>(StringComparer.Ordinal)
     {
-        // The sea floor under the water is drawn from these layers, in the seabeds' own rippled sand: their ripples run the
-        // seabeds' way (SurfaceLook), turning only a little cell to cell and bending with the shared flow over the tiles.
+        // The sea floor under the water is drawn from these layers, in the seabeds' own rippled sand: their ripples run as
+        // unbroken lines that bend gently from tile to tile, along the same flow as the seabeds' (SurfaceLook).
         ["world:coast"] = new(0x4a8fd0, TurnDegrees: 14, CurveDegrees: SeabedCurve),
         ["world:ocean"] = new(0x234f9c, TurnDegrees: 14, CurveDegrees: SeabedCurve),
         ["world:slimy_coast"] = new(0x4a8fd0, TurnDegrees: 14, CurveDegrees: SeabedCurve),
@@ -85,8 +85,8 @@ internal sealed class TileAppearanceService : ITileAppearanceService
         _ => null,
     };
 
-    // The seabeds are rippled sand like the desert's, and the ripples run the same way: they turn only a little, and
-    // bend with the same flow as the water terrains' floors so the two agree where they meet.
+    // The seabeds are rippled sand like the desert's. Their ripples run as unbroken lines along the same flow as the water
+    // terrains' floors, so the two agree where they meet.
     public TileAppearance? SurfaceLook(TerrainSurface surface) => surface switch
     {
         TerrainSurface.Seabed => new(0x234f9c, TurnDegrees: 14, CurveDegrees: SeabedCurve),

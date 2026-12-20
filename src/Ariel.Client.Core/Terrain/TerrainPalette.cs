@@ -11,7 +11,7 @@ namespace Ariel.Client.Terrain;
 /// <see cref="PatchLayer"/> is the layer whose ground shows through in patches over <see cref="PatchShare"/> (0..1) of
 /// this one (see <see cref="TileAppearance.Patch"/>), or <see cref="TerrainPalette.ColorOnlyLayer"/> for none.
 /// <see cref="Turn"/> (0..1 of 180°) is the largest random turn of its texture (see <see cref="TileAppearance.TurnDegrees"/>),
-/// and <see cref="Curve"/> (0..½ of 180°) how far the shared flow sweeps its direction (see <see cref="TileAppearance.CurveDegrees"/>).
+/// and <see cref="Curve"/> (0..½ of 180°) the steepest bend of its unbroken lines, or 0 (see <see cref="TileAppearance.CurveDegrees"/>).
 /// <see cref="Riverbed"/> is the ground along a river's banks through this layer (see <see cref="TileAppearance.Riverbed"/>),
 /// <see cref="Shore"/> the ground where it meets open water (see <see cref="TileAppearance.Shore"/>), and
 /// <see cref="Boulders"/> the stone of the boulders where a river's bank meets the coast in it

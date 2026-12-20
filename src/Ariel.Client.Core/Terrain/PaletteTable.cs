@@ -9,7 +9,7 @@ namespace Ariel.Client.Terrain;
 /// for water, red = deep ocean, green = patch layer + 1, blue = patch share), feature looks (R =
 /// <see cref="Game.FeatureGround"/>, G = its strength, B = <see cref="Game.FeatureHaze"/>, A = haze density), feature haze
 /// colours, and texture turn, riverbed and shore per layer (R = 0..1 of 180°, G = 1 for a muddy <see cref="Game.Riverbed"/>,
-/// B = <see cref="Game.Shore"/> as a byte, A = the curve of its texture flow, 0..1 of 180°).</para>
+/// B = <see cref="Game.Shore"/> as a byte, A = the steepest bend of its unbroken lines, 0..1 of 180°).</para>
 /// </summary>
 public static class PaletteTable
 {
