@@ -56,10 +56,22 @@ public sealed class TerrainPaletteTests(LoadedMods mods) : IClassFixture<LoadedM
     }
 
     [Fact]
-    public void Seabed_sand_keeps_its_ripple_direction_like_the_desert_while_rock_and_snow_turn_freely()
+    public void Sea_floor_sand_keeps_its_ripple_direction_like_the_desert_and_curves_while_rock_and_snow_turn_freely()
     {
+        float desert = _palette.Layers[_palette.LayerOf("world:desert")].Turn;
         foreach (var surface in new[] { TerrainSurface.Seabed, TerrainSurface.DeepSeabed })
-            Assert.Equal(_palette.Layers[_palette.LayerOf("world:desert")].Turn, _palette.Layers[_palette.SurfaceLayerOf(surface)].Turn);
+            Assert.Equal(desert, _palette.Layers[_palette.SurfaceLayerOf(surface)].Turn);
+        // The sea floor under the water is drawn from the water terrains' own layers, in the same rippled sand.
+        foreach (var terrain in new[] { "world:coast", "world:ocean", "world:slimy_coast", "world:slimy_ocean" })
+            Assert.Equal(desert, _palette.Layers[_palette.LayerOf(terrain)].Turn);
+        // Their ripples bend together with one shared curve, so floor and seabed agree where they meet; the desert's
+        // wind-blown ripples keep one heading.
+        float curve = _palette.Layers[_palette.SurfaceLayerOf(TerrainSurface.Seabed)].Curve;
+        Assert.InRange(curve, 0.1f, 0.5f);
+        Assert.Equal(curve, _palette.Layers[_palette.SurfaceLayerOf(TerrainSurface.DeepSeabed)].Curve);
+        foreach (var terrain in new[] { "world:coast", "world:ocean", "world:slimy_coast", "world:slimy_ocean" })
+            Assert.Equal(curve, _palette.Layers[_palette.LayerOf(terrain)].Curve);
+        Assert.Equal(0f, _palette.Layers[_palette.LayerOf("world:desert")].Curve);
         Assert.Equal(1f, _palette.Layers[_palette.SurfaceLayerOf(TerrainSurface.Cliff)].Turn);
         Assert.Equal(1f, _palette.Layers[_palette.SurfaceLayerOf(TerrainSurface.Snow)].Turn);
     }
@@ -151,7 +163,7 @@ public sealed class TerrainPaletteTests(LoadedMods mods) : IClassFixture<LoadedM
             var layer = _palette.Layers[i];
             Assert.Equal(new[] { B(layer.Fallback.R), B(layer.Fallback.G), B(layer.Fallback.B), B(layer.Spread) },
                 Texel(bytes, PaletteTable.LayerRow, i));
-            Assert.Equal(new byte[] { B(layer.Turn), layer.Riverbed == Riverbed.Mud ? (byte)255 : (byte)0, (byte)layer.Shore, 255 },
+            Assert.Equal(new byte[] { B(layer.Turn), layer.Riverbed == Riverbed.Mud ? (byte)255 : (byte)0, (byte)layer.Shore, B(layer.Curve) },
                 Texel(bytes, PaletteTable.TurnRow, i));
             Assert.Equal(new[] { layer.Ocean ? (byte)255 : (byte)0, B((layer.PatchLayer + 1) / 255f), B(layer.PatchShare), layer.Water ? (byte)0 : (byte)255 },
                 Texel(bytes, PaletteTable.EdgeRow, i));

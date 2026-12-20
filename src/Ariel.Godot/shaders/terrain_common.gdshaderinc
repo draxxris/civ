@@ -14,7 +14,8 @@ uniform sampler2D warp_grid : filter_nearest, repeat_disable;
 // row 2 owner colours (index = owner + 1), row 3 water tints per layer (A = strength),
 // row 4 ragged-edge strength per layer (A; 0 for water, so seabeds only fade into each other), R = 1 for deep ocean,
 // row 5 feature looks (R = ground pattern, G = its strength, B = haze kind, A = haze density), row 6 feature haze colours,
-// row 7 texture turn per layer (R = largest hex-tiling turn, 0..1 of 180°).
+// row 7 texture turn per layer (R = largest hex-tiling turn, 0..1 of 180°; G = mud riverbed; B = shore kind; A = how far
+// the shared texture flow sweeps its direction, 0..1 of 180°).
 uniform sampler2D palette : filter_nearest, repeat_disable;
 // RGB = sRGB albedo, A = linear height. No source_color hint: decode RGB only (see decode_colour), leaving height unchanged.
 uniform sampler2DArray terrain_textures : filter_linear_mipmap, repeat_enable;
@@ -425,15 +426,27 @@ const float HEX_CELLS = 2.0;
 // How far the hex blend weights are sharpened before texture height decides the seams between cells.
 const float HEX_SHARPEN = 4.0;
 
+// The shared texture flow: a broad, wrap-safe field in [-1, 1] that sweeps the direction of every layer with a curve
+// (palette row 7 A) by up to that much. All such layers share it, so their patterns bend together where they meet. Its
+// features span several tiles, so neighbouring hex-tiling cells turn by only a few degrees apart and lines carry on
+// across their seams while the heading drifts from tile to tile.
+const float FLOW_FREQUENCY = 0.09;
+float texture_flow(vec2 world) {
+	float n = seeded_noise(world, FLOW_FREQUENCY, 61u) * 0.7 + seeded_noise(world, FLOW_FREQUENCY * 2.0, 62u) * 0.3;
+	return clamp((n - 0.5) * 3.0, -1.0, 1.0);
+}
+
 // The texture seen from one hex-tiling cell: turned about the cell centre by up to ±turn·180° and offset, both chosen
-// by the cell's wrapped id, so the same cell one map period away looks the same.
-vec4 hex_cell_sample(int layer, vec2 uv, vec2 dx, vec2 dy, ivec2 cell, int cells_x, float turn) {
+// by the cell's wrapped id, so the same cell one map period away looks the same, plus the shared flow at the cell's
+// centre times curve·180°. uv_per_world converts world units to texture units.
+vec4 hex_cell_sample(int layer, vec2 uv, vec2 dx, vec2 dy, ivec2 cell, int cells_x, float turn, float curve, float uv_per_world) {
 	ivec2 id = ivec2(int(mod(float(cell.x), float(cells_x))), cell.y);
 	if (id.x >= cells_x) id.x -= cells_x;
 	uint seed = uint(layer) * 9781u + 17u;
-	float angle = (lattice_hash(id, seed) * 2.0 - 1.0) * turn * PI;
-	vec2 offset = vec2(lattice_hash(id, seed ^ 0x68bc21ebu), lattice_hash(id, seed ^ 0x02e5be93u));
 	vec2 centre = vec2(float(cell.x) + 0.5 * float(cell.y), float(cell.y) * SQRT3 * 0.5) / HEX_CELLS;
+	float angle = (lattice_hash(id, seed) * 2.0 - 1.0) * turn * PI;
+	if (curve > 0.0) angle += texture_flow(centre / uv_per_world) * curve * PI;
+	vec2 offset = vec2(lattice_hash(id, seed ^ 0x68bc21ebu), lattice_hash(id, seed ^ 0x02e5be93u));
 	mat2 r = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)));
 	return textureGrad(terrain_textures, vec3(r * (uv - centre) + centre + offset, float(layer)), r * dx, r * dy);
 }
@@ -446,7 +459,8 @@ vec4 hex_tiled(int layer, vec2 p, vec4 dp) {
 	vec2 uv = p * (repeats / period);
 	vec2 dx = dp.xy * (repeats / period), dy = dp.zw * (repeats / period);
 	int cells_x = int(repeats * HEX_CELLS);
-	float turn = texelFetch(palette, ivec2(layer, 7), 0).r;
+	vec4 turns = texelFetch(palette, ivec2(layer, 7), 0);
+	float turn = turns.r, curve = turns.a, uv_per_world = repeats / period;
 	// Lattice coordinates on the basis (1, 0), (½, √3/2): a shift in x moves only the first, by whole cells per period.
 	vec2 st = uv * HEX_CELLS;
 	vec2 skew = vec2(st.x - st.y / SQRT3, st.y * 2.0 / SQRT3);
@@ -462,9 +476,9 @@ vec4 hex_tiled(int layer, vec2 p, vec4 dp) {
 		v0 = c + ivec2(1, 1); v1 = c + ivec2(0, 1); v2 = c + ivec2(1, 0);
 		w = vec3(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y);
 	}
-	vec4 a = hex_cell_sample(layer, uv, dx, dy, v0, cells_x, turn);
-	vec4 b = hex_cell_sample(layer, uv, dx, dy, v1, cells_x, turn);
-	vec4 e = hex_cell_sample(layer, uv, dx, dy, v2, cells_x, turn);
+	vec4 a = hex_cell_sample(layer, uv, dx, dy, v0, cells_x, turn, curve, uv_per_world);
+	vec4 b = hex_cell_sample(layer, uv, dx, dy, v1, cells_x, turn, curve, uv_per_world);
+	vec4 e = hex_cell_sample(layer, uv, dx, dy, v2, cells_x, turn, curve, uv_per_world);
 	w = pow(w, vec3(HEX_SHARPEN)) * (vec3(a.a, b.a, e.a) + 0.15);
 	w /= max(w.x + w.y + w.z, 1e-6);
 	return a * w.x + b * w.y + e * w.z;

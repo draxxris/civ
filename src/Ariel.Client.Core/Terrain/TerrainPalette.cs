@@ -10,7 +10,8 @@ namespace Ariel.Client.Terrain;
 /// fade smoothly into each other instead of the ragged edges of land; <see cref="Ocean"/> marks deep water.
 /// <see cref="PatchLayer"/> is the layer whose ground shows through in patches over <see cref="PatchShare"/> (0..1) of
 /// this one (see <see cref="TileAppearance.Patch"/>), or <see cref="TerrainPalette.ColorOnlyLayer"/> for none.
-/// <see cref="Turn"/> (0..1 of 180°) is the largest random turn of its texture (see <see cref="TileAppearance.TurnDegrees"/>).
+/// <see cref="Turn"/> (0..1 of 180°) is the largest random turn of its texture (see <see cref="TileAppearance.TurnDegrees"/>),
+/// and <see cref="Curve"/> (0..½ of 180°) how far the shared flow sweeps its direction (see <see cref="TileAppearance.CurveDegrees"/>).
 /// <see cref="Riverbed"/> is the ground along a river's banks through this layer (see <see cref="TileAppearance.Riverbed"/>),
 /// <see cref="Shore"/> the ground where it meets open water (see <see cref="TileAppearance.Shore"/>), and
 /// <see cref="Boulders"/> the stone of the boulders where a river's bank meets the coast in it
@@ -18,7 +19,7 @@ namespace Ariel.Client.Terrain;
 public sealed record TerrainPaletteLayer(string Id, Rgb Fallback, string? TexturePath, TerrainSurface? Surface = null,
     float Spread = 0.5f, bool Water = false, bool Ocean = false, int PatchLayer = TerrainPalette.ColorOnlyLayer,
     float PatchShare = 0, float Turn = 1, Riverbed Riverbed = Riverbed.Gravel, Shore Shore = Shore.None,
-    Boulders Boulders = Boulders.RiverRock);
+    Boulders Boulders = Boulders.RiverRock, float Curve = 0);
 
 /// <summary>Deterministic, engine-free material and scatter lookups for the loaded ruleset.</summary>
 public sealed class TerrainPalette
@@ -69,7 +70,7 @@ public sealed class TerrainPalette
             layers.Add(new(terrain.Id, color, catalog.TexturePath(terrain.Id), Spread: spread,
                 Water: terrain.IsWater, Ocean: terrain.IsWater && TerrainSnapshot.IsOcean(terrain.Id), Turn: TurnOf(appearance),
                 Riverbed: appearance?.Riverbed ?? Riverbed.Gravel, Shore: terrain.IsWater ? Shore.None : appearance?.Shore ?? Shore.None,
-                Boulders: appearance?.Boulders ?? Boulders.RiverRock));
+                Boulders: appearance?.Boulders ?? Boulders.RiverRock, Curve: CurveOf(appearance)));
         }
 
         foreach (var surface in surfaces)
@@ -82,8 +83,8 @@ public sealed class TerrainPalette
             // A surface turns as its own look says, else like the terrain whose art it borrows.
             var look = FirstAppearance(appearances, service => service.SurfaceLook(surface))
                 ?? (textureId is null ? null : FirstAppearance(appearances, service => service.Terrain(textureId)));
-            var turn = TurnOf(look);
-            layers.Add(new(id, Rgb.Hex(defaultRgb), textureId is null ? null : catalog.TexturePath(textureId), surface, Turn: turn));
+            layers.Add(new(id, Rgb.Hex(defaultRgb), textureId is null ? null : catalog.TexturePath(textureId), surface,
+                Turn: TurnOf(look), Curve: CurveOf(look)));
         }
 
         // Patch partners resolve once every terrain has its layer; a partner without a layer (or itself) is ignored.
@@ -102,6 +103,7 @@ public sealed class TerrainPalette
     }
 
     private static float TurnOf(TileAppearance? appearance) => Math.Clamp(appearance?.TurnDegrees ?? 180, 0, 180) / 180f;
+    private static float CurveOf(TileAppearance? appearance) => Math.Clamp(appearance?.CurveDegrees ?? 0, 0, 90) / 180f;
 
     /// <summary>Returns a material layer index, or <see cref="ColorOnlyLayer"/> when the terrain exceeds the layer budget.</summary>
     public int LayerOf(string terrainId) => _terrainLayers.GetValueOrDefault(terrainId, ColorOnlyLayer);

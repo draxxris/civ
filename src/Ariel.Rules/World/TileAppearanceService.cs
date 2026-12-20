@@ -5,11 +5,17 @@ namespace Ariel.Rules.World;
 internal sealed class TileAppearanceService : ITileAppearanceService
 {
     private const int ForestFloor = 0x4a5736;
+    // How far the sea floor's ripples sweep either way as they curve from tile to tile.
+    private const int SeabedCurve = 45;
 
     private static readonly IReadOnlyDictionary<string, TileAppearance> Terrains = new Dictionary<string, TileAppearance>(StringComparer.Ordinal)
     {
-        ["world:coast"] = new(0x4a8fd0), ["world:ocean"] = new(0x234f9c),
-        ["world:slimy_coast"] = new(0x4a8fd0), ["world:slimy_ocean"] = new(0x234f9c),
+        // The sea floor under the water is drawn from these layers, in the seabeds' own rippled sand: their ripples run the
+        // seabeds' way (SurfaceLook), turning only a little cell to cell and bending with the shared flow over the tiles.
+        ["world:coast"] = new(0x4a8fd0, TurnDegrees: 14, CurveDegrees: SeabedCurve),
+        ["world:ocean"] = new(0x234f9c, TurnDegrees: 14, CurveDegrees: SeabedCurve),
+        ["world:slimy_coast"] = new(0x4a8fd0, TurnDegrees: 14, CurveDegrees: SeabedCurve),
+        ["world:slimy_ocean"] = new(0x234f9c, TurnDegrees: 14, CurveDegrees: SeabedCurve),
         // Spread: lush ground grows past the tile edge into drier ground (grass into plains, plains into desert).
         // Patch: a neighbouring ground shows through in places, so wide areas of one terrain are not uniform.
         // Desert ripples and grass blades lie with the wind: their textures turn only a little, so the flow stays
@@ -79,11 +85,12 @@ internal sealed class TileAppearanceService : ITileAppearanceService
         _ => null,
     };
 
-    // The seabeds are rippled sand like the desert's, and the ripples run the same way: they turn only a little.
+    // The seabeds are rippled sand like the desert's, and the ripples run the same way: they turn only a little, and
+    // bend with the same flow as the water terrains' floors so the two agree where they meet.
     public TileAppearance? SurfaceLook(TerrainSurface surface) => surface switch
     {
-        TerrainSurface.Seabed => new(0x234f9c, TurnDegrees: 14),
-        TerrainSurface.DeepSeabed => new(0x17366b, TurnDegrees: 14),
+        TerrainSurface.Seabed => new(0x234f9c, TurnDegrees: 14, CurveDegrees: SeabedCurve),
+        TerrainSurface.DeepSeabed => new(0x17366b, TurnDegrees: 14, CurveDegrees: SeabedCurve),
         _ => null,
     };
 

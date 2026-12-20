@@ -136,14 +136,18 @@ public interface ILedgerSourceLabel
 /// whose ground shows through in scattered patches over <paramref name="PatchPercent"/> (0..100) of the ground, so a
 /// large area of one terrain does not look uniform. <paramref name="TurnDegrees"/> (terrains and surfaces, 0..180) is
 /// the largest random turn the renderer may give the ground texture to hide its repeat; ground with a direction, such
-/// as wind-blown sand ripples, keeps a small value so its pattern stays roughly parallel. <paramref name="Riverbed"/>
+/// as wind-blown sand ripples, keeps a small value so its pattern stays roughly parallel. <paramref name="CurveDegrees"/>
+/// (terrains and surfaces, 0..90) sweeps that direction across the map in broad curves, by up to this much either way:
+/// every layer with it follows one shared flow, so the pattern bends gently from tile to tile and across neighbouring
+/// layers instead of keeping one heading everywhere. <paramref name="Riverbed"/>
 /// (terrains only) is the ground the renderer shows along a river's banks where it runs through this terrain.
 /// <paramref name="Shore"/> (terrains only) is the ground it shows where this terrain meets the sea or a lake without a
 /// cliff; <see cref="Game.Shore.None"/> lets the ground run straight into the water. <paramref name="Boulders"/> (terrains
 /// only) is the stone of the boulders the renderer sets where a river's bank meets the coast in this terrain.</summary>
 public sealed record TileAppearance(int Rgb, int TintPercent = 0, int Marks = 0, string? Scatter = null, int ScatterDensity = 0,
     int Spread = 50, FeatureLook? Look = null, string? Patch = null, int PatchPercent = 0, int TurnDegrees = 180,
-    Riverbed Riverbed = Riverbed.Gravel, Shore Shore = Shore.None, Boulders Boulders = Boulders.RiverRock);
+    Riverbed Riverbed = Riverbed.Gravel, Shore Shore = Shore.None, Boulders Boulders = Boulders.RiverRock,
+    int CurveDegrees = 0);
 
 /// <summary>The ground exposed along a river's banks. The client draws each procedurally.</summary>
 public enum Riverbed
