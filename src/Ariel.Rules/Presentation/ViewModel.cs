@@ -74,8 +74,10 @@ public sealed record Paragraph(string Id, string Text, Tone Tone = Tone.Normal, 
 public sealed record ListItem(string Id, string Title, string? Detail = null, string? Icon = null, Tone Tone = Tone.Normal,
     string? Tooltip = null) : ViewElement(Id);
 
-/// <summary>A labelled value, as in the city screen's figures.</summary>
-public sealed record StatLine(string Id, string Label, string Value, Tone Tone = Tone.Normal, string? Tooltip = null) : ViewElement(Id);
+/// <summary>A labelled value, as in the city screen's figures, optionally led by the icon of a content id. The value
+/// may carry <see cref="Symbols"/> markers, drawn as icons; the tooltip covers the whole line.</summary>
+public sealed record StatLine(string Id, string Label, string Value, Tone Tone = Tone.Normal, string? Tooltip = null,
+    string? Icon = null) : ViewElement(Id);
 
 /// <summary>A control that does <see cref="Action"/>. It is disabled when <see cref="Action"/> is null or
 /// <see cref="Disabled"/> gives a reason, which the renderer shows as its tooltip. <see cref="Selected"/> marks the

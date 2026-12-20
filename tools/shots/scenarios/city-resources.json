@@ -1,0 +1,20 @@
+{
+ "// note": "A city and the resources around it, one in each link state, for the city screen's resources panel and the map tooltip's reason: copper mined and joined by road (the forge adds production), cattle on a pasture joined by road (the supermarket adds health), tobacco on a plantation joined by road (the supermarket makes it unhealthy), wheat farmed with no road, wine with no winery, and a pasture in disrepair. Capture with --stage city --world tiny.",
+ "fill": { "terrain": "world:grass", "kind": "Flat" },
+ "techs": ["research:mining", "research:bronze_working", "research:hunting", "research:animal_husbandry",
+           "research:agriculture", "research:fermentation", "research:metal_casting", "research:refrigeration",
+           "research:mysticism", "research:calendar"],
+ "tiles": [
+  { "at": [6, 6], "city": { "owner": 0, "name": "Resourceton", "population": 6, "buildings": ["cities:forge", "cities:supermarket"] } },
+  { "rect": [3, 3, 9, 9], "owner": 0 },
+  { "at": [9, 6], "kind": "Hills", "bonus": "copper", "improvement": "mine" },
+  { "at": [3, 6], "bonus": "cow", "improvement": "pasture" },
+  { "at": [7, 4], "bonus": "wheat", "improvement": "farm" },
+  { "at": [5, 8], "terrain": "world:plains", "bonus": "wine" },
+  { "at": [7, 8], "bonus": "tobacco", "improvement": "plantation" },
+  { "at": [4, 4], "bonus": "cow", "improvement": "pasture", "disrepair": "improvement" }
+ ],
+ "roads": [ [[6, 6], [7, 6], [8, 6], [9, 6]], [[6, 6], [5, 6], [4, 6], [3, 6]], [[6, 6], [6, 7], [7, 8]] ],
+ "clearUnits": true,
+ "focus": [6, 6]
+}

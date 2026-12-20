@@ -43,7 +43,9 @@ internal sealed partial class CityUi : Control
     private string? _shownModStatsKey;
     private readonly VBoxContainer _panelStatus = Ui.VBox(6);
     private readonly VBoxContainer _panelDetails = Ui.VBox(6);
+    private readonly VBoxContainer _panelLedgers = Ui.VBox(4);
     private readonly ViewRenderer _statusRenderer;
+    private readonly ViewRenderer _ledgersRenderer;
     private readonly ViewRenderer _detailsRenderer;
     private readonly SymbolLabel _happyText = new(14, Ui.Good);
     private readonly SymbolLabel _healthText = new(14, Ui.Good);
@@ -64,6 +66,7 @@ internal sealed partial class CityUi : Control
         _session = session; _icons = icons;
         _statusRenderer = new ViewRenderer(icons, action => _session.Screens.Press(action));
         _detailsRenderer = new ViewRenderer(icons, action => _session.Screens.Press(action));
+        _ledgersRenderer = new ViewRenderer(icons, action => _session.Screens.Press(action));
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _left.SetAnchorsPreset(LayoutPreset.LeftWide);
@@ -153,6 +156,8 @@ internal sealed partial class CityUi : Control
         box.AddChild(food);
         box.AddChild(_stats);
         box.AddChild(wellbeing);
+        _panelLedgers.Visible = false;
+        box.AddChild(_panelLedgers);
         for (int i = 0; i < _ledgers.Length; i++) { _ledgers[i] = Ui.VBox(6); _ledgers[i].Visible = false; box.AddChild(_ledgers[i]); }
         _left.AddChild(Ui.Scroll(box));
     }
@@ -171,6 +176,8 @@ internal sealed partial class CityUi : Control
         FillFood(c);
         FillStats(c);
         FillWellbeing(c);
+        _panelLedgers.Visible = c.Panels.Ledgers.Count > 0;
+        _ledgersRenderer.Show(_panelLedgers, c.Panels.Ledgers);
         RefreshLedger(0, $"{Symbols.Of(Symbols.Food)} Food", c.FoodLedger);
         RefreshLedger(1, $"{Symbols.Of(Symbols.Production)} Production", c.ProductionLedger);
         RefreshLedger(2, $"{Symbols.Of(Symbols.Commerce)} Commerce", c.CommerceLedger);

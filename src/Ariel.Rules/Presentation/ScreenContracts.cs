@@ -36,8 +36,9 @@ public interface IGameScreen : IHasId
 }
 
 /// <summary>Where a contribution sits in the city screen: the figures grid, the status block over the ledgers (alerts
-/// and the city's own controls), or the detail column beside production.</summary>
-public enum CityPanelSlot { Stats, Status, Details }
+/// and the city's own controls), the detail column beside production, or the ledger column between the happiness and
+/// health figures and the yield ledgers, for what the city has and what each thing it has gives it.</summary>
+public enum CityPanelSlot { Stats, Status, Details, Ledgers }
 
 /// <summary>Rows a mod adds to the city screen. Describe returns nothing for a city it has nothing to say about.
 /// Contributions in one slot keep registration order.</summary>

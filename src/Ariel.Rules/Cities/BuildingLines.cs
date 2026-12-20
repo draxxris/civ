@@ -85,16 +85,12 @@ internal sealed class BuildingLines
         Bonuses = Keyed(b.BonusYieldChanges.Keys.Concat(b.BonusYieldModifiers.Keys).Concat(b.BonusHappinessChanges.Keys)
             .Concat(b.BonusHealthChanges.Keys), bonus => Make(sink =>
         {
-            var yields = b.BonusYieldChanges.GetValueOrDefault(bonus);
-            var percent = b.BonusYieldModifiers.GetValueOrDefault(bonus);
-            if (yields != default || percent != default)
-            {
-                string source = b.Id + ":" + bonus;
-                sink.AddYield(source, yields);
-                sink.AddYield(source, percent, true);
-            }
-            sink.Add(b.Id, "cities:happiness", b.BonusHappinessChanges.GetValueOrDefault(bonus));
-            sink.Add(b.Id, HealthKeys.Bonus, b.BonusHealthChanges.GetValueOrDefault(bonus));
+            // Every line names the resource as well as the building, so the city screen can list it under the resource.
+            string source = b.Id + ":" + bonus;
+            sink.AddYield(source, b.BonusYieldChanges.GetValueOrDefault(bonus));
+            sink.AddYield(source, b.BonusYieldModifiers.GetValueOrDefault(bonus), true);
+            sink.Add(source, "cities:happiness", b.BonusHappinessChanges.GetValueOrDefault(bonus));
+            sink.Add(source, HealthKeys.Bonus, b.BonusHealthChanges.GetValueOrDefault(bonus));
         }));
         Specialists = Make(sink =>
         {

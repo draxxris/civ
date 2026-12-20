@@ -111,5 +111,6 @@ public sealed class CityQueryContractsTests(LoadedMods mods) : IClassFixture<Loa
             new Dictionary<string, int>(original.ConnectedCounts(sim, player, city)) { [Resource] = 1 };
         public int ConnectedCount(Simulation sim, int player, int city, string bonus) => ConnectedCounts(sim, player, city).GetValueOrDefault(bonus);
         public IReadOnlySet<TileId> ConnectedTiles(Simulation sim, int player, int city) => original.ConnectedTiles(sim, player, city);
+        public ResourceLink? Link(Simulation sim, int player, TileId tile) => original.Link(sim, player, tile);
     }
 }

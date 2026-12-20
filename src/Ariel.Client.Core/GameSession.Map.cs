@@ -56,6 +56,7 @@ public sealed partial class GameSession
         var terrain = Sim.Content.Get<Schema.TerrainDef>(plot.Terrain).Name;
         var lines = new List<string>();
         AddPlotLines(plot, lines);
+        AddResourceLink(hex, plot, lines);
         AddOwnerLines(plot, lines);
         if (sight == Sight.Visible)
         {
@@ -74,6 +75,38 @@ public sealed partial class GameSession
         if (plot.Route is { } r) lines.Add(Sim.Content.Get<Schema.RouteDef>(r).Name);
         if (plot.RiverEdges != 0) lines.Add("River");
 
+    }
+
+    /// <summary>Why the resource on a tile does or does not reach the local player's cities, under its name. Asked only
+    /// of a tile the local player both owns and remembers owning, so it reads live state only where the player sees its
+    /// own territory; any other tile says no more than that it lies outside the borders.</summary>
+    private void AddResourceLink(Hex hex, RevealedPlotSnapshot plot, List<string> lines)
+    {
+        if (plot.Bonus is not { } bonus || !BonusVisible(bonus)) return;
+        var tile = Sim.State.Grid.TileAt(hex);
+        if (plot.Owner != LocalPlayer || Sim.State.Plots[tile.Value].Owner != LocalPlayer)
+        {
+            lines.Add("   Outside your borders");
+            return;
+        }
+        if (Service<IResourceNetwork>().Link(Sim, LocalPlayer, tile) is not { } link) return;
+        string Improvements() => link.Improvements is { Count: > 0 } ids
+            ? string.Join(" or ", ids.Select(id => Sim.Content.Get<Schema.ImprovementDef>(id).Name)) : "an improvement";
+        lines.Add("   " + link.State switch
+        {
+            ResourceLinkState.Connected => "Connected: supplies " + CityList(link.Cities ?? []),
+            ResourceLinkState.NeedsTech => $"Needs {Sim.Content.Get<Schema.TechDef>(link.Tech!).Name} to be traded",
+            ResourceLinkState.NeedsImprovement => $"Not collected: build {Improvements()}",
+            ResourceLinkState.ImprovementInactive => $"Not collected: repair the {Improvements()}",
+            ResourceLinkState.NotLinked => "Not linked: connect it to a city by road, river or coast",
+            _ => "Outside your borders",
+        });
+    }
+
+    private string CityList(IReadOnlyList<int> cities)
+    {
+        var names = cities.Select(id => Sim.State.FindCity(id)?.Name ?? "City " + id).ToList();
+        return names.Count <= 2 ? string.Join(" and ", names) : $"{names[0]} and {names.Count - 1} other cities";
     }
 
     /// <summary>Resources are shown only after their reveal technology is known.</summary>

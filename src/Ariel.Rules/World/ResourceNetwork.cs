@@ -369,11 +369,53 @@ internal sealed class ResourceNetwork : IResourceNetwork, ICityConnectionService
     private static bool ConnectedBonus(Simulation sim, int player, TileId tile, string id)
     {
         var plot = sim.State.Plots[tile.Value];
+        // Most resource tiles a flood passes are other players'; their owner settles them before any content lookup.
         if (plot.Owner != player || plot.Bonus != id) return false;
         var bonus = PlotYieldService.RevealedBonus(sim, player, plot);
-        if (bonus is null || (bonus.TradeTech is { } tech && !sim.KnowsTech(player, tech))) return false;
-        if (CityNode(sim, player, tile)) return true;
-        return plot.ActiveImprovement is { } improvement && sim.Content.Get<S.ImprovementDef>(improvement).BonusEffects.GetValueOrDefault(id)?.Connects == true;
+        return bonus is not null && Collection(sim, player, tile, plot, bonus) is null;
+    }
+    /// <summary>The first rule that keeps a revealed resource from being collected for the player's network, or null
+    /// when it is collected: the count and <see cref="Link"/> both ask this, so the reason shown is the rule applied.</summary>
+    private static ResourceLinkState? Collection(Simulation sim, int player, TileId tile, Plot plot, S.BonusDef bonus)
+    {
+        if (plot.Owner != player) return ResourceLinkState.OutsideBorders;
+        if (bonus.TradeTech is { } tech && !sim.KnowsTech(player, tech)) return ResourceLinkState.NeedsTech;
+        if (CityNode(sim, player, tile)) return null;
+        if (plot.ActiveImprovement is { } active && Collects(sim, active, bonus.Id)) return null;
+        return plot.Improvement is { } idle && Collects(sim, idle, bonus.Id) ? ResourceLinkState.ImprovementInactive : ResourceLinkState.NeedsImprovement;
+    }
+    private static bool Collects(Simulation sim, string improvement, string bonus) =>
+        sim.Content.Get<S.ImprovementDef>(improvement).BonusEffects.GetValueOrDefault(bonus)?.Connects == true;
+
+    /// <summary>The improvements that would collect the resource, narrowed to those a build the player's technologies
+    /// allow lays down, unless it can lay none of them yet: then all of them, so the player learns what to aim for.</summary>
+    private static IReadOnlyList<string> Collectors(Simulation sim, int player, string bonus)
+    {
+        var all = sim.Content.Get<S.ImprovementDef>().All.Where(i => Collects(sim, i.Id, bonus)).Select(i => i.Id).Order(StringComparer.Ordinal).ToList();
+        var context = new RequirementContext(sim, player);
+        var buildable = all.Where(id => sim.Content.Get<S.BuildDef>().All
+            .Any(b => b.ImprovementType == id && sim.Content.Requirements.PassesKind(b.Requirements, context, "tech"))).ToList();
+        return buildable.Count > 0 ? buildable : all;
+    }
+
+    public ResourceLink? Link(Simulation sim, int player, TileId tile)
+    {
+        var plot = sim.State.Plots[tile.Value];
+        if (plot.Bonus is null || PlotYieldService.RevealedBonus(sim, player, plot) is not { } bonus) return null;
+        switch (Collection(sim, player, tile, plot, bonus))
+        {
+            case ResourceLinkState.NeedsTech: return new(ResourceLinkState.NeedsTech, Tech: bonus.TradeTech);
+            case ResourceLinkState.ImprovementInactive: return new(ResourceLinkState.ImprovementInactive, Improvements: [plot.Improvement!]);
+            case ResourceLinkState.NeedsImprovement:
+                return new(ResourceLinkState.NeedsImprovement, Improvements: Collectors(sim, player, bonus.Id));
+            case { } other: return new(other);
+        }
+        // Cities of one network share its flood, so each network is flooded once.
+        var reached = new List<int>();
+        foreach (var group in PlayerGroups(sim, player))
+            if (group.Count > 0 && ConnectedTiles(sim, player, group[0]).Contains(tile)) reached.AddRange(group);
+        reached.Sort();
+        return reached.Count > 0 ? new(ResourceLinkState.Connected, Cities: reached) : new(ResourceLinkState.NotLinked);
     }
 }
 

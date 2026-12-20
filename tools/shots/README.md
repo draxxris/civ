@@ -126,6 +126,13 @@ the run and appear in the error. A second city on the same tile stops the run. U
 Walls. Wall models remain visible with `--clean`. Omit `--clean` to inspect the city
 token, label, and units inside the ring.
 
+A scene can grant the local team technologies with `"techs": ["research:mining", ...]` (full
+ids), for resources that must be traded or buildings that need them.
+`tools/shots/scenarios/city-resources.json` puts a city among resources in every link state
+(joined by road, unlinked, uncollected, an improvement in disrepair) for the city screen's
+resources section: `mise run shot -- --stage city --world tiny --scenario
+tools/shots/scenarios/city-resources.json --screenshot city-resources --frames 3`.
+
 `tools/shots/scenarios/city-walls.json` puts walled cities against the ground that
 shapes their walls: a coast, a river, a forest with a farm, and hills with a cottage.
 Capture it with

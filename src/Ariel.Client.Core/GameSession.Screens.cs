@@ -4,9 +4,10 @@ namespace Ariel.Client;
 
 /// <summary>What one slot of the city screen holds from the mods: one section per contributing panel, in registration
 /// order, each under the panel's id.</summary>
-public sealed record CityPanels(IReadOnlyList<ViewElement> Stats, IReadOnlyList<ViewElement> Status, IReadOnlyList<ViewElement> Details)
+public sealed record CityPanels(IReadOnlyList<ViewElement> Stats, IReadOnlyList<ViewElement> Status, IReadOnlyList<ViewElement> Details,
+    IReadOnlyList<ViewElement> Ledgers)
 {
-    public static readonly CityPanels None = new([], [], []);
+    public static readonly CityPanels None = new([], [], [], []);
 }
 
 public sealed partial class GameSession
@@ -22,15 +23,18 @@ public sealed partial class GameSession
         var panels = Sim.Content.Services.Get<ICityPanel>();
         if (panels.Count == 0) return CityPanels.None;
         var context = Screens.ContextFor(null) with { City = city.Id };
-        List<ViewElement> stats = [], status = [], details = [];
+        List<ViewElement> stats = [], status = [], details = [], ledgers = [];
         foreach (var panel in panels)
         {
             var items = panel.Describe(context, city);
             if (items.Count == 0) continue;
-            var into = panel.Slot switch { CityPanelSlot.Stats => stats, CityPanelSlot.Status => status, _ => details };
+            var into = panel.Slot switch
+            {
+                CityPanelSlot.Stats => stats, CityPanelSlot.Status => status, CityPanelSlot.Ledgers => ledgers, _ => details,
+            };
             into.Add(new Section(panel.Id, null, items));
         }
-        return new(stats, status, details);
+        return new(stats, status, details, ledgers);
     }
 
     /// <summary>The mods' tags for a city in the city list, each in brackets, or empty when none has anything to say.</summary>

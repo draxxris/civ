@@ -384,7 +384,8 @@ public sealed class GlobalWarmingTests
         // The civic's own -10 is neither and stays.
         Assert.Equal(new CityEnvironmentalUnhealth(0, 2, 0), wellbeing.EnvironmentalUnhealth(sim, city.Id));
         Assert.Equal(10, lines.Where(l => l.Source == Warming + "class_unhealth").Sum(l => l.Amount));
-        Assert.Equal(1, lines.Where(l => l.Source == Warming + "healthy_bonus").Sum(l => l.Amount));
+        // The building's resource line names the resource too, so the city screen lists it under the resource.
+        Assert.Equal(1, lines.Where(l => l.Source == Warming + "healthy_bonus:" + Warming + "toxic").Sum(l => l.Amount));
     }
 
     [Fact]

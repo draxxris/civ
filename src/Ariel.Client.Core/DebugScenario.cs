@@ -29,6 +29,8 @@ namespace Ariel.Client;
 /// <c>[{"at":[5,5],"type":"warrior","owner":1,"health":40,"count":2}]</c>. Type accepts a full id or short name; owner
 /// defaults to 0, health to 100 and count to 1. Units are placed after tiles and cities.
 /// "revealResources": true gives the local team every resource's reveal technology, so every resource on the map shows.
+/// "techs": ["mod:tech", ...] gives the local team those technologies (full ids), for a scene whose resources
+/// must be traded or whose buildings need them.
 /// Every tile ends up revealed and visible, so no fog dims the scene. Not part of the game; it only edits the session state.
 /// A run without <c>--world</c> sizes the map to the scene (see <see cref="Frame"/>), clears every tile to flat ground
 /// first and shifts the scene's coordinates to fit it; a run with <c>--world</c> lays the scene over the generated map.
@@ -230,6 +232,13 @@ public static class DebugScenario
         }
         if (root.TryGetProperty("units", out var units))
             foreach (var entry in units.EnumerateArray()) AddUnits(session, entry);
+        if (root.TryGetProperty("techs", out var techs))
+            foreach (var tech in techs.EnumerateArray())
+            {
+                var id = tech.GetString()!;
+                if (!session.Sim.Content.TryGet<Schema.TechDef>(id, out _)) throw new ArgumentException($"Unknown tech '{id}' in scenario.");
+                session.MyTeam.Techs.Add(id);
+            }
         if (root.TryGetProperty("revealResources", out var reveal) && reveal.GetBoolean())
             foreach (var bonus in session.Sim.Content.Get<Schema.BonusDef>().All)
                 if (bonus.RevealTech is { } tech) session.MyTeam.Techs.Add(tech);

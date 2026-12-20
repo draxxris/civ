@@ -98,15 +98,24 @@ internal sealed class ViewRenderer(IconCache icons, Action<ScreenAction?> press)
         return line;
     }
 
-    private static Control StatOf(StatLine s)
+    private Control StatOf(StatLine s)
     {
         var row = Ui.HBox(8);
+        if (s.Icon is { } icon) row.AddChild(Ui.Icon(icons.TextureOrMissing(icon), 22));
         var name = Ui.Text(s.Label, 14, Ui.Dim, wrap: false);
         name.SizeFlagsHorizontal = Control.SizeFlags.Fill;
         row.AddChild(name);
-        var value = Ui.Text(s.Value, 14, s.Tone == Tone.Normal ? null : ColourOf(s.Tone));
-        if (s.Tooltip is { } tip) { value.TooltipText = tip; value.MouseFilter = Control.MouseFilterEnum.Pass; }
+        Control value;
+        if (s.Value.Contains("[icon=", StringComparison.Ordinal))
+        {
+            var symbols = new SymbolLabel(14, s.Tone == Tone.Normal ? Colors.White : ColourOf(s.Tone));
+            symbols.Write(s.Value);
+            value = symbols;
+        }
+        else value = Ui.Text(s.Value, 14, s.Tone == Tone.Normal ? null : ColourOf(s.Tone));
         row.AddChild(value);
+        // The labels pass the pointer through, so the whole line shows the tooltip.
+        if (s.Tooltip is { } tip) { row.TooltipText = tip; row.MouseFilter = Control.MouseFilterEnum.Stop; }
         return row;
     }
 

@@ -66,6 +66,8 @@ public sealed class CitiesModule : IPreparableMod
         context.RegisterService<IProductionKind>("unit_kind", new ProductionKind<Ariel.Content.Schema.UnitDef>("cities:unit", "Units", u => u.Cost, production,
             _ => QueueScope.None, UnitSummary.Of));
         context.RegisterService<ILedgerSourceLabel>("plot_labels", new PlotSourceLabel());
+        context.RegisterService<ILedgerSourceLabel>("resource_labels", new ResourceSourceLabel());
+        context.RegisterService<Ariel.Presentation.ICityPanel>("resources", new CityResourcesPanel());
         context.RegisterService<ICityYieldService>("yields", yields);
         context.RegisterService<ICityWellbeingService>("wellbeing", wellbeing);
         context.RegisterService<ICityWorkService>("work", work);

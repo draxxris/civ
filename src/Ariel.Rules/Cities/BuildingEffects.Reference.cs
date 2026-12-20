@@ -99,16 +99,11 @@ internal sealed partial class BuildingEffects
         {
             foreach (var bonus in bonuses.Keys.Order(StringComparer.Ordinal))
             {
-                var yields = b.BonusYieldChanges.GetValueOrDefault(bonus);
-                var percent = b.BonusYieldModifiers.GetValueOrDefault(bonus);
-                if (yields != default || percent != default)
-                {
-                    string source = b.Id + ":" + bonus;
-                    sink.AddYield(source, yields);
-                    sink.AddYield(source, percent, true);
-                }
-                sink.Add(b.Id, "cities:happiness", b.BonusHappinessChanges.GetValueOrDefault(bonus));
-                sink.Add(b.Id, HealthKeys.Bonus, b.BonusHealthChanges.GetValueOrDefault(bonus));
+                string source = b.Id + ":" + bonus;
+                sink.AddYield(source, b.BonusYieldChanges.GetValueOrDefault(bonus));
+                sink.AddYield(source, b.BonusYieldModifiers.GetValueOrDefault(bonus), true);
+                sink.Add(source, "cities:happiness", b.BonusHappinessChanges.GetValueOrDefault(bonus));
+                sink.Add(source, HealthKeys.Bonus, b.BonusHealthChanges.GetValueOrDefault(bonus));
             }
         }
         if (!b.SpecialistSlots.IsEmpty)

@@ -65,7 +65,34 @@ public interface IResourceNetwork
     IReadOnlySet<TileId> ConnectedTiles(Simulation sim, int player, int city);
     /// <summary>All physical copies in one network traversal.</summary>
     IReadOnlyDictionary<string, int> ConnectedCounts(Simulation sim, int player, int city);
+    /// <summary>Whether the resource on a tile reaches the player's cities and, if not, the first rule that stops it, in
+    /// the order the count applies them. Null where the tile has no resource the player can see. Floods each of the
+    /// player's networks once at most, so ask it for one tile at a time (a hover), not across the map.</summary>
+    ResourceLink? Link(Simulation sim, int player, TileId tile);
 }
+
+/// <summary>Why a tile's resource does or does not reach a player's cities (<see cref="IResourceNetwork.Link"/>).</summary>
+public enum ResourceLinkState
+{
+    /// <summary>The tile lies outside the player's borders.</summary>
+    OutsideBorders,
+    /// <summary>The player lacks <see cref="ResourceLink.Tech"/>, the technology that lets the resource be traded.</summary>
+    NeedsTech,
+    /// <summary>No city and no improvement that collects the resource stands on the tile.</summary>
+    NeedsImprovement,
+    /// <summary>A collecting improvement stands on the tile but does not work: it is pillaged or in disrepair.</summary>
+    ImprovementInactive,
+    /// <summary>The resource is collected, but no route, river or sea lane links the tile to one of the player's cities.</summary>
+    NotLinked,
+    /// <summary>The resource reaches <see cref="ResourceLink.Cities"/>.</summary>
+    Connected,
+}
+
+/// <summary>A tile resource's link to its player's cities. <see cref="Improvements"/> names the improvements that
+/// would collect it (for <see cref="ResourceLinkState.NeedsImprovement"/>) or the one that stands idle (for
+/// <see cref="ResourceLinkState.ImprovementInactive"/>); <see cref="Cities"/> the cities it reaches, in id order.</summary>
+public sealed record ResourceLink(ResourceLinkState State, string? Tech = null, IReadOnlyList<string>? Improvements = null,
+    IReadOnlyList<int>? Cities = null);
 /// <summary>Physical city connection through routes, rivers and unlocked water trade.</summary>
 public interface ICityConnectionService
 {

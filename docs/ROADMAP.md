@@ -376,7 +376,17 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
   (`art/models/<id>.glb`, built by `tools/art/improvement_models.py`) standing on a spot
   off the tile centre that avoids rivers and the wrong side of the shore. Scatter props
   keep the spot clear. Manufactured goods have no model. The model is the resource's
-  only mark on the map; the tile's hover tooltip names it.
+  only mark on the map; the tile's hover tooltip names it and says why it does or does
+  not reach a city: connected (and to which cities), outside your borders, needs the
+  trade technology, needs a collecting improvement (named), improvement in disrepair, or
+  not linked to a city by road, river or coast.
+- **City resources section**: The city screen's left column lists the resources the city
+  has, each with its icon and its net benefit (as the city's ledgers count it) drawn with
+  yield and wellbeing icons, toned by gain, loss or mix. The row's tooltip gives the
+  copies and where they come from (own tiles, trade, supply, free copies from buildings)
+  and what each source adds: the resource's own effect and each building or trait. A
+  building's resource yields, happiness and health are attributed to the resource in
+  the ledgers (`building:resource`), which also show as "Forge (Copper)".
 - **Map overlays & local toggles**: Independent visual toggles for tile yield badges,
   hex grid lines, and cultural borders. Managed locally in
   `GamePreferences` without affecting simulation state or hashes, strictly respecting

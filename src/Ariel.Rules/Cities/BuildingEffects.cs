@@ -162,7 +162,7 @@ internal sealed partial class BuildingEffects : IModifierSource
     /// the owner exchanges need a second lookup. Kept across scopes, threads and writes as well
     /// (<see cref="KeptQuery{TKey,TValue}"/>), under this source's own promise: every vicinity requirement and power
     /// question of every scoring thread asks it.</summary>
-    private static IReadOnlyDictionary<string, int> Available(Simulation sim, City city) =>
+    internal static IReadOnlyDictionary<string, int> Available(Simulation sim, City city) =>
         CityReadScope.Run(sim, scope => CityReadScope.Memo(scope.Available, city,
             () => AvailableKept.Get(sim, city.Id, () => AvailableUncached(sim, city))));
     private static readonly KeptQuery<int, IReadOnlyDictionary<string, int>> AvailableKept =
