@@ -18,6 +18,7 @@ namespace Ariel.Client;
 /// --open-screen id           open a screen a mod registers, by id (espionage:screen) or by the id of a mod with one
 ///                            screen (espionage); rivals are met first so a screen about them has content
 /// --press id[,id...]         then press these controls of the open screen by element id, in order (rival:1)
+/// --overlays a[,b...]      turn on exactly these map overlays: yields, grid, borders (as the checkboxes under the map)
 /// --focus kind               hills|forest|jungle|road|peak|river|city: centre on the best patch of that kind
 /// --focus-tile col,row       centre on a tile
 /// --pitch deg --yaw deg --distance n   camera pose (yaw 0 looks north; pitch 62 and distance 18 are the defaults)
@@ -78,6 +79,8 @@ internal sealed record DebugOptions
     public string? OpenScreen { get; private init; }
     /// <summary>Element ids of the open screen's controls to press, in order, once it is open.</summary>
     public IReadOnlyList<string> Press { get; private init; } = [];
+    /// <summary>The map overlays to show (yields, grid, borders), or null to keep the player's own.</summary>
+    public MapOverlays? Overlays { get; private init; }
     public IReadOnlyDictionary<string, double> Tuning { get; private init; } = new Dictionary<string, double>();
     public double ScatterDensityScale { get; private init; } = 1;
     public double? TreeKeep { get; private init; }
@@ -125,6 +128,7 @@ internal sealed record DebugOptions
             SaveToFile = Raw("--save-to"), LoadSaveFile = Raw("--load-save"), Wireframe = args.Contains("--wireframe"), Stats = args.Contains("--stats"), Tuning = tuning,
             OpenScreen = Raw("--open-screen"),
             Press = Raw("--press")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [],
+            Overlays = Raw("--overlays") is { } overlays ? ParseOverlays(overlays) : null,
             ScatterDensityScale = Float("--scatter-density-scale") ?? 1,
             TreeKeep = keep.TryGetValue("tree", out var tk) ? tk : null, OtherKeep = keep.TryGetValue("other", out var ok) ? ok : null,
         };
@@ -136,6 +140,15 @@ internal sealed record DebugOptions
         if (int.TryParse(value, out int n)) return n;
         int i = Array.FindIndex(TerrainDebugNames, name => name.Equals(value, StringComparison.OrdinalIgnoreCase));
         return i >= 0 ? i : throw new ArgumentException($"Unknown terrain debug '{value}'.");
+    }
+
+    private static MapOverlays ParseOverlays(string list)
+    {
+        var names = list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(n => n.ToLowerInvariant()).ToHashSet();
+        if (names.Except(["yields", "grid", "borders"]).FirstOrDefault() is { } unknown)
+            throw new ArgumentException($"Unknown map overlay '{unknown}'; expected yields, grid or borders.");
+        return new(Yields: names.Contains("yields"), Grid: names.Contains("grid"), CulturalBorders: names.Contains("borders"));
     }
 
     private static IEnumerable<KeyValuePair<string, double>> Pairs(string? list)

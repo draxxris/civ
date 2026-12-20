@@ -40,6 +40,9 @@ module's), by its id or its owner's id, after meeting
 every rival. `--press` then clicks controls by their element ids, in order. To capture a
 mod that is not shipped, point `ARIEL_MODS` at a folder holding it.
 
+`--overlays yields,borders` turns on exactly the map overlays named (`yields`, `grid`,
+`borders`), as the checkboxes under the map would.
+
 ## Looking around by hand
 
 Drop `--screenshot` and add `--inspect` to start on the same scene with the same pose

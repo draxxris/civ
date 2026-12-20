@@ -314,6 +314,9 @@ to start ends an unattended run with exit code 1.
   rival is met first. An unknown screen prints the registered ids and exits with 1.
 - `--press <id>[,<id>...]`: press controls of the open screen by element id, in order, as
   clicks would: `--world tiny --opponents 1 --open-screen espionage --press rival:1`.
+- `--overlays <name>[,<name>...]`: turn on exactly these map overlays (`yields`, `grid`,
+  `borders`) as the checkboxes under the map would; `--overlays yields,borders` shows the
+  yield icons with the default borders kept.
 - `--frames N`: ready frames to wait before each capture (the first, with `--shots`).
   The default is 60, or 30 with a scene switch, and 90 in the stage tour.
 - `--pose-frames N`: frames each later `--shots` pose waits before its capture. The

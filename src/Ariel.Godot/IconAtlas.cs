@@ -29,12 +29,37 @@ internal sealed class IconAtlas
     }
 
     /// <summary>UV rectangle of an icon, adding it on first use; null when the id has no art or the atlas is full.</summary>
-    public Rect2? UvOf(string? id)
+    public Rect2? UvOf(string? id) => id == null ? null : Pack(id, () => _icons.ImageOf(id));
+
+    /// <summary>UV rectangle of a <see cref="Ariel.Presentation.Symbols"/> icon (<c>res://Symbols/&lt;key&gt;.png</c>),
+    /// in colour or, with <paramref name="grey"/>, desaturated and dimmed, as a thing shown but not in use; null when the
+    /// key has no art.</summary>
+    public Rect2? UvOfSymbol(string key, bool grey) => Pack($"symbol:{key}:{(grey ? "grey" : "colour")}", () =>
     {
-        if (id == null) return null;
+        string path = $"res://Symbols/{key}.png";
+        if (!Godot.FileAccess.FileExists(path)) return null;
+        var image = Image.LoadFromFile(path);
+        image.Convert(Image.Format.Rgba8);
+        if (grey) Desaturate(image);
+        return image;
+    });
+
+    private static void Desaturate(Image image)
+    {
+        for (int y = 0; y < image.GetHeight(); y++)
+            for (int x = 0; x < image.GetWidth(); x++)
+            {
+                var c = image.GetPixel(x, y);
+                float l = (0.3f * c.R + 0.59f * c.G + 0.11f * c.B) * 0.8f;
+                image.SetPixel(x, y, new Color(l, l, l, c.A * 0.85f));
+            }
+    }
+
+    private Rect2? Pack(string id, Func<Image?> load)
+    {
         if (_cells.TryGetValue(id, out var cell)) return cell;
-        var source = _icons.ImageOf(id);
-        if (source == null || _next >= PerRow * PerRow) return _cells[id] = null;
+        var source = _next < PerRow * PerRow ? load() : null;
+        if (source == null) return _cells[id] = null;
         int x = _next % PerRow * Cell, y = _next / PerRow * Cell;
         _next++;
         var sized = (Image)source.Duplicate();

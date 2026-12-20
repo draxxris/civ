@@ -387,10 +387,12 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
   and what each source adds: the resource's own effect and each building or trait. A
   building's resource yields, happiness and health are attributed to the resource in
   the ledgers (`building:resource`), which also show as "Forge (Copper)".
-- **Map overlays & local toggles**: Independent visual toggles for tile yield badges,
-  hex grid lines, and cultural borders. Managed locally in
-  `GamePreferences` without affecting simulation state or hashes, strictly respecting
-  fog-of-war perceived snapshots.
+- **Map overlays & local toggles**: Independent visual toggles for tile yields, hex grid
+  lines, and cultural borders. Yields show as icon stacks, one food, production or
+  commerce icon per point, each kind stacked down-right at 45 degrees, laid out as the
+  city screen lays out its work tiles (`YieldStack`). Only tiles in sight show them.
+  Managed locally in `GamePreferences` without affecting simulation state or hashes,
+  strictly respecting fog-of-war perceived snapshots.
 - **Continuous 3D blended terrain**:
   - Seamless 1024×1024 terrain textures with height in alpha.
   - Procedural terrain mesher generating continuous height and relief transitions,

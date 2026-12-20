@@ -593,6 +593,7 @@ public partial class Main : Node3D
 
     private void PrepareCaptureScene(GameSession session)
     {
+        if (_debug.Overlays is { } overlays) session.Overlays = overlays;
         if (_debug.Reveal) RevealEverything(session);
         if (_debug.ScenarioFile != null) _scenarioFocus = DebugScenario.Apply(session, _debug.ScenarioFile, _sceneWorld);
         else if (_debug.CustomScene) foreach (var plot in session.Sim.State.Plots) plot.Visible.Add(session.Me.TeamId);

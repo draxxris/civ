@@ -71,29 +71,31 @@ internal sealed partial class MapRenderer
 
     // --- city screen overlay --------------------------------------------------------------------
 
-    /// <summary>Work-tile tints go to the terrain shader (<c>tileB.G</c>); the yield labels stay as text.</summary>
+    /// <summary>Work-tile tints go to the terrain shader (<c>tileB.G</c>); each tile the city can work, and its own,
+    /// shows its yields as icons (<see cref="DrawYields"/>), in colour where a citizen works it and grey where none does.</summary>
     private void BuildOverlay()
     {
         var marks = new List<(Hex, byte)>();
+        var icons = new MeshBuilder { DefaultUv = _atlas.WhiteUv, Ground = GroundAt };
         foreach (var (hex, mark) in _session.TileMarks())
         {
-            if (mark is TileMark.None or TileMark.Selected || _session.SightOf(hex) == Sight.Hidden) continue;
+            if (mark is TileMark.None || _session.SightOf(hex) == Sight.Hidden) continue;
+            // The city's own tile is always worked.
+            if (mark == TileMark.Selected) { DrawYields(icons, hex, worked: true); continue; }
             marks.Add((hex, mark switch
             {
                 TileMark.Worked => TileDataTexture.MarkWorked,
                 TileMark.Workable => TileDataTexture.MarkWorkable,
                 _ => TileDataTexture.MarkLocked,
             }));
-            if (mark != TileMark.Locked) DrawYields(hex, mark);
+            if (mark != TileMark.Locked) DrawYields(icons, hex, mark == TileMark.Worked);
         }
+        _cityYields.Mesh = icons.Build(_yieldIconMaterial);
         _terrain.SetMarks(marks);
     }
 
-    private void DrawYields(Hex hex, TileMark mark)
-    {
-        var at = WorldOf(hex, YOverlay);
-        var y = _session.YieldsOf(hex);
-        var text = string.Join("  ", new[] { (y.Food, "F"), (y.Production, "P"), (y.Commerce, "C") }.Where(p => p.Item1 != 0).Select(p => $"{p.Item1}{p.Item2}"));
-        AddLabel(text.Length == 0 ? "-" : text, at + new Vector3(0, 0.25f, 0.55f), 20, mark == TileMark.Worked ? new Color(1f, 0.95f, 0.6f) : Colors.White);
-    }
+    /// <summary>The yields of a work tile as icons (<see cref="YieldStack"/>), greyed where no citizen works it.</summary>
+    private void DrawYields(MeshBuilder icons, Hex hex, bool worked) =>
+        // The icons rest on the ground under each of them (MeshBuilder.Ground).
+        YieldStack.Draw(icons, _atlas, PositionOf(hex, YOverlay), _session.YieldsOf(hex), grey: !worked);
 }

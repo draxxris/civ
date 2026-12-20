@@ -49,9 +49,9 @@ internal sealed partial class MapRenderer : Node3D
     private readonly GameSession _session;
     private readonly IconCache _icons;
     private readonly IconAtlas _atlas;
-    private readonly WrapMesh _land, _roads, _routeGround, _routeParts, _landIcons, _yieldBadges, _tokens, _tokenIcons, _selection, _path, _destination;
+    private readonly WrapMesh _land, _roads, _routeGround, _routeParts, _landIcons, _mapYields, _cityYields, _tokens, _tokenIcons, _selection, _path, _destination;
     private readonly TerrainRenderer _terrain;
-    private readonly StandardMaterial3D _opaque, _landIconMaterial, _tokenIconMaterial, _tokenMaterial;
+    private readonly StandardMaterial3D _opaque, _landIconMaterial, _tokenIconMaterial, _tokenMaterial, _yieldIconMaterial;
     private readonly ShaderMaterial _pathMaterial, _selectionMaterial, _destinationMaterial;
     private readonly List<(Label3D Label, Vector3 Base)> _labels = new();
     private readonly List<Label3D> _labelPool = new();
@@ -101,6 +101,9 @@ internal sealed partial class MapRenderer : Node3D
         _landIconMaterial = Material(_atlas.Texture, true, DrawOrder.LandIcons);
         _tokenMaterial = Material(null, true, DrawOrder.Tokens);
         _tokenIconMaterial = Material(_atlas.Texture, true, DrawOrder.TokenIcons);
+        // Yield icons, on the map's overlay and the city screen's work tiles, read over trees, resource models and units.
+        _yieldIconMaterial = Material(_atlas.Texture, true, DrawOrder.Labels);
+        _yieldIconMaterial.NoDepthTest = true;
         _pathMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/path.gdshader"), RenderPriority = DrawOrder.Path };
         _selectionMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/selection.gdshader"), RenderPriority = DrawOrder.Selection };
         _destinationMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/destination.gdshader"), RenderPriority = DrawOrder.Destination };
@@ -117,7 +120,8 @@ internal sealed partial class MapRenderer : Node3D
         // Decks, columns and bridges stand over the ground, so they shade it.
         _routeParts = Layer().CastingSunShadow();
         _landIcons = Layer();
-        _yieldBadges = Layer();
+        _mapYields = Layer();
+        _cityYields = Layer();
         _tokens = Layer();
         _tokenIcons = Layer();
         _selection = Layer();
@@ -224,10 +228,10 @@ internal sealed partial class MapRenderer : Node3D
             _terrain.SetMapOverlays(overlays);
             _shownOverlays = overlays;
         }
-        // The city screen already has work-tile yield labels. Keep those and its highlights, without duplicate badges.
-        _yieldBadges.Visible = overlays.Yields && _session.City == null;
-        if (!_yieldBadges.Visible || _yieldRevision == _session.WorldRevision) return;
-        BuildYieldBadges();
+        // The city screen draws its own work tiles' yields (worked or not); the map's would draw a second stack on them.
+        _mapYields.Visible = overlays.Yields && _session.City == null;
+        if (!_mapYields.Visible || _yieldRevision == _session.WorldRevision) return;
+        BuildMapYields();
         _yieldRevision = _session.WorldRevision;
     }
 
