@@ -279,18 +279,37 @@ void sight_blend(vec2 p, out float fogged, out float hidden) {
 	fogged /= max(1.0 - hidden, 1e-8);
 }
 
-// Share of deep ocean at p under broad blend weights, so open water shades from coast to ocean over a wide band instead of
-// following the seabed's steeper height blend. Weights are continuous across corner-triangle borders for any sharpness.
-float ocean_share(vec2 p, float s) {
-	ivec2 base;
-	bool upper;
-	vec3 weights = blend_weights(corner_lambda(p + warp_sample(p) * warp_amplitude, base, upper), s);
-	float ocean = 0.0;
-	for (int k = 0; k < 3; k++) {
-		int layer = byte_of(texelFetch(tile_a, clamped_texel(corner_hex(base, upper, k)), 0).r);
-		ocean += weights[k] * texelFetch(palette, ivec2(layer, 4), 0).r;
+// Water rounds over instead of following the hex edges and corners of the ground blend: a tile weighs (1 - d²/R²)² at
+// a point, d the distance of the warped point from its hex's centre, so the blend is radially symmetric and a lone ocean
+// tile reads as a round pool.
+float water_round_weight(vec2 q, ivec2 hex, float reach) {
+	vec2 d = q - hex_centre(hex);
+	float w = max(0.0, 1.0 - dot(d, d) / (reach * reach));
+	return w * w;
+}
+
+// The sea floor's seabeds (blend_ground) blend by the three corners of the corner triangle. No other hex centre lies
+// closer than 1.5 to any point of the triangle (the nearest, across an edge's midpoint, is exactly 1.5 away), so at that
+// reach the three corners alone give the full round kernel, continuous across triangle borders.
+const float FLOOR_REACH = 1.5;
+// The sea's coast to ocean shading takes the broader blur of the containing hex and its six neighbours: no tile further
+// out lies closer than 2 to any point of the hex, so seven taps stay continuous across hex borders up to that reach.
+const float OCEAN_REACH = 2.0;
+
+// Share of deep ocean at p: the tiles' ocean flags (palette edge row R) under the broad round kernel.
+float ocean_share(vec2 p) {
+	vec2 q = p + warp_sample(p) * warp_amplitude;
+	ivec2 hex = containing_hex(q);
+	float ocean = 0.0, total = 0.0;
+	for (int k = -1; k < 6; k++) {
+		ivec2 tile = k < 0 ? hex : hex + DIRECTION[k];
+		float w = water_round_weight(q, tile, OCEAN_REACH);
+		int layer = byte_of(texelFetch(tile_a, clamped_texel(tile), 0).r);
+		ocean += w * texelFetch(palette, ivec2(layer, 4), 0).r;
+		total += w;
 	}
-	return ocean;
+	// The containing hex lies within 1 of the point, so total > 0.
+	return ocean / total;
 }
 
 // Distance (world units) inland of the land/water edge, from the shares land and water of the seen corners in the warped
@@ -646,8 +665,12 @@ void blend_ground(vec2 p, bool linear, float rock_weight, float snow_weight, flo
 		out vec3 land, out vec4 water_tint, out float fogged, out float hidden, out vec3 weights, out vec3 glow, out float wet) {
 	ivec2 base;
 	bool upper;
-	vec3 lambda = corner_lambda(p + warp_sample(p) * warp_amplitude, base, upper);
+	vec2 q = p + warp_sample(p) * warp_amplitude;
+	vec3 lambda = corner_lambda(q, base, upper);
 	weights = blend_weights(lambda, sharpness);
+	// The round water kernel of each seen water corner (0 for land and hidden corners).
+	vec3 water_round = vec3(0.0);
+	bvec3 water_corner = bvec3(false);
 	// At an edge midpoint (λ = ½, ½) ln λA - ln λB changes by 4/√3 per world unit, so a claim difference d moves the edge
 	// by d·√3/4. Nearer the hex corners ln λ is steeper and the same claims move edges less.
 	const float CLAIM_PER_UNIT = 4.0 / SQRT3;
@@ -695,6 +718,10 @@ void blend_ground(vec2 p, bool linear, float rock_weight, float snow_weight, flo
 		float spread = texelFetch(palette, ivec2(layer, 0), 0).a;
 		// Two noises in [-1, 1] differ by up to 2, the spreads by up to 1: each term's largest edge shift is its uniform.
 		float ragged = texelFetch(palette, ivec2(layer, 4), 0).a;
+		if (ragged < 0.5) {
+			water_corner[k] = true;
+			water_round[k] = water_round_weight(q, corner_hex(base, upper, k), FLOOR_REACH);
+		}
 		float shift = ragged * (0.5 * ground_reach * ground_noise(p, t) + ground_detail * material.a) + ground_creep * spread;
 		claims[k] = log(max(lambda[k], 1e-6)) + shift * (1.0 - cliff) * CLAIM_PER_UNIT;
 		vec3 c = mix(material.rgb, rock, rock_weight);
@@ -721,6 +748,15 @@ void blend_ground(vec2 p, bool linear, float rock_weight, float snow_weight, flo
 		// Hidden corners keep a claim of -1e4, so their weight underflows to zero.
 		vec3 adjusted = exp(s * (claims - vec3(highest)));
 		adjusted /= adjusted.x + adjusted.y + adjusted.z;
+		// The sea floor: the water corners keep their share against the land, so the shore stays where it was, but split it
+		// among themselves by the round water kernel (water_round_weight, FLOOR_REACH), so seabeds round over into each
+		// other. A trace of the edge blend keeps the split defined where every water corner lies beyond the kernel's reach,
+		// which happens only where the water's own share has faded to nothing.
+		vec3 water_adjusted = vec3(water_corner) * adjusted;
+		float water_total = water_adjusted.x + water_adjusted.y + water_adjusted.z;
+		vec3 round_split = water_round + 1e-4 * water_adjusted;
+		float round_total = round_split.x + round_split.y + round_split.z;
+		if (round_total > 0.0) adjusted = adjusted - water_adjusted + round_split * (water_total / round_total);
 		land = colours[0] * adjusted.x + colours[1] * adjusted.y + colours[2] * adjusted.z;
 		land = macro_variation(p, land);
 		// Shade, water tint and fog use smooth geometric weights over the revealed corners, not the ragged ground edge.

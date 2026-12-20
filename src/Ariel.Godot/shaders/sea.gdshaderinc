@@ -11,9 +11,16 @@
 
 // Coast and ocean stay close in colour (WATER_SHALLOW, WATER_DEEP); the ocean reads as deeper, not as a different sea.
 uniform float deep_depth = 0.42;
-// Coast to ocean shading: a broad blend of the tiles' ocean flags (lower sharpness = wider band), with part of the depth
-// shading kept so coast water still darkens away from the shore.
-uniform float ocean_sharpness = 1.3;
+// The shelf shading stops at the coast floor's depth (TerrainTuning.ShallowWater): the ocean floor drops away steeply at
+// the coast's edge, and a shading that followed it would draw that step as a hard line. Out there the ocean's own share
+// takes over.
+uniform float shelf_depth = 0.15;
+// Coast to ocean shading: a round blur of the tiles' ocean flags (ocean_share, the same kernel the sea floor's seabeds
+// blend by), remapped over ocean_band, with a slow wander (ocean_wander, its share of the blur's range) so the line
+// meanders like a seabed contour rather than tracing the hexes. Part of the depth shading is kept so coast water still
+// darkens away from the shore.
+uniform vec2 ocean_band = vec2(0.0, 1.0);
+uniform float ocean_wander = 0.22;
 uniform float coast_shelf = 0.3;
 // The wind the sea's waves drift with (world units a second, see water_waves), and how much calmer they lie out at sea,
 // where broad swells take over (water.gdshader).
@@ -31,8 +38,10 @@ uniform float sea_hand_over_depth = 0.02;
 // The sea's own colour (rgb) and opacity (a) over ground depth world units under it, before the sky, foam, ice and
 // storms; deep is the share of the ocean's deep look.
 vec4 sea_look(vec2 p, float depth, vec4 dp, bool linear, out float deep) {
-	float shelf = smoothstep(0.0, deep_depth, depth);
-	deep = max(ocean_share(p, ocean_sharpness) * smoothstep(0.0, 0.1, depth), shelf * coast_shelf);
+	float shelf = smoothstep(0.0, deep_depth, min(depth, shelf_depth));
+	float wander = (seeded_noise(p, 0.55, 91u) - 0.5) * ocean_wander;
+	float ocean = smoothstep(ocean_band.x, ocean_band.y, ocean_share(p) + wander);
+	deep = max(ocean * smoothstep(0.0, 0.1, depth), shelf * coast_shelf);
 	vec3 bed = mix(material_sample(seabed_layer, p, dp, linear).rgb, material_sample(deep_seabed_layer, p, dp, linear).rgb, deep);
 	vec3 colour = mix(decode_colour(WATER_SHALLOW, linear), decode_colour(WATER_DEEP, linear), deep);
 	colour = mix(colour, bed, mix(WATER_BED_SHOW, 0.05, deep));
