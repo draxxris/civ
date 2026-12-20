@@ -417,7 +417,7 @@
       "foundation:specialist_priest": 2
     },
     "specialistYieldChanges": {},
-    "strategy": "Alhambra requires Islam and it grants \u002B1 gold per city with Islam. It acts as government center and reduces maintenance in nearby cities. Increases defense in all cities.",
+    "strategy": "Alhambra requires Islam and it grants \u002B1 dinar per city with Islam. It acts as government center and reduces maintenance in nearby cities. Increases defense in all cities.",
     "teamShare": true,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},
@@ -1548,7 +1548,7 @@
       "foundation:specialist_priest": 3
     },
     "specialistYieldChanges": {},
-    "strategy": "The {color:building_text}Uppsala Temple{/color} ({color:building_text}Asatru Shrine{/color}) produces one gold each turn for every city in the world that practises {color:highlight_text}Asatru{/color}. It also spreads {color:highlight_text}Asatru{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
+    "strategy": "The {color:building_text}Uppsala Temple{/color} ({color:building_text}Asatru Shrine{/color}) produces one dinar each turn for every city in the world that practises {color:highlight_text}Asatru{/color}. It also spreads {color:highlight_text}Asatru{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
     "teamShare": false,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},
@@ -2430,7 +2430,7 @@
       "foundation:specialist_priest": 3
     },
     "specialistYieldChanges": {},
-    "strategy": "The {color:building_text}Mahabodhi{/color} ({color:building_text}Buddhist Shrine{/color}) produces one gold each turn for every city in the world that practises {color:highlight_text}Buddhism{/color}. It also spreads {color:highlight_text}Buddhism{/color} throughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
+    "strategy": "The {color:building_text}Mahabodhi{/color} ({color:building_text}Buddhist Shrine{/color}) produces one dinar each turn for every city in the world that practises {color:highlight_text}Buddhism{/color}. It also spreads {color:highlight_text}Buddhism{/color} throughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
     "teamShare": false,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},
@@ -3310,7 +3310,7 @@
       "foundation:specialist_priest": 3
     },
     "specialistYieldChanges": {},
-    "strategy": "The {color:building_text}Church of the Nativity{/color} ({color:building_text}Christian Shrine{/color}) produces one gold each turn for every city in the world that practises {color:highlight_text}Christianity{/color}. It also spreads {color:highlight_text}Christianity{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
+    "strategy": "The {color:building_text}Church of the Nativity{/color} ({color:building_text}Christian Shrine{/color}) produces one dinar each turn for every city in the world that practises {color:highlight_text}Christianity{/color}. It also spreads {color:highlight_text}Christianity{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
     "teamShare": false,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},
@@ -4406,7 +4406,7 @@
       "foundation:specialist_priest": 3
     },
     "specialistYieldChanges": {},
-    "strategy": "The {color:building_text}Kong Miao{/color} ({color:building_text}Confucian Shrine{/color}) produces one gold each turn for every city in the world that practises {color:highlight_text}Confucianism{/color}. It also spreads {color:highlight_text}Confucianism{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
+    "strategy": "The {color:building_text}Kong Miao{/color} ({color:building_text}Confucian Shrine{/color}) produces one dinar each turn for every city in the world that practises {color:highlight_text}Confucianism{/color}. It also spreads {color:highlight_text}Confucianism{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
     "teamShare": false,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},
@@ -8047,7 +8047,7 @@
       "foundation:specialist_priest": 3
     },
     "specialistYieldChanges": {},
-    "strategy": "The {color:building_text}Kashi Vishwanath{/color} ({color:building_text}Hindu Shrine{/color}) produces one gold each turn for every city in the world that practises {color:highlight_text}Hinduism{/color}. It also spreads {color:highlight_text}Hinduism{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
+    "strategy": "The {color:building_text}Kashi Vishwanath{/color} ({color:building_text}Hindu Shrine{/color}) produces one dinar each turn for every city in the world that practises {color:highlight_text}Hinduism{/color}. It also spreads {color:highlight_text}Hinduism{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
     "teamShare": false,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},
@@ -9364,7 +9364,7 @@
       "foundation:specialist_priest": 3
     },
     "specialistYieldChanges": {},
-    "strategy": "The {color:building_text}Masjid al-Haram{/color} ({color:building_text}Islamic Shrine{/color}) produces one gold each turn for every city in the world that practises {color:highlight_text}Islam{/color}. It also spreads {color:highlight_text}Islam{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
+    "strategy": "The {color:building_text}Masjid al-Haram{/color} ({color:building_text}Islamic Shrine{/color}) produces one dinar each turn for every city in the world that practises {color:highlight_text}Islam{/color}. It also spreads {color:highlight_text}Islam{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
     "teamShare": false,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},
@@ -10717,7 +10717,7 @@
       "foundation:specialist_priest": 3
     },
     "specialistYieldChanges": {},
-    "strategy": "The {color:building_text}Temple of Solomon{/color} ({color:building_text}Jewish Shrine{/color}) produces one gold each turn for every city in the world that practises {color:highlight_text}Judaism{/color}. It also spreads {color:highlight_text}Judaism{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
+    "strategy": "The {color:building_text}Temple of Solomon{/color} ({color:building_text}Jewish Shrine{/color}) produces one dinar each turn for every city in the world that practises {color:highlight_text}Judaism{/color}. It also spreads {color:highlight_text}Judaism{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
     "teamShare": false,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},
@@ -12996,7 +12996,7 @@
       "foundation:specialist_priest": 2
     },
     "specialistYieldChanges": {},
-    "strategy": "Palace of Potal requires Buddhism and it increases gold and culture in all cities with State religion and reduces War Weariness in all cities. It also increases wealth, science, culture and food output in the city where it\u0027s built.",
+    "strategy": "Palace of Potal requires Buddhism and it increases dinar income and culture in all cities with State religion and reduces War Weariness in all cities. It also increases wealth, science, culture and food output in the city where it\u0027s built.",
     "teamShare": true,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},
@@ -14797,7 +14797,7 @@
       "foundation:specialist_priest": 3
     },
     "specialistYieldChanges": {},
-    "strategy": "The {color:building_text}Ise Jingu{/color} ({color:building_text}Shinto Shrine{/color}) produces one gold and one culture each turn for every city in the world that practises {color:highlight_text}Shinto{/color}. It also spreads {color:highlight_text}Shinto{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
+    "strategy": "The {color:building_text}Ise Jingu{/color} ({color:building_text}Shinto Shrine{/color}) produces one dinar and one culture each turn for every city in the world that practises {color:highlight_text}Shinto{/color}. It also spreads {color:highlight_text}Shinto{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
     "teamShare": false,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},
@@ -15893,7 +15893,7 @@
       "foundation:specialist_priest": 3
     },
     "specialistYieldChanges": {},
-    "strategy": "The {color:building_text}Dai Miao{/color} ({color:building_text}Taoist Shrine{/color}) produces one gold each turn for every city in the world that practises {color:highlight_text}Taoism{/color}. It also spreads {color:highlight_text}Taoism{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
+    "strategy": "The {color:building_text}Dai Miao{/color} ({color:building_text}Taoist Shrine{/color}) produces one dinar each turn for every city in the world that practises {color:highlight_text}Taoism{/color}. It also spreads {color:highlight_text}Taoism{/color} thoughout the world and increases its city\u0027s chances of generating a {color:unit_text}Great Prophet{/color}.",
     "teamShare": false,
     "techCommerceChanges": {},
     "techSpecialistChanges": {},

@@ -1,6 +1,7 @@
 using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Game;
+using Ariel.Presentation;
 
 namespace Ariel.Mods.Corporations;
 
@@ -329,7 +330,7 @@ internal sealed class CorporationService : ICorporationService, IUnitTrainingRul
         var city = sim.State.FindCity(cityId);
         if (city is null) return "Unknown city";
         // Cheap checks first: the branch scan and the connectivity queries are wasted on a player who cannot pay.
-        if (sim.State.PlayerById(player).Treasury < SpreadCost(sim, player, city, def)) return "Insufficient gold";
+        if (sim.State.PlayerById(player).Treasury < SpreadCost(sim, player, city, def)) return $"Insufficient {Currency.Plural}";
         if (ValidateBranch(sim, player, city, corporation, record) is { } branchError) return branchError;
         if (executive is null && city.Owner != player) return "Foreign spread requires an executive";
         if (executive is not null && !Spreads(sim, executive, def)) return "Unit cannot spread this corporation";

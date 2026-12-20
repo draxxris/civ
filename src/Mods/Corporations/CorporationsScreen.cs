@@ -37,7 +37,7 @@ internal sealed class CorporationsScreen(NaturalCorporations natural) : IGameScr
         }
         string mode = realistic
             ? $"{option}: guilds and corporations are founded and spread on their own. A nation that knows one's technology and has its resource may found it; branches open in nearby cities that have the resource and close when it is lost. Executives are not used."
-            : $"{option} is off: found a guild or corporation by building its Master Guild or headquarters, and spread it with executives and gold.";
+            : $"{option} is off: found a guild or corporation by building its Master Guild or headquarters, and spread it with executives and {Currency.Plural}.";
         var items = new List<ViewElement> { new Paragraph("mode", mode, Tone.Dim), new Section("corporations", null, list) };
         foreach (var city in sim.State.Cities.Where(c => c.Owner == context.Player).OrderBy(c => c.Id))
         {
@@ -130,7 +130,7 @@ internal sealed class CorporationPedia : IPediaSource
         string option = CorporationMode.OptionName(content);
         yield return $"With {option}: founded automatically when {CorporationService.FoundingCondition(content, d)}; "
             + $"spreads on its own to nearby cities with its resource (spread {d.NaturalSpreadPercent}%)";
-        if (building is not null) yield return $"Without {option}: {d.SeatTitle()} founded by building {building.Name}; spread by executives and gold";
+        if (building is not null) yield return $"Without {option}: {d.SeatTitle()} founded by building {building.Name}; spread by executives and {Currency.Plural}";
         var rivals = content.Get<CorporationDef>().All.Where(o => CorporationService.Competes(d, o))
             .Select(o => o.Name).Order(StringComparer.Ordinal).ToArray();
         if (rivals.Length > 0) yield return "Competes with " + string.Join(", ", rivals) + ": a branch of one evicts the other";

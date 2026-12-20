@@ -1,6 +1,7 @@
 using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Game;
+using Ariel.Presentation;
 using UnitDef = Ariel.Content.Schema.UnitDef;
 using BuildingDef = Ariel.Content.Schema.BuildingDef;
 
@@ -64,7 +65,7 @@ internal sealed class CityHurry : ICityHurryService, IModifierSource
     }
     private static string? ValidatePayment(Simulation sim, int player, City city, HurryResult result)
     {
-        if (sim.State.PlayerById(player).Treasury < result.Gold) return "Not enough gold";
+        if (sim.State.PlayerById(player).Treasury < result.Gold) return $"Not enough {Currency.Plural}";
         if (result.Population > city.Population / 2) return "Not enough population";
         return null;
     }

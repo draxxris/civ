@@ -196,7 +196,7 @@ public sealed class CorporationSourceRulesTests
         Assert.Equal(before - 50, sim.State.PlayerById(0).Treasury);
         var executive = P6RulesScenario.AddUnit(sim, 0, foreign, "corporations:executive_1");
         var terms = P6RulesScenario.Service<IMissionService>(sim).Terms(sim, 0, executive.Id, CorporationMissions.Spread, Cereal)!;
-        Assert.StartsWith($"{50 * 2 * 3} gold", terms.Note);
+        Assert.StartsWith($"{50 * 2 * 3} dinars", terms.Note);
     }
 
     [Fact]

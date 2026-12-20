@@ -30,13 +30,13 @@ internal sealed class StabilityCityPanel : ICityPanel
         foreach (var (line, i) in d.Ledger.Lines.Where(l => l.Amount != 0).Select((l, i) => (l, i)))
             items.Add(new Paragraph($"ledger:{i}", $"{Labels.Signed(line.Amount)}  {Labels.Source(sim, line.Source)}", Tone.Dim, TextSize.Small));
         if (gold)
-            items.Add(new ActionButton("suppress_gold", $"Suppress Rebellion ({d.SuppressionGold} gold)",
+            items.Add(new ActionButton("suppress_gold", $"Suppress Rebellion ({Currency.Amount(d.SuppressionGold)})",
                 new SubmitCommand(new SuppressRebellionCommand { Player = context.Player, CityId = city.Id }),
                 Tooltip: "Pay to reduce instability by up to the full suppression amount"));
         if (garrison is int unit)
             items.Add(new ActionButton("suppress_garrison", "Suppress with garrison",
                 new SubmitCommand(new SuppressRebellionCommand { Player = context.Player, CityId = city.Id, Garrison = unit }),
-                Tooltip: "Spend a military garrison's remaining movement instead of gold"));
+                Tooltip: $"Spend a military garrison's remaining movement instead of {Currency.Plural}"));
         string? blocked = !mine ? "Not your city" : gold || garrison is not null ? null : service.ValidateSuppression(sim, context.Player, city.Id, null);
         if (blocked is not null) items.Add(new Paragraph("blocked", blocked, Tone.Dim, TextSize.Small));
         return items;

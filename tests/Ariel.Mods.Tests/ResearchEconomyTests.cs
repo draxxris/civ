@@ -358,7 +358,7 @@ public sealed class ResearchEconomyTests(LoadedMods mods) : IClassFixture<Loaded
         Assert.Equal(78, hurry.Gold); // ceil(17*150/100)*3.
         Assert.Equal(150, hurry.Ledger.Total("economy:hurry_factor_percent"));
         sim.State.PlayerById(0).Treasury = 77;
-        Assert.False(sim.TryApply(new HurryCityCommand { Player = 0, CityId = 1, HurryId = "cities:hurry_gold" }, out var error)); Assert.Contains("gold", error);
+        Assert.False(sim.TryApply(new HurryCityCommand { Player = 0, CityId = 1, HurryId = "cities:hurry_gold" }, out var error)); Assert.Contains("dinars", error);
         sim.State.PlayerById(0).Treasury = 78;
         Assert.True(sim.TryApply(new HurryCityCommand { Player = 0, CityId = 1, HurryId = "cities:hurry_gold" }, out error), error);
         Assert.Equal(0, sim.State.PlayerById(0).Treasury); Assert.Equal(17, city.ProductionQueue[0].Progress);

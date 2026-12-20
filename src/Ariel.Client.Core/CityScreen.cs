@@ -173,7 +173,7 @@ public sealed partial class GameSession
 
     public static string SpecialistEffects(Schema.SpecialistDef s) =>
         string.Join(", ", new[] { Labels.YieldText(s.Yields.Food, s.Yields.Production, s.Yields.Commerce, s.Commerces.Culture),
-            s.Commerces.Gold != 0 ? $"{Labels.Signed(s.Commerces.Gold)} gold" : "", s.Commerces.Research != 0 ? $"{Labels.Signed(s.Commerces.Research)} research" : "" }
+            s.Commerces.Gold != 0 ? $"{Labels.Signed(s.Commerces.Gold)} {Currency.Noun(s.Commerces.Gold)}" : "", s.Commerces.Research != 0 ? $"{Labels.Signed(s.Commerces.Research)} research" : "" }
             .Where(t => t.Length > 0));
 
     public IReadOnlyList<IProductionKind> ProductionKinds => Sim.Content.Services.Get<IProductionKind>();

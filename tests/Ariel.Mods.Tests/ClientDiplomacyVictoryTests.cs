@@ -105,7 +105,7 @@ public sealed class ClientDiplomacyVictoryTests
         session.Me.Treasury = 100;
         Assert.True(session.Submit(new ProposeDealCommand { Player = GameSession.DefaultLocalPlayer, Target = 1, Items = [new(GameSession.DefaultLocalPlayer, TradeItemKind.Gold, "", 10)] }));
         var deal = Assert.IsType<Row>(Assert.Single(Deals(session)));
-        Assert.Contains("You give 10 gold", ScreenProbe.Paragraph(deal.Items, "summary"));
+        Assert.Contains("You give 10 dinars", ScreenProbe.Paragraph(deal.Items, "summary"));
         Assert.True(session.Screens.Press(ViewWalk.ActionOf(deal.Items, "cancel")));
         Assert.Empty(Deals(session));
     }
@@ -194,10 +194,10 @@ public sealed class ClientDiplomacyVictoryTests
         sim.State.PlayerById(1).Ai = sim.Content.PlayerAIs.All.First().Id;
         ulong hash = sim.ComputeHash(); var rng = sim.Rng.State;
         composer = ScreenProbe.Section(ScreenProbe.Body(session, DiplomacyId), "propose");
-        Assert.Equal("✕ 20 gold", ViewWalk.Find<ActionButton>(ScreenProbe.Section(composer, "give"), "give:remove:0")!.Label);
+        Assert.Equal("✕ 20 dinars", ViewWalk.Find<ActionButton>(ScreenProbe.Section(composer, "give"), "give:remove:0")!.Label);
         Assert.Equal("✕ " + sim.Content.Get<Ariel.Content.Schema.TechDef>(tech).Name,
             ViewWalk.Find<ActionButton>(ScreenProbe.Section(composer, "get"), "get:remove:0")!.Label);
-        Assert.Matches(@" would (accept|refuse): worth -?\d+ gold to them; at \w+ they want at least -?\d+\.$", ScreenProbe.Paragraph(composer, "verdict"));
+        Assert.Matches(@" would (accept|refuse): worth -?\d+ dinars? to them; at \w+ they want at least -?\d+\.$", ScreenProbe.Paragraph(composer, "verdict"));
         // Asking the computer player for its answer changes nothing.
         Assert.Equal(hash, sim.ComputeHash()); Assert.Equal(rng, sim.Rng.State);
 

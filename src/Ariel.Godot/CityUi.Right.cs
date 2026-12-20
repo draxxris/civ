@@ -182,7 +182,7 @@ internal sealed partial class CityUi
         foreach (var option in c.Hurry)
         {
             var id = option.Id;
-            string cost = option.Gold > 0 ? $"{option.Gold} gold" : $"{option.Population} population";
+            string cost = option.Gold > 0 ? Currency.Amount(option.Gold) : $"{option.Population} population";
             _hurryBox.AddChild(Ui.Button($"Hurry: {cost}", () => WithCity(c.Id, city => _session.Hurry(city, id)), option.Blocked ?? option.Name, option.Blocked == null && !c.IsPuppet, 13));
         }
     }

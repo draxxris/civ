@@ -1,4 +1,5 @@
 using Ariel.Game;
+using Ariel.Presentation;
 using S = Ariel.Content.Schema;
 
 namespace Ariel.Rules.Diplomacy;
@@ -52,7 +53,7 @@ internal sealed partial class DiplomacyService
         bool technology = items.Any(i => i.Kind == TradeItemKind.Technology);
         if (technology && sim.IsOptionEnabled("foundation:gameoption_no_tech_trading")) return "technology trading is disabled";
         if (items.Any(i => i.Kind is TradeItemKind.Gold or TradeItemKind.GoldPerTurn) &&
-            TradeTech(sim, teamA, teamB, t => t.GoldTrading, "gold trading") is { } goldError) return goldError;
+            TradeTech(sim, teamA, teamB, t => t.GoldTrading, $"{Currency.Singular} trading") is { } goldError) return goldError;
         return technology ? TradeTech(sim, teamA, teamB, t => t.TechTrading, "technology trading") : null;
     }
     private static string? ValidateItems(Simulation sim, int player, int target, IReadOnlyList<DiplomaticTradeItem> items)
@@ -84,7 +85,7 @@ internal sealed partial class DiplomacyService
         if (item.Kind == TradeItemKind.Embargo) return ValidateEmbargo(sim, item, recipient);
         if (item.Kind == TradeItemKind.Resource)
             return sim.Content.TryGet<S.BonusDef>(item.ContentId, out _) ? null : "unknown resource";
-        if (item.Kind != TradeItemKind.Technology) return item.ContentId.Length == 0 ? null : "gold items cannot specify content";
+        if (item.Kind != TradeItemKind.Technology) return item.ContentId.Length == 0 ? null : $"{Currency.Singular} items cannot specify content";
         if (item.Amount != 1 || !sim.Content.TryGet<S.TechDef>(item.ContentId, out var tech) || tech.Disable || tech.Repeat) return "technology is not tradable";
         if (!sim.KnowsTech(item.FromPlayer, item.ContentId)) return "giver does not know technology";
         return sim.KnowsTech(recipient, item.ContentId) ? "recipient already knows technology" : null;
@@ -177,7 +178,7 @@ internal sealed partial class DiplomacyService
     private static string? ValidateAssets(Simulation sim, IReadOnlyList<DiplomaticTradeItem> items, int excludedDeal = 0)
     {
         foreach (var group in items.Where(i => i.Kind is TradeItemKind.Gold or TradeItemKind.GoldPerTurn).GroupBy(i => i.FromPlayer))
-            if (sim.State.PlayerById(group.Key).Treasury < group.Sum(i => i.Amount)) return "insufficient gold";
+            if (sim.State.PlayerById(group.Key).Treasury < group.Sum(i => i.Amount)) return $"insufficient {Currency.Plural}";
         foreach (var group in items.Where(i => i.Kind == TradeItemKind.Resource).GroupBy(i => (i.FromPlayer, i.ContentId)))
             if (PhysicalCopies(sim, group.Key.FromPlayer, group.Key.ContentId) - Exports(sim, group.Key.FromPlayer, group.Key.ContentId, excludedDeal) < group.Sum(i => i.Amount)) return "insufficient unreserved resource copies";
         if (items.Where(i => i.Kind == TradeItemKind.Technology).GroupBy(i => (sim.TeamOf(i.FromPlayer).Id, i.ContentId)).Any(g => g.Count() > 1)) return "duplicate technology item";

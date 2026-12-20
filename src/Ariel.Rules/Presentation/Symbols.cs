@@ -22,8 +22,9 @@ public static partial class Symbols
     /// <summary>The marker for <paramref name="key"/>.</summary>
     public static string Of(string key) => $"[icon={key}]";
 
-    /// <summary>The word a key stands for when no icon is drawn.</summary>
-    public static string Word(string key) => key.Replace('_', ' ');
+    /// <summary>The word a key stands for when no icon is drawn: the key itself, except where players know the quantity
+    /// by another name (the <c>gold</c> commerce is the <see cref="Currency"/>).</summary>
+    public static string Word(string key) => key == "gold" ? Currency.Plural : key.Replace('_', ' ');
 
     /// <summary>The text with every marker replaced by its word.</summary>
     public static string Plain(string text) => Marker().Replace(text, m => Word(m.Groups[1].Value));

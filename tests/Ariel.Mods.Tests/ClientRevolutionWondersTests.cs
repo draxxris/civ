@@ -96,7 +96,7 @@ public sealed class ClientRevolutionWondersTests(P7ModFixture mods) : IClassFixt
         var panel = Stability(session, city);
         Assert.Null(ViewWalk.Find<ActionButton>(panel, "suppress_gold"));
         Assert.Null(ViewWalk.Find<ActionButton>(panel, "suppress_garrison"));
-        Assert.Equal("Insufficient gold", ViewWalk.Find<Paragraph>(panel, "blocked")!.Text);
+        Assert.Equal("Insufficient dinars", ViewWalk.Find<Paragraph>(panel, "blocked")!.Text);
         Assert.False(session.Screens.Press(new SubmitCommand(new SuppressRebellionCommand { Player = 0, CityId = city.Id })));
     }
 

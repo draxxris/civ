@@ -2,6 +2,7 @@ using Ariel.Content;
 using Ariel.Game;
 using Ariel.Mods.GreatPeople;
 using Ariel.Mods.Religion;
+using Ariel.Presentation;
 using S = Ariel.Content.Schema;
 
 namespace Ariel.Mods.Revolution;
@@ -134,7 +135,7 @@ internal sealed class RevolutionService : IRevolutionService, IModifierSource
         var state = Read(sim, city);
         if (state.InstabilityIndex <= 0) return "City has no instability";
         if (garrison is { } id) return ValidateGarrison(sim, city, id);
-        return sim.State.PlayerById(player).Treasury >= SuppressionGold(sim, state.InstabilityIndex) ? null : "Insufficient gold";
+        return sim.State.PlayerById(player).Treasury >= SuppressionGold(sim, state.InstabilityIndex) ? null : $"Insufficient {Currency.Plural}";
     }
 
     /// <summary>Gold price of the reduction this city can absorb. Suppressing a nearly calm city is cheap, and

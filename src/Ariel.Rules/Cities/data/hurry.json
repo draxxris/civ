@@ -6,7 +6,7 @@
     "help": "",
     "icon": "Art/Interface/MainScreen/CityScreen/hurry_commerce.dds",
     "id": "cities:hurry_gold",
-    "name": "Can Spend Gold to Finish Production in a City",
+    "name": "Can Spend Dinars to Finish Production in a City",
     "pedia": "",
     "productionPerPopulation": 0,
     "requirements": null,

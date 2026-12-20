@@ -1,4 +1,5 @@
 using Ariel.Game;
+using Ariel.Presentation;
 using S = Ariel.Content.Schema;
 
 namespace Ariel.Rules.World;
@@ -42,7 +43,7 @@ internal sealed class BuildEligibility(IWaterService water)
     {
         var player = sim.State.PlayerById(unit.Owner);
         if (!continuing && player.EndedTurn) return "Player has ended the turn";
-        if (!continuing && player.Treasury < build.Cost) return "Not enough gold";
+        if (!continuing && player.Treasury < build.Cost) return $"Not enough {Currency.Plural}";
         var military = unit.Extensions.TryGet<MilitaryUnitState>(sim.Content);
         if (military?.TransportId is not null) return "Cargo units cannot perform builds";
         if (military is not null && military.Activity != UnitActivity.Awake) return "Unit is not awake";

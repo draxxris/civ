@@ -114,7 +114,7 @@ internal sealed class EspionageScreen : IGameScreen
         var sim = context.Sim;
         if (!unlocked)
             return new("demographics", "Demographics and treasury",
-                [new Paragraph("locked", "Locked — unlock Demographics to see statistics and each player's gold reserves.", Tone.Dim)]);
+                [new Paragraph("locked", $"Locked — unlock Demographics to see statistics and each player's {Currency.Plural} in reserve.", Tone.Dim)]);
         var cities = sim.State.Cities.Where(c => rival.Members.Contains(c.Owner)).ToArray();
         int units = sim.State.Units.Count(u => rival.Members.Contains(u.Owner));
         var items = new List<ViewElement>
@@ -123,7 +123,7 @@ internal sealed class EspionageScreen : IGameScreen
         };
         foreach (int member in rival.Members)
             items.Add(new Paragraph($"treasury:{member}",
-                $"{Labels.Player(sim, member, context.Player)} (player {member}): {sim.State.PlayerById(member).Treasury} gold reserves"));
+                $"{Labels.Player(sim, member, context.Player)} (player {member}): {sim.State.PlayerById(member).Treasury} {Currency.Plural} in reserve"));
         return new("demographics", "Demographics and treasury", items);
     }
 

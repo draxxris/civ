@@ -32,6 +32,18 @@ public sealed class CommerceTypeTests
     private static CommerceVector Rates(Simulation sim, long gold, long research, long faith) => sim.Rules().Commerce.Zero
         .With(FoundationCommerce.GoldKey, gold).With(FoundationCommerce.ResearchKey, research).With(Faith, faith);
 
+    /// <summary>Players know the gold commerce as the dinar: its data row names it so, as the text that counts money
+    /// does through <see cref="Ariel.Presentation.Currency"/>.</summary>
+    [Fact]
+    public void The_gold_commerce_is_named_as_the_currency()
+    {
+        var gold = Content.Value.Commerce[FoundationCommerce.GoldKey];
+        Assert.Equal(Ariel.Presentation.Currency.Name, Content.Value.Get<CommerceDef>(gold.Id).Name);
+        Assert.Equal("dinars", Ariel.Presentation.Symbols.Word(FoundationCommerce.GoldKey));
+        Assert.Equal("1 dinar", Ariel.Presentation.Currency.Amount(1));
+        Assert.Equal("276 dinars", Ariel.Presentation.Currency.Amount(276));
+    }
+
     [Fact]
     public void Registered_type_joins_the_commerce_set_in_order_with_typed_modifier_keys()
     {

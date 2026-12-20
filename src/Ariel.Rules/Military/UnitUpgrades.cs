@@ -1,5 +1,6 @@
 using Ariel.Content;
 using Ariel.Game;
+using Ariel.Presentation;
 using S = Ariel.Content.Schema;
 
 namespace Ariel.Rules.Military;
@@ -49,7 +50,7 @@ internal static class UnitUpgrades
         if (!Replacement(sim, unit.Owner, target)) return "Civilization has a different class replacement";
         if (!MilitaryData.Friendly(sim, unit.Owner, sim.State.PlotAt(unit.Position).Owner)) return "Upgrade requires friendly territory";
         if (!TrainingCity(sim, unit, targetId)) return "No eligible nearby training city";
-        if (sim.State.PlayerById(unit.Owner).Treasury < Price(sim, unit, target)) return "Insufficient gold";
+        if (sim.State.PlayerById(unit.Owner).Treasury < Price(sim, unit, target)) return $"Insufficient {Currency.Plural}";
         return null;
     }
     private static bool Reachable(Simulation sim, S.UnitDef from, string targetClass, HashSet<string> visited)

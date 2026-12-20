@@ -4101,7 +4101,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Currency{/color} allows you to build the {color:building_text}Market{/color}, {color:building_text}Brothel{/color}, and {color:building_text}River Authority{/color} buildings. It also allows you to build {color:highlight_text}Wealth{/color} in cities and trade gold with other civilizations.",
+    "strategy": "{color:tech_text}Currency{/color} allows you to build the {color:building_text}Market{/color}, {color:building_text}Brothel{/color}, and {color:building_text}River Authority{/color} buildings. It also allows you to build {color:highlight_text}Wealth{/color} in cities and trade dinars with other civilizations.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -14061,7 +14061,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Smart Drugs{/color} allows you to build the {color:building_text}Research Hospital{/color} to provide {color:highlight_text}Smart Medicine{/color} resources. It also increases the gold production of {color:building_text}Pharmacies{/color}.",
+    "strategy": "{color:tech_text}Smart Drugs{/color} allows you to build the {color:building_text}Research Hospital{/color} to provide {color:highlight_text}Smart Medicine{/color} resources. It also increases the dinar income of {color:building_text}Pharmacies{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},

@@ -156,7 +156,7 @@ internal sealed class DiplomacyScreen : IGameScreen
             .Where(c => !mine.Any(m => m.Kind == c.Kind && m.ContentId == c.ContentId && m.Against == c.Against)))
             add.Add(new ActionButton($"{key}:add:{DealDraft.Encode(item)}", "+ " + DealDraft.Describe(sim, item),
                 new ChangeState(draft.With(context.Local, key, item))));
-        foreach (var (kind, step, label) in new[] { (TradeItemKind.Gold, 10L, "gold"), (TradeItemKind.GoldPerTurn, 1L, "gold per turn") })
+        foreach (var (kind, step, label) in new[] { (TradeItemKind.Gold, 10L, Currency.Plural), (TradeItemKind.GoldPerTurn, 1L, $"{Currency.Plural} per turn") })
         {
             long amount = mine.FirstOrDefault(i => i.Kind == kind)?.Amount ?? 0;
             add.Add(new ActionButton($"{key}:{kind}:less", $"−{step} {label}", new ChangeState(draft.WithAmount(context.Local, key, from, kind, amount - step)),
@@ -181,9 +181,9 @@ internal sealed class DiplomacyScreen : IGameScreen
         if (tier == Disposition.Furious && !accepts) return new("verdict", $"{partner.Name} is furious with you and would refuse.", Tone.Bad);
         string reason = intent switch
         {
-            DealIntent.Demand => $"it costs them {-value} gold; they give in only to a much stronger leader",
-            DealIntent.Request => $"it costs them {-value} gold; they help only leaders they like",
-            _ => $"worth {value} gold to them; at {tier} they want at least {margin}",
+            DealIntent.Demand => $"it costs them {Currency.Amount(-value)}; they give in only to a much stronger leader",
+            DealIntent.Request => $"it costs them {Currency.Amount(-value)}; they help only leaders they like",
+            _ => $"worth {Currency.Amount(value)} to them; at {tier} they want at least {margin}",
         };
         return accepts ? new("verdict", $"{partner.Name} would accept: {reason}.", Tone.Good)
             : new("verdict", $"{partner.Name} would refuse: {reason}.", Tone.Bad);
@@ -275,8 +275,8 @@ internal sealed record DealDraft(IReadOnlyList<DiplomaticTradeItem> Giving, IRea
 
     public static string Describe(Simulation sim, DiplomaticTradeItem item) => item.Kind switch
     {
-        TradeItemKind.Gold => $"{item.Amount} gold",
-        TradeItemKind.GoldPerTurn => $"{item.Amount} gold per turn",
+        TradeItemKind.Gold => Currency.Amount(item.Amount),
+        TradeItemKind.GoldPerTurn => $"{Currency.Amount(item.Amount)} per turn",
         TradeItemKind.Technology => Labels.Name<TechDef>(sim.Content, item.ContentId),
         TradeItemKind.Embargo => sim.State.Players.FirstOrDefault(p => p.Id == item.Against) is { } target
             ? $"an embargo on {target.Name}" : "an embargo",

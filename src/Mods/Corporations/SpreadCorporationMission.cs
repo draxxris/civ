@@ -1,5 +1,6 @@
 using Ariel.Content.Schema;
 using Ariel.Game;
+using Ariel.Presentation;
 
 namespace Ariel.Mods.Corporations;
 
@@ -16,7 +17,7 @@ internal sealed class SpreadCorporationMission(CorporationService service) : IMi
     public MissionTerms Terms(Simulation sim, MissionOrder order)
     {
         var def = sim.Content.Get<CorporationDef>(order.Subject);
-        return new(Chance: service.SpreadChance(sim, order.Unit, order.City, def), Note: $"{service.SpreadCost(sim, order.Player, order.City, def)} gold");
+        return new(Chance: service.SpreadChance(sim, order.Unit, order.City, def), Note: Currency.Amount(service.SpreadCost(sim, order.Player, order.City, def)));
     }
     public void Resolve(Simulation sim, MissionOrder order, bool success) =>
         service.SpendOnBranch(sim, order.Player, order.City, order.Subject, success);

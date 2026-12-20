@@ -109,7 +109,7 @@
   },
   {
     "id": "cities:specialist_gold_hundredths",
-    "name": "gold from each {target}",
+    "name": "dinars from each {target}",
     "targeted": true,
     "unit": "hundredths"
   },

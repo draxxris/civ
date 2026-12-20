@@ -361,7 +361,7 @@ internal sealed partial class GameUi : CanvasLayer
         var s = _session.Summary();
         string date = s.CalendarDate is { } calendar ? $"  ·  {calendar.FormattedDate}" : "";
         Ui.Set(_turnText, $"Turn {s.Turn}{date}  ·  {s.Era}");
-        Ui.Set(_goldText, $"Gold {_session.Me.Treasury} ({Labels.Signed(s.Net)})");
+        Ui.Set(_goldText, $"{Currency.Name} {_session.Me.Treasury} ({Labels.Signed(s.Net)})");
         var summary = _session.SummaryItems();
         _summaryBox.Visible = summary.Count > 0;
         _summary.Show(_summaryBox, summary);

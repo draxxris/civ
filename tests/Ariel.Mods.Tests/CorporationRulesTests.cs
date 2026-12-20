@@ -287,7 +287,7 @@ public sealed class CorporationRulesTests
         long cost = sim.Content.Get<CorporationDef>(Cereal).SpreadCost;
         Assert.Equal(50, cost);
         sim.State.PlayerById(0).Treasury = cost - 1;
-        Assert.Contains("gold", P6RulesScenario.Reject(sim, spread)); sim.State.PlayerById(0).Treasury = initial;
+        Assert.Contains("dinars", P6RulesScenario.Reject(sim, spread)); sim.State.PlayerById(0).Treasury = initial;
         P6RulesScenario.Apply(sim, spread);
         Assert.Contains("executive", P6RulesScenario.Reject(sim, new SpreadCorporationCommand { Player = 0, City = foreign.Id, Corporation = Cereal }));
         var executive = P6RulesScenario.AddUnit(sim, 0, foreign, "corporations:executive_1");

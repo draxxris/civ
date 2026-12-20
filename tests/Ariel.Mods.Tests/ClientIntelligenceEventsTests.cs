@@ -104,7 +104,7 @@ public sealed class ClientIntelligenceEventsTests
         Assert.NotNull(ScreenProbe.Button(session, CorporationsId));
         Assert.Equal($"not founded (build its headquarters, {building})", ViewWalk.Find<ListItem>(ScreenProbe.Body(session, CorporationsId), corporation)!.Detail);
         Assert.DoesNotContain(session.DescribeCity(city)!.Panels.Status, s => s.Id == "corporations:city");
-        Assert.Contains(session.Pedia.Find(corporation)!.Prerequisites, p => p == $"Without Realistic Guilds/Corporations: Headquarters founded by building {building}; spread by executives and gold");
+        Assert.Contains(session.Pedia.Find(corporation)!.Prerequisites, p => p == $"Without Realistic Guilds/Corporations: Headquarters founded by building {building}; spread by executives and dinars");
         Assert.Contains(session.Pedia.Find(corporation)!.Prerequisites, p => p.StartsWith("With Realistic Guilds/Corporations: founded automatically when a nation with ", StringComparison.Ordinal));
         Assert.StartsWith("Realistic Guilds/Corporations is off:", ScreenProbe.Paragraph(ScreenProbe.Body(session, CorporationsId), "mode"));
 
@@ -138,7 +138,7 @@ public sealed class ClientIntelligenceEventsTests
         var masterGuild = Founder(session, city, out var guild, "Master Guild");
         string building = session.Sim.Content.Get<S.BuildingDef>(masterGuild).Name;
         Assert.Equal($"not founded (build its Master Guild, {building})", ViewWalk.Find<ListItem>(ScreenProbe.Body(session, CorporationsId), guild)!.Detail);
-        Assert.Contains(session.Pedia.Find(guild)!.Prerequisites, p => p == $"Without Realistic Guilds/Corporations: Master Guild founded by building {building}; spread by executives and gold");
+        Assert.Contains(session.Pedia.Find(guild)!.Prerequisites, p => p == $"Without Realistic Guilds/Corporations: Master Guild founded by building {building}; spread by executives and dinars");
 
         Assert.Contains(session.ProductionChoices(city), c => c.Id == masterGuild && c.Available);
         GameFactory.FoundCorporation(session.Sim, city, guild);
@@ -388,8 +388,8 @@ public sealed class ClientIntelligenceEventsTests
         Assert.True(ScreenProbe.Press(session, EspionageId, $"city:{target.Id}"));
         var body = ScreenProbe.Body(session, EspionageId);
         var demographics = ScreenProbe.Section(body, "demographics");
-        Assert.Contains("123 gold", ScreenProbe.Paragraph(demographics, "treasury:1"));
-        Assert.Contains("345 gold", ScreenProbe.Paragraph(demographics, "treasury:2"));
+        Assert.Contains("123 dinars", ScreenProbe.Paragraph(demographics, "treasury:1"));
+        Assert.Contains("345 dinars", ScreenProbe.Paragraph(demographics, "treasury:2"));
         Assert.StartsWith("2 cities · population 10", ScreenProbe.Paragraph(demographics, "totals"));
         string Tech(string id) => sim.Content.Get<S.TechDef>(id).Name;
         Assert.Equal($"Research queue: {Tech("research:agriculture")} → {Tech("research:pottery")}",

@@ -168,7 +168,7 @@ public sealed class DiplomacyRulesTests
         Reject(sim, new SignOpenBordersCommand { Player = 0, Target = 1 }, "no team has researched the technology enabling open borders");
         Reject(sim, new SignDefensivePactCommand { Player = 0, Target = 1 }, "no team has researched the technology enabling defensive pacts");
         Reject(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.Gold)] },
-            "no team has researched the technology enabling gold trading");
+            "no team has researched the technology enabling dinar trading");
     }
     [Theory]
     [InlineData(0)]

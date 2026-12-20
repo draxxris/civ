@@ -176,6 +176,6 @@ public sealed class InfrastructureTests
         var session = new GameSession(sim);
         session.SelectUnit(worker.Id);
         var road = Assert.Single(session.DescribeUnit(worker)!.Actions, a => a.Id == "build:world:build_build_road");
-        Assert.EndsWith(FormattableString.Invariant($", +{10 * Scale(sim) / 100 / 100m:0.00} gold per turn"), road.Tooltip);
+        Assert.EndsWith(FormattableString.Invariant($", +{10 * Scale(sim) / 100 / 100m:0.00} dinars per turn"), road.Tooltip);
     }
 }

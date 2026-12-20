@@ -374,7 +374,7 @@ public sealed class AiTests(LoadedMods mods, ITestOutputHelper output) : IClassF
         sim.State.PlayerById(0).Treasury = treasury;
         var worker = Add(sim, "military:worker", sim.State.Grid.HexOf(routeTile));
         var preview = Service<IWorkerBuildService>(sim).Preview(sim, 0, worker.Id, routeTile, "world:build_build_railroad");
-        Assert.Equal(treasury >= 10 ? null : "Not enough gold", preview.Error);
+        Assert.Equal(treasury >= 10 ? null : "Not enough dinars", preview.Error);
 
         Decide(sim);
 

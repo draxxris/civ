@@ -1,4 +1,5 @@
 using Ariel.Game;
+using Ariel.Presentation;
 using S = Ariel.Content.Schema;
 
 namespace Ariel.Rules.Military;
@@ -13,7 +14,7 @@ internal sealed class PillageOffers : IUnitActionSource
         var command = new PillageCommand { Player = player, Unit = unit.Id };
         var plot = sim.State.PlotAt(unit.Position);
         yield return UnitService.Dismantles(plot, unit) && Target(sim, plot) is { } name
-            ? new("pillage", $"Dismantle: {name}", command, "Take it off your own plot, for no gold")
+            ? new("pillage", $"Dismantle: {name}", command, $"Take it off your own plot, for no {Currency.Plural}")
             : new("pillage", "Pillage", command);
     }
 

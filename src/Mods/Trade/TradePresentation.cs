@@ -19,7 +19,7 @@ internal sealed class TradeCityPanel : ICityPanel
         {
             string flags = string.Join(", ", new[] { route.Foreign ? "foreign" : "domestic", route.Overseas ? "overseas" : "" }.Where(x => x.Length > 0));
             string partner = sim.State.FindCity(route.PartnerCity)?.Name ?? "City " + route.PartnerCity;
-            items.Add(new Paragraph($"route:{route.PartnerCity}", $"{partner}  ·  {route.ProfitHundredths / 100} gold  ({flags})", Tone.Dim));
+            items.Add(new Paragraph($"route:{route.PartnerCity}", $"{partner}  ·  {Currency.Amount(route.ProfitHundredths / 100)}  ({flags})", Tone.Dim));
         }
         if (routes.Count == 0) items.Add(new Paragraph("none", "No active routes.", Tone.Dim));
         return items;

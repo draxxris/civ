@@ -134,6 +134,6 @@ public sealed class EconomySeamTests(EconomySeamMods mods) : IClassFixture<Econo
         var session = new GameSession(sim);
         session.SelectUnit(worker.Id);
         var road = Assert.Single(session.DescribeUnit(worker)!.Actions, a => a.Id == "build:world:build_build_road");
-        Assert.EndsWith(", +0.25 gold per turn", road.Tooltip);
+        Assert.EndsWith(", +0.25 dinars per turn", road.Tooltip);
     }
 }
