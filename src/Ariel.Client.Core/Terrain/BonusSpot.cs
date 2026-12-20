@@ -5,7 +5,7 @@ namespace Ariel.Client.Terrain;
 /// <summary>
 /// Where a resource (bonus) model stands on its tile. The model stands off the tile centre, so a unit token, a city
 /// marker or an improvement model can share the tile: on one of six spots toward the tile corners, the back-left one
-/// (where the resource icon sits) first. A spot is skipped when it is near a river, on the wrong side of the shore
+/// first. A spot is skipped when it is near a river, on the wrong side of the shore
 /// (a land resource in the water, a sea resource on the beach) or on a steep face. The scatter planner keeps a
 /// <see cref="ClearRadius"/> disc around the chosen spot free of trees and rocks.
 /// </summary>

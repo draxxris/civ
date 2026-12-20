@@ -268,7 +268,7 @@ public sealed class FeatureIntegrationReplayTests
         var withoutUi = SaveGame.Load(mutated.Content, SaveGame.Save(mutated));
         for (int turn = 0; turn < 3; turn++)
         {
-            withUi.Overlays = new(turn % 2 == 0, false, true, false);
+            withUi.Overlays = new(turn % 2 == 0, true, false);
             withUi.Summary(); withUi.SummaryItems(); _ = withUi.Screens.View;
             Assert.Equal(remembered, withUi.OverlayOf(tile));
             Assert.Equal(locked, ViewWalk.Text(Intelligence(withUi, target.Id)));
@@ -277,7 +277,7 @@ public sealed class FeatureIntegrationReplayTests
             SameReplay(withoutUi, withUi.Sim);
         }
         Assert.Equal(remembered, withUi.OverlayOf(tile));
-        Assert.Equal(new MapOverlays(true, false, true, false), withUi.Overlays);
+        Assert.Equal(new MapOverlays(true, true, false), withUi.Overlays);
         Assert.NotEqual(sim.ComputeHash(), withUi.Sim.ComputeHash());
     }
 }

@@ -188,22 +188,6 @@ internal sealed partial class MapRenderer
         if (plot.Improvement is { } improvement && !_improvements.Has(improvement)) DrawIcon(icons, improvement, centre + new Vector3(0.34f, YIcons, 0.26f), 0.56f, tint, new Color(0.7f, 0.55f, 0.4f));
     }
 
-    private void BuildResources()
-    {
-        var icons = new MeshBuilder { DefaultUv = _atlas.WhiteUv, Ground = GroundAt };
-        foreach (var tile in _session.Sim.State.Grid.Tiles)
-        {
-            // Do not calculate yields when building resource icons.
-            if (_session.PerceivedPlot(tile)?.Bonus is not { } bonus || !_session.BonusVisible(bonus)) continue;
-            var centre = PositionOf(_session.Sim.State.Grid.HexOf(tile));
-            float fog = _session.SightOf(_session.Sim.State.Plots[tile.Value]) == Sight.Visible ? 1f : 0.55f;
-            DrawIcon(icons, bonus, centre + new Vector3(-0.34f, YIcons, -0.26f), 0.56f,
-                new Color(fog, fog, fog), new Color(0.95f, 0.8f, 0.2f));
-        }
-        _resources.Mesh = icons.Build(_landIconMaterial);
-        _atlas.Flush();
-    }
-
     // Tiny F/P/C numerals are geometry in one atlas-backed mesh, not one scene node per tile.
     private static readonly IReadOnlyDictionary<char, string> YieldGlyphs = new Dictionary<char, string>
     {

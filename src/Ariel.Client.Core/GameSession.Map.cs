@@ -7,7 +7,7 @@ namespace Ariel.Client;
 public sealed record TileInfo(string Title, IReadOnlyList<string> Lines);
 
 /// <summary>Local map layers. These preferences never enter commands or saves.</summary>
-public sealed record MapOverlays(bool Yields = false, bool Resources = true, bool Grid = false, bool CulturalBorders = true);
+public sealed record MapOverlays(bool Yields = false, bool Grid = false, bool CulturalBorders = true);
 
 /// <summary>Authorized tile overlay inputs. Null yields mean no current observation, not zero production.</summary>
 public sealed record TileOverlay(Sight Sight, string? Resource, int? Owner, Ariel.Content.YieldVector? Yields);

@@ -49,7 +49,7 @@ internal sealed partial class MapRenderer : Node3D
     private readonly GameSession _session;
     private readonly IconCache _icons;
     private readonly IconAtlas _atlas;
-    private readonly WrapMesh _land, _roads, _routeGround, _routeParts, _landIcons, _resources, _yieldBadges, _tokens, _tokenIcons, _selection, _path, _destination;
+    private readonly WrapMesh _land, _roads, _routeGround, _routeParts, _landIcons, _yieldBadges, _tokens, _tokenIcons, _selection, _path, _destination;
     private readonly TerrainRenderer _terrain;
     private readonly StandardMaterial3D _opaque, _landIconMaterial, _tokenIconMaterial, _tokenMaterial;
     private readonly ShaderMaterial _pathMaterial, _selectionMaterial, _destinationMaterial;
@@ -117,7 +117,6 @@ internal sealed partial class MapRenderer : Node3D
         // Decks, columns and bridges stand over the ground, so they shade it.
         _routeParts = Layer().CastingSunShadow();
         _landIcons = Layer();
-        _resources = Layer();
         _yieldBadges = Layer();
         _tokens = Layer();
         _tokenIcons = Layer();
@@ -203,7 +202,7 @@ internal sealed partial class MapRenderer : Node3D
         DrainPlayback();
         StartNextBattle();
         bool dynamic = world || _revision != _session.Revision;
-        if (world) { BuildLand(); BuildResources(); _worldRevision = _session.WorldRevision; }
+        if (world) { BuildLand(); _worldRevision = _session.WorldRevision; }
         RefreshMapOverlays();
         double land = Elapsed(start) - terrain;
         if (dynamic) { BuildDynamic(); _revision = _session.Revision; }
@@ -223,7 +222,6 @@ internal sealed partial class MapRenderer : Node3D
         if (_shownOverlays != overlays)
         {
             _terrain.SetMapOverlays(overlays);
-            _resources.Visible = overlays.Resources;
             _shownOverlays = overlays;
         }
         // The city screen already has work-tile yield labels. Keep those and its highlights, without duplicate badges.

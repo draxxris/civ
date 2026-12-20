@@ -241,11 +241,10 @@ internal sealed partial class GameUi : CanvasLayer
     {
         var panel = Ui.Panel(margin: 4);
         panel.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-        panel.OffsetLeft = -215; panel.OffsetRight = 215; panel.OffsetTop = -42; panel.OffsetBottom = -6;
+        panel.OffsetLeft = -140; panel.OffsetRight = 140; panel.OffsetTop = -42; panel.OffsetBottom = -6;
         var row = Ui.HBox(4);
         AddOverlayCheck(row, "Yields", o => o.Yields, (o, on) => o with { Yields = on },
             "Visible tile yields: green F = food, orange P = production, gold C = commerce. City work labels remain available.");
-        AddOverlayCheck(row, "Resources", o => o.Resources, (o, on) => o with { Resources = on }, "Known resource badges");
         AddOverlayCheck(row, "Grid", o => o.Grid, (o, on) => o with { Grid = on }, "Hex lines on explored tiles");
         AddOverlayCheck(row, "Borders", o => o.CulturalBorders, (o, on) => o with { CulturalBorders = on }, "Known cultural borders");
         panel.AddChild(row);

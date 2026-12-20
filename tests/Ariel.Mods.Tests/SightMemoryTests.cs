@@ -419,13 +419,13 @@ public sealed class SightMemoryTests(LoadedMods mods) : IClassFixture<LoadedMods
         var sim = Scenario(); var tile = sim.State.Grid.TileAt(3, 3);
         Observer(sim, 0, tile); Sight(sim).Recompute(sim);
         var session = new GameSession(sim);
-        Assert.Equal(new MapOverlays(false, true, false, true), session.Overlays);
+        Assert.Equal(new MapOverlays(false, false, true), session.Overlays);
         ulong hash = sim.ComputeHash(); var rng = sim.Rng.State;
         var events = sim.Events.Published.ToArray();
         int revision = session.Revision, worldRevision = session.WorldRevision;
-        for (int bits = 0; bits < 16; bits++)
+        for (int bits = 0; bits < 8; bits++)
         {
-            session.Overlays = new((bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0);
+            session.Overlays = new((bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0);
             Assert.NotNull(session.OverlayOf(tile)!.Yields);
             Assert.Equal(hash, sim.ComputeHash()); Assert.Equal(rng, sim.Rng.State);
             Assert.Equal(events, sim.Events.Published);
@@ -436,8 +436,8 @@ public sealed class SightMemoryTests(LoadedMods mods) : IClassFixture<LoadedMods
         int turn = sim.State.Turn;
         session.EndTurn();
         Assert.Equal(turn + 1, sim.State.Turn);
-        Assert.Equal(new MapOverlays(true, true, true, true), session.Overlays);
-        Assert.Equal(new MapOverlays(false, true, false, true), new GameSession(sim).Overlays);
+        Assert.Equal(new MapOverlays(true, true, true), session.Overlays);
+        Assert.Equal(new MapOverlays(false, false, true), new GameSession(sim).Overlays);
     }
 
     [Fact]
