@@ -6,7 +6,7 @@ its key: `food`, `production`, `commerce`, `gold`, `research`, `culture`, `espio
 `happy`, `unhappy`, `health`, `unhealthy`, `great_people`, `defence`, `experience`,
 `power`, `strength` and `moves`.
 
-Food, commerce and production are painted icons: small original models built in Blender
+Food, commerce, production and gold (the dinar, a coin purse) are painted icons: small original models built in Blender
 and rendered in a painted style (three tones per material, a soft highlight, a dark brown
 outline, and a surface texture of each material's own), by `mise run art:symbols-painted`
 (`tools/art/symbol_models.py`, then `tools/art/symbol_finish.py`). To change one, edit

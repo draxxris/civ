@@ -1,4 +1,4 @@
-"""Model the painted symbol icons (food, commerce, production) in Blender and render each one on a transparent
+"""Model the painted symbol icons (food, commerce, production, gold) in Blender and render each one on a transparent
 background.
 
 Run: mise run art:symbols-painted -- [--only KEY ...]
@@ -9,7 +9,7 @@ The look follows a painted game-icon style: each material is drawn in three tone
 highlight, shaded across the picture toward the light, and every part ringed by a dark brown line. Each material
 paints its own surface over the tones, only where it belongs: brush strokes and air holes on a bread slice's crumb
 but a smooth mottled crust, polish streaks on a coin's face and milled ridges round its edge, brushed steel and wood
-grain on a hammer. The shading is computed in the material from a fixed light direction (from the upper left) instead
+grain on a hammer, folds gathered at a leather purse's neck and twisted strands in its cord. The shading is computed in the material from a fixed light direction (from the upper left) instead
 of scene lights, so every icon is lit the same way and the tones are exactly the ones chosen here. The lines are
 inverted hulls: a slightly larger copy of each part whose back faces show, so parts in front of others are outlined
 too.
@@ -181,6 +181,27 @@ def grain(g, rings=7.0, amount=0.16):
     return Detail(shift, g.math("ADD", g.signed(bands, amount), 1.0))
 
 
+def folds(g, count=9, low=0.15, high=0.45, strength=0.22):
+    """Cloth gathered by a drawstring: folds radiating round the object's Z axis, strongest at the neck (object Z
+    <high>) and smoothed out toward the belly (<low>)."""
+    obj = g.node("ShaderNodeSeparateXYZ", {"Vector": g.coords.outputs["Object"]})
+    angle = g.math("ARCTAN2", obj.outputs["Y"], obj.outputs["X"])
+    # A little wobble so the folds do not fan out like the spokes of a wheel.
+    wobble = g.math("MULTIPLY", g.noise(g.coords.outputs["Object"], 2.0, 1.0), 2.5)
+    wave = g.math("SINE", g.math("ADD", g.math("MULTIPLY", angle, count), wobble))
+    rise = g.node("ShaderNodeMapRange", {"Value": obj.outputs["Z"], "From Min": low, "From Max": high}).outputs[0]
+    return Detail(shift=g.math("MULTIPLY", g.math("MULTIPLY", wave, strength), rise))
+
+
+def twist(g, turns=60.0, amount=0.12):
+    """A laid rope's strands, only hinted: a few faint bands running round it on a slant, over the object's own
+    surface. At icon size the cord is a small part, so its strands must not draw the eye."""
+    obj = g.node("ShaderNodeSeparateXYZ", {"Vector": g.coords.outputs["Object"]})
+    along = g.math("ADD", g.math("ADD", obj.outputs["X"], obj.outputs["Y"]), obj.outputs["Z"])
+    wave = g.math("SINE", g.math("MULTIPLY", along, turns))
+    return Detail(gain=g.math("MULTIPLY_ADD", wave, amount / 2, 1.0))
+
+
 def painted(name, shadow, mid, light, highlight, shine=0.45, gradient=0.9, detail=None):
     """Three tones by how far a face turns to the light, one soft highlight where it mirrors the light toward the
     viewer, and the material's own <detail> (a function of the graph returning a Detail) painted over them.
@@ -346,20 +367,22 @@ def food():
     root.rotation_euler = (math.radians(10), 0, math.radians(-34))
 
 
+GOLD = (0.66, 0.36, 0.04), (0.90, 0.62, 0.10), (0.99, 0.80, 0.26), (1.0, 0.95, 0.70)
+
+
+def struck(g):
+    """A coin's surface: streaks of polish across the faces only (they face along the disc's axis, its object Z),
+    and milled ridges round the edge only."""
+    face = g.axis_mask((0, 0, 1), 0.85, 0.97)
+    edge = g.math("SUBTRACT", 1.0, g.axis_mask((0, 0, 1), 0.3, 0.6))
+    return combine(g, masked(g, brush_strokes(g, angle=40, strength=0.10, streaks=0.10, width=8), face),
+                   masked(g, reeding(g), edge))
+
+
 def commerce():
     """A single thick gold coin at a three-quarter angle, a raised border round a plain face."""
-    tones = (0.66, 0.36, 0.04), (0.90, 0.62, 0.10), (0.99, 0.80, 0.26), (1.0, 0.95, 0.70)
-
-    def struck(g):
-        """Streaks of polish across the faces only (they face along the disc's axis, its object Z), and milled
-        ridges round the edge only."""
-        face = g.axis_mask((0, 0, 1), 0.85, 0.97)
-        edge = g.math("SUBTRACT", 1.0, g.axis_mask((0, 0, 1), 0.3, 0.6))
-        return combine(g, masked(g, brush_strokes(g, angle=40, strength=0.10, streaks=0.10, width=8), face),
-                       masked(g, reeding(g), edge))
-
-    gold = painted("gold", *tones, detail=struck)
-    rim_gold = painted("gold rim", *tones, shine=0.6)
+    gold = painted("gold", *GOLD, detail=struck)
+    rim_gold = painted("gold rim", *GOLD, shine=0.6)
     root = bpy.data.objects.new("coin", None)
     bpy.context.collection.objects.link(root)
     bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.7, depth=0.26, rotation=(math.pi / 2, 0, 0))
@@ -410,7 +433,105 @@ def production():
     root.rotation_euler = (math.radians(22), math.radians(-35), math.radians(-28))
 
 
-MODELS = {"food": food, "production": production, "commerce": commerce}
+def gold():
+    """The treasury's money (the dinar): a plump leather purse, its neck gathered under a tied cord into a ruffled
+    collar, two gold coins showing at its open top."""
+    leather = painted("leather", (0.46, 0.18, 0.07), (0.70, 0.32, 0.13), (0.84, 0.48, 0.22), (0.96, 0.72, 0.48),
+                      shine=0.35, detail=lambda g: combine(g, folds(g), brush_strokes(g, angle=30, strength=0.08,
+                                                                                         streaks=0.10)))
+    collar_leather = painted("collar", (0.46, 0.18, 0.07), (0.70, 0.32, 0.13), (0.84, 0.48, 0.22),
+                             (0.96, 0.72, 0.48), shine=0.3, gradient=0.5,
+                             detail=lambda g: folds(g, count=7, low=-1.0, high=-0.5, strength=0.18))
+    rope = painted("rope", (0.52, 0.36, 0.18), (0.74, 0.57, 0.33), (0.88, 0.74, 0.50), (0.98, 0.90, 0.72),
+                   shine=0.25, gradient=0.4, detail=twist)
+    coin_gold = painted("coin gold", *GOLD, detail=struck)
+    root = bpy.data.objects.new("purse", None)
+    bpy.context.collection.objects.link(root)
+    parts = []
+
+    # The body: a squashed ball, its top drawn in toward the neck.
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.52)
+    body = bpy.context.object
+    for v in body.data.vertices:
+        z = v.co.z / 0.52
+        squeeze = 1 - 0.62 * max(0.0, z) ** 3          # round, pinched in sharply only near the top
+        v.co.x *= squeeze
+        v.co.y *= squeeze
+        v.co.z = v.co.z * 0.9 - 0.02
+    give(body, leather)
+    parts.append(body)
+
+    # The collar: an open tube rising from the neck and flaring out, its rim waved like gathered leather.
+    mesh = bpy.data.meshes.new("collar")
+    bm = bmesh.new()
+    rings, around = 6, 48
+    verts = []
+    for r in range(rings + 1):
+        t = r / rings
+        row = []
+        for a in range(around):
+            angle = 2 * math.pi * a / around
+            wave = math.sin(angle * 7) * t ** 2
+            radius = 0.15 + 0.25 * t ** 1.3 + 0.04 * wave
+            row.append(bm.verts.new((radius * math.cos(angle), radius * math.sin(angle),
+                                     0.38 + 0.30 * t + 0.035 * wave)))
+        verts.append(row)
+    for r in range(rings):
+        for a in range(around):
+            b = (a + 1) % around
+            bm.faces.new((verts[r][a], verts[r][b], verts[r + 1][b], verts[r + 1][a]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    collar = bpy.data.objects.new("collar", mesh)
+    bpy.context.collection.objects.link(collar)
+    collar.location = (0, 0, 0)
+    thick = collar.modifiers.new("thick", "SOLIDIFY")
+    thick.thickness = 0.03
+    give(collar, collar_leather, line=0.025)
+    parts.append(collar)
+
+    # Two coins standing in the mouth, tipped apart.
+    for x, z, tilt, turn in ((-0.11, 0.70, -22, 25), (0.10, 0.74, 16, -30)):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.14, depth=0.05, location=(x, 0.03, z),
+                                            rotation=(math.radians(90 - 12), math.radians(tilt), math.radians(turn)))
+        coin = bpy.context.object
+        give(bevel(coin, 0.012, 2), coin_gold, line=0.02)
+        parts.append(coin)
+
+    # The cord: a loop round the neck, a knot in front and two tails hanging from it. It is drawn thick, with a heavier
+    # line than the purse's other parts, so it still shows as a band across the neck at 14 pixels, where one pixel
+    # is about a tenth of a unit here.
+    cord_line = 0.05
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.19, minor_radius=0.11, location=(0, 0, 0.42),
+                                     major_segments=48, minor_segments=12)
+    loop = bpy.context.object
+    give(loop, rope, line=cord_line)
+    parts.append(loop)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=0.13, location=(0.07, -0.28, 0.42))
+    knot = bpy.context.object
+    knot.scale = (1.25, 0.8, 0.95)
+    give(knot, rope, line=cord_line)
+    parts.append(knot)
+    # The tails hang forward over the belly, so they are tipped out toward the viewer as they fall; they spread apart
+    # so the ground between them shows.
+    for x, lean, length in ((-0.01, 18, 0.22), (0.17, -10, 0.19)):
+        drop = math.radians(-38)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.065, depth=length,
+                                            location=(x, -0.32 + math.sin(drop) * length / 2,
+                                                      0.36 - math.cos(drop) * length / 2),
+                                            rotation=(drop, math.radians(lean), 0))
+        tail = bpy.context.object
+        give(bevel(tail, 0.03, 2), rope, line=cord_line)
+        parts.append(tail)
+
+    for obj in parts:
+        obj.parent = root
+    # Tip it toward the viewer so the coins show in the mouth, and turn it a little.
+    root.rotation_euler = (math.radians(14), 0, math.radians(-10))
+
+
+MODELS = {"food": food, "production": production, "commerce": commerce, "gold": gold}
 
 
 # --- camera -------------------------------------------------------------------------------------------------------

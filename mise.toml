@@ -273,12 +273,8 @@ description = "Rasterize the symbol icons the UI draws inline in text (src/Ariel
 run = "uv run --no-project --with cairosvg==2.9.1 --with Pillow==12.3.0 python3 tools/art/symbols.py"
 
 [tasks."art:symbols-painted"]
-description = "Model the painted symbol icons (food, commerce, production) in Blender and write src/Ariel.Godot/Symbols/<key>.png, with a proof sheet at /var/tmp/ariel/symbols3d/sheet.png: mise run art:symbols-painted -- [--only KEY ...]"
-run = """
-rm -rf /var/tmp/ariel/symbols3d/raw
-blender -b --factory-startup -P tools/art/symbol_models.py -- --out /var/tmp/ariel/symbols3d/raw "$@"
-uv run --no-project --with Pillow==12.3.0 python3 tools/art/symbol_finish.py --raw /var/tmp/ariel/symbols3d/raw --out src/Ariel.Godot/Symbols --sheet /var/tmp/ariel/symbols3d/sheet.png
-"""
+description = "Model the painted symbol icons (food, commerce, production, gold) in Blender and write src/Ariel.Godot/Symbols/<key>.png, with a proof sheet at /var/tmp/ariel/symbols3d/sheet.png: mise run art:symbols-painted -- [--only KEY ...]"
+run = "uv run --no-project --with Pillow==12.3.0 python3 tools/art/symbol_finish.py --raw /var/tmp/ariel/symbols3d/raw --out src/Ariel.Godot/Symbols --sheet /var/tmp/ariel/symbols3d/sheet.png"
 
 [tasks.validate]
 description = "Report the height and cliff rules a save file or a debug scene breaks: mise run validate -- <file> [--save|--scene] [--map id] [--size id]"

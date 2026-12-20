@@ -1,16 +1,19 @@
-"""Finish the Blender renders of tools/art/symbol_models.py as symbol icons: trim each to its square, pad it a little
-and scale it to the 64 pixel icon (the renders carry their own dark outline). With --sheet, also write a proof sheet
-of each icon at 64, 40 (the map) and 18 and 14 pixels (inline text) on the UI's slate.
+"""Render the painted symbol icons with tools/art/symbol_models.py in Blender, then finish each render as a symbol
+icon: trim it to its square, pad it a little and scale it to the 64 pixel icon (the renders carry their own dark
+outline). With --sheet, also write a proof sheet of each icon at 64, 40 (the map) and 18 and 14 pixels (inline text)
+on the UI's slate.
 
-Run: mise run art:symbols-painted (which renders the models first and writes the sheet to
-/var/tmp/ariel/symbols3d/sheet.png).
+Run: mise run art:symbols-painted -- [--only KEY ...]
 """
 import argparse
+import shutil
+import subprocess
 from pathlib import Path
 
 from PIL import Image, ImageFilter
 
 SIZE = 64
+MODELS = Path(__file__).resolve().parent / "symbol_models.py"
 
 
 def finish(raw: Image.Image) -> Image.Image:
@@ -42,14 +45,19 @@ def sheet(keys, out: Path, finished: Path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--raw", required=True)
+    parser.add_argument("--raw", required=True, help="where Blender writes its renders; emptied first")
     parser.add_argument("--out", required=True)
     parser.add_argument("--sheet")
+    parser.add_argument("--only", nargs="*", help="render and write only these keys")
     a = parser.parse_args()
-    out = Path(a.out)
+    raw_dir, out = Path(a.raw), Path(a.out)
+    # An empty folder first, so only what this run renders is finished.
+    shutil.rmtree(raw_dir, ignore_errors=True)
+    subprocess.run(["blender", "-b", "--factory-startup", "-P", str(MODELS), "--", "--out", str(raw_dir),
+                    *(["--only", *a.only] if a.only else [])], check=True)
     out.mkdir(parents=True, exist_ok=True)
     keys = []
-    for raw in sorted(Path(a.raw).glob("*.png")):
+    for raw in sorted(raw_dir.glob("*.png")):
         finish(Image.open(raw)).save(out / raw.name)
         keys.append(raw.stem)
         print(f"wrote {out / raw.name}")
