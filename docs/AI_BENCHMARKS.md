@@ -472,3 +472,27 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
 - **Jack-vs-Jill Benchmark (`--mods Espionage,ProjectsVictory --opt-b ai:caravans=1`, 16 paired games, 8 seeds, 6 players, 300t, 131.9s):**
   - At original 25% `baseHurry`: `6–10`, `-1.2%` (`-331.4 ± 173.2`, `t = -1.91`).
   - After buffing `baseHurry` to 75% + idle-process fallback + excluding treasures: **`+0.2%`** (`+47.9 ± 213.0`, `t = +0.22`, **`+7.8` prod/turn**, **`+0.9` buildings**, **`+0.4` captures**). Added `CaravanAiTests.cs` (2,479 / 2,479 unit tests passing).
+
+
+### Iteration 41 — Anti-Human Counter-Tactics Series (32-Game Jack-vs-Jill Benchmarks)
+All experiments below are evaluated on **32 paired games** (`seeds 1..16`, `--mods Espionage,ProjectsVictory --turns 300 --players 6 --world small --diag-war`), keeping only changes that improve score.
+
+- **Rec #1 — Anti-Blitz Border Pressure (`ai:rec1=1`, radius-4 peacetime pressure in `ArmyPlan.cs`):**
+  - Record: `16–16–0` (`3/16` seeds positive) | Score Delta: **`-0.2%`** (`-47.2 ± 43.0`, `t = -1.10`) | Buildings `-1.9`, Prod/turn `-1.3`, Research `+13.4`.
+  - **Verdict:** Reverted (radius-4 peacetime garrisoning slightly taxed peacetime buildings).
+- **Rec #2 — Worker Retreat (Radius 3) & Strategic Resource Defense (`ai:rec2=1`, `WorkerPlanner.cs` + `MilitaryPlanner.cs`):**
+  - Record: `17–15–0` (A leads, `7/16` seeds positive) | Score Delta: **`-0.1%`** (`-14.2 ± 762.8`, `t = -0.02`) | Cities `+0.5`, Pop `+1.0`, Buildings `+4.6`, Units `+1.7`, Prod/turn `-12.8`.
+  - **Verdict:** Reverted (neutral/slightly negative on score).
+- **Rec #3 — Coastal Defense & Transport Interception (`ai:rec3=1`, `NavalPlanner.cs` + `ArmyPlan.cs`):**
+  - Record: `16–16–0` (`0/16` seeds positive) | Score Delta: **`0.0%`** (`-10.1 ± 10.1`, `t = -1.00`).
+  - **Verdict:** Reverted (no improvement in 300t AI-vs-AI mirrors).
+- **Rec #4 — Anti-Bait Hunt Discipline (`ai:rec4=1`, +15% odds threshold on `TileDefense >= 50` in `MilitaryPlanner.cs`):**
+  - Record: `17–15–0` (A leads, `5/16` seeds positive) | Score Delta: **`-1.5%`** (`-420.6 ± 321.4`, `t = -1.31`) | Units `+1.0`, Cities `-0.7`, Research `-266.1`.
+  - **Verdict:** Reverted (avoiding clearing raiders/barbarians on forested hills slowed tile work and expansion).
+- **Rec #5 — Preserve High-XP (`Level >= 4`) & Medic Units (`ai:rec5=1`, `AttackPlanner.cs`):**
+  - Record: `16–16–0` (`1/16` seeds positive) | Score Delta: **`0.0%`** (`0.0 ± 0.0`, `t = +1.00`).
+  - **Verdict:** Reverted (essentially zero delta across 32 games).
+- **Rec #6 — Anti-Exploit Diplomacy (`ai:rec6=1`, backstab caution margin + peace reluctance when overwhelming or backstabbed in `DiplomacyPlanner.cs`):**
+  - Record: `16–16–0` (`0/16` seeds positive) | Score Delta: **`0.0%`** (`-2.7 ± 2.7`, `t = -1.00`) | Buildings `-0.2`, Prod/turn `-0.4`, Research `+2.8`.
+  - **Verdict:** Reverted (only 1 of 16 seeds diverged in AI-vs-AI mirrors; no score improvement).
+- **Series Takeaway:** None of the six defensive/anti-human heuristics improved score in 32-game AI-vs-AI Jack-vs-Jill mirrors. Heuristics that trigger frequently in peacetime or skirmishes (Rec #1 border garrisons, Rec #4 hill-hunt avoidance) slightly taxed economy/expansion (`-0.2%`, `-1.5%`), while situational anti-exploit guards (Rec #3 naval drops, Rec #5 Level 4+ veteran preservation, Rec #6 backstab/peace-exploit resistance) rarely fired against AI opponents (`0.0%`). All six were reverted; `main` remains on `75b8fbcb`.
