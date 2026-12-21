@@ -91,9 +91,9 @@ internal static class ContactShadows
     /// <summary>A rock or boulder: a wide shadow that also darkens its own base, so it reads as sunk into the ground.</summary>
     public static readonly Style Rock = new(Spread, false, 1f);
 
-    /// <summary>A tree: a shadow under its crown, kept to the ground (the trunk and crown are already darkened toward the
-    /// foot, see ScatterRenderer.DarkenBase) where a forest's overlapping shadows build up into the shade under its canopy.</summary>
-    public static readonly Style Tree = new(1.4f, true, 1f);
+    /// <summary>A tree: a soft shadow under its crown, kept to the ground (the trunk and crown are already darkened toward
+    /// the foot, see ScatterRenderer.DarkenBase) where a forest's overlapping shadows build up into gentle shade.</summary>
+    public static readonly Style Tree = new(1.22f, true, 0.68f);
 
     /// <summary>A rock in a packed row, such as a cliff's foot or a sea stack's: its neighbours' shadows overlap and multiply,
     /// so each is flat and faint, and together they darken the seam where the row meets the ground.</summary>
