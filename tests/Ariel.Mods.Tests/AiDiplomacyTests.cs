@@ -53,6 +53,25 @@ public sealed class AiDiplomacyTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Tech_give_cost_scales_with_monopoly_and_declines_as_more_rivals_know_it()
+    {
+        var sim = Scenario();
+        const string tech = "research:bronze_working";
+        sim.TeamOf(0).Techs.Add(tech);
+        long Value(params DiplomaticTradeItem[] items) =>
+            (long)Call(NewDiplomacyPlanner(sim, NewAi(sim, "AiContext", sim, 0)), "Value", items.ToList(), 1)!;
+
+        long monopolyCost = -Value(new DiplomaticTradeItem(0, TradeItemKind.Technology, tech));
+        sim.TeamOf(1).Techs.Add(tech);
+        long oneKnownCost = -Value(new DiplomaticTradeItem(0, TradeItemKind.Technology, tech));
+        sim.TeamOf(2).Techs.Add(tech);
+        long twoKnownCost = -Value(new DiplomaticTradeItem(0, TradeItemKind.Technology, tech));
+
+        Assert.True(monopolyCost > oneKnownCost, $"Expected monopoly ({monopolyCost}) > 1 rival known ({oneKnownCost})");
+        Assert.True(oneKnownCost > twoKnownCost, $"Expected 1 rival known ({oneKnownCost}) > 2 rivals known ({twoKnownCost})");
+    }
+
+    [Fact]
     public void Friendlier_leaders_accept_thinner_deals()
     {
         var sim = Scenario();

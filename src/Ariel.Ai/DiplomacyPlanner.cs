@@ -212,7 +212,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     {
         TradeItemKind.Gold => item.Amount,
         TradeItemKind.GoldPerTurn => item.Amount * GoldPerTurnTurns,
-        TradeItemKind.Technology => ctx.Team.Techs.Contains(item.ContentId) ? 0 : TechCost(item.ContentId),
+        TradeItemKind.Technology => ctx.Team.Techs.Contains(item.ContentId) ? 0 : TechReceiveValue(item.ContentId),
         TradeItemKind.Resource => Held(item.ContentId) > 0 ? 5 * item.Amount : ResourceWorth(item.ContentId, held: 0) * item.Amount,
         TradeItemKind.Embargo => EmbargoWorth(item.Against),
         _ => 0,
@@ -222,8 +222,9 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     {
         TradeItemKind.Gold => item.Amount,
         TradeItemKind.GoldPerTurn => item.Amount * GoldPerTurnTurns,
-        // Knowledge given away also strengthens a rival, so it costs more than it would be worth to receive.
-        TradeItemKind.Technology => TechCost(item.ContentId) * 5 / 4,
+        // Knowledge given away also strengthens a rival, so monopoly techs carry a steep markup that declines as more
+        // met civilizations already know the technology.
+        TradeItemKind.Technology => TechGiveCost(item.ContentId),
         // A spare copy costs little; the last copy costs its whole worth, to a player holding what would be left.
         TradeItemKind.Resource => Held(item.ContentId) is var held && held > item.Amount ? 10 * item.Amount
             : ResourceWorth(item.ContentId, Math.Max(0, held - item.Amount)) * item.Amount,
@@ -257,6 +258,26 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
             _techCosts[tech] = cost = ctx.Sim.Rules().Research?.CalculateCost(ctx.Sim, ctx.Team.Id, tech).Cost ?? 0;
         return cost;
     }
+
+    /// <summary>Base gold-equivalent value of a technology (4 beakers per gold).</summary>
+    private long TechReceiveValue(string tech) => Math.Max(10, TechCost(tech) / 4);
+
+    /// <summary>How many other met nation teams already know <paramref name="tech"/>.</summary>
+    private int KnownRivalTeamsWithTech(string tech) => Rivals()
+        .Select(p => p.TeamId).Distinct()
+        .Count(teamId => ctx.Sim.State.TeamById(teamId).Techs.Contains(tech));
+
+    /// <summary>Markup percent when giving away a technology: high for a monopoly, declining as more nations know it.</summary>
+    private int TechMonopolyPercent(int otherKnownTeams) => otherKnownTeams switch
+    {
+        0 => 160,
+        1 => 130,
+        2 => 110,
+        _ => 85,
+    };
+
+    private long TechGiveCost(string tech) =>
+        Math.Max(10, TechReceiveValue(tech) * TechMonopolyPercent(KnownRivalTeamsWithTech(tech)) / 100);
 
     /// <summary>Gold-equivalent worth of one more copy of <paramref name="bonus"/> to this player, which holds
     /// <paramref name="held"/> copies without it: its happiness and health, and what the computer player's resource
@@ -371,15 +392,16 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
             if (partner.Id == warTarget || Pending(diplomacy, partner.Id) || Attitude(partner.Id) == Disposition.Furious) continue;
             // Don't feed techs to the #1 rival when they are already ahead of or close to us.
             int partnerScore = ctx.Sim.State.Cities.Count(c => c.Owner == partner.Id) * 3 + ctx.Sim.TeamOf(partner.Id).Techs.Count;
-            if (partner.Id == leadingRival && partnerScore >= ourScore - 3) continue;
+            bool skipGivingTech = partner.Id == leadingRival && partnerScore >= ourScore - 3;
             var partnerTechs = ctx.Sim.TeamOf(partner.Id).Techs;
             var wanted = partnerTechs.Where(t => !ctx.Team.Techs.Contains(t))
                 .OrderByDescending(TechCost).ThenBy(t => t, StringComparer.Ordinal).ToArray();
             var offerable = ctx.Team.Techs.Where(t => !partnerTechs.Contains(t))
                 .OrderBy(TechCost).ThenBy(t => t, StringComparer.Ordinal).ToArray();
-            if (offerable.Length == 0) continue;
+            if ((skipGivingTech || offerable.Length == 0) && wanted.Length == 0) continue;
 
             bool traded = false;
+            if (!skipGivingTech && offerable.Length > 0)
             foreach (var get in wanted)
             {
                 long getCost = TechCost(get);
@@ -401,15 +423,39 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
 
             // Sell a cheaper known tech for lump-sum gold when the partner has spare treasury.
             long goldAsk = (partner.Treasury * 2 / 3) / 10 * 10;
-            if (goldAsk < 40) continue;
-            var saleTech = offerable[0];
-            List<DiplomaticTradeItem> saleItems =
-            [
-                new(ctx.PlayerId, TradeItemKind.Technology, saleTech),
-                new(partner.Id, TradeItemKind.Gold, Amount: goldAsk),
-            ];
-            if (diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, saleItems) is null)
-                Propose(partner.Id, saleItems);
+            if (!skipGivingTech && offerable.Length > 0 && goldAsk >= 40)
+            {
+                var saleTech = offerable[0];
+                List<DiplomaticTradeItem> saleItems =
+                [
+                    new(ctx.PlayerId, TradeItemKind.Technology, saleTech),
+                    new(partner.Id, TradeItemKind.Gold, Amount: goldAsk),
+                ];
+                if (diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, saleItems) is null && Propose(partner.Id, saleItems))
+                    continue;
+            }
+
+            // Buy a wanted tech with surplus lump-sum gold when rich enough.
+            if (!CanPropose || wanted.Length == 0) continue;
+            long surplus = ctx.Self.Treasury - EconomyPlanner.Reserve(ctx.Cities.Count);
+            if (surplus < 30) continue;
+            var theirAttitude = diplomacy.GetAttitude(ctx.Sim, partner.Id, ctx.PlayerId).Tier;
+            long theirMargin = Math.Max(0, Margin(theirAttitude));
+            if (theirMargin >= 1000) continue;
+            foreach (var buyTech in wanted)
+            {
+                long baseVal = TechReceiveValue(buyTech);
+                int knownOthers = Math.Max(0, KnownRivalTeamsWithTech(buyTech) - 1);
+                long offerGold = Math.Max(20, (baseVal * TechMonopolyPercent(knownOthers) / 100 + theirMargin + 9) / 10 * 10);
+                if (offerGold > surplus || offerGold > baseVal * 14 / 10) continue;
+                List<DiplomaticTradeItem> buyItems =
+                [
+                    new(ctx.PlayerId, TradeItemKind.Gold, Amount: offerGold),
+                    new(partner.Id, TradeItemKind.Technology, buyTech),
+                ];
+                if (diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, buyItems) is null && Propose(partner.Id, buyItems))
+                    break;
+            }
         }
     }
 

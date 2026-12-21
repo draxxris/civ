@@ -453,3 +453,12 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - **Phase B (`ai:phase_b=1` — collateral siege counter-attacks against invading stacks + victory-project spy sabotage + spoiler-war targeting):**
     - Result: `7–9`, **`-0.2%`** (`-52.3 ± 69.9`, `t = -0.75`, `1/8` seeds; `-16.1` prod/turn). Victory-race denial rarely triggers before turn 300, and sacrificing siege in open-field counter-attacks slightly hurt production.
 - **Decision:** Reverted all Phase A, Phase B, and `ai:buy_tech` experiments; `main` remains on verified `+7.0%` commit `e8d5d837` (2,476 / 2,476 unit tests passing).
+
+
+### Iteration 39 — Diplomatic Tech Pricing (`4 Beakers = 1 Gold`), Declining Monopoly Markup & Gold Tech Buying (Kept)
+- **Changes (`src/Ariel.Ai/DiplomacyPlanner.cs`):**
+  - Scaled technology trade valuation from `1 beaker = 1 gold` to **`4 beakers = 1 gold`** (`TechReceiveValue = max(10, TechCost / 4)`), aligning tech gold prices with realistic treasury levels.
+  - Replaced the flat `125%` `GiveCost` markup with a declining monopoly curve based on how many other met nation teams already know the technology: **`160%`** (monopoly, 0 rivals) → **`130%`** (1 rival) → **`110%`** (2 rivals) → **`85%`** (3+ rivals).
+  - Enabled buying missing technologies with surplus lump-sum gold in `ProposeTechBrokering` (including from the leading rival, priced to clear the seller's monopoly curve and attitude margin).
+- **Jack-vs-Jill Benchmark (`--mods Espionage,ProjectsVictory --opt-b ai:tech_pricing_v2=1`, 16 paired games, 8 seeds, 6 players, 300t, 139.3s):**
+  - Record: `8–8–0`, Score Delta `-0.2%` (`-63.8 ± 171.0`, `t = -0.37`) — held statistically even even despite the asymmetric handicap of legacy A pricing techs 4× higher than B. Promoted into default `ai:standard` (2,477 / 2,477 unit tests passing).
