@@ -413,3 +413,43 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
 - **Late-Game Victory Commitment (Kept — missing capability):**
   - **Space Race (`src/Mods/ProjectsVictory/ProjectWishes.cs`):** Added `ProjectWishes` (`IProductionWishes`) so the AI actually builds Apollo Program and all Spaceship parts (concentrated in stronger production hubs, boosted for `victory:science` / Scientific leaders) plus strategic projects (SDI, Manhattan Project), and `ProjectTechValuer` (`IAiValuer<TechSubject>`) to prioritize Space Race prerequisite technologies.
   - **Culture Victory (`CityPlanner.cs` + `EconomyPlanner.cs`):** When `VictoryGoal == "victory:culture"`, boost Culture buildings by `+50%` in the top 3 culture cities and shift 20–30% surplus commerce into the Culture slider during late-game peacetime (`Turn >= 200`).
+
+
+### Iteration 36 — Doomstack Sizing, Per-War Attrition, Siege Unhappiness & War Triggers (Kept)
+- **Root-Cause Diagnosis:**
+  - `OperationalWar.Quota` counted static city garrisons toward `HaveAttackers`, leaving `NeedsAttackers == false` and starving offensive stack production.
+  - `AttackPlanner.MinimumForce = 3` and `FrontPhase`'s `front.Count >= defenders + 1` bypass allowed 3-unit suicide assaults against defended cities; `WarPlanner.Need` + `Leader.BasePeaceWeight` / `MaxWarRand` kept aggressive AIs at `wars=0` on ~half of all seeds.
+  - High `razed=6..14` counts in `--diag-war` were confirmed (after splitting telemetry) to be **100% size-1 auto-razes** (`aiRazed=0` across all 16 games), mostly newly spawned barbarian settlements.
+- **Jack-vs-Jill `war:doomstack=1` Calibration (`--mods Espionage,ProjectsVictory`, 16 paired games, 8 seeds, 6 players, 300t, Aggressive vs Aggressive):**
+  - **v1 (Heavy Mobilization — 3 War Hubs, `6..12` attackers, `+6` FieldTarget, 24t prep, `MinForce = 6..12` all cities):** `6–10`, **`-7.4%`** (`-2,003.4 ± 626.8`, `t = -3.20`, `1/8` seeds). Over-mobilizing starved expansion (`-2.3` cities, `-21.8` buildings, `-1,135` research).
+  - **v2/v3 (Surgical Doomstack — garrison-subtracted `OperationalWar`, 2 War Hubs, `Staged = 5` / 20t prep, nation-only `MinForce = 5`, no `def+1` bypass):** **`9–7`** wins (`5/8` seeds positive, `+7.3` buildings, `+19.6` prod/turn, `+1.5` pop, `+1.1` techs, `-0.6%` mean from 1 outlier seed). Promoted into default `ai:standard`.
+- **Per-War Attrition, Siege Unhappiness & Anti-Suicide Assaults (`d9256a20`, `8622c8a6`):**
+  - Added per-war attrition on `TeamRelation` (`FirstWarAttrition` / `SecondWarAttrition`) + `WarAttrition.cs` (`IModifierSource`, `UnreadDomains` declared, `WidenWriteWindow` on mutations): ticks up from unit losses, city losses, hurried military units (`ProductionHurried`), and besieged cities; ticks down on enemy city captures/razes; feeds `cities:war_weariness` and border `relations:siege` unhappiness (`+1..+3`).
+  - Wired per-war attrition into `WarPlanner.WantsPeace` and `DiplomacyPlanner` (`TreatyValue`, `DemandPeaceTribute`).
+  - Strengthened `AttackPlanner` to hold melee assaults when siege is within 2 tiles or a spy is adjacent to `>= 40%` walls, and keep full melee odds thresholds against intact `>= 40%` walls.
+  - Replaced paper tech checks in `WarPlanner.ChooseTarget` with `TopFieldedStrength` (actual fielded combat unit strength, so tech without strategic resources is not penalized) and kept safe non-War-Hub interior cities developing core science/economy buildings during war.
+  - Split `--diag-war` telemetry in `ArenaCli.cs` into `natCapA`, `natCapB`, `barbCap`, `autoRazed`, `aiRazed`.
+- **16-Game `balanced` (A) vs `aggressive` (B) Progression (`--mods Espionage,ProjectsVictory`, 8 seeds, 6 players, 300t):**
+  - After initial war-trigger fix (`WarPowerShift = -24%`): wars active in **14/16** games, `5–11`, `-10.8%` (`t = -2.43`, `-14.4` units, `-25.8` buildings).
+  - After war attrition + anti-suicide walls (`d9256a20`): `4–12`, **`-7.0%`** (`t = -1.89`, research gap cut `-2,563 -> -1,478`).
+  - After diplomacy attrition + fielded unit strength + interior wartime economy (`8622c8a6`): wars active in **15/16** games, **`7–9`**, **`-4.8%`** (`-1,315.1 ± 1,295.5`, **`t = -1.02`**, statistically even), with `aggressive` leading in **Nation Captures (`19` vs `15`)**, **Prod/turn (`+11.8`)**, **Units (`+3.7`)**, **Buildings (`+2.8`)**, **Population (`+1.9`)**, and **Cities (`+0.2`)**.
+
+### Iteration 37 — Dynamic Strategic Resource Ranking, Strategic Trading & Tech-Steal Spy Focus (Kept)
+- **Changes (`e8d5d837`):**
+  - **Dynamic `StrategicResourceValuer` (`src/Ariel.Ai/StrategicResourceValuer.cs`, registered in `AiModule.cs`):** Implements `IAiValuer<ResourceSubject>` (feeding `SitePlanner`, `WorkerPlanner`, and `DiplomacyPlanner` simultaneously) from `UnitDef.Requirements` ASTs for unlocked (`100%`) and immediately researchable (`50%`) combat/siege units. Respects `Any` OR-alternatives and existing mounted capability (`unitcombat_mounted` / `Moves >= 2`, so Horses score higher without Camels or War Elephants) and drops to `0` once `Held >= 1` or obsolete.
+  - **Strategic Resource Trading (`DiplomacyPlanner.ProposeSwaps`):** Included revealed tradable strategic resources alongside luxuries/health bonuses, added GPT import offers for missing critical strategic resources (`ResourceWorth >= 80`), and blocked gifting/selling strategic military resources to war targets or Annoyed/Furious rivals.
+  - **Peacetime Spy Tech-Steal Focus (`EspionagePlanner.cs`):** Updated `FocusTeam` to prefer known rivals with stealable technologies in peacetime and allowed a 2nd spy earlier when trailing the focus rival by `>= 3` techs.
+- **Jack-vs-Jill Benchmark (`--mods Espionage,ProjectsVictory --opt-a ai:legacy_resources=1`, 16 paired games, 8 seeds, 6 players, 300t, 137.1s):**
+  - Record: `8–8–0` (`5/8` seeds positive) | **Score Delta: `+7.0%`** (`28,462.4` vs `26,604.7`, **`+1,857.7 ± 1,695.3`**, `t = +1.10`) — **clean sweep across all 12 metrics:** Cities **`+1.7`** | Pop **`+4.2`** | Techs **`+3.4`** | Buildings **`+11.3`** | Prod/turn **`+42.8`** (+20.4%) | Research **`+1,026.4`** | Units **`+1.4`** | Spy Missions OK **`+0.6`** (+30%) | City Captures **`+0.6`** (`21` vs `16` nation captures) | Alive **`+0.1`**.
+
+### Iteration 38 — Phase A (GP Golden Age Delay, Tech Buying, Rail Priority, Defensive March) & Phase B (Siege Counter-Attacks, Victory Denial) (Reverted)
+- **Experiments tested (16 paired games each, `--mods Espionage,ProjectsVictory`, 8 seeds, 6 players, 300t):**
+  - **Phase A Full (`ai:phase_a=1`):** Delay Golden Ages until 7 cities / 35 pop (`GreatPersonPlanner`), buy techs with surplus gold (`DiplomacyPlanner`), boost road-to-railroad upgrade priority (`WorkerPlanner`), prefer defensive hills/forests when marching on enemy land (`AttackPlanner`).
+    - Result: `6–10`, **`-1.5%`** (`-418.3 ± 819.0`, `t = -0.51`, `4/8` seeds; `-15.0` buildings, `-512.6` research). Delaying early Golden Ages hurt the early production/commerce snowball.
+  - **Phase A Subset (`WorkerPlanner` rail priority + `AttackPlanner` defensive march only):**
+    - Result: `6–10`, **`-0.9%`** (`-237.3 ± 925.1`, `t = -0.26`, `4/8` seeds; `-6.9` buildings, `-524.5` research). Upgrading existing roads preempted higher-yield tile improvements.
+  - **Item 4 Isolated (`ai:buy_tech=1` — lump-sum gold tech buying):**
+    - Result: `8–8`, **`0.0%`** (`0.0 ± 0.0`, bit-for-bit identical across all 16 games) even after fixing offer price to `130%` (above seller's `125%` `GiveCost`) and allowing purchases from `leadingRival`. `EconomyPlanner` already converts surplus gold into 90–100% science slider and gold-hurrying, so `Treasury - Reserve` almost never reaches `130%` of a tech's cost in lump-sum gold.
+  - **Phase B (`ai:phase_b=1` — collateral siege counter-attacks against invading stacks + victory-project spy sabotage + spoiler-war targeting):**
+    - Result: `7–9`, **`-0.2%`** (`-52.3 ± 69.9`, `t = -0.75`, `1/8` seeds; `-16.1` prod/turn). Victory-race denial rarely triggers before turn 300, and sacrificing siege in open-field counter-attacks slightly hurt production.
+- **Decision:** Reverted all Phase A, Phase B, and `ai:buy_tech` experiments; `main` remains on verified `+7.0%` commit `e8d5d837` (2,476 / 2,476 unit tests passing).
