@@ -26,6 +26,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         free = Heal(free);
         free = Escort(free);
         free = Hunt(free);
+        free = SnipeCivilians(free);
         free = attack.Plan(free, Views);
         free = Pillage(free);
         free = Stage(free);
@@ -366,17 +367,26 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         return free.Where(u => !ctx.Done.Contains(u.Id)).ToList();
     }
 
-    /// <summary>During war, <c>ai:standard</c> uses spare mobile raiders to pillage undefended enemy resource
-    /// improvements (or any enemy improvement a spare unit is already standing on).</summary>
-    private List<Unit> Pillage(List<Unit> free)
+    /// <summary>Opportunistically capture undefended enemy civilians (workers/settlers) that a unit can reach on this
+    /// turn without stepping into lethal counterattack threat.</summary>
+    private List<Unit> SnipeCivilians(List<Unit> free)
     {
         if (!ctx.AtWarWithPlayers || free.Count == 0) return free;
-        var remaining = new List<Unit>();
+        var civilians = ctx.Enemies.Where(e => ctx.Alive(e) && ctx.Defenceless(e)
+            && PlayerRules.IsNation(ctx.Sim, e.Owner)
+            && ctx.Sim.State.CityAt(e.Position) is null
+            && !ctx.Sim.Content.Get<TerrainDef>(ctx.Sim.State.PlotAt(e.Position).Terrain).IsWater
+            && ctx.Sim.State.UnitsAt(e.Position).All(u => !ctx.IsEnemy(u.Owner) || ctx.Defenceless(u)))
+            .ToList();
+        if (civilians.Count == 0) return free;
+
+        var claimedCivs = new HashSet<Hex>();
+        var remaining = new List<Unit>(free.Count);
         foreach (var unit in free)
         {
-            if (!ctx.Alive(unit) || ctx.Embarked(unit) || unit.MovesLeft <= 0) { remaining.Add(unit); continue; }
-            if (TryPillageHere(unit)) { ctx.Done.Add(unit.Id); continue; }
-            if (ctx.Role(unit) == UnitRole.Melee && ctx.Def(unit).Moves >= 2 && TryRaidResource(unit))
+            if (ctx.Alive(unit) && !ctx.Embarked(unit) && unit.MovesLeft > 0
+                && ctx.Role(unit) == UnitRole.Melee && !ctx.Def(unit).OnlyDefensive
+                && TrySnipeCivilian(unit, civilians, claimedCivs))
             {
                 ctx.Done.Add(unit.Id);
                 continue;
@@ -386,34 +396,96 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         return remaining;
     }
 
+    private bool TrySnipeCivilian(Unit unit, List<Unit> civilians, HashSet<Hex> claimed)
+    {
+        var def = ctx.Def(unit);
+        int maxDist = def.Moves >= 2 ? 2 : 1;
+        var reach = ctx.Reach(unit);
+        Unit? target = null;
+        int bestDist = int.MaxValue;
+        foreach (var civ in civilians)
+        {
+            if (!ctx.Alive(civ) || claimed.Contains(civ.Position)) continue;
+            int dist = ctx.Grid.Distance(unit.Position, civ.Position);
+            if (dist > maxDist || dist >= bestDist) continue;
+            if (!reach.Reaches(ctx.Sim.State.PlotAt(civ.Position))) continue;
+            if (ctx.ThreatAround(civ.Position, 1) > def.Strength) continue;
+            target = civ;
+            bestDist = dist;
+        }
+        if (target is null) return false;
+        if (bestDist == 1)
+        {
+            if (!_orders.Attack(unit, target.Position)) return false;
+            claimed.Add(target.Position);
+            return true;
+        }
+        var path = ctx.FindPath(unit, target.Position, attack: true);
+        if (path is null || path.Steps.Count == 0 || path.Cost > unit.MovesLeft) return false;
+        if (!ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = path.Steps.ToArray() }))
+            return false;
+        claimed.Add(target.Position);
+        return true;
+    }
+
+    /// <summary>During war, <c>ai:standard</c> uses spare mobile raiders to pillage undefended enemy strategic and
+    /// bonus resource improvements (or any enemy improvement a spare unit is already standing on).</summary>
+    private List<Unit> Pillage(List<Unit> free)
+    {
+        if (!ctx.AtWarWithPlayers || free.Count == 0) return free;
+        var claimed = new HashSet<Hex>();
+        var remaining = new List<Unit>();
+        foreach (var unit in free)
+        {
+            if (!ctx.Alive(unit) || ctx.Embarked(unit) || unit.MovesLeft <= 0) { remaining.Add(unit); continue; }
+            if (TryPillageHere(unit)) { ctx.Done.Add(unit.Id); continue; }
+            if (ctx.Role(unit) == UnitRole.Melee && ctx.Def(unit).Moves >= 2 && TryRaidStrategicResource(unit, claimed))
+            {
+                ctx.Done.Add(unit.Id);
+                continue;
+            }
+            remaining.Add(unit);
+        }
+        return remaining;
+    }
+
+    private bool TryRaidStrategicResource(Unit unit, HashSet<Hex> claimed)
+    {
+        var reach = ctx.Reach(unit);
+        TileId? best = null;
+        int bestScore = int.MinValue;
+        foreach (var tile in ctx.Grid.Range(ctx.Tile(unit.Position), 6))
+        {
+            var plot = ctx.Sim.State.Plots[tile.Value];
+            if (plot.Owner is not { } owner || !ctx.IsEnemy(owner) || !PlayerRules.IsNation(ctx.Sim, owner)) continue;
+            if (plot.Bonus is null || plot.Improvement is null) continue;
+            if (ctx.Sim.State.CityAtTile(tile) is not null || !reach.Reaches(plot)) continue;
+            var hex = ctx.Grid.HexOf(tile);
+            if (claimed.Contains(hex) || ctx.ThreatAround(hex, 1) > 0) continue;
+            var bonus = ctx.Sim.Content.Get<BonusDef>(plot.Bonus);
+            int strategic = ctx.Adjustment(new ResourceSubject(bonus, Held: 0, Plot: tile));
+            int dist = ctx.Grid.Distance(unit.Position, hex);
+            int score = (strategic > 0 ? 1000 + strategic : 400) - dist * 50;
+            if (best is null || score > bestScore || (score == bestScore && tile.Value < best.Value.Value))
+            {
+                best = tile;
+                bestScore = score;
+            }
+        }
+        if (best is null) return false;
+        var targetHex = ctx.Grid.HexOf(best.Value);
+        if (!ctx.MoveToward(unit, targetHex)) return false;
+        claimed.Add(targetHex);
+        if (ctx.Alive(unit) && unit.Position == targetHex && unit.MovesLeft > 0) TryPillageHere(unit);
+        return true;
+    }
+
     private bool TryPillageHere(Unit unit)
     {
         var plot = ctx.Sim.State.PlotAt(unit.Position);
         if (plot.Owner is not { } owner || !ctx.IsEnemy(owner) || !PlayerRules.IsNation(ctx.Sim, owner)) return false;
         if (plot.Improvement is null) return false;
         return ctx.Issue(new PillageCommand { Player = ctx.PlayerId, Unit = unit.Id });
-    }
-
-    private bool TryRaidResource(Unit unit)
-    {
-        var reach = ctx.Reach(unit);
-        var target = ctx.Grid.Range(ctx.Tile(unit.Position), 3)
-            .Where(t =>
-            {
-                var p = ctx.Sim.State.Plots[t.Value];
-                return p.Owner is { } owner && ctx.IsEnemy(owner) && PlayerRules.IsNation(ctx.Sim, owner)
-                    && p.Bonus is not null && p.Improvement is not null
-                    && reach.Reaches(p) && ctx.Sim.State.CityAtTile(t) is null
-                    && ctx.ThreatAround(ctx.Grid.HexOf(t), 1) == 0;
-            })
-            .OrderBy(t => ctx.Grid.Distance(ctx.Tile(unit.Position), t)).ThenBy(t => t.Value)
-            .Cast<TileId?>().FirstOrDefault();
-        if (target is null) return false;
-        var hex = ctx.Grid.HexOf(target.Value);
-        if (hex == unit.Position) return TryPillageHere(unit);
-        if (!ctx.MoveToward(unit, hex)) return false;
-        if (ctx.Alive(unit) && unit.Position == hex && unit.MovesLeft > 0) TryPillageHere(unit);
-        return true;
     }
 
     /// <summary>While a war is being prepared, the field army gathers at the staging tile nearest the target.</summary>
