@@ -35,7 +35,7 @@ internal sealed partial class TerrainRenderer : Node3D
     private readonly CanopyShadeTexture _canopyShade;
     private readonly ScatterRenderer _scatter;
     private readonly Func<string, bool> _clearsTile;
-    private readonly Func<string, bool> _hasModel;
+    private readonly Func<string, float?> _modelReach;
     private ulong[]? _signatures;
     private int _worldRevision = -1;
     private int _hover = -1;
@@ -55,14 +55,15 @@ internal sealed partial class TerrainRenderer : Node3D
 
     /// <param name="clearsTile">True for an improvement whose 3D model fills its whole tile, so no scatter
     /// props grow through it; other improvements only keep the tile centre clear.</param>
-    /// <param name="hasModel">True for a content id (here, a resource) that ships a 3D model.</param>
+    /// <param name="modelReach">How far the 3D model of a content id (here, a resource) reaches across the ground from
+    /// its origin, authored; null when it ships none.</param>
     /// <param name="assets">The content's palette, terrain textures and cloud noise, shared by every view of it.</param>
     public TerrainRenderer(GameSession session, GameCatalog catalog, ViewAssets assets, Func<string, bool> clearsTile,
-        Func<string, bool> hasModel)
+        Func<string, float?> modelReach)
     {
         _session = session;
         _clearsTile = clearsTile;
-        _hasModel = hasModel;
+        _modelReach = modelReach;
         var map = session.Sim.State.Map;
         Palette = assets.Palette;
         _textures = assets.TerrainTextures;
@@ -140,7 +141,7 @@ internal sealed partial class TerrainRenderer : Node3D
     public TerrainLattice? Drawn { get; private set; }
     /// <summary>Per tile, the <see cref="BonusSpot"/> where its resource model stands, or -1 for none, as of the last
     /// world refresh. The map seats the models there and the scatter keeps the spot clear.</summary>
-    public int[] BonusSpots { get; private set; } = [];
+    public BonusPlace?[] BonusPlaces { get; private set; } = [];
 
     /// <summary>Refresh perceived terrain and scatter only after a world revision, before seating map layers.</summary>
     public void RefreshWorld()
@@ -190,7 +191,7 @@ internal sealed partial class TerrainRenderer : Node3D
         long totalStart = logTimings ? Stopwatch.GetTimestamp() : 0;
         Snapshot = TerrainSnapshot.From(_session, Palette.LayerOf, Palette.FeatureGroundOf, Palette.IsCrater);
         Field = Field.With(Snapshot);
-        BonusSpots = ResourceSpots();
+        BonusPlaces = ResourcePlaces();
         var extras = ScatterClearings();
         var signatures = _chunks.Signatures(Snapshot, extras);
         var dirty = TerrainChunks.DirtyChunks(_signatures, signatures);
@@ -299,28 +300,28 @@ internal sealed partial class TerrainRenderer : Node3D
         foreach (var unit in _session.VisibleUnits())
             extras[state.Grid.TileAt(unit.Position).Value] |= ScatterPlanner.ClearCentre;
         for (int i = 0; i < extras.Length; i++)
-            if (BonusSpots[i] >= 0) extras[i] |= ScatterPlanner.BonusClearing(BonusSpots[i]);
+            if (BonusPlaces[i] is { } place) extras[i] |= ScatterPlanner.BonusClearing(place);
         return extras;
     }
 
-    /// <summary>Choose a spot for every known, revealed resource that ships a model. City tiles get none: the city's
+    /// <summary>Place every known, revealed resource that ships a model (<see cref="BonusSpot.Place"/>): on the tile
+    /// centre while nothing is built there, on a corner once an improvement or road is. City tiles get none: the city's
     /// buildings fill the tile, and the resource overlay still shows the icon there.</summary>
-    private int[] ResourceSpots()
+    private BonusPlace?[] ResourcePlaces()
     {
         var state = _session.Sim.State;
-        var spots = new int[state.Plots.Length];
-        Array.Fill(spots, -1);
+        var places = new BonusPlace?[state.Plots.Length];
         var cities = _session.KnownCities().Select(c => state.Grid.TileAt(c.Position).Value).ToHashSet();
-        for (int i = 0; i < spots.Length; i++)
+        for (int i = 0; i < places.Length; i++)
         {
             if (Snapshot.Sight[i] == Sight.Hidden || cities.Contains(i)) continue;
-            if (_session.PerceivedPlot(new TileId(i))?.Bonus is not { } bonus || !_session.BonusVisible(bonus) || !_hasModel(bonus))
-                continue;
+            var plot = _session.PerceivedPlot(new TileId(i));
+            if (plot?.Bonus is not { } bonus || !_session.BonusVisible(bonus) || _modelReach(bonus) is not { } reach) continue;
             var (x, z) = state.Grid.HexOf(new TileId(i)).ToPixel(1);
             bool water = Snapshot.Relief[i] is ReliefClass.DeepWater or ReliefClass.ShallowWater;
-            spots[i] = BonusSpot.Choose(Field, x, z, water);
+            places[i] = BonusSpot.Place(Field, x, z, water, reach, built: plot.Improvement != null || plot.Route != null);
         }
-        return spots;
+        return places;
     }
 
     private MeshInstance3D[] Instances() => _copies.Select(offset =>

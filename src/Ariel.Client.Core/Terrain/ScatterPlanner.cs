@@ -21,13 +21,15 @@ public sealed class ScatterPlanner(GameCatalog catalog)
     /// <summary>Per-tile extras bit: suppress all props on a cleared tile.</summary>
     public const int ClearTile = 2;
     public const double ClearRadius = 0.35;
-    /// <summary>Per-tile extras bit: keep a disc round the resource model's spot clear; the spot index is in the bits
-    /// from <see cref="BonusShift"/> up (see <see cref="BonusClearing"/>).</summary>
+    /// <summary>Per-tile extras bit: keep a disc round the resource model's spot clear; the spot index is in the three
+    /// bits from <see cref="BonusShift"/> up and the disc's radius, in hundredths, in the bits above them (see
+    /// <see cref="BonusClearing"/>).</summary>
     public const int ClearBonus = 4;
-    private const int BonusShift = 3;
+    private const int BonusShift = 3, RadiusShift = 6;
 
-    /// <summary>The extras bits that clear the resource model's spot (a <see cref="BonusSpot"/> index).</summary>
-    public static int BonusClearing(int spot) => ClearBonus | spot << BonusShift;
+    /// <summary>The extras bits that clear the disc round a resource model where it stands (<see cref="BonusPlace"/>).</summary>
+    public static int BonusClearing(BonusPlace place) =>
+        ClearBonus | place.Spot << BonusShift | (int)Math.Round(place.ClearRadius * 100) << RadiusShift;
     private const double Spacing = 0.2;
     /// <summary>Props keep this far from river banks, so no trunk stands in the water.</summary>
     private const double RiverMargin = 0.05;
@@ -316,9 +318,9 @@ public sealed class ScatterPlanner(GameCatalog catalog)
         var (cx, cz) = hex.ToPixel(1);
         if ((flags & ClearCentre) != 0 && (x - cx) * (x - cx) + (z - cz) * (z - cz) < ClearRadius * ClearRadius) return true;
         if ((flags & ClearBonus) == 0) return false;
-        var (ox, oz) = BonusSpot.Offset(flags >> BonusShift);
-        double dx = x - cx - ox, dz = z - cz - oz;
-        return dx * dx + dz * dz < BonusSpot.ClearRadius * BonusSpot.ClearRadius;
+        var (ox, oz) = BonusSpot.Offset(flags >> BonusShift & 7);
+        double dx = x - cx - ox, dz = z - cz - oz, radius = (flags >> RadiusShift) / 100.0;
+        return dx * dx + dz * dz < radius * radius;
     }
 
     private static string Choose(List<Contributor> contributors, double pick, Func<Contributor, double> weight,

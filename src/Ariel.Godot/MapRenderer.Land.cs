@@ -134,14 +134,19 @@ internal sealed partial class MapRenderer
         return new ImprovementSite(improvement, centre, Signed(Hash(tile, 7)) * ImprovementTurn, fog);
     }
 
-    /// <summary>A resource model on the spot the terrain chose for it (<see cref="TerrainRenderer.BonusSpots"/>): off the
-    /// tile centre, clear of rivers, on the right side of the shore. Spots exist only for revealed resources with a model.</summary>
+    /// <summary>A resource model where the terrain placed it (<see cref="TerrainRenderer.BonusPlaces"/>): filling the
+    /// tile from its centre while nothing is built there, otherwise on a corner spot clear of rivers and on the right
+    /// side of the shore, drawn as large as the place allows. Places exist only for revealed resources with a
+    /// model.</summary>
     private ImprovementSite? PlaceBonus(RevealedPlotSnapshot plot, Vector3 centre, int tile, float fog)
     {
-        var spots = _terrain.BonusSpots;
-        if (plot.Bonus is not { } bonus || tile >= spots.Length || spots[tile] < 0) return null;
-        var (x, z) = Ariel.Client.Terrain.BonusSpot.Offset(spots[tile]);
-        return new ImprovementSite(bonus, centre + new Vector3((float)x, 0, (float)z), Signed(Hash(tile, 11)) * BonusTurn, fog);
+        var places = _terrain.BonusPlaces;
+        if (plot.Bonus is not { } bonus || tile >= places.Length || places[tile] is not { } place) return null;
+        var (x, z) = Ariel.Client.Terrain.BonusSpot.Offset(place.Spot);
+        return new ImprovementSite(bonus, centre + new Vector3((float)x, 0, (float)z), Signed(Hash(tile, 11)) * BonusTurn, fog)
+        {
+            Scale = (float)place.Scale,
+        };
     }
 
     private static int Hash(int tile, int salt)

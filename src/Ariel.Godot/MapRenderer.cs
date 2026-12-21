@@ -107,8 +107,8 @@ internal sealed partial class MapRenderer : Node3D
         _pathMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/path.gdshader"), RenderPriority = DrawOrder.Path };
         _selectionMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/selection.gdshader"), RenderPriority = DrawOrder.Selection };
         _destinationMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/destination.gdshader"), RenderPriority = DrawOrder.Destination };
-        _improvements = new ImprovementRenderer(icons.Catalog, Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt);
-        _terrain = new TerrainRenderer(session, icons.Catalog, assets, _improvements.ClearsTile, _improvements.Has);
+        _improvements = new ImprovementRenderer(icons.Catalog, Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt, DrawnAt);
+        _terrain = new TerrainRenderer(session, icons.Catalog, assets, _improvements.ClearsTile, _improvements.ReachOf);
         _cities = new CityRenderer(Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt, DrawnGroundAt);
         AddChild(_terrain);
         AddChild(_improvements);
@@ -178,6 +178,12 @@ internal sealed partial class MapRenderer : Node3D
     /// ground draped over the terrain: in a hollow the drawn lattice rises above the field and would show through.</summary>
     public float DrawnGroundAt(float x, float z) =>
         _terrain.Drawn is { } drawn ? Mathf.Max(GroundAt(x, z), (float)drawn.Sample(x, z).Height) : GroundAt(x, z);
+
+    /// <summary>The terrain exactly as drawn (<see cref="TerrainRenderer.Drawn"/>), or <see cref="GroundAt"/> before it is
+    /// built: for meshes bent over the ground vertex by vertex, which must neither float over its facets on a brow nor
+    /// let its lattice show through in a hollow.</summary>
+    public float DrawnAt(float x, float z) =>
+        _terrain.Drawn is { } drawn ? (float)drawn.Sample(x, z).Height : GroundAt(x, z);
 
     /// <summary>A tile centre seated on the visible surface, plus a clearance offset.</summary>
     public Vector3 WorldOf(Hex hex, float yOffset = 0)

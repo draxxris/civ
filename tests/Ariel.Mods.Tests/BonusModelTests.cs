@@ -36,9 +36,12 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         {
             var (radius, low) = Extent(mods.Catalog.ModelPath(bonus.Id)!);
             bool sea = SeaOnly(bonus, water);
-            // From any spot, the model stays inside its own tile (inner radius ~0.87); land models stay near the
-            // cleared disc so trees do not grow through them.
-            Assert.True(radius <= (sea ? 0.45 : 0.34), $"{bonus.Id} reaches {radius:F3} from its spot");
+            // Drawn at the resource scale, a land model on its tile's centre stays inside the tile (inner radius ~0.87),
+            // so it never stands on the next tile's ground; on a corner it is drawn smaller (BonusSpot.Scale). A sea
+            // model always stands on a corner, at the resource scale, and may reach a little past the tile over open water.
+            double reach = radius * BonusSpot.ModelScale;
+            double room = sea ? BonusSpot.CornerReach + BonusSpot.SeaOverreach : BonusSpot.OpenReach;
+            Assert.True(reach <= room, $"{bonus.Id} reaches {reach:F3} from its spot");
             if (sea) Assert.True(low < 0, $"{bonus.Id} should reach below the sea surface");
         }
     }
@@ -95,23 +98,36 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
     }
 
     [Fact]
-    public void Spot_prefers_the_back_left_corner_on_open_land_and_stays_inside_the_tile()
+    public void Resource_fills_an_unworked_tile_and_moves_to_a_corner_once_something_is_built()
     {
         var snapshot = TerrainTestMaps.Uniform(ReliefClass.Flat);
         var field = new TerrainField(snapshot, 3, new TerrainTuning { WarpAmplitude = 0, FlatNoise = 0 });
         var (x, z) = TerrainTestMaps.Centre(snapshot.Grid.HexOf(new TileId(5 * 16 + 5)));
-        Assert.Equal(0, BonusSpot.Choose(field, x, z, water: false));
+        // A model as large as the centre allows.
+        double reach = BonusSpot.OpenReach / BonusSpot.ModelScale;
+        var open = BonusSpot.Place(field, x, z, water: false, reach, built: false);
+        Assert.Equal(BonusSpot.Centre, open.Spot);
+        Assert.Equal(BonusSpot.ModelScale, open.Scale);
+        Assert.Equal((0.0, 0.0), BonusSpot.Offset(open.Spot));
+
+        var built = BonusSpot.Place(field, x, z, water: false, reach, built: true);
+        Assert.Equal(0, built.Spot);
         var (ox, oz) = BonusSpot.Offset(0);
         Assert.True(ox < 0 && oz < 0, "spot 0 is back-left");
+        // On the corner it is drawn smaller, so it and its cleared disc stay inside the tile.
+        Assert.True(reach * built.Scale <= BonusSpot.CornerReach + 1e-9);
+        Assert.True(built.ClearRadius <= BonusSpot.CornerReach);
+        // A small model keeps the resource scale on a corner.
+        Assert.Equal(BonusSpot.ModelScale, BonusSpot.Scale(0, 0.2, water: false));
         for (int spot = 0; spot < BonusSpot.Count; spot++)
         {
             var (sx, sz) = BonusSpot.Offset(spot);
             Assert.Equal(BonusSpot.Distance, Math.Sqrt(sx * sx + sz * sz), 6);
-            // The cleared disc stays inside the tile: every edge line (inner radius sqrt(3)/2) is at least its radius away.
+            // Every edge line (inner radius sqrt(3)/2) is at least the corner reach away from the spot.
             for (int edge = 0; edge < 6; edge++)
             {
                 double a = edge * Math.PI / 3;
-                Assert.True(Math.Sqrt(3) / 2 - (sx * Math.Cos(a) + sz * Math.Sin(a)) >= BonusSpot.ClearRadius);
+                Assert.True(Math.Sqrt(3) / 2 - (sx * Math.Cos(a) + sz * Math.Sin(a)) >= BonusSpot.CornerReach - 1e-9);
             }
         }
     }
@@ -131,7 +147,8 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
                 // The spot or the edge of a model standing on it.
                 var (ox, oz) = BonusSpot.Offset(spot);
                 return Enumerable.Range(-1, 7).Any(k => field.Rivers.Near(
-                    x + ox + (k < 0 ? 0 : 0.16 * Math.Cos(k * Math.PI / 3)), z + oz + (k < 0 ? 0 : 0.16 * Math.Sin(k * Math.PI / 3)), 0.06));
+                    x + ox + (k < 0 ? 0 : BonusSpot.Footprint * Math.Cos(k * Math.PI / 3)),
+                    z + oz + (k < 0 ? 0 : BonusSpot.Footprint * Math.Sin(k * Math.PI / 3)), 0.06));
             }
             int chosen = BonusSpot.Choose(field, x, z, water: false);
             checkedTiles++;
@@ -171,19 +188,19 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var snapshot = TerrainSnapshot.From(session, palette.LayerOf, palette.FeatureGroundOf);
         var field = new TerrainField(snapshot, 17, new TerrainTuning { WarpAmplitude = 0, FlatNoise = 0 });
         var extras = new int[snapshot.Relief.Length];
-        int spot = 2;
-        Array.Fill(extras, ScatterPlanner.BonusClearing(spot));
+        var place = new BonusPlace(2, BonusSpot.ModelScale, 0.36);
+        Array.Fill(extras, ScatterPlanner.BonusClearing(place));
         var planner = new ScatterPlanner(mods.Catalog);
         var chunk = new TerrainChunk(0, 0, 0, 0, snapshot.Width, -2, snapshot.Height + 1);
         var open = planner.Plan(chunk, snapshot, field, palette);
         var cleared = planner.Plan(chunk, snapshot, field, palette, extras);
-        var (ox, oz) = BonusSpot.Offset(spot);
+        var (ox, oz) = BonusSpot.Offset(place.Spot);
         bool InSpot(ScatterInstance p)
         {
             // The unwrapped hex under the prop: props past the seam keep their unwrapped x.
             var (cx, cz) = Hex.FromPixel(p.X, p.Z, 1).ToPixel(1);
             double dx = p.X - cx - ox, dz = p.Z - cz - oz;
-            return dx * dx + dz * dz < BonusSpot.ClearRadius * BonusSpot.ClearRadius;
+            return dx * dx + dz * dz < place.ClearRadius * place.ClearRadius;
         }
         Assert.Contains(open, InSpot);
         Assert.DoesNotContain(cleared, InSpot);
@@ -226,29 +243,41 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
 
     /// <summary>The model's reach from its origin in the ground plane (each part's offset plus its bounding box) and its
     /// lowest point, read from the GLB's JSON chunk. The box corners are an upper bound.</summary>
+    /// <summary>How far a model reaches across the ground from its origin, and its lowest point: every vertex of every
+    /// primitive of every part, at the part's offset.</summary>
     private static (double Radius, double Low) Extent(string path)
     {
         var bytes = File.ReadAllBytes(path);
         Assert.True(Encoding.ASCII.GetString(bytes, 0, 4) == "glTF", $"{path} is not a GLB (run git lfs pull)");
         int length = BitConverter.ToInt32(bytes, 12);
+        int binary = 20 + length + 8;
         using var json = JsonDocument.Parse(bytes.AsMemory(20, length));
         var root = json.RootElement;
         var accessors = root.GetProperty("accessors");
+        var views = root.GetProperty("bufferViews");
         var meshes = root.GetProperty("meshes");
         double radius = 0, low = double.MaxValue;
         foreach (var node in root.GetProperty("nodes").EnumerateArray())
         {
             double tx = 0, tz = 0;
             if (node.TryGetProperty("translation", out var t)) (tx, tz) = (t[0].GetDouble(), t[2].GetDouble());
-            int position = meshes[node.GetProperty("mesh").GetInt32()].GetProperty("primitives")[0]
-                .GetProperty("attributes").GetProperty("POSITION").GetInt32();
-            var min = accessors[position].GetProperty("min");
-            var max = accessors[position].GetProperty("max");
-            low = Math.Min(low, min[1].GetDouble());
-            foreach (double x in new[] { min[0].GetDouble(), max[0].GetDouble() })
-                foreach (double z in new[] { min[2].GetDouble(), max[2].GetDouble() })
-                    radius = Math.Max(radius, Math.Sqrt((tx + x) * (tx + x) + (tz + z) * (tz + z)));
+            foreach (var primitive in meshes[node.GetProperty("mesh").GetInt32()].GetProperty("primitives").EnumerateArray())
+            {
+                var accessor = accessors[primitive.GetProperty("attributes").GetProperty("POSITION").GetInt32()];
+                var view = views[accessor.GetProperty("bufferView").GetInt32()];
+                int start = binary + Offset(view) + Offset(accessor);
+                int stride = view.TryGetProperty("byteStride", out var s) ? s.GetInt32() : 12;
+                for (int i = 0; i < accessor.GetProperty("count").GetInt32(); i++)
+                {
+                    int at = start + i * stride;
+                    double x = tx + BitConverter.ToSingle(bytes, at), z = tz + BitConverter.ToSingle(bytes, at + 8);
+                    radius = Math.Max(radius, Math.Sqrt(x * x + z * z));
+                    low = Math.Min(low, BitConverter.ToSingle(bytes, at + 4));
+                }
+            }
         }
         return (radius, low);
+
+        static int Offset(JsonElement element) => element.TryGetProperty("byteOffset", out var o) ? o.GetInt32() : 0;
     }
 }

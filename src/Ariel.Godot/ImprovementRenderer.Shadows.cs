@@ -3,13 +3,14 @@ using Godot;
 namespace Ariel.Client;
 
 /// <summary>
-/// Soft contact shadows (<see cref="ContactShadows"/>) under the parts of plain vertex-coloured models, the resource kit
-/// (tools/art/improvements/bonus_*.py). Its flat face colours carry no darkening toward the ground, as the improvement
-/// shader's splash and the Blender models' own shading do, so without a shadow at the foot a part reads as set on the
+/// Soft contact shadows (<see cref="ContactShadows"/>) under the parts of models drawn without the improvement shader:
+/// the resource models, plain vertex-coloured (tools/art/improvements/bonus_*.py) or in their own materials
+/// (tools/art/resources). They carry no darkening toward the ground, as the improvement shader's splash and the
+/// Blender models' own shading do, so without a shadow at the foot a part reads as set on the
 /// ground rather than standing in it. An animal or other figure (a part named <c>nodecal*</c>) takes the lighter shadow
 /// right under its feet that units take; any other part that meets the ground takes a prop's, sized to where it meets
 /// the ground (its <see cref="Footprint"/>), which also darkens its own base. Parts with a surface of their own
-/// (<c>ground*</c>, <c>cover*</c>), parts lost to disrepair and parts at sea take none.
+/// (<c>ground*</c>, <c>cover*</c>, <c>contour*</c>), parts lost to disrepair and parts at sea take none.
 /// </summary>
 internal sealed partial class ImprovementRenderer
 {
@@ -17,8 +18,14 @@ internal sealed partial class ImprovementRenderer
     /// where it touches the ground; up, the whole part), and whether the part is a figure.</summary>
     private sealed record Contact(Aabb Bounds, bool Figure);
 
-    /// <summary>A part's own shadow is lighter than a scatter rock's: the part also casts the sun's shadow.</summary>
-    private static readonly ContactShadows.Style PartShadow = ContactShadows.Rock with { Strength = 0.8f };
+    /// <summary>A part's own shadow is lighter than a scatter rock's: the part also casts the sun's shadow. A low part
+    /// (a boulder, a heap) takes the rock's shadow, which darkens its own base too; a tall one (a tree, a sheaf), whose
+    /// base that would darken most of the way up, takes a flat one on the ground, as a tree does.</summary>
+    private static readonly ContactShadows.Style PartShadow = ContactShadows.Rock with { Strength = 0.8f },
+        TallPartShadow = ContactShadows.Tree with { Strength = 0.8f };
+
+    /// <summary>A part this many times taller than its footprint is wide counts as tall.</summary>
+    private const float TallRatio = 0.75f;
 
     /// <summary>Where a part meets the ground, or null when it has a surface of its own or never touches the ground.</summary>
     private static Contact? ContactOf(string name, ArrayMesh mesh, Footprint? footprint)
@@ -32,7 +39,7 @@ internal sealed partial class ImprovementRenderer
             new Vector3(low.Size.X, bounds.Size.Y, low.Size.Y)), false);
     }
 
-    /// <summary>The contact shadows of every placed part of a plain vertex-coloured model, figures' and others' in a
+    /// <summary>The contact shadows of every placed part of a model without the improvement shader, figures' and others' in a
     /// batch each, added once per world copy.</summary>
     private void AddContactShadows(List<Placement> placements)
     {
@@ -52,7 +59,11 @@ internal sealed partial class ImprovementRenderer
             if (contact.Figure)
                 figures.Add((new Transform3D(ContactShadows.Foot(contact.Bounds, scale).Basis, foot), placement.Fog));
             else
-                props.Add((ContactShadows.Box(foot, contact.Bounds, scale, PartShadow), placement.Fog * PartShadow.Strength));
+            {
+                var size = contact.Bounds.Size;
+                var style = size.Y > TallRatio * Mathf.Max(size.X, size.Z) ? TallPartShadow : PartShadow;
+                props.Add((ContactShadows.Box(foot, contact.Bounds, scale, style), placement.Fog * style.Strength));
+            }
         }
         AddShadowBatch(figures, ContactShadows.UnderFigures);
         AddShadowBatch(props, ContactShadows.Material);

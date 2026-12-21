@@ -1,25 +1,18 @@
-"""Plant resources: fruit trees, crops, plantation crops and the ancient temple and fossils that share their land.
+"""Plant resources of the procedural kit: plantation crops, field crops and the ancient temple and fossils that share
+their land. The fruit trees and plants (apple, lemon, olives, banana, spices, wine) and the wheat and rice fields are
+grown in tools/art/resources instead (mise run art:resources).
 
-Conventions for resource models are in bonus_kit.py. Trees are about 0.2 world units tall, a little under the
-scatter forest, so a fruit grove reads among the trees of a forest or jungle tile.
+Conventions for resource models are in bonus_kit.py.
 """
 import random
 
-from .bonus_kit import blobby, crystal, puffs, scaled, spindle  # noqa: F401
-from .bonus_farm import (APPLE, BANANA, BANANA_DARK, BASKET, BERRY, BUSH, BUSH_LIGHT, COTTON,
-                      GRAIN_GOLD, GRAIN_GOLD_DARK, GRAPE, LEAF, LEAF_DARK, LEAF_LIGHT, SOIL_DARK, TOBACCO, VINE,
-                      VINE_DARK, ball, blob, slab)
+from .bonus_kit import blobby, puffs, spindle
+from .bonus_farm import (BASKET, BERRY, BUSH, BUSH_LIGHT, COTTON, LEAF, LEAF_DARK, LEAF_LIGHT, SOIL_DARK, TOBACCO, ball,
+                         blob, slab)
 from .kit import *  # noqa: F401,F403
 from .kit import FOOT, Part, at
 from .sea_shapes import solid
 
-LEMON = srgb(0xEAD03A)
-LEMON_LEAF = srgb(0x2F6B2A)
-LEMON_LEAF_LIGHT = srgb(0x3F8236)
-OLIVE_LEAF = srgb(0x8A9A6A)
-OLIVE_LEAF_DARK = srgb(0x6E7E56)
-OLIVE_FRUIT = srgb(0x3A2E3E)
-OLIVE_BARK = srgb(0x6E6458)
 CANNABIS = srgb(0x4E9A3A)
 CANNABIS_DARK = srgb(0x3A7A2C)
 CANNABIS_LIGHT = srgb(0x6AB24A)
@@ -40,13 +33,8 @@ INCENSE_LEAF = srgb(0x7A8E4A)
 INCENSE_LEAF_DARK = srgb(0x5E7238)
 RESIN = srgb(0xE0B060)
 SMOKE = srgb(0xD8D6D0)
-SMOKE_DARK = srgb(0xB8B6B0)
 POTATO = srgb(0xA8824E)
 POTATO_LEAF = srgb(0x5A8A34)
-PADDY_WATER = srgb(0x6FA0A0)
-PADDY_BUND = srgb(0x7E6646)
-RICE_SHOOT = srgb(0x8CC448)
-RICE_SHOOT_DARK = srgb(0x6EA63A)
 RUBBER_BARK = srgb(0xA49A86)
 RUBBER_LEAF = srgb(0x2E6A30)
 RUBBER_LEAF_LIGHT = srgb(0x3E8038)
@@ -55,10 +43,6 @@ SCAR = srgb(0x5A4A3A)
 MULBERRY = srgb(0x4A7A34)
 MULBERRY_LIGHT = srgb(0x5E9240)
 COCOON = srgb(0xF4F0DA)
-CHILI = srgb(0xC8302A)
-CHILI_ORANGE = srgb(0xE07A2A)
-TURMERIC = srgb(0xE0A82A)
-PAPRIKA = srgb(0xB8442A)
 SUGAR_CANE = srgb(0x9AB84A)
 SUGAR_CANE_DARK = srgb(0x7E9A3A)
 SUGAR_LEAF = srgb(0x6EA040)
@@ -79,130 +63,6 @@ DIG_DARK = srgb(0x9A7E56)
 
 
 # --- fruit trees ----------------------------------------------------------------------------------------------
-
-def fruit_tree(name, rng, fruit, leaves, bark=TIMBER, s=1.0, fruits=4, crown=1.0):
-    """A small round fruit tree, about 0.2 world units tall, with fruit dotted round the crown."""
-    p = Part(name)
-    beam(p, (0, FOOT / 2, 0), (0.002, 0.05 * s, 0.001), 0.011 * s, bark)
-    beam(p, (0.002, 0.04 * s, 0.0), (0.016 * s, 0.058 * s, 0.006 * s), 0.007 * s, bark)
-    r, h = 0.042 * s * crown, 0.07 * s
-    ball(p, 0.0, 0.036 * s, 0.0, r, h, leaves, n=7, phase=rng.random())
-    for k in range(fruits):
-        a = k * math.tau / fruits + rng.random() * 0.8
-        y = 0.036 * s + h * (0.32 + 0.3 * rng.random())
-        fx, fz = math.cos(a) * r * 0.9, math.sin(a) * r * 0.9
-        box(p, fx - 0.006 * s, y - 0.006 * s, fz - 0.006 * s, fx + 0.006 * s, y + 0.006 * s, fz + 0.006 * s, fruit)
-    return p
-
-
-def grove_floor(name, rng, colour=srgb(0x7BA04E), r=0.07):
-    """A mown patch under the trees; tilts with the slope."""
-    p = Part(name)
-    blob(p, r, r * 0.8, colour, rng, y=0.002, n=9)
-    return p
-
-
-def fallen_fruit(name, fruit, rng, count=5):
-    p = Part(name)
-    box(p, -0.012, FOOT / 2, -0.01, 0.012, 0.016, 0.01, BASKET, top=fruit)
-    for _ in range(count):
-        x, z = 0.02 + 0.02 * rng.random(), -0.015 + 0.03 * rng.random()
-        box(p, x - 0.004, 0.0, z - 0.004, x + 0.004, 0.007, z + 0.004, fruit)
-    return p
-
-
-def apple():
-    rng = random.Random(101)
-    leaves = [LEAF, LEAF_DARK, LEAF_LIGHT, LEAF_DARK]
-    return [
-        at(fruit_tree("tree_a", rng, APPLE, leaves, s=1.15), -0.08, -0.06),
-        at(fruit_tree("tree_b", rng, APPLE, leaves, s=1.0), 0.1, -0.03),
-        at(fruit_tree("tree_c", rng, APPLE, leaves, s=0.9), 0.0, 0.1),
-        at(fallen_fruit("basket", APPLE, rng), 0.14, 0.12, 0.4),
-    ]
-
-
-def lemon():
-    rng = random.Random(102)
-    leaves = [LEMON_LEAF, LEMON_LEAF_LIGHT, LEMON_LEAF, LEAF]
-    return [
-        at(fruit_tree("tree_a", rng, LEMON, leaves, s=1.05, fruits=5, crown=0.9), -0.07, -0.07),
-        at(fruit_tree("tree_b", rng, LEMON, leaves, s=0.95, fruits=5, crown=0.9), 0.1, -0.02),
-        at(fruit_tree("tree_c", rng, LEMON, leaves, s=0.85, fruits=4, crown=0.9), -0.02, 0.1),
-        at(fallen_fruit("basket", LEMON, rng), 0.13, 0.13, -0.3),
-    ]
-
-
-def olive_tree(name, rng, s=1.0):
-    """A gnarled olive: a twisted, leaning trunk splitting in two under a broad silvery crown."""
-    p = Part(name)
-    lean = 0.008 * s
-    beam(p, (0, FOOT / 2, 0), (lean, 0.03 * s, 0.002), 0.014 * s, OLIVE_BARK)
-    beam(p, (lean, 0.028 * s, 0.002), (-0.014 * s, 0.054 * s, -0.004), 0.009 * s, OLIVE_BARK)
-    beam(p, (lean, 0.028 * s, 0.002), (0.022 * s, 0.05 * s, 0.006), 0.009 * s, OLIVE_BARK)
-    colours = [OLIVE_LEAF, OLIVE_LEAF_DARK, OLIVE_LEAF, OLIVE_LEAF_DARK]
-    ball(p, -0.014 * s, 0.044 * s, -0.004, 0.034 * s, 0.04 * s, colours, n=6, phase=rng.random())
-    ball(p, 0.022 * s, 0.042 * s, 0.006, 0.032 * s, 0.038 * s, colours, n=6, phase=rng.random())
-    for k in range(6):
-        a = k * math.tau / 6 + rng.random()
-        cx = 0.004 * s + math.cos(a) * 0.036 * s
-        cz = math.sin(a) * 0.03 * s
-        y = 0.056 * s + 0.01 * rng.random()
-        box(p, cx - 0.004, y - 0.004, cz - 0.004, cx + 0.004, y + 0.004, cz + 0.004, OLIVE_FRUIT)
-    return p
-
-
-def olive_jars(name):
-    p = Part(name)
-    for x, z, r in ((0.0, 0.0, 0.012), (0.024, 0.008, 0.01)):
-        cylinder(p, r * 0.7, FOOT / 2, 0.006, TILE_DARK, at=(x, 0, z), n=7)
-        cylinder(p, r * 0.7, 0.006, 0.02, TILE, at=(x, 0, z), n=7, r_top=r)
-        cylinder(p, r, 0.02, 0.032, TILE, at=(x, 0, z), n=7, r_top=r * 0.45, top=OLIVE_FRUIT)
-    return p
-
-
-def olives():
-    rng = random.Random(103)
-    return [
-        at(olive_tree("tree_a", rng, s=1.2), -0.07, -0.06),
-        at(olive_tree("tree_b", rng, s=1.0), 0.11, 0.0),
-        at(olive_tree("tree_c", rng, s=0.85), -0.03, 0.11),
-        at(olive_jars("jars"), 0.13, 0.13),
-    ]
-
-
-def banana_plant(name, rng, s=1.0, bunch=True):
-    """A banana plant: a thick green stem, long drooping leaves and a bunch of yellow fruit under them."""
-    p = Part(name)
-    top = 0.075 * s
-    cylinder(p, 0.01 * s, FOOT / 2, top, BANANA_DARK, n=6, r_top=0.007 * s)
-    for k in range(6):
-        a = k * math.tau / 6 + rng.random() * 0.4
-        dx, dz = math.cos(a), math.sin(a)
-        length = (0.06 + 0.015 * rng.random()) * s
-        root = (0.0, top - 0.004, 0.0)
-        mid = (dx * length * 0.55, top + 0.016 * s, dz * length * 0.55)
-        tip = (dx * length, top - 0.03 * s, dz * length)
-        side = (-dz * 0.014 * s, 0, dx * 0.014 * s)
-        pts = [root, tip, (mid[0] + side[0], mid[1], mid[2] + side[2]), (mid[0] - side[0], mid[1], mid[2] - side[2])]
-        pts += [(x, y - 0.003, z) for x, y, z in pts[2:]]
-        solid(p, pts, BANANA if k % 2 else LEAF, BANANA)
-    if bunch:
-        for k in range(4):
-            y = top - 0.02 * s - k * 0.007 * s
-            box(p, 0.008 * s, y - 0.004, -0.006 * s, 0.022 * s, y + 0.004, 0.008 * s,
-                LEMON if k % 2 else srgb(0xD8C040))
-    return p
-
-
-def banana():
-    rng = random.Random(104)
-    return [
-        at(banana_plant("plant_a", rng, s=1.3), -0.07, -0.05),
-        at(banana_plant("plant_b", rng, s=1.05), 0.1, -0.02),
-        at(banana_plant("plant_c", rng, s=0.9, bunch=False), 0.0, 0.11),
-        at(fallen_fruit("basket", LEMON, rng, count=3), 0.13, 0.13),
-    ]
 
 
 # --- bushes and herbs ------------------------------------------------------------------------------------------
@@ -345,34 +205,6 @@ def incense():
     ]
 
 
-def chili_bush(name, rng, s=1.0):
-    p = berry_bush(name, rng, [BUSH, LEAF_DARK, BUSH_LIGHT, LEAF_DARK], CHILI, s=s, berries=6, r=0.03, h=0.05)
-    for k in range(4):
-        a = k * math.tau / 4 + rng.random()
-        x, z = math.cos(a) * 0.026 * s, math.sin(a) * 0.026 * s
-        spindle(p, (x, 0.04 * s, z), (x * 1.2, 0.018 * s, z * 1.2), 0.005 * s, CHILI_ORANGE if k % 2 else CHILI)
-    return p
-
-
-def spice_bowls(name):
-    """Three shallow baskets heaped with ground spice."""
-    p = Part(name)
-    for x, z, colour in ((-0.022, 0.0, CHILI), (0.0, 0.02, TURMERIC), (0.022, 0.0, PAPRIKA)):
-        cylinder(p, 0.012, FOOT / 2, 0.01, BASKET, at=(x, 0, z), n=8, r_top=0.015)
-        cylinder(p, 0.014, 0.01, 0.022, colour, at=(x, 0, z), n=8, r_top=0.0)
-    return p
-
-
-def spices():
-    rng = random.Random(110)
-    return [
-        at(chili_bush("bush_a", rng, 1.2), -0.08, -0.06),
-        at(chili_bush("bush_b", rng, 1.0), 0.08, -0.07),
-        at(chili_bush("bush_c", rng, 0.9), -0.07, 0.07),
-        at(spice_bowls("bowls"), 0.07, 0.08, 0.2),
-    ]
-
-
 def mulberry(name, rng, s=1.0):
     """A mulberry bush with white silk cocoons hanging among the leaves."""
     p = Part(name)
@@ -501,42 +333,6 @@ def corn():
     return [at(corn_patch("ground_corn", rng), -0.02, -0.03), at(pile, 0.14, 0.1, 0.3)]
 
 
-def stook(name, rng):
-    """A stook of wheat sheaves leaning together."""
-    p = Part(name)
-    for k in range(5):
-        a = k * math.tau / 5 + rng.random() * 0.3
-        foot = (math.cos(a) * 0.016, FOOT / 2, math.sin(a) * 0.016)
-        top = (math.cos(a) * 0.004, 0.06, math.sin(a) * 0.004)
-        beam(p, foot, top, 0.011, GRAIN_GOLD if k % 2 else GRAIN_GOLD_DARK)
-    cylinder(p, 0.012, 0.056, 0.074, GRAIN_GOLD, n=6, r_top=0.0)
-    box(p, -0.013, 0.032, -0.013, 0.013, 0.038, 0.013, TIMBER_LIGHT)
-    return p
-
-
-def wheat_patch(name, rng):
-    """A square of ripe wheat: dense golden tufts in rows; tilts with the slope."""
-    p = Part(name)
-    slab(p, 0.17, 0.13, SOIL, y=0.003)
-    for row in range(5):
-        for k in range(7):
-            x = -0.072 + k * 0.024 + 0.004 * rng.random()
-            z = -0.052 + row * 0.026 + 0.004 * rng.random()
-            h = 0.032 + 0.008 * rng.random()
-            cylinder(p, 0.008, 0.0, h, GRAIN_GOLD if (k + row) % 2 else GRAIN_GOLD_DARK, at=(x, 0, z), n=4,
-                     r_top=0.011, top=srgb(0xE0C060), phase=rng.random())
-    return p
-
-
-def wheat():
-    rng = random.Random(115)
-    return [
-        at(wheat_patch("ground_wheat", rng), -0.03, -0.03),
-        at(stook("stook_a", rng), 0.13, 0.08),
-        at(stook("stook_b", rng), 0.06, 0.14),
-    ]
-
-
 def potato_patch(name, rng):
     """Earthed-up potato ridges with leafy tops; tilts with the slope."""
     p = Part(name)
@@ -568,33 +364,6 @@ def potato():
         at(potato_heap("heap", rng), 0.12, 0.1),
         at(sack("sack", POTATO), 0.17, 0.05),
     ]
-
-
-def paddy(name, rng):
-    """A flooded paddy: water inside low earth bunds, planted with rows of bright rice shoots; tilts with the
-    slope (a terrace on a hill)."""
-    p = Part(name)
-    w, d = 0.18, 0.14
-    box(p, -w / 2, FOOT / 2, -d / 2, w / 2, 0.004, d / 2, PADDY_WATER)
-    for sz in (-1, 1):
-        box(p, -w / 2 - 0.008, FOOT / 2, sz * d / 2 - 0.006, w / 2 + 0.008, 0.012, sz * d / 2 + 0.006, PADDY_BUND)
-    for sx in (-1, 1):
-        box(p, sx * w / 2 - 0.008, FOOT / 2, -d / 2, sx * w / 2 + 0.008, 0.012, d / 2, PADDY_BUND)
-    box(p, -0.006, FOOT / 2, -d / 2, 0.006, 0.01, d / 2, PADDY_BUND)
-    for row in range(5):
-        for k in range(8):
-            x = -0.078 + k * 0.0225
-            if abs(x) < 0.01:
-                continue
-            z = -0.05 + row * 0.025
-            cylinder(p, 0.005, 0.0, 0.024 + 0.006 * rng.random(), RICE_SHOOT if (k + row) % 2 else RICE_SHOOT_DARK,
-                     at=(x, 0, z), n=4, r_top=0.0, phase=rng.random())
-    return p
-
-
-def rice():
-    rng = random.Random(117)
-    return [at(paddy("ground_paddy", rng), -0.02, -0.02), at(sack("sack", COTTON, r=0.014, h=0.026), 0.15, 0.11)]
 
 
 def sugar_cane(name, rng, s=1.0):
@@ -631,31 +400,6 @@ def sugar():
         at(sugar_cane("cane_d", rng, 0.9), -0.05, 0.07),
         at(bundle, 0.08, 0.13, 0.3),
     ]
-
-
-def wine():
-    """Two trellised vine rows heavy with grapes and a barrel."""
-    rng = random.Random(119)
-    parts = []
-    for row, z in enumerate((-0.07, 0.01)):
-        p = Part(f"ground_vines_{row}")
-        slab(p, 0.24, 0.05, SOIL, y=0.003)
-        for x in (-0.11, 0.0, 0.11):
-            box(p, x - 0.004, 0.0, -0.004, x + 0.004, 0.06, 0.004, TIMBER)
-        box(p, -0.11, 0.054, -0.002, 0.11, 0.058, 0.002, TIMBER_LIGHT)
-        box(p, -0.104, 0.026, -0.014, 0.104, 0.058, 0.014, VINE_DARK if row else VINE, top=VINE)
-        for k in range(8):
-            x = -0.09 + k * 0.026 + 0.004 * rng.random()
-            for sz in (-1, 1):
-                cylinder(p, 0.008, 0.012, 0.03, GRAPE, at=(x, 0, sz * 0.014), n=5, r_top=0.004, phase=rng.random())
-        parts.append(at(p, 0.0, z))
-    barrel = Part("barrel")
-    cylinder(barrel, 0.016, FOOT / 2, 0.02, srgb(0x8E5C32), n=8, r_top=0.019)
-    cylinder(barrel, 0.019, 0.02, 0.04, srgb(0x8E5C32), n=8, r_top=0.016, top=srgb(0xB07A46))
-    for y in (0.008, 0.032):
-        cylinder(barrel, 0.0185, y - 0.002, y + 0.002, IRON, n=8)
-    parts.append(at(barrel, 0.14, 0.12))
-    return parts
 
 
 def rubber_tree(name, rng, s=1.0, cup=True):
@@ -770,25 +514,17 @@ def fossils():
 
 
 MODELS = {
-    "apple": apple,
-    "banana": banana,
-    "lemon": lemon,
-    "olives": olives,
     "cannabis": cannabis,
     "coffee": coffee,
     "cotton": cotton,
     "dye": dye,
     "incense": incense,
-    "spices": spices,
     "silk": silk,
     "tea": tea,
     "tobacco": tobacco,
     "corn": corn,
-    "wheat": wheat,
     "potato": potato,
-    "rice": rice,
     "sugar": sugar,
-    "wine": wine,
     "rubber": rubber,
     "ancienttemple": ancienttemple,
     "fossils": fossils,

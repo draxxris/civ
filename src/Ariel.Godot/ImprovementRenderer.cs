@@ -9,6 +9,8 @@ namespace Ariel.Client;
 internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float Yaw, float Fog)
 {
     public bool Decayed { get; init; }
+    /// <summary>How much larger than authored the model is drawn, its layout and parts alike (resources, BonusSpot).</summary>
+    public float Scale { get; init; } = 1;
     /// <summary>The fields laid out on the site's tile (<see cref="FieldPlan"/>), for a model that asks for them.</summary>
     public IReadOnlyList<FieldPlot> Fields { get; init; } = [];
 }
@@ -26,13 +28,16 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// (the watermill wheel stands in the river). Scene extras <c>{"shader": "&lt;name&gt;"}</c> draw the model with
 /// <c>res://shaders/&lt;name&gt;.gdshader</c> and the surface textures it declares:
 /// <c>"improvement"</c> for the improvements modelled in Blender (tools/art/improvements_blender, the kind table and
-/// colour convention in its surface.py). Every model casts the sun's shadow (<see cref="SunShadows"/>). Parts are batched
+/// colour convention in its surface.py). Scene extras <c>{"materials": "own"}</c> keep the model's own glTF materials
+/// instead (textures, alpha-cut foliage, metal and gloss), with fog multiplied in through the vertex colour: the
+/// resource models grown by tools/art/resources. Every model casts the sun's shadow (<see cref="SunShadows"/>). Parts are batched
 /// per model and part into MultiMeshes, with fog as instance colour.
 /// A model with the scene extra <c>cityRing</c> is a wall kit instead (modelled in Blender by tools/art/walls_blender.py): its parts
 /// (<c>curtain</c>, <c>tower</c>, <c>gate</c>) are measured into a
 /// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
 /// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs, and textured covers
-/// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs, and the contact
+/// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs, parts bent over the
+/// ground vertex by vertex (named <c>contour*</c>, such as a resource's wheat field) in ImprovementRenderer.Contours.cs, and the contact
 /// shadows under the plain vertex-coloured resource models' parts in ImprovementRenderer.Shadows.cs.
 /// Scene extras <c>{"fields": "&lt;texture&gt;"}</c> ask for fields laid out over the model's tile (ImprovementRenderer.Fields.cs).
 /// Scene extras <c>{"splash": 1}</c> ask the shader to muddy the model's upright faces near the ground, and
@@ -41,22 +46,28 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// instance's custom data carries (disrepair, splash) to the shader, which weathers a model in disrepair. A lost part
 /// keeps its earth patch, a scar where it stood.
 /// </summary>
-internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] copies, Func<float, float, float> ground) : Node3D
+/// <param name="ground">The terrain's height field, which models stand on.</param>
+/// <param name="drawnGround">The terrain exactly as drawn, which contoured parts lie on.</param>
+internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] copies, Func<float, float, float> ground,
+    Func<float, float, float> drawnGround) : Node3D
 {
     private const float NormalStep = 0.04f;
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     /// <summary>One part of a model: its mesh, its place in the model, whether it tilts with the ground, its ground
     /// patch footprint in part space (null when it has none), its cover when the part is one (drawn draped, not
-    /// as a mesh), and where it meets the ground for a contact shadow (null when it does not).</summary>
+    /// as a mesh), its surfaces when it is contoured (bent over the ground, not drawn as a rigid mesh), and where it
+    /// meets the ground for a contact shadow (null when it does not).</summary>
     private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape, Footprint? Footprint, Cover? Cover,
-        Contact? Contact);
-    /// <summary>A loaded model. ClearsTile is false when the model asks (scene extras <c>"clear": "centre"</c>) to keep
+        ContourSurface[]? Contour, Contact? Contact);
+    /// <summary>A loaded model (its pieces drawn in their own glTF materials when the scene extras say
+    /// <c>"materials": "own"</c>). ClearsTile is false when the model asks (scene extras <c>"clear": "centre"</c>) to keep
     /// scatter props around it, as camps and lumbermills standing among trees do. A wall kit has CityRing above zero,
     /// its measurements in Kit and the piece index of each kit part in KitPieces. Shader names the model's shader
     /// (scene extras <c>shader</c>), or is null for plain vertex colours. Stands says, per piece, in which state of the
-    /// improvement the piece stands.</summary>
+    /// improvement the piece stands. Reach is how far the model reaches across the ground from its origin.</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
-        IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields);
+        IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields,
+        float Reach);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
     private enum Stands { Always, Sound, Decayed }
@@ -88,6 +99,10 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// <summary>True when the improvement ships a model, so its map icon can be skipped.</summary>
     public bool Has(string id) => ModelOf(id) != null;
 
+    /// <summary>How far the model of a content id reaches across the ground from its origin, as authored, or null when it
+    /// ships none: where a resource model may stand and how large it is drawn (BonusSpot).</summary>
+    public float? ReachOf(string id) => ModelOf(id)?.Reach;
+
     /// <summary>True when the improvement's model fills its tile, so no scatter props may grow through it.</summary>
     public bool ClearsTile(string id) => ModelOf(id)?.ClearsTile == true;
 
@@ -111,7 +126,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         foreach (var placement in placements)
         {
             var model = _models[placement.Id]!;
-            if (model.Pieces[placement.Piece].Cover != null || placement.Lost) continue;
+            var drawn = model.Pieces[placement.Piece];
+            if (drawn.Cover != null || drawn.Contour != null || placement.Lost) continue;
             var key = (placement.Id, placement.Piece);
             if (!batches.TryGetValue(key, out var list)) batches[key] = list = new();
             list.Add((Seat(model.Pieces[placement.Piece], placement), new Color(placement.Fog, placement.Fog, placement.Fog),
@@ -155,6 +171,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         AddDecals(placements);
         AddContactShadows(placements);
         AddCovers(placements);
+        AddContours(placements);
         AddFields(sites);
     }
 
@@ -172,7 +189,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 var piece = model.Pieces[i];
                 // A wreck is absent from a sound improvement altogether; a ruined part stays as its earth patch.
                 if (site.Decayed || model.Stands[i] != Stands.Decayed)
-                    placements.Add(new Placement(site.Id, i, site.Centre + turn * piece.Offset, turn * piece.Basis, site.Fog,
+                    placements.Add(new Placement(site.Id, i, site.Centre + turn * (piece.Offset * site.Scale),
+                        turn * piece.Basis.Scaled(Vector3.One * site.Scale), site.Fog,
                         Seed(site.Centre, footprint), site.Decayed, site.Decayed && model.Stands[i] == Stands.Sound));
                 if (piece.Footprint != null) footprint++;
             }
@@ -244,6 +262,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             var error = document.AppendFromFile(path, state);
             if (error != Error.Ok) throw new InvalidOperationException($"glTF import failed: {error}");
             root = document.GenerateScene(state);
+            bool ownMaterials = ExtraOf(state, "materials")?.AsString() == "own";
             var pieces = new List<Piece>();
             var kitPieces = new Dictionary<WallPartKind, int>();
             var outlines = new Dictionary<WallPartKind, (double X, double Z)[]>();
@@ -252,7 +271,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             {
                 if (child is not Node3D part) continue;
                 var mesh = new ArrayMesh();
-                Extract(part, Transform3D.Identity, mesh);
+                Extract(part, Transform3D.Identity, mesh, ownMaterials);
                 if (mesh.GetSurfaceCount() == 0) continue;
                 string name = part.Name.ToString();
                 if (KitPartNames.TryGetValue(name, out var kind))
@@ -262,7 +281,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 }
                 var footprint = FootprintOf(name, mesh);
                 pieces.Add(new Piece(mesh, part.Position, part.Basis, name.StartsWith("ground", StringComparison.OrdinalIgnoreCase),
-                    footprint, CoverOf(name, mesh), ContactOf(name, mesh, footprint)));
+                    footprint, CoverOf(name, mesh), ContourOf(name, mesh), ContactOf(name, mesh, footprint)));
                 pieceNames.Add(name);
             }
             if (pieces.Count == 0) throw new InvalidOperationException("Model has no renderable parts");
@@ -274,7 +293,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
                 ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
                 (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray(),
-                ExtraOf(state, "fields")?.AsString());
+                ExtraOf(state, "fields")?.AsString(), ReachOf(pieces));
         }
         catch (Exception e)
         {
@@ -282,6 +301,20 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             return null;
         }
         finally { root?.Free(); }
+    }
+
+    /// <summary>How far a model's parts reach across the ground from its origin: every vertex, in its part's place.</summary>
+    private static float ReachOf(List<Piece> pieces)
+    {
+        float reach = 0;
+        foreach (var piece in pieces)
+            for (int s = 0; s < piece.Mesh.GetSurfaceCount(); s++)
+                foreach (var v in piece.Mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+                {
+                    var p = piece.Offset + piece.Basis * v;
+                    reach = Mathf.Max(reach, new Vector2(p.X, p.Z).Length());
+                }
+        return reach;
     }
 
     /// <summary>The part names a scene extra lists, comma separated; each must be a part of the model.</summary>
@@ -328,18 +361,29 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         return extras.AsGodotDictionary().TryGetValue(key, out var value) ? (Variant?)value : null;
     }
 
-    /// <summary>Bake a part's mesh and its descendants, relative to the part's own origin, into one surface.</summary>
-    private void Extract(Node node, Transform3D transform, ArrayMesh target)
+    /// <summary>Bake a part's mesh and its descendants, relative to the part's own origin, into one surface per source
+    /// surface: in the shared vertex-colour material, or in each surface's own material when the model keeps its own.</summary>
+    private void Extract(Node node, Transform3D transform, ArrayMesh target, bool ownMaterials)
     {
         if (node is MeshInstance3D { Mesh: not null } instance)
             for (int surface = 0; surface < instance.Mesh.GetSurfaceCount(); surface++)
             {
                 using var tool = new SurfaceTool();
                 tool.AppendFrom(instance.Mesh, surface, transform);
-                tool.SetMaterial(_material);
+                tool.SetMaterial(ownMaterials ? OwnMaterial(instance.GetActiveMaterial(surface)) : _material);
                 tool.Commit(target);
             }
         foreach (var child in node.GetChildren())
-            if (child is Node3D spatial) Extract(spatial, transform * spatial.Transform, target);
+            if (child is Node3D spatial) Extract(spatial, transform * spatial.Transform, target, ownMaterials);
+    }
+
+    /// <summary>A model's own material, multiplied by the vertex colour, which carries the baked shade and the fog. glTF
+    /// vertex colours are linear, so the shade is not converted from sRGB.</summary>
+    private static Material OwnMaterial(Material? source)
+    {
+        var material = source?.Duplicate() as BaseMaterial3D ?? new StandardMaterial3D();
+        material.VertexColorUseAsAlbedo = true;
+        material.VertexColorIsSrgb = false;
+        return material;
     }
 }

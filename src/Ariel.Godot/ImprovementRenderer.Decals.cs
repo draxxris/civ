@@ -38,7 +38,7 @@ internal sealed partial class ImprovementRenderer
 
     private static bool HasOwnGround(string name) =>
         name.StartsWith("ground", StringComparison.OrdinalIgnoreCase) || name.StartsWith("nodecal", StringComparison.OrdinalIgnoreCase)
-        || name.StartsWith(CoverPrefix, StringComparison.OrdinalIgnoreCase);
+        || name.StartsWith(CoverPrefix, StringComparison.OrdinalIgnoreCase) || IsContour(name);
 
     /// <summary>The footprint of one part, or null when it carries its own ground, opts out or never touches the ground.</summary>
     private static Footprint? FootprintOf(string name, ArrayMesh mesh)
