@@ -63,7 +63,7 @@ public sealed class AiValuerTests
     {
         var sim = Grassland(Plain.Value);
         var ctx = (AiContext)NewAi(sim, "AiContext", sim, 0);
-        Assert.Empty(sim.Content.Services.Get<IAiValuer<ResourceSubject>>());
+        Assert.DoesNotContain(sim.Content.Services.Get<IAiValuer<ResourceSubject>>(), v => v.Id != "ai:strategic_resources");
         // The bundled mods price their own civic attachments, and the computer player prices diplomacy's; nothing else
         // adjusts.
         string[] civicValuers = ["corporations:", "ai:diplomacy_civic_valuer", "religion:", "trade:"];

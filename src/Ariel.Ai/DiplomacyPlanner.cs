@@ -298,29 +298,59 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         .Any(d => d.Proposer == ctx.PlayerId && d.Recipient == partner
             && (d.Status == DiplomaticDealStatus.Proposed || like is not null && like(d) && ctx.Turn - d.ProposedTurn < RepeatTurns));
 
-    /// <summary>One resource for one resource, a spare copy of ours for one they can spare and we lack, or, when they have
-    /// nothing to spare, the copy for gold per turn. A partner this leader likes may receive the spare copy as a gift.</summary>
+    private bool IsTradableBonus(BonusDef b) =>
+        (b.RevealTech is null || ctx.Team.Techs.Contains(b.RevealTech))
+        && (b.TradeTech is null || ctx.Team.Techs.Contains(b.TradeTech))
+        && (b.ObsoleteTech is null || !ctx.Team.Techs.Contains(b.ObsoleteTech));
+
+    private bool IsStrategicMilitary(BonusDef b) => b.Happiness == 0 && b.Health == 0 && ResourceWorth(b.Id, held: 0) >= 60;
+
+    /// <summary>One resource for one resource, a spare copy of ours for one they can spare and we lack, buying a
+    /// critical missing strategic resource for gold per turn, or selling a spare copy for gold per turn. A partner
+    /// this leader likes may receive a spare non-strategic copy as a gift.</summary>
     private void ProposeSwaps(IDiplomacyService diplomacy)
     {
-        var bonuses = ctx.Sim.Content.Get<BonusDef>().All.Where(b => b.Happiness + b.Health > 0).OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
+        var bonuses = ctx.Sim.Content.Get<BonusDef>().All
+            .Where(b => IsTradableBonus(b) && (b.Happiness + b.Health > 0 || ResourceWorth(b.Id, held: 0) >= 60))
+            .OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
         var spare = bonuses.Where(b => Held(b.Id) >= 2).ToArray();
         var wanted = bonuses.Where(b => Held(b.Id) == 0).OrderByDescending(b => ResourceWorth(b.Id, held: 0)).ToArray();
-        if (spare.Length == 0) return;
+        if (spare.Length == 0 && wanted.Length == 0) return;
+        int? warTarget = ctx.Strategy?.TargetPlayer;
         foreach (var partner in Partners(diplomacy))
         {
             if (!CanPropose) return;
-            if (Pending(diplomacy, partner.Id) || Attitude(partner.Id) == Disposition.Furious) continue;
+            var attitude = Attitude(partner.Id);
+            if (Pending(diplomacy, partner.Id) || attitude == Disposition.Furious) continue;
             var get = wanted.FirstOrDefault(b => Held(partner.Id, b.Id) >= 2);
-            var give = spare.FirstOrDefault(b => Held(partner.Id, b.Id) == 0);
-            if (give is null) continue;
-            // A swap when both sides have something to spare; otherwise sell the spare copy for gold per turn.
-            var items = get is not null
-                ? new List<DiplomaticTradeItem> { new(ctx.PlayerId, TradeItemKind.Resource, give.Id), new(partner.Id, TradeItemKind.Resource, get.Id) }
-                : new List<DiplomaticTradeItem> { new(ctx.PlayerId, TradeItemKind.Resource, give.Id), new(partner.Id, TradeItemKind.GoldPerTurn, Amount: SalePrice(give.Id)) };
-            if (Value(items, partner.Id) > 0 && Propose(partner.Id, items)) continue;
-            // Without gold trading, a spare copy goes to a partner this leader likes: a running deal builds goodwill.
-            if (Attitude(partner.Id) >= Disposition.Pleased)
-                Propose(partner.Id, [new(ctx.PlayerId, TradeItemKind.Resource, give.Id)]);
+            bool avoidArming = partner.Id == warTarget || attitude <= Disposition.Annoyed;
+            var give = spare.FirstOrDefault(b => Held(partner.Id, b.Id) == 0 && (!avoidArming || !IsStrategicMilitary(b)));
+            if (give is not null)
+            {
+                // A swap when both sides have something to spare; otherwise sell the spare copy for gold per turn.
+                var items = get is not null
+                    ? new List<DiplomaticTradeItem> { new(ctx.PlayerId, TradeItemKind.Resource, give.Id), new(partner.Id, TradeItemKind.Resource, get.Id) }
+                    : new List<DiplomaticTradeItem> { new(ctx.PlayerId, TradeItemKind.Resource, give.Id), new(partner.Id, TradeItemKind.GoldPerTurn, Amount: SalePrice(give.Id)) };
+                if (Value(items, partner.Id) > 0 && diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, items) is null
+                    && Propose(partner.Id, items)) continue;
+                // Without gold trading, a spare luxury/health copy goes to a partner this leader likes.
+                if (attitude >= Disposition.Pleased && !IsStrategicMilitary(give))
+                    Propose(partner.Id, [new(ctx.PlayerId, TradeItemKind.Resource, give.Id)]);
+                continue;
+            }
+            // No spare resource to swap, but a partner has a spare copy of a critical strategic resource we need:
+            // offer gold per turn to import it (e.g. Iron or Horses).
+            if (get is not null && IsStrategicMilitary(get) && ResourceWorth(get.Id, held: 0) >= 80 && ctx.Self.Treasury >= 30)
+            {
+                long offerGpt = Math.Max(2, SalePrice(get.Id));
+                List<DiplomaticTradeItem> buyItems =
+                [
+                    new(ctx.PlayerId, TradeItemKind.GoldPerTurn, Amount: offerGpt),
+                    new(partner.Id, TradeItemKind.Resource, get.Id),
+                ];
+                if (Value(buyItems, partner.Id) > 0 && diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, buyItems) is null)
+                    Propose(partner.Id, buyItems);
+            }
         }
     }
 
