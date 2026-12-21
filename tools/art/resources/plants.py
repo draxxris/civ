@@ -1,18 +1,19 @@
-"""Fruiting plants grown with the scatter trees' generator (tools/art/trees: ez-tree branch growth, bark, toon crowns
-and leaves), so they share the forest's look, in their own greens, hung with fruit far bigger than life, so a resource
+"""Fruiting plants grown with the scatter trees' generator (tools/art/trees: ez-tree branch growth, bark, painted
+leaf-puff crowns and leaves), so they share the forest's look, in their own greens, hung with fruit far bigger than life, so a resource
 reads from the strategy camera as what it bears.
 
 - apple: three yellow-green apple trees heavy with red apples;
 - lemon: three dark, glossy-green trees hung with big yellow lemons;
-- olives: three low, broad, gnarled olive trees with sage-green crowns and dark green olives;
+- olives: three low, broad, gnarled olive trees with grey-green crowns, black and yellow-green olives;
 - banana: three banana plants, each under great paddle leaves with a hanging bunch of yellow fingers and a purple bud;
 - spices: four bushes hung with red and orange chilies;
 - wine: wild grapevines, gnarled stems under sprawling mounds of leaves hung with big purple bunches (the raw
   resource; the trellised vineyard is the improvement built on it).
 
-A crown and its bark keep the generator's own textures (the crown's tone ramp and the bark); they are shaded toward
-the foot as the scatter trees are (ScatterRenderer.DarkenBase), not by the occlusion bake, which the crown's
-overlapping domes would blacken. Fruit sits on the crown's domes, on their tops and the sides facing out.
+A crown and its bark keep the generator's own textures (the painted leaf clusters and the bark); they are shaded
+toward the foot as the scatter trees are (ScatterRenderer.DarkenBase), not by the occlusion bake, which the crown's
+overlapping cards would blacken. Fruit sits half out of the foliage, on the crown's top and the sides facing out
+(crown_point): the cards' normals are blended over the whole crown, so they do not tell a side from a top.
 
 A resource shows what grows wild, before anyone works it: no baskets, jars or other harvest, which belong to the
 improvement built on the tile.
@@ -27,7 +28,7 @@ import numpy as np
 
 from trees import textures as tree_textures
 from trees.growth import DECIDUOUS, Leaves, Level, Shape, grow
-from trees.mesh import Group, Surfaces, bark, clearance, crown_masses, domes, tube
+from trees.mesh import Group, Surfaces, bark, broadleaf_puffs, clearance, crown_masses, tube
 from trees.shapes import MAPLE_SHAPE
 from trees.species import _banana, _jitter, _shrub
 
@@ -37,13 +38,11 @@ from .writer import Material, Part
 # Warmer and yellower than any forest green, so an orchard stands out among a forest's trees.
 APPLE_GREEN = [0x5A8228, 0x7AA032, 0x9CBC3E, 0xC4D660]
 # Deep and blue-green, like a citrus's glossy leaves, so lemons pop against it.
-LEMON_GREEN = [0x1C4E2A, 0x28683A, 0x3A8646, 0x5EA654]
-# Sage green, greyer than any other crown, as olive leaves turn their pale undersides to the light (a greyer ramp
-# reads as white in full sun).
+LEMON_GREEN = [0x2A6A30, 0x3A8640, 0x52A24C, 0x7CC062]
 # Olive foliage is silvery grey-green, which is what lets the dark and the yellow-green olives stand out on it.
-OLIVE_GREY = [0x3A4C38, 0x526650, 0x6A7E64, 0x84987A]
+OLIVE_GREY = [0x5C6C40, 0x788A54, 0x96A66E, 0xB4C08C]
 VINE_GREEN = [0x3A6E24, 0x52902C, 0x74AE38, 0xA0CA4E]
-CHILI_GREEN = [0x23502C, 0x306A36, 0x45883E, 0x6AA650]
+CHILI_GREEN = [0x2E6A34, 0x40863E, 0x5CA248, 0x88C05C]
 
 # An olive: a short, thick, twisting trunk splitting low into wide-flung limbs under a broad, flat crown.
 OLIVE_SHAPE = Shape(DECIDUOUS, [
@@ -71,7 +70,30 @@ TIMBER = Material("Timber", colour=(0.42, 0.3, 0.18), roughness=0.9)
 
 # Share of a tree's height its trunk and lower crown darken over toward the ground, and how dark its foot is
 # (ScatterRenderer.DarkenBase's numbers).
-BASE_REACH, BASE_SHADE = 0.6, 0.55
+BASE_REACH, BASE_SHADE = 0.55, 0.70
+GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
+
+
+@cache
+def foliage(name: str, tones: tuple[int, ...]) -> Material:
+    """A crown's leaf-puff cards in the given tones, darkest first."""
+    return Material(name, texture=tree_textures.broadleaf_puff_atlas(list(tones), seed=53), roughness=0.95,
+                    cutout=0.5, double_sided=True)
+
+
+def crown_point(crown: Mesh, heading: float, rise: float, sink: float = 0.12) -> tuple[np.ndarray, np.ndarray]:
+    """The point on a crown's foliage seen from its middle along a heading (radians in the xz plane) and a rise (the
+    direction's y, -1 to 1), sunk by a share of its distance from the middle, and that direction. The foliage's
+    surface is taken from the points near the direction, since the crown is loose cards and not a closed solid."""
+    p = crown.positions
+    middle = (p.min(axis=0) + p.max(axis=0)) / 2
+    flat = math.sqrt(max(0.0, 1 - rise * rise))
+    way = np.array([math.cos(heading) * flat, rise, math.sin(heading) * flat])
+    out = p - middle
+    distance = np.linalg.norm(out, axis=1)
+    facing = out @ way / np.maximum(distance, 1e-9)
+    near = np.argsort(-facing)[:12]
+    return middle + way * float(np.percentile(distance[near], 75)) * (1 - sink), way
 
 
 def _mesh(group: Group) -> Mesh:
@@ -101,21 +123,9 @@ def fruit_tree(seed: int, height: float, tones: list[int], fruit: Material, frui
     surfaces = Surfaces()
     bark(surfaces, skeleton, 1, flare=1.25, floor=clearance(skeleton))
     centres, radii = crown_masses(skeleton, clumps, seed, spread=spread)
-    domes(surfaces.crown, centres, radii, seed, squash=squash)
-    wood, leaves = _mesh(surfaces.bark), _mesh(surfaces.crown)
-    # Fruit on the domes, in skeleton units: on each mass's top and its outer side.
-    rng = np.random.default_rng(seed)
-    middle = centres.mean(axis=0)
-    spots = []
-    for k in range(fruits):
-        i = k % len(centres)
-        out = centres[i] - middle
-        heading = math.atan2(out[2], out[0]) if np.linalg.norm(out[[0, 2]]) > 1e-6 else rng.uniform(0, math.tau)
-        a = heading + rng.uniform(-1.6, 1.6)
-        rise = rng.uniform(0.05, 0.85)
-        c, s = math.sqrt(1 - rise * rise), rise
-        spots.append(centres[i] + radii[i] * np.array([math.cos(a) * c * 0.92, s * squash * 0.95, math.sin(a) * c * 0.92]))
-    # Scale to height and stand on the ground, fruit and tree together (Surfaces.scale_to and rest_on_ground).
+    broadleaf_puffs(surfaces.leaves, centres, radii, seed, squash=squash)
+    wood, leaves = _mesh(surfaces.bark), _mesh(surfaces.leaves)
+    # Scale to height and stand on the ground (Surfaces.scale_to and rest_on_ground).
     top = max(wood.positions[:, 1].max(), leaves.positions[:, 1].max())
     factor = height / top
     for m in (wood, leaves):
@@ -124,9 +134,12 @@ def fruit_tree(seed: int, height: float, tones: list[int], fruit: Material, frui
     for m in (wood, leaves):
         m.positions[:, 1] -= low
     _darken_base([wood, leaves], height)
+    # Fruit spread evenly round the crown, from its shoulders to near its top.
+    rng = np.random.default_rng(seed)
+    turn = rng.uniform(0, math.tau)
     balls = []
-    for k, spot in enumerate(spots):
-        p = spot * factor - np.array([0, low, 0])
+    for k in range(fruits):
+        p, _ = crown_point(leaves, turn + k * GOLDEN_ANGLE + rng.uniform(-0.25, 0.25), 0.1 + 0.8 * (k + 0.5) / fruits)
         r = fruit_size * rng.uniform(0.85, 1.15)
         ball = finish(blob((r * fruit_shape[0], r * fruit_shape[1], r * fruit_shape[2]), seed * 31 + k,
                            subdivisions=2, lumps=0.05))
@@ -134,8 +147,8 @@ def fruit_tree(seed: int, height: float, tones: list[int], fruit: Material, frui
             ball = orient(ball, (0, 1, 0), rng.uniform(0, math.tau))
         ball.positions += p
         balls.append(_lit(ball))
-    ramp = Material(f"{crown}Crown", texture=tree_textures.ramp(tones), roughness=0.95)
-    part = Part(f"tree_{seed}", (0, 0, 0)).add(bark_of(bark_kind, 11), wood).add(ramp, leaves)
+    part = Part(f"tree_{seed}", (0, 0, 0)).add(bark_of(bark_kind, 11), wood)
+    part.add(foliage(f"{crown}Crown", tuple(tones)), leaves)
     if ripe is None:
         return part.add(fruit, merge(balls))
     return part.add(fruit, merge(balls[0::2])).add(ripe, merge(balls[1::2]))
@@ -236,15 +249,15 @@ def _widest_gap(p: np.ndarray, height: float) -> float:
 
 def banana_plant(seed: int, height: float, with_bunch: bool = True) -> Part:
     model = _banana(height=height, leaves=6, seed_base=seed)(0)
-    plant = _mesh(model.surfaces.crown)
-    _darken_base([plant], height)
-    leaf = Material("BananaLeaves", texture=model.textures["crown"], roughness=0.9, double_sided=True)
-    part = Part(f"plant_{seed}", (0, 0, 0)).add(leaf, plant)
+    plant, stem = _mesh(model.surfaces.leaves), _mesh(model.surfaces.bark)
+    _darken_base([plant, stem], height)
+    leaf = Material("BananaLeaves", texture=model.textures["leaves"], roughness=0.9, cutout=0.5, double_sided=True)
+    trunk = Material("BananaStem", texture=model.textures["bark"], roughness=0.95)
+    part = Part(f"plant_{seed}", (0, 0, 0)).add(leaf, plant).add(trunk, stem)
     if with_bunch:
-        # The stem's top: the highest point near the plant's axis, where the leaves spring from.
+        # The stem's top, where the leaves spring from.
         p = plant.positions
-        near = np.hypot(p[:, 0], p[:, 2]) < height * 0.08
-        top = p[near, 1].max() if near.any() else height * 0.6
+        top = stem.positions[:, 1].max()
         fingers, stalk, bud = bunch(seed + 1, height * 0.6, hands=3, per_hand=5)
         # Hung at the crown, out in the widest gap between the leaves (toward the camera where there is one), so no leaf
         # covers it from above.
@@ -276,20 +289,16 @@ def chili(length: float, seed: int) -> Mesh:
 
 
 def chili_bush(seed: int, height: float, pods: int) -> Part:
-    model = _shrub(height=height, tones=CHILI_GREEN, seed_base=seed, masses=(3, 4))(0)
-    # Drawn in a little, so the bush stands taller than the scatter's spreading shrubs.
-    crown = _mesh(model.surfaces.crown).transformed(np.diag([0.7, 1.0, 0.7]))
+    model = _shrub(height=height, palettes=(CHILI_GREEN,), seed_base=seed, masses=(3, 4))(0)
+    crown = _mesh(model.surfaces.leaves).transformed(np.diag([1.1, 1.0, 1.1]))
     _darken_base([crown], height)
-    ramp = Material("ChiliCrown", texture=model.textures["crown"], roughness=0.95)
-    # Pods hang from points on the crown's sides, half out of the foliage.
+    # Pods hang from the crown's sides, half out of the foliage.
     rng = np.random.default_rng(seed)
-    p, n = crown.positions, crown.normals
-    side = np.flatnonzero((np.abs(n[:, 1]) < 0.6) & (p[:, 1] > height * 0.3))
-    top = np.flatnonzero(n[:, 1] > 0.75)
     red, orange = [], []
     for k in range(pods):
         on_top = k % 2 == 1
-        i = int(rng.choice(top if on_top else side))
+        p, n = crown_point(crown, k * GOLDEN_ANGLE + rng.uniform(-0.3, 0.3),
+                           rng.uniform(0.6, 0.95) if on_top else rng.uniform(0.1, 0.45))
         pod = chili(height * rng.uniform(0.62, 0.72), seed + k)
         if on_top:
             # Lying on the crown, pointing out across it, so the top of the bush shows pods from above too.
@@ -300,8 +309,8 @@ def chili_bush(seed: int, height: float, pods: int) -> Part:
         else:
             pod = orient(pod, (rng.normal() * 0.3, 1, rng.normal() * 0.3), rng.uniform(0, math.tau))
             lift = height * 0.04
-        (red if k % 3 else orange).append(_lit(pod.transformed(np.eye(3), p[i] + n[i] * lift)))
-    return (Part(f"bush_{seed}", (0, 0, 0)).add(ramp, crown).add(CHILI, merge(red))
+        (red if k % 3 else orange).append(_lit(pod.transformed(np.eye(3), p + n * lift)))
+    return (Part(f"bush_{seed}", (0, 0, 0)).add(foliage("ChiliCrown", tuple(CHILI_GREEN)), crown).add(CHILI, merge(red))
             .add(CHILI_ORANGE, merge(orange)))
 
 
@@ -355,29 +364,28 @@ def vine_clump(seed: int, height: float, bunches: int) -> Part:
         centres.append((math.cos(a) * d, height * rng.uniform(0.45, 0.7), math.sin(a) * d * 0.8))
         radii.append(height * (0.5 if k == 0 else rng.uniform(0.3, 0.42)))
     group = Group()
-    domes(group, np.array(centres), np.array(radii), seed, layers=1, sides=8, squash=0.7, lump=0.2)
-    leaves = _mesh(group)
+    broadleaf_puffs(group, np.array(centres), np.array(radii), seed, squash=0.6)
+    # Spread sideways, so the vine sprawls instead of standing as a round bush.
+    leaves = _mesh(group).transformed(np.diag([1.45, 1.0, 1.3]))
     _darken_base([leaves] + stems, height)
     # Bunches hang from the mound's sides, under its rim; the side toward +z (the camera) gets most of them.
-    p, n = leaves.positions, leaves.normals
-    side = np.flatnonzero((n[:, 1] < 0.35) & (n[:, 1] > -0.5) & (p[:, 1] > height * 0.3))
-    weight = np.clip(n[side, 2] + 0.6, 0.05, None)
     hung = []
     for k in range(bunches):
-        i = int(rng.choice(side, p=weight / weight.sum()))
+        # Two in three toward the camera (heading pi/2 is +z), the rest anywhere round the mound.
+        a = math.pi / 2 + rng.uniform(-1.3, 1.3) if k % 3 else rng.uniform(0, math.tau)
+        p, n = crown_point(leaves, a, rng.uniform(0.0, 0.35))
         g = grapes(seed + 20 + k, height * rng.uniform(0.48, 0.56))
-        hung.append(g.transformed(np.eye(3), p[i] + n[i] * height * 0.03 + (0, height * 0.04, 0)))
+        hung.append(g.transformed(np.eye(3), p + n * height * 0.03 + (0, height * 0.04, 0)))
     # More bunches lie on the mound's top, sprawled over the leaves, so the vine shows grapes from above too.
-    top = np.flatnonzero(n[:, 1] > 0.7)
     for k in range(max(2, bunches // 2)):
-        i = int(rng.choice(top))
+        p, n = crown_point(leaves, k * GOLDEN_ANGLE + seed, rng.uniform(0.6, 0.95))
         length = height * rng.uniform(0.45, 0.52)
         a = rng.uniform(0, math.tau)
         # The bunch runs along -Y from its stem: laid along the slope, its tip a little down.
         g = orient(grapes(seed + 60 + k, length), (math.cos(a), 0.3, math.sin(a)), rng.uniform(0, math.tau))
-        hung.append(g.transformed(np.eye(3), p[i] + n[i] * length * 0.15))
-    ramp = Material("VineLeaves", texture=tree_textures.ramp(VINE_GREEN), roughness=0.95)
-    return (Part(f"vine_{seed}", (0, 0, 0)).add(bark_of("furrowed", 11), merge(stems)).add(ramp, leaves)
+        hung.append(g.transformed(np.eye(3), p + n * length * 0.15))
+    return (Part(f"vine_{seed}", (0, 0, 0)).add(bark_of("furrowed", 11), merge(stems))
+            .add(foliage("VineLeaves", tuple(VINE_GREEN)), leaves)
             .add(GRAPE, _lit(merge(hung))))
 
 
