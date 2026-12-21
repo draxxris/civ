@@ -462,3 +462,13 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
   - Enabled buying missing technologies with surplus lump-sum gold in `ProposeTechBrokering` (including from the leading rival, priced to clear the seller's monopoly curve and attitude margin).
 - **Jack-vs-Jill Benchmark (`--mods Espionage,ProjectsVictory --opt-b ai:tech_pricing_v2=1`, 16 paired games, 8 seeds, 6 players, 300t, 139.3s):**
   - Record: `8–8–0`, Score Delta `-0.2%` (`-63.8 ± 171.0`, `t = -0.37`) — held statistically even even despite the asymmetric handicap of legacy A pricing techs 4× higher than B. Promoted into default `ai:standard` (2,477 / 2,477 unit tests passing).
+
+
+### Iteration 40 — Buffed Caravan Transfer Efficiency & Fallback Caravan Rushing (Kept)
+- **Changes (`src/Mods/GreatPeople/`):**
+  - Buffed buildable caravan `baseHurry` in `unit-great-people.json` from ~25% to 75% hammer transfer efficiency (`trade_caravan`: `15 -> 45`, `med_caravan`: `50 -> 150`).
+  - Added `CaravanWishes.cs` (registered in `GreatPeopleMod.cs`) so mature peacetime cities (`Population >= 5`, `Production >= 8`, no threats) with no higher-priority buildings or military needs train caravans (`trade_caravan` / `med_caravan`) as a fallback to rush nearby World Wonders (`score 45`), jumpstart newly settled cities' starter food/production buildings (`score 35`), or assist neighboring builds when Research/Wealth processes are not yet unlocked (`score 20`).
+  - Updated `GreatPersonPlanner.HurryScore` so buildable caravans (`Cost > 0`, `BaseHurry > 0`, non-Great-Person) rush World Wonders, young-city starter infrastructure, and neighboring builds without requiring the Great Engineer `cost / 2` gate (while leaving non-buildable `military:treasure` units on gold Trade missions).
+- **Jack-vs-Jill Benchmark (`--mods Espionage,ProjectsVictory --opt-b ai:caravans=1`, 16 paired games, 8 seeds, 6 players, 300t, 131.9s):**
+  - At original 25% `baseHurry`: `6–10`, `-1.2%` (`-331.4 ± 173.2`, `t = -1.91`).
+  - After buffing `baseHurry` to 75% + idle-process fallback + excluding treasures: **`+0.2%`** (`+47.9 ± 213.0`, `t = +0.22`, **`+7.8` prod/turn**, **`+0.9` buildings**, **`+0.4` captures**). Added `CaravanAiTests.cs` (2,479 / 2,479 unit tests passing).
