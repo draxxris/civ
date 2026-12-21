@@ -317,16 +317,37 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
         return false;
     }
 
+    /// <summary>Intercept embarked enemy land units and transports within 8 tiles, or hunt enemy warships within
+    /// 4 tiles. Embarked units with no sea-combat defender are sunk even when <c>BestDefender</c> is null.</summary>
     private bool Hunt(Unit ship)
     {
-        foreach (var enemy in ctx.Enemies.Where(e => ctx.Alive(e) && ctx.Def(e).Domain == "military:domain_sea"
-            && ctx.Sim.State.PlotAt(e.Position).Visible.Contains(ctx.Team.Id))
-            .OrderBy(e => ctx.Grid.Distance(ship.Position, e.Position)).ThenBy(e => e.Id))
+        var targets = ctx.Enemies.Where(e => ctx.Alive(e)
+            && ctx.MilitaryState(e).TransportId is null
+            && ctx.Sim.State.PlotAt(e.Position).Visible.Contains(ctx.Team.Id)
+            && _targets.Water(ctx.Tile(e.Position))
+            && (ctx.Def(e).Domain == "military:domain_sea" || ctx.Embarked(e)))
+            .Select(e =>
+            {
+                bool highValue = ctx.Embarked(e) || ctx.Role(e) == UnitRole.NavalTransport;
+                int dist = ctx.Grid.Distance(ship.Position, e.Position);
+                return (Enemy: e, HighValue: highValue, Dist: dist);
+            })
+            .Where(x => x.Dist <= (x.HighValue ? 8 : 4))
+            .OrderByDescending(x => x.HighValue)
+            .ThenBy(x => x.Dist)
+            .ThenBy(x => x.Enemy.Id);
+
+        foreach (var (enemy, _, dist) in targets)
         {
-            if (ctx.Grid.Distance(ship.Position, enemy.Position) > 4) continue;
-            if (orders.Odds(ship, enemy.Position) is not { } odds || odds < orders.Threshold) continue;
-            if (ctx.Grid.Distance(ship.Position, enemy.Position) > 1) orders.Approach(ship, enemy.Position);
-            if (orders.Odds(ship, enemy.Position) >= orders.Threshold && orders.Attack(ship, enemy.Position)) return true;
+            var odds = orders.Odds(ship, enemy.Position);
+            bool defencelessAtSea = odds is null && ctx.Embarked(enemy);
+            if (!defencelessAtSea && (odds is not { } o || o < orders.Threshold)) continue;
+            if (dist > 1) orders.Approach(ship, enemy.Position);
+            if (!ctx.Alive(ship) || ship.MovesLeft <= 0) return true;
+            if (ctx.Grid.Distance(ship.Position, enemy.Position) > 1) return true;
+            var postOdds = orders.Odds(ship, enemy.Position);
+            if ((postOdds is null && ctx.Embarked(enemy)) || postOdds >= orders.Threshold)
+                if (orders.Attack(ship, enemy.Position)) return true;
         }
         return false;
     }

@@ -519,3 +519,18 @@ Adding legitimate human-like offensive tactics to `ai:standard` first so the AI 
     - *v1 (`ai:coastal_raids=1` — uncapped range + lone embarked raiders):* `17–15–0` (A leads, `6/16` seeds positive), **`-1.4%`** (`-333.2 ± 517.3`, `t = -0.64`) — gained `+0.4` captures and `+0.4` cities, but lost `-5.1` units at sea.
     - *v2 (`ai:coastal_raids_v2=1` — embarked raids require groups of 3+ across short straits `<= 10` tiles against `<= 1`-defender targets; transports prioritize weak coastal cities by `defenders*10 + dist - pop`):* **`15–17–0`** (B wins, **`10/16` seeds positive**), **`+1.7%`** (`+391.2 ± 271.1`, `t = +1.44`) | Techs **`+1.4`**, Research **`+393.0`**, Prod/turn **`+3.4`**, Spy Missions OK **`+0.4`**.
   - **Verdict:** **Kept (v2)** — promoted into default `ai:standard`.
+
+
+### Iteration 43 — Defensive Counter-Tactics Re-Test vs. Upgraded Offensive AI (32-Game Jack-vs-Jill Benchmarks)
+Re-testing the four defensive mechanisms serially against the upgraded `ai:standard` (which now executes Off #1–#4).
+
+- **Def #1 — Anti-Blitz Border Pressure (`ai:def1=1`, concentrated radius-4 pressure `> 18` in `ArmyPlan.cs`, default continents):**
+  - Record: `16–16–0` (`3/16` seeds positive) | Score Delta: **`-0.2%`** (`-43.1 ± 88.8`, `t = -0.48`) | Units `+2.9`, Techs `+0.3`, Cities `-0.4`, Buildings `-0.8`.
+  - **Verdict:** Reverted (extra peacetime garrisons still slightly taxed city/building pace).
+- **Def #2 — Wartime Worker Safety (`ai:def2=1`, radius-3 wartime retreat + destination threat check in `WorkerPlanner.cs`, default continents):**
+  - Record: `18–14–0` (A leads, `6/16` seeds positive) | Score Delta: **`-2.9%`** (`-801.7 ± 620.4`, `t = -1.29`) | Units `+3.9`, Pop `-4.7`, Buildings `-10.7`, Prod/turn `-12.2`, Research `-409.3`.
+  - **Verdict:** Reverted (radius-3 retreat kept workers idle too long during war; existing radius-2 retreat is better balanced).
+- **Def #3 — Naval & Embarked Interception (`ai:def3=1`, `NavalPlanner.Hunt`, 6-continent maritime + `Embarkation`):**
+  - Fixed a bug where warships filtered strictly by `Domain == "military:domain_sea"` and non-null `Odds` (ignoring embarked enemy land units at sea) and expanded interception range to 8 tiles for embarked units and enemy transports.
+  - Record: `16–16–0` (`1/16` seeds positive) | Score Delta: **`0.0%`** (`+1.1 ± 1.1`, `t = +1.00`, `+0.3` prod/turn, `+0.7` research, zero regressions).
+  - **Verdict:** **Kept** — genuine bug fix with positive delta and zero downside.
