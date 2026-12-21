@@ -513,6 +513,9 @@ Adding legitimate human-like offensive tactics to `ai:standard` first so the AI 
   - Campaign units that benefit from terrain defense (`!NoDefensiveBonus`) prefer advancing via adjacent hills/forests (`TileDefense >= 25`) when marching through contested or enemy territory, and `AssaultTile` weighs tile defense alongside adjacent field threat.
   - Record: `16–16–0` (`6/16` seeds positive) | Score Delta: **`+0.3%`** (`+84.6 ± 523.0`, `t = +0.16`) | City Captures **`+0.3`** (`1.7 -> 2.1`), Units **`+1.3`**, Techs **`+0.4`**, Research **`+255.0`**.
   - **Verdict:** **Kept** — promoted into default `ai:standard`.
-- **Off #4 — Opportunistic Amphibious Coastal Raids (`ai:coastal_raids=1`, `NavalPlanner.cs`):**
-  - Record: `16–16–0` (`0/16` seeds positive) | Score Delta: **`0.0%`** (`0.0 ± 0.0`, `t = 0.00`).
-  - **Verdict:** Reverted (no seeds diverged in 300t small-world mirrors without idle transports or embarkation).
+- **Off #4 — Opportunistic Amphibious Coastal Raids (`NavalPlanner.cs` + `--map-opt` in `ArenaCli.cs`):**
+  - *Default continents (no `Embarkation`):* `16–16–0`, `0.0%` (`0.0 ± 0.0`, no idle transports in land wars).
+  - *6-continent maritime map (`--mods Embarkation,Espionage,ProjectsVictory --map-opt continents=6,continent_distance=2`, 32 paired games):*
+    - *v1 (`ai:coastal_raids=1` — uncapped range + lone embarked raiders):* `17–15–0` (A leads, `6/16` seeds positive), **`-1.4%`** (`-333.2 ± 517.3`, `t = -0.64`) — gained `+0.4` captures and `+0.4` cities, but lost `-5.1` units at sea.
+    - *v2 (`ai:coastal_raids_v2=1` — embarked raids require groups of 3+ across short straits `<= 10` tiles against `<= 1`-defender targets; transports prioritize weak coastal cities by `defenders*10 + dist - pop`):* **`15–17–0`** (B wins, **`10/16` seeds positive**), **`+1.7%`** (`+391.2 ± 271.1`, `t = +1.44`) | Techs **`+1.4`**, Research **`+393.0`**, Prod/turn **`+3.4`**, Spy Missions OK **`+0.4`**.
+  - **Verdict:** **Kept (v2)** — promoted into default `ai:standard`.

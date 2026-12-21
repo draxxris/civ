@@ -18,26 +18,47 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
     public List<Unit> Sealift(List<Unit> free)
     {
         bool embarkMod = ctx.Sim.Rules().EmbarkRules.Count > 0;
+        bool hasTransport = ctx.CountUnits(UnitRole.NavalTransport) > 0;
+        var coastalTarget = hasTransport || (embarkMod && free.Count >= 3)
+            ? WeakCoastalTarget(maxDefenders: hasTransport ? 2 : 1) : null;
+        int raidAssigned = 0;
         var remaining = new List<Unit>();
         foreach (var unit in free)
         {
             int area = _targets.Area(unit.Position);
             var overseas = _targets.OverseasTarget(area);
-            if (_targets.HasPrimaryTarget(area) || overseas is null)
-            { remaining.Add(unit); continue; }
+            var target = !_targets.HasPrimaryTarget(area) ? overseas : null;
+            bool isCoastalRaid = false;
+            if (target is null && coastalTarget is not null && raidAssigned < 4
+                && ctx.Grid.Distance(unit.Position, coastalTarget.Position) is > 4 and <= 10)
+            {
+                target = coastalTarget;
+                isCoastalRaid = true;
+            }
+            if (target is null) { remaining.Add(unit); continue; }
             if (embarkMod && ctx.CanEmbark(unit))
             {
                 ctx.Done.Add(unit.Id);
-                ctx.MoveToward(unit, overseas.Position);
+                ctx.MoveToward(unit, target.Position);
+                if (isCoastalRaid) raidAssigned++;
                 continue;
             }
             if (_targets.Port(area) is not { } port) { remaining.Add(unit); continue; }
             ctx.Done.Add(unit.Id);
             if (unit.Position != port.Position) ctx.MoveToward(unit, port.Position);
             if (unit.Position == port.Position) _embarking.Add(unit.Id);
+            if (isCoastalRaid) raidAssigned++;
         }
         return remaining;
     }
+
+    private City? WeakCoastalTarget(int maxDefenders) => _targets.Enemies
+        .Where(c => _targets.Beaches(c).Any()
+            && ctx.Sim.State.UnitsAt(c.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0) <= maxDefenders)
+        .OrderBy(c => ctx.Sim.State.UnitsAt(c.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0))
+        .ThenByDescending(c => c.Population)
+        .ThenBy(c => c.Id)
+        .FirstOrDefault();
 
     public void Plan()
     {
@@ -59,8 +80,10 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
             return;
         }
         // Loaded ships have a water area id. Cargo must use the enemy land area rather than the ship's area.
-        var target = _targets.Enemies.Where(c => !ctx.Cities.Any(own => _targets.Area(own.Position) == _targets.Area(c.Position)))
-            .OrderBy(c => ctx.Grid.Distance(transport.Position, c.Position)).ThenBy(c => c.Id).FirstOrDefault()
+        var target = _targets.Enemies.Where(c => _targets.Beaches(c).Any())
+            .OrderBy(c => ctx.Sim.State.UnitsAt(c.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0) * 10
+                + ctx.Grid.Distance(transport.Position, c.Position) - c.Population)
+            .ThenBy(c => c.Id).FirstOrDefault()
             ?? _targets.Enemies.OrderBy(c => ctx.Grid.Distance(transport.Position, c.Position)).ThenBy(c => c.Id).FirstOrDefault();
         if (target is null) { ReturnCargo(transport, cargo); return; }
         Deliver(transport, cargo, target);
@@ -68,7 +91,8 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
 
     private bool Pickup(Unit transport)
     {
-        foreach (var port in ctx.Cities.Where(_targets.PortAccess).Where(c => _targets.OverseasTarget(_targets.Area(c.Position)) is not null)
+        foreach (var port in ctx.Cities.Where(_targets.PortAccess)
+            .Where(c => _targets.OverseasTarget(_targets.Area(c.Position)) is not null || Waiting(c).Any())
             .OrderByDescending(c => Waiting(c).Count()).ThenBy(c => ctx.Grid.Distance(transport.Position, c.Position)).ThenBy(c => c.Id))
         {
             if (!Waiting(port).Any()) continue;
