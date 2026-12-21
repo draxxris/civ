@@ -534,3 +534,6 @@ Re-testing the four defensive mechanisms serially against the upgraded `ai:stand
   - Fixed a bug where warships filtered strictly by `Domain == "military:domain_sea"` and non-null `Odds` (ignoring embarked enemy land units at sea) and expanded interception range to 8 tiles for embarked units and enemy transports.
   - Record: `16–16–0` (`1/16` seeds positive) | Score Delta: **`0.0%`** (`+1.1 ± 1.1`, `t = +1.00`, `+0.3` prod/turn, `+0.7` research, zero regressions).
   - **Verdict:** **Kept** — genuine bug fix with positive delta and zero downside.
+- **Def #4 — Nation-Only Anti-Bait Hunt Discipline (`ai:def4=1`, +15% odds threshold on `TileDefense >= 50` for enemy nation units in `MilitaryPlanner.HuntOne`, default continents):**
+  - Record: `16–16–0` (`1/16` seeds positive) | Score Delta: **`-0.5%`** (`-133.0 ± 86.0`, `t = -1.55`) | Units `+0.3`, Prod/turn `-12.8`, Research `-23.3`.
+  - **Verdict:** Reverted (`CombatCalculator` already prices terrain defense into combat odds; refusing 60–74% fights let invaders keep pillaging).
