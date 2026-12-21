@@ -513,3 +513,6 @@ Adding legitimate human-like offensive tactics to `ai:standard` first so the AI 
   - Campaign units that benefit from terrain defense (`!NoDefensiveBonus`) prefer advancing via adjacent hills/forests (`TileDefense >= 25`) when marching through contested or enemy territory, and `AssaultTile` weighs tile defense alongside adjacent field threat.
   - Record: `16–16–0` (`6/16` seeds positive) | Score Delta: **`+0.3%`** (`+84.6 ± 523.0`, `t = +0.16`) | City Captures **`+0.3`** (`1.7 -> 2.1`), Units **`+1.3`**, Techs **`+0.4`**, Research **`+255.0`**.
   - **Verdict:** **Kept** — promoted into default `ai:standard`.
+- **Off #4 — Opportunistic Amphibious Coastal Raids (`ai:coastal_raids=1`, `NavalPlanner.cs`):**
+  - Record: `16–16–0` (`0/16` seeds positive) | Score Delta: **`0.0%`** (`0.0 ± 0.0`, `t = 0.00`).
+  - **Verdict:** Reverted (no seeds diverged in 300t small-world mirrors without idle transports or embarkation).
