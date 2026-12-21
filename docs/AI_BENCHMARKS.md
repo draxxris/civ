@@ -509,3 +509,7 @@ Adding legitimate human-like offensive tactics to `ai:standard` first so the AI 
   - *v1 (`ai:raids=1` — detaching up to 2 mounted raiders before `attack.Plan` + 4-tile civilian chase):* `16–16–0` (`2/16` seeds positive), **`-0.5%`** (`-146.1 ± 147.5`, `t = -0.99`, Cities `-0.8`, Units `-1.5`) — pulling attackers out of the city assault force hurt captures.
   - *v2 (`ai:raids_v2=1` — same-turn-reachable undefended civilian sniping `dist <= Moves` before `attack.Plan` + post-`attack.Plan` radius-6 strategic-resource raiding ranked via `StrategicResourceValuer`):* `16–16–0` (`3/16` seeds positive), **`+0.4%`** (`+110.8 ± 100.8`, `t = +1.10`) | Cities **`+0.3`**, Pop **`+0.9`**, Buildings **`+1.9`**, Prod/turn **`+0.5`**, Research **`+36.5`**, Units **`+0.7`**.
   - **Verdict:** **Kept (v2)** — promoted into default `ai:standard`.
+- **Off #3 — Terrain-Disciplined Marching (`ai:terrain_march=1`, `AttackPlanner.MoveWithCover` + `AssaultTile`):**
+  - Campaign units that benefit from terrain defense (`!NoDefensiveBonus`) prefer advancing via adjacent hills/forests (`TileDefense >= 25`) when marching through contested or enemy territory, and `AssaultTile` weighs tile defense alongside adjacent field threat.
+  - Record: `16–16–0` (`6/16` seeds positive) | Score Delta: **`+0.3%`** (`+84.6 ± 523.0`, `t = +0.16`) | City Captures **`+0.3`** (`1.7 -> 2.1`), Units **`+1.3`**, Techs **`+0.4`**, Research **`+255.0`**.
+  - **Verdict:** **Kept** — promoted into default `ai:standard`.
