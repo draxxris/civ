@@ -117,6 +117,9 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         // On the corner it is drawn smaller, so it and its cleared disc stay inside the tile.
         Assert.True(reach * built.Scale <= BonusSpot.CornerReach + 1e-9);
         Assert.True(built.ClearRadius <= BonusSpot.CornerReach);
+        // A model that asks for a clearing wider than itself gets it, at the scale it is drawn; a narrower one changes nothing.
+        Assert.Equal(0.5 * BonusSpot.ModelScale, BonusSpot.Place(field, x, z, water: false, 0.2, built: false, clearing: 0.5).ClearRadius, 9);
+        Assert.Equal(open, BonusSpot.Place(field, x, z, water: false, reach, built: false, clearing: 0.1));
         // A small model keeps the resource scale on a corner.
         Assert.Equal(BonusSpot.ModelScale, BonusSpot.Scale(0, 0.2, water: false));
         for (int spot = 0; spot < BonusSpot.Count; spot++)

@@ -64,10 +64,11 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// scatter props around it, as camps and lumbermills standing among trees do. A wall kit has CityRing above zero,
     /// its measurements in Kit and the piece index of each kit part in KitPieces. Shader names the model's shader
     /// (scene extras <c>shader</c>), or is null for plain vertex colours. Stands says, per piece, in which state of the
-    /// improvement the piece stands. Reach is how far the model reaches across the ground from its origin.</summary>
+    /// improvement the piece stands. Reach is how far the model reaches across the ground from its origin,
+    /// and Clearing the radius it asks to keep free of props (scene extras <c>clearing</c>), or 0.</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
         IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields,
-        float Reach);
+        float Reach, float Clearing);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
     private enum Stands { Always, Sound, Decayed }
@@ -102,6 +103,10 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// <summary>How far the model of a content id reaches across the ground from its origin, as authored, or null when it
     /// ships none: where a resource model may stand and how large it is drawn (BonusSpot).</summary>
     public float? ReachOf(string id) => ModelOf(id)?.Reach;
+
+    /// <summary>The radius round the model of a content id its scene extra <c>clearing</c> asks to keep free of trees and
+    /// rocks, as authored; 0 when it asks for none. For a resource that the props round it would hide.</summary>
+    public float ClearingOf(string id) => ModelOf(id)?.Clearing ?? 0;
 
     /// <summary>True when the improvement's model fills its tile, so no scatter props may grow through it.</summary>
     public bool ClearsTile(string id) => ModelOf(id)?.ClearsTile == true;
@@ -293,7 +298,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
                 ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
                 (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray(),
-                ExtraOf(state, "fields")?.AsString(), ReachOf(pieces));
+                ExtraOf(state, "fields")?.AsString(), ReachOf(pieces), (float)(ExtraOf(state, "clearing")?.AsDouble() ?? 0));
         }
         catch (Exception e)
         {

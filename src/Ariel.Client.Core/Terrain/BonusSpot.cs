@@ -68,13 +68,15 @@ public static class BonusSpot
 
     /// <summary>Where a resource model reaching <paramref name="reach"/> (authored units) stands on the tile centred at
     /// (x, z) and how large it is drawn: on the centre when the tile is unworked land (<paramref name="built"/> false)
-    /// and the centre has no fault, otherwise on the best corner spot (<see cref="Choose"/>).</summary>
-    public static BonusPlace Place(TerrainField field, double x, double z, bool water, double reach, bool built)
+    /// and the centre has no fault, otherwise on the best corner spot (<see cref="Choose"/>). A model that asks for a
+    /// clearing (<paramref name="clearing"/>, authored units) wider than its own reach gets it.</summary>
+    public static BonusPlace Place(TerrainField field, double x, double z, bool water, double reach, bool built,
+        double clearing = 0)
     {
         int spot = !water && !built && Penalty(field, x, z, water, reach * ModelScale * FootprintShare, Waterline) == 0
             ? Centre : Choose(field, x, z, water);
         double scale = Scale(spot, reach, water);
-        return new BonusPlace(spot, scale, reach * scale * ClearShare);
+        return new BonusPlace(spot, scale, Math.Max(reach * ClearShare, clearing) * scale);
     }
 
     /// <summary>True for a resource that can appear on the map: one that some terrain or feature may carry. Manufactured

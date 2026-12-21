@@ -310,6 +310,28 @@ def cards(quads: list[tuple], tile=(0.0, 0.0, 1.0, 1.0), lit=(0.0, 1.0, 0.0)) ->
     return Mesh(p, np.array(triangles), n, np.array(uvs, float), 0.55 + 0.45 * np.clip(p[:, 1] / top, 0, 1))
 
 
+def turned(profile: list[tuple[float, float]], sides: int = 16) -> Mesh:
+    """A smooth solid spun round +Y from (radius, height) pairs, foot up, that may close to a point at either end.
+    Normals come from the profile's slope, so neither the seam nor the ends show. Texture u runs once round it and v
+    from its top (0) to its foot (1), by the row."""
+    rows = len(profile)
+    curve = np.array(profile, float)
+    slope = np.gradient(curve, axis=0)
+    positions, normals, uvs, triangles = [], [], [], []
+    for k in range(sides + 1):
+        c, s = math.cos(math.tau * k / sides), math.sin(math.tau * k / sides)
+        for j, ((r, y), (dr, dy)) in enumerate(zip(curve, slope)):
+            n = np.array([c * dy, -dr, s * dy])
+            positions.append((c * r, y, s * r))
+            normals.append(n / (np.linalg.norm(n) or 1.0))
+            uvs.append((k / sides, 1 - j / (rows - 1)))
+    for k in range(sides):
+        for j in range(rows - 1):
+            a, b = k * rows + j, (k + 1) * rows + j
+            triangles += [(a, a + 1, b + 1), (a, b + 1, b)]
+    return Mesh(np.array(positions, float), np.array(triangles), np.array(normals, float), np.array(uvs, float))
+
+
 def lathe(profile: list[tuple[float, float]], sides: int = 16, close: bool = True) -> Mesh:
     """A turned solid (a jar, a barrel): profile is (radius, height) pairs from the foot up, spun round +Y. Texture
     u runs once round it and v up the profile; the top is closed with a cap when close is set."""

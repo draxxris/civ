@@ -36,6 +36,7 @@ internal sealed partial class TerrainRenderer : Node3D
     private readonly ScatterRenderer _scatter;
     private readonly Func<string, bool> _clearsTile;
     private readonly Func<string, float?> _modelReach;
+    private readonly Func<string, float> _modelClearing;
     private ulong[]? _signatures;
     private int _worldRevision = -1;
     private int _hover = -1;
@@ -57,13 +58,15 @@ internal sealed partial class TerrainRenderer : Node3D
     /// props grow through it; other improvements only keep the tile centre clear.</param>
     /// <param name="modelReach">How far the 3D model of a content id (here, a resource) reaches across the ground from
     /// its origin, authored; null when it ships none.</param>
+    /// <param name="modelClearing">The radius round that model it asks to keep free of props, authored; 0 for none.</param>
     /// <param name="assets">The content's palette, terrain textures and cloud noise, shared by every view of it.</param>
     public TerrainRenderer(GameSession session, GameCatalog catalog, ViewAssets assets, Func<string, bool> clearsTile,
-        Func<string, float?> modelReach)
+        Func<string, float?> modelReach, Func<string, float> modelClearing)
     {
         _session = session;
         _clearsTile = clearsTile;
         _modelReach = modelReach;
+        _modelClearing = modelClearing;
         var map = session.Sim.State.Map;
         Palette = assets.Palette;
         _textures = assets.TerrainTextures;
@@ -319,7 +322,8 @@ internal sealed partial class TerrainRenderer : Node3D
             if (plot?.Bonus is not { } bonus || !_session.BonusVisible(bonus) || _modelReach(bonus) is not { } reach) continue;
             var (x, z) = state.Grid.HexOf(new TileId(i)).ToPixel(1);
             bool water = Snapshot.Relief[i] is ReliefClass.DeepWater or ReliefClass.ShallowWater;
-            places[i] = BonusSpot.Place(Field, x, z, water, reach, built: plot.Improvement != null || plot.Route != null);
+            places[i] = BonusSpot.Place(Field, x, z, water, reach, built: plot.Improvement != null || plot.Route != null,
+                _modelClearing(bonus));
         }
         return places;
     }

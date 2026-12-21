@@ -56,13 +56,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", nargs="*", help="build only these id suffixes (substring match)")
     args = parser.parse_args()
+    clearings = {name: radius for group in GROUPS for name, radius in getattr(group, "CLEARINGS", {}).items()}
     out = module_dir("World") / "art" / "models"
     for name, build in models().items():
         if args.only and not any(o in name for o in args.only):
             continue
         parts = build()
         prepare(parts)
-        size = write(out / f"{name}.glb", parts)
+        clearing = clearings.get(name)
+        size = write(out / f"{name}.glb", parts, {"clearing": clearing} if clearing else None)
         triangles = sum(len(mesh.triangles) for part in parts for _, mesh in part.surfaces)
         # How far the model reaches from its origin across the ground (BonusModelTests bounds it).
         reach = max(float(np.hypot(*(mesh.positions[:, [0, 2]] + np.asarray(part.offset)[[0, 2]]).T).max())

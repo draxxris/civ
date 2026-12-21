@@ -229,7 +229,8 @@ PITCHBLENDE = Material("Pitchblende", texture=textures.pitchblende(), roughness=
 # Green, not the ore's real yellow: green glow is what players read as uranium.
 URANINITE = Material("Uraninite", colour=(0.3, 1.0, 0.25), roughness=0.15, emissive=(0.12, 0.55, 0.06))
 CARNOTITE = Material("Carnotite", colour=(0.5, 0.88, 0.22), roughness=0.7, emissive=(0.06, 0.2, 0.02))
-OBSIDIAN = Material("Obsidian", texture=textures.obsidian(), roughness=0.05, metallic=0.3)
+# Stretched, so a blade shows a few broad flows of glass instead of fine lines.
+OBSIDIAN = Material("Obsidian", texture=textures.obsidian(), roughness=0.08, metallic=0.2, tile=0.55)
 MARBLE_TILE = 0.3  # marble's veins span a whole rock, so they still read from the strategy camera
 MARBLE = Material("Marble", texture=textures.marble(), roughness=0.35, tile=MARBLE_TILE)
 GRANITE = Material("Granite", texture=textures.granite(), roughness=0.85)
@@ -376,14 +377,15 @@ def shards(seed: int, count: int, length: tuple[float, float], width: tuple[floa
 
 
 def obsidian() -> list[Part]:
-    """Glassy black: sprays of sharp blades from broken, faceted bases, and flakes on the ground."""
+    """Glassy black: sprays of sharp blades from broken, faceted bases, and broken blades lying on the ground."""
     parts = []
-    for k, (x, z, s_) in enumerate([(-0.06, -0.06, 1.25), (0.11, -0.06, 0.95), (0.07, 0.11, 0.75)]):
+    for k, (x, z, s_) in enumerate([(-0.06, -0.06, 2.1), (0.11, -0.06, 1.6), (0.07, 0.11, 1.35)]):
         base = rock((0.05 * s_, 0.03 * s_, 0.045 * s_), 1101 + k, cuts=12, depth=0.45, lumps=0.06, bury=0.25)
-        blades = shards(1110 + k, 5, (0.06 * s_, 0.11 * s_), (0.022 * s_, 0.032 * s_), 0.5, 0.025 * s_)
+        blades = shards(1110 + k, 6, (0.07 * s_, 0.12 * s_), (0.026 * s_, 0.036 * s_), 0.5, 0.025 * s_)
         parts.append(Part(("outcrop", "outcrop_b", "outcrop_c")[k], (x, 0, z)).add(OBSIDIAN, merge([base, blades])))
-    flakes = scatter(1120, 9, (0.0, 0.07), lambda k, rng: tilt(rock((0.02, 0.006, 0.014), 1121 + k, cuts=6, depth=0.4,
-                                                                    bury=0.0), rng.uniform(-0.3, 0.3), rng.uniform(0, 3)))
+    flakes = scatter(1120, 5, (0.03, 0.08), lambda k, rng: orient(
+        prism(0.024, rng.uniform(0.07, 0.1), sides=4, tip=0.5, taper=0.8).transformed(np.diag([1.0, 1.0, 0.6])),
+        (rng.normal(), rng.uniform(0.25, 0.6), rng.normal())))
     parts.append(Part("ground_flakes", (-0.07, 0, 0.12)).add(OBSIDIAN, flakes))
     return parts
 
