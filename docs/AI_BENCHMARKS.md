@@ -496,3 +496,12 @@ All experiments below are evaluated on **32 paired games** (`seeds 1..16`, `--mo
   - Record: `16–16–0` (`0/16` seeds positive) | Score Delta: **`0.0%`** (`-2.7 ± 2.7`, `t = -1.00`) | Buildings `-0.2`, Prod/turn `-0.4`, Research `+2.8`.
   - **Verdict:** Reverted (only 1 of 16 seeds diverged in AI-vs-AI mirrors; no score improvement).
 - **Series Takeaway:** None of the six defensive/anti-human heuristics improved score in 32-game AI-vs-AI Jack-vs-Jill mirrors. Heuristics that trigger frequently in peacetime or skirmishes (Rec #1 border garrisons, Rec #4 hill-hunt avoidance) slightly taxed economy/expansion (`-0.2%`, `-1.5%`), while situational anti-exploit guards (Rec #3 naval drops, Rec #5 Level 4+ veteran preservation, Rec #6 backstab/peace-exploit resistance) rarely fired against AI opponents (`0.0%`). All six were reverted; `main` remains on `75b8fbcb`.
+
+
+### Iteration 42 — Human-Like Offensive Tactics Series (32-Game Jack-vs-Jill Benchmarks)
+Adding legitimate human-like offensive tactics to `ai:standard` first so the AI both plays stronger and creates real tactical pressure for future defensive benchmarks. Evaluated on **32 paired games** (`seeds 1..16`, `--mods Espionage,ProjectsVictory --turns 300 --players 6 --world small --diag-war`).
+
+- **Off #1 — Pre-War Forward Border Staging (`ai:forward_stage=1`, `WarPlanner.StagingHex` + `MilitaryPlanner.Stage` / `SupportMedics`):**
+  - Instead of gathering inside the border city during war preparation, `WarPlanner.StagingHex` selects the passable own/neutral tile closest to the target's nearest known city (preferring own territory and defensive terrain like forests/hills) and stacks the assault force and supporting medics directly on the frontier before declaring war.
+  - Record: **`15–17–0`** (B wins, `9/16` seeds positive) | Score Delta: **`+4.1%`** (`+1100.3 ± 861.1`, `t = +1.28`) | Cities **`+1.5`**, Pop **`+7.6`**, Techs **`+1.2`**, Buildings **`+20.2`**, Prod/turn **`+34.4`**, Research **`+362.9`**, Units **`+7.4`**, Spy Missions OK **`+0.7`**.
+  - **Verdict:** **Kept** — promoted into default `ai:standard`.

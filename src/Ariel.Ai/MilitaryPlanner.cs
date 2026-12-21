@@ -49,16 +49,15 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
     }
 
     private int? _medics;
-    private (bool Known, City? City) _staging;
+    private (bool Known, Hex? Hex) _staging;
 
-    /// <summary>The border city where the army gathers for the war being prepared (<see cref="WarPlanner.BorderCity"/>),
-    /// or null when none is. Chosen once per pass: it ranks every own city against the target's cities, and is asked
-    /// for each supporting medic.</summary>
-    private City? StagingCity()
+    /// <summary>The tile where the army gathers for the war being prepared (<see cref="WarPlanner.StagingHex"/>),
+    /// or null when none is. Chosen once per pass and shared with supporting medics.</summary>
+    private Hex? StagingHex()
     {
         if (!_staging.Known)
-            _staging = (true, AiIntent.Read(ctx).War is { } war ? new WarPlanner(ctx, army).BorderCity(war.Target) : null);
-        return _staging.City;
+            _staging = (true, AiIntent.Read(ctx).War is { } war ? new WarPlanner(ctx, army).StagingHex(war.Target) : null);
+        return _staging.Hex;
     }
 
     /// <summary>Every unit still in play for this player: alive, not dead on health, and not loaded as cargo.</summary>
@@ -273,8 +272,8 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
             var fieldStack = stacks.Where(s => !s.InCity)
                 .OrderByDescending(s => s.Score).ThenBy(s => s.Pos.Q).ThenBy(s => s.Pos.R).FirstOrDefault();
             if (fieldStack.Count > 0) return fieldStack.Pos;
-            if (StagingCity() is { } border && reach.Reaches(ctx.Sim.State.PlotAt(border.Position)))
-                return border.Position;
+            if (StagingHex() is { } stage && reach.Reaches(ctx.Sim.State.PlotAt(stage)))
+                return stage;
         }
         return null;
     }
@@ -417,15 +416,15 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         return true;
     }
 
-    /// <summary>While a war is being prepared, the field army gathers at the border city nearest the target.</summary>
+    /// <summary>While a war is being prepared, the field army gathers at the staging tile nearest the target.</summary>
     private List<Unit> Stage(List<Unit> free)
     {
-        if (ctx.AtWarWithPlayers || StagingCity() is not { } border) return free;
+        if (ctx.AtWarWithPlayers || StagingHex() is not { } stage) return free;
         foreach (var unit in free.Where(ctx.Alive).ToList())
         {
             ctx.Done.Add(unit.Id);
-            if (ctx.Grid.Distance(unit.Position, border.Position) <= 1 && !ctx.Embarked(unit)) _orders.Fortify(unit);
-            else ctx.MoveToward(unit, border.Position);
+            if (unit.Position == stage && !ctx.Embarked(unit)) _orders.Fortify(unit);
+            else ctx.MoveToward(unit, stage);
         }
         return [];
     }
