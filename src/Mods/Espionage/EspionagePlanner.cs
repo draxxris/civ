@@ -57,22 +57,38 @@ internal sealed class EspionagePlanner(AiContext ctx)
         + ctx.Cities.Sum(c => c.ProductionQueue.Count(o => o.Kind == "cities:unit"
             && EspionageService.UnitRules(ctx.Sim.Content, o.ContentId).Spy));
 
-    /// <summary>Spies wanted: one per <see cref="CitiesPerSpy"/> cities once a rival is known.</summary>
-    public bool WantsSpy() => Espionage is not null && FocusTeam() is not null
-        && SpyCount() < Math.Max(1, ctx.Cities.Count / CitiesPerSpy);
+    /// <summary>Spies wanted: one per <see cref="CitiesPerSpy"/> cities once a rival is known, or two when lagging
+    /// behind a known rival in technology so espionage can help catch up.</summary>
+    public bool WantsSpy()
+    {
+        if (Espionage is null || FocusTeam() is not { } focus) return false;
+        int minSpies = ctx.Sim.State.TeamById(focus).Techs.Count - ctx.Team.Techs.Count >= 3 && ctx.Cities.Count >= 3 ? 2 : 1;
+        return SpyCount() < Math.Max(minSpies, ctx.Cities.Count / CitiesPerSpy);
+    }
 
     private IEnumerable<City> KnownRivalCities() => ctx.Sim.State.Cities.Where(c => ctx.Sim.TeamOf(c.Owner).Id != ctx.Team.Id
         && PlayerRules.IsNation(ctx.Sim, c.Owner) && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id)
         && ctx.Sim.Rules().Relations.HasMet(ctx.Sim, ctx.Team.Id, ctx.Sim.TeamOf(c.Owner).Id));
 
-    /// <summary>An enemy team when at war, otherwise the known rival whose nearest city is closest to ours.</summary>
+    /// <summary>An enemy team when at war or preparing war; otherwise the known rival with stealable technologies
+    /// (most stealable techs first), falling back to the nearest known civilization.</summary>
     public int? FocusTeam()
     {
         int? strategicTeam = ctx.Strategy?.TargetPlayer is { } target ? ctx.Sim.TeamOf(target).Id : null;
+        var espionage = Espionage;
         var rivals = KnownRivalCities().GroupBy(c => ctx.Sim.TeamOf(c.Owner).Id)
-            .Select(g => (Team: g.Key, Enemy: ctx.Team.Wars.Contains(g.Key),
-                Distance: g.Min(c => ctx.Cities.Min(own => ctx.Grid.Distance(own.Position, c.Position)))))
-            .OrderByDescending(r => r.Enemy).ThenByDescending(r => r.Team == strategicTeam)
+            .Select(g =>
+            {
+                var sampleCity = g.OrderBy(c => c.Id).First();
+                int stealable = espionage is not null ? espionage.StealableTechnologies(ctx.Sim, ctx.PlayerId, sampleCity.Id).Count : 0;
+                return (Team: g.Key, Enemy: ctx.Team.Wars.Contains(g.Key),
+                    Stealable: stealable,
+                    Distance: g.Min(c => ctx.Cities.Min(own => ctx.Grid.Distance(own.Position, c.Position))));
+            })
+            .OrderByDescending(r => r.Enemy)
+            .ThenByDescending(r => r.Team == strategicTeam)
+            .ThenByDescending(r => r.Stealable > 0)
+            .ThenByDescending(r => r.Stealable)
             .ThenBy(r => r.Distance).ThenBy(r => r.Team).ToList();
         return rivals.Count == 0 ? null : rivals[0].Team;
     }

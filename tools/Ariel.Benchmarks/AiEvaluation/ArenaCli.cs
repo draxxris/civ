@@ -40,6 +40,7 @@ public static class ArenaCli
         int players = int.Parse(EvaluationConfig.Argument(args, "--players") ?? "4");
         string worldArg = EvaluationConfig.Argument(args, "--world") ?? "small";
         string world = worldArg.Contains(':') ? worldArg : "foundation:worldsize_" + worldArg;
+        var mapOpts = new SortedDictionary<string, string>(ParseOptions(EvaluationConfig.Argument(args, "--map-opt")), StringComparer.Ordinal);
         string output = EvaluationConfig.Argument(args, "--output")
             ?? Path.Combine("/var/tmp/ariel/ai-arena", DateTime.UtcNow.ToString("yyyyMMddTHHmmss") + "-" + Guid.NewGuid().ToString("N")[..6]);
 
@@ -77,7 +78,7 @@ public static class ArenaCli
         Parallel.For(0, matchSpecs.Length, new ParallelOptions { MaxDegreeOfParallelism = parallelism }, i =>
         {
             var spec = matchSpecs[i];
-            matchResults[i] = RunMatch(content, spec.Seed, spec.Swapped, seatA, seatB, diagWar, players, world, turns);
+            matchResults[i] = RunMatch(content, spec.Seed, spec.Swapped, seatA, seatB, diagWar, players, world, turns, mapOpts);
         });
         var results = matchResults.ToList();
 
@@ -131,10 +132,10 @@ public static class ArenaCli
     private static string FormatLabel(string ai, Dictionary<string, string> opts) =>
         opts.Count == 0 ? ai : $"{ai} [{string.Join(", ", opts.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}]";
 
-    private static MatchResult RunMatch(ContentDb content, ulong seed, bool swapped, string seatA, string seatB, bool diagWar, int players, string world, int turns)
+    private static MatchResult RunMatch(ContentDb content, ulong seed, bool swapped, string seatA, string seatB, bool diagWar, int players, string world, int turns, SortedDictionary<string, string> mapOpts)
     {
         var clock = Stopwatch.StartNew();
-        var sim = GameFactory.CreateAi(content, seed, players, world);
+        var sim = GameFactory.CreateAi(content, seed, players, world, mapOptions: mapOpts);
         for (int i = 0; i < players; i++)
         {
             bool isA = swapped ? (i % 2 == 1) : (i % 2 == 0);

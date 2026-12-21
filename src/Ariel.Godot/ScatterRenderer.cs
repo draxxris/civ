@@ -35,14 +35,24 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
         foreach (var group in instances.Where(KeepProp).GroupBy(instance => (instance.Set, instance.ModelIndex)))
         {
             var paths = catalog.ScatterModels(group.Key.Set);
-            var mesh = Model(paths[group.Key.ModelIndex], darkenBase: TreeSets.Contains(group.Key.Set));
+            var modelPath = paths[group.Key.ModelIndex];
+            bool darkenBase = TreeSets.Contains(group.Key.Set);
+            var mesh = Model(modelPath, darkenBase);
             if (mesh == null) continue;
+            var lodPath = catalog.ScatterLodModel(modelPath);
+            var lodMesh = lodPath is not null ? Model(lodPath, darkenBase) : null;
             var props = group.ToArray();
             var multi = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
                 Mesh = mesh, InstanceCount = props.Length,
             };
+            MultiMesh? lodMulti = lodMesh is null ? null : new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
+                Mesh = lodMesh, InstanceCount = props.Length,
+            };
+            var bounds = mesh.GetAabb();
             for (int i = 0; i < props.Length; i++)
             {
                 var prop = props[i];
@@ -52,14 +62,27 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
                 if (tilt > 1e-4f)
                     basis = new Basis(Vector3.Up.Cross(new Vector3(prop.TiltX, 0, prop.TiltZ) / tilt).Normalized(), tilt) * basis;
                 var ground = new Vector3(prop.X, prop.Y, prop.Z);
-                var bounds = mesh.GetAabb();
                 // Sink the model's base Bury of its height below the ground, along its own leaning up.
-                multi.SetInstanceTransform(i, new Transform3D(basis, ground - basis.Y * (bounds.Position.Y + prop.Bury * bounds.Size.Y)));
+                var xform = new Transform3D(basis, ground - basis.Y * (bounds.Position.Y + prop.Bury * bounds.Size.Y));
+                multi.SetInstanceTransform(i, xform);
+                lodMulti?.SetInstanceTransform(i, xform);
                 if (ShadowOf(prop) is { } style) shadows.Add((prop, ContactShadows.Box(ground, bounds, prop.Scale, style)));
             }
             // A prop takes the sunlight at its middle, a little above the ground, as a tree's crown does.
             var light = props.Select(p => sunlight.At(p.X, p.Y + PropLightAbove, p.Z)).ToArray();
-            AddBatch(root, batches, new Batch(multi, props, light, new Sight[props.Length]), snapshot, null);
+            if (lodMulti is not null)
+            {
+                AddBatch(root, batches, new Batch(multi, props, light, new Sight[props.Length]), snapshot, null,
+                    rangeEnd: LodSwitchDistance, endMargin: LodFadeMargin,
+                    fade: GeometryInstance3D.VisibilityRangeFadeModeEnum.Self);
+                AddBatch(root, batches, new Batch(lodMulti, props, light, new Sight[props.Length]), snapshot, null,
+                    rangeBegin: LodSwitchDistance, beginMargin: LodFadeMargin, rangeEnd: MaxVisibilityRange,
+                    fade: GeometryInstance3D.VisibilityRangeFadeModeEnum.Self);
+            }
+            else
+            {
+                AddBatch(root, batches, new Batch(multi, props, light, new Sight[props.Length]), snapshot, null);
+            }
         }
         if (shadows.Count > 0)
         {
@@ -76,8 +99,14 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
         _chunks[chunk] = (root, batches);
     }
 
+    private const float MaxVisibilityRange = 34f;
+    private const float LodSwitchDistance = 13f;
+    private const float LodFadeMargin = 1.5f;
+
     /// <summary>Draws a batch in each wrap copy, coloured for the tiles' sight.</summary>
-    private void AddBatch(Node3D root, List<Batch> batches, Batch batch, TerrainSnapshot snapshot, Material? material)
+    private void AddBatch(Node3D root, List<Batch> batches, Batch batch, TerrainSnapshot snapshot, Material? material,
+        float rangeBegin = 0f, float beginMargin = 0f, float rangeEnd = MaxVisibilityRange, float endMargin = 0f,
+        GeometryInstance3D.VisibilityRangeFadeModeEnum fade = GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled)
     {
         UpdateColours(batch, snapshot, force: true);
         batches.Add(batch);
@@ -85,7 +114,10 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
             root.AddChild(new MultiMeshInstance3D
             {
                 Multimesh = batch.Mesh, Position = new Vector3(offset, 0, 0),
-                VisibilityRangeEnd = 34f, MaterialOverride = material,
+                VisibilityRangeBegin = rangeBegin, VisibilityRangeBeginMargin = beginMargin,
+                VisibilityRangeEnd = rangeEnd, VisibilityRangeEndMargin = endMargin,
+                VisibilityRangeFadeMode = fade,
+                MaterialOverride = material,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
     }
@@ -173,7 +205,7 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
 
     /// <summary>Share of a tree's height its trunk and lower crown darken over toward the ground, and how dark its foot
     /// is: the shade under its own leaves and off the ground around it.</summary>
-    private const float BaseReach = 0.6f, BaseShade = 0.55f;
+    private const float BaseReach = 0.55f, BaseShade = 0.70f;
 
     /// <summary>Darkens a model toward its foot in its vertex colours (which its material multiplies into its colour), so a
     /// tree's trunk and the underside of its crown read as shaded by the crown above them.</summary>
@@ -219,12 +251,18 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
             {
                 if (!KeepProp(instance)) continue;
                 var path = catalog.ScatterModels(instance.Set)[instance.ModelIndex];
-                if (_meshes.ContainsKey(path) || _parsing.ContainsKey(path)) continue;
-                var parse = _lastParse.ContinueWith(_ => Parse(path), CancellationToken.None, TaskContinuationOptions.None,
-                    TaskScheduler.Default);
-                _lastParse = parse;
-                _parsing[path] = parse;
+                QueueParse(path);
+                if (catalog.ScatterLodModel(path) is { } lodPath) QueueParse(lodPath);
             }
+    }
+
+    private void QueueParse(string path)
+    {
+        if (_meshes.ContainsKey(path) || _parsing.ContainsKey(path)) return;
+        var parse = _lastParse.ContinueWith(_ => Parse(path), CancellationToken.None, TaskContinuationOptions.None,
+            TaskScheduler.Default);
+        _lastParse = parse;
+        _parsing[path] = parse;
     }
 
     /// <summary>A model's glTF document as a scene outside the tree.</summary>

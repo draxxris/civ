@@ -413,3 +413,127 @@ mise run ai:arena -- --ai-a ai:standard --ai-b ai:strategic --seeds 1,2,3,4,5,6 
 - **Late-Game Victory Commitment (Kept — missing capability):**
   - **Space Race (`src/Mods/ProjectsVictory/ProjectWishes.cs`):** Added `ProjectWishes` (`IProductionWishes`) so the AI actually builds Apollo Program and all Spaceship parts (concentrated in stronger production hubs, boosted for `victory:science` / Scientific leaders) plus strategic projects (SDI, Manhattan Project), and `ProjectTechValuer` (`IAiValuer<TechSubject>`) to prioritize Space Race prerequisite technologies.
   - **Culture Victory (`CityPlanner.cs` + `EconomyPlanner.cs`):** When `VictoryGoal == "victory:culture"`, boost Culture buildings by `+50%` in the top 3 culture cities and shift 20–30% surplus commerce into the Culture slider during late-game peacetime (`Turn >= 200`).
+
+
+### Iteration 36 — Doomstack Sizing, Per-War Attrition, Siege Unhappiness & War Triggers (Kept)
+- **Root-Cause Diagnosis:**
+  - `OperationalWar.Quota` counted static city garrisons toward `HaveAttackers`, leaving `NeedsAttackers == false` and starving offensive stack production.
+  - `AttackPlanner.MinimumForce = 3` and `FrontPhase`'s `front.Count >= defenders + 1` bypass allowed 3-unit suicide assaults against defended cities; `WarPlanner.Need` + `Leader.BasePeaceWeight` / `MaxWarRand` kept aggressive AIs at `wars=0` on ~half of all seeds.
+  - High `razed=6..14` counts in `--diag-war` were confirmed (after splitting telemetry) to be **100% size-1 auto-razes** (`aiRazed=0` across all 16 games), mostly newly spawned barbarian settlements.
+- **Jack-vs-Jill `war:doomstack=1` Calibration (`--mods Espionage,ProjectsVictory`, 16 paired games, 8 seeds, 6 players, 300t, Aggressive vs Aggressive):**
+  - **v1 (Heavy Mobilization — 3 War Hubs, `6..12` attackers, `+6` FieldTarget, 24t prep, `MinForce = 6..12` all cities):** `6–10`, **`-7.4%`** (`-2,003.4 ± 626.8`, `t = -3.20`, `1/8` seeds). Over-mobilizing starved expansion (`-2.3` cities, `-21.8` buildings, `-1,135` research).
+  - **v2/v3 (Surgical Doomstack — garrison-subtracted `OperationalWar`, 2 War Hubs, `Staged = 5` / 20t prep, nation-only `MinForce = 5`, no `def+1` bypass):** **`9–7`** wins (`5/8` seeds positive, `+7.3` buildings, `+19.6` prod/turn, `+1.5` pop, `+1.1` techs, `-0.6%` mean from 1 outlier seed). Promoted into default `ai:standard`.
+- **Per-War Attrition, Siege Unhappiness & Anti-Suicide Assaults (`d9256a20`, `8622c8a6`):**
+  - Added per-war attrition on `TeamRelation` (`FirstWarAttrition` / `SecondWarAttrition`) + `WarAttrition.cs` (`IModifierSource`, `UnreadDomains` declared, `WidenWriteWindow` on mutations): ticks up from unit losses, city losses, hurried military units (`ProductionHurried`), and besieged cities; ticks down on enemy city captures/razes; feeds `cities:war_weariness` and border `relations:siege` unhappiness (`+1..+3`).
+  - Wired per-war attrition into `WarPlanner.WantsPeace` and `DiplomacyPlanner` (`TreatyValue`, `DemandPeaceTribute`).
+  - Strengthened `AttackPlanner` to hold melee assaults when siege is within 2 tiles or a spy is adjacent to `>= 40%` walls, and keep full melee odds thresholds against intact `>= 40%` walls.
+  - Replaced paper tech checks in `WarPlanner.ChooseTarget` with `TopFieldedStrength` (actual fielded combat unit strength, so tech without strategic resources is not penalized) and kept safe non-War-Hub interior cities developing core science/economy buildings during war.
+  - Split `--diag-war` telemetry in `ArenaCli.cs` into `natCapA`, `natCapB`, `barbCap`, `autoRazed`, `aiRazed`.
+- **16-Game `balanced` (A) vs `aggressive` (B) Progression (`--mods Espionage,ProjectsVictory`, 8 seeds, 6 players, 300t):**
+  - After initial war-trigger fix (`WarPowerShift = -24%`): wars active in **14/16** games, `5–11`, `-10.8%` (`t = -2.43`, `-14.4` units, `-25.8` buildings).
+  - After war attrition + anti-suicide walls (`d9256a20`): `4–12`, **`-7.0%`** (`t = -1.89`, research gap cut `-2,563 -> -1,478`).
+  - After diplomacy attrition + fielded unit strength + interior wartime economy (`8622c8a6`): wars active in **15/16** games, **`7–9`**, **`-4.8%`** (`-1,315.1 ± 1,295.5`, **`t = -1.02`**, statistically even), with `aggressive` leading in **Nation Captures (`19` vs `15`)**, **Prod/turn (`+11.8`)**, **Units (`+3.7`)**, **Buildings (`+2.8`)**, **Population (`+1.9`)**, and **Cities (`+0.2`)**.
+
+### Iteration 37 — Dynamic Strategic Resource Ranking, Strategic Trading & Tech-Steal Spy Focus (Kept)
+- **Changes (`e8d5d837`):**
+  - **Dynamic `StrategicResourceValuer` (`src/Ariel.Ai/StrategicResourceValuer.cs`, registered in `AiModule.cs`):** Implements `IAiValuer<ResourceSubject>` (feeding `SitePlanner`, `WorkerPlanner`, and `DiplomacyPlanner` simultaneously) from `UnitDef.Requirements` ASTs for unlocked (`100%`) and immediately researchable (`50%`) combat/siege units. Respects `Any` OR-alternatives and existing mounted capability (`unitcombat_mounted` / `Moves >= 2`, so Horses score higher without Camels or War Elephants) and drops to `0` once `Held >= 1` or obsolete.
+  - **Strategic Resource Trading (`DiplomacyPlanner.ProposeSwaps`):** Included revealed tradable strategic resources alongside luxuries/health bonuses, added GPT import offers for missing critical strategic resources (`ResourceWorth >= 80`), and blocked gifting/selling strategic military resources to war targets or Annoyed/Furious rivals.
+  - **Peacetime Spy Tech-Steal Focus (`EspionagePlanner.cs`):** Updated `FocusTeam` to prefer known rivals with stealable technologies in peacetime and allowed a 2nd spy earlier when trailing the focus rival by `>= 3` techs.
+- **Jack-vs-Jill Benchmark (`--mods Espionage,ProjectsVictory --opt-a ai:legacy_resources=1`, 16 paired games, 8 seeds, 6 players, 300t, 137.1s):**
+  - Record: `8–8–0` (`5/8` seeds positive) | **Score Delta: `+7.0%`** (`28,462.4` vs `26,604.7`, **`+1,857.7 ± 1,695.3`**, `t = +1.10`) — **clean sweep across all 12 metrics:** Cities **`+1.7`** | Pop **`+4.2`** | Techs **`+3.4`** | Buildings **`+11.3`** | Prod/turn **`+42.8`** (+20.4%) | Research **`+1,026.4`** | Units **`+1.4`** | Spy Missions OK **`+0.6`** (+30%) | City Captures **`+0.6`** (`21` vs `16` nation captures) | Alive **`+0.1`**.
+
+### Iteration 38 — Phase A (GP Golden Age Delay, Tech Buying, Rail Priority, Defensive March) & Phase B (Siege Counter-Attacks, Victory Denial) (Reverted)
+- **Experiments tested (16 paired games each, `--mods Espionage,ProjectsVictory`, 8 seeds, 6 players, 300t):**
+  - **Phase A Full (`ai:phase_a=1`):** Delay Golden Ages until 7 cities / 35 pop (`GreatPersonPlanner`), buy techs with surplus gold (`DiplomacyPlanner`), boost road-to-railroad upgrade priority (`WorkerPlanner`), prefer defensive hills/forests when marching on enemy land (`AttackPlanner`).
+    - Result: `6–10`, **`-1.5%`** (`-418.3 ± 819.0`, `t = -0.51`, `4/8` seeds; `-15.0` buildings, `-512.6` research). Delaying early Golden Ages hurt the early production/commerce snowball.
+  - **Phase A Subset (`WorkerPlanner` rail priority + `AttackPlanner` defensive march only):**
+    - Result: `6–10`, **`-0.9%`** (`-237.3 ± 925.1`, `t = -0.26`, `4/8` seeds; `-6.9` buildings, `-524.5` research). Upgrading existing roads preempted higher-yield tile improvements.
+  - **Item 4 Isolated (`ai:buy_tech=1` — lump-sum gold tech buying):**
+    - Result: `8–8`, **`0.0%`** (`0.0 ± 0.0`, bit-for-bit identical across all 16 games) even after fixing offer price to `130%` (above seller's `125%` `GiveCost`) and allowing purchases from `leadingRival`. `EconomyPlanner` already converts surplus gold into 90–100% science slider and gold-hurrying, so `Treasury - Reserve` almost never reaches `130%` of a tech's cost in lump-sum gold.
+  - **Phase B (`ai:phase_b=1` — collateral siege counter-attacks against invading stacks + victory-project spy sabotage + spoiler-war targeting):**
+    - Result: `7–9`, **`-0.2%`** (`-52.3 ± 69.9`, `t = -0.75`, `1/8` seeds; `-16.1` prod/turn). Victory-race denial rarely triggers before turn 300, and sacrificing siege in open-field counter-attacks slightly hurt production.
+- **Decision:** Reverted all Phase A, Phase B, and `ai:buy_tech` experiments; `main` remains on verified `+7.0%` commit `e8d5d837` (2,476 / 2,476 unit tests passing).
+
+
+### Iteration 39 — Diplomatic Tech Pricing (`4 Beakers = 1 Gold`), Declining Monopoly Markup & Gold Tech Buying (Kept)
+- **Changes (`src/Ariel.Ai/DiplomacyPlanner.cs`):**
+  - Scaled technology trade valuation from `1 beaker = 1 gold` to **`4 beakers = 1 gold`** (`TechReceiveValue = max(10, TechCost / 4)`), aligning tech gold prices with realistic treasury levels.
+  - Replaced the flat `125%` `GiveCost` markup with a declining monopoly curve based on how many other met nation teams already know the technology: **`160%`** (monopoly, 0 rivals) → **`130%`** (1 rival) → **`110%`** (2 rivals) → **`85%`** (3+ rivals).
+  - Enabled buying missing technologies with surplus lump-sum gold in `ProposeTechBrokering` (including from the leading rival, priced to clear the seller's monopoly curve and attitude margin).
+- **Jack-vs-Jill Benchmark (`--mods Espionage,ProjectsVictory --opt-b ai:tech_pricing_v2=1`, 16 paired games, 8 seeds, 6 players, 300t, 139.3s):**
+  - Record: `8–8–0`, Score Delta `-0.2%` (`-63.8 ± 171.0`, `t = -0.37`) — held statistically even even despite the asymmetric handicap of legacy A pricing techs 4× higher than B. Promoted into default `ai:standard` (2,477 / 2,477 unit tests passing).
+
+
+### Iteration 40 — Buffed Caravan Transfer Efficiency & Fallback Caravan Rushing (Kept)
+- **Changes (`src/Mods/GreatPeople/`):**
+  - Buffed buildable caravan `baseHurry` in `unit-great-people.json` from ~25% to 75% hammer transfer efficiency (`trade_caravan`: `15 -> 45`, `med_caravan`: `50 -> 150`).
+  - Added `CaravanWishes.cs` (registered in `GreatPeopleMod.cs`) so mature peacetime cities (`Population >= 5`, `Production >= 8`, no threats) with no higher-priority buildings or military needs train caravans (`trade_caravan` / `med_caravan`) as a fallback to rush nearby World Wonders (`score 45`), jumpstart newly settled cities' starter food/production buildings (`score 35`), or assist neighboring builds when Research/Wealth processes are not yet unlocked (`score 20`).
+  - Updated `GreatPersonPlanner.HurryScore` so buildable caravans (`Cost > 0`, `BaseHurry > 0`, non-Great-Person) rush World Wonders, young-city starter infrastructure, and neighboring builds without requiring the Great Engineer `cost / 2` gate (while leaving non-buildable `military:treasure` units on gold Trade missions).
+- **Jack-vs-Jill Benchmark (`--mods Espionage,ProjectsVictory --opt-b ai:caravans=1`, 16 paired games, 8 seeds, 6 players, 300t, 131.9s):**
+  - At original 25% `baseHurry`: `6–10`, `-1.2%` (`-331.4 ± 173.2`, `t = -1.91`).
+  - After buffing `baseHurry` to 75% + idle-process fallback + excluding treasures: **`+0.2%`** (`+47.9 ± 213.0`, `t = +0.22`, **`+7.8` prod/turn**, **`+0.9` buildings**, **`+0.4` captures**). Added `CaravanAiTests.cs` (2,479 / 2,479 unit tests passing).
+
+
+### Iteration 41 — Anti-Human Counter-Tactics Series (32-Game Jack-vs-Jill Benchmarks)
+All experiments below are evaluated on **32 paired games** (`seeds 1..16`, `--mods Espionage,ProjectsVictory --turns 300 --players 6 --world small --diag-war`), keeping only changes that improve score.
+
+- **Rec #1 — Anti-Blitz Border Pressure (`ai:rec1=1`, radius-4 peacetime pressure in `ArmyPlan.cs`):**
+  - Record: `16–16–0` (`3/16` seeds positive) | Score Delta: **`-0.2%`** (`-47.2 ± 43.0`, `t = -1.10`) | Buildings `-1.9`, Prod/turn `-1.3`, Research `+13.4`.
+  - **Verdict:** Reverted (radius-4 peacetime garrisoning slightly taxed peacetime buildings).
+- **Rec #2 — Worker Retreat (Radius 3) & Strategic Resource Defense (`ai:rec2=1`, `WorkerPlanner.cs` + `MilitaryPlanner.cs`):**
+  - Record: `17–15–0` (A leads, `7/16` seeds positive) | Score Delta: **`-0.1%`** (`-14.2 ± 762.8`, `t = -0.02`) | Cities `+0.5`, Pop `+1.0`, Buildings `+4.6`, Units `+1.7`, Prod/turn `-12.8`.
+  - **Verdict:** Reverted (neutral/slightly negative on score).
+- **Rec #3 — Coastal Defense & Transport Interception (`ai:rec3=1`, `NavalPlanner.cs` + `ArmyPlan.cs`):**
+  - Record: `16–16–0` (`0/16` seeds positive) | Score Delta: **`0.0%`** (`-10.1 ± 10.1`, `t = -1.00`).
+  - **Verdict:** Reverted (no improvement in 300t AI-vs-AI mirrors).
+- **Rec #4 — Anti-Bait Hunt Discipline (`ai:rec4=1`, +15% odds threshold on `TileDefense >= 50` in `MilitaryPlanner.cs`):**
+  - Record: `17–15–0` (A leads, `5/16` seeds positive) | Score Delta: **`-1.5%`** (`-420.6 ± 321.4`, `t = -1.31`) | Units `+1.0`, Cities `-0.7`, Research `-266.1`.
+  - **Verdict:** Reverted (avoiding clearing raiders/barbarians on forested hills slowed tile work and expansion).
+- **Rec #5 — Preserve High-XP (`Level >= 4`) & Medic Units (`ai:rec5=1`, `AttackPlanner.cs`):**
+  - Record: `16–16–0` (`1/16` seeds positive) | Score Delta: **`0.0%`** (`0.0 ± 0.0`, `t = +1.00`).
+  - **Verdict:** Reverted (essentially zero delta across 32 games).
+- **Rec #6 — Anti-Exploit Diplomacy (`ai:rec6=1`, backstab caution margin + peace reluctance when overwhelming or backstabbed in `DiplomacyPlanner.cs`):**
+  - Record: `16–16–0` (`0/16` seeds positive) | Score Delta: **`0.0%`** (`-2.7 ± 2.7`, `t = -1.00`) | Buildings `-0.2`, Prod/turn `-0.4`, Research `+2.8`.
+  - **Verdict:** Reverted (only 1 of 16 seeds diverged in AI-vs-AI mirrors; no score improvement).
+- **Series Takeaway:** None of the six defensive/anti-human heuristics improved score in 32-game AI-vs-AI Jack-vs-Jill mirrors. Heuristics that trigger frequently in peacetime or skirmishes (Rec #1 border garrisons, Rec #4 hill-hunt avoidance) slightly taxed economy/expansion (`-0.2%`, `-1.5%`), while situational anti-exploit guards (Rec #3 naval drops, Rec #5 Level 4+ veteran preservation, Rec #6 backstab/peace-exploit resistance) rarely fired against AI opponents (`0.0%`). All six were reverted; `main` remains on `75b8fbcb`.
+
+
+### Iteration 42 — Human-Like Offensive Tactics Series (32-Game Jack-vs-Jill Benchmarks)
+Adding legitimate human-like offensive tactics to `ai:standard` first so the AI both plays stronger and creates real tactical pressure for future defensive benchmarks. Evaluated on **32 paired games** (`seeds 1..16`, `--mods Espionage,ProjectsVictory --turns 300 --players 6 --world small --diag-war`).
+
+- **Off #1 — Pre-War Forward Border Staging (`ai:forward_stage=1`, `WarPlanner.StagingHex` + `MilitaryPlanner.Stage` / `SupportMedics`):**
+  - Instead of gathering inside the border city during war preparation, `WarPlanner.StagingHex` selects the passable own/neutral tile closest to the target's nearest known city (preferring own territory and defensive terrain like forests/hills) and stacks the assault force and supporting medics directly on the frontier before declaring war.
+  - Record: **`15–17–0`** (B wins, `9/16` seeds positive) | Score Delta: **`+4.1%`** (`+1100.3 ± 861.1`, `t = +1.28`) | Cities **`+1.5`**, Pop **`+7.6`**, Techs **`+1.2`**, Buildings **`+20.2`**, Prod/turn **`+34.4`**, Research **`+362.9`**, Units **`+7.4`**, Spy Missions OK **`+0.7`**.
+  - **Verdict:** **Kept** — promoted into default `ai:standard`.
+- **Off #2 — Wartime Civilian Sniping & Strategic-Resource Raids (`MilitaryPlanner.SnipeCivilians` + `TryRaidStrategicResource`):**
+  - *v1 (`ai:raids=1` — detaching up to 2 mounted raiders before `attack.Plan` + 4-tile civilian chase):* `16–16–0` (`2/16` seeds positive), **`-0.5%`** (`-146.1 ± 147.5`, `t = -0.99`, Cities `-0.8`, Units `-1.5`) — pulling attackers out of the city assault force hurt captures.
+  - *v2 (`ai:raids_v2=1` — same-turn-reachable undefended civilian sniping `dist <= Moves` before `attack.Plan` + post-`attack.Plan` radius-6 strategic-resource raiding ranked via `StrategicResourceValuer`):* `16–16–0` (`3/16` seeds positive), **`+0.4%`** (`+110.8 ± 100.8`, `t = +1.10`) | Cities **`+0.3`**, Pop **`+0.9`**, Buildings **`+1.9`**, Prod/turn **`+0.5`**, Research **`+36.5`**, Units **`+0.7`**.
+  - **Verdict:** **Kept (v2)** — promoted into default `ai:standard`.
+- **Off #3 — Terrain-Disciplined Marching (`ai:terrain_march=1`, `AttackPlanner.MoveWithCover` + `AssaultTile`):**
+  - Campaign units that benefit from terrain defense (`!NoDefensiveBonus`) prefer advancing via adjacent hills/forests (`TileDefense >= 25`) when marching through contested or enemy territory, and `AssaultTile` weighs tile defense alongside adjacent field threat.
+  - Record: `16–16–0` (`6/16` seeds positive) | Score Delta: **`+0.3%`** (`+84.6 ± 523.0`, `t = +0.16`) | City Captures **`+0.3`** (`1.7 -> 2.1`), Units **`+1.3`**, Techs **`+0.4`**, Research **`+255.0`**.
+  - **Verdict:** **Kept** — promoted into default `ai:standard`.
+- **Off #4 — Opportunistic Amphibious Coastal Raids (`NavalPlanner.cs` + `--map-opt` in `ArenaCli.cs`):**
+  - *Default continents (no `Embarkation`):* `16–16–0`, `0.0%` (`0.0 ± 0.0`, no idle transports in land wars).
+  - *6-continent maritime map (`--mods Embarkation,Espionage,ProjectsVictory --map-opt continents=6,continent_distance=2`, 32 paired games):*
+    - *v1 (`ai:coastal_raids=1` — uncapped range + lone embarked raiders):* `17–15–0` (A leads, `6/16` seeds positive), **`-1.4%`** (`-333.2 ± 517.3`, `t = -0.64`) — gained `+0.4` captures and `+0.4` cities, but lost `-5.1` units at sea.
+    - *v2 (`ai:coastal_raids_v2=1` — embarked raids require groups of 3+ across short straits `<= 10` tiles against `<= 1`-defender targets; transports prioritize weak coastal cities by `defenders*10 + dist - pop`):* **`15–17–0`** (B wins, **`10/16` seeds positive**), **`+1.7%`** (`+391.2 ± 271.1`, `t = +1.44`) | Techs **`+1.4`**, Research **`+393.0`**, Prod/turn **`+3.4`**, Spy Missions OK **`+0.4`**.
+  - **Verdict:** **Kept (v2)** — promoted into default `ai:standard`.
+
+
+### Iteration 43 — Defensive Counter-Tactics Re-Test vs. Upgraded Offensive AI (32-Game Jack-vs-Jill Benchmarks)
+Re-testing the four defensive mechanisms serially against the upgraded `ai:standard` (which now executes Off #1–#4).
+
+- **Def #1 — Anti-Blitz Border Pressure (`ai:def1=1`, concentrated radius-4 pressure `> 18` in `ArmyPlan.cs`, default continents):**
+  - Record: `16–16–0` (`3/16` seeds positive) | Score Delta: **`-0.2%`** (`-43.1 ± 88.8`, `t = -0.48`) | Units `+2.9`, Techs `+0.3`, Cities `-0.4`, Buildings `-0.8`.
+  - **Verdict:** Reverted (extra peacetime garrisons still slightly taxed city/building pace).
+- **Def #2 — Wartime Worker Safety (`ai:def2=1`, radius-3 wartime retreat + destination threat check in `WorkerPlanner.cs`, default continents):**
+  - Record: `18–14–0` (A leads, `6/16` seeds positive) | Score Delta: **`-2.9%`** (`-801.7 ± 620.4`, `t = -1.29`) | Units `+3.9`, Pop `-4.7`, Buildings `-10.7`, Prod/turn `-12.2`, Research `-409.3`.
+  - **Verdict:** Reverted (radius-3 retreat kept workers idle too long during war; existing radius-2 retreat is better balanced).
+- **Def #3 — Naval & Embarked Interception (`ai:def3=1`, `NavalPlanner.Hunt`, 6-continent maritime + `Embarkation`):**
+  - Fixed a bug where warships filtered strictly by `Domain == "military:domain_sea"` and non-null `Odds` (ignoring embarked enemy land units at sea) and expanded interception range to 8 tiles for embarked units and enemy transports.
+  - Record: `16–16–0` (`1/16` seeds positive) | Score Delta: **`0.0%`** (`+1.1 ± 1.1`, `t = +1.00`, `+0.3` prod/turn, `+0.7` research, zero regressions).
+  - **Verdict:** **Kept** — genuine bug fix with positive delta and zero downside.
+- **Def #4 — Nation-Only Anti-Bait Hunt Discipline (`ai:def4=1`, +15% odds threshold on `TileDefense >= 50` for enemy nation units in `MilitaryPlanner.HuntOne`, default continents):**
+  - Record: `16–16–0` (`1/16` seeds positive) | Score Delta: **`-0.5%`** (`-133.0 ± 86.0`, `t = -1.55`) | Units `+0.3`, Prod/turn `-12.8`, Research `-23.3`.
+  - **Verdict:** Reverted (`CombatCalculator` already prices terrain defense into combat odds; refusing 60–74% fights let invaders keep pillaging).

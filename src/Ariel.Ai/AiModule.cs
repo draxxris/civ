@@ -19,6 +19,7 @@ public sealed class AiModule : IMod
         context.PlayerAIs.Register(new StandardAi());
         StandardPlanners.Register(context);
         context.RegisterService<IAiValuer<CivicSubject>>("diplomacy_civic_valuer", new DiplomacyCivicValuer());
+        context.RegisterService<IAiValuer<ResourceSubject>>("strategic_resource_valuer", new StrategicResourceValuer());
         context.RegisterService<IDealAppraiser>("deal_appraiser", new DealAppraiser());
         context.RegisterStateComponent<AiPlayerState>("player_state");
         context.RegisterStateComponent<AiTeamState>("team_state");

@@ -109,7 +109,7 @@
   },
   {
     "baseDiscover": 0,
-    "baseHurry": 50,
+    "baseHurry": 150,
     "discoverMultiplier": 0,
     "forceBuildings": {},
     "greatGeneral": false,
@@ -179,7 +179,7 @@
   },
   {
     "baseDiscover": 0,
-    "baseHurry": 15,
+    "baseHurry": 45,
     "discoverMultiplier": 0,
     "forceBuildings": {},
     "greatGeneral": false,

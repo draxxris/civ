@@ -60,11 +60,59 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
             .OrderBy(c => overseas.Min(t => ctx.Grid.Distance(c.Position, t.Position))).ThenBy(c => c.Id).FirstOrDefault();
     }
 
-    /// <summary>Soldiers within reach of the border city, beyond the ones it keeps as its garrison.</summary>
-    public int Staged(int target) => BorderCity(target) is { } border
-        ? ctx.Units.Count(u => ctx.Role(u) is UnitRole.Melee or UnitRole.Siege && u.Health > 0
-            && ctx.Grid.Distance(u.Position, border.Position) <= StagingRadius) - army.DesiredGarrisonAt(border.Position, CityView.ThreatOf(ctx, border))
-        : 0;
+    /// <summary>The forward tile where the assault stack gathers before declaring war: on a shared landmass, the
+    /// passable own or neutral tile closest to the target's nearest known city (preferring our own territory and
+    /// defensive terrain); overseas, the closest coastal port.</summary>
+    public Hex? StagingHex(int target)
+    {
+        if (BorderCity(target) is not { } border) return null;
+        var (shared, _) = Known(target);
+        if (shared.Count == 0) return border.Position;
+        var enemy = shared.OrderBy(c => ctx.Grid.Distance(border.Position, c.Position)).ThenBy(c => c.Id).First();
+        var borderPlot = ctx.Sim.State.PlotAt(border.Position);
+        int distToEnemy = ctx.Grid.Distance(border.Position, enemy.Position);
+        if (distToEnemy <= 2) return border.Position;
+        int searchRadius = Math.Min(6, distToEnemy - 1);
+        TileId? best = null;
+        int bestDist = int.MaxValue;
+        bool bestOwn = false;
+        int bestDef = int.MinValue;
+        foreach (var tile in ctx.Grid.Range(ctx.Tile(border.Position), searchRadius))
+        {
+            var plot = ctx.Sim.State.Plots[tile.Value];
+            if (plot.AreaId != borderPlot.AreaId) continue;
+            if (plot.Owner is { } owner && owner != ctx.PlayerId) continue;
+            var terrain = ctx.Sim.Content.Get<TerrainDef>(plot.Terrain);
+            if (terrain.IsWater || terrain.Impassable || plot.Kind == PlotKind.Peak) continue;
+            if (plot.Feature is { } feat && ctx.Sim.Content.Get<FeatureDef>(feat).Impassable) continue;
+            var hex = ctx.Grid.HexOf(tile);
+            int d = ctx.Grid.Distance(hex, enemy.Position);
+            if (d >= distToEnemy) continue;
+            bool own = plot.Owner == ctx.PlayerId;
+            int def = (plot.Feature is { } f ? ctx.Sim.Content.Get<FeatureDef>(f).DefensePercent : terrain.DefensePercent)
+                + (plot.Kind == PlotKind.Hills ? ctx.Sim.Content.Get<RuleConstantsDef>().All.Single().Values.HillsExtraDefense : 0);
+            if (best is null || d < bestDist
+                || (d == bestDist && own && !bestOwn)
+                || (d == bestDist && own == bestOwn && def > bestDef)
+                || (d == bestDist && own == bestOwn && def == bestDef && tile.Value < best.Value.Value))
+            {
+                best = tile; bestDist = d; bestOwn = own; bestDef = def;
+            }
+        }
+        return best is { } chosen ? ctx.Grid.HexOf(chosen) : border.Position;
+    }
+
+    /// <summary>Soldiers within reach of the staging tile, beyond the border city's garrison when the staging tile
+    /// overlaps it.</summary>
+    public int Staged(int target)
+    {
+        if (StagingHex(target) is not { } stage) return 0;
+        int count = ctx.Units.Count(u => ctx.Role(u) is UnitRole.Melee or UnitRole.Siege && u.Health > 0
+            && ctx.Grid.Distance(u.Position, stage) <= StagingRadius);
+        if (BorderCity(target) is { } border && ctx.Grid.Distance(border.Position, stage) <= StagingRadius)
+            count -= army.DesiredGarrisonAt(border.Position, CityView.ThreatOf(ctx, border));
+        return count;
+    }
 
     /// <summary>Higher MaxWarRand means a more reluctant leader. Overwhelming advantage increases the urgency.</summary>
     private bool Roll(int target)

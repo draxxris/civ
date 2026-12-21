@@ -94,10 +94,13 @@ def generated(path: Path) -> bool:
 def remove_stale(root: Path, written: list[Path]):
     """Delete the files this tool wrote earlier that a full run no longer writes, such as a dropped species'."""
     for set_name in SETS:
-        for path in sorted((root / set_name).glob("*.glb")):
-            if path not in written and generated(path):
-                path.unlink()
-                print(f"{set_name}/{path.stem}: removed")
+        for folder in (root / set_name, root / set_name / "lod"):
+            if not folder.exists():
+                continue
+            for path in sorted(folder.glob("*.glb")):
+                if path not in written and generated(path):
+                    path.unlink()
+                    print(f"{set_name}/{path.relative_to(root / set_name)}: removed")
 
 
 def preview(paths: list[Path], out: Path):
@@ -122,7 +125,9 @@ def main():
                                                                   "module's)")
     args = parser.parse_args()
     written = []
+    preview_paths = []
     models = {}
+    lod_models = {}
     for set_name, stem, species, variant in outputs():
         label = f"{set_name}/{stem}"
         if args.only and not any(o in label for o in args.only):
@@ -136,10 +141,19 @@ def main():
         low = min(float(p[1]) for _, g in models[key].surfaces.groups() for p in g.positions)
         print(f"{label}: {triangles} triangles, {size} bytes, foot {low:+.4f}")
         written.append(path)
+        preview_paths.append(path)
+        if species.build_lod is not None:
+            if key not in lod_models:
+                lod_models[key] = species.build_lod(variant)
+            lod_path = args.out / set_name / "lod" / f"{stem}.glb"
+            lod_path.parent.mkdir(parents=True, exist_ok=True)
+            lsize, ltris = write(lod_path, f"{stem}_lod", lod_models[key], species.litter)
+            print(f"{label} (lod): {ltris} triangles, {lsize} bytes")
+            written.append(lod_path)
     if not args.only:
         remove_stale(args.out, written)
     if args.preview:
-        preview(written, args.preview)
+        preview(preview_paths, args.preview)
 
 
 if __name__ == "__main__":

@@ -18,26 +18,47 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
     public List<Unit> Sealift(List<Unit> free)
     {
         bool embarkMod = ctx.Sim.Rules().EmbarkRules.Count > 0;
+        bool hasTransport = ctx.CountUnits(UnitRole.NavalTransport) > 0;
+        var coastalTarget = hasTransport || (embarkMod && free.Count >= 3)
+            ? WeakCoastalTarget(maxDefenders: hasTransport ? 2 : 1) : null;
+        int raidAssigned = 0;
         var remaining = new List<Unit>();
         foreach (var unit in free)
         {
             int area = _targets.Area(unit.Position);
             var overseas = _targets.OverseasTarget(area);
-            if (_targets.HasPrimaryTarget(area) || overseas is null)
-            { remaining.Add(unit); continue; }
+            var target = !_targets.HasPrimaryTarget(area) ? overseas : null;
+            bool isCoastalRaid = false;
+            if (target is null && coastalTarget is not null && raidAssigned < 4
+                && ctx.Grid.Distance(unit.Position, coastalTarget.Position) is > 4 and <= 10)
+            {
+                target = coastalTarget;
+                isCoastalRaid = true;
+            }
+            if (target is null) { remaining.Add(unit); continue; }
             if (embarkMod && ctx.CanEmbark(unit))
             {
                 ctx.Done.Add(unit.Id);
-                ctx.MoveToward(unit, overseas.Position);
+                ctx.MoveToward(unit, target.Position);
+                if (isCoastalRaid) raidAssigned++;
                 continue;
             }
             if (_targets.Port(area) is not { } port) { remaining.Add(unit); continue; }
             ctx.Done.Add(unit.Id);
             if (unit.Position != port.Position) ctx.MoveToward(unit, port.Position);
             if (unit.Position == port.Position) _embarking.Add(unit.Id);
+            if (isCoastalRaid) raidAssigned++;
         }
         return remaining;
     }
+
+    private City? WeakCoastalTarget(int maxDefenders) => _targets.Enemies
+        .Where(c => _targets.Beaches(c).Any()
+            && ctx.Sim.State.UnitsAt(c.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0) <= maxDefenders)
+        .OrderBy(c => ctx.Sim.State.UnitsAt(c.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0))
+        .ThenByDescending(c => c.Population)
+        .ThenBy(c => c.Id)
+        .FirstOrDefault();
 
     public void Plan()
     {
@@ -59,8 +80,10 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
             return;
         }
         // Loaded ships have a water area id. Cargo must use the enemy land area rather than the ship's area.
-        var target = _targets.Enemies.Where(c => !ctx.Cities.Any(own => _targets.Area(own.Position) == _targets.Area(c.Position)))
-            .OrderBy(c => ctx.Grid.Distance(transport.Position, c.Position)).ThenBy(c => c.Id).FirstOrDefault()
+        var target = _targets.Enemies.Where(c => _targets.Beaches(c).Any())
+            .OrderBy(c => ctx.Sim.State.UnitsAt(c.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0) * 10
+                + ctx.Grid.Distance(transport.Position, c.Position) - c.Population)
+            .ThenBy(c => c.Id).FirstOrDefault()
             ?? _targets.Enemies.OrderBy(c => ctx.Grid.Distance(transport.Position, c.Position)).ThenBy(c => c.Id).FirstOrDefault();
         if (target is null) { ReturnCargo(transport, cargo); return; }
         Deliver(transport, cargo, target);
@@ -68,7 +91,8 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
 
     private bool Pickup(Unit transport)
     {
-        foreach (var port in ctx.Cities.Where(_targets.PortAccess).Where(c => _targets.OverseasTarget(_targets.Area(c.Position)) is not null)
+        foreach (var port in ctx.Cities.Where(_targets.PortAccess)
+            .Where(c => _targets.OverseasTarget(_targets.Area(c.Position)) is not null || Waiting(c).Any())
             .OrderByDescending(c => Waiting(c).Count()).ThenBy(c => ctx.Grid.Distance(transport.Position, c.Position)).ThenBy(c => c.Id))
         {
             if (!Waiting(port).Any()) continue;
@@ -293,16 +317,37 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
         return false;
     }
 
+    /// <summary>Intercept embarked enemy land units and transports within 8 tiles, or hunt enemy warships within
+    /// 4 tiles. Embarked units with no sea-combat defender are sunk even when <c>BestDefender</c> is null.</summary>
     private bool Hunt(Unit ship)
     {
-        foreach (var enemy in ctx.Enemies.Where(e => ctx.Alive(e) && ctx.Def(e).Domain == "military:domain_sea"
-            && ctx.Sim.State.PlotAt(e.Position).Visible.Contains(ctx.Team.Id))
-            .OrderBy(e => ctx.Grid.Distance(ship.Position, e.Position)).ThenBy(e => e.Id))
+        var targets = ctx.Enemies.Where(e => ctx.Alive(e)
+            && ctx.MilitaryState(e).TransportId is null
+            && ctx.Sim.State.PlotAt(e.Position).Visible.Contains(ctx.Team.Id)
+            && _targets.Water(ctx.Tile(e.Position))
+            && (ctx.Def(e).Domain == "military:domain_sea" || ctx.Embarked(e)))
+            .Select(e =>
+            {
+                bool highValue = ctx.Embarked(e) || ctx.Role(e) == UnitRole.NavalTransport;
+                int dist = ctx.Grid.Distance(ship.Position, e.Position);
+                return (Enemy: e, HighValue: highValue, Dist: dist);
+            })
+            .Where(x => x.Dist <= (x.HighValue ? 8 : 4))
+            .OrderByDescending(x => x.HighValue)
+            .ThenBy(x => x.Dist)
+            .ThenBy(x => x.Enemy.Id);
+
+        foreach (var (enemy, _, dist) in targets)
         {
-            if (ctx.Grid.Distance(ship.Position, enemy.Position) > 4) continue;
-            if (orders.Odds(ship, enemy.Position) is not { } odds || odds < orders.Threshold) continue;
-            if (ctx.Grid.Distance(ship.Position, enemy.Position) > 1) orders.Approach(ship, enemy.Position);
-            if (orders.Odds(ship, enemy.Position) >= orders.Threshold && orders.Attack(ship, enemy.Position)) return true;
+            var odds = orders.Odds(ship, enemy.Position);
+            bool defencelessAtSea = odds is null && ctx.Embarked(enemy);
+            if (!defencelessAtSea && (odds is not { } o || o < orders.Threshold)) continue;
+            if (dist > 1) orders.Approach(ship, enemy.Position);
+            if (!ctx.Alive(ship) || ship.MovesLeft <= 0) return true;
+            if (ctx.Grid.Distance(ship.Position, enemy.Position) > 1) return true;
+            var postOdds = orders.Odds(ship, enemy.Position);
+            if ((postOdds is null && ctx.Embarked(enemy)) || postOdds >= orders.Threshold)
+                if (orders.Attack(ship, enemy.Position)) return true;
         }
         return false;
     }

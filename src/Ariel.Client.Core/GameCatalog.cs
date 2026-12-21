@@ -34,6 +34,7 @@ public sealed class GameCatalog
     private readonly Dictionary<string, string?> _textures = new();
     // Concurrent: chunk workers plan scatter in parallel (ScatterPlanner).
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _scatterModels = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, string?> _scatterLodModels = new(StringComparer.Ordinal);
 
     public ContentDb Content { get; }
     public IReadOnlyList<ModSource> Mods { get; }
@@ -255,6 +256,15 @@ public sealed class GameCatalog
         }
         return _scatterModels[set] = Array.Empty<string>();
     }
+
+    /// <summary>Optional far-LOD sibling (<c>lod/&lt;file&gt;.glb</c>) for a scatter model path, or null when none exists.</summary>
+    public string? ScatterLodModel(string modelPath) => _scatterLodModels.GetOrAdd(modelPath, static path =>
+    {
+        var dir = Path.GetDirectoryName(path);
+        if (string.IsNullOrEmpty(dir)) return null;
+        var lod = Path.Combine(dir, "lod", Path.GetFileName(path));
+        return File.Exists(lod) ? lod : null;
+    });
 
     public SimulationSettings SettingsFor(NewGameOptions options) => options.ToSettings(this);
 }

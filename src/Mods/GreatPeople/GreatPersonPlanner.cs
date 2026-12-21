@@ -157,22 +157,36 @@ internal sealed class GreatPersonPlanner(AiContext ctx)
     private long CityActionScore(Unit unit, City city, GreatPersonAction action, long goldenAgeValue, string? gpPolicy) => action.Mission switch
     {
         GreatPersonMissions.Construct => 8000 + ConstructionValue(city, action.Subject),
-        GreatPersonMissions.Hurry => HurryScore(city, action),
+        GreatPersonMissions.Hurry => HurryScore(unit, city, action),
         GreatPersonMissions.Trade => action.Amount >= goldenAgeValue ? TradeScore + Math.Min(500, action.Amount / 10) + (IsCapital(city) ? 100 : 0) : 0,
         GreatPersonMissions.Join => (gpPolicy switch { "settle" => 8500, "construct_settle" => 7500, "settle_fallback" => 5500, _ => 1000 }) + SettlementValue(unit, city, action.Subject),
         GreatPersonMissions.Culture => Frontier(city) && city.Culture < action.Amount / 5 ? 3000 : 0,
         _ => 0,
     };
 
-    private long HurryScore(City city, GreatPersonAction action)
+    private long HurryScore(Unit unit, City city, GreatPersonAction action)
     {
         var order = city.ProductionQueue.FirstOrDefault();
         if (order is null || order.Kind != "cities:building") return 0;
         var building = ctx.Sim.Content.Get<BuildingDef>(order.ContentId);
         long cost = ctx.Service<ICityProductionService>().Calculate(ctx.Sim, city.Id, order.Kind, order.ContentId).Cost;
+        var gp = GreatPeopleData.Unit(ctx.Sim.Content, unit.Type);
+        bool isCaravan = ctx.Def(unit).Cost > 0 && !gp.GreatPeoples.Any(p => p.Value) && !gp.GreatGeneral && gp.BaseHurry > 0;
+        if (isCaravan)
+        {
+            if (CityBuildingRules.IsWonder(building))
+                return 7200 + Math.Min(500, action.Amount * 4);
+            if (city.Population <= 3 && IsStarterInfrastructure(building))
+                return 6800 + Math.Min(400, action.Amount * 4);
+            return 6200 + Math.Min(300, action.Amount * 2);
+        }
         if (action.Amount < cost / 2 || !CityBuildingRules.IsWonder(building) && cost < 200) return 0;
         return 7000 + Math.Min(500, action.Amount / 10);
     }
+
+    internal static bool IsStarterInfrastructure(BuildingDef b) =>
+        b.FoodKept > 0 || b.YieldChanges.Food > 0 || b.YieldModifiers.Food > 0
+        || b.YieldChanges.Production > 0 || b.YieldModifiers.Production > 0;
 
     private long ConstructionValue(City city, string building)
     {

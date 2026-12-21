@@ -106,14 +106,14 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         {
             case CampaignPhase.Muster:
                 foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1 && u.Position != stage))
-                    ctx.MoveToward(unit, stage);
+                    MoveWithCover(unit, stage);
                 Prepare(target.Position);
                 return;
             case CampaignPhase.Infiltrate:
                 var beside = ctx.Grid.Neighbors(ctx.Tile(target.Position)).Where(_targets.Land)
                     .OrderByDescending(TileDefense).ThenBy(t => t.Value).Select(t => (Hex?)ctx.Grid.HexOf(t)).FirstOrDefault();
                 foreach (var unit in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 1))
-                    ctx.MoveToward(unit, beside ?? stage);
+                    MoveWithCover(unit, beside ?? stage);
                 Prepare(target.Position);
                 return;
             case CampaignPhase.Close:
@@ -162,7 +162,7 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         var vanguard = force.Where(u => ctx.Grid.Distance(u.Position, target.Position) <= 4).ToList();
         if (vanguard.Count == force.Count || !Ready(vanguard, target)) return force;
         foreach (var rear in force.Where(u => ctx.Grid.Distance(u.Position, target.Position) > 4 && u.Position != stage))
-            ctx.MoveToward(rear, stage);
+            MoveWithCover(rear, stage);
         return vanguard;
     }
 
@@ -171,7 +171,53 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
     {
         var rear = force.Where(u => ctx.Alive(u) && ctx.Grid.Distance(u.Position, target.Position) > 1).ToList();
         var tile = AssaultTile(rear, target) ?? fallback;
-        foreach (var u in rear.Where(u => u.Position != tile)) ctx.MoveToward(u, tile);
+        foreach (var u in rear.Where(u => u.Position != tile)) MoveWithCover(u, tile);
+    }
+
+    /// <summary>Advance toward <paramref name="goal"/>, preferring adjacent defensive terrain (hills/forests) when
+    /// marching through contested or enemy territory with a unit that receives terrain defense bonuses.</summary>
+    private bool MoveWithCover(Unit unit, Hex goal)
+    {
+        if (unit.MovesLeft <= 0 || unit.Position == goal
+            || ctx.Embarked(unit) || ctx.Def(unit).NoDefensiveBonus)
+            return ctx.MoveToward(unit, goal);
+        int curDist = ctx.Grid.Distance(unit.Position, goal);
+        bool contested = ctx.ThreatAround(unit.Position, 3) > 0
+            || (ctx.Sim.State.PlotAt(unit.Position).Owner is { } o && ctx.IsEnemy(o));
+        if (curDist <= 1 || !contested) return ctx.MoveToward(unit, goal);
+
+        var direct = ctx.FindPath(unit, goal, false);
+        if (direct is null || direct.Steps.Count == 0) return false;
+        if (TileDefense(ctx.Tile(direct.Steps[0])) >= 25)
+            return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = direct.Steps.ToArray() });
+
+        var fromTile = ctx.Tile(unit.Position);
+        int area = _targets.Area(unit.Position);
+        var movement = ctx.Service<IMovementService>();
+        TileId? cover = null;
+        int bestDef = 0, bestThreat = int.MaxValue, bestDist = int.MaxValue;
+        foreach (var n in ctx.Grid.Neighbors(fromTile))
+        {
+            if (!_targets.Land(n) || ctx.Sim.State.Plots[n.Value].AreaId != area) continue;
+            int def = TileDefense(n);
+            if (def < 25) continue;
+            var hex = ctx.Grid.HexOf(n);
+            int d = ctx.Grid.Distance(hex, goal);
+            if (d >= curDist) continue;
+            if (ctx.Sim.State.UnitsAt(hex).Any(u => ctx.IsEnemy(u.Owner) && u.Health > 0)) continue;
+            if (movement.CanEnter(ctx.Sim, unit.Id, fromTile, n) is not null) continue;
+            int threat = ctx.ThreatAround(hex, 1);
+            if (cover is null || def > bestDef
+                || (def == bestDef && threat < bestThreat)
+                || (def == bestDef && threat == bestThreat && d < bestDist)
+                || (def == bestDef && threat == bestThreat && d == bestDist && n.Value < cover.Value.Value))
+            {
+                cover = n; bestDef = def; bestThreat = threat; bestDist = d;
+            }
+        }
+        if (cover is { } chosen)
+            return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = [ctx.Grid.HexOf(chosen)] });
+        return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = direct.Steps.ToArray() });
     }
 
     private int Defenders(City target) => ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);
@@ -260,7 +306,8 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         // Enemy strength next to a tile, not counting the city itself, then the tile's own defense, then distance.
         int garrison = ctx.ThreatAround(target.Position, 0);
         var tiles = ctx.Grid.Neighbors(ctx.Tile(target.Position)).Where(_targets.Land)
-            .OrderBy(t => ctx.ThreatAround(ctx.Grid.HexOf(t), 1) - garrison).ThenByDescending(TileDefense)
+            .OrderBy(t => ctx.ThreatAround(ctx.Grid.HexOf(t), 1) - garrison - TileDefense(t) / 10)
+            .ThenByDescending(TileDefense)
             .ThenBy(t => force.Sum(u => ctx.Grid.Distance(u.Position, ctx.Grid.HexOf(t)))).ThenBy(t => t.Value).ToArray();
         return FirstReachable(tiles, force, CanReachThisTurn);
     }

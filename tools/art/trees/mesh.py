@@ -204,76 +204,6 @@ def icosphere(subdivisions: int):
     return _SPHERES[subdivisions]
 
 
-def domes(group: Group, centres, radii, seed: int, *, layers: int = 2, sides: int = 8, teeth: float = 0.26,
-          squash: float = 0.6, lump: float = 0.1, bottom: float | None = None, top: float | None = None):
-    """A stylised broadleaf crown or bush in the conifers' language: per centre, layers of low domes stacked like a
-    fir's tiers, each narrower than the one under it. Every dome's rim is cut into drooping teeth (every other rim
-    point pulled in by teeth of the radius and lifted) and closed underneath by a dark skirt, so from the map's high
-    view a mass shows jagged steps, not a ball's smooth curve. A dome rises squash of its radius above its centre and
-    its rim hangs below; its outline wobbles by up to lump of the radius in a few broad waves. Normals lean out of the
-    whole group's middle as well as each dome's, so the domes shade as one crown; the tone comes from shade, measured
-    between bottom and top (the domes' own span by default)."""
-    centres = np.asarray(centres, float)
-    radii = np.asarray(radii, float)
-    rows = (-0.35, 0.25, 0.7)  # sines of each ring's elevation, rim first
-    step, shrink = 1.1, 0.42  # each layer stands step of the radius (times squash) higher and shrink narrower
-    lo = float((centres[:, 1] + radii * squash * rows[0]).min()) if bottom is None else bottom
-    hi = float((centres[:, 1] + radii * squash * (1 + step * (layers - 1))).max()) if top is None else top
-    middle = centres.mean(axis=0)
-    extent = np.maximum(np.abs(centres - middle).max(axis=0) + radii.max(), 1e-6)
-    rng = Rng(seed * 6007 + 11)
-
-    def tone(v, local):
-        out = (v - middle) / extent
-        n = 0.6 * local + 0.4 * out / (np.linalg.norm(out) or 1.0)
-        n /= np.linalg.norm(n)
-        return n, tone_uv(shade(n, (float(v[1]) - lo) / max(hi - lo, 1e-6)))
-
-    for centre, radius in zip(centres, radii):
-        waves = [(rng.random(3, 1), rng.random(math.tau)) for _ in range(2)]
-        for layer in range(layers):
-            _dome(group, centre + np.array([0.0, radius * squash * step * layer, 0.0]),
-                  radius * (1 - shrink * layer), squash, rows, sides * 2, teeth, lump, rng.random(math.tau), waves,
-                  tone)
-
-
-def _dome(group: Group, centre, radius: float, squash: float, rows, count: int, teeth: float, lump: float,
-          turn: float, waves, tone):
-    """One toothed dome of domes(): rings of count points up to an apex, and a skirt under its rim."""
-    rings = []
-    for r, sine in enumerate(rows):
-        cosine = math.sqrt(1 - sine * sine)
-        ring = []
-        for k in range(count):
-            a = turn + math.tau * k / count
-            wobble = 1 + lump * sum(math.cos(f * a + phase) for f, phase in waves) / 2
-            reach, lift = radius * cosine * wobble, radius * squash * sine
-            if r == 0 and k % 2:
-                reach, lift = reach * (1 - teeth), lift + radius * squash * 0.2
-            local = np.array([math.cos(a) * cosine, sine / squash, math.sin(a) * cosine])
-            v = centre + np.array([math.cos(a) * reach, lift, math.sin(a) * reach])
-            n, uv = tone(v, local / np.linalg.norm(local))
-            ring.append((group.vertex(v, n, uv), v))
-        rings.append(ring)
-    for lower, upper in itertools.pairwise(rings):
-        for k in range(count):
-            l0, l1, u0, u1 = lower[k][0], lower[(k + 1) % count][0], upper[k][0], upper[(k + 1) % count][0]
-            group.indices += [l0, u0, l1, l1, u0, u1]
-    apex_v = centre + np.array([0.0, radius * squash, 0.0])
-    n, uv = tone(apex_v, np.array([0.0, 1.0, 0.0]))
-    apex = group.vertex(apex_v, n, uv)
-    for k in range(count):
-        group.indices += [rings[-1][k][0], apex, rings[-1][(k + 1) % count][0]]
-    # The skirt: the dome's underside, in the deepest shade.
-    hub = group.vertex(centre + np.array([0.0, radius * squash * (rows[0] + 0.3), 0.0]), (0.0, -1.0, 0.0),
-                       tone_uv(0.0))
-    under = len(group.positions)
-    for _, v in rings[0]:
-        group.vertex(v, (0.0, -1.0, 0.0), tone_uv(0.0))
-    for k in range(count):
-        group.indices += [under + k, under + (k + 1) % count, hub]
-
-
 def crown_masses(skeleton: Skeleton, clumps: int, seed: int, *, spread: float = 1.5, minimum: float = 0.8):
     """Centres and radii of a crown's masses: one per cluster of the skeleton's leaf tips, as wide as the cluster
     spreads (spread of its RMS radius, and at least minimum of a leaf's size)."""
@@ -291,61 +221,284 @@ def crown_masses(skeleton: Skeleton, clumps: int, seed: int, *, spread: float = 
     return np.array(centres), np.array(radii)
 
 
-def cone_tiers(group: Group, skeleton: Skeleton, tiers: int, seed: int, *, sides: int = 9, teeth: float = 0.22,
-               skirt: float = 0.3, width: float = 1.0):
-    """A stylised conifer's foliage: tiers of cones up its trunk, each as wide as the branches springing from its band
-    of the trunk reach, overlapping the tier above, and centred on the trunk where it passes through, so a leaning
-    trunk stays inside its cones. A tier's rim is cut into drooping teeth (every other rim point pulled in by teeth of
-    the radius and lifted), and closed underneath by a darker skirt. width scales every tier's radius."""
+def _puff_card(group: Group, centre, axis_u, axis_v, radius: float, tile, crown_centre, crown_scale,
+               cup: float = 0.22):
+    """One gently cupped hexagonal broadleaf puff card centered at centre, spanned by unit axes axis_u and axis_v.
+
+    Using a 6-sided polygon inscribed in the tile avoids empty transparent square corners (reducing overdraw and
+    keeping TreeShadow.Crown accurate to the visible canopy). Normals use spherical transfer from crown_centre
+    (80% radial-upward, 20% local card normal) so overlapping puffs shade as one soft, luminous painterly cloud.
+    """
+    u0, v0, u1, v1 = tile
+    uc, vc = (u0 + u1) * 0.5, (v0 + v1) * 0.5
+    ur, vr = (u1 - u0) * 0.5, (v1 - v0) * 0.5
+    local_n = np.cross(axis_u, axis_v)
+    local_n /= np.linalg.norm(local_n) or 1.0
+
+    def normal_at(p):
+        rel = (p - crown_centre) / crown_scale
+        crown_n = np.array([rel[0], max(0.20, rel[1] * 0.80 + 0.50), rel[2]])
+        crown_n /= np.linalg.norm(crown_n) or 1.0
+        return 0.80 * crown_n + 0.20 * local_n
+
+    # 6 rim vertices counter-clockwise around local_n (+axis_u x +axis_v = +local_n).
+    rim = []
+    for k in range(6):
+        a = math.tau * k / 6
+        ca, sa = math.cos(a), math.sin(a)
+        p = centre + axis_u * (ca * radius) + axis_v * (sa * radius)
+        uv = (uc + ca * ur, vc - sa * vr)
+        rim.append((p, uv))
+
+    if cup <= 0.0:
+        start = len(group.positions)
+        for p, uv in rim:
+            group.vertex(p, normal_at(p), uv)
+        for k in range(1, 5):
+            group.indices += [start, start + k, start + k + 1]
+    else:
+        mid = centre + local_n * (radius * cup)
+        start = len(group.positions)
+        group.vertex(mid, normal_at(mid), (uc, vc))
+        for p, uv in rim:
+            group.vertex(p, normal_at(p), uv)
+        for k in range(6):
+            group.indices += [start, start + 1 + k, start + 1 + (k + 1) % 6]
+
+
+def broadleaf_puffs(group: Group, centres, radii, seed: int, *, squash: float = 0.72, lod: bool = False):
+    """Stylised fluffy broadleaf crown or bush: one unified, asymmetric cloud mass (a central dome merged
+    with 2-3 overlapping shoulder lobes) covered in Fibonacci-distributed, organically tilted leaf-cluster
+    cards that shade as one continuous sunlit canopy via spherical normal transfer.
+
+    With lod=True, uses fewer, broader flat puff cards for the zoomed-out far-LOD tier.
+    """
+    centres = np.asarray(centres, float)
+    radii = np.asarray(radii, float)
+    middle = centres.mean(axis=0)
+    rng = Rng(seed * 6007 + 19)
+
+    # Collapse scattered branch-tip clusters into one cohesive, billowed asymmetric cloud:
+    # a broad, gently peaked main crown plus 1 strong sweeping side wing and 1-2 smaller counter-shoulders.
+    horiz = np.sqrt((centres[:, 0] - middle[0]) ** 2 + (centres[:, 2] - middle[2]) ** 2)
+    base_r = max(float(radii.mean()) * 1.12, float(horiz.max()) * 0.72)
+    lobes = [(middle + np.array([0.0, base_r * squash * 0.16, 0.0]), base_r, 18 if not lod else 7)]
+
+    # Pick up to 3 well-spread shoulder directions from the skeleton's outer clusters.
+    order = np.argsort(-horiz)
+    chosen = []
+    for i in order:
+        if len(chosen) >= 3:
+            break
+        v = centres[i] - middle
+        if horiz[i] < 1e-4:
+            continue
+        dir_xz = np.array([v[0], v[2]]) / horiz[i]
+        if any(float(dir_xz @ c_dir) > 0.50 for c_dir in chosen):
+            continue
+        chosen.append(dir_xz)
+        # First shoulder sweeps out strongly for an organic asymmetric silhouette; others balance lower.
+        idx_s = len(chosen) - 1
+        reach = (0.74, 0.58, 0.52)[idx_s]
+        y_drop = (-0.18, -0.10, 0.08)[idx_s]
+        r_mult = (0.76, 0.66, 0.58)[idx_s]
+        lobe_c = middle + (centres[i] - middle) * reach + np.array([0.0, base_r * squash * y_drop, 0.0])
+        lobe_r = base_r * r_mult * rng.random(1.06, 0.94)
+        lobes.append((lobe_c, lobe_r, (9 if idx_s == 0 else 7) if not lod else 3))
+
+    # Overall canopy bounds for spherical normal transfer and vertical light-zone tile selection.
+    lo = min(float(c[1] - r * squash * 0.50) for c, r, _ in lobes)
+    hi = max(float(c[1] + r * squash * 1.02) for c, r, _ in lobes)
+    span = max(hi - lo, 1e-6)
+    extent = np.array([base_r * 1.40, span * 0.62, base_r * 1.40])
+    atlas = Atlas(2, 2)
+    golden = 2.399963229728653
+
+    def pick_tile(y: float, k: int) -> tuple[float, float, float, float]:
+        h = (y - lo) / span
+        if h < 0.30:
+            return atlas.tile(0)
+        if h > 0.68:
+            return atlas.tile(3)
+        return atlas.tile(1 if k % 2 == 0 else 2)
+
+    cup = 0.0 if lod else 0.16
+    card_mult = 0.72 if lod else 0.54
+
+    for l_idx, (lobe_c, lobe_r, count) in enumerate(lobes):
+        az_offset = rng.random(math.tau)
+        for k in range(count):
+            # Golden-spiral distribution across the dome from y = -0.32 (soft underside) to +0.96 (crown peak).
+            u_f = (k + 0.5) / count
+            ny = -0.32 + 1.28 * u_f
+            r_ring = math.sqrt(max(0.0, 1.0 - ny * ny))
+            az = az_offset + k * golden + rng.random(0.24, -0.24)
+            nx, nz = math.cos(az) * r_ring, math.sin(az) * r_ring
+
+            # Sculpted cloud taper: broader across lower-mid, gently peaked at top (avoids round lollipop balls).
+            taper = 1.12 - 0.34 * max(0.0, ny) ** 1.3
+            depth = rng.random(1.12, 0.80)
+            pos = lobe_c + np.array([nx * lobe_r * taper * depth, ny * lobe_r * squash * 1.08 * depth,
+                                     nz * lobe_r * taper * depth])
+
+            # Orient card outward along the shell normal with organic pitch jitter and full random roll.
+            card_n = np.array([nx, max(-0.15, ny * 0.85 + 0.25), nz])
+            card_n /= np.linalg.norm(card_n) or 1.0
+            up_ref = np.array([0.0, 1.0, 0.0]) if abs(card_n[1]) < 0.92 else np.array([1.0, 0.0, 0.0])
+            axis_u = np.cross(up_ref, card_n)
+            axis_u /= np.linalg.norm(axis_u) or 1.0
+            axis_v = np.cross(card_n, axis_u)
+            axis_v /= np.linalg.norm(axis_v) or 1.0
+
+            roll = rng.random(math.tau)
+            u_r = axis_u * math.cos(roll) + axis_v * math.sin(roll)
+            v_r = -axis_u * math.sin(roll) + axis_v * math.cos(roll)
+
+            pr = lobe_r * card_mult * rng.random(1.16, 0.88)
+            _puff_card(group, pos, u_r, v_r, pr, pick_tile(float(pos[1]), l_idx * 17 + k), middle, extent, cup=cup)
+
+
+def _bough_card(group: Group, base, heading: float, rise: float, length: float, width: float, droop: float,
+                roll: float, tile, crown_centre, crown_scale, segments: int = 2, fold: float = 0.22):
+    """One curved, V-folded conifer bough card rooted at base and arching outward along heading.
+
+    Normals blend the tree's overall radial-upward crown normal (72%) with the card's local normal (28%), so
+    overlapping boughs shade as one cohesive painterly conifer rather than flat individual planes.
+    """
+    u0, v0, u1, v1 = tile
+    out = np.array([math.cos(heading), 0.0, math.sin(heading)])
+    across0 = np.array([-math.sin(heading), 0.0, math.cos(heading)])
+    up0 = np.array([0.0, 1.0, 0.0])
+    # Slight roll around the bough's outward axis gives organic variation.
+    across = across0 * math.cos(roll) + up0 * math.sin(roll)
+    point = np.asarray(base, dtype=float)
+    rows = []
+    for i in range(segments + 1):
+        t = i / segments
+        angle = rise - droop * (t ** 1.35)
+        direction = out * math.cos(angle) + up0 * math.sin(angle)
+        if i:
+            point = point + direction * (length / segments)
+        local_n = np.cross(across, direction)
+        local_n /= np.linalg.norm(local_n) or 1.0
+        rows.append((point.copy(), local_n, v0 + (v1 - v0) * t))
+
+    half = width * 0.5
+    start = len(group.positions)
+    for point, local_n, v in rows:
+        lift = local_n * (half * fold)
+        pts = (point - across * half, point + lift, point + across * half)
+        us = (u0, (u0 + u1) * 0.5, u1)
+        for p, u in zip(pts, us):
+            rel = (p - crown_centre) / crown_scale
+            # Bias crown normal upward so top-down strategy cameras catch warm sunlit volume.
+            crown_n = np.array([rel[0], max(0.25, rel[1] * 0.75 + 0.55), rel[2]])
+            crown_n /= np.linalg.norm(crown_n) or 1.0
+            n = 0.72 * crown_n + 0.28 * local_n
+            group.vertex(p, n, (u, v))
+    for i in range(segments):
+        for j in range(2):
+            a = start + i * 3 + j
+            b, c, d = a + 1, a + 3, a + 4
+            group.indices += [a, b, c, b, d, c]
+
+
+def conifer_boughs(surfaces: Surfaces, skeleton: Skeleton, whorls: int, seed: int, *,
+                   width: float = 1.0, start_share: float = 0.24, twigs: int = 3, lod: bool = False):
+    """Stylised painterly conifer foliage: spiraling whorls of arched, drooping bough cards up the trunk,
+    plus a pointed 3-card spire cap and a few stubby lower dead twigs peeking out under the bottom whorl.
+    When lod=True, builds a leaner far-LOD silhouette with fewer, broader bough pads and single-segment cards."""
     rng = Rng(seed * 4241 + 7)
     trunk = next(b for b in skeleton.branches if b.level == 0)
-    limbs = [b for b in skeleton.branches if b.level == 1]
-    top = float(trunk.sections[-1].origin[1])
-    foot = min(float(b.sections[0].origin[1]) for b in limbs)
-    band = (top - foot) / tiers
     spine = np.array([s.origin for s in trunk.sections], float)
+    radii = np.array([s.radius for s in trunk.sections], float)
+    top = float(spine[-1, 1])
+    foot = top * start_share
+    span = max(top - foot, 1e-6)
+    band = span / max(whorls, 1)
 
     def axis(y: float) -> np.ndarray:
-        """The trunk's centre at height y, level with the ground: x and z, with y = 0."""
         y = min(max(y, spine[0, 1]), spine[-1, 1])
-        return np.array([np.interp(y, spine[:, 1], spine[:, 0]), 0.0, np.interp(y, spine[:, 1], spine[:, 2])])
+        return np.array([np.interp(y, spine[:, 1], spine[:, 0]), y, np.interp(y, spine[:, 1], spine[:, 2])])
 
-    for t in range(tiers):
-        low, high = foot + t * band, foot + (t + 1) * band
-        reach = [float(np.linalg.norm((s.origin - b.sections[0].origin)[[0, 2]]))
-                 for b in limbs if low <= float(b.sections[0].origin[1]) < high for s in b.sections]
-        radius = max(reach, default=band * 0.4) * rng.random(1.05, 0.95) * width
-        y0 = low - band * skirt
-        apex_y = high + band * (0.85 if t < tiers - 1 else 0.7)
-        turn = rng.random(math.tau)
-        centre, tip = axis(low), axis(high)
-        rim = []
-        for k in range(sides * 2):
-            a = turn + math.tau * k / (sides * 2)
-            inner = k % 2 == 1
-            r = radius * (1 - teeth) if inner else radius
-            y = y0 + band * 0.12 if inner else y0
-            rim.append(centre + np.array([math.cos(a) * r, y, math.sin(a) * r]))
-        rise = apex_y - y0
-        apex = group.vertex(tip + (0.0, apex_y, 0.0), (0.0, 1.0, 0.0), tone_uv(shade((0, 1, 0), (apex_y - foot) /
-                                                                                (top - foot + band))))
-        start = len(group.positions)
-        for p in rim:
-            horizontal = np.array([p[0] - centre[0], 0.0, p[2] - centre[2]])
-            n = horizontal / (np.linalg.norm(horizontal) or 1.0) * rise + np.array([0.0, radius, 0.0])
-            n /= np.linalg.norm(n)
-            height = (float(p[1]) - foot) / (top - foot + band)
-            group.vertex(p, n, tone_uv(shade(n, height)))
-        count = len(rim)
+    def trunk_r(y: float) -> float:
+        return float(np.interp(y, spine[:, 1], radii))
+
+    base_reach = top * 0.35 * width
+    crown_centre = axis(foot + span * 0.40)
+    crown_scale = np.array([base_reach, span * 0.65, base_reach])
+    atlas = Atlas(2, 2)
+    golden = 2.399963229728653  # golden angle: prevents vertical alignment of boughs across whorls
+    offset = rng.random(math.tau)
+    segs = 1 if lod else 2
+    w_mult = 1.20 if lod else 1.0
+
+    for w in range(whorls):
+        t = w / max(whorls - 1, 1)
+        y_center = foot + span * (0.04 + 0.90 * t)
+        # Lush lower boughs tapering smoothly to a fuller upper crown that reads well from a high camera.
+        envelope = (1.0 - 0.62 * (t ** 1.25))
+        count = max(3, round((4.0 - 1.0 * t) if lod else (5.0 - 1.6 * t)))
+        whorl_angle = offset + w * golden
+
         for k in range(count):
-            group.indices += [start + k, apex, start + (k + 1) % count]
-        # The skirt: the tier's underside, in the deepest shade.
-        hub = group.vertex(centre + (0.0, y0 + band * 0.2, 0.0), (0.0, -1.0, 0.0), tone_uv(0.0))
-        under = len(group.positions)
-        for p in rim:
-            group.vertex(p, (0.0, -1.0, 0.0), tone_uv(0.0))
-        for k in range(count):
-            group.indices += [under + k, under + (k + 1) % count, hub]
+            heading = whorl_angle + math.tau * k / count + rng.random(0.20, -0.20)
+            y = min(top * 0.97, max(foot * 0.88, y_center + band * rng.random(0.18, -0.18)))
+            base = axis(y)
+            # Tuck attachment slightly inside the trunk so no bough floats detached.
+            r_t = trunk_r(y) * 0.35
+            base = base + np.array([math.cos(heading) * r_t, 0.0, math.sin(heading) * r_t])
+
+            bough_len = base_reach * envelope * rng.random(1.12, 0.88)
+            bough_w = bough_len * rng.random(1.28, 1.10) * w_mult
+            # Drooping silhouette: lower boughs sweep out and down; upper boughs angle tighter and fuller.
+            rise = (-0.18 + 0.14 * t) + rng.random(0.08, -0.08)
+            droop = (0.48 - 0.14 * t) + rng.random(0.10, -0.08)
+            roll = rng.random(0.12, -0.12)
+
+            if t < 0.25:
+                tile_idx = 0 if (k + w) % 3 != 0 else 1
+            elif t < 0.70:
+                tile_idx = 1 if (k + w) % 2 == 0 else 2
+            else:
+                tile_idx = 3 if (k + w) % 3 != 0 else 2
+
+            _bough_card(surfaces.leaves, base, heading, rise, bough_len, bough_w, droop, roll,
+                        atlas.tile(tile_idx), crown_centre, crown_scale, segments=segs, fold=0.20)
+
+    # Pointed spire cap: 3 fuller sunlit sprays hugging the apex so no bare trunk pokes out.
+    spire_angle = offset + whorls * golden
+    spire_len = max(top * 0.24, base_reach * 0.52)
+    for k in range(3):
+        heading = spire_angle + math.tau * k / 3 + rng.random(0.14, -0.14)
+        base = axis(top * 1.02)
+        _bough_card(surfaces.leaves, base, heading, rise=-1.10 + rng.random(0.06, -0.06),
+                    length=spire_len * rng.random(1.05, 0.95), width=spire_len * 1.15 * w_mult,
+                    droop=0.14, roll=rng.random(0.08, -0.08), tile=atlas.tile(3),
+                    crown_centre=crown_centre, crown_scale=crown_scale, segments=segs, fold=0.24)
+
+    # Stubby lower twigs peeking out just beneath the bottom boughs, as on the stylised trunks.
+    for k in range(twigs):
+        heading = offset + math.tau * (k + 0.35) / max(twigs, 1) + rng.random(0.35, -0.35)
+        y = foot * rng.random(1.08, 0.76)
+        p0 = axis(y)
+        r0 = trunk_r(y) * 0.30
+        twig_len = trunk_r(y) * rng.random(3.4, 2.2)
+        out = np.array([math.cos(heading), -0.35 + rng.random(0.18, -0.18), math.sin(heading)])
+        out /= np.linalg.norm(out)
+        p1 = p0 + out * (twig_len * 0.55) + np.array([0.0, -twig_len * 0.12, 0.0])
+        p2 = p0 + out * twig_len + np.array([0.0, -twig_len * 0.32, 0.0])
+        frame = np.eye(3)
+        # Build a tiny 3-ring tapered twig on surfaces.bark.
+        axis_v = p2 - p0
+        axis_v /= np.linalg.norm(axis_v) or 1.0
+        up_ref = np.array([0.0, 1.0, 0.0]) if abs(axis_v[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+        side_x = np.cross(up_ref, axis_v)
+        side_x /= np.linalg.norm(side_x) or 1.0
+        side_z = np.cross(axis_v, side_x)
+        frame = np.column_stack([side_x, axis_v, side_z])
+        tube(surfaces.bark, [(p0, frame, r0), (p1, frame, r0 * 0.58), (p2, frame, r0 * 0.18)], segments=4,
+             bark_repeat=0.5)
 
 
 def buttresses(surfaces: Surfaces, skeleton: Skeleton, count: int, height: float, reach: float, seed: int,
@@ -401,31 +554,59 @@ def bent_stem(height: float, radius: float, tip_radius: float, lean: float, curv
     return rings
 
 
+def crown_cap(group: Group, top, frame, radius: float, height: float, segments: int = 6):
+    """A small tapered crownshaft / coconut-cluster bulb tucked right under a palm's fronds so the
+    trunk-to-frond join reads as finished."""
+    axis = frame[:, 1]
+    rings = [
+        (top - axis * (height * 0.55), frame, radius * 0.75),
+        (top - axis * (height * 0.10), frame, radius * 1.35),
+        (top + axis * (height * 0.30), frame, radius * 0.85),
+        (top + axis * (height * 0.55), frame, radius * 0.25),
+    ]
+    tube(group, rings, segments, bark_repeat=0.4)
+
+
 def frond(group: Group, base, heading: float, rise: float, length: float, width: float, droop: float, tile,
-          segments: int = 4, fold: float = 0.25):
-    """A palm frond: a strip arching out from base along heading, starting rise radians above the horizontal and
-    bending down by droop radians over its length. Its middle row is raised by fold of its half-width, a shallow V that
-    gives the strip some body from any side."""
+          segments: int = 4, fold: float = 0.25, roll: float = 0.0, crown_centre=None, crown_scale: float = 1.0):
+    """A palm or fern frond: a strip arching out from base along heading, starting rise radians above the horizontal
+    and bending down by droop radians over its length. Its middle row is raised by fold of its half-width, a shallow
+    V that gives the strip body from any side. Optional roll twists the frond organically; when crown_centre is set,
+    normals blend 62% radial-upward crown normal with 38% local surface normal for softer painterly shading."""
     u0, v0, u1, v1 = tile
     out = np.array([math.cos(heading), 0.0, math.sin(heading)])
-    across = np.array([-math.sin(heading), 0.0, math.cos(heading)])
+    across0 = np.array([-math.sin(heading), 0.0, math.cos(heading)])
+    up0 = np.array([0.0, 1.0, 0.0])
+    across = across0 * math.cos(roll) + up0 * math.sin(roll)
     point = np.asarray(base, dtype=float)
+    cc = np.asarray(crown_centre, dtype=float) if crown_centre is not None else None
     rows = []
     for i in range(segments + 1):
         t = i / segments
         angle = rise - droop * t * t
-        direction = out * math.cos(angle) + np.array([0.0, math.sin(angle), 0.0])
+        direction = out * math.cos(angle) + up0 * math.sin(angle)
         if i:
             point = point + direction * length / segments
         half = width / 2 * math.sin(math.pi * min(0.15 + 0.85 * t, 1.0)) ** 0.5
         normal = np.cross(across, direction)
+        normal /= np.linalg.norm(normal) or 1.0
         rows.append((point.copy(), half, normal, v0 + (v1 - v0) * t))
+
+    def shade_normal(p, local_n):
+        if cc is None:
+            return local_n
+        rel = (p - cc) / max(crown_scale, 1e-6)
+        crown_n = np.array([rel[0], max(0.35, rel[1] * 0.70 + 0.65), rel[2]])
+        crown_n /= np.linalg.norm(crown_n) or 1.0
+        return 0.62 * crown_n + 0.38 * local_n
+
     start = len(group.positions)
     for point, half, normal, v in rows:
         lift = normal * half * fold
-        group.vertex(point - across * half, normal, (u0, v))
-        group.vertex(point + lift, normal, ((u0 + u1) / 2, v))
-        group.vertex(point + across * half, normal, (u1, v))
+        pts = (point - across * half, point + lift, point + across * half)
+        us = (u0, (u0 + u1) * 0.5, u1)
+        for p, u in zip(pts, us):
+            group.vertex(p, shade_normal(p, normal), (u, v))
     for i in range(segments):
         for j in range(2):
             a = start + i * 3 + j

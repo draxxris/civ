@@ -212,7 +212,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     {
         TradeItemKind.Gold => item.Amount,
         TradeItemKind.GoldPerTurn => item.Amount * GoldPerTurnTurns,
-        TradeItemKind.Technology => ctx.Team.Techs.Contains(item.ContentId) ? 0 : TechCost(item.ContentId),
+        TradeItemKind.Technology => ctx.Team.Techs.Contains(item.ContentId) ? 0 : TechReceiveValue(item.ContentId),
         TradeItemKind.Resource => Held(item.ContentId) > 0 ? 5 * item.Amount : ResourceWorth(item.ContentId, held: 0) * item.Amount,
         TradeItemKind.Embargo => EmbargoWorth(item.Against),
         _ => 0,
@@ -222,8 +222,9 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     {
         TradeItemKind.Gold => item.Amount,
         TradeItemKind.GoldPerTurn => item.Amount * GoldPerTurnTurns,
-        // Knowledge given away also strengthens a rival, so it costs more than it would be worth to receive.
-        TradeItemKind.Technology => TechCost(item.ContentId) * 5 / 4,
+        // Knowledge given away also strengthens a rival, so monopoly techs carry a steep markup that declines as more
+        // met civilizations already know the technology.
+        TradeItemKind.Technology => TechGiveCost(item.ContentId),
         // A spare copy costs little; the last copy costs its whole worth, to a player holding what would be left.
         TradeItemKind.Resource => Held(item.ContentId) is var held && held > item.Amount ? 10 * item.Amount
             : ResourceWorth(item.ContentId, Math.Max(0, held - item.Amount)) * item.Amount,
@@ -257,6 +258,26 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
             _techCosts[tech] = cost = ctx.Sim.Rules().Research?.CalculateCost(ctx.Sim, ctx.Team.Id, tech).Cost ?? 0;
         return cost;
     }
+
+    /// <summary>Base gold-equivalent value of a technology (4 beakers per gold).</summary>
+    private long TechReceiveValue(string tech) => Math.Max(10, TechCost(tech) / 4);
+
+    /// <summary>How many other met nation teams already know <paramref name="tech"/>.</summary>
+    private int KnownRivalTeamsWithTech(string tech) => Rivals()
+        .Select(p => p.TeamId).Distinct()
+        .Count(teamId => ctx.Sim.State.TeamById(teamId).Techs.Contains(tech));
+
+    /// <summary>Markup percent when giving away a technology: high for a monopoly, declining as more nations know it.</summary>
+    private int TechMonopolyPercent(int otherKnownTeams) => otherKnownTeams switch
+    {
+        0 => 160,
+        1 => 130,
+        2 => 110,
+        _ => 85,
+    };
+
+    private long TechGiveCost(string tech) =>
+        Math.Max(10, TechReceiveValue(tech) * TechMonopolyPercent(KnownRivalTeamsWithTech(tech)) / 100);
 
     /// <summary>Gold-equivalent worth of one more copy of <paramref name="bonus"/> to this player, which holds
     /// <paramref name="held"/> copies without it: its happiness and health, and what the computer player's resource
@@ -298,29 +319,59 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         .Any(d => d.Proposer == ctx.PlayerId && d.Recipient == partner
             && (d.Status == DiplomaticDealStatus.Proposed || like is not null && like(d) && ctx.Turn - d.ProposedTurn < RepeatTurns));
 
-    /// <summary>One resource for one resource, a spare copy of ours for one they can spare and we lack, or, when they have
-    /// nothing to spare, the copy for gold per turn. A partner this leader likes may receive the spare copy as a gift.</summary>
+    private bool IsTradableBonus(BonusDef b) =>
+        (b.RevealTech is null || ctx.Team.Techs.Contains(b.RevealTech))
+        && (b.TradeTech is null || ctx.Team.Techs.Contains(b.TradeTech))
+        && (b.ObsoleteTech is null || !ctx.Team.Techs.Contains(b.ObsoleteTech));
+
+    private bool IsStrategicMilitary(BonusDef b) => b.Happiness == 0 && b.Health == 0 && ResourceWorth(b.Id, held: 0) >= 60;
+
+    /// <summary>One resource for one resource, a spare copy of ours for one they can spare and we lack, buying a
+    /// critical missing strategic resource for gold per turn, or selling a spare copy for gold per turn. A partner
+    /// this leader likes may receive a spare non-strategic copy as a gift.</summary>
     private void ProposeSwaps(IDiplomacyService diplomacy)
     {
-        var bonuses = ctx.Sim.Content.Get<BonusDef>().All.Where(b => b.Happiness + b.Health > 0).OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
+        var bonuses = ctx.Sim.Content.Get<BonusDef>().All
+            .Where(b => IsTradableBonus(b) && (b.Happiness + b.Health > 0 || ResourceWorth(b.Id, held: 0) >= 60))
+            .OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
         var spare = bonuses.Where(b => Held(b.Id) >= 2).ToArray();
         var wanted = bonuses.Where(b => Held(b.Id) == 0).OrderByDescending(b => ResourceWorth(b.Id, held: 0)).ToArray();
-        if (spare.Length == 0) return;
+        if (spare.Length == 0 && wanted.Length == 0) return;
+        int? warTarget = ctx.Strategy?.TargetPlayer;
         foreach (var partner in Partners(diplomacy))
         {
             if (!CanPropose) return;
-            if (Pending(diplomacy, partner.Id) || Attitude(partner.Id) == Disposition.Furious) continue;
+            var attitude = Attitude(partner.Id);
+            if (Pending(diplomacy, partner.Id) || attitude == Disposition.Furious) continue;
             var get = wanted.FirstOrDefault(b => Held(partner.Id, b.Id) >= 2);
-            var give = spare.FirstOrDefault(b => Held(partner.Id, b.Id) == 0);
-            if (give is null) continue;
-            // A swap when both sides have something to spare; otherwise sell the spare copy for gold per turn.
-            var items = get is not null
-                ? new List<DiplomaticTradeItem> { new(ctx.PlayerId, TradeItemKind.Resource, give.Id), new(partner.Id, TradeItemKind.Resource, get.Id) }
-                : new List<DiplomaticTradeItem> { new(ctx.PlayerId, TradeItemKind.Resource, give.Id), new(partner.Id, TradeItemKind.GoldPerTurn, Amount: SalePrice(give.Id)) };
-            if (Value(items, partner.Id) > 0 && Propose(partner.Id, items)) continue;
-            // Without gold trading, a spare copy goes to a partner this leader likes: a running deal builds goodwill.
-            if (Attitude(partner.Id) >= Disposition.Pleased)
-                Propose(partner.Id, [new(ctx.PlayerId, TradeItemKind.Resource, give.Id)]);
+            bool avoidArming = partner.Id == warTarget || attitude <= Disposition.Annoyed;
+            var give = spare.FirstOrDefault(b => Held(partner.Id, b.Id) == 0 && (!avoidArming || !IsStrategicMilitary(b)));
+            if (give is not null)
+            {
+                // A swap when both sides have something to spare; otherwise sell the spare copy for gold per turn.
+                var items = get is not null
+                    ? new List<DiplomaticTradeItem> { new(ctx.PlayerId, TradeItemKind.Resource, give.Id), new(partner.Id, TradeItemKind.Resource, get.Id) }
+                    : new List<DiplomaticTradeItem> { new(ctx.PlayerId, TradeItemKind.Resource, give.Id), new(partner.Id, TradeItemKind.GoldPerTurn, Amount: SalePrice(give.Id)) };
+                if (Value(items, partner.Id) > 0 && diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, items) is null
+                    && Propose(partner.Id, items)) continue;
+                // Without gold trading, a spare luxury/health copy goes to a partner this leader likes.
+                if (attitude >= Disposition.Pleased && !IsStrategicMilitary(give))
+                    Propose(partner.Id, [new(ctx.PlayerId, TradeItemKind.Resource, give.Id)]);
+                continue;
+            }
+            // No spare resource to swap, but a partner has a spare copy of a critical strategic resource we need:
+            // offer gold per turn to import it (e.g. Iron or Horses).
+            if (get is not null && IsStrategicMilitary(get) && ResourceWorth(get.Id, held: 0) >= 80 && ctx.Self.Treasury >= 30)
+            {
+                long offerGpt = Math.Max(2, SalePrice(get.Id));
+                List<DiplomaticTradeItem> buyItems =
+                [
+                    new(ctx.PlayerId, TradeItemKind.GoldPerTurn, Amount: offerGpt),
+                    new(partner.Id, TradeItemKind.Resource, get.Id),
+                ];
+                if (Value(buyItems, partner.Id) > 0 && diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, buyItems) is null)
+                    Propose(partner.Id, buyItems);
+            }
         }
     }
 
@@ -341,15 +392,16 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
             if (partner.Id == warTarget || Pending(diplomacy, partner.Id) || Attitude(partner.Id) == Disposition.Furious) continue;
             // Don't feed techs to the #1 rival when they are already ahead of or close to us.
             int partnerScore = ctx.Sim.State.Cities.Count(c => c.Owner == partner.Id) * 3 + ctx.Sim.TeamOf(partner.Id).Techs.Count;
-            if (partner.Id == leadingRival && partnerScore >= ourScore - 3) continue;
+            bool skipGivingTech = partner.Id == leadingRival && partnerScore >= ourScore - 3;
             var partnerTechs = ctx.Sim.TeamOf(partner.Id).Techs;
             var wanted = partnerTechs.Where(t => !ctx.Team.Techs.Contains(t))
                 .OrderByDescending(TechCost).ThenBy(t => t, StringComparer.Ordinal).ToArray();
             var offerable = ctx.Team.Techs.Where(t => !partnerTechs.Contains(t))
                 .OrderBy(TechCost).ThenBy(t => t, StringComparer.Ordinal).ToArray();
-            if (offerable.Length == 0) continue;
+            if ((skipGivingTech || offerable.Length == 0) && wanted.Length == 0) continue;
 
             bool traded = false;
+            if (!skipGivingTech && offerable.Length > 0)
             foreach (var get in wanted)
             {
                 long getCost = TechCost(get);
@@ -371,15 +423,39 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
 
             // Sell a cheaper known tech for lump-sum gold when the partner has spare treasury.
             long goldAsk = (partner.Treasury * 2 / 3) / 10 * 10;
-            if (goldAsk < 40) continue;
-            var saleTech = offerable[0];
-            List<DiplomaticTradeItem> saleItems =
-            [
-                new(ctx.PlayerId, TradeItemKind.Technology, saleTech),
-                new(partner.Id, TradeItemKind.Gold, Amount: goldAsk),
-            ];
-            if (diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, saleItems) is null)
-                Propose(partner.Id, saleItems);
+            if (!skipGivingTech && offerable.Length > 0 && goldAsk >= 40)
+            {
+                var saleTech = offerable[0];
+                List<DiplomaticTradeItem> saleItems =
+                [
+                    new(ctx.PlayerId, TradeItemKind.Technology, saleTech),
+                    new(partner.Id, TradeItemKind.Gold, Amount: goldAsk),
+                ];
+                if (diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, saleItems) is null && Propose(partner.Id, saleItems))
+                    continue;
+            }
+
+            // Buy a wanted tech with surplus lump-sum gold when rich enough.
+            if (!CanPropose || wanted.Length == 0) continue;
+            long surplus = ctx.Self.Treasury - EconomyPlanner.Reserve(ctx.Cities.Count);
+            if (surplus < 30) continue;
+            var theirAttitude = diplomacy.GetAttitude(ctx.Sim, partner.Id, ctx.PlayerId).Tier;
+            long theirMargin = Math.Max(0, Margin(theirAttitude));
+            if (theirMargin >= 1000) continue;
+            foreach (var buyTech in wanted)
+            {
+                long baseVal = TechReceiveValue(buyTech);
+                int knownOthers = Math.Max(0, KnownRivalTeamsWithTech(buyTech) - 1);
+                long offerGold = Math.Max(20, (baseVal * TechMonopolyPercent(knownOthers) / 100 + theirMargin + 9) / 10 * 10);
+                if (offerGold > surplus || offerGold > baseVal * 14 / 10) continue;
+                List<DiplomaticTradeItem> buyItems =
+                [
+                    new(ctx.PlayerId, TradeItemKind.Gold, Amount: offerGold),
+                    new(partner.Id, TradeItemKind.Technology, buyTech),
+                ];
+                if (diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, partner.Id, buyItems) is null && Propose(partner.Id, buyItems))
+                    break;
+            }
         }
     }
 
