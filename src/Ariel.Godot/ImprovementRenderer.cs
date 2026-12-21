@@ -24,14 +24,16 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// (garden plots, rails). Scene extras <c>{"clear": "centre"}</c> keep scatter props on the tile. Scene extras
 /// <c>{"faceRiver": true}</c> ask the map to stand the model on the river's near waterline, +X straight across the water
 /// (the watermill wheel stands in the river). Scene extras <c>{"shader": "&lt;name&gt;"}</c> draw the model with
-/// <c>res://shaders/&lt;name&gt;.gdshader</c> and the surface textures it declares, and such a model casts the sun's shadow:
+/// <c>res://shaders/&lt;name&gt;.gdshader</c> and the surface textures it declares:
 /// <c>"improvement"</c> for the improvements modelled in Blender (tools/art/improvements_blender, the kind table and
-/// colour convention in its surface.py). Parts are batched per model and part into MultiMeshes, with fog as instance colour.
+/// colour convention in its surface.py). Every model casts the sun's shadow (<see cref="SunShadows"/>). Parts are batched
+/// per model and part into MultiMeshes, with fog as instance colour.
 /// A model with the scene extra <c>cityRing</c> is a wall kit instead (modelled in Blender by tools/art/walls_blender.py): its parts
 /// (<c>curtain</c>, <c>tower</c>, <c>gate</c>) are measured into a
 /// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
 /// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs, and textured covers
-/// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs.
+/// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs, and the contact
+/// shadows under the plain vertex-coloured resource models' parts in ImprovementRenderer.Shadows.cs.
 /// Scene extras <c>{"fields": "&lt;texture&gt;"}</c> ask for fields laid out over the model's tile (ImprovementRenderer.Fields.cs).
 /// Scene extras <c>{"splash": 1}</c> ask the shader to muddy the model's upright faces near the ground, and
 /// <c>{"ruin": "flag,hall_b"}</c> name the parts an improvement in disrepair has lost, and <c>{"wreck": "hall_b_burnt"}</c>
@@ -44,9 +46,10 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     private const float NormalStep = 0.04f;
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     /// <summary>One part of a model: its mesh, its place in the model, whether it tilts with the ground, its ground
-    /// patch footprint in part space (null when it has none), and its cover when the part is one (drawn draped, not
-    /// as a mesh).</summary>
-    private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape, Footprint? Footprint, Cover? Cover);
+    /// patch footprint in part space (null when it has none), its cover when the part is one (drawn draped, not
+    /// as a mesh), and where it meets the ground for a contact shadow (null when it does not).</summary>
+    private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape, Footprint? Footprint, Cover? Cover,
+        Contact? Contact);
     /// <summary>A loaded model. ClearsTile is false when the model asks (scene extras <c>"clear": "centre"</c>) to keep
     /// scatter props around it, as camps and lumbermills standing among trees do. A wall kit has CityRing above zero,
     /// its measurements in Kit and the piece index of each kit part in KitPieces. Shader names the model's shader
@@ -145,12 +148,12 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                     Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = material,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 };
-                // Walls and shader-drawn models cast the sun's shadow; the plain vertex-coloured models stay without.
-                if (material != null) SunShadows.MakeCaster(node);
+                SunShadows.MakeCaster(node);
                 AddChild(node);
             }
         }
         AddDecals(placements);
+        AddContactShadows(placements);
         AddCovers(placements);
         AddFields(sites);
     }
@@ -257,8 +260,9 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                     kitPieces[kind] = pieces.Count;
                     outlines[kind] = OutlineOf(mesh, part.Basis);
                 }
+                var footprint = FootprintOf(name, mesh);
                 pieces.Add(new Piece(mesh, part.Position, part.Basis, name.StartsWith("ground", StringComparison.OrdinalIgnoreCase),
-                    FootprintOf(name, mesh), CoverOf(name, mesh)));
+                    footprint, CoverOf(name, mesh), ContactOf(name, mesh, footprint)));
                 pieceNames.Add(name);
             }
             if (pieces.Count == 0) throw new InvalidOperationException("Model has no renderable parts");

@@ -25,16 +25,16 @@ internal static class ContactShadows
     /// <summary>The shadow's box at the foot of a building: its footprint (<paramref name="width"/> along its own x,
     /// <paramref name="depth"/> along its z, turned by <paramref name="yaw"/> as the lot is) grown by
     /// <see cref="FootprintMargin"/>, reaching <paramref name="up"/> up its walls and as far down. Draw it with
-    /// <see cref="FootprintColour"/>.</summary>
+    /// <see cref="FootprintColour"/> and <see cref="Footprints"/>.</summary>
     public static Transform3D Footprint(Vector3 foot, float yaw, float width, float depth, float up)
     {
         var size = new Vector3(width / 2 + FootprintMargin, up, depth / 2 + FootprintMargin);
         return new Transform3D(new Basis(Vector3.Up, yaw).Scaled(size), foot);
     }
 
-    /// <summary>The instance colour of a footprint shadow (see contact_shadow.gdshader): its strength, the footprint
-    /// shape and the margin.</summary>
-    public static Color FootprintColour(float strength) => new(strength, 1, FootprintMargin * 10);
+    /// <summary>The instance colour of a footprint shadow (see contact_shadow.gdshader): its strength and the margin.
+    /// Draw it with <see cref="Footprints"/>.</summary>
+    public static Color FootprintColour(float strength) => new(strength, 0, FootprintMargin * 10);
 
     /// <summary>A box from -1 to 1 on each axis.</summary>
     public static readonly Mesh Mesh = new BoxMesh { Size = new Vector3(2, 2, 2) };
@@ -56,6 +56,21 @@ internal static class ContactShadows
             _overGround = (ShaderMaterial)Material.Duplicate();
             _overGround.RenderPriority = DrawOrder.ContactShadows;
             return _overGround;
+        }
+    }
+
+    private static ShaderMaterial? _footprints;
+
+    /// <summary>The material for buildings' footprint shadows (<see cref="Footprint"/>): the box's rectangle rather than a
+    /// round shadow, over a city's ground as <see cref="OverGround"/> is.</summary>
+    public static ShaderMaterial Footprints
+    {
+        get
+        {
+            if (_footprints != null) return _footprints;
+            _footprints = (ShaderMaterial)OverGround.Duplicate();
+            _footprints.SetShaderParameter("footprint", true);
+            return _footprints;
         }
     }
 

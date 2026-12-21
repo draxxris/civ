@@ -147,7 +147,7 @@ internal sealed partial class CityRenderer(float[] copies, Func<float, float, fl
         foreach (float offset in copies)
             AddChild(new MultiMeshInstance3D
             {
-                Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = ContactShadows.OverGround,
+                Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = ContactShadows.Footprints,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
     }
