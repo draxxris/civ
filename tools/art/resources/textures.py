@@ -262,3 +262,39 @@ def salt_flat_mud() -> Image.Image:
     dust = np.clip(periodic((SIZE, SIZE), 2, 196) * 3 - 1.7, 0, 1)
     base = _mix(base, _rgb(0xD8D4CA)[None, None], dust * 0.5)
     return _image(base * _grain(197, 0.2))
+
+
+@cache
+def soil() -> Image.Image:
+    """Turned earth: dark, crumbly brown with paler clods."""
+    base = _mix(_rgb(0x6A4A30)[None, None], _rgb(0x4A3220)[None, None], periodic((SIZE, SIZE), 9, 171))
+    clods = np.clip(periodic((SIZE, SIZE), 4, 172) * 3 - 1.9, 0, 1)
+    return _image(_mix(base, _rgb(0x8A6644)[None, None], clods * 0.6) * _grain(173, 0.2))
+
+
+@cache
+def potato_skin() -> Image.Image:
+    """Russet potato skin: mottled brown with rough, darker netting, small dark eyes and smears of the earth it
+    grew in."""
+    base = _mix(_rgb(0xB98A55)[None, None], _rgb(0x94663A)[None, None], periodic((SIZE, SIZE), 12, 181))
+    base = _mix(base, _rgb(0x7A5230)[None, None], _cracks(182, 5, 0.07) * 0.5)
+    earth = np.clip(periodic((SIZE, SIZE), 10, 183) * 3 - 1.8, 0, 1)
+    base = _mix(base, _rgb(0x5E3E26)[None, None], earth * 0.55)
+    y, x = np.mgrid[0:SIZE, 0:SIZE]
+    eyes = np.zeros((SIZE, SIZE))
+    for cx, cy in np.random.default_rng(184).uniform(0, SIZE, (9, 2)):
+        dx, dy = ((x - cx + SIZE / 2) % SIZE - SIZE / 2, (y - cy + SIZE / 2) % SIZE - SIZE / 2)
+        eyes = np.maximum(eyes, np.clip(1.6 - np.hypot(dx / 11, dy / 5), 0, 1))
+    return _image(_mix(base, _rgb(0x40281A)[None, None], eyes * 0.85) * _grain(185, 0.16))
+
+
+@cache
+def cocoon_silk() -> Image.Image:
+    """A cocoon's wound thread: cream strands crossing at a slant, with darker gaps between them. u runs once round
+    the cocoon and tiles."""
+    v, u = np.mgrid[0:SIZE, 0:SIZE] / SIZE
+    sway = 0.12 * periodic((SIZE, SIZE), 14, 191)
+    strands = [np.abs(np.sin(np.pi * (v * 13 + way * u * 4 + sway * 5))) for way in (1, -1)]
+    gap = np.maximum(*[np.clip(1 - s / 0.45, 0, 1) for s in strands])
+    base = _mix(_rgb(0xFBEBBE)[None, None], _rgb(0xEACB84)[None, None], periodic((SIZE, SIZE), 12, 192))
+    return _image(_mix(base, _rgb(0xC0914A)[None, None], gap * 0.55) * _grain(193, 0.08))
