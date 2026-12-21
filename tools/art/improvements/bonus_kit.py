@@ -1,4 +1,4 @@
-"""Shared pieces for the resource (bonus) models in bonus_plants, bonus_animals, bonus_minerals and bonus_sea.
+"""Shared pieces for the resource (bonus) models in bonus_plants, bonus_animals and bonus_minerals.
 
 A resource model stands on a spot off the tile centre (BonusSpot in src/Ariel.Client.Core/Terrain/BonusSpot.cs), so a
 unit token, a city or an improvement model can share the tile. Keep every model compact: all geometry within about
@@ -14,7 +14,7 @@ import math
 import numpy as np
 
 from .kit import FOOT, Part, beam, cylinder, lumpy_mound, srgb  # noqa: F401
-from .sea_shapes import solid
+from .solids import solid
 
 RIPPLE = srgb(0xCFE3E6)
 RIPPLE_DARK = srgb(0xA9C8CF)

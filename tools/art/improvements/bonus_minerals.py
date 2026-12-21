@@ -11,7 +11,7 @@ from .bonus_kit import blobby, puffs, ripples
 from .bonus_farm import OIL, OIL_SHEEN, blob
 from .kit import *  # noqa: F401,F403
 from .kit import Part, at
-from .sea_shapes import solid
+from .solids import solid
 
 DEEP = -0.12  # a chimney's foot: deep enough for a hill's flank
 

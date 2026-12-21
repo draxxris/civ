@@ -20,13 +20,13 @@ sys.path.insert(0, str(HERE.parent))  # tools/art: this package and glb_writer
 sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
 
 from content_roots import module_dir  # noqa: E402
-from resources import crops, groves, minerals, plants, tallcrops  # noqa: E402
+from resources import crops, groves, minerals, plants, sea, tallcrops  # noqa: E402
 from resources.geometry import box_uvs, finish  # noqa: E402
 from resources.minerals import TILE  # noqa: E402
 from resources.occlusion import bake  # noqa: E402
 from resources.writer import write  # noqa: E402
 
-GROUPS = [minerals, plants, crops, tallcrops, groves]
+GROUPS = [minerals, plants, crops, tallcrops, groves, sea]
 REPO_ROOT = HERE.parents[2]
 
 

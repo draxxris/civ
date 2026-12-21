@@ -20,7 +20,7 @@ import importlib
 
 from improvements.kit import REPO_ROOT, models_dir, write
 
-GROUPS = ["bonus_plants", "bonus_animals", "bonus_minerals", "bonus_sea"]
+GROUPS = ["bonus_plants", "bonus_animals", "bonus_minerals"]
 
 
 def models() -> dict:

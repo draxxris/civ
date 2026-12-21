@@ -36,12 +36,10 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         {
             var (radius, low) = Extent(mods.Catalog.ModelPath(bonus.Id)!);
             bool sea = SeaOnly(bonus, water);
-            // Drawn at the resource scale, a land model on its tile's centre stays inside the tile (inner radius ~0.87),
-            // so it never stands on the next tile's ground; on a corner it is drawn smaller (BonusSpot.Scale). A sea
-            // model always stands on a corner, at the resource scale, and may reach a little past the tile over open water.
+            // Drawn at the resource scale, a model on its tile's centre stays inside the tile (inner radius ~0.87), so it
+            // never stands on the next tile; on a corner it is drawn smaller (BonusSpot.Scale).
             double reach = radius * BonusSpot.ModelScale;
-            double room = sea ? BonusSpot.CornerReach + BonusSpot.SeaOverreach : BonusSpot.OpenReach;
-            Assert.True(reach <= room, $"{bonus.Id} reaches {reach:F3} from its spot");
+            Assert.True(reach <= BonusSpot.OpenReach, $"{bonus.Id} reaches {reach:F3} from its spot");
             if (sea) Assert.True(low < 0, $"{bonus.Id} should reach below the sea surface");
         }
     }
@@ -121,7 +119,7 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal(0.5 * BonusSpot.ModelScale, BonusSpot.Place(field, x, z, water: false, 0.2, built: false, clearing: 0.5).ClearRadius, 9);
         Assert.Equal(open, BonusSpot.Place(field, x, z, water: false, reach, built: false, clearing: 0.1));
         // A small model keeps the resource scale on a corner.
-        Assert.Equal(BonusSpot.ModelScale, BonusSpot.Scale(0, 0.2, water: false));
+        Assert.Equal(BonusSpot.ModelScale, BonusSpot.Scale(0, 0.2));
         for (int spot = 0; spot < BonusSpot.Count; spot++)
         {
             var (sx, sz) = BonusSpot.Offset(spot);
@@ -133,6 +131,20 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
                 Assert.True(Math.Sqrt(3) / 2 - (sx * Math.Cos(a) + sz * Math.Sin(a)) >= BonusSpot.CornerReach - 1e-9);
             }
         }
+    }
+
+    [Fact]
+    public void Sea_resource_fills_open_water_and_moves_to_a_corner_once_something_is_built()
+    {
+        var snapshot = TerrainTestMaps.Uniform(ReliefClass.DeepWater);
+        var field = new TerrainField(snapshot, 3);
+        var (x, z) = TerrainTestMaps.Centre(snapshot.Grid.HexOf(new TileId(5 * 16 + 5)));
+        double reach = BonusSpot.OpenReach / BonusSpot.ModelScale;
+        var open = BonusSpot.Place(field, x, z, water: true, reach, built: false);
+        Assert.Equal((BonusSpot.Centre, BonusSpot.ModelScale), (open.Spot, open.Scale));
+        var built = BonusSpot.Place(field, x, z, water: true, reach, built: true);
+        Assert.NotEqual(BonusSpot.Centre, built.Spot);
+        Assert.True(reach * built.Scale <= BonusSpot.CornerReach + 1e-9);
     }
 
     [Fact]

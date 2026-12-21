@@ -10,7 +10,7 @@ from .bonus_kit import blobby, leg, puffs, scaled, spindle  # noqa: F401
 from .bonus_farm import HORSE_BAY, HORSE_DARK, HORSE_GREY, blob, horse, tube
 from .kit import *  # noqa: F401,F403
 from .kit import FOOT, Part, at
-from .sea_shapes import solid
+from .solids import solid
 
 COW_WHITE = srgb(0xEDE8DE)
 COW_BLACK = srgb(0x2A2622)

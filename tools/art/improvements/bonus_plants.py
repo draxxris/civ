@@ -8,7 +8,7 @@ import random
 from .bonus_farm import ball, blob
 from .kit import *  # noqa: F401,F403
 from .kit import FOOT, Part, at
-from .sea_shapes import solid
+from .solids import solid
 
 MOSS = srgb(0x5E7A3A)
 MOSS_DARK = srgb(0x4A6230)
