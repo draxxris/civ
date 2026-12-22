@@ -368,6 +368,7 @@ dotnet = "10"
 TMPDIR = "/var/tmp"
 __NV_PRIME_RENDER_OFFLOAD = "1"
 __GLX_VENDOR_LIBRARY_NAME = "nvidia"
+_.file = ".env"
 
 [tasks."test:mutation"]
 description = "Mutation-test chosen source files with Stryker.NET on a scratch copy under /var/tmp/ariel (per-test kill matrix in the JSON report): mise run test:mutation -- tests/Ariel.Mods.Tests Ariel.Rules.csproj 'Research/**/*.cs' [-- stryker options]"
