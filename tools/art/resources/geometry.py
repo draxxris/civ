@@ -7,6 +7,7 @@ each triangle takes the planar projection its face is closest to and vertices on
 from __future__ import annotations
 
 import math
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -72,6 +73,27 @@ def vertex_normals(positions: np.ndarray, triangles: np.ndarray) -> np.ndarray:
     return normals
 
 
+# The share of their full detail that shapes are built with: less inside coarse().
+_detail = 1.0
+
+
+@contextmanager
+def coarse(share: float):
+    """Build shapes (turned solids, limbs, leaves, lumps) with share of their rows and sides: the same plant with fewer
+    triangles, for one drawn small and many times over (rows.py)."""
+    global _detail
+    before, _detail = _detail, share
+    try:
+        yield
+    finally:
+        _detail = before
+
+
+def fewer(count: int, least: int) -> int:
+    """A count of rows or sides at the detail in force, never under least (nor raised to it)."""
+    return min(count, max(least, round(count * _detail)))
+
+
 _SPHERES: dict[int, tuple[np.ndarray, np.ndarray]] = {}
 
 
@@ -108,7 +130,7 @@ def icosphere(subdivisions: int) -> tuple[np.ndarray, np.ndarray]:
 
 def blob(size, seed: int, *, subdivisions: int = 3, lumps: float = 0.18, scale: float = 1.6) -> Mesh:
     """A noise-displaced sphere of size (x, y, z) half extents, centred on the origin."""
-    points, faces = icosphere(subdivisions)
+    points, faces = icosphere(fewer(subdivisions, 1))
     rng = np.random.default_rng(seed)
     shift = rng.uniform(-50, 50, 3)
     n = fbm(points * scale + shift, octaves=4)
@@ -314,7 +336,7 @@ def turned(profile: list[tuple[float, float]], sides: int = 16) -> Mesh:
     """A smooth solid spun round +Y from (radius, height) pairs, foot up, that may close to a point at either end.
     Normals come from the profile's slope, so neither the seam nor the ends show. Texture u runs once round it and v
     from its top (0) to its foot (1), by the row."""
-    rows = len(profile)
+    rows, sides = len(profile), fewer(sides, 5)
     curve = np.array(profile, float)
     slope = np.gradient(curve, axis=0)
     positions, normals, uvs, triangles = [], [], [], []
@@ -335,7 +357,7 @@ def turned(profile: list[tuple[float, float]], sides: int = 16) -> Mesh:
 def lathe(profile: list[tuple[float, float]], sides: int = 16, close: bool = True) -> Mesh:
     """A turned solid (a jar, a barrel): profile is (radius, height) pairs from the foot up, spun round +Y. Texture
     u runs once round it and v up the profile; the top is closed with a cap when close is set."""
-    rows = len(profile)
+    rows, sides = len(profile), fewer(sides, 5)
     positions, uvs, triangles = [], [], []
     for k in range(sides + 1):
         a = math.tau * k / sides

@@ -14,7 +14,7 @@ import math
 import numpy as np
 from PIL import Image
 
-from .geometry import Mesh, blob, finish, lathe, merge, orient, turned
+from .geometry import Mesh, blob, fewer, finish, lathe, merge, orient, turned
 from .noise import periodic
 from .textures import SIZE, _image, _mix, _rgb
 from .writer import Material
@@ -81,7 +81,7 @@ ROWS, SIDES = 12, 16
 
 def _polar(radius, height, rows: int = ROWS, sides: int = SIDES) -> Mesh:
     """A turned solid from its radius and height as functions of the angle from its stem end (0 to pi)."""
-    angles = np.linspace(math.pi, 0, rows + 1)
+    angles = np.linspace(math.pi, 0, fewer(rows, 3) + 1)
     return turned([(max(0.0, float(radius(a))), float(height(a))) for a in angles], sides)
 
 

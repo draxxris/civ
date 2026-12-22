@@ -1,6 +1,5 @@
 using Ariel.Client.Terrain;
 using Godot;
-using Flat = System.Numerics.Vector2;
 
 namespace Ariel.Client;
 
@@ -44,20 +43,6 @@ internal sealed partial class ImprovementRenderer
 
     /// <summary>The fields texture a model asks for (scene extras <c>fields</c>), or null when it has no fields.</summary>
     public string? FieldsOf(string id) => ModelOf(id)?.Fields;
-
-    /// <summary>Where the parts of a placed model touch the ground: the middle and rough radius of each part's
-    /// footprint, in world space.</summary>
-    public IEnumerable<(Flat At, float Radius)> Footprints(ImprovementSite site)
-    {
-        if (ModelOf(site.Id) is not { } model) yield break;
-        var turn = new Basis(Vector3.Up, site.Yaw);
-        foreach (var piece in model.Pieces)
-        {
-            if (piece.Footprint is not { } footprint) continue;
-            var at = site.Centre + turn * (piece.Offset + piece.Basis * new Vector3(footprint.Centre.X, 0, footprint.Centre.Y));
-            yield return (new Flat(at.X, at.Z), footprint.Radius);
-        }
-    }
 
     /// <summary>Drape every site's fields, one mesh per texture, and add each once per world copy.</summary>
     private void AddFields(IReadOnlyList<ImprovementSite> sites)

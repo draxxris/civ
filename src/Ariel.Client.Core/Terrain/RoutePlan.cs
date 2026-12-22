@@ -302,14 +302,21 @@ public static class RouteJunction
     public static float Distance(IReadOnlyList<Vector2[]> lines, Vector2 p)
     {
         float best = float.MaxValue;
-        foreach (var line in lines)
-            for (int i = 1; i < line.Length; i++)
-            {
-                var (a, b) = (line[i - 1], line[i]);
-                var ab = b - a;
-                float t = ab.LengthSquared() > 0 ? Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1) : 0;
-                best = MathF.Min(best, Vector2.Distance(p, a + ab * t));
-            }
+        foreach (var line in lines) best = MathF.Min(best, Distance(line, p));
+        return best;
+    }
+
+    /// <summary>Distance from a point to a polyline.</summary>
+    public static float Distance(Vector2[] line, Vector2 p)
+    {
+        float best = float.MaxValue;
+        for (int i = 1; i < line.Length; i++)
+        {
+            var (a, b) = (line[i - 1], line[i]);
+            var ab = b - a;
+            float t = ab.LengthSquared() > 0 ? Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1) : 0;
+            best = MathF.Min(best, Vector2.Distance(p, a + ab * t));
+        }
         return best;
     }
 

@@ -43,7 +43,12 @@ internal sealed partial class ImprovementRenderer
     /// <summary>The footprint of one part, or null when it carries its own ground, opts out or never touches the ground.</summary>
     private static Footprint? FootprintOf(string name, ArrayMesh mesh)
     {
-        if (HasOwnGround(name)) return null;
+        return HasOwnGround(name) ? null : BaseOf(mesh);
+    }
+
+    /// <summary>The ground a part's mesh covers where it stands: its points near the ground, or null when it has none.</summary>
+    private static Footprint? BaseOf(ArrayMesh mesh)
+    {
         var low = new List<Vector2>();
         for (int s = 0; s < mesh.GetSurfaceCount(); s++)
             foreach (var v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
@@ -125,7 +130,7 @@ internal sealed partial class ImprovementRenderer
         return outline;
     }
 
-    /// <summary>Drape the footprint of every placed part into one mesh and add it once per world copy.</summary>
+    /// <summary>Drape the footprint of every placed part and every crop plant into one mesh and add it once per world copy.</summary>
     private void AddDecals(List<Placement> placements)
     {
         DecalTriangles = 0;
@@ -135,7 +140,9 @@ internal sealed partial class ImprovementRenderer
         var indices = new List<int>();
         foreach (var placement in placements)
             if (_models[placement.Id]!.Pieces[placement.Piece].Footprint is { } footprint)
-                Drape(footprint, placement, vertices, normals, colours, indices);
+                Drape(footprint, new Transform3D(placement.Basis, placement.At), placement.Fog, placement.Seed, Earth, WornStrength(footprint.Radius), vertices, normals, colours, indices);
+        foreach (var foot in _cropFeet)
+            if (foot.Part.Earth is { } earth) Drape(earth, foot.At, foot.Fog, foot.Seed, CropEarth, CropEarthStrength, vertices, normals, colours, indices);
         if (indices.Count == 0) return;
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -157,20 +164,27 @@ internal sealed partial class ImprovementRenderer
     private static uint Seed(Vector3 centre, int footprint) =>
         (uint)(Mathf.RoundToInt(centre.X * 64) * 73856093 ^ Mathf.RoundToInt(centre.Z * 64) * 19349663 ^ footprint * 83492791);
 
+    /// <summary>How far a patch reaches past its footprint at full strength, and the width of its soft rim beyond that,
+    /// for a footprint of a given radius.</summary>
+    private static float PatchMargin(float radius) => 0.03f + 0.15f * radius;
+    private static float PatchFeather(float radius) => Mathf.Clamp(0.06f + 0.45f * radius, 0.06f, 0.18f);
+
+    /// <summary>How strongly the worn earth under a part of a given radius covers the ground: a post's is fainter.</summary>
+    private static float WornStrength(float radius) => 0.48f * Mathf.Clamp(radius / 0.1f, 0.5f, 1f);
+
     /// <summary>One patch: a fan over the grown hull, then two feathered rings, each vertex seated on the ground.</summary>
-    private void Drape(Footprint footprint, Placement placement,
+    private void Drape(Footprint footprint, Transform3D stood, float fog, uint seed, Color earth, float strength,
         List<Vector3> vertices, List<Vector3> normals, List<Color> colours, List<int> indices)
     {
-        uint seed = placement.Seed;
-        Vector3 World(Vector2 p) => placement.At + placement.Basis * new Vector3(p.X, 0, p.Y);
+        Vector3 World(Vector2 p) => stood * new Vector3(p.X, 0, p.Y);
         var middle = World(footprint.Centre);
         if (ground(middle.X, middle.Z) <= SeaLevel) return;
 
         float r = footprint.Radius;
-        float margin = 0.03f + 0.15f * r;
-        float feather = Mathf.Clamp(0.06f + 0.45f * r, 0.06f, 0.18f);
-        float strength = 0.48f * Mathf.Clamp(r / 0.1f, 0.5f, 1f) * (0.85f + 0.3f * Hash32.Jitter(seed, -1));
-        var tint = new Color(Earth.R * placement.Fog, Earth.G * placement.Fog, Earth.B * placement.Fog);
+        float margin = PatchMargin(r);
+        float feather = PatchFeather(r);
+        strength *= 0.85f + 0.3f * Hash32.Jitter(seed, -1);
+        var tint = new Color(earth.R * fog, earth.G * fog, earth.B * fog);
         int first = vertices.Count;
         void Add(Vector3 at, float alpha)
         {

@@ -65,6 +65,7 @@ internal sealed partial class ImprovementRenderer
                 props.Add((ContactShadows.Box(foot, contact.Bounds, scale, style), placement.Fog * style.Strength));
             }
         }
+        AddCropShadows(props);
         AddShadowBatch(figures, ContactShadows.UnderFigures);
         AddShadowBatch(props, ContactShadows.Material);
     }

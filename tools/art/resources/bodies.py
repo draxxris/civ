@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from .geometry import Mesh, finish, merge
+from .geometry import Mesh, fewer, finish, merge
 
 
 def curve(points, count: int) -> np.ndarray:
@@ -50,6 +50,7 @@ def loft(spine, half_width, half_height, side=(0.0, 0.0, 1.0), rows: int = 28, s
     both, each given at even steps along the spine and smoothed. Over its first blunt share the body rounds up to that
     size from a point, as a ball does. Texture v runs from head (0) to tail (1); u runs
     round the body from its back (0) down one flank to the belly (0.5) and up the other."""
+    rows, sides = fewer(rows, 3), fewer(sides, 5)
     # Rows crowd toward both ends, so a blunt nose stays round.
     t = 0.5 - 0.5 * np.cos(np.linspace(0, math.pi, rows))
     even = np.linspace(0, 1, 200)

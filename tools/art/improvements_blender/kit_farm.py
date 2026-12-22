@@ -51,8 +51,9 @@ def paint(hex_colour: int, kind: int = PLAIN) -> tuple:
 class Part:
     """One top-level node: a Building (main mesh m, wall solid, cutters cut) and the paints its faces use."""
 
-    def __init__(self, name: str, x: float = 0.0, z: float = 0.0, yaw: float = 0.0):
-        self.name, self.offset, self.yaw = name, (x, 0.0, z), yaw
+    def __init__(self, name: str, x: float = 0.0, z: float = 0.0, yaw: float = 0.0, scale: float = 1.0):
+        """At (x, z), turned by yaw, and built scale times the size its coordinates give (not a cover)."""
+        self.name, self.offset, self.yaw, self.scale = name, (x, 0.0, z), yaw, scale
         self.b = Building()
         self.paints: list[tuple] = []
         self.uv: dict | None = None  # a cover's texture placement
@@ -352,6 +353,7 @@ def _object(part: Part) -> bpy.types.Object:
             poly.use_smooth = False
         mesh.color_attributes.active_color = attr
         mesh.materials.clear()
+        mesh.transform(Matrix.Scale(part.scale, 4))
     ob = bpy.data.objects.new(part.name, mesh)
     bpy.context.scene.collection.objects.link(ob)
     ob.location = P(*part.offset)

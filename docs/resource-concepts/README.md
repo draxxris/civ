@@ -3,7 +3,7 @@
 Redesigns of the map resource models, drawn by an image model from a grey-background render of the model as it stood.
 They are paid for and cannot be drawn again the same way, so every one is kept, chosen or not.
 
-Each folder is one resource:
+Each folder is one resource, or one improvement (`improvement_*`):
 
 - `before.png`: the model the concepts started from (`mise run art:resource-sheet -- NAME OUT.png`).
 - `option*.jpg`: the concepts, untouched.

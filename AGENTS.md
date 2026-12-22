@@ -28,6 +28,44 @@ them in from the shared local LFS store (`git lfs checkout`, no network) and fet
 only what the store lacks. If you see that failure, run `mise run assets`; do not report
 it as a known failure.
 
+## Models in the World Must Sit in the Terrain
+
+Every model placed on the map (tree, crop, resource, improvement, building, unit, prop)
+must interact with the ground it stands on, subtly, so it never looks like it floats or was
+pasted on. This is part of making the model, not polish: do it without being asked, in the
+same change that adds or alters the model.
+
+A new or changed model is not finished until all of these hold:
+
+- **The ground changes at its base.** Trunks, stalks and walls get a soft patch of worn or
+  worked earth, slightly darker than the terrain, right around the foot. It must fade out at
+  its edge. Never use a slab, plinth or bed of dirt as a "foundation".
+- **It has contact shading.** The ground darkens under and beside the foot (a contact
+  shadow), the model's own base darkens toward the ground (baked ambient occlusion or
+  `foot_darkness`), and the model casts the sun's shadow.
+- **It follows the terrain.** It is seated on the height under it and bends or shears with
+  the slope. Earth, rows, fences and wires curve with the ground; plants and walls stay
+  upright. The foot runs slightly below the surface so no gap shows on a slope.
+- **Water is the exception.** Models standing in water get no earth. They still need to meet
+  the surface (foam, ripples, or a wet base).
+
+Use what exists rather than adding a new mechanism:
+
+| What is placed | Earth at the base | Contact shadow |
+| --- | --- | --- |
+| Improvement and resource parts | `ImprovementRenderer.Decals.cs` (automatic) | `ImprovementRenderer.Shadows.cs`; the improvement shader's `foot_darkness` |
+| Crops in rows | `ImprovementRenderer.CropFeet.cs` | the same file |
+| Trees, rocks and other scatter | the scatter set's ground litter | `ScatterInstance.Shadow`, `ScatterRenderer.DarkenBase` |
+| City buildings and units | the city ground | `ContactShadows` (`CityRenderer.cs`, `UnitActor.cs`) |
+
+Parts named `ground*`, `cover*`, `contour*` or `nodecal*` opt out of the automatic earth, so
+such a part must bring its own. A new renderer or placement path must draw both through
+`ContactShadows` and the ground patches, and set `SunShadows.MakeCaster`.
+
+Before showing a model to the developer, take in-game shots (`mise run shot`) on flat grass
+and on a slope, close up and at gameplay zoom, and look at the base of the model in each. A
+Blender preview or grey sheet does not show this.
+
 ## Temporary Files
 
 Write temporary files to `/var/tmp/ariel`. Do not use `/tmp`: it is a RAM-backed tmpfs

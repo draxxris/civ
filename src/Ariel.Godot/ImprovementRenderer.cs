@@ -13,6 +13,13 @@ internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float
     public float Scale { get; init; } = 1;
     /// <summary>The fields laid out on the site's tile (<see cref="FieldPlan"/>), for a model that asks for them.</summary>
     public IReadOnlyList<FieldPlot> Fields { get; init; } = [];
+    /// <summary>The resource whose plants the improvement grows (<see cref="ImprovementRenderer.CropOf"/>), or null, and the
+    /// places of its rows (<see cref="CropPlan"/>).</summary>
+    public string? Crop { get; init; }
+    public IReadOnlyList<CropCell> Cells { get; init; } = [];
+    /// <summary>Where the site's buildings stand once roads have moved them (ImprovementRenderer.Yards.cs): the ground each part of the
+    /// model covers, by part, null for a part left out. Null when every part stands as authored.</summary>
+    public IReadOnlyList<GroundBox?>? Yard { get; init; }
 }
 
 /// <summary>A city wall to draw: the wall kit's content id, the city tile centre, the planned parts and the fog shade.</summary>
@@ -40,6 +47,8 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// ground vertex by vertex (named <c>contour*</c>, such as a resource's wheat field) in ImprovementRenderer.Contours.cs, and the contact
 /// shadows under the plain vertex-coloured resource models' parts in ImprovementRenderer.Shadows.cs.
 /// Scene extras <c>{"fields": "&lt;texture&gt;"}</c> ask for fields laid out over the model's tile (ImprovementRenderer.Fields.cs).
+/// The plants an improvement grows in rows are in ImprovementRenderer.Crops.cs, and buildings moved off a road in
+/// ImprovementRenderer.Yards.cs.
 /// Scene extras <c>{"splash": 1}</c> ask the shader to muddy the model's upright faces near the ground, and
 /// <c>{"ruin": "flag,hall_b"}</c> name the parts an improvement in disrepair has lost, and <c>{"wreck": "hall_b_burnt"}</c>
 /// the parts that stand only then (a breached wall, a burnt-out hall, in the place of a lost part or beside it); each
@@ -57,10 +66,11 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     private const float NormalStep = 0.04f;
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     /// <summary>One part of a model: its mesh, its place in the model, whether it tilts with the ground, its ground
-    /// patch footprint in part space (null when it has none), its cover when the part is one (drawn draped, not
+    /// patch footprint in part space (null when it has none), the ground it covers in part space whether or not it has a
+    /// patch (null when it does not touch the ground), its cover when the part is one (drawn draped, not
     /// as a mesh), its surfaces when it is contoured (bent over the ground, not drawn as a rigid mesh), and where it
     /// meets the ground for a contact shadow (null when it does not).</summary>
-    private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape, Footprint? Footprint, Cover? Cover,
+    private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape, Footprint? Footprint, Footprint? Base, Cover? Cover,
         ContourSurface[]? Contour, Contact? Contact);
     /// <summary>A loaded model (its pieces drawn in their own glTF materials when the scene extras say
     /// <c>"materials": "own"</c>). ClearsTile is false when the model asks (scene extras <c>"clear": "centre"</c>) to keep
@@ -70,18 +80,21 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// improvement the piece stands. Reach is how far the model reaches across the ground from its origin,
     /// Clearing the radius it asks to keep free of props (scene extras <c>clearing</c>), or 0, and CentreRoom the radius
     /// round the tile centre it leaves free for the tile's resource (scene extras <c>centreRoom</c>), or 0. Ashore says, per piece, whether it is drawn on land only (scene
-    /// extras <c>ashore</c>).</summary>
+    /// extras <c>ashore</c>). Crop holds a resource's row parts, which are not among its pieces; UsualCrop, Cart (a piece's index, -1 for
+    /// none) and Idle (per piece) are an improvement's, all explained in ImprovementRenderer.Crops.cs. House is the piece that has a yard (-1 for none,
+    /// ImprovementRenderer.Yards.cs).</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
         IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields,
-        float Reach, float Clearing, float CentreRoom, Effect[] Effects, bool[] Ashore);
+        float Reach, float Clearing, float CentreRoom, Effect[] Effects, bool[] Ashore,
+        Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
     private enum Stands { Always, Sound, Decayed }
     /// <summary>One part to draw: the model and piece, where it stands (seated on the ground at At), its turn and scale,
-    /// the fog shade and the seed of its ground patch's wobble, whether its improvement is in disrepair, and whether the
-    /// part is lost to it (drawn as its earth patch only).</summary>
+    /// the fog shade and the seed of its ground patch's wobble, whether its improvement is in disrepair, whether the
+    /// part is lost to it (drawn as its earth patch only), and the crop its improvement grows.</summary>
     private readonly record struct Placement(string Id, int Piece, Vector3 At, Basis Basis, float Fog, uint Seed,
-        bool Decayed = false, bool Lost = false);
+        bool Decayed = false, bool Lost = false, string? Crop = null);
     private static readonly Dictionary<string, WallPartKind> KitPartNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ["curtain"] = WallPartKind.Curtain, ["tower"] = WallPartKind.Tower, ["gate"] = WallPartKind.Gate,
@@ -150,44 +163,53 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         Instances = Triangles = 0;
         foreach (var ((id, index), list) in batches)
         {
-            var piece = _models[id]!.Pieces[index];
-            var multi = new MultiMesh
-            {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true,
-                Mesh = piece.Mesh, InstanceCount = list.Count,
-            };
-            for (int i = 0; i < list.Count; i++)
-            {
-                multi.SetInstanceTransform(i, list[i].At);
-                multi.SetInstanceColor(i, list[i].Fog);
-                multi.SetInstanceCustomData(i, list[i].Custom);
-            }
-            Instances += list.Count;
-            for (int s = 0; s < piece.Mesh.GetSurfaceCount(); s++)
-            {
-                int indices = piece.Mesh.SurfaceGetArrayIndexLen(s);
-                Triangles += list.Count * (indices > 0 ? indices : piece.Mesh.SurfaceGetArrayLen(s)) / 3;
-            }
             var model = _models[id]!;
             var material = model.Kit != null ? _wallMaterial ??= WallMaterial()
                 : model.Shader is { } shader ? ShaderMaterialOf(shader) : null;
-            foreach (float offset in copies)
-            {
-                var node = new MultiMeshInstance3D
-                {
-                    Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = material,
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                };
-                SunShadows.MakeCaster(node);
-                AddChild(node);
-            }
+            Instances += list.Count;
+            Triangles += AddBatch(model.Pieces[index].Mesh, list, material);
         }
+        AddCrops(sites, placements);
         AddDecals(placements);
         AddContactShadows(placements);
         AddCovers(placements);
         AddContours(placements);
         AddFields(sites);
         AddEffects(sites);
+    }
+
+    /// <summary>Draw one mesh at many places, once per world copy, and return its triangles in one copy. Material
+    /// replaces the mesh's own; null keeps those.</summary>
+    private int AddBatch(ArrayMesh mesh, List<(Transform3D At, Color Fog, Color Custom)> list, Material? material)
+    {
+        var multi = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true,
+            Mesh = mesh, InstanceCount = list.Count,
+        };
+        for (int i = 0; i < list.Count; i++)
+        {
+            multi.SetInstanceTransform(i, list[i].At);
+            multi.SetInstanceColor(i, list[i].Fog);
+            multi.SetInstanceCustomData(i, list[i].Custom);
+        }
+        foreach (float offset in copies)
+        {
+            var node = new MultiMeshInstance3D
+            {
+                Multimesh = multi, Position = new Vector3(offset, 0, 0), MaterialOverride = material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            SunShadows.MakeCaster(node);
+            AddChild(node);
+        }
+        int triangles = 0;
+        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+        {
+            int indices = mesh.SurfaceGetArrayIndexLen(s);
+            triangles += list.Count * (indices > 0 ? indices : mesh.SurfaceGetArrayLen(s)) / 3;
+        }
+        return triangles;
     }
 
     /// <summary>Every part to draw: each improvement model whole, at its pieces' places in the model, and each wall
@@ -202,13 +224,13 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             bool atSea = IsAtSea(site);
             for (int i = 0, footprint = 0; i < model.Pieces.Length; i++)
             {
-                if (atSea && model.Ashore[i]) continue;
+                if ((atSea && model.Ashore[i]) || !StandsWithCrop(model, i, site.Crop)) continue;
                 var piece = model.Pieces[i];
+                if (PlaceOf(site, i, piece, turn) is not { } place) continue;
                 // A wreck is absent from a sound improvement altogether; a ruined part stays as its earth patch.
                 if (site.Decayed || model.Stands[i] != Stands.Decayed)
-                    placements.Add(new Placement(site.Id, i, site.Centre + turn * (piece.Offset * site.Scale),
-                        turn * piece.Basis.Scaled(Vector3.One * site.Scale), site.Fog,
-                        Seed(site.Centre, footprint), site.Decayed, site.Decayed && model.Stands[i] == Stands.Sound));
+                    placements.Add(new Placement(site.Id, i, place.At, place.Turn * piece.Basis.Scaled(Vector3.One * site.Scale), site.Fog,
+                        Seed(site.Centre, footprint), site.Decayed, site.Decayed && model.Stands[i] == Stands.Sound, site.Crop));
                 if (piece.Footprint != null) footprint++;
             }
         }
@@ -283,9 +305,11 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             root = document.GenerateScene(state);
             bool ownMaterials = ExtraOf(state, "materials")?.AsString() == "own";
             var pieces = new List<Piece>();
+            string? cartName = ExtraOf(state, "cart")?.AsString();
             var kitPieces = new Dictionary<WallPartKind, int>();
             var outlines = new Dictionary<WallPartKind, (double X, double Z)[]>();
             var pieceNames = new List<string>();
+            var cropParts = new Dictionary<string, ArrayMesh>(StringComparer.Ordinal);
             foreach (var child in root.GetChildren())
             {
                 if (child is not Node3D part) continue;
@@ -293,27 +317,40 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 Extract(part, Transform3D.Identity, mesh, ownMaterials);
                 if (mesh.GetSurfaceCount() == 0) continue;
                 string name = part.Name.ToString();
+                if (name.StartsWith(CropPrefix, StringComparison.Ordinal))
+                {
+                    cropParts[name[CropPrefix.Length..]] = mesh;
+                    continue;
+                }
                 if (KitPartNames.TryGetValue(name, out var kind))
                 {
                     kitPieces[kind] = pieces.Count;
                     outlines[kind] = OutlineOf(mesh, part.Basis);
                 }
-                var footprint = FootprintOf(name, mesh);
+                // The cart leans with the ground as a surface does, but stands on it: its wheels need earth of their own.
+                var footprint = name == cartName ? BaseOf(mesh) : FootprintOf(name, mesh);
                 pieces.Add(new Piece(mesh, part.Position, part.Basis, name.StartsWith("ground", StringComparison.OrdinalIgnoreCase),
-                    footprint, CoverOf(name, mesh), ContourOf(name, mesh), ContactOf(name, mesh, footprint)));
+                    footprint, footprint ?? (name.StartsWith("ground", StringComparison.OrdinalIgnoreCase) ? BaseOf(mesh) : null), CoverOf(name, mesh), ContourOf(name, mesh), ContactOf(name, mesh, footprint)));
                 pieceNames.Add(name);
             }
             if (pieces.Count == 0) throw new InvalidOperationException("Model has no renderable parts");
             string[] lost = PartsNamed(state, "ruin", pieceNames), wrecks = PartsNamed(state, "wreck", pieceNames);
             if (lost.Intersect(wrecks).FirstOrDefault() is { } both)
                 throw new InvalidOperationException($"Part {both} is both a ruin and a wreck");
+            string[] cart = PartsNamed(state, "cart", pieceNames), idle = PartsNamed(state, "idle", pieceNames), house = PartsNamed(state, "yard", pieceNames);
+            // On a resource the extra describes its rows; on an improvement it names the crop.
+            var cropExtra = ExtraOf(state, "crop");
+            var rows = cropExtra is { VariantType: Variant.Type.Dictionary } ? cropExtra.Value.AsGodotDictionary() : null;
             int cityRing = ExtraOf(state, "cityRing")?.AsInt32() ?? 0;
             var kit = cityRing > 0 ? KitFrom(outlines) : null;
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
                 ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
                 (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray(),
                 ExtraOf(state, "fields")?.AsString(), ReachOf(pieces), (float)(ExtraOf(state, "clearing")?.AsDouble() ?? 0),
-                (float)(ExtraOf(state, "centreRoom")?.AsDouble() ?? 0), EffectsOf(state), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray());
+                (float)(ExtraOf(state, "centreRoom")?.AsDouble() ?? 0), EffectsOf(state), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray(),
+                CropFrom(rows, cropParts), cropExtra is { VariantType: Variant.Type.String } ? cropExtra.Value.AsString() : null,
+                cart.Length == 0 ? -1 : pieceNames.IndexOf(cart[0]), pieceNames.Select(idle.Contains).ToArray(),
+                house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]));
         }
         catch (Exception e)
         {

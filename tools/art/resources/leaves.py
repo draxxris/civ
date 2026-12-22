@@ -12,7 +12,7 @@ from functools import cache
 import numpy as np
 
 from .foliage import GOLDEN_ANGLE
-from .geometry import Mesh, finish, merge
+from .geometry import Mesh, fewer, finish, merge
 from .textures import SIZE, _image, _mix, _rgb
 from .writer import Material
 
@@ -44,6 +44,7 @@ def blade(length: float, width: float, heading: float, rise: float, droop: float
     (radians) on its way to a pointed tip. fold is how far its halves stand up from the rib, a share of their width;
     widest is where along it the blade is broadest; teeth cuts every other row in by that share, for a toothed edge. A
     narrow blade is flat on each side of its rib, at half the triangles."""
+    narrow, rows = narrow or fewer(4, 2) < 4, fewer(rows, 5)
     across = np.array([-1.0, 0.0, 1.0] if narrow else [-1.0, -0.55, 0.0, 0.55, 1.0])
     t = np.linspace(0, 1, rows)
     angle = rise - droop * t ** 1.3
@@ -74,6 +75,7 @@ def lobed(length: float, lobes: list[tuple[float, float]], heading: float, rise:
     """One hand-shaped leaf (cotton, vine) from the origin: lobes are (angle from the heading, share of length), in order
     of angle, each with a rib of its own from the foot to its tip. sinus is how far out the cuts between them reach, a
     share of the shorter neighbour; teeth notches the rim. rise and droop bend it as they do a blade."""
+    steps, rows = fewer(steps, 2), fewer(rows, 4)
     angles, shares = np.array([a for a, _ in lobes]), np.array([s for _, s in lobes])
     cuts = np.concatenate([[1.5 * angles[0] - 0.5 * angles[1]], (angles[1:] + angles[:-1]) / 2, [1.5 * angles[-1] - 0.5 * angles[-2]]])
     deep = np.concatenate([[0.3 * shares[0]], sinus * np.minimum(shares[1:], shares[:-1]), [0.3 * shares[-1]]])

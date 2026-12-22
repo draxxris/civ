@@ -22,7 +22,7 @@ from PIL import Image
 
 from . import bodies
 from .foliage import GOLDEN_ANGLE, at, lit
-from .geometry import Mesh, blob, box_uvs, finish, merge, orient, turned
+from .geometry import Mesh, blob, box_uvs, fewer, finish, merge, orient, turned
 from .ground import Plot, surface
 from .leaves import blade, leaf_skin, lobed, rosette
 from .noise import fbm
@@ -54,7 +54,7 @@ CANE_JOINT = Material("SugarCaneJoint", colour=(0.66, 0.5, 0.2), roughness=0.8)
 
 def _ball(r: float, tall: float = 1.0, rows: int = 8, sides: int = 10) -> Mesh:
     """A smooth ball of radius r, tall times as high, centred on the origin."""
-    return turned([(r * math.sin(a), -r * tall * math.cos(a)) for a in np.linspace(0, math.pi, rows)], sides)
+    return turned([(r * math.sin(a), -r * tall * math.cos(a)) for a in np.linspace(0, math.pi, fewer(rows, 4))], sides)
 
 
 # --- corn -------------------------------------------------------------------------------------------------------
@@ -375,25 +375,25 @@ def flower_spike(length: float, r: float) -> tuple[Mesh, Mesh]:
     """A flower spike along +Y from its foot: rings of fat florets, smaller and paler toward the tip. Returns the deep
     ones and the pale ones."""
     deep, pale = [], []
-    levels = 6
+    levels = fewer(6, 4)
     for level in range(levels):
         t = level / (levels - 1)
-        count = 5 if level < 4 else 4 if level == 4 else 1
+        count = 1 if level == levels - 1 else fewer(5, 3) if level < levels - 2 else fewer(4, 3)
         size = r * (1 - 0.42 * t)
         across = 0.0 if count == 1 else size * 1.15
         for j in range(count):
             a = math.tau * j / count + level * 0.7
             floret = _ball(size, 1.15, rows=5, sides=6).transformed(np.eye(3), (math.cos(a) * across, length * (0.1 + 0.8 * t ** 0.88),
                                                                               math.sin(a) * across))
-            (pale if level >= 4 else deep).append(floret)
+            (pale if level >= levels - 2 else deep).append(floret)
     return merge(deep), merge(pale)
 
 
-def dye() -> list[Part]:
-    """One big plant: a dome of leafy shoots, each bearing a flower spike, the tallest in the middle."""
+def dye(rings=((1, 0.0, 0.2, 0.0, 0.34), (4, 0.13, 0.17, 0.2, 0.29), (6, 0.27, 0.1, 0.5, 0.23))) -> list[Part]:
+    """One big plant: a dome of leafy shoots, each bearing a flower spike, the tallest in the middle. A ring of shoots is
+    (how many, how far out, height, lean, length of the spikes)."""
     rng = np.random.default_rng(5701)
     leaves, stems, deep, pale = [], [], [], []
-    rings = [(1, 0.0, 0.2, 0.0, 0.34), (4, 0.13, 0.17, 0.2, 0.29), (6, 0.27, 0.1, 0.5, 0.23)]
     for ring, (count, out, high, lean, spike) in enumerate(rings):
         for k in range(count):
             a = math.pi / 2 + math.tau * (k + 0.5 * (ring % 2)) / count + rng.uniform(-0.12, 0.12)

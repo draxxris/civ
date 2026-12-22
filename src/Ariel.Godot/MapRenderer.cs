@@ -77,7 +77,7 @@ internal sealed partial class MapRenderer : Node3D
         ["route_parts"] = _routeParts.Triangles,
         ["land_icons"] = _landIcons.Triangles, ["improvements"] = _improvements.Triangles,
         ["improvement_ground"] = _improvements.DecalTriangles,
-        ["improvement_covers"] = _improvements.CoverTriangles,
+        ["improvement_covers"] = _improvements.CoverTriangles, ["crops"] = _improvements.CropTriangles,
         ["city_buildings"] = _cities.Triangles, ["city_ground"] = _cities.GroundTriangles,
         ["tokens"] = _tokens.Triangles + _tokenIcons.Triangles,
     };
@@ -109,7 +109,7 @@ internal sealed partial class MapRenderer : Node3D
         _destinationMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/destination.gdshader"), RenderPriority = DrawOrder.Destination };
         _improvements = new ImprovementRenderer(icons.Catalog, Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt, DrawnAt, assets.CloudNoise);
         _terrain = new TerrainRenderer(session, icons.Catalog, assets, _improvements.ClearsTile, _improvements.ReachOf,
-            _improvements.ClearingOf, _improvements.CentreRoomOf);
+            _improvements.ClearingOf, _improvements.CentreRoomOf, _improvements.CropOf);
         _cities = new CityRenderer(Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt, DrawnGroundAt);
         AddChild(_terrain);
         AddChild(_improvements);

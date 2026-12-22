@@ -1,6 +1,7 @@
-"""Render one resource model on plain grey, side by side as the player sees it: near (left) and at the closest zoom the
+"""Render one resource or improvement model on plain grey, side by side as the player sees it: near (left) and at the closest zoom the
 game allows (right). The sheet is what an image model or a reviewer is shown to judge the resource on its own. Moving effects
-(ImprovementRenderer.Effects.cs) belong to the game and are not in it.
+(ImprovementRenderer.Effects.cs) belong to the game and are not in it. An improvement's ground covers are painted as ImprovementRenderer.Covers.cs does, and a farm, whose fields the game
+lays out itself (FieldPlan), gets a plain patchwork of them.
 
 blender -b --factory-startup -P sheet_blender.py -- NAME OUT.png
 """
@@ -12,10 +13,12 @@ from pathlib import Path
 import bpy
 
 NAME, OUT = sys.argv[sys.argv.index("--") + 1:]
-MODEL = str(Path(__file__).resolve().parents[3] / f"src/Ariel.Rules/World/art/models/{NAME}.glb")
-SCALE = 1.4  # BonusSpot.ModelScale
+ROOT = Path(__file__).resolve().parents[3]
+MODEL = str(ROOT / f"src/Ariel.Rules/World/art/models/{NAME}.glb")
+IMPROVEMENT = NAME.startswith("improvement_")
+SCALE = 1.0 if IMPROVEMENT else 1.4  # BonusSpot.ModelScale; improvements are drawn as authored
 PITCH, FOV = 50, 50  # degrees; CameraRig's
-NEAR, GAME = 1.45, 6.0  # camera distance; the second is CameraRig.MinDistance
+NEAR, GAME = 2.5 if IMPROVEMENT else 1.45, 6.0  # camera distance; the second is CameraRig.MinDistance
 WIDTH, HEIGHT = 1024, 1152  # one panel; the sheet is 16:9
 GREY = 0.18
 
@@ -26,6 +29,39 @@ for ob in list(bpy.data.objects):
     if ob.parent is None:
         ob.location *= SCALE
         ob.scale *= SCALE
+
+
+def painted(texture: str) -> bpy.types.Material:
+    """A ground cover's paint: its texture, faded out at the edge by the vertex alpha."""
+    mat = bpy.data.materials.new(f"cover {texture}")
+    mat.use_nodes = True
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    shader, image, edge = nodes["Principled BSDF"], nodes.new("ShaderNodeTexImage"), nodes.new("ShaderNodeVertexColor")
+    image.image = bpy.data.images.load(str(ROOT / f"src/Ariel.Godot/Improvements/{texture}.png"), check_existing=True)
+    links.new(image.outputs["Color"], shader.inputs["Base Color"])
+    links.new(edge.outputs["Alpha"], shader.inputs["Alpha"])
+    shader.inputs["Roughness"].default_value = 1.0
+    return mat
+
+
+def patchwork() -> None:
+    """Rows of single-crop fields before the farmhouse, cut from fields.png as ImprovementRenderer.Fields.cs cuts them."""
+    swatches = [(97, 782, 423, 998), (592, 302, 983, 468), (12, 317, 368, 458), (150, 37, 378, 243), (822, 789, 1018, 998)]
+    mat = painted("fields")
+    for k in range(11):
+        row, column = divmod(k, 4)
+        x, y = -0.51 + 0.34 * column + 0.08 * (row % 2), -0.02 - 0.24 * row
+        left, top, right, bottom = swatches[(k * 3 + row) % len(swatches)]
+        mesh = bpy.data.meshes.new("field")
+        mesh.from_pydata([(x - 0.155, y - 0.1, 0.004), (x + 0.155, y - 0.1, 0.004), (x + 0.155, y + 0.1, 0.004), (x - 0.155, y + 0.1, 0.004)], [], [(0, 1, 2, 3)])
+        uv = mesh.uv_layers.new()
+        for loop, at in zip(uv.data, ((left, bottom), (right, bottom), (right, top), (left, top))):
+            loop.uv = (at[0] / 1024, 1 - at[1] / 1024)
+        mesh.color_attributes.new("Color", "FLOAT_COLOR", "POINT").data.foreach_set("color", [1.0] * 16)
+        mesh.materials.append(mat)
+        scene.collection.objects.link(bpy.data.objects.new("field", mesh))
+
+
 # The baked shade is in the vertex colour, which the importer leaves out of the materials.
 for mat in bpy.data.materials:
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -43,6 +79,14 @@ for mat in bpy.data.materials:
         mix.inputs["A"].default_value = base.default_value
     links.new(shade.outputs["Color"], mix.inputs["B"])
     links.new(mix.outputs["Result"], base)
+
+for ob in list(bpy.data.objects):
+    if ob.type == "MESH" and ob.name.startswith("cover_"):
+        ob.location.z += 0.004
+        ob.data.materials.clear()
+        ob.data.materials.append(painted(ob.name.removeprefix("cover_").replace(".", "_").split("_")[0]))
+if NAME == "improvement_improvement_farm":
+    patchwork()
 
 bpy.ops.mesh.primitive_plane_add(size=60)
 ground = bpy.data.materials.new("ground")

@@ -187,7 +187,8 @@ WATER = Material("PaddyWater", texture=paddy_water(), roughness=0.08, metallic=0
 
 # --- wheat ------------------------------------------------------------------------------------------------------
 
-def wheat_field(name: str, plot: Plot, rows: int, base: float, height: float, seed: int, spacing: float = 0.8) -> Part:
+def wheat_field(name: str, plot: Plot, rows: int, base: float, height: float, seed: int, spacing: float = 0.8,
+                step: float = 0.008) -> Part:
     """Rows of wheat cards along x over a low golden block. Each row is two staggered lines of cards turned a little
     off the row, with short cards across it, so the stand looks full from any heading; the stalks stand shorter
     toward the field's edge."""
@@ -223,7 +224,7 @@ def wheat_field(name: str, plot: Plot, rows: int, base: float, height: float, se
                 quads.append((x, z, pitch * 0.7, height * rng.uniform(0.85, 1.0) * rim(x, z),
                               math.pi / 2 + rng.uniform(-0.4, 0.4)))
             x += rng.uniform(0.05, 0.08) * spacing / 0.8
-    floor = by_height(surface(plot, block, tile=0.08, skirt=0.012), -0.002, base, 0.7)
+    floor = by_height(surface(plot, block, tile=0.08, step=step, skirt=0.012), -0.002, base, 0.7)
     return Part(name, (0, 0, 0)).add(WHEAT_TOP, floor).add(WHEAT_STALKS, cards(quads))
 
 

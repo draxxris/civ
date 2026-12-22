@@ -1,4 +1,4 @@
-"""Has an image model redraw one resource model, from a render of it on grey, and keeps what it draws.
+"""Has an image model redraw one resource or improvement model, from a render of it on grey, and keeps what it draws.
 
 mise run art:resource-concepts -- NAME --subject TEXT --direction TEXT [--direction TEXT ...] [--weak TEXT] [--note TEXT]
 mise run art:resource-concepts -- NAME --subject TEXT --revise FILE --direction TEXT
@@ -27,7 +27,7 @@ SCRIPT = Path(os.environ.get("OPENROUTER_IMAGES",
                              Path.home() / ".claude/skills/openrouter-image-generator/scripts/openrouter_images.py"))
 MODEL = "google/gemini-nano-banana-3"
 PROMPT = """\
-The reference image shows one 3D model from a strategy game: {subject}, a resource that stands on a map tile. The left \
+The reference image shows one 3D model from a strategy game: {subject}, {kind} on a map tile. The left \
 half shows it close up, the right half shows the same model at the size the player normally sees it, from the same high \
 camera angle (50 degrees down). {weak}
 
@@ -37,9 +37,7 @@ same camera angle, the same plain neutral grey background, soft shadow falling t
 no border.
 
 Style: a stylised, hand-crafted 3D game asset with bold simple shapes, clean silhouettes and clear natural colours, \
-simple enough to build as a low-poly mesh; not photorealistic and without tiny detail. Leaves are few, broad and solid, \
-in a rich mid to deep green, never lime. Show only the resource as found in the wild: no pots, baskets, stakes, fences, \
-tools, soil beds or people. {note}
+simple enough to build as a low-poly mesh; not photorealistic and without tiny detail. {rules} {note}
 
 Direction for this version: {direction}"""
 REVISION = """\
@@ -49,7 +47,7 @@ camera angle, two-half layout, plain grey background and shadow, and no text. Bo
 {note} Change only this: {direction}"""
 
 GRID = """\
-The first reference image shows one 3D model from a strategy game: {subject}, a resource that stands on a map tile. Its \
+The first reference image shows one 3D model from a strategy game: {subject}, {kind} on a map tile. Its \
 left half shows it close up, its right half the same model at the size the player normally sees it, from the same high \
 camera angle (50 degrees down). {weak} {style}
 
@@ -60,14 +58,22 @@ its right half, wholly inside the cell, the same camera angle, the same plain ne
 falling to the lower right. No text, numbers or labels.
 
 Style: a stylised, hand-crafted 3D game asset with bold simple shapes, clean silhouettes and clear natural colours, \
-simple enough to build as a low-poly mesh; not photorealistic and without tiny detail. Leaves are few, broad and solid, \
-in a rich mid to deep green, never lime. Show only the resource as found in the wild: no pots, baskets, stakes, fences, \
-tools, soil beds or people. {note}
+simple enough to build as a low-poly mesh; not photorealistic and without tiny detail. {rules} {note}
 
 Top left cell: {cells[0]}
 Top right cell: {cells[1]}
 Bottom left cell: {cells[2]}
 Bottom right cell: {cells[3]}"""
+KIND, WORKED_KIND = "a resource that stands", "an improvement that workers have built"
+RULES = """Leaves are few, broad and solid, in a rich mid to deep green, never lime. Show only the resource as found in the \
+wild: no pots, baskets, stakes, fences, tools, soil beds or people."""
+WORKED_RULES = """Leaves are solid, in a rich mid to deep green, never lime. The rows of crops are the subject and fill most of \
+the plot: real modelled plants, few and large enough to be told apart when small, in clear straight rows with bare earth \
+between them. Buildings are few, small and stand together at the back edge, clear of the rows, so they hide no crop. The \
+plot lies directly on the ground with a soft, irregular edge: no raised base, slab, plinth or frame under it, no people and \
+no animals."""
+WORKED_STYLE = """The other reference images show finished models of the crop in the same layout: the rows grow the same plant, \
+much smaller, in the same shapes, colours and finish."""
 STYLE = """The other reference images show finished models of other resources in the same layout: match their style, leaf \
 shapes, colours and finish, but not their plants."""
 SHEETS = Path("/var/tmp/ariel/resource-sheets")
@@ -109,13 +115,16 @@ def main() -> int:
     references = [str(reference.relative_to(ROOT))] + [str(sheet(n, SHEETS / f"{n}.png")) for n in args.style]
     resolution = args.resolution or ("4K" if args.grid else "2K")
 
+    worked = args.name.startswith("improvement_")
+    kind_text, rules = (WORKED_KIND, WORKED_RULES) if worked else (KIND, RULES)
+
     def draw(k: int) -> int:
         if args.grid:
-            prompt = GRID.format(subject=args.subject, weak=args.weak, note=args.note, cells=args.direction,
-                                 style=STYLE if args.style else "")
+            prompt = GRID.format(subject=args.subject, weak=args.weak, note=args.note, cells=args.direction, kind=kind_text,
+                                 rules=rules, style=(WORKED_STYLE if worked else STYLE) if args.style else "")
         else:
             prompt = (REVISION if args.revise else PROMPT).format(subject=args.subject, weak=args.weak, note=args.note,
-                                                                 direction=args.direction[k])
+                                                                 kind=kind_text, rules=rules, direction=args.direction[k])
         return subprocess.run([sys.executable, str(SCRIPT), "--model", MODEL, "--prompt", prompt, "--count", "1",
                                "--no-chain", "--resolution", resolution, "--aspect-ratio", "16:9",
                                *(a for f in references for a in ("--reference", f)),

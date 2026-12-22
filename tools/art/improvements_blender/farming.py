@@ -2,9 +2,10 @@
 tools/art/sources/improvements/farming/ (buildings.png: cottage, stable, plantation house, winery; modern.png: dome farm,
 pump house and water tower, oil well).
 
-Field crops are not geometry: the farm, winery and plantation lay a cover (kit_farm.cover) over most of the
-tile, painted with a generated field texture (src/Ariel.Godot/Improvements), and stand a small building on it.
-Orchards, pastures and the modern sites stay modelled, since their trees, fences and machines stand up from the ground.
+A farm, plantation, winery or orchard is only its buildings here, small and at the back of the tile. What it grows is the
+tile's resource, whose own model carries a small copy for the rows (tools/art/resources/rows.py), and the game sets
+those out straight on the ground round the buildings (CropPlan, ImprovementRenderer.Crops.cs). The scene extra "crop"
+names what is planted where the tile has no such resource. A farm without one gets a patchwork of fields (FieldPlan).
 """
 from __future__ import annotations
 
@@ -12,15 +13,16 @@ import math
 import random
 
 import bmesh
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
-from . import kit_farm as KIT
-from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, METAL, PANEL, PLAIN, STONE, TILE, P, Part, cover,
+from . import kit_farm as KIT  # noqa: F401 (run.py reads it)
+from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, METAL, PANEL, PLAIN, SHINGLE, STONE, TILE, P, Part, cover,
                        faces_of, paint)
-from .farm_props import (CLAY_TILES, DOOR_GREEN, DOOR_OAK, FIELDSTONE, FIELDSTONE_DARK, HAY_GOLD, LIMESTONE, PANE,
+from .farm_props import (CLAY_TILES, DOOR_OAK, FIELDSTONE, FIELDSTONE_DARK, HAY_GOLD, LIMESTONE, PANE, PLANKS,
                          SHINGLES, SHINGLES_DARK, SHUTTER_BROWN, SHUTTER_GREEN, THATCH_DARK, THATCH_GOLD, TIMBER,
-                         TIMBER_LIGHT, WEATHERED, WHITEWASH, bale, barrel, barrel_lying, chimney, crate, fence_run,
-                         haystack, log_pile, tree)
+                         TIMBER_LIGHT, WEATHERED, WHITEWASH, bale, barrel, chimney, fence_run, haystack, log_pile)
+
+CART_WOOD = paint(0x8E6A44, BOARDS)
 
 # Buildings, machines and animals are drawn this much larger than modelled, to read from the strategy camera.
 SCALE = 1.25
@@ -76,17 +78,53 @@ def cottage(name, x, z, yaw=0.0):
     return p
 
 
+def produce_cart(name, x, z, yaw):
+    """A two-wheeled harvest cart along X, resting on its shafts' prop: a plank bed with raised sides on two big spoked
+    wheels. Its load comes from the crop the tile grows (crop_load in tools/art/resources/rows.py), heaped in the bed: the
+    bed's height and half sizes there (CART) are these times SCALE. A ground part, so it leans with the slope."""
+    p = Part(name, x, z, yaw)
+    L, W, bed, rim, r = 0.08, 0.052, 0.066, 0.098, 0.045
+    p.box(-L, L, bed, bed + 0.007, -W, W, CART_WOOD, skip=())
+    for s in (-1, 1):
+        for k in range(2):
+            y = bed + 0.006 + k * 0.014
+            p.box(-L, L, y, y + 0.012, s * W - 0.003, s * W + 0.003, CART_WOOD, skip=())
+            p.box(s * L - 0.003, s * L + 0.003, y, y + 0.012, -W, W, CART_WOOD, skip=())
+        for u in (-L, 0.0, L):
+            p.box(u - 0.005, u + 0.005, bed - 0.008, rim, s * (W + 0.005) - 0.003, s * (W + 0.005) + 0.003, TIMBER, skip=())
+        wheel(p, 0.0, r, s * (W + 0.017), r)
+        p.beam((L - 0.01, bed, s * 0.03), (L + 0.1, bed - 0.022, s * 0.022), 0.008, TIMBER)
+    p.rod((0.0, r, -W - 0.024), (0.0, r, W + 0.024), 0.006, TIMBER)
+    p.beam((L + 0.05, bed - 0.012, 0.0), (L + 0.056, 0.0, 0.0), 0.007, TIMBER)
+    p.beam((L + 0.05, bed - 0.014, -0.026), (L + 0.05, bed - 0.014, 0.026), 0.006, TIMBER)
+    return p
+
+
+def wheel(p, x, y, z, r, spokes=8):
+    """A spoked wheel standing across Z: a rim of straight felloes, spokes and a hub."""
+    rim = [(x + math.cos(math.tau * k / 12) * r * 0.92, y + math.sin(math.tau * k / 12) * r * 0.92, z) for k in range(12)]
+    for k in range(12):
+        p.beam(rim[k], rim[(k + 1) % 12], r * 0.17, TIMBER, h=0.008)
+    for k in range(spokes // 2):
+        a = math.pi * k / (spokes // 2)
+        d = (math.cos(a) * r * 0.88, math.sin(a) * r * 0.88)
+        p.beam((x - d[0], y - d[1], z), (x + d[0], y + d[1], z), 0.0055, TIMBER_LIGHT)
+    p.rod((x, y, z - 0.008), (x, y, z + 0.008), r * 0.2, TIMBER, sides=8)
+
+
 def farm():
-    """A worker's cottage, a rick and bales by the house. The fields are not part of the model: the scene extras ask the
-    renderer to lay them out over the tile (FARM_EXTRAS)."""
-    yard = Part("yard", 0.3, -0.3)
+    """A worker's cottage at the back left of the tile, and by it a hay yard, or the harvest cart once the farm grows a
+    crop that is carted (CART_EXTRAS). Neither the crop's rows nor the patchwork of fields is part of the model: the game
+    lays them out over the tile (CropPlan, FieldPlan)."""
+    yard = Part("haystacks", 0.02, -0.47)
     haystack(yard, 0.0, 0.0, seed=3)
-    haystack(yard, 0.1, -0.06, r=0.038, h=0.078, seed=4)
-    bale(yard, -0.02, 0.1, yaw=0.4)
-    bale(yard, 0.04, 0.12, yaw=-0.2)
+    haystack(yard, 0.1, -0.02, r=0.038, h=0.078, seed=4)
+    bale(yard, 0.03, 0.08, yaw=0.4)
+    bale(yard, 0.09, 0.07, yaw=-0.2)
     return [
-        cottage("cottage", -0.04, -0.3, 0.55),
+        cottage("cottage", -0.3, -0.4, 0.3),
         yard,
+        produce_cart("ground_cart", 0.05, -0.45, -0.2),
     ]
 
 
@@ -163,131 +201,170 @@ def pasture():
     ]
 
 
-# Orchard: apple trees in rows, a fruit shed and crates.
+# Shingled roofs: the colours a slope's shingles are picked from.
+CEDARS = [paint(c, PLAIN) for c in (0x8A7158, 0x79614A, 0x96805F, 0x6A5440, 0x84694C)]
+SLATES = [paint(c, PLAIN) for c in (0x343B46, 0x2A3039, 0x434C58, 0x2F3843, 0x23282F)]
 
-APPLE = paint(0xC8382A)
+
+# Orchard: a fruit shed and the harvest cart; the trees are the crop's own (CropPlan).
+
+def shingles(p, eave, ridge, tones, courses, width, thick=0.004, seed=1):
+    """Lay a roof slope with shingles one by one: eave and ridge are the slope's lower and upper edges, each a pair of points
+    in the same direction along the roof. Each course overlaps the one above it with a lip that catches the light, its joints
+    staggered, every shingle a little longer or shorter and in one of tones. They are far larger than life, so the
+    courses read from the strategy camera, where a slate texture blurs to bare grey."""
+    rng = random.Random(seed)
+    e0, e1, r0, r1 = (Vector(q) for q in (*eave, *ridge))
+    out = (e1 - e0).cross((r0 + r1 - e0 - e1) / 2).normalized()
+    out = out if out.y > 0 else -out
+    middle = (e0 + e1 + r0 + r1) / 4 - out * 0.1
+
+    def at(u, t):
+        """The point u along the eave (world units) and t of the way up, kept between the slope's two hips."""
+        left, right = e0.lerp(r0, t), e1.lerp(r1, t)
+        way = (e1 - e0).normalized()
+        a, b = (left - e0).dot(way), (right - e0).dot(way)
+        return left + way * (min(max(u, a), b) - a)
+
+    span = (e1 - e0).length
+    for c in range(courses):
+        low, high = c / courses, min(1.0, (c + 1.25) / courses)
+        u = -width * (0.5 if c % 2 else 0.0) + rng.uniform(-0.1, 0.1) * width
+        while u < span:
+            wide = width * rng.uniform(0.85, 1.15)
+            foot = max(low - rng.uniform(0.0, 0.12) / courses, -0.02)
+            q = [at(u, foot), at(u + wide, foot), at(u + wide, high), at(u, high)]
+            u += wide
+            if (q[1] - q[0]).length < width * 0.12:
+                continue
+            tone = rng.choice(tones)
+            up = [q[0] + out * thick, q[1] + out * thick, q[2] + out * 0.0008, q[3] + out * 0.0008]
+            inside = tuple(middle)
+            p.poly([tuple(v) for v in (up if (q[2] - q[3]).length > 0.001 else up[:3])], tone, inside)
+            p.poly([tuple(v) for v in (q[0], q[1], up[1], up[0])], tone, inside)
 
 
 def fruit_shed(name, x, z, yaw):
-    """An open-fronted board shed under a shingle lean-to roof, crates of apples inside and out."""
+    """An open-fronted board shed under a shingle lean-to roof, a ladder leaning on its side."""
     p = Part(name, x, z, yaw)
-    W, D, H = 0.16, 0.1, 0.085
+    W, D, H = 0.19, 0.12, 0.13
     p.box(-W / 2, W / 2, FOOT, 0.008, -D / 2, D / 2, FIELDSTONE_DARK, bevel=0.003)
-    p.box(-W / 2, W / 2, 0.008, H + 0.02, -D / 2, -D / 2 + 0.008, WEATHERED)
+    p.box(-W / 2, W / 2, 0.008, H + 0.024, -D / 2, -D / 2 + 0.008, WEATHERED)
+    p.box(-W / 2 + 0.01, W / 2 - 0.01, 0.05, 0.057, -D / 2 + 0.008, -D / 2 + 0.05, PLANKS, skip=())
     for sx in (-1, 1):
-        p.box(sx * W / 2 - 0.004, sx * W / 2 + 0.004, 0.008, H + 0.02, -D / 2, D / 2 - 0.02, WEATHERED)
-        p.box(sx * (W / 2 - 0.004) - 0.004, sx * (W / 2 - 0.004) + 0.004, 0.008, H, D / 2 - 0.008, D / 2, TIMBER)
+        p.box(sx * W / 2 - 0.004, sx * W / 2 + 0.004, 0.008, H + 0.012, -D / 2, D / 2 - 0.02, WEATHERED)
+        p.box(sx * (W / 2 - 0.004) - 0.006, sx * (W / 2 - 0.004) + 0.006, 0.008, H, D / 2 - 0.012, D / 2, TIMBER)
     slope = []
-    for xx in (-W / 2 - 0.015, W / 2 + 0.015):
-        slope += [(xx, H + 0.032, -D / 2 - 0.015), (xx, H - 0.004, D / 2 + 0.02), (xx, H + 0.02, -D / 2 - 0.015),
-                  (xx, H - 0.016, D / 2 + 0.02)]
-    p.hull(slope, SHINGLES)
-    for cx, cz, y in ((-0.04, -0.01, 0.008), (0.0, -0.01, 0.008), (-0.02, -0.01, 0.032), (0.045, 0.06, 0.0),
-                      (0.075, 0.075, 0.0)):
-        crate(p, cx, cz, s=0.034, y=y)
-        p.box(cx - 0.013, cx + 0.013, y + 0.0272, y + 0.031, cz - 0.013, cz + 0.013, APPLE)
+    for xx in (-W / 2 - 0.018, W / 2 + 0.018):
+        slope += [(xx, H + 0.04, -D / 2 - 0.018), (xx, H - 0.002, D / 2 + 0.028), (xx, H + 0.026, -D / 2 - 0.018),
+                  (xx, H - 0.016, D / 2 + 0.028)]
+    p.hull(slope, SHINGLES_DARK)
+    over = W / 2 + 0.018
+    shingles(p, [(-over, H - 0.002, D / 2 + 0.028), (over, H - 0.002, D / 2 + 0.028)],
+             [(-over, H + 0.04, -D / 2 - 0.018), (over, H + 0.04, -D / 2 - 0.018)], CEDARS, 6, 0.024, seed=5)
+    foot, head = W / 2 + 0.062, W / 2 + 0.012
+    for sz in (-1, 1):
+        p.beam((foot, 0.0, sz * 0.016), (head, 0.16, sz * 0.016), 0.006, TIMBER_LIGHT)
+    for t in range(1, 7):
+        y = t * 0.022
+        xx = foot + (head - foot) * y / 0.16
+        p.beam((xx, y, -0.016), (xx, y, 0.016), 0.005, TIMBER_LIGHT)
     return p
 
 
 def orchard():
-    """Three rows of apple trees across the tile, a fruit shed with crates, a ladder against a tree."""
-    trees = []
-    rows = [(-0.42, (-0.36, -0.06, 0.24)), (-0.06, (-0.5, -0.2, 0.1, 0.4)), (0.3, (-0.36, -0.06, 0.24))]
-    k = 0
-    for i, (z, xs) in enumerate(rows):
-        part = Part(f"trees_{i}", 0.0, z)
-        for x in xs:
-            tree(part, x, 0.0, h=0.2 + 0.02 * ((k * 7) % 3), r=0.075, seed=k, lobes=2, fruit=APPLE)
-            k += 1
-        trees.append(part)
-    ladder = Part("ladder", -0.02, 0.36, 0.2)
-    for sx in (-1, 1):
-        ladder.beam((sx * 0.012, 0.0, 0.03), (sx * 0.012, 0.13, -0.004), 0.005, TIMBER_LIGHT)
-    for t in range(1, 6):
-        y = t * 0.022
-        zz = 0.03 - 0.034 * y / 0.13
-        ladder.beam((-0.012, y, zz), (0.012, y, zz), 0.004, TIMBER_LIGHT)
-    return trees + [fruit_shed("shed", 0.44, -0.24, -0.5), ladder]
+    """An open fruit shed at the back left and the harvest cart beside it."""
+    return [fruit_shed("shed", -0.34, -0.42, 0.25), produce_cart("ground_cart", 0.02, -0.46, -0.25)]
 
 
-# Plantation: rows of bushes (a cover), the planter's house with a veranda, a tobacco drying shed.
+# Plantation: the planter's mansion; the rows are the crop's own (CropPlan).
 
-CLAPBOARD = paint(0xF0ECE2, BOARDS)
-TOBACCO = paint(0xC19A3E, FOLIAGE)
-BRICK = paint(0x9C4A32, STONE)
+PILLAR = paint(0xF6F2E8, PLAIN)
+SIDING = paint(0xEDE7D8, BOARDS)
+SLATE_ROOF = paint(0x1E2329, PLAIN)
+SLATE_RIDGE = paint(0x272D35, PLAIN)
+BRICK = paint(0x94452F, STONE)
+SHUTTER_DEEP = paint(0x2F4A35, BOARDS)
 
 
-def plantation_house(name, x, z, yaw):
-    """A white clapboard house on a brick footing, a hipped clay tile roof, green-shuttered sash windows and a deep
-    veranda on posts across the front under its own roof, steps up to the door."""
-    p = Part(name, x, z, yaw)
-    W, D, H = 0.24, 0.15, 0.13
-    p.box(-W / 2 - 0.004, W / 2 + 0.004, FOOT, 0.022, -D / 2 - 0.004, D / 2 + 0.004, BRICK, bevel=0.002)
-    p.walls(W, D, 0.022, H, CLAPBOARD)
+def plantation_house(name, x, z, yaw, scale):
+    """A southern mansion: two white storeys on a brick footing under a slate hipped roof, brick chimneys at both ends, and
+    across the front a portico as tall as the house: six thick round columns before a gallery with a balcony over it, a pediment
+    over the middle ones and wide steps up to a double door. Columns, shutters and windows are larger than life, so the
+    front reads from the strategy camera."""
+    p = Part(name, x, z, yaw, scale)
+    W, D, floor, upper, H = 0.3, 0.14, 0.026, 0.108, 0.19
+    porch, front = 0.075, D / 2
+    edge = front + porch
+    # Footing under house and gallery, and the gallery's boards.
+    p.box(-W / 2 - 0.008, W / 2 + 0.008, FOOT, floor - 0.004, -D / 2 - 0.008, edge + 0.006, BRICK, bevel=0.002)
+    p.box(-W / 2 - 0.01, W / 2 + 0.01, floor - 0.004, floor, front - 0.01, edge + 0.01, PILLAR, skip=())
+    p.walls(W, D, floor - 0.004, H, SIDING)
     f = faces_of(W, D)
-    p.opening(f["front"], -0.016, 0.016, 0.028, 0.08, DOOR_GREEN, depth=0.01, frame_paint=WHITEWASH)
-    for u in (-0.08, -0.042, 0.042, 0.08):
-        p.opening(f["front"], u - 0.011, u + 0.011, 0.034, 0.075, PANE, depth=0.008, frame_paint=WHITEWASH, bars=True)
-        p.shutters(f["front"], u - 0.011, u + 0.011, 0.034, 0.075, SHUTTER_GREEN)
-    for u in (-0.042, 0.042):
-        p.opening(f["right"], u - 0.011, u + 0.011, 0.04, 0.08, PANE, depth=0.008, frame_paint=WHITEWASH, bars=True)
-        p.shutters(f["right"], u - 0.011, u + 0.011, 0.04, 0.08, SHUTTER_GREEN)
-    for u in (-0.08, 0.0, 0.08):
-        p.opening(f["front"], u - 0.011, u + 0.011, 0.093, 0.122, PANE, depth=0.008, frame_paint=WHITEWASH, bars=True)
-    # The veranda: floor, posts, rail, steps and its own tiled roof.
-    vz0, vz1 = D / 2, D / 2 + 0.06
-    p.box(-W / 2, W / 2, FOOT, 0.022, vz0, vz1, BRICK, bevel=0.002)
-    p.box(-W / 2 - 0.002, W / 2 + 0.002, 0.022, 0.028, vz0, vz1 + 0.002, paint(0x9A8B78, BOARDS))
+    p.opening(f["front"], -0.022, 0.022, floor, floor + 0.06, DOOR_OAK, depth=0.01, frame_paint=PILLAR)
+    p.opening(f["front"], -0.02, 0.02, upper + 0.006, upper + 0.056, PANE, depth=0.008, frame_paint=PILLAR, bars=True)
+    for u in (-0.115, -0.066, 0.066, 0.115):
+        for y in (floor + 0.014, upper + 0.012):
+            p.opening(f["front"], u - 0.011, u + 0.011, y, y + 0.044, PANE, depth=0.008, frame_paint=PILLAR, bars=True)
+            p.shutters(f["front"], u - 0.011, u + 0.011, y, y + 0.044, SHUTTER_DEEP)
+    for side in ("left", "right", "back"):
+        for u in ((-0.035, 0.035) if side != "back" else (-0.1, -0.033, 0.033, 0.1)):
+            for y in (floor + 0.014, upper + 0.012):
+                p.opening(f[side], u - 0.011, u + 0.011, y, y + 0.044, PANE, depth=0.008, frame_paint=PILLAR, bars=True)
+                p.shutters(f[side], u - 0.011, u + 0.011, y, y + 0.044, SHUTTER_DEEP)
+    # The balcony: its floor between house and columns, a rail and balusters.
+    p.box(-W / 2 + 0.004, W / 2 - 0.004, upper - 0.008, upper, front, edge - 0.014, PILLAR, skip=())
+    p.box(-W / 2 + 0.004, W / 2 - 0.004, upper + 0.024, upper + 0.029, edge - 0.02, edge - 0.014, PILLAR, skip=())
+    for k in range(21):
+        u = -W / 2 + 0.01 + k * (W - 0.02) / 20
+        p.box(u - 0.002, u + 0.002, upper, upper + 0.025, edge - 0.019, edge - 0.015, PILLAR)
+    # Columns the full height of the front, on square feet and under square heads.
     for k in range(6):
-        u = -W / 2 + 0.006 + k * (W - 0.012) / 5
-        p.box(u - 0.004, u + 0.004, 0.028, 0.088, vz1 - 0.008, vz1, WHITEWASH)
-    for x0, x1 in ((-W / 2, -0.03), (0.03, W / 2)):
-        p.box(x0, x1, 0.045, 0.05, vz1 - 0.006, vz1 - 0.002, WHITEWASH)
-    p.box(-0.03, 0.03, FOOT, 0.012, vz1, vz1 + 0.02, BRICK, bevel=0.002)
-    porch = []
-    for xx in (-W / 2 - 0.01, W / 2 + 0.01):
-        porch += [(xx, 0.105, vz0 - 0.002), (xx, 0.088, vz1 + 0.012), (xx, 0.097, vz0 - 0.002), (xx, 0.081, vz1 + 0.012)]
-    p.hull(porch, CLAY_TILES)
-    top = p.hip(W, D, H, 0.085, 0.022, CLAY_TILES, thick=0.012)
-    p.box(0.06, 0.088, H, top - 0.012, -0.02, 0.008, BRICK, bevel=0.002)
-    p.box(0.056, 0.092, top - 0.012, top - 0.004, -0.024, 0.012, BRICK)
-    return p
-
-
-def drying_shed(name, x, z, yaw):
-    """An open-sided tobacco barn: posts and braces under a steep shingle roof, leaves hung in rows from the beams."""
-    p = Part(name, x, z, yaw)
-    W, D, H = 0.2, 0.12, 0.085
-    for xx in (-W / 2, 0.0, W / 2):
-        for zz in (-D / 2, D / 2):
-            p.box(xx - 0.005, xx + 0.005, FOOT * 0.4, H, zz - 0.005, zz + 0.005, TIMBER)
-    for zz in (-D / 2, D / 2):
-        p.box(-W / 2 - 0.005, W / 2 + 0.005, H - 0.01, H, zz - 0.006, zz + 0.006, TIMBER)
-    for xx in (-W / 2, W / 2):
-        p.box(xx - 0.006, xx + 0.006, H - 0.01, H, -D / 2, D / 2, TIMBER)
-    for row in range(3):
-        zz = -D / 2 + (row + 1) * D / 4
-        p.box(-W / 2, W / 2, H - 0.012, H - 0.006, zz - 0.002, zz + 0.002, TIMBER)
-        for k in range(7):
-            xx = -W / 2 + 0.016 + k * (W - 0.032) / 6
-            p.box(xx - 0.007, xx + 0.007, H - 0.055, H - 0.012, zz - 0.003, zz + 0.003, TOBACCO)
-    p.box(-W / 2, -W / 2 + 0.008, 0.0, H, -D / 2, D / 2, WEATHERED)
-    p.gable(W, D, H, 0.08, 0.025, SHINGLES, WEATHERED, thick=0.01, ridge=SHINGLES_DARK, overx=0.02)
+        u = -W / 2 + 0.012 + k * (W - 0.024) / 5
+        p.box(u - 0.015, u + 0.015, floor, floor + 0.009, edge - 0.015, edge + 0.013, PILLAR)
+        p.cyl(u, edge - 0.001, 0.0115, 0.0095, floor + 0.009, H - 0.009, PILLAR, sides=10, caps=False)
+        p.box(u - 0.014, u + 0.014, H - 0.009, H, edge - 0.014, edge + 0.012, PILLAR, skip=())
+    # The beam the columns carry, right round the house, and the hipped roof over all of it.
+    middle, deep = porch / 2, D + porch
+    p.box(-W / 2 - 0.012, W / 2 + 0.012, H, H + 0.018, -D / 2 - 0.012, edge + 0.014, PILLAR, skip=())
+    top = p.hip(W + 0.02, deep + 0.02, H + 0.018, 0.075, 0.014, SLATE_ROOF, z=middle, thick=0.01)
+    # The hip's own corners (Part.hip), and shingles over its four slopes.
+    hw, hd, low = W / 2 + 0.024, deep / 2 + 0.024, H + 0.018 - 0.014 * 0.075 / ((deep + 0.02) / 2)
+    r = hw - hd
+    corner = {(sx, sz): (sx * hw, low, middle + sz * hd) for sx in (-1, 1) for sz in (-1, 1)}
+    peak = {sx: (sx * r, top, middle) for sx in (-1, 1)}
+    for k, sz in enumerate((1, -1)):
+        shingles(p, [corner[-1, sz], corner[1, sz]], [peak[-1], peak[1]], SLATES, 7, 0.024, seed=11 + k)
+    for k, sx in enumerate((1, -1)):
+        shingles(p, [corner[sx, -1], corner[sx, 1]], [peak[sx], peak[sx]], SLATES, 7, 0.024, seed=13 + k)
+    for (sx, _), foot in corner.items():
+        p.beam(foot, peak[sx], 0.011, SLATE_RIDGE, h=0.012)
+    ridge = (W - deep) / 2 + 0.014
+    p.box(-ridge, ridge, top - 0.006, top + 0.005, middle - 0.008, middle + 0.008, SLATE_RIDGE, bevel=0.002)
+    # The pediment over the four middle columns: a white gable under its own small roof.
+    w, y0, y1, zz = 0.098, H + 0.016, H + 0.076, edge + 0.018
+    p.hull([(-w, y0, zz), (w, y0, zz), (0, y1, zz), (-w, y0, middle), (w, y0, middle), (0, y1, middle)], PILLAR)
+    for s in (-1, 1):
+        rake = []
+        for d in (middle, zz + 0.009):
+            rake += [(s * (w + 0.013), y0 - 0.004, d), (s * (w + 0.013), y0 + 0.006, d), (0, y1 + 0.001, d), (0, y1 + 0.013, d)]
+        p.hull(rake, SLATE_ROOF)
+        shingles(p, [(s * (w + 0.013), y0 + 0.006, middle), (s * (w + 0.013), y0 + 0.006, zz + 0.009)],
+                 [(0, y1 + 0.013, middle), (0, y1 + 0.013, zz + 0.009)], SLATES, 6, 0.024, seed=17 + s)
+    for s in (-1, 1):
+        p.box(s * (W / 2 - 0.012) - 0.013, s * (W / 2 - 0.012) + 0.013, H, top + 0.03, -0.018, 0.018, BRICK, bevel=0.002)
+        p.box(s * (W / 2 - 0.012) - 0.017, s * (W / 2 - 0.012) + 0.017, top + 0.03, top + 0.038, -0.022, 0.022, FIELDSTONE_DARK, bevel=0.002)
+    for k in range(3):
+        p.box(-0.05 - 0.006 * k, 0.05 + 0.006 * k, FOOT * 0.3, floor - 0.0075 * k - 0.002, edge + 0.008 + 0.012 * k, edge + 0.021 + 0.012 * k, PILLAR)
     return p
 
 
 def plantation():
-    return [
-        cover(None, "plantation", patch(0.62, 0.05, phase=1.0), tile=0.9, angle=0.0, feather=0.14, seed=2),
-        plantation_house("house", -0.1, -0.36, 0.1),
-        drying_shed("drying_shed", 0.38, -0.12, -0.45),
-    ]
+    """The planter's mansion at the back of the tile, its columns to the camera, and the harvest cart beside it."""
+    return [plantation_house("house", -0.16, -0.437, 0.08, 1.25), produce_cart("ground_cart", 0.24, -0.4, -0.25)]
 
 
-# Winery: vineyard rows (a cover), a limestone press house with an arched cellar door, barrels and a cart.
-
-CART_WOOD = paint(0x8E6A44, BOARDS)
-
+# Winery: a limestone press house and barrels; the trellised rows are the crop's own (CropPlan).
 
 def winery_house(name, x, z, yaw):
     """A limestone press house under a clay tile roof: a big arched oak door into the cellar in a ring of voussoirs,
@@ -320,22 +397,11 @@ def winery_house(name, x, z, yaw):
 
 
 def winery():
-    yard = Part("barrels", 0.3, -0.16, -0.3)
-    for bx, bz in ((0.0, 0.0), (0.045, 0.0), (0.0225, 0.04)):
-        barrel(yard, bx, bz)
-    barrel_lying(yard, 0.03, 0.07, 0.022, along_x=True)
-    cart = Part("cart", -0.32, -0.12, 0.5)
-    cart.box(-0.045, 0.045, 0.03, 0.038, -0.028, 0.028, CART_WOOD)
-    for sz in (-1, 1):
-        cart.box(-0.045, 0.045, 0.038, 0.05, sz * 0.028 - 0.003, sz * 0.028 + 0.003, CART_WOOD)
-        cart.rod((0.0, 0.022, sz * 0.034), (0.0, 0.022, sz * 0.04), 0.022, TIMBER, sides=10)
-    cart.beam((0.045, 0.034, 0.0), (0.11, 0.02, 0.0), 0.006, TIMBER)
-    barrel_lying(cart, 0.0, 0.062, 0.0, along_x=False)
-    return [
-        cover(None, "vineyard", patch(0.62, 0.05, phase=2.0), tile=0.75, angle=0.25, feather=0.14, seed=3),
-        winery_house("winery", 0.0, -0.36, -0.25),
-        yard, cart,
-    ]
+    """The press house at the back left, with barrels at its side."""
+    yard = Part("barrels", 0.0, -0.5, -0.2)
+    for bx, bz in ((0.0, 0.0), (0.052, 0.004), (0.024, 0.044)):
+        barrel(yard, bx, bz, r=0.025, h=0.06)
+    return [winery_house("winery", -0.3, -0.42, 0.3), yard]
 
 
 # Dome farm: geodesic greenhouse domes, a service block, a glass corridor and hydroponic beds.
@@ -566,14 +632,18 @@ def oil_well():
 
 
 # The farm's fields are laid out by the renderer over its tile (ImprovementRenderer.Fields.cs), cut from this cover texture.
-FARM_EXTRAS = {"fields": "fields"}
+# A crop carted to market (one with a crop_load) fills the cart named here; without one the cart is not drawn, and the
+# parts of "idle" stand in its place.
+# The house a "yard" names keeps the ground beside and behind it: its crop grows only in front of it.
+CART_EXTRAS = {"cart": "ground_cart"}
+FARM_EXTRAS = {"fields": "fields", "idle": "haystacks", "yard": "cottage", **CART_EXTRAS}
 
 MODELS = {
     "improvement_improvement_pasture": pasture,
     "improvement_improvement_farm": (farm, "tile", FARM_EXTRAS),
-    "improvement_improvement_apple_farm": orchard,
-    "improvement_improvement_plantation": plantation,
-    "improvement_improvement_winery": winery,
+    "improvement_improvement_apple_farm": (orchard, "tile", {"crop": "world:apple", **CART_EXTRAS}),
+    "improvement_improvement_plantation": (plantation, "tile", {"crop": "world:tobacco", "yard": "house", **CART_EXTRAS}),
+    "improvement_improvement_winery": (winery, "tile", {"crop": "world:wine", "yard": "winery"}),
     "improvement_improvement_dome_farm": dome_farm,
     "improvement_improvement_groundwater_well": groundwater_well,
     "improvement_improvement_well": oil_well,

@@ -20,7 +20,7 @@ sys.path.insert(0, str(HERE.parent))  # tools/art: this package and glb_writer
 sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
 
 from content_roots import module_dir  # noqa: E402
-from resources import crops, groves, minerals, plants, sea, sites, tallcrops  # noqa: E402
+from resources import crops, groves, minerals, plants, rows, sea, sites, tallcrops  # noqa: E402
 from resources.geometry import box_uvs, finish  # noqa: E402
 from resources.minerals import TILE  # noqa: E402
 from resources.occlusion import bake  # noqa: E402
@@ -65,14 +65,21 @@ def main():
             continue
         parts = build()
         prepare(parts)
+        planted = rows.CROPS.get(name)
+        grown = planted.parts() if planted else []
+        for part in grown:
+            prepare([part])  # each stands by itself in its row, so none shades another
+            rows.thin(part)
         extras = {key: found[name] for key, found in (("clearing", clearings), ("effects", effects), ("ashore", ashore)) if name in found}
-        size = write(out / f"{name}.glb", parts, extras)
+        if planted:
+            extras["crop"] = planted.extras()
+        size = write(out / f"{name}.glb", parts + grown, extras)
         triangles = sum(len(mesh.triangles) for part in parts for _, mesh in part.surfaces)
         # How far the model reaches from its origin across the ground (BonusModelTests bounds it).
         reach = max(float(np.hypot(*(mesh.positions[:, [0, 2]] + np.asarray(part.offset)[[0, 2]]).T).max())
                     for part in parts for _, mesh in part.surfaces)
         print(f"{(out / name).relative_to(REPO_ROOT)}.glb: {len(parts)} parts, {triangles} triangles, {size} bytes, "
-              f"reach {reach:.3f}")
+              f"reach {reach:.3f}" + "".join(f", {part.name} {sum(len(m.triangles) for _, m in part.surfaces)}" for part in grown))
 
 
 if __name__ == "__main__":
