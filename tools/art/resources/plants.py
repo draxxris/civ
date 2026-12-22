@@ -6,7 +6,7 @@ reads from the strategy camera as what it bears.
 - lemon: three dark, glossy-green trees hung with big yellow lemons;
 - olives: three low, broad, gnarled olive trees with grey-green crowns, black and yellow-green olives;
 - banana: three banana plants, each under great paddle leaves with a hanging bunch of yellow fingers and a purple bud;
-- spices: four bushes hung with red and orange chilies;
+- spices: three low chili plants, big red pods standing up out of a rosette of broad leaves;
 - wine: wild grapevines, gnarled stems under sprawling mounds of leaves hung with big purple bunches (the raw
   resource; the trellised vineyard is the improvement built on it).
 
@@ -30,12 +30,13 @@ from trees import textures as tree_textures
 from trees.growth import DECIDUOUS, Leaves, Level, Shape, grow
 from trees.mesh import Group, Surfaces, bark, broadleaf_puffs, clearance, crown_masses, tube
 from trees.shapes import MAPLE_SHAPE
-from trees.species import _banana, _jitter, _shrub
+from trees.species import _banana, _jitter
 
-from . import fruit
+from . import bodies, fruit
 from .fruit import BANANA, BANANA_BUD, GRAPE, bunch, chili, grapes
 from .foliage import GOLDEN_ANGLE, at, crown_point, darken_base, foliage, lit, mesh_of
-from .geometry import merge, orient
+from .geometry import merge, orient, turned
+from .leaves import leaf_skin, rosette
 from .writer import Material, Part
 
 # Warmer and yellower than any forest green, so an orchard stands out among a forest's trees.
@@ -45,7 +46,6 @@ LEMON_GREEN = [0x2A6A30, 0x3A8640, 0x52A24C, 0x7CC062]
 # Olive foliage is silvery grey-green, which is what lets the dark and the yellow-green olives stand out on it.
 OLIVE_GREY = [0x5C6C40, 0x788A54, 0x96A66E, 0xB4C08C]
 VINE_GREEN = [0x3A6E24, 0x52902C, 0x74AE38, 0xA0CA4E]
-CHILI_GREEN = [0x2E6A34, 0x40863E, 0x5CA248, 0x88C05C]
 
 # An olive: a short, thick, twisting trunk splitting low into wide-flung limbs under a broad, flat crown.
 OLIVE_SHAPE = Shape(DECIDUOUS, [
@@ -185,41 +185,35 @@ def banana() -> list[Part]:
 
 # --- spices ------------------------------------------------------------------------------------------------------
 
-def chili_bush(seed: int, height: float, pods: int) -> Part:
-    model = _shrub(height=height, palettes=(CHILI_GREEN,), seed_base=seed, masses=(3, 4))(0)
-    crown = mesh_of(model.surfaces.leaves).transformed(np.diag([1.1, 1.0, 1.1]))
-    darken_base([crown], height)
-    # Pods hang from the crown's sides, half out of the foliage.
+CHILI_LEAF = leaf_skin("ChiliLeaf", 0x24521F, 0x3A6E26, 0x5A8C32, 0x8EAE58)
+CHILI_STEM = Material("ChiliStem", colour=(0.12, 0.3, 0.06), roughness=0.7)
+
+
+def chili_plant(seed: int, size: float, pods: int) -> Part:
+    """A low plant, its leaves about size long, with a bouquet of big pods standing up out of its middle, where the
+    camera sees them from above."""
     rng = np.random.default_rng(seed)
+    leaves = rosette(seed, [(7, size * 0.2, size, size * 0.46, 0.5, 1.15), (5, size * 0.36, size * 0.72, size * 0.36, 0.8, 1.1)])
+    stems = [turned([(size * 0.07, -0.03), (size * 0.055, size * 0.4), (0.0, size * 0.42)], 7)]
     red, orange, caps = [], [], []
+    turn = rng.uniform(0, math.tau)
     for k in range(pods):
-        on_top = k % 2 == 1
-        heading = k * GOLDEN_ANGLE + rng.uniform(-0.3, 0.3)
-        p, n = crown_point(crown, heading, rng.uniform(0.6, 0.9) if on_top else rng.uniform(0.1, 0.45))
-        pod, cap = chili(height * rng.uniform(0.62, 0.72))
-        spin = rng.uniform(0, math.tau)
-        if on_top:
-            # Draped over the crown, its tip pointing out and down the slope, so the bush shows pods from above too.
-            # The pod runs along -Y, so way points back at its stalk.
-            a = heading + rng.uniform(-0.6, 0.6)
-            way = (-math.cos(a), rng.uniform(0.25, 0.45), -math.sin(a))
-            lift = height * 0.1
-        else:
-            way = (rng.normal() * 0.15 - 0.3 * n[0], 1, rng.normal() * 0.15 - 0.3 * n[2])
-            lift = height * 0.12
-        for mesh, kept in ((pod, red if k % 3 else orange), (cap, caps)):
-            kept.append(lit(orient(mesh, way, spin).transformed(np.eye(3), p + n * lift)))
-    return (Part(f"bush_{seed}", (0, 0, 0)).add(foliage("ChiliCrown", tuple(CHILI_GREEN)), crown).add(CHILI, merge(red))
-            .add(CHILI_ORANGE, merge(orange)).add(CHILI_CAP, merge(caps)))
+        # The tallest in the middle; the rest lean out round it, every third one small and still orange.
+        a, young = turn + k * math.tau / (pods - 1), k % 3 == 2
+        lean = 0.08 if k == 0 else rng.uniform(0.6, 0.78)
+        up = np.array([math.cos(a) * math.sin(lean), math.cos(lean), math.sin(a) * math.sin(lean)])
+        foot = np.array([0, size * 0.36, 0]) + up * size * (0.42 if k == 0 else 0.3)
+        stems.append(bodies.tube([(0, size * 0.32, 0), foot], np.array([0.03, 0.03]) * size, rows=3, sides=6))
+        # The pod runs along -Y from its stalk, so it stands up when -Y is turned to up.
+        for mesh, kept in zip(chili(size * (0.4 if young else 0.66 if k == 0 else 0.56), 0.2), (orange if young else red, caps)):
+            kept.append(lit(orient(mesh, -up, rng.uniform(0, math.tau)).transformed(np.eye(3), foot)))
+    return (Part(f"plant_{seed}", (0, 0, 0)).add(CHILI_LEAF, leaves).add(CHILI_STEM, lit(merge(stems), 0.8))
+            .add(CHILI, merge(red)).add(CHILI_ORANGE, merge(orange)).add(CHILI_CAP, merge(caps)))
 
 
 def spices() -> list[Part]:
-    return [
-        at(chili_bush(4501, 0.16, 11), -0.1, -0.07, "bush_a"),
-        at(chili_bush(4502, 0.14, 10), 0.11, -0.08, "bush_b"),
-        at(chili_bush(4503, 0.13, 9), -0.08, 0.11, "bush_c"),
-        at(chili_bush(4504, 0.12, 8), 0.11, 0.1, "bush_d"),
-    ]
+    return [at(chili_plant(4501 + k, size, pods), x, z, f"plant_{k}") for k, (x, z, size, pods) in enumerate((
+        (-0.23, -0.13, 0.27, 5), (0.22, -0.17, 0.26, 5), (0.02, 0.22, 0.28, 6)))]
 
 
 # --- wine --------------------------------------------------------------------------------------------------------

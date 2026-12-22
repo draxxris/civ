@@ -198,6 +198,18 @@ description = "Build the map resource models drawn in their own materials (tools
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/resources/run.py"
 
+[tasks."art:resource-sheet"]
+description = "Render one resource model on plain grey, near and at gameplay zoom side by side, for review or as an image model's reference: mise run art:resource-sheet -- NAME OUT.png"
+depends = ["assets"]
+run = """
+uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
+PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P tools/art/resources/sheet_blender.py -- "$@"
+"""
+
+[tasks."art:resource-concepts"]
+description = "Have an image model redraw one resource from its grey sheet, one paid concept per --direction, kept in docs/resource-concepts/NAME: mise run art:resource-concepts -- NAME --subject TEXT --direction TEXT [--direction TEXT ...]"
+run = "python3 tools/art/resources/concepts.py"
+
 [tasks."art:trees"]
 description = "Grow the procedural trees and undergrowth (tools/art/trees: ez-tree branch growth, toon crowns, frond cards and bark) into the World scatter sets forest, forest_undergrowth, forest_snow, jungle, swamp and oasis: mise run art:trees -- [--only NAME ...] [--preview DIR] (--preview renders the written trees in Blender to DIR/trees.png)"
 depends = ["assets"]

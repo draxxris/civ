@@ -152,16 +152,16 @@ def grapes(seed: int, length: float, berries: int = 9) -> Mesh:
     return merge(found)
 
 
-def chili(length: float) -> tuple[Mesh, Mesh]:
+def chili(length: float, plump: float = 0.17) -> tuple[Mesh, Mesh]:
     """A plump chili pod hanging along -Y from its stalk end at the origin, bending a little, with a rounded tip.
-    Returns the pod and its green cap and stalk."""
-    radius = length * 0.17
-    shape = [(0.0, 0.0), (0.26, 0.015), (0.42, 0.05), (0.56, 0.13), (0.74, 0.32), (0.9, 0.55), (1.0, 0.77),
-             (0.94, 0.9), (0.66, 0.975), (0.0, 1.0)]
-    pod = turned([(x * radius, (y - 1) * length) for x, y in shape], 10)
-    pod.positions[:, 0] += 0.2 * length * (pod.positions[:, 1] / length) ** 2
-    cap = turned([(radius * 1.04, -length * 0.13), (radius * 0.8, -length * 0.01), (radius * 0.24, length * 0.04),
-                  (radius * 0.2, length * 0.2), (0.0, length * 0.21)], 8)
+    plump is its radius as a share of its length. Returns the pod and its green cap and stalk."""
+    radius = length * plump
+    shape = [(0.0, 0.0), (0.3, 0.014), (0.46, 0.05), (0.57, 0.13), (0.73, 0.34), (0.89, 0.58), (1.0, 0.8),
+             (0.97, 0.91), (0.7, 0.98), (0.0, 1.0)]
+    pod = turned([(x * radius, (y - 1) * length) for x, y in shape], 14)
+    pod.positions[:, 0] += 0.32 * length * (pod.positions[:, 1] / length) ** 2
+    cap = turned([(radius * 1.12, -length * 0.13), (radius * 1.02, -length * 0.02), (radius * 0.5, length * 0.05),
+                  (radius * 0.26, length * 0.1), (radius * 0.24, length * 0.22), (0.0, length * 0.23)], 12)
     return pod, cap
 
 
