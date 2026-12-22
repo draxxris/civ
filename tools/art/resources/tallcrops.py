@@ -7,7 +7,7 @@ apart: a few big plants, each with a few pieces far bigger than life, in plain c
 - tobacco: tall plants of very broad, dark leaves under a head of pink flowers;
 - cannabis: tall plants of fingered leaves, each topped by a fat bud;
 - dye: one big indigo plant crowned with spikes of blue-violet flowers;
-- tea: low, dense bushes with bright new tips and white flowers;
+- tea: three low plants of broad leaves with bright new shoots and big white flowers;
 - potato: big potatoes breaking out of low mounds of dark earth;
 - sugar: clumps of thick, jointed cane, golden green and purple, under a spray of long blades.
 
@@ -25,9 +25,9 @@ from trees import textures as tree_textures
 from trees.mesh import Atlas, Group, frond
 
 from . import bodies
-from .foliage import GOLDEN_ANGLE, at, bush, crown_point, darken_base, foliage, lit, mesh_of
+from .foliage import GOLDEN_ANGLE, at, darken_base, lit, mesh_of
 from .geometry import Mesh, blob, box_uvs, finish, lathe, merge, orient, turned
-from .leaves import leaf_skin, lobed, rosette
+from .leaves import blade, leaf_skin, lobed, rosette
 from .textures import SIZE, _image, _mix, _rgb, potato_skin, soil
 from .writer import Material, Part
 
@@ -35,8 +35,6 @@ CORN_GREEN = (0x3C7A2A, 0x549A34, 0x74B840, 0x9CD25C)
 HUSK_GREEN = (0x7C9A3C, 0x9CB84E, 0xBCD468, 0xDCEA96)
 TOBACCO_GREEN = (0x1E4420, 0x2A5828, 0x3A7032, 0x568C42)
 CANNABIS_GREEN = (0x2E6A34, 0x3E8A40, 0x5CAA50, 0x8CCC6C)
-TEA_GREEN = (0x2E6E2A, 0x448E34, 0x66AE42, 0x98CE5C)
-TEA_TIP = (0x8CB83C, 0xB0D24C, 0xCCE468, 0xE8F694)
 CANE_GREEN = (0x4A8230, 0x66A03A, 0x8ABE4A, 0xB4D868)
 
 
@@ -82,17 +80,6 @@ def _spray(foot, count: int, length: float, width: float, rise: tuple[float, flo
 def _ball(r: float, tall: float = 1.0, rows: int = 8, sides: int = 10) -> Mesh:
     """A smooth ball of radius r, tall times as high, centred on the origin."""
     return turned([(r * math.sin(a), -r * tall * math.cos(a)) for a in np.linspace(0, math.pi, rows)], sides)
-
-
-def _petals(r: float, count: int, open_: float) -> Mesh:
-    """A flower facing +Y: count rounded petals round its middle, tipped open_ up from flat."""
-    found = []
-    for k in range(count):
-        a = math.tau * k / count
-        petal = _ball(r * 0.5, 1.0, rows=5, sides=6).transformed(np.diag([0.8, 1.15, 0.35]))
-        way = np.array([math.cos(a), open_, math.sin(a)])
-        found.append(orient(petal, way).transformed(np.eye(3), way / np.linalg.norm(way) * r * 0.55))
-    return merge(found)
 
 
 # --- corn -------------------------------------------------------------------------------------------------------
@@ -388,35 +375,51 @@ def dye() -> list[Part]:
 
 # --- tea ----------------------------------------------------------------------------------------------------------
 
-TEA_PETAL = Material("TeaPetal", colour=(0.95, 0.94, 0.86), roughness=0.8, emissive=(0.04, 0.04, 0.03))
-TEA_HEART = Material("TeaHeart", colour=(0.95, 0.62, 0.08), roughness=0.8)
+TEA_LEAF = leaf_skin("TeaLeaf", 0x20501F, 0x34702A, 0x529036, 0x88B05A, veins=6)
+TEA_SHOOT = leaf_skin("TeaShoot", 0x6E9E30, 0x8EBC3C, 0xB4D858, 0xD2E88C, veins=3)
+TEA_PETAL = Material("TeaPetal", colour=(0.95, 0.94, 0.88), roughness=0.7, emissive=(0.05, 0.05, 0.04), double_sided=True)
+TEA_HEART = Material("TeaHeart", colour=(0.95, 0.55, 0.05), roughness=0.8, emissive=(0.06, 0.03, 0.0))
 
 
-def tea_bush(seed: int, height: float, tips: int, flowers: int) -> Part:
-    """A dense, low bush. Its new growth stands out of the top in tips of two leaves and a bud, the part that is
-    picked, with a few white flowers among them."""
+def tea_flower(r: float) -> tuple[Mesh, Mesh]:
+    """An open tea flower facing +Y, r in radius: six broad cupped petals round a golden heart. Returns both."""
+    petals = [_ball(r * 0.4, 1.35, rows=6, sides=9).transformed(np.diag([1.0, 1.0, 0.22])) for _ in range(6)]
+    found = []
+    for k, petal in enumerate(petals):
+        a = math.tau * k / 6
+        # The petal's flat side faces up: it is turned round its own length to match its heading.
+        way = np.array([math.cos(a), 0.0, math.sin(a)])
+        side = np.array([-math.sin(a), 0.0, math.cos(a)])
+        lean = way * math.cos(0.3) + np.array([0, math.sin(0.3), 0])
+        found.append(petal.transformed(np.stack([side, lean, np.cross(side, lean)], 1), way * r * 0.55 + np.array([0, r * (0.12 + 0.03 * (k % 2)), 0])))
+    return merge(found), _ball(r * 0.3, 0.8, rows=7, sides=10).transformed(np.eye(3), (0, r * 0.2, 0))
+
+
+def tea_plant(seed: int, size: float) -> Part:
+    """A low plant of broad leaves, about size long, with the fresh growth tea is known by standing out of its middle, two
+    leaves and a bud, and three big white flowers round it."""
     rng = np.random.default_rng(seed)
-    crown = bush(seed, height, height * 1.6, 1)
-    group = Group()
-    for k in range(tips):
-        spot, way = crown_point(crown, k * GOLDEN_ANGLE, 0.97 - 0.6 * k / tips, sink=0.06)
-        turn = rng.uniform(0, math.tau)
-        for j, (rise, long) in enumerate(((0.75, 0.42), (0.75, 0.42), (1.45, 0.36))):
-            frond(group, spot, turn + j * math.pi, rise, height * long, height * 0.17, 0.5, Atlas(2, 1).tile(j), segments=3,
-                  fold=0.3, crown_centre=spot - way * height * 0.3, crown_scale=height * 0.6)
-    part = (Part(f"tea_{seed}", (0, 0, 0)).add(foliage("TeaLeaves", TEA_GREEN), crown)
-            .add(blades("TeaTips", TEA_TIP), lit(mesh_of(group))))
-    for k in range(flowers):
-        spot, way = crown_point(crown, math.pi / 2 + k * 2.1 + rng.uniform(-0.3, 0.3), 0.3, sink=0.0)
-        place = lambda m: lit(orient(m, way + np.array([0, 0.2, 0])).transformed(np.eye(3), spot))  # noqa: E731
-        part.add(TEA_PETAL, place(_petals(height * 0.17, 5, 0.35))).add(TEA_HEART, place(_ball(height * 0.07)))
-    return part
+    leaves = rosette(seed, [(7, size * 0.18, size, size * 0.44, 0.4, 1.05), (6, size * 0.4, size * 0.76, size * 0.36, 0.7, 1.0)], widest=0.48)
+    stems = [turned([(size * 0.06, -0.03), (size * 0.045, size * 0.6), (0.0, size * 0.64)], 7)]
+    turn = rng.uniform(0, math.tau)
+    shoot = [blade(size * long, size * wide, turn + a, rise, droop, fold=0.5)
+             for a, long, wide, rise, droop in ((0.0, 0.78, 0.34, 1.1, 0.7), (math.pi, 0.72, 0.32, 1.1, 0.7), (1.6, 0.68, 0.24, 1.5, 0.1))]
+    shoot = merge([lit(m).transformed(np.eye(3), (0, size * 0.55, 0)) for m in shoot])
+    petals, hearts = [], []
+    for k in range(3):
+        # The first faces +z, the camera.
+        a = math.pi / 2 + k * math.tau / 3 + rng.uniform(-0.2, 0.2)
+        spot = np.array([math.cos(a) * size * 0.55, size * 0.7, math.sin(a) * size * 0.55])
+        stems.append(bodies.tube([(0, size * 0.3, 0), spot], np.array([0.03, 0.025]) * size, rows=3, sides=6))
+        for mesh, kept in zip(tea_flower(size * 0.29), (petals, hearts)):
+            kept.append(lit(orient(mesh, (math.cos(a) * 0.55, 1.0, math.sin(a) * 0.55 + 0.15), rng.uniform(0, 1)).transformed(np.eye(3), spot)))
+    return (Part(f"tea_{seed}", (0, 0, 0)).add(TEA_LEAF, leaves).add(STALK, lit(merge(stems), 0.7)).add(TEA_SHOOT, shoot)
+            .add(TEA_PETAL, merge(petals)).add(TEA_HEART, merge(hearts)))
 
 
 def tea() -> list[Part]:
-    spots = [(-0.16, -0.11, 0.15, 11, 3), (0.06, -0.15, 0.14, 10, 3), (0.2, 0.01, 0.13, 9, 2), (-0.06, 0.09, 0.14, 10, 3),
-             (0.13, 0.16, 0.12, 8, 2)]
-    return [at(tea_bush(5801 + k, h, n, f), x, z, f"bush_{k}") for k, (x, z, h, n, f) in enumerate(spots)]
+    spots = [(-0.22, -0.13, 0.27), (0.21, -0.16, 0.26), (0.02, 0.21, 0.28)]
+    return [at(tea_plant(5801 + k, s), x, z, f"plant_{k}") for k, (x, z, s) in enumerate(spots)]
 
 
 # --- potato -------------------------------------------------------------------------------------------------------
