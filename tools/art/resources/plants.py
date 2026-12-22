@@ -7,8 +7,8 @@ reads from the strategy camera as what it bears.
 - olives: three low, broad, gnarled olive trees with grey-green crowns, black and yellow-green olives;
 - banana: three banana plants, each under great paddle leaves with a hanging bunch of yellow fingers and a purple bud;
 - spices: three low chili plants, big red pods standing up out of a rosette of broad leaves;
-- wine: wild grapevines, gnarled stems under sprawling mounds of leaves hung with big purple bunches (the raw
-  resource; the trellised vineyard is the improvement built on it).
+- wine: three huge bunches of purple grapes heaped on a few very large vine leaves (the raw resource; the trellised
+  vineyard is the improvement built on it).
 
 A crown and its bark keep the generator's own textures (the painted leaf clusters and the bark); they are shaded
 toward the foot as the scatter trees are (ScatterRenderer.DarkenBase), not by the occlusion bake, which the crown's
@@ -28,15 +28,15 @@ import numpy as np
 
 from trees import textures as tree_textures
 from trees.growth import DECIDUOUS, Leaves, Level, Shape, grow
-from trees.mesh import Group, Surfaces, bark, broadleaf_puffs, clearance, crown_masses, tube
+from trees.mesh import Surfaces, bark, broadleaf_puffs, clearance, crown_masses
 from trees.shapes import MAPLE_SHAPE
 from trees.species import _banana, _jitter
 
 from . import bodies, fruit
 from .fruit import BANANA, BANANA_BUD, GRAPE, bunch, chili, grapes
 from .foliage import GOLDEN_ANGLE, at, crown_point, darken_base, foliage, lit, mesh_of
-from .geometry import merge, orient, turned
-from .leaves import leaf_skin, rosette
+from .geometry import Mesh, merge, orient, turned
+from .leaves import leaf_skin, lobed, rosette
 from .writer import Material, Part
 
 # Warmer and yellower than any forest green, so an orchard stands out among a forest's trees.
@@ -45,7 +45,6 @@ APPLE_GREEN = [0x5A8228, 0x7AA032, 0x9CBC3E, 0xC4D660]
 LEMON_GREEN = [0x2A6A30, 0x3A8640, 0x52A24C, 0x7CC062]
 # Olive foliage is silvery grey-green, which is what lets the dark and the yellow-green olives stand out on it.
 OLIVE_GREY = [0x5C6C40, 0x788A54, 0x96A66E, 0xB4C08C]
-VINE_GREEN = [0x3A6E24, 0x52902C, 0x74AE38, 0xA0CA4E]
 
 # An olive: a short, thick, twisting trunk splitting low into wide-flung limbs under a broad, flat crown.
 OLIVE_SHAPE = Shape(DECIDUOUS, [
@@ -218,61 +217,41 @@ def spices() -> list[Part]:
 
 # --- wine --------------------------------------------------------------------------------------------------------
 
-def vine_clump(seed: int, height: float, bunches: int) -> Part:
-    """A wild grapevine: a few gnarled stems twisting up into a sprawling, lumpy mound of leaves, with big bunches
-    hanging from its sides, most on the side facing the camera."""
-    rng = np.random.default_rng(seed)
-    stems = []
-    for k in range(3):
-        a = math.tau * k / 3 + rng.uniform(-0.5, 0.5)
-        reach = height * rng.uniform(0.25, 0.45)
-        rings = []
-        for i in range(5):
-            t = i / 4
-            twist = a + t * rng.uniform(1.5, 2.5)
-            rings.append((np.array([math.cos(twist) * reach * t, -0.02 + (height * 0.6 + 0.02) * t,
-                                    math.sin(twist) * reach * t]), np.eye(3), height * (0.07 - 0.035 * t)))
-        g = Group()
-        tube(g, rings, 6)
-        stems.append(mesh_of(g))
-    count = int(rng.integers(5, 8))
-    centres, radii = [], []
-    for k in range(count):
-        a, d = rng.uniform(0, math.tau), (0.0 if k == 0 else rng.uniform(0.35, 0.8)) * height
-        centres.append((math.cos(a) * d, height * rng.uniform(0.45, 0.7), math.sin(a) * d * 0.8))
-        radii.append(height * (0.5 if k == 0 else rng.uniform(0.3, 0.42)))
-    group = Group()
-    broadleaf_puffs(group, np.array(centres), np.array(radii), seed, squash=0.6)
-    # Spread sideways, so the vine sprawls instead of standing as a round bush.
-    leaves = mesh_of(group).transformed(np.diag([1.45, 1.0, 1.3]))
-    darken_base([leaves] + stems, height)
-    # Bunches hang from the mound's sides, under its rim; the side toward +z (the camera) gets most of them.
-    hung = []
-    for k in range(bunches):
-        # Two in three toward the camera (heading pi/2 is +z), the rest anywhere round the mound.
-        a = math.pi / 2 + rng.uniform(-1.3, 1.3) if k % 3 != 2 else rng.uniform(0, math.tau)
-        p, n = crown_point(leaves, a, rng.uniform(0.0, 0.35))
-        g = grapes(seed + 20 + k, height * rng.uniform(0.78, 0.88))
-        hung.append(g.transformed(np.eye(3), p + n * height * 0.03 + (0, height * 0.04, 0)))
-    # More bunches lie on the mound's top, sprawled over the leaves, so the vine shows grapes from above too.
-    for k in range(max(1, bunches // 2)):
-        p, n = crown_point(leaves, k * GOLDEN_ANGLE + seed, rng.uniform(0.6, 0.95))
-        length = height * rng.uniform(0.72, 0.8)
-        a = rng.uniform(0, math.tau)
-        # The bunch runs along -Y from its stem: laid along the slope, its tip a little down.
-        g = orient(grapes(seed + 60 + k, length), (math.cos(a), 0.3, math.sin(a)), rng.uniform(0, math.tau))
-        hung.append(g.transformed(np.eye(3), p + n * length * 0.15))
-    return (Part(f"vine_{seed}", (0, 0, 0)).add(bark_of("furrowed", 11), merge(stems))
-            .add(foliage("VineLeaves", tuple(VINE_GREEN)), leaves)
-            .add(GRAPE, lit(merge(hung))))
+VINE_LEAF = leaf_skin("VineLeaf", 0x24521F, 0x3A6E26, 0x5E9034, 0x96B65E, veins=6)
+VINE_WOOD = Material("VineWood", colour=(0.24, 0.15, 0.07), roughness=0.9)
+
+
+def tendril(foot, heading: float, size: float) -> Mesh:
+    """A thin shoot running out from foot and winding up into a coil at its end."""
+    points = [np.asarray(foot, float)]
+    out, side = np.array([math.cos(heading), 0, math.sin(heading)]), np.array([-math.sin(heading), 0, math.cos(heading)])
+    points.append(points[0] + out * size * 0.5 + np.array([0, size * 0.22, 0]))
+    middle = points[0] + out * size
+    for k in range(9):
+        a, r = math.pi + k * 0.95, size * 0.24 * (1 - k / 11)
+        points.append(middle + out * math.cos(a) * r + side * math.sin(a) * r + np.array([0, size * (0.2 + 0.035 * k), 0]))
+    return bodies.tube(points, np.linspace(0.0075, 0.0035, 5), rows=34, sides=5)
 
 
 def wine() -> list[Part]:
-    return [
-        at(vine_clump(4601, 0.17, 2), -0.09, -0.06, "vine_a"),
-        at(vine_clump(4602, 0.15, 2), 0.11, -0.06, "vine_b"),
-        at(vine_clump(4603, 0.14, 2), 0.0, 0.11, "vine_c"),
-    ]
+    """Three huge bunches heaped round a bit of vine on a bed of a few very large leaves: the grapes are what is seen,
+    from above and from afar."""
+    leaves = []
+    lobes = [(-1.9, 0.66), (-0.92, 0.88), (0.0, 1.0), (0.92, 0.88), (1.9, 0.66)]
+    for k, (degrees, out, length) in enumerate(((35, 0.2, 0.29), (145, 0.2, 0.3), (212, 0.17, 0.27), (270, 0.15, 0.27), (328, 0.17, 0.27))):
+        a = math.radians(degrees)
+        leaf = lobed(length, lobes, a, 0.3, 0.6, sinus=0.74, teeth=0.07)
+        leaves.append(leaf.transformed(np.eye(3), (math.cos(a) * out, 0.035 + 0.008 * (k % 2), math.sin(a) * out)))
+    bunches = []
+    for k, (degrees, length) in enumerate(((90, 0.4), (205, 0.36), (335, 0.36))):
+        a = math.radians(degrees)
+        # From the vine in the middle, down and out over the leaves.
+        bunches.append(orient(grapes(4601 + k, length), (-math.cos(a), 0.3, -math.sin(a)), k * 1.3)
+                       .transformed(np.eye(3), (math.cos(a) * 0.02, 0.2, math.sin(a) * 0.02)))
+    wood = [bodies.tube([(-0.02, 0.08, -0.05), (0.0, 0.2, -0.01), (-0.015, 0.3, -0.05)], [0.022, 0.02, 0.018], rows=7, sides=7)]
+    wood += [tendril((0, 0.2, 0), math.radians(d), s) for d, s in ((158, 0.3), (18, 0.32), (262, 0.24))]
+    return [Part("contour_leaves", (0, 0, 0)).add(VINE_LEAF, merge(leaves)),
+            Part("bunches", (0, 0, 0)).add(GRAPE, lit(merge(bunches))).add(VINE_WOOD, lit(merge(wood)))]
 
 
 # Radius (authored units) kept free of trees round a resource they would hide: the jungle stands far taller than a

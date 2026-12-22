@@ -2,11 +2,11 @@
 apart: a few big plants, each with a few pieces far bigger than life, in plain colours.
 
 - corn: tall stalks under arching blades, with fat golden cobs half out of their husks and a tassel on top;
-- cotton: low bushes covered in open white bolls;
-- coffee: upright, dark bushes with tight bunches of dark red cherries;
+- cotton: three low plants of broad lobed leaves under huge open white bolls;
+- coffee: three plants of broad dark leaves, a mound of dark red cherries at the heart of each;
 - tobacco: tall plants of very broad, dark leaves under a head of pink flowers;
 - cannabis: tall plants of fingered leaves, each topped by a fat bud;
-- dye: indigo, low bushes under spikes of blue-violet flowers;
+- dye: one big indigo plant crowned with spikes of blue-violet flowers;
 - tea: low, dense bushes with bright new tips and white flowers;
 - potato: big potatoes breaking out of low mounds of dark earth;
 - sugar: clumps of thick, jointed cane, golden green and purple, under a spray of long blades.
@@ -24,18 +24,17 @@ from PIL import Image
 from trees import textures as tree_textures
 from trees.mesh import Atlas, Group, frond
 
+from . import bodies
 from .foliage import GOLDEN_ANGLE, at, bush, crown_point, darken_base, foliage, lit, mesh_of
 from .geometry import Mesh, blob, box_uvs, finish, lathe, merge, orient, turned
+from .leaves import leaf_skin, lobed, rosette
 from .textures import SIZE, _image, _mix, _rgb, potato_skin, soil
 from .writer import Material, Part
 
 CORN_GREEN = (0x3C7A2A, 0x549A34, 0x74B840, 0x9CD25C)
 HUSK_GREEN = (0x7C9A3C, 0x9CB84E, 0xBCD468, 0xDCEA96)
-COTTON_GREEN = (0x3E6430, 0x56803C, 0x74A04C, 0x9CC068)
-COFFEE_GREEN = (0x1E5A30, 0x2C7440, 0x449252, 0x6CB46C)
 TOBACCO_GREEN = (0x1E4420, 0x2A5828, 0x3A7032, 0x568C42)
 CANNABIS_GREEN = (0x2E6A34, 0x3E8A40, 0x5CAA50, 0x8CCC6C)
-INDIGO_GREEN = (0x34704A, 0x4A8C5A, 0x6CAC72, 0x9CCC94)
 TEA_GREEN = (0x2E6E2A, 0x448E34, 0x66AE42, 0x98CE5C)
 TEA_TIP = (0x8CB83C, 0xB0D24C, 0xCCE468, 0xE8F694)
 CANE_GREEN = (0x4A8230, 0x66A03A, 0x8ABE4A, 0xB4D868)
@@ -60,7 +59,7 @@ KERNELS = Material("CornKernels", texture=corn_kernels(), roughness=0.4, emissiv
 TASSEL = Material("CornTassel", colour=(0.86, 0.6, 0.2), roughness=0.9)
 STALK = Material("CornStalk", colour=(0.26, 0.42, 0.1), roughness=0.8)
 COTTON = Material("Cotton", colour=(0.96, 0.95, 0.92), roughness=1.0, emissive=(0.05, 0.05, 0.05))
-BOLL = Material("CottonBoll", colour=(0.2, 0.11, 0.05), roughness=0.9)
+BOLL = Material("CottonBoll", colour=(0.3, 0.15, 0.06), roughness=0.9)
 CHERRY = Material("CoffeeCherry", colour=(0.2, 0.008, 0.004), roughness=0.55)
 CHERRY_RED = Material("CoffeeCherryRed", colour=(0.36, 0.014, 0.006), roughness=0.55)
 CANE = Material("SugarCane", colour=(0.66, 0.6, 0.08), roughness=0.45)
@@ -144,65 +143,88 @@ def corn() -> list[Part]:
     return [at(corn_plant(5101 + k, h, n), x, z, f"plant_{k}") for k, (x, z, h, n) in enumerate(spots)]
 
 
-# --- bushes: cotton and coffee ------------------------------------------------------------------------------------
+# --- cotton and coffee --------------------------------------------------------------------------------------------
 
-def boll(r: float, seed: int) -> list[tuple[Material, Mesh]]:
+COTTON_LEAF = leaf_skin("CottonLeaf", 0x24521F, 0x3A6E26, 0x5A8C32, 0x8EAE58, veins=4)
+COFFEE_LEAF = leaf_skin("CoffeeLeaf", 0x1A4A24, 0x2A6630, 0x46843A, 0x7CA65C, veins=6)
+TWIG = Material("Twig", colour=(0.2, 0.13, 0.06), roughness=0.9)
+
+
+def boll(r: float, seed: int, big: bool) -> list[tuple[Material, Mesh]]:
     """An open cotton boll, facing +Y: four fat tufts of lint in a brown star of split husk."""
     rng = np.random.default_rng(seed)
-    tufts = [finish(blob((r * 0.62, r * 0.6, r * 0.62), seed + k, subdivisions=1, lumps=0.1))
-             .transformed(np.eye(3), (math.cos(a) * r * 0.48, r * 0.3, math.sin(a) * r * 0.48))
+    tufts = [finish(blob((r * 0.54, r * 0.52, r * 0.54), seed + k, subdivisions=2 if big else 1, lumps=0.12))
+             .transformed(np.eye(3), (math.cos(a) * r * 0.58, r * 0.35, math.sin(a) * r * 0.58))
              for k, a in enumerate(rng.uniform(0, 1) + np.arange(4) * math.tau / 4)]
-    tufts.append(finish(blob((r * 0.5,) * 3, seed + 9, subdivisions=1, lumps=0.1)).transformed(np.eye(3), (0, r * 0.62, 0)))
     star = []
-    for k in range(4):
-        a = math.tau * (k + 0.5) / 4
-        point = turned([(0.0, 0.0), (r * 0.24, r * 0.35), (0.0, r * 1.15)], 4)
-        star.append(orient(point, (math.cos(a), 0.12, math.sin(a))))
+    for k in range(5):
+        a = math.tau * (k + 0.5) / 5
+        point = turned([(0.0, 0.0), (r * 0.3, r * 0.5), (r * 0.22, r * 1.1), (0.0, r * 1.75)], 5)
+        star.append(orient(point, (math.cos(a), 0.1, math.sin(a))))
     return [(COTTON, merge(tufts)), (BOLL, merge(star))]
 
 
-def cotton_bush(seed: int, height: float, bolls: int) -> Part:
+def cotton_plant(seed: int, size: float, bolls: int) -> Part:
+    """A skirt of lobed leaves, about size long, under one huge boll with smaller ones round it."""
     rng = np.random.default_rng(seed)
-    crown = bush(seed, height, height * 1.35, 1)
-    part = Part(f"cotton_{seed}", (0, 0, 0)).add(foliage("CottonLeaves", COTTON_GREEN), crown)
+    turn = rng.uniform(0, math.tau)
+    leaves = []
+    for k in range(4):
+        leaf = lobed(size * rng.uniform(1.04, 1.14), [(-0.72, 0.8), (0.0, 1.0), (0.72, 0.8)], turn + k * math.tau / 4,
+                     0.3, 0.75, sinus=0.7)
+        leaves.append(leaf.transformed(np.eye(3), (0, size * (0.16 + 0.07 * (k % 2)), 0)))
+    part = Part(f"cotton_{seed}", (0, 0, 0)).add(COTTON_LEAF, merge(leaves))
+    stems = [turned([(size * 0.06, -0.03), (size * 0.05, size * 0.5), (0.0, size * 0.52)], 7)]
     for k in range(bolls):
-        heading = math.pi / 2 + k * GOLDEN_ANGLE + rng.uniform(-0.2, 0.2)
-        spot, way = crown_point(crown, heading, 0.1 + 0.82 * k / max(bolls - 1, 1), sink=0.03)
-        for material, mesh in boll(height * 0.25 * rng.uniform(0.9, 1.1), seed * 7 + k * 20):
-            mesh = orient(mesh, way + np.array([0, 0.35, 0]), rng.uniform(0, math.tau))
-            part.add(material, lit(mesh.transformed(np.eye(3), spot)))
-    return part
+        # The ring's first faces +z, the camera.
+        a = math.pi / 2 + (k - 1) * math.tau / (bolls - 1) + rng.uniform(-0.15, 0.15)
+        way = np.array([0, 1.0, 0.12]) if k == 0 else np.array([math.cos(a), 0.42, math.sin(a)])
+        way /= np.linalg.norm(way)
+        spot = np.array([0, size * 0.3, 0]) + way * size * (0.4 if k == 0 else 0.52)
+        stems.append(bodies.tube([(0, size * 0.28, 0), spot], np.array([0.035, 0.03]) * size, rows=3, sides=6))
+        for material, mesh in boll(size * (0.36 if k == 0 else rng.uniform(0.22, 0.24)), seed * 7 + k * 20, k == 0):
+            part.add(material, lit(orient(mesh, way, rng.uniform(0, math.tau)).transformed(np.eye(3), spot)))
+    return part.add(TWIG, lit(merge(stems), 0.85))
 
 
 def cotton() -> list[Part]:
-    spots = [(-0.17, -0.11, 0.17, 6), (0.05, -0.16, 0.16, 5), (0.22, -0.02, 0.15, 5), (-0.07, 0.08, 0.16, 5),
-             (0.12, 0.15, 0.14, 5)]
-    return [at(cotton_bush(5201 + k, h, n), x, z, f"bush_{k}") for k, (x, z, h, n) in enumerate(spots)]
+    spots = [(-0.22, -0.13, 0.26, 4), (0.21, -0.16, 0.25, 4), (0.02, 0.21, 0.27, 4)]
+    return [at(cotton_plant(5201 + k, s, n), x, z, f"plant_{k}") for k, (x, z, s, n) in enumerate(spots)]
 
 
-def coffee_bush(seed: int, height: float, clusters: int) -> Part:
-    """An upright bush of three tiers, hung with tight bunches of dark red cherries, a few of them brighter."""
-    rng = np.random.default_rng(seed)
-    crown = bush(seed, height, height * 0.95, 3)
+def cherries(r: float, berry: float, seed: int, count: int) -> tuple[Mesh, Mesh]:
+    """A tight round cluster of cherries, r to their middles, centred on the origin: the dark ones and the brighter ones."""
+    ball = _ball(berry, 1.05, rows=7, sides=9)
     dark, red = [], []
-    r = height * 0.054
-    berry = _ball(r, 1.08, rows=6, sides=8)
-    for k in range(clusters):
-        heading = math.pi / 2 + k * GOLDEN_ANGLE + rng.uniform(-0.2, 0.2)
-        spot, way = crown_point(crown, heading, -0.45 + 1.25 * (k + 0.5) / clusters, sink=0.0)
-        # Rings of berries round the twig, widest in the middle.
-        for ring, (count, across) in enumerate(((1, 0.0), (4, 1.45), (5, 1.75), (3, 1.15))):
-            for j in range(count):
-                a = math.tau * j / count + ring * 0.6
-                centre = spot + way * r * 0.6 + r * np.array([math.cos(a) * across, (ring - 1.5) * 1.5, math.sin(a) * across])
-                (red if (k + j + ring) % 5 == 2 else dark).append(berry.transformed(np.eye(3), centre))
-    return (Part(f"coffee_{seed}", (0, 0, 0)).add(foliage("CoffeeLeaves", COFFEE_GREEN), crown)
+    for k in range(count):
+        y = 1 - 2 * (k + 0.5) / count
+        a, flat = seed + k * GOLDEN_ANGLE, math.sqrt(1 - y * y)
+        (red if k % 3 == 1 else dark).append(ball.transformed(np.eye(3), np.array([math.cos(a) * flat, y, math.sin(a) * flat]) * r))
+    return merge(dark), merge(red)
+
+
+def coffee_plant(seed: int, size: float) -> Part:
+    """Two tiers of broad glossy leaves, about size long, on a bare stem: a mound of cherries sits in the upper one,
+    facing up, and smaller clusters hang between the two."""
+    rng = np.random.default_rng(seed)
+    leaves = rosette(seed, [(6, size * 0.3, size, size * 0.5, 0.35, 1.0), (6, size * 0.78, size * 0.86, size * 0.44, 0.5, 0.95)],
+                     widest=0.5)
+    stem = turned([(size * 0.065, -0.03), (size * 0.05, size * 0.8), (0.0, size * 0.84)], 7)
+    dark, red = [], []
+    turn = math.pi / 2 + rng.uniform(-0.3, 0.3)
+    for k in range(4):
+        a = turn + (k - 1) * math.tau / 3
+        spot = (0, size * 0.98, 0) if k == 0 else (math.cos(a) * size * 0.34, size * 0.6, math.sin(a) * size * 0.34)
+        found = cherries(size * (0.21 if k == 0 else 0.1), size * 0.088, seed + k, 20 if k == 0 else 8)
+        for mesh, kept in zip(found, (dark, red)):
+            kept.append(mesh.transformed(np.eye(3), spot))
+    return (Part(f"coffee_{seed}", (0, 0, 0)).add(COFFEE_LEAF, leaves).add(TWIG, lit(stem, 0.85))
             .add(CHERRY, lit(merge(dark))).add(CHERRY_RED, lit(merge(red))))
 
 
 def coffee() -> list[Part]:
-    spots = [(-0.16, -0.11, 0.24, 7), (0.09, -0.15, 0.22, 6), (-0.05, 0.11, 0.21, 6), (0.19, 0.07, 0.19, 5)]
-    return [at(coffee_bush(5301 + k, h, n), x, z, f"bush_{k}") for k, (x, z, h, n) in enumerate(spots)]
+    spots = [(-0.22, -0.13, 0.27), (0.21, -0.16, 0.26), (0.02, 0.21, 0.28)]
+    return [at(coffee_plant(5301 + k, s), x, z, f"plant_{k}") for k, (x, z, s) in enumerate(spots)]
 
 
 # --- sugar --------------------------------------------------------------------------------------------------------
@@ -317,35 +339,51 @@ def cannabis() -> list[Part]:
 
 # --- dye ----------------------------------------------------------------------------------------------------------
 
-INDIGO = Material("IndigoFlower", colour=(0.1, 0.1, 0.72), roughness=0.6, emissive=(0.02, 0.02, 0.12))
-INDIGO_PALE = Material("IndigoFlowerPale", colour=(0.34, 0.24, 0.9), roughness=0.6, emissive=(0.04, 0.03, 0.12))
+INDIGO = Material("IndigoFlower", colour=(0.07, 0.055, 0.56), roughness=0.6, emissive=(0.015, 0.012, 0.1))
+INDIGO_PALE = Material("IndigoFlowerPale", colour=(0.17, 0.22, 0.86), roughness=0.6, emissive=(0.04, 0.03, 0.12))
 
 
-def indigo_bush(seed: int, height: float, spikes: int) -> Part:
-    """A low bush with flower spikes standing up out of it: florets packed round a stem, paler toward the tip."""
-    rng = np.random.default_rng(seed)
-    crown = bush(seed, height, height * 1.5, 1)
+INDIGO_LEAF = leaf_skin("IndigoLeaf", 0x24552C, 0x367238, 0x569046, 0x8AB068)
+
+
+def flower_spike(length: float, r: float) -> tuple[Mesh, Mesh]:
+    """A flower spike along +Y from its foot: rings of fat florets, smaller and paler toward the tip. Returns the deep
+    ones and the pale ones."""
     deep, pale = [], []
-    for k in range(spikes):
-        spot, way = crown_point(crown, math.pi / 2 + k * GOLDEN_ANGLE, 0.95 - 0.6 * k / max(spikes - 1, 1), sink=0.1)
-        lean = way * 0.6 + np.array([0, 1.0, 0])
-        lean /= np.linalg.norm(lean)
-        tall, r = height * rng.uniform(0.75, 0.9), height * 0.085
-        for level in range(6):
-            t = level / 5
-            for j in range(4 if level < 5 else 1):
-                a = math.tau * j / 4 + level * 0.8
-                across = r * 1.05 * (1 - 0.75 * t) if level < 5 else 0.0
-                floret = _ball(r * (1.0 - 0.45 * t), 0.9, rows=5, sides=6)
-                spike = orient(floret.transformed(np.eye(3), (math.cos(a) * across, tall * (0.15 + 0.8 * t), math.sin(a) * across)), lean)
-                (pale if level >= 4 else deep).append(spike.transformed(np.eye(3), spot))
-    return (Part(f"indigo_{seed}", (0, 0, 0)).add(foliage("IndigoLeaves", INDIGO_GREEN), crown)
-            .add(INDIGO, lit(merge(deep))).add(INDIGO_PALE, lit(merge(pale))))
+    levels = 6
+    for level in range(levels):
+        t = level / (levels - 1)
+        count = 5 if level < 4 else 4 if level == 4 else 1
+        size = r * (1 - 0.42 * t)
+        across = 0.0 if count == 1 else size * 1.15
+        for j in range(count):
+            a = math.tau * j / count + level * 0.7
+            floret = _ball(size, 1.15, rows=5, sides=6).transformed(np.eye(3), (math.cos(a) * across, length * (0.1 + 0.8 * t ** 0.88),
+                                                                              math.sin(a) * across))
+            (pale if level >= 4 else deep).append(floret)
+    return merge(deep), merge(pale)
 
 
 def dye() -> list[Part]:
-    spots = [(-0.17, -0.1, 0.13, 6), (0.05, -0.15, 0.125, 5), (0.21, 0.0, 0.12, 5), (-0.05, 0.1, 0.12, 5), (0.14, 0.16, 0.11, 4)]
-    return [at(indigo_bush(5701 + k, h, n), x, z, f"bush_{k}") for k, (x, z, h, n) in enumerate(spots)]
+    """One big plant: a dome of leafy shoots, each bearing a flower spike, the tallest in the middle."""
+    rng = np.random.default_rng(5701)
+    leaves, stems, deep, pale = [], [], [], []
+    rings = [(1, 0.0, 0.2, 0.0, 0.34), (4, 0.13, 0.17, 0.2, 0.29), (6, 0.27, 0.1, 0.5, 0.23)]
+    for ring, (count, out, high, lean, spike) in enumerate(rings):
+        for k in range(count):
+            a = math.pi / 2 + math.tau * (k + 0.5 * (ring % 2)) / count + rng.uniform(-0.12, 0.12)
+            way = np.array([math.cos(a) * lean, 1.0, math.sin(a) * lean])
+            foot = np.array([math.cos(a) * out, high, math.sin(a) * out])
+            shoot = rosette(5710 + ring * 10 + k, [(7, 0.0, 0.19, 0.095, 0.15, 0.9), (5, 0.05, 0.13, 0.07, 0.6, 0.9)], widest=0.55)
+            # Leaves low on the plant lie in the shade of those above.
+            shoot.shade = shoot.shade * (0.9 + 0.1 * high / 0.2)
+            leaves.append(orient(shoot, way * (1, 1.6, 1)).transformed(np.eye(3), foot))
+            stems.append(bodies.tube([(foot[0] * 0.2, -0.03, foot[2] * 0.2), foot, foot + way * 0.08], [0.014, 0.012, 0.01], rows=5, sides=6))
+            length = spike * rng.uniform(0.93, 1.07)
+            for mesh, kept in zip(flower_spike(length, 0.031 if ring < 2 else 0.028), (deep, pale)):
+                kept.append(lit(orient(mesh, way, rng.uniform(0, math.tau)).transformed(np.eye(3), foot + way * 0.05)))
+    return [Part("plant", (0, 0, 0)).add(INDIGO_LEAF, merge(leaves)).add(STALK, lit(merge(stems), 0.7))
+            .add(INDIGO, merge(deep)).add(INDIGO_PALE, merge(pale))]
 
 
 # --- tea ----------------------------------------------------------------------------------------------------------

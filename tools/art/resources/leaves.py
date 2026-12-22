@@ -68,10 +68,56 @@ def blade(length: float, width: float, heading: float, rise: float, droop: float
     return m
 
 
-def rosette(seed: int, whorls: list[tuple[int, float, float, float, float, float]], jitter: float = 0.12) -> Mesh:
+def lobed(length: float, lobes: list[tuple[float, float]], heading: float, rise: float, droop: float, sinus: float = 0.5,
+          teeth: float = 0.0, steps: int = 6, rows: int = 5) -> Mesh:
+    """One hand-shaped leaf (cotton, vine) from the origin: lobes are (angle from the heading, share of length), in order
+    of angle, each with a rib of its own from the foot to its tip. sinus is how far out the cuts between them reach, a
+    share of the shorter neighbour; teeth notches the rim. rise and droop bend it as they do a blade."""
+    angles, shares = np.array([a for a, _ in lobes]), np.array([s for _, s in lobes])
+    cuts = np.concatenate([[1.5 * angles[0] - 0.5 * angles[1]], (angles[1:] + angles[:-1]) / 2, [1.5 * angles[-1] - 0.5 * angles[-2]]])
+    deep = np.concatenate([[0.3 * shares[0]], sinus * np.minimum(shares[1:], shares[:-1]), [0.3 * shares[-1]]])
+    around, reach, off = [], [], []
+    for k in range(len(lobes)):
+        for i in range(-steps, steps + (k == len(lobes) - 1)):
+            x, side = abs(i) / steps, k if i < 0 else k + 1
+            around.append(angles[k] + (cuts[side] - angles[k]) * x)
+            notch = 1 - teeth * (i % 2)
+            reach.append((deep[side] + (shares[k] - deep[side]) * (1 - x) ** 1.25) * notch)
+            off.append(i / steps)
+    around, reach, off = np.array(around), np.array(reach), np.array(off)
+    t = np.linspace(0, 1, rows)[:, None]
+    out = t * reach[None]
+    along, side = out * np.cos(around)[None], out * np.sin(around)[None]
+    # The bend runs along the leaf; what lies behind its foot carries on straight.
+    fine = np.linspace(0, 1, 40)
+    bend = rise - droop * fine ** 1.3
+    run = np.concatenate([[0], np.cumsum(np.cos(bend[:-1]))]) / 39
+    lift = np.concatenate([[0], np.cumsum(np.sin(bend[:-1]))]) / 39
+    ahead = np.clip(along, 0, 1)
+    behind = np.minimum(along, 0)
+    x = np.interp(ahead, fine, run) + behind * math.cos(rise)
+    # Ribs lie lower than the blade between them, and the sides hang a little.
+    y = np.interp(ahead, fine, lift) + behind * math.sin(rise) + 0.09 * np.abs(off)[None] * out - 0.18 * side ** 2
+    c, s = math.cos(heading), math.sin(heading)
+    p = np.stack([x * c - side * s, y, x * s + side * c], -1).reshape(-1, 3) * length
+    n = len(around)
+    a = (np.arange(rows - 1)[:, None] * n + np.arange(n - 1)).reshape(-1)
+    triangles = np.concatenate([np.stack([a, a + n, a + 1], 1), np.stack([a + 1, a + n, a + n + 1], 1)])
+    m = finish(Mesh(p, triangles))
+    if m.normals[:, 1].sum() < 0:
+        m = finish(Mesh(p, triangles[:, ::-1]))
+    # Near the foot the lobes are one blade, so only toward the rim does a cut take the paint of an edge.
+    u = 0.5 + 0.5 * off[None] * (0.3 + 0.7 * t)
+    m.uvs = np.stack([u, np.broadcast_to(1 - t, u.shape)], -1).reshape(-1, 2)
+    m.shade = np.broadcast_to(0.66 + 0.34 * _smooth(0.0, 0.6, t), u.shape).reshape(-1).copy()
+    return m
+
+
+def rosette(seed: int, whorls: list[tuple[int, float, float, float, float, float]], jitter: float = 0.12,
+            widest: float = 0.42) -> Mesh:
     """Leaves fanning out round a stem. Each whorl is (leaves, height on the stem, length, width, rise, droop); a leaf
     varies a little from its whorl, and each whorl sits over the gaps of the one below. Shaded darker inward and down, as
-    leaves shade each other."""
+    leaves shade each other. widest is as in blade."""
     rng = np.random.default_rng(seed)
     turn = rng.uniform(0, math.tau)
     found = []
@@ -79,7 +125,8 @@ def rosette(seed: int, whorls: list[tuple[int, float, float, float, float, float
     for k, (count, height, length, width, rise, droop) in enumerate(whorls):
         for i in range(count):
             vary = 1 + rng.uniform(-jitter, jitter, 3)
-            m = blade(length * vary[0], width * vary[1], turn + (i + rng.uniform(-0.15, 0.15)) * math.tau / count, rise * vary[2], droop)
+            m = blade(length * vary[0], width * vary[1], turn + (i + rng.uniform(-0.15, 0.15)) * math.tau / count, rise * vary[2], droop,
+                      widest=widest)
             m.positions[:, 1] += height
             out = np.hypot(m.positions[:, 0], m.positions[:, 2]) / (length * vary[0])
             m.shade = (0.62 + 0.38 * _smooth(0.0, 0.5, out)) * (0.8 + 0.2 * height / max(top, 1e-9))

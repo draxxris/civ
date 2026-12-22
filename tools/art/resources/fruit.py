@@ -10,7 +10,6 @@ A fruit builder takes a radius and a seed and returns (material, mesh) pairs, st
 from __future__ import annotations
 
 import math
-from functools import cache
 
 import numpy as np
 from PIL import Image
@@ -72,7 +71,7 @@ LEMON = Material("Lemon", texture=lemon_skin(), roughness=0.5, emissive=(0.1, 0.
 OLIVE_RIPE = Material("OliveRipe", colour=(0.03, 0.03, 0.025), roughness=0.15)
 OLIVE_GREEN = Material("OliveGreen", colour=(0.5, 0.58, 0.08), roughness=0.2, emissive=(0.05, 0.06, 0.0))
 BANANA = Material("Banana", texture=banana_skin(), roughness=0.55, emissive=(0.1, 0.07, 0.0))
-GRAPE = Material("Grape", colour=(0.34, 0.08, 0.42), roughness=0.25, emissive=(0.06, 0.0, 0.08))
+GRAPE = Material("Grape", colour=(0.17, 0.025, 0.25), roughness=0.22, emissive=(0.03, 0.0, 0.045))
 STEM = Material("FruitStem", colour=(0.16, 0.09, 0.04), roughness=0.9)
 LEAF = Material("FruitLeaf", colour=(0.13, 0.36, 0.06), roughness=0.7, double_sided=True)
 BANANA_BUD = Material("BananaBud", colour=(0.5, 0.1, 0.26), roughness=0.5, emissive=(0.05, 0.0, 0.02))
@@ -133,22 +132,19 @@ def olive(r: float, seed: int, ripe: bool) -> list[tuple[Material, Mesh]]:
     return [(OLIVE_RIPE if ripe else OLIVE_GREEN, body), (STEM, stem)]
 
 
-def grapes(seed: int, length: float, berries: int = 9) -> Mesh:
-    """A bunch of big grapes hanging from the origin, packed in rings that narrow from its shoulders to one last berry."""
+def grapes(seed: int, length: float) -> Mesh:
+    """A bunch of big grapes along -Y from its stalk at the origin, packed in rings round a body broad at the shoulders
+    that narrows to one last berry."""
     rng = np.random.default_rng(seed)
-    r = length * 0.23
-    berry = _polar(lambda a: r * math.sin(a), lambda a: r * 1.08 * math.cos(a), rows=7, sides=9)
-    rings = [(0, 1), (1, 3), (2, max(berries - 5, 3)), (3, 1)][::-1]
+    r = length * 0.115
+    berry = _polar(lambda a: r * math.sin(a), lambda a: r * 1.05 * math.cos(a), rows=7, sides=10)
     found = []
-    for level, (_, count) in enumerate(sorted(rings, reverse=True)):
-        across = 0.0 if count == 1 else r * 1.12 / math.sin(math.pi / max(count, 3)) * 0.92
-        # The lowest ring is one berry; the top one closes over the stalk.
-        y = -length * (0.92 - 0.26 * level)
+    for level, across in enumerate((1.3, 2.05, 2.15, 1.75, 1.2, 0.0)):
+        count = max(1, round(math.tau * across / 1.85))
         for k in range(count):
-            a = math.tau * k / count + level * 0.7 + rng.uniform(-0.1, 0.1)
-            b = orient(berry, (rng.normal() * 0.3, 1, rng.normal() * 0.3), rng.uniform(0, math.tau))
-            found.append(b.transformed(np.eye(3), (math.cos(a) * across, y + rng.uniform(-0.1, 0.1) * r,
-                                                   math.sin(a) * across)))
+            a = math.tau * k / count + level * 0.5 + rng.uniform(-0.08, 0.08)
+            y = -length * (0.14 + 0.155 * level) + rng.uniform(-0.18, 0.18) * r
+            found.append(berry.transformed(np.eye(3) * rng.uniform(0.94, 1.08), (math.cos(a) * across * r, y, math.sin(a) * across * r)))
     return merge(found)
 
 
