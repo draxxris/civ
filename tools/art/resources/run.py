@@ -20,13 +20,13 @@ sys.path.insert(0, str(HERE.parent))  # tools/art: this package and glb_writer
 sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
 
 from content_roots import module_dir  # noqa: E402
-from resources import crops, groves, minerals, plants, sea, tallcrops  # noqa: E402
+from resources import crops, groves, minerals, plants, sea, sites, tallcrops  # noqa: E402
 from resources.geometry import box_uvs, finish  # noqa: E402
 from resources.minerals import TILE  # noqa: E402
 from resources.occlusion import bake  # noqa: E402
 from resources.writer import write  # noqa: E402
 
-GROUPS = [minerals, plants, crops, tallcrops, groves, sea]
+GROUPS = [minerals, plants, crops, tallcrops, groves, sea, sites]
 REPO_ROOT = HERE.parents[2]
 
 
@@ -57,14 +57,16 @@ def main():
     parser.add_argument("--only", nargs="*", help="build only these id suffixes (substring match)")
     args = parser.parse_args()
     clearings = {name: radius for group in GROUPS for name, radius in getattr(group, "CLEARINGS", {}).items()}
+    effects = {name: listed for group in GROUPS for name, listed in getattr(group, "EFFECTS", {}).items()}
+    ashore = {name: parts for group in GROUPS for name, parts in getattr(group, "ASHORE", {}).items()}
     out = module_dir("World") / "art" / "models"
     for name, build in models().items():
         if args.only and not any(o in name for o in args.only):
             continue
         parts = build()
         prepare(parts)
-        clearing = clearings.get(name)
-        size = write(out / f"{name}.glb", parts, {"clearing": clearing} if clearing else None)
+        extras = {key: found[name] for key, found in (("clearing", clearings), ("effects", effects), ("ashore", ashore)) if name in found}
+        size = write(out / f"{name}.glb", parts, extras)
         triangles = sum(len(mesh.triangles) for part in parts for _, mesh in part.surfaces)
         # How far the model reaches from its origin across the ground (BonusModelTests bounds it).
         reach = max(float(np.hypot(*(mesh.positions[:, [0, 2]] + np.asarray(part.offset)[[0, 2]]).T).max())

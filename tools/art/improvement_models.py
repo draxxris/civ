@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the procedural resource (bonus) models into <module>/art/models/<id suffix>.glb
+"""Build the animal resource (bonus) models into <module>/art/models/<id suffix>.glb
 (World by default), where <module> is src/Ariel.Rules/<mod> for a base module or src/Mods/<mod> for any other mod.
 
 Run: mise run art:improvements -- [--only NAME ...]
@@ -10,8 +10,8 @@ tools/art/improvements_blender/). Each group module named in GROUPS defines MODE
 list of parts, or to a (builder, clear) tuple where clear is "tile" (the default: no scatter props on the tile) or
 "centre" (props stay, only the middle is cleared). A third tuple item may be a dict of scene extras. The extra "mod" is
 not written: it names the mod that owns the content id (default "World"), so the model goes to that mod's art/models
-folder. Conventions are in improvements/kit.py; the bonus_* groups are the map resources (world:<bonus>), with their
-own conventions in improvements/bonus_kit.py.
+folder. Conventions are in improvements/kit.py; the bonus_animals group holds the animal map resources, with its own
+conventions in improvements/bonus_kit.py. The other map resources are built by mise run art:resources.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import importlib
 
 from improvements.kit import REPO_ROOT, models_dir, write
 
-GROUPS = ["bonus_plants", "bonus_animals", "bonus_minerals"]
+GROUPS = ["bonus_animals"]
 
 
 def models() -> dict:

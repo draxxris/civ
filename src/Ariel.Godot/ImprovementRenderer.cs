@@ -44,12 +44,15 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// <c>{"ruin": "flag,hall_b"}</c> name the parts an improvement in disrepair has lost, and <c>{"wreck": "hall_b_burnt"}</c>
 /// the parts that stand only then (a breached wall, a burnt-out hall, in the place of a lost part or beside it); each
 /// instance's custom data carries (disrepair, splash) to the shader, which weathers a model in disrepair. A lost part
-/// keeps its earth patch, a scar where it stood.
+/// keeps its earth patch, a scar where it stood. Scene extras <c>{"ashore": "rock_a,rock_b"}</c> name the parts drawn on land
+/// only (contoured parts always are). Steam, bubbles and slicks a model asks for (scene extras <c>effects</c>)
+/// are in ImprovementRenderer.Effects.cs.
 /// </summary>
 /// <param name="ground">The terrain's height field, which models stand on.</param>
 /// <param name="drawnGround">The terrain exactly as drawn, which contoured parts lie on.</param>
+/// <param name="cloudNoise">The tiling cloud noise the steam billows through (<see cref="ViewAssets.CloudNoise"/>).</param>
 internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] copies, Func<float, float, float> ground,
-    Func<float, float, float> drawnGround) : Node3D
+    Func<float, float, float> drawnGround, Texture3D cloudNoise) : Node3D
 {
     private const float NormalStep = 0.04f;
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
@@ -66,10 +69,11 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// (scene extras <c>shader</c>), or is null for plain vertex colours. Stands says, per piece, in which state of the
     /// improvement the piece stands. Reach is how far the model reaches across the ground from its origin,
     /// Clearing the radius it asks to keep free of props (scene extras <c>clearing</c>), or 0, and CentreRoom the radius
-    /// round the tile centre it leaves free for the tile's resource (scene extras <c>centreRoom</c>), or 0.</summary>
+    /// round the tile centre it leaves free for the tile's resource (scene extras <c>centreRoom</c>), or 0. Ashore says, per piece, whether it is drawn on land only (scene
+    /// extras <c>ashore</c>).</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
         IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields,
-        float Reach, float Clearing, float CentreRoom);
+        float Reach, float Clearing, float CentreRoom, Effect[] Effects, bool[] Ashore);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
     private enum Stands { Always, Sound, Decayed }
@@ -183,6 +187,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         AddCovers(placements);
         AddContours(placements);
         AddFields(sites);
+        AddEffects(sites);
     }
 
     /// <summary>Every part to draw: each improvement model whole, at its pieces' places in the model, and each wall
@@ -194,8 +199,10 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         {
             if (ModelOf(site.Id) is not { Kit: null } model) continue;
             var turn = new Basis(Vector3.Up, site.Yaw);
+            bool atSea = IsAtSea(site);
             for (int i = 0, footprint = 0; i < model.Pieces.Length; i++)
             {
+                if (atSea && model.Ashore[i]) continue;
                 var piece = model.Pieces[i];
                 // A wreck is absent from a sound improvement altogether; a ruined part stays as its earth patch.
                 if (site.Decayed || model.Stands[i] != Stands.Decayed)
@@ -219,6 +226,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         }
         return placements;
     }
+
+    private bool IsAtSea(ImprovementSite site) => ground(site.Centre.X, site.Centre.Z) <= SeaLevel;
 
     /// <summary>The wall kits' material: the wall_masonry shader with its surface textures (src/Ariel.Godot/Walls).</summary>
     private static ShaderMaterial WallMaterial() => SurfaceMaterials.Create("wall_masonry");
@@ -304,7 +313,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
                 (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray(),
                 ExtraOf(state, "fields")?.AsString(), ReachOf(pieces), (float)(ExtraOf(state, "clearing")?.AsDouble() ?? 0),
-                (float)(ExtraOf(state, "centreRoom")?.AsDouble() ?? 0));
+                (float)(ExtraOf(state, "centreRoom")?.AsDouble() ?? 0), EffectsOf(state), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray());
         }
         catch (Exception e)
         {
