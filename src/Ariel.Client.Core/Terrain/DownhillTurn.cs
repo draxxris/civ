@@ -37,4 +37,18 @@ public static class DownhillTurn
         }
         return best;
     }
+
+    /// <summary>The furthest down a slope a model stands from its tile's centre: its yard just reaches the tile's edge then.</summary>
+    public const double Furthest = 0.13;
+    /// <summary>About where a model's opening is, before its centre, and where its yard ends once it has moved.</summary>
+    private const double Opening = 0.38, YardEnd = 1.0, WaterLevel = 0.0005;
+
+    /// <summary>How far from its tile's centre toward its front a model turned by <paramref name="yaw"/> stands, so its opening is low in the
+    /// slope and not near the hilltop: not at all on level ground, or where its yard would then stand in water.</summary>
+    public static double Down(TerrainField field, double x, double z, float yaw)
+    {
+        double dx = Math.Sin(yaw), dz = Math.Cos(yaw);
+        if (field.HeightAt(x + dx * YardEnd, z + dz * YardEnd) <= WaterLevel) return 0;
+        return Furthest * DugIn.Hill(field.HeightAt, x + dx * Opening, z + dz * Opening, (dx, dz));
+    }
 }

@@ -1,6 +1,6 @@
 """Model the terrain improvements in Blender and write each to <module>/art/models/<id suffix>.glb (World by default).
 
-Run: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [--preview DIR] [--no-write] [--parts]
+Run: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [--preview DIR [--view RIGHT DOWN]] [--no-write] [--parts]
 
 Each group module in GROUPS defines MODELS, a dict from the content id suffix to a builder returning the model's parts,
 or to (builder, clear) or (builder, clear, extras): clear is "tile" (the default: no scatter props on the tile)
@@ -8,7 +8,8 @@ or "centre" (only its middle is cleared); extras are scene extras (e.g. {"faceRi
 and "water": True, which marks a model floating at sea level (its occlusion bake has no ground plane), and "lean": r, which
 leaves out the faces nobody sees (surface.drop_unseen) and builds ropes, rails and rings thinner than the radius r of
 fewer pieces (kit_works.model; 0 for none). A group names
-the modelling kit its parts come from (KIT: kit_farm, kit_town or kit_works) and may enlarge its models (SCALE).
+the modelling kit its parts come from (KIT: kit_farm, kit_town or kit_works) and may enlarge its models (SCALE) or bake
+their occlusion its own way (OCCLUSION).
 
 Every model then goes through the shared contract in surface.py: the kit's kinds and colours are rewritten into the one
 kind table and average-colour convention the improvement shader reads, its occlusion is baked into the colours, and
@@ -32,6 +33,7 @@ sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
 
 from content_roots import module_dir  # noqa: E402
 from improvements_blender import surface  # noqa: E402
+from improvements_blender.rockpack import Missing  # noqa: E402
 
 GROUPS = ["farming", "forestry", "settlements", "extraction", "military", "landmarks", "industry", "water"]
 
@@ -55,11 +57,13 @@ def main():
     parser.add_argument("--group", nargs="*", choices=GROUPS)
     parser.add_argument("--only", nargs="*")
     parser.add_argument("--preview", type=Path)
+    parser.add_argument("--view", nargs=2, type=float, default=(25, 40), metavar=("RIGHT", "DOWN"), help="where the preview looks from, degrees")
     parser.add_argument("--no-write", action="store_true")
     parser.add_argument("--parts", action="store_true")
     parser.add_argument("--full", action="store_true")
     args = parser.parse_args(argv)
     surface.check_means()
+    missing = []
     for name, (module, build, clear, extras) in models(args.group or GROUPS).items():
         if args.only and not any(o in name for o in args.only):
             continue
@@ -70,9 +74,13 @@ def main():
         extras.pop("lean", None)
         kit = module.KIT
         surface.reset()
-        objects = kit.model(build, thin=lean) if lean else kit.model(build)
+        try:
+            objects = kit.model(build, thin=lean) if lean else kit.model(build)
+        except Missing as why:
+            missing.append(f"{name}: {why}")
+            continue
         surface.enlarge(objects, getattr(module, "SCALE", 1.0))
-        surface.bake_occlusion(objects, ground=not water, **kit.OCCLUSION)
+        surface.bake_occlusion(objects, ground=not water, **getattr(module, "OCCLUSION", kit.OCCLUSION))
         surface.convert(objects, kit.SURFACES, kit.KIND_STEPS)
         if lean is not None:
             surface.drop_unseen(objects)
@@ -84,7 +92,9 @@ def main():
         if args.parts:
             surface.report_parts(objects)
         if args.preview:
-            surface.preview(args.preview / f"{name}.png", objects, water=water)
+            surface.preview(args.preview / f"{name}.png", objects, water=water, view=args.view)
+    if missing:
+        raise SystemExit("Not built, for want of a source:\n  " + "\n  ".join(missing))
 
 
 main()

@@ -1,3 +1,4 @@
+using Ariel.Client.Terrain;
 using Godot;
 
 namespace Ariel.Client;
@@ -9,12 +10,16 @@ namespace Ariel.Client;
 /// ground's slope there. Every rebuild merges the contoured parts of one material into one mesh per world copy, in the
 /// part's own material, with the fog in the vertex colour (times the model's baked shade). Such a part carries its own
 /// ground: it takes no earth patch or contact shadow. A part named <c>bank*</c> (rock or heaped earth that is one with the
-/// slope it stands in) is bent the same way, but takes an earth patch round its foot and is drawn with the model's shader.
-/// Its vertices' UVs, when it has them, name the place in the part (x, z) whose ground carries each one: loose stones and
+/// slope it stands in) is bent the same way, but takes an earth patch round its foot and is drawn with the model's shader,
+/// or, where its glTF material has a texture, in that (improvement_baked.gdshader).
+/// Its vertices' UVs (the second ones, when it has a texture), when it has them, name the place in the part (x, z) whose ground carries each one: loose stones and
 /// blocks name one place for all their vertices, so they move with the ground but keep their shape. The part named just
 /// <c>bank</c> is the body the rest lie on: it also goes down wherever its own ground lies lower, so a back that runs into a
 /// hill meets the ground beyond it. A bank never climbs
 /// higher than <see cref="BankClimb"/> above the ground at its origin: a mountain beside it rises over its end.
+/// Scene extras <c>{"dugIn": {"parts": "bank", "halfWidth": 0.2, "height": 0.3}}</c> name the banks that sink into a hill instead of standing
+/// on it, and what of their front they must cover (<see cref="DugIn"/>); they share one
+/// origin, at the opening.
 /// An animal (a part named <c>beast*</c>) is bent only in its legs (ImprovementRenderer.Footing.cs).
 /// </summary>
 internal sealed partial class ImprovementRenderer
@@ -26,7 +31,11 @@ internal sealed partial class ImprovementRenderer
     /// <summary>One surface of a contoured part in its mesh's own space. Tangents, four numbers a point (the last is the
     /// binormal's sign), are kept only where the material has a normal map to read by them; otherwise there are none. Body is true of a bank's body.</summary>
     private sealed record ContourSurface(Material Material, Vector3[] Points, Vector3[] Normals, float[] Tangents, Vector2[] Uvs,
-        Color[] Colours, int[] Triangles, bool Body);
+        Color[] Colours, int[] Triangles, bool Body)
+    {
+        /// <summary>For a surface with a texture baked for it (improvement_baked.gdshader), its place on that texture; else empty.</summary>
+        public Vector2[] Baked { get; init; } = [];
+    }
 
     /// <summary>Triangles in the last contoured meshes (one world copy).</summary>
     public int ContourTriangles { get; private set; }
@@ -44,26 +53,57 @@ internal sealed partial class ImprovementRenderer
             var arrays = mesh.SurfaceGetArrays(s);
             var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
-            var uvs = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            var material = mesh.SurfaceGetMaterial(s);
+            // A texture's places are the first UVs, as glTF importers expect; the places that carry the vertices are then the second.
+            bool baked = material is ShaderMaterial;
+            var uvs = arrays[(int)(baked ? Mesh.ArrayType.TexUV2 : Mesh.ArrayType.TexUV)].AsVector2Array();
             var colours = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
             var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
             if (indices.Length == 0) indices = Enumerable.Range(0, points.Length).ToArray();
             if (normals.Length != points.Length) normals = Enumerable.Repeat(Vector3.Up, points.Length).ToArray();
             if (colours.Length != points.Length) colours = Enumerable.Repeat(Colors.White, points.Length).ToArray();
-            var material = mesh.SurfaceGetMaterial(s);
             float[] tangents = material is BaseMaterial3D { NormalEnabled: true }
                 ? arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array() : [];
             surfaces[s] = new ContourSurface(material, points, normals, tangents, uvs.Length == points.Length ? uvs : [],
-                colours, indices, name.Equals(BankPrefix, StringComparison.OrdinalIgnoreCase));
+                colours, indices, name.Equals(BankPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                Baked = baked ? arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array() : [],
+            };
         }
         return surfaces;
+    }
+
+    /// <summary>True when a model's rock sinks into a hill (scene extras <c>dugIn</c>).</summary>
+    public bool IsDugIn(string id) => ModelOf(id)?.Dug.Any(dug => dug != null) == true;
+
+    private double Ground(double x, double z) => ground((float)x, (float)z);
+
+    private static (double X, double Z) Ahead(Placement placement)
+    {
+        var ahead = (placement.Basis * Vector3.Back).Normalized();
+        return (ahead.X, ahead.Z);
+    }
+
+    /// <summary>How each piece sinks into a hill, as the scene extra <c>dugIn</c> says; null for those it does not name.</summary>
+    private static DugIn?[] DugOf(GltfState state, List<string> names, List<Piece> pieces)
+    {
+        var dug = new DugIn?[pieces.Count];
+        if (ExtraOf(state, "dugIn") is not { } asked) return dug;
+        var extra = asked.AsGodotDictionary();
+        int[] parts = extra["parts"].AsString().Split(',', StringSplitOptions.TrimEntries).Select(name => names.IndexOf(name)).ToArray();
+        if (parts.Any(part => part < 0 || pieces[part].Contour == null))
+            throw new InvalidOperationException("Scene extra dugIn names a part that is no bank");
+        var points = parts.SelectMany(part => pieces[part].Contour!).SelectMany(surface => surface.Points).Select(p => ((double)p.X, (double)p.Y, (double)p.Z)).ToArray();
+        var how = new DugIn(points, extra["halfWidth"].AsDouble(), extra["height"].AsDouble());
+        foreach (int part in parts) dug[part] = how;
+        return dug;
     }
 
     /// <summary>Bend every placed contoured part over the ground, one mesh per material, and add each once per world copy.</summary>
     private void AddContours(List<Placement> placements)
     {
         ContourTriangles = 0;
-        var meshes = new Dictionary<Material, (List<Vector3> Vertices, List<Vector3> Normals, List<float> Tangents, List<Vector2> Uvs, List<Color> Colours, List<int> Indices)>();
+        var meshes = new Dictionary<Material, (List<Vector3> Vertices, List<Vector3> Normals, List<float> Tangents, List<Vector2> Uvs, List<Vector2> Baked, List<Color> Colours, List<int> Indices)>();
         foreach (var placement in placements)
         {
             if (placement.Lost || _models[placement.Id]!.Pieces[placement.Piece].Contour is not { } surfaces) continue;
@@ -72,13 +112,15 @@ internal sealed partial class ImprovementRenderer
             var model = _models[placement.Id]!;
             var shaded = model.Shader is { } shader && model.Pieces[placement.Piece].Footprint != null ? ShaderMaterialOf(shader, contoured: true) : null;
             float foot = drawnGround(placement.At.X, placement.At.Z);
+            var dug = model.Dug[placement.Piece];
+            double hill = dug == null ? 0 : DugIn.Hill(Ground, placement.At.X, placement.At.Z, Ahead(placement));
             Stood? stood = model.Pieces[placement.Piece].Footing is { } footing
                 ? new Stood(footing, new Transform3D(placement.Basis, placement.At), drawnGround) : null;
             foreach (var surface in surfaces)
             {
-                var drawnIn = shaded ?? surface.Material;
+                var drawnIn = surface.Baked.Length > 0 ? surface.Material : shaded ?? surface.Material;
                 if (!meshes.TryGetValue(drawnIn, out var mesh))
-                    meshes[drawnIn] = mesh = (new(), new(), new(), new(), new(), new());
+                    meshes[drawnIn] = mesh = (new(), new(), new(), new(), new(), new(), new());
                 int first = mesh.Vertices.Count;
                 for (int i = 0; i < surface.Points.Length; i++)
                 {
@@ -96,6 +138,14 @@ internal sealed partial class ImprovementRenderer
                     if (surface.Body) land = Math.Min(land, Math.Min(drawnGround(at.X, at.Z), foot + BodyClimb));
                     // A small stone must stand out of the earth patch, which lies a little over the ground.
                     if (loose) land = Math.Max(land, Math.Min(ground(carried.X, carried.Z), foot + BankClimb)) + Lift + SlopeLift * (1 - slope.Y);
+                    if (dug != null)
+                    {
+                        // Judged where the point is carried, so a block sinks as one piece.
+                        var from = surface.Uvs.Length > 0 && loose ? surface.Uvs[i] : new Vector2(surface.Points[i].X, surface.Points[i].Z);
+                        var (height, pressed) = dug.Settle(from.X, local.Y, from.Y, drawnGround(at.X, at.Z) - land, hill);
+                        local.Y = (float)height;
+                        normal = new Vector3(normal.X * (float)pressed, normal.Y, normal.Z * (float)pressed).Normalized();
+                    }
                     at.Y = stood?.Height(at.X, at.Z, local.Y) ?? land + local.Y;
                     mesh.Vertices.Add(at);
                     var turn = new Basis(new Quaternion(Vector3.Up, slope));
@@ -108,6 +158,7 @@ internal sealed partial class ImprovementRenderer
                     }
                     if (shaded != null) mesh.Uvs.Add(new Vector2(local.Y, placement.Decayed ? 1 : 0));
                     else if (surface.Uvs.Length > 0) mesh.Uvs.Add(surface.Uvs[i]);
+                    if (surface.Baked.Length > 0) mesh.Baked.Add(surface.Baked[i]);
                     var c = surface.Colours[i];
                     mesh.Colours.Add(new Color(c.R * placement.Fog, c.G * placement.Fog, c.B * placement.Fog, c.A));
                 }
@@ -129,6 +180,7 @@ internal sealed partial class ImprovementRenderer
             arrays[(int)Mesh.ArrayType.Normal] = mesh.Normals.ToArray();
             if (mesh.Tangents.Count > 0) arrays[(int)Mesh.ArrayType.Tangent] = mesh.Tangents.ToArray();
             if (mesh.Uvs.Count == mesh.Vertices.Count) arrays[(int)Mesh.ArrayType.TexUV] = mesh.Uvs.ToArray();
+            if (mesh.Baked.Count > 0) arrays[(int)Mesh.ArrayType.TexUV2] = mesh.Baked.ToArray();
             arrays[(int)Mesh.ArrayType.Color] = mesh.Colours.ToArray();
             arrays[(int)Mesh.ArrayType.Index] = mesh.Indices.ToArray();
             var contoured = new ArrayMesh();

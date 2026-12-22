@@ -73,7 +73,8 @@ internal sealed partial class MapRenderer
     /// <c>"faceRiver": true</c>) stands on the near bank of the drawn river curve closest to the tile centre: its origin on
     /// the waterline and its +X side straight across the water, so its Z axis runs along the river there. The rest stand
     /// on the tile centre with a hashed turn, or, when the model asks for it (<c>"faceDownhill": true</c>) and the tile slopes,
-    /// with its front down the slope, laid out left for right when the resource stands on the right of the tile.</summary>
+    /// with its front down the slope, laid out left for right when the resource stands on the right of the tile. One dug into the
+    /// hill (<c>dugIn</c>) also stands a little way down it.</summary>
     private ImprovementSite PlaceImprovement(string improvement, Vector3 centre, int tile, byte riverEdges, float fog)
     {
         if (riverEdges != 0 && _improvements.FacesRiver(improvement) && TerrainField.Rivers.NearBank(centre.X, centre.Z) is { } bank)
@@ -86,7 +87,9 @@ internal sealed partial class MapRenderer
         var places = _terrain.BonusPlaces;
         bool mirrored = tile < places.Length && places[tile] is { } place && Ariel.Client.Terrain.BonusSpot.OnRight(place.Spot);
         float yaw = DownhillTurn.Of(TerrainField, centre.X, centre.Z, turn, mirrored);
-        return new ImprovementSite(improvement, centre, yaw, fog) { Mirrored = mirrored };
+        double down = _improvements.IsDugIn(improvement) ? DownhillTurn.Down(TerrainField, centre.X, centre.Z, yaw) : 0;
+        var stand = centre + new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw)) * (float)down;
+        return new ImprovementSite(improvement, stand, yaw, fog) { Mirrored = mirrored };
     }
 
     /// <summary>A resource model where the terrain placed it (<see cref="TerrainRenderer.BonusPlaces"/>): filling the

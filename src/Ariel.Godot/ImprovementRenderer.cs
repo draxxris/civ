@@ -42,7 +42,8 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// laid out the other way round for one on the right.
 /// Scene extras <c>{"clearDisc": [x, z, radius]}</c> ask for the disc that holds a model lying to
 /// one side of the tile centre (as authored, for a resource on the left) to be kept free of scatter props, in place of the usual disc on the centre
-/// (<see cref="ScatterPlanner.AsideClearing"/>). Scene extras <c>{"shader": "&lt;name&gt;"}</c> draw the model with
+/// (<see cref="ScatterPlanner.AsideClearing"/>). Scene extras <c>dugIn</c> say how the rock of a model dug into the ground (a mine)
+/// sinks into a hill (ImprovementRenderer.Contours.cs). Scene extras <c>{"shader": "&lt;name&gt;"}</c> draw the model with
 /// <c>res://shaders/&lt;name&gt;.gdshader</c> and the surface textures it declares:
 /// <c>"improvement"</c> for the improvements modelled in Blender (tools/art/improvements_blender, the kind table and
 /// colour convention in its surface.py). Scene extras <c>{"materials": "own"}</c> keep the model's own glTF materials
@@ -95,11 +96,12 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// improvement makes of the tile's resource (ImprovementRenderer.Resources.cs). Ashore says, per piece, whether it is drawn on land only (scene
     /// extras <c>ashore</c>). Crop holds a resource's row parts, which are not among its pieces; UsualCrop, Cart (a piece's index, -1 for
     /// none) and Idle (per piece) are an improvement's, all explained in ImprovementRenderer.Crops.cs. House is the piece that has a yard (-1 for none,
-    /// ImprovementRenderer.Yards.cs). Disc is the ground it asks to keep free of props (<see cref="ClearDiscOf"/>), or null.</summary>
+    /// ImprovementRenderer.Yards.cs). Disc is the ground it asks to keep free of props (<see cref="ClearDiscOf"/>), or null. Dug says, per piece,
+    /// how it sinks into a hill, null for one that does not (ImprovementRenderer.Contours.cs).</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, bool FacesDownhill, int CityRing, WallKit? Kit,
         IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields,
         float Reach, float Clearing, ResourceStances Resources, Effect[] Effects, bool[] Ashore,
-        Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House, (float X, float Z, float Radius)? Disc);
+        Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House, (float X, float Z, float Radius)? Disc, DugIn?[] Dug);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
     private enum Stands { Always, Sound, Decayed }
@@ -350,6 +352,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             var outlines = new Dictionary<WallPartKind, (double X, double Z)[]>();
             var pieceNames = new List<string>();
             var cropParts = new Dictionary<string, ArrayMesh>(StringComparer.Ordinal);
+            _baked.Clear();
             foreach (var child in root.GetChildren())
             {
                 if (child is not Node3D part) continue;
@@ -391,7 +394,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 StancesOf(state), EffectsOf(state), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray(),
                 CropFrom(rows, cropParts), cropExtra is { VariantType: Variant.Type.String } ? cropExtra.Value.AsString() : null,
                 cart.Length == 0 ? -1 : pieceNames.IndexOf(cart[0]), pieceNames.Select(idle.Contains).ToArray(),
-                house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]), DiscOf(state));
+                house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]), DiscOf(state), DugOf(state, pieceNames, pieces));
         }
         catch (Exception e)
         {
@@ -450,6 +453,30 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             outlines[WallPartKind.Gate].Max(p => Math.Abs(p.X)), outlines);
     }
 
+    /// <summary>The materials made by <see cref="BakedMaterial"/> for the model being loaded, by the glTF's own.</summary>
+    private readonly Dictionary<Material, ShaderMaterial> _baked = new();
+
+    /// <summary>For a glTF material with a texture in a model drawn by a shader: improvement_baked.gdshader with the material's maps, the same
+    /// one for every part that shares it, so that they are drawn as one. Null for a plain one.</summary>
+    private Material? BakedMaterial(Material? source)
+    {
+        if (source is not BaseMaterial3D { AlbedoTexture: { } colour } textured) return null;
+        if (_baked.TryGetValue(source, out var made)) return made;
+        made = SurfaceMaterials.Create("improvement_baked");
+        made.SetShaderParameter("skin_colour", Mipmapped(colour));
+        made.SetShaderParameter("skin_normal", Mipmapped(textured.NormalTexture, normals: true));
+        made.SetShaderParameter("skin_roughness", textured.Roughness);
+        return _baked[source] = made;
+    }
+
+    /// <summary>A model's texture with smaller copies for the distance, which a texture read from a GLB lacks.</summary>
+    private static ImageTexture Mipmapped(Texture2D texture, bool normals = false)
+    {
+        using var image = texture.GetImage();
+        image.GenerateMipmaps(renormalize: normals);
+        return ImageTexture.CreateFromImage(image);
+    }
+
     private static Variant? ExtraOf(GltfState state, string key)
     {
         var json = state.Json;
@@ -460,7 +487,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     }
 
     /// <summary>Bake a part's mesh and its descendants, relative to the part's own origin, into one surface per source
-    /// surface: in the shared vertex-colour material, or in each surface's own material when the model keeps its own.</summary>
+    /// surface: in the shared vertex-colour material, in the texture baked for it, or in each surface's own material when the
+    /// model keeps its own.</summary>
     private void Extract(Node node, Transform3D transform, ArrayMesh target, bool ownMaterials)
     {
         if (node is MeshInstance3D { Mesh: not null } instance)
@@ -468,7 +496,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             {
                 using var tool = new SurfaceTool();
                 tool.AppendFrom(instance.Mesh, surface, transform);
-                tool.SetMaterial(ownMaterials ? OwnMaterial(instance.GetActiveMaterial(surface)) : _material);
+                var source = instance.GetActiveMaterial(surface);
+                tool.SetMaterial(ownMaterials ? OwnMaterial(source) : BakedMaterial(source) ?? _material);
                 tool.Commit(target);
             }
         foreach (var child in node.GetChildren())

@@ -7,7 +7,7 @@ part offsets passed to at() are world units (a hex tile has corner radius 1, inn
 Each Part is one top-level glTF node. The renderer seats every part on the terrain at its own origin, so each
 building stands upright on a slope; parts named "ground..." tilt with the ground instead, and parts named
 "nodecal..." get no soft earth patch (ImprovementRenderer.Decals.cs puts one under every other part's vertices that
-lie at or below y = 0.06 world units). Foundations reach below y = 0 (FOOT) so nothing floats on a slope.
+lie at or below y = 0.06 world units). Parts named "bank..." bend over the ground vertex by vertex. Foundations reach below y = 0 (FOOT) so nothing floats on a slope.
 
 Surfaces follow the city wall kits (tools/art/walls_blender.py): every face corner carries a colour whose alpha names
 this kit's surface kind, alpha = 1 - kind / 8: 0 plain, 1 rubble stone, 2 ashlar, 3 slate, 4 wood, 5 thatch,
@@ -29,7 +29,9 @@ import random
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.geometry import delaunay_2d_cdt
 
 from . import surface
 
@@ -37,6 +39,7 @@ SCALE = 2.0
 FOOT = -0.05  # foundations reach this deep (authoring units)
 
 PLAIN, RUBBLE, ASHLAR, SLATE, WOOD, THATCH, PLASTER, TILE, GLOW = range(9)
+KIND_STEPS = 8
 
 
 def srgb(hex_colour: int) -> tuple[float, float, float]:
@@ -80,6 +83,10 @@ class Part:
         self.wall: Part | None = None
         self.offset = (0.0, 0.0, 0.0)
         self.yaw = 0.0
+        self.seat = 0.0
+        self.carried = None  # for a bank part: a function of (x, z) and
+        self.rigid = 0.0  # a size, see _name_places
+        self.skin = None  # for a part with a texture of its own: what gives it to all the model's parts that name it (rockpack.py)
         self._frames = [Matrix.Identity(4)]
 
     # --- placement inside the part ---------------------------------------------------------------------------------
@@ -116,10 +123,20 @@ class Part:
     # --- surface ----------------------------------------------------------------------------------------------------
 
     def paint(self, faces, kind: int, rgb):
-        value = (*(_linear(c) for c in rgb), 1.0 - kind / 8)
         for face in faces:
             for loop in face.loops:
-                loop[self.colour] = value
+                self.paint_corner(loop, kind, rgb)
+
+    def paint_corner(self, loop, kind: int, rgb):
+        loop[self.colour] = (*(_linear(c) for c in rgb), 1.0 - kind / KIND_STEPS)
+
+    def weather(self, faces, kind: int, rgb, spread=0.07, worn=0.06):
+        """Paint each face in its own slightly lighter or darker tone of rgb, those facing up a little lighter still, as worn
+        and dusted surfaces are, so that no surface is one flat colour."""
+        for face in faces:
+            if face.is_valid:
+                self.paint([face], kind, shade(rgb, (1 + worn * face.normal.z) * self.random.uniform(1 - spread, 1 + spread)))
+        return faces
 
     def _finish_solid(self, faces, kind, rgb, top, bevel):
         self.paint(faces, kind, rgb)
@@ -142,9 +159,9 @@ class Part:
         faces = [g for g in out["geom"] if isinstance(g, bmesh.types.BMFace) and g.is_valid]
         # The hull comes as triangles: merge coplanar ones back into polygons, so a box has six faces and a chamfer
         # follows only its real edges.
-        edges = list({e for f in faces for e in f.edges})
+        edges = _sorted({e for f in faces for e in f.edges})
         bmesh.ops.dissolve_limit(self.bm, angle_limit=0.0005, use_dissolve_boundaries=False, edges=edges)
-        faces = list({f for v in verts if v.is_valid for f in v.link_faces})
+        faces = _sorted({f for v in verts if v.is_valid for f in v.link_faces})
         bmesh.ops.recalc_face_normals(self.bm, faces=faces)
         for f in faces:
             f.normal_update()
@@ -216,6 +233,40 @@ class Part:
                 pts.append((x + math.cos(a) * rx * s * j, y, z + math.sin(a) * rz * s * j))
         return self.hull(pts, kind, rgb)
 
+    def shell(self, rings, apex, kind, tones):
+        """A closed solid of rings of points, lowest first, each as long as the last and turned half a step on from it, under
+        one apex point: rock faces, slopes and heaps, which are not convex. Every facet takes one of tones, so the facets
+        read apart in shade."""
+        rows = [[self._v(q) for q in ring] for ring in rings]
+        tip = self._v(apex)
+        n = len(rows[0])
+        faces = [self.bm.faces.new(rows[0])]
+        for low, high in zip(rows, rows[1:]):
+            for i in range(n):
+                a, b, c, d = low[i], low[(i + 1) % n], high[(i + 1) % n], high[i]
+                faces += [self.bm.faces.new((a, b, d)), self.bm.faces.new((b, c, d))]
+        faces += [self.bm.faces.new((rows[-1][i], rows[-1][(i + 1) % n], tip)) for i in range(n)]
+        for face in faces:
+            self.paint([face], kind, self.random.choice(tones))
+        return faces
+
+    def land(self, outline, inside, deep, kind, tones):
+        """A closed solid like a piece of land: outline is its foot, (x, z) points round it, inside (x, y, z) points of its
+        surface, which is triangulated over them all, each facet in one of tones. Its foot reaches down to y = deep."""
+        flat = [Vector(q) for q in outline] + [Vector((x, z)) for x, _, z in inside]
+        n = len(outline)
+        points, _, faces, *_ = delaunay_2d_cdt(flat, [], [list(range(n))], 1, 1e-6)
+        if len(points) != len(flat):
+            raise ValueError(f"{self.name}: points of a surface coincide")
+        top = [self._v((x, 0.0, z)) for x, z in outline] + [self._v(q) for q in inside]
+        low = [self._v((x, deep, z)) for x, z in outline]
+        made = [self.bm.faces.new([top[i] for i in face]) for face in faces]
+        made += [self.bm.faces.new((top[i], top[(i + 1) % n], low[(i + 1) % n], low[i])) for i in range(n)]
+        made.append(self.bm.faces.new(low))
+        for face in made:
+            self.paint([face], kind, self.random.choice(tones))
+        return made
+
     def panel(self, pts, kind, rgb, thick=0.002):
         """A thin flat sheet (cloth, hide, sign) from a convex outline in a plane, given thickness along its normal."""
         a, b, c = (Vector(p) for p in pts[:3])
@@ -263,14 +314,94 @@ class Part:
             ob = _object(self.name, self.bm)
             if self.cutter is not None:
                 _subtract(ob, self.cutter)
+        return self._done(ob)
+
+    def _done(self, ob) -> bpy.types.Object:
+        """Shade the finished mesh flat, face by face, and stand it in its place."""
+        _put_in_order(ob)
         mesh = ob.data
         mesh.name = self.name
         for polygon in mesh.polygons:
             polygon.use_smooth = False
         mesh.color_attributes.active_color = mesh.color_attributes["Color"]
-        ob.location = Vector((self.offset[0], -self.offset[2], self.offset[1]))
-        ob.rotation_euler = (0.0, 0.0, self.yaw)
+        if self.carried is not None or self.rigid:
+            self._name_places(mesh)
+        self._stand(ob)
         return ob
+
+    def _stand(self, ob):
+        """Put the finished object where at() placed the part."""
+        ob.data.transform(Matrix.Translation((0.0, self.seat, 0.0)))
+        ob.location = Vector((self.offset[0], -self.offset[2], self.offset[1])) + Matrix.Rotation(self.yaw, 3, "Z") @ Vector((0.0, -self.seat, 0.0))
+        ob.rotation_euler = (0.0, 0.0, self.yaw)
+
+    def _name_places(self, mesh):
+        """Write into the UVs of a bank part whose ground carries each vertex (ImprovementRenderer.Contours.cs): what carried
+        makes of its place (x, z), in authoring units, or that place itself without one. Every loose piece no wider than
+        rigid keeps its shape: the ground at its middle carries it whole."""
+        places = [(v.co.x, v.co.y) for v in mesh.vertices]
+        root = list(range(len(places)))
+
+        def find(i):
+            while root[i] != i:
+                root[i] = root[root[i]]
+                i = root[i]
+            return i
+
+        for edge in mesh.edges:
+            a, b = (find(i) for i in edge.vertices)
+            root[a] = b
+        pieces: dict[int, list[int]] = {}
+        for i in range(len(places)):
+            pieces.setdefault(find(i), []).append(i)
+        for piece in pieces.values():
+            lo, hi = ([f(places[i][k] for i in piece) for k in (0, 1)] for f in (min, max))
+            if max(hi[0] - lo[0], hi[1] - lo[1]) <= self.rigid * SCALE:
+                for i in piece:
+                    places[i] = ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2)
+        if self.carried is not None:
+            carried = (self.carried(x / SCALE, -y / SCALE) for x, y in places)
+            places = [(u * SCALE, -w * SCALE) for u, w in carried]
+        layer = mesh.uv_layers.new(name="Carried")
+        for loop in mesh.loops:
+            x, y = places[loop.vertex_index]
+            layer.data[loop.index].uv = (x, 1 + y)  # glTF counts v the other way, so the game reads (x, z)
+
+
+def _sorted(elements):
+    """Edges or faces in the order of their places: Blender hands hulls and unions out in the order of memory addresses, which differ from run
+    to run."""
+    return sorted(elements, key=lambda e: tuple(sorted(tuple(round(c, 6) for c in v.co) for v in e.verts)))
+
+
+def _put_in_order(ob):
+    """Lay an object's mesh out anew with its vertices and faces in the order of their places, so that a rebuild writes the same bytes."""
+    old = ob.data
+    count = len(old.vertices)
+    co = np.empty(count * 3, dtype=np.float32)
+    old.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    order = np.lexsort(np.round(co, 6).T[::-1])
+    rank = np.empty(count, dtype=int)
+    rank[order] = np.arange(count)
+    faces = []
+    for polygon in old.polygons:
+        ring = [int(rank[v]) for v in polygon.vertices]
+        first = ring.index(min(ring))
+        loops = list(polygon.loop_indices)
+        faces.append((ring[first:] + ring[:first], loops[first:] + loops[:first]))
+    faces.sort(key=lambda f: f[0])
+    mesh = bpy.data.meshes.new(old.name + "_ordered")
+    mesh.from_pydata(co[order].tolist(), [], [ring for ring, _ in faces])
+    loops = np.array([i for _, of in faces for i in of])
+    for name, kind in [(a.name, a.data_type) for a in old.attributes if a.domain == "CORNER" and not a.name.startswith(".")]:
+        part, wide = {"FLOAT2": ("vector", 2), "FLOAT_VECTOR": ("vector", 3), "FLOAT_COLOR": ("color", 4)}[kind]
+        values = np.empty(len(loops) * wide, dtype=np.float32)
+        old.attributes[name].data.foreach_get(part, values)
+        made = mesh.uv_layers.new(name=name) if kind == "FLOAT2" else mesh.attributes.new(name, kind, "CORNER")
+        mesh.attributes[made.name].data.foreach_set(part, values.reshape(-1, wide)[loops].ravel())
+    ob.data = mesh
+    bpy.data.meshes.remove(old)
 
 
 def _subtract(ob, cutter_part: Part):
@@ -298,8 +429,11 @@ def _object(name: str, bm) -> bpy.types.Object:
     return ob
 
 
-def at(part: Part, x: float, z: float, yaw: float = 0.0) -> Part:
-    """Put a part at (x, z) world units on the tile, turned by yaw about +Y."""
+def at(part: Part, x: float, z: float, yaw: float = 0.0, seat: float = 0.0) -> Part:
+    """Put a part at (x, z) world units on the tile, turned by yaw about +Y. It is seated on the ground seat world units in
+    front of that point: where the ground falls to its front, its near foot then meets the ground and its back sinks in,
+    instead of its near side standing bare on a deep foundation."""
+    part.seat = seat
     part.offset = (x, 0.0, z)
     part.yaw = yaw
     return part
@@ -309,7 +443,6 @@ def at(part: Part, x: float, z: float, yaw: float = 0.0) -> Part:
 
 # This kit's colours tint the kind's texture (its shader drew colour times texture), so a face averages to the colour
 # times the texture's mean. Its plain mottle averaged 0.98, and its glow was emitted at strength 1.
-KIND_STEPS = 8
 SURFACES = {
     PLAIN: (surface.PLAIN, 0.98),
     RUBBLE: surface.tint(surface.RUBBLE), ASHLAR: surface.tint(surface.ASHLAR), SLATE: surface.tint(surface.SLATE),
@@ -322,4 +455,8 @@ OCCLUSION = {"rays": 32, "reach": 0.22, "strength": 0.45, "floor": 0.0, "inset":
 
 def model(build) -> list:
     """The model's parts as finished objects in the (empty) scene."""
-    return [part.finish() for part in build()]
+    parts = build()
+    objects = [part.finish() for part in parts]
+    for skin in dict.fromkeys(part.skin for part in parts if part.skin):
+        skin([(part, ob) for part, ob in zip(parts, objects) if part.skin == skin])
+    return objects

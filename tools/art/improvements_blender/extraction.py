@@ -1,16 +1,16 @@
-"""Mines and quarries: the ancient mine, the quarry, the shaft mine, and the modern open-pit mine.
+"""Mines and quarries: the ancient mine and the modern mine (digs.py), and here the quarry and the shaft mine.
 
-Reference: tools/art/sources/improvements/extraction/reference.png. A timber portal cut into a rocky outcrop with a
-lantern, an ore cart on rails, a spoil heap and a lean-to; pale stepped benches of cut stone with a derrick crane; a
-timber headframe with a winding wheel beside a brick engine house with a tall chimney and a black slag heap; a
-terraced pit with a conveyor, a corrugated plant, silos and a yellow haul truck. The mines stand on hills: the back of each rock face sinks into the slope.
+Reference for the quarry and the shaft mine: tools/art/sources/improvements/extraction/reference.png. Pale stepped benches of cut stone
+with a derrick crane; a timber headframe with a winding wheel beside a brick engine house with a tall chimney and a black slag heap.
+The back of each rock face sinks into the slope.
 """
 from __future__ import annotations
 
 import math
 
 from . import kit_town as KIT
-from .kit_town import (ASHLAR, FOOT, GLOW, PLAIN, PLASTER, RUBBLE, SLATE, TILE, WOOD, Part, at, grey, shade, srgb)
+from .digs import mine, modern_mine
+from .kit_town import (ASHLAR, FOOT, PLAIN, RUBBLE, SLATE, TILE, WOOD, Part, at, grey, shade, srgb)
 
 ROCK = srgb(0xD4CCBC)  # rubble tints
 ROCK_WARM = srgb(0xC4B092)
@@ -21,21 +21,12 @@ IRON = srgb(0x45464A)
 RUST = srgb(0x8A4A2C)
 ORE = srgb(0x8A847A)
 COAL = srgb(0x2A2826)
-LAMP = srgb(0xFFB040)
 LIMESTONE = srgb(0xF2EBDD)  # ashlar tints
 LIMESTONE_SHADE = srgb(0xD8CFC0)
 BRICK = srgb(0xB4553A)
 BRICK_DARK = srgb(0x8A3E2A)
 GLASS = srgb(0x26303A)
-STEEL = srgb(0x8A929A)
 STEEL_DARK = srgb(0x5A626A)
-GREEN_STEEL = srgb(0x5E7A6E)
-CONCRETE = srgb(0xC8C4BA)
-YELLOW = srgb(0xE8B020)
-YELLOW_DARK = srgb(0xB88818)
-TYRE = srgb(0x242220)
-EARTH = srgb(0x8A6A48)
-RED_ORE = srgb(0x9A5A3A)
 
 
 # --- shared pieces --------------------------------------------------------------------------------------------------
@@ -57,20 +48,6 @@ def outcrop(p: Part, rx, rz, h, z=-0.05, tint=ROCK, seed_rocks=9):
         x = (i - 1.5) * rx * 0.36
         p.rock(x, h * 0.62 + 0.02 * p.random.random(), z - 0.03 + 0.03 * p.random.random(),
                0.034 + 0.01 * p.random.random(), RUBBLE, shade(tint, 1.06), squash=1.0)
-
-
-def portal(p: Part, z, w=0.04, h=0.085, tint=TIMBER, tint_dark=TIMBER_DARK, depth=0.08):
-    """A timber-framed tunnel mouth facing +Z: a dark opening cut into the rock behind two posts and a heavy lintel."""
-    p.cut(-w, w, FOOT, h, z - depth, z + 0.06, PLAIN, DARK)
-    for sx in (-1, 1):
-        p.box(sx * (w + 0.006) - 0.009, sx * (w + 0.006) + 0.009, FOOT, h + 0.006, z - 0.012, z + 0.006, WOOD, tint,
-              bevel=0.0015)
-    p.box(-w - 0.024, w + 0.024, h, h + 0.02, z - 0.014, z + 0.01, WOOD, tint_dark, bevel=0.002)
-    for k in range(3):  # inner frames receding into the dark
-        zz = z - 0.022 - k * 0.018
-        for sx in (-1, 1):
-            p.box(sx * w - 0.004, sx * w + 0.004, FOOT, h - 0.004, zz - 0.004, zz + 0.004, WOOD, shade(tint, 0.6 - k * 0.12))
-        p.box(-w, w, h - 0.01, h - 0.002, zz - 0.004, zz + 0.004, WOOD, shade(tint, 0.6 - k * 0.12))
 
 
 def rails(name, length=0.2, seed=3):
@@ -117,32 +94,6 @@ def spoil(name, r=0.07, h=0.05, tint=ORE, kind=RUBBLE, seed=7):
     return p
 
 
-def lantern(p: Part, x, y, z):
-    """A hanging lantern on a bracket: it glows."""
-    p.beam((x, y + 0.03, z - 0.012), (x, y + 0.03, z + 0.006), 0.003, PLAIN, IRON)
-    p.box(x - 0.005, x + 0.005, y, y + 0.014, z + 0.001, z + 0.011, GLOW, LAMP)
-    p.box(x - 0.006, x + 0.006, y + 0.014, y + 0.018, z, z + 0.012, PLAIN, IRON)
-
-
-def lean_to(name, seed=9):
-    """An open-fronted plank shed on posts with a sloping roof, crates and a barrel inside."""
-    p = Part(name, seed)
-    w, d = 0.1, 0.06
-    wood, dark = TIMBER, TIMBER_DARK
-    p.box(-w / 2 - 0.004, w / 2 + 0.004, FOOT, 0.006, -d / 2 - 0.004, d / 2 + 0.004, RUBBLE, ROCK)
-    for sx in (-1, 1):
-        for sz, h in ((-1, 0.085), (1, 0.065)):
-            p.beam((sx * w / 2, 0.0, sz * d / 2), (sx * w / 2, h, sz * d / 2), 0.008, WOOD, dark)
-    p.box(-w / 2, w / 2, 0.006, 0.07, -d / 2, -d / 2 + 0.006, WOOD, wood)  # back wall
-    p.hull([(x, y, z) for x in (-w / 2 - 0.012, w / 2 + 0.012) for (y, z) in ((0.084, -d / 2 - 0.012), (0.092, -d / 2 - 0.012),
-                                                                             (0.062, d / 2 + 0.016), (0.07, d / 2 + 0.016))],
-           WOOD, srgb(0x9A6A4A), bevel=0.001)
-    for x, s in ((-0.025, 0.018), (0.0, 0.014)):
-        p.box(x - s, x + s, 0.006, 0.006 + 2 * s * 0.8, -0.01 - s, -0.01 + s, WOOD, wood, bevel=0.001)
-    p.drum(0.03, 0.004, 0.012, 0.012, 0.006, 0.036, WOOD, wood, n=8)
-    return p
-
-
 def props_stack(name, seed=11):
     """A stack of pit props: logs lying along X."""
     p = Part(name, seed)
@@ -158,27 +109,6 @@ def props_stack(name, seed=11):
 
 
 # --- the ancient mine -----------------------------------------------------------------------------------------------
-
-def adit(name, seed=13):
-    p = Part(name, seed)
-    outcrop(p, 0.16, 0.13, 0.15)
-    z = 0.075
-    portal(p, z)
-    lantern(p, 0.062, 0.06, z + 0.006)
-    return p
-
-
-def mine():
-    return [
-        at(adit("adit"), 0.0, -0.22),
-        at(rails("ground_rails"), 0.0, -0.08),
-        at(cart("cart"), 0.0, 0.26),
-        at(spoil("spoil"), 0.42, 0.16),
-        at(spoil("spoil_b", r=0.05, h=0.04, seed=8), 0.52, -0.12),
-        at(lean_to("shed"), -0.42, 0.0, 0.35),
-        at(props_stack("props"), -0.3, 0.42, -0.2),
-    ]
-
 
 # --- the quarry -----------------------------------------------------------------------------------------------------
 
@@ -372,144 +302,19 @@ def shaft_mine():
 
 # --- the modern open-pit mine ---------------------------------------------------------------------------------------
 
-def open_pit(name, seed=47):
-    """Terraced benches in a horseshoe round the pit floor, a haul road spiralling down, opening toward the camera.
-    The back half sinks into a hillside; on flat land it reads as a terraced crater rim."""
-    p = Part(name, seed)
-    levels = [(0.07, 0.03), (0.11, 0.065), (0.15, 0.1), (0.19, 0.12)]  # (inner radius, top)
-    a0, a1, n = math.radians(160), math.radians(380), 9
-    for i, (r, h) in enumerate(levels):
-        r2 = r + 0.045
-        for k in range(n):
-            t0 = a0 + (a1 - a0) * k / n
-            t1 = a0 + (a1 - a0) * (k + 1) / n
-            pts = []
-            for t in (t0, t1):
-                for rr in (r, r2):
-                    for y in (FOOT if i else FOOT / 2, h):
-                        pts.append((math.cos(t) * rr * 1.25, y, math.sin(t) * rr * 0.8))
-            p.hull(pts, RUBBLE, shade(srgb(0xDCCCB0), 0.9 + 0.1 * ((i + k) % 2)), top=srgb(0xEEDCC0))
-    return p
+# The feet of what is dug into a slope may lie bare, so they are baked as if at the surface.
+OCCLUSION = {**KIT.OCCLUSION, "buried": "foot"}
 
 
-def pit_floor(name):
-    p = Part(name, 49)
-    p.prism([(math.cos(a) * 0.1, -math.sin(a) * 0.06) for a in [i * math.tau / 10 for i in range(10)]], FOOT / 2, -0.004,
-            PLAIN, srgb(0x6A5E50))
-    p.mound(0.02, -0.01, 0.025, 0.02, 0.012, RUBBLE, RED_ORE, rings=2, n=7, y0=-0.006)
-    return p
-
-
-def conveyor(name, length=0.36, rise=0.16, seed=53):
-    """A steel belt conveyor along +X climbing from x = -length/2 to +length/2, on lattice trestles."""
-    p = Part(name, seed)
-    x0, x1 = -length / 2, length / 2
-    def y_at(x):
-        return 0.02 + rise * (x - x0) / length
-    p.hull([(x, y_at(x) + dy, z) for x in (x0, x1) for dy in (0.0, 0.012) for z in (-0.014, 0.014)], PLAIN, STEEL_DARK)
-    p.hull([(x, y_at(x) + 0.012, z) for x in (x0, x1) for z in (-0.011, 0.011)] +
-           [(x, y_at(x) + 0.016, z) for x in (x0, x1) for z in (-0.011, 0.011)], PLAIN, srgb(0x2A2826))
-    p.hull([(x, y_at(x) + 0.016, z) for x in (x0 + 0.02, x1 - 0.03) for z in (-0.008, 0.008)] +
-           [(x, y_at(x) + 0.024, 0.0) for x in (x0 + 0.02, x1 - 0.03)], RUBBLE, RED_ORE)
-    for k in range(4):
-        x = x0 + 0.04 + k * (length - 0.08) / 3
-        for sz in (-1, 1):
-            p.beam((x - 0.01, FOOT, sz * 0.016), (x, y_at(x), sz * 0.014), 0.005, PLAIN, GREEN_STEEL)
-            p.beam((x + 0.01, FOOT, sz * 0.016), (x, y_at(x), sz * 0.014), 0.005, PLAIN, GREEN_STEEL)
-    p.box(x1 - 0.02, x1 + 0.02, y_at(x1) - 0.02, y_at(x1) + 0.025, -0.02, 0.02, PLAIN, GREEN_STEEL, bevel=0.0015)
-    return p
-
-
-def plant(name, w=0.16, d=0.1, wall=0.11, seed=59):
-    """A corrugated processing shed: steel walls with ribs, a gable roof, a band of windows and a roller door."""
-    p = Part(name, seed)
-    hw, hd = w / 2, d / 2
-    p.box(-hw - 0.006, hw + 0.006, FOOT, 0.01, -hd - 0.006, hd + 0.006, ASHLAR, CONCRETE, bevel=0.002)
-    with p.walls():
-        p.box(-hw, hw, 0.01, wall, -hd, hd, WOOD, GREEN_STEEL, bevel=0.0015)
-    for k in range(9):  # vertical ribs on the front
-        x = -hw + (k + 0.5) * w / 9
-        if -hw * 0.6 - 0.002 < x < -hw * 0.05 + 0.002:
-            continue  # the roller door
-        p.box(x - 0.0015, x + 0.0015, 0.01, wall, hd, hd + 0.002, PLAIN, shade(GREEN_STEEL, 0.75))
-    p.cut(-hw * 0.6, -hw * 0.05, 0.01, 0.07, hd - 0.008, hd + 0.02, PLAIN, srgb(0x4A4E52))
-    for k in range(4):
-        x = hw * 0.15 + k * 0.016
-        p.cut(x, x + 0.011, wall - 0.035, wall - 0.016, hd - 0.006, hd + 0.02, PLAIN, GLASS)
-    top = wall + 0.04
-    for sz in (-1, 1):
-        edge = [(sz * (hd + 0.01), wall - 0.006), (0.0, top)]
-        p.hull([(x, y - k, z) for x in (-hw - 0.008, hw + 0.008) for (z, y) in edge for k in (0.0, 0.006)], PLAIN,
-               STEEL, bevel=0.001)
-    for sx in (-1, 1):
-        x0, x1 = sorted((sx * (hw - 0.004), sx * hw))
-        p.hull([(x, y, z) for x in (x0, x1) for (y, z) in ((wall - 0.002, -hd), (wall - 0.002, hd), (top - 0.004, 0))],
-               WOOD, GREEN_STEEL)
-    return p
-
-
-def silos(name, seed=61):
-    p = Part(name, seed)
-    for k, x in enumerate((-0.035, 0.0, 0.035)):
-        p.drum(x, 0, 0.017, 0.017, FOOT, 0.17, PLAIN, srgb(0xD4D2CC), n=10)
-        p.cone(x, 0, 0.018, 0.17, 0.192, PLAIN, STEEL, n=10)
-        for y in (0.05, 0.1, 0.15):
-            p.drum(x, 0, 0.0178, 0.0178, y - 0.002, y + 0.002, PLAIN, STEEL_DARK, n=10)
-    p.box(-0.05, 0.05, 0.19, 0.2, -0.006, 0.006, PLAIN, STEEL_DARK)
-    return p
-
-
-def haul_truck(name, seed=67):
-    """A big yellow dump truck facing +X: cab on the left of the bonnet, a tipping body heaped with ore, huge tyres."""
-    p = Part(name, seed)
-    for x in (-0.04, 0.045):
-        for sz in (-1, 1):
-            p.hull([(x + math.cos(a) * 0.024, 0.024 + math.sin(a) * 0.024, sz * zz)
-                    for a in [i * math.tau / 10 for i in range(10)] for zz in (0.022, 0.042)], PLAIN, TYRE)
-            p.hull([(x + math.cos(a) * 0.012, 0.024 + math.sin(a) * 0.012, sz * 0.0425)
-                    for a in [i * math.tau / 6 for i in range(6)]] +
-                   [(x, 0.024, sz * 0.045)], PLAIN, YELLOW_DARK)
-    p.box(-0.075, 0.075, 0.03, 0.045, -0.03, 0.03, PLAIN, YELLOW_DARK, bevel=0.0015)
-    with p.walls():
-        p.hull([(-0.08, 0.045, -0.04), (-0.08, 0.045, 0.04), (0.035, 0.045, -0.04), (0.035, 0.045, 0.04),
-                (-0.085, 0.09, -0.044), (-0.085, 0.09, 0.044), (0.04, 0.1, -0.044), (0.04, 0.1, 0.044)], PLAIN, YELLOW,
-               bevel=0.002)
-    p.cut(-0.075, 0.032, 0.06, 0.12, -0.037, 0.037, PLAIN, YELLOW_DARK)
-    p.mound(-0.02, 0.0, 0.05, 0.034, 0.105, RUBBLE, RED_ORE, rings=2, n=8, y0=0.06)
-    p.box(0.045, 0.085, 0.045, 0.08, -0.03, 0.03, PLAIN, YELLOW, bevel=0.002)  # bonnet and cab
-    p.box(0.045, 0.072, 0.08, 0.108, -0.03, 0.0, PLAIN, YELLOW, bevel=0.002)
-    p.box(0.07, 0.0735, 0.084, 0.104, -0.027, -0.003, PLAIN, GLASS)
-    p.box(0.084, 0.087, 0.05, 0.075, -0.026, 0.026, PLAIN, srgb(0x3A3A3A))
-    return p
-
-
-def site_hut(name, seed=71):
-    p = Part(name, seed)
-    with p.walls():
-        p.box(-0.03, 0.03, FOOT / 2, 0.04, -0.018, 0.018, PLAIN, srgb(0xE4E0D6), bevel=0.002)
-    p.cut(-0.02, -0.008, 0.02, 0.032, 0.012, 0.03, PLAIN, GLASS)
-    p.cut(0.005, 0.017, 0.004, 0.034, 0.012, 0.03, PLAIN, srgb(0x6A7078))
-    p.box(-0.032, 0.032, 0.04, 0.044, -0.02, 0.02, PLAIN, STEEL_DARK)
-    return p
-
-
-def modern_mine():
-    return [
-        at(open_pit("pit"), 0.12, -0.3),
-        at(pit_floor("ground_pit"), 0.12, -0.3),
-        at(conveyor("conveyor"), -0.16, -0.08, -0.75),
-        at(plant("plant"), -0.46, 0.16, -0.6),
-        at(silos("silo"), -0.44, -0.26),
-        at(haul_truck("truck"), 0.3, 0.32, 0.45),
-        at(spoil("ore", r=0.06, h=0.05, tint=RED_ORE, seed=73), 0.54, 0.02),
-        at(spoil("ore_b", r=0.05, h=0.04, tint=ORE, seed=74), -0.06, 0.42),
-        at(site_hut("hut"), 0.02, 0.2, 0.1),
-    ]
+def dug_in(half, height):
+    """Extras of a model dug into a slope: it faces downhill, and the hill swallows its bank but for what frames an opening half wide each
+    way and height high (world units)."""
+    return {"faceDownhill": True, "dugIn": {"parts": "bank", "halfWidth": half, "height": height}}
 
 
 MODELS = {
-    "improvement_improvement_mine": mine,
+    "improvement_improvement_mine": (mine, "tile", dug_in(0.2, 0.31)),
     "improvement_improvement_quarry": quarry,
     "improvement_improvement_shaft_mine": shaft_mine,
-    "improvement_improvement_modern_mine": modern_mine,
+    "improvement_improvement_modern_mine": (modern_mine, "tile", dug_in(0.22, 0.32)),
 }

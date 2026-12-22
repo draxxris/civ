@@ -16,7 +16,7 @@
 // the texture's joints, on top of the baked occlusion. It shades only the ambient light, so sunlit faces stay bright.
 // Every face also darkens toward the ground it stands on (foot_darkness over foot_height): the ground reflects little
 // light up into the wall's foot, and the walls round it shade each other. It darkens the colour itself, ambient and sun
-// alike, so it shows on sunlit walls too, and it is the same on every improvement (above_ground, below).
+// alike, so it shows on sunlit walls too, and it is the same on every improvement (foot_shade).
 // Each instance's custom data is (disrepair, splash, slope along X, slope along Z) (ImprovementRenderer). The slope is the
 // ground's at the piece's origin, so on a hillside the foot is where the wall meets the ground, not at one level: a wall
 // standing bare down the slope is no darker than one on flat land. A contoured mesh (contoured) is many bent pieces in one:
@@ -41,6 +41,7 @@ uniform vec3 tile_size_b = vec3(0.1, 0.2, 0.07);
 #include "res://shaders/surface_means.gdshaderinc"
 #include "res://shaders/hash.gdshaderinc"
 #include "res://shaders/weathering.gdshaderinc"
+#include "res://shaders/improvement_wear.gdshaderinc"
 uniform sampler2D cracks_texture : filter_linear_mipmap_anisotropic, repeat_disable;
 // World size of one crack cell on masonry in disrepair, and the share of cells that hold a crack.
 uniform float crack_size = 0.11;
@@ -53,15 +54,7 @@ uniform float rib_spacing = 0.009;
 uniform float upright_occlusion = 0.6;
 uniform float underside_occlusion = 0.3;
 uniform float glow_strength = 2.2;
-uniform float splash_height = 0.09;
-// How dark a wall's foot is, how far up it the darkening reaches (world units), and the curve it follows (higher is
-// darker near the ground and fades out faster).
-uniform float foot_darkness = 0.55;
-uniform float foot_height = 0.09;
-uniform float foot_curve = 1.6;
 uniform bool contoured = false;
-uniform vec3 splash_colour : source_color = vec3(0.68, 0.55, 0.39);
-uniform vec3 moss_colour : source_color = vec3(0.22, 0.27, 0.12);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -99,25 +92,6 @@ vec3 mean_of(int kind) {
 	if (kind == 5) return thatch_mean;
 	if (kind == 6) return plaster_mean;
 	return tile_mean;
-}
-
-float hash(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-float hash3(vec3 p) {
-	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-	p += dot(p, p.yxz + 33.33);
-	return fract((p.x + p.y) * p.z);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
 // 1 inside a band from lo to hi of each unit cell of t, smoothed over a pixel.
@@ -223,24 +197,9 @@ void fragment() {
 		colour *= 0.96 + 0.08 * hash3(floor(world_pos * 90.0));
 		rough = 0.85;
 	}
-	// Splash and weathering, branch-free so their noise stays smooth across faces.
-	float upright = 1.0 - smoothstep(0.5, 0.85, abs(n.y));
-	vec2 spot = vec2(dot(world_pos.xz, vec2(0.7071, 0.7071)) + world_pos.x * 0.3, world_pos.y);
-	float ragged = (vnoise(spot * vec2(90.0, 60.0)) - 0.5) * 0.6 + (vnoise(spot * 320.0) - 0.5) * 0.35;
-	float splashed = wear.y * upright * (1.0 - smoothstep(0.55, 1.0, above_ground / splash_height + ragged));
-	float specks = smoothstep(0.62, 0.8, vnoise(spot * 420.0)) * (1.0 - smoothstep(1.0, 1.8, above_ground / splash_height + ragged));
-	splashed = max(splashed, wear.y * upright * specks * 0.8);
-	float grey = dot(colour, vec3(0.3, 0.55, 0.15));
-	colour = mix(colour, splash_colour * (0.6 + 0.6 * vnoise(spot * 150.0)), splashed * 0.85);
-	occlusion = mix(occlusion, 1.0, splashed * 0.5);
+	float upright = upright_share(n);
+	weather(world_pos, n, above_ground, wear, colour, occlusion);
 	float decay = wear.x;
-	float streaks = vnoise(vec2(dot(world_pos.xz, vec2(-n.z, n.x)) * 140.0, world_pos.y * 9.0));
-	float stain = upright * smoothstep(0.35, 0.85, streaks);
-	float moss = (1.0 - upright) * smoothstep(0.45, 0.75, vnoise(world_pos.xz * 70.0) * 0.7 + vnoise(world_pos.xz * 260.0) * 0.3);
-	moss = max(moss, upright * (1.0 - smoothstep(0.0, splash_height * 0.8, above_ground + ragged * 0.02)) * 0.7);
-	vec3 weathered = mix(vec3(grey), colour, 0.55) * (0.86 - 0.2 * stain);
-	weathered = mix(weathered, moss_colour * max(grey / 0.3, 0.5), moss * 0.75);
-	colour = mix(colour, weathered, decay);
 	// Cracks run through the masonry of upright faces, a band of grime round each. Disrepair and kind are the same
 	// across a triangle, so sound improvements skip the atlas without breaking its derivatives.
 	if (decay > 0.0 && (kind == 1 || kind == 2 || kind == 6)) {
@@ -250,9 +209,7 @@ void fragment() {
 		colour = mix(colour, colour * mix(0.06, 0.5, crack.y), masonry * crack.x);
 		occlusion *= 1.0 - 0.5 * masonry * crack.x;
 	}
-	// Ground-level occlusion: walls and steep roofs darken toward their foot. A flat top (a table, a roof's ridge) takes none.
-	float side = 1.0 - smoothstep(0.6, 0.95, n.y);
-	float foot = 1.0 - foot_darkness * side * pow(1.0 - smoothstep(0.0, foot_height, above_ground), foot_curve);
+	float foot = foot_shade(n, above_ground, 1.0);
 	colour *= foot;
 	occlusion *= foot;
 	emission *= 1.0 - decay;

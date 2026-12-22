@@ -9,6 +9,9 @@ ground patches). Every face corner of a solid part carries a colour attribute "C
 - rgb is the face's average colour as the shader draws it (linear albedo), darkened by the ambient occlusion baked into
   the corner. A textured kind divides its texture by the texture's mean, so the face still averages to the rgb.
 
+A surface with a material has a colour map and a normal map of its own, on its first UVs, instead of a kind (textured.py; the
+game draws it with improvement_baked.gdshader).
+
 The scene extras say "shader": "improvement" (the renderer draws the model with that shader and lets it cast the sun's
 shadow), "clear" ("tile" or "centre") and any model extras such as "faceRiver".
 
@@ -170,12 +173,12 @@ def _hemisphere(count: int) -> list[Vector]:
 
 
 def bake_occlusion(objects, ground: bool = True, rays: int = 32, reach: float = 0.22, strength: float = 0.45,
-                   floor: float = 0.0, inset: float = 0.08, buried: bool = True):
+                   floor: float = 0.0, inset: float = 0.08, buried: bool | str = True):
     """Darken every solid corner's colour by how much of its sky the model (and the ground plane z = 0, unless the
     model floats on water) hides: rays over the hemisphere about the face normal from the corner, nudged inset of the
     way to the face centre and off the face, each blocked ray counting more the closer its hit within reach. The
     colour is scaled by max(floor, 1 - strength * hidden share); a corner below the ground counts fully hidden when
-    buried is set."""
+    buried is set, or, when it is "foot", as hidden as one at the ground: the foot of a part that a slope may lay bare."""
     bpy.context.view_layer.update()  # the parts' world matrices
     solid = [ob for ob in objects if not is_cover(ob)]
     verts, polys = [], []
@@ -205,7 +208,7 @@ def bake_occlusion(objects, ground: bool = True, rays: int = 32, reach: float = 
                     hit = None
                     if ground and d.z < -1e-4 and origin.z > 0:
                         hit = origin.z / -d.z
-                    elif ground and buried and origin.z <= 0:
+                    elif ground and buried and origin.z <= 0 and (buried != "foot" or d.z < 0):
                         hit = 0.0
                     loc, _, _, dist = tree.ray_cast(origin, d, reach)
                     if loc is not None and (hit is None or dist < hit):
@@ -292,8 +295,14 @@ def export(path: Path, clear: str = "tile", extras: dict | None = None):
     for key, value in (extras or {}).items():
         scene[key] = value
     path.parent.mkdir(parents=True, exist_ok=True)
+    as_drawn = {"export_materials": "NONE"}
+    if any(ob.data.materials for ob in scene.objects if ob.type == "MESH"):
+        # Beside materials the exporter writes the colour marked for rendering, and no other.
+        as_drawn = {"export_materials": "EXPORT", "export_all_vertex_colors": False, "export_active_vertex_color_when_no_material": True}
+        for colours in (ob.data.color_attributes for ob in scene.objects if ob.type == "MESH"):
+            colours.render_color_index = colours.find("Color")
     bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_extras=True, export_yup=True,
-                              export_materials="NONE", export_vertex_color="ACTIVE", export_normals=True,
+                              **as_drawn, export_vertex_color="ACTIVE", export_normals=True,
                               export_texcoords=True, export_apply=True, export_cameras=False, export_lights=False)
 
 
@@ -307,8 +316,8 @@ def report_parts(objects):
               f"z {-hi[1]:.3f}..{-lo[1]:.3f}")
 
 
-def preview(path: Path, objects, water: bool = False):
-    """A Workbench view of the model from the front-right and 40 degrees down, its vertex colours (the faces' average
+def preview(path: Path, objects, water: bool = False, view=(25, 40)):
+    """A Workbench view of the model from view (degrees to the right of its front, and down), its vertex colours (the faces' average
     colours with the baked occlusion) flat-lit with shadows, over a grass or sea coloured ground. Covers are hidden."""
     scene = bpy.context.scene
     solid = [ob for ob in objects if not is_cover(ob)]
@@ -328,7 +337,7 @@ def preview(path: Path, objects, water: bool = False):
     scene.collection.objects.link(cam)
     scene.camera = cam
     cam.data.lens = 50
-    yaw, pitch, dist = math.radians(25), math.radians(40), size * 2.2
+    yaw, pitch, dist = math.radians(view[0]), math.radians(view[1]), size * 2.2
     target = Vector((centre.x, centre.y, centre.z * 0.5))
     cam.location = target + Vector((math.sin(yaw) * math.cos(pitch), -math.cos(yaw) * math.cos(pitch),
                                     math.sin(pitch))) * dist

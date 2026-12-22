@@ -187,6 +187,11 @@ and scattered 3D nature props:
   procedural trees' branch growth is ported from
   [ez-tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, under the MIT
   License (notice in `tools/art/trees/growth.py`).
+  The rocks of the mines are arranged from *Rocks1 (AssetPack2)*, under a royalty-free
+  license: "Free to use for all Commercial and Non-Commercial purposes", as its download
+  page states. The pack's original files are not in this repository; rebuilding those
+  models needs them in the folder that `ARIEL_ART_PACKS` names
+  (`~/.local/share/ariel/art-packs` when it is not set).
 - **Screenshots:** A visual showcase of the 3D blended terrain, mountain ridges, and
   feature scatter is captured in
   [docs/screenshots/terrain.png](docs/screenshots/terrain.png).
