@@ -232,5 +232,3 @@ public sealed record PlotDismantled(int Unit, int Player, TileId Plot, string? I
 public sealed record PlotRepaired(int Unit, int Player, TileId Plot, PlotPart Part) : DomainEvent;
 public sealed record FeatureChanged(TileId Plot, string? PreviousFeature, string? NewFeature) : DomainEvent;
 public sealed record BonusDiscovered(TileId Plot, string Bonus, int Player) : DomainEvent;
-public sealed record BonusDepleted(TileId Plot, string Bonus, int Player) : DomainEvent;
-public sealed record MineDepleted(TileId Plot, string PreviousImprovement, string ReplacementImprovement, int Player) : DomainEvent;

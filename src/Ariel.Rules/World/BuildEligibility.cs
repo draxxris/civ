@@ -64,7 +64,6 @@ internal sealed class BuildEligibility(IWaterService water)
     {
         var plot = sim.State.Plots[tile.Value];
         if (plot.Owner is { } owner && owner != player) return "Cannot build in foreign territory";
-        if (plot.DepletedMine && build.Mine) return "Mine is depleted on this plot";
         if (Unreachable(sim, player, plot)) return "Plot is impassable";
         if (build.Dismantles is { } part) return sim.Rules().PlotClearance.Refusal(sim, tile, part);
         if (build.Repairs is { } broken) return (plot.Disrepair & broken.Disrepair()) != 0 ? null : "Nothing here is in disrepair";

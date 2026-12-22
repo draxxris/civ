@@ -853,11 +853,7 @@ discovery. Feature disappearance rolls (`FeatureDef.Disappearance`) can remove t
 features. Adjacent feature growth and spread rolls (`FeatureDef.Growth`,
 `FeatureDef.Spread`, `ImprovementDef.FeatureGrowth` on preserves) scale with game speed,
 feature growth modifiers, and route penalties. Worked improved bonus-free tiles roll for
-resource discovery, with a 10× boost when `foundation:gameoption_resource_depletion` is
-active. When resource depletion is active, worked mines can exhaust to
-`world:depleted_mine`, setting `Plot.DepletedMine` and blocking new mines until a bonus
-is revealed. Resource deposit exhaustion removes exhausted bonuses. Deposit depletion
-uses the reference zero-consumption path until a resource-consumption service exists.
+resource discovery. Resources never run out: no mine or deposit is ever used up.
 
 Global warming is the GlobalWarming mod (`src/Mods/GlobalWarming`, id `global_warming`,
 a main mod); without it the world never warms. Its turn system
@@ -919,10 +915,10 @@ publishes `PlotDismantled` instead of `PlotPillaged`. Military's `IUnitActionSou
 offers it as "Pillage", or "Dismantle: <name>" on an own plot. Wartime enemy pillaging awards gold from
 `ImprovementDef.PillageGold` scaled by `pillage_percent` and steps improvements down
 along `ImprovementDef.ImprovementPillage`. Pillaging routes removes the route and emits
-`PlotPillaged`. `WorkerPlanner` prioritizes repairing ruins, depleted mines, and severed
+`PlotPillaged`. `WorkerPlanner` prioritizes repairing ruins, improvements with negative yields, and severed
 routes, and replacing pillaged improvements to reconnect revealed resources.
 
-`Plot.Kind`, `Plot.Height`, `Plot.CliffEdges`, `IsLake`, `DepletedMine`,
+`Plot.Kind`, `Plot.Height`, `Plot.CliffEdges`, `IsLake`,
 `ImprovementTurns`, `BuildProgress`, `RevealedSnapshots`, player leader/start ids, and
 worker components enter saves and state hashes. Heights are authoritative and live-state
 cliff lifts are derived, so the map never stores a lift that disagrees with its heights;
@@ -2684,7 +2680,7 @@ is reduced across eight optimization areas:
   precede expensive evaluations. In `CityPlanner`, unaffordable wonder candidates are
   rejected before evaluating production eligibility or building values. In
   `WorkerPlanner`, tile candidates skip improvement previews if the tile already has an
-  identical improvement, depleted mine, obsolete build, or equal/better route. In
+  identical improvement, obsolete build, or equal/better route. In
   `AiOptions.Best`, the top legal choice is selected directly via score comparisons and
   ordinal content-ID ties without allocating a sorted ranking buffer. Garrison selection
   sorts city priority once for both defensive passes and materializes only requested

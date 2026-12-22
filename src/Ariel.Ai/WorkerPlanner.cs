@@ -187,7 +187,7 @@ internal sealed class WorkerPlanner(AiContext ctx)
         if (id is "world:city_ruins" or "world:city_ruins_arcology") return true;
         var improvement = ctx.Sim.Content.Get<ImprovementDef>(id);
         var yields = improvement.YieldChanges;
-        return improvement.DepletedMine || yields.Food + yields.Production + yields.Commerce < 0;
+        return yields.Food + yields.Production + yields.Commerce < 0;
     }
 
     private Job? BestBuildAt(Unit worker, TileId tile, BuildDef[] builds, HashSet<TileId> roads)
@@ -252,7 +252,6 @@ internal sealed class WorkerPlanner(AiContext ctx)
     {
         var plot = ctx.Sim.State.Plots[tile.Value];
         if (build.ImprovementType is { } improvement && plot.Improvement == improvement) return false;
-        if (build.Mine && plot.DepletedMine) return false;
         if (build.ObsoleteTech is { } obsolete && ctx.Sim.KnowsTech(ctx.PlayerId, obsolete)) return false;
         if (build.RouteType is not { } route) return true;
         return plot.Route is not { } existing

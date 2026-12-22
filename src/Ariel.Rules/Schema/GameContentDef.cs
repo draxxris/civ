@@ -34,7 +34,6 @@ public sealed record ImprovementBonus
     public bool MakesValid { get; init; }
     public bool Connects { get; init; }
     public int DiscoveryRandomRange { get; init; }
-    public int DepletionRandomRange { get; init; }
     public YieldVector Yields { get; init; }
 }
 

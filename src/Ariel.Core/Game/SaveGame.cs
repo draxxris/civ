@@ -17,7 +17,7 @@ public static class SaveGame
     };
 
     /// <summary>Supported schema version; incompatible versions require an explicit migration.</summary>
-    public const int SchemaVersion = 6;
+    public const int SchemaVersion = 7;
     /// <summary>Serialize setup, loaded mod versions, content identity, state and RNG words.</summary>
     public static string Save(Simulation sim)
     {

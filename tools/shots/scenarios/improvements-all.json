@@ -20,15 +20,6 @@
   },
   {
    "at": [
-    4,
-    2
-   ],
-   "improvement": "world:depleted_mine",
-   "kind": "Hills",
-   "terrain": "world:plains"
-  },
-  {
-   "at": [
     5,
     2
    ],

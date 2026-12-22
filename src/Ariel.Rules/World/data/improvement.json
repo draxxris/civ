@@ -6,8 +6,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 15,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -73,8 +71,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 15,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -135,80 +131,11 @@
   },
   {
     "actsAsCity": false,
-    "advancedStartCost": 0,
-    "advancedStartCostIncrease": 0,
-    "bonusEffects": {},
-    "carriesIrrigation": false,
-    "defenseModifier": 0,
-    "depletedMine": true,
-    "depletionRand": 0,
-    "era": null,
-    "featureGrowth": 0,
-    "freshWaterMakesValid": false,
-    "goody": false,
-    "goodyRange": 0,
-    "help": "",
-    "hillsMakesValid": false,
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_misc_buttons.dds,7,10",
-    "id": "world:depleted_mine",
-    "improvementPillage": null,
-    "improvementUpgrade": null,
-    "irrigatedYieldChange": {
-      "commerce": 0,
-      "food": 0,
-      "production": 0
-    },
-    "isWater": false,
-    "name": "Depleted Mine",
-    "noFreshWater": false,
-    "outsideBorders": false,
-    "peakMakesValid": false,
-    "pedia": "Abandoned mines pose a threat to anyone who may attempt to explore them without proper knowledge and safety training. Old mines are often dangerous and can contain deadly gases. Standing water in mines from seepage or infiltration poses a significant hazard as the water can hide deep pits and trap gases below the water. Additionally, since weather may have eroded the earth and rock surrounding it, the entrance to an old mine in particular can be very dangerous. Old mine workings, caves, etc. are commonly hazardous simply due to the lack of oxygen in the air, a condition in mines known as blackdamp.",
-    "permanent": false,
-    "pillageGold": 0,
-    "prereqNatureYields": {
-      "commerce": 0,
-      "food": 0,
-      "production": 0
-    },
-    "prereqTech": null,
-    "requirements": null,
-    "requiresFeature": false,
-    "requiresFlatlands": false,
-    "requiresIrrigation": false,
-    "requiresRiverSide": false,
-    "riverSideMakesValid": false,
-    "riverSideYieldChange": {
-      "commerce": 0,
-      "food": 0,
-      "production": 0
-    },
-    "routeYieldChanges": {},
-    "strategy": "",
-    "techYieldChanges": {},
-    "tilesPerGoody": 0,
-    "traitYieldChanges": {},
-    "unsupported": [
-      "ArtDefineTag"
-    ],
-    "upgradeTime": 0,
-    "validFeatures": {},
-    "validTerrains": {},
-    "yieldChanges": {
-      "commerce": -1,
-      "food": -1,
-      "production": -1
-    }
-  },
-  {
-    "actsAsCity": false,
     "advancedStartCost": -1,
     "advancedStartCostIncrease": 0,
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -285,8 +212,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_industrial",
     "featureGrowth": 0,
     "freshWaterMakesValid": true,
@@ -402,8 +327,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_modern",
     "featureGrowth": 0,
     "freshWaterMakesValid": true,
@@ -519,7 +442,6 @@
     "bonusEffects": {
       "world:apple": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -530,7 +452,6 @@
       },
       "world:lemon": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -541,7 +462,6 @@
       },
       "world:olives": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -553,8 +473,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -649,8 +567,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 75,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -724,7 +640,6 @@
     "bonusEffects": {
       "world:deer": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -735,7 +650,6 @@
       },
       "world:fur": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -746,7 +660,6 @@
       },
       "world:ivory": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -758,8 +671,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -847,8 +758,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": true,
@@ -924,8 +833,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_modern",
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -994,7 +901,6 @@
     "bonusEffects": {
       "world:banana": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1005,7 +911,6 @@
       },
       "world:cannabis": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1016,7 +921,6 @@
       },
       "world:coffee": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1027,7 +931,6 @@
       },
       "world:corn": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1038,7 +941,6 @@
       },
       "world:cotton": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1049,7 +951,6 @@
       },
       "world:cow": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1060,7 +961,6 @@
       },
       "world:dye": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1071,7 +971,6 @@
       },
       "world:horse": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1082,7 +981,6 @@
       },
       "world:incense": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1093,7 +991,6 @@
       },
       "world:pig": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1104,7 +1001,6 @@
       },
       "world:potato": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1115,7 +1011,6 @@
       },
       "world:rice": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1126,7 +1021,6 @@
       },
       "world:rubber": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1137,7 +1031,6 @@
       },
       "world:sheep": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1148,7 +1041,6 @@
       },
       "world:silk": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1159,7 +1051,6 @@
       },
       "world:spices": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1170,7 +1061,6 @@
       },
       "world:sugar": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1181,7 +1071,6 @@
       },
       "world:tea": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1192,7 +1081,6 @@
       },
       "world:tobacco": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1203,7 +1091,6 @@
       },
       "world:wheat": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1214,7 +1101,6 @@
       },
       "world:wine": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1226,8 +1112,6 @@
     },
     "carriesIrrigation": true,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_transhuman",
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -1305,7 +1189,6 @@
     "bonusEffects": {
       "world:ancienttemple": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1316,7 +1199,6 @@
       },
       "world:fossils": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1328,8 +1210,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -1443,7 +1323,6 @@
     "bonusEffects": {
       "world:methane": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 15000,
         "makesValid": true,
         "yields": {
@@ -1454,7 +1333,6 @@
       },
       "world:oil": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 15000,
         "makesValid": true,
         "yields": {
@@ -1466,8 +1344,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_transhuman",
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -1542,7 +1418,6 @@
     "bonusEffects": {
       "world:corn": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -1553,7 +1428,6 @@
       },
       "world:potato": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -1564,7 +1438,6 @@
       },
       "world:rice": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -1575,7 +1448,6 @@
       },
       "world:wheat": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -1587,8 +1459,6 @@
     },
     "carriesIrrigation": true,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": true,
@@ -1675,7 +1545,6 @@
     "bonusEffects": {
       "world:clam": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1686,7 +1555,6 @@
       },
       "world:crab": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1697,7 +1565,6 @@
       },
       "world:fish": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1708,7 +1575,6 @@
       },
       "world:pearls": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1719,7 +1585,6 @@
       },
       "world:shrimp": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -1731,8 +1596,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -1819,7 +1682,6 @@
     "bonusEffects": {
       "world:banana": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -1830,7 +1692,6 @@
       },
       "world:coffee": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -1841,7 +1702,6 @@
       },
       "world:dye": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -1852,7 +1712,6 @@
       },
       "world:gems": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -1863,7 +1722,6 @@
       },
       "world:spices": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -1874,7 +1732,6 @@
       },
       "world:sugar": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -1886,8 +1743,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_renaissance",
     "featureGrowth": 64,
     "freshWaterMakesValid": false,
@@ -2000,8 +1855,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 50,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -2075,8 +1928,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 100,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -2149,7 +2000,6 @@
     "bonusEffects": {
       "world:thermal_vent": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -2161,8 +2011,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": true,
@@ -2261,8 +2109,6 @@
     "bonusEffects": {},
     "carriesIrrigation": true,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -2349,8 +2195,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_classical",
     "featureGrowth": 0,
     "freshWaterMakesValid": true,
@@ -2426,7 +2270,6 @@
     "bonusEffects": {
       "world:apple": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -2437,7 +2280,6 @@
       },
       "world:lemon": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -2448,7 +2290,6 @@
       },
       "world:olives": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -2460,8 +2301,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_transhuman",
     "featureGrowth": 64,
     "freshWaterMakesValid": false,
@@ -2567,7 +2406,6 @@
     "bonusEffects": {
       "world:banana": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -2578,7 +2416,6 @@
       },
       "world:coffee": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -2589,7 +2426,6 @@
       },
       "world:dye": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -2600,7 +2436,6 @@
       },
       "world:gems": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -2611,7 +2446,6 @@
       },
       "world:spices": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -2622,7 +2456,6 @@
       },
       "world:sugar": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -2634,8 +2467,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -2709,8 +2540,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_medieval",
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -2815,8 +2644,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -2886,7 +2713,6 @@
     "bonusEffects": {
       "world:coal": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -2897,7 +2723,6 @@
       },
       "world:copper": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -2908,7 +2733,6 @@
       },
       "world:fossils": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -2919,7 +2743,6 @@
       },
       "world:gems": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -2930,7 +2753,6 @@
       },
       "world:gold": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -2941,7 +2763,6 @@
       },
       "world:iron": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -2952,7 +2773,6 @@
       },
       "world:lead": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -2963,7 +2783,6 @@
       },
       "world:marble": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -2974,7 +2793,6 @@
       },
       "world:obsidian": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -2985,7 +2803,6 @@
       },
       "world:salt": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -2996,7 +2813,6 @@
       },
       "world:silver": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -3007,7 +2823,6 @@
       },
       "world:stone": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -3019,8 +2834,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 1000,
     "era": "foundation:era_ancient",
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -3119,7 +2932,6 @@
     "bonusEffects": {
       "world:bauxite": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -3130,7 +2942,6 @@
       },
       "world:coal": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -3141,7 +2952,6 @@
       },
       "world:copper": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -3152,7 +2962,6 @@
       },
       "world:fossils": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -3163,7 +2972,6 @@
       },
       "world:gems": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -3174,7 +2982,6 @@
       },
       "world:gold": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -3185,7 +2992,6 @@
       },
       "world:iron": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -3196,7 +3002,6 @@
       },
       "world:lead": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -3207,7 +3012,6 @@
       },
       "world:marble": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -3218,7 +3022,6 @@
       },
       "world:obsidian": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -3229,7 +3032,6 @@
       },
       "world:salt": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -3240,7 +3042,6 @@
       },
       "world:silver": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -3251,7 +3052,6 @@
       },
       "world:stone": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -3262,7 +3062,6 @@
       },
       "world:uranium": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -3274,8 +3073,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_modern",
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -3384,7 +3181,6 @@
     "bonusEffects": {
       "world:oil": {
         "connects": true,
-        "depletionRandomRange": 200,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3396,8 +3192,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -3469,7 +3263,6 @@
     "bonusEffects": {
       "world:cow": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3480,7 +3273,6 @@
       },
       "world:horse": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3491,7 +3283,6 @@
       },
       "world:pig": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3502,7 +3293,6 @@
       },
       "world:sheep": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3514,8 +3304,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -3597,8 +3385,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -3669,7 +3455,6 @@
     "bonusEffects": {
       "world:banana": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3680,7 +3465,6 @@
       },
       "world:cannabis": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3691,7 +3475,6 @@
       },
       "world:coffee": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3702,7 +3485,6 @@
       },
       "world:cotton": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3713,7 +3495,6 @@
       },
       "world:dye": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3724,7 +3505,6 @@
       },
       "world:incense": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3735,7 +3515,6 @@
       },
       "world:rubber": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3746,7 +3525,6 @@
       },
       "world:silk": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3757,7 +3535,6 @@
       },
       "world:spices": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3768,7 +3545,6 @@
       },
       "world:sugar": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3779,7 +3555,6 @@
       },
       "world:tea": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3790,7 +3565,6 @@
       },
       "world:tobacco": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3802,8 +3576,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -3886,7 +3658,6 @@
     "bonusEffects": {
       "world:marble": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3897,7 +3668,6 @@
       },
       "world:obsidian": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3908,7 +3678,6 @@
       },
       "world:salt": {
         "connects": true,
-        "depletionRandomRange": 200,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3919,7 +3688,6 @@
       },
       "world:stone": {
         "connects": true,
-        "depletionRandomRange": 200,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -3931,8 +3699,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -4040,8 +3806,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -4110,8 +3874,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 50,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -4180,7 +3942,6 @@
     "bonusEffects": {
       "world:bauxite": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -4191,7 +3952,6 @@
       },
       "world:coal": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -4202,7 +3962,6 @@
       },
       "world:copper": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -4213,7 +3972,6 @@
       },
       "world:fossils": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -4224,7 +3982,6 @@
       },
       "world:gems": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -4235,7 +3992,6 @@
       },
       "world:gold": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -4246,7 +4002,6 @@
       },
       "world:iron": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -4257,7 +4012,6 @@
       },
       "world:lead": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -4268,7 +4022,6 @@
       },
       "world:marble": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -4279,7 +4032,6 @@
       },
       "world:obsidian": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -4290,7 +4042,6 @@
       },
       "world:salt": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -4301,7 +4052,6 @@
       },
       "world:silver": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -4312,7 +4062,6 @@
       },
       "world:stone": {
         "connects": false,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 10000,
         "makesValid": false,
         "yields": {
@@ -4323,7 +4072,6 @@
       },
       "world:uranium": {
         "connects": true,
-        "depletionRandomRange": 100,
         "discoveryRandomRange": 10000,
         "makesValid": true,
         "yields": {
@@ -4335,8 +4083,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_renaissance",
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -4429,8 +4175,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -4505,8 +4249,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -4575,8 +4317,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -4647,8 +4387,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -4717,8 +4455,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_renaissance",
     "featureGrowth": 0,
     "freshWaterMakesValid": true,
@@ -4846,8 +4582,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_medieval",
     "featureGrowth": 0,
     "freshWaterMakesValid": true,
@@ -4960,8 +4694,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -5048,7 +4780,6 @@
     "bonusEffects": {
       "world:oil": {
         "connects": true,
-        "depletionRandomRange": 200,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -5060,8 +4791,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -5138,7 +4867,6 @@
     "bonusEffects": {
       "world:whale": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -5150,8 +4878,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -5238,8 +4964,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -5316,8 +5040,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": "foundation:era_transhuman",
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -5393,7 +5115,6 @@
     "bonusEffects": {
       "world:wine": {
         "connects": true,
-        "depletionRandomRange": 0,
         "discoveryRandomRange": 0,
         "makesValid": true,
         "yields": {
@@ -5405,8 +5126,6 @@
     },
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -5494,8 +5213,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -5563,8 +5280,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": true,
@@ -5680,8 +5395,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -5748,8 +5461,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,
@@ -5815,8 +5526,6 @@
     "bonusEffects": {},
     "carriesIrrigation": false,
     "defenseModifier": 0,
-    "depletedMine": false,
-    "depletionRand": 0,
     "era": null,
     "featureGrowth": 0,
     "freshWaterMakesValid": false,

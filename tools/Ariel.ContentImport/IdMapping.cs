@@ -133,6 +133,13 @@ public static class IdMapping
     public static readonly IReadOnlyDictionary<string, string> Unshipped = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["research:religion"] = "A placeholder technology with no effect, which the research timeline would still count",
+        ["world:depleted_mine"] = "Resource depletion is not a feature of the game, so nothing may turn a mine into one",
+    };
+
+    /// <summary>Source defines the game does not carry at all, not even as raw constants.</summary>
+    public static readonly IReadOnlySet<string> UnshippedConstants = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "DEPLETION_MOD_ENABLED", // Resource depletion is not a feature of the game.
     };
 
     public static string? ConstantOwner(string define) =>

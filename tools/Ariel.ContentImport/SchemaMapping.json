@@ -1258,12 +1258,6 @@
         "default": 0
       },
       {
-        "source": "bDepletedMine",
-        "property": "DepletedMine",
-        "kind": "bool",
-        "default": 0
-      },
-      {
         "source": "bFreshWaterMakesValid",
         "property": "FreshWaterMakesValid",
         "kind": "bool",
@@ -1356,12 +1350,6 @@
       {
         "source": "iDefenseModifier",
         "property": "DefenseModifier",
-        "kind": "int",
-        "default": 0
-      },
-      {
-        "source": "iDepletionRand",
-        "property": "DepletionRand",
         "kind": "int",
         "default": 0
       },

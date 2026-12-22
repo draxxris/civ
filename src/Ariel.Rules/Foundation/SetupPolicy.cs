@@ -31,8 +31,6 @@ internal sealed class SetupPolicy : ISetupPolicy
             if (!content.TryGet<Ariel.Content.Schema.GameOptionDef>(id, out var option)) continue;
             yield return new(option.Id, option.Name, option.Default, option.Help);
         }
-        yield return new("foundation:gameoption_resource_depletion", "Resource Depletion", false,
-            "Worked mines and resource deposits can run out. New resources are discovered more often.");
         yield return new("foundation:gameoption_realistic_timescale", "Realistic Timescale", true,
             "Adjust research costs to keep technology progress near the expected era.");
     }

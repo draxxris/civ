@@ -30,7 +30,6 @@ public sealed class ImprovementDef : GameContentDef
     public YieldVector YieldChanges { get; init; } = default;
     public bool ActsAsCity { get; init; } = false;
     public bool CarriesIrrigation { get; init; } = false;
-    public bool DepletedMine { get; init; } = false;
     public bool FreshWaterMakesValid { get; init; } = false;
     public bool Goody { get; init; } = false;
     public bool HillsMakesValid { get; init; } = false;
@@ -47,7 +46,6 @@ public sealed class ImprovementDef : GameContentDef
     public int AdvancedStartCost { get; init; } = 0;
     public int AdvancedStartCostIncrease { get; init; } = 0;
     public int DefenseModifier { get; init; } = 0;
-    public int DepletionRand { get; init; } = 0;
     public int FeatureGrowth { get; init; } = 0;
     public int GoodyRange { get; init; } = 0;
     public int PillageGold { get; init; } = 0;

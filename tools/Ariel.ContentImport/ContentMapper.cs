@@ -421,7 +421,7 @@ public ContentMapper(IReadOnlyList<EffectiveRecord> effectiveRecords, Func<strin
         "improvementBonuses" => Indexed(record, node, field, n => new ImprovementBonus
         {
             MakesValid = Boolean(n.Value("bBonusMakesValid")), Connects = Boolean(n.Value("bBonusTrade")),
-            DiscoveryRandomRange = Integer(n.Value("iDiscoverRand")), DepletionRandomRange = Integer(n.Value("iDepletionRand")),
+            DiscoveryRandomRange = Integer(n.Value("iDiscoverRand")),
             Yields = Yield(n.Child("YieldChanges"))
         }),
         "buildFeatures" => Indexed(record, node, field, n => new BuildFeature

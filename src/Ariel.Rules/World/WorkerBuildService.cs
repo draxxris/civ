@@ -205,7 +205,7 @@ internal sealed class ImprovementTurnSystem : ITurnSystem
             byte flags = tileWork[i];
             features.Advance(tile, flags);
             bool productive = (flags & 2) != 0;
-            resources.Advance(tile, productive); // Deposit exhaustion remains independent of work.
+            resources.Advance(tile, productive);
             Upgrade(sim, tile, assigned: (flags & 1) != 0, productive);
         }
     }

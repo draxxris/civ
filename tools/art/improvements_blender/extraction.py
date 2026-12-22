@@ -1,10 +1,9 @@
-"""Mines and quarries: the ancient mine, the quarry, the shaft mine, the modern open-pit mine and the depleted mine.
+"""Mines and quarries: the ancient mine, the quarry, the shaft mine, and the modern open-pit mine.
 
 Reference: tools/art/sources/improvements/extraction/reference.png. A timber portal cut into a rocky outcrop with a
 lantern, an ore cart on rails, a spoil heap and a lean-to; pale stepped benches of cut stone with a derrick crane; a
 timber headframe with a winding wheel beside a brick engine house with a tall chimney and a black slag heap; a
-terraced pit with a conveyor, a corrugated plant, silos and a yellow haul truck; and the old mine fallen in, boarded
-up and grown over. The mines stand on hills: the back of each rock face sinks into the slope.
+terraced pit with a conveyor, a corrugated plant, silos and a yellow haul truck. The mines stand on hills: the back of each rock face sinks into the slope.
 """
 from __future__ import annotations
 
@@ -17,8 +16,6 @@ ROCK = srgb(0xD4CCBC)  # rubble tints
 ROCK_WARM = srgb(0xC4B092)
 TIMBER = srgb(0xA0806A)
 TIMBER_DARK = srgb(0x7A604E)
-OLD = srgb(0x9A948A)  # weathered grey timber
-OLD_DARK = srgb(0x7A746A)
 DARK = srgb(0x0E0B09)
 IRON = srgb(0x45464A)
 RUST = srgb(0x8A4A2C)
@@ -39,8 +36,6 @@ YELLOW_DARK = srgb(0xB88818)
 TYRE = srgb(0x242220)
 EARTH = srgb(0x8A6A48)
 RED_ORE = srgb(0x9A5A3A)
-GRASS = srgb(0x7A9440)
-GRASS_DARK = srgb(0x5E7A32)
 
 
 # --- shared pieces --------------------------------------------------------------------------------------------------
@@ -78,62 +73,47 @@ def portal(p: Part, z, w=0.04, h=0.085, tint=TIMBER, tint_dark=TIMBER_DARK, dept
         p.box(-w, w, h - 0.01, h - 0.002, zz - 0.004, zz + 0.004, WOOD, shade(tint, 0.6 - k * 0.12))
 
 
-def rails(name, length=0.2, broken=False, seed=3):
+def rails(name, length=0.2, seed=3):
     """A gravel bed with sleepers and two iron rails running along +Z from the origin. Tilts with the ground."""
     p = Part(name, seed)
     p.box(-0.04, 0.04, FOOT / 2, 0.003, -0.01, length, PLAIN, srgb(0x7A7268))
     n = 8
     for i in range(n):
         z = (i + 0.5) * length / n
-        skew = (p.random.random() - 0.5) * (0.4 if broken else 0.05)
+        skew = (p.random.random() - 0.5) * 0.05
         with p.place(0, z, yaw=skew):
-            p.box(-0.034, 0.034, 0.002, 0.009, -0.006, 0.006, WOOD, OLD if broken else TIMBER_DARK)
+            p.box(-0.034, 0.034, 0.002, 0.009, -0.006, 0.006, WOOD, TIMBER_DARK)
     for sx in (-1, 1):
-        z1 = length * (0.55 if broken and sx > 0 else 1.0)
-        p.box(sx * 0.02 - 0.0025, sx * 0.02 + 0.0025, 0.009, 0.015, -0.006, z1, PLAIN, RUST if broken else IRON)
-    if broken:
-        p.beam((0.02, 0.012, length * 0.6), (0.05, 0.03, length * 0.95), 0.005, PLAIN, RUST)
+        p.box(sx * 0.02 - 0.0025, sx * 0.02 + 0.0025, 0.009, 0.015, -0.006, length, PLAIN, IRON)
     return p
 
 
-def cart(name, load=ORE, tipped=False, seed=5):
+def cart(name, load=ORE, seed=5):
     """An ore cart on four wheels, heaped with ore, facing along Z."""
     p = Part(name, seed)
-    # tipped, the cart lies on its side: turned a quarter about its length and lifted by its half width
-    with p.place(y=0.03 if tipped else 0.0, roll=math.pi / 2 if tipped else 0.0):
-        w, d, y0, h = 0.026, 0.038, 0.012, 0.042
-        with p.walls():
-            p.hull([(x, y0, z) for x in (-w * 0.8, w * 0.8) for z in (-d * 0.8, d * 0.8)] +
-                   [(x, h, z) for x in (-w, w) for z in (-d, d)], WOOD, TIMBER_DARK if not tipped else OLD_DARK,
-                   bevel=0.0015)
-        for z in (-d * 0.5, d * 0.5):
-            p.box(-w - 0.0015, w + 0.0015, h - 0.008, h - 0.003, z - 0.003, z + 0.003, PLAIN, IRON if not tipped else RUST)
-        p.cut(-w + 0.005, w - 0.005, h - 0.012, h + 0.01, -d + 0.005, d - 0.005, WOOD, shade(TIMBER_DARK, 0.6))
-        if not tipped:
-            p.mound(0, 0, w * 0.85, d * 0.85, h + 0.014, RUBBLE, load, rings=2, n=8, y0=h - 0.012)
-        for sx in (-1, 1):
-            for z in (-d * 0.55, d * 0.55):
-                if tipped and sx > 0 and z > 0:
-                    continue
-                p.hull([(sx * (w + 0.001), 0.011 + math.sin(a) * 0.011, z + math.cos(a) * 0.011)
-                        for a in [i * math.tau / 8 for i in range(8)]] +
-                       [(sx * (w + 0.006), 0.011 + math.sin(a) * 0.011, z + math.cos(a) * 0.011)
-                        for a in [i * math.tau / 8 for i in range(8)]], PLAIN, IRON if not tipped else RUST)
+    w, d, y0, h = 0.026, 0.038, 0.012, 0.042
+    with p.walls():
+        p.hull([(x, y0, z) for x in (-w * 0.8, w * 0.8) for z in (-d * 0.8, d * 0.8)] +
+               [(x, h, z) for x in (-w, w) for z in (-d, d)], WOOD, TIMBER_DARK, bevel=0.0015)
+    for z in (-d * 0.5, d * 0.5):
+        p.box(-w - 0.0015, w + 0.0015, h - 0.008, h - 0.003, z - 0.003, z + 0.003, PLAIN, IRON)
+    p.cut(-w + 0.005, w - 0.005, h - 0.012, h + 0.01, -d + 0.005, d - 0.005, WOOD, shade(TIMBER_DARK, 0.6))
+    p.mound(0, 0, w * 0.85, d * 0.85, h + 0.014, RUBBLE, load, rings=2, n=8, y0=h - 0.012)
+    for sx in (-1, 1):
+        for z in (-d * 0.55, d * 0.55):
+            p.hull([(sx * (w + 0.001), 0.011 + math.sin(a) * 0.011, z + math.cos(a) * 0.011)
+                    for a in [i * math.tau / 8 for i in range(8)]] +
+                   [(sx * (w + 0.006), 0.011 + math.sin(a) * 0.011, z + math.cos(a) * 0.011)
+                    for a in [i * math.tau / 8 for i in range(8)]], PLAIN, IRON)
     return p
 
 
-def spoil(name, r=0.07, h=0.05, tint=ORE, kind=RUBBLE, seed=7, grass=False):
+def spoil(name, r=0.07, h=0.05, tint=ORE, kind=RUBBLE, seed=7):
     p = Part(name, seed)
     p.mound(0, 0, r, r * 0.85, h, kind, tint, rings=3, n=10, rough=0.18)
     for i in range(5):
         a = i * math.tau / 5 + 0.4
         p.rock(math.cos(a) * r * 0.9, 0.0, math.sin(a) * r * 0.8, 0.008 + 0.006 * p.random.random(), RUBBLE, tint)
-    if grass:
-        for i in range(6):
-            a = i * math.tau / 6 + 0.2
-            rr = r * (0.3 + 0.5 * p.random.random())
-            p.cone(math.cos(a) * rr, math.sin(a) * rr, 0.012, h * (1 - rr / r) * 0.9, h * (1 - rr / r) * 0.9 + 0.022,
-                   PLAIN, GRASS if i % 2 else GRASS_DARK, n=4)
     return p
 
 
@@ -144,33 +124,22 @@ def lantern(p: Part, x, y, z):
     p.box(x - 0.006, x + 0.006, y + 0.014, y + 0.018, z, z + 0.012, PLAIN, IRON)
 
 
-def lean_to(name, ruined=False, seed=9):
-    """An open-fronted plank shed on posts with a sloping roof, crates and a barrel inside; ruined, the roof has slid
-    down and the posts lean."""
+def lean_to(name, seed=9):
+    """An open-fronted plank shed on posts with a sloping roof, crates and a barrel inside."""
     p = Part(name, seed)
     w, d = 0.1, 0.06
-    wood, dark = (OLD, OLD_DARK) if ruined else (TIMBER, TIMBER_DARK)
+    wood, dark = TIMBER, TIMBER_DARK
     p.box(-w / 2 - 0.004, w / 2 + 0.004, FOOT, 0.006, -d / 2 - 0.004, d / 2 + 0.004, RUBBLE, ROCK)
     for sx in (-1, 1):
         for sz, h in ((-1, 0.085), (1, 0.065)):
-            if ruined and sx > 0 and sz > 0:
-                continue
-            lean = 0.012 if ruined and sx < 0 else 0.0
-            p.beam((sx * w / 2, 0.0, sz * d / 2), (sx * w / 2 + lean, h, sz * d / 2), 0.008, WOOD, dark)
+            p.beam((sx * w / 2, 0.0, sz * d / 2), (sx * w / 2, h, sz * d / 2), 0.008, WOOD, dark)
     p.box(-w / 2, w / 2, 0.006, 0.07, -d / 2, -d / 2 + 0.006, WOOD, wood)  # back wall
-    if ruined:
-        p.hull([(x, y, z) for x in (-w / 2 - 0.01, w / 2 + 0.01) for (y, z) in ((0.08, -d / 2 - 0.01), (0.087, -d / 2 - 0.01),
-                                                                               (0.005, d / 2 + 0.03), (0.012, d / 2 + 0.03))],
-               WOOD, srgb(0x8A5A40))
-        for k in range(3):
-            p.box(-0.03 + k * 0.03, -0.012 + k * 0.03, 0.0, 0.006, d / 2 + 0.02, d / 2 + 0.07, WOOD, wood)
-    else:
-        p.hull([(x, y, z) for x in (-w / 2 - 0.012, w / 2 + 0.012) for (y, z) in ((0.084, -d / 2 - 0.012), (0.092, -d / 2 - 0.012),
-                                                                                 (0.062, d / 2 + 0.016), (0.07, d / 2 + 0.016))],
-               WOOD, srgb(0x9A6A4A), bevel=0.001)
-        for x, s in ((-0.025, 0.018), (0.0, 0.014)):
-            p.box(x - s, x + s, 0.006, 0.006 + 2 * s * 0.8, -0.01 - s, -0.01 + s, WOOD, wood, bevel=0.001)
-        p.drum(0.03, 0.004, 0.012, 0.012, 0.006, 0.036, WOOD, wood, n=8)
+    p.hull([(x, y, z) for x in (-w / 2 - 0.012, w / 2 + 0.012) for (y, z) in ((0.084, -d / 2 - 0.012), (0.092, -d / 2 - 0.012),
+                                                                             (0.062, d / 2 + 0.016), (0.07, d / 2 + 0.016))],
+           WOOD, srgb(0x9A6A4A), bevel=0.001)
+    for x, s in ((-0.025, 0.018), (0.0, 0.014)):
+        p.box(x - s, x + s, 0.006, 0.006 + 2 * s * 0.8, -0.01 - s, -0.01 + s, WOOD, wood, bevel=0.001)
+    p.drum(0.03, 0.004, 0.012, 0.012, 0.006, 0.036, WOOD, wood, n=8)
     return p
 
 
@@ -538,50 +507,9 @@ def modern_mine():
     ]
 
 
-# --- the depleted mine ----------------------------------------------------------------------------------------------
-
-def collapsed_adit(name, seed=79):
-    """The ancient mine's tunnel mouth, abandoned: grey timbers, a sagging lintel, planks nailed across and grass on
-    the rock."""
-    p = Part(name, seed)
-    outcrop(p, 0.16, 0.13, 0.15, tint=srgb(0xA8A496))
-    z = 0.075
-    portal(p, z, tint=OLD, tint_dark=OLD_DARK)
-    for k, (y, tilt) in enumerate(((0.02, 0.15), (0.045, -0.2), (0.068, 0.1))):  # planks across the mouth
-        p.hull([(x, y + tilt * x + dy, z + 0.008 + dz) for x in (-0.05, 0.05) for dy in (0.0, 0.012)
-                for dz in (0.0, 0.004)], WOOD, OLD if k % 2 else OLD_DARK)
-    for i in range(10):
-        a = math.pi * (0.1 + 0.8 * p.random.random())
-        r = 0.12 * p.random.random()
-        x, zz = -math.cos(a) * r, -0.05 - math.sin(a) * r * 0.6
-        p.cone(x, zz, 0.014, 0.1 + 0.03 * p.random.random(), 0.15 + 0.03 * p.random.random(), PLAIN,
-               GRASS if i % 2 else GRASS_DARK, n=4)
-    return p
-
-
-def tipped_cart(name):
-    """An ore cart lying on its side with a wheel gone."""
-    p = cart(name, tipped=True, seed=83)
-    return p
-
-
-def depleted_mine():
-    tipped = tipped_cart("cart")
-    return [
-        at(collapsed_adit("adit"), 0.0, -0.22),
-        at(rails("ground_rails", length=0.18, broken=True, seed=85), 0.0, -0.06),
-        at(tipped, 0.24, 0.28, -1.2),
-        at(spoil("spill", r=0.035, h=0.018, seed=86), 0.24, 0.42),
-        at(spoil("spoil", r=0.07, h=0.045, tint=srgb(0x7A7468), seed=87, grass=True), 0.44, -0.1),
-        at(lean_to("shed", ruined=True), -0.42, 0.0, 0.35),
-        at(spoil("spoil_b", r=0.05, h=0.03, tint=srgb(0x7A7468), seed=88, grass=True), -0.3, 0.4),
-    ]
-
-
 MODELS = {
     "improvement_improvement_mine": mine,
     "improvement_improvement_quarry": quarry,
     "improvement_improvement_shaft_mine": shaft_mine,
     "improvement_improvement_modern_mine": modern_mine,
-    "depleted_mine": depleted_mine,
 }

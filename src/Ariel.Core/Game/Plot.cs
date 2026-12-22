@@ -39,8 +39,6 @@ public sealed class Plot
         get => _improvement is not null ? _improvementTurns : 0;
         set => _improvementTurns = _improvement is not null ? value : 0;
     }
-    /// <summary>Blocks mine builds until a resource discovery or reveal permits rebuilding.</summary>
-    public bool DepletedMine { get; set; }
     private SortedDictionary<string, long>? _buildProgress;
     /// <summary>Shared worker progress by build id.</summary>
     public SortedDictionary<string, long> BuildProgress
@@ -178,7 +176,6 @@ public sealed class Plot
     private Plot(Plot other)
     {
         Terrain = other.Terrain; Kind = other.Kind; Height = other.Height; IsLake = other.IsLake;
-        DepletedMine = other.DepletedMine;
         _buildProgress = other._buildProgress is { Count: > 0 } bp ? new(bp, bp.Comparer) : null;
         Feature = other.Feature; Bonus = other.Bonus;
         _improvement = other._improvement; _improvementTurns = other._improvementTurns;

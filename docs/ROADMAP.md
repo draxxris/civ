@@ -80,9 +80,8 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
 - **Dynamic feature growth & decay**: Per-turn feature disappearance rolls and adjacent
   feature growth and spread rolls scaled by game speed, feature growth modifiers, and
   route penalties.
-- **Resource discovery & default-off depletion**: Per-turn resource discovery rolls on
-  worked improved bonus-free tiles. Option-gated mine exhaustion creates depleted mines,
-  and deposit depletion uses the reference zero-consumption path.
+- **Resource discovery**: Per-turn resource discovery rolls on worked improved
+  bonus-free tiles. Resources never run out.
 - **Global warming environmental changes** (the GlobalWarming mod): Global warming defense from map features and
   health civics balances city pollution. Unchecked pollution drives stepped feature and
   terrain degradation.

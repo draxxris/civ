@@ -79,7 +79,6 @@ public sealed class WorldModule : IPreparableMod
             CliffRules.EnsureAccess(sim.State, sim.Content, sim.State.Grid.TileAt(e.Position));
             visibility.Recompute(sim);
         });
-        context.Subscribe<Ariel.Game.TechDiscovered>("resource_reveal", ResourceTurnRules.RevealResources);
         // A city's tile carries its owner's best researched route, free.
         var cityRoutes = new CityRoutes(visibility);
         context.Subscribe<Ariel.Game.CityFounded>("city_route", cityRoutes.Founded);

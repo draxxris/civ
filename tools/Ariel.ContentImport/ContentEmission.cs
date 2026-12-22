@@ -83,7 +83,7 @@ public static class ContentEmission
                 attached[owner][JsonNamingPolicy.CamelCase.ConvertName(owner.Constants[key])] = Integer(key, owner.Constants[key], define);
             // A mod's own constant that it does not read typed is not the base game's to carry (the Espionage mod keeps
             // none of its 25, the Religion mod none of its unread ones).
-            else if (IdMapping.ConstantOwner(key) is null) raw[Branding.Identifier(key)] = Branding.Output(define.Value);
+            else if (IdMapping.ConstantOwner(key) is null && !IdMapping.UnshippedConstants.Contains(key)) raw[Branding.Identifier(key)] = Branding.Output(define.Value);
         }
         var typed = JsonSerializer.Deserialize<RuleConstants>(JsonSerializer.Serialize(values, ContentMapper.Json), ContentMapper.Json)!;
         var result = new List<MappedDefinition>
