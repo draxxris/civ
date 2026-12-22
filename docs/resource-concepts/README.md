@@ -12,3 +12,19 @@ Each folder is one resource, or one improvement (`improvement_*`):
 
 `mise run art:resource-concepts -- NAME --subject TEXT --direction TEXT [--direction TEXT ...]` draws one concept per
 direction and saves it here. Models are then built by hand in `tools/art/resources` from the chosen concept.
+
+`--works crops|ground` picks the rules for an improvement. `crops` (the default) asks for rows of plants; `ground` is for
+workings or an enclosure that grow nothing (mines, quarry, pasture, camp): bold simple shapes built straight onto the
+ground, no slab, a clear open spot for the tile's own resource, no people or animals.
+
+`--works water` is for boats and platforms at sea (offshore platform, extraction facility, fishing and whaling boats): the
+vessel or platform floats or stands in open sea, with no earth, shore, dock or solid block of water under it (at most a
+small wake or ripple), each boat large and complete on its own with none overlapping another, a clear spot for the
+tile's sea resource, no people and no animals.
+
+`--grid --no-reference` is for the animal resources (cow, deer, horse, ivory, pig, sheep, fur). The image model knows the
+animals, so nothing is rendered or sent: no `before.png`, no reference images, and the prompt describes the 2x2 layout
+itself. The animal rules ask for a small free-standing group (about three, elephants two or three) in varied poses, each
+animal clear of the others with legs readable, correct anatomy, no busy fur or fine hair, and nothing else: no fences,
+troughs, barns, saddles, people, bones, hides or tusk piles, no base or slab under them. `--print-prompt` shows the prompt
+and draws nothing.
