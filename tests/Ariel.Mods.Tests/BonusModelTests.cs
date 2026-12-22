@@ -145,6 +145,12 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var built = BonusSpot.Place(field, x, z, water: true, reach, built: true);
         Assert.NotEqual(BonusSpot.Centre, built.Spot);
         Assert.True(reach * built.Scale <= BonusSpot.CornerReach + 1e-9);
+        // Boats that leave the middle of the tile free keep the resource there, small enough to fit between them.
+        var ringed = BonusSpot.Place(field, x, z, water: true, reach, built: true, centreRoom: 0.3);
+        Assert.Equal(BonusSpot.Centre, ringed.Spot);
+        Assert.Equal(0.3, reach * ringed.Scale, 9);
+        // The room matters only once something is built.
+        Assert.Equal(open, BonusSpot.Place(field, x, z, water: true, reach, built: false, centreRoom: 0.3));
     }
 
     [Fact]

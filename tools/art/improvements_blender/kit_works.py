@@ -245,11 +245,12 @@ def face_box(builder, face, at, u0, u1, y0, y1, d0, d1, kind, rgb, **kw):
 
 
 class Part:
-    """One top-level node of a model: placed at (x, z) on the tile with a turn about the up axis (glTF yaw)."""
+    """One top-level node of a model: placed at (x, z) on the tile with a turn about the up axis (glTF yaw), and built
+    scale times the size its coordinates give."""
 
-    def __init__(self, name: str, x=0.0, z=0.0, yaw=0.0, seed=1):
+    def __init__(self, name: str, x=0.0, z=0.0, yaw=0.0, seed=1, scale=1.0):
         self.name, self.offset, self.yaw = name, (x, z), yaw
-        self.xf = Matrix.Identity(4)
+        self.xf = Matrix.Scale(scale, 4)
         self.bevels = []
         self.random = random.Random(seed)
         self.m = Builder(self)      # body, cut by the cutters

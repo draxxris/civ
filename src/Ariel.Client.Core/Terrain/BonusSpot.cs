@@ -7,7 +7,9 @@ namespace Ariel.Client.Terrain;
 /// sea (no improvement and no road), the model stands on the tile centre, at <see cref="ModelScale"/> times its authored size,
 /// and may spread out to <see cref="OpenReach"/>: the resource fills the tile. Once something is built on the tile, the
 /// model moves to one of six spots toward the tile corners (the back-left one first), so the improvement can stand on
-/// the centre, and is drawn smaller where it would otherwise reach out of its tile (<see cref="CornerReach"/>). The
+/// the centre, and is drawn smaller where it would otherwise reach out of its tile (<see cref="CornerReach"/>). An
+/// improvement whose parts ring the tile and leave its middle free (boats round a shoal) says how much room is there,
+/// and the resource stays on the centre, drawn small enough to fit it. The
 /// centre is skipped when the model's footprint there meets a river, the shore or a steep face; a corner spot is skipped when it is near a river, on the wrong side of the shore (a land
 /// resource in the water, a sea resource on the beach) or on a steep face. The scatter planner keeps a disc around the
 /// model (<see cref="BonusPlace.ClearRadius"/>) free of trees and rocks.
@@ -56,23 +58,28 @@ public static class BonusSpot
 
     /// <summary>How much larger than authored a model reaching <paramref name="reach"/> (authored units, from its
     /// origin across the ground) is drawn on a spot: <see cref="ModelScale"/> on the centre, and on a corner as much of
-    /// it as keeps the model inside its tile.</summary>
-    public static double Scale(int spot, double reach)
+    /// it as keeps the model inside its tile. <paramref name="centreRoom"/> is the radius an improvement leaves free
+    /// round the centre, which the model must fit; 0 when nothing is built there.</summary>
+    public static double Scale(int spot, double reach, double centreRoom = 0)
     {
-        if (spot == Centre || reach <= 0) return ModelScale;
+        if (reach <= 0) return ModelScale;
+        if (spot == Centre) return centreRoom > 0 ? Math.Min(ModelScale, centreRoom / reach) : ModelScale;
         return Math.Min(ModelScale, CornerReach / reach);
     }
 
     /// <summary>Where a resource model reaching <paramref name="reach"/> (authored units) stands on the tile centred at
     /// (x, z) and how large it is drawn: on the centre when the tile is unworked (<paramref name="built"/> false)
     /// and the centre has no fault, otherwise on the best corner spot (<see cref="Choose"/>). A model that asks for a
-    /// clearing (<paramref name="clearing"/>, authored units) wider than its own reach gets it.</summary>
+    /// clearing (<paramref name="clearing"/>, authored units) wider than its own reach gets it. A built tile whose
+    /// improvement leaves <paramref name="centreRoom"/> free round its centre (0 for none) keeps the model there.</summary>
     public static BonusPlace Place(TerrainField field, double x, double z, bool water, double reach, bool built,
-        double clearing = 0)
+        double clearing = 0, double centreRoom = 0)
     {
-        int spot = !built && Penalty(field, x, z, water, reach * ModelScale * FootprintShare, water ? -Waterline : Waterline) == 0
-            ? Centre : Choose(field, x, z, water);
-        double scale = Scale(spot, reach);
+        double centred = Scale(Centre, reach, built ? centreRoom : 0);
+        bool open = (!built || centreRoom > 0)
+            && Penalty(field, x, z, water, reach * centred * FootprintShare, water ? -Waterline : Waterline) == 0;
+        int spot = open ? Centre : Choose(field, x, z, water);
+        double scale = open ? centred : Scale(spot, reach);
         return new BonusPlace(spot, scale, Math.Max(reach * ClearShare, clearing) * scale);
     }
 

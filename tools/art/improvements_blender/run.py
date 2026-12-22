@@ -4,7 +4,7 @@ Run: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [
 
 Each group module in GROUPS defines MODELS, a dict from the content id suffix to a builder returning the model's parts,
 or to (builder, clear) or (builder, clear, extras) as in tools/art/improvement_models.py: clear is "tile" (the default)
-or "centre"; extras are scene extras (e.g. {"faceRiver": True}), except "mod", which names the module owning the id,
+or "centre"; extras are scene extras (e.g. {"faceRiver": True} or {"centreRoom": 0.3}), except "mod", which names the module owning the id,
 and "water": True, which marks a model floating at sea level (its occlusion bake has no ground plane). A group names
 the modelling kit its parts come from (KIT: kit_farm, kit_town or kit_works) and may enlarge its models (SCALE).
 

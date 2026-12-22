@@ -37,6 +37,7 @@ internal sealed partial class TerrainRenderer : Node3D
     private readonly Func<string, bool> _clearsTile;
     private readonly Func<string, float?> _modelReach;
     private readonly Func<string, float> _modelClearing;
+    private readonly Func<string, float> _centreRoom;
     private ulong[]? _signatures;
     private int _worldRevision = -1;
     private int _hover = -1;
@@ -59,14 +60,16 @@ internal sealed partial class TerrainRenderer : Node3D
     /// <param name="modelReach">How far the 3D model of a content id (here, a resource) reaches across the ground from
     /// its origin, authored; null when it ships none.</param>
     /// <param name="modelClearing">The radius round that model it asks to keep free of props, authored; 0 for none.</param>
+    /// <param name="centreRoom">The radius round the tile centre an improvement's model leaves free for the resource; 0 for none.</param>
     /// <param name="assets">The content's palette, terrain textures and cloud noise, shared by every view of it.</param>
     public TerrainRenderer(GameSession session, GameCatalog catalog, ViewAssets assets, Func<string, bool> clearsTile,
-        Func<string, float?> modelReach, Func<string, float> modelClearing)
+        Func<string, float?> modelReach, Func<string, float> modelClearing, Func<string, float> centreRoom)
     {
         _session = session;
         _clearsTile = clearsTile;
         _modelReach = modelReach;
         _modelClearing = modelClearing;
+        _centreRoom = centreRoom;
         var map = session.Sim.State.Map;
         Palette = assets.Palette;
         _textures = assets.TerrainTextures;
@@ -308,7 +311,7 @@ internal sealed partial class TerrainRenderer : Node3D
     }
 
     /// <summary>Place every known, revealed resource that ships a model (<see cref="BonusSpot.Place"/>): on the tile
-    /// centre while nothing is built there, on a corner once an improvement or road is. City tiles get none: the city's
+    /// centre while nothing is built there or the improvement leaves it room, on a corner otherwise. City tiles get none: the city's
     /// buildings fill the tile, and the resource overlay still shows the icon there.</summary>
     private BonusPlace?[] ResourcePlaces()
     {
@@ -323,7 +326,7 @@ internal sealed partial class TerrainRenderer : Node3D
             var (x, z) = state.Grid.HexOf(new TileId(i)).ToPixel(1);
             bool water = Snapshot.Relief[i] is ReliefClass.DeepWater or ReliefClass.ShallowWater;
             places[i] = BonusSpot.Place(Field, x, z, water, reach, built: plot.Improvement != null || plot.Route != null,
-                _modelClearing(bonus));
+                _modelClearing(bonus), plot.Improvement is { } improvement ? _centreRoom(improvement) : 0);
         }
         return places;
     }

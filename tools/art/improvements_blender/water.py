@@ -37,9 +37,6 @@ TEAL_GLASS = srgb(0x2E8C92)
 CONCRETE = srgb(0xA8A49C)
 NAVY = srgb(0x7A8188)
 NAVY_DARK = srgb(0x535A61)
-WHALE = srgb(0x1A1D22)
-WHALE_LIGHT = srgb(0x3A3F46)
-SPRAY = srgb(0xE2F0F2)
 FLAME = srgb(0xFF9A30)
 DARK = srgb(0x17130F)
 GREEN_BOARD = srgb(0x50705A)
@@ -76,8 +73,8 @@ def lug_sail(p, x, y0, y1, aft, fore, z=0.0, rgb=CANVAS, belly=0.006):
     p.d.hull(pts, PAINT, rgb)
 
 
-def sail_boat(name, x, z, yaw):
-    p = Part(name, x, z, yaw, seed=3)
+def sail_boat(name, x, z, yaw, scale=1.0):
+    p = Part(name, x, z, yaw, seed=3, scale=scale)
     hull(p, 0.3, 0.1, 0.045, 0.03, rgb=HULL_WOOD)
     mast(p, 0.02, 0.28)
     lug_sail(p, 0.0, 0.07, 0.27, 0.1, 0.06, z=0.006)
@@ -88,9 +85,9 @@ def sail_boat(name, x, z, yaw):
     return p
 
 
-def trawler(name, x, z, yaw):
+def trawler(name, x, z, yaw, scale=1.0):
     """A small motor fishing boat: a white wheelhouse aft, a mast with a derrick and a net heap."""
-    p = Part(name, x, z, yaw, seed=5)
+    p = Part(name, x, z, yaw, seed=5, scale=scale)
     hull(p, 0.32, 0.11, 0.05, 0.035, rgb=BLUE_PAINT, transom=0.55)
     p.d.box(-0.1, -0.03, 0.04, 0.105, -0.032, 0.032, PAINT, WHITE, bevel=0.003, top=(PAINT, RED))
     for zz in (-0.016, 0.016):
@@ -109,8 +106,8 @@ def trawler(name, x, z, yaw):
     return p
 
 
-def rowboat(name, x, z, yaw, length=0.2):
-    p = Part(name, x, z, yaw, seed=7)
+def rowboat(name, x, z, yaw, length=0.2, scale=1.0):
+    p = Part(name, x, z, yaw, seed=7, scale=scale)
     hull(p, length, 0.075, 0.03, 0.02, rgb=srgb(0x8A6440), transom=0.5, well=0.016)
     for t in (-0.25, 0.1):
         p.d.box(length * t - 0.008, length * t + 0.008, 0.016, 0.024, -0.034, 0.034, WOOD, DECK)  # thwarts
@@ -119,8 +116,8 @@ def rowboat(name, x, z, yaw, length=0.2):
     return p
 
 
-def net_line(name, x, z, yaw, span=0.5, count=8):
-    p = Part(name, x, z, yaw, seed=9)
+def net_line(name, x, z, yaw, span=0.5, count=8, scale=1.0):
+    p = Part(name, x, z, yaw, seed=9, scale=scale)
     rng = random.Random(9)
     pts = []
     for i in range(count):
@@ -134,9 +131,9 @@ def net_line(name, x, z, yaw, span=0.5, count=8):
     return p
 
 
-def fish_trap(name, x, z):
+def fish_trap(name, x, z, scale=1.0):
     """A ring of stakes with net between them."""
-    p = Part(name, x, z, seed=11)
+    p = Part(name, x, z, seed=11, scale=scale)
     n, r = 9, 0.09
     for i in range(n):
         a = i * math.tau / n
@@ -156,12 +153,14 @@ def fish_trap(name, x, z):
 
 
 def fishing_boats():
+    """Boats and gear side-on round the middle of the tile, where the catch, the tile's resource, stands. They are
+    drawn large, so they read as boats from the strategy camera."""
     return [
-        sail_boat("boat_sail", -0.4, -0.22, 0.35),
-        trawler("boat_mast", 0.42, 0.24, 2.7),
-        rowboat("boat_oars", 0.1, -0.5, -0.25),
-        net_line("nets", -0.28, 0.42, -0.2),
-        fish_trap("trap", 0.5, -0.3),
+        sail_boat("boat_sail", -0.47, -0.34, 0.75, scale=2.0),
+        trawler("boat_mast", 0.44, 0.38, 0.7, scale=1.9),
+        rowboat("boat_oars", 0.12, -0.62, 0.05, scale=1.9),
+        net_line("nets", -0.36, 0.5, -0.55, scale=1.3),
+        fish_trap("trap", 0.62, -0.2, scale=1.4),
     ]
 
 
@@ -185,7 +184,7 @@ def square_rig(p, x, h, yards, z=0.0):
 
 def whaling_ship():
     """A three-masted whaler: dark hull with a pale gun stripe, a raised stern cabin, try-works smoking amidships."""
-    p = Part("ship", -0.08, -0.38, 0.12, seed=13)
+    p = Part("ship", -0.07, -0.54, 0.0, seed=13, scale=1.45)
     L = 0.56
     hull(p, L, 0.15, 0.08, 0.05, rgb=HULL_DARK, deck=(WOOD, DECK), transom=0.6, well=0.014)
     # pale stripe with gunports
@@ -218,8 +217,8 @@ def whaling_ship():
     return p
 
 
-def whaleboat(name, x, z, yaw):
-    p = Part(name, x, z, yaw, seed=17)
+def whaleboat(name, x, z, yaw, scale=1.0):
+    p = Part(name, x, z, yaw, seed=17, scale=scale)
     hull(p, 0.22, 0.06, 0.028, 0.018, rgb=srgb(0xD8CDB0), transom=0.1, well=0.014)
     for k in range(3):
         xx = -0.05 + k * 0.045
@@ -231,64 +230,12 @@ def whaleboat(name, x, z, yaw):
     return p
 
 
-def whale_body(p, sections, y_shift=0.0, n=10):
-    """A whale's body lofted through (x, top, bottom, half width) sections, head at +X."""
-    rings = []
-    for x, top, bottom, rz in sections:
-        mid, half = (top + bottom) / 2 + y_shift, (top - bottom) / 2
-        rings.append([(x, mid + half * math.sin(i * math.tau / n), rz * math.cos(i * math.tau / n)) for i in range(n)])
-    faces = p.d.loft(rings, PAINT, WHALE)
-    p.d.paint([f for f in faces if f.normal.z < -0.3], PAINT, WHALE_LIGHT)
-    return faces
-
-
-def whale_back():
-    """A whale surfacing: a long dark back just above the water, a small fin, flippers below and a spout."""
-    p = Part("whale_back", 0.34, 0.22, 0.5, seed=19)
-    # a dark ridge of the back breaks the surface; the belly shows faintly through the water
-    whale_body(p, ((-0.24, -0.03, -0.06, 0.012), (-0.14, 0.012, -0.08, 0.04), (-0.02, 0.04, -0.095, 0.062),
-                   (0.1, 0.044, -0.095, 0.066), (0.19, 0.022, -0.08, 0.05), (0.24, -0.01, -0.06, 0.02)))
-    p.d.hull([(-0.1, 0.0, -0.01), (-0.1, 0.0, 0.01), (-0.05, 0.015, -0.012), (-0.05, 0.015, 0.012),
-              (-0.09, 0.05, 0.0)], PAINT, WHALE)
-    for s in (-1, 1):
-        p.d.hull([(0.1, -0.04, s * 0.055), (0.14, -0.04, s * 0.055), (0.07, -0.055, s * 0.14), (0.1, -0.045, s * 0.06),
-                  (0.13, -0.05, s * 0.06)], PAINT, WHALE_LIGHT)
-        p.d.hull([(-0.22, -0.04, 0.0), (-0.24, -0.046, 0.0), (-0.3, -0.045, s * 0.09), (-0.28, -0.04, s * 0.1),
-                  (-0.24, -0.042, s * 0.025)], PAINT, WHALE)
-    rng = random.Random(3)
-    for k in range(5):
-        cy = 0.06 + k * 0.025
-        rr = 0.012 + k * 0.004
-        cx, cz = 0.17 + rng.uniform(-0.01, 0.01), rng.uniform(-0.01, 0.01)
-        p.d.hull([(cx + math.cos(a) * rr * math.cos(t), cy + rr * math.sin(t), cz + math.sin(a) * rr * math.cos(t))
-                  for a in (0, 1.6, 3.1, 4.7) for t in (-1.0, 0.0, 1.0)], PAINT, SPRAY)
-    return p
-
-
-def whale_tail():
-    """A second whale diving: its tail stock and broad flukes raised out of the water, with white water round it."""
-    p = Part("whale_tail", 0.56, -0.14, 0.3, seed=23)
-    rings = []
-    for y, rx, rz in ((-0.08, 0.04, 0.032), (0.0, 0.028, 0.022), (0.09, 0.012, 0.012), (0.14, 0.008, 0.006)):
-        rings.append([(math.cos(i * math.tau / 8) * rx, y, math.sin(i * math.tau / 8) * rz) for i in range(8)])
-    p.d.loft(rings, PAINT, WHALE)
-    for s in (-1, 1):
-        lobe = [(0.0, 0.13, 0.0), (s * 0.02, 0.16, 0.0), (s * 0.13, 0.22, 0.0), (s * 0.14, 0.195, 0.0),
-                (s * 0.07, 0.15, 0.0)]
-        p.d.hull(lobe + [(x, y, 0.01) for x, y, _ in lobe], PAINT, WHALE)
-    for i in range(7):
-        a = i * math.tau / 7
-        p.d.cylinder(math.cos(a) * 0.05, math.sin(a) * 0.05, 0.016, 0.006, -0.004, 0.012, PAINT, SPRAY, n=6)
-    return p
-
-
 def whaling_boats():
+    """A ship and two longboats round the middle of the tile, where the whale they hunt, the tile's resource, stands."""
     return [
         whaling_ship(),
-        whaleboat("longboat_a", -0.46, 0.2, -0.35),
-        whaleboat("longboat_b", 0.04, 0.46, 0.15),
-        whale_back(),
-        whale_tail(),
+        whaleboat("longboat_a", -0.52, 0.28, -0.8, scale=1.9),
+        whaleboat("longboat_b", 0.28, 0.54, 0.35, scale=1.9),
     ]
 
 
@@ -312,8 +259,8 @@ def lattice_tower(p, x, z, base, top, y0, y1, rgb, levels=4):
 
 def platform():
     """Four yellow legs, a two-level steel deck, the white quarters with a green helipad, the derrick, a crane and a
-    flare boom burning at its tip."""
-    p = Part("platform", -0.06, -0.26, seed=29)
+    flare boom burning at its tip. It stands to the back right, clear of the back-left corner the resource moves to."""
+    p = Part("platform", 0.2, -0.26, seed=29)
     lx, lz, deck = 0.16, 0.12, 0.17
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -692,10 +639,12 @@ def submerged_town():
 
 
 WATER = {"water": True}
+# Boats ring the tile and leave this radius free round its centre for the resource they work (BonusSpot.Place).
+BOATS = {**WATER, "centreRoom": 0.3}
 
 MODELS = {
-    "improvement_improvement_fishing_boats": (fishing_boats, "tile", WATER),
-    "improvement_improvement_whaling_boats": (whaling_boats, "tile", WATER),
+    "improvement_improvement_fishing_boats": (fishing_boats, "tile", BOATS),
+    "improvement_improvement_whaling_boats": (whaling_boats, "tile", BOATS),
     "improvement_improvement_offshore_platform": (offshore_platform, "tile", WATER),
     "improvement_improvement_extraction_facility": (extraction_facility, "tile", WATER),
     "improvement_improvement_sea_air_defense": (sea_air_defense, "tile", WATER),
