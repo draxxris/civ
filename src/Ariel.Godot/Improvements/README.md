@@ -30,7 +30,8 @@ colour only.
 A farm does not use `fields.png` as one patch. Its model asks for fields (scene extras
 `{"fields": "fields"}`), and the game lays them out itself, tile by tile (`FieldPlan`): whole
 rectangular fields on one lattice fixed to the map, kept off rivers, roads, water, the farm's
-buildings and tiles that are not farmed, so neighbouring farms join into one patchwork.
+buildings and tiles that are not farmed, so neighbouring farms join into one patchwork. A farm
+with a road through it has rows of fields along the road instead (`RoadsideRows`).
 `ImprovementRenderer.Fields.cs` paints each field with one crop cut from `fields.png`; its
 `FieldSwatches` table lists, in texels, the pieces of the texture that hold a single crop
 (wheat, green rows, ploughed earth), so it must be updated if the texture is redrawn. The

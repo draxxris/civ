@@ -14,7 +14,7 @@ public sealed class RoadsideLayoutTests
     private static readonly CropRows Ridges = new(0.25f, 0.21f, true), Trellis = new(0.3f, 0.27f, true, 0.15f),
         Bushes = new(0.31f, 0.28f, false), Trees = new(0.5f, 0.5f, false, 0.25f);
     /// <summary>A cottage at the back left with a cart beside it, and a mansion, on the ground they usually cover.</summary>
-    private static readonly GroundBox Cottage = Box(-0.27f, -0.4f, 0.3f, 0.18f, 0.12f), Cart = Box(0.15f, -0.45f, -0.2f, 0.17f, 0.1f),
+    private static readonly GroundBox Cottage = Box(-0.27f, -0.4f, 0.3f, 0.18f, 0.12f), Cart = Box(0.16f, -0.45f, -0.2f, 0.17f, 0.1f),
         Mansion = Box(-0.12f, -0.48f, 0, 0.29f, 0.235f);
 
     /// <summary>How many neighbours the roads of a tile lead to.</summary>

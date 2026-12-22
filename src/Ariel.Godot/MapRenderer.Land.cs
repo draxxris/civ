@@ -23,8 +23,8 @@ internal sealed partial class MapRenderer
         var routeParts = new RouteParts(TerrainField);
         var sites = new List<ImprovementSite>();
         var routes = new List<PlannedRoute>();
-        // The sites that work their ground, by tile, and every tile's route plan: fields and crops are laid out last,
-        // once all that stands or runs on the ground is known.
+        // The sites that work their ground, by tile, and every tile's route plan: their buildings, fields and crops are
+        // laid out last, once all that runs over the ground is known.
         var worked = new Dictionary<TileId, int>();
         var routeOf = new Dictionary<TileId, RouteTilePlan>();
         // Cities first: a route stops at the edge of a city's ground, where the city's own street takes over.

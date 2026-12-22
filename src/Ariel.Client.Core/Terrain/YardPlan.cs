@@ -12,7 +12,7 @@ namespace Ariel.Client.Terrain;
 public static class YardPlan
 {
     /// <summary>Clear ground kept round a building, beyond what the ground itself keeps from a road, and between two buildings.</summary>
-    public const float Margin = 0.01f, Apart = 0.03f;
+    public const float Margin = 0.01f, Apart = 0.01f;
     /// <summary>The steepest line (radians from the screen's horizontal) of a road that buildings turn square to.</summary>
     private const float SteepestTurn = 0.5f;
     /// <summary>Places tried: one in this many of the ground's raster each way.</summary>
@@ -29,85 +29,107 @@ public static class YardPlan
     /// <summary>How much a building's own usual place counts, once it stands by the main one.</summary>
     private const float Homing = 0.25f;
 
-    private readonly record struct Spot(GroundBox Box, int Piece, float Cost);
+    /// <summary>One way a building may stand: which of its places, turns and sizes (<see cref="Building"/>), the piece of
+    /// ground it stands on and what it costs. Small, since there are thousands.</summary>
+    private readonly record struct Spot(float Cost, short Place, sbyte Turn, sbyte Size, sbyte Piece) : IComparable<Spot>
+    {
+        /// <summary>Cheapest first; equal ones in a fixed order, so they fall the same way everywhere.</summary>
+        public int CompareTo(Spot other)
+        {
+            int order = Cost.CompareTo(other.Cost);
+            if (order == 0) order = Place.CompareTo(other.Place);
+            if (order == 0) order = Turn.CompareTo(other.Turn);
+            return order == 0 ? Size.CompareTo(other.Size) : order;
+        }
+    }
+
+    /// <summary>A building's choices: the ground it usually covers, the places and lines it may take, its sizes and the free
+    /// spots among all of them, cheapest first.</summary>
+    private sealed record Building(GroundBox Usual, Vector2[] Places, Vector2[] Turns, float[] Sizes, List<Spot> Spots)
+    {
+        public GroundBox BoxOf(Spot spot) => new(Places[spot.Place], Turns[spot.Turn], Usual.Half * Sizes[spot.Size]);
+    }
 
     /// <summary>Where each building stands, in the order given, main one first, from the ground each usually covers: the
     /// main one smaller where that is all there is room for, and null for one that fits nowhere.</summary>
     public static IReadOnlyList<GroundBox?> Places(TileGround ground, IReadOnlyList<GroundBox> usual)
     {
-        var places = new GroundBox?[usual.Count];
-        if (usual.Count == 0) return places;
-        var spots = usual.Select((box, i) => SpotsOf(ground, box, i == 0 ? Sizes : Whole)).ToArray();
+        var chosen = new GroundBox?[usual.Count];
+        if (usual.Count == 0) return chosen;
+        var places = ground.Places(Every).ToArray();
+        var buildings = usual.Select((box, i) => ChoicesOf(ground, box, places, i == 0 ? Sizes : Whole)).ToArray();
         float best = float.MaxValue;
-        var others = new GroundBox?[usual.Count];
-        foreach (var main in spots[0])
+        var tried = new GroundBox?[usual.Count];
+        foreach (var main in buildings[0].Spots)
         {
             // Cheapest first: no later one can do better than its own cost.
             if (main.Cost >= best) break;
             float cost = main.Cost;
-            others[0] = main.Box;
-            for (int i = 1; i < usual.Count && cost < best; i++)
+            var box = buildings[0].BoxOf(main);
+            tried[0] = box;
+            for (int i = 1; i < buildings.Length && cost < best; i++)
             {
-                (others[i], float more) = Beside(main, usual[i].Centre - usual[0].Centre, spots[i], others.AsSpan(0, i));
+                (tried[i], float more) = Beside(box, main.Piece, usual[i].Centre - usual[0].Centre, buildings[i], tried.AsSpan(0, i));
                 cost += more;
             }
             if (cost >= best) continue;
             best = cost;
-            others.CopyTo(places, 0);
+            tried.CopyTo(chosen, 0);
         }
-        return places;
+        return chosen;
     }
 
-    /// <summary>The best free spot by the main building and clear of those already placed, and its cost: a spot
-    /// <paramref name="apart"/> from it is the usual one. No spot costs a tile's width.</summary>
-    private static (GroundBox? Box, float Cost) Beside(Spot main, Vector2 apart, List<Spot> spots, ReadOnlySpan<GroundBox?> placed)
+    /// <summary>The best free spot for a building by the main one, which stands on ground piece <paramref name="piece"/>, clear
+    /// of those already placed, and its cost: a spot <paramref name="apart"/> from the main one is the usual one. No spot
+    /// costs a tile's width.</summary>
+    private static (GroundBox? Box, float Cost) Beside(GroundBox main, int piece, Vector2 apart, Building building,
+        ReadOnlySpan<GroundBox?> placed)
     {
         GroundBox? found = null;
         float best = 2;
-        foreach (var spot in spots)
+        foreach (var spot in building.Spots)
         {
             if (spot.Cost * Homing >= best) break;
-            var from = spot.Box.Centre - main.Box.Centre;
+            var from = building.Places[spot.Place] - main.Centre;
             float cost = MathF.Min(Vector2.Distance(from, apart), Vector2.Distance(from, apart * new Vector2(-1, 1)) + Mirrored)
-                + spot.Cost * Homing + (spot.Piece == main.Piece ? 0 : Parted);
-            float beside = (main.Box.Half.X + spot.Box.Half.X) * 0.8f;
-            if (MathF.Abs(from.X) < beside) cost += from.Y < 0 ? Hidden : InFront;
+                + spot.Cost * Homing + (spot.Piece == piece ? 0 : Parted);
+            if (MathF.Abs(from.X) < (main.Half.X + building.Usual.Half.X) * 0.8f) cost += from.Y < 0 ? Hidden : InFront;
             if (cost >= best) continue;
+            var box = building.BoxOf(spot);
             bool clear = true;
             foreach (var other in placed)
-                if (other is { } box && box.Wider(Apart).Overlaps(spot.Box)) clear = false;
-            if (clear) (found, best) = (spot.Box, cost);
+                if (other is { } standing && standing.Wider(Apart).Overlaps(box)) clear = false;
+            if (clear) (found, best) = (box, cost);
         }
         return (found, best);
     }
 
-    /// <summary>The free spots for a building, cheapest first: its usual place, then every place of the raster, in each of
-    /// its turns, at every size that fits.</summary>
-    private static List<Spot> SpotsOf(TileGround ground, GroundBox usual, float[] sizes)
+    /// <summary>The choices of a building: its usual place and every one of <paramref name="places"/>, in each of its turns, at
+    /// every size that fits.</summary>
+    private static Building ChoicesOf(TileGround ground, GroundBox usual, Vector2[] places, float[] sizes)
     {
-        var turns = new List<(Vector2 Along, float Cost)>();
-        foreach (var axis in ground.Axes)
-            if (MathF.Abs(axis.Y) < MathF.Sin(SteepestTurn)) turns.Add((axis, 0));
-        turns.Add((usual.Along, turns.Count > 0 ? Askew : 0));
-        var spots = new List<Spot>();
-        foreach (var at in ground.Places(Every).Prepend(usual.Centre))
+        Vector2[] turns = [.. ground.Axes.Where(axis => MathF.Abs(axis.Y) < MathF.Sin(SteepestTurn)), usual.Along];
+        var building = new Building(usual, [usual.Centre, .. places], turns, sizes, new List<Spot>(256));
+        for (int place = 0; place < building.Places.Length; place++)
         {
-            var strayed = at - usual.Centre;
+            var strayed = building.Places[place] - usual.Centre;
             float cost = strayed.Length() + Forward * MathF.Max(0, strayed.Y);
-            foreach (var (along, turn) in turns)
+            for (int turn = 0; turn < turns.Length; turn++)
             {
+                float askew = turns.Length > 1 && turn == turns.Length - 1 ? Askew : 0;
                 int piece = -1;
-                foreach (float size in sizes)
+                for (int size = 0; size < sizes.Length; size++)
                 {
-                    var box = new GroundBox(at, along, usual.Half * size);
+                    float less = 1 - sizes[size];
+                    var spot = new Spot(cost + askew + Smaller * less * less, (short)place, (sbyte)turn, (sbyte)size, 0);
                     // Where a larger one fits so does a smaller, which may leave the others room beside it.
-                    if (piece < 0) piece = PieceUnder(ground, box.Wider(Margin));
-                    if (piece >= 0) spots.Add(new Spot(box, piece, cost + turn + Smaller * (1 - size) * (1 - size)));
+                    if (piece < 0) piece = PieceUnder(ground, building.BoxOf(spot).Wider(Margin));
+                    if (piece >= 0) building.Spots.Add(spot with { Piece = (sbyte)piece });
                 }
             }
         }
-        // Stable, so equal costs fall the same way everywhere.
-        return spots.OrderBy(s => s.Cost).ToList();
+        building.Spots.Sort();
+        return building;
     }
 
     /// <summary>The one piece of ground all of a box lies on, or -1.</summary>
