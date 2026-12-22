@@ -1,1 +1,1 @@
-"""Procedural terrain improvement models; see kit.py for the conventions and improvement_models.py to build."""
+"""Shared kit of the procedural vertex-coloured models (reeds.py, fall_ledge.py); see kit.py for its conventions."""

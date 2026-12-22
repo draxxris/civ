@@ -24,6 +24,8 @@ class Material:
     name: str
     colour: tuple[float, float, float] = (1.0, 1.0, 1.0)
     texture: Image.Image | None = field(default=None, compare=False, hash=False)
+    # A tangent-space normal map (x right, y up the image), for meshes that bring their own tangents.
+    normal: Image.Image | None = field(default=None, compare=False, hash=False)
     metallic: float = 0.0
     roughness: float = 0.9
     emissive: tuple[float, float, float] = (0.0, 0.0, 0.0)
@@ -64,6 +66,8 @@ def write(path: Path, parts: list[Part], extras: dict | None = None) -> int:
                     "metallicFactor": material.metallic, "roughnessFactor": material.roughness}}
                 if material.texture is not None:
                     entry["pbrMetallicRoughness"]["baseColorTexture"] = {"index": glb.image_texture(material.texture)}
+                if material.normal is not None:
+                    entry["normalTexture"] = {"index": glb.image_texture(material.normal)}
                 if any(material.emissive):
                     entry["emissiveFactor"] = list(material.emissive)
                 if material.double_sided:
@@ -83,6 +87,9 @@ def write(path: Path, parts: list[Part], extras: dict | None = None) -> int:
             }
             if mesh.uvs is not None:
                 attributes["TEXCOORD_0"] = glb.accessor(mesh.uvs.astype(np.float32), "VEC2", target=34962)
+            if mesh.tangents is not None:
+                attributes["TANGENT"] = glb.accessor(np.column_stack([mesh.tangents, np.ones(count)]).astype(np.float32), "VEC4",
+                                                     target=34962)
             index_type = "<u2" if count < 65536 else "<u4"
             primitives.append({"attributes": attributes, "material": materials[name],
                                "indices": glb.accessor(mesh.triangles.reshape(-1), "SCALAR", dtype=index_type,

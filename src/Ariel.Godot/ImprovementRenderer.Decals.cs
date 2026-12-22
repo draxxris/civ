@@ -142,8 +142,8 @@ internal sealed partial class ImprovementRenderer
         var colours = new List<Color>();
         var indices = new List<int>();
         foreach (var placement in placements)
-            if (_models[placement.Id]!.Pieces[placement.Piece].Footprint is { } footprint)
-                Drape(footprint, new Transform3D(placement.Basis, placement.At), placement.Fog, placement.Seed, Earth, WornStrength(footprint.Radius), vertices, normals, colours, indices);
+            if (_models[placement.Id]!.Pieces[placement.Piece] is { Footprint: { } footprint } piece)
+                Drape(footprint, new Transform3D(placement.Basis, placement.At), placement.Fog, placement.Seed, Earth, WornStrength(footprint.Radius) * (piece.Footing != null ? Trodden : 1), vertices, normals, colours, indices);
         foreach (var foot in _cropFeet)
             if (foot.Part.Earth is { } earth) Drape(earth, foot.At, foot.Fog, foot.Seed, CropEarth, CropEarthStrength, vertices, normals, colours, indices);
         if (indices.Count == 0) return;

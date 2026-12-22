@@ -2,10 +2,9 @@
 
 Run: mise run art:resources -- [--only NAME ...]
 
-These replace the procedural kit's models (tools/art/improvements/bonus_*.py) one group at a time: a resource built
-here is not in that kit's MODELS, so each GLB has one writer. Every model is drawn in its own materials
-(writer.py), so the map keeps textures, metal and gloss; its occlusion is baked into vertex shade here, over all its
-parts and the ground together, before the textured surfaces get their coordinates.
+Every model is drawn in its own materials (writer.py), so the map keeps textures, metal and gloss; its occlusion is
+baked into vertex shade here, over all its parts and the ground together, before the textured surfaces get their
+coordinates.
 """
 from __future__ import annotations
 
@@ -20,13 +19,13 @@ sys.path.insert(0, str(HERE.parent))  # tools/art: this package and glb_writer
 sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
 
 from content_roots import module_dir  # noqa: E402
-from resources import crops, groves, minerals, plants, rows, sea, sites, tallcrops  # noqa: E402
+from resources import beasts, crops, groves, minerals, plants, rows, sea, sites, tallcrops  # noqa: E402
 from resources.geometry import box_uvs, finish  # noqa: E402
 from resources.minerals import TILE  # noqa: E402
 from resources.occlusion import bake  # noqa: E402
 from resources.writer import write  # noqa: E402
 
-GROUPS = [minerals, plants, crops, tallcrops, groves, sea, sites]
+GROUPS = [beasts, minerals, plants, crops, tallcrops, groves, sea, sites]
 REPO_ROOT = HERE.parents[2]
 
 
@@ -58,7 +57,9 @@ def main():
     args = parser.parse_args()
     clearings = {name: radius for group in GROUPS for name, radius in getattr(group, "CLEARINGS", {}).items()}
     effects = {name: listed for group in GROUPS for name, listed in getattr(group, "EFFECTS", {}).items()}
+    footings = {name: footing for group in GROUPS for name, footing in getattr(group, "FOOTINGS", {}).items()}
     ashore = {name: parts for group in GROUPS for name, parts in getattr(group, "ASHORE", {}).items()}
+    reaches = {name: reach for group in GROUPS for name, reach in getattr(group, "REACHES", {}).items()}
     out = module_dir("World") / "art" / "models"
     for name, build in models().items():
         if args.only and not any(o in name for o in args.only):
@@ -70,7 +71,7 @@ def main():
         for part in grown:
             prepare([part])  # each stands by itself in its row, so none shades another
             rows.thin(part)
-        extras = {key: found[name] for key, found in (("clearing", clearings), ("effects", effects), ("ashore", ashore)) if name in found}
+        extras = {key: found[name] for key, found in (("clearing", clearings), ("effects", effects), ("ashore", ashore), ("footing", footings), ("reach", reaches)) if name in found}
         if planted:
             extras["crop"] = planted.extras()
         size = write(out / f"{name}.glb", parts + grown, extras)

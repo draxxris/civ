@@ -4,13 +4,13 @@ namespace Ariel.Client;
 
 /// <summary>
 /// Soft contact shadows (<see cref="ContactShadows"/>) under the parts of models drawn without the improvement shader:
-/// the resource models, plain vertex-coloured (tools/art/improvements/bonus_*.py) or in their own materials
-/// (tools/art/resources). They carry no darkening toward the ground, as the improvement shader's splash and the
-/// Blender models' own shading do, so without a shadow at the foot a part reads as set on the
-/// ground rather than standing in it. An animal or other figure (a part named <c>nodecal*</c>) takes the lighter shadow
+/// the resource models, in their own materials (tools/art/resources). They carry no darkening toward the ground, as the
+/// improvement shader's splash and the Blender models' own shading do, so without a shadow at the foot a part reads as
+/// set on the ground rather than standing in it. An animal or other figure (a part named <c>nodecal*</c>) takes the lighter shadow
 /// right under its feet that units take; any other part that meets the ground takes a prop's, sized to where it meets
 /// the ground (its <see cref="Footprint"/>), which also darkens its own base. Parts with a surface of their own
-/// (<c>ground*</c>, <c>cover*</c>, <c>contour*</c>), parts lost to disrepair and parts at sea take none.
+/// (<c>ground*</c>, <c>cover*</c>, <c>contour*</c>), animals (<c>beast*</c>, whose feet take one each,
+/// ImprovementRenderer.Footing.cs), parts lost to disrepair and parts at sea take none.
 /// </summary>
 internal sealed partial class ImprovementRenderer
 {
@@ -31,6 +31,7 @@ internal sealed partial class ImprovementRenderer
     private static Contact? ContactOf(string name, ArrayMesh mesh, Footprint? footprint)
     {
         var bounds = mesh.GetAabb();
+        if (IsBeast(name)) return null;
         if (name.StartsWith("nodecal", StringComparison.OrdinalIgnoreCase))
             return bounds.Position.Y <= LowY ? new Contact(bounds, true) : null;
         if (footprint == null) return null;
@@ -50,6 +51,7 @@ internal sealed partial class ImprovementRenderer
             var model = _models[placement.Id]!;
             if (model.Shader != null || model.Kit != null || placement.Lost) continue;
             var piece = model.Pieces[placement.Piece];
+            if (piece.Footing is { } footing) AddFootShadows(footing, placement, props);
             if (piece.Contact is not { } contact) continue;
             var seat = Seat(piece, placement);
             var centre = seat * contact.Bounds.GetCenter();

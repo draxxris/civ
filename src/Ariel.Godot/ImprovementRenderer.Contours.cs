@@ -15,6 +15,7 @@ namespace Ariel.Client;
 /// <c>bank</c> is the body the rest lie on: it also goes down wherever its own ground lies lower, so a back that runs into a
 /// hill meets the ground beyond it. A bank never climbs
 /// higher than <see cref="BankClimb"/> above the ground at its origin: a mountain beside it rises over its end.
+/// An animal (a part named <c>beast*</c>) is bent only in its legs (ImprovementRenderer.Footing.cs).
 /// </summary>
 internal sealed partial class ImprovementRenderer
 {
@@ -22,9 +23,10 @@ internal sealed partial class ImprovementRenderer
     private const float BankClimb = 0.18f;
     /// <summary>The same for a bank's body, which rising ground closes over instead.</summary>
     private const float BodyClimb = 0.02f;
-    /// <summary>One surface of a contoured part in its mesh's own space. Body is true of a bank's body.</summary>
-    private sealed record ContourSurface(Material Material, Vector3[] Points, Vector3[] Normals, Vector2[] Uvs, Color[] Colours,
-        int[] Triangles, bool Body);
+    /// <summary>One surface of a contoured part in its mesh's own space. Tangents, four numbers a point (the last is the
+    /// binormal's sign), are kept only where the material has a normal map to read by them; otherwise there are none. Body is true of a bank's body.</summary>
+    private sealed record ContourSurface(Material Material, Vector3[] Points, Vector3[] Normals, float[] Tangents, Vector2[] Uvs,
+        Color[] Colours, int[] Triangles, bool Body);
 
     /// <summary>Triangles in the last contoured meshes (one world copy).</summary>
     public int ContourTriangles { get; private set; }
@@ -32,10 +34,10 @@ internal sealed partial class ImprovementRenderer
     private static bool IsContour(string name) => name.StartsWith(ContourPrefix, StringComparison.OrdinalIgnoreCase);
     private static bool IsBank(string name) => name.StartsWith(BankPrefix, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The surfaces of a part named <c>contour*</c> or <c>bank*</c>, or null for any other part.</summary>
+    /// <summary>The surfaces of a part named <c>contour*</c>, <c>bank*</c> or <c>beast*</c>, or null for any other part.</summary>
     private static ContourSurface[]? ContourOf(string name, ArrayMesh mesh)
     {
-        if (!IsContour(name) && !IsBank(name)) return null;
+        if (!IsContour(name) && !IsBank(name) && !IsBeast(name)) return null;
         var surfaces = new ContourSurface[mesh.GetSurfaceCount()];
         for (int s = 0; s < surfaces.Length; s++)
         {
@@ -48,7 +50,10 @@ internal sealed partial class ImprovementRenderer
             if (indices.Length == 0) indices = Enumerable.Range(0, points.Length).ToArray();
             if (normals.Length != points.Length) normals = Enumerable.Repeat(Vector3.Up, points.Length).ToArray();
             if (colours.Length != points.Length) colours = Enumerable.Repeat(Colors.White, points.Length).ToArray();
-            surfaces[s] = new ContourSurface(mesh.SurfaceGetMaterial(s), points, normals, uvs.Length == points.Length ? uvs : [],
+            var material = mesh.SurfaceGetMaterial(s);
+            float[] tangents = material is BaseMaterial3D { NormalEnabled: true }
+                ? arrays[(int)Mesh.ArrayType.Tangent].AsFloat32Array() : [];
+            surfaces[s] = new ContourSurface(material, points, normals, tangents, uvs.Length == points.Length ? uvs : [],
                 colours, indices, name.Equals(BankPrefix, StringComparison.OrdinalIgnoreCase));
         }
         return surfaces;
@@ -58,7 +63,7 @@ internal sealed partial class ImprovementRenderer
     private void AddContours(List<Placement> placements)
     {
         ContourTriangles = 0;
-        var meshes = new Dictionary<Material, (List<Vector3> Vertices, List<Vector3> Normals, List<Vector2> Uvs, List<Color> Colours, List<int> Indices)>();
+        var meshes = new Dictionary<Material, (List<Vector3> Vertices, List<Vector3> Normals, List<float> Tangents, List<Vector2> Uvs, List<Color> Colours, List<int> Indices)>();
         foreach (var placement in placements)
         {
             if (placement.Lost || _models[placement.Id]!.Pieces[placement.Piece].Contour is not { } surfaces) continue;
@@ -67,11 +72,13 @@ internal sealed partial class ImprovementRenderer
             var model = _models[placement.Id]!;
             var shaded = model.Shader is { } shader && model.Pieces[placement.Piece].Footprint != null ? ShaderMaterialOf(shader, contoured: true) : null;
             float foot = drawnGround(placement.At.X, placement.At.Z);
+            Stood? stood = model.Pieces[placement.Piece].Footing is { } footing
+                ? new Stood(footing, new Transform3D(placement.Basis, placement.At), drawnGround) : null;
             foreach (var surface in surfaces)
             {
                 var drawnIn = shaded ?? surface.Material;
                 if (!meshes.TryGetValue(drawnIn, out var mesh))
-                    meshes[drawnIn] = mesh = (new(), new(), new(), new(), new());
+                    meshes[drawnIn] = mesh = (new(), new(), new(), new(), new(), new());
                 int first = mesh.Vertices.Count;
                 for (int i = 0; i < surface.Points.Length; i++)
                 {
@@ -82,16 +89,23 @@ internal sealed partial class ImprovementRenderer
                     if (shaded != null && surface.Uvs.Length > 0)
                         carried = placement.At + placement.Basis * new Vector3(surface.Uvs[i].X, 0, surface.Uvs[i].Y);
                     bool loose = new Vector2(carried.X - at.X, carried.Z - at.Z).LengthSquared() > 1e-8f;
-                    var slope = NormalAt(carried.X, carried.Z);
+                    var slope = stood?.Up ?? NormalAt(carried.X, carried.Z);
                     // On the terrain as drawn, so it neither floats over its facets on a brow nor lets them show through in a hollow.
                     float land = drawnGround(carried.X, carried.Z);
                     if (shaded != null) land = Math.Min(land, foot + BankClimb);
                     if (surface.Body) land = Math.Min(land, Math.Min(drawnGround(at.X, at.Z), foot + BodyClimb));
                     // A small stone must stand out of the earth patch, which lies a little over the ground.
                     if (loose) land = Math.Max(land, Math.Min(ground(carried.X, carried.Z), foot + BankClimb)) + Lift + SlopeLift * (1 - slope.Y);
-                    at.Y = land + local.Y;
+                    at.Y = stood?.Height(at.X, at.Z, local.Y) ?? land + local.Y;
                     mesh.Vertices.Add(at);
-                    mesh.Normals.Add(loose ? normal : new Basis(new Quaternion(Vector3.Up, slope)) * normal);
+                    var turn = new Basis(new Quaternion(Vector3.Up, slope));
+                    mesh.Normals.Add(loose ? normal : turn * normal);
+                    if (surface.Tangents.Length > 0)
+                    {
+                        int k = i * 4;
+                        var tangent = turn * (placement.Basis * new Vector3(surface.Tangents[k], surface.Tangents[k + 1], surface.Tangents[k + 2])).Normalized();
+                        mesh.Tangents.AddRange([tangent.X, tangent.Y, tangent.Z, surface.Tangents[k + 3]]);
+                    }
                     if (shaded != null) mesh.Uvs.Add(new Vector2(local.Y, placement.Decayed ? 1 : 0));
                     else if (surface.Uvs.Length > 0) mesh.Uvs.Add(surface.Uvs[i]);
                     var c = surface.Colours[i];
@@ -113,6 +127,7 @@ internal sealed partial class ImprovementRenderer
             arrays.Resize((int)Mesh.ArrayType.Max);
             arrays[(int)Mesh.ArrayType.Vertex] = mesh.Vertices.ToArray();
             arrays[(int)Mesh.ArrayType.Normal] = mesh.Normals.ToArray();
+            if (mesh.Tangents.Count > 0) arrays[(int)Mesh.ArrayType.Tangent] = mesh.Tangents.ToArray();
             if (mesh.Uvs.Count == mesh.Vertices.Count) arrays[(int)Mesh.ArrayType.TexUV] = mesh.Uvs.ToArray();
             arrays[(int)Mesh.ArrayType.Color] = mesh.Colours.ToArray();
             arrays[(int)Mesh.ArrayType.Index] = mesh.Indices.ToArray();

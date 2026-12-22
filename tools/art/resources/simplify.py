@@ -13,14 +13,16 @@ from .geometry import Mesh
 RIM_WEIGHT, LEAST_FACING = 6.0, 0.3
 
 
-def simplify(mesh: Mesh, target: int) -> Mesh:
-    """The mesh with about target triangles, or as few as it can lose without folding over."""
+def simplify(mesh: Mesh, target: int, weight: np.ndarray | None = None) -> Mesh:
+    """The mesh with about target triangles, or as few as it can lose without folding over. weight, per vertex, is how much
+    an error there counts (1 when not given), so the triangles go where it is high."""
     if len(mesh.triangles) <= target:
         return mesh
     # Vertices split along a texture seam are one point of the surface.
     _, first, point = np.unique(np.round(mesh.positions, 6), axis=0, return_index=True, return_inverse=True)
     point = point.reshape(-1)
     at = mesh.positions[first]
+    worth = np.ones(len(at)) if weight is None else weight[first]
     corners = [list(t) for t in mesh.triangles]
     faces = [[int(point[v]) for v in t] for t in mesh.triangles]
     alive = [len(set(f)) == 3 for f in faces]
@@ -43,7 +45,7 @@ def simplify(mesh: Mesh, target: int) -> Mesh:
         plane = np.append(n / size, -(n / size) @ at[f[0]]) if size > 1e-14 else np.zeros(4)
         for v in f:
             around[v].add(k)
-            quadric[v] += np.outer(plane, plane) * size
+            quadric[v] += np.outer(plane, plane) * size * worth[v]
         for i in range(3):
             edges.setdefault(tuple(sorted((f[i], f[(i + 1) % 3]))), []).append(k)
     for (a, b), beside in edges.items():

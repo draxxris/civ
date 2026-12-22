@@ -23,13 +23,17 @@ class Mesh:
     uvs: np.ndarray | None = None
     # Per-vertex shade (baked occlusion and tint), multiplied into the material's colour by the renderer.
     shade: np.ndarray | None = None
+    # Per-vertex tangents (N x 3), the way the normal map's x runs, for a mesh with its own texture coordinates; its y runs
+    # along normal x tangent.
+    tangents: np.ndarray | None = None
     extra: dict = field(default_factory=dict)
 
     def copy(self) -> "Mesh":
         return Mesh(self.positions.copy(), self.triangles.copy(),
                     None if self.normals is None else self.normals.copy(),
                     None if self.uvs is None else self.uvs.copy(),
-                    None if self.shade is None else self.shade.copy())
+                    None if self.shade is None else self.shade.copy(),
+                    None if self.tangents is None else self.tangents.copy())
 
     def transformed(self, matrix: np.ndarray, offset=(0.0, 0.0, 0.0)) -> "Mesh":
         """The mesh moved by a 3x3 matrix, then an offset. Normals follow the inverse transpose."""
@@ -38,6 +42,9 @@ class Mesh:
         if self.normals is not None:
             n = self.normals @ np.linalg.inv(matrix)
             out.normals = n / np.linalg.norm(n, axis=1, keepdims=True)
+        if self.tangents is not None:
+            t = self.tangents @ matrix.T
+            out.tangents = t / np.linalg.norm(t, axis=1, keepdims=True)
         if np.linalg.det(matrix) < 0:
             out.triangles = out.triangles[:, ::-1].copy()
         return out
@@ -58,7 +65,8 @@ def merge(meshes: list[Mesh]) -> Mesh:
         base += len(m.positions)
     shaded = any(m.shade is not None for m in meshes)
     return Mesh(np.concatenate(positions), np.concatenate(triangles), np.concatenate(normals),
-                np.concatenate(uvs) if uvs else None, np.concatenate(shades) if shaded else None)
+                np.concatenate(uvs) if uvs else None, np.concatenate(shades) if shaded else None,
+                np.concatenate([m.tangents for m in meshes]) if all(m.tangents is not None for m in meshes) else None)
 
 
 def vertex_normals(positions: np.ndarray, triangles: np.ndarray) -> np.ndarray:

@@ -54,7 +54,8 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// <see cref="WallKit"/> and drawn one by one where a <see cref="CityWallPlan"/> puts them.
 /// Soft earth patches under the parts that meet the ground are in ImprovementRenderer.Decals.cs, and textured covers
 /// (parts named <c>cover_&lt;texture&gt;</c>, such as a farm's fields) in ImprovementRenderer.Covers.cs, parts bent over the
-/// ground vertex by vertex (named <c>contour*</c>, such as a resource's wheat field) in ImprovementRenderer.Contours.cs, and the contact
+/// ground vertex by vertex (named <c>contour*</c>, such as a resource's wheat field) in ImprovementRenderer.Contours.cs, animals
+/// standing on their feet (named <c>beast*</c>) in ImprovementRenderer.Footing.cs, and the contact
 /// shadows under the plain vertex-coloured resource models' parts in ImprovementRenderer.Shadows.cs.
 /// Scene extras <c>{"fields": "&lt;texture&gt;"}</c> ask for fields laid out over the model's tile (ImprovementRenderer.Fields.cs).
 /// The plants an improvement grows in rows are in ImprovementRenderer.Crops.cs, and buildings moved off a road in
@@ -79,16 +80,17 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// <summary>One part of a model: its mesh, its place in the model, whether it tilts with the ground, its ground
     /// patch footprint in part space (null when it has none), the ground it covers in part space whether or not it has a
     /// patch (null when it does not touch the ground), its cover when the part is one (drawn draped, not
-    /// as a mesh), its surfaces when it is contoured (bent over the ground, not drawn as a rigid mesh), and where it
-    /// meets the ground for a contact shadow (null when it does not).</summary>
+    /// as a mesh), its surfaces when it is contoured (bent over the ground, not drawn as a rigid mesh), where it
+    /// meets the ground for a contact shadow (null when it does not), and the feet it stands on when it is an animal.</summary>
     private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape, Footprint? Footprint, Footprint? Base, Cover? Cover,
-        ContourSurface[]? Contour, Contact? Contact);
+        ContourSurface[]? Contour, Contact? Contact, Footing? Footing);
     /// <summary>A loaded model (its pieces drawn in their own glTF materials when the scene extras say
     /// <c>"materials": "own"</c>). ClearsTile is false when the model asks (scene extras <c>"clear": "centre"</c>) to keep
     /// scatter props around it, as camps and lumbermills standing among trees do. A wall kit has CityRing above zero,
     /// its measurements in Kit and the piece index of each kit part in KitPieces. Shader names the model's shader
     /// (scene extras <c>shader</c>), or is null for plain vertex colours. Stands says, per piece, in which state of the
     /// improvement the piece stands. Reach is how far the model reaches across the ground from its origin,
+    /// or the reach it asks to be fitted to its place by (scene extras <c>reach</c>, for a model that should keep ground to spare),
     /// Clearing the radius it asks to keep free of props (scene extras <c>clearing</c>), or 0, and Resources what an
     /// improvement makes of the tile's resource (ImprovementRenderer.Resources.cs). Ashore says, per piece, whether it is drawn on land only (scene
     /// extras <c>ashore</c>). Crop holds a resource's row parts, which are not among its pieces; UsualCrop, Cart (a piece's index, -1 for
@@ -368,7 +370,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 // The cart leans with the ground as a surface does, but stands on it: its wheels need earth of their own.
                 var footprint = name == cartName ? BaseOf(mesh) : FootprintOf(name, mesh);
                 pieces.Add(new Piece(mesh, part.Position, part.Basis, name.StartsWith("ground", StringComparison.OrdinalIgnoreCase),
-                    footprint, footprint ?? (name.StartsWith("ground", StringComparison.OrdinalIgnoreCase) ? BaseOf(mesh) : null), CoverOf(name, mesh), ContourOf(name, mesh), ContactOf(name, mesh, footprint)));
+                    footprint, footprint ?? (name.StartsWith("ground", StringComparison.OrdinalIgnoreCase) ? BaseOf(mesh) : null), CoverOf(name, mesh), ContourOf(name, mesh), ContactOf(name, mesh, footprint),
+                    FootingOf(name, ExtraOf(state, "footing"))));
                 pieceNames.Add(name);
             }
             if (pieces.Count == 0) throw new InvalidOperationException("Model has no renderable parts");
@@ -384,7 +387,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
                 ExtraOf(state, "faceRiver")?.AsBool() == true, ExtraOf(state, "faceDownhill")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
                 (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray(),
-                ExtraOf(state, "fields")?.AsString(), ReachOf(pieces), (float)(ExtraOf(state, "clearing")?.AsDouble() ?? 0),
+                ExtraOf(state, "fields")?.AsString(), ExtraOf(state, "reach")?.AsSingle() ?? ReachOf(pieces), (float)(ExtraOf(state, "clearing")?.AsDouble() ?? 0),
                 StancesOf(state), EffectsOf(state), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray(),
                 CropFrom(rows, cropParts), cropExtra is { VariantType: Variant.Type.String } ? cropExtra.Value.AsString() : null,
                 cart.Length == 0 ? -1 : pieceNames.IndexOf(cart[0]), pieceNames.Select(idle.Contains).ToArray(),

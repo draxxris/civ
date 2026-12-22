@@ -34,11 +34,13 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var water = WaterTerrains();
         foreach (var bonus in Bonuses.Where(BonusSpot.OnMap))
         {
-            var (radius, low) = Extent(mods.Catalog.ModelPath(bonus.Id)!);
+            var (radius, low, stated) = Extent(mods.Catalog.ModelPath(bonus.Id)!);
             bool sea = SeaOnly(bonus, water);
             // Drawn at the resource scale, a model on its tile's centre stays inside the tile (inner radius ~0.87), so it
             // never stands on the next tile; on a corner it is drawn smaller (BonusSpot.Scale).
-            double reach = radius * BonusSpot.ModelScale;
+            double reach = Math.Max(radius, stated ?? 0) * BonusSpot.ModelScale;
+            // One that states the reach it is fitted by (scene extra reach) states no less than it has, or it would not fit.
+            Assert.True(stated is null || stated >= radius, $"{bonus.Id} reaches {radius:F3} but states {stated:F3}");
             Assert.True(reach <= BonusSpot.OpenReach, $"{bonus.Id} reaches {reach:F3} from its spot");
             if (sea) Assert.True(low < 0, $"{bonus.Id} should reach below the sea surface");
         }
@@ -262,11 +264,9 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         return allowed.Length > 0 && allowed.All(water.Contains);
     }
 
-    /// <summary>The model's reach from its origin in the ground plane (each part's offset plus its bounding box) and its
-    /// lowest point, read from the GLB's JSON chunk. The box corners are an upper bound.</summary>
     /// <summary>How far a model reaches across the ground from its origin, and its lowest point: every vertex of every
-    /// primitive of every part, at the part's offset.</summary>
-    private static (double Radius, double Low) Extent(string path)
+    /// primitive of every part, at the part's offset; and the reach it states in its scene extras, if any.</summary>
+    private static (double Radius, double Low, double? Stated) Extent(string path)
     {
         var bytes = File.ReadAllBytes(path);
         Assert.True(Encoding.ASCII.GetString(bytes, 0, 4) == "glTF", $"{path} is not a GLB (run git lfs pull)");
@@ -297,7 +297,9 @@ public sealed class BonusModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
                 }
             }
         }
-        return (radius, low);
+        double? stated = root.GetProperty("scenes")[0].TryGetProperty("extras", out var extras) && extras.TryGetProperty("reach", out var given)
+            ? given.GetDouble() : null;
+        return (radius, low, stated);
 
         static int Offset(JsonElement element) => element.TryGetProperty("byteOffset", out var o) ? o.GetInt32() : 0;
     }

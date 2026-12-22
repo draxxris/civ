@@ -371,8 +371,8 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
 - **HUD in-place invalidation (`Ariel.Godot`)**: The top bar and left panel are built
   once and updated in place instead of rebuilding the widget tree on every map click;
   see [docs/OPTIMIZE.md](OPTIMIZE.md#pass-7-hud-invalidation-on-clicks).
-- **3D resource models**: Every map resource has a procedural low-poly model
-  (`art/models/<id>.glb`, built by `tools/art/improvement_models.py`) standing on a spot
+- **3D resource models**: Every map resource has a procedural model
+  (`art/models/<id>.glb`, built by `mise run art:resources`) standing on a spot
   off the tile centre that avoids rivers and the wrong side of the shore. Scatter props
   keep the spot clear. Manufactured goods have no model. The model is the resource's
   only mark on the map; the tile's hover tooltip names it and says why it does or does

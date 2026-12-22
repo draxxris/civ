@@ -3,8 +3,8 @@
 Run: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [--preview DIR] [--no-write] [--parts]
 
 Each group module in GROUPS defines MODELS, a dict from the content id suffix to a builder returning the model's parts,
-or to (builder, clear) or (builder, clear, extras) as in tools/art/improvement_models.py: clear is "tile" (the default)
-or "centre"; extras are scene extras (e.g. {"faceRiver": True} or {"centreRoom": 0.3}), except "mod", which names the module owning the id,
+or to (builder, clear) or (builder, clear, extras): clear is "tile" (the default: no scatter props on the tile)
+or "centre" (only its middle is cleared); extras are scene extras (e.g. {"faceRiver": True} or {"centreRoom": 0.3}), except "mod", which names the module owning the id,
 and "water": True, which marks a model floating at sea level (its occlusion bake has no ground plane), and "lean": r, which
 leaves out the faces nobody sees (surface.drop_unseen) and builds ropes, rails and rings thinner than the radius r of
 fewer pieces (kit_works.model; 0 for none). A group names
