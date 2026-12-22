@@ -1,5 +1,5 @@
 """Farms, pastures, orchards, plantations, wineries, dome farms and water wells, modelled after
-tools/art/sources/improvements/farming/ (buildings.png: cottage, stable, plantation house, winery; modern.png: dome farm,
+tools/art/sources/improvements/farming/ (buildings.png: cottage, plantation house, winery; modern.png: dome farm,
 pump house and water tower).
 
 A farm, plantation, winery or orchard is only its buildings here, small and at the back of the tile. What it grows is the
@@ -16,11 +16,11 @@ import bmesh
 from mathutils import Matrix, Vector
 
 from . import kit_farm as KIT  # noqa: F401 (run.py reads it)
-from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, METAL, PANEL, PLAIN, STONE, TILE, P, Part, cover,
-                       faces_of, paint)
-from .farm_props import (CLAY_TILES, DOOR_OAK, FIELDSTONE, FIELDSTONE_DARK, HAY_GOLD, LIMESTONE, PANE, PLANKS,
-                         SHINGLES, SHINGLES_DARK, SHUTTER_BROWN, SHUTTER_GREEN, THATCH_DARK, THATCH_GOLD, TIMBER,
-                         TIMBER_LIGHT, WEATHERED, WHITEWASH, bale, barrel, chimney, fence_run, haystack, log_pile)
+from . import roofing
+from .kit_farm import (BOARDS, FOLIAGE, FOOT, GLASS, HAY, METAL, PANEL, PLAIN, STONE, TILE, P, Part, cover, faces_of, paint)
+from .farm_props import (CLAY_TILES, DOOR_OAK, FIELDSTONE, FIELDSTONE_DARK, LIMESTONE, PANE, PLANKS,
+                         SHINGLES_DARK, SHUTTER_BROWN, SHUTTER_GREEN, THATCH_DARK, THATCH_GOLD, TIMBER,
+                         TIMBER_LIGHT, WEATHERED, WHITEWASH, bale, barrel, chimney, haystack, log_pile)
 
 CART_WOOD = paint(0x8E6A44, BOARDS)
 
@@ -128,76 +128,103 @@ def farm():
     ]
 
 
-# Pasture: a board stable, a railed paddock and horses.
+# Pasture: a round paddock of posts and rails with an open shelter in its ring and a water trough (concept 1 of
+# docs/resource-concepts/improvement_improvement_pasture). Its middle stays empty: the tile's herd stands there.
 
-COAT_BAY, COAT_GREY, COAT_BLACK = paint(0x7B4A2A, CLOTH), paint(0xB9B2A6, CLOTH), paint(0x3B2A1E, CLOTH)
-MANE = paint(0x2A1D14, CLOTH)
-HOOF = paint(0x2A2420)
-OPENING = paint(0x2A2018)
+RING = 0.45  # the paddock's radius, authored (times SCALE)
+CENTRE_ROOM = 0.4  # world units kept free for the herd
+FENCE_WOOD = [paint(c, BOARDS) for c in (0x6E4A2C, 0x7A5333, 0x634226)]
+ROOF_PLANKS = [paint(c, BOARDS) for c in (0x5E5147, 0x6B5D51, 0x524740, 0x655447)]
+STRAW = paint(0xB08A34, HAY)
+WATER = paint(0x3F8FC0, GLASS)
+SHELTER = (math.radians(-46), 0.125)  # where the shelter stands in the ring (angle from +X toward +Z), and half its front
 
 
-def horse(name, x, z, yaw, coat, grazing=False):
-    """A horse standing along +X: barrel body, four legs, a neck up (or down to the grass), head, mane and tail."""
+def paddock():
+    """The fence, open where the shelter stands: every post is a part of its own, upright on the ground it stands in with
+    earth round its foot, and the rails are one contoured part, so each runs from post to post with the lie of the land."""
+    at_angle = lambda a, r=RING: (math.cos(a) * r, math.sin(a) * r)
+    gap = 2 * math.asin(SHELTER[1] / (2 * RING)) * 2
+    count = 13
+    angles = [SHELTER[0] + gap / 2 + (math.tau - gap) * k / (count - 1) for k in range(count)]
+    posts, height = [], 0.088
+    for k, a in enumerate(angles):
+        x, z = at_angle(a)
+        post = Part(f"post_{k}", x, z, -a)
+        post.box(-0.0115, 0.0115, FOOT * 0.6, height + 0.003 * (k % 3), -0.0115, 0.0115, FENCE_WOOD[k % 3], bevel=0.003)
+        posts.append(post)
+    rails = Part("contour_rails")
+    for k, (a, b) in enumerate(zip(angles, angles[1:])):
+        for level in range(3):
+            y = 0.022 + 0.023 * level
+            ends = [at_angle(t, RING - 0.006) for t in (a, b)]
+            rails.beam((ends[0][0], y, ends[0][1]), (ends[1][0], y, ends[1][1]), 0.009, FENCE_WOOD[(k + level) % 3], h=0.0125)
+    return posts + [rails]
+
+
+def shelter(name, x, z, yaw):
+    """An open shelter facing the paddock: six stout posts, knee braces, half walls of upright boards round the back and sides,
+    straw on the ground and a steep roof of single wide planks, ragged at the eaves."""
     p = Part(name, x, z, yaw)
-    L, top, belly = 0.05, 0.088, 0.056
-    p.box(-L, L, belly, top, -0.016, 0.016, coat, bevel=0.011)
-    for lx in (-L + 0.012, L - 0.012):
-        for lz in (-0.009, 0.009):
-            p.beam((lx, belly + 0.006, lz), (lx + 0.002, 0.004, lz), 0.009, coat)
-            p.box(lx - 0.004, lx + 0.006, FOOT * 0.2, 0.006, lz - 0.004, lz + 0.004, HOOF)
-    if grazing:
-        neck_top, head = (L + 0.03, 0.04, 0.0), (L + 0.045, 0.012, 0.0)
-    else:
-        neck_top, head = (L + 0.022, 0.118, 0.0), (L + 0.042, 0.112, 0.0)
-    p.beam((L - 0.008, top - 0.012, 0.0), neck_top, 0.02, coat, h=0.016)
-    p.beam(neck_top, head, 0.016, coat, h=0.014)
-    p.beam((L - 0.014, top + 0.002, 0.0), (neck_top[0] - 0.002, neck_top[1] + 0.006, 0.0), 0.006, MANE)
-    p.beam((-L + 0.002, top - 0.006, 0.0), (-L - 0.018, belly - 0.01, 0.0), 0.008, MANE)
+    W, D, H, rise = 0.24, 0.15, 0.115, 0.06
+    rng = random.Random(9)
+    posts = [(sx * W / 2, sz * D / 2) for sx in (-1, 0, 1) for sz in (-1, 1)]
+    for px, pz in posts:
+        p.box(px - 0.008, px + 0.008, FOOT, H, pz - 0.008, pz + 0.008, TIMBER)
+    for sz in (-1, 1):
+        p.box(-W / 2 - 0.014, W / 2 + 0.014, H - 0.006, H + 0.008, sz * D / 2 - 0.007, sz * D / 2 + 0.007, TIMBER, skip=())
+    for sx in (-1, 1):
+        p.box(sx * W / 2 - 0.006, sx * W / 2 + 0.006, H - 0.004, H + 0.008, -D / 2, D / 2, TIMBER, skip=())
+        p.beam((sx * W / 2, H, 0.0), (sx * W / 2, H + rise, 0.0), 0.011, TIMBER)
+        p.beam((sx * W / 2, H - 0.034, D / 2), (sx * (W / 2 - 0.034), H, D / 2), 0.008, TIMBER)
+        p.beam((sx * W / 2, H - 0.034, D / 2), (sx * W / 2, H, D / 2 - 0.034), 0.008, TIMBER)
+    # Half walls, board by board.
+    for k in range(9):
+        u0 = -W / 2 + k * W / 9
+        p.box(u0 + 0.001, u0 + W / 9 - 0.001, FOOT * 0.6, 0.062 + rng.uniform(0, 0.012), -D / 2 - 0.004, -D / 2 + 0.004,
+              FENCE_WOOD[k % 3])
+    for sx in (-1, 1):
+        for k in range(5):
+            w0 = -D / 2 + k * D * 0.94 / 5
+            p.box(sx * W / 2 - 0.004, sx * W / 2 + 0.004, FOOT * 0.6, 0.062 + rng.uniform(0, 0.012), w0 + 0.001, w0 + D * 0.94 / 5 - 0.001,
+                  FENCE_WOOD[(k + 1) % 3])
+    for s in (-1, 1):
+        p.blob((s * 0.052, -0.002, 0.008), 0.066, STRAW, seed=5 + s, squash=0.24, jitter=0.1)
+    p.blob((-0.05, 0.012, -0.024), 0.04, STRAW, seed=6, squash=0.6, jitter=0.15)
+    over, planks, half = 0.03, 9, W / 2 + 0.024
+    for sz in (-1, 1):
+        for k in range(planks):
+            u0 = -half + k * 2 * half / planks
+            u1 = u0 + 2 * half / planks - 0.0015
+            reach = 1 + (over + rng.uniform(-0.006, 0.008)) / (D / 2)
+            lift = rng.uniform(0.0, 0.003)
+            p.hull([(u, H + 0.008 + lift + rise * (1 - t) + e, sz * D / 2 * t) for u in (u0, u1) for t in (0.0, reach) for e in (0.0, 0.008)],
+                   ROOF_PLANKS[rng.randrange(4)])
+    p.box(-half - 0.004, half + 0.004, H + rise + 0.012, H + rise + 0.022, -0.01, 0.01, TIMBER_LIGHT, skip=())
     return p
 
 
-def stable(name, x, z, yaw):
-    """A board stable: weathered upright boards, a shingle roof, two stall doors (top halves open) and a hay loft
-    door in the gable."""
+def trough(name, x, z, yaw):
+    """A water trough hollowed from a thick log, on two chocks."""
     p = Part(name, x, z, yaw)
-    W, D, H = 0.24, 0.14, 0.1
-    p.box(-W / 2 - 0.006, W / 2 + 0.006, FOOT, 0.012, -D / 2 - 0.006, D / 2 + 0.006, FIELDSTONE_DARK, bevel=0.003)
-    p.walls(W, D, 0.012, H, WEATHERED)
-    f = faces_of(W, D)
-    for u in (-0.05, 0.05):
-        p.opening(f["front"], u - 0.03, u + 0.03, 0.012, 0.075, OPENING, depth=0.02, frame_paint=TIMBER)
-        p.box(u - 0.03, u + 0.03, 0.012, 0.044, -0.012, -0.004, paint(0x6B5038, BOARDS), frame=f["front"], skip=())
-        p.beam(f["front"].pt(u - 0.028, 0.016, -0.003), f["front"].pt(u + 0.028, 0.041, -0.003), 0.005, TIMBER, h=0.003)
-    p.opening(f["right"], -0.022, 0.022, 0.02, 0.07, OPENING, depth=0.02, frame_paint=TIMBER)
-    for name_, length in (("front", W), ("back", W), ("right", D), ("left", D)):
-        p.box(-length / 2 - 0.005, length / 2 + 0.005, H - 0.008, H, 0, 0.005, TIMBER, frame=f[name_], skip=("k0",))
-    p.gable(W, D, H, 0.075, 0.03, SHINGLES, WEATHERED, thick=0.012, ridge=SHINGLES_DARK, overx=0.02)
-    g = f["right"]
-    p.box(-0.02, 0.02, H + 0.008, H + 0.045, -0.002, 0.004, OPENING, frame=g, skip=("k0",))
-    p.blob(g.pt(0.0, H + 0.016, 0.004), 0.016, HAY_GOLD, seed=2, squash=0.6, subdiv=0)
+    L, wood, inside = 0.078, FENCE_WOOD[1], paint(0x4A3120, BOARDS)
+    for s in (-1, 1):
+        p.box(s * 0.05 - 0.008, s * 0.05 + 0.008, FOOT * 0.6, 0.016, -0.02, 0.02, TIMBER)
+        p.hull([(s * d, y, w) for d in (L - 0.008, L) for y, w in ((0.012, -0.015), (0.012, 0.015), (0.05, -0.029), (0.05, 0.029))], wood)
+        p.hull([(u, y, s * w) for u in (-L, L) for y, w in ((0.012, 0.0), (0.012, 0.015), (0.05, 0.029), (0.05, 0.022))], wood)
+    p.box(-L + 0.006, L - 0.006, 0.02, 0.04, -0.0225, 0.0225, WATER, skip=())
+    p.box(-L + 0.004, L - 0.004, 0.0135, 0.0145, -0.014, 0.014, inside, skip=())
     return p
 
 
 def pasture():
-    """A board stable at the back, a railed paddock across the front with three horses, a trough and hay."""
-    fence = Part("fence", 0.05, 0.12)
-    corners = [(-0.46, -0.16), (-0.1, -0.36), (0.42, -0.3), (0.5, 0.18), (0.12, 0.44), (-0.4, 0.3)]
-    for k in range(len(corners)):
-        a, b = corners[k], corners[(k + 1) % len(corners)]
-        fence_run(fence, a, b, max(3, int(math.dist(a, b) / 0.1) + 1), h=0.05)
-    trough = Part("trough", -0.2, 0.26, 0.4)
-    trough.box(-0.045, 0.045, FOOT * 0.3, 0.022, -0.014, 0.014, TIMBER_LIGHT, bevel=0.003)
-    trough.box(-0.04, 0.04, 0.012, 0.0225, -0.009, 0.009, paint(0x3D6F8F, GLASS))
-    hay = Part("hay", 0.5, -0.4)
-    haystack(hay, 0.0, 0.0, seed=7)
-    haystack(hay, 0.1, 0.06, r=0.036, h=0.075, seed=8)
+    a = SHELTER[0]
+    back = RING + 0.03
     return [
-        stable("stable", -0.2, -0.46, 0.18),
-        fence,
-        horse("horse", -0.06, 0.1, 0.5, COAT_BAY),
-        horse("horse_b", 0.24, 0.24, 2.6, COAT_GREY, grazing=True),
-        horse("horse_c", 0.26, -0.02, -0.5, COAT_BLACK, grazing=True),
-        trough, hay,
+        *paddock(),
+        # Its open side (+Z) toward the paddock's middle.
+        shelter("shelter", math.cos(a) * back, math.sin(a) * back, math.atan2(-math.cos(a), -math.sin(a))),
+        trough("trough", -0.17, 0.33, -0.48),
     ]
 
 
@@ -209,39 +236,11 @@ SLATES = [paint(c, PLAIN) for c in (0x343B46, 0x2A3039, 0x434C58, 0x2F3843, 0x23
 # Orchard: a fruit shed and the harvest cart; the trees are the crop's own (CropPlan).
 
 def shingles(p, eave, ridge, tones, courses, width, thick=0.004, seed=1):
-    """Lay a roof slope with shingles one by one: eave and ridge are the slope's lower and upper edges, each a pair of points
-    in the same direction along the roof. Each course overlaps the one above it with a lip that catches the light, its joints
-    staggered, every shingle a little longer or shorter and in one of tones. They are far larger than life, so the
-    courses read from the strategy camera, where a slate texture blurs to bare grey."""
-    rng = random.Random(seed)
-    e0, e1, r0, r1 = (Vector(q) for q in (*eave, *ridge))
-    out = (e1 - e0).cross((r0 + r1 - e0 - e1) / 2).normalized()
-    out = out if out.y > 0 else -out
-    middle = (e0 + e1 + r0 + r1) / 4 - out * 0.1
-
-    def at(u, t):
-        """The point u along the eave (world units) and t of the way up, kept between the slope's two hips."""
-        left, right = e0.lerp(r0, t), e1.lerp(r1, t)
-        way = (e1 - e0).normalized()
-        a, b = (left - e0).dot(way), (right - e0).dot(way)
-        return left + way * (min(max(u, a), b) - a)
-
-    span = (e1 - e0).length
-    for c in range(courses):
-        low, high = c / courses, min(1.0, (c + 1.25) / courses)
-        u = -width * (0.5 if c % 2 else 0.0) + rng.uniform(-0.1, 0.1) * width
-        while u < span:
-            wide = width * rng.uniform(0.85, 1.15)
-            foot = max(low - rng.uniform(0.0, 0.12) / courses, -0.02)
-            q = [at(u, foot), at(u + wide, foot), at(u + wide, high), at(u, high)]
-            u += wide
-            if (q[1] - q[0]).length < width * 0.12:
-                continue
-            tone = rng.choice(tones)
-            up = [q[0] + out * thick, q[1] + out * thick, q[2] + out * 0.0008, q[3] + out * 0.0008]
-            inside = tuple(middle)
-            p.poly([tuple(v) for v in (up if (q[2] - q[3]).length > 0.001 else up[:3])], tone, inside)
-            p.poly([tuple(v) for v in (q[0], q[1], up[1], up[0])], tone, inside)
+    """Lay a roof slope with shingles one by one (roofing.laid)."""
+    middle = sum((Vector(q) for q in (*eave, *ridge)), Vector()) / 4
+    for tone, faces, out in roofing.laid(eave, ridge, tones, courses, width, thick, seed):
+        for face in faces:
+            p.poly(face, tone, tuple(middle - out * 0.1))
 
 
 def fruit_shed(name, x, z, yaw):
@@ -542,7 +541,7 @@ CART_EXTRAS = {"cart": "ground_cart"}
 FARM_EXTRAS = {"fields": "fields", "idle": "haystacks", "yard": "cottage", **CART_EXTRAS}
 
 MODELS = {
-    "improvement_improvement_pasture": pasture,
+    "improvement_improvement_pasture": (pasture, "tile", {"centreRoom": CENTRE_ROOM}),
     "improvement_improvement_farm": (farm, "tile", FARM_EXTRAS),
     "improvement_improvement_apple_farm": (orchard, "tile", {"crop": "world:apple", **CART_EXTRAS}),
     "improvement_improvement_plantation": (plantation, "tile", {"crop": "world:tobacco", "yard": "house", **CART_EXTRAS}),
