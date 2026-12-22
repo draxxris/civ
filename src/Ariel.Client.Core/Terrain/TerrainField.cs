@@ -52,7 +52,7 @@ public sealed record TerrainTuning
     public double HillsBase { get; init; } = 0.05;
     /// <summary>Hills: largest mound rise above <see cref="HillsBase"/>. Base plus rise stays at or below
     /// <see cref="PeakBase"/>, so a hill never outgrows a mountain's saddle.</summary>
-    public double HillsRise { get; init; } = 0.33;
+    public double HillsRise { get; init; } = 0.292;
     /// <summary>Hills: distance across a mound's long axis at which its rise reaches zero (along it, times
     /// <see cref="HillsStretch"/>).</summary>
     public double HillsRadius { get; init; } = 0.68;
