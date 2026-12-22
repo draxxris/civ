@@ -23,7 +23,7 @@ import numpy as np
 from . import bodies, crops, fruit, groves, plants, tallcrops
 from .foliage import GOLDEN_ANGLE, lit
 from .geometry import Mesh, blob, box_uvs, coarse, cuboid, finish, merge, orient, turned
-from .leaves import leaf_skin, lobed, rosette
+from .leaves import blade, leaf_skin, lobed, rosette
 from .noise import fbm
 from .simplify import simplify
 from .writer import Material, Part
@@ -85,13 +85,12 @@ def thin(part: Part) -> None:
 
 def shrunk(wild: Callable[[], list[Part]], scale: float, detail: float = 0.5, count: int = 2, load=None) -> Callable[[], list[Part]]:
     """The first count plants of a wild resource, each on its own at scale times the size it is authored, and the cart's
-    load: a heap of what load(radius, number) builds.
-    Cane is stacked instead (canes)."""
+    load: a heap of what load(radius, number) builds."""
     def build() -> list[Part]:
         with coarse(detail):
             found = [Part(f"crop_{k}", (0, 0, 0), [(m, mesh.transformed(np.eye(3) * scale)) for m, mesh in part.surfaces])
                      for k, part in enumerate(wild()[:count])]
-        return found + ([canes() if load is canes else heap(load)] if load else [])
+        return found + ([heap(load)] if load else [])
     return build
 
 
@@ -141,6 +140,44 @@ def trellis() -> list[Part]:
                          .add(plants.VINE_WOOD, lit(merge(wood))).add(WIRE, lit(merge(wires))))
     post = finish(cuboid((0.0125, 0.15, 0.0125))).transformed(np.eye(3), (0, 0.12, 0))
     return found + [Part("crop_post", (0, 0, 0)).add(POST, lit(post))]
+
+
+# --- the cane field -------------------------------------------------------------------------------------------------
+
+CANE_STEP = 0.27
+
+
+def cane_row() -> list[Part]:
+    """A length of planted cane: thick stalks standing close and all but upright in two staggered lines, the front one a
+    little lower, each under a short tuft of broad leaves. Set end to end they make one even wall of cane, where the wild
+    clump's arching stalks would only tangle."""
+    found = []
+    skins = (tallcrops.CANE, tallcrops.CANE_PURPLE, tallcrops.CANE, tallcrops.CANE_YOUNG, tallcrops.CANE_PURPLE)
+    count = 7
+    with coarse(0.5):
+        for seed in range(3):
+            rng = np.random.default_rng(7401 + seed)
+            part = Part(f"crop_{seed}", (0, 0, 0))
+            stalks: dict[Material, list[Mesh]] = {}
+            rings, leaves = [], []
+            for k in range(count):
+                front = k % 2 == 0
+                foot = np.array([CANE_STEP * ((k + 0.5) / count - 0.5) + rng.uniform(-0.005, 0.005), -0.03, 0.026 if front else -0.026])
+                length = (0.235 if front else 0.27) * rng.uniform(0.95, 1.06)
+                way = np.array([rng.uniform(-0.05, 0.05), 1.0, 0.05 if front else -0.02])
+                stem, joints = tallcrops.cane(length, 0.0185, 4)
+                skin = skins[(k + 2 * seed) % len(skins)]
+                stalks.setdefault(skin, []).append(lit(orient(stem, way).transformed(np.eye(3), foot)))
+                rings.append(lit(orient(joints, way).transformed(np.eye(3), foot)))
+                turn = rng.uniform(0, math.tau)
+                tuft = merge([blade(0.125 * rng.uniform(0.88, 1.12), 0.032, turn + j * math.tau / 5 + rng.uniform(-0.2, 0.2), 1.22, 1.5, fold=0.45, widest=0.35)
+                              for j in range(5)] + [blade(0.1, 0.026, turn + 0.6, 1.5, 0.4, fold=0.5)])
+                leaves.append(lit(tuft).transformed(np.eye(3), foot + way * (length - 0.006)))
+            part.add(tallcrops.CANE_LEAF, merge(leaves)).add(tallcrops.CANE_JOINT, merge(rings))
+            for skin, stems in stalks.items():
+                part.add(skin, merge(stems))
+            found.append(part)
+    return found + [canes()]
 
 
 # --- the potato field -----------------------------------------------------------------------------------------------
@@ -342,7 +379,7 @@ CROPS = {
     "tobacco": Crop(PLANTATION, 0.33, 0.31, shrunk(tallcrops.tobacco, 0.42, 0.4, load=_leaves(tallcrops.TOBACCO_LEAF, 2.0, 1.1))),
     "cannabis": Crop(PLANTATION, 0.31, 0.29, shrunk(tallcrops.cannabis, 0.66, 0.35, load=_buds)),
     "dye": Crop(PLANTATION, 0.33, 0.3, shrunk(indigo, 0.6, 0.4, load=_spikes)),
-    "sugar": Crop(PLANTATION, 0.36, 0.35, shrunk(tallcrops.sugar, 0.46, 0.4, load=canes)),
+    "sugar": Crop(PLANTATION, 0.34, CANE_STEP, cane_row, joined=True, hides=0.12),
     "banana": Crop(PLANTATION, 0.38, 0.38, shrunk(plants.banana, 1.1, load=_bananas), hides=0.2),
     "incense": Crop(PLANTATION, 0.4, 0.38, shrunk(groves.incense, 1.0, load=_round(groves.RESIN)), hides=0.2),
     "rubber": Crop(PLANTATION, 0.4, 0.38, shrunk(groves.rubber, 0.95, load=_round(groves.LATEX, 0.6)), hides=0.25),
