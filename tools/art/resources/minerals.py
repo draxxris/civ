@@ -10,7 +10,7 @@
 - bauxite: rounded mounds of pisolitic ore, dull silvery white (the game's aluminium, not the real ore's red);
 - uranium: stained dark granite with glowing green crystals (green, not the real ore's yellow);
 - obsidian: sprays of thick, glassy black blades from faceted bases, and flakes;
-- marble: white outcrops crossed by bold dark veins; stone: weathered granite boulders;
+- marble: white outcrops crossed on one slant by smoky grey veins; stone: weathered granite boulders;
 - salt: a salt pan of ridged polygon plates and brine pools in a silt margin, with clusters of cubic halite.
 
 A resource shows the deposit as found, before anyone works it: no quarried blocks, raked heaps or tools, which
@@ -231,7 +231,7 @@ URANINITE = Material("Uraninite", colour=(0.3, 1.0, 0.25), roughness=0.15, emiss
 CARNOTITE = Material("Carnotite", colour=(0.5, 0.88, 0.22), roughness=0.7, emissive=(0.06, 0.2, 0.02))
 # Stretched, so a blade shows a few broad flows of glass instead of fine lines.
 OBSIDIAN = Material("Obsidian", texture=textures.obsidian(), roughness=0.08, metallic=0.2, tile=0.55)
-MARBLE_TILE = 0.3  # marble's veins span a whole rock, so they still read from the strategy camera
+MARBLE_TILE = 0.42  # most of the biggest rock's width: its broad bands cross a whole rock, so they still read from the strategy camera
 MARBLE = Material("Marble", texture=textures.marble(), roughness=0.35, tile=MARBLE_TILE)
 GRANITE = Material("Granite", texture=textures.granite(), roughness=0.85)
 SALT_CRUST = Material("SaltCrust", texture=textures.salt_crust(), roughness=0.85)

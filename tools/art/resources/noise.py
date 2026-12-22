@@ -47,3 +47,9 @@ def periodic(shape, scale: float, seed: int, stretch: float = 1.0) -> np.ndarray
     fx = np.fft.fftfreq(w)[None, :] * scale * stretch
     filtered = np.real(np.fft.ifft2(np.fft.fft2(noise) * np.exp(-(fx ** 2 + fy ** 2) * 4)))
     return (filtered - filtered.min()) / (np.ptp(filtered) or 1.0)
+
+
+def blurred(image: np.ndarray, scale: float) -> np.ndarray:
+    """A tileable image low-passed as periodic() is, keeping features about twice scale pixels across."""
+    fy, fx = np.fft.fftfreq(image.shape[0])[:, None] * scale, np.fft.fftfreq(image.shape[1])[None, :] * scale
+    return np.real(np.fft.ifft2(np.fft.fft2(image) * np.exp(-(fx ** 2 + fy ** 2) * 4)))

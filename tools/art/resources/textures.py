@@ -9,7 +9,8 @@ from functools import cache
 import numpy as np
 from PIL import Image
 
-from .noise import periodic
+from .noise import blurred, periodic
+from .veining import draw, grow
 
 SIZE = 256
 
@@ -209,15 +210,34 @@ def obsidian() -> Image.Image:
 
 @cache
 def marble() -> Image.Image:
-    """White marble crossed by a few bold, dark grey veins that wander and branch, with fainter ones beside them and a
-    faint warm cloud. The veins are broad (the stone spans MARBLE_TILE, a rock's width) so they still read from the
-    strategy camera, where fine veining would blur the marble to plain white."""
-    base = _mix(_rgb(0xF4F0EA)[None, None], _rgb(0xE0D8CC)[None, None], periodic((SIZE, SIZE), 18, 151))
-    bold = _cracks(152, 34, 0.05)
-    faint = _cracks(153, 16, 0.03)
-    base = _mix(base, _rgb(0x9A9CA2)[None, None], faint * 0.55)
-    base = _mix(base, _rgb(0x4A4E58)[None, None], bold * 0.9)
-    return _image(base * _grain(154, 0.06))
+    """White marble in the manner of Carrara's: clouded white and pale cool grey, crossed on one slant by a couple of broad smoky bands,
+    middling veins that fork at narrow angles, and hairlines, here and there stained ochre. The broad bands are what reads as marble from the
+    strategy camera; the image is large (it spans MARBLE_TILE, a whole rock) so that nothing repeats within a face."""
+    size, seed, slant = 512, 104, -0.7
+    rng = np.random.default_rng(seed)
+    veins = []
+    for count, length, width, strength, smoke, bend, forks in ((2, (480, 760), (9, 15), (0.8, 1), (2.4, 3.6), 0.38, 2),
+                                                               (3, (260, 480), (2, 4), (0.55, 0.9), (3, 6), 0.5, 2),
+                                                               (8, (120, 320), (0.6, 1.1), (0.35, 0.7), (2, 4), 0.6, 1)):
+        for k in range(count):  # spread across the slant, so that no two broad ones lie on each other
+            side = rng.choice((-1, 1))
+            across, along = (k + rng.uniform(0.25, 0.75)) / count * size, rng.uniform(0, size)
+            veins += grow(rng, (along, across), slant + rng.uniform(-0.15, 0.15), rng.uniform(*length), rng.uniform(*width),
+                          rng.uniform(*strength), rng.uniform(*smoke) * side, bend, forks)
+
+    def clouds(scale, k):
+        return periodic((size, size), scale, seed + k)
+
+    lines, smoke = draw(size, veins, ragged=clouds(9, 1))
+    base = _mix(_rgb(0xF6F4F0)[None, None], _rgb(0xD3D6DB)[None, None], np.clip(clouds(46, 2) * 1.7 - 0.45, 0, 1) * 0.55)
+    base = _mix(base, _rgb(0xFBFAF7)[None, None], np.clip(clouds(22, 3) * 2 - 1, 0, 1) * 0.6)
+    base = _mix(base, _rgb(0x9299A4)[None, None], smoke * 0.95)
+    stain = np.clip(clouds(30, 4) * 2.4 - 1.1, 0, 1) * 0.7
+    base = _mix(base, _mix(_rgb(0x656C78)[None, None], _rgb(0xA58A62)[None, None], stain), lines * 0.85)
+    # A rock wears the image's corner on its middle (box_uvs), so the heaviest band lies there.
+    heavy = blurred(smoke + lines, 60)
+    y, x = np.unravel_index(np.argmax(heavy), heavy.shape)
+    return _image(np.roll(base, (-y, -x), (0, 1)))
 
 
 @cache
