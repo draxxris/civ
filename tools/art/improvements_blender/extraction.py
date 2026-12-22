@@ -1,7 +1,6 @@
-"""Mines and quarries: the ancient mine and the modern mine (digs.py), and here the quarry and the shaft mine.
+"""Mines and quarries: the ancient mine and the modern mine (digs.py), the shaft mine (pithead.py), and here the quarry.
 
-Reference for the quarry and the shaft mine: tools/art/sources/improvements/extraction/reference.png. Pale stepped benches of cut stone
-with a derrick crane; a timber headframe with a winding wheel beside a brick engine house with a tall chimney and a black slag heap.
+Reference for the quarry: tools/art/sources/improvements/extraction/reference.png. Pale stepped benches of cut stone with a derrick crane.
 The back of each rock face sinks into the slope.
 """
 from __future__ import annotations
@@ -10,23 +9,17 @@ import math
 
 from . import kit_town as KIT
 from .digs import mine, modern_mine
-from .kit_town import (ASHLAR, FOOT, PLAIN, RUBBLE, SLATE, TILE, WOOD, Part, at, grey, shade, srgb)
+from .kit_town import ASHLAR, FOOT, PLAIN, RUBBLE, WOOD, Part, at, shade, srgb
+from .pithead import shaft_mine
 
 ROCK = srgb(0xD4CCBC)  # rubble tints
 ROCK_WARM = srgb(0xC4B092)
 TIMBER = srgb(0xA0806A)
 TIMBER_DARK = srgb(0x7A604E)
-DARK = srgb(0x0E0B09)
 IRON = srgb(0x45464A)
-RUST = srgb(0x8A4A2C)
 ORE = srgb(0x8A847A)
-COAL = srgb(0x2A2826)
 LIMESTONE = srgb(0xF2EBDD)  # ashlar tints
 LIMESTONE_SHADE = srgb(0xD8CFC0)
-BRICK = srgb(0xB4553A)
-BRICK_DARK = srgb(0x8A3E2A)
-GLASS = srgb(0x26303A)
-STEEL_DARK = srgb(0x5A626A)
 
 
 # --- shared pieces --------------------------------------------------------------------------------------------------
@@ -91,20 +84,6 @@ def spoil(name, r=0.07, h=0.05, tint=ORE, kind=RUBBLE, seed=7):
     for i in range(5):
         a = i * math.tau / 5 + 0.4
         p.rock(math.cos(a) * r * 0.9, 0.0, math.sin(a) * r * 0.8, 0.008 + 0.006 * p.random.random(), RUBBLE, tint)
-    return p
-
-
-def props_stack(name, seed=11):
-    """A stack of pit props: logs lying along X."""
-    p = Part(name, seed)
-    r = 0.008
-    for row, count in enumerate((4, 3, 2)):
-        for k in range(count):
-            z = (k - (count - 1) / 2) * 2 * r + row * 0.0
-            p.log((-0.05, r + row * 1.7 * r, z), (0.05, r + row * 1.7 * r, z), r, WOOD, TIMBER)
-    for sx in (-1, 1):
-        p.box(sx * 0.04 - 0.003, sx * 0.04 + 0.003, FOOT / 2, 0.05, -0.04, -0.034, WOOD, TIMBER_DARK)
-        p.box(sx * 0.04 - 0.003, sx * 0.04 + 0.003, FOOT / 2, 0.05, 0.034, 0.04, WOOD, TIMBER_DARK)
     return p
 
 
@@ -189,119 +168,6 @@ def quarry():
     ]
 
 
-# --- the shaft mine -------------------------------------------------------------------------------------------------
-
-def headframe(name, seed=37):
-    """A timber pithead tower over a shaft collar: four raking legs braced in two stages, a platform and the winding
-    wheel on top, back struts leaning toward the engine house (-X), and a dark shaft mouth."""
-    p = Part(name, seed)
-    with p.walls():
-        p.box(-0.05, 0.05, FOOT, 0.012, -0.05, 0.05, RUBBLE, ROCK, bevel=0.002)
-    p.cut(-0.025, 0.025, -0.03, 0.02, -0.025, 0.025, PLAIN, DARK)
-    top, b, t = 0.26, 0.042, 0.022
-    legs = [(sx, sz) for sx in (-1, 1) for sz in (-1, 1)]
-    for sx, sz in legs:
-        p.beam((sx * b, 0.0, sz * b), (sx * t, top, sz * t), 0.01, WOOD, TIMBER_DARK)
-    for y in (0.08, 0.17):
-        k = b + (t - b) * y / top
-        for sx in (-1, 1):
-            p.beam((sx * k, y, -k), (sx * k, y, k), 0.006, WOOD, TIMBER)
-            p.beam((-k, y, sx * k), (k, y, sx * k), 0.006, WOOD, TIMBER)
-    for sz in (-1, 1):  # X braces on the front and back
-        p.beam((-b * 0.95, 0.01, sz * b * 0.95), (t * 1.4, 0.16, sz * t * 1.4), 0.005, WOOD, TIMBER)
-        p.beam((b * 0.95, 0.01, sz * b * 0.95), (-t * 1.4, 0.16, sz * t * 1.4), 0.005, WOOD, TIMBER)
-    p.box(-0.034, 0.034, top, top + 0.008, -0.034, 0.034, WOOD, TIMBER, bevel=0.001)
-    for sx in (-1, 1):  # railing posts
-        for sz in (-1, 1):
-            p.box(sx * 0.031 - 0.002, sx * 0.031 + 0.002, top, top + 0.022, sz * 0.031 - 0.002, sz * 0.031 + 0.002, WOOD,
-                  TIMBER_DARK)
-    p.box(-0.033, 0.033, top + 0.018, top + 0.022, 0.029, 0.033, WOOD, TIMBER_DARK)
-    # the winding wheel, upright in the XY plane, and its little roof
-    cy, r = top + 0.04, 0.034
-    rim = [(math.cos(a) * r, cy + math.sin(a) * r) for a in [i * math.tau / 14 for i in range(14)]]
-    for a, c in zip(rim, rim[1:] + rim[:1]):
-        p.beam((a[0], a[1], 0.0), (c[0], c[1], 0.0), 0.006, PLAIN, IRON)
-    for a in rim[::2]:
-        p.beam((0, cy, 0), (a[0], a[1], 0), 0.0025, PLAIN, IRON)
-    p.drum(0, 0, 0.006, 0.006, cy - 0.003, cy + 0.003, PLAIN, IRON, n=6)
-    for sz in (-1, 1):
-        p.box(-0.004, 0.004, top + 0.008, cy, sz * 0.012 - 0.003, sz * 0.012 + 0.003, WOOD, TIMBER_DARK)
-    p.hull([(x, y, z) for x in (-0.045, 0.045) for (y, z) in ((cy + r + 0.008, -0.022), (cy + r + 0.008, 0.022),
-                                                              (cy + r + 0.024, 0.0))], SLATE, grey(1.0))
-    # back struts to the engine house side
-    for sz in (-1, 1):
-        p.beam((-0.15, 0.0, sz * 0.03), (-t, top - 0.01, sz * t), 0.009, WOOD, TIMBER)
-    p.beam((-0.03, cy, 0.0), (-0.2, 0.15, 0.0), 0.0025, PLAIN, srgb(0x2A2622))  # the winding rope
-    return p
-
-
-def engine_house(name, w=0.13, d=0.09, wall=0.1, seed=41):
-    """A brick engine house: arched windows cut into the walls, a slate roof, a tall round-topped chimney."""
-    p = Part(name, seed)
-    hw, hd = w / 2, d / 2
-    p.box(-hw - 0.006, hw + 0.006, FOOT, 0.012, -hd - 0.006, hd + 0.006, RUBBLE, ROCK, bevel=0.002)
-    with p.walls():
-        p.box(-hw, hw, 0.012, wall, -hd, hd, TILE, BRICK, bevel=0.0015)
-    for x in (-hw * 0.5, hw * 0.5):  # arched windows on the front
-        p.cut(x - 0.011, x + 0.011, 0.04, 0.075, hd - 0.008, hd + 0.02, PLAIN, GLASS)
-        p.cut_hull([(x + math.cos(a) * 0.011, 0.075 + math.sin(a) * 0.011, zz) for a in
-                    [i * math.pi / 6 for i in range(7)] for zz in (hd - 0.008, hd + 0.02)], PLAIN, GLASS)
-        p.box(x - 0.014, x + 0.014, 0.036, 0.04, hd - 0.002, hd + 0.005, ASHLAR, LIMESTONE)
-    p.cut(-0.012, 0.012, 0.012, 0.055, hd - 0.008, hd + 0.02, WOOD, TIMBER_DARK)
-    p.box(-0.012, 0.012, 0.012, 0.055, hd - 0.008, hd - 0.005, WOOD, srgb(0x6A4A36))
-    for x in (hw - 0.001,):  # a round window in the gable side
-        pass
-    over, rise, top = 0.01, 0.055, wall + 0.055
-    for sz in (-1, 1):
-        edge = [(sz * (hd + over), wall - 0.006), (0.0, top)]
-        p.hull([(x, y - k, z) for x in (-hw - over, hw + over) for (z, y) in edge for k in (0.0, 0.007)], SLATE,
-               grey(1.0), bevel=0.0012)
-    for sx in (-1, 1):
-        x0, x1 = sorted((sx * (hw - 0.004), sx * hw))
-        p.hull([(x, y, z) for x in (x0, x1) for (y, z) in ((wall - 0.002, -hd), (wall - 0.002, hd), (top - 0.004, 0))],
-               TILE, BRICK)
-    # chimney at the back corner
-    cx, cz = hw - 0.016, -hd - 0.012
-    p.box(cx - 0.016, cx + 0.016, FOOT, 0.03, cz - 0.016, cz + 0.016, TILE, BRICK_DARK, bevel=0.002)
-    with p.walls():
-        p.drum(cx, cz, 0.013, 0.01, 0.03, 0.26, TILE, BRICK, n=8)
-    p.drum(cx, cz, 0.014, 0.014, 0.25, 0.266, TILE, BRICK_DARK, n=8)
-    p.cut_hull([(cx + x, y, cz + z) for x, z in [(math.cos(i * math.tau / 8) * 0.007, math.sin(i * math.tau / 8) * 0.007)
-                                                  for i in range(8)] for y in (0.25, 0.28)], PLAIN, grey(0.05))
-    return p
-
-
-def water_tank(name, seed=43):
-    p = Part(name, seed)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.beam((sx * 0.02, 0.0, sz * 0.02), (sx * 0.016, 0.07, sz * 0.016), 0.006, WOOD, TIMBER_DARK)
-    p.drum(0, 0, 0.026, 0.026, 0.07, 0.11, PLAIN, STEEL_DARK, n=10, bevel=0.0015)
-    p.cone(0, 0, 0.028, 0.11, 0.125, PLAIN, RUST, n=10)
-    return p
-
-
-def shaft_mine():
-    hx, hz = 0.08, -0.3
-    yaw = 0.75
-    dx, dz = math.sin(yaw), math.cos(yaw)
-    rx, rz = 0.1, -0.16
-    return [
-        at(headframe("headframe"), hx, hz),
-        at(engine_house("engine_house"), hx - 0.4, hz),
-        at(water_tank("tank"), hx - 0.58, hz + 0.24),
-        at(rails("ground_rails", length=0.11), rx + dx * 0.07, rz + dz * 0.07, yaw),
-        at(rails("ground_rails_b", length=0.11, seed=4), rx + dx * 0.29, rz + dz * 0.29, yaw),
-        at(cart("cart", load=COAL), rx + dx * 0.12, rz + dz * 0.12, yaw),
-        at(cart("cart_b", load=COAL, seed=6), rx + dx * 0.34, rz + dz * 0.34, yaw),
-        at(spoil("slag", r=0.11, h=0.12, tint=COAL, seed=45), 0.48, -0.16),
-        at(spoil("spoil_b", r=0.055, h=0.04, seed=46), 0.56, 0.24),
-        at(props_stack("props"), -0.34, 0.3, -0.3),
-    ]
-
-
-# --- the modern open-pit mine ---------------------------------------------------------------------------------------
-
 # The feet of what is dug into a slope may lie bare, so they are baked as if at the surface.
 OCCLUSION = {**KIT.OCCLUSION, "buried": "foot"}
 
@@ -315,6 +181,6 @@ def dug_in(half, height):
 MODELS = {
     "improvement_improvement_mine": (mine, "tile", dug_in(0.2, 0.31)),
     "improvement_improvement_quarry": quarry,
-    "improvement_improvement_shaft_mine": shaft_mine,
+    "improvement_improvement_shaft_mine": (shaft_mine, "tile", {"faceDownhill": True}),
     "improvement_improvement_modern_mine": (modern_mine, "tile", dug_in(0.22, 0.32)),
 }

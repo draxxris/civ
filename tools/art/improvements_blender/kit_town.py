@@ -10,8 +10,9 @@ building stands upright on a slope; parts named "ground..." tilt with the ground
 lie at or below y = 0.06 world units). Parts named "bank..." bend over the ground vertex by vertex. Foundations reach below y = 0 (FOOT) so nothing floats on a slope.
 
 Surfaces follow the city wall kits (tools/art/walls_blender.py): every face corner carries a colour whose alpha names
-this kit's surface kind, alpha = 1 - kind / 8: 0 plain, 1 rubble stone, 2 ashlar, 3 slate, 4 wood, 5 thatch,
-6 plaster, 7 clay tile, 8 glow (fire, lamps, lit screens). The rgb tints the kind's texture (or is the colour of a
+this kit's surface kind, alpha = 1 - kind / 16: 0 plain, 1 rubble stone, 2 ashlar, 3 slate, 4 wood, 5 thatch,
+6 plaster, 7 clay tile, 8 glow (fire, lamps, lit screens),
+9 brick. The rgb tints the kind's texture (or is the colour of a
 plain face); colours are authored as sRGB and stored as linear values. The export rewrites them into the shared
 contract (surface.py, through SURFACES below).
 
@@ -38,8 +39,8 @@ from . import surface
 SCALE = 2.0
 FOOT = -0.05  # foundations reach this deep (authoring units)
 
-PLAIN, RUBBLE, ASHLAR, SLATE, WOOD, THATCH, PLASTER, TILE, GLOW = range(9)
-KIND_STEPS = 8
+PLAIN, RUBBLE, ASHLAR, SLATE, WOOD, THATCH, PLASTER, TILE, GLOW, BRICK = range(10)
+KIND_STEPS = 16
 
 
 def srgb(hex_colour: int) -> tuple[float, float, float]:
@@ -81,6 +82,7 @@ class Part:
         self.bevels: dict[float, list] = {}
         self.cutter: Part | None = None
         self.wall: Part | None = None
+        self.sheets: list[tuple] = []  # single faces, added last: (points, kind, rgb, out)
         self.offset = (0.0, 0.0, 0.0)
         self.yaw = 0.0
         self.seat = 0.0
@@ -137,6 +139,21 @@ class Part:
             if face.is_valid:
                 self.paint([face], kind, shade(rgb, (1 + worn * face.normal.z) * self.random.uniform(1 - spread, 1 + spread)))
         return faces
+
+    def sheet(self, points, kind: int, rgb, out):
+        """One face with no solid behind it (a shingle), seen from the side out points to (a direction)."""
+        frame = self._frames[-1]
+        self.sheets.append(([frame @ Vector(q) for q in points], kind, rgb, frame.to_3x3() @ Vector(out)))
+
+    def _lay_sheets(self):
+        """Add the sheets. Kept out of the solids until these are finished: with no inside of their own, their normals
+        could not be told by recalculation."""
+        for points, kind, rgb, out in self.sheets:
+            face = self.bm.faces.new([self.bm.verts.new(_blender(q)) for q in points])
+            face.normal_update()
+            if face.normal.dot(_blender(out)) < 0:
+                face.normal_flip()
+            self.paint([face], kind, rgb)
 
     def _finish_solid(self, faces, kind, rgb, top, bevel):
         self.paint(faces, kind, rgb)
@@ -300,6 +317,7 @@ class Part:
 
     def finish(self) -> bpy.types.Object:
         self._chamfer()
+        self._lay_sheets()
         if self.wall is not None:
             self.wall._chamfer()
             walls = _object(self.name + "_wall", self.wall.bm)
@@ -449,6 +467,7 @@ SURFACES = {
     WOOD: surface.tint(surface.WOOD), THATCH: surface.tint(surface.THATCH), PLASTER: surface.tint(surface.PLASTER),
     TILE: surface.tint(surface.TILE),
     GLOW: surface.glow(1.0),
+    BRICK: (surface.BRICK, 1.0),
 }
 OCCLUSION = {"rays": 32, "reach": 0.22, "strength": 0.45, "floor": 0.0, "inset": 0.08, "buried": True}
 
