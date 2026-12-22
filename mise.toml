@@ -149,9 +149,18 @@ depends = ["cool"]
 run = "dotnet test Ariel.slnx --filter 'Category=Extractor'"
 
 [tasks.shot]
-description = "Build, then capture screenshots. Pass client options after --, e.g. -- --focus hills --clean --out-dir /var/tmp/ariel/shots --screenshot hills (see tools/shots/README.md)"
+description = "Build, then capture screenshots. Pass client options after --, e.g. -- --focus hills --clean --size 1280x720 --out-dir /var/tmp/ariel/shots --screenshot hills (see tools/shots/README.md)"
 depends = ["build:game", "cool"]
 run = "tools/shots/shot.sh"
+
+[tasks."shot:nobuild"]
+description = "Capture screenshots on the current build without rebuilding (faster when iterating on scenes, poses, shaders or models): mise run shot:nobuild -- ..."
+depends = ["cool"]
+run = "tools/shots/shot.sh"
+
+[tasks."shot:sheet"]
+description = "Tile PNG screenshots into a contact sheet: mise run shot:sheet -- --out SHEET.png [--cols N] [--width PX] [--label] img1.png ..."
+run = "uv run --no-project --with Pillow==12.3.0 python3 tools/shots/sheet.py"
 
 [tasks."shot:compare"]
 description = "Side-by-side and difference image: mise run shot:compare -- before.png after.png out.png"
@@ -199,12 +208,13 @@ depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/resources/run.py"
 
 [tasks."art:resource-sheet"]
-description = "Render one resource model on plain grey, near and at gameplay zoom side by side, for review or as an image model's reference: mise run art:resource-sheet -- NAME OUT.png"
+description = "Render one resource model on plain grey, near and at gameplay zoom side by side, for review or as an image model's reference: mise run art:resource-sheet -- NAME OUT.png [--fast] [--samples N]"
 depends = ["assets"]
-run = """
-uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
-PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P tools/art/resources/sheet_blender.py -- "$@"
-"""
+run = "tools/art/blender.sh -P tools/art/resources/sheet_blender.py --"
+
+[tasks."art:preview-glb"]
+description = "Render one or more GLB models from 4 angles into a contact sheet in one Blender process (Workbench by default, --cycles optional): mise run art:preview-glb -- MODEL.glb --out OUT.png [--size 512] [--cycles]"
+run = "tools/art/blender.sh -P tools/art/preview_glb.py --"
 
 [tasks."art:resource-concepts"]
 description = "Have an image model redraw one resource from its grey sheet, one paid concept per --direction, kept in docs/resource-concepts/NAME: mise run art:resource-concepts -- NAME --subject TEXT --direction TEXT [--direction TEXT ...]"
@@ -236,31 +246,19 @@ run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 too
 [tasks."art:walls"]
 description = "Model the city wall kits in Blender and write src/Ariel.Rules/Cities/art/models/walls.glb and high_walls.glb"
 depends = ["assets"]
-run = """
-uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
-PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/walls_blender.py -- --out-dir src/Ariel.Rules/Cities/art/models
-"""
+run = "tools/art/blender.sh -P tools/art/walls_blender.py -- --out-dir src/Ariel.Rules/Cities/art/models"
 
 [tasks."art:city-buildings"]
 description = "Model the city residences in Blender and write src/Ariel.Godot/models/city_lots.glb: mise run art:city-buildings -- [--out FILE] [--only NAME ...] [--preview DIR]"
-run = """
-uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
-PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/city_buildings.py -- "$@"
-"""
+run = "tools/art/blender.sh -P tools/art/city_buildings.py --"
 
 [tasks."art:city-props"]
 description = "Model the city street props (campfire, well, gas lamp, street lamp) in Blender and write src/Ariel.Godot/models/city_props.glb: mise run art:city-props -- [--out FILE] [--only NAME ...] [--preview DIR]"
-run = """
-uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
-PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/city_props.py -- "$@"
-"""
+run = "tools/art/blender.sh -P tools/art/city_props.py --"
 
 [tasks."art:city-towers"]
 description = "Model the modern city's towers and blocks in Blender and write src/Ariel.Godot/models/city_modern.glb: mise run art:city-towers -- [--out FILE] [--only NAME ...] [--preview DIR]"
-run = """
-uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
-PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/city_towers.py -- "$@"
-"""
+run = "tools/art/blender.sh -P tools/art/city_towers.py --"
 
 [tasks."art:cover-textures"]
 description = "Write the improvement ground cover textures (src/Ariel.Godot/Improvements/*.png: fields, a fort's mud yard, and vineyard and plantation rows from the generated sources in tools/art/sources/improvements)"
@@ -275,10 +273,7 @@ run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 too
 [tasks."art:improvements-blender"]
 description = "Model the terrain improvements in Blender (tools/art/improvements_blender, one module per group) and write each GLB into its module's art/models: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [--preview DIR] [--no-write]"
 depends = ["assets"]
-run = """
-uv pip install --quiet --python 3.14 --target /var/tmp/ariel/blender-deps numpy==2.4.6
-PYTHONPATH=/var/tmp/ariel/blender-deps blender -b --factory-startup --python-use-system-env -P tools/art/improvements_blender/run.py -- "$@"
-"""
+run = "tools/art/blender.sh -P tools/art/improvements_blender/run.py --"
 
 [tasks."art:boulders"]
 description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/sandstone) by recolouring the rocks set's texture"

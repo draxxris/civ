@@ -5,8 +5,28 @@
 set -euo pipefail
 here="${MISE_ORIGINAL_CWD:-$PWD}"
 args=()
+engine=()
+xvfb_w=1600
+xvfb_h=900
 prev=""
 for arg in "$@"; do
+  if [[ "$prev" == "--size" ]]; then
+    if [[ "$arg" =~ ^([0-9]+)x([0-9]+)$ ]]; then
+      w="${BASH_REMATCH[1]}"; h="${BASH_REMATCH[2]}"
+      (( w > xvfb_w )) && xvfb_w=$w
+      (( h > xvfb_h )) && xvfb_h=$h
+      engine+=(--resolution "$arg")
+    else
+      echo "shot: --size expects WxH (e.g. 1280x720 or 2560x1440), got '$arg'" >&2
+      exit 2
+    fi
+    prev=""
+    continue
+  fi
+  if [[ "$arg" == "--size" ]]; then
+    prev="--size"
+    continue
+  fi
   case "$prev" in
     --out-dir|--shots|--scenario|--tuning-file) arg="$(cd "$here" && realpath -m -- "$arg")" ;;
     --screenshot) [[ "$arg" == */* ]] && arg="$(cd "$here" && realpath -m -- "$arg")" ;;
@@ -15,8 +35,7 @@ for arg in "$@"; do
 done
 # ARIEL_FIXED_FPS=N steps the engine N frames per simulated second however slowly frames really render, so captures
 # of animations (walks, battles) land at the same moment on a throttled desktop as under Xvfb.
-engine=()
-[[ -n "${ARIEL_FIXED_FPS:-}" ]] && engine=(--fixed-fps "$ARIEL_FIXED_FPS")
+[[ -n "${ARIEL_FIXED_FPS:-}" ]] && engine+=(--fixed-fps "$ARIEL_FIXED_FPS")
 # Captures run on a display of their own: a desktop throttles a window it does not focus to about one frame a second,
 # so a capture there takes many times longer. ARIEL_SHOT_DESKTOP=1 uses the current display instead, to watch one;
 # --inspect, which stays open for the camera, always does.
@@ -24,7 +43,7 @@ if [[ -z "${ARIEL_SHOT_DESKTOP:-}" && " ${args[*]} " != *" --inspect "* ]]; then
   if command -v Xvfb >/dev/null; then
     number=$(mktemp)
     # Xvfb picks a free display and writes its number to fd 3 once it accepts clients.
-    Xvfb -displayfd 3 -screen 0 1600x900x24 -nolisten tcp 3>"$number" 2>/dev/null & xvfb=$!
+    Xvfb -displayfd 3 -screen 0 "${xvfb_w}x${xvfb_h}x24" -nolisten tcp 3>"$number" 2>/dev/null & xvfb=$!
     trap 'kill $xvfb 2>/dev/null; rm -f "$number"' EXIT
     for _ in $(seq 100); do [[ -s "$number" ]] && break; sleep 0.05; done
     [[ -s "$number" ]] || { echo "shot: Xvfb did not start" >&2; exit 1; }

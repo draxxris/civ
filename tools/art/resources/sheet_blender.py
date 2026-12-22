@@ -5,21 +5,33 @@ lays out itself (FieldPlan), gets a plain patchwork of them.
 
 blender -b --factory-startup -P sheet_blender.py -- NAME OUT.png
 """
+import argparse
 import math
 import sys
 import tempfile
 from pathlib import Path
 
 import bpy
+import numpy as np
 
-NAME, OUT = sys.argv[sys.argv.index("--") + 1:]
+_p = argparse.ArgumentParser(description="Render a resource or improvement model sheet.")
+_p.add_argument("name", help="Model file stem under src/Ariel.Rules/World/art/models/")
+_p.add_argument("out", help="Output PNG path")
+_p.add_argument("--fast", action="store_true", help="Use Workbench renderer for fast review sheets (~2s)")
+_p.add_argument("--samples", type=int, default=24, help="Cycles samples (default: 24 with OpenImageDenoise)")
+_p.add_argument("--no-denoise", action="store_true", help="Disable Cycles denoising")
+_p.add_argument("--width", type=int, default=1024, help="Single panel width (default: 1024)")
+_args = _p.parse_args(sys.argv[sys.argv.index("--") + 1:])
+
+NAME, OUT = _args.name, _args.out
 ROOT = Path(__file__).resolve().parents[3]
 MODEL = str(ROOT / f"src/Ariel.Rules/World/art/models/{NAME}.glb")
 IMPROVEMENT = NAME.startswith("improvement_")
 SCALE = 1.0 if IMPROVEMENT else 1.4  # BonusSpot.ModelScale; improvements are drawn as authored
 PITCH, FOV = 50, 50  # degrees; CameraRig's
 NEAR, GAME = 2.5 if IMPROVEMENT else 1.45, 6.0  # camera distance; the second is CameraRig.MinDistance
-WIDTH, HEIGHT = 1024, 1152  # one panel; the sheet is 16:9
+WIDTH = _args.width
+HEIGHT = round(WIDTH * 1152 / 1024)  # one panel; the sheet is 16:9
 GREY = 0.18
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -112,11 +124,18 @@ cam.data.angle_y = math.radians(FOV)
 cam.rotation_euler = (math.radians(90 - PITCH), 0, 0)
 scene.collection.objects.link(cam)
 scene.camera = cam
-scene.render.engine = "CYCLES"
-scene.cycles.device = "CPU"
-scene.cycles.samples = 96
-scene.cycles.use_denoising = False
-scene.cycles.transparent_max_bounces = 24
+if _args.fast:
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "TEXTURE"
+    scene.display.shading.show_shadows = True
+    scene.display.shading.show_cavity = True
+else:
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = _args.samples
+    scene.cycles.use_denoising = not _args.no_denoise
+    scene.cycles.transparent_max_bounces = 24
 scene.view_settings.view_transform = "Standard"
 scene.render.resolution_x, scene.render.resolution_y = WIDTH, HEIGHT
 
@@ -127,12 +146,12 @@ with tempfile.TemporaryDirectory(dir=Path(OUT).parent) as folder:
         scene.render.filepath = f"{folder}/{name}.png"
         bpy.ops.render.render(write_still=True)
         image = bpy.data.images.load(scene.render.filepath)
-        panels.append(list(image.pixels))
-    row = WIDTH * 4
-    pixels = []
-    for y in range(HEIGHT):
-        pixels += panels[0][y * row:(y + 1) * row] + panels[1][y * row:(y + 1) * row]
-    sheet = bpy.data.images.new("sheet", WIDTH * 2, HEIGHT)
-    sheet.pixels = pixels
+        buf = np.empty(WIDTH * HEIGHT * 4, dtype=np.float32)
+        image.pixels.foreach_get(buf)
+        panels.append(buf.reshape(HEIGHT, WIDTH, 4))
+        bpy.data.images.remove(image)
+    combined = np.concatenate(panels, axis=1)
+    sheet = bpy.data.images.new("sheet", WIDTH * 2, HEIGHT, alpha=True)
+    sheet.pixels.foreach_set(combined.ravel())
     sheet.filepath_raw, sheet.file_format = OUT, "PNG"
     sheet.save()

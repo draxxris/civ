@@ -34,7 +34,7 @@ namespace Ariel.Client;
 /// --stats                    print and save props, triangles and height statistics next to each capture
 /// --world size --map-generator id|short-id|name --seed n --opponents n --reveal --zoom d --frames n --fps-probe
 /// --setup-tab map            a setup capture opens the Map tab (with --map-generator, on that generator's settings)
-/// --pose-frames n            frames each --shots pose after the first waits before its capture (default 3): the world is
+/// --pose-frames n            frames each --shots pose after the first waits before its capture (default 1): the world is
 ///                            built and its shaders compiled by the first, and the camera jumps straight to each pose
 /// </code></summary>
 internal sealed record DebugOptions
@@ -42,7 +42,7 @@ internal sealed record DebugOptions
     public string? ScreenshotPath { get; private init; }
     public string Stage { get; private init; } = "setup";
     public int Frames { get; private init; } = 60;
-    public int PoseFrames { get; private init; } = 3;
+    public int PoseFrames { get; private init; } = 1;
     public int Turns { get; private init; }
     public string World { get; private init; } = "";
     public string MapGenerator { get; private init; } = "";
@@ -113,7 +113,7 @@ internal sealed record DebugOptions
         var options = new DebugOptions
         {
             ScreenshotPath = Value("--screenshot", ""), Stage = Raw("--stage") ?? "setup", Frames = int.Parse(Value("--frames", "60")),
-            PoseFrames = int.Parse(Value("--pose-frames", "3")),
+            PoseFrames = int.Parse(Value("--pose-frames", "1")),
             Turns = int.Parse(Value("--turns", "0")), World = Value("--world", ""), MapGenerator = Value("--map-generator", ""),
             SetupTab = Value("--setup-tab", ""),
             Opponents = int.Parse(Value("--opponents", "3")),

@@ -37,6 +37,7 @@ public partial class Main : Node3D
     private int _shotIndex;
     private string? _shotPath;
     private string _shotName = "";
+    private readonly List<Task<Error>> _pendingSaves = [];
     private Hex? _scenarioFocus;
     /// <summary>Whether the map was sized to the scenario file, so the scene is the whole world and starts blank.</summary>
     private bool _sceneWorld;
@@ -671,15 +672,26 @@ public partial class Main : Node3D
     private void TakeScreenshot()
     {
         _framesSinceReady = -1;
-        using var image = GetViewport().GetTexture().GetImage();
+        var image = GetViewport().GetTexture().GetImage();
         var path = System.IO.Path.GetFullPath(_shotPath ?? _debug.ScreenshotPath!);
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-        var error = image.SavePng(path);
-        GD.Print($"screenshot {path}: {error}");
-        if (error == Error.Ok && _debug.Stats && _game != null) WriteStats(path);
-        if (error != Error.Ok) { GetTree().Quit(1); return; }
+        if (_debug.Stats && _game != null) WriteStats(path);
+        // Encode and write PNG on a background thread so multi-pose captures overlap PNG compression with the next pose's render.
+        _pendingSaves.Add(Task.Run(() =>
+        {
+            using (image)
+            {
+                var error = image.SavePng(path);
+                GD.Print($"screenshot {path}: {error}");
+                return error;
+            }
+        }));
         if (AdvanceShotPose() || AdvanceStageTour()) return;
-        GetTree().Quit();
+        int exitCode = 0;
+        foreach (var save in _pendingSaves)
+            if (save.GetAwaiter().GetResult() != Error.Ok) exitCode = 1;
+        _pendingSaves.Clear();
+        GetTree().Quit(exitCode);
     }
 
     private bool AdvanceShotPose()
