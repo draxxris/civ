@@ -1,48 +1,34 @@
 """Crops drawn plant by plant rather than as a field of cards (crops.py), because what they bear is what tells them
 apart: a few big plants, each with a few pieces far bigger than life, in plain colours.
 
-- corn: tall stalks under arching blades, with fat golden cobs half out of their husks and a tassel on top;
+- corn: three tall stalks with broad arching leaves, golden cobs high on them half out of their husks, and a tassel on top;
 - cotton: three low plants of broad lobed leaves under huge open white bolls;
 - coffee: three plants of broad dark leaves, a mound of dark red cherries at the heart of each;
-- tobacco: tall plants of very broad, dark leaves under a head of pink flowers;
-- cannabis: tall plants of fingered leaves, each topped by a fat bud;
+- tobacco: one big plant of huge, dark leaves under a few very big pink trumpets;
+- cannabis: three low plants of big seven-fingered leaves held open to the sky, a fat bud in each;
 - dye: one big indigo plant crowned with spikes of blue-violet flowers;
 - tea: three low plants of broad leaves with bright new shoots and big white flowers;
-- potato: big potatoes breaking out of low mounds of dark earth;
-- sugar: clumps of thick, jointed cane, golden green and purple, under a spray of long blades.
+- potato: big potatoes half sunk in a thin patch of dark earth that bends over the ground;
+- sugar: one clump of very thick, jointed canes arching outward, golden, green and purple, with a few blades at each tip.
 
 Like every resource, they show what grows there before anyone works it: no rows, sacks or cut stalks.
 """
 from __future__ import annotations
 
 import math
-from functools import cache
 
 import numpy as np
 from PIL import Image
 
-from trees import textures as tree_textures
-from trees.mesh import Atlas, Group, frond
-
 from . import bodies
-from .foliage import GOLDEN_ANGLE, at, darken_base, lit, mesh_of
-from .geometry import Mesh, blob, box_uvs, finish, lathe, merge, orient, turned
+from .foliage import GOLDEN_ANGLE, at, lit
+from .geometry import Mesh, blob, box_uvs, finish, merge, orient, turned
+from .ground import Plot, surface
 from .leaves import blade, leaf_skin, lobed, rosette
+from .noise import fbm
 from .textures import SIZE, _image, _mix, _rgb, potato_skin, soil
 from .writer import Material, Part
 
-CORN_GREEN = (0x3C7A2A, 0x549A34, 0x74B840, 0x9CD25C)
-HUSK_GREEN = (0x7C9A3C, 0x9CB84E, 0xBCD468, 0xDCEA96)
-TOBACCO_GREEN = (0x1E4420, 0x2A5828, 0x3A7032, 0x568C42)
-CANNABIS_GREEN = (0x2E6A34, 0x3E8A40, 0x5CAA50, 0x8CCC6C)
-CANE_GREEN = (0x4A8230, 0x66A03A, 0x8ABE4A, 0xB4D868)
-
-
-@cache
-def blades(name: str, tones: tuple[int, ...]) -> Material:
-    """Long leaves cut from the banana plant's painted leaf, in the given tones, darkest first."""
-    return Material(name, texture=tree_textures.banana_atlas(list(tones), seed=67), roughness=0.9, cutout=0.5,
-                    double_sided=True)
 
 
 def corn_kernels() -> Image.Image:
@@ -61,20 +47,9 @@ BOLL = Material("CottonBoll", colour=(0.3, 0.15, 0.06), roughness=0.9)
 CHERRY = Material("CoffeeCherry", colour=(0.2, 0.008, 0.004), roughness=0.55)
 CHERRY_RED = Material("CoffeeCherryRed", colour=(0.36, 0.014, 0.006), roughness=0.55)
 CANE = Material("SugarCane", colour=(0.66, 0.6, 0.08), roughness=0.45)
-CANE_PURPLE = Material("SugarCanePurple", colour=(0.42, 0.08, 0.2), roughness=0.45)
-CANE_JOINT = Material("SugarCaneJoint", colour=(0.3, 0.2, 0.06), roughness=0.7)
-
-
-def _spray(foot, count: int, length: float, width: float, rise: tuple[float, float], droop: tuple[float, float],
-           rng: np.random.Generator, turn: float = 0.0, climb: float = 0.0) -> Mesh:
-    """Blades arching out round a stalk from foot, each climb higher than the last."""
-    group = Group()
-    foot = np.asarray(foot, float)
-    for k in range(count):
-        frond(group, foot + np.array([0, climb * k, 0]), turn + k * GOLDEN_ANGLE + rng.uniform(-0.2, 0.2),
-              rng.uniform(*rise), length * rng.uniform(0.85, 1.1), width, rng.uniform(*droop), Atlas(2, 1).tile(k),
-              segments=5, fold=0.3, roll=rng.uniform(-0.2, 0.2), crown_centre=foot, crown_scale=length)
-    return mesh_of(group)
+CANE_PURPLE = Material("SugarCanePurple", colour=(0.27, 0.055, 0.13), roughness=0.45)
+CANE_YOUNG = Material("SugarCaneYoung", colour=(0.36, 0.5, 0.08), roughness=0.45)
+CANE_JOINT = Material("SugarCaneJoint", colour=(0.66, 0.5, 0.2), roughness=0.8)
 
 
 def _ball(r: float, tall: float = 1.0, rows: int = 8, sides: int = 10) -> Mesh:
@@ -84,49 +59,60 @@ def _ball(r: float, tall: float = 1.0, rows: int = 8, sides: int = 10) -> Mesh:
 
 # --- corn -------------------------------------------------------------------------------------------------------
 
+CORN_LEAF = leaf_skin("CornLeaf", 0x24521F, 0x3A6E26, 0x5A8C32, 0x9AB860, veins=1)
+HUSK = leaf_skin("CornHusk", 0x4C7A2C, 0x6E9A3A, 0x9CBC58, 0xB8CC7C, veins=1)
+
+
 def cob(length: float) -> list[tuple[Material, Mesh]]:
-    """A cob along +Y from its foot, its lower part wrapped in husk leaves that fold away from it."""
-    r = length * 0.23
-    ear = turned([(r * 0.7, 0.0), (r * 0.95, length * 0.2), (r, length * 0.45), (r * 0.86, length * 0.72),
-                  (r * 0.5, length * 0.93), (0.0, length)], 12)
-    # Slim leaves springing from round the cob's foot and folding away from it halfway up.
-    group = Group()
+    """A plump cob along +Y from its foot, its lower half in husk leaves that open away from it."""
+    r = length * 0.2
+    ear = turned([(r * 0.6, 0.0), (r * 0.94, length * 0.2), (r, length * 0.42), (r * 0.92, length * 0.66),
+                  (r * 0.66, length * 0.87), (r * 0.34, length * 0.97), (0.0, length)], 14)
+    husk = []
     for k in range(5):
         a = math.tau * k / 5
-        foot = np.array([math.cos(a) * r * 0.75, -length * 0.05, math.sin(a) * r * 0.75])
-        frond(group, foot, a, 1.5, length * (0.62 if k % 2 else 0.74), r * 1.5, 1.1, Atlas(2, 1).tile(k), segments=5,
-              fold=-0.3, crown_centre=np.zeros(3), crown_scale=length)
-    return [(KERNELS, ear), (blades("CornHusk", HUSK_GREEN), mesh_of(group))]
+        leaf = blade(length * (0.74 if k % 2 else 0.6), r * 1.9, a, 1.42, 0.8, fold=0.35, widest=0.4, rows=7)
+        husk.append(lit(leaf).transformed(np.eye(3), (math.cos(a) * r * 0.85, -length * 0.05, math.sin(a) * r * 0.85)))
+    return [(KERNELS, lit(ear)), (HUSK, merge(husk))]
 
 
 def corn_plant(seed: int, height: float, cobs: int) -> Part:
+    """A sturdy stalk with a few broad arching leaves, cobs high on it and a plain golden tassel on top."""
     rng = np.random.default_rng(seed)
-    stalk = turned([(height * 0.036, -0.02), (height * 0.032, height * 0.4), (height * 0.018, height * 0.86),
-                    (0.0, height * 0.9)], 7)
-    leaves = _spray((0, height * 0.14, 0), 6, height * 0.4, height * 0.12, (0.75, 1.15), (1.5, 2.1), rng,
-                    turn=rng.uniform(0, math.tau), climb=height * 0.1)
-    darken_base([stalk, leaves], height)
+    stalk = turned([(height * 0.04, -0.03), (height * 0.036, height * 0.4), (height * 0.022, height * 0.84),
+                    (0.0, height * 0.87)], 8)
+    turn = rng.uniform(-0.2, 0.2)
+    leaves = []
+    # Headings leave the two cobs clear, which stand to the left and right of the camera (+z, a quarter turn).
+    for a, y, long, wide, rise, droop in ((0.1, 0.12, 0.6, 0.2, 0.75, 1.75), (3.1, 0.18, 0.6, 0.2, 0.8, 1.8), (1.57, 0.2, 0.52, 0.18, 0.8, 1.8),
+                                          (-0.8, 0.38, 0.58, 0.19, 0.9, 1.8), (-2.3, 0.44, 0.56, 0.19, 0.9, 1.8),
+                                          (3.6, 0.68, 0.42, 0.15, 1.0, 1.7), (-0.45, 0.72, 0.42, 0.15, 1.0, 1.7), (1.57, 0.76, 0.27, 0.11, 1.1, 1.5)):
+        a += turn + rng.uniform(-0.12, 0.12)
+        leaf = blade(height * long, height * wide, a, rise, droop, fold=0.4, widest=0.38, rows=9)
+        leaf.positions[:, 1] += height * y
+        out = np.hypot(leaf.positions[:, 0], leaf.positions[:, 2]) / (height * long)
+        leaf.shade = (0.66 + 0.34 * np.clip(out / 0.4, 0, 1)) * (0.82 + 0.18 * y / 0.78)
+        leaves.append(leaf)
     tassel = []
     for k in range(6):
-        a = math.tau * k / 6
-        spike = turned([(0.0, 0.0), (height * 0.016, height * 0.06), (height * 0.013, height * 0.15), (0.0, height * 0.2)], 5)
-        lean = 0.0 if k == 0 else 0.55
-        tassel.append(orient(spike, (math.cos(a) * lean, 1, math.sin(a) * lean)).transformed(np.eye(3), (0, height * 0.86, 0)))
-    part = (Part(f"corn_{seed}", (0, 0, 0)).add(STALK, stalk).add(blades("CornLeaves", CORN_GREEN), leaves)
+        a = turn + math.tau * k / 5
+        lean = 0.0 if k == 5 else 0.75
+        spike = turned([(0.0, 0.0), (height * 0.007, height * 0.04), (height * 0.012, height * 0.09), (height * 0.011, height * 0.19), (0.0, height * 0.23)], 6)
+        tassel.append(orient(spike, (math.cos(a) * lean, 1, math.sin(a) * lean)).transformed(np.eye(3), (0, height * 0.83, 0)))
+    part = (Part(f"corn_{seed}", (0, 0, 0)).add(STALK, lit(stalk, 0.9)).add(CORN_LEAF, merge(leaves))
             .add(TASSEL, lit(merge(tassel))))
     for k in range(cobs):
-        # The first cob faces +z, the camera; the next is on the other side, higher up.
-        a = math.pi / 2 + k * 2.4 + rng.uniform(-0.5, 0.5)
-        out = np.array([math.cos(a), 0, math.sin(a)])
-        for material, mesh in cob(height * 0.34):
-            mesh = orient(mesh, out * 0.5 + np.array([0, 1, 0]), rng.uniform(0, math.tau))
-            part.add(material, lit(mesh.transformed(np.eye(3), out * height * 0.09 + np.array([0, height * (0.42 + 0.12 * k), 0]))))
+        # Out to the left and right of the camera (+z), so cobs show their length, the second a little higher.
+        a = math.pi / 2 + (1 if k % 2 else -1) * rng.uniform(0.9, 1.1)
+        way = np.array([math.cos(a), 0, math.sin(a)])
+        for material, mesh in cob(height * 0.38):
+            mesh = orient(mesh, way * 0.45 + np.array([0, 1, 0]), rng.uniform(0, math.tau))
+            part.add(material, mesh.transformed(np.eye(3), way * height * 0.085 + np.array([0, height * (0.38 + 0.12 * k), 0])))
     return part
 
 
 def corn() -> list[Part]:
-    spots = [(-0.18, -0.12, 0.3, 2), (0.02, -0.16, 0.31, 2), (0.2, -0.09, 0.28, 2), (-0.09, 0.07, 0.28, 2),
-             (0.11, 0.1, 0.27, 2)]
+    spots = [(-0.22, -0.11, 0.51, 2), (0.21, -0.15, 0.54, 2), (0.02, 0.21, 0.5, 2)]
     return [at(corn_plant(5101 + k, h, n), x, z, f"plant_{k}") for k, (x, z, h, n) in enumerate(spots)]
 
 
@@ -216,112 +202,164 @@ def coffee() -> list[Part]:
 
 # --- sugar --------------------------------------------------------------------------------------------------------
 
-def cane_clump(seed: int, height: float, canes: int) -> Part:
-    """Canes leaning out of one root, each in five jointed lengths, with long blades springing from its top."""
-    rng = np.random.default_rng(seed)
-    golden, purple, joints, leaves = [], [], [], []
-    r = height * 0.056
-    for k in range(canes):
-        a = k * GOLDEN_ANGLE + rng.uniform(-0.2, 0.2)
-        spread = 0.0 if k == 0 else rng.uniform(0.2, 0.34)
-        way = np.array([math.cos(a) * spread, 1.0, math.sin(a) * spread])
-        way /= np.linalg.norm(way)
-        root = np.array([math.cos(a), 0, math.sin(a)]) * (0.0 if k == 0 else height * 0.12)
-        tall = height * rng.uniform(0.6, 0.72)
-        count = 5
-        # Each length is a little slimmer than the joints it runs between; the top is closed.
-        shape = [(r * (0.88 if i % 2 else 1.04), -0.02 + (tall + 0.02) * i / (count * 2)) for i in range(count * 2 + 1)]
-        stem = turned([*shape, (0.0, tall + r * 0.4)], 10)
-        rings = [lathe([(r * 1.1, tall * i / count - r * 0.09), (r * 1.1, tall * i / count + r * 0.09)], sides=10)
-                 for i in range(1, count)]
-        (purple if k % 3 == 1 else golden).append(orient(stem, way).transformed(np.eye(3), root))
-        ring = merge(rings)
-        ring.uvs = None
-        joints.append(orient(ring, way).transformed(np.eye(3), root))
-        leaves.append(_spray(root + way * tall, 4, height * 0.5, height * 0.085, (0.7, 1.3), (1.4, 2.2), rng, turn=a))
-    parts = [merge(golden), merge(purple), merge(joints), merge(leaves)]
-    darken_base(parts, height * 0.7)
-    return (Part(f"cane_{seed}", (0, 0, 0)).add(CANE, parts[0]).add(CANE_PURPLE, parts[1]).add(CANE_JOINT, parts[2])
-            .add(blades("CaneLeaves", CANE_GREEN), parts[3]))
+CANE_LEAF = leaf_skin("CaneLeaf", 0x24521F, 0x3A6E26, 0x5E9034, 0x96B65E, veins=1)
+
+
+def cane(length: float, r: float, joints: int) -> tuple[Mesh, Mesh]:
+    """A thick cane along +Y from its foot: swelling lengths between joints, and the pale rings round those."""
+    shape = []
+    for k in range(joints):
+        y, step = length * k / joints, length / joints
+        shape += [(r * 0.9, y), (r * 1.02, y + step * 0.3), (r * 1.02, y + step * 0.7)]
+    stem = turned([*shape, (r * 0.9, length), (0.0, length + r * 0.3)], 12)
+    rings = [turned([(r * 0.8, y - r * 0.17), (r * 1.07, y - r * 0.08), (r * 1.07, y + r * 0.08), (r * 0.8, y + r * 0.17)], 12)
+             for y in (length * k / joints for k in range(1, joints))]
+    return stem, merge(rings)
+
+
+def bent(mesh: Mesh, length: float, out: np.ndarray, start: float, end: float) -> Mesh:
+    """A mesh built along +Y from the origin, bent into a curve: it sets out start from upright (radians), leaning toward
+    out (level, unit length), and leans more all the way up to end at length."""
+    t = np.linspace(0, 1, 60)
+    lean = start + (end - start) * t ** 1.7
+    run = np.concatenate([[0], np.cumsum(np.sin(lean[:-1]))]) * length / 59
+    rise = np.concatenate([[0], np.cumsum(np.cos(lean[:-1]))]) * length / 59
+    p = mesh.positions
+    s = np.clip(p[:, 1] / length, 0, 1)
+    a, beyond = np.interp(s, t, lean), p[:, 1] - s * length
+    side = np.array([-out[2], 0, out[0]])
+    up = np.array([0, 1.0, 0])
+
+    def turn(v):
+        # From the frame (out, up) at the foot to the one leaning by a.
+        along, high = v @ out, v[:, 1]
+        return (along * np.cos(a) + high * np.sin(a))[:, None] * out + (high * np.cos(a) - along * np.sin(a))[:, None] * up + (v @ side)[:, None] * side
+
+    across = p * (1, 0, 1) + beyond[:, None] * up
+    m = mesh.copy()
+    m.positions = turn(across) + np.interp(s, t, run)[:, None] * out + np.interp(s, t, rise)[:, None] * up
+    m.normals = turn(mesh.normals)
+    return m
 
 
 def sugar() -> list[Part]:
-    return [at(cane_clump(5401, 0.34, 6), -0.13, -0.09, "clump_a"), at(cane_clump(5402, 0.31, 5), 0.15, -0.05, "clump_b"),
-            at(cane_clump(5403, 0.28, 5), -0.01, 0.14, "clump_c")]
+    """One wide clump of very thick canes that rise together and arch over outward, so their rings are seen from above, with
+    only a few short, broad blades at each tip."""
+    rng = np.random.default_rng(5401)
+    skins = {CANE: [], CANE_PURPLE: [], CANE_YOUNG: []}
+    rings, leaves = [], []
+    # Heading (degrees, 90 is the camera), lean at the tip (radians from upright), length and colour.
+    for degrees, lean, length, skin in ((300, 1.0, 0.6, CANE), (212, 1.45, 0.6, CANE_YOUNG), (338, 1.6, 0.6, CANE_PURPLE),
+                                        (178, 1.8, 0.56, CANE_PURPLE), (18, 1.85, 0.54, CANE), (138, 1.75, 0.46, CANE_YOUNG),
+                                        (62, 1.7, 0.42, CANE_PURPLE)):
+        a = math.radians(degrees)
+        out = np.array([math.cos(a), 0, math.sin(a)])
+        foot = out * 0.055 + np.array([0, -0.04, 0])
+        stem, joints = cane(length, 0.03, max(3, round(length / 0.085)))
+        start = 0.08
+        skins[skin].append(lit(bent(stem, length, out, start, lean).transformed(np.eye(3), foot)))
+        rings.append(lit(bent(joints, length, out, start, lean).transformed(np.eye(3), foot)))
+        tip = bent(Mesh(np.array([[0, length, 0.0]]), np.zeros((0, 3), int), np.array([[0, 1.0, 0]])), length, out, start, lean)
+        way = tip.normals[0]
+        tuft = merge([blade(0.19 * rng.uniform(0.9, 1.1), 0.058, k * math.tau / 6 + rng.uniform(-0.2, 0.2), 0.95, 1.5, fold=0.45, widest=0.35)
+                      for k in range(6)] + [blade(0.14, 0.045, a, 1.45, 0.4, fold=0.5)])
+        leaves.append(orient(lit(tuft), way + np.array([0, 0.35, 0])).transformed(np.eye(3), foot + tip.positions[0]))
+    part = Part("clump", (0, 0, 0)).add(CANE_LEAF, merge(leaves)).add(CANE_JOINT, merge(rings))
+    for skin, stems in skins.items():
+        part.add(skin, merge(stems))
+    return [part]
 
 
 # --- tobacco ------------------------------------------------------------------------------------------------------
 
-TOBACCO_FLOWER = Material("TobaccoFlower", colour=(0.92, 0.36, 0.52), roughness=0.7, emissive=(0.06, 0.02, 0.03))
+TOBACCO_LEAF = leaf_skin("TobaccoLeaf", 0x173A1C, 0x235026, 0x386C30, 0x6E9450, veins=6)
+TOBACCO_FLOWER = Material("TobaccoFlower", colour=(0.9, 0.24, 0.42), roughness=0.6, emissive=(0.08, 0.015, 0.03), double_sided=True)
+TOBACCO_THROAT = Material("TobaccoThroat", colour=(0.98, 0.8, 0.5), roughness=0.7, emissive=(0.06, 0.04, 0.02))
 
 
-def tobacco_plant(seed: int, height: float) -> Part:
-    """A stout stalk ringed by huge drooping leaves, smaller toward the top, under a head of pink trumpets."""
-    rng = np.random.default_rng(seed)
-    stalk = turned([(height * 0.035, -0.02), (height * 0.03, height * 0.5), (height * 0.018, height * 0.88), (0.0, height * 0.9)], 7)
-    turn = rng.uniform(0, math.tau)
-    tiers = [_spray((0, height * y, 0), n, height * long, height * wide, rise, (1.2, 1.7), rng, turn=turn + y * 9)
-             for y, n, long, wide, rise in ((0.12, 5, 0.6, 0.34, (0.55, 0.8)), (0.36, 4, 0.5, 0.29, (0.7, 0.95)),
-                                            (0.58, 3, 0.36, 0.2, (0.85, 1.1)))]
-    leaves = merge(tiers)
-    darken_base([stalk, leaves], height)
-    flowers = []
-    for k in range(7):
-        a = k * GOLDEN_ANGLE
-        way = np.array([math.cos(a) * (0.0 if k == 0 else 0.8), 1.0, math.sin(a) * (0.0 if k == 0 else 0.8)])
-        trumpet = turned([(0.0, 0.0), (height * 0.014, height * 0.03), (height * 0.02, height * 0.09),
-                          (height * 0.055, height * 0.13), (0.0, height * 0.115)], 7)
-        flowers.append(orient(trumpet, way).transformed(np.eye(3), (0, height * 0.86, 0)))
-    return (Part(f"tobacco_{seed}", (0, 0, 0)).add(STALK, stalk).add(blades("TobaccoLeaves", TOBACCO_GREEN), leaves)
-            .add(TOBACCO_FLOWER, lit(merge(flowers))))
+def trumpet(length: float, mouth: float) -> tuple[Mesh, Mesh]:
+    """A trumpet flower along +Y from its foot, opening into a five-pointed star: the flower and its pale throat."""
+    flower = turned([(0.0, 0.0), (length * 0.07, length * 0.04), (length * 0.09, length * 0.45), (mouth * 0.4, length * 0.76),
+                     (mouth * 0.75, length * 0.92), (mouth, length), (mouth * 0.98, length * 1.015), (mouth * 0.7, length * 0.96),
+                     (mouth * 0.3, length * 0.84), (0.0, length * 0.8)], 40)
+    p = flower.positions
+    out = np.hypot(p[:, 0], p[:, 2])
+    star = 1 + 0.2 * np.cos(5 * np.arctan2(p[:, 2], p[:, 0])) * np.clip(out / mouth, 0, 1) ** 2
+    p[:, 0] *= star
+    p[:, 2] *= star
+    return flower, _ball(mouth * 0.24, 0.8, rows=6, sides=10).transformed(np.eye(3), (0, length * 0.84, 0))
 
 
 def tobacco() -> list[Part]:
-    spots = [(-0.17, -0.11, 0.27), (0.05, -0.16, 0.28), (0.21, -0.03, 0.25), (-0.06, 0.09, 0.25), (0.13, 0.15, 0.23)]
-    return [at(tobacco_plant(5501 + k, h), x, z, f"plant_{k}") for k, (x, z, h) in enumerate(spots)]
+    """One big plant: tiers of huge dark leaves, smaller toward the top, under a crown of a few very big pink trumpets."""
+    leaves = rosette(5501, [(7, 0.07, 0.44, 0.25, 0.42, 1.1), (6, 0.18, 0.38, 0.22, 0.6, 1.1), (5, 0.28, 0.3, 0.175, 0.8, 1.05),
+                            (5, 0.36, 0.2, 0.12, 0.95, 0.9)], jitter=0.07, widest=0.5)
+    stems = [turned([(0.03, -0.04), (0.024, 0.3), (0.014, 0.44), (0.0, 0.45)], 8)]
+    flowers, throats = [], []
+    for k, (degrees, lean) in enumerate(((270, 0.1), (90, 0.75), (205, 0.8), (335, 0.8))):
+        a = math.radians(degrees)
+        way = np.array([math.cos(a) * math.sin(lean), math.cos(lean), math.sin(a) * math.sin(lean)])
+        foot = np.array([0, 0.42, 0]) + way * 0.03
+        for mesh, kept in zip(trumpet(0.19 if k else 0.22, 0.088), (flowers, throats)):
+            kept.append(lit(orient(mesh, way, k * 0.5).transformed(np.eye(3), foot)))
+    return [Part("plant", (0, 0, 0)).add(TOBACCO_LEAF, leaves).add(STALK, lit(merge(stems), 0.8))
+            .add(TOBACCO_FLOWER, merge(flowers)).add(TOBACCO_THROAT, merge(throats))]
 
 
 # --- cannabis -----------------------------------------------------------------------------------------------------
 
-BUD = Material("CannabisBud", colour=(0.56, 0.68, 0.14), roughness=0.9, emissive=(0.05, 0.06, 0.01))
+CANNABIS_LEAF = leaf_skin("CannabisLeaf", 0x26591F, 0x3A7A2A, 0x5A9438, 0x9CC06C, veins=7)
+BUD = Material("CannabisBud", colour=(0.46, 0.6, 0.14), roughness=0.85, emissive=(0.04, 0.05, 0.01))
 
 
-def fingered_leaf(group: Group, foot, heading: float, rise: float, length: float, crown_centre, crown_scale: float) -> None:
-    """A leaf of seven narrow fingers fanning from the end of its stalk, the middle one longest."""
-    foot = np.asarray(foot, float)
-    out = np.array([math.cos(heading) * math.cos(rise), math.sin(rise), math.sin(heading) * math.cos(rise)])
-    palm = foot + out * length * 0.35
+def hemp_leaf(length: float, heading: float, rise: float, stalk: float) -> tuple[Mesh, Mesh]:
+    """A hemp leaf and its stalk: seven long, narrow, toothed fingers fanning from the end of a bare stalk, the middle one
+    longest and the last pair short and pointing back. The leaf is held out nearly level, so its shape faces the sky."""
+    out = np.array([math.cos(heading), 0, math.sin(heading)])
+    palm = out * stalk * math.cos(rise) + np.array([0, stalk * math.sin(rise), 0])
+    fingers = []
     for k in range(-3, 4):
-        reach = length * (1.0, 0.86, 0.64, 0.4)[abs(k)]
-        frond(group, palm, heading + k * 0.5, rise * (1 - 0.12 * abs(k)), reach, length * 0.2, 0.7, Atlas(2, 1).tile(abs(k)),
-              segments=3, fold=0.2, crown_centre=crown_centre, crown_scale=crown_scale)
+        reach = length * (1.0, 0.88, 0.66, 0.36)[abs(k)]
+        angle = (0.0, 0.5, 1.05, 1.85)[abs(k)] * (1 if k > 0 else -1)
+        finger = blade(reach, max(reach * 0.23, length * 0.12), heading + angle, 0.22, 0.6, fold=0.3, widest=0.52, rows=16, teeth=0.3, narrow=True)
+        t = np.hypot(finger.positions[:, 0], finger.positions[:, 2]) / reach
+        finger.shade = 0.72 + 0.28 * np.clip(t / 0.35, 0, 1)
+        fingers.append(finger.transformed(np.eye(3), palm + (0, 0.002 * (3 - abs(k)), 0)))
+    return merge(fingers), bodies.tube([(0, 0, 0), palm], [length * 0.03, length * 0.024], rows=3, sides=5)
 
 
-def cannabis_plant(seed: int, height: float) -> Part:
+def cannabis_plant(seed: int, size: float) -> Part:
+    """A few big hemp leaves held out open to the sky, about size from stem to tip, smaller ones over the gaps between them,
+    and one chunky bud in the middle."""
     rng = np.random.default_rng(seed)
-    stalk = turned([(height * 0.028, -0.02), (height * 0.022, height * 0.5), (0.0, height * 0.86)], 7)
-    group = Group()
-    turn = rng.uniform(0, math.tau)
-    for k in range(11):
-        t = k / 10
-        fingered_leaf(group, (0, height * (0.16 + 0.6 * t), 0), turn + k * GOLDEN_ANGLE, 0.35 + 0.5 * t,
-                      height * (0.4 - 0.2 * t), np.array([0, height * 0.4, 0]), height * 0.5)
-    leaves = mesh_of(group)
-    darken_base([stalk, leaves], height)
-    # The bud: small swellings packed round a cone, so it tapers evenly to its tip.
-    bud = []
-    for k in range(22):
-        t = k / 21
-        a, across = k * GOLDEN_ANGLE, height * 0.05 * (1 - t) ** 0.8
-        spot = np.array([math.cos(a) * across, height * (0.7 + 0.28 * t), math.sin(a) * across])
-        bud.append(_ball(height * (0.036 - 0.014 * t), 1.4, rows=6, sides=7).transformed(np.eye(3), spot))
-    return (Part(f"cannabis_{seed}", (0, 0, 0)).add(STALK, stalk).add(blades("CannabisLeaves", CANNABIS_GREEN), leaves)
+    turn = math.pi / 2 + rng.uniform(-0.2, 0.2)
+    leaves, stalks = [], []
+    for count, y, length, stalk, rise, shade in ((5, 0.12, 0.74, 0.36, 0.5, 0.88), (4, 0.36, 0.4, 0.2, 0.75, 1.0)):
+        for k in range(count):
+            a = turn + (k + (0.5 if y > 0.3 else 0.0)) * math.tau / count + rng.uniform(-0.08, 0.08)
+            leaf, stem = hemp_leaf(size * length * rng.uniform(0.95, 1.05), a, rise, size * stalk)
+            leaf.shade = leaf.shade * shade
+            # Neighbours at slightly different heights, so where fingers cross one lies clearly over the other.
+            foot = (0, size * (y + 0.05 * (k % 2)), 0)
+            leaves.append(leaf.transformed(np.eye(3), foot))
+            stalks.append(lit(stem.transformed(np.eye(3), foot), 0.85))
+    # The bud: plump scales half sunk in an egg, in a spiral, so it stays one shape that tapers to its tip.
+    low, tall, r = size * 0.42, size * 0.56, size * 0.13
+    bud = [_ball(r, tall / 2 / r, rows=9, sides=12).transformed(np.eye(3), (0, low + tall / 2, 0))]
+    for k in range(34):
+        t = (k + 1.0) / 35
+        a, across = k * GOLDEN_ANGLE, r * math.sin(math.acos(1 - 2 * t))
+        scale = _ball(size * 0.052, 1.5, rows=5, sides=6)
+        bud.append(orient(scale, (math.cos(a) * 0.45, 1, math.sin(a) * 0.45))
+                   .transformed(np.eye(3), (math.cos(a) * across * 0.9, low + tall * t, math.sin(a) * across * 0.9)))
+    stalks.append(lit(turned([(size * 0.05, -0.03), (size * 0.045, size * 0.44), (0.0, size * 0.46)], 7), 0.8))
+    return (Part(f"cannabis_{seed}", (0, 0, 0)).add(CANNABIS_LEAF, merge(leaves)).add(STALK, merge(stalks))
             .add(BUD, lit(merge(bud))))
 
 
 def cannabis() -> list[Part]:
-    spots = [(-0.17, -0.11, 0.29), (0.05, -0.16, 0.3), (0.21, -0.02, 0.27), (-0.06, 0.09, 0.27), (0.13, 0.15, 0.24)]
-    return [at(cannabis_plant(5601 + k, h), x, z, f"plant_{k}") for k, (x, z, h) in enumerate(spots)]
+    spots = [(-0.23, -0.14, 0.285), (0.23, -0.16, 0.275), (0.0, 0.23, 0.295)]
+    return [at(cannabis_plant(5601 + k, s), x, z, f"plant_{k}") for k, (x, z, s) in enumerate(spots)]
 
 
 # --- dye ----------------------------------------------------------------------------------------------------------
@@ -428,27 +466,35 @@ EARTH = Material("PotatoEarth", texture=soil(), roughness=0.95)
 POTATO = Material("Potato", texture=potato_skin(), roughness=0.85)
 
 
-def potato_mound(seed: int, wide: float, potatoes: int) -> Part:
-    """A low mound of dark earth, wide in radius, with potatoes breaking out of it: one on top, the rest round it."""
-    rng = np.random.default_rng(seed)
-    tall = wide * 0.42
-    mound = finish(blob((wide, tall, wide * 0.92), seed, subdivisions=3, lumps=0.12))
-    found = []
-    for k in range(potatoes):
-        # The ring starts on the side facing the camera (+z).
-        a = math.pi / 2 + math.tau * k / max(potatoes - 1, 1) + rng.uniform(-0.15, 0.15)
-        out = 0.0 if k == potatoes - 1 else rng.uniform(0.6, 0.72)
-        r = wide * rng.uniform(0.19, 0.24)
-        lump = box_uvs(finish(blob((r * 1.45, r * 0.85, r), seed * 3 + k, subdivisions=2, lumps=0.22)), r * 2.6)
-        lump = orient(lump, (math.cos(a) * out * 0.7, 1, math.sin(a) * out * 0.7), rng.uniform(0, math.tau))
-        found.append(lump.transformed(np.eye(3), (math.cos(a) * wide * out, tall * math.sqrt(1 - out * out) + r * 0.05,
-                                                  math.sin(a) * wide * out * 0.92)))
-    return Part(f"potato_{seed}", (0, 0, 0)).add(EARTH, lit(mound)).add(POTATO, lit(merge(found)))
-
-
 def potato() -> list[Part]:
-    spots = [(-0.16, -0.11, 0.2, 6), (0.18, -0.12, 0.17, 5), (0.04, 0.17, 0.18, 5)]
-    return [at(potato_mound(5901 + k, wide, n), x, z, f"mound_{k}") for k, (x, z, wide, n) in enumerate(spots)]
+    """Big potatoes half sunk in one thin patch of dark earth. All of it is one "contour" part: the patch is a skin
+    that runs out to nothing at its edge and bends over the ground, so it never stands on a slope as a base would."""
+    patch = Plot(0.25, 0.21, 5901, ragged=0.025)
+    # Middle (x, z), half length and heading.
+    spots = [(-0.1, -0.085, 0.066, 0.5), (0.065, -0.1, 0.062, -0.4), (0.0, 0.005, 0.072, 0.2), (-0.13, 0.05, 0.064, -0.5),
+             (0.135, 0.015, 0.06, 0.9), (0.065, 0.105, 0.064, -0.1), (-0.045, 0.125, 0.056, 0.6)]
+
+    def earth(x, z):
+        flat = np.stack([x.ravel(), 0 * x.ravel(), z.ravel()], 1)
+        clods = fbm(flat * 45, 3).reshape(x.shape)
+        # Pushed up a little round each potato.
+        near = np.max([np.exp(-((x - px) ** 2 + (z - pz) ** 2) / (r * 1.15) ** 2) for px, pz, r, _ in spots], axis=0)
+        return (0.005 + 0.016 * near + 0.016 * clods) * np.clip((1 - patch.reach(x, z)) / 0.35, 0, 1) ** 0.7 - 0.002
+
+    ground = surface(patch, earth, tile=0.22, step=0.009, skirt=0.01)
+    ground.shade = 0.72 + 0.28 * np.clip(ground.positions[:, 1] / 0.024, 0, 1)
+    found = []
+    for k, (x, z, r, heading) in enumerate(spots):
+        lump = box_uvs(finish(blob((r, r * 0.66, r * 0.7), 5911 + k, subdivisions=2, lumps=0.13, scale=1.1)), r * 2.6)
+        c, s = math.cos(heading), math.sin(heading)
+        found.append(lump.transformed(np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]), (x, r * 0.26, z)))
+    rng = np.random.default_rng(5902)
+    clods = []
+    for k in range(16):
+        a, r = k * GOLDEN_ANGLE, rng.uniform(0.007, 0.016)
+        x, z = np.array([math.cos(a) * patch.half_x, math.sin(a) * patch.half_z]) * patch.edge(a) * rng.uniform(0.86, 1.1)
+        clods.append(box_uvs(finish(blob((r, r * 0.7, r), 5930 + k, subdivisions=1, lumps=0.3)), 0.3).transformed(np.eye(3), (x, r * 0.35, z)))
+    return [Part("contour_patch", (0, 0, 0)).add(EARTH, merge([ground, lit(merge(clods), 0.85)])).add(POTATO, lit(merge(found)))]
 
 
 MODELS = {

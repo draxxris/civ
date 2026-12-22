@@ -16,10 +16,16 @@ class Plot:
     half_x: float
     half_z: float
     seed: int
+    # How deep small bites break up the outline, as a share of the plot's size: crumbled earth rather than a pond's shore.
+    ragged: float = 0.0
 
     def edge(self, angle):
         phase = np.random.default_rng(self.seed).uniform(0, 10, 2)
-        return 1 + 0.12 * np.sin(3 * angle + phase[0]) + 0.07 * np.sin(5 * angle + phase[1])
+        smooth = 1 + 0.12 * np.sin(3 * angle + phase[0]) + 0.07 * np.sin(5 * angle + phase[1])
+        if not self.ragged:
+            return smooth
+        bites = np.sin(11 * angle + phase[1]) + 0.8 * np.sin(17 * angle + 2 * phase[0]) + 0.7 * np.sin(29 * angle + 3 * phase[1])
+        return smooth + self.ragged * bites
 
     def reach(self, x, z):
         """How far out a point is: 1 on the edge, less inside."""

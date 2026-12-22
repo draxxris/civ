@@ -39,11 +39,12 @@ def leaf_skin(name: str, deep: int, body: int, edge: int, rib: int, veins: int =
 
 
 def blade(length: float, width: float, heading: float, rise: float, droop: float, fold: float = 0.35, widest: float = 0.42,
-          rows: int = 9) -> Mesh:
+          rows: int = 9, teeth: float = 0.0, narrow: bool = False) -> Mesh:
     """One leaf from the origin, setting out along heading at an angle rise above level and bending down by droop
     (radians) on its way to a pointed tip. fold is how far its halves stand up from the rib, a share of their width;
-    widest is where along it the blade is broadest."""
-    across = np.array([-1.0, -0.55, 0.0, 0.55, 1.0])
+    widest is where along it the blade is broadest; teeth cuts every other row in by that share, for a toothed edge. A
+    narrow blade is flat on each side of its rib, at half the triangles."""
+    across = np.array([-1.0, 0.0, 1.0] if narrow else [-1.0, -0.55, 0.0, 0.55, 1.0])
     t = np.linspace(0, 1, rows)
     angle = rise - droop * t ** 1.3
     step = length / (rows - 1)
@@ -52,7 +53,7 @@ def blade(length: float, width: float, heading: float, rise: float, droop: float
     # Rises from a narrow stalk to its broadest, then runs in to the tip.
     share = np.where(t < widest, 0.1 + 0.9 * np.sin(np.minimum(t / widest, 1) * math.pi / 2) ** 1.4,
                      np.cos(np.clip((t - widest) / (1 - widest), 0, 1) * math.pi / 2) ** 0.85)
-    half = np.maximum(share, 0.0) * width / 2
+    half = np.maximum(share, 0.0) * width / 2 * np.where(np.arange(rows) % 2, 1.0, 1 - teeth)
     c, s = math.cos(heading), math.sin(heading)
     side = across[None, :] * half[:, None]
     lift = np.abs(side) * fold

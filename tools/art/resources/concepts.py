@@ -3,7 +3,11 @@
 mise run art:resource-concepts -- NAME --subject TEXT --direction TEXT [--direction TEXT ...] [--weak TEXT] [--note TEXT]
 mise run art:resource-concepts -- NAME --subject TEXT --revise FILE --direction TEXT
 
-The second form changes a concept already drawn (a file of the resource's folder) instead of starting from the model.
+mise run art:resource-concepts -- NAME --subject TEXT --grid --direction TEXT (four times) [--style NAME ...]
+
+The second form changes a concept already drawn (a file of the resource's folder) instead of starting from the model. The
+third draws four designs in one image, a 2x2 grid with a direction for each cell, which costs far less than four images;
+--style shows it finished models of other resources to match.
 
 Everything goes to docs/resource-concepts/NAME: the images cost money and cannot be drawn again the same way, so nothing
 is overwritten. The drawing itself is done by the OpenRouter image script (OPENROUTER_IMAGES, by default the one of the
@@ -44,6 +48,37 @@ the player normally sees it on the right half. Draw the same concept again with 
 camera angle, two-half layout, plain grey background and shadow, and no text. Both halves show the same new design. \
 {note} Change only this: {direction}"""
 
+GRID = """\
+The first reference image shows one 3D model from a strategy game: {subject}, a resource that stands on a map tile. Its \
+left half shows it close up, its right half the same model at the size the player normally sees it, from the same high \
+camera angle (50 degrees down). {weak} {style}
+
+Draw one image divided into a 2x2 grid of four equal cells, separated by thin straight white lines. Each cell is a \
+different redesign of the model, clearly unlike the other three, that is recognised at once as {subject}, even when small. \
+Every cell has the layout of the first reference: the design close up in its left half and the very same design small in \
+its right half, wholly inside the cell, the same camera angle, the same plain neutral grey background, soft shadow \
+falling to the lower right. No text, numbers or labels.
+
+Style: a stylised, hand-crafted 3D game asset with bold simple shapes, clean silhouettes and clear natural colours, \
+simple enough to build as a low-poly mesh; not photorealistic and without tiny detail. Leaves are few, broad and solid, \
+in a rich mid to deep green, never lime. Show only the resource as found in the wild: no pots, baskets, stakes, fences, \
+tools, soil beds or people. {note}
+
+Top left cell: {cells[0]}
+Top right cell: {cells[1]}
+Bottom left cell: {cells[2]}
+Bottom right cell: {cells[3]}"""
+STYLE = """The other reference images show finished models of other resources in the same layout: match their style, leaf \
+shapes, colours and finish, but not their plants."""
+SHEETS = Path("/var/tmp/ariel/resource-sheets")
+
+
+def sheet(name: str, out: Path) -> Path:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["mise", "run", "art:resource-sheet", "--", name, str(out)], cwd=ROOT, check=True,
+                   stdout=subprocess.DEVNULL)
+    return out
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -53,7 +88,14 @@ def main() -> int:
     parser.add_argument("--weak", default="It is hard to recognise at the small size.", help="what is wrong with it now")
     parser.add_argument("--note", default="", help="anything else every concept must follow")
     parser.add_argument("--revise", metavar="FILE", help="a concept of this resource to change, such as option3-....jpg")
+    parser.add_argument("--grid", action="store_true", help="draw four directions as one 2x2 grid")
+    parser.add_argument("--style", action="append", default=[], metavar="NAME", help="with --grid: a finished resource to match")
+    parser.add_argument("--resolution", help="1K, 2K, 4K or 8K (default 2K, or 4K for a grid)")
     args = parser.parse_args()
+    if args.grid and (len(args.direction) != 4 or args.revise):
+        parser.error("--grid takes four directions and no --revise")
+    if args.style and not args.grid:
+        parser.error("--style needs --grid")
     out = ROOT / "docs/resource-concepts" / args.name
     out.mkdir(parents=True, exist_ok=True)
     before = out / "before.png"
@@ -61,20 +103,27 @@ def main() -> int:
     if args.revise and not reference.exists():
         parser.error(f"no concept {reference}")
     if not before.exists():
-        subprocess.run(["mise", "run", "art:resource-sheet", "--", args.name, str(before)], cwd=ROOT, check=True,
-                       stdout=subprocess.DEVNULL)
-    first = len(list(out.glob("option*"))) + 1
+        sheet(args.name, before)
+    kind = "grid" if args.grid else "option"
+    first = len(list(out.glob(f"{kind}*"))) + 1
+    references = [str(reference.relative_to(ROOT))] + [str(sheet(n, SHEETS / f"{n}.png")) for n in args.style]
+    resolution = args.resolution or ("4K" if args.grid else "2K")
 
     def draw(k: int) -> int:
-        prompt = (REVISION if args.revise else PROMPT).format(subject=args.subject, weak=args.weak, note=args.note, direction=args.direction[k])
+        if args.grid:
+            prompt = GRID.format(subject=args.subject, weak=args.weak, note=args.note, cells=args.direction,
+                                 style=STYLE if args.style else "")
+        else:
+            prompt = (REVISION if args.revise else PROMPT).format(subject=args.subject, weak=args.weak, note=args.note,
+                                                                 direction=args.direction[k])
         return subprocess.run([sys.executable, str(SCRIPT), "--model", MODEL, "--prompt", prompt, "--count", "1",
-                               "--no-chain", "--resolution", "2K", "--aspect-ratio", "16:9",
-                               "--reference", str(reference.relative_to(ROOT)),
-                               "--output-dir", str(out.relative_to(ROOT)), "--prefix", f"option{first + k}"],
+                               "--no-chain", "--resolution", resolution, "--aspect-ratio", "16:9",
+                               *(a for f in references for a in ("--reference", f)),
+                               "--output-dir", str(out.relative_to(ROOT)), "--prefix", f"{kind}{first + k}"],
                               cwd=ROOT).returncode
 
     with ThreadPoolExecutor(3) as pool:
-        return max(pool.map(draw, range(len(args.direction))))
+        return max(pool.map(draw, range(1 if args.grid else len(args.direction))))
 
 
 if __name__ == "__main__":
