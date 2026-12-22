@@ -54,4 +54,33 @@ public sealed class ResourceStanceTests
         // Without one the resource makes way.
         Assert.NotEqual(BonusSpot.Centre, Place(built: true, ResourceStance.Usual).Spot);
     }
+    [Fact]
+    public void A_resource_behind_its_improvement_takes_a_back_corner_whatever_the_ground()
+    {
+        // Low ground passes for the beach here and there, which sends a resource that is free to choose to any of the spots.
+        var snapshot = TerrainTestMaps.Uniform(ReliefClass.Flat);
+        var behind = new ResourceStance { Behind = true };
+        var free = new HashSet<int>();
+        var kept = new HashSet<int>();
+        for (int seed = 1; seed <= 20; seed++)
+        {
+            var field = new TerrainField(snapshot, seed);
+            for (int tile = 80; tile < 100; tile++)
+            {
+                var (x, z) = TerrainTestMaps.Centre(snapshot.Grid.HexOf(new TileId(tile)));
+                free.Add(BonusSpot.Place(field, x, z, water: false, 0.5, built: true).Spot);
+                kept.Add(BonusSpot.Place(field, x, z, water: false, 0.5, built: true, stance: behind).Spot);
+            }
+        }
+        Assert.Contains(free, spot => BonusSpot.Offset(spot).Z > 0);
+        Assert.Equal(2, kept.Count);
+        Assert.All(kept, spot => Assert.True(BonusSpot.Offset(spot).Z < 0 && Math.Abs(BonusSpot.Offset(spot).X) > 0.1));
+    }
+
+    [Fact]
+    public void Only_the_spots_on_the_right_of_the_tile_lay_a_model_out_the_other_way_round()
+    {
+        // Back-left, back-right, front-left, front-right, back, front, centre.
+        Assert.Equal([false, true, false, true, false, false, false], Enumerable.Range(0, BonusSpot.Count + 1).Select(BonusSpot.OnRight));
+    }
 }

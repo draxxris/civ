@@ -5,7 +5,8 @@ namespace Ariel.Client;
 
 /// <summary>
 /// How an improvement's model and the resource on its tile are drawn together. The improvement's scene extra
-/// <c>centreRoom</c> is the radius it leaves free round the tile centre for any resource, and <c>resources</c> names the
+/// <c>centreRoom</c> is the radius it leaves free round the tile centre for any resource, <c>faceDownhill</c> (a model
+/// that lies to one side of its tile) leaves it only the back corners, and <c>resources</c> names the
 /// resources it treats in a way of its own, by content id, each with any of:
 /// <c>"hidden": true</c> (not drawn), <c>"room": r</c> (it stays on the centre, as large as r),
 /// <c>"ring": r</c> (its standing parts are pushed out of a circle of radius r) and <c>"without": "tar,bubbles"</c> (effects left out).
@@ -19,7 +20,10 @@ internal sealed partial class ImprovementRenderer
 
     private static ResourceStances StancesOf(GltfState state)
     {
-        var usual = ResourceStance.Usual with { Room = ExtraOf(state, "centreRoom")?.AsDouble() ?? 0 };
+        var usual = ResourceStance.Usual with
+        {
+            Room = ExtraOf(state, "centreRoom")?.AsDouble() ?? 0, Behind = ExtraOf(state, "faceDownhill")?.AsBool() == true,
+        };
         var named = new Dictionary<string, ResourceStance>(StringComparer.Ordinal);
         if (ExtraOf(state, "resources") is { } listed)
             foreach (var (bonus, entry) in listed.AsGodotDictionary())

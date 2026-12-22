@@ -138,6 +138,31 @@ public sealed class ScatterPlannerTests(LoadedMods mods) : IClassFixture<LoadedM
         if (flag == ScatterPlanner.ClearTile) Assert.DoesNotContain(props, p => p.Tile == tile);
     }
 
+    [Theory]
+    [InlineData(0.4, -0.04, 0.4)]
+    [InlineData(-0.4, 0.1, 0.3)]
+    public void A_centre_clearing_keeps_its_own_disc_free_and_no_other(double dx, double dz, double radius)
+    {
+        var snapshot = Map();
+        int tile = 10 * snapshot.Width + 10;
+        var (x, z) = snapshot.Grid.HexOf(new TileId(tile)).ToPixel(1);
+        double Distance(ScatterInstance p, double ox, double oz) => Math.Sqrt((p.X - x - ox) * (p.X - x - ox) + (p.Z - z - oz) * (p.Z - z - oz));
+        var extras = new int[snapshot.Grid.Count];
+        extras[tile] = ScatterPlanner.AsideClearing(dx, dz, radius);
+        var props = Plan(snapshot, extras: extras);
+        var usual = Plan(snapshot);
+        // The disc it was given is clear, however its centre was rounded to fit the extras bits.
+        Assert.DoesNotContain(props, p => Distance(p, dx, dz) < radius);
+        // What the usual disc on the centre kept clear, and the new disc does not reach, stands.
+        Assert.Contains(usual, p => Distance(p, 0, 0) < 0.35 && Distance(p, dx, dz) > radius + 0.05);
+        Assert.Contains(props, p => Distance(p, 0, 0) < 0.35 && Distance(p, dx, dz) > radius + 0.05);
+        // A unit standing on the centre still keeps it clear.
+        extras[tile] |= ScatterPlanner.ClearCentre;
+        Assert.DoesNotContain(Plan(snapshot, extras: extras), p => Distance(p, 0, 0) < 0.35 || Distance(p, dx, dz) < radius);
+        // Only that tile's neighbourhood changes.
+        Assert.DoesNotContain(usual.Except(props), p => Distance(p, 0, 0) > 1.2);
+    }
+
     /// <summary>A river along the foot of a wall into the sea: the wall's rock columns stand along the raised bank down to
     /// the coast, so the mouth's boulders on that bank keep clear of the face, and still hide the rest of the seam between
     /// the bank and the beach.</summary>

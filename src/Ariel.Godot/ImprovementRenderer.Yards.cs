@@ -57,7 +57,7 @@ internal sealed partial class ImprovementRenderer
     {
         if (site.Yard is not { } yard)
         {
-            var at = site.Centre + turn * (piece.Offset * site.Scale);
+            var at = site.Centre + turn * ((site.Mirrored ? LeftForRight * piece.Offset : piece.Offset) * site.Scale);
             if (site.Stance.Ring > 0) return PushedOut(site, index, at) is { } pushed ? (pushed, turn) : null;
             return (at, turn);
         }

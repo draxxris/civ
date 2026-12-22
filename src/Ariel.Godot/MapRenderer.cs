@@ -110,7 +110,7 @@ internal sealed partial class MapRenderer : Node3D
         _improvements = new ImprovementRenderer(icons.Catalog, Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt, DrawnAt, assets.CloudNoise);
         _workedGround = new WorkedGround(_improvements);
         _terrain = new TerrainRenderer(session, icons.Catalog, assets, _improvements.ClearsTile, _improvements.ReachOf,
-            _improvements.ClearingOf, _improvements.StanceOf, _improvements.CropOf);
+            _improvements.ClearingOf, _improvements.ClearDiscOf, _improvements.StanceOf, _improvements.CropOf);
         _cities = new CityRenderer(Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt, DrawnGroundAt);
         AddChild(_terrain);
         AddChild(_improvements);

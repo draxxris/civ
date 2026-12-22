@@ -9,6 +9,9 @@ namespace Ariel.Client;
 internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float Yaw, float Fog)
 {
     public bool Decayed { get; init; }
+    /// <summary>The model is laid out the other way round, left for right: its parts stand mirrored, each still itself, and
+    /// its banks (ImprovementRenderer.Contours.cs) are mirrored whole.</summary>
+    public bool Mirrored { get; init; }
     /// <summary>How much larger than authored the model is drawn, its layout and parts alike (resources, BonusSpot).</summary>
     public float Scale { get; init; } = 1;
     /// <summary>For a resource, what the improvement on its tile makes of it (ImprovementRenderer.Resources.cs).</summary>
@@ -34,7 +37,12 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// building stands upright on a slope. A part whose name starts with <c>ground</c> is tilted to the surface instead
 /// (garden plots, rails). Scene extras <c>{"clear": "centre"}</c> keep scatter props on the tile. Scene extras
 /// <c>{"faceRiver": true}</c> ask the map to stand the model on the river's near waterline, +X straight across the water
-/// (the watermill wheel stands in the river). Scene extras <c>{"shader": "&lt;name&gt;"}</c> draw the model with
+/// (the watermill wheel stands in the river). Scene extras <c>{"faceDownhill": true}</c> turn a model so
+/// its front, on +Z, looks down the slope (<see cref="DownhillTurn"/>), and leave the tile's resource only its back corners, the model
+/// laid out the other way round for one on the right.
+/// Scene extras <c>{"clearDisc": [x, z, radius]}</c> ask for the disc that holds a model lying to
+/// one side of the tile centre (as authored, for a resource on the left) to be kept free of scatter props, in place of the usual disc on the centre
+/// (<see cref="ScatterPlanner.AsideClearing"/>). Scene extras <c>{"shader": "&lt;name&gt;"}</c> draw the model with
 /// <c>res://shaders/&lt;name&gt;.gdshader</c> and the surface textures it declares:
 /// <c>"improvement"</c> for the improvements modelled in Blender (tools/art/improvements_blender, the kind table and
 /// colour convention in its surface.py). Scene extras <c>{"materials": "own"}</c> keep the model's own glTF materials
@@ -85,11 +93,11 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// improvement makes of the tile's resource (ImprovementRenderer.Resources.cs). Ashore says, per piece, whether it is drawn on land only (scene
     /// extras <c>ashore</c>). Crop holds a resource's row parts, which are not among its pieces; UsualCrop, Cart (a piece's index, -1 for
     /// none) and Idle (per piece) are an improvement's, all explained in ImprovementRenderer.Crops.cs. House is the piece that has a yard (-1 for none,
-    /// ImprovementRenderer.Yards.cs).</summary>
-    private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
+    /// ImprovementRenderer.Yards.cs). Disc is the ground it asks to keep free of props (<see cref="ClearDiscOf"/>), or null.</summary>
+    private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, bool FacesDownhill, int CityRing, WallKit? Kit,
         IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields,
         float Reach, float Clearing, ResourceStances Resources, Effect[] Effects, bool[] Ashore,
-        Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House);
+        Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House, (float X, float Z, float Radius)? Disc);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
     private enum Stands { Always, Sound, Decayed }
@@ -109,8 +117,9 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     };
     /// <summary>Wall kit parts draw stone, slate and timber from the surface kind in their vertex colour alpha.</summary>
     private ShaderMaterial? _wallMaterial;
-    /// <summary>The surface shaders models name in their scene extras (<c>shader</c>), by name.</summary>
-    private readonly Dictionary<string, ShaderMaterial> _shaderMaterials = new(StringComparer.Ordinal);
+    /// <summary>The surface shaders models name in their scene extras (<c>shader</c>), by name, as rigid and as contoured meshes
+    /// (ImprovementRenderer.Contours.cs) draw them.</summary>
+    private readonly Dictionary<(string Shader, bool Contoured), ShaderMaterial> _shaderMaterials = new();
 
     /// <summary>Instances drawn by the last rebuild (one world copy).</summary>
     public int Instances { get; private set; }
@@ -129,11 +138,32 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// rocks, as authored; 0 when it asks for none. For a resource that the props round it would hide.</summary>
     public float ClearingOf(string id) => ModelOf(id)?.Clearing ?? 0;
 
+    /// <summary>The disc the model asks (scene extras <c>"clearDisc": [x, z, radius]</c>, from the tile centre as authored,
+    /// for a model laid out for a resource on the left) to keep scatter props off instead of the usual disc on the tile centre,
+    /// or null when it asks for none. A model that faces downhill is laid out the other way round for a resource on the
+    /// right (<paramref name="resourceOnRight"/>), and so is its disc.</summary>
+    public (double X, double Z, double Radius)? ClearDiscOf(string id, bool resourceOnRight)
+    {
+        if (ModelOf(id) is not { Disc: { } disc } model) return null;
+        return (resourceOnRight && model.FacesDownhill ? -disc.X : disc.X, disc.Z, disc.Radius);
+    }
+
+    private static (float X, float Z, float Radius)? DiscOf(GltfState state)
+    {
+        if (ExtraOf(state, "clearDisc") is not { VariantType: Variant.Type.Array } listed) return null;
+        var disc = listed.AsGodotArray();
+        if (disc.Count != 3) throw new InvalidOperationException("clearDisc is [x, z, radius]");
+        return ((float)disc[0].AsDouble(), (float)disc[1].AsDouble(), (float)disc[2].AsDouble());
+    }
+
     /// <summary>True when the improvement's model fills its tile, so no scatter props may grow through it.</summary>
     public bool ClearsTile(string id) => ModelOf(id)?.ClearsTile == true;
 
     /// <summary>True when the model asks (scene extras <c>"faceRiver": true</c>) to stand on the river bank, +X across the water.</summary>
     public bool FacesRiver(string id) => ModelOf(id)?.FacesRiver == true;
+
+    /// <summary>True when the model asks (scene extras <c>"faceDownhill": true</c>) for its front, +Z, to look down the slope.</summary>
+    public bool FacesDownhill(string id) => ModelOf(id)?.FacesDownhill == true;
 
     /// <summary>The highest-tier ring among a city's completed buildings. Scene extras <c>cityRing</c> define the tier.</summary>
     public string? CityRing(City? city) => city?.Buildings
@@ -156,8 +186,10 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             if (drawn.Cover != null || drawn.Contour != null || placement.Lost) continue;
             var key = (placement.Id, placement.Piece);
             if (!batches.TryGetValue(key, out var list)) batches[key] = list = new();
-            list.Add((Seat(model.Pieces[placement.Piece], placement), new Color(placement.Fog, placement.Fog, placement.Fog),
-                new Color(placement.Decayed ? 1 : 0, model.Splash, 0, 0)));
+            var seat = Seat(model.Pieces[placement.Piece], placement);
+            var up = NormalAt(seat.Origin.X, seat.Origin.Z);
+            list.Add((seat, new Color(placement.Fog, placement.Fog, placement.Fog),
+                new Color(placement.Decayed ? 1 : 0, model.Splash, -up.X / up.Y, -up.Z / up.Y)));
         }
         Instances = Triangles = 0;
         foreach (var ((id, index), list) in batches)
@@ -228,7 +260,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 if (PlaceOf(site, i, piece, turn) is not { } place) continue;
                 // A wreck is absent from a sound improvement altogether; a ruined part stays as its earth patch.
                 if (site.Decayed || model.Stands[i] != Stands.Decayed)
-                    placements.Add(new Placement(site.Id, i, place.At, place.Turn * piece.Basis.Scaled(Vector3.One * site.Scale), site.Fog,
+                    placements.Add(new Placement(site.Id, i, place.At, place.Turn * LaidOut(site, piece).Scaled(Vector3.One * site.Scale), site.Fog,
                         Seed(site.Centre, footprint), site.Decayed, site.Decayed && model.Stands[i] == Stands.Sound, site.Crop));
                 if (piece.Footprint != null) footprint++;
             }
@@ -248,18 +280,25 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         return placements;
     }
 
+    private static readonly Basis LeftForRight = Basis.FromScale(new Vector3(-1, 1, 1));
+
+    /// <summary>A piece's own turn in its site's layout: mirrored, a rigid part turns the other way, and a bank is mirrored itself.</summary>
+    private static Basis LaidOut(ImprovementSite site, Piece piece) =>
+        !site.Mirrored ? piece.Basis : piece.Contour != null ? LeftForRight * piece.Basis : LeftForRight * piece.Basis * LeftForRight;
+
     private bool IsAtSea(ImprovementSite site) => ground(site.Centre.X, site.Centre.Z) <= SeaLevel;
 
     /// <summary>The wall kits' material: the wall_masonry shader with its surface textures (src/Ariel.Godot/Walls).</summary>
     private static ShaderMaterial WallMaterial() => SurfaceMaterials.Create("wall_masonry");
 
     /// <summary>The material of models whose scene extras name a shader (<c>res://shaders/&lt;name&gt;.gdshader</c>), shared
-    /// by every model naming it.</summary>
-    private ShaderMaterial ShaderMaterialOf(string shader)
+    /// by every model naming it. Contoured meshes give in their UVs what an instance's custom data would tell it.</summary>
+    private ShaderMaterial ShaderMaterialOf(string shader, bool contoured = false)
     {
-        if (!_shaderMaterials.TryGetValue(shader, out var material))
-            _shaderMaterials[shader] = material = SurfaceMaterials.Create(shader);
-        return material;
+        if (_shaderMaterials.TryGetValue((shader, contoured), out var material)) return material;
+        material = SurfaceMaterials.Create(shader);
+        if (contoured) material.SetShaderParameter("contoured", true);
+        return _shaderMaterials[(shader, contoured)] = material;
     }
 
     private Transform3D Seat(Piece piece, Placement placement)
@@ -343,13 +382,13 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             int cityRing = ExtraOf(state, "cityRing")?.AsInt32() ?? 0;
             var kit = cityRing > 0 ? KitFrom(outlines) : null;
             return new Model(pieces.ToArray(), ExtraOf(state, "clear")?.AsString() != "centre",
-                ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
+                ExtraOf(state, "faceRiver")?.AsBool() == true, ExtraOf(state, "faceDownhill")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
                 (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray(),
                 ExtraOf(state, "fields")?.AsString(), ReachOf(pieces), (float)(ExtraOf(state, "clearing")?.AsDouble() ?? 0),
                 StancesOf(state), EffectsOf(state), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray(),
                 CropFrom(rows, cropParts), cropExtra is { VariantType: Variant.Type.String } ? cropExtra.Value.AsString() : null,
                 cart.Length == 0 ? -1 : pieceNames.IndexOf(cart[0]), pieceNames.Select(idle.Contains).ToArray(),
-                house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]));
+                house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]), DiscOf(state));
         }
         catch (Exception e)
         {

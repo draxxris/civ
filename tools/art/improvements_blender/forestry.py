@@ -1,26 +1,26 @@
 """Camps, woodcutters, lumber mills, forest preserves and hybrid forests, modelled after
-tools/art/sources/improvements/forestry/ (camps.png: hunting camp, jungle stilt hut, log cabin, saw shed, ranger lodge
+tools/art/sources/improvements/forestry/ (camps.png: jungle stilt hut, log cabin, saw shed, ranger lodge
 and lookout tower; hybrid.png: research pod, sensor mast, engineered trees).
 
 These stand among the tile's trees (clear "centre": the scatter keeps no tree trunk within 0.35 of the centre), so
-each keeps to the middle of the tile: its layout within about 0.3 of the centre once enlarged by SCALE.
+each keeps to the middle of the tile: its layout within about 0.3 of the centre once enlarged by SCALE. The camp lies to one
+side of it, away from the corner its tile's resource stands in, and says in the scene extra clearDisc which disc is kept clear.
 """
 from __future__ import annotations
 
 import math
 
 from . import kit_farm as KIT
-from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, LOGS, METAL, PANEL, PLAIN, THATCH, Part, faces_of,
-                       paint)
-from .farm_props import (ASH, BARK, DARK, DOOR_OAK, EMBER, FIELDSTONE, FIELDSTONE_DARK, HIDE, HIDE_DARK, IRON, LOG,
-                         LOG_END, PANE, PLANKS, SHINGLES, SHINGLES_DARK, SLATES, TIMBER, TIMBER_LIGHT, WEATHERED,
+from .hunting_camp import footprint as camp_footprint, hunting_camp
+from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, LOGS, METAL, PANEL, PLAIN, THATCH, Part,
+                       faces_of, paint)
+from .farm_props import (ASH, BARK, DARK, DOOR_OAK, EMBER, FIELDSTONE, FIELDSTONE_DARK, IRON, LOG, LOG_END,
+                         PANE, PLANKS, SHINGLES, SHINGLES_DARK, SLATES, TIMBER, TIMBER_LIGHT, WEATHERED,
                          chimney, log, log_pile, stone_ring)
 
 # Drawn this much larger than modelled, to read among the tile's trees from the strategy camera.
 SCALE = 1.3
 
-POLE = paint(0x6E5236, BOARDS)
-HIDE_BAND = paint(0x8E4A2E, CLOTH)
 STUMP = paint(0x7A5A3A, LOGS)
 STUMP_TOP = paint(0xC99E68)
 BLADE = paint(0xB8BEC4, METAL)
@@ -34,48 +34,6 @@ def stump(p: Part, x, z, r=0.022, h=0.03, axe=False):
         p.box(x - 0.012, x + 0.006, h - 0.004, h + 0.012, z - 0.002, z + 0.002, IRON)
 
 
-# Hunting camp: hide tipis, a fire ring, a drying rack with hides.
-
-def tipi(name, x, z, yaw, r=0.07, h=0.17, seed=0):
-    """A tipi: a hide cone with a painted band and a door flap pinned open, the poles crossing out of the top."""
-    p = Part(name, x, z, yaw)
-    sides = 9
-    cover_h = h * 0.78
-    p.cyl(0, 0, r, r * 0.12, FOOT * 0.3, cover_h, HIDE, sides=sides, caps=False, phase=math.pi / 2 + math.pi / sides)
-    # The painted band and a darker skirt, as thin rings standing a hair proud of the cover.
-    for y0, y1, colour in ((0.012, 0.028, HIDE_BAND), (h * 0.42, h * 0.47, HIDE_DARK)):
-        r0, r1 = r * (1 - y0 / cover_h * 0.88) + 0.0015, r * (1 - y1 / cover_h * 0.88) + 0.0015
-        p.cyl(0, 0, r0, r1, y0, y1, colour, sides=sides, caps=False, phase=math.pi / 2 + math.pi / sides)
-    # Door: a dark triangle on the +Z front and the flap folded back beside it.
-    fz = r * 0.98
-    p.poly([(-0.018, 0.004, fz - 0.002), (0.018, 0.004, fz - 0.002), (0.0, 0.07, fz * 0.62)], DARK, (0, 0.03, 0))
-    p.hull([(0.018, 0.004, fz), (0.0, 0.07, fz * 0.63), (0.04, 0.03, fz * 0.92), (0.018, 0.004, fz + 0.004),
-            (0.0, 0.07, fz * 0.63 + 0.004)], HIDE_DARK)
-    for k in range(6):
-        a = k * math.tau / 6 + 0.3
-        base = (math.cos(a) * r * 0.95, 0.0, math.sin(a) * r * 0.95)
-        tip = (-math.cos(a) * 0.022, h, -math.sin(a) * 0.022)
-        p.beam(base, tip, 0.0045, POLE)
-    return p
-
-
-def drying_rack(name, x, z, yaw):
-    """Two crossed-pole trestles, a ridge pole across them, hides hung over it."""
-    p = Part(name, x, z, yaw)
-    L, H = 0.16, 0.08
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.beam((sx * L / 2, FOOT * 0.2, sz * 0.026), (sx * L / 2, H + 0.012, -sz * 0.006), 0.005, POLE)
-    p.beam((-L / 2 - 0.012, H, 0.0), (L / 2 + 0.012, H, 0.0), 0.006, POLE)
-    for k, colour in enumerate((HIDE, HIDE_DARK, HIDE, HIDE_DARK)):
-        xx = -L / 2 + 0.022 + k * (L - 0.044) / 3
-        w = 0.016 + 0.003 * (k % 2)
-        for sz in (-1, 1):
-            p.hull([(xx - w, H, 0.0), (xx + w, H, 0.0), (xx - w * 0.8, H - 0.05, sz * 0.012),
-                    (xx + w * 0.8, H - 0.05, sz * 0.012), (xx - w, H + 0.002, 0.0), (xx + w, H + 0.002, 0.0)], colour)
-    return p
-
-
 def fire(name, x, z):
     p = Part(name, x, z)
     stone_ring(p, 0.0, 0.0, 0.036, 8, 0.012, seed=3)
@@ -86,19 +44,6 @@ def fire(name, x, z):
             sides=5)
     p.cyl(0, 0, 0.012, 0.0, 0.004, 0.036, EMBER, sides=5)
     return p
-
-
-def camp():
-    p_stumps = Part("stumps", 0.04, 0.15)
-    stump(p_stumps, 0.0, 0.0)
-    stump(p_stumps, -0.12, 0.04, r=0.018, h=0.024)
-    return [
-        tipi("tipi", -0.15, -0.1, 0.3, seed=1),
-        tipi("tipi_b", 0.07, -0.19, -0.4, r=0.062, h=0.15, seed=2),
-        fire("fire", -0.02, 0.03),
-        drying_rack("rack", 0.16, 0.02, -0.6),
-        p_stumps,
-    ]
 
 
 # Jungle camp: a woven hut on stilts under a deep palm-leaf roof, a smaller hut, baskets and a dugout canoe.
@@ -421,8 +366,10 @@ def hybrid_forest():
     return [research_pod("pod", 0.0, -0.13, 0.1), mast("mast", 0.2, -0.13), grove]
 
 
+# The camp keeps scatter props off its lodge and fire, which lie to one side of the tile's centre.
+CAMP_CLEAR = [round(v * SCALE, 3) for v in camp_footprint()]
 MODELS = {
-    "improvement_improvement_camp": (camp, "centre"),
+    "improvement_improvement_camp": (hunting_camp, "centre", {"faceDownhill": True, "clearDisc": CAMP_CLEAR}),
     "improvement_improvement_jungle_camp": (jungle_camp, "centre"),
     "improvement_improvement_woodcutter": (woodcutter, "centre"),
     "improvement_improvement_lumbermill": (lumbermill, "centre"),

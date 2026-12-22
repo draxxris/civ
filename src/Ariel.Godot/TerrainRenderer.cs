@@ -37,6 +37,7 @@ internal sealed partial class TerrainRenderer : Node3D
     private readonly Func<string, bool> _clearsTile;
     private readonly Func<string, float?> _modelReach;
     private readonly Func<string, float> _modelClearing;
+    private readonly Func<string, bool, (double X, double Z, double Radius)?> _clearDisc;
     private readonly Func<string?, string, ResourceStance> _stanceOf;
     private readonly Func<string, string?, string?> _cropOf;
     private ulong[]? _signatures;
@@ -61,18 +62,23 @@ internal sealed partial class TerrainRenderer : Node3D
     /// <param name="modelReach">How far the 3D model of a content id (here, a resource) reaches across the ground from
     /// its origin, authored; null when it ships none.</param>
     /// <param name="modelClearing">The radius round that model it asks to keep free of props, authored; 0 for none.</param>
+    /// <param name="clearDisc">The disc round its parts an improvement asks to keep free of props instead of the usual one on the
+    /// tile centre (a unit there still clears that) (given whether the tile's resource stands on the right), as an offset from the tile centre and a radius; null
+    /// for none.</param>
     /// <param name="stanceOf">What an improvement (null for none) makes of a given resource on its tile: hides it, or leaves it room.</param>
     /// <param name="cropOf">The resource whose plants an improvement grows in rows on a tile with a given resource, or null:
     /// a resource grown so has no place of its own.</param>
     /// <param name="assets">The content's palette, terrain textures and cloud noise, shared by every view of it.</param>
     public TerrainRenderer(GameSession session, GameCatalog catalog, ViewAssets assets, Func<string, bool> clearsTile,
-        Func<string, float?> modelReach, Func<string, float> modelClearing, Func<string?, string, ResourceStance> stanceOf,
+        Func<string, float?> modelReach, Func<string, float> modelClearing, Func<string, bool, (double X, double Z, double Radius)?> clearDisc,
+        Func<string?, string, ResourceStance> stanceOf,
         Func<string, string?, string?> cropOf)
     {
         _session = session;
         _clearsTile = clearsTile;
         _modelReach = modelReach;
         _modelClearing = modelClearing;
+        _clearDisc = clearDisc;
         _stanceOf = stanceOf;
         _cropOf = cropOf;
         var map = session.Sim.State.Map;
@@ -300,7 +306,9 @@ internal sealed partial class TerrainRenderer : Node3D
         var extras = new int[state.Plots.Length];
         for (int i = 0; i < extras.Length; i++)
             if (_session.PerceivedPlot(new TileId(i))?.Improvement is { } improvement)
-                extras[i] = _clearsTile(improvement) ? ScatterPlanner.ClearTile : ScatterPlanner.ClearCentre;
+                extras[i] = _clearsTile(improvement) ? ScatterPlanner.ClearTile
+                    : _clearDisc(improvement, BonusPlaces[i] is { } place && BonusSpot.OnRight(place.Spot)) is { } disc ? ScatterPlanner.AsideClearing(disc.X, disc.Z, disc.Radius)
+                    : ScatterPlanner.ClearCentre;
         foreach (var city in _session.KnownCities())
         {
             int tile = state.Grid.TileAt(city.Position).Value;

@@ -17,7 +17,10 @@
 // Every face also darkens toward the ground it stands on (foot_darkness over foot_height): the ground reflects little
 // light up into the wall's foot, and the walls round it shade each other. It darkens the colour itself, ambient and sun
 // alike, so it shows on sunlit walls too, and it is the same on every improvement (above_ground, below).
-// Each instance's custom data is (disrepair, splash) (ImprovementRenderer). Splash muddies the upright faces near the
+// Each instance's custom data is (disrepair, splash, slope along X, slope along Z) (ImprovementRenderer). The slope is the
+// ground's at the piece's origin, so on a hillside the foot is where the wall meets the ground, not at one level: a wall
+// standing bare down the slope is no darker than one on flat land. A contoured mesh (contoured) is many bent pieces in one:
+// it has no instance, and its UV holds each vertex's height above the ground and its improvement's disrepair instead. Splash muddies the upright faces near the
 // ground, as rain throws mud up a wall's foot, to a ragged edge about splash_height high (the piece's origin stands on
 // the ground). An improvement in disrepair is weathered: dulled and darkened, streaked down its upright faces, mossy
 // on its tops, its masonry (rubble, ashlar, plaster) cracked from the crack atlas (weathering.gdshaderinc), and its
@@ -56,6 +59,7 @@ uniform float splash_height = 0.09;
 uniform float foot_darkness = 0.55;
 uniform float foot_height = 0.09;
 uniform float foot_curve = 1.6;
+uniform bool contoured = false;
 uniform vec3 splash_colour : source_color = vec3(0.68, 0.55, 0.39);
 uniform vec3 moss_colour : source_color = vec3(0.22, 0.27, 0.12);
 
@@ -71,8 +75,10 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	kind_id = int((1.0 - COLOR.a) * 16.0 + 0.5);
-	wear = INSTANCE_CUSTOM.xy;
-	above_ground = world_pos.y - MODEL_MATRIX[3].y;
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	wear = contoured ? vec2(UV.y, 0.0) : INSTANCE_CUSTOM.xy;
+	// The slope only lowers the ground: hills are round, and up the slope it would soon stand above the real ground.
+	above_ground = contoured ? UV.x : world_pos.y - origin.y - min(dot(INSTANCE_CUSTOM.zw, world_pos.xz - origin.xz), 0.0);
 }
 
 vec4 surface(int kind, vec2 uv) {

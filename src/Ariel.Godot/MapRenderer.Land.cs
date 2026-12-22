@@ -46,7 +46,8 @@ internal sealed partial class MapRenderer
             DrawImprovementIcon(icons, centre, plot, fog);
             if (plot.Improvement is { } improvement && _improvements.Has(improvement))
             {
-                string? crop = _improvements.CropOf(improvement, plot.Bonus is { } grown && _session.BonusVisible(grown) ? grown : null);
+                string? known = plot.Bonus is { } there && _session.BonusVisible(there) ? there : null;
+                string? crop = _improvements.CropOf(improvement, known);
                 if ((crop ?? _improvements.FieldsOf(improvement)) != null && !cities.Any(c => c.Tile == tile)) worked[tile] = sites.Count;
                 sites.Add(PlaceImprovement(improvement, centre, tile.Value, plot.RiverEdges, fog) with
                 {
@@ -71,14 +72,21 @@ internal sealed partial class MapRenderer
     /// <summary>Where an improvement model stands and how it turns. A model that faces the river (scene extras
     /// <c>"faceRiver": true</c>) stands on the near bank of the drawn river curve closest to the tile centre: its origin on
     /// the waterline and its +X side straight across the water, so its Z axis runs along the river there. The rest stand
-    /// on the tile centre with a hashed turn.</summary>
+    /// on the tile centre with a hashed turn, or, when the model asks for it (<c>"faceDownhill": true</c>) and the tile slopes,
+    /// with its front down the slope, laid out left for right when the resource stands on the right of the tile.</summary>
     private ImprovementSite PlaceImprovement(string improvement, Vector3 centre, int tile, byte riverEdges, float fog)
     {
         if (riverEdges != 0 && _improvements.FacesRiver(improvement) && TerrainField.Rivers.NearBank(centre.X, centre.Z) is { } bank)
             // Basis(Up, yaw) turns +X to (cos yaw, 0, -sin yaw).
             return new ImprovementSite(improvement, new Vector3((float)bank.X, centre.Y, (float)bank.Z),
                 (float)Math.Atan2(-bank.AcrossZ, bank.AcrossX), fog);
-        return new ImprovementSite(improvement, centre, Signed(Hash(tile, 7)) * ImprovementTurn, fog);
+        float turn = Signed(Hash(tile, 7)) * ImprovementTurn;
+        if (!_improvements.FacesDownhill(improvement)) return new ImprovementSite(improvement, centre, turn, fog);
+        // It lies on the right of its tile, beside the resource; with the resource on the right it is laid out the other way.
+        var places = _terrain.BonusPlaces;
+        bool mirrored = tile < places.Length && places[tile] is { } place && Ariel.Client.Terrain.BonusSpot.OnRight(place.Spot);
+        float yaw = DownhillTurn.Of(TerrainField, centre.X, centre.Z, turn, mirrored);
+        return new ImprovementSite(improvement, centre, yaw, fog) { Mirrored = mirrored };
     }
 
     /// <summary>A resource model where the terrain placed it (<see cref="TerrainRenderer.BonusPlaces"/>): filling the

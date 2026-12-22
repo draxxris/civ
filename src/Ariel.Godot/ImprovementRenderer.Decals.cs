@@ -21,6 +21,9 @@ internal sealed partial class ImprovementRenderer
     private const float EdgeStep = 0.2f;
     /// <summary>Hull corners closer together than this merge.</summary>
     private const float MinCorner = 0.05f;
+    /// <summary>A patch reaching further from its middle than this gets a ring between them for every such step: one flat fan
+    /// over it would cut through the crown of a hill.</summary>
+    private const float FanStep = 0.12f;
     /// <summary>Corner arcs turn at most this far per step.</summary>
     private const float ArcStep = Mathf.Pi / 3;
     /// <summary>Height above the sampled field, plus <see cref="SlopeLift"/> times the slope (1 - normal.y). The
@@ -172,7 +175,7 @@ internal sealed partial class ImprovementRenderer
     /// <summary>How strongly the worn earth under a part of a given radius covers the ground: a post's is fainter.</summary>
     private static float WornStrength(float radius) => 0.48f * Mathf.Clamp(radius / 0.1f, 0.5f, 1f);
 
-    /// <summary>One patch: a fan over the grown hull, then two feathered rings, each vertex seated on the ground.</summary>
+    /// <summary>One patch: a fan over the grown hull (with rings inside it when it is wide), then two feathered rings, each vertex seated on the ground.</summary>
     private void Drape(Footprint footprint, Transform3D stood, float fog, uint seed, Color earth, float strength,
         List<Vector3> vertices, List<Vector3> normals, List<Color> colours, List<int> indices)
     {
@@ -185,11 +188,12 @@ internal sealed partial class ImprovementRenderer
         float feather = PatchFeather(r);
         strength *= 0.85f + 0.3f * Hash32.Jitter(seed, -1);
         var tint = new Color(earth.R * fog, earth.G * fog, earth.B * fog);
-        int first = vertices.Count;
+        int first = vertices.Count, firstIndex = indices.Count;
         void Add(Vector3 at, float alpha)
         {
             var normal = NormalAt(at.X, at.Z);
-            at.Y = ground(at.X, at.Z) + Lift + SlopeLift * (1 - normal.Y);
+            // The drawn terrain bulges over the height field in places, and would show through the patch as green spots.
+            at.Y = Mathf.Max(ground(at.X, at.Z), drawnGround(at.X, at.Z)) + Lift + SlopeLift * (1 - normal.Y);
             vertices.Add(at);
             normals.Add(normal);
             colours.Add(new Color(tint, alpha));
@@ -197,6 +201,9 @@ internal sealed partial class ImprovementRenderer
         Add(middle, strength);
         var outline = Outline(footprint.Hull, footprint.Centre);
         int count = outline.Count;
+        int inside = Mathf.Max(0, Mathf.CeilToInt((r + margin) / FanStep) - 1);
+        for (int ring = 1; ring <= inside; ring++)
+            foreach (var (at, dir) in outline) Add(World(footprint.Centre.Lerp(at + dir * margin, ring / (inside + 1f))), strength);
         // Rings: grown hull (full strength), mid feather, outer edge (transparent). The outer edges wander a little.
         foreach (var (at, dir) in outline) Add(World(at + dir * margin), strength);
         for (int k = 0; k < count; k++)
@@ -215,12 +222,15 @@ internal sealed partial class ImprovementRenderer
         {
             int next = (k + 1) % count;
             indices.Add(first); indices.Add(first + 1 + k); indices.Add(first + 1 + next);
-            for (int ring = 0; ring < 2; ring++)
+            for (int ring = 0; ring < inside + 2; ring++)
             {
                 int inner = first + 1 + ring * count, outer = inner + count;
                 indices.Add(inner + k); indices.Add(outer + k); indices.Add(outer + next);
                 indices.Add(inner + k); indices.Add(outer + next); indices.Add(inner + next);
             }
         }
+        // Under a mirrored part a triangle's corners run the other way round, and it would be lit from below.
+        if (stood.Basis.Determinant() < 0)
+            for (int i = firstIndex; i < indices.Count; i += 3) (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
     }
 }

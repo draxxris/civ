@@ -25,11 +25,40 @@ public sealed class ScatterPlanner(GameCatalog catalog)
     /// bits from <see cref="BonusShift"/> up and the disc's radius, in hundredths, in the bits above them (see
     /// <see cref="BonusClearing"/>).</summary>
     public const int ClearBonus = 4;
-    private const int BonusShift = 3, RadiusShift = 6;
+    /// <summary>Per-tile extras bit: keep a disc clear that lies to one side of the tile centre, as <see cref="AsideClearing"/> packed it.
+    /// Unlike <see cref="ClearCentre"/> it leaves the centre itself alone, so a unit standing there adds that bit.</summary>
+    public const int ClearAside = 8;
+    private const int BonusShift = 4, RadiusShift = 7, RadiusBits = 7, DiscShift = 14, DiscBits = 6;
+    /// <summary>The unit, in world units, the disc <see cref="CentreClearing"/> is measured in.</summary>
+    private const double DiscUnit = 0.02;
 
-    /// <summary>The extras bits that clear the disc round a resource model where it stands (<see cref="BonusPlace"/>).</summary>
+    /// <summary>The extras bits that clear the disc round a resource model where it stands (<see cref="BonusPlace"/>); a
+    /// radius beyond what the bits hold is cut to it.</summary>
     public static int BonusClearing(BonusPlace place) =>
-        ClearBonus | place.Spot << BonusShift | (int)Math.Round(place.ClearRadius * 100) << RadiusShift;
+        ClearBonus | place.Spot << BonusShift | Math.Min((int)Math.Round(place.ClearRadius * 100), (1 << RadiusBits) - 1) << RadiusShift;
+
+    /// <summary>The extras bits that keep the disc of radius <paramref name="radius"/> about (<paramref name="x"/>,
+    /// <paramref name="z"/>) from the tile centre clear (<see cref="ClearAside"/>), in place of the usual <see cref="ClearRadius"/>
+    /// disc on the centre itself (<see cref="ClearCentre"/>): for an improvement whose parts lie to one side. Each is rounded to
+    /// 0.02 and the offsets are cut to about 0.6; the radius is rounded up, so the disc still holds what it was given.</summary>
+    public static int AsideClearing(double x, double z, double radius)
+    {
+        int limit = (1 << (DiscBits - 1)) - 1, mask = (1 << DiscBits) - 1;
+        int dx = Math.Clamp((int)Math.Round(x / DiscUnit), -limit, limit), dz = Math.Clamp((int)Math.Round(z / DiscUnit), -limit, limit);
+        // Rounding the centre moves it by up to half a unit each way: the radius grows to cover that.
+        int r = Math.Min((int)Math.Ceiling((radius + Math.Sqrt(2) / 2 * DiscUnit) / DiscUnit), mask);
+        return ClearAside | r << DiscShift | (dx & mask) << (DiscShift + DiscBits) | (dz & mask) << (DiscShift + 2 * DiscBits);
+    }
+
+    /// <summary>The disc a <see cref="ClearAside"/> tile keeps clear: about its offset and of its radius, in world units from the
+    /// tile centre, as <see cref="AsideClearing"/> packed them.</summary>
+    private static (double X, double Z, double Radius) AsideDisc(int flags)
+    {
+        int mask = (1 << DiscBits) - 1, r = flags >> DiscShift & mask;
+        int Signed(int bits) => (bits ^ (1 << (DiscBits - 1))) - (1 << (DiscBits - 1));
+        return (Signed(flags >> (DiscShift + DiscBits) & mask) * DiscUnit, Signed(flags >> (DiscShift + 2 * DiscBits) & mask) * DiscUnit, r * DiscUnit);
+    }
+
     private const double Spacing = 0.2;
     /// <summary>Props keep this far from river banks, so no trunk stands in the water.</summary>
     private const double RiverMargin = 0.05;
@@ -314,12 +343,17 @@ public sealed class ScatterPlanner(GameCatalog catalog)
     {
         int flags = extras?[tile] ?? 0;
         if ((flags & ClearTile) != 0) return true;
-        if ((flags & (ClearCentre | ClearBonus)) == 0) return false;
+        if ((flags & (ClearCentre | ClearAside | ClearBonus)) == 0) return false;
         var (cx, cz) = hex.ToPixel(1);
         if ((flags & ClearCentre) != 0 && (x - cx) * (x - cx) + (z - cz) * (z - cz) < ClearRadius * ClearRadius) return true;
+        if ((flags & ClearAside) != 0)
+        {
+            var (ux, uz, reach) = AsideDisc(flags);
+            if ((x - cx - ux) * (x - cx - ux) + (z - cz - uz) * (z - cz - uz) < reach * reach) return true;
+        }
         if ((flags & ClearBonus) == 0) return false;
         var (ox, oz) = BonusSpot.Offset(flags >> BonusShift & 7);
-        double dx = x - cx - ox, dz = z - cz - oz, radius = (flags >> RadiusShift) / 100.0;
+        double dx = x - cx - ox, dz = z - cz - oz, radius = (flags >> RadiusShift & (1 << RadiusBits) - 1) / 100.0;
         return dx * dx + dz * dz < radius * radius;
     }
 

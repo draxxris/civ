@@ -1,11 +1,11 @@
-"""Paints and small props shared by the Blender improvement groups (farming, forestry): log piles, barrels, fences,
+"""Paints and small props shared by the Blender improvement groups (farming, forestry): log piles, barrels,
 haystacks, crates, timber frames. Sizes are world units (see kit_farm)."""
 from __future__ import annotations
 
 import math
 import random
 
-from .kit_farm import (BOARDS, CLOTH, DOOR, FOLIAGE, FOOT, GLASS, HAY, LOGS, METAL, PLAIN, PLASTER, SHINGLE, STONE,
+from .kit_farm import (BOARDS, DOOR, FOLIAGE, FOOT, GLASS, HAY, LOGS, METAL, PLAIN, PLASTER, SHINGLE, STONE,
                        THATCH, TILE, Part, paint)
 
 WHITEWASH = paint(0xEEE6D2, PLASTER)
@@ -40,8 +40,6 @@ LEAVES_DARK = paint(0x3B6627, FOLIAGE)
 LEAVES_LIGHT = paint(0x6E9E3C, FOLIAGE)
 EMBER = paint(0xF08A2A)
 ASH = paint(0x4A4440)
-HIDE = paint(0xC9A777, CLOTH)
-HIDE_DARK = paint(0x9B7A50, CLOTH)
 
 
 def log_pile(p: Part, x, z, length=0.12, r=0.012, rows=(4, 3, 2), along_x=True, end=LOG_END, bark=LOG):
@@ -100,16 +98,6 @@ def bale(p: Part, x, z, w=0.04, d=0.026, h=0.024, yaw=0.0, y=0.0):
 
 def crate(p: Part, x, z, s=0.03, y=0.0, wood=PLANKS):
     p.box(x - s / 2, x + s / 2, y, y + s * 0.8, z - s / 2, z + s / 2, wood, bevel=0.002)
-
-
-def fence_run(p: Part, a, b, posts, h=0.05, post=TIMBER_LIGHT, rail=TIMBER_LIGHT, rails=2):
-    """Posts from point a to b (x, z) with rails between them."""
-    pts = [(a[0] + (b[0] - a[0]) * t / (posts - 1), a[1] + (b[1] - a[1]) * t / (posts - 1)) for t in range(posts)]
-    for x, z in pts:
-        p.box(x - 0.004, x + 0.004, FOOT * 0.4, h, z - 0.004, z + 0.004, post)
-    for k in range(rails):
-        y = h * (0.45 + 0.4 * k)
-        p.beam((a[0], y, a[1]), (b[0], y, b[1]), 0.005, rail, h=0.007)
 
 
 def stone_ring(p: Part, x, z, r, count, size, paint_=FIELDSTONE, seed=0):

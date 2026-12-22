@@ -23,6 +23,10 @@ public sealed record ResourceStance
     /// resource turns with the improvement, so its parts lie where the improvement's model leaves room for them.</summary>
     public double Ring { get; init; }
 
+    /// <summary>True when the improvement fills its tile but for one of the two back corners (a camp whose lodge and fire lie to one side):
+    /// the resource takes the better of those, whatever the ground there, since it would stand in the improvement anywhere else.</summary>
+    public bool Behind { get; init; }
+
     /// <summary>The kinds of its moving effects that are left out (bubbles where a building stands).</summary>
     public IReadOnlySet<string> Without { get; init; } = new HashSet<string>();
 

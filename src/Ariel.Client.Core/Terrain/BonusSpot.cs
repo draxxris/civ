@@ -18,6 +18,8 @@ public static class BonusSpot
 {
     /// <summary>Corner spots, in order of preference; <see cref="Centre"/> is the spot after them.</summary>
     public const int Count = 6;
+    /// <summary>The first of them are the two back corners (<see cref="ResourceStance.Behind"/>).</summary>
+    private const int Back = 2;
     /// <summary>The tile centre, where a resource on an unworked tile stands.</summary>
     public const int Centre = Count;
     /// <summary>Distance of a corner spot from the tile centre (corner radius 1, inner radius ~0.87).</summary>
@@ -56,6 +58,10 @@ public static class BonusSpot
         return (Math.Cos(a) * Distance, Math.Sin(a) * Distance);
     }
 
+    /// <summary>True when the spot lies on the right of its tile, so an improvement laid out for a resource on the left is
+    /// laid out the other way round (see <see cref="ResourceStance.Behind"/>).</summary>
+    public static bool OnRight(int spot) => Offset(spot).X > 0.1;
+
     /// <summary>How much larger than authored a model reaching <paramref name="reach"/> (authored units, from its
     /// origin across the ground) is drawn on a spot: <see cref="ModelScale"/> on the centre, and on a corner as much of
     /// it as keeps the model inside its tile. <paramref name="centreRoom"/> is the radius an improvement leaves free
@@ -80,7 +86,7 @@ public static class BonusSpot
         double centred = built && stance.Fixed && stance.Room > 0 && reach > 0 ? stance.Room / reach : Scale(Centre, reach, built ? stance.Room : 0);
         bool open = (built && stance.Fixed) || ((!built || stance.Room > 0)
             && Penalty(field, x, z, water, reach * centred * FootprintShare, water ? -Waterline : Waterline) == 0);
-        int spot = open ? Centre : Choose(field, x, z, water);
+        int spot = open ? Centre : Choose(field, x, z, water, built && stance.Behind ? Back : Count);
         double scale = open ? centred : Scale(spot, reach);
         return new BonusPlace(spot, scale, Math.Max(reach * ClearShare, clearing) * scale);
     }
@@ -90,11 +96,11 @@ public static class BonusSpot
     public static bool OnMap(BonusDef bonus) => bonus.Terrains.Values.Any(v => v) || bonus.Features.Values.Any(v => v);
 
     /// <summary>The best corner spot on the tile centred at (x, z): the first one without a fault, otherwise the one
-    /// with the lightest faults (river, then shore, then slope).</summary>
-    public static int Choose(TerrainField field, double x, double z, bool water)
+    /// with the lightest faults (river, then shore, then slope). Only the first <paramref name="spots"/> are tried.</summary>
+    public static int Choose(TerrainField field, double x, double z, bool water, int spots = Count)
     {
         int best = 0, bestPenalty = int.MaxValue;
-        for (int spot = 0; spot < Count; spot++)
+        for (int spot = 0; spot < spots; spot++)
         {
             var (ox, oz) = Offset(spot);
             int penalty = Penalty(field, x + ox, z + oz, water, Footprint, water ? SeaFloor : Shore);
