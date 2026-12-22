@@ -5,7 +5,9 @@ Run: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [
 Each group module in GROUPS defines MODELS, a dict from the content id suffix to a builder returning the model's parts,
 or to (builder, clear) or (builder, clear, extras) as in tools/art/improvement_models.py: clear is "tile" (the default)
 or "centre"; extras are scene extras (e.g. {"faceRiver": True} or {"centreRoom": 0.3}), except "mod", which names the module owning the id,
-and "water": True, which marks a model floating at sea level (its occlusion bake has no ground plane). A group names
+and "water": True, which marks a model floating at sea level (its occlusion bake has no ground plane), and "lean": r, which
+leaves out the faces nobody sees (surface.drop_unseen) and builds ropes, rails and rings thinner than the radius r of
+fewer pieces (kit_works.model; 0 for none). A group names
 the modelling kit its parts come from (KIT: kit_farm, kit_town or kit_works) and may enlarge its models (SCALE).
 
 Every model then goes through the shared contract in surface.py: the kit's kinds and colours are rewritten into the one
@@ -14,7 +16,8 @@ the GLB carries the scene extra "shader": "improvement". The references each gro
 tools/art/sources/improvements/<group>/.
 
 --group picks groups; --only matches id suffixes by substring; --preview writes a Workbench render of each model to
-DIR/<suffix>.png; --no-write skips the GLBs; --parts lists each part's triangles and extent.
+DIR/<suffix>.png; --no-write skips the GLBs; --parts lists each part's triangles and extent; --full
+builds the models marked "lean" with all their triangles.
 """
 from __future__ import annotations
 
@@ -54,6 +57,7 @@ def main():
     parser.add_argument("--preview", type=Path)
     parser.add_argument("--no-write", action="store_true")
     parser.add_argument("--parts", action="store_true")
+    parser.add_argument("--full", action="store_true")
     args = parser.parse_args(argv)
     surface.check_means()
     for name, (module, build, clear, extras) in models(args.group or GROUPS).items():
@@ -62,12 +66,16 @@ def main():
         extras = dict(extras)
         mod = extras.pop("mod", "World")
         water = extras.pop("water", False)
+        lean = None if args.full else extras.get("lean")
+        extras.pop("lean", None)
         kit = module.KIT
         surface.reset()
-        objects = kit.model(build)
+        objects = kit.model(build, thin=lean) if lean else kit.model(build)
         surface.enlarge(objects, getattr(module, "SCALE", 1.0))
         surface.bake_occlusion(objects, ground=not water, **kit.OCCLUSION)
         surface.convert(objects, kit.SURFACES, kit.KIND_STEPS)
+        if lean is not None:
+            surface.drop_unseen(objects)
         out = module_dir(mod) / "art" / "models" / f"{name}.glb"
         if not args.no_write:
             surface.export(out, clear, extras)

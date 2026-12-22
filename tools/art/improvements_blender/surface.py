@@ -217,6 +217,69 @@ def bake_occlusion(objects, ground: bool = True, rays: int = 32, reach: float = 
                 colours[li].color = (c[0] * k, c[1] * k, c[2] * k, c[3])
 
 
+# --- faces nobody sees --------------------------------------------------------------------------------------------
+
+UNSEEN_STEP = 0.012  # how far apart a face is looked at, at most
+UNSEEN_LOOKS = 160   # directions it is looked at from, all round and from level to straight down
+
+
+def drop_unseen(objects) -> int:
+    """Remove the faces that no camera above the horizon can see: undersides, and faces buried in the rest of their own
+    part (parts sit at different heights on a slope, so they hide nothing of each other). The game draws no back faces, so
+    one hides nothing either. What is left keeps the shading it had. Returns the triangles removed."""
+    golden = math.pi * (3 - math.sqrt(5))
+    looks = []
+    for i in range(UNSEEN_LOOKS):
+        z = (i + 0.5) / UNSEEN_LOOKS
+        looks.append(Vector((math.cos(i * golden) * math.sqrt(1 - z * z), math.sin(i * golden) * math.sqrt(1 - z * z), z)))
+    removed = 0
+    for ob in objects:
+        if is_cover(ob):
+            continue
+        mesh = ob.data
+        co = [v.co.copy() for v in mesh.vertices]
+        out = [p.normal.copy() for p in mesh.polygons]
+        tree = BVHTree.FromPolygons(co, [tuple(p.vertices) for p in mesh.polygons], epsilon=0.0)
+
+        def seen_from(origin, look):
+            """Whether nothing whose front faces that way stands between a point and the sky."""
+            for _ in range(64):
+                place, _, face, _ = tree.ray_cast(origin, look)
+                if place is None:
+                    return True
+                if out[face].dot(look) > 1e-6:
+                    return False
+                origin = place + look * 1e-5
+            return True
+
+        def seen(p):
+            facing = [look for look in looks if look.dot(p.normal) > 0.01]
+            corners = [co[i] for i in p.vertices]
+            middle = sum(corners, Vector()) / len(corners)
+            for a, b in zip(corners, corners[1:] + corners[:1]):
+                n = max(2, min(12, math.ceil(max((a - b).length, (a - middle).length) / UNSEEN_STEP)))
+                for i in range(n + 1):
+                    for j in range(n + 1 - i):
+                        # Drawn a little inwards, so a neighbour that meets the face at its edge does not hide it.
+                        point = middle + ((a - middle) * i + (b - middle) * j) / n * 0.97 + p.normal * 2e-4
+                        if any(seen_from(point, look) for look in facing):
+                            return True
+            return False
+        gone = {p.index for p in mesh.polygons if not seen(p)}
+        if not gone:
+            continue
+        removed += sum(len(p.vertices) - 2 for p in mesh.polygons if p.index in gone)
+        shading = [mesh.corner_normals[i].vector.copy() for p in mesh.polygons if p.index not in gone for i in p.loop_indices]
+        bm = bmesh.new()
+        bm.from_mesh(mesh)
+        bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in gone], context="FACES")
+        bm.to_mesh(mesh)
+        bm.free()
+        mesh.normals_split_custom_set(shading)
+    return removed
+
+
 # --- export and preview -----------------------------------------------------------------------------------------
 
 def export(path: Path, clear: str = "tile", extras: dict | None = None):

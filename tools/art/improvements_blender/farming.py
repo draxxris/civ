@@ -1,6 +1,6 @@
-"""Farms, pastures, orchards, plantations, wineries, dome farms and wells, modelled after
+"""Farms, pastures, orchards, plantations, wineries, dome farms and water wells, modelled after
 tools/art/sources/improvements/farming/ (buildings.png: cottage, stable, plantation house, winery; modern.png: dome farm,
-pump house and water tower, oil well).
+pump house and water tower).
 
 A farm, plantation, winery or orchard is only its buildings here, small and at the back of the tile. What it grows is the
 tile's resource, whose own model carries a small copy for the rows (tools/art/resources/rows.py), and the game sets
@@ -16,7 +16,7 @@ import bmesh
 from mathutils import Matrix, Vector
 
 from . import kit_farm as KIT  # noqa: F401 (run.py reads it)
-from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, METAL, PANEL, PLAIN, SHINGLE, STONE, TILE, P, Part, cover,
+from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, METAL, PANEL, PLAIN, STONE, TILE, P, Part, cover,
                        faces_of, paint)
 from .farm_props import (CLAY_TILES, DOOR_OAK, FIELDSTONE, FIELDSTONE_DARK, HAY_GOLD, LIMESTONE, PANE, PLANKS,
                          SHINGLES, SHINGLES_DARK, SHUTTER_BROWN, SHUTTER_GREEN, THATCH_DARK, THATCH_GOLD, TIMBER,
@@ -534,103 +534,6 @@ def groundwater_well():
     ]
 
 
-# Oil well: a steel lattice derrick, a nodding pumpjack, storage tanks and pipes on oil-stained ground.
-
-DERRICK = paint(0x6E7478, METAL)
-YELLOW = paint(0xD9A62A, METAL)
-TANK_WHITE = paint(0xE2DED4, METAL)
-TANK_RED = paint(0xB23A2C, METAL)
-OIL = paint(0x1E1A17)
-
-
-def derrick(name, x, z):
-    p = Part(name, x, z)
-    p.box(-0.08, 0.08, FOOT, 0.02, -0.08, 0.08, CONCRETE, bevel=0.004)
-    h, b, t = 0.42, 0.055, 0.014
-    levels = [0.02, 0.12, 0.21, 0.29, 0.36, h]
-
-    def w(y):
-        return b + (t - b) * (y - 0.02) / (h - 0.02)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.beam((sx * b, 0.02, sz * b), (sx * t, h, sz * t), 0.008, DERRICK)
-    corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    for i in range(len(levels) - 1):
-        y0, y1 = levels[i], levels[i + 1]
-        for k in range(4):
-            a, c = corners[k], corners[(k + 1) % 4]
-            p.beam((a[0] * w(y1), y1, a[1] * w(y1)), (c[0] * w(y1), y1, c[1] * w(y1)), 0.005, DERRICK)
-            p.beam((a[0] * w(y0), y0, a[1] * w(y0)), (c[0] * w(y1), y1, c[1] * w(y1)), 0.0035, DERRICK)
-    p.box(-0.04, 0.04, 0.12, 0.128, -0.04, 0.04, YELLOW)
-    p.box(-0.024, 0.024, h, h + 0.02, -0.024, 0.024, YELLOW, bevel=0.003)
-    p.cyl(0, 0, 0.006, 0.006, h + 0.02, h + 0.032, paint(0xFF4A30, GLOW), sides=6)
-    p.box(0.04, 0.08, 0.02, 0.06, -0.03, 0.03, paint(0x7D8287, PANEL), bevel=0.003)
-    return p
-
-
-def pumpjack(name, x, z, yaw):
-    """A pumpjack seen side on (along X): skid, A-frame samson post, walking beam with the horsehead over the well,
-    crank and counterweights, motor."""
-    p = Part(name, x, z, yaw)
-    p.box(-0.12, 0.08, FOOT, 0.012, -0.03, 0.03, CONCRETE, bevel=0.003)
-    p.box(-0.11, 0.06, 0.012, 0.02, -0.022, 0.022, DERRICK)
-    for sz in (-1, 1):
-        p.beam((-0.03, 0.02, sz * 0.02), (0.0, 0.12, sz * 0.004), 0.008, YELLOW)
-        p.beam((0.03, 0.02, sz * 0.02), (0.0, 0.12, sz * 0.004), 0.008, YELLOW)
-    p.box(-0.1, 0.09, 0.118, 0.132, -0.007, 0.007, YELLOW, bevel=0.002)
-    head = [(0.09, 0.148), (0.115, 0.13), (0.12, 0.1), (0.105, 0.09), (0.09, 0.105)]
-    p.hull([(px, py, d) for px, py in head for d in (-0.009, 0.009)], YELLOW)
-    p.rod((0.118, 0.09, 0.0), (0.118, 0.012, 0.0), 0.0015, DERRICK)
-    p.cyl(0.118, 0.0, 0.008, 0.008, 0.0, 0.03, DERRICK, sides=8)
-    for sz in (-1, 1):
-        p.box(-0.105, -0.065, 0.03, 0.075, sz * 0.02 - 0.004, sz * 0.02 + 0.004, paint(0x4A4E52, METAL), bevel=0.003)
-    p.beam((-0.085, 0.052, 0.0), (-0.085, 0.12, 0.0), 0.006, DERRICK)
-    p.box(-0.12, -0.09, 0.02, 0.045, -0.018, 0.018, paint(0x3E5A73, METAL), bevel=0.003)
-    return p
-
-
-def oil_tank(p: Part, x, z, r=0.05, h=0.075):
-    p.cyl(x, z, r + 0.006, r + 0.006, FOOT, 0.008, CONCRETE, sides=16)
-    p.cyl(x, z, r, r, 0.008, h, TANK_WHITE, sides=16)
-    p.cyl(x, z, r + 0.0015, r + 0.0015, h * 0.45, h * 0.62, TANK_RED, sides=16)
-    p.cyl(x, z, r, r * 0.25, h, h + 0.018, TANK_WHITE, sides=16)
-    p.beam((x + r * 0.7, 0.008, z + r * 0.7), (x + r * 0.7, h + 0.004, z + r * 0.7), 0.004, DERRICK)
-
-
-def stain(name, x, z, rx, rz, seed):
-    """A flat oil-dark patch on the ground (a ground part: it tilts with the slope)."""
-    rng = random.Random(seed)
-    p = Part(name, x, z)
-    pts = []
-    for k in range(10):
-        a = -k * math.tau / 10
-        s = rng.uniform(0.75, 1.15)
-        pts.append((math.cos(a) * rx * s, 0.003, math.sin(a) * rz * s))
-    p.poly(pts, OIL, (0.0, -1.0, 0.0))
-    return p
-
-
-def oil_well():
-    tanks = Part("tanks", 0.38, -0.28)
-    oil_tank(tanks, 0.0, 0.0)
-    oil_tank(tanks, 0.12, 0.1, r=0.042, h=0.064)
-    pipes = Part("pipes", 0.0, 0.0)
-    pipe = paint(0x7D8287, METAL)
-    for a, b in (((-0.12, 0.02, -0.26), (0.32, 0.02, -0.26)), ((0.1, 0.02, 0.34), (0.1, 0.02, -0.26)),
-                 ((0.1, 0.02, 0.34), (0.2, 0.02, 0.34))):
-        pipes.rod(a, b, 0.007, pipe)
-    for px, pz in ((-0.12, -0.26), (0.1, -0.26), (0.1, 0.34)):
-        pipes.box(px - 0.006, px + 0.006, FOOT, 0.016, pz - 0.006, pz + 0.006, CONCRETE)
-    pipes.box(-0.01, 0.01, 0.0, 0.035, -0.27, -0.25, TANK_RED)
-    return [
-        stain("ground_stain", -0.22, -0.28, 0.13, 0.1, 1),
-        stain("ground_stain_b", 0.2, 0.34, 0.11, 0.07, 2),
-        derrick("derrick", -0.22, -0.28),
-        pumpjack("pumpjack", 0.24, 0.34, 0.0),
-        tanks, pipes,
-    ]
-
-
 # The farm's fields are laid out by the renderer over its tile (ImprovementRenderer.Fields.cs), cut from this cover texture.
 # A crop carted to market (one with a crop_load) fills the cart named here; without one the cart is not drawn, and the
 # parts of "idle" stand in its place.
@@ -646,5 +549,4 @@ MODELS = {
     "improvement_improvement_winery": (winery, "tile", {"crop": "world:wine", "yard": "winery"}),
     "improvement_improvement_dome_farm": dome_farm,
     "improvement_improvement_groundwater_well": groundwater_well,
-    "improvement_improvement_well": oil_well,
 }

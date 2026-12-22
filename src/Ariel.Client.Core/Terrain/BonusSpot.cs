@@ -9,7 +9,7 @@ namespace Ariel.Client.Terrain;
 /// model moves to one of six spots toward the tile corners (the back-left one first), so the improvement can stand on
 /// the centre, and is drawn smaller where it would otherwise reach out of its tile (<see cref="CornerReach"/>). An
 /// improvement whose parts ring the tile and leave its middle free (boats round a shoal) says how much room is there,
-/// and the resource stays on the centre, drawn small enough to fit it. The
+/// and the resource stays on the centre, drawn small enough to fit it (<see cref="ResourceStance"/>). The
 /// centre is skipped when the model's footprint there meets a river, the shore or a steep face; a corner spot is skipped when it is near a river, on the wrong side of the shore (a land
 /// resource in the water, a sea resource on the beach) or on a steep face. The scatter planner keeps a disc around the
 /// model (<see cref="BonusPlace.ClearRadius"/>) free of trees and rocks.
@@ -70,14 +70,16 @@ public static class BonusSpot
     /// <summary>Where a resource model reaching <paramref name="reach"/> (authored units) stands on the tile centred at
     /// (x, z) and how large it is drawn: on the centre when the tile is unworked (<paramref name="built"/> false)
     /// and the centre has no fault, otherwise on the best corner spot (<see cref="Choose"/>). A model that asks for a
-    /// clearing (<paramref name="clearing"/>, authored units) wider than its own reach gets it. A built tile whose
-    /// improvement leaves <paramref name="centreRoom"/> free round its centre (0 for none) keeps the model there.</summary>
+    /// clearing (<paramref name="clearing"/>, authored units) wider than its own reach gets it. On a built tile the
+    /// improvement's <paramref name="stance"/> may leave room for the model on the centre, where it then stays.</summary>
     public static BonusPlace Place(TerrainField field, double x, double z, bool water, double reach, bool built,
-        double clearing = 0, double centreRoom = 0)
+        double clearing = 0, ResourceStance? stance = null)
     {
-        double centred = Scale(Centre, reach, built ? centreRoom : 0);
-        bool open = (!built || centreRoom > 0)
-            && Penalty(field, x, z, water, reach * centred * FootprintShare, water ? -Waterline : Waterline) == 0;
+        stance ??= ResourceStance.Usual;
+        // One made for its improvement fills the room it is given, however large.
+        double centred = built && stance.Fixed && stance.Room > 0 && reach > 0 ? stance.Room / reach : Scale(Centre, reach, built ? stance.Room : 0);
+        bool open = (built && stance.Fixed) || ((!built || stance.Room > 0)
+            && Penalty(field, x, z, water, reach * centred * FootprintShare, water ? -Waterline : Waterline) == 0);
         int spot = open ? Centre : Choose(field, x, z, water);
         double scale = open ? centred : Scale(spot, reach);
         return new BonusPlace(spot, scale, Math.Max(reach * ClearShare, clearing) * scale);

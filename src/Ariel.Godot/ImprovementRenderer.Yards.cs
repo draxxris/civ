@@ -55,7 +55,12 @@ internal sealed partial class ImprovementRenderer
     /// a part left out.</summary>
     private (Vector3 At, Basis Turn)? PlaceOf(ImprovementSite site, int index, Piece piece, Basis turn)
     {
-        if (site.Yard is not { } yard) return (site.Centre + turn * (piece.Offset * site.Scale), turn);
+        if (site.Yard is not { } yard)
+        {
+            var at = site.Centre + turn * (piece.Offset * site.Scale);
+            if (site.Stance.Ring > 0) return PushedOut(site, index, at) is { } pushed ? (pushed, turn) : null;
+            return (at, turn);
+        }
         if (yard[index] is not { } box) return null;
         // Turned from the line the part's own +X takes in the model to the box's.
         var own = AlongOf(piece.Basis);

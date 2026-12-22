@@ -37,7 +37,7 @@ internal sealed partial class TerrainRenderer : Node3D
     private readonly Func<string, bool> _clearsTile;
     private readonly Func<string, float?> _modelReach;
     private readonly Func<string, float> _modelClearing;
-    private readonly Func<string, float> _centreRoom;
+    private readonly Func<string?, string, ResourceStance> _stanceOf;
     private readonly Func<string, string?, string?> _cropOf;
     private ulong[]? _signatures;
     private int _worldRevision = -1;
@@ -61,19 +61,19 @@ internal sealed partial class TerrainRenderer : Node3D
     /// <param name="modelReach">How far the 3D model of a content id (here, a resource) reaches across the ground from
     /// its origin, authored; null when it ships none.</param>
     /// <param name="modelClearing">The radius round that model it asks to keep free of props, authored; 0 for none.</param>
-    /// <param name="centreRoom">The radius round the tile centre an improvement's model leaves free for the resource; 0 for none.</param>
+    /// <param name="stanceOf">What an improvement (null for none) makes of a given resource on its tile: hides it, or leaves it room.</param>
     /// <param name="cropOf">The resource whose plants an improvement grows in rows on a tile with a given resource, or null:
     /// a resource grown so has no place of its own.</param>
     /// <param name="assets">The content's palette, terrain textures and cloud noise, shared by every view of it.</param>
     public TerrainRenderer(GameSession session, GameCatalog catalog, ViewAssets assets, Func<string, bool> clearsTile,
-        Func<string, float?> modelReach, Func<string, float> modelClearing, Func<string, float> centreRoom,
+        Func<string, float?> modelReach, Func<string, float> modelClearing, Func<string?, string, ResourceStance> stanceOf,
         Func<string, string?, string?> cropOf)
     {
         _session = session;
         _clearsTile = clearsTile;
         _modelReach = modelReach;
         _modelClearing = modelClearing;
-        _centreRoom = centreRoom;
+        _stanceOf = stanceOf;
         _cropOf = cropOf;
         var map = session.Sim.State.Map;
         Palette = assets.Palette;
@@ -317,7 +317,7 @@ internal sealed partial class TerrainRenderer : Node3D
 
     /// <summary>Place every known, revealed resource that ships a model (<see cref="BonusSpot.Place"/>): on the tile
     /// centre while nothing is built there or the improvement leaves it room, on a corner otherwise. A resource its improvement
-    /// grows in rows gets none (ImprovementRenderer.Crops.cs draws it), nor does a city tile: the city's
+    /// hides or grows in rows (ImprovementRenderer.Crops.cs draws it) gets none, nor does a city tile: the city's
     /// buildings fill it, and the resource overlay still shows the icon there.</summary>
     private BonusPlace?[] ResourcePlaces()
     {
@@ -330,10 +330,12 @@ internal sealed partial class TerrainRenderer : Node3D
             var plot = _session.PerceivedPlot(new TileId(i));
             if (plot?.Bonus is not { } bonus || !_session.BonusVisible(bonus) || _modelReach(bonus) is not { } reach) continue;
             if (plot.Improvement is { } grower && _cropOf(grower, bonus) == bonus) continue;
+            var stance = _stanceOf(plot.Improvement, bonus);
+            if (stance.Hidden) continue;
             var (x, z) = state.Grid.HexOf(new TileId(i)).ToPixel(1);
             bool water = Snapshot.Relief[i] is ReliefClass.DeepWater or ReliefClass.ShallowWater;
             places[i] = BonusSpot.Place(Field, x, z, water, reach, built: plot.Improvement != null || plot.Route != null,
-                _modelClearing(bonus), plot.Improvement is { } improvement ? _centreRoom(improvement) : 0);
+                _modelClearing(bonus), stance);
         }
         return places;
     }

@@ -83,16 +83,19 @@ internal sealed partial class MapRenderer
 
     /// <summary>A resource model where the terrain placed it (<see cref="TerrainRenderer.BonusPlaces"/>): filling the
     /// tile from its centre while nothing is built there, otherwise on a corner spot clear of rivers and on the right
-    /// side of the shore, drawn as large as the place allows. Places exist only for revealed resources with a
+    /// side of the shore, drawn as large as the place allows; one its improvement has pushed out into a ring turns
+    /// with that improvement. Places exist only for revealed resources with a
     /// model.</summary>
     private ImprovementSite? PlaceBonus(RevealedPlotSnapshot plot, Vector3 centre, int tile, float fog)
     {
         var places = _terrain.BonusPlaces;
         if (plot.Bonus is not { } bonus || tile >= places.Length || places[tile] is not { } place) return null;
         var (x, z) = Ariel.Client.Terrain.BonusSpot.Offset(place.Spot);
-        return new ImprovementSite(bonus, centre + new Vector3((float)x, 0, (float)z), Signed(Hash(tile, 11)) * BonusTurn, fog)
+        var stance = _improvements.StanceOf(plot.Improvement, bonus);
+        float turn = stance.Ring > 0 ? Signed(Hash(tile, 7)) * ImprovementTurn : Signed(Hash(tile, 11)) * BonusTurn;
+        return new ImprovementSite(bonus, centre + new Vector3((float)x, 0, (float)z), turn, fog)
         {
-            Scale = (float)place.Scale,
+            Scale = (float)place.Scale, Stance = stance,
         };
     }
 

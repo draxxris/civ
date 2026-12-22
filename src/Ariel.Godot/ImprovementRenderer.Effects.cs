@@ -6,13 +6,14 @@ namespace Ariel.Client;
 /// Moving effects a model asks for: the scene extra <c>effects</c> is a list of <c>{"kind", "at": [x, y, z], "radius",
 /// "height"}</c>, in the model's authored units and turned and scaled with it. One with <c>"where": "land"</c> or
 /// <c>"sea"</c> shows only there, for a resource that lies differently on each (an oil pit ashore, a slick at sea). The kinds are <c>steam</c> (a raymarched
-/// column, steam_volume.gdshader), <c>tar</c> (bubbles swelling and bursting on a pool of tar, tar_bubbles.gdshader), <c>slick</c> (oil spread over the sea, oil_slick.gdshader) and <c>bubbles</c> (gas rising
-/// through the sea from <c>height</c> below its surface, rising_bubbles.gdshader). Their shaders place everything from the time alone, so an
+/// column, steam_volume.gdshader), <c>tar</c> (bubbles swelling and bursting on a pool of tar, tar_bubbles.gdshader), <c>slick</c> (oil spread over the sea, oil_slick.gdshader), <c>bubbles</c> (gas rising
+/// through the sea from <c>height</c> below its surface, rising_bubbles.gdshader) and <c>stain</c> (oil soaked into the
+/// ground, lying along the slope and spread down it, oil_stain.gdshader). Their shaders place everything from the time alone, so an
 /// effect costs the processor nothing between rebuilds: every rebuild draws all effects of one kind as one MultiMesh.
 /// </summary>
 internal sealed partial class ImprovementRenderer
 {
-    private enum EffectKind { Steam, Tar, Slick, Bubbles }
+    private enum EffectKind { Steam, Tar, Slick, Bubbles, Stain }
 
     /// <summary>One effect of a model, in the model's authored units. AtSea is where it shows: on sea tiles only, on land
     /// only, or on both when null.</summary>
@@ -53,15 +54,24 @@ internal sealed partial class ImprovementRenderer
             for (int i = 0; i < model.Effects.Length; i++)
             {
                 var effect = model.Effects[i];
-                if (effect.AtSea is { } sea && sea != IsAtSea(site)) continue;
+                if ((effect.AtSea is { } sea && sea != IsAtSea(site)) || site.Stance.Without.Contains(effect.Kind.ToString())) continue;
                 var at = site.Centre + turn * (effect.At * site.Scale);
                 at.Y = ground(at.X, at.Z) + effect.At.Y * site.Scale;
                 float seed = Seed(site.Centre, i) % 1000 / 1000f;
                 // The steam's box is 1 wide before it is scaled; the others' unit shapes are 1 in radius.
                 float across = effect.Radius * site.Scale * (effect.Kind == EffectKind.Steam ? 2 : 1);
                 if (!batches.TryGetValue(effect.Kind, out var list)) batches[effect.Kind] = list = new();
-                list.Add((new Transform3D(Basis.FromScale(new Vector3(across, effect.Height * site.Scale, across)), at),
-                    new Color(site.Fog, seed, 0, 0)));
+                var basis = Basis.FromScale(new Vector3(across, effect.Height * site.Scale, across));
+                var fall = Vector2.Zero;
+                if (effect.Kind == EffectKind.Stain)
+                {
+                    // Sheared along the slope under it, which the shader spreads it down.
+                    var up = NormalAt(at.X, at.Z);
+                    fall = new Vector2(up.X, up.Z) / up.Y;
+                    basis = new Basis(new Vector3(across, -fall.X * across, 0), Vector3.Up, new Vector3(0, -fall.Y * across, across));
+                    at.Y += Lift;
+                }
+                list.Add((new Transform3D(basis, at), new Color(site.Fog, seed, fall.X, fall.Y)));
             }
         }
         foreach (var (kind, list) in batches)
@@ -90,7 +100,7 @@ internal sealed partial class ImprovementRenderer
         mesh = kind switch
         {
             EffectKind.Steam => UnitBox(),
-            EffectKind.Slick => UnitSquare(),
+            EffectKind.Slick or EffectKind.Stain => UnitSquare(),
             EffectKind.Tar => Motes(TarBubbles, Dome(), new Aabb(new Vector3(-1.4f, -0.2f, -1.4f), new Vector3(2.8f, 1.2f, 2.8f))),
             EffectKind.Bubbles => Motes(GasBubbles, Quad(), new Aabb(new Vector3(-1.2f, -1.1f, -1.2f), new Vector3(2.4f, 1.3f, 2.4f))),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
@@ -104,14 +114,14 @@ internal sealed partial class ImprovementRenderer
         string shader = kind switch
         {
             EffectKind.Steam => "steam_volume", EffectKind.Tar => "tar_bubbles", EffectKind.Slick => "oil_slick",
-            EffectKind.Bubbles => "rising_bubbles",
+            EffectKind.Bubbles => "rising_bubbles", EffectKind.Stain => "oil_stain",
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
         var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
         // The gas, the slick and the steam blend over the water; the tar is solid.
         if (kind is EffectKind.Bubbles or EffectKind.Slick) material.RenderPriority = DrawOrder.Falls;
         if (kind == EffectKind.Steam) material.RenderPriority = DrawOrder.Mist;
-        if (kind is EffectKind.Steam or EffectKind.Slick) material.SetShaderParameter("cloud_noise", cloudNoise);
+        if (kind is EffectKind.Steam or EffectKind.Slick or EffectKind.Stain) material.SetShaderParameter("cloud_noise", cloudNoise);
         if (kind is EffectKind.Steam or EffectKind.Tar) material.SetShaderParameter("sun_direction", MapRenderer.SunToward);
         return material;
     }

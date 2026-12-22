@@ -11,6 +11,8 @@ internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float
     public bool Decayed { get; init; }
     /// <summary>How much larger than authored the model is drawn, its layout and parts alike (resources, BonusSpot).</summary>
     public float Scale { get; init; } = 1;
+    /// <summary>For a resource, what the improvement on its tile makes of it (ImprovementRenderer.Resources.cs).</summary>
+    public ResourceStance Stance { get; init; } = ResourceStance.Usual;
     /// <summary>The fields laid out on the site's tile (<see cref="FieldPlan"/>), for a model that asks for them.</summary>
     public IReadOnlyList<FieldPlot> Fields { get; init; } = [];
     /// <summary>The resource whose plants the improvement grows (<see cref="ImprovementRenderer.CropOf"/>), or null, and the
@@ -55,7 +57,8 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// instance's custom data carries (disrepair, splash) to the shader, which weathers a model in disrepair. A lost part
 /// keeps its earth patch, a scar where it stood. Scene extras <c>{"ashore": "rock_a,rock_b"}</c> name the parts drawn on land
 /// only (contoured parts always are). Steam, bubbles and slicks a model asks for (scene extras <c>effects</c>)
-/// are in ImprovementRenderer.Effects.cs.
+/// are in ImprovementRenderer.Effects.cs, and what an improvement makes of its tile's resource (scene extras <c>centreRoom</c>
+/// and <c>resources</c>) in ImprovementRenderer.Resources.cs.
 /// </summary>
 /// <param name="ground">The terrain's height field, which models stand on.</param>
 /// <param name="drawnGround">The terrain exactly as drawn, which contoured parts lie on.</param>
@@ -78,14 +81,14 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// its measurements in Kit and the piece index of each kit part in KitPieces. Shader names the model's shader
     /// (scene extras <c>shader</c>), or is null for plain vertex colours. Stands says, per piece, in which state of the
     /// improvement the piece stands. Reach is how far the model reaches across the ground from its origin,
-    /// Clearing the radius it asks to keep free of props (scene extras <c>clearing</c>), or 0, and CentreRoom the radius
-    /// round the tile centre it leaves free for the tile's resource (scene extras <c>centreRoom</c>), or 0. Ashore says, per piece, whether it is drawn on land only (scene
+    /// Clearing the radius it asks to keep free of props (scene extras <c>clearing</c>), or 0, and Resources what an
+    /// improvement makes of the tile's resource (ImprovementRenderer.Resources.cs). Ashore says, per piece, whether it is drawn on land only (scene
     /// extras <c>ashore</c>). Crop holds a resource's row parts, which are not among its pieces; UsualCrop, Cart (a piece's index, -1 for
     /// none) and Idle (per piece) are an improvement's, all explained in ImprovementRenderer.Crops.cs. House is the piece that has a yard (-1 for none,
     /// ImprovementRenderer.Yards.cs).</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, int CityRing, WallKit? Kit,
         IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields,
-        float Reach, float Clearing, float CentreRoom, Effect[] Effects, bool[] Ashore,
+        float Reach, float Clearing, ResourceStances Resources, Effect[] Effects, bool[] Ashore,
         Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
@@ -125,10 +128,6 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// <summary>The radius round the model of a content id its scene extra <c>clearing</c> asks to keep free of trees and
     /// rocks, as authored; 0 when it asks for none. For a resource that the props round it would hide.</summary>
     public float ClearingOf(string id) => ModelOf(id)?.Clearing ?? 0;
-
-    /// <summary>The radius round the tile centre the model of an improvement leaves free, by its scene extra
-    /// <c>centreRoom</c>, so the tile's resource can stay there with the improvement round it; 0 when it leaves none.</summary>
-    public float CentreRoomOf(string id) => ModelOf(id)?.CentreRoom ?? 0;
 
     /// <summary>True when the improvement's model fills its tile, so no scatter props may grow through it.</summary>
     public bool ClearsTile(string id) => ModelOf(id)?.ClearsTile == true;
@@ -347,7 +346,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 ExtraOf(state, "faceRiver")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
                 (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray(),
                 ExtraOf(state, "fields")?.AsString(), ReachOf(pieces), (float)(ExtraOf(state, "clearing")?.AsDouble() ?? 0),
-                (float)(ExtraOf(state, "centreRoom")?.AsDouble() ?? 0), EffectsOf(state), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray(),
+                StancesOf(state), EffectsOf(state), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray(),
                 CropFrom(rows, cropParts), cropExtra is { VariantType: Variant.Type.String } ? cropExtra.Value.AsString() : null,
                 cart.Length == 0 ? -1 : pieceNames.IndexOf(cart[0]), pieceNames.Select(idle.Contains).ToArray(),
                 house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]));
