@@ -5984,6 +5984,74 @@ evidence.
 
 ______________________________________________________________________
 
+### Pass S14: Worked Tiles Keep Their Layouts Between Map Refreshes
+
+- **Date**: 2026-12-22
+- **Base**: `f06027fb`
+
+`MapRenderer.BuildLand` runs on every world revision and planned the buildings, crop rows
+and fields of every farm, plantation, winery and orchard again each time, though almost none
+had changed.
+
+#### What Was Built
+
+1. **`WorkedGround`** (`src/Ariel.Client.Core/Terrain/WorkedGround.cs`, engine-free) keeps
+   every layout from one refresh to the next. A refresh compares by value what each tile's
+   layout was planned from with what is there now, and plans only where they differ. There is
+   no hash and nothing to invalidate by hand. It works in three stages (buildings, then crops and
+   patchwork, then roadside fields); a stage that comes to the same result leaves the tiles
+   beside it alone.
+2. **`WorkedTile`** holds everything a layout depends on (its site, the routes, buildings and
+   fields on and round the tile) and the planning, moved there from `MapRenderer.Fields.cs`.
+   The planning can read only those members and the height field, so an input left out of
+   the comparison has nowhere to hide. Fog, disrepair and scale are not in `WorkedSite`.
+3. **`TerrainField.SameGround` and `SameGroundAt`** compare two height fields: the whole map's
+   tile data at once, and, when that differs, the tiles, cliff heights and river pieces about
+   one tile. The last two can change with an edit far away. Only tiles by water, a river or
+   unknown ground ask.
+
+#### Results
+
+Tiny wrapping world with 163 worked tiles, 43 of them on roads or railroads, some by a river or the
+sea, across the wrap seam (1,948 crop cells, 329 fields). Optimized client under Xvfb, a
+temporary probe around the two calls in `BuildLand`, a new height field before every refresh
+of the new build. Medians of the later 30 of 60 refreshes, ranges over three
+to five runs (two for planning everything), load average 5 to 25.
+
+| Refresh | Before | After |
+| :-- | --: | --: |
+| Nothing changed | 128–133 ms, 4,024 KiB | 0.14–0.20 ms, under 1 KiB |
+| A tile far off revealed or hidden | not measured (plans everything) | 0.49–0.63 ms, 5 KiB |
+| One tile's improvement changed | 131–133 ms, 4,034 KiB | 2.2 ms, 150 KiB |
+| Everything planned, code warm | 128–133 ms, 4,024 KiB | 129–130 ms, 3,720 KiB |
+| First build (one sample a run) | 329–424 ms, 4,239 KiB | 335–609 ms, 3,926 KiB |
+
+The first build plans everything as before; its spread is the machine's load and the JIT.
+
+`ImprovementRenderer.Rebuild`, which seats every plant and builds the decals and shadows, takes
+**250 to 270 ms** a refresh on the same scene when the machine is quiet (340 to 570 ms on the first build): twice
+what the planning took, and now nearly all of the two. This pass leaves it as it is.
+
+#### Verification
+
+- A hash over every site's crop, cells, fields and yard was the same in both builds after all refreshes,
+  before and after the edit of one tile.
+- Nine captures of the scene, before and after: two are identical in every pixel, and in the
+  others pixels differ only in the areas that also differ between two captures of the old build,
+  where the water moves.
+- `WorkedGroundTests`: nothing planned when nothing changed; exactly the touched tiles planned for each
+  of 25 edits, neighbours and the wrap seam included; kept layouts equal to fresh ones after
+  every step of three random edit sequences; heights and river answers equal wherever
+  `SameGroundAt` says so. Ignoring the river pieces or the cliff heights fails a test each.
+- `mise run test` (2,556 tests) passes.
+
+#### Still Slow
+
+`ImprovementRenderer.Rebuild`. It draws all sites in shared batches, so keeping its work needs
+batches split by area, or kept transforms per site.
+
+______________________________________________________________________
+
 ### Pass 31: Incremental Sight
 
 - **Date**: 2026-12-02
@@ -10832,6 +10900,9 @@ passes:
 | **Pass S12: Optimized Client Build**    | `94b34a35`           | Tiny map, first map refresh `terrain` (8 alternating pairs) | Wall time (median)       |               628 ms |            546 ms |                                **-13.1%** |
 |                                         |                      | Tiny map, launch to first map refresh                      | Wall time (median)       |             3,378 ms |          3,210 ms |                                 **-5.0%** |
 | **Pass S13: Crash at Exit Fixed**       | `9ccde5d6`           | Tiny-map exits with a lagging finalizer (probe, 24 runs)    | Crashed runs             |                    8 |                 0 |               **No crash with the probe** |
+| **Pass S14: Kept Worked-Tile Layouts**  | on `f06027fb`        | Map refresh, 163 worked tiles, nothing changed             | Layout planning (median) |         128 to 133 ms |   0.14 to 0.20 ms |                               **-99.8%** |
+|                                         |                      | Same, one tile's improvement changed                       | Layout planning (median) |         131 to 133 ms |            2.2 ms |                               **-98.3%** |
+|                                         |                      | Same, nothing changed                                      | Managed bytes            |            4,024 KiB |       under 1 KiB |                               **-99.9%** |
 | **Passes 31 to 44 together** | `7a7a80f2` → `05ae057a` | Four-player AI game, turns 562 to 581 from a turn-551 save, quiet machine, JIT pinned | Wall time per turn | 614–616 ms | 345 ms | **-44%** |
 |                                         |                      | Same                                                       | Managed bytes per turn   |            571 MiB |           192 MiB |                                  **-66%** |
 |                                         |                      | 150-turn 8-player AI game (seed 5), quiet machine          | Profiled time            |    19.5–20.3 s |    13.0–14.1 s |                                  **-32%** |

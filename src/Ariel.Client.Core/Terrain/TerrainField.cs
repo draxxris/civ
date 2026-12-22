@@ -209,7 +209,7 @@ public sealed record TerrainTuning
 /// <summary>The terrain height as one pure function of world (x, z) and a <see cref="TerrainSnapshot"/>. Every chunk
 /// mesh, normal, scatter point and ray pick samples this function, so tile and chunk borders cannot crack.
 /// Profiles use world-space periodic noise, so adjacent peaks form one continuous range and the wrap has no seam.</summary>
-public sealed class TerrainField
+public sealed partial class TerrainField
 {
     private readonly PeriodicNoise _noise;
     private readonly bool _wrap;

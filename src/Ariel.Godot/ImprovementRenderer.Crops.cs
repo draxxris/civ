@@ -7,7 +7,7 @@ namespace Ariel.Client;
 /// The crop an improvement grows: a farm's corn, a vineyard's trellises, an orchard's trees. A resource model carries, beside
 /// the wild plant, a small copy of it for the rows (parts named <c>crop_*</c>, tools/art/resources/rows.py) and the scene
 /// extra <c>crop</c>: the improvement that grows it and how its rows are set. The map renderer lays the rows out
-/// (<see cref="CropPlan"/>), and every cell is fitted to the ground under it: sheared along and across its row to the slope,
+/// (<see cref="WorkedGround"/>), and every cell is fitted to the ground under it: sheared along and across its row to the slope,
 /// so plants stay upright, and the wires and strips of neighbouring cells meet over a hill. The rows stand on the
 /// terrain itself, each plant in a little earth of its own (ImprovementRenderer.CropFeet.cs).
 /// An improvement's scene extra <c>crop</c> names what is planted where the tile shows no such resource. Its scene extra

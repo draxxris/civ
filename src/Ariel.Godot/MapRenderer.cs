@@ -108,6 +108,7 @@ internal sealed partial class MapRenderer : Node3D
         _selectionMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/selection.gdshader"), RenderPriority = DrawOrder.Selection };
         _destinationMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/destination.gdshader"), RenderPriority = DrawOrder.Destination };
         _improvements = new ImprovementRenderer(icons.Catalog, Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt, DrawnAt, assets.CloudNoise);
+        _workedGround = new WorkedGround(_improvements);
         _terrain = new TerrainRenderer(session, icons.Catalog, assets, _improvements.ClearsTile, _improvements.ReachOf,
             _improvements.ClearingOf, _improvements.CentreRoomOf, _improvements.CropOf);
         _cities = new CityRenderer(Period > 0 ? [-Period, 0f, Period] : [0f], GroundAt, DrawnGroundAt);

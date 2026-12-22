@@ -59,6 +59,22 @@ internal static class TerrainTestMaps
             s.Rivers[other] |= (byte)(1 << ((direction + 3) % 6));
     }
 
+    /// <summary>A copy that can carry its own edits, since a field caches its tables when it is built: the same map, or one
+    /// of the same size that wraps or does not.</summary>
+    public static TerrainSnapshot Copy(TerrainSnapshot source, bool? wrap = null)
+    {
+        var copy = new TerrainSnapshot(source.Grid.Spec with { Wrap = wrap ?? source.Grid.Spec.Wrap });
+        Array.Copy(source.Relief, copy.Relief, source.Relief.Length);
+        Array.Copy(source.Rivers, copy.Rivers, source.Rivers.Length);
+        Array.Copy(source.Heights, copy.Heights, source.Heights.Length);
+        Array.Copy(source.Cliffs, copy.Cliffs, source.Cliffs.Length);
+        Array.Copy(source.CliffLifts, copy.CliffLifts, source.CliffLifts.Length);
+        Array.Copy(source.Crater, copy.Crater, source.Crater.Length);
+        Array.Copy(source.Owner, copy.Owner, source.Owner.Length);
+        Array.Copy(source.Sight, copy.Sight, source.Sight.Length);
+        return copy;
+    }
+
     /// <summary>A small all-grass, fully revealed and visible game on a wrapping map.</summary>
     public static GameSession RevealedSession(ContentDb content, int width = 24, int height = 16)
     {
@@ -213,19 +229,6 @@ public sealed class TerrainMathTests(LoadedMods mods) : IClassFixture<LoadedMods
         Assert.InRange(worst, 0, 0.01);
     }
 
-    /// <summary>A copy that can carry its own cliffs, since the field caches its cliff tables when it is built.</summary>
-    private static TerrainSnapshot Copy(TerrainSnapshot source)
-    {
-        var copy = new TerrainSnapshot(source.Grid.Spec);
-        Array.Copy(source.Relief, copy.Relief, source.Relief.Length);
-        Array.Copy(source.Rivers, copy.Rivers, source.Rivers.Length);
-        Array.Copy(source.Cliffs, copy.Cliffs, source.Cliffs.Length);
-        Array.Copy(source.CliffLifts, copy.CliffLifts, source.CliffLifts.Length);
-        Array.Copy(source.Crater, copy.Crater, source.Crater.Length);
-        Array.Copy(source.Sight, copy.Sight, source.Sight.Length);
-        return copy;
-    }
-
     [Fact]
     public void Every_cliff_between_land_and_water_carries_sea_rocks()
     {
@@ -286,7 +289,7 @@ public sealed class TerrainMathTests(LoadedMods mods) : IClassFixture<LoadedMods
         var s = new TerrainSnapshot(new MapSpec(9, 7, false));
         Array.Fill(s.Relief, ReliefClass.Flat);
         Array.Fill(s.Sight, Sight.Visible);
-        var plain = Copy(s);
+        var plain = TerrainTestMaps.Copy(s);
         var tuning = new TerrainTuning { WarpAmplitude = 0, FlatNoise = 0 };
         int tile = s.Grid.TileAt(4, 3).Value;
         var hex = s.Grid.HexOf(new TileId(tile));
@@ -312,7 +315,7 @@ public sealed class TerrainMathTests(LoadedMods mods) : IClassFixture<LoadedMods
         // Flat land with no relief variation, so the sharpened edge blend cannot move the height: the difference between
         // the same world with and without cliffs is the lift alone, and a second cliff must never add to a first one's.
         var plain = TerrainTestMaps.Uniform(ReliefClass.Flat, 20, 16);
-        var ledged = Copy(plain);
+        var ledged = TerrainTestMaps.Copy(plain);
         var random = new Random(7);
         for (int tile = 0; tile < ledged.Relief.Length; tile++)
         {

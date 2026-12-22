@@ -6,8 +6,8 @@ namespace Ariel.Client;
 
 /// <summary>
 /// The ground an improvement's buildings stand on. A model's parts stand at their authored places, turned together with the
-/// site, unless the site says otherwise (<see cref="ImprovementSite.Yard"/>): on a tile with a road the map renderer moves
-/// them (<see cref="YardPlan"/>) by the ground each part covers, all of it seen from above, eaves and shafts included.
+/// site, unless the site says otherwise (<see cref="ImprovementSite.Yard"/>): on a tile with a road the map's layout moves
+/// them (<see cref="WorkedGround"/>) by the ground each part covers, all of it seen from above, eaves and shafts included.
 /// The scene extra <c>yard</c> names the part that is a house with a yard, beside and behind which nothing is planted
 /// (<see cref="HouseYard"/>); an improvement without one, such as an orchard with its shed, has crops all round.
 /// </summary>
@@ -16,46 +16,37 @@ internal sealed partial class ImprovementRenderer
     /// <summary>The ground each part of a model covers, in the part's own axes, by model.</summary>
     private readonly Dictionary<string, (Flat Middle, Flat Half)[]> _partGround = new(StringComparer.Ordinal);
 
-    /// <summary>The ground the standing parts of a site's model cover at their usual places, by part; null for a part that does
-    /// not stand there.</summary>
-    public IReadOnlyList<GroundBox?> UsualYard(ImprovementSite site)
+    /// <inheritdoc/>
+    public IReadOnlyList<GroundBox?> UsualYard(WorkedSite site)
     {
-        if (ModelOf(site.Id) is not { } model) return [];
+        if (ModelOf(site.Improvement) is not { } model) return [];
         var turn = new Basis(Vector3.Up, site.Yaw);
-        var ground = PartGround(site.Id, model);
+        var centre = new Vector3(site.Centre.X, 0, site.Centre.Y);
+        var ground = PartGround(site.Improvement, model);
         return model.Pieces.Select((piece, i) =>
         {
             if (!StandsWithCrop(model, i, site.Crop)) return (GroundBox?)null;
             var basis = turn * piece.Basis;
-            var at = site.Centre + turn * piece.Offset + basis * new Vector3(ground[i].Middle.X, 0, ground[i].Middle.Y);
+            var at = centre + turn * piece.Offset + basis * new Vector3(ground[i].Middle.X, 0, ground[i].Middle.Y);
             return new GroundBox(new Flat(at.X, at.Z), AlongOf(basis), ground[i].Half);
         }).ToArray();
     }
 
     /// <summary>The main building of a site's model: the part its scene extra <c>yard</c> names, or -1.</summary>
-    public int HousePart(ImprovementSite site) => ModelOf(site.Id)?.House ?? -1;
+    public int HousePart(WorkedSite site) => ModelOf(site.Improvement)?.House ?? -1;
 
-    /// <summary>The yard of a site's house where it stands, or null when it has none.</summary>
-    public HouseYard? YardOf(ImprovementSite site) =>
-        HousePart(site) is >= 0 and var house && (site.Yard ?? UsualYard(site))[house] is { } box ? new HouseYard(box) : null;
-
-    /// <summary>The ground under the standing parts of a placed model, in world space, and how far round it they reach:
-    /// moved parts cover their whole box, the others a disc about as wide as their foot.</summary>
-    public IEnumerable<(GroundBox Ground, float Reach)> Footprints(ImprovementSite site)
+    /// <summary>The ground under the standing parts of a model at their usual places, in world space: for each a disc about as
+    /// wide as its foot.</summary>
+    public IEnumerable<(GroundBox Ground, float Reach)> UsualFootprints(WorkedSite site)
     {
-        if (ModelOf(site.Id) is not { } model) yield break;
-        if (site.Yard is { } yard)
-        {
-            foreach (var box in yard)
-                if (box is { } covered) yield return (covered, 0);
-            yield break;
-        }
+        if (ModelOf(site.Improvement) is not { } model) yield break;
         var turn = new Basis(Vector3.Up, site.Yaw);
+        var centre = new Vector3(site.Centre.X, 0, site.Centre.Y);
         for (int i = 0; i < model.Pieces.Length; i++)
         {
             var piece = model.Pieces[i];
             if (piece.Base is not { } footprint || !StandsWithCrop(model, i, site.Crop)) continue;
-            var at = site.Centre + turn * (piece.Offset + piece.Basis * new Vector3(footprint.Centre.X, 0, footprint.Centre.Y));
+            var at = centre + turn * (piece.Offset + piece.Basis * new Vector3(footprint.Centre.X, 0, footprint.Centre.Y));
             yield return (new GroundBox(new Flat(at.X, at.Z), Flat.UnitX, Flat.Zero), footprint.Radius);
         }
     }

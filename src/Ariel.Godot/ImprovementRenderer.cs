@@ -61,7 +61,7 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// <param name="drawnGround">The terrain exactly as drawn, which contoured parts lie on.</param>
 /// <param name="cloudNoise">The tiling cloud noise the steam billows through (<see cref="ViewAssets.CloudNoise"/>).</param>
 internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] copies, Func<float, float, float> ground,
-    Func<float, float, float> drawnGround, Texture3D cloudNoise) : Node3D
+    Func<float, float, float> drawnGround, Texture3D cloudNoise) : Node3D, IWorkedModels
 {
     private const float NormalStep = 0.04f;
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();

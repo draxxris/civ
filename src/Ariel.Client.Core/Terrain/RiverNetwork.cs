@@ -94,7 +94,7 @@ public readonly record struct RiverBank(double X, double Z, double AcrossX, doub
 /// noise, so the course sweeps across the hex grid instead of tracing it. Nodes
 /// on cliffs and shores stay put. Widths narrow on hills and peaks and flare at mouths. A river that ends on land in plain
 /// sight ends in a small pond. Everything is a pure function of the snapshot and seed.</summary>
-public sealed class RiverNetwork
+public sealed partial class RiverNetwork
 {
     /// <summary>Distance between curve samples, in world units.</summary>
     public const double SampleStep = 0.08;
