@@ -55,7 +55,7 @@ internal sealed partial class MapRenderer
             {
                 // The walk starts as the unit stood (its standing model's art), not as it ends up.
                 string art = _actors.TryGetValue(step.UnitId, out var standing) ? standing.Art : step.Art;
-                var actor = new UnitActor(_models.Instantiate(art), OwnerColor(step.Owner)) { Ground = GroundAt, Art = art };
+                var actor = new UnitActor(_models.Instantiate(art, OwnerColor(step.Owner)), OwnerColor(step.Owner)) { Ground = GroundAt, Art = art };
                 actor.Anchor = WorldOf(step.From, WalkLift);
                 actor.Position = actor.Anchor;
                 AddChild(actor);
@@ -94,7 +94,7 @@ internal sealed partial class MapRenderer
     private UnitActor Restyle(Walker walker, string art)
     {
         var old = walker.Actor;
-        var actor = new UnitActor(_models.Instantiate(art), old.OwnerColor) { Ground = GroundAt, Art = art, Visible = old.Visible };
+        var actor = new UnitActor(_models.Instantiate(art, old.OwnerColor), old.OwnerColor) { Ground = GroundAt, Art = art, Visible = old.Visible };
         actor.Anchor = old.Anchor;
         actor.Position = old.Position;
         AddChild(actor);

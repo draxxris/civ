@@ -50,7 +50,8 @@ internal sealed partial class MapRenderer
             }
             if (actor == null)
             {
-                actor = new UnitActor(_models.Instantiate(art), OwnerColor(unit.Owner)) { Ground = GroundAt, Art = art };
+                var colour = OwnerColor(unit.Owner);
+                actor = new UnitActor(_models.Instantiate(art, colour), colour) { Ground = GroundAt, Art = art };
                 _actors[unit.Id] = actor;
                 AddChild(actor);
             }
@@ -115,8 +116,8 @@ internal sealed partial class MapRenderer
         var from = WorldOf(p.AttackerHex, 0.015f);
         var to = WorldOf(p.DefenderHex, 0.015f);
         if (Period > 0) to.X += Mathf.Round((from.X - to.X) / Period) * Period;
-        var attacker = new UnitActor(_models.Instantiate(p.AttackerType), OwnerColor(p.AttackerOwner)) { Anchor = from, Ground = GroundAt };
-        var defender = new UnitActor(_models.Instantiate(p.DefenderType), OwnerColor(p.DefenderOwner)) { Anchor = to, Ground = GroundAt };
+        var attacker = new UnitActor(_models.Instantiate(p.AttackerType, OwnerColor(p.AttackerOwner)), OwnerColor(p.AttackerOwner)) { Anchor = from, Ground = GroundAt };
+        var defender = new UnitActor(_models.Instantiate(p.DefenderType, OwnerColor(p.DefenderOwner)), OwnerColor(p.DefenderOwner)) { Anchor = to, Ground = GroundAt };
         AddChild(attacker);
         AddChild(defender);
         attacker.FaceToward(to - from);

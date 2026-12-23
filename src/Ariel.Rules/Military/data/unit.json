@@ -4446,6 +4446,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 9,
     "name": "Fast Battleship",
     "noBadGoodies": false,
@@ -8702,6 +8703,8 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
+    "modelShift": 10,
     "moves": 3,
     "name": "Caravel",
     "noBadGoodies": false,
@@ -8852,6 +8855,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 6,
     "name": "Carrier",
     "noBadGoodies": false,
@@ -10858,6 +10862,7 @@
     "militaryHappiness": true,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 2,
     "name": "Cog",
     "noBadGoodies": false,
@@ -10926,7 +10931,7 @@
     "withdrawalPercent": 0,
     "workRate": 0,
     "modelShift": 10,
-    "modelSize": 161
+    "modelSize": 145
   },
   {
     "advancedStartCost": 100,
@@ -11152,6 +11157,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 6,
     "name": "Constructor Ship",
     "noBadGoodies": false,
@@ -11229,8 +11235,7 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
     "workRate": 200,
-    "modelShift": 5,
-    "modelSize": 130
+    "modelSize": 120
   },
   {
     "advancedStartCost": 100,
@@ -11457,6 +11462,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 8,
     "name": "Cruiser",
     "noBadGoodies": false,
@@ -12211,6 +12217,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
     "moves": 3,
     "name": "Fiskerfartoj",
     "noBadGoodies": false,
@@ -12360,6 +12367,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 9,
     "name": "Missile Destroyer",
     "noBadGoodies": false,
@@ -12971,6 +12979,7 @@
     "militaryHappiness": true,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
     "moves": 2,
     "name": "Drekar",
     "noBadGoodies": false,
@@ -15524,6 +15533,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 13,
     "name": "Fusion Destroyer",
     "noBadGoodies": false,
@@ -16404,6 +16414,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 5,
     "name": "Frigate",
     "noBadGoodies": false,
@@ -16488,7 +16499,7 @@
     "withdrawalPercent": 0,
     "workRate": 0,
     "modelShift": 10,
-    "modelSize": 173
+    "modelSize": 170
   },
   {
     "advancedStartCost": 100,
@@ -16566,6 +16577,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 11,
     "name": "Fusion Battleship",
     "noBadGoodies": false,
@@ -16635,7 +16647,7 @@
     ],
     "withdrawalPercent": 0,
     "workRate": 0,
-    "modelSize": 140
+    "modelSize": 165
   },
   {
     "advancedStartCost": 100,
@@ -16716,6 +16728,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 11,
     "name": "Fusion Carrier",
     "noBadGoodies": false,
@@ -16790,7 +16803,7 @@
     ],
     "withdrawalPercent": 0,
     "workRate": 0,
-    "modelSize": 140
+    "modelSize": 165
   },
   {
     "advancedStartCost": 100,
@@ -16870,6 +16883,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
     "moves": 12,
     "name": "Fusion Cruiser",
     "noBadGoodies": false,
@@ -17190,6 +17204,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 9,
     "moves": 12,
     "name": "Fusion Submarine",
     "noBadGoodies": false,
@@ -17353,6 +17368,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
     "moves": 10,
     "name": "Fusion Transport",
     "noBadGoodies": false,
@@ -17669,6 +17685,8 @@
     "militaryHappiness": true,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
+    "modelShift": 10,
     "moves": 2,
     "name": "Great Galeass",
     "noBadGoodies": false,
@@ -17814,6 +17832,8 @@
     "militaryHappiness": true,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
+    "modelShift": 5,
     "moves": 2,
     "name": "Galleass",
     "noBadGoodies": false,
@@ -17958,6 +17978,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 4,
     "name": "Galleon",
     "noBadGoodies": false,
@@ -18022,7 +18043,7 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
     "workRate": 0,
-    "modelShift": 5,
+    "modelShift": 10,
     "modelSize": 176
   },
   {
@@ -18101,6 +18122,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
     "moves": 2,
     "name": "Galley",
     "noBadGoodies": false,
@@ -22736,6 +22758,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 3,
     "name": "Ironclad",
     "noBadGoodies": false,
@@ -25187,6 +25210,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 11,
     "name": "Littoral Combat Ship",
     "noBadGoodies": false,
@@ -28467,6 +28491,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
     "moves": 4,
     "name": "Modern Workboat",
     "noBadGoodies": false,
@@ -30017,6 +30042,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 4,
     "name": "East Indiaman",
     "noBadGoodies": false,
@@ -30082,8 +30108,8 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
     "workRate": 0,
-    "modelShift": 5,
-    "modelSize": 145
+    "modelShift": 10,
+    "modelSize": 155
   },
   {
     "advancedStartCost": 100,
@@ -30330,6 +30356,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 9,
     "name": "Supercarrier",
     "noBadGoodies": false,
@@ -30504,6 +30531,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 13,
     "moves": 8,
     "name": "Nuclear Submarine",
     "noBadGoodies": false,
@@ -32456,6 +32484,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 4,
     "name": "Carrack",
     "noBadGoodies": false,
@@ -32522,8 +32551,8 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
     "workRate": 0,
-    "modelShift": 5,
-    "modelSize": 145
+    "modelShift": 10,
+    "modelSize": 165
   },
   {
     "advancedStartCost": 450,
@@ -32925,6 +32954,8 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": false,
+    "modelDraft": 7,
+    "modelShift": 5,
     "moves": 5,
     "name": "Privateer",
     "noBadGoodies": false,
@@ -35253,6 +35284,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 4,
     "name": "Ship of the Line",
     "noBadGoodies": false,
@@ -35332,7 +35364,7 @@
     "withdrawalPercent": 0,
     "workRate": 0,
     "modelShift": 10,
-    "modelSize": 184
+    "modelSize": 200
   },
   {
     "advancedStartCost": 100,
@@ -37529,6 +37561,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 11,
     "name": "Stealth Destroyer",
     "noBadGoodies": false,
@@ -37616,7 +37649,7 @@
     ],
     "withdrawalPercent": 0,
     "workRate": 0,
-    "modelSize": 135
+    "modelSize": 155
   },
   {
     "advancedStartCost": 100,
@@ -37694,6 +37727,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
     "moves": 10,
     "name": "Stiletto Boat",
     "noBadGoodies": false,
@@ -37780,7 +37814,7 @@
     ],
     "withdrawalPercent": 25,
     "workRate": 0,
-    "modelSize": 115
+    "modelSize": 95
   },
   {
     "advancedStartCost": 100,
@@ -37863,6 +37897,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 9,
     "moves": 6,
     "name": "Submarine",
     "noBadGoodies": false,
@@ -37954,7 +37989,7 @@
     ],
     "withdrawalPercent": 30,
     "workRate": 0,
-    "modelSize": 125
+    "modelSize": 135
   },
   {
     "advancedStartCost": 100,
@@ -39108,6 +39143,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 6,
     "name": "Transport",
     "noBadGoodies": false,
@@ -40624,6 +40660,8 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
+    "modelShift": -5,
     "moves": 2,
     "name": "War Galley",
     "noBadGoodies": false,
@@ -41313,6 +41351,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 6,
     "moves": 2,
     "name": "Work Boat",
     "noBadGoodies": false,
@@ -41851,6 +41890,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 7,
     "name": "Destroyer",
     "noBadGoodies": false,
@@ -42023,6 +42063,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 7,
     "moves": 7,
     "name": "Battleship",
     "noBadGoodies": false,
@@ -42105,7 +42146,7 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
     "workRate": 0,
-    "modelSize": 145
+    "modelSize": 170
   },
   {
     "advancedStartCost": 100,

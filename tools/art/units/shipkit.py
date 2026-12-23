@@ -1,0 +1,404 @@
+"""Shared ship building: mesh pieces, a painted 1024 atlas and the GLB writer.
+
+Space is glTF's: +Y up, +Z the bow, +X port, -X starboard. The keel is at y = 0, the hull centred on x = z = 0.
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from glb_writer import Glb  # noqa: E402
+
+MODELS = Path("/var/tmp/ariel/units/models")  # built here for review; installed into the game only once approved
+
+
+def output(name: str) -> Path:
+    MODELS.mkdir(parents=True, exist_ok=True)
+    return MODELS / f"{name}.glb"
+
+
+CELL = 256
+# name: (cell column, cell row, base colour, pattern)
+CELLS = {
+    "paint": (0, 0, (206, 201, 186), "planks"),
+    "cream": (1, 0, (219, 203, 168), "planks"),
+    "wood": (2, 0, (150, 86, 42), "planks"),
+    "deck": (3, 0, (170, 103, 54), "deck"),
+    "gold": (0, 1, (236, 184, 48), "metal"),
+    "red": (1, 1, (196, 68, 44), "planks"),
+    "blue": (2, 1, (232, 232, 232), "planks"),
+    "sail": (3, 1, (242, 232, 204), "cloth"),
+    "sailred": (0, 2, (204, 52, 40), "cloth"),
+    "bluecloth": (1, 2, (232, 232, 232), "cloth"),
+    "mast": (2, 2, (138, 94, 64), "grain"),
+    "iron": (3, 2, (58, 62, 72), "metal"),
+    "rope": (0, 3, (84, 68, 54), "grain"),
+    "blade": (1, 3, (208, 122, 52), "grain"),
+    "glow": (2, 3, (255, 166, 48), "glow"),
+    "dark": (3, 3, (48, 32, 24), "metal"),
+}
+# cell -> glTF material
+MATERIAL_OF = {"blue": "owner", "bluecloth": "owner", "glow": "lantern", "sail": "cloth", "sailred": "cloth"}
+
+
+def atlas() -> Image.Image:
+    rng = np.random.default_rng(7)
+
+    def noise(n):
+        small = rng.random((n, n)).astype(np.float32)
+        return np.asarray(Image.fromarray(small).resize((CELL, CELL), Image.BICUBIC)) - 0.5
+
+    page = np.zeros((CELL * 4, CELL * 4, 3), np.float32)
+    y, x = np.mgrid[0:CELL, 0:CELL].astype(np.float32)
+    for name, (cx, cy, colour, pattern) in CELLS.items():
+        tone = 1 + noise(6) * 0.14 + noise(24) * 0.07
+        if pattern in ("planks", "deck"):
+            count = 12 if pattern == "deck" else 8
+            wide = CELL / count
+            axis, along = (x, y) if pattern == "deck" else (y, x)
+            index = (axis // wide).astype(int)
+            tone *= 1 + (rng.random(count + 1)[index] - 0.5) * (0.16 if pattern == "deck" else 0.09)
+            tone *= np.where(axis % wide < 2.5, 0.68, 1.0)
+            tone *= np.where(axis % wide > wide - 3, 1.08, 1.0)
+            butts = (along + rng.random(count + 1)[index] * CELL) % 110
+            tone *= np.where(butts < 2.5, 0.72, 1.0)
+            if pattern == "planks":
+                nails = ((np.abs(butts - 8) < 2.5) & (np.abs(axis % wide - wide / 2) < 2.5))
+                tone *= np.where(nails, 0.75, 1.0)
+        elif pattern == "cloth":
+            tone *= np.where(x % 32 < 2.5, 0.86, 1.0)
+            tone *= 1 + 0.05 * np.sin(x / CELL * math.tau * 4)
+            tone *= 0.90 + 0.14 * np.clip(y / CELL * 1.6, 0, 1)
+        elif pattern == "grain":
+            tone *= 1 + (np.asarray(Image.fromarray(rng.random((8, 64)).astype(np.float32)).resize((CELL, CELL))) - 0.5) * 0.25
+        elif pattern == "metal":
+            tone *= 1 + 0.10 * np.sin((x + y) / 37)
+        elif pattern == "glow":
+            r = np.hypot(x - CELL / 2, y - CELL / 2) / CELL
+            tone = 1.12 - r * 0.55
+        page[cy * CELL:(cy + 1) * CELL, cx * CELL:(cx + 1) * CELL] = np.array(colour, np.float32) * tone[..., None]
+    return Image.fromarray(np.clip(page, 0, 255).astype(np.uint8))
+
+
+def uv_of(cell: str, u, v):
+    """(u, v) in 0..1 of a cell, v upwards, as glTF coordinates on the page."""
+    cx, cy = CELLS[cell][:2]
+    pad = 4 / CELL
+    u = pad + np.clip(u, 0, 1) * (1 - 2 * pad)
+    v = pad + (1 - np.clip(v, 0, 1)) * (1 - 2 * pad)
+    return np.stack([(cx + u) / 4, (cy + v) / 4], -1)
+
+
+def V(*a):
+    return np.array(a, float)
+
+
+def unit(a):
+    n = np.linalg.norm(a)
+    return a / n if n > 1e-12 else V(0, 1, 0)
+
+
+class Ship:
+    def __init__(self):
+        self.parts: dict[str, dict] = {}
+        self.pivots: dict[str, np.ndarray] = {}
+        self.current = "hull"
+        self.count = 0
+
+    def part(self, name, pivot=None):
+        self.current = name
+        if pivot is not None:
+            self.pivots[name] = np.asarray(pivot, float)
+        return self
+
+    def _emit(self, cell, p, n, uv, shade, tris):
+        material = MATERIAL_OF.get(cell, "hull")
+        store = self.parts.setdefault(self.current, {}).setdefault(material, [[], [], [], [], [], 0])
+        store[0].append(p)
+        store[1].append(n)
+        store[2].append(uv)
+        store[3].append(shade)
+        store[4].append(np.asarray(tris) + store[5])
+        store[5] += len(p)
+        self.count += len(tris)
+
+    def poly(self, cell, pts, uvs=None, shade=1.0):
+        """A flat convex polygon, counter-clockwise seen from its front."""
+        pts = np.asarray(pts, float)
+        normal = sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3))
+        if np.linalg.norm(normal) < 1e-12:
+            return
+        normal = unit(normal)
+        if uvs is None:
+            a = unit(np.cross(V(0, 1, 0), normal)) if abs(normal[1]) < 0.9 else V(1, 0, 0)
+            b = np.cross(normal, a)
+            flat = np.stack([pts @ a, pts @ b], 1)
+            flat -= flat.min(0)
+            # small parts take a small patch of their cell, at one scale
+            uvs = np.minimum(flat / 0.45, 1)
+        uvs = np.asarray(uvs, float)
+        shades = np.broadcast_to(shade, len(pts)).astype(float)
+        self._emit(cell, pts, np.tile(normal, (len(pts), 1)), uv_of(cell, uvs[:, 0], uvs[:, 1]), shades,
+                   [(0, i, i + 1) for i in range(1, len(pts) - 1)])
+
+    def grid(self, cell, pts, uvs, shade=None, flip=False, smooth=True):
+        """A rows x cols sheet of points; with flip False the front is along d(col) x d(row)."""
+        pts = np.asarray(pts, float)
+        rows, cols = pts.shape[:2]
+        shade = np.ones((rows, cols)) if shade is None else np.asarray(shade, float)
+        du = np.gradient(pts, axis=1)
+        dv = np.gradient(pts, axis=0)
+        n = np.cross(du, dv)
+        n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-12)
+        if flip:
+            n = -n
+        tris = []
+        for r in range(rows - 1):
+            for c in range(cols - 1):
+                a, b, d, e = r * cols + c, r * cols + c + 1, (r + 1) * cols + c, (r + 1) * cols + c + 1
+                for t in ((a, b, e), (a, e, d)):
+                    q = pts.reshape(-1, 3)[list(t)]
+                    if np.linalg.norm(np.cross(q[1] - q[0], q[2] - q[0])) > 1e-10:
+                        tris.append(t[::-1] if flip else t)
+        uvs = np.asarray(uvs, float)
+        self._emit(cell, pts.reshape(-1, 3), n.reshape(-1, 3), uv_of(cell, uvs[..., 0], uvs[..., 1]).reshape(-1, 2),
+                   shade.reshape(-1), tris)
+
+    def box(self, cell, centre, size, axes=None, shade=1.0, skip=()):
+        centre = np.asarray(centre, float)
+        axes = np.eye(3) if axes is None else np.asarray(axes, float)
+        h = [axes[i] * size[i] / 2 for i in range(3)]
+        for i in range(3):
+            j, k = (i + 1) % 3, (i + 2) % 3
+            for s in (1, -1):
+                if (i, s) in skip:
+                    continue
+                c = centre + h[i] * s
+                q = [c - h[j] - h[k], c + h[j] - h[k], c + h[j] + h[k], c - h[j] + h[k]]
+                if s < 0:
+                    q = q[::-1]
+                self.poly(cell, q, shade=shade)
+
+    def tube(self, cell, path, radii, sides=6, caps=(False, False), shade=1.0, turn=0.0):
+        """A swept polygon along path, flat faced."""
+        path = np.asarray(path, float)
+        radii = np.broadcast_to(radii, len(path))
+        rings = []
+        for i, p in enumerate(path):
+            d = unit(path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)])
+            ref = V(0, 1, 0) if abs(d[1]) < 0.95 else V(1, 0, 0)
+            a = unit(np.cross(ref, d))
+            b = np.cross(d, a)
+            rings.append([p + (a * math.cos(t) + b * math.sin(t)) * radii[i]
+                          for t in (turn + math.tau * k / sides for k in range(sides))])
+        for i in range(len(path) - 1):
+            for k in range(sides):
+                m = (k + 1) % sides
+                q = [rings[i][k], rings[i][m], rings[i + 1][m], rings[i + 1][k]]
+                u0, v0 = (self.count % 7) / 10, i / max(len(path) - 1, 1)
+                self.poly(cell, q, uvs=[(u0, v0), (u0 + .2, v0), (u0 + .2, v0 + .3), (u0, v0 + .3)], shade=shade)
+        if caps[0]:
+            self.poly(cell, rings[0][::-1], shade=shade)
+        if caps[1]:
+            self.poly(cell, rings[-1], shade=shade)
+
+    def cone(self, cell, a, b, r, sides=6):
+        self.tube(cell, [a, b], [r, 0.0005], sides)
+
+    # ------------------------------------------------------------------ common fittings
+    def cannon(self, at, direction, length=0.055, radius=0.011, sides=7):
+        at, d = np.asarray(at, float), unit(np.asarray(direction, float))
+        self.tube("iron", [at, at + d * length * .75, at + d * length * .76, at + d * length],
+                  [radius, radius * .82, radius * 1.15, radius * 1.15], sides)
+        tip = at + d * length
+        ref = unit(np.cross(V(0, 1, 0), d))
+        up = np.cross(d, ref)
+        self.poly("dark", [tip + (ref * math.cos(t) + up * math.sin(t)) * radius * 1.15
+                           for t in (math.tau * k / sides for k in range(sides))])
+
+    def mast(self, x, z, foot, top, radius, nest, finial=True):
+        self.tube("mast", [V(x, foot, z), V(x, nest, z), V(x, top, z)], [radius, radius * .72, radius * .4], 7)
+        for y in (foot + (nest - foot) * .28, foot + (nest - foot) * .62):
+            self.tube("gold", [V(x, y, z), V(x, y + .014, z)], radius * 1.12, 7)
+        self.tube("gold", [V(x, nest - .012, z), V(x, nest + .020, z)], [radius * 1.6, radius * 2.7], 8, (True, False))
+        self.tube("gold", [V(x, nest + .020, z), V(x, nest + .034, z)], radius * 2.9, 8, (True, True))
+        self.tube("dark", [V(x, nest + .034, z), V(x, nest + .046, z)], radius * 2.1, 8, (False, True))
+        if finial:
+            self.tube("gold", [V(x, top - .008, z), V(x, top + .012, z)], [radius * .9, radius * .9], 6, (True, True))
+            self.cone("iron", V(x, top + .012, z), V(x, top + .05, z), radius * .45)
+
+    def rope(self, a, b, r=0.0022):
+        self.tube("rope", [a, b], r, 3)
+
+    def ratlines(self, head, foot_a, foot_b, rungs=7):
+        head, a, b = (np.asarray(p, float) for p in (head, foot_a, foot_b))
+        self.rope(head, a, .0028)
+        self.rope(head, b, .0028)
+        for i in range(1, rungs + 1):
+            t = i / (rungs + 1)
+            self.rope(a + (head - a) * t, b + (head - b) * t, .0018)
+
+    def sail(self, corners, belly, lower=None, lower_cell="bluecloth", cell="sail", nu=10, nv=8, stripes=None):
+        """corners: top0, top1, bottom1, bottom0. The sheet bellies along `belly`. lower(u) is the height to which the foot
+        is painted lower_cell; stripes is (v0, v1, cell) painting one band across."""
+        t0, t1, b1, b0 = (np.asarray(c, float) for c in corners)
+        belly = np.asarray(belly, float)
+
+        def at(u, v):
+            top, low = t0 + (t1 - t0) * u, b0 + (b1 - b0) * u
+            return low + (top - low) * v + belly * math.sin(math.pi * u) * math.sin(math.pi * min(v * .85 + .08, 1))
+
+        us, vs = np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)
+        bands = [(lambda u: 0.0, lambda u: 1.0, cell, nv)]
+        if lower is not None:
+            bands = [(lambda u: 0.0, lower, lower_cell, nv // 2), (lower, lambda u: 1.0, cell, nv // 2 + 1)]
+        if stripes is not None:
+            a0, a1, stripe = stripes
+            bands = [(lambda u: 0.0, lambda u: a0, cell, 3), (lambda u: a0, lambda u: a1, stripe, 2),
+                     (lambda u: a1, lambda u: 1.0, cell, 3)]
+        for lo, hi, name, rows in bands:
+            for j in range(rows):
+                for i in range(nu):
+                    def corner(u, k):
+                        return (u, lo(u) + (hi(u) - lo(u)) * k / rows)
+                    q = [corner(us[i], j), corner(us[i + 1], j), corner(us[i + 1], j + 1), corner(us[i], j + 1)]
+                    for tri in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                        pts = [at(*p) for p in tri]
+                        if np.linalg.norm(np.cross(pts[1] - pts[0], pts[2] - pts[0])) < 1e-8:
+                            continue
+                        normals = [unit(np.cross(at(min(u + .01, 1), v) - at(max(u - .01, 0), v),
+                                                 at(u, min(v + .01, 1)) - at(u, max(v - .01, 0)))) for u, v in tri]
+                        self._emit(name, np.array(pts), np.array(normals),
+                                   uv_of(name, np.array([p[0] for p in tri]), np.array([p[1] for p in tri])),
+                                   np.ones(3), [(0, 1, 2)])
+        # a seam rope round the edge
+        for edge in ([at(0, v) for v in vs[::2]], [at(1, v) for v in vs[::2]], [at(u, 0) for u in us[::2]]):
+            self.tube("rope", edge, .0018, 3)
+
+    # ------------------------------------------------------------------ writing
+    def write(self, path: Path) -> int:
+        glb = Glb()
+        glb.doc["asset"]["generator"] = "ship builder"
+        texture = glb.image_texture(atlas(), "atlas")
+        materials = {}
+
+        def material(name):
+            if name not in materials:
+                entry = {"name": name, "pbrMetallicRoughness": {
+                    "baseColorTexture": {"index": texture}, "metallicFactor": 0.0, "roughnessFactor": 0.8}}
+                if name == "owner":
+                    # painted near white and tinted here, so the game can give it each player's colour
+                    entry["pbrMetallicRoughness"]["baseColorFactor"] = [0.012, 0.19, 0.69, 1.0]
+                if name in ("cloth", "owner"):
+                    entry["doubleSided"] = True
+                if name == "lantern":
+                    entry["emissiveTexture"] = {"index": texture}
+                    entry["emissiveFactor"] = [0.8, 0.65, 0.4]
+                glb.doc["materials"].append(entry)
+                materials[name] = len(glb.doc["materials"]) - 1
+            return materials[name]
+
+        low = min(float(np.concatenate(s[0])[:, 1].min()) for m in self.parts.values() for s in m.values())
+        nodes = []
+        for name, surfaces in self.parts.items():
+            pivot = self.pivots.get(name, np.zeros(3))
+            moved = pivot - V(0, low, 0) if name in self.pivots else pivot
+            primitives = []
+            for mat, (p, n, uv, shade, tris, count) in surfaces.items():
+                p = (np.concatenate(p) - pivot).astype(np.float32)
+                if name not in self.pivots:
+                    p[:, 1] -= low
+                shade = np.clip(np.concatenate(shade), 0, 1)
+                attributes = {
+                    "POSITION": glb.accessor(p, "VEC3", target=34962, bounds=True),
+                    "NORMAL": glb.accessor(np.concatenate(n), "VEC3", target=34962),
+                    "TEXCOORD_0": glb.accessor(np.concatenate(uv), "VEC2", target=34962),
+                    "COLOR_0": glb.accessor(np.stack([shade] * 3 + [np.ones(count)], 1), "VEC4", target=34962)}
+                primitives.append({"attributes": attributes, "material": material(mat),
+                                   "indices": glb.accessor(np.concatenate(tris).reshape(-1), "SCALAR",
+                                                           dtype="<u2" if count < 65536 else "<u4", target=34963)})
+            glb.doc["meshes"].append({"name": name, "primitives": primitives})
+            nodes.append({"name": name, "mesh": len(glb.doc["meshes"]) - 1,
+                          "translation": [float(v) for v in moved]})
+        glb.doc["nodes"] = nodes
+        glb.doc["scenes"] = [{"nodes": list(range(len(nodes)))}]
+        glb.write(path)
+        print(f"{path.name}: {self.count} triangles, raised by {-low:.4f}, parts {list(self.parts)}")
+        return self.count
+
+
+class Hull:
+    """A lofted hull. Curves are given as (z, value) points and read smoothly between them.
+
+    t runs 0 at the keel to 1 at the sheer (the top of the side)."""
+
+    def __init__(self, stern, bow, half, keel, sheer, section):
+        self.stern, self.bow = stern, bow
+        self._half, self._keel, self._sheer = half, keel, sheer
+        self.section = section
+
+    @staticmethod
+    def curve(points, z):
+        zs, vs = np.array([p[0] for p in points], float), np.array([p[1] for p in points], float)
+        i = int(np.clip(np.searchsorted(zs, z) - 1, 0, len(zs) - 2))
+        slopes = np.gradient(vs, zs)
+        h = zs[i + 1] - zs[i]
+        s = float(np.clip((z - zs[i]) / h, 0, 1))
+        return float((2 * s**3 - 3 * s**2 + 1) * vs[i] + (s**3 - 2 * s**2 + s) * h * slopes[i]
+                     + (-2 * s**3 + 3 * s**2) * vs[i + 1] + (s**3 - s**2) * h * slopes[i + 1])
+
+    def half(self, z):
+        return max(self.curve(self._half, z), 0.004)
+
+    def keel(self, z):
+        return max(self.curve(self._keel, z), 0.0)
+
+    def sheer(self, z):
+        return self.curve(self._sheer, z)
+
+    def point(self, z, t, side, out=0.0):
+        k, s = self.keel(z), self.sheer(z)
+        f = float(np.interp(t, [p[0] for p in self.section], [p[1] for p in self.section]))
+        return V(side * (self.half(z) * f + out), k + (s - k) * t, z)
+
+    def stations(self, n=26, z0=None, z1=None):
+        z0 = self.stern if z0 is None else z0
+        z1 = self.bow if z1 is None else z1
+        return np.linspace(z0, z1, n)
+
+    def band(self, ship, cell, t0, t1, z0=None, z1=None, n=26, steps=2, out=0.0, shade=None):
+        zs, ts = self.stations(n, z0, z1), np.linspace(t0, t1, steps + 1)
+        for side in (1, -1):
+            pts = [[self.point(z, t, side, out) for z in zs] for t in ts]
+            uvs = [[((z - self.stern) / (self.bow - self.stern), t) for z in zs] for t in ts]
+            sh = [[(0.62 + 0.38 * min(t / 0.55, 1)) if shade is None else shade for _ in zs] for t in ts]
+            # +X faces +x: d(col) = +z, d(row) = up, z x y = -x, so port flips
+            ship.grid(cell, pts, uvs, sh, flip=side > 0)
+
+    def strip(self, ship, cell, t, radius, z0=None, z1=None, n=22, out=0.002, lift=0.0, sides=4):
+        for side in (1, -1):
+            path = [self.point(z, t, side, out) + V(0, lift, 0) for z in self.stations(n, z0, z1)]
+            ship.tube(cell, path, radius, sides, (True, True), turn=math.pi / 4)
+
+    def close_end(self, ship, cell, z, ts, facing):
+        """The flat end across the hull at z; facing -1 looks aft, +1 forward."""
+        for a, b in zip(ts[:-1], ts[1:]):
+            q = [self.point(z, a, 1), self.point(z, a, -1), self.point(z, b, -1), self.point(z, b, 1)]
+            if facing > 0:
+                q = q[::-1]
+            ship.poly(cell, q, uvs=[(0, a), (1, a), (1, b), (0, b)], shade=0.62 + 0.38 * min(a / .55, 1))
+
+    def deck(self, ship, cell, drop, z0=None, z1=None, n=26, inset=0.008):
+        zs = self.stations(n, z0, z1)
+        xs = np.linspace(1, -1, 5)
+        pts = [[V(x * max(self.point(z, 1 - drop, 1)[0] - inset, 0), self.point(z, 1 - drop, 1)[1], z) for z in zs]
+               for x in xs]
+        uvs = [[((x + 1) / 2, (z - self.stern) / (self.bow - self.stern)) for z in zs] for x in xs]
+        sh = [[0.82 if abs(x) == 1 else 1.0 for _ in zs] for x in xs]
+        # d(col) = +z, d(row) = -x: z x (-x) = -y, so flip
+        ship.grid(cell, pts, uvs, sh, flip=True)

@@ -12,15 +12,24 @@ internal sealed class ModelCache(GameCatalog catalog)
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     private readonly Dictionary<string, PackedScene?> _templates = new();
 
+    private readonly OwnerTint _tint = new();
+
     public bool Has(string type) => Template(type) != null;
 
-    /// <summary>A fresh copy of the unit's model, scaled to its <see cref="UnitDef.ModelSize"/>, moved by its <see cref="UnitDef.ModelShift"/> and standing on y = 0; null without a .glb.</summary>
-    public Node3D? Instantiate(string type) => Template(type)?.Instantiate<Node3D>();
+    /// <summary>A fresh copy of the unit's model in its <paramref name="owner"/>'s colour (<see cref="OwnerTint"/>), scaled to
+    /// its <see cref="UnitDef.ModelSize"/>, moved by its <see cref="UnitDef.ModelShift"/> and standing on y = 0, less its
+    /// <see cref="UnitDef.ModelDraft"/>; null without a .glb.</summary>
+    public Node3D? Instantiate(string type, Color owner)
+    {
+        var model = Template(type)?.Instantiate<Node3D>();
+        if (model != null) _tint.Apply(model, owner);
+        return model;
+    }
 
     private PackedScene? Template(string type)
     {
         if (_templates.TryGetValue(type, out var cached)) return cached;
-        return _templates[type] = Load(catalog.ModelPath(type), SizeOf(type), ShiftOf(type));
+        return _templates[type] = Load(catalog.ModelPath(type), SizeOf(type), ShiftOf(type), DraftOf(type));
     }
 
     /// <summary>The size the unit's model is fitted to, from <see cref="UnitDef.ModelSize"/>.</summary>
@@ -32,6 +41,11 @@ internal sealed class ModelCache(GameCatalog catalog)
     private float ShiftOf(string type) =>
         TileWidth * (catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ModelShift : 0) / 100f;
 
+    /// <summary>How far the unit's model sits below the surface it stands on, from <see cref="UnitDef.ModelDraft"/>, in
+    /// world units.</summary>
+    private float DraftOf(string type) =>
+        TileWidth * (catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ModelDraft : 0) / 100f;
+
     private static GltfDocumentExtensionConvertImporterMesh RegisterMeshConverter()
     {
         // Runtime glTF import otherwise leaves non-rendering ImporterMeshInstance3D nodes.
@@ -40,7 +54,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         return converter;
     }
 
-    private static PackedScene? Load(string? path, float size, float shift)
+    private static PackedScene? Load(string? path, float size, float shift, float draft)
     {
         if (path == null) return null;
         Node3D? root = null;
@@ -54,7 +68,7 @@ internal sealed class ModelCache(GameCatalog catalog)
             if (error != Error.Ok) throw new InvalidOperationException($"glTF import failed: {error}");
             if (document.GenerateScene(state) is not Node3D scene) return null;
             root = scene;
-            root = Normalize(scene, size, shift);
+            root = Normalize(scene, size, shift, draft);
             HideMarkers(root);
             SetOwner(root, root);
             var packed = new PackedScene();
@@ -96,7 +110,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         }
     }
 
-    private static Node3D Normalize(Node3D scene, float size, float shift)
+    private static Node3D Normalize(Node3D scene, float size, float shift, float draft)
     {
         var box = new Aabb();
         bool any = false;
@@ -107,7 +121,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         float scale = size / Mathf.Max(box.Size.Y, Mathf.Max(box.Size.X, box.Size.Z) * 0.8f);
         var centre = new Vector3(box.GetCenter().X, box.Position.Y, box.GetCenter().Z);
         holder.Scale = Vector3.One * scale;
-        holder.Position = -centre * scale + new Vector3(0, 0.03f, shift);
+        holder.Position = -centre * scale + new Vector3(0, 0.03f - draft, shift);
         return holder;
     }
 

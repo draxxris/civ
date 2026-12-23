@@ -46,10 +46,15 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var units = mods.Content.Get<S.UnitDef>().All;
         Assert.All(units, u => Assert.InRange(u.ModelShift, -S.UnitDef.MaxModelShift, S.UnitDef.MaxModelShift));
         Assert.Equal(50, S.UnitDef.MaxModelShift);
-        Assert.Equal(7, units.Count(u => u.ModelShift != 0));
+        Assert.Equal(11, units.Count(u => u.ModelShift != 0));
         Assert.Equal(10, units.Single(u => u.Id == "military:cog").ModelShift);
         Assert.Equal(0, units.Single(u => u.Id == "military:galley").ModelShift);
     }
+
+    /// <summary>A draught only lowers a model, and by no more than a hull's depth, so a unit cannot sink out of sight.</summary>
+    [Fact]
+    public void A_models_draught_is_shallow() =>
+        Assert.All(mods.Content.Get<S.UnitDef>().All, u => Assert.InRange(u.ModelDraft, 0, S.UnitDef.MaxModelDraft));
 
     private string?[] Models(Func<JsonElement, bool> fault) => Models((model, _) => fault(model));
 

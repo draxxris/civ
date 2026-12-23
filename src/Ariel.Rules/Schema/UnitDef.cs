@@ -122,6 +122,12 @@ public sealed class UnitDef : GameContentDef
     public int ModelShift { get; init; } = 0;
     /// <summary>The most a model may be shifted either way (<see cref="ModelShift"/>), in percent of a tile's width.</summary>
     public const int MaxModelShift = 50;
+    /// <summary>How far the unit's model sits below the surface it stands on, in percent of a tile's width: the draught of a
+    /// hull modelled down to its keel, so the water meets its side. Not scaled by <see cref="ModelSize"/>. From 0 to
+    /// <see cref="MaxModelDraft"/>.</summary>
+    public int ModelDraft { get; init; } = 0;
+    /// <summary>The deepest a model may sit (<see cref="ModelDraft"/>), in percent of a tile's width.</summary>
+    public const int MaxModelDraft = 25;
     public int Moves { get; init; } = 0;
     public int NukeRange { get; init; } = 0;
     public int TotalCargo { get; init; } = 0;
