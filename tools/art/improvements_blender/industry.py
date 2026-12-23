@@ -1,5 +1,5 @@
-"""Wind and geothermal power and the oil well; the workshop (smithy.py), the two factories (factories.py) and the mills
-(watermill.py, windmill.py) are listed here with them. The wind farm and the windtrap are modelled after the reference sheet
+"""Wind and geothermal power and the oil well; the workshop (smithy.py), the two factories (factories.py), the groundwater well
+(water_tower.py) and the mills (watermill.py, windmill.py) are listed here with them. The wind farm and the windtrap are modelled after the reference sheet
 tools/art/sources/improvements/industry/reference_mills_power.png. The geothermal factory follows concept 3 of
 docs/resource-concepts/improvement_improvement_geothermal_borehole.
 
@@ -12,6 +12,7 @@ import math
 
 from . import factories, kit_works as KIT, smithy
 from .kit_works import (ASHLAR, DEEP, FOOT, GLASS, GLOW, METAL, PAINT, RUBBLE, WOOD, Part, shade, srgb, tone)
+from .water_tower import groundwater_well
 from .watermill import watermill
 from .windmill import windmill
 
@@ -653,6 +654,7 @@ WELL = {
 
 MODELS = {
     "improvement_improvement_well": (oil_well, "tile", WELL),
+    "improvement_improvement_groundwater_well": (groundwater_well, "tile", {"lean": 0}),
     "improvement_improvement_workshop": (smithy.workshop, "tile", {"lean": 0}),
     "improvement_improvement_3factory": (factories.industry, "tile", {"lean": 0}),
     "improvement_improvement_5factory": (factories.industrial_complex, "tile", {"lean": 0}),

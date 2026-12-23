@@ -25,7 +25,7 @@ above; "wide" is how far from the tile's middle 95% of that area lies. One steep
 nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 
 - Improvements and minerals: at most **0.45 high and 0.80 wide**.
-- Towers (windmill, windfarm, well): the tallest point at most 0.94, and 0.80 wide.
+- Towers (windmill, windfarm, well, groundwater well): the tallest point at most 0.94, and 0.80 wide.
 - "Accepted": over a limit, but approved as it is (`ACCEPTED` in `tools/art/model_sizes.py`).
 - "By eye": models on water, plants, animals and sites, which have no fixed limit.
 
@@ -43,6 +43,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Farm | `improvement_improvement_farm` | [concepts](resource-concepts/improvement_improvement_farm) | `farming` | 2026-12-22 | OK: 0.32 high, 0.72 wide | Done |
 | Fishing Boats | `improvement_improvement_fishing_boats` | [concepts](resource-concepts/improvement_improvement_fishing_boats) | `water` | 2026-12-22 | by eye | Done |
 | Geothermal Factory | `improvement_improvement_geothermal_borehole` | [concepts](resource-concepts/improvement_improvement_geothermal_borehole) | `industry` | 2026-12-22 | accepted, too wide: 0.31 high, 0.85 wide | Done |
+| Groundwater Well | `improvement_improvement_groundwater_well` | [concepts](resource-concepts/improvement_improvement_groundwater_well) | `industry` | 2026-12-23 | OK: tower 0.76 high, 0.39 wide | In work: built and to be approved |
 | Hamlet | `improvement_improvement_hamlet` | [concepts](resource-concepts/improvement_improvement_hamlet) | `settlements` | 2026-12-23 | OK: 0.40 high, 0.77 wide | Done |
 | Industrial Complex | `improvement_improvement_5factory` | [concepts](resource-concepts/improvement_improvement_5factory) | `industry` | 2026-12-23 | OK: 0.42 high, 0.64 wide | In work: built and to be approved |
 | Industry | `improvement_improvement_3factory` | [concepts](resource-concepts/improvement_improvement_3factory) | `industry` | 2026-12-23 | OK: 0.40 high, 0.61 wide | In work: built and to be approved |
@@ -90,7 +91,6 @@ concepts and date.
 | Dig Site | `improvement_improvement_exploretemple` | `landmarks` | OK: 0.10 high, 0.69 wide | In work: concepts drawn, to be chosen |
 | Dome Farm | `improvement_improvement_dome_farm` | `farming` | OK: 0.24 high, 0.55 wide | Not started |
 | Forest Preserve | `improvement_improvement_forest_preserve` | `forestry` | OK: 0.43 high, 0.29 wide | In work: concepts drawn, to be chosen |
-| Groundwater Well | `improvement_improvement_groundwater_well` | `farming` | OK: 0.36 high, 0.64 wide | In work: concepts drawn, to be chosen |
 | Hybrid Forest | `improvement_improvement_hybrid_forest` | `forestry` | OK: 0.29 high, 0.29 wide | In work: concepts drawn, to be chosen |
 | Jungle Camp | `improvement_improvement_jungle_camp` | `forestry` | OK: 0.25 high, 0.33 wide | In work: concepts drawn, to be chosen |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
