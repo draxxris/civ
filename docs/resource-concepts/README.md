@@ -22,6 +22,9 @@ vessel or platform floats or stands in open sea, with no earth, shore, dock or s
 small wake or ripple), each boat large and complete on its own with none overlapping another, a clear spot for the
 tile's sea resource, no people and no animals.
 
+`--works buildings` is for settlements, workshops and mills: a close group of a few bold buildings with strong roofs, each
+on its own small footing, with no shared slab.
+
 `--grid --no-reference` is for the animal resources (cow, deer, horse, ivory, pig, sheep, fur). The image model knows the
 animals, so nothing is rendered or sent: no `before.png`, no reference images, and the prompt describes the 2x2 layout
 itself. The animal rules ask for a small free-standing group (about three, elephants two or three) in varied poses, each

@@ -15,7 +15,8 @@ reference images are made or sent, and the prompt describes the layout itself an
 the animals, such as 'a small herd of cattle'). --print-prompt shows the prompt and draws nothing.
 
 --works crops (the default) is for improvements that grow rows of plants; --works ground is for workings or an enclosure
-that grow nothing (mines, quarry, pasture, camp); --works water is for boats and platforms at sea.
+that grow nothing (mines, quarry, pasture, camp); --works water is for boats and platforms at sea; --works buildings is
+for settlements, workshops and mills.
 
 Everything goes to docs/resource-concepts/NAME: the images cost money and cannot be drawn again the same way, so nothing
 is overwritten. The drawing itself is done by the OpenRouter image script (OPENROUTER_IMAGES, by default the one of the
@@ -116,10 +117,18 @@ under them; the plain grey background stands for the sea, with at most a small s
 Boats are large and each one is complete on its own: none overlaps or hides another. Leave a clear open spot beside \
 the subject, because the game places the tile's own sea resource model there. No people and no animals, the game draws \
 animals itself."""
+BUILDING_RULES = """The buildings are the subject: a few big, bold, simple shapes with strong roof shapes and colours, \
+readable from above at the small size. They stand close together as one group with a clear outline, each directly on the \
+ground with a soft, irregular edge of worn earth: no raised base, slab, plinth, paved platform or frame under the group. \
+Every building stands on its own small footing, so the group works on a slope as well as on flat ground. No people and no \
+animals."""
 GROUND_STYLE = """The other reference images show finished models of resources in the same layout: match their finish, \
 colours and level of simplification, but not their shapes."""
 STYLE = """The other reference images show finished models of other resources in the same layout: match their style, leaf \
 shapes, colours and finish, but not their plants."""
+# --works: the rules for each kind of improvement, and how it uses the --style sheets.
+WORKS = {"crops": (WORKED_RULES, WORKED_STYLE), "ground": (GROUND_RULES, GROUND_STYLE),
+         "water": (WATER_RULES, GROUND_STYLE), "buildings": (BUILDING_RULES, GROUND_STYLE)}
 SHEETS = Path("/var/tmp/ariel/resource-sheets")
 
 
@@ -143,8 +152,8 @@ def main() -> int:
                         help="with --grid: animals drawn from words alone, with no sheet, before.png or reference images")
     parser.add_argument("--print-prompt", action="store_true", help="show the prompt and draw nothing")
     parser.add_argument("--style", action="append", default=[], metavar="NAME", help="with --grid: a finished resource to match")
-    parser.add_argument("--works", choices=("crops", "ground", "water"), default="crops",
-                        help="improvements only: crops (rows of plants, the default), ground (workings or an enclosure, nothing grown) or water (boats or a platform at sea)")
+    parser.add_argument("--works", choices=tuple(WORKS), default="crops",
+                        help="improvements only: crops (rows of plants, the default), ground (workings or an enclosure, nothing grown), water (boats or a platform at sea) or buildings (settlements, workshops, mills)")
     parser.add_argument("--resolution", help="1K, 2K, 4K or 8K (default 2K, or 4K for a grid)")
     args = parser.parse_args()
     if args.grid and (len(args.direction) != 4 or args.revise):
@@ -167,17 +176,15 @@ def main() -> int:
     resolution = args.resolution or ("4K" if args.grid else "2K")
 
     worked = args.name.startswith("improvement_")
-    ground = worked and args.works in ("ground", "water")
-    water = worked and args.works == "water"
-    kind_text, rules = (WORKED_KIND, (WATER_RULES if water else GROUND_RULES) if ground else WORKED_RULES) if worked else (KIND, RULES)
-    worked_style = GROUND_STYLE if ground else WORKED_STYLE
+    kind_text = WORKED_KIND if worked else KIND
+    rules, style = WORKS[args.works] if worked else (RULES, STYLE)
 
     def draw(k: int) -> int:
         if args.no_reference:
             prompt = ANIMAL_GRID.format(subject=args.subject, note=args.note, cells=args.direction, rules=ANIMAL_RULES)
         elif args.grid:
             prompt = GRID.format(subject=args.subject, weak=args.weak, note=args.note, cells=args.direction, kind=kind_text,
-                                 rules=rules, style=(worked_style if worked else STYLE) if args.style else "")
+                                 rules=rules, style=style if args.style else "")
         else:
             prompt = (REVISION if args.revise else PROMPT).format(subject=args.subject, weak=args.weak, note=args.note,
                                                                  kind=kind_text, rules=rules, direction=args.direction[k])

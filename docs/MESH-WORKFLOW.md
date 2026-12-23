@@ -57,7 +57,7 @@ mise run art:resource-concepts -- improvement_improvement_quarry --grid --works 
 
 - Give four clearly different directions, one per cell. Say what is wrong now (`--weak`).
 - `--style NAME` sends finished resources to match in finish, but not in shape.
-- `--works crops|ground|water` picks the rules for an improvement.
+- `--works crops|ground|water|buildings` picks the rules for an improvement.
 - Run it with `--print-prompt` first. It shows the prompt and costs nothing.
 - A 4K grid of four costs about $0.13; single 2K concepts cost about $0.06 each.
 - `--revise FILE` changes an existing concept.
