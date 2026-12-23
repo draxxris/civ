@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import math
 
-from mathutils import Vector, noise
+from mathutils import Matrix, Vector, noise
 
 from .kit_town import _put_in_order as put_in_order
-from .kit_works import PAINT, Part, shade, srgb
+from .kit_works import PAINT, P, Part, shade, srgb
 
 
 def paint(hex_colour):
@@ -30,9 +30,10 @@ LEAD = paint(0x5C6068)
 DARK = paint(0x1D1A18)
 
 DEEP = -0.24           # the tower's foot: it stands on hills, and is wide
-R0, R1 = 0.147, 0.117  # the tower's radius at the ground and at its head
+R0, R1 = 0.17, 0.097   # the tower's radius at the ground, but for its flare, and at its head
+FLARE, FLARED = 0.014, 0.16  # how much further its foot runs out, and from what height down
 HEAD = 0.495           # where the cap sits on it
-EAVE, APEX = 0.165, 0.71  # the cap's radius at its eaves, and its tip's height
+EAVE, APEX = 0.142, 0.695  # the cap's radius at its eaves, and its tip's height
 SIDES = 28
 COURSE = 0.0262        # the height of one course of the tower's blocks, about
 BEHIND = 0.0045        # how far behind the blocks' faces the wall lies that their joints open on
@@ -58,18 +59,25 @@ class Mill(Part):
         for polygon in mesh.polygons:
             polygon.use_smooth = place(polygon) in rounded
         # The blocks' faces are flat, but shaded as the round of the tower.
-        lean = (R0 - R1) / HEAD
         shading = []
         for polygon in mesh.polygons:
             for i in polygon.vertices:
-                x, y, _ = mesh.vertices[i].co
-                shading.append(Vector((x, y, lean * math.hypot(x, y))).normalized() if polygon.use_smooth else polygon.normal.copy())
+                x, y, up = mesh.vertices[i].co
+                rise = lean(up - 0.005, up + 0.005) * math.hypot(x, y)
+                shading.append(Vector((x, y, rise)).normalized() if polygon.use_smooth else polygon.normal.copy())
         mesh.normals_split_custom_set(shading)
         return ob
 
 
 def radius(y):
-    return R0 + (R1 - R0) * y / HEAD
+    """The tower's radius: it narrows all the way up, fastest at its foot, and goes straight down below the ground."""
+    y = max(y, 0.0)
+    return R0 + (R1 - R0) * y / HEAD + FLARE * max(0.0, 1 - y / FLARED) ** 2
+
+
+def lean(low, high):
+    """How far the wall leans in for each step up, between two heights."""
+    return (radius(low) - radius(high)) / (high - low)
 
 
 def spot(a, y, r):
@@ -84,7 +92,7 @@ WINDOWS = [(-0.12, 0.225, 0.264, 0.0145), (1.3, 0.37, 0.409, 0.0135), (-1.75, 0.
 def wall(p: Part):
     """The whitewashed shaft: courses of blocks of all widths, laid close all round and staggered, each its own faint tone of
     lime, before a plain core that closes the joints and holds the openings."""
-    levels = [DEEP, -0.03, 0.15, HEAD]
+    levels = [DEEP, 0.0, 0.05, 0.1, FLARED, HEAD]
     around = [i * math.tau / SIDES for i in range(SIDES)]
     # Under the blocks the core lies in deep baked shade: it is painted so much the brighter, to leave the joints soft.
     p.m.loft([[spot(a, y, radius(y) - BEHIND) for a in around] for y in levels], PAINT, shade_over(JOINT, JOINT_LIFT))
@@ -94,12 +102,13 @@ def wall(p: Part):
     beds[first], beds[last] = DEEP, HEAD  # what a slope lays bare below the courses is one tall one
     for c in range(first, last):
         low, high = beds[c], beds[c + 1]
-        widths = (0.22, 0.26, 0.3) if c < 1 else (0.24, 0.3, 0.36, 0.43)  # the foot is seen against the ground: rounder
+        widths = (0.036, 0.042, 0.049) if c < 1 else (0.036, 0.044, 0.053, 0.063)  # the foot is seen against the ground: rounder
+        r = radius((low + high) / 2)
         start = a = rng.uniform(0, 1)
         cuts = []
         while a < start + math.tau - 0.2:
             cuts.append(a)
-            a += rng.choice(widths) * rng.uniform(0.92, 1.08)
+            a += min(rng.choice(widths) * rng.uniform(0.92, 1.08) / r, 0.43)
         for a, b in zip(cuts, [*cuts[1:], start + math.tau]):
             drift = noise.noise(Vector(spot((a + b) / 2, low, R0)) / 0.09)
             tone = rng.choice(WORN_LIME if rng.random() < 0.13 + 0.25 * drift else LIME)
@@ -119,7 +128,7 @@ def clear(a, b, low, high):
     round the opening."""
     pieces = [(a, b, low, high)]
     for at, y0, y1, w in [DOORWAY, *WINDOWS]:
-        half, y0, y1 = math.asin((w + 0.004) / radius(y0)), y0 - 0.004 if y0 else DEEP / 3, y1 + 0.004
+        half, y0, y1 = math.asin((w + 0.004) / radius(y1)), y0 - 0.004 if y0 else DEEP / 3, y1 + 0.004
         left = []
         for a, b, low, high in pieces:
             turn = round(((a + b) / 2 - at) / math.tau) * math.tau
@@ -135,7 +144,7 @@ def clear(a, b, low, high):
 def block(p: Part, a, b, low, high, out, tone, seen):
     """One block of the wall: its face, and if it is seen its worn upper and lower edges, falling back to the joint."""
     rng = p.random
-    gap = 0.0011 / R0  # half a joint
+    gap = 0.0011 / radius(low)  # half a joint
     a, b = a + gap, b - gap
     edge = 0.003 if seen else 0.0005
     ys = [low + 0.0006, low + edge, high - edge, high - 0.0006]
@@ -154,35 +163,45 @@ def dressed(p: Part, x0, x1, y0, y1, z0, z1, bevel=0.0, bottom=False):
     p.d.box(x0, x1, y0, y1, z0, z1, PAINT, shade(p.random.choice(DRESSED), p.random.uniform(0.95, 1.05)), bevel=bevel, bottom=bottom)
 
 
+def against(p: Part, a, low, high):
+    """What is built inside lies against the wall at the angle a, leaning with it: x along it, y up it from midway between two
+    heights, z out of it."""
+    y = (low + high) / 2
+    return Part._Frame(p, Matrix.Rotation(a, 4, "Z") @ Matrix.Translation(P(0.0, y, (radius(low) + radius(high)) / 2))
+                       @ Matrix.Rotation(-math.atan(lean(low, high)), 4, "X"))
+
+
 def doorway(p: Part):
     """A plank door set deep in the wall between dressed stones, under a long lintel."""
-    a, y0, y1, w = DOORWAY
-    z = radius(y0)
-    with p.at(yaw=a):
-        p.opening("+z", -w - 0.001, w + 0.001, -0.013, y1 + 0.001, 0.022, back=(PAINT, DARK), reveal=(PAINT, DRESSED[1]), at=z - 0.004)
+    a, low, high, w = DOORWAY
+    y1 = (high - low) / 2
+    y0 = -y1
+    with against(p, a, low, high):
+        p.opening("+z", -w - 0.001, w + 0.001, y0 - 0.013, y1 + 0.001, 0.026, back=(PAINT, DARK), reveal=(PAINT, DRESSED[1]))
         for k in range(4):
             x = -w + k * w / 2
-            p.d.box(x + 0.0006, x + w / 2 - 0.0006, -0.012, y1, z - 0.025, z - 0.016, PAINT, shade(DOOR[k % 2], p.random.uniform(0.92, 1.1)))
-        p.d.box(w * 0.45, w * 0.7, 0.042, 0.047, z - 0.017, z - 0.013, PAINT, LEAD)
+            p.d.box(x + 0.0006, x + w / 2 - 0.0006, y0 - 0.012, y1, -0.025, -0.016, PAINT, shade(DOOR[k % 2], p.random.uniform(0.92, 1.1)))
+        p.d.box(w * 0.45, w * 0.7, y0 + 0.042, y0 + 0.047, -0.017, -0.013, PAINT, LEAD)
         rows = 5
         for s in (-1, 1):
             for k in range(rows):
                 wide = 0.017 if k % 2 else 0.011
-                lo, hi = -0.03 if k == 0 else y1 * k / rows + 0.0008, y1 * (k + 1) / rows - 0.0008
+                lo, hi = -0.005 if k == 0 else 2 * y1 * k / rows + 0.0008, 2 * y1 * (k + 1) / rows - 0.0008
                 x = sorted((s * w, s * (w + wide)))
-                dressed(p, *x, lo, hi, z - 0.022, radius(hi) + 0.0035 - k * 0.0002, 0.0018)
-        dressed(p, -w - 0.018, w + 0.018, y1, y1 + 0.017, z - 0.026, z + 0.003, 0.002, True)
-        dressed(p, -w - 0.006, w + 0.006, -0.09, -0.012, z - 0.026, z + 0.012)  # the threshold
-
-
-def window(p: Part, a, y0, y1, w):
-    z = radius((y0 + y1) / 2)
+                dressed(p, *x, y0 + lo, y0 + hi, -0.022, 0.0035 - k * 0.0002, 0.0018)
+        dressed(p, -w - 0.018, w + 0.018, y1, y1 + 0.017, -0.026, 0.005, 0.002, True)
     with p.at(yaw=a):
-        p.opening("+z", -w - 0.001, w + 0.001, y0 - 0.001, y1 + 0.001, 0.02, back=(PAINT, DARK), reveal=(PAINT, DRESSED[1]), at=z)
+        dressed(p, -w - 0.019, w + 0.019, -0.09, 0.008, radius(low) - 0.026, radius(low) + 0.011, 0.002)  # the doorstep
+
+
+def window(p: Part, a, low, high, w):
+    y1 = (high - low) / 2
+    with against(p, a, low, high):
+        p.opening("+z", -w - 0.001, w + 0.001, -y1 - 0.001, y1 + 0.001, 0.02, back=(PAINT, DARK), reveal=(PAINT, DRESSED[1]))
         for s in (-1, 1):
-            dressed(p, *sorted((s * w, s * (w + 0.007))), y0, y1, z - 0.014, z + 0.003)
-        dressed(p, -w - 0.012, w + 0.012, y1, y1 + 0.0105, z - 0.014, z + 0.005, bottom=True)
-        dressed(p, -w - 0.012, w + 0.012, y0 - 0.0095, y0, z - 0.012, z + 0.008, bottom=True)
+            dressed(p, *sorted((s * w, s * (w + 0.007))), -y1, y1, -0.014, 0.003)
+        dressed(p, -w - 0.012, w + 0.012, y1, y1 + 0.0105, -0.014, 0.005, bottom=True)
+        dressed(p, -w - 0.012, w + 0.012, -y1 - 0.0095, -y1, -0.012, 0.008, bottom=True)
 
 
 def cap(p: Part):
@@ -260,8 +279,8 @@ def sail(p: Part, angle):
 
 
 def windmill():
-    """It stands alone, a little to the front right of the tile's middle, which leaves the resource the back-left corner."""
-    p = Mill("mill", 0.09, 0.09, yaw=-0.3, seed=47)
+    """It stands alone, to the front right of the tile's middle, which leaves the resource the back-left corner."""
+    p = Mill("mill", 0.14, 0.18, yaw=-0.3, seed=47)
     wall(p)
     doorway(p)
     for w in WINDOWS:
