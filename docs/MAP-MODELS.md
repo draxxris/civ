@@ -44,14 +44,14 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Geothermal Factory | `improvement_improvement_geothermal_borehole` | [concepts](resource-concepts/improvement_improvement_geothermal_borehole) | `industry` | 2026-12-22 | **too wide**: 0.31 high, 0.85 wide | Done |
 | Hamlet | `improvement_improvement_hamlet` | [concepts](resource-concepts/improvement_improvement_hamlet) | `settlements` | 2026-12-23 | OK: 0.40 high, 0.77 wide | Done |
 | Lumbermill | `improvement_improvement_lumbermill` | [concepts](resource-concepts/improvement_improvement_lumbermill) | `forestry` | 2026-12-23 | **too tall**: 0.58 high, 0.43 wide | Done |
-| Mine | `improvement_improvement_mine` | [concepts](resource-concepts/improvement_improvement_mine) | `extraction` | 2026-12-22 | OK: 0.41 high, 0.78 wide | In work: ore cart |
-| Modern Mine | `improvement_improvement_modern_mine` | [concepts](resource-concepts/improvement_improvement_modern_mine) | `extraction` | 2026-12-22 | **too wide**: 0.34 high, 0.85 wide | In work: ore cart |
+| Mine | `improvement_improvement_mine` | [concepts](resource-concepts/improvement_improvement_mine) | `extraction` | 2026-12-22 | OK: 0.41 high, 0.79 wide | In work: ore cart, built and to be approved |
+| Modern Mine | `improvement_improvement_modern_mine` | [concepts](resource-concepts/improvement_improvement_modern_mine) | `extraction` | 2026-12-22 | **too wide**: 0.34 high, 0.84 wide | In work: ore cart, built and to be approved |
 | Offshore Platform | `improvement_improvement_offshore_platform` | [concepts](resource-concepts/improvement_improvement_offshore_platform) | `water` | 2026-12-22 | by eye | Done |
 | Orchard | `improvement_improvement_apple_farm` | [concepts](resource-concepts/improvement_improvement_apple_farm) | `farming` | 2026-12-22 | OK: 0.21 high, 0.78 wide | Done |
 | Pasture | `improvement_improvement_pasture` | [concepts](resource-concepts/improvement_improvement_pasture) | `farming` | 2026-12-22 | OK: 0.23 high, 0.72 wide | Done |
 | Plantation | `improvement_improvement_plantation` | [concepts](resource-concepts/improvement_improvement_plantation) | `farming` | 2026-12-22 | OK: 0.43 high, 0.74 wide | Done |
 | Quarry | `improvement_improvement_quarry` | [concepts](resource-concepts/improvement_improvement_quarry) | `extraction` | 2026-12-22 | **too wide**: 0.32 high, 0.96 wide | Done |
-| Shaft Mine | `improvement_improvement_shaft_mine` | [concepts](resource-concepts/improvement_improvement_shaft_mine) | `extraction` | 2026-12-22 | **too tall and too wide**: 0.53 high, 0.81 wide | In work: ore cart |
+| Shaft Mine | `improvement_improvement_shaft_mine` | [concepts](resource-concepts/improvement_improvement_shaft_mine) | `extraction` | 2026-12-22 | OK: 0.40 high, 0.80 wide | In work: ore cart, built and to be approved |
 | Town | `improvement_improvement_town` | [concepts](resource-concepts/improvement_improvement_town) | `settlements` | 2026-12-23 | OK: 0.42 high, 0.73 wide | Done |
 | Village | `improvement_improvement_village` | [concepts](resource-concepts/improvement_improvement_village) | `settlements` | 2026-12-23 | OK: 0.43 high, 0.76 wide | Done |
 | Watermill | `improvement_improvement_watermill` | [concepts](resource-concepts/improvement_improvement_watermill) | `industry` | 2026-12-23 | **too tall**: 0.47 high, 0.36 wide | Done |
@@ -98,7 +98,7 @@ concepts. No picture was drawn of the gems: they are uranium's crystals in other
 
 | Resource | Id | Concepts | Module | Finished | Size check | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| Bauxite | `bauxite` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.41 high, 0.52 wide | In work: brown streaks |
+| Bauxite | `bauxite` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.41 high, 0.52 wide | In work: brown streaks, built and to be approved |
 | Coal | `coal` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.41 high, 0.53 wide | Done |
 | Coffee | `coffee` | [concepts](resource-concepts/coffee) | `tallcrops` | 2026-12-22 | by eye | Done |
 | Copper | `copper` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.39 high, 0.53 wide | Done |
@@ -114,7 +114,7 @@ concepts. No picture was drawn of the gems: they are uranium's crystals in other
 | Horse | `horse` | [concepts](resource-concepts/horse) | `beasts` | 2026-12-22 | by eye | Done |
 | Iron | `iron` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.42 high, 0.54 wide | Done |
 | Ivory | `ivory` | [concepts](resource-concepts/ivory) | `beasts` | 2026-12-22 | by eye | Done |
-| Lead | `lead` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.45 high, 0.55 wide | In work: smaller chunks, set apart |
+| Lead | `lead` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.43 high, 0.55 wide | In work: smaller chunks, built and to be approved |
 | Pig | `pig` | [concepts](resource-concepts/pig) | `beasts` | 2026-12-22 | by eye | Done |
 | Potatoes | `potato` | [concepts](resource-concepts/potato) | `tallcrops` | 2026-12-22 | by eye | Done |
 | Salt | `salt` | [concepts](resource-concepts/salt) | `salt` | 2026-12-23 | by eye | Done |
