@@ -14,23 +14,18 @@ import random
 from typing import NamedTuple
 
 from . import kit_works as KIT
-from .kit_works import ASHLAR, GLASS, GLOW, METAL, PAINT, Part, mix, shade, srgb, tone
+from .kit_works import GLASS, GLOW, METAL, PAINT, Part, mix, shade, srgb, tone
 
 FOAM = srgb(0xC9E0E6)
 FOAM_Y = 0.006  # foam lies this far above the sea, clear of its surface
 SHIP_RAIL = srgb(0x96663A)
-RED = srgb(0xB8412F)
 WHITE = srgb(0xE6E8E6)
 PALE = srgb(0xC5CBCF)
 STEEL = srgb(0x7C8288)
-STEEL_DARK = srgb(0x50565C)
 YELLOW = srgb(0xD9A62B)
 PANE = srgb(0x26323C)
 TEAL = srgb(0x2FC8BC)
 TEAL_GLASS = srgb(0x2E8C92)
-CONCRETE = srgb(0xA8A49C)
-NAVY = srgb(0x7A8188)
-NAVY_DARK = srgb(0x535A61)
 
 
 # --- meeting the sea -----------------------------------------------------------------------------------------------
@@ -1084,76 +1079,6 @@ def extraction_facility():
     return [extraction_drum(), drum_wash()]
 
 
-# --- sea air defence -----------------------------------------------------------------------------------------------
-
-def hex_barge(p, r, h, rgb=CONCRETE):
-    ring = lambda rr, y: [(math.cos(i * math.tau / 6 + math.pi / 6) * rr, y, math.sin(i * math.tau / 6 + math.pi / 6) * rr)
-                          for i in range(6)]
-    p.m.loft([ring(r * 0.95, -0.04), ring(r, 0.0), ring(r, h * 0.6), ring(r * 0.93, h)], ASHLAR, rgb,
-             top=(PAINT, shade(rgb, 0.9)))
-    p.d.loft([ring(r * 1.01, -0.006), ring(r * 1.01, 0.012)], PAINT, srgb(0x2E3236), cap0=False, cap1=False)
-
-
-def gun_turret(p, x, z, yaw, y):
-    with p.at(x, y, z, yaw):
-        p.d.cylinder(0, 0, 0.04, 0.036, 0.0, 0.016, METAL, NAVY_DARK, n=12)
-        p.d.hull([(-0.035, 0.016, -0.03), (0.03, 0.016, -0.03), (-0.035, 0.016, 0.03), (0.03, 0.016, 0.03),
-                  (-0.03, 0.06, -0.025), (0.015, 0.06, -0.025), (-0.03, 0.06, 0.025), (0.015, 0.06, 0.025),
-                  (0.04, 0.035, -0.02), (0.04, 0.035, 0.02)], METAL, NAVY, top=(PAINT, shade(NAVY, 0.9)))
-        for s in (-1, 1):
-            p.d.tube((0.03, 0.042, s * 0.011), (0.12, 0.075, s * 0.011), 0.0055, METAL, STEEL_DARK, n=6)
-
-
-def gun_barge():
-    p = Part("gun_barge", -0.06, -0.36, seed=59)
-    hex_barge(p, 0.2, 0.06)
-    p.m.box(-0.07, 0.05, 0.06, 0.1, -0.06, 0.04, ASHLAR, CONCRETE, bevel=0.003, top=(PAINT, shade(CONCRETE, 0.85)))
-    p.opening("+z", -0.03, 0.01, 0.06, 0.09, 0.008, back=(METAL, STEEL_DARK), reveal=(ASHLAR, CONCRETE), at=0.04)
-    gun_turret(p, -0.12, 0.06, 0.5, 0.06)
-    gun_turret(p, 0.11, 0.07, 0.9, 0.06)
-    gun_turret(p, -0.01, -0.02, 0.3, 0.1)
-    # radar dome and railings
-    p.d.cylinder(0.12, -0.1, 0.02, 0.02, 0.06, 0.08, METAL, NAVY, n=10)
-    p.d.loft([[(0.12 + math.cos(i * math.tau / 10) * 0.028 * math.cos(t), 0.08 + 0.028 * math.sin(t),
-                -0.1 + math.sin(i * math.tau / 10) * 0.028 * math.cos(t)) for i in range(10)]
-              for t in (0.0, 0.7, 1.3)], PAINT, WHITE)
-    return p
-
-
-def missile_barge():
-    p = Part("missiles", -0.46, 0.2, 0.4, seed=61)
-    hex_barge(p, 0.13, 0.05)
-    p.m.box(-0.06, 0.06, 0.05, 0.08, -0.05, 0.05, METAL, NAVY, bevel=0.003)
-    with p.at(0, 0.08, 0, 0.0):
-        for k in range(3):
-            z = (k - 1) * 0.03
-            a, b = (-0.05, 0.0, z), (0.1, 0.1, z)
-            p.d.tube(a, b, 0.012, PAINT, WHITE, n=8)
-            tip = (0.1 + 0.03 * 0.83, 0.1 + 0.03 * 0.55, z)
-            p.d.tube(b, tip, 0.012, PAINT, RED, n=8, r_end=0.001)
-            p.d.box(-0.06, -0.04, -0.005, 0.01, z - 0.016, z + 0.016, METAL, STEEL_DARK)
-    return p
-
-
-def radar_tower():
-    p = Part("radar", 0.46, 0.12, seed=67)
-    p.m.cylinder(0, 0, 0.09, 0.09, -0.04, 0.04, ASHLAR, CONCRETE, n=8, top=(PAINT, shade(CONCRETE, 0.85)))
-    lattice_tower(p, 0, 0, 0.04, 0.015, 0.04, 0.3, METAL, STEEL, levels=4)
-    # a tilted dish on top
-    with p.at(0, 0.31, 0, 0.6):
-        rings = [[(0.012 + 0.015 * t, math.sin(i * math.tau / 12) * 0.06 * t, math.cos(i * math.tau / 12) * 0.06 * t)
-                  for i in range(12)] for t in (0.15, 0.6, 1.0)]
-        p.d.loft(rings, PAINT, WHITE, cap0=True, cap1=False)
-        p.d.tube((0.0, 0.0, 0.0), (0.05, 0.0, 0.0), 0.004, METAL, STEEL, n=6)
-    p.d.cylinder(0, 0, 0.004, 0.004, 0.3, 0.36, METAL, STEEL, n=6)
-    p.d.cylinder(0, 0, 0.006, 0.006, 0.36, 0.37, GLOW, srgb(0xFF4A3A), n=6)
-    return p
-
-
-def sea_air_defense():
-    return [gun_barge(), missile_barge(), radar_tower()]
-
-
 # --- sea fort (energy shield) -----------------------------------------------------------------------------------------
 
 PYLON_R = 0.56
@@ -1322,7 +1247,6 @@ MODELS = {
     "improvement_improvement_whaling_boats": (whaling_boats, "tile", BOATS),
     "improvement_improvement_offshore_platform": (offshore_platform, "tile", PLATFORM),
     "improvement_improvement_extraction_facility": (extraction_facility, "tile", EXTRACTION),
-    "improvement_improvement_sea_air_defense": (sea_air_defense, "tile", WATER),
     # In disrepair its shield is down and two pylons are gone.
     "improvement_improvement_sea_fort": (sea_fort, "tile", {**WATER, "ruin": "shield,pylon_1,pylon_4"}),
     "improvement_improvement_submerged_town": (submerged_town, "tile", WATER),

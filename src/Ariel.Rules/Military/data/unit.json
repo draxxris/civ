@@ -11882,7 +11882,6 @@
       "world:build_build_fishing_boats": true,
       "world:build_build_jumplane": true,
       "world:build_build_offshore_platform": true,
-      "world:build_build_sea_air_defense": true,
       "world:build_build_sea_fort": true,
       "world:build_build_submerged_town": true,
       "world:build_build_tunnel": true,

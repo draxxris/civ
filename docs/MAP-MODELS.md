@@ -90,7 +90,6 @@ concepts and date.
 
 | Improvement | Id | Group | Size check | Status |
 | --- | --- | --- | --- | --- |
-| Aquatic Anti-Air Defense | `improvement_improvement_sea_air_defense` | `water` | by eye | Not started |
 | Aquatic Forcefield | `improvement_improvement_sea_fort` | `water` | by eye | Not started |
 | Dome Farm | `improvement_improvement_dome_farm` | `farming` | OK: 0.24 high, 0.55 wide | Not started |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |

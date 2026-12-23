@@ -1509,40 +1509,6 @@
     "era": "foundation:era_transhuman",
     "featureChange": null,
     "featureEffects": {},
-    "help": "{icon:bullet}\u002B50% Air Defense",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_misc_buttons.dds,4,10",
-    "id": "world:build_build_sea_air_defense",
-    "improvementType": "world:improvement_improvement_sea_air_defense",
-    "kill": false,
-    "mine": false,
-    "name": "Build a {link:world:improvement_improvement_sea_air_defense}Aquatic Anti-Air Defense{/link}",
-    "obsoleteTech": null,
-    "pedia": "",
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:orbital_flight"
-          ]
-        }
-      ]
-    },
-    "routeType": null,
-    "strategy": "",
-    "terrainChange": null,
-    "time": 2000,
-    "unsupported": [
-      "EntityEvent",
-      "HotKey",
-      "bShiftDown",
-      "iHotKeyPriority"
-    ]
-  },
-  {
-    "cost": 50,
-    "era": "foundation:era_transhuman",
-    "featureChange": null,
-    "featureEffects": {},
     "help": "",
     "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_misc_buttons.dds,3,10",
     "id": "world:build_build_sea_fort",

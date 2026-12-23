@@ -224,13 +224,6 @@
     "target": "world:improvement_improvement_quarry"
   },
   {
-    "airBombDefense": 50,
-    "id": "air_combat:improvement_improvement_sea_air_defense",
-    "name": "",
-    "requirements": null,
-    "target": "world:improvement_improvement_sea_air_defense"
-  },
-  {
     "airBombDefense": 10,
     "id": "air_combat:improvement_improvement_shaft_mine",
     "name": "",

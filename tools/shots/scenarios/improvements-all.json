@@ -325,14 +325,6 @@
   },
   {
    "at": [
-    5,
-    14
-   ],
-   "terrain": "world:ocean",
-   "improvement": "world:improvement_improvement_sea_air_defense"
-  },
-  {
-   "at": [
     6,
     14
    ],
