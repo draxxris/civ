@@ -44,3 +44,12 @@ left to right, top to bottom. The top left design was chosen, and
 (`ground-ref.jpg`) and a mineral outcrop for its finish (`finish-ref.jpg`).
 The bottom left design, the ridges, was chosen (`ridges-ref.jpg`). `muse2` adds pink salt to its crust, which would be hard to see
 in pure white on desert and plains (`plains-ref.jpg`): a scatter of grains on the left, swirls on the right. The scatter is the one to build.
+
+`mine-carts/` has concepts for the ore cart that is to replace the heap of dirt and ore at each mine. The cart is part of the
+mine model; the chunks it carries are separate meshes, one set per mineral, shown by the tile's mineral (plain grey rock when
+it has none). Muse Image 2 drew each from an in-game shot of the present mine (`mine-ref.jpg`, `shaft-ref.jpg`,
+`modern-ref.jpg`), always loaded with gold so the designs compare:
+`muse1` is the mine's wooden hand cart, `muse2` the shaft mine's iron-bound tub on a short rail, `muse3` the modern mine's steel
+wagon, each a 2x2 grid of four designs read left to right, top to bottom. `muse4` is nine loads in one wooden cart
+(`cart-ref.jpg`, a cell of `muse1`, and `minerals-ref.jpg`, the mineral models): iron, lead, silver, copper, gold, coal, bauxite,
+uranium, gems. Nothing is chosen yet.
