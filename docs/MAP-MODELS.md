@@ -58,7 +58,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Lumbermill | `improvement_improvement_lumbermill` | [concepts](resource-concepts/improvement_improvement_lumbermill) | `forestry` | 2026-12-23 | OK: 0.45 high, 0.33 wide | Done |
 | Mine | `improvement_improvement_mine` | [concepts](resource-concepts/improvement_improvement_mine) | `extraction` | 2026-12-22 | OK: 0.41 high, 0.79 wide | Done |
 | Modern Mine | `improvement_improvement_modern_mine` | [concepts](resource-concepts/improvement_improvement_modern_mine) | `extraction` | 2026-12-22 | OK: 0.32 high, 0.79 wide | Done |
-| Offshore Platform | `improvement_improvement_offshore_platform` | [concepts](resource-concepts/improvement_improvement_offshore_platform) | `water` | 2026-12-23 | by eye | In work: concept approved, being built |
+| Offshore Platform | `improvement_improvement_offshore_platform` | [concepts](resource-concepts/improvement_improvement_offshore_platform) | `water` | 2026-12-23 | by eye | In work: built and to be approved |
 | Orchard | `improvement_improvement_apple_farm` | [concepts](resource-concepts/improvement_improvement_apple_farm) | `farming` | 2026-12-22 | OK: 0.21 high, 0.78 wide | Done |
 | Pasture | `improvement_improvement_pasture` | [concepts](resource-concepts/improvement_improvement_pasture) | `farming` | 2026-12-22 | OK: 0.23 high, 0.72 wide | Done |
 | Plantation | `improvement_improvement_plantation` | [concepts](resource-concepts/improvement_improvement_plantation) | `farming` | 2026-12-22 | OK: 0.43 high, 0.74 wide | Done |

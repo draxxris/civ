@@ -1,10 +1,11 @@
 """Water improvements: fishing and whaling boats, the offshore platform and the future sea structures, modelled after
 the reference sheet reference_sea_installations.png (sea fort) in tools/art/sources/improvements/water, and the picked concepts in docs/resource-concepts/improvement_improvement_<name>:
-fishing_boats (option 3), whaling_boats (4) and offshore_platform (1).
+fishing_boats (option 3) and whaling_boats (4).
 
 Every part is seated at sea level (y = 0). Hulls ride above it with a little draft below; legs and pilings reach down into
-the translucent water, where they show faintly. The submerged town is in sea_town.py, the extraction facility in
-extraction_ring.py. These models bake their occlusion without a ground plane (the "water" extra).
+the translucent water, where they show faintly. The submerged town is in sea_town.py, the offshore platform in
+offshore_platform.py and the extraction facility in extraction_ring.py. These models bake their occlusion without a ground
+plane (the "water" extra).
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import math
 from typing import NamedTuple
 
 from . import kit_works as KIT
-from . import extraction_ring, sea_town
+from . import extraction_ring, offshore_platform, sea_town
 from .foam import FOAM_SOFT, circle, foam
 from .kit_works import GLASS, GLOW, METAL, PAINT, Part, mix, shade, srgb, tone
 
@@ -683,214 +684,11 @@ def whaling_boats():
     return [whaling_ship(), ship_wash(), longboat(), longboat_wash()]
 
 
-# --- offshore platform ---------------------------------------------------------------------------------------------
-
-# The rig of concept 1 (docs/resource-concepts/improvement_improvement_offshore_platform), a great storage drum in place of
-# its crane.
-RIG_YELLOW, RIG_YELLOW_WORN = tone(0xD8A32A), tone(0xE6C05E)
-RIG_DECK = [tone(c) for c in (0x5F666F, 0x656D77, 0x596069, 0x69717A)]
-RIG_FRAME, RIG_FRAME_WORN = tone(0x4C5560), tone(0x747D88)
-RIG_DARK = tone(0x2C3036)
-RIG_BASE, RIG_BASE_WORN = tone(0x74777A), tone(0x94979A)
-RIG_LATTICE = tone(0xC2C6CB)
-RIG_RED, RIG_RED_WORN = tone(0xB2443A), tone(0xCA6A5E)
-RIG_WHITE, RIG_WHITE_DIM = tone(0xECEAE2), tone(0xD6D6D0)
-RIG_PANE = tone(0x34404C)
-RIG_GREEN, RIG_GREEN_WORN = tone(0x3F7F50), tone(0x6A9C74)
-RIG_ORANGE, RIG_BLUE, RIG_LIME = tone(0xB85C38), tone(0x4F6E90), tone(0x5E8A4E)
-RIG_RUST = tone(0x9A6240)
-RIG_WET = tone(0x4A4A34)
-
-
-def lattice_tower(p, x, z, base, top, y0, y1, kind, rgb, levels=4, leg=0.006, ring=0.004, brace=0.003, crossed=False):
-    """A four-legged lattice tower tapering from base to top half widths, its bars as thick as leg, ring and brace: one
-    diagonal in each panel, or two when crossed."""
-    def corner(t, sx, sz):
-        w = base + (top - base) * t
-        return (x + sx * w, y0 + (y1 - y0) * t, z + sz * w)
-    corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    for sx, sz in corners:
-        p.d.bar(corner(0, sx, sz), corner(1, sx, sz), leg, kind, rgb)
-    for k in range(levels):
-        t0, t1 = k / levels, (k + 1) / levels
-        for i in range(4):
-            a, b = corners[i], corners[(i + 1) % 4]
-            p.d.bar(corner(t1, *a), corner(t1, *b), ring, kind, rgb)
-            p.d.bar(corner(t0, *a), corner(t1, *b), brace, kind, rgb)
-            if crossed:
-                p.d.bar(corner(t0, *b), corner(t1, *a), brace, kind, rgb)
-
-
-def container(p, x, z, y, rgb, yaw=0.0, L=0.11, w=0.05, h=0.052):
-    """A ribbed steel box on the deck."""
-    with p.at(x, y, z, yaw):
-        p.d.slab(-L / 2, L / 2, 0, h, -w / 2, w / 2, PAINT, rgb, bevel=0.003, long=0.03)
-        for k in range(6):
-            u = (k - 2.5) * L / 6.4
-            for s in (-1, 1):
-                p.d.box(u - 0.004, u + 0.004, 0.005, h - 0.005, *sorted((s * w / 2, s * (w / 2 + 0.003))), PAINT, shade(rgb, 0.84))
-            p.d.box(u - 0.004, u + 0.004, h, h + 0.002, -w / 2 + 0.005, w / 2 - 0.005, PAINT, shade(rgb, 1.12))
-
-
-def storage_drum(p, x, z, y, r, h):
-    """The giant oil drum on the platform's deck: white plates under a red band, with steel hoops, a coned lid with a hatch
-    and a yellow stair winding up its side."""
-    n = 40
-    plates = lambda i, k: (PAINT, RIG_RED if k == 3 else shade(RIG_WHITE if (i // 5 + k) % 2 else RIG_WHITE_DIM, 1.0))
-    wall = p.d.revolve(x, z, [(r, y + h * q) for q in (0.0, 0.2, 0.42, 0.62, 0.8, 1.0)], n, plates, smooth=True)
-    p.d.stain(wall, RIG_RUST, (0.022, 0.16, 0.022), amount=0.5, level=0.1)
-    lid = p.d.revolve(x, z, [(r + 0.004, y + h - 0.004), (r + 0.004, y + h + 0.006), (r - 0.006, y + h + 0.01), (r * 0.6, y + h + 0.024), (0.0, y + h + 0.036)], n,
-                      lambda i, k: (PAINT, RIG_BASE_WORN if k < 2 else shade(RIG_WHITE_DIM, 0.94 + 0.08 * (i // 5 % 2))), smooth=True)
-    p.d.stain(lid, RIG_RUST, (0.05, 0.05, 0.05), amount=0.3, level=0.12)
-    for yy in (y + 0.006, y + h * 0.42, y + h * 0.62):
-        p.d.revolve(x, z, [(r, yy - 0.006), (r + 0.006, yy - 0.004), (r + 0.006, yy + 0.004), (r, yy + 0.006)], n, lambda i, k: (PAINT, RIG_BASE_WORN), smooth=True)
-    p.d.revolve(x + 0.02, z - 0.02, [(0.022, y + h + 0.02), (0.022, y + h + 0.044), (0.017, y + h + 0.049), (0.0, y + h + 0.049)], 18, lambda i, k: (PAINT, RIG_YELLOW), smooth=True)
-    steps, a0, a1 = 14, math.radians(48), math.radians(182)
-    spot = lambda t, d, up: (x + math.cos(a0 + (a1 - a0) * t) * (r + d), y + 0.012 + (h - 0.012) * t + up, z + math.sin(a0 + (a1 - a0) * t) * (r + d))
-    for k in range(steps):
-        t = (k + 0.5) / steps
-        p.d.bar(spot(t, 0.0, 0), spot(t, 0.03, 0), 0.015, PAINT, RIG_YELLOW, h=0.006)
-    for up, thick in ((-0.004, 0.0045), (0.036, 0.0035)):
-        p.d.sweep([spot(k / 9, 0.031, up) for k in range(10)], thick, PAINT, RIG_YELLOW, n=5, smooth=True)
-    for k in range(5):
-        p.d.bar(spot(k / 4, 0.031, 0), spot(k / 4, 0.031, 0.036), 0.0045, PAINT, RIG_YELLOW)
-
-
-def rig_block(p, x0, x1, z0, z1, y, h, rows, bands=False):
-    """A white block of quarters: rows of dark panes, single or run together in bands, under a roof with a kerb."""
-    p.m.box(x0, x1, y, y + h, z0, z1, PAINT, RIG_WHITE)
-    glass = {"back": (PAINT, RIG_PANE), "reveal": (PAINT, RIG_BASE)}
-    for k in range(rows):
-        yy = y + h * (k + 0.42) / rows
-        for face, at, a, b in (("+z", z1, x0, x1), ("+x", x1, z0, z1), ("-x", x0, z0, z1), ("-z", z0, x0, x1)):
-            if bands:
-                p.opening(face, a + 0.012, b - 0.012, yy, yy + 0.02, 0.008, at=at, **glass)
-                continue
-            for j in range(3):
-                u = a + (b - a) * (j + 0.5) / 3
-                p.opening(face, u - 0.0115, u + 0.0115, yy, yy + 0.02, 0.006, at=at, **glass)
-        if k:
-            for z in (z0, z1):
-                p.d.box(x0 - 0.0015, x1 + 0.0015, y + h * k / rows, y + h * k / rows + 0.004, z - 0.0015, z + 0.0015, PAINT, RIG_WHITE_DIM)
-            for x in (x0, x1):
-                p.d.box(x - 0.0015, x + 0.0015, y + h * k / rows, y + h * k / rows + 0.004, z0, z1, PAINT, RIG_WHITE_DIM)
-    p.d.slab(x0 - 0.004, x1 + 0.004, y + h - 0.002, y + h + 0.01, z0 - 0.004, z1 + 0.004, PAINT, RIG_WHITE_DIM, bevel=0.003, edge=RIG_WHITE, long=0.05)
-
-
-def helipad(p, x, z, y, r):
-    n = 36
-    p.d.revolve(x, z, [(0.03, y - 0.05), (r * 0.8, y - 0.02), (r, y - 0.016), (r, y - 0.003), (r - 0.004, y)], n, lambda i, k: (PAINT, RIG_GREEN_WORN if k == 3 else shade(RIG_GREEN, 0.75 if k < 2 else 0.9)))
-    top = p.d.revolve(x, z, [(r - 0.004, y), (r * 0.78, y), (r * 0.72, y), (r * 0.36, y), (0.0, y)], n, lambda i, k: (PAINT, RIG_YELLOW if k == 1 else RIG_GREEN))
-    p.d.stain(top, RIG_GREEN_WORN, (0.06, 0.06, 0.06), amount=0.4, level=0.05)
-    for a, b, c, d in ((-0.036, -0.02, -0.04, 0.04), (0.02, 0.036, -0.04, 0.04), (-0.02, 0.02, -0.008, 0.008)):
-        p.d.box(x + a, x + b, y + 0.0008, y + 0.0022, z + c, z + d, PAINT, RIG_WHITE)
-
-
-RIG_YAW = 0.52  # it stands on the tile's centre, in the middle of the slick it works
-RIG_LEG = 0.208  # the legs stand this far to either side of its middle
-
-
-def platform():
-    """A square steel deck on four thick yellow legs: the derrick, white quarters under a green helipad, a second block and a
-    giant storage drum."""
-    p = Part("platform", yaw=RIG_YAW, seed=29)
-    rng = p.random
-    half, lower, deck, leg = 0.31, 0.225, 0.291, RIG_LEG
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            tube = p.d.revolve(sx * leg, sz * leg, [(0.076, -0.14), (0.076, 0.0), (0.076, 0.022), (0.066, 0.034), (0.061, 0.036), (0.061, lower)],
-                               24, lambda i, k: (PAINT, RIG_YELLOW_WORN if k in (2, 3) else shade(RIG_YELLOW, 0.95 + 0.08 * (i // 7 % 2))), smooth=True)
-            p.d.stain(tube, RIG_RUST, (0.02, 0.12, 0.02), amount=0.55, level=0.12, seed=sx + 2 * sz)
-    # the deck: chords round its edge with a truss of stout bars between them, over a dark belly
-    p.d.box(-half + 0.03, half - 0.03, lower, deck - 0.006, -half + 0.03, half - 0.03, PAINT, RIG_DARK, bottom=True)
-    p.d.box(-half + 0.012, half - 0.012, lower - 0.008, lower + 0.004, -half + 0.012, half - 0.012, PAINT, RIG_FRAME, bottom=True)
-    bays = 8
-    for turn in range(4):
-        with p.at(yaw=turn * math.pi / 2):
-            e = half - 0.01
-            for y, h in ((lower + 0.004, 0.02), (deck - 0.011, 0.024)):
-                p.d.block((-half, y, e), (half - 0.02, y, e), 0.02, h, PAINT, RIG_FRAME, bevel=0.004, edge=RIG_FRAME_WORN, long=0.21)
-            for k in range(bays):
-                x0, x1 = (-half + 0.012 + (2 * half - 0.034) * j / bays for j in (k, k + 1))
-                y0, y1 = lower + 0.012, deck - 0.022
-                p.d.bar((x0, y0, e), (x0, y1, e), 0.012, PAINT, RIG_FRAME)
-                a, b = (y0, y1) if k % 2 else (y1, y0)
-                p.d.bar((x0, a, e), (x1, b, e), 0.01, PAINT, shade(RIG_FRAME, 1.2))
-            z = half - 0.007
-            for y, r in ((deck + 0.038, 0.0042), (deck + 0.021, 0.003)):
-                p.d.tube((-z, y, z), (z, y, z), r, PAINT, RIG_YELLOW, n=6, caps=False)
-            for k in range(7):
-                p.d.bar((-z + 2 * z * k / 7, deck, z), (-z + 2 * z * k / 7, deck + 0.038, z), 0.007, PAINT, RIG_YELLOW)
-    # deck plates
-    plates, tops = 8, []
-    for i in range(plates):
-        for j in range(plates):
-            x0, x1, z0, z1 = (-half + 0.002 + (2 * half - 0.004) * q / plates for q in (i, i + 1, j, j + 1))
-            tops.append(p.d.facet([(x0, deck, z0), (x1 - 0.002, deck, z0), (x1 - 0.002, deck, z1 - 0.002), (x0, deck, z1 - 0.002)], (0, 1, 0), PAINT,
-                                  shade(rng.choice(RIG_DECK), rng.uniform(0.95, 1.05))))
-    p.d.stain(tops, RIG_RUST, (0.09, 0.09, 0.09), amount=0.12, level=0.12)
-    p.d.facet([(x, deck - 0.003, z) for x, z in ((-half, -half), (half, -half), (half, half), (-half, half))], (0, 1, 0), PAINT, RIG_DARK)
-    # the derrick on its drill floor
-    dx, dz = 0.0, -0.045
-    p.d.slab(dx - 0.098, dx + 0.098, deck, deck + 0.05, dz - 0.098, dz + 0.098, PAINT, RIG_BASE, bevel=0.007, edge=RIG_BASE_WORN, long=0.05)
-    base, mid, peak = deck + 0.05, deck + 0.31, deck + 0.56
-    lattice_tower(p, dx, dz, 0.076, 0.044, base, mid, PAINT, RIG_LATTICE, levels=3, leg=0.012, ring=0.0075, brace=0.0065, crossed=True)
-    lattice_tower(p, dx, dz, 0.04, 0.026, mid + 0.055, peak, PAINT, RIG_LATTICE, levels=3, leg=0.0105, ring=0.0065, brace=0.0055, crossed=True)
-    p.d.tube((dx, base, dz), (dx, peak, dz), 0.011, PAINT, RIG_RED, n=12)
-    w = 0.054
-    for s in (-1, 1):  # the red work platform, open in the middle
-        p.d.slab(dx - w, dx + w, mid - 0.006, mid + 0.056, *sorted((dz + s * w, dz + s * (w - 0.01))), PAINT, RIG_RED, bevel=0.003, edge=RIG_RED_WORN, long=0.03)
-        p.d.slab(*sorted((dx + s * w, dx + s * (w - 0.01))), mid - 0.006, mid + 0.056, dz - w + 0.01, dz + w - 0.01, PAINT, RIG_RED, bevel=0.003, edge=RIG_RED_WORN, long=0.03)
-    p.d.slab(dx - 0.037, dx + 0.037, peak - 0.002, peak + 0.024, dz - 0.037, dz + 0.037, PAINT, RIG_RED, bevel=0.004, edge=RIG_RED_WORN)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.d.bar((dx + sx * 0.024, peak + 0.022, dz + sz * 0.024), (dx + sx * 0.013, peak + 0.078, dz + sz * 0.013), 0.0085, PAINT, RIG_RED)
-        p.d.slab(dx - 0.018, dx + 0.018, peak + 0.074, peak + 0.084, *sorted((dz + sx * 0.018, dz + sx * 0.009)), PAINT, RIG_RED, bevel=0.002, edge=RIG_RED_WORN)
-        p.d.slab(*sorted((dx + sx * 0.018, dx + sx * 0.009)), peak + 0.074, peak + 0.084, dz - 0.009, dz + 0.009, PAINT, RIG_RED, bevel=0.002, edge=RIG_RED_WORN)
-    # quarters under the helipad at the left, their air ducts and door
-    qx0, qx1, qz0, qz1, qh = -0.285, -0.135, -0.1, 0.075, 0.13
-    rig_block(p, qx0, qx1, qz0, qz1, deck, qh, 2)
-    for k in range(3):
-        x = qx0 + 0.03 + k * 0.032
-        p.d.sweep([(x, deck + 0.05, qz1 - 0.004), (x, deck + 0.05, qz1 + 0.012), (x, deck + 0.045, qz1 + 0.026), (x, deck + 0.03, qz1 + 0.032), (x, deck, qz1 + 0.032)],
-                  0.0095, PAINT, RIG_WHITE_DIM, n=10, smooth=True)
-    p.d.box(qx1 - 0.036, qx1 - 0.016, deck, deck + 0.04, qz1, qz1 + 0.003, PAINT, RIG_RUST)
-    helipad(p, qx0 + 0.012, -0.05, deck + qh + 0.034, 0.115)
-    # the second block at the back, a mast and a dish on its roof
-    rig_block(p, 0.12, 0.285, -0.285, -0.165, deck, 0.17, 3, bands=True)
-    p.d.tube((0.225, deck + 0.175, -0.24), (0.225, deck + 0.25, -0.24), 0.005, PAINT, RIG_BASE_WORN, n=8)
-    p.d.slab(0.178, 0.206, deck + 0.178, deck + 0.206, -0.25, -0.222, PAINT, RIG_BASE_WORN, bevel=0.003)
-    # the giant drum, piped to the drill floor, and boxes of stores
-    storage_drum(p, 0.168, 0.13, deck, 0.118, 0.185)
-    p.d.sweep([(0.06, deck + 0.022, 0.03), (0.06, deck + 0.022, 0.075), (0.066, deck + 0.022, 0.09), (0.085, deck + 0.022, 0.1)], 0.012, PAINT, RIG_YELLOW, n=12, smooth=True)
-    p.d.revolve(0.06, 0.066, [(0.016, deck), (0.016, deck + 0.01), (0.006, deck + 0.012), (0.006, deck + 0.05), (0.0, deck + 0.051)], 12, lambda i, k: (PAINT, RIG_BASE), smooth=True)
-    p.d.hoop((0.06, deck + 0.046, 0.066), 0.015, 0.0035, PAINT, RIG_RED, n=14, m=5)
-    container(p, -0.215, 0.205, deck, RIG_ORANGE, yaw=math.pi / 2)
-    container(p, -0.158, 0.205, deck, RIG_BLUE, yaw=math.pi / 2)
-    p.d.slab(-0.105, -0.015, deck, deck + 0.05, 0.215, 0.27, PAINT, RIG_LIME, bevel=0.004, edge=shade(RIG_LIME, 1.4), long=0.03)
-    p.d.slab(-0.075, -0.045, deck + 0.05, deck + 0.056, 0.23, 0.255, PAINT, shade(RIG_LIME, 0.8), bevel=0.002)
-    return p.weather(vary=0.1, size=0.1, foot=0.055, grime=RIG_WET, dirt=0.75, fill=2.5)
-
-
-def rig_wash():
-    p = Part("wash", yaw=RIG_YAW, seed=30)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            ring = circle(sx * RIG_LEG, sz * RIG_LEG, 0.076, 24)
-            foam(p, ring, gap=0.0, width=0.024, rgb=FOAM_SOFT, arcs=((0.02, 0.24), (0.27, 0.5), (0.53, 0.72), (0.76, 0.98)))
-            foam(p, ring, gap=0.03, width=0.012, rgb=FOAM_SOFT, arcs=((0.08, 0.28), (0.45, 0.62), (0.78, 0.92)))
-    return p
-
-
-def offshore_platform():
-    return [platform(), rig_wash()]
-
+# --- sea fort (energy shield) -----------------------------------------------------------------------------------------
 
 def pontoon_ring(p, x, z, r, y0=-0.03, y1=0.03):
     p.d.cylinder(x, z, r, r, y0, y1, PAINT, srgb(0x2E3236), n=16, top=(PAINT, srgb(0x3A3F44)))
 
-
-# --- sea fort (energy shield) -----------------------------------------------------------------------------------------
 
 PYLON_R = 0.56
 
@@ -956,17 +754,16 @@ def sea_fort():
 WATER = {"water": True}
 # Boats ring the tile and leave this radius free round its centre for the resource they work (BonusSpot.Place).
 BOATS = {**WATER, "lean": 0.0085, "centreRoom": 0.4}
-# It stands on the centre with the resource round it (ImprovementRenderer.Resources.cs): in the whole of an oil slick, which
-# bubbles no more.
-ON_OIL = {"world:oil": {"room": 0.82, "without": "tar"}}
-PLATFORM = {**WATER, "lean": 0, "resources": ON_OIL}
-# This one lies round its resource, which stays in the open middle: a still slick as wide as the ring, or the methane's chunks of ice.
-EXTRACTION = {**WATER, "lean": 0.005, "resources": {"world:oil": {"room": 0.66, "without": "tar"}, "world:methane": {"room": 0.55}}}
+# Both of these stand round their resource, which stays in the open middle: a still oil slick without its bubbles, or the
+# methane's chunks of ice.
+SLICK = {"world:oil": {"room": 0.66, "without": "tar"}}
+PLATFORM = {**WATER, "lean": 0, "resources": SLICK}
+EXTRACTION = {**WATER, "lean": 0.005, "resources": {**SLICK, "world:methane": {"room": 0.55}}}
 
 MODELS = {
     "improvement_improvement_fishing_boats": (fishing_boats, "tile", BOATS),
     "improvement_improvement_whaling_boats": (whaling_boats, "tile", BOATS),
-    "improvement_improvement_offshore_platform": (offshore_platform, "tile", PLATFORM),
+    "improvement_improvement_offshore_platform": (offshore_platform.offshore_platform, "tile", PLATFORM),
     "improvement_improvement_extraction_facility": (extraction_ring.extraction_facility, "tile", EXTRACTION),
     # In disrepair its shield is down and two pylons are gone.
     "improvement_improvement_sea_fort": (sea_fort, "tile", {**WATER, "ruin": "shield,pylon_1,pylon_4"}),
