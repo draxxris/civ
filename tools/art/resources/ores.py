@@ -246,10 +246,10 @@ def paint_silver(s: Surface) -> np.ndarray:
 
 
 def paint_lead(s: Surface) -> np.ndarray:
-    col = _mix((0.36, 0.3, 0.55), (0.7, 0.63, 0.89), np.clip(0.5 + 0.5 * s.tone, 0, 1) * 0.35 + 0.65 * _lit(s) ** 2)
-    col = _mix(col, (0.38, 0.32, 0.56), 0.35 * _patches(s.own + s.tone[:, None] * 5, 0.5, 32))
-    col = _mix(col, (0.62, 0.57, 0.86), 0.25 * _strokes(s, 33, 2.0, 18.0))
-    return _mix(col, (0.78, 0.74, 0.94), 0.5 * s.bevel)
+    col = _mix((0.345, 0.305, 0.56), (0.675, 0.635, 0.9), np.clip(0.5 + 0.5 * s.tone, 0, 1) * 0.35 + 0.65 * _lit(s) ** 2)
+    col = _mix(col, (0.365, 0.325, 0.57), 0.35 * _patches(s.own + s.tone[:, None] * 5, 0.5, 32))
+    col = _mix(col, (0.6, 0.575, 0.87), 0.25 * _strokes(s, 33, 2.0, 18.0))
+    return _mix(col, (0.765, 0.745, 0.945), 0.5 * s.bevel)
 
 
 def paint_coal(s: Surface) -> np.ndarray:
@@ -277,7 +277,11 @@ def paint_bauxite(s: Surface) -> np.ndarray:
     col = _mix((0.8, 0.805, 0.81), (0.97, 0.972, 0.97), noise.smoothstep(-1.0, 0.1, s.proud))
     col = _mix(col, (0.86, 0.865, 0.87), 0.45 * _patches(s.own, 0.6, 72))
     pits = noise.nearest(s.own * 5 + 9, 73)[1]  # it is a chalk full of small pores
-    return _mix(col, (0.66, 0.665, 0.67), 0.5 * noise.smoothstep(0.26, 0.12, pits) * _patches(s.own, 0.9, 74, 0.4))
+    col = _mix(col, (0.66, 0.665, 0.67), 0.5 * noise.smoothstep(0.26, 0.12, pits) * _patches(s.own, 0.9, 74, 0.4))
+    # a few big patches stained with iron, which tell it from silver: a brown red, neither copper's orange nor iron's thin rust
+    grown = noise.fbm(s.own + 5 + 4 * s.chunk, 0.95, 2, 75) + 0.07 * noise.fbm(s.own, 0.18, 2, 76)
+    stain = _mix((0.5, 0.28, 0.2), (0.67, 0.4, 0.29), 0.5 * noise.smoothstep(-0.8, 0.4, s.proud) + 0.5 * _patches(s.own, 0.3, 77))
+    return _mix(col, stain, 0.9 * noise.smoothstep(0.1, 0.24, grown))
 
 
 def _crystal(s: Surface, deep, clear, tip, edge) -> np.ndarray:

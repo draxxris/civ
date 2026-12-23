@@ -22,8 +22,10 @@ from .ores import ORES, Cut, Ore, Surface, _turn
 from .unwrap import texels, unwrap
 from .writer import Material, Part
 
-REACH = 0.52  # how far an outcrop reaches from its origin, authored (BonusSpot.OpenReach allows 0.576)
-SKIRT = 0.34  # how far its rocks go on into the ground, authored, below what is painted
+# How far an outcrop reaches from its origin, authored. BonusSpot.OpenReach allows 0.576, but at this size nine tenths of even the tallest one's
+# area stay under 0.45 as the map draws it, so that it does not dwarf the units and towns.
+REACH = 0.45
+SKIRT = 0.3  # how far its rocks go on into the ground, authored, below what is painted
 SUNK = 0.4  # how far back from the middle of the heart its origin is, as a share of the way to its edge
 ROCK_PAGE, CHUNK_PAGE = 640, 384  # multiples of 128, which unwrap can halve
 NEAR_GROUND = 0.07  # the ground shades a place no more than from this far off, for on a slope the foot of a rock comes out into the light
@@ -35,10 +37,13 @@ STONE_FILL = (0.022, 0.021, 0.019)  # a little light of its own, or the side awa
 
 @dataclass(frozen=True)
 class Layout:
-    """An outcrop: the seed of its stone, the side its big shoulder is on (1 right, -1 left), and the seed of its chunks."""
+    """An outcrop: the seed of its stone, the side its big shoulder is on (1 right, -1 left), the seed of its chunks, and how much
+    higher up the flank (lift) and deeper in the rock (sunk, in radii) its low chunk stands than usual."""
     seed: int
     side: int = 1
     chunks: int = 1
+    lift: float = 0.0
+    sunk: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -53,6 +58,8 @@ class Socket:
 
 
 SOCKETS = (Socket(0, (-0.08, 0.05, 0.2), 215, 74, 0.215), Socket(2, (0.43, -0.03, 0.2), -35, 56, 0.2), Socket(1, (-0.4, -0.08, 0.05), 240, 6, 0.235))
+LOW = 2  # the socket low in the flank
+LIFT_TURN = 160  # how much more upward a lifted chunk goes, degrees for each unit of lift
 
 
 def _outside(pieces, p: np.ndarray) -> np.ndarray:
@@ -79,19 +86,22 @@ class Chunk:
 
 def _set_in(socket: Socket, k: int, rocks: list[Solid], ore: Ore, layout: Layout) -> Chunk:
     """The chunk of a socket, its middle at the rock's surface."""
-    rng = np.random.default_rng([layout.seed, layout.chunks, k, 9])
+    rng, out = np.random.default_rng([layout.seed, layout.chunks, k, 9]), ore.out
+    if socket is SOCKETS[LOW]:
+        x, y, z = socket.inside
+        socket = replace(socket, inside=(x, y, z + layout.lift), up=socket.up + LIFT_TURN * layout.lift)
+        out -= layout.sunk
     around, up = np.radians(socket.around + rng.uniform(-9, 9)), np.radians(socket.up)
     way = np.array([layout.side * np.cos(around) * np.cos(up), np.sin(around) * np.cos(up), np.sin(up)])
     start = np.array(socket.inside) * (layout.side, 1, 1)
     steps = start + way * np.arange(0, 1.2, 0.004)[:, None]
-    out = _outside(rocks[socket.rock].pieces, steps) > 0
-    face = steps[np.flatnonzero(~out).max()]
+    face = steps[np.flatnonzero(_outside(rocks[socket.rock].pieces, steps) <= 0).max()]
     radius = socket.radius * ore.size
     # The chunk stands halfway between the way it was pushed and upright.
     axis = unit(way + (0, 0, ore.upright))
     turn = _turn(np.cross((0, 0, 1), axis), float(np.arccos(axis[2]))) @ _turn((0, 0, 1), rng.uniform(0, 2 * np.pi))
     form = ore.shape(layout.chunks * 10 + k)
-    at = face + way * ore.out * radius
+    at = face + way * out * radius
     solid = form.placed(turn, radius, at) if isinstance(form, Cut) else None
     if solid:
         solid.held = rocks[socket.rock].pieces

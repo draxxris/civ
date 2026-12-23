@@ -160,7 +160,7 @@ def roomy(build, size: float):
 # Content id suffix -> builder. Textured surfaces get their planar coordinates in run.py, after the occlusion bake.
 MODELS = {
     "iron": lambda: outcrop("iron", Layout(1)),
-    "lead": lambda: outcrop("lead", Layout(12, -1, 3)),
+    "lead": lambda: outcrop("lead", Layout(12, -1, 3, lift=0.11, sunk=0.35)),
     "silver": lambda: outcrop("silver", Layout(3)),
     "copper": lambda: outcrop("copper", Layout(4)),
     "gold": lambda: outcrop("gold", Layout(5, -1, 2)),

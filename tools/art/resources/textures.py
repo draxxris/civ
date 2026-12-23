@@ -1,5 +1,5 @@
 """Painted, tileable surface textures for the resource models, one per kind of stone: each stone has its own grain
-(veined marble, speckled granite, cracked salt), not one shared noise. Colours are sRGB; the
+(veined marble, speckled granite, spotted potato skin), not one shared noise. Colours are sRGB; the
 model's baked shade darkens them in its creases, so the textures carry grain and staining only, no lighting."""
 from __future__ import annotations
 
