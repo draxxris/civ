@@ -5,7 +5,7 @@ namespace Ariel.Client;
 /// <summary>Loads each unit's .glb once (at runtime, through Godot's glTF importer) and hands out cheap copies of it.</summary>
 internal sealed class ModelCache(GameCatalog catalog)
 {
-    private const float TargetSize = 0.85f;
+    private const float TargetSize = 0.935f;
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     private readonly Dictionary<string, PackedScene?> _templates = new();
 

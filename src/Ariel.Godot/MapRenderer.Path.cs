@@ -6,7 +6,7 @@ namespace Ariel.Client;
 internal sealed partial class MapRenderer
 {
     /// <summary>Where the ribbon leaves the unit (under the selection ring) and stops short of the destination ring.</summary>
-    private const float PathStartGap = 0.36f, PathEndGap = 0.38f, DestinationRadius = 0.42f;
+    private const float PathStartGap = 0.4f, PathEndGap = 0.42f, DestinationRadius = 0.46f;
 
     /// <summary>Draw the route a right click would take, using red for an attack.</summary>
     public void ShowPath(Unit? unit, MovePreview? preview)

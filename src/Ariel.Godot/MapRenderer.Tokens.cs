@@ -58,7 +58,7 @@ internal sealed partial class MapRenderer
         anchor.Y = GroundAt(anchor.X, anchor.Z) + 0.015f;
         _standing.Add((top, art, anchor, StackHealth(stack)));
         const float radius = 0.4f;
-        if (selected != null) _selectionAt = (at, 0.44f);
+        if (selected != null) _selectionAt = (at, 0.48f);
         if (stack.Count > 1) AddLabel($"×{stack.Count}", at + Up(GroundAt(at.X, at.Z)) + new Vector3(radius, 0.2f, -radius), 22, Colors.White);
     }
 

@@ -7,7 +7,8 @@ or to (builder, clear) or (builder, clear, extras): clear is "tile" (the default
 or "centre" (only its middle is cleared); extras are scene extras (e.g. {"faceRiver": True} or {"centreRoom": 0.3}), except "mod", which names the module owning the id,
 and "water": True, which marks a model floating at sea level (its occlusion bake has no ground plane), and "lean": r, which
 leaves out the faces nobody sees (surface.drop_unseen) and builds ropes, rails and rings thinner than the radius r of
-fewer pieces (kit_works.model; 0 for none). A group names
+fewer pieces (kit_works.model; 0 for none), and "scale": s, which enlarges the finished model, layout and parts alike,
+beyond its group's SCALE. A group names
 the modelling kit its parts come from (KIT: kit_farm, kit_town or kit_works) and may enlarge its models (SCALE) or bake
 their occlusion its own way (OCCLUSION).
 
@@ -72,6 +73,7 @@ def main():
         water = extras.pop("water", False)
         lean = None if args.full else extras.get("lean")
         extras.pop("lean", None)
+        scale = extras.pop("scale", 1.0)
         kit = module.KIT
         surface.reset()
         try:
@@ -79,7 +81,7 @@ def main():
         except Missing as why:
             missing.append(f"{name}: {why}")
             continue
-        surface.enlarge(objects, getattr(module, "SCALE", 1.0))
+        surface.enlarge(objects, getattr(module, "SCALE", 1.0) * scale)
         surface.bake_occlusion(objects, ground=not water, **getattr(module, "OCCLUSION", kit.OCCLUSION))
         surface.convert(objects, kit.SURFACES, kit.KIND_STEPS)
         if lean is not None:

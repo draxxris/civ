@@ -429,5 +429,5 @@ MODELS = {
     "improvement_improvement_cottage": (cottage, "tile", LEAN),
     "improvement_improvement_hamlet": (hamlet, "tile", LEAN),
     "improvement_improvement_village": (village, "tile", LEAN),
-    "improvement_improvement_town": (town, "tile", LEAN),
+    "improvement_improvement_town": (town, "tile", {**LEAN, "scale": 0.9}),
 }

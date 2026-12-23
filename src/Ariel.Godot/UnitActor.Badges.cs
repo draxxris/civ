@@ -5,7 +5,7 @@ namespace Ariel.Client;
 /// <summary>The unit's floating badges: the faction banner above it and the health bar at its feet. Both face the camera.</summary>
 internal sealed partial class UnitActor
 {
-    private const float BannerHeight = 1.12f, BannerSideOffset = 0.3f, BannerHalfWidth = 0.12f, BannerHalfHeight = 0.16f;
+    private const float BannerHeight = 1.21f, BannerSideOffset = 0.3f, BannerHalfWidth = 0.12f, BannerHalfHeight = 0.16f;
     private const float BannerEdge = 0.034f, BannerRim = 0.024f, BannerLine = 0.007f, BannerAlpha = 0.82f;
     private const float BarHalfWidth = 0.25f, BarHalfHeight = 0.03f, BarEdge = 0.022f, BarRim = 0.014f, BarLine = 0.005f;
     private const float BarHeight = -0.04f;

@@ -159,7 +159,8 @@ internal sealed partial class UnitActor : Node3D
         }
     }
 
-    private const float GlyphRadius = 0.052f;
+    /// <summary>The placeholder is enlarged from its authored size to stand as tall as the unit models (ModelCache).</summary>
+    private const float GlyphScale = 1.1f, GlyphRadius = 0.052f;
     // Spine of the '?' hook in the XY plane, standing upright above the dot.
     private static readonly Vector3[] Spine =
     [
@@ -185,7 +186,7 @@ internal sealed partial class UnitActor : Node3D
     /// <summary>Generic 3D question-mark placeholder used when a unit has no dedicated .glb model.</summary>
     private static Node3D QuestionMark(Color owner)
     {
-        var root = new Node3D { Name = "QuestionMark" };
+        var root = new Node3D { Name = "QuestionMark", Scale = Vector3.One * GlyphScale };
         if (!GlyphMaterials.TryGetValue(owner, out var glyph))
             GlyphMaterials[owner] = glyph = new StandardMaterial3D { AlbedoColor = owner.Lightened(0.18f), Roughness = 0.35f, Metallic = 0.25f };
         root.AddChild(new MeshInstance3D { Mesh = PlinthMesh, Position = new Vector3(0, 0.025f, 0), MaterialOverride = PlinthMaterial });
