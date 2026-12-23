@@ -30,6 +30,28 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
     public void Textured_parts_have_texture_coordinates_in_a_sane_range() =>
         Assert.Empty(Models((model, binary) => HasWildCoordinates(model, binary)));
 
+    /// <summary>A model is drawn between a half and twice the usual size, so a mistyped percentage cannot hide a unit.</summary>
+    [Fact]
+    public void A_models_size_is_a_sensible_percentage()
+    {
+        var units = mods.Content.Get<S.UnitDef>().All;
+        Assert.All(units, u => Assert.InRange(u.ModelSize, 50, 200));
+    }
+
+    /// <summary>The shift moves a model along its length by a share of the tile's width: no further than half a tile, so a
+    /// unit stays on its tile, and zero unless the unit's data says otherwise.</summary>
+    [Fact]
+    public void A_models_shift_stays_within_half_a_tile()
+    {
+        var units = mods.Content.Get<S.UnitDef>().All;
+        Assert.All(units, u => Assert.InRange(u.ModelShift, -S.UnitDef.MaxModelShift, S.UnitDef.MaxModelShift));
+        Assert.Equal(50, S.UnitDef.MaxModelShift);
+        Assert.Equal(12, units.Count(u => u.ModelShift != 0));
+        Assert.Equal(10, units.Single(u => u.Id == "military:cog").ModelShift);
+        Assert.Equal(-5, units.Single(u => u.Id == "military:sloop").ModelShift);
+        Assert.Equal(0, units.Single(u => u.Id == "military:galley").ModelShift);
+    }
+
     private string?[] Models(Func<JsonElement, bool> fault) => Models((model, _) => fault(model));
 
     private string?[] Models(Func<JsonElement, byte[], bool> fault)
