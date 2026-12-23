@@ -239,7 +239,17 @@ FOAM_SOFT = tone(0xBFD6DF)
 
 FISHER = PlankedHull(Livery(BOAT_PLANKS, BOAT_SEAM, BOAT_TEAL, BOAT_TEAL_WORN, BOAT_POST, BOAT_DECK), 0.97, 0.4,
                      lambda t: 0.17 + (0.075 * t ** 2.2 if t > 0 else 0.04 * t ** 2), deck=0.085, transom=0.7, strake=0.042, rail=0.036)
-FISHER_AT, FISHER_YAW = (-0.05, -0.6), math.pi + 0.2  # its bow to the left and toward the player, as in the concept
+# The boats and the net are built larger than they are shown, so that ships look right beside them. A boat's place is given on the
+# tile, so it keeps its distance from the middle, where the ships are.
+BOAT_SCALE = 0.85
+
+
+def boat_at(x, z):
+    """A place on the tile, for a part of a model that is then shrunk to BOAT_SCALE."""
+    return x / BOAT_SCALE, z / BOAT_SCALE
+
+
+FISHER_AT, FISHER_YAW = boat_at(-0.05, -0.6), math.pi + 0.2  # its bow to the left and toward the player, as in the concept
 
 
 def wheelhouse(p):
@@ -670,7 +680,7 @@ def whaling_ship():
     return p.weather(vary=0.14, size=0.1, foot=0.07, grime=SHIP_WET, dirt=0.6, fill=2.5)
 
 
-WHALER_AT, WHALER_YAW = (-0.06, -0.6), -0.1
+WHALER_AT, WHALER_YAW = boat_at(-0.06, -0.6), -0.1
 
 
 def ship_wash():
@@ -685,9 +695,12 @@ LONGBOAT = PlankedHull(Livery(SKIFF_PALE, tone(0x8C8068), tone(0x7A5F58), tone(0
                        lambda t: 0.064 + 0.034 * t ** 2, deck=0.02, transom=0.34, strake=0.009, rail=0.011, planks=3, strips=5, gauge=0.45, tail=0.3)
 
 
+LONGBOAT_AT, LONGBOAT_YAW = boat_at(0.06, 0.63), -0.16
+
+
 def longboat():
     """The whaler's one small boat, pale, with its oars out, across the water from the ship."""
-    p = Part("longboat", 0.06, 0.63, -0.16, seed=17)
+    p = Part("longboat", *LONGBOAT_AT, LONGBOAT_YAW, seed=17)
     LONGBOAT.build(p)
     inside = lambda x: LONGBOAT.inner(x / LONGBOAT.length * 2)[2]
     for x in (-0.14, -0.05, 0.04, 0.125):
@@ -704,7 +717,7 @@ def longboat():
 
 
 def longboat_wash():
-    p = Part("skiff_wash", 0.06, 0.63, -0.16, seed=18)
+    p = Part("skiff_wash", *LONGBOAT_AT, LONGBOAT_YAW, seed=18)
     foam(p, LONGBOAT.waterline(), gap=0.0, width=0.026, rgb=FOAM_SOFT, arcs=((0.02, 0.23), (0.26, 0.48), (0.52, 0.74), (0.77, 0.98)))
     return p
 
@@ -826,10 +839,10 @@ def platform():
     giant storage drum."""
     p = Part("platform", yaw=RIG_YAW, seed=29)
     rng = p.random
-    half, lower, deck, leg = 0.31, 0.225, 0.291, RIG_LEG
+    half, lower, deck, leg = 0.31, 0.044, 0.11, RIG_LEG
     for sx in (-1, 1):
         for sz in (-1, 1):
-            tube = p.d.revolve(sx * leg, sz * leg, [(0.076, -0.14), (0.076, 0.0), (0.076, 0.022), (0.066, 0.034), (0.061, 0.036), (0.061, 0.12), (0.061, lower)],
+            tube = p.d.revolve(sx * leg, sz * leg, [(0.076, -0.14), (0.076, 0.0), (0.076, 0.022), (0.066, 0.034), (0.061, 0.036), (0.061, lower)],
                                24, lambda i, k: (PAINT, RIG_YELLOW_WORN if k in (2, 3) else shade(RIG_YELLOW, 0.95 + 0.08 * (i // 7 % 2))), smooth=True)
             p.d.stain(tube, RIG_RUST, (0.02, 0.12, 0.02), amount=0.55, level=0.12, seed=sx + 2 * sz)
     # the deck: chords round its edge with a truss of stout bars between them, over a dark belly
@@ -1235,7 +1248,7 @@ def submerged_town():
 
 WATER = {"water": True}
 # Boats ring the tile and leave this radius free round its centre for the resource they work (BonusSpot.Place).
-BOATS = {**WATER, "lean": 0.0085, "centreRoom": 0.4}
+BOATS = {**WATER, "lean": 0.0085, "centreRoom": 0.4, "scale": BOAT_SCALE}
 # These stand on the centre with the resource round them (ImprovementRenderer.Resources.cs): in the whole of an oil slick,
 # which bubbles no more, or inside a ring of the ice chunks the methane gas has frozen into.
 ON_OIL = {"world:oil": {"room": 0.82, "without": "tar"}}

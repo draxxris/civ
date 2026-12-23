@@ -45,7 +45,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Dig Site | `improvement_improvement_exploretemple` | [concepts](resource-concepts/improvement_improvement_exploretemple) | `landmarks` | 2026-12-23 | OK: 0.32 high, 0.74 wide | Done |
 | Extraction Facility | `improvement_improvement_extraction_facility` | [concepts](resource-concepts/improvement_improvement_extraction_facility) | `water` | 2026-12-22 | by eye | Done |
 | Farm | `improvement_improvement_farm` | [concepts](resource-concepts/improvement_improvement_farm) | `farming` | 2026-12-22 | OK: 0.32 high, 0.72 wide | Done |
-| Fishing Boats | `improvement_improvement_fishing_boats` | [concepts](resource-concepts/improvement_improvement_fishing_boats) | `water` | 2026-12-22 | by eye | Done |
+| Fishing Boats | `improvement_improvement_fishing_boats` | [concepts](resource-concepts/improvement_improvement_fishing_boats) | `water` | 2026-12-23 | by eye | Done |
 | Forest Preserve | `improvement_improvement_forest_preserve` | [concepts](resource-concepts/improvement_improvement_forest_preserve) | `forestry` | 2026-12-23 | OK: tower 0.93 high, 0.40 wide | Done |
 | Geothermal Factory | `improvement_improvement_geothermal_borehole` | [concepts](resource-concepts/improvement_improvement_geothermal_borehole) | `industry` | 2026-12-22 | accepted, too wide: 0.31 high, 0.85 wide | Done |
 | Groundwater Well | `improvement_improvement_groundwater_well` | [concepts](resource-concepts/improvement_improvement_groundwater_well) | `industry` | 2026-12-23 | OK: tower 0.76 high, 0.39 wide | Done |
@@ -57,7 +57,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Lumbermill | `improvement_improvement_lumbermill` | [concepts](resource-concepts/improvement_improvement_lumbermill) | `forestry` | 2026-12-23 | OK: 0.45 high, 0.33 wide | Done |
 | Mine | `improvement_improvement_mine` | [concepts](resource-concepts/improvement_improvement_mine) | `extraction` | 2026-12-22 | OK: 0.41 high, 0.79 wide | Done |
 | Modern Mine | `improvement_improvement_modern_mine` | [concepts](resource-concepts/improvement_improvement_modern_mine) | `extraction` | 2026-12-22 | OK: 0.32 high, 0.79 wide | Done |
-| Offshore Platform | `improvement_improvement_offshore_platform` | [concepts](resource-concepts/improvement_improvement_offshore_platform) | `water` | 2026-12-22 | by eye | Done |
+| Offshore Platform | `improvement_improvement_offshore_platform` | [concepts](resource-concepts/improvement_improvement_offshore_platform) | `water` | 2026-12-23 | by eye | In work: deck lowered for ships, to be approved |
 | Orchard | `improvement_improvement_apple_farm` | [concepts](resource-concepts/improvement_improvement_apple_farm) | `farming` | 2026-12-22 | OK: 0.21 high, 0.78 wide | Done |
 | Pasture | `improvement_improvement_pasture` | [concepts](resource-concepts/improvement_improvement_pasture) | `farming` | 2026-12-22 | OK: 0.23 high, 0.72 wide | Done |
 | Plantation | `improvement_improvement_plantation` | [concepts](resource-concepts/improvement_improvement_plantation) | `farming` | 2026-12-22 | OK: 0.43 high, 0.74 wide | Done |
@@ -68,7 +68,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Village | `improvement_improvement_village` | [concepts](resource-concepts/improvement_improvement_village) | `settlements` | 2026-12-23 | OK: 0.43 high, 0.76 wide | Done |
 | Watermill | `improvement_improvement_watermill` | [concepts](resource-concepts/improvement_improvement_watermill) | `industry` | 2026-12-23 | OK: 0.45 high, 0.34 wide | Done |
 | Well | `improvement_improvement_well` | [concepts](resource-concepts/improvement_improvement_well) | `industry` | 2026-12-22 | OK: tower 0.94 high, 0.49 wide | Done |
-| Whaling Boats | `improvement_improvement_whaling_boats` | [concepts](resource-concepts/improvement_improvement_whaling_boats) | `water` | 2026-12-22 | by eye | Done |
+| Whaling Boats | `improvement_improvement_whaling_boats` | [concepts](resource-concepts/improvement_improvement_whaling_boats) | `water` | 2026-12-23 | by eye | Done |
 | Windmill | `improvement_improvement_windmill` | [concepts](resource-concepts/improvement_improvement_windmill) | `industry` | 2026-12-23 | OK: tower 0.88 high, 0.43 wide | Done |
 | Winery | `improvement_improvement_winery` | [concepts](resource-concepts/improvement_improvement_winery) | `farming` | 2026-12-22 | OK: 0.26 high, 0.76 wide | Done |
 | Woodcutter | `improvement_improvement_woodcutter` | [concepts](resource-concepts/improvement_improvement_woodcutter) | `forestry` | 2026-12-23 | OK: 0.35 high, 0.37 wide | Done |
