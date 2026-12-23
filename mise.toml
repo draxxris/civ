@@ -203,6 +203,10 @@ description = "Render 5 views, composite sheet, and metadata JSON for unit GLBs:
 depends = ["cool"]
 run = "python3 tools/art/render_unit_models.py"
 
+[tasks."art:unit-concepts"]
+description = "Draw a 2x2 grid of paid concepts for each unit of a spec file, in the Extraction Facility style, into docs/unit-concepts/ID: mise run art:unit-concepts -- SPECS.json [--only ID ...] [--redo] [--print-prompt]"
+run = "python3 tools/art/unit_concepts.py"
+
 [tasks."art:unit-textures"]
 description = "Put textures the unit converter lost back into the shipped unit GLBs from the source art and take left-over rigging helpers out, leaving their geometry and animations as they are: mise run art:unit-textures -- [--units NAME ...] [--source DIR]"
 depends = ["assets"]
@@ -227,6 +231,10 @@ run = "tools/art/blender.sh -P tools/art/resources/sheet_blender.py --"
 [tasks."art:preview-glb"]
 description = "Render one or more GLB models from 4 angles into a contact sheet in one Blender process (Workbench by default, --cycles optional): mise run art:preview-glb -- MODEL.glb --out OUT.png [--size 512] [--cycles]"
 run = "tools/art/blender.sh -P tools/art/preview_glb.py --"
+
+[tasks."art:unit-model"]
+description = "Run one unit's Blender model script: mise run art:unit-model -- SCRIPT.py [ARGS ...]"
+run = "tools/art/blender.sh -P"
 
 [tasks."art:resource-concepts"]
 description = "Have an image model redraw one resource from its grey sheet, one paid concept per --direction, kept in docs/resource-concepts/NAME: mise run art:resource-concepts -- NAME --subject TEXT --direction TEXT [--direction TEXT ...]"
