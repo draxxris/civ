@@ -33,3 +33,8 @@ itself. The animal rules ask for a small free-standing group (about three, eleph
 animal clear of the others with legs readable, correct anatomy, no busy fur or fine hair, and nothing else: no fences,
 troughs, barns, saddles, people, bones, hides or tusk piles, no base or slab under them. `--print-prompt` shows the prompt
 and draws nothing.
+
+`minerals/` is the shared design for the common minerals (uranium, iron, copper, lead, gold, bauxite, coal): `source.png` is a
+grey outcrop built from generated rocks (`cluster_1`, `stump_6`, `stump_5`, `stump_3` of the `milestone7` set, granite, 50
+degrees down), the reference for Muse Image 2. `muse1` is four arrangements with gold, `muse2` the same four with coal, read
+left to right, top to bottom.
