@@ -41,6 +41,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Camp | `improvement_improvement_camp` | [concepts](resource-concepts/improvement_improvement_camp) | `forestry` | 2026-12-22 | OK: 0.25 high, 0.64 wide | Done |
 | City Ruins, ancient to industrial | `city_ruins` | [concepts](resource-concepts/city_ruins) | `landmarks` | 2026-12-23 | OK: 0.40 high, 0.78 wide | Done |
 | City Ruins, modern and later | `city_ruins_arcology` | [concepts](resource-concepts/city_ruins_arcology) | `landmarks` | 2026-12-23 | OK: 0.42 high, 0.76 wide | Done |
+| Climate Farm | `improvement_improvement_climate_farm` | [concepts](resource-concepts/improvement_improvement_climate_farm) | `industry` | 2026-12-23 | OK: 0.32 high, 0.70 wide | In work: built and to be approved |
 | Cottage | `improvement_improvement_cottage` | [concepts](resource-concepts/improvement_improvement_cottage) | `settlements` | 2026-12-23 | OK: 0.45 high, 0.47 wide | Done |
 | Dig Site | `improvement_improvement_exploretemple` | [concepts](resource-concepts/improvement_improvement_exploretemple) | `landmarks` | 2026-12-23 | OK: 0.32 high, 0.74 wide | Done |
 | Extraction Facility | `improvement_improvement_extraction_facility` | [concepts](resource-concepts/improvement_improvement_extraction_facility) | `water` | 2026-12-22 | by eye | In work: concept approved, being built |
@@ -94,7 +95,6 @@ concepts and date.
 | Improvement | Id | Group | Size check | Status |
 | --- | --- | --- | --- | --- |
 | Aquatic Forcefield | `improvement_improvement_sea_fort` | `water` | by eye | In work: concept approved, being built |
-| Climate Farm | `improvement_improvement_climate_farm` | `farming` | OK: 0.24 high, 0.55 wide | In work: being built |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
 
 ## Resources built from a concept

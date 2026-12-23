@@ -1,5 +1,5 @@
-"""Farms, pastures, orchards, plantations, wineries and climate farms, modelled after
-tools/art/sources/improvements/farming/ (buildings.png: cottage, plantation house, winery; modern.png: dome farm).
+"""Farms, pastures, orchards, plantations and wineries, modelled after
+tools/art/sources/improvements/farming/ (buildings.png: cottage, plantation house, winery).
 
 A farm, plantation, winery or orchard is only its buildings here, small and at the back of the tile. What it grows is the
 tile's resource, whose own model carries a small copy for the rows (tools/art/resources/rows.py), and the game sets
@@ -11,12 +11,11 @@ from __future__ import annotations
 import math
 import random
 
-import bmesh
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 from . import kit_farm as KIT  # noqa: F401 (run.py reads it)
 from . import roofing
-from .kit_farm import (BOARDS, FOLIAGE, FOOT, GLASS, HAY, METAL, PANEL, PLAIN, STONE, TILE, P, Part, faces_of, paint)
+from .kit_farm import (BOARDS, FOOT, GLASS, HAY, PLAIN, STONE, TILE, Part, faces_of, paint)
 from .farm_props import (CLAY_TILES, DOOR_OAK, FIELDSTONE, FIELDSTONE_DARK, LIMESTONE, PANE, PLANKS,
                          SHINGLES_DARK, SHUTTER_BROWN, SHUTTER_GREEN, THATCH_DARK, THATCH_GOLD, TIMBER,
                          TIMBER_LIGHT, WEATHERED, WHITEWASH, bale, barrel, chimney, haystack, log_pile)
@@ -396,60 +395,6 @@ def winery():
     return [winery_house("winery", -0.3, -0.42, 0.3), yard]
 
 
-# Climate farm: geodesic greenhouse domes, a service block, a glass corridor and hydroponic beds.
-
-COMPOSITE = paint(0xE9E6DE, PANEL)
-TEAL = paint(0x2A9A9E, PANEL)
-DOME_GLASS = paint(0x9ED8D6, GLASS)
-FROST = paint(0xC8E8E6, GLASS)
-CONCRETE = paint(0xB5B0A6, PLAIN)
-STEEL = paint(0x8D9399, METAL)
-PLANTS = paint(0x4E8A34, FOLIAGE)
-
-
-def geodome(p: Part, x, z, r):
-    """A glass geodesic dome on a composite ring wall with a teal band and a vent cap on top."""
-    p.cyl(x, z, r + 0.006, r + 0.006, FOOT, 0.016, CONCRETE, sides=20)
-    p.cyl(x, z, r, r, 0.016, 0.036, COMPOSITE, sides=20)
-    p.cyl(x, z, r + 0.002, r + 0.002, 0.024, 0.032, TEAL, sides=20)
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, -0.05), plane_no=(0, 0, 1),
-                           clear_inner=True)
-    p.absorb(bm, [DOME_GLASS, FROST, DOME_GLASS], matrix=Matrix.Translation(P(x, 0.036, z)) @ Matrix.Diagonal((r, r, r * 0.92, 1)))
-    bm.free()
-    p.cyl(x, z, r * 0.16, r * 0.14, 0.036 + r * 0.88, 0.036 + r * 0.96, COMPOSITE, sides=10)
-
-
-def climate_farm():
-    base = Part("base", 0.0, -0.05)
-    base.box(-0.5, 0.42, FOOT, 0.012, -0.36, 0.3, CONCRETE, bevel=0.01)
-    big = Part("dome", -0.22, -0.16)
-    geodome(big, 0.0, 0.0, 0.2)
-    small = Part("dome_b", 0.26, -0.2)
-    geodome(small, 0.0, 0.0, 0.15)
-    corridor = Part("corridor", 0.04, -0.17)
-    corridor.rod((-0.04, 0.035, 0.0), (0.12, 0.035, 0.0), 0.026, FROST, sides=10)
-    for xx in (-0.02, 0.03, 0.08):
-        corridor.rod((xx - 0.003, 0.035, 0.0), (xx + 0.003, 0.035, 0.0), 0.029, TEAL, sides=10)
-    block = Part("service", 0.16, 0.14, -0.15)
-    W, D, H = 0.2, 0.12, 0.085
-    block.walls(W, D, 0.0, H, COMPOSITE)
-    f = faces_of(W, D)
-    block.box(-W / 2 - 0.002, W / 2 + 0.002, 0.05, 0.06, -D / 2 - 0.002, D / 2 + 0.002, TEAL)
-    block.opening(f["front"], -0.06, -0.025, 0.0, 0.06, TEAL, depth=0.01, frame_paint=STEEL)
-    block.opening(f["front"], 0.02, 0.07, 0.025, 0.045, paint(0x2C3640, GLASS), depth=0.006)
-    block.box(-W / 2 - 0.004, W / 2 + 0.004, H, H + 0.008, -D / 2 - 0.004, D / 2 + 0.004, paint(0xCFCBC2, PANEL))
-    block.box(0.02, 0.07, H + 0.008, H + 0.03, -0.03, 0.01, STEEL, bevel=0.003)
-    block.rod((-0.06, H + 0.008, -0.02), (-0.06, H + 0.07, -0.02), 0.002, STEEL)
-    beds = Part("beds", -0.18, 0.26, 0.1)
-    for k in range(4):
-        zz = -0.06 + k * 0.04
-        beds.box(-0.13, 0.13, FOOT * 0.3, 0.02, zz - 0.014, zz + 0.014, COMPOSITE, bevel=0.003)
-        beds.box(-0.125, 0.125, 0.02, 0.032, zz - 0.01, zz + 0.01, PLANTS)
-    return [base, big, small, corridor, block, beds]
-
-
 # The farm's fields are laid out by the renderer over its tile (ImprovementRenderer.Fields.cs), cut from this cover texture.
 # A crop carted to market (one with a crop_load) fills the cart named here; without one the cart is not drawn, and the
 # parts of "idle" stand in its place.
@@ -463,5 +408,4 @@ MODELS = {
     "improvement_improvement_apple_farm": (orchard, "tile", {"crop": "world:apple", **CART_EXTRAS}),
     "improvement_improvement_plantation": (plantation, "tile", {"crop": "world:tobacco", "yard": "house", **CART_EXTRAS}),
     "improvement_improvement_winery": (winery, "tile", {"crop": "world:wine", "yard": "winery"}),
-    "improvement_improvement_climate_farm": climate_farm,
 }

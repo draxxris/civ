@@ -1,5 +1,5 @@
 """Geothermal power and the oil well; the workshop (smithy.py), the two factories (factories.py), the groundwater well
-(water_tower.py), the mills (watermill.py, windmill.py) and the windfarm and windtrap (wind_power.py) are listed here with them.
+(water_tower.py), the climate farm (climate_farm.py), the mills (watermill.py, windmill.py) and the windfarm and windtrap (wind_power.py) are listed here with them.
 The geothermal factory follows concept 3 of docs/resource-concepts/improvement_improvement_geothermal_borehole.
 
 Each model is made of separate parts, each seated on the ground at its own origin, so a model on hills stands upright piece
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 
-from . import factories, kit_works as KIT, smithy
+from . import climate_farm, factories, kit_works as KIT, smithy
 from .kit_works import DEEP, FOOT, GLASS, PAINT, Part, shade, srgb, tone
 from .water_tower import groundwater_well
 from .watermill import watermill
@@ -507,5 +507,6 @@ MODELS = {
     "improvement_improvement_windmill": windmill,
     "improvement_improvement_desertwindmill": (windfarm, "tile", {"lean": 0}),
     "improvement_improvement_windtrap": (windtrap, "tile", {"lean": 0}),
+    "improvement_improvement_climate_farm": (climate_farm.climate_farm, "tile", climate_farm.EXTRAS),
     "improvement_improvement_geothermal_borehole": (geothermal, "tile", GEOTHERMAL),
 }
