@@ -1604,6 +1604,29 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         sim.AdvanceTurn(); Assert.Equal(0, state.OccupationTurns);
     }
 
+    private const string StoneRuins = "world:city_ruins", TowerRuins = "world:city_ruins_arcology";
+
+    [Theory]
+    [InlineData("ancient", "future", 0, StoneRuins)]  // destroyed as it falls: the loser's era counts
+    [InlineData("industrial", "future", 0, StoneRuins)]
+    [InlineData("modern", "ancient", 0, TowerRuins)]
+    [InlineData("transhuman", "ancient", 0, TowerRuins)]
+    [InlineData("ancient", "future", 5, TowerRuins)]  // held for some turns first: the new owner's
+    public void A_destroyed_city_leaves_the_ruins_of_its_nations_era(string loser, string winner, int turnsHeld, string ruins)
+    {
+        var (sim, city) = ConquestScenario();
+        foreach (var (player, era) in new[] { (0, winner), (1, loser) })
+            sim.State.PlayerById(player).Extensions.Set(sim.Content, new CityPlayerState { CurrentEra = "foundation:era_" + era });
+        Capture(sim, city);
+        sim.State.Turn += turnsHeld;
+        Service<ICityCaptureService>(sim).Raze(sim, city.Id);
+        Assert.Equal(ruins, sim.State.PlotAt(city.Position).Improvement);
+    }
+
+    [Fact]
+    public void Every_era_names_the_ruins_its_cities_leave() =>
+        Assert.All(ConquestContent.Value.Get<S.EraDef>().All, era => Assert.Contains(era.CityRuins, new[] { StoneRuins, TowerRuins }));
+
     [Theory]
     [InlineData(CityConquestOption.Annex)]
     [InlineData(CityConquestOption.Puppet)]
