@@ -13,7 +13,7 @@ import random
 
 from . import kit_works as KIT, smithy
 from .kit_works import (ASHLAR, BRICK, DEEP, FOOT, GLASS, GLOW, METAL, PAINT, RUBBLE, SLATE, WOOD, Part,
-                             face_box, shade, srgb, tone)
+                             shade, srgb, tone)
 from .watermill import watermill
 from .windmill import windmill
 
@@ -21,15 +21,10 @@ BRICK_RED = srgb(0xA4503A)
 STONE_LIGHT = srgb(0xCFC2A6)
 STONE = srgb(0x9A9080)
 SLATE_GREY = srgb(0x5C6470)
-CLAY = srgb(0xB85A38)
 TIMBER = srgb(0x5E4128)
-TIMBER_LIGHT = srgb(0x9A7146)
-BOARDS = srgb(0x7A5434)
-PLASTER = srgb(0xE6DAC0)
 PANE = srgb(0x26303A)
 ROOF_GLASS = srgb(0x3E5566)
 DOOR_GREEN = srgb(0x2F5A44)
-INTERIOR = srgb(0x2A2118)
 IRON = srgb(0x3A3B3E)
 COAL = srgb(0x242322)
 STEEL = srgb(0x8E969E)
@@ -45,10 +40,8 @@ TEAL = srgb(0x2CA8A6)
 SAND = srgb(0xD6AD6A)
 SAND_DARK = srgb(0xB88A4C)
 BRONZE = srgb(0xA0733A)
-SACK = srgb(0xD8C8A0)
 DARK = srgb(0x17130F)
 GRAVEL = srgb(0x77736C)
-FIRE = srgb(0xFF9A3C)
 
 
 # --- shared pieces ------------------------------------------------------------------------------------------------
@@ -57,92 +50,6 @@ def windows(p, face, at, us, y0, y1, w, depth=0.009, arch=False, sill=(ASHLAR, S
             back=(GLASS, PANE)):
     for u in us:
         p.opening(face, u - w / 2, u + w / 2, y0, y1, depth, back=back, reveal=reveal, at=at, sill=sill, arch=arch)
-
-
-def timber_frame(p, face, at, u0, u1, y0, y1, bays=3, rgb=TIMBER, braces=True):
-    """Posts, rails and corner braces standing proud of an upright face."""
-    t, out = 0.008, 0.005
-    for i in range(bays + 1):
-        u = u0 + (u1 - u0) * i / bays
-        face_box(p.d, face, at, u - t / 2, u + t / 2, y0, y1, 0.0, out, WOOD, rgb)
-    for y in (y0, y1 - t):
-        face_box(p.d, face, at, u0 - t / 2, u1 + t / 2, y, y + t, 0.0, out, WOOD, rgb)
-    if braces:
-        from .kit_works import face_point
-        bw = (u1 - u0) / bays
-        for ua, ub in ((u0, u0 + bw), (u1, u1 - bw)):
-            a = face_point(face, at, ua, y0 + t, out / 2)
-            b = face_point(face, at, ub, y1 - t, out / 2)
-            p.d.bar(a, b, t * 0.8, WOOD, rgb, h=out)
-
-
-def sack(p, x, z, rng, s=1.0, lying=False, y0=0.0):
-    w, h = 0.022 * s, 0.03 * s
-    pts = []
-    for y, f in ((0.0, 0.8), (h * 0.35, 1.0), (h * 0.8, 0.75), (h, 0.35)):
-        for i in range(6):
-            a = i * math.tau / 6 + rng.random() * 0.3
-            pts.append((x + math.cos(a) * w * f, y0 + (y if not lying else y * 0.5), z + math.sin(a) * w * f * 0.8))
-    p.d.hull(pts, PAINT, shade(SACK, 0.92 + 0.12 * rng.random()))
-
-
-def sacks(name, x, z, count, seed, yaw=0.0):
-    rng = random.Random(seed)
-    p = Part(name, x, z, yaw)
-    for i in range(count):
-        row = i // 3
-        sack(p, (i % 3 - 1) * 0.04 + row * 0.02, row * -0.035, rng, lying=row > 0)
-    p.m.box(-0.06, 0.06, FOOT, 0.002, -0.05, 0.03, WOOD, BOARDS)  # a pallet under them
-    return p
-
-
-def barrel(p, x, z, r=0.016, h=0.04):
-    p.d.cylinder(x, z, r * 0.85, r, 0.0, h / 2, WOOD, BOARDS, n=10, caps=False, bottom=False)
-    p.d.cylinder(x, z, r, r * 0.85, h / 2, h, WOOD, BOARDS, n=10, top=(WOOD, shade(BOARDS, 0.8)))
-    for y in (h * 0.2, h * 0.8):
-        rr = r * (0.9 + 0.1 * (1 - abs(y - h / 2) / (h / 2)))
-        p.d.cylinder(x, z, rr + 0.0015, rr + 0.0015, y - 0.002, y + 0.002, METAL, IRON, n=10, caps=False)
-
-
-def handcart(name, x, z, yaw, load="planks", seed=3):
-    p = Part(name, x, z, yaw)
-    L, W = 0.1, 0.06
-    p.m.box(-L / 2, L / 2, 0.03, 0.036, -W / 2, W / 2, WOOD, TIMBER_LIGHT, bottom=True)
-    for s in (-1, 1):
-        p.d.box(-L / 2, L / 2, 0.036, 0.05, s * W / 2 - 0.003, s * W / 2 + 0.003, WOOD, TIMBER_LIGHT)
-        p.d.bar((L / 2, 0.034, s * 0.018), (L / 2 + 0.07, 0.01, s * 0.018), 0.006, WOOD, TIMBER)  # shafts
-    for s in (-1, 1):
-        wheel_disc(p, (0.0, 0.024, s * (W / 2 + 0.006)), 0.024, axis="z")
-    p.d.bar((-L / 2 + 0.005, 0.0, 0.0), (-L / 2 + 0.005, 0.03, 0.0), 0.006, WOOD, TIMBER)  # prop leg
-    rng = random.Random(seed)
-    if load == "sacks":
-        for i in range(3):
-            sack(p, (i - 1) * 0.03, 0.0, rng, s=0.8, lying=True, y0=0.036)
-    else:
-        for i in range(4):
-            y = 0.036 + i * 0.006
-            p.d.box(-L / 2 + 0.008, L / 2 + 0.02, y, y + 0.006, -0.022 + i * 0.003, 0.022 - i * 0.003, WOOD,
-                    shade(TIMBER_LIGHT, 1.1 - 0.05 * i))
-    return p
-
-
-def wheel_disc(p, centre, r, axis="z", w=0.006, spokes=6, kind=WOOD, rgb=TIMBER):
-    """A spoked cart wheel: rim segments, spokes and a hub, turning about the given axis ("x" or "z")."""
-    cx, cy, cz = centre
-    n = 10
-
-    def pt(a, rr, off=0.0):
-        if axis == "z":
-            return (cx + math.cos(a) * rr, cy + math.sin(a) * rr, cz + off)
-        return (cx + off, cy + math.sin(a) * rr, cz + math.cos(a) * rr)
-
-    for i in range(n):
-        a0, a1 = i * math.tau / n, (i + 1) * math.tau / n
-        p.d.bar(pt(a0, r), pt(a1, r), w * 0.9, kind, rgb, h=w)
-    for i in range(spokes):
-        a = i * math.tau / spokes
-        p.d.bar(pt(a, r * 0.15), pt(a, r * 0.95), w * 0.45, kind, rgb)
-    p.d.tube(pt(0, 0, -w), pt(0, 0, w), r * 0.18, kind, shade(rgb, 0.8), n=6)
 
 
 # --- factory (3factory) -------------------------------------------------------------------------------------------
