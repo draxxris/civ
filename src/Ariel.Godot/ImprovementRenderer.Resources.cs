@@ -11,6 +11,8 @@ namespace Ariel.Client;
 /// <c>"hidden": true</c> (not drawn), <c>"room": r</c> (it stays on the centre, as large as r),
 /// <c>"ring": r</c> (its standing parts are pushed out of a circle of radius r) and <c>"without": "tar,bubbles"</c> (effects left out).
 /// What each means is <see cref="ResourceStance"/>.
+/// The scene extra <c>beside</c> lists by content id the parts that stand only on a tile with that resource, and under
+/// <c>""</c> those for every other (<c>{"": "rock_grey", "&lt;id&gt;": "rock_white"}</c>, <see cref="ResourceParts"/>).
 /// </summary>
 internal sealed partial class ImprovementRenderer
 {
@@ -29,6 +31,13 @@ internal sealed partial class ImprovementRenderer
             foreach (var (bonus, entry) in listed.AsGodotDictionary())
                 named[bonus.AsString()] = StanceFrom(entry.AsGodotDictionary());
         return new ResourceStances(usual, named);
+    }
+
+    private static ResourceParts BesideOf(GltfState state, List<string> pieceNames)
+    {
+        if (ExtraOf(state, "beside") is not { } listed) return ResourceParts.None;
+        return new ResourceParts(listed.AsGodotDictionary().ToDictionary(entry => entry.Key.AsString(),
+            entry => PartsListed(entry.Value.AsString(), "beside", pieceNames).Select(name => pieceNames.IndexOf(name))));
     }
 
     private static ResourceStance StanceFrom(Godot.Collections.Dictionary entry)

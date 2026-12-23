@@ -22,7 +22,8 @@ def main() -> None:
     maps = bake.bake(solids, args.size)
     baked = time.time()
     colours = {}
-    for name, material in materials.MATERIALS.items():
+    for name in sorted({m for r in rocks for m in r.materials}):
+        material = materials.MATERIALS[name]
         colours[name] = materials.paint(maps, material, 1, [r.moss for r in rocks], [r.blocks for r in rocks])
     export.write(args.out, maps, [r.name for r in rocks], colours)
     print(f"{len(rocks)} rocks: shapes {built - started:.1f} s, bake {baked - built:.1f} s ({(baked - built) / len(rocks):.1f} s per rock), "

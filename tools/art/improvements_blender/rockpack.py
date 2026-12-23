@@ -14,14 +14,13 @@ import os
 import zipfile
 from pathlib import Path
 
-import bmesh
 import bpy
 import numpy as np
 
-from . import surface, textured
+from . import textured
 from .atlas import fill, pack
-from .kit_town import PLAIN, SCALE, Part, _linear, _object
-from .rocks import DEEP
+from .kit_town import _linear
+from .standing import SOURCE, StandingRocks
 
 ARCHIVE = "Rocks1_(AssetPack2).zip"
 UNPACKED = Path("/var/tmp/ariel/art-packs/Rocks1_AssetPack2")
@@ -74,14 +73,11 @@ def _rock(number, detail):
     return axes(co[verts]), uvs, axes(normals)
 
 
-class PackRocks(Part):
+class PackRocks(StandingRocks):
     """Rocks of the pack standing in one another. The model's parts of the same colouring share one page, page texels wide."""
 
     def __init__(self, name, seed=1, page=1024, tone=0x8C7B68, foot=0x6B5138):
         super().__init__(name, seed)
-        self.standing = []
-        self.deep = DEEP  # how far down the rocks' feet reach
-        self.hollow = None  # a box (x0, x1, y0, y1, z0, z1) kept free of rock
         self.paler = 0.0  # the height at which the rock is at its palest, if it grows paler as it rises
         self.page, self.tone, self.foot = page, tone, foot
         self.skin = skin
@@ -92,100 +88,14 @@ class PackRocks(Part):
         co, uvs, normals = _rock(number, 1)
         top -= on
         size = top / (co[..., 1].max() * (1 - sunk))
-        c, s = math.cos(yaw), math.sin(yaw)
-        turn = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
         middle = (co.reshape(-1, 3).min(axis=0) + co.reshape(-1, 3).max(axis=0)) / 2 * (1, 0, 1)
         across = size * wide
-        q = ((co - middle) * (across, size, across)) @ turn.T
-        q += (x, on - top / (1 - sunk) * sunk, z)
-        n = (normals / (across, size, across)) @ turn.T
-        self.standing.append((q, uvs, n / np.linalg.norm(n, axis=2, keepdims=True)))
+        self.set_down((co - middle, uvs, normals), x, z, (across, size, across), yaw, on - top / (1 - sunk) * sunk)
 
-    def finish(self):
-        bm = self.bm
-        place, out = bm.loops.layers.uv.new("Pack"), bm.loops.layers.float_vector.new("Normal")
-        for q, uvs, normals in self.standing:
-            self._add(q, uvs, normals, place, out)
-        if self.hollow:
-            self._hollow_out(*self.hollow)
-        for face in bm.faces:
-            for loop in face.loops:
-                # The front of a dug hill stands in the shade: it is a little lighter, and the texture that much brighter.
-                self.paint_corner(loop, PLAIN, (1.0, 1.0, 1.0))
-                light = (1 + 0.55 * max(loop[out].z, 0.0)) / 1.55
-                if self.paler:
-                    light *= 0.62 + 0.38 * min(max(loop.vert.co.z / (self.paler * SCALE), 0.0), 1.0)
-                loop[self.colour] = (light, light, light, 1.0)
-        ob = _object(self.name, bm)
-        self.bm = bmesh.new()
-        self._done(ob)
-        mesh = ob.data
-        shading = [_blender_way(d.vector) for d in mesh.attributes["Normal"].data]
-        mesh.attributes.remove(mesh.attributes["Normal"])
-        for polygon in mesh.polygons:
-            polygon.use_smooth = True
-        mesh.normals_split_custom_set(shading)
-        surface.drop_unseen([ob])
-        return ob
-
-    def _add(self, q, uvs, normals, place, out):
-        """Add one rock less what lies under it, its foot carried down into the ground."""
-        bm = self.bm
-        corners = {}
-
-        def vert(p):
-            key = tuple(np.round(p, 6))
-            if key not in corners:
-                corners[key] = self._v(p)
-            return corners[key]
-
-        foot, top = q[..., 1].min(), q[..., 1].max()
-        lifted = foot + (top - foot) * 0.15
-        grounded = foot < 0.01
-        faces = []
-        for tri, uv, n in zip(q, uvs, normals):
-            flat = np.cross(tri[1] - tri[0], tri[2] - tri[0])
-            if flat[1] < -0.5 * np.linalg.norm(flat) and tri[:, 1].max() < lifted:
-                continue
-            verts = [vert(p) for p in tri]
-            if len(set(verts)) < 3 or bm.faces.get(verts):
-                continue
-            face = bm.faces.new(verts)
-            faces.append(face)
-            for loop, u, m in zip(face.loops, uv, n):
-                loop[place].uv, loop[out] = u, m
-        low = {}
-        for edge in [e for f in faces if grounded for e in f.edges if len(e.link_faces) == 1 and max(v.co.z for v in e.verts) < lifted * SCALE]:
-            loop = edge.link_loops[0]
-            a, b = loop, loop.link_loop_next
-            for corner in (a, b):
-                if corner.vert not in low:
-                    deep = corner.vert.co.copy()
-                    deep.z = min(deep.z, self.deep * SCALE)
-                    low[corner.vert] = bm.verts.new(deep)
-            face = bm.faces.new((b.vert, a.vert, low[a.vert], low[b.vert]))
-            for new, old in zip(face.loops, (b, a, a, b)):
-                new[place].uv, new[out] = old[place].uv, old[out]
-
-    def _hollow_out(self, x0, x1, y0, y1, z0, z1):
-        bm = self.bm
-        lo = np.array([x0, -z1, y0]) * SCALE
-        hi = np.array([x1, -z0, y1]) * SCALE
-
-        def meeting():
-            return [f for f in bm.faces if all(max(v.co[k] for v in f.verts) > lo[k] + 1e-6 and min(v.co[k] for v in f.verts) < hi[k] - 1e-6 for k in range(3))]
-        for k in range(3):
-            for at in (lo[k], hi[k]):
-                faces = meeting()
-                around = list({e for f in faces for e in f.edges}) + list({v for f in faces for v in f.verts})
-                way = tuple(float(i == k) for i in range(3))
-                bmesh.ops.bisect_plane(bm, geom=faces + around, dist=1e-6, plane_co=tuple(at * w for w in way), plane_no=way)
-        bmesh.ops.delete(bm, geom=meeting(), context="FACES")
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-
-
-def _blender_way(n):
-    return (n[0], -n[2], n[1])
+    def light(self, y, up):
+        """The front of a dug hill stands in the shade: it is a little lighter, and the texture that much brighter."""
+        light = (1 + 0.55 * max(up, 0.0)) / 1.55
+        return light * (0.62 + 0.38 * min(max(y / self.paler, 0.0), 1.0)) if self.paler else light
 
 
 # --- the page -------------------------------------------------------------------------------------------------------
@@ -254,8 +164,8 @@ def skin(rocks):
     size = len(_texture("AP2_Rocks_Normal_GL.png"))
     laid = []
     for _, ob in rocks:
-        source = np.array([d.uv for d in ob.data.uv_layers["Pack"].data])
-        ob.data.uv_layers.remove(ob.data.uv_layers["Pack"])
+        source = np.array([d.uv for d in ob.data.uv_layers[SOURCE].data])
+        ob.data.uv_layers.remove(ob.data.uv_layers[SOURCE])
         laid.append((ob, np.stack([source[:, 0], 1 - source[:, 1]], axis=1) * size))
     tris = [[p.loop_indices[0], *p.loop_indices[i:i + 2]] for ob, _ in laid for p in ob.data.polygons for i in range(1, len(p.vertices) - 1)]
     owner = [k for k, (ob, _) in enumerate(laid) for p in ob.data.polygons for _ in range(len(p.vertices) - 2)]

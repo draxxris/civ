@@ -22,6 +22,9 @@ internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float
     /// places of its rows (<see cref="CropPlan"/>).</summary>
     public string? Crop { get; init; }
     public IReadOnlyList<CropCell> Cells { get; init; } = [];
+    /// <summary>For an improvement, the resource on its tile as far as the player knows, or null: it chooses among the parts of a model
+    /// that has some for certain resources (<see cref="ResourceParts"/>).</summary>
+    public string? Resource { get; init; }
     /// <summary>Where the site's buildings stand once roads have moved them (ImprovementRenderer.Yards.cs): the ground each part of the
     /// model covers, by part, null for a part left out. Null when every part stands as authored.</summary>
     public IReadOnlyList<GroundBox?>? Yard { get; init; }
@@ -67,8 +70,8 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// instance's custom data carries (disrepair, splash) to the shader, which weathers a model in disrepair. A lost part
 /// keeps its earth patch, a scar where it stood. Scene extras <c>{"ashore": "rock_a,rock_b"}</c> name the parts drawn on land
 /// only (contoured parts always are). Steam, bubbles and slicks a model asks for (scene extras <c>effects</c>)
-/// are in ImprovementRenderer.Effects.cs, and what an improvement makes of its tile's resource (scene extras <c>centreRoom</c>
-/// and <c>resources</c>) in ImprovementRenderer.Resources.cs.
+/// are in ImprovementRenderer.Effects.cs, and what an improvement makes of its tile's resource (scene extras <c>centreRoom</c>,
+/// <c>resources</c> and <c>beside</c>) in ImprovementRenderer.Resources.cs.
 /// </summary>
 /// <param name="ground">The terrain's height field, which models stand on.</param>
 /// <param name="drawnGround">The terrain exactly as drawn, which contoured parts lie on.</param>
@@ -97,11 +100,12 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// extras <c>ashore</c>). Crop holds a resource's row parts, which are not among its pieces; UsualCrop, Cart (a piece's index, -1 for
     /// none) and Idle (per piece) are an improvement's, all explained in ImprovementRenderer.Crops.cs. House is the piece that has a yard (-1 for none,
     /// ImprovementRenderer.Yards.cs). Disc is the ground it asks to keep free of props (<see cref="ClearDiscOf"/>), or null. Dug says, per piece,
-    /// how it sinks into a hill, null for one that does not (ImprovementRenderer.Contours.cs).</summary>
+    /// how it sinks into a hill, null for one that does not (ImprovementRenderer.Contours.cs). Beside says which pieces stand only with certain
+    /// resources (ImprovementRenderer.Resources.cs).</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, bool FacesDownhill, int CityRing, WallKit? Kit,
         IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields,
         float Reach, float Clearing, ResourceStances Resources, Effect[] Effects, bool[] Ashore,
-        Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House, (float X, float Z, float Radius)? Disc, DugIn?[] Dug);
+        Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House, (float X, float Z, float Radius)? Disc, DugIn?[] Dug, ResourceParts Beside);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
     private enum Stands { Always, Sound, Decayed }
@@ -259,7 +263,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             bool atSea = IsAtSea(site);
             for (int i = 0, footprint = 0; i < model.Pieces.Length; i++)
             {
-                if ((atSea && model.Ashore[i]) || !StandsWithCrop(model, i, site.Crop)) continue;
+                if ((atSea && model.Ashore[i]) || !StandsWithCrop(model, i, site.Crop) || !model.Beside.Stands(i, site.Resource)) continue;
                 var piece = model.Pieces[i];
                 if (PlaceOf(site, i, piece, turn) is not { } place) continue;
                 // A wreck is absent from a sound improvement altogether; a ruined part stays as its earth patch.
@@ -394,7 +398,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 StancesOf(state), EffectsOf(state), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray(),
                 CropFrom(rows, cropParts), cropExtra is { VariantType: Variant.Type.String } ? cropExtra.Value.AsString() : null,
                 cart.Length == 0 ? -1 : pieceNames.IndexOf(cart[0]), pieceNames.Select(idle.Contains).ToArray(),
-                house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]), DiscOf(state), DugOf(state, pieceNames, pieces));
+                house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]), DiscOf(state), DugOf(state, pieceNames, pieces), BesideOf(state, pieceNames));
         }
         catch (Exception e)
         {
@@ -421,7 +425,12 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// <summary>The part names a scene extra lists, comma separated; each must be a part of the model.</summary>
     private static string[] PartsNamed(GltfState state, string extra, List<string> pieceNames)
     {
-        string[] names = (ExtraOf(state, extra)?.AsString() ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return PartsListed(ExtraOf(state, extra)?.AsString() ?? "", extra, pieceNames);
+    }
+
+    private static string[] PartsListed(string list, string extra, List<string> pieceNames)
+    {
+        string[] names = list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         foreach (string name in names)
             if (!pieceNames.Contains(name)) throw new InvalidOperationException($"Scene extra {extra} names no part {name}");
         return names;

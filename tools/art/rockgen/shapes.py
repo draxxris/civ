@@ -9,7 +9,7 @@ import numpy as np
 from .solid import FLOOR, Piece, Solid, faces, unit
 from .sound import holds
 
-KINDS = ("stump", "pillar", "cluster", "quarry")
+KINDS = ("stump", "pillar", "cluster", "quarry", "block")
 MIN_BEVEL = 0.011  # the narrowest bevel face worth making, about two texels of the atlas
 BEVEL = 0.016  # the depth of a chamfer on an ordinary edge, in rock widths: its face is about twice as wide, 2 to 4 per cent
 
@@ -183,12 +183,17 @@ def _quarry(rng, seed: int) -> Solid:
     return solid
 
 
+def _loose_block(rng, seed: int) -> Solid:
+    """One squared block, cut from a face and lying loose."""
+    return Solid([_block(rng, 0.0, rng.uniform(0.5, 0.62), rng.uniform(0.4, 0.5), rng.uniform(0.36, 0.44), (0.0, 0.0))], seed=seed, tooled=True)
+
+
 def build(kind: str, seed: int) -> Solid:
     """The solid of one rock of a kind, from a seed. A draw that does not hold together (see sound.py) is passed over for the next, so
     the same arguments always make the same rock."""
     for attempt in range(200):
         rng = np.random.default_rng([seed, KINDS.index(kind), attempt])
-        solid = {"cluster": _cluster, "quarry": _quarry}.get(kind, lambda r, s: _single(r, s, kind == "pillar"))(rng, seed)
+        solid = {"cluster": _cluster, "quarry": _quarry, "block": _loose_block}.get(kind, lambda r, s: _single(r, s, kind == "pillar"))(rng, seed)
         if holds(solid):
             return solid
     raise ValueError(f"no sound {kind} for seed {seed}")

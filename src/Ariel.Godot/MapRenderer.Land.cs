@@ -52,6 +52,7 @@ internal sealed partial class MapRenderer
                 sites.Add(PlaceImprovement(improvement, centre, tile.Value, plot.RiverEdges, fog) with
                 {
                     Crop = crop,
+                    Resource = known,
                     Decayed = (plot.Disrepair & PlotDisrepair.Improvement) != 0,
                 });
             }

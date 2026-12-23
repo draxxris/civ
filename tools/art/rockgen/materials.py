@@ -32,15 +32,21 @@ class Material:
     occlusion: float = 0.4
     bevel_gain: float = 0.12  # how much lighter a bevel is (darker when negative)
     strata: float = 0.0  # horizontal banding
+    speckle: float = 0.0  # how strongly single crystals, dark and pale, stand out
     picture: bool = False  # the colour comes from the marble picture
 
 
 GRANITE = Material((0.43, 0.42, 0.385), (0.37, 0.365, 0.335))
 GRANITE_PALE = replace(GRANITE, base=(0.49, 0.47, 0.44), other=(0.42, 0.41, 0.38), foot=0.2, moss_foot=0.5)
+# the grey speckled granite of the stone resource (tools/art/resources/minerals.py)
+GRANITE_GREY = Material((0.68, 0.665, 0.64), (0.61, 0.595, 0.575), moss=(0.5, 0.5, 0.42), fleck=0.12, moss_foot=0.25, moss_cap=0.3, moss_reach=0.2, foot=0.12,
+                        occlusion=0.3, bevel_gain=0.1, speckle=0.28)
 SANDSTONE = Material((0.66, 0.5, 0.34), (0.58, 0.43, 0.3), moss=(0.5, 0.45, 0.25), moss_foot=0.3, moss_cap=0.4, moss_reach=0.35, strata=0.05, foot=0.2)
 MARBLE = Material((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), moss=(0.72, 0.76, 0.6), face_tone=0.02, cloud=0.02, fleck=0.0, moss_foot=0.25, moss_cap=0.3, moss_reach=0.12,
                   foot=0.08, occlusion=0.25, bevel_gain=-0.12, picture=True)
-MATERIALS = {"granite": GRANITE, "granite_pale": GRANITE_PALE, "marble": MARBLE, "sandstone": SANDSTONE}
+SALT = Material((0.93, 0.895, 0.86), (0.89, 0.835, 0.8), moss=(0.72, 0.7, 0.58), face_tone=0.04, cloud=0.04, fleck=0.1, moss_foot=0.2, moss_cap=0.25, moss_reach=0.12,
+                foot=0.1, occlusion=0.3, bevel_gain=-0.08, strata=0.05)
+MATERIALS = {"granite": GRANITE, "granite_pale": GRANITE_PALE, "granite_grey": GRANITE_GREY, "marble": MARBLE, "sandstone": SANDSTONE, "salt": SALT}
 
 
 def _brushed(x: np.ndarray, edge: float) -> np.ndarray:
@@ -97,6 +103,10 @@ def paint(maps: Maps, material: Material, seed: int = 0, moss_scale: np.ndarray 
     flecks = noise.smoothstep(0.72, 0.82, noise.value(p * 52, seed + 20))
     clustered = noise.smoothstep(-0.1, 0.4, noise.fbm(p, 0.3, 2, seed + 21))
     col = col * (1 - material.fleck * clustered * (0.6 * strokes + 0.5 * flecks))[:, None]
+    if material.speckle:
+        crystals = noise.value(p * maps.density / 1.7, seed + 24)  # each about as large as the atlas can show
+        dark, pale = noise.smoothstep(0.62, 0.72, crystals), noise.smoothstep(0.62, 0.72, -crystals)
+        col = col * (1 - material.speckle * dark + 0.4 * material.speckle * pale)[:, None]
     if material.strata:
         col = col * (1 + material.strata * noise.fbm(np.stack([p[:, 0] * 0.15, p[:, 1] * 0.15, p[:, 2] * 4.0], axis=1), 1.0, 2, seed + 8)[:, None])
     col = col * (1 - 0.03 * (nz - 0.25))[:, None]

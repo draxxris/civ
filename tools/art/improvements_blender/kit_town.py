@@ -38,6 +38,7 @@ from . import surface
 
 SCALE = 2.0
 FOOT = -0.05  # foundations reach this deep (authoring units)
+CARRIED = "Carried"  # the UV layer that says whose ground carries a vertex of a bank part (Part._name_places)
 
 PLAIN, RUBBLE, ASHLAR, SLATE, WOOD, THATCH, PLASTER, TILE, GLOW, BRICK = range(10)
 KIND_STEPS = 16
@@ -64,6 +65,11 @@ def _linear(c: float) -> float:
 def _blender(p) -> Vector:
     """Game (+Y up, +Z front) to Blender (+Z up, -Y front), scaled to world units."""
     return Vector((p[0] * SCALE, -p[2] * SCALE, p[1] * SCALE))
+
+
+def carrier_uv(x, z):
+    """The place (x, z), in authoring units, as the UV of a vertex its ground carries: glTF counts v the other way, so the game reads (x, z)."""
+    return x * SCALE, 1 - z * SCALE
 
 
 def ngon(r, n, phase=0.0):
@@ -380,7 +386,7 @@ class Part:
         if self.carried is not None:
             carried = (self.carried(x / SCALE, -y / SCALE) for x, y in places)
             places = [(u * SCALE, -w * SCALE) for u, w in carried]
-        layer = mesh.uv_layers.new(name="Carried")
+        layer = mesh.uv_layers.new(name=CARRIED)
         for loop in mesh.loops:
             x, y = places[loop.vertex_index]
             layer.data[loop.index].uv = (x, 1 + y)  # glTF counts v the other way, so the game reads (x, z)

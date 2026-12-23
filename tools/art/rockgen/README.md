@@ -1,6 +1,6 @@
 # rockgen: stylised rocks from a few planes
 
-Rocks for the map: stumps, pillars, clusters and quarry faces, in many unique variants and several materials. No
+Rocks for the map: stumps, pillars, clusters, quarry faces and loose cut blocks, in many unique variants and several materials. No
 asset is reused, and nothing here derives from a third-party model or texture.
 
 ```sh
