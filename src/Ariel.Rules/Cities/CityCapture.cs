@@ -160,8 +160,12 @@ internal sealed class CityCapture : ICityCaptureService
         var city = sim.State.CityById(cityId);
         var tile = CityData.Tile(sim, city);
         int radius = Math.Max(1, CityCulture.CultureRadius(sim, city));
-        int? capturedFrom = CityData.Read(sim, city).CapturedFrom;
+        var state = CityData.Read(sim, city);
+        int? capturedFrom = state.CapturedFrom;
+        // A city destroyed in the turn it fell is still the loser's; one held longer has grown with its new owner.
+        int nation = state.TurnAcquired == sim.State.Turn ? capturedFrom ?? city.Owner : city.Owner;
         sim.State.RemoveCity(cityId);
+        sim.State.Plots[tile.Value].Improvement = EraStanding.Current(sim, nation).CityRuins;
         foreach (var plot in sim.State.Grid.Range(tile, radius)) CityCulture.Resolve(sim, plot);
         CityCapital.RelocateIfNeeded(sim, city.Owner);
         sim.Events.Publish(new CityRazed(cityId, city.Owner, city.Position, capturedFrom));

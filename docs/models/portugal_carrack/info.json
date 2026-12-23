@@ -1,9 +1,13 @@
 {
   "name": "portugal_carrack",
   "model": "src/Ariel.Rules/Military/art/models/portugal_carrack.glb",
-  "texture_path": "art/units/portugal_carrack/carrack_hull_256.dds",
+  "texture_path": [
+    "art/units/portugal_carrack/carrack_hull_256.dds",
+    "art/shared/ship_rope02.dds"
+  ],
   "textures": [
-    "art/units/portugal_carrack/carrack_hull_256.dds"
+    "art/units/portugal_carrack/carrack_hull_256.dds",
+    "art/shared/ship_rope02.dds"
   ],
   "triangles": 482,
   "animation_count": 6,

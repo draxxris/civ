@@ -3,10 +3,11 @@ using Godot;
 namespace Ariel.Client;
 
 /// <summary>
-/// Textured ground covers: a part named <c>cover_&lt;texture&gt;</c> is a flat patch modelled in the improvement's GLB
-/// (a farm's fields, a vineyard's rows) that is not drawn as a mesh but draped, vertex by vertex, over the height field
-/// and painted with <c>res://Improvements/&lt;texture&gt;.png</c> where its UVs put it. Its vertex colour alpha
-/// feathers the edge. Every rebuild merges all covers of one texture into one mesh, drawn under the earth patches.
+/// Textured ground covers: a part named <c>cover_&lt;texture&gt;</c> is a flat patch modelled in the GLB of an improvement
+/// (a farm's fields, a vineyard's rows) or a resource (the salt's crust) that is not drawn as a mesh but draped, vertex by
+/// vertex, over the height field and painted with <c>res://Improvements/&lt;texture&gt;.png</c> where its UVs put it. Its
+/// vertex colour alpha feathers the edge, and so does the texture's own alpha, for a picture that has an outline. Every
+/// rebuild merges all covers of one texture into one mesh, drawn under the earth patches.
 /// </summary>
 internal sealed partial class ImprovementRenderer
 {

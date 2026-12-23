@@ -1,9 +1,13 @@
 {
   "name": "frigate",
   "model": "src/Ariel.Rules/Military/art/models/frigate.glb",
-  "texture_path": "art/units/frigate/frigate.dds",
+  "texture_path": [
+    "art/units/frigate/frigate.dds",
+    "art/shared/ship_rope02.dds"
+  ],
   "textures": [
-    "art/units/frigate/frigate.dds"
+    "art/units/frigate/frigate.dds",
+    "art/shared/ship_rope02.dds"
   ],
   "triangles": 1174,
   "animation_count": 6,

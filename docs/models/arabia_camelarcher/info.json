@@ -3,11 +3,13 @@
   "model": "src/Ariel.Rules/Military/art/models/arabia_camelarcher.glb",
   "texture_path": [
     "art/units/unique/arabia/camelarcher/camelarcher_weapons_64.dds",
+    "art/shared/archer_arrow.dds",
     "art/units/unique/arabia/camelarcher/camelarcher_camel_128.dds",
     "art/units/unique/arabia/camelarcher/camelarcher_archer_128.dds"
   ],
   "textures": [
     "art/units/unique/arabia/camelarcher/camelarcher_weapons_64.dds",
+    "art/shared/archer_arrow.dds",
     "art/units/unique/arabia/camelarcher/camelarcher_camel_128.dds",
     "art/units/unique/arabia/camelarcher/camelarcher_archer_128.dds"
   ],

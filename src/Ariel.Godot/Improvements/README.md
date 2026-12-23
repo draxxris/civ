@@ -27,6 +27,18 @@ and the trampled mud of a fort's yard.
 drapes over the terrain, one per GLB part named `cover_<texture>`. Each is 1024 × 1024, tiling,
 colour only.
 
+`trodden.png` is the dry earth worn bare in the tribal village (`cover_trodden`), which tiles too. It has no
+source picture: `mise run art:cover-textures -- --only trodden` draws it by code.
+
+`salt.png` is the crust of the salt resource, which lies on the ground the same way. It does not
+tile: it is one picture of the whole crust, and its alpha is the crust's broken edge. It is drawn
+by code, with no source picture, together with the model: `mise run art:resources -- --only salt`
+(`tools/art/resources/salt.py`).
+
+`dig.png` is the loose earth strewn round the dig site's banks, also one picture with a broken edge
+drawn by code with its model: `mise run art:improvements-blender -- --only exploretemple`
+(`tools/art/improvements_blender/dig_site.py`).
+
 A farm does not use `fields.png` as one patch. Its model asks for fields (scene extras
 `{"fields": "fields"}`), and the game lays them out itself, tile by tile (`FieldPlan`): whole
 rectangular fields on one lattice fixed to the map, kept off rivers, roads, water, the farm's
@@ -35,10 +47,9 @@ with a road through it has rows of fields along the road instead (`RoadsideRows`
 `ImprovementRenderer.Fields.cs` paints each field with one crop cut from `fields.png`; its
 `FieldSwatches` table lists, in texels, the pieces of the texture that hold a single crop
 (wheat, green rows, ploughed earth), so it must be updated if the texture is redrawn. The
-layout is procedural; the crops are the texture's. The groundwater well still lays a small
-patch of the whole texture, as before.
+layout is procedural; the crops are the texture's.
 
-They are built by `mise run art:cover-textures` (`tools/art/cover_textures.py`) from the
+The others are built by `mise run art:cover-textures` (`tools/art/cover_textures.py`) from the
 sources in `tools/art/sources/improvements/farming/`, which were generated with an OpenAI image
 model (gpt-image-2.6-flare) from text prompts asking for seamless top-down ground textures, on
 2026-12-03. The fields source had its seams repainted by the same model (rolled half a tile, the

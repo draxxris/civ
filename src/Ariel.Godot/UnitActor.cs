@@ -60,6 +60,18 @@ internal sealed partial class UnitActor : Node3D
         if (_player != null) IndexClips(_player);
     }
 
+    /// <summary>What a unit is drawn in marks its pixels in the stencil buffer, where the selection ring and the target marker,
+    /// which show through everything else, are not drawn (shaders/selection.gdshader, destination.gdshader). Opaque units
+    /// draw after the other models, so a unit behind a building does not mark the building's pixels.</summary>
+    internal static void HideMarkers(BaseMaterial3D material)
+    {
+        material.StencilMode = BaseMaterial3D.StencilModeEnum.Custom;
+        material.StencilFlags = (int)BaseMaterial3D.StencilFlagsEnum.Write;
+        material.StencilCompare = BaseMaterial3D.StencilCompareEnum.Always;
+        material.StencilReference = 1;
+        if (material.Transparency != BaseMaterial3D.TransparencyEnum.Alpha) material.RenderPriority = 1;
+    }
+
     public bool HasClip(string state) => _clips.ContainsKey(state);
 
     /// <summary>The model casts the sun's shadow (<see cref="SunShadows"/>), and a soft contact shadow under its feet
@@ -159,7 +171,8 @@ internal sealed partial class UnitActor : Node3D
         }
     }
 
-    private const float GlyphRadius = 0.052f;
+    /// <summary>The placeholder is enlarged from its authored size to stand as tall as the unit models (ModelCache).</summary>
+    private const float GlyphScale = 1.1f, GlyphRadius = 0.052f;
     // Spine of the '?' hook in the XY plane, standing upright above the dot.
     private static readonly Vector3[] Spine =
     [
@@ -175,7 +188,7 @@ internal sealed partial class UnitActor : Node3D
     ];
     // The placeholder's meshes and materials are shared by every unit that shows it: the glyph material once per
     // owner colour, and one cylinder per spine segment, since each segment has its own length.
-    private static readonly StandardMaterial3D PlinthMaterial = new() { AlbedoColor = new Color(0.14f, 0.13f, 0.15f), Roughness = 0.7f, Metallic = 0.2f };
+    private static readonly StandardMaterial3D PlinthMaterial = Marked(new() { AlbedoColor = new Color(0.14f, 0.13f, 0.15f), Roughness = 0.7f, Metallic = 0.2f });
     private static readonly CylinderMesh PlinthMesh = new() { TopRadius = 0.19f, BottomRadius = 0.22f, Height = 0.05f, RadialSegments = 20 };
     private static readonly SphereMesh DotMesh = new() { Radius = GlyphRadius * 1.15f, Height = GlyphRadius * 2.3f, RadialSegments = 16, Rings = 10 };
     private static readonly SphereMesh JointMesh = new() { Radius = GlyphRadius, Height = GlyphRadius * 2, RadialSegments = 12, Rings = 8 };
@@ -185,9 +198,9 @@ internal sealed partial class UnitActor : Node3D
     /// <summary>Generic 3D question-mark placeholder used when a unit has no dedicated .glb model.</summary>
     private static Node3D QuestionMark(Color owner)
     {
-        var root = new Node3D { Name = "QuestionMark" };
+        var root = new Node3D { Name = "QuestionMark", Scale = Vector3.One * GlyphScale };
         if (!GlyphMaterials.TryGetValue(owner, out var glyph))
-            GlyphMaterials[owner] = glyph = new StandardMaterial3D { AlbedoColor = owner.Lightened(0.18f), Roughness = 0.35f, Metallic = 0.25f };
+            GlyphMaterials[owner] = glyph = Marked(new() { AlbedoColor = owner.Lightened(0.18f), Roughness = 0.35f, Metallic = 0.25f });
         root.AddChild(new MeshInstance3D { Mesh = PlinthMesh, Position = new Vector3(0, 0.025f, 0), MaterialOverride = PlinthMaterial });
         root.AddChild(new MeshInstance3D { Mesh = DotMesh, Position = new Vector3(0, 0.16f, 0), MaterialOverride = glyph });
         for (int i = 0; i < Spine.Length; i++)
@@ -196,6 +209,12 @@ internal sealed partial class UnitActor : Node3D
             if (i + 1 < Spine.Length) AddSegment(root, i, glyph);
         }
         return root;
+    }
+
+    private static StandardMaterial3D Marked(StandardMaterial3D material)
+    {
+        HideMarkers(material);
+        return material;
     }
 
     private static void AddSegment(Node3D root, int index, Material material)

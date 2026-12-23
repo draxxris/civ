@@ -10,6 +10,9 @@ public sealed class EraDef : GameContentDef
     public int AdvancedStartPoints { get; init; } = 0;
     public int AnarchyPercent { get; init; } = 0;
     public int BuildPercent { get; init; } = 0;
+    /// <summary>The improvement a destroyed city of a nation in this era leaves on its tile; null leaves nothing.</summary>
+    [ContentReference(typeof(ImprovementDef), ReferencePart.Values)]
+    public string? CityRuins { get; init; } = null;
     public int ConstructPercent { get; init; } = 0;
     public int FreePopulation { get; init; } = 0;
     public int GrowthPercent { get; init; } = 0;

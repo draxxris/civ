@@ -1002,6 +1002,11 @@ relocates the victim capital automatically via `CityCapital.RelocateIfNeeded`. S
 cities that never grew auto-raze upon capture. Captures with less than 75% team culture
 suffer civil disorder during `OccupationTurns`.
 
+A razed city leaves ruins on its tile: the improvement `EraDef.CityRuins` of its nation's era,
+stone (`world:city_ruins`) up to the industrial era and towers (`world:city_ruins_arcology`)
+from the modern era on. The nation is the loser in the turn the city fell, and its owner
+afterwards. Workers may build over ruins, and founding a city clears them.
+
 Human conquests set `PendingConquestChoice` and default to `Puppet` until resolved.
 Players resolve conquests with `CityConquestOption.Annex`, `Puppet`, or `Raze`. Puppet
 cities manage citizen assignments and production automatically via the governor AI.

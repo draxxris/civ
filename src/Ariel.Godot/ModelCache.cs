@@ -1,3 +1,4 @@
+using Ariel.Content.Schema;
 using Godot;
 
 namespace Ariel.Client;
@@ -5,20 +6,31 @@ namespace Ariel.Client;
 /// <summary>Loads each unit's .glb once (at runtime, through Godot's glTF importer) and hands out cheap copies of it.</summary>
 internal sealed class ModelCache(GameCatalog catalog)
 {
-    private const float TargetSize = 0.85f;
+    private const float TargetSize = 0.935f;
+    /// <summary>A tile's width in world units: a hex of circumradius 1 (<see cref="UnitDef.ModelShift"/> is a percentage of it).</summary>
+    private static readonly float TileWidth = MathF.Sqrt(3);
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     private readonly Dictionary<string, PackedScene?> _templates = new();
 
     public bool Has(string type) => Template(type) != null;
 
-    /// <summary>A fresh copy of the unit's model, scaled to fit one tile and standing on y = 0; null without a .glb.</summary>
+    /// <summary>A fresh copy of the unit's model, scaled to its <see cref="UnitDef.ModelSize"/>, moved by its <see cref="UnitDef.ModelShift"/> and standing on y = 0; null without a .glb.</summary>
     public Node3D? Instantiate(string type) => Template(type)?.Instantiate<Node3D>();
 
     private PackedScene? Template(string type)
     {
         if (_templates.TryGetValue(type, out var cached)) return cached;
-        return _templates[type] = Load(catalog.ModelPath(type));
+        return _templates[type] = Load(catalog.ModelPath(type), SizeOf(type), ShiftOf(type));
     }
+
+    /// <summary>The size the unit's model is fitted to, from <see cref="UnitDef.ModelSize"/>.</summary>
+    private float SizeOf(string type) =>
+        TargetSize * (catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ModelSize : 100) / 100f;
+
+    /// <summary>How far the unit's model is moved along its length, from <see cref="UnitDef.ModelShift"/>: in the model's own
+    /// frame, so it turns with the unit, and in world units so it does not follow <see cref="UnitDef.ModelSize"/>.</summary>
+    private float ShiftOf(string type) =>
+        TileWidth * (catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ModelShift : 0) / 100f;
 
     private static GltfDocumentExtensionConvertImporterMesh RegisterMeshConverter()
     {
@@ -28,7 +40,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         return converter;
     }
 
-    private static PackedScene? Load(string? path)
+    private static PackedScene? Load(string? path, float size, float shift)
     {
         if (path == null) return null;
         Node3D? root = null;
@@ -42,7 +54,8 @@ internal sealed class ModelCache(GameCatalog catalog)
             if (error != Error.Ok) throw new InvalidOperationException($"glTF import failed: {error}");
             if (document.GenerateScene(state) is not Node3D scene) return null;
             root = scene;
-            root = Normalize(scene);
+            root = Normalize(scene, size, shift);
+            HideMarkers(root);
             SetOwner(root, root);
             var packed = new PackedScene();
             error = packed.Pack(root);
@@ -61,6 +74,19 @@ internal sealed class ModelCache(GameCatalog catalog)
         }
     }
 
+    private static void HideMarkers(Node node)
+    {
+        if (node is MeshInstance3D { Mesh: { } mesh } instance)
+            for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+            {
+                var material = instance.GetActiveMaterial(i);
+                // A surface without a material of its own is drawn in the engine's default one, which cannot be marked.
+                if (material == null) mesh.SurfaceSetMaterial(i, material = new StandardMaterial3D());
+                if (material is BaseMaterial3D drawn) UnitActor.HideMarkers(drawn);
+            }
+        foreach (var child in node.GetChildren()) HideMarkers(child);
+    }
+
     private static void SetOwner(Node node, Node root)
     {
         foreach (var child in node.GetChildren())
@@ -70,7 +96,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         }
     }
 
-    private static Node3D Normalize(Node3D scene)
+    private static Node3D Normalize(Node3D scene, float size, float shift)
     {
         var box = new Aabb();
         bool any = false;
@@ -78,10 +104,10 @@ internal sealed class ModelCache(GameCatalog catalog)
         if (!any || box.Size.LengthSquared() < 1e-8f) throw new InvalidOperationException("Model has no renderable geometry");
         var holder = new Node3D { Name = "Model" };
         holder.AddChild(scene);
-        float scale = TargetSize / Mathf.Max(box.Size.Y, Mathf.Max(box.Size.X, box.Size.Z) * 0.8f);
+        float scale = size / Mathf.Max(box.Size.Y, Mathf.Max(box.Size.X, box.Size.Z) * 0.8f);
         var centre = new Vector3(box.GetCenter().X, box.Position.Y, box.GetCenter().Z);
         holder.Scale = Vector3.One * scale;
-        holder.Position = -centre * scale + new Vector3(0, 0.03f, 0);
+        holder.Position = -centre * scale + new Vector3(0, 0.03f, shift);
         return holder;
     }
 

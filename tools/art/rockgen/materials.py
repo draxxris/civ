@@ -35,6 +35,8 @@ class Material:
     occlusion: float = 0.4
     bevel_gain: float = 0.12  # how much lighter a bevel is (darker when negative)
     strata: float = 0.0  # horizontal banding
+    bands: tuple | None = None  # the colour of the pale bands that run through the stone, a little off the level
+    banded: float = 0.0  # how fully the bands take that colour
     speckle: float = 0.0  # how strongly single crystals, dark and pale, stand out
     picture: bool = False  # the colour comes from the marble picture
     shells: float = 0.0  # how strongly the shell-shaped breaks of glass show: hollows ringed by ripples
@@ -49,8 +51,9 @@ GRANITE_GREY = Material((0.68, 0.665, 0.64), (0.61, 0.595, 0.575), moss=(0.5, 0.
 SANDSTONE = Material((0.66, 0.5, 0.34), (0.58, 0.43, 0.3), moss=(0.5, 0.45, 0.25), moss_foot=0.3, moss_cap=0.4, moss_reach=0.35, strata=0.05, foot=0.2)
 MARBLE = Material((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), moss=(0.72, 0.76, 0.6), face_tone=0.02, cloud=0.02, fleck=0.0, moss_foot=0.25, moss_cap=0.3, moss_reach=0.12,
                   foot=0.08, occlusion=0.25, bevel_gain=-0.12, picture=True)
-SALT = Material((0.93, 0.895, 0.86), (0.89, 0.835, 0.8), moss=(0.72, 0.7, 0.58), face_tone=0.04, cloud=0.04, fleck=0.1, moss_foot=0.2, moss_cap=0.25, moss_reach=0.12,
-                foot=0.1, occlusion=0.3, bevel_gain=-0.08, strata=0.05)
+# pink rock salt banded with white, of the salt resource too (tools/art/resources/salt.py)
+SALT = Material((0.94, 0.63, 0.645), (0.955, 0.73, 0.735), moss=(0.8, 0.64, 0.6), face_tone=0.07, cloud=0.05, fleck=0.04, moss_foot=0.2, moss_cap=0.25,
+                moss_reach=0.12, foot=0.06, occlusion=0.18, bevel_gain=0.4, bands=(0.975, 0.9, 0.89), banded=0.8)
 # violet black glass, of the obsidian resource too (tools/art/resources/minerals.py)
 OBSIDIAN = Material((0.2, 0.185, 0.245), (0.27, 0.235, 0.36), moss=(0.2, 0.19, 0.17), face_tone=0.3, cloud=0.12, fleck=0.0, moss_foot=0.2, moss_cap=0.25,
                     moss_reach=0.12, foot=0.1, occlusion=0.3, bevel_gain=0.36, shells=1.0, roughness=0.3)
@@ -60,6 +63,13 @@ MATERIALS = {"granite": GRANITE, "granite_pale": GRANITE_PALE, "granite_grey": G
 def _brushed(x: np.ndarray, edge: float) -> np.ndarray:
     """Noise turned into patches with defined edges, -1 to 1, as a brush leaves them."""
     return noise.smoothstep(-edge, edge, x) * 2 - 1
+
+
+def _bands(p: np.ndarray, seed: int) -> np.ndarray:
+    """How far each point lies in a pale band, 0..1: layers of uneven thickness, a little aslant and wavering, that fade out along their length."""
+    level = p @ np.array([0.24, 0.14, 0.96]) + 0.07 * noise.fbm(p, 0.7, 2, seed + 30)
+    layer = noise.value(np.stack([p[:, 0] * 0.5, p[:, 1] * 0.5, level * 6.5], axis=1), seed + 31) + 0.35 * noise.value(np.stack([p[:, 0], p[:, 1], level * 19], axis=1), seed + 32)
+    return noise.smoothstep(0.12, 0.62, layer) * noise.smoothstep(-0.6, 0.1, noise.fbm(p, 0.5, 2, seed + 33))
 
 
 def _shells(maps: Maps, seed: int):
@@ -133,6 +143,8 @@ def paint(maps: Maps, material: Material, seed: int = 0, moss_scale: np.ndarray 
     medium = _brushed(noise.fbm(where, 0.22, 2, seed + 5), 0.1)
     mix = ((_brushed(noise.fbm(where, 0.45, 2, seed + 3), 0.12) + 1) / 2)[:, None] * 0.7
     col = base * (1 - mix) + other * mix
+    if material.bands is not None:
+        col = col + (np.array(material.bands) - col) * (material.banded * _bands(p + own[:, :3], seed))[:, None]
     if material.picture:
         # each piece of a rock is its own stone, so the veins break at the joints; the picture is shrunk to the atlas's own detail first,
         # or its fine grain aliases into speckle

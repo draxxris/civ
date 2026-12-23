@@ -1,8 +1,12 @@
 {
   "name": "crossbowman",
   "model": "src/Ariel.Rules/Military/art/models/crossbowman.glb",
-  "texture_path": "art/units/crossbowman/crossbowman_128.dds",
+  "texture_path": [
+    "art/shared/arrow_bolt.dds",
+    "art/units/crossbowman/crossbowman_128.dds"
+  ],
   "textures": [
+    "art/shared/arrow_bolt.dds",
     "art/units/crossbowman/crossbowman_128.dds"
   ],
   "triangles": 832,

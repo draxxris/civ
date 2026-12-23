@@ -1,9 +1,13 @@
 {
   "name": "privateer",
   "model": "src/Ariel.Rules/Military/art/models/privateer.glb",
-  "texture_path": "art/units/privateer/privateer_256.dds",
+  "texture_path": [
+    "art/units/privateer/privateer_256.dds",
+    "art/shared/ship_rope02.dds"
+  ],
   "textures": [
-    "art/units/privateer/privateer_256.dds"
+    "art/units/privateer/privateer_256.dds",
+    "art/shared/ship_rope02.dds"
   ],
   "triangles": 923,
   "animation_count": 6,

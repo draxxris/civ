@@ -2,10 +2,12 @@
   "name": "huns_tarkan",
   "model": "src/Ariel.Rules/Military/art/models/huns_tarkan.glb",
   "texture_path": [
+    "art/shared/horsearcher_weapons_64.dds",
     "art/huns/tarkan/mongol_rider_128.dds",
     "art/huns/tarkan/mongol_horse_128.dds"
   ],
   "textures": [
+    "art/shared/horsearcher_weapons_64.dds",
     "art/huns/tarkan/mongol_rider_128.dds",
     "art/huns/tarkan/mongol_horse_128.dds"
   ],

@@ -1,9 +1,13 @@
 {
   "name": "workboat",
   "model": "src/Ariel.Rules/Military/art/models/workboat.glb",
-  "texture_path": "art/units/workboat_ancient/workboat_ancient.dds",
+  "texture_path": [
+    "art/units/workboat_ancient/workboat_ancient.dds",
+    "art/shared/ship_rope02.dds"
+  ],
   "textures": [
-    "art/units/workboat_ancient/workboat_ancient.dds"
+    "art/units/workboat_ancient/workboat_ancient.dds",
+    "art/shared/ship_rope02.dds"
   ],
   "triangles": 417,
   "animation_count": 4,

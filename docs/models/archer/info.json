@@ -1,8 +1,12 @@
 {
   "name": "archer",
   "model": "src/Ariel.Rules/Military/art/models/archer.glb",
-  "texture_path": "art/units/archer/archer_128.dds",
+  "texture_path": [
+    "art/shared/archer_arrow.dds",
+    "art/units/archer/archer_128.dds"
+  ],
   "textures": [
+    "art/shared/archer_arrow.dds",
     "art/units/archer/archer_128.dds"
   ],
   "triangles": 756,

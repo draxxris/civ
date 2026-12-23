@@ -1,11 +1,12 @@
 """The ancient mine and the modern mine, after their concepts in docs/resource-concepts/improvement_improvement_<name>/: a
 tunnel driven into a broad bank of earth and rock that bends with the ground, so on a hill it is dug into the hill
-itself, a rigid portal in its front, and a heap of what was dug out."""
+itself, a rigid portal in its front, and a cart of what was dug out (carts.py)."""
 from __future__ import annotations
 
+from . import carts
 from .kit_town import FOOT, GLOW, PLAIN, SCALE, Part, at, shade, srgb
 from .rockpack import PackRocks
-from .rocks import DEEP, block, heap
+from .rocks import DEEP, block
 from .rockwork import PORTAL, into_the_hill, rounded, scree, smoothstep
 
 
@@ -18,7 +19,6 @@ BOULDER = tones(0x93826D, 0x887763, 0x9C8B75)
 BANK = tones(0x725E4B, 0x6C5846, 0x796450, 0x675443)
 EARTH = tones(0x886549, 0x7F5D42, 0x916D50, 0x76563C)
 LUMPS = tones(0x957456, 0x886749, 0xA07E60, 0x7B5D42)
-ORES = tones(0x8C7E70, 0x7C6957, 0xC48C4C)
 OAK = tones(0xA07E5F, 0x937355, 0xAB8968, 0x886A4F)
 CONCRETE = tones(0xCFCBC0, 0xC4C0B5, 0xD8D4C9)
 STAINED = tones(0xA9A294, 0x9E978A)
@@ -146,7 +146,7 @@ def mine():
         at(broken, x, z, yaw),
         at(threshold("bank_sill", 0.062, 4), x, z, yaw),
         at(adit("adit"), x, z, yaw, seat=2 * PORTAL),
-        at(heap("bank_ore", 0.066, 0.043, EARTH, LUMPS, ORES, lumps=44, strays=24, size=0.0105, seed=11, corners=11, rough=0.14, bare=0.9), -0.2, 0.73),
+        *carts.loaded(carts.hand_cart(carts.CART), carts.HAND, carts.ANCIENT, -0.2, 0.72, 0.45),
     ]
 
 
@@ -378,5 +378,5 @@ def modern_mine():
         at(floodlights("floodlights"), 0.63, 0.5, -0.25, seat=0.03),
         at(shack("shack"), -0.28, 0.67, 0.3, seat=0.05),
         at(generator("generator"), -0.49, 0.55, 0.3, seat=0.03),
-        at(heap("bank_ore", 0.08, 0.064, EARTH, LUMPS, ORES, lumps=70, strays=16, size=0.0175, seed=12, corners=12, rough=0.13, bare=0.5), 0.4, 0.72),
+        *carts.loaded(carts.steel_wagon(carts.CART), carts.WAGON, carts.MODERN, 0.4, 0.73, 0.4),
     ]

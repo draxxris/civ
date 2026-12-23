@@ -33,3 +33,32 @@ itself. The animal rules ask for a small free-standing group (about three, eleph
 animal clear of the others with legs readable, correct anatomy, no busy fur or fine hair, and nothing else: no fences,
 troughs, barns, saddles, people, bones, hides or tusk piles, no base or slab under them. `--print-prompt` shows the prompt
 and draws nothing.
+
+`minerals/` is the shared design for the common minerals (uranium, iron, copper, lead, gold, bauxite, coal): `source.png` is a
+grey outcrop built from generated rocks (`cluster_1`, `stump_6`, `stump_5`, `stump_3` of the `milestone7` set, granite, 50
+degrees down), the reference for Muse Image 2. `muse1` is four arrangements with gold, `muse2` the same four with coal, read
+left to right, top to bottom. The top left design was chosen, and
+`muse3` (iron, lead, silver, copper) and `muse4` (gold, coal, bauxite, uranium) draw it with each mineral.
+
+`salt/` has no `before.png`: the present model would have held the new one back. Muse Image 2 was sent an empty patch of desert
+(`ground-ref.jpg`) and a mineral outcrop for its finish (`finish-ref.jpg`).
+The bottom left design, the ridges, was chosen (`ridges-ref.jpg`). `muse2` adds pink salt to its crust, which would be hard to see
+in pure white on desert and plains (`plains-ref.jpg`): a scatter of grains on the left, swirls on the right. The scatter is the one to build.
+
+`mine-carts/` has concepts for the ore cart that replaced the heap of dirt and ore at each mine. The cart is part of the
+mine model; the chunks it carries are separate meshes, one set per mineral, shown by the tile's mineral (plain grey rock when
+it has none). Muse Image 2 drew each from an in-game shot of the present mine (`mine-ref.jpg`, `shaft-ref.jpg`,
+`modern-ref.jpg`), always loaded with gold so the designs compare:
+`muse1` is the mine's wooden hand cart, `muse2` the shaft mine's iron-bound tub on a short rail, `muse3` the modern mine's steel
+wagon, each a 2x2 grid of four designs read left to right, top to bottom. `muse4` is nine loads in one wooden cart
+(`cart-ref.jpg`, a cell of `muse1`, and `minerals-ref.jpg`, the mineral models): iron, lead, silver, copper, gold, coal, bauxite,
+uranium, gems.
+
+Chosen carts: `muse1` top left for the mine, `muse2` bottom right for the shaft mine, without the rail and without the lever, and `muse3`
+bottom right for the modern mine. The loads are to be heaped above the rim, the gold as round nuggets like the resource's, and the
+uranium and gems as fewer, bigger crystals than in `muse4`.
+
+They are built: `carts.py` in tools/art/improvements_blender has the three carts, and `loads.py` their loads, made from the shapes and
+paint of the resource models. The mine has loads for iron, lead, silver, copper, gold, coal and gems, the other two also for bauxite and
+uranium; every other resource, or none, gets grey rock. Bauxite is streaked with rust, unlike in `muse4`. The game's shader for
+improvements knows no metal, so the metals shine less in a cart than in the ground.

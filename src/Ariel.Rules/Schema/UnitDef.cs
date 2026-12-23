@@ -114,6 +114,14 @@ public sealed class UnitDef : GameContentDef
     public int HillsDefense { get; init; } = 0;
     public int HurryCostModifier { get; init; } = 0;
     public int InterceptionPercent { get; init; } = 0;
+    /// <summary>How large the unit's model is drawn, in percent of the usual size, which fits every model to one tile alike.</summary>
+    public int ModelSize { get; init; } = 100;
+    /// <summary>How far the unit's model is moved along its own length, in percent of a tile's width (positive toward the bow),
+    /// to seat a model whose hull sits off the middle of its picture. It turns with the unit, and is not scaled by
+    /// <see cref="ModelSize"/>. Kept within ±<see cref="MaxModelShift"/>.</summary>
+    public int ModelShift { get; init; } = 0;
+    /// <summary>The most a model may be shifted either way (<see cref="ModelShift"/>), in percent of a tile's width.</summary>
+    public const int MaxModelShift = 50;
     public int Moves { get; init; } = 0;
     public int NukeRange { get; init; } = 0;
     public int TotalCargo { get; init; } = 0;

@@ -80,7 +80,7 @@
     5,
     4
    ],
-   "improvement": "world:improvement_improvement_dome_farm"
+   "improvement": "world:improvement_improvement_climate_farm"
   },
   {
    "at": [
@@ -322,14 +322,6 @@
    ],
    "terrain": "world:ocean",
    "improvement": "world:improvement_improvement_offshore_platform"
-  },
-  {
-   "at": [
-    5,
-    14
-   ],
-   "terrain": "world:ocean",
-   "improvement": "world:improvement_improvement_sea_air_defense"
   },
   {
    "at": [

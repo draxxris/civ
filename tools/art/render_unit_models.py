@@ -12,8 +12,9 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-# Unit models live with the module or mod that owns the unit: Military's, and Corporations' executives.
-MODELS_DIRS = [ROOT / "src/Ariel.Rules/Military/art/models", ROOT / "src/Mods/Corporations/art/models"]
+# Unit models live with the module or mod that owns the unit: Military's, the executives, spies and missionaries.
+MODELS_DIRS = [ROOT / "src/Ariel.Rules/Military/art/models",
+               *(ROOT / f"src/Mods/{mod}/art/models" for mod in ("Corporations", "Espionage", "Religion"))]
 
 
 def model_path(name):
@@ -61,7 +62,8 @@ target_names = set(json.loads(sys.argv[3]))
 units, art = definitions(source / "data")
 assets = Assets(source / "media/assets")
 symbols = source_symbols(root)
-registry = json.loads((root / "src/Ariel.Rules/Military/data/unit.json").read_text())
+registry = [u for pattern in ("src/Ariel.Rules/*/data/unit.json", "src/Mods/*/data/unit.json")
+            for path in sorted(root.glob(pattern)) for u in json.loads(path.read_text())]
 
 out = {}
 for u in registry:
@@ -308,7 +310,7 @@ def main():
     pydeps = Path("/var/tmp/ariel/pydeps")
     if not (pydeps / "numpy").exists():
         uv = shutil.which("uv")
-        subprocess.run([uv, "pip", "install", "--target", str(pydeps), "numpy", "pillow"], check=True)
+        subprocess.run([uv, "pip", "install", "--python", sys.executable, "--target", str(pydeps), "numpy", "pillow"], check=True)
     env["PYTHONPATH"] = f"{pydeps}:{env['PYTHONPATH']}" if env.get("PYTHONPATH") else str(pydeps)
 
     # Use PYTHONPATH=/var/tmp/ariel/pydeps in sys.path for PIL if needed

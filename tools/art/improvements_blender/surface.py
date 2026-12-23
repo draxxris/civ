@@ -306,6 +306,17 @@ def export(path: Path, clear: str = "tile", extras: dict | None = None):
                               export_texcoords=True, export_apply=True, export_cameras=False, export_lights=False)
 
 
+def save_picture(path: Path, picture):
+    """Write a picture (rows x columns x sRGB and alpha in 0..1) as a PNG."""
+    high, wide = picture.shape[:2]
+    image = bpy.data.images.new(path.stem, wide, high, alpha=True)
+    image.alpha_mode = "STRAIGHT"
+    image.pixels.foreach_set(picture[::-1].astype("float32").ravel())
+    image.filepath_raw, image.file_format = str(path), "PNG"
+    image.save()
+    bpy.data.images.remove(image)
+
+
 def report_parts(objects):
     """Print each part: its triangles and its extent in the game's axes (x, y up, z front)."""
     for ob in objects:

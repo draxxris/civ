@@ -1,6 +1,5 @@
-"""Farms, pastures, orchards, plantations, wineries, dome farms and water wells, modelled after
-tools/art/sources/improvements/farming/ (buildings.png: cottage, plantation house, winery; modern.png: dome farm,
-pump house and water tower).
+"""Farms, pastures, orchards, plantations and wineries, modelled after
+tools/art/sources/improvements/farming/ (buildings.png: cottage, plantation house, winery).
 
 A farm, plantation, winery or orchard is only its buildings here, small and at the back of the tile. What it grows is the
 tile's resource, whose own model carries a small copy for the rows (tools/art/resources/rows.py), and the game sets
@@ -12,12 +11,11 @@ from __future__ import annotations
 import math
 import random
 
-import bmesh
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 from . import kit_farm as KIT  # noqa: F401 (run.py reads it)
 from . import roofing
-from .kit_farm import (BOARDS, FOLIAGE, FOOT, GLASS, HAY, METAL, PANEL, PLAIN, STONE, TILE, P, Part, cover, faces_of, paint)
+from .kit_farm import (BOARDS, FOOT, GLASS, HAY, PLAIN, STONE, TILE, Part, faces_of, paint)
 from .farm_props import (CLAY_TILES, DOOR_OAK, FIELDSTONE, FIELDSTONE_DARK, LIMESTONE, PANE, PLANKS,
                          SHINGLES_DARK, SHUTTER_BROWN, SHUTTER_GREEN, THATCH_DARK, THATCH_GOLD, TIMBER,
                          TIMBER_LIGHT, WEATHERED, WHITEWASH, bale, barrel, chimney, haystack, log_pile)
@@ -26,12 +24,6 @@ CART_WOOD = paint(0x8E6A44, BOARDS)
 
 # Buildings, machines and animals are drawn this much larger than modelled, to read from the strategy camera.
 SCALE = 1.25
-
-
-def patch(radius, wobble=0.05, lobes=(3, 5), phase=0.0):
-    """A roundish outline of about radius, wandering in and out, for a cover that stays inside its tile however the
-    model is turned."""
-    return lambda a: radius + wobble * (math.sin(lobes[0] * a + phase) * 0.6 + math.sin(lobes[1] * a + 2.1 + phase) * 0.4)
 
 
 def cottage(name, x, z, yaw=0.0):
@@ -403,136 +395,6 @@ def winery():
     return [winery_house("winery", -0.3, -0.42, 0.3), yard]
 
 
-# Dome farm: geodesic greenhouse domes, a service block, a glass corridor and hydroponic beds.
-
-COMPOSITE = paint(0xE9E6DE, PANEL)
-TEAL = paint(0x2A9A9E, PANEL)
-DOME_GLASS = paint(0x9ED8D6, GLASS)
-FROST = paint(0xC8E8E6, GLASS)
-CONCRETE = paint(0xB5B0A6, PLAIN)
-STEEL = paint(0x8D9399, METAL)
-PLANTS = paint(0x4E8A34, FOLIAGE)
-
-
-def geodome(p: Part, x, z, r):
-    """A glass geodesic dome on a composite ring wall with a teal band and a vent cap on top."""
-    p.cyl(x, z, r + 0.006, r + 0.006, FOOT, 0.016, CONCRETE, sides=20)
-    p.cyl(x, z, r, r, 0.016, 0.036, COMPOSITE, sides=20)
-    p.cyl(x, z, r + 0.002, r + 0.002, 0.024, 0.032, TEAL, sides=20)
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, -0.05), plane_no=(0, 0, 1),
-                           clear_inner=True)
-    p.absorb(bm, [DOME_GLASS, FROST, DOME_GLASS], matrix=Matrix.Translation(P(x, 0.036, z)) @ Matrix.Diagonal((r, r, r * 0.92, 1)))
-    bm.free()
-    p.cyl(x, z, r * 0.16, r * 0.14, 0.036 + r * 0.88, 0.036 + r * 0.96, COMPOSITE, sides=10)
-
-
-def dome_farm():
-    base = Part("base", 0.0, -0.05)
-    base.box(-0.5, 0.42, FOOT, 0.012, -0.36, 0.3, CONCRETE, bevel=0.01)
-    big = Part("dome", -0.22, -0.16)
-    geodome(big, 0.0, 0.0, 0.2)
-    small = Part("dome_b", 0.26, -0.2)
-    geodome(small, 0.0, 0.0, 0.15)
-    corridor = Part("corridor", 0.04, -0.17)
-    corridor.rod((-0.04, 0.035, 0.0), (0.12, 0.035, 0.0), 0.026, FROST, sides=10)
-    for xx in (-0.02, 0.03, 0.08):
-        corridor.rod((xx - 0.003, 0.035, 0.0), (xx + 0.003, 0.035, 0.0), 0.029, TEAL, sides=10)
-    block = Part("service", 0.16, 0.14, -0.15)
-    W, D, H = 0.2, 0.12, 0.085
-    block.walls(W, D, 0.0, H, COMPOSITE)
-    f = faces_of(W, D)
-    block.box(-W / 2 - 0.002, W / 2 + 0.002, 0.05, 0.06, -D / 2 - 0.002, D / 2 + 0.002, TEAL)
-    block.opening(f["front"], -0.06, -0.025, 0.0, 0.06, TEAL, depth=0.01, frame_paint=STEEL)
-    block.opening(f["front"], 0.02, 0.07, 0.025, 0.045, paint(0x2C3640, GLASS), depth=0.006)
-    block.box(-W / 2 - 0.004, W / 2 + 0.004, H, H + 0.008, -D / 2 - 0.004, D / 2 + 0.004, paint(0xCFCBC2, PANEL))
-    block.box(0.02, 0.07, H + 0.008, H + 0.03, -0.03, 0.01, STEEL, bevel=0.003)
-    block.rod((-0.06, H + 0.008, -0.02), (-0.06, H + 0.07, -0.02), 0.002, STEEL)
-    beds = Part("beds", -0.18, 0.26, 0.1)
-    for k in range(4):
-        zz = -0.06 + k * 0.04
-        beds.box(-0.13, 0.13, FOOT * 0.3, 0.02, zz - 0.014, zz + 0.014, COMPOSITE, bevel=0.003)
-        beds.box(-0.125, 0.125, 0.02, 0.032, zz - 0.01, zz + 0.01, PLANTS)
-    return [base, big, small, corridor, block, beds]
-
-
-# Groundwater well: a concrete pump house with pipes, a steel water tower, an irrigated field with a pivot arm.
-
-PIPE_BLUE = paint(0x4F6A82, METAL)
-
-
-def water_tower(name, x, z):
-    p = Part(name, x, z)
-    legs, spread, top = 0.2, 0.065, 0.045
-
-    def at(y):
-        return spread + (top - spread) * y / legs
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.beam((sx * spread, FOOT * 0.3, sz * spread), (sx * top, legs, sz * top), 0.009, STEEL)
-            p.box(sx * spread - 0.012, sx * spread + 0.012, FOOT, 0.006, sz * spread - 0.012, sz * spread + 0.012, CONCRETE)
-    corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    for y0, y1 in ((0.02, 0.1), (0.1, 0.18)):
-        for k in range(4):
-            a, b = corners[k], corners[(k + 1) % 4]
-            p.beam((a[0] * at(y0), y0, a[1] * at(y0)), (b[0] * at(y1), y1, b[1] * at(y1)), 0.004, STEEL)
-            p.beam((a[0] * at(y1), y1, a[1] * at(y1)), (b[0] * at(y1), y1, b[1] * at(y1)), 0.005, STEEL)
-    tank = paint(0xA9B4BA, METAL)
-    p.cyl(0, 0, 0.068, 0.068, legs, legs + 0.07, tank, sides=16)
-    p.cyl(0, 0, 0.074, 0.074, legs - 0.004, legs + 0.004, STEEL, sides=16)
-    p.cyl(0, 0, 0.07, 0.012, legs + 0.07, legs + 0.1, tank, sides=16)
-    p.cyl(0, 0, 0.012, 0.012, legs + 0.1, legs + 0.11, STEEL, sides=8)
-    p.rod((0.0, 0.03, 0.0), (0.0, legs, 0.0), 0.008, PIPE_BLUE)
-    return p
-
-
-def pump_house(name, x, z, yaw):
-    p = Part(name, x, z, yaw)
-    W, D, H = 0.13, 0.11, 0.085
-    p.box(-W / 2 - 0.01, W / 2 + 0.03, FOOT, 0.01, -D / 2 - 0.01, D / 2 + 0.035, CONCRETE, bevel=0.003)
-    p.walls(W, D, 0.01, H, paint(0xC4BFB4, PANEL))
-    f = faces_of(W, D)
-    p.opening(f["front"], -0.02, 0.02, 0.01, 0.07, paint(0x6E7880, METAL), depth=0.008, frame_paint=STEEL)
-    p.opening(f["right"], -0.02, 0.02, 0.05, 0.066, paint(0x2A2E33, METAL), depth=0.006, bars=True, frame_paint=STEEL)
-    p.box(-W / 2 - 0.006, W / 2 + 0.006, H, H + 0.01, -D / 2 - 0.006, D / 2 + 0.006, paint(0xA8A398, PANEL), bevel=0.002)
-    p.rod((W / 2 - 0.02, H + 0.01, 0.0), (W / 2 - 0.02, H + 0.035, 0.0), 0.009, PIPE_BLUE)
-    p.rod((W / 2 - 0.02, H + 0.035, 0.0), (W / 2 + 0.05, H + 0.035, 0.0), 0.009, PIPE_BLUE)
-    p.rod((W / 2 + 0.05, H + 0.035, 0.0), (W / 2 + 0.05, 0.01, 0.0), 0.009, PIPE_BLUE)
-    p.rod((W / 2 + 0.05, 0.02, 0.0), (W / 2 + 0.2, 0.02, 0.0), 0.008, PIPE_BLUE)
-    for yy in (0.045, 0.075):
-        p.cyl(W / 2 + 0.05, 0.0, 0.012, 0.012, yy, yy + 0.006, STEEL, sides=8)
-    p.box(-0.035, -0.025, 0.0, 0.03, D / 2 + 0.02, D / 2 + 0.028, paint(0xD9B13A))
-    return p
-
-
-def pivot(name, x, z, length, yaw):
-    """A centre-pivot irrigation arm: a tower at the pivot, a pipe truss on wheeled towers out across the field."""
-    p = Part(name, x, z, yaw)
-    p.cyl(0, 0, 0.016, 0.01, FOOT * 0.3, 0.07, STEEL, sides=6)
-    n = 3
-    for k in range(1, n + 1):
-        xx = length * k / n
-        for sz in (-1, 1):
-            p.beam((xx, 0.0, sz * 0.016), (xx, 0.055, 0.0), 0.004, STEEL)
-        p.rod((xx, 0.008, -0.02), (xx, 0.008, 0.02), 0.009, paint(0x2A2A2A), sides=8)
-    p.rod((0.0, 0.065, 0.0), (length, 0.055, 0.0), 0.005, STEEL)
-    for k in range(n):
-        x0, x1 = length * k / n, length * (k + 1) / n
-        p.beam((x0, 0.065 - 0.01 * k / n, 0.0), ((x0 + x1) / 2, 0.035, 0.0), 0.003, STEEL)
-        p.beam(((x0 + x1) / 2, 0.035, 0.0), (x1, 0.065 - 0.01 * (k + 1) / n, 0.0), 0.003, STEEL)
-    return p
-
-
-def groundwater_well():
-    return [
-        cover(None, "fields", patch(0.42, 0.03, phase=0.5), tile=1.1, angle=0.6, feather=0.12, seed=4, x=0.24, z=0.24),
-        pump_house("pump_house", -0.32, -0.26, 0.15),
-        water_tower("water_tower", 0.12, -0.44),
-        pivot("pivot", 0.24, 0.24, 0.4, -2.2),
-    ]
-
-
 # The farm's fields are laid out by the renderer over its tile (ImprovementRenderer.Fields.cs), cut from this cover texture.
 # A crop carted to market (one with a crop_load) fills the cart named here; without one the cart is not drawn, and the
 # parts of "idle" stand in its place.
@@ -546,6 +408,4 @@ MODELS = {
     "improvement_improvement_apple_farm": (orchard, "tile", {"crop": "world:apple", **CART_EXTRAS}),
     "improvement_improvement_plantation": (plantation, "tile", {"crop": "world:tobacco", "yard": "house", **CART_EXTRAS}),
     "improvement_improvement_winery": (winery, "tile", {"crop": "world:wine", "yard": "winery"}),
-    "improvement_improvement_dome_farm": dome_farm,
-    "improvement_improvement_groundwater_well": groundwater_well,
 }

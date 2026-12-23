@@ -74,11 +74,12 @@ def patchwork() -> None:
         scene.collection.objects.link(bpy.data.objects.new("field", mesh))
 
 
-# The baked shade is in the vertex colour, which the importer leaves out of the materials.
+# The baked shade is in the vertex colour. The importer already multiplies it into the base colour, and a second pass would
+# square it, so only a material that does not read it yet gets it.
 for mat in bpy.data.materials:
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
     shader = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
-    if shader is None:
+    if shader is None or any(n.type == "VERTEX_COLOR" for n in nodes):
         continue
     base = shader.inputs["Base Color"]
     shade = nodes.new("ShaderNodeVertexColor")

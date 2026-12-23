@@ -103,6 +103,11 @@ class Assets:
             suffix = "art/" + name.split("/art/", 1)[1]
             if suffix in self.paths:
                 return self.paths[suffix]
+        # The source game falls back on its shared folder for a texture that no unit folder holds. Unit
+        # folders carry copies of many of these files, so the bare name alone is ambiguous.
+        shared = "art/shared/" + Path(name).name
+        if shared in self.paths:
+            return self.paths[shared]
         matches = self.basenames.get(Path(name).name, [])
         return matches[0] if len(matches) == 1 else None
 

@@ -4529,7 +4529,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 145
   },
   {
     "advancedStartCost": 100,
@@ -8769,7 +8770,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 140
   },
   {
     "advancedStartCost": 100,
@@ -8930,7 +8932,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 145
   },
   {
     "advancedStartCost": 100,
@@ -10601,7 +10604,7 @@
       "world:build_build_camp": true,
       "world:build_build_cottage": true,
       "world:build_build_desertwindmill": true,
-      "world:build_build_dome_farm": true,
+      "world:build_build_climate_farm": true,
       "world:build_build_exploretemple": true,
       "world:build_build_farm": true,
       "world:build_build_fort": true,
@@ -10921,7 +10924,9 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelShift": 10,
+    "modelSize": 161
   },
   {
     "advancedStartCost": 100,
@@ -11075,7 +11080,6 @@
       "world:build_build_fishing_boats": true,
       "world:build_build_jumplane": true,
       "world:build_build_offshore_platform": true,
-      "world:build_build_sea_air_defense": true,
       "world:build_build_sea_fort": true,
       "world:build_build_submerged_town": true,
       "world:build_build_tunnel": true,
@@ -11224,7 +11228,9 @@
     "upgrades": {},
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 200
+    "workRate": 200,
+    "modelShift": 5,
+    "modelSize": 130
   },
   {
     "advancedStartCost": 100,
@@ -11530,7 +11536,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 140
   },
   {
     "advancedStartCost": 200,
@@ -12439,7 +12446,8 @@
       "military:invisible_submarine"
     ],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 135
   },
   {
     "advancedStartCost": -1,
@@ -13026,7 +13034,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 120
   },
   {
     "advancedStartCost": 100,
@@ -15597,7 +15606,8 @@
       "military:invisible_submarine"
     ],
     "withdrawalPercent": 20,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 140
   },
   {
     "advancedStartCost": 100,
@@ -16476,7 +16486,9 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelShift": 10,
+    "modelSize": 173
   },
   {
     "advancedStartCost": 100,
@@ -16622,7 +16634,8 @@
       "military:invisible_stealth"
     ],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 140
   },
   {
     "advancedStartCost": 100,
@@ -16776,7 +16789,8 @@
       "military:invisible_stealth"
     ],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 140
   },
   {
     "advancedStartCost": 100,
@@ -16932,7 +16946,8 @@
       "military:invisible_submarine"
     ],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 140
   },
   {
     "advancedStartCost": 500,
@@ -17259,7 +17274,8 @@
       "military:invisible_submarine"
     ],
     "withdrawalPercent": 50,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 140
   },
   {
     "advancedStartCost": 100,
@@ -17400,7 +17416,8 @@
       "military:invisible_stealth"
     ],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 140
   },
   {
     "advancedStartCost": 100,
@@ -17718,7 +17735,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 137
   },
   {
     "advancedStartCost": 100,
@@ -17861,7 +17879,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 124
   },
   {
     "advancedStartCost": 100,
@@ -18002,7 +18021,9 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelShift": 5,
+    "modelSize": 176
   },
   {
     "advancedStartCost": 100,
@@ -18147,7 +18168,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 110
   },
   {
     "advancedStartCost": 100,
@@ -22183,7 +22205,7 @@
       "world:build_build_camp": true,
       "world:build_build_cottage": true,
       "world:build_build_desertwindmill": true,
-      "world:build_build_dome_farm": true,
+      "world:build_build_climate_farm": true,
       "world:build_build_exploretemple": true,
       "world:build_build_farm": true,
       "world:build_build_forest_preserve": true,
@@ -22800,7 +22822,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 130
   },
   {
     "advancedStartCost": 100,
@@ -25253,7 +25276,8 @@
       "military:invisible_submarine"
     ],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 130
   },
   {
     "advancedStartCost": 100,
@@ -27302,7 +27326,8 @@
       "military:invisible_submarine"
     ],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 140
   },
   {
     "advancedStartCost": 100,
@@ -30056,7 +30081,9 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelShift": 5,
+    "modelSize": 145
   },
   {
     "advancedStartCost": 100,
@@ -30392,7 +30419,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 150
   },
   {
     "advancedStartCost": 100,
@@ -30572,7 +30600,8 @@
       "military:invisible_submarine"
     ],
     "withdrawalPercent": 50,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 135
   },
   {
     "advancedStartCost": 100,
@@ -32492,7 +32521,9 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelShift": 5,
+    "modelSize": 145
   },
   {
     "advancedStartCost": 450,
@@ -32988,7 +33019,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 150
   },
   {
     "advancedStartCost": -1,
@@ -35298,7 +35330,9 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelShift": 10,
+    "modelSize": 184
   },
   {
     "advancedStartCost": 100,
@@ -37581,7 +37615,8 @@
       "military:invisible_submarine"
     ],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 135
   },
   {
     "advancedStartCost": 100,
@@ -37744,7 +37779,8 @@
       "military:invisible_stealth"
     ],
     "withdrawalPercent": 25,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 115
   },
   {
     "advancedStartCost": 100,
@@ -37917,7 +37953,8 @@
       "military:invisible_submarine"
     ],
     "withdrawalPercent": 30,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 125
   },
   {
     "advancedStartCost": 100,
@@ -39146,7 +39183,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 124
   },
   {
     "advancedStartCost": -1,
@@ -39565,7 +39603,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 120
   },
   {
     "advancedStartCost": 100,
@@ -40654,7 +40693,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 120
   },
   {
     "advancedStartCost": 100,
@@ -41367,7 +41407,7 @@
       "world:build_build_camp": true,
       "world:build_build_cottage": true,
       "world:build_build_desertwindmill": true,
-      "world:build_build_dome_farm": true,
+      "world:build_build_climate_farm": true,
       "world:build_build_exploretemple": true,
       "world:build_build_farm": true,
       "world:build_build_forest_preserve": true,
@@ -41553,7 +41593,7 @@
       "world:build_build_camp": true,
       "world:build_build_cottage": true,
       "world:build_build_desertwindmill": true,
-      "world:build_build_dome_farm": true,
+      "world:build_build_climate_farm": true,
       "world:build_build_exploretemple": true,
       "world:build_build_farm": true,
       "world:build_build_forest_preserve": true,
@@ -41902,7 +41942,8 @@
       "military:invisible_submarine"
     ],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 135
   },
   {
     "advancedStartCost": 100,
@@ -42063,7 +42104,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 145
   },
   {
     "advancedStartCost": 100,

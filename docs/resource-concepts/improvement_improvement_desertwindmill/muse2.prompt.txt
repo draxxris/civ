@@ -1,0 +1,10 @@
+Draw one image divided into a 2x2 grid of four equal cells, separated by thin straight white lines. It is concept art for a 3D model on a strategy game map: a modern wind farm: a few wind turbines with a small building, on open plains or desert. Every cell shows a different design of it.
+
+The first reference image only shows the camera angle and the layout: ignore its design completely. Every cell has that layout: the design close up in its left half and the very same design small in its right half, wholly inside the cell, on a plain neutral grey background with a soft shadow falling to the lower right, seen from a high camera angle (50 degrees down). The ground is plain grey: no grass disc, no earth patch, no field, no base, slab or plinth, no farm fields painted round it. The other reference images show finished models of other improvements: match their finish, colours and level of simplification, but not their shapes.
+
+Style: a stylised, hand-crafted 3D game asset with few big, readable shapes, clean silhouettes and clear colours, calm smooth surfaces without fine detail, simple enough to build as a low-poly mesh; not photorealistic. Each design has enough content to be interesting but is not busy. Most of it is lower than half of the tile's radius, with at most one tower or mast taller, and all of it is well inside the tile, leaving some open space in the middle and at the edge. No people, animals, text, numbers, labels or flags.
+
+Top left cell: three stout white three-bladed turbines with thick towers, large in the picture, of clearly different heights (one tall, two shorter), standing close together round a transformer house with a pitched roof and fenced yard of boxes
+Top right cell: one big stout turbine with a short thick tower, next to a control building and a few battery boxes
+Bottom left cell: two turbines on lattice steel towers, with a cable drum and a small shed
+Bottom right cell: four short vertical-axis turbines placed round a low glass control room

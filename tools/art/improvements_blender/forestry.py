@@ -1,247 +1,28 @@
-"""Camps, woodcutters, lumber mills, forest preserves and hybrid forests, modelled after
-tools/art/sources/improvements/forestry/ (camps.png: jungle stilt hut, ranger lodge and lookout tower; hybrid.png: research
-pod, sensor mast, engineered trees). The hunting camp is in hunting_camp.py, the woodcutter and the lumber mill in lumber.py.
+"""Camps, woodcutters, lumber mills, forest preserves and hybrid forests. The hunting camp is in hunting_camp.py, the woodcutter and the
+lumber mill in lumber.py, and the jungle camp, the forest preserve and the hybrid forest in wilds.py.
 
-These stand among the tile's trees (clear "centre": the scatter keeps no tree trunk within 0.35 of the centre), so
-each keeps to the middle of the tile: its layout within about 0.3 of the centre once enlarged by SCALE. The camp lies to one
-side of it, away from the corner its tile's resource stands in, and the woodcutter and the lumber mill are wider: each says in the
-scene extra clearDisc which disc is kept clear. "lean": 0 leaves out the faces nobody sees.
+These stand among the tile's trees (clear "centre"), so each keeps to the middle of the tile and says in the scene extra
+clearDisc which disc is kept clear of trees and rocks. The camp lies to one side, away from the corner its tile's resource
+stands in. "lean": 0 leaves out the faces nobody sees.
 """
 from __future__ import annotations
 
-import math
-
-from . import kit_farm as KIT, lumber
+from . import kit_farm as KIT, lumber, wilds
 from .hunting_camp import footprint as camp_footprint, hunting_camp
-from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, LOGS, METAL, PANEL, PLAIN, THATCH, Part,
-                       faces_of, paint)
-from .farm_props import (ASH, BARK, DARK, DOOR_OAK, EMBER, FIELDSTONE, FIELDSTONE_DARK,
-                         PANE, PLANKS, SLATES, TIMBER, TIMBER_LIGHT, WEATHERED,
-                         chimney, log, stone_ring)
 
 # Drawn this much larger than modelled, to read among the tile's trees from the strategy camera.
 SCALE = lumber.GROUP_SCALE
 
-
-def fire(name, x, z):
-    p = Part(name, x, z)
-    stone_ring(p, 0.0, 0.0, 0.036, 8, 0.012, seed=3)
-    p.cyl(0, 0, 0.03, 0.03, FOOT * 0.2, 0.004, ASH, sides=10)
-    for k in range(3):
-        a = k * math.tau / 3
-        log(p, (math.cos(a) * 0.026, 0.006, math.sin(a) * 0.026), (math.cos(a) * 0.004, 0.022, math.sin(a) * 0.004), 0.005,
-            sides=5)
-    p.cyl(0, 0, 0.012, 0.0, 0.004, 0.036, EMBER, sides=5)
-    return p
-
-
-# Jungle camp: a woven hut on stilts under a deep palm-leaf roof, a smaller hut, baskets and a dugout canoe.
-
-BAMBOO = paint(0xB7934F, BOARDS)
-WOVEN = paint(0xC6A762, CLOTH)
-PALM = paint(0xA89452, THATCH)  # dried palm leaves, pale against the jungle canopy
-PALM_DARK = paint(0x8C7A3E, THATCH)
-
-
-def stilt_hut(name, x, z, yaw, w=0.15, d=0.12, floor=0.07, wall=0.06, rise=0.1):
-    p = Part(name, x, z, yaw)
-    for sx in (-1, 0, 1):
-        for sz in (-1, 1):
-            p.cyl(sx * (w / 2 - 0.008), sz * (d / 2 - 0.008), 0.006, 0.006, FOOT * 0.4, floor, BAMBOO, sides=6)
-    p.box(-w / 2 - 0.012, w / 2 + 0.012, floor, floor + 0.008, -d / 2 - 0.018, d / 2 + 0.03, BAMBOO, bevel=0.002)
-    p.walls(w, d, floor + 0.008, floor + 0.008 + wall, WOVEN)
-    f = faces_of(w, d)
-    p.opening(f["front"], -0.018, 0.018, floor + 0.008, floor + 0.008 + wall * 0.85, DARK, depth=0.01, frame_paint=BAMBOO)
-    p.opening(f["right"], -0.016, 0.016, floor + 0.03, floor + 0.05, DARK, depth=0.01, frame_paint=BAMBOO)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.cyl(sx * w / 2, sz * d / 2, 0.005, 0.005, floor + 0.008, floor + 0.008 + wall, BAMBOO, sides=6)
-    # A deep hipped roof of palm thatch in two layers, eaves hanging well past the walls.
-    y0 = floor + 0.008 + wall
-    p.hip(w, d, y0, rise, 0.022, PALM, thick=0.016)
-    p.hip(w * 0.7, d * 0.6, y0 + rise * 0.42, rise * 0.62, 0.01, PALM_DARK, thick=0.01)
-    # Ladder up to the door.
-    z0 = d / 2 + 0.03
-    for sx in (-1, 1):
-        p.beam((sx * 0.014, FOOT * 0.2, z0 + 0.05), (sx * 0.014, floor + 0.01, z0), 0.0045, BAMBOO)
-    for t in range(1, 4):
-        y = floor * t / 4
-        zz = z0 + 0.05 * (1 - y / floor)
-        p.beam((-0.014, y, zz), (0.014, y, zz), 0.0035, BAMBOO)
-    return p
-
-
-def canoe(name, x, z, yaw):
-    p = Part(name, x, z, yaw)
-    L, w = 0.15, 0.028
-    pts = []
-    for t in (-1, -0.6, 0, 0.6, 1):
-        hw = w / 2 * (1 - t * t * 0.85)
-        for s in (-1, 1):
-            pts += [(t * L / 2, 0.018 + 0.006 * t * t, s * hw), (t * L / 2 * 0.96, 0.0, s * hw * 0.55)]
-    p.hull(pts, paint(0x6A4426, BOARDS))
-    p.box(-L / 2 * 0.8, L / 2 * 0.8, 0.012, 0.0185, -w / 2 * 0.7, w / 2 * 0.7, DARK)
-    p.beam((-0.03, 0.022, -0.03), (0.05, 0.022, 0.025), 0.004, TIMBER_LIGHT)
-    return p
-
-
-def jungle_camp():
-    baskets = Part("baskets", 0.17, 0.1)
-    for bx, bz, r in ((0.0, 0.0, 0.018), (0.035, 0.012, 0.015), (0.012, 0.036, 0.016)):
-        baskets.cyl(bx, bz, r * 0.8, r, FOOT * 0.2, 0.024, WOVEN, sides=8)
-        baskets.blob((bx, 0.024, bz), r * 0.8, paint(0xC9772E, FOLIAGE), seed=int(bx * 1000), squash=0.5, subdiv=0)
-    return [
-        stilt_hut("hut", -0.1, -0.1, 0.2),
-        stilt_hut("hut_b", 0.16, -0.12, -0.5, w=0.11, d=0.1, floor=0.06, wall=0.05, rise=0.085),
-        baskets,
-        fire("fire", 0.0, 0.1),
-        canoe("canoe", -0.16, 0.14, 0.4),
-    ]
-
-
-# Forest preserve: a ranger lodge on a stone storey and a timber lookout tower.
-
-def lodge(name, x, z, yaw):
-    """A ranger lodge: a fieldstone ground storey, a timber upper wall under a slate roof, a porch with steps."""
-    p = Part(name, x, z, yaw)
-    W, D, H = 0.2, 0.14, 0.11
-    p.box(-W / 2 - 0.004, W / 2 + 0.004, FOOT, 0.05, -D / 2 - 0.004, D / 2 + 0.004, FIELDSTONE, bevel=0.003)
-    p.walls(W - 0.006, D - 0.006, 0.05, H, paint(0x7C5A38, LOGS))
-    f = faces_of(W - 0.006, D - 0.006)
-    for u in (-0.055, 0.055):
-        p.opening(f["front"], u - 0.014, u + 0.014, 0.062, 0.092, PANE, depth=0.008, frame_paint=TIMBER_LIGHT, bars=True)
-    p.opening(f["right"], -0.014, 0.014, 0.062, 0.092, PANE, depth=0.008, frame_paint=TIMBER_LIGHT, bars=True)
-    fs = faces_of(W + 0.008, D + 0.008)
-    p.box(-0.016, 0.016, 0.0, 0.05, -0.002, 0.004, DOOR_OAK, frame=fs["front"], skip=("k0",))
-    # Porch deck, posts and rail at the front, steps down.
-    p.box(-W / 2, W / 2, FOOT, 0.05, D / 2, D / 2 + 0.05, FIELDSTONE_DARK, bevel=0.003)
-    for k in range(4):
-        u = -W / 2 + 0.008 + k * (W - 0.016) / 3
-        p.box(u - 0.004, u + 0.004, 0.05, 0.1, D / 2 + 0.042, D / 2 + 0.05, TIMBER)
-    p.box(-W / 2, W / 2, 0.066, 0.071, D / 2 + 0.044, D / 2 + 0.048, TIMBER)
-    porch = []
-    for xx in (-W / 2 - 0.01, W / 2 + 0.01):
-        porch += [(xx, 0.112, D / 2 - 0.004), (xx, 0.098, D / 2 + 0.06), (xx, 0.104, D / 2 - 0.004), (xx, 0.09, D / 2 + 0.06)]
-    p.hull(porch, SLATES)
-    top = p.gable(W, D, H, 0.08, 0.02, SLATES, paint(0x7C5A38, LOGS), thick=0.012, ridge=paint(0x464C55, PLAIN),
-                  overx=0.02)
-    chimney(p, -W / 2 + 0.03, -0.03, H - 0.02, top + 0.025)
-    return p
-
-
-def lookout(name, x, z, yaw):
-    """A lookout tower: four splayed timber legs with cross braces on stone pads, a railed cabin on top under a
-    slate pyramid roof, a ladder up one side."""
-    p = Part(name, x, z, yaw)
-    H, b, t = 0.26, 0.05, 0.032
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.box(sx * b - 0.012, sx * b + 0.012, FOOT, 0.01, sz * b - 0.012, sz * b + 0.012, FIELDSTONE)
-            p.beam((sx * b, 0.0, sz * b), (sx * t, H, sz * t), 0.008, TIMBER)
-
-    def w(y):
-        return b + (t - b) * y / H
-    corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    for y0, y1 in ((0.01, 0.13), (0.13, H)):
-        for k in range(4):
-            a, c = corners[k], corners[(k + 1) % 4]
-            p.beam((a[0] * w(y0), y0, a[1] * w(y0)), (c[0] * w(y1), y1, c[1] * w(y1)), 0.004, TIMBER_LIGHT)
-            p.beam((c[0] * w(y0), y0, c[1] * w(y0)), (a[0] * w(y1), y1, a[1] * w(y1)), 0.004, TIMBER_LIGHT)
-            p.beam((a[0] * w(y1), y1, a[1] * w(y1)), (c[0] * w(y1), y1, c[1] * w(y1)), 0.005, TIMBER)
-    c = 0.045
-    p.box(-c - 0.008, c + 0.008, H, H + 0.008, -c - 0.008, c + 0.008, PLANKS, bevel=0.002)
-    p.box(-c, c, H + 0.008, H + 0.03, -c, c, WEATHERED)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.box(sx * c - 0.004, sx * c + 0.004, H + 0.03, H + 0.065, sz * c - 0.004, sz * c + 0.004, TIMBER)
-    for k in range(4):
-        a, cc = corners[k], corners[(k + 1) % 4]
-        p.beam((a[0] * c, H + 0.03, a[1] * c), (cc[0] * c, H + 0.03, cc[1] * c), 0.005, TIMBER)
-    p.hip(2 * c, 2 * c, H + 0.065, 0.05, 0.012, SLATES, thick=0.008)
-    for sx in (-1, 1):
-        p.beam((sx * 0.01, 0.0, b + 0.03), (sx * 0.01, H, c + 0.006), 0.004, TIMBER_LIGHT)
-    return p
-
-
-def forest_preserve():
-    pads = Part("sign", 0.14, 0.15, -0.3)
-    pads.box(-0.004, 0.004, FOOT * 0.3, 0.07, -0.004, 0.004, TIMBER)
-    pads.box(-0.032, 0.032, 0.045, 0.07, -0.003, 0.004, paint(0x4E6B3A, BOARDS), bevel=0.002)
-    return [lodge("lodge", -0.08, -0.1, 0.2), lookout("tower", 0.17, -0.05, -0.2), pads]
-
-
-# Hybrid forest: a white research pod, a sensor mast and engineered trees in ring planters.
-
-POD_WHITE = paint(0xECE8E0, PANEL)
-POD_GREY = paint(0x5E6266, PANEL)
-STRIPE = paint(0xE08A2A, PANEL)
-SOLAR = paint(0x22324A, GLASS)
-STEEL = paint(0x9AA0A6, METAL)
-GENE_LEAF = paint(0x2FA088, FOLIAGE)
-GENE_LEAF_DARK = paint(0x1F7E73, FOLIAGE)
-GENE_GLOW = paint(0x7FF0D0, GLOW)
-
-
-def research_pod(name, x, z, yaw):
-    p = Part(name, x, z, yaw)
-    W, D, H = 0.2, 0.13, 0.09
-    p.box(-W / 2 - 0.014, W / 2 + 0.014, FOOT, 0.012, -D / 2 - 0.014, D / 2 + 0.03, POD_GREY, bevel=0.004)
-    p.box(-W / 2, W / 2, 0.012, H, -D / 2, D / 2, POD_WHITE, to="wall", skip=(), bevel=0.02)
-    f = faces_of(W, D)
-    p.opening(f["front"], -0.07, 0.07, 0.04, 0.068, paint(0x1E2A34, GLASS), depth=0.008)
-    p.opening(f["right"], -0.04, 0.04, 0.04, 0.068, paint(0x1E2A34, GLASS), depth=0.008)
-    p.opening(f["front"], 0.075, 0.092, 0.012, 0.07, paint(0x30383F, GLASS), depth=0.008)
-    p.box(-W / 2 + 0.006, W / 2 - 0.006, 0.026, 0.031, D / 2 - 0.004, D / 2 + 0.001, STRIPE)
-    for k in range(3):
-        xx = -0.06 + k * 0.045
-        p.hull([(xx - 0.02, H + 0.004, -0.04), (xx + 0.02, H + 0.004, -0.04), (xx - 0.02, H + 0.018, 0.02),
-                (xx + 0.02, H + 0.018, 0.02), (xx - 0.02, H + 0.008, -0.04), (xx + 0.02, H + 0.008, -0.04),
-                (xx - 0.02, H + 0.022, 0.02), (xx + 0.02, H + 0.022, 0.02)], SOLAR)
-    p.rod((0.07, H - 0.004, -0.03), (0.07, H + 0.06, -0.03), 0.0022, STEEL)
-    p.blob((0.05, H + 0.008, 0.02), 0.012, POD_WHITE, subdiv=1, jitter=0.0)
-    p.cyl(W / 2 + 0.02, -0.02, 0.016, 0.016, 0.012, 0.07, POD_WHITE, sides=10)
-    return p
-
-
-def mast(name, x, z):
-    p = Part(name, x, z)
-    for k in range(3):
-        a = k * math.tau / 3
-        p.beam((math.cos(a) * 0.03, FOOT * 0.2, math.sin(a) * 0.03), (0.0, 0.06, 0.0), 0.004, STEEL)
-    p.cyl(0, 0, 0.006, 0.004, 0.0, 0.26, STEEL, sides=6)
-    p.box(-0.012, 0.012, 0.08, 0.11, 0.004, 0.016, POD_WHITE, bevel=0.002)
-    p.cyl(0.0, -0.012, 0.009, 0.009, 0.16, 0.19, POD_WHITE, sides=8)
-    p.beam((0.0, 0.24, 0.0), (0.03, 0.24, 0.0), 0.003, STEEL)
-    p.blob((0.03, 0.245, 0.0), 0.006, STEEL, subdiv=0, jitter=0.0)
-    p.cyl(0, 0, 0.004, 0.004, 0.26, 0.268, paint(0xFF5040, GLOW), sides=6)
-    return p
-
-
-def gene_tree(p: Part, x, z, h, r, seed):
-    """An engineered tree: a white ring planter with a glowing band, a straight trunk and a round teal crown."""
-    p.cyl(x, z, r * 0.62, r * 0.62, FOOT, 0.022, POD_WHITE, sides=12)
-    p.cyl(x, z, r * 0.64, r * 0.64, 0.006, 0.01, GENE_GLOW, sides=12, caps=False)
-    p.cyl(x, z, r * 0.55, r * 0.55, 0.022, 0.024, paint(0x4A6A30, FOLIAGE), sides=12)
-    p.cyl(x, z, r * 0.09, r * 0.07, 0.02, h * 0.6, BARK, sides=6)
-    p.blob((x, h - r * 0.75, z), r, GENE_LEAF, seed=seed, squash=0.9, jitter=0.12)
-    p.blob((x + r * 0.35, h - r * 1.05, z + r * 0.2), r * 0.7, GENE_LEAF_DARK, seed=seed + 5, squash=0.9, jitter=0.12)
-
-
-def hybrid_forest():
-    grove = Part("trees", 0.0, 0.0)
-    for k, (tx, tz, h, r) in enumerate(((-0.17, -0.02, 0.24, 0.07), (0.18, 0.06, 0.21, 0.062), (-0.09, 0.16, 0.2, 0.06),
-                                        (0.08, 0.17, 0.18, 0.055))):
-        gene_tree(grove, tx, tz, h, r, seed=k)
-    return [research_pod("pod", 0.0, -0.13, 0.1), mast("mast", 0.2, -0.13), grove]
-
-
 # The camp keeps scatter props off its lodge and fire, which lie to one side of the tile's centre.
 CAMP_CLEAR = [round(v * SCALE, 3) for v in camp_footprint()]
+# How much smaller than modelled the lumbermill is drawn, to keep to the size limits (docs/MAP-MODELS.md). The disc it
+# clears keeps its full size: in a smaller one, trees stand right before the mill and hide it.
+LUMBERMILL = 0.77
 MODELS = {
     "improvement_improvement_camp": (hunting_camp, "centre", {"faceDownhill": True, "clearDisc": CAMP_CLEAR}),
-    "improvement_improvement_jungle_camp": (jungle_camp, "centre"),
+    "improvement_improvement_jungle_camp": (wilds.jungle_camp, "centre", {"clearDisc": wilds.CLEAR["jungle_camp"], "lean": 0}),
     "improvement_improvement_woodcutter": (lumber.woodcutter, "centre", {"clearDisc": lumber.CLEAR["woodcutter"], "lean": 0}),
-    "improvement_improvement_lumbermill": (lumber.lumbermill, "centre", {"clearDisc": lumber.CLEAR["lumbermill"], "lean": 0}),
-    "improvement_improvement_forest_preserve": (forest_preserve, "centre"),
-    "improvement_improvement_hybrid_forest": (hybrid_forest, "centre"),
+    "improvement_improvement_lumbermill": (lumber.lumbermill, "centre", {"clearDisc": lumber.CLEAR["lumbermill"], "lean": 0, "scale": LUMBERMILL}),
+    "improvement_improvement_forest_preserve": (wilds.forest_preserve, "centre", {"clearDisc": wilds.CLEAR["forest_preserve"], "lean": 0}),
+    "improvement_improvement_hybrid_forest": (wilds.hybrid_forest, "centre", {"clearDisc": wilds.CLEAR["hybrid_forest"], "lean": 0, "apart": {"nodecal_glass": False}}),
 }

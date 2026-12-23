@@ -2,10 +2,12 @@
   "name": "horse_archer",
   "model": "src/Ariel.Rules/Military/art/models/horse_archer.glb",
   "texture_path": [
+    "art/shared/horsearcher_weapons_64.dds",
     "art/units/horsearcher/horsearcher-horse.dds",
     "art/units/horsearcher/horsearcher_128.dds"
   ],
   "textures": [
+    "art/shared/horsearcher_weapons_64.dds",
     "art/units/horsearcher/horsearcher-horse.dds",
     "art/units/horsearcher/horsearcher_128.dds"
   ],

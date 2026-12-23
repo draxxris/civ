@@ -4,12 +4,14 @@
   "texture_path": [
     "art/shared/ship_lantern_light.dds",
     "art/shared/ship_lantern_light_top.dds",
-    "art/units/workboat_modern/workboat_modern.dds"
+    "art/units/workboat_modern/workboat_modern.dds",
+    "art/shared/ship_rope02.dds"
   ],
   "textures": [
     "art/shared/ship_lantern_light.dds",
     "art/shared/ship_lantern_light_top.dds",
-    "art/units/workboat_modern/workboat_modern.dds"
+    "art/units/workboat_modern/workboat_modern.dds",
+    "art/shared/ship_rope02.dds"
   ],
   "triangles": 489,
   "animation_count": 4,

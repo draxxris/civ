@@ -1,9 +1,13 @@
 {
   "name": "netherlands_oostindievaarder",
   "model": "src/Ariel.Rules/Military/art/models/netherlands_oostindievaarder.glb",
-  "texture_path": "art/units/dutch_east_india_man/east_india_man_256.dds",
+  "texture_path": [
+    "art/units/dutch_east_india_man/east_india_man_256.dds",
+    "art/shared/ship_rope02.dds"
+  ],
   "textures": [
-    "art/units/dutch_east_india_man/east_india_man_256.dds"
+    "art/units/dutch_east_india_man/east_india_man_256.dds",
+    "art/shared/ship_rope02.dds"
   ],
   "triangles": 844,
   "animation_count": 6,

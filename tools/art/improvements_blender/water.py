@@ -1,71 +1,22 @@
 """Water improvements: fishing and whaling boats, the offshore platform and the future sea structures, modelled after
-the reference sheet reference_sea_installations.png (air defence, sea fort, submerged town) in
-tools/art/sources/improvements/water, and the picked concepts in docs/resource-concepts/improvement_improvement_<name>:
-fishing_boats (option 3), whaling_boats (4), offshore_platform (1) and extraction_facility (4).
+the picked concepts in docs/resource-concepts/improvement_improvement_<name>: fishing_boats (option 3) and whaling_boats (4).
 
-Every part is seated at sea level (y = 0). Hulls ride above it with a little draft below; legs, pilings and the
-submerged town's lower levels reach down into the translucent water, where they show faintly. These models bake their
-occlusion without a ground plane (the "water" extra).
+Every part is seated at sea level (y = 0). Hulls ride above it with a little draft below; legs and pilings reach down into
+the translucent water, where they show faintly. The other sea structures have modules of their own: offshore_platform.py,
+extraction_ring.py, forcefield.py and sea_town.py. These models bake their occlusion without a ground plane (the "water" extra).
 """
 from __future__ import annotations
 
 import math
-import random
 from typing import NamedTuple
 
 from . import kit_works as KIT
-from .kit_works import ASHLAR, GLASS, GLOW, METAL, PAINT, Part, mix, shade, srgb, tone
+from . import extraction_ring, forcefield, offshore_platform, sea_town
+from .foam import FOAM_SOFT, circle, foam
+from .kit_works import GLASS, PAINT, Part, mix, shade, srgb, tone
 
-FOAM = srgb(0xC9E0E6)
-FOAM_Y = 0.006  # foam lies this far above the sea, clear of its surface
 SHIP_RAIL = srgb(0x96663A)
-RED = srgb(0xB8412F)
-WHITE = srgb(0xE6E8E6)
-PALE = srgb(0xC5CBCF)
-STEEL = srgb(0x7C8288)
-STEEL_DARK = srgb(0x50565C)
-YELLOW = srgb(0xD9A62B)
 PANE = srgb(0x26323C)
-TEAL = srgb(0x2FC8BC)
-TEAL_GLASS = srgb(0x2E8C92)
-CONCRETE = srgb(0xA8A49C)
-NAVY = srgb(0x7A8188)
-NAVY_DARK = srgb(0x535A61)
-
-
-# --- meeting the sea -----------------------------------------------------------------------------------------------
-
-def foam(p, outline, gap=0.012, width=0.03, arcs=((0.02, 0.3), (0.38, 0.6), (0.7, 0.94)), kind=PAINT, rgb=FOAM):
-    """Broken crescents of foam lying on the sea round a closed outline of (x, z) points: each of arcs, a from-to share of
-    the way round, is a strip gap away from the outline, widest in its middle and running out at both ends."""
-    n = len(outline)
-    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))
-    turn = 1 if area > 0 else -1
-
-    def at(t, d):
-        i = t % 1.0 * n
-        k, f = int(i) % n, i % 1.0
-        (ax, az), (bx, bz) = outline[k], outline[(k + 1) % n]
-        (px, pz), (qx, qz) = outline[k - 1], outline[(k + 2) % n]
-        ex, ez = (bx - px) * (1 - f) + (qx - ax) * f, (bz - pz) * (1 - f) + (qz - az) * f
-        e = math.hypot(ex, ez) or 1.0
-        return ax + (bx - ax) * f + ez / e * turn * d, FOAM_Y, az + (bz - az) * f - ex / e * turn * d
-
-    for t0, t1 in arcs:
-        steps = max(4, round((t1 - t0) * n))
-        ts = [t0 + (t1 - t0) * k / steps for k in range(steps + 1)]
-        spread = [width * math.sin(math.pi * k / steps) ** 0.7 for k in range(steps + 1)]
-        for k in range(steps):
-            quad = [at(ts[k], gap), at(ts[k + 1], gap), at(ts[k + 1], gap + spread[k + 1]), at(ts[k], gap + spread[k])]
-            if k == 0:
-                quad.pop()
-            elif k == steps - 1:
-                quad.pop(2)
-            p.d.facet(quad, (0, 1, 0), kind, rgb)
-
-
-def circle(x, z, r, n=16):
-    return [(x + math.cos(i * math.tau / n) * r, z + math.sin(i * math.tau / n) * r) for i in range(n)]
 
 
 # --- boats ---------------------------------------------------------------------------------------------------------
@@ -240,10 +191,11 @@ BOAT_BLACK = tone(0x4B4E56)
 BOAT_TYRE = tone(0x474B57)
 BOAT_WET = tone(0x5C5048)
 ROPE_LIGHT, ROPE_DARK, ROPE_SHADE = tone(0xC9B48F), tone(0xAC9470), tone(0x4A3828)
-FOAM_SOFT = tone(0xBFD6DF)
 
 FISHER = PlankedHull(Livery(BOAT_PLANKS, BOAT_SEAM, BOAT_TEAL, BOAT_TEAL_WORN, BOAT_POST, BOAT_DECK), 0.97, 0.4,
                      lambda t: 0.17 + (0.075 * t ** 2.2 if t > 0 else 0.04 * t ** 2), deck=0.085, transom=0.7, strake=0.042, rail=0.036)
+# How much of its drawn size each boat is built at: about half as long as a warship, which the game draws 1.17 long.
+FISHER_SCALE, NET_SCALE = 0.52, 0.85
 FISHER_AT, FISHER_YAW = (-0.05, -0.6), math.pi + 0.2  # its bow to the left and toward the player, as in the concept
 
 
@@ -342,7 +294,7 @@ def sagging(a, b, drop, n=8):
 def fisher():
     """The fishing boat: a broad planked hull under a worn teal rail, a white wheelhouse with a red roof aft, a square mast
     forward with its ropes, a hatch, a coil of rope, a crate, a bollard at the bow and tyres over the side."""
-    p = Part("boat", *FISHER_AT, FISHER_YAW, seed=5)
+    p = Part("boat", *FISHER_AT, FISHER_YAW, seed=5, scale=FISHER_SCALE)
     deck = FISHER.deck
     FISHER.build(p)
     funnel = wheelhouse(p)
@@ -389,7 +341,7 @@ def fisher():
 
 def fisher_wash():
     """The foam round the boat, close to its side and in a few strokes further out."""
-    p = Part("wash", *FISHER_AT, FISHER_YAW, seed=6)
+    p = Part("wash", *FISHER_AT, FISHER_YAW, seed=6, scale=FISHER_SCALE)
     foam(p, FISHER.waterline(), gap=0.0, width=0.056, rgb=FOAM_SOFT, arcs=((0.0, 0.16), (0.17, 0.32), (0.33, 0.49), (0.51, 0.67), (0.68, 0.84), (0.85, 1.0)))
     foam(p, FISHER.waterline(), gap=0.066, width=0.022, rgb=FOAM_SOFT, arcs=((0.06, 0.17), (0.27, 0.37), (0.4, 0.49), (0.51, 0.6), (0.72, 0.84), (0.9, 0.97)))
     return p
@@ -404,7 +356,7 @@ NET_FROM, NET_TO = math.radians(204), math.radians(14)  # from the left, round t
 def net():
     """The net the boat has shot round the catch: a wide band of mesh lying on the sea, hung from a line of white floats
     along its outer edge, tied to the boat's bow at one end and to an orange marker buoy at the other."""
-    p = Part("net", 0.0, 0.0, seed=9)
+    p = Part("net", 0.0, 0.0, seed=9, scale=NET_SCALE)
     rng = p.random
     columns, rows = 34, 3
 
@@ -438,7 +390,8 @@ def net():
     # the head ropes up to the boat's bow
     c, s = math.cos(FISHER_YAW), math.sin(FISHER_YAW)
     bx, by, bz = FISHER.length / 2 * 0.6, FISHER.sheer(0.6) + 0.004, -FISHER.half(0.6)
-    bow = (FISHER_AT[0] + bx * c + bz * s, by, FISHER_AT[1] - bx * s + bz * c)
+    k = FISHER_SCALE  # the bow's place on the tile, then as the net's own drawing has it
+    bow = tuple(q / NET_SCALE for q in (FISHER_AT[0] + (bx * c + bz * s) * k, by * k, FISHER_AT[1] + (bz * c - bx * s) * k))
     for v in (0, 1):
         p.d.rope(sagging(at(0, v), bow, 0.02), 0.0065, ROPE_LIGHT, ROPE_DARK, lay=0.05, n=5)
     # the marker buoy: a striped float with a pennant on a staff
@@ -459,6 +412,7 @@ def fishing_boats():
 # --- whaling -------------------------------------------------------------------------------------------------------
 
 # The ship of concept 4 (docs/resource-concepts/improvement_improvement_whaling_boats) and one of its boats.
+WHALER_SCALE = 0.54  # see FISHER_SCALE
 SHIP_PLANKS = [tone(c) for c in (0x76573B, 0x806042, 0x6B5038, 0x614831, 0x58402B)]
 SHIP_SEAM = tone(0x3A281C)
 SHIP_RAIL, SHIP_RAIL_WORN = tone(0x8C6A4A), tone(0xAA8763)
@@ -587,7 +541,7 @@ def cabin(p):
 def whaling_ship():
     """The whaler: a full brown planked hull with a high stern and a cabin, one tall mast with a great cream sail, a
     bowsprit and heavy rigging."""
-    p = Part("ship", *WHALER_AT, WHALER_YAW, seed=13)
+    p = Part("ship", *WHALER_AT, WHALER_YAW, seed=13, scale=WHALER_SCALE)
     deck, sheer, half = WHALER.deck, WHALER.sheer, lambda x: WHALER.half(x / WHALER.length * 2)
     rail_y = lambda x: sheer(x / WHALER.length * 2)
     WHALER.build(p)
@@ -679,7 +633,7 @@ WHALER_AT, WHALER_YAW = (-0.06, -0.6), -0.1
 
 
 def ship_wash():
-    p = Part("wash", *WHALER_AT, WHALER_YAW, seed=14)
+    p = Part("wash", *WHALER_AT, WHALER_YAW, seed=14, scale=WHALER_SCALE)
     foam(p, WHALER.waterline(), gap=0.0, width=0.05, rgb=FOAM_SOFT, arcs=((0.0, 0.16), (0.18, 0.32), (0.34, 0.49), (0.51, 0.67), (0.69, 0.83), (0.85, 1.0)))
     foam(p, WHALER.waterline(), gap=0.062, width=0.02, rgb=FOAM_SOFT, arcs=((0.04, 0.15), (0.29, 0.38), (0.42, 0.49), (0.51, 0.59), (0.74, 0.85)))
     return p
@@ -690,9 +644,12 @@ LONGBOAT = PlankedHull(Livery(SKIFF_PALE, tone(0x8C8068), tone(0x7A5F58), tone(0
                        lambda t: 0.064 + 0.034 * t ** 2, deck=0.02, transom=0.34, strake=0.009, rail=0.011, planks=3, strips=5, gauge=0.45, tail=0.3)
 
 
+LONGBOAT_AT, LONGBOAT_YAW = (0.06, 0.63), -0.16
+
+
 def longboat():
     """The whaler's one small boat, pale, with its oars out, across the water from the ship."""
-    p = Part("longboat", 0.06, 0.63, -0.16, seed=17)
+    p = Part("longboat", *LONGBOAT_AT, LONGBOAT_YAW, seed=17, scale=WHALER_SCALE)
     LONGBOAT.build(p)
     inside = lambda x: LONGBOAT.inner(x / LONGBOAT.length * 2)[2]
     for x in (-0.14, -0.05, 0.04, 0.125):
@@ -709,7 +666,7 @@ def longboat():
 
 
 def longboat_wash():
-    p = Part("skiff_wash", 0.06, 0.63, -0.16, seed=18)
+    p = Part("skiff_wash", *LONGBOAT_AT, LONGBOAT_YAW, seed=18, scale=WHALER_SCALE)
     foam(p, LONGBOAT.waterline(), gap=0.0, width=0.026, rgb=FOAM_SOFT, arcs=((0.02, 0.23), (0.26, 0.48), (0.52, 0.74), (0.77, 0.98)))
     return p
 
@@ -719,611 +676,22 @@ def whaling_boats():
     return [whaling_ship(), ship_wash(), longboat(), longboat_wash()]
 
 
-# --- offshore platform ---------------------------------------------------------------------------------------------
-
-# The rig of concept 1 (docs/resource-concepts/improvement_improvement_offshore_platform), a great storage drum in place of
-# its crane.
-RIG_YELLOW, RIG_YELLOW_WORN = tone(0xD8A32A), tone(0xE6C05E)
-RIG_DECK = [tone(c) for c in (0x5F666F, 0x656D77, 0x596069, 0x69717A)]
-RIG_FRAME, RIG_FRAME_WORN = tone(0x4C5560), tone(0x747D88)
-RIG_DARK = tone(0x2C3036)
-RIG_BASE, RIG_BASE_WORN = tone(0x74777A), tone(0x94979A)
-RIG_LATTICE = tone(0xC2C6CB)
-RIG_RED, RIG_RED_WORN = tone(0xB2443A), tone(0xCA6A5E)
-RIG_WHITE, RIG_WHITE_DIM = tone(0xECEAE2), tone(0xD6D6D0)
-RIG_PANE = tone(0x34404C)
-RIG_GREEN, RIG_GREEN_WORN = tone(0x3F7F50), tone(0x6A9C74)
-RIG_ORANGE, RIG_BLUE, RIG_LIME = tone(0xB85C38), tone(0x4F6E90), tone(0x5E8A4E)
-RIG_RUST = tone(0x9A6240)
-RIG_WET = tone(0x4A4A34)
-
-
-def lattice_tower(p, x, z, base, top, y0, y1, kind, rgb, levels=4, leg=0.006, ring=0.004, brace=0.003, crossed=False):
-    """A four-legged lattice tower tapering from base to top half widths, its bars as thick as leg, ring and brace: one
-    diagonal in each panel, or two when crossed."""
-    def corner(t, sx, sz):
-        w = base + (top - base) * t
-        return (x + sx * w, y0 + (y1 - y0) * t, z + sz * w)
-    corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    for sx, sz in corners:
-        p.d.bar(corner(0, sx, sz), corner(1, sx, sz), leg, kind, rgb)
-    for k in range(levels):
-        t0, t1 = k / levels, (k + 1) / levels
-        for i in range(4):
-            a, b = corners[i], corners[(i + 1) % 4]
-            p.d.bar(corner(t1, *a), corner(t1, *b), ring, kind, rgb)
-            p.d.bar(corner(t0, *a), corner(t1, *b), brace, kind, rgb)
-            if crossed:
-                p.d.bar(corner(t0, *b), corner(t1, *a), brace, kind, rgb)
-
-
-def container(p, x, z, y, rgb, yaw=0.0, L=0.11, w=0.05, h=0.052):
-    """A ribbed steel box on the deck."""
-    with p.at(x, y, z, yaw):
-        p.d.slab(-L / 2, L / 2, 0, h, -w / 2, w / 2, PAINT, rgb, bevel=0.003, long=0.03)
-        for k in range(6):
-            u = (k - 2.5) * L / 6.4
-            for s in (-1, 1):
-                p.d.box(u - 0.004, u + 0.004, 0.005, h - 0.005, *sorted((s * w / 2, s * (w / 2 + 0.003))), PAINT, shade(rgb, 0.84))
-            p.d.box(u - 0.004, u + 0.004, h, h + 0.002, -w / 2 + 0.005, w / 2 - 0.005, PAINT, shade(rgb, 1.12))
-
-
-def storage_drum(p, x, z, y, r, h):
-    """The giant oil drum on the platform's deck: white plates under a red band, with steel hoops, a coned lid with a hatch
-    and a yellow stair winding up its side."""
-    n = 40
-    plates = lambda i, k: (PAINT, RIG_RED if k == 3 else shade(RIG_WHITE if (i // 5 + k) % 2 else RIG_WHITE_DIM, 1.0))
-    wall = p.d.revolve(x, z, [(r, y + h * q) for q in (0.0, 0.2, 0.42, 0.62, 0.8, 1.0)], n, plates, smooth=True)
-    p.d.stain(wall, RIG_RUST, (0.022, 0.16, 0.022), amount=0.5, level=0.1)
-    lid = p.d.revolve(x, z, [(r + 0.004, y + h - 0.004), (r + 0.004, y + h + 0.006), (r - 0.006, y + h + 0.01), (r * 0.6, y + h + 0.024), (0.0, y + h + 0.036)], n,
-                      lambda i, k: (PAINT, RIG_BASE_WORN if k < 2 else shade(RIG_WHITE_DIM, 0.94 + 0.08 * (i // 5 % 2))), smooth=True)
-    p.d.stain(lid, RIG_RUST, (0.05, 0.05, 0.05), amount=0.3, level=0.12)
-    for yy in (y + 0.006, y + h * 0.42, y + h * 0.62):
-        p.d.revolve(x, z, [(r, yy - 0.006), (r + 0.006, yy - 0.004), (r + 0.006, yy + 0.004), (r, yy + 0.006)], n, lambda i, k: (PAINT, RIG_BASE_WORN), smooth=True)
-    p.d.revolve(x + 0.02, z - 0.02, [(0.022, y + h + 0.02), (0.022, y + h + 0.044), (0.017, y + h + 0.049), (0.0, y + h + 0.049)], 18, lambda i, k: (PAINT, RIG_YELLOW), smooth=True)
-    steps, a0, a1 = 14, math.radians(48), math.radians(182)
-    spot = lambda t, d, up: (x + math.cos(a0 + (a1 - a0) * t) * (r + d), y + 0.012 + (h - 0.012) * t + up, z + math.sin(a0 + (a1 - a0) * t) * (r + d))
-    for k in range(steps):
-        t = (k + 0.5) / steps
-        p.d.bar(spot(t, 0.0, 0), spot(t, 0.03, 0), 0.015, PAINT, RIG_YELLOW, h=0.006)
-    for up, thick in ((-0.004, 0.0045), (0.036, 0.0035)):
-        p.d.sweep([spot(k / 9, 0.031, up) for k in range(10)], thick, PAINT, RIG_YELLOW, n=5, smooth=True)
-    for k in range(5):
-        p.d.bar(spot(k / 4, 0.031, 0), spot(k / 4, 0.031, 0.036), 0.0045, PAINT, RIG_YELLOW)
-
-
-def rig_block(p, x0, x1, z0, z1, y, h, rows, bands=False):
-    """A white block of quarters: rows of dark panes, single or run together in bands, under a roof with a kerb."""
-    p.m.box(x0, x1, y, y + h, z0, z1, PAINT, RIG_WHITE)
-    glass = {"back": (PAINT, RIG_PANE), "reveal": (PAINT, RIG_BASE)}
-    for k in range(rows):
-        yy = y + h * (k + 0.42) / rows
-        for face, at, a, b in (("+z", z1, x0, x1), ("+x", x1, z0, z1), ("-x", x0, z0, z1), ("-z", z0, x0, x1)):
-            if bands:
-                p.opening(face, a + 0.012, b - 0.012, yy, yy + 0.02, 0.008, at=at, **glass)
-                continue
-            for j in range(3):
-                u = a + (b - a) * (j + 0.5) / 3
-                p.opening(face, u - 0.0115, u + 0.0115, yy, yy + 0.02, 0.006, at=at, **glass)
-        if k:
-            for z in (z0, z1):
-                p.d.box(x0 - 0.0015, x1 + 0.0015, y + h * k / rows, y + h * k / rows + 0.004, z - 0.0015, z + 0.0015, PAINT, RIG_WHITE_DIM)
-            for x in (x0, x1):
-                p.d.box(x - 0.0015, x + 0.0015, y + h * k / rows, y + h * k / rows + 0.004, z0, z1, PAINT, RIG_WHITE_DIM)
-    p.d.slab(x0 - 0.004, x1 + 0.004, y + h - 0.002, y + h + 0.01, z0 - 0.004, z1 + 0.004, PAINT, RIG_WHITE_DIM, bevel=0.003, edge=RIG_WHITE, long=0.05)
-
-
-def helipad(p, x, z, y, r):
-    n = 36
-    p.d.revolve(x, z, [(0.03, y - 0.05), (r * 0.8, y - 0.02), (r, y - 0.016), (r, y - 0.003), (r - 0.004, y)], n, lambda i, k: (PAINT, RIG_GREEN_WORN if k == 3 else shade(RIG_GREEN, 0.75 if k < 2 else 0.9)))
-    top = p.d.revolve(x, z, [(r - 0.004, y), (r * 0.78, y), (r * 0.72, y), (r * 0.36, y), (0.0, y)], n, lambda i, k: (PAINT, RIG_YELLOW if k == 1 else RIG_GREEN))
-    p.d.stain(top, RIG_GREEN_WORN, (0.06, 0.06, 0.06), amount=0.4, level=0.05)
-    for a, b, c, d in ((-0.036, -0.02, -0.04, 0.04), (0.02, 0.036, -0.04, 0.04), (-0.02, 0.02, -0.008, 0.008)):
-        p.d.box(x + a, x + b, y + 0.0008, y + 0.0022, z + c, z + d, PAINT, RIG_WHITE)
-
-
-RIG_YAW = 0.52  # it stands on the tile's centre, in the middle of the slick it works
-RIG_LEG = 0.208  # the legs stand this far to either side of its middle
-
-
-def platform():
-    """A square steel deck on four thick yellow legs: the derrick, white quarters under a green helipad, a second block and a
-    giant storage drum."""
-    p = Part("platform", yaw=RIG_YAW, seed=29)
-    rng = p.random
-    half, lower, deck, leg = 0.31, 0.225, 0.291, RIG_LEG
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            tube = p.d.revolve(sx * leg, sz * leg, [(0.076, -0.14), (0.076, 0.0), (0.076, 0.022), (0.066, 0.034), (0.061, 0.036), (0.061, 0.12), (0.061, lower)],
-                               24, lambda i, k: (PAINT, RIG_YELLOW_WORN if k in (2, 3) else shade(RIG_YELLOW, 0.95 + 0.08 * (i // 7 % 2))), smooth=True)
-            p.d.stain(tube, RIG_RUST, (0.02, 0.12, 0.02), amount=0.55, level=0.12, seed=sx + 2 * sz)
-    # the deck: chords round its edge with a truss of stout bars between them, over a dark belly
-    p.d.box(-half + 0.03, half - 0.03, lower, deck - 0.006, -half + 0.03, half - 0.03, PAINT, RIG_DARK, bottom=True)
-    p.d.box(-half + 0.012, half - 0.012, lower - 0.008, lower + 0.004, -half + 0.012, half - 0.012, PAINT, RIG_FRAME, bottom=True)
-    bays = 8
-    for turn in range(4):
-        with p.at(yaw=turn * math.pi / 2):
-            e = half - 0.01
-            for y, h in ((lower + 0.004, 0.02), (deck - 0.011, 0.024)):
-                p.d.block((-half, y, e), (half - 0.02, y, e), 0.02, h, PAINT, RIG_FRAME, bevel=0.004, edge=RIG_FRAME_WORN, long=0.21)
-            for k in range(bays):
-                x0, x1 = (-half + 0.012 + (2 * half - 0.034) * j / bays for j in (k, k + 1))
-                y0, y1 = lower + 0.012, deck - 0.022
-                p.d.bar((x0, y0, e), (x0, y1, e), 0.012, PAINT, RIG_FRAME)
-                a, b = (y0, y1) if k % 2 else (y1, y0)
-                p.d.bar((x0, a, e), (x1, b, e), 0.01, PAINT, shade(RIG_FRAME, 1.2))
-            z = half - 0.007
-            for y, r in ((deck + 0.038, 0.0042), (deck + 0.021, 0.003)):
-                p.d.tube((-z, y, z), (z, y, z), r, PAINT, RIG_YELLOW, n=6, caps=False)
-            for k in range(7):
-                p.d.bar((-z + 2 * z * k / 7, deck, z), (-z + 2 * z * k / 7, deck + 0.038, z), 0.007, PAINT, RIG_YELLOW)
-    # deck plates
-    plates, tops = 8, []
-    for i in range(plates):
-        for j in range(plates):
-            x0, x1, z0, z1 = (-half + 0.002 + (2 * half - 0.004) * q / plates for q in (i, i + 1, j, j + 1))
-            tops.append(p.d.facet([(x0, deck, z0), (x1 - 0.002, deck, z0), (x1 - 0.002, deck, z1 - 0.002), (x0, deck, z1 - 0.002)], (0, 1, 0), PAINT,
-                                  shade(rng.choice(RIG_DECK), rng.uniform(0.95, 1.05))))
-    p.d.stain(tops, RIG_RUST, (0.09, 0.09, 0.09), amount=0.12, level=0.12)
-    p.d.facet([(x, deck - 0.003, z) for x, z in ((-half, -half), (half, -half), (half, half), (-half, half))], (0, 1, 0), PAINT, RIG_DARK)
-    # the derrick on its drill floor
-    dx, dz = 0.0, -0.045
-    p.d.slab(dx - 0.098, dx + 0.098, deck, deck + 0.05, dz - 0.098, dz + 0.098, PAINT, RIG_BASE, bevel=0.007, edge=RIG_BASE_WORN, long=0.05)
-    base, mid, peak = deck + 0.05, deck + 0.31, deck + 0.56
-    lattice_tower(p, dx, dz, 0.076, 0.044, base, mid, PAINT, RIG_LATTICE, levels=3, leg=0.012, ring=0.0075, brace=0.0065, crossed=True)
-    lattice_tower(p, dx, dz, 0.04, 0.026, mid + 0.055, peak, PAINT, RIG_LATTICE, levels=3, leg=0.0105, ring=0.0065, brace=0.0055, crossed=True)
-    p.d.tube((dx, base, dz), (dx, peak, dz), 0.011, PAINT, RIG_RED, n=12)
-    w = 0.054
-    for s in (-1, 1):  # the red work platform, open in the middle
-        p.d.slab(dx - w, dx + w, mid - 0.006, mid + 0.056, *sorted((dz + s * w, dz + s * (w - 0.01))), PAINT, RIG_RED, bevel=0.003, edge=RIG_RED_WORN, long=0.03)
-        p.d.slab(*sorted((dx + s * w, dx + s * (w - 0.01))), mid - 0.006, mid + 0.056, dz - w + 0.01, dz + w - 0.01, PAINT, RIG_RED, bevel=0.003, edge=RIG_RED_WORN, long=0.03)
-    p.d.slab(dx - 0.037, dx + 0.037, peak - 0.002, peak + 0.024, dz - 0.037, dz + 0.037, PAINT, RIG_RED, bevel=0.004, edge=RIG_RED_WORN)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.d.bar((dx + sx * 0.024, peak + 0.022, dz + sz * 0.024), (dx + sx * 0.013, peak + 0.078, dz + sz * 0.013), 0.0085, PAINT, RIG_RED)
-        p.d.slab(dx - 0.018, dx + 0.018, peak + 0.074, peak + 0.084, *sorted((dz + sx * 0.018, dz + sx * 0.009)), PAINT, RIG_RED, bevel=0.002, edge=RIG_RED_WORN)
-        p.d.slab(*sorted((dx + sx * 0.018, dx + sx * 0.009)), peak + 0.074, peak + 0.084, dz - 0.009, dz + 0.009, PAINT, RIG_RED, bevel=0.002, edge=RIG_RED_WORN)
-    # quarters under the helipad at the left, their air ducts and door
-    qx0, qx1, qz0, qz1, qh = -0.285, -0.135, -0.1, 0.075, 0.13
-    rig_block(p, qx0, qx1, qz0, qz1, deck, qh, 2)
-    for k in range(3):
-        x = qx0 + 0.03 + k * 0.032
-        p.d.sweep([(x, deck + 0.05, qz1 - 0.004), (x, deck + 0.05, qz1 + 0.012), (x, deck + 0.045, qz1 + 0.026), (x, deck + 0.03, qz1 + 0.032), (x, deck, qz1 + 0.032)],
-                  0.0095, PAINT, RIG_WHITE_DIM, n=10, smooth=True)
-    p.d.box(qx1 - 0.036, qx1 - 0.016, deck, deck + 0.04, qz1, qz1 + 0.003, PAINT, RIG_RUST)
-    helipad(p, qx0 + 0.012, -0.05, deck + qh + 0.034, 0.115)
-    # the second block at the back, a mast and a dish on its roof
-    rig_block(p, 0.12, 0.285, -0.285, -0.165, deck, 0.17, 3, bands=True)
-    p.d.tube((0.225, deck + 0.175, -0.24), (0.225, deck + 0.25, -0.24), 0.005, PAINT, RIG_BASE_WORN, n=8)
-    p.d.slab(0.178, 0.206, deck + 0.178, deck + 0.206, -0.25, -0.222, PAINT, RIG_BASE_WORN, bevel=0.003)
-    # the giant drum, piped to the drill floor, and boxes of stores
-    storage_drum(p, 0.168, 0.13, deck, 0.118, 0.185)
-    p.d.sweep([(0.06, deck + 0.022, 0.03), (0.06, deck + 0.022, 0.075), (0.066, deck + 0.022, 0.09), (0.085, deck + 0.022, 0.1)], 0.012, PAINT, RIG_YELLOW, n=12, smooth=True)
-    p.d.revolve(0.06, 0.066, [(0.016, deck), (0.016, deck + 0.01), (0.006, deck + 0.012), (0.006, deck + 0.05), (0.0, deck + 0.051)], 12, lambda i, k: (PAINT, RIG_BASE), smooth=True)
-    p.d.hoop((0.06, deck + 0.046, 0.066), 0.015, 0.0035, PAINT, RIG_RED, n=14, m=5)
-    container(p, -0.215, 0.205, deck, RIG_ORANGE, yaw=math.pi / 2)
-    container(p, -0.158, 0.205, deck, RIG_BLUE, yaw=math.pi / 2)
-    p.d.slab(-0.105, -0.015, deck, deck + 0.05, 0.215, 0.27, PAINT, RIG_LIME, bevel=0.004, edge=shade(RIG_LIME, 1.4), long=0.03)
-    p.d.slab(-0.075, -0.045, deck + 0.05, deck + 0.056, 0.23, 0.255, PAINT, shade(RIG_LIME, 0.8), bevel=0.002)
-    return p.weather(vary=0.1, size=0.1, foot=0.055, grime=RIG_WET, dirt=0.75, fill=2.5)
-
-
-def rig_wash():
-    p = Part("wash", yaw=RIG_YAW, seed=30)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            ring = circle(sx * RIG_LEG, sz * RIG_LEG, 0.076, 24)
-            foam(p, ring, gap=0.0, width=0.024, rgb=FOAM_SOFT, arcs=((0.02, 0.24), (0.27, 0.5), (0.53, 0.72), (0.76, 0.98)))
-            foam(p, ring, gap=0.03, width=0.012, rgb=FOAM_SOFT, arcs=((0.08, 0.28), (0.45, 0.62), (0.78, 0.92)))
-    return p
-
-
-def offshore_platform():
-    return [platform(), rig_wash()]
-
-
-# --- extraction facility -------------------------------------------------------------------------------------------
-
-def pontoon_ring(p, x, z, r, y0=-0.03, y1=0.03):
-    p.d.cylinder(x, z, r, r, y0, y1, PAINT, srgb(0x2E3236), n=16, top=(PAINT, srgb(0x3A3F44)))
-
-
-# The floating works of concept 4 (docs/resource-concepts/improvement_improvement_extraction_facility).
-DRUM_R, DRUM_H = 0.37, 0.205
-DRUM_RED, DRUM_RED_WORN = tone(0xC4443B), tone(0xD8776C)
-DRUM_WHITE, DRUM_WHITE_WORN = tone(0xE8E9E6), tone(0xF4F2EA)
-DRUM_IRON, DRUM_IRON_WORN = tone(0x4B4E53), tone(0x74787E)
-DRUM_DECK = [tone(c) for c in (0x6A6A6C, 0x727274, 0x636366)]
-DRUM_YELLOW, DRUM_YELLOW_WORN = tone(0xDFA232), tone(0xEEC26A)
-DOME_PANELS = [tone(c) for c in (0xEAEDF2, 0xDDE1E8, 0xE4E8EE)]
-DRUM_BLACK = tone(0x24262A)
-DRUM_RUST = tone(0x8C5B42)
-DRUM_WET = tone(0x4A2A26)
-PIPE_LEAD_AT = -1.95  # the way the sea pipe leaves the drum: between two of the methane's chunks of ice (EXTRACTION)
-
-
-def drum_shell(p):
-    """The red and white checked drum, its red foot at the water, an iron band under the rim and the deck inside it."""
-    r, h, n = DRUM_R, DRUM_H, 48
-    check = lambda i, odd: (i // 2 + odd) % 2 == 0
-    wall = p.d.revolve(0, 0, [(r - 0.012, -0.06), (r - 0.004, 0.0), (r - 0.002, 0.05), (r, 0.052), (r, 0.095), (r, h - 0.058)], n,
-                       lambda i, k: (PAINT, DRUM_RED if k < 3 or check(i, 0) else DRUM_WHITE), smooth=True)
-    wall += p.d.revolve(0, 0, [(r, h - 0.045), (r, h - 0.006)], n, lambda i, k: (PAINT, DRUM_RED if check(i, 1) else DRUM_WHITE), smooth=True)
-    p.d.stain(wall, DRUM_RUST, (0.03, 0.14, 0.03), amount=0.5, level=0.12)
-    p.d.revolve(0, 0, [(r, h - 0.006), (r - 0.007, h)], n, lambda i, k: (PAINT, DRUM_RED_WORN if check(i, 1) else DRUM_WHITE_WORN))
-    rim = p.d.revolve(0, 0, [(r - 0.007, h), (r * 0.865, h), (r * 0.855, h - 0.014)], n, lambda i, k: (PAINT, (DRUM_RED if check(i, 1) else DRUM_WHITE) if k == 0 else DRUM_IRON))
-    p.d.stain(rim, DRUM_RUST, (0.05, 0.05, 0.05), amount=0.25, level=0.12, seed=1)
-    p.d.revolve(0, 0, [(r, h - 0.062), (r + 0.008, h - 0.059), (r + 0.008, h - 0.046), (r, h - 0.043)], n, lambda i, k: (PAINT, DRUM_IRON_WORN if k == 2 else DRUM_IRON), smooth=True)
-    deck = p.d.revolve(0, 0, [(r * 0.855, h - 0.014), (r * 0.74, h - 0.014), (r * 0.6, h - 0.014)], n, lambda i, k: (PAINT, DRUM_DECK[(i // 4 + k) % 3]))
-    p.d.stain(deck, DRUM_RUST, (0.07, 0.07, 0.07), amount=0.3, level=0.12, seed=2)
-    # the railing
-    ring = lambda y, count: [(math.cos((i + 0.5) * math.tau / count) * r * 0.965, y, math.sin((i + 0.5) * math.tau / count) * r * 0.965) for i in range(count)]
-    for y, t in ((h + 0.052, 0.0055), (h + 0.029, 0.0042)):
-        p.d.sweep(ring(y, 40), t, PAINT, DRUM_IRON, n=5, smooth=True, closed=True)
-    for x, y, z in ring(h, 20):
-        p.d.bar((x, y - 0.002, z), (x, y + 0.052, z), 0.009, PAINT, DRUM_IRON)
-
-
-def drum_dome(p, base):
-    """The white panelled dome on its dark foot, with a yellow stripe, an iron collar and the yellow crown."""
-    r, n = 0.222, 48
-    foot = lambda i, k: (PAINT, DRUM_IRON_WORN if k == 1 else DRUM_IRON)
-    p.d.revolve(0, 0, [(r + 0.016, base), (r + 0.014, base + 0.034), (r + 0.006, base + 0.041), (r - 0.004, base + 0.041)], n, foot, smooth=True)
-    rise = lambda t: (r * math.cos(t), base + 0.04 + 0.172 * math.sin(t))
-    angles = (0.0, 0.13, 0.21, 0.36, 0.52, 0.69, 0.86, 1.03, 1.22)
-    panels = p.d.revolve(0, 0, [rise(t) for t in angles], n,
-                         lambda i, k: (PAINT, DRUM_YELLOW if k in (1,) else shade(DOME_PANELS[(i // 3 + k // 2) % 3], 0.97 + 0.03 * (i // 3 % 2))), smooth=True)
-    p.d.stain(panels, tone(0xB4B2AC), (0.05, 0.1, 0.05), amount=0.4, level=0.05)
-    for i in range(16):  # the ribs between the panels
-        a = i * math.tau / 16
-        path = [(math.cos(a) * q[0], q[1] + 0.0005, math.sin(a) * q[0]) for q in (rise(t) for t in (0.26, 0.5, 0.75, 1.0, 1.2))]
-        p.d.sweep(path, 0.0022, PAINT, tone(0xC2C6CE), n=4, caps=False)
-    top = rise(angles[-1])[1]
-    p.d.revolve(0, 0, [(0.086, top - 0.01), (0.086, top + 0.008), (0.078, top + 0.018), (0.056, top + 0.018), (0.054, top + 0.01)], 32, foot, smooth=True)
-    p.d.revolve(0, 0, [(0.054, top + 0.008), (0.05, top + 0.026), (0.042, top + 0.033), (0.02, top + 0.037), (0.0, top + 0.037)], 32,
-                lambda i, k: (PAINT, DRUM_YELLOW_WORN if k == 1 else DRUM_YELLOW), smooth=True)
-    p.d.hoop((0, top + 0.03, 0), 0.03, 0.0055, PAINT, DRUM_YELLOW_WORN, axis="y", n=16, m=6, arc=(0.3, 2.9))
-
-
-def dome_vent(p, angle, base, frame, worn, louvres):
-    """A housing leaning against the dome, facing out at angle: two cheeks and a head round dark louvres, or a plain lid with
-    two raised vents."""
-    profile = [(0.283, base), (0.283, base + 0.035), (0.235, base + 0.158), (0.212, base + 0.185), (0.17, base + 0.185), (0.17, base)]
-    inset = [(x - 0.014, y - (0.006 if y > base + 0.1 else 0)) for x, y in profile[:4]] + [(0.17, base + 0.179), (0.17, base)]
-    face = lambda t, d: (0.283 - 0.048 * t + d * 0.93, base + 0.035 + 0.123 * t + d * 0.36)  # up the sloping front, d out of it
-    with p.at(yaw=angle):
-        if not louvres:
-            p.d.plate(profile, -0.056, 0.056, PAINT, frame, bevel=0.007, edge=worn)
-            for t in (0.32, 0.68):
-                (xa, ya), (xb, yb) = face(t - 0.09, 0.002), face(t + 0.09, 0.002)
-                up = (xb - xa, yb - ya, 0)
-                p.d.block(((xa + xb) / 2, (ya + yb) / 2, -0.034), ((xa + xb) / 2, (ya + yb) / 2, 0.034), 0.014, 0.022, PAINT, worn, bevel=0.004, edge=shade(worn, 1.2), up=up)
-            return
-        for s in (-1, 1):
-            p.d.plate(profile, *sorted((s * 0.058, s * 0.039)), PAINT, frame, bevel=0.005, edge=worn)
-        p.d.plate(inset, -0.04, 0.04, PAINT, DRUM_BLACK, bevel=0.001)
-        (xa, ya), (xb, yb) = face(0.93, -0.004), face(0.06, -0.004)
-        for x, y, h in ((xa, ya, 0.032), (xb, yb, 0.022)):
-            p.d.block((x, y, -0.04), (x, y, 0.04), 0.02, h, PAINT, frame, bevel=0.004, edge=worn, up=(-0.36, 0.93, 0))
-        p.d.slab(0.168, 0.216, base + 0.174, base + 0.188, -0.04, 0.04, PAINT, frame, bevel=0.004, edge=worn)
-        for k in range(5):
-            x, y = face(0.2 + 0.14 * k, -0.007)
-            p.d.block((x, y, -0.039), (x, y, 0.039), 0.017, 0.006, PAINT, DRUM_IRON_WORN, bevel=0.0015, up=(0.6, 0.8, 0))
-
-
-def drum_gear(p, base):
-    """What stands on the deck: a gas tank, stub pipes, a winch, a bollard and the radio mast with its dish."""
-    x, y, z = -0.272, base + 0.04, 0.085
-    ends = [(0.0, -0.062), (0.018, -0.058), (0.029, -0.046), (0.032, -0.03), (0.032, 0.03), (0.029, 0.046), (0.018, 0.058), (0.0, 0.062)]
-    with p.at(x, 0, z, 0.35):
-        p.d.revolve_z(0, y, ends, 24, PAINT, lambda i, k: DRUM_WHITE if k == 3 else DRUM_YELLOW)
-        for dz in (-0.03, 0.03):
-            p.d.revolve_z(0, y, [(0.032, dz - 0.005), (0.0345, dz - 0.004), (0.0345, dz + 0.004), (0.032, dz + 0.005)], 24, PAINT, lambda i, k: DRUM_IRON)
-            p.d.slab(-0.024, 0.024, base, base + 0.016, dz - 0.006, dz + 0.006, PAINT, DRUM_IRON, bevel=0.002)
-    for x in (0.0, 0.044):
-        p.d.sweep([(x, base, 0.288), (x, base + 0.028, 0.288), (x, base + 0.042, 0.282), (x, base + 0.05, 0.268), (x, base + 0.05, 0.225)], 0.0135, PAINT, DRUM_YELLOW, n=14, smooth=True)
-        for y0, y1 in ((0.0, 0.009), (0.024, 0.031)):
-            p.d.tube((x, base + y0, 0.288), (x, base + y1, 0.288), 0.0185, PAINT, DRUM_YELLOW_WORN, n=14)
-    p.d.revolve(-0.045, 0.278, [(0.017, base), (0.017, base + 0.036), (0.012, base + 0.042), (0.0, base + 0.043)], 14, lambda i, k: (PAINT, DRUM_IRON_WORN), smooth=True)
-    p.d.revolve(0.278, 0.03, [(0.034, base), (0.034, base + 0.012), (0.026, base + 0.016), (0.026, base + 0.04), (0.031, base + 0.044), (0.031, base + 0.056), (0.024, base + 0.062), (0.0, base + 0.062)],
-                20, lambda i, k: (PAINT, DRUM_IRON_WORN if k in (3, 6) else DRUM_IRON), smooth=True)
-    p.d.slab(0.256, 0.3, base + 0.06, base + 0.07, 0.024, 0.036, PAINT, DRUM_IRON_WORN, bevel=0.002)
-    mx, mz = -0.175, -0.215
-    p.d.slab(mx - 0.036, mx + 0.036, base, base + 0.02, mz - 0.036, mz + 0.036, PAINT, DRUM_IRON, bevel=0.004, edge=DRUM_IRON_WORN)
-    lattice_tower(p, mx, mz, 0.027, 0.013, base + 0.018, base + 0.23, PAINT, DRUM_IRON, levels=4, leg=0.0085, ring=0.0058, brace=0.0052, crossed=True)
-    p.d.slab(mx - 0.017, mx + 0.017, base + 0.226, base + 0.236, mz - 0.017, mz + 0.017, PAINT, DRUM_IRON, bevel=0.002, edge=DRUM_IRON_WORN)
-    p.d.tube((mx, base + 0.23, mz), (mx, base + 0.385, mz), 0.0062, PAINT, DRUM_IRON, n=10, r_end=0.004)
-    p.d.revolve(mx, mz, [(0.004, base + 0.38), (0.0085, base + 0.386), (0.0085, base + 0.393), (0.0, base + 0.4)], 10, lambda i, k: (GLOW, srgb(0xFFD9C8)), smooth=True)
-    with p.at(mx, base + 0.215, mz, 0.5):
-        p.d.bar((0, 0, 0), (0, 0, 0.03), 0.009, PAINT, DRUM_IRON)
-        p.d.revolve_z(0, 0, [(0.008, 0.026), (0.026, 0.034), (0.036, 0.046), (0.033, 0.047), (0.022, 0.039), (0.0, 0.034)], 20, PAINT,
-                      lambda i, k: DRUM_WHITE if k < 3 else tone(0xC9CCD0))
-
-
-def sea_pipe(p):
-    """The great pipe out of the drum's side, over a bend and down into the sea."""
-    r, y, bore, bend = DRUM_R, 0.118, 0.044, 0.075
-    with p.at(yaw=PIPE_LEAD_AT):
-        p.d.tube((r - 0.02, y, 0), (r + 0.018, y, 0), 0.066, PAINT, DRUM_IRON, n=28)
-        p.d.tube((r + 0.018, y, 0), (r + 0.024, y, 0), 0.066, PAINT, DRUM_IRON_WORN, n=28, r_end=0.059)
-        arc = [(r + 0.024 + bend * math.sin(t), y - bend * (1 - math.cos(t)), 0) for t in (math.pi / 2 * k / 7 for k in range(8))]
-        x = arc[-1][0]
-        p.d.sweep([(r, y, 0)] + arc + [(x, -0.09, 0)], bore, PAINT, lambda i, k: DRUM_IRON if i % 3 else shade(DRUM_IRON, 1.16), n=24, smooth=True)
-        p.d.revolve(x, 0, [(bore, 0.016), (bore + 0.009, 0.018), (bore + 0.009, 0.036), (bore, 0.039)], 24, lambda i, k: (PAINT, DRUM_IRON_WORN if k == 2 else DRUM_IRON), smooth=True)
-        return x
-
-
-def extraction_drum():
-    """A great floating drum in red and white checks with a dark deck: a white dome with vents and a yellow crown stands on
-    it, with a railing, a radio mast, a tank and a pipe down into the sea. It stands on the tile's centre, in the slick or the
-    ring of gas ice it works (EXTRACTION)."""
-    p = Part("drum", seed=37)
-    base = DRUM_H - 0.014
-    drum_shell(p)
-    drum_dome(p, base)
-    dome_vent(p, -0.82, base, DRUM_IRON, DRUM_IRON_WORN, louvres=False)
-    for angle in (-2.12, 1.03):
-        dome_vent(p, angle, base, DRUM_YELLOW, DRUM_YELLOW_WORN, louvres=True)
-    drum_gear(p, base)
-    sea_pipe(p)
-    return p.weather(vary=0.1, size=0.1, foot=0.05, grime=DRUM_WET, dirt=0.7, fill=2.5)
-
-
-def drum_wash():
-    p = Part("wash", seed=38)
-    ring = circle(0, 0, DRUM_R - 0.004, 48)
-    foam(p, ring, gap=0.0, width=0.034, rgb=FOAM_SOFT, arcs=((0.0, 0.15), (0.17, 0.33), (0.35, 0.49), (0.52, 0.66), (0.69, 0.83), (0.85, 0.99)))
-    foam(p, ring, gap=0.048, width=0.02, rgb=FOAM_SOFT, arcs=((0.02, 0.1), (0.2, 0.29), (0.46, 0.55), (0.62, 0.7), (0.86, 0.94)))
-    x = DRUM_R + 0.024 + 0.075
-    c, s = math.cos(PIPE_LEAD_AT), math.sin(PIPE_LEAD_AT)
-    foam(p, circle(x * c, -x * s, 0.045, 20), gap=0.0, width=0.022, rgb=FOAM_SOFT, arcs=((0.02, 0.3), (0.36, 0.62), (0.68, 0.96)))
-    return p
-
-
-def extraction_facility():
-    return [extraction_drum(), drum_wash()]
-
-
-# --- sea air defence -----------------------------------------------------------------------------------------------
-
-def hex_barge(p, r, h, rgb=CONCRETE):
-    ring = lambda rr, y: [(math.cos(i * math.tau / 6 + math.pi / 6) * rr, y, math.sin(i * math.tau / 6 + math.pi / 6) * rr)
-                          for i in range(6)]
-    p.m.loft([ring(r * 0.95, -0.04), ring(r, 0.0), ring(r, h * 0.6), ring(r * 0.93, h)], ASHLAR, rgb,
-             top=(PAINT, shade(rgb, 0.9)))
-    p.d.loft([ring(r * 1.01, -0.006), ring(r * 1.01, 0.012)], PAINT, srgb(0x2E3236), cap0=False, cap1=False)
-
-
-def gun_turret(p, x, z, yaw, y):
-    with p.at(x, y, z, yaw):
-        p.d.cylinder(0, 0, 0.04, 0.036, 0.0, 0.016, METAL, NAVY_DARK, n=12)
-        p.d.hull([(-0.035, 0.016, -0.03), (0.03, 0.016, -0.03), (-0.035, 0.016, 0.03), (0.03, 0.016, 0.03),
-                  (-0.03, 0.06, -0.025), (0.015, 0.06, -0.025), (-0.03, 0.06, 0.025), (0.015, 0.06, 0.025),
-                  (0.04, 0.035, -0.02), (0.04, 0.035, 0.02)], METAL, NAVY, top=(PAINT, shade(NAVY, 0.9)))
-        for s in (-1, 1):
-            p.d.tube((0.03, 0.042, s * 0.011), (0.12, 0.075, s * 0.011), 0.0055, METAL, STEEL_DARK, n=6)
-
-
-def gun_barge():
-    p = Part("gun_barge", -0.06, -0.36, seed=59)
-    hex_barge(p, 0.2, 0.06)
-    p.m.box(-0.07, 0.05, 0.06, 0.1, -0.06, 0.04, ASHLAR, CONCRETE, bevel=0.003, top=(PAINT, shade(CONCRETE, 0.85)))
-    p.opening("+z", -0.03, 0.01, 0.06, 0.09, 0.008, back=(METAL, STEEL_DARK), reveal=(ASHLAR, CONCRETE), at=0.04)
-    gun_turret(p, -0.12, 0.06, 0.5, 0.06)
-    gun_turret(p, 0.11, 0.07, 0.9, 0.06)
-    gun_turret(p, -0.01, -0.02, 0.3, 0.1)
-    # radar dome and railings
-    p.d.cylinder(0.12, -0.1, 0.02, 0.02, 0.06, 0.08, METAL, NAVY, n=10)
-    p.d.loft([[(0.12 + math.cos(i * math.tau / 10) * 0.028 * math.cos(t), 0.08 + 0.028 * math.sin(t),
-                -0.1 + math.sin(i * math.tau / 10) * 0.028 * math.cos(t)) for i in range(10)]
-              for t in (0.0, 0.7, 1.3)], PAINT, WHITE)
-    return p
-
-
-def missile_barge():
-    p = Part("missiles", -0.46, 0.2, 0.4, seed=61)
-    hex_barge(p, 0.13, 0.05)
-    p.m.box(-0.06, 0.06, 0.05, 0.08, -0.05, 0.05, METAL, NAVY, bevel=0.003)
-    with p.at(0, 0.08, 0, 0.0):
-        for k in range(3):
-            z = (k - 1) * 0.03
-            a, b = (-0.05, 0.0, z), (0.1, 0.1, z)
-            p.d.tube(a, b, 0.012, PAINT, WHITE, n=8)
-            tip = (0.1 + 0.03 * 0.83, 0.1 + 0.03 * 0.55, z)
-            p.d.tube(b, tip, 0.012, PAINT, RED, n=8, r_end=0.001)
-            p.d.box(-0.06, -0.04, -0.005, 0.01, z - 0.016, z + 0.016, METAL, STEEL_DARK)
-    return p
-
-
-def radar_tower():
-    p = Part("radar", 0.46, 0.12, seed=67)
-    p.m.cylinder(0, 0, 0.09, 0.09, -0.04, 0.04, ASHLAR, CONCRETE, n=8, top=(PAINT, shade(CONCRETE, 0.85)))
-    lattice_tower(p, 0, 0, 0.04, 0.015, 0.04, 0.3, METAL, STEEL, levels=4)
-    # a tilted dish on top
-    with p.at(0, 0.31, 0, 0.6):
-        rings = [[(0.012 + 0.015 * t, math.sin(i * math.tau / 12) * 0.06 * t, math.cos(i * math.tau / 12) * 0.06 * t)
-                  for i in range(12)] for t in (0.15, 0.6, 1.0)]
-        p.d.loft(rings, PAINT, WHITE, cap0=True, cap1=False)
-        p.d.tube((0.0, 0.0, 0.0), (0.05, 0.0, 0.0), 0.004, METAL, STEEL, n=6)
-    p.d.cylinder(0, 0, 0.004, 0.004, 0.3, 0.36, METAL, STEEL, n=6)
-    p.d.cylinder(0, 0, 0.006, 0.006, 0.36, 0.37, GLOW, srgb(0xFF4A3A), n=6)
-    return p
-
-
-def sea_air_defense():
-    return [gun_barge(), missile_barge(), radar_tower()]
-
-
-# --- sea fort (energy shield) -----------------------------------------------------------------------------------------
-
-PYLON_R = 0.56
-
-
-def pylon(name, x, z):
-    """A slim white pylon on a dark float, teal light strips and a glowing crown."""
-    p = Part(name, x, z, seed=71)
-    p.d.cylinder(0, 0, 0.055, 0.055, -0.04, 0.025, PAINT, srgb(0x2E3236), n=12, top=(PAINT, srgb(0x3A3F44)))
-    p.m.cylinder(0, 0, 0.04, 0.024, 0.025, 0.24, PAINT, WHITE, n=8, caps=False)
-    for a in (0.0, math.pi / 2, math.pi, 3 * math.pi / 2):
-        with p.at(0, 0, 0, a):
-            p.d.box(-0.006, 0.006, 0.06, 0.2, 0.032 - 0.004 - 0.012 * 0.5, 0.036, GLOW, TEAL)
-    p.d.cylinder(0, 0, 0.028, 0.028, 0.24, 0.255, METAL, STEEL, n=8)
-    p.d.cylinder(0, 0, 0.02, 0.016, 0.255, 0.3, GLOW, TEAL, n=8)
-    p.d.cylinder(0, 0, 0.022, 0.0, 0.3, 0.32, METAL, STEEL, n=8)
-    return p
-
-
-def generator():
-    p = Part("generator", 0.0, -0.02, seed=73)
-    r = 0.15
-    pontoon_ring(p, 0, 0, r + 0.02)
-    p.m.cylinder(0, 0, r, r * 0.95, 0.03, 0.07, PAINT, WHITE, n=16, top=(PAINT, PALE))
-    p.d.cylinder(0, 0, r + 0.004, r + 0.004, 0.045, 0.055, PAINT, YELLOW, n=16, caps=False)
-    p.d.cylinder(0, 0, 0.07, 0.07, 0.07, 0.17, GLASS, TEAL_GLASS, n=12, caps=False)
-    p.d.cylinder(0, 0, 0.04, 0.04, 0.07, 0.16, GLOW, TEAL, n=10)
-    for i in range(6):
-        a = i * math.tau / 6
-        p.d.bar((math.cos(a) * 0.072, 0.07, math.sin(a) * 0.072), (math.cos(a) * 0.072, 0.17, math.sin(a) * 0.072),
-                0.008, PAINT, WHITE)
-    p.d.cylinder(0, 0, 0.085, 0.05, 0.17, 0.2, PAINT, WHITE, n=12)
-    p.d.cylinder(0, 0, 0.004, 0.004, 0.2, 0.27, METAL, STEEL, n=6)
-    # catwalk arms toward three of the pylons
-    for i in range(3):
-        a = math.pi / 6 + i * math.tau / 3
-        with p.at(0, 0, 0, -a):
-            p.d.box(r - 0.01, PYLON_R - 0.06, 0.06, 0.07, -0.012, 0.012, METAL, STEEL)
-            p.d.box(r - 0.01, PYLON_R - 0.06, 0.08, 0.084, 0.012, 0.015, METAL, STEEL)
-    return p
-
-
-def shield_ring():
-    """Pipes joining the pylons at mid height, and a faint glowing band between them."""
-    p = Part("shield", 0.0, 0.0, seed=79)
-    pts = [(math.cos(math.pi / 6 + i * math.tau / 6) * PYLON_R, math.sin(math.pi / 6 + i * math.tau / 6) * PYLON_R)
-           for i in range(6)]
-    for (ax, az), (bx, bz) in zip(pts, pts[1:] + pts[:1]):
-        p.d.tube((ax, 0.12, az), (bx, 0.12, bz), 0.008, PAINT, PALE, n=6)
-        p.d.tube((ax, 0.22, az), (bx, 0.22, bz), 0.003, GLOW, TEAL, n=4)
-    return p
-
-
-def sea_fort():
-    parts = []
-    for i in range(6):
-        a = math.pi / 6 + i * math.tau / 6
-        parts.append(pylon(f"pylon_{i}", math.cos(a) * PYLON_R, math.sin(a) * PYLON_R))
-    parts.append(generator())
-    parts.append(shield_ring())
-    return parts
-
-
-# --- submerged town ------------------------------------------------------------------------------------------------
-
-def glass_dome(name, x, z, r, seed, towers=()):
-    """A glass dome on a white rim just above the water, with little white blocks and green inside it."""
-    p = Part(name, x, z, seed=seed)
-    rng = random.Random(seed)
-    p.m.cylinder(0, 0, r + 0.012, r + 0.012, -0.06, 0.02, PAINT, WHITE, n=18, top=(PAINT, srgb(0x6E9A5A)))
-    p.d.cylinder(0, 0, r + 0.014, r + 0.014, 0.0, 0.01, GLASS, PANE, n=18, caps=False)
-    for _ in range(5):
-        bx, bz = rng.uniform(-r * 0.5, r * 0.5), rng.uniform(-r * 0.5, r * 0.5)
-        bh = rng.uniform(0.02, 0.05)
-        p.d.box(bx - 0.014, bx + 0.014, 0.02, 0.02 + bh, bz - 0.012, bz + 0.012, PAINT, WHITE, top=(PAINT, PALE))
-    for tx, tz, th in towers:
-        p.d.box(tx - 0.012, tx + 0.012, 0.02, th, tz - 0.012, tz + 0.012, PAINT, WHITE, top=(PAINT, PALE))
-    rings = [(r * math.cos(t), 0.02 + r * 0.85 * math.sin(t)) for t in (0.0, 0.5, 0.95, 1.3)]
-    p.d.loft([[(math.cos(i * math.tau / 18) * rr, y, math.sin(i * math.tau / 18) * rr) for i in range(18)]
-              for rr, y in rings], GLASS, srgb(0x6FAAB4), cap0=False, cap1=True)
-    for i in range(6):
-        a = i * math.tau / 6
-        for (ra, ya), (rb, yb) in zip(rings, rings[1:]):
-            p.d.bar((math.cos(a) * (ra + 0.002), ya, math.sin(a) * (ra + 0.002)),
-                    (math.cos(a) * (rb + 0.002), yb, math.sin(a) * (rb + 0.002)), 0.005, PAINT, WHITE)
-    p.d.cylinder(0, 0, 0.012, 0.008, rings[-1][1] - 0.004, rings[-1][1] + 0.02, PAINT, WHITE, n=8)
-    return p
-
-
-def city_tower(name, x, z, h, r, seed):
-    p = Part(name, x, z, seed=seed)
-    p.m.cylinder(0, 0, r * 1.5, r * 1.5, -0.12, 0.03, PAINT, WHITE, n=12, top=(PAINT, PALE))
-    p.m.cylinder(0, 0, r, r * 0.9, 0.03, h, PAINT, WHITE, n=12, caps=False)
-    for a in (0.0, 2.1, 4.2):
-        with p.at(0, 0, 0, a):
-            p.opening("+z", -r * 0.45, r * 0.45, 0.06, h - 0.04, 0.008, back=(GLASS, TEAL_GLASS), reveal=(PAINT, PALE),
-                      at=r * 0.93)
-    p.d.cylinder(0, 0, r * 1.15, r * 1.15, h, h + 0.016, PAINT, PALE, n=12)
-    p.d.cylinder(0, 0, r * 0.6, r * 0.3, h + 0.016, h + 0.05, PAINT, WHITE, n=12)
-    p.d.cylinder(0, 0, 0.003, 0.003, h + 0.05, h + 0.1, METAL, STEEL, n=6)
-    p.d.cylinder(0, 0, 0.006, 0.006, h + 0.1, h + 0.11, GLOW, TEAL, n=6)
-    return p
-
-
-def landing_deck(name, x, z, yaw):
-    p = Part(name, x, z, yaw, seed=83)
-    w, d = 0.2, 0.14
-    p.m.box(-w / 2, w / 2, -0.05, 0.025, -d / 2, d / 2, PAINT, srgb(0xD8D4C8), bevel=0.004,
-            top=(PAINT, srgb(0x9EA4A8)))
-    p.d.box(-w / 2 + 0.015, w / 2 - 0.015, 0.025, 0.026, -d / 2 + 0.015, d / 2 - 0.015, PAINT, YELLOW)
-    p.d.box(-w / 2 + 0.02, w / 2 - 0.02, 0.026, 0.027, -d / 2 + 0.02, d / 2 - 0.02, PAINT, srgb(0x9EA4A8))
-    p.d.box(-0.004, 0.004, 0.027, 0.028, -0.03, 0.03, PAINT, YELLOW)
-    p.d.box(-0.03, 0.03, 0.027, 0.028, -0.004, 0.004, PAINT, YELLOW)
-    return p
-
-
-def tubes(links):
-    """Glass tubes on white rings joining the domes and towers, just above the water."""
-    p = Part("tubes", 0.0, 0.0, seed=89)
-    for (ax, az), (bx, bz) in links:
-        dx, dz = bx - ax, bz - az
-        L = math.hypot(dx, dz)
-        ux, uz = dx / L, dz / L
-        a = (ax + ux * 0.08, 0.04, az + uz * 0.08)
-        b = (bx - ux * 0.08, 0.04, bz - uz * 0.08)
-        p.d.tube(a, b, 0.02, GLASS, srgb(0x6FAAB4), n=8, caps=False)
-        k = max(2, int(L / 0.08))
-        for i in range(k + 1):
-            t = i / k
-            c = tuple(a[j] + (b[j] - a[j]) * t for j in range(3))
-            p.d.tube((c[0] - ux * 0.005, c[1], c[2] - uz * 0.005), (c[0] + ux * 0.005, c[1], c[2] + uz * 0.005), 0.023,
-                     PAINT, WHITE, n=8)
-    return p
-
-
-def submerged_town():
-    spots = {
-        "dome_a": (-0.34, -0.28), "dome_b": (0.4, -0.22), "dome_c": (-0.4, 0.34),
-        "tower_a": (0.02, -0.5), "tower_b": (0.52, 0.22), "deck": (0.16, 0.44),
-    }
-    links = [(spots["dome_a"], spots["tower_a"]), (spots["tower_a"], spots["dome_b"]),
-             (spots["dome_b"], spots["tower_b"]), (spots["tower_b"], spots["deck"]),
-             (spots["dome_a"], spots["dome_c"])]
-    return [
-        glass_dome("dome_a", *spots["dome_a"], 0.15, 97, towers=((0.04, -0.03, 0.12),)),
-        glass_dome("dome_b", *spots["dome_b"], 0.11, 101),
-        glass_dome("dome_c", *spots["dome_c"], 0.095, 103),
-        city_tower("tower_a", *spots["tower_a"], 0.4, 0.04, 107),
-        city_tower("tower_b", *spots["tower_b"], 0.3, 0.034, 109),
-        landing_deck("deck", *spots["deck"], 0.3),
-        tubes(links),
-    ]
-
+# --- the group -----------------------------------------------------------------------------------------------------
 
 WATER = {"water": True}
 # Boats ring the tile and leave this radius free round its centre for the resource they work (BonusSpot.Place).
 BOATS = {**WATER, "lean": 0.0085, "centreRoom": 0.4}
-# These stand on the centre with the resource round them (ImprovementRenderer.Resources.cs): in the whole of an oil slick,
-# which bubbles no more, or inside a ring of the ice chunks the methane gas has frozen into.
-ON_OIL = {"world:oil": {"room": 0.82, "without": "tar"}}
-PLATFORM = {**WATER, "lean": 0, "resources": ON_OIL}
-EXTRACTION = {**WATER, "lean": 0.0085, "resources": {**ON_OIL, "world:methane": {"room": 0.55, "ring": 0.44, "without": "bubbles"}}}
+# Both of these stand round their resource, which stays in the open middle: a still oil slick without its bubbles, or the
+# methane's chunks of ice.
+SLICK = {"world:oil": {"room": 0.66, "without": "tar"}}
+PLATFORM = {**WATER, "lean": 0, "resources": SLICK}
+EXTRACTION = {**WATER, "lean": 0.005, "resources": {**SLICK, "world:methane": {"room": 0.55}}}
 
 MODELS = {
     "improvement_improvement_fishing_boats": (fishing_boats, "tile", BOATS),
     "improvement_improvement_whaling_boats": (whaling_boats, "tile", BOATS),
-    "improvement_improvement_offshore_platform": (offshore_platform, "tile", PLATFORM),
-    "improvement_improvement_extraction_facility": (extraction_facility, "tile", EXTRACTION),
-    "improvement_improvement_sea_air_defense": (sea_air_defense, "tile", WATER),
-    # In disrepair its shield is down and two pylons are gone.
-    "improvement_improvement_sea_fort": (sea_fort, "tile", {**WATER, "ruin": "shield,pylon_1,pylon_4"}),
-    "improvement_improvement_submerged_town": (submerged_town, "tile", WATER),
+    "improvement_improvement_offshore_platform": (offshore_platform.offshore_platform, "tile", PLATFORM),
+    "improvement_improvement_extraction_facility": (extraction_ring.extraction_facility, "tile", EXTRACTION),
+    "improvement_improvement_sea_fort": (forcefield.sea_fort, "tile", {**WATER, "lean": 0, "apart": {"field": False}, "centreRoom": 0.58, **forcefield.RUIN}),
+    "improvement_improvement_submerged_town": (sea_town.submerged_town, "tile", {**WATER, "lean": 0}),
 }

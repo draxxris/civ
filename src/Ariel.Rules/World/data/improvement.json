@@ -1120,7 +1120,7 @@
     "help": "",
     "hillsMakesValid": false,
     "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_misc_buttons.dds,1,9",
-    "id": "world:improvement_improvement_dome_farm",
+    "id": "world:improvement_improvement_climate_farm",
     "improvementPillage": null,
     "improvementUpgrade": null,
     "irrigatedYieldChange": {
@@ -1129,7 +1129,7 @@
       "production": 0
     },
     "isWater": false,
-    "name": "Dome Farm",
+    "name": "Climate Farm",
     "noFreshWater": false,
     "outsideBorders": false,
     "peakMakesValid": false,
@@ -1469,7 +1469,7 @@
     "icon": ",Art/Interface/Buttons/Builds/BuildFarm.dds,Art/Interface/Buttons/Actions_Builds_LeaderHeads_Specialists_Atlas.dds,3,7",
     "id": "world:improvement_improvement_farm",
     "improvementPillage": null,
-    "improvementUpgrade": "world:improvement_improvement_dome_farm",
+    "improvementUpgrade": "world:improvement_improvement_climate_farm",
     "irrigatedYieldChange": {
       "commerce": 0,
       "food": 1,
@@ -3314,7 +3314,7 @@
     "icon": ",Art/Interface/Buttons/Builds/BuildPasture.dds,Art/Interface/Buttons/Actions_Builds_LeaderHeads_Specialists_Atlas.dds,8,7",
     "id": "world:improvement_improvement_pasture",
     "improvementPillage": null,
-    "improvementUpgrade": "world:improvement_improvement_dome_farm",
+    "improvementUpgrade": "world:improvement_improvement_climate_farm",
     "irrigatedYieldChange": {
       "commerce": 0,
       "food": 0,
@@ -3586,7 +3586,7 @@
     "icon": ",Art/Interface/Buttons/Builds/BuildPlantation.dds,Art/Interface/Buttons/Actions_Builds_LeaderHeads_Specialists_Atlas.dds,1,9",
     "id": "world:improvement_improvement_plantation",
     "improvementPillage": null,
-    "improvementUpgrade": "world:improvement_improvement_dome_farm",
+    "improvementUpgrade": "world:improvement_improvement_climate_farm",
     "irrigatedYieldChange": {
       "commerce": 0,
       "food": 0,
@@ -3793,74 +3793,6 @@
     "upgradeTime": 0,
     "validFeatures": {},
     "validTerrains": {},
-    "yieldChanges": {
-      "commerce": 0,
-      "food": 0,
-      "production": 0
-    }
-  },
-  {
-    "actsAsCity": false,
-    "advancedStartCost": 60,
-    "advancedStartCostIncrease": 0,
-    "bonusEffects": {},
-    "carriesIrrigation": false,
-    "defenseModifier": 0,
-    "era": null,
-    "featureGrowth": 0,
-    "freshWaterMakesValid": false,
-    "goody": false,
-    "goodyRange": 0,
-    "help": "{icon:bullet}\u002B50% Air Defense",
-    "hillsMakesValid": false,
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_misc_buttons.dds,4,10",
-    "id": "world:improvement_improvement_sea_air_defense",
-    "improvementPillage": null,
-    "improvementUpgrade": null,
-    "irrigatedYieldChange": {
-      "commerce": 0,
-      "food": 0,
-      "production": 0
-    },
-    "isWater": true,
-    "name": "Aquatic Anti-Air Defense",
-    "noFreshWater": false,
-    "outsideBorders": true,
-    "peakMakesValid": false,
-    "pedia": " ",
-    "permanent": false,
-    "pillageGold": 0,
-    "prereqNatureYields": {
-      "commerce": 0,
-      "food": 0,
-      "production": 0
-    },
-    "prereqTech": null,
-    "requirements": null,
-    "requiresFeature": false,
-    "requiresFlatlands": false,
-    "requiresIrrigation": false,
-    "requiresRiverSide": false,
-    "riverSideMakesValid": false,
-    "riverSideYieldChange": {
-      "commerce": 0,
-      "food": 0,
-      "production": 0
-    },
-    "routeYieldChanges": {},
-    "strategy": "",
-    "techYieldChanges": {},
-    "tilesPerGoody": 0,
-    "traitYieldChanges": {},
-    "unsupported": [
-      "ArtDefineTag"
-    ],
-    "upgradeTime": 0,
-    "validFeatures": {},
-    "validTerrains": {
-      "world:coast": true,
-      "world:ocean": true
-    },
     "yieldChanges": {
       "commerce": 0,
       "food": 0,
@@ -5136,7 +5068,7 @@
     "icon": ",Art/Interface/Buttons/Builds/BuildWinery.dds,Art/Interface/Buttons/Actions_Builds_LeaderHeads_Specialists_Atlas.dds,6,8",
     "id": "world:improvement_improvement_winery",
     "improvementPillage": null,
-    "improvementUpgrade": "world:improvement_improvement_dome_farm",
+    "improvementUpgrade": "world:improvement_improvement_climate_farm",
     "irrigatedYieldChange": {
       "commerce": 0,
       "food": 0,

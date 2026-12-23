@@ -285,12 +285,12 @@ def doorway(p):
     b.box(x - w - 0.018, x + w + 0.018, lintel - 0.002, lintel + 0.016, z - 0.004, z + 0.013, PAINT, POSTS[2])
 
 
-def tiles(p, eave, ridge, courses, width, seed, loose=0.0):
-    """A slope of tiles; loose is the share that have ridden up and stand proud of the rest, never one at a gable, where it would
+def tiles(p, eave, ridge, courses, width, seed, loose=0.0, tones=TILES):
+    """A slope of tiles in tones; loose is the share that have ridden up and stand proud of the rest, never one at a gable, where it would
     be seen from beneath. Every tile that shows a side has one, down into the deck: a bare sheet looks hollow from the gable."""
     b, r = p.d, p.random
     x0, x1 = sorted((eave[0][0], eave[1][0]))
-    for rgb, faces, out in roofing.laid(eave, ridge, TILES, courses, width, thick=0.006, seed=seed):
+    for rgb, faces, out in roofing.laid(eave, ridge, tones, courses, width, thick=0.006, seed=seed):
         rgb = shade(rgb, r.uniform(0.93, 1.07))
         top, lip = ([Vector(q) for q in face] for face in faces)
         for q in top + lip:  # roofing.laid leaves out a last sliver of a tile: its neighbour takes its place

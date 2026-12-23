@@ -1,5 +1,8 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
+render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled;
+stencil_mode read, compare_not_equal, 1; // not over a unit (UnitActor.HideMarkers)
+
+#include "marker_common.gdshaderinc"
 
 // The marker under the selected unit: a bevelled gold ring in a dark outline, a soft glow, and chevrons that
 // point at the unit, turn slowly and breathe in and out. Everything has a drop shadow for depth.
@@ -103,5 +106,5 @@ void fragment() {
 	colour.rgb = mix(colour.rgb, vec3(1.0), 0.55 * glint * step(ring, 0.0));
 
 	ALBEDO = colour.rgb;
-	ALPHA = colour.a * marker_colour.a;
+	ALPHA = colour.a * marker_colour.a * marker_seen(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 }

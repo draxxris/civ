@@ -1,8 +1,14 @@
 {
   "name": "clones",
   "model": "src/Ariel.Rules/Military/art/models/clones.glb",
-  "texture_path": "art/units/nextwar_cloneworker/clone_worker_128.dds",
+  "texture_path": [
+    "art/shared/modern_worker_tools_64.dds",
+    "art/shared/worker_tools.dds",
+    "art/units/nextwar_cloneworker/clone_worker_128.dds"
+  ],
   "textures": [
+    "art/shared/modern_worker_tools_64.dds",
+    "art/shared/worker_tools.dds",
     "art/units/nextwar_cloneworker/clone_worker_128.dds"
   ],
   "triangles": 802,

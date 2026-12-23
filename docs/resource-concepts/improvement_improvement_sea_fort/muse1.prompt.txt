@@ -1,0 +1,10 @@
+Draw one image divided into a 2x2 grid of four equal cells, separated by thin straight white lines. It is concept art for a 3D model on a strategy game map: a far-future sea defence that projects a force field: ships on its tile are protected, so the middle of the design is open water for a ship to sit in. It looks like a defence work with emitters and blue energy, not a town: no domes, no houses, no lit windows. Every cell shows a different design of it.
+
+The first reference image only shows the camera angle and the layout: ignore its design completely. Every cell has that layout: the design close up in its left half and the very same design small in its right half, wholly inside the cell, on plain calm blue sea water, seen from a high camera angle (50 degrees down), with a soft shadow falling to the lower right on the water. The water is plain and flat all round: no square or round water block, no island, no sand, no grass, no base or slab; white foam only where a part meets the water. The other reference images show finished models of other improvements: match their finish, colours and level of simplification, but not their shapes.
+
+Style: a stylised, hand-crafted 3D game asset with few big, readable shapes, clean silhouettes and clear colours, calm smooth surfaces without fine detail, simple enough to build as a low-poly mesh; not photorealistic. Each design has enough content to be interesting but is not busy. Most of it is lower than half of the tile's radius, with at most one tower or mast taller, and all of it is well inside the tile, leaving some open space in the middle and at the edge. No people, animals, text, numbers, labels or flags.
+
+Top left cell: a ring of four slim emitter pylons on floats, with faint blue energy arcs between them, open in the middle
+Top right cell: an open horseshoe of low armoured sea platforms with glowing emitters
+Bottom left cell: three big curved shield fins standing in the water round an open middle
+Bottom right cell: a half ring of pale blue see-through shield panels between armoured buoys, with one control pod

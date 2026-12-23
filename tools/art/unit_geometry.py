@@ -1,4 +1,6 @@
 """Convert NIF hierarchy, geometry, materials, and skin bindings."""
+import re
+
 import numpy as np
 from PIL import Image
 from pyffi.formats.nif import NifFormat as N
@@ -42,9 +44,11 @@ def skin_arrays(shape, warnings):
     return joints, values
 
 
-def diffuse_source(prop):
-    base = prop.base_texture.source if prop.has_base_texture else None
-    team_color = base is not None and text(base.file_name).lower() == "teamcolor.bmp"
+def diffuse_slot(prop):
+    """(texture slot that holds the diffuse map or None, team colour flag). The slot's uv_set names the texture
+    coordinates the map is drawn with."""
+    base = prop.base_texture if prop.has_base_texture and prop.base_texture.source else None
+    team_color = base is not None and text(base.source.file_name).lower() == "teamcolor.bmp"
     if base and not team_color:
         return base, False
     # Civ4's shader NIFs put their diffuse map in the detail slot. The decal
@@ -53,8 +57,24 @@ def diffuse_source(prop):
     for slot in slots:
         descriptor = getattr(prop, slot)
         if getattr(prop, "has_" + slot) and descriptor.source:
-            return descriptor.source, team_color
+            return descriptor, team_color
     return base, team_color
+
+
+def diffuse_source(prop):
+    slot, team_color = diffuse_slot(prop)
+    return (slot.source if slot else None), team_color
+
+
+def diffuse_uv_set(shape):
+    """Which of the shape's texture coordinate sets its diffuse map uses. A team colour base tiles over set 0 while the
+    picture in the decal slot uses set 1, so the picture must not be drawn with set 0."""
+    for prop in shape.properties:
+        if isinstance(prop, N.NiTexturingProperty):
+            slot, _ = diffuse_slot(prop)
+            if slot is not None:
+                return slot.uv_set
+    return 0
 
 
 def soft_alpha(path):
@@ -83,12 +103,23 @@ def material_texture(glb, prop, assets, folders, warnings):
         return None, team_color, False
 
 
+def is_light_only(alpha, light):
+    """True for a flame's glow: drawn by addition (source ONE, destination ONE) in a material that only emits."""
+    additive = alpha.flags & 1 and not (alpha.flags >> 1) & 15 and not (alpha.flags >> 5) & 15
+    if not additive or light is None:
+        return False
+    color = light.diffuse_color
+    return max(color.r, color.g, color.b) <= 0
+
+
 def mesh_material(glb, shape, assets, folders, warnings):
     material = {"name": "Diffuse", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 1},
                 "doubleSided": True}
     team_color = soft = False
-    alpha = None
+    alpha = light = None
     for prop in shape.properties:
+        if isinstance(prop, N.NiMaterialProperty):
+            light = prop
         if isinstance(prop, N.NiTexturingProperty):
             texture, team_color, soft = material_texture(glb, prop, assets, folders, warnings)
             if texture is not None:
@@ -97,7 +128,12 @@ def mesh_material(glb, shape, assets, folders, warnings):
             alpha = prop
     if alpha is not None:
         blend, test = alpha.flags & 1, alpha.flags & 512
-        if blend and soft:
+        if is_light_only(alpha, light):
+            # glTF has neither additive blending nor the source's fade between clips, and a plain cutout shows
+            # the glow as a solid square on a unit at rest. Keep the part and its texture, but draw nothing.
+            material["alphaMode"] = "BLEND"
+            material["pbrMetallicRoughness"]["baseColorFactor"] = [1, 1, 1, 0]
+        elif blend and soft:
             # Blended textures with partial alpha (rotor blurs, smoke) must blend; a zero-threshold test would
             # otherwise draw them as solid discs.
             material["alphaMode"] = "BLEND"
@@ -217,7 +253,8 @@ def mesh_attributes(glb, shape, deform=None):
                   "NORMAL": glb.accessor(normals, "VEC3", target=34962)}
     if geometry.uv_sets:
         # NIF and glTF both store texture coordinates from the upper-left corner.
-        uv = [[v.u, v.v] for v in geometry.uv_sets[0]]
+        wanted = diffuse_uv_set(shape)
+        uv = [[v.u, v.v] for v in geometry.uv_sets[wanted if 0 <= wanted < len(geometry.uv_sets) else 0]]
         attributes["TEXCOORD_0"] = glb.accessor(uv, "VEC2", target=34962)
     primitive = {"attributes": attributes,
                  "indices": glb.accessor(triangles.reshape(-1), "SCALAR", "<u4", target=34963)}
@@ -262,6 +299,16 @@ def add_shape(glb, shape, ids, worlds, assets, folders, warnings, vis):
     node["mesh"] = len(glb.doc["meshes"])
     glb.doc["meshes"].append({"name": text(shape.name), "primitives": [primitive]})
     return points, triangles
+
+
+# Names the source artists gave the solids that stand for bones and for the places of effects.
+HELPER = re.compile(r"(Bone|DUMMY_|EFFECT_)")
+
+
+def is_helper(name, textured):
+    """Whether a mesh is a rigging helper that was left visible: it stands for a bone or an effect and has no texture. Drawn,
+    it is a stray white needle, and the unit is centred, sized and seated by it."""
+    return not textured and HELPER.match(name) is not None
 
 
 class Visibility:
@@ -330,6 +377,9 @@ def geometry(data, assets, folders, warnings, controlled=frozenset(), shown=lamb
         # Hidden meshes generally are projectile/effect attachments.
         if shape.flags & 1:
             warnings.append("Hidden geometry omitted: " + text(shape.name))
+            continue
+        if is_helper(text(shape.name), any(isinstance(p, N.NiTexturingProperty) and diffuse_source(p)[0] for p in shape.properties)):
+            warnings.append("Rigging helper omitted: " + text(shape.name))
             continue
         points, triangles = add_shape(glb, shape, ids, worlds, assets, folders, warnings, vis)
         all_points.append(points)
