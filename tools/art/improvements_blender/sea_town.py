@@ -1,13 +1,11 @@
 """The submerged town, after the approved concept in docs/resource-concepts/improvement_improvement_submerged_town (muse1, top
-left): glass domes of different sizes with lit houses in them, joined by thick tubes, and a small lit dock.
+left), changed at the developer's wish: closed domes of different sizes that do not show what is in them, joined by thick tubes, and a
+small dock of concrete slabs.
 
 It is laid out as a thin ring, for a ship 1.17 long lies in the middle of its tile, turned any way: nothing stands nearer to the
 middle than 0.58, and only foam reaches farther than REACH, just short of the tile's nearest edge. The largest ships are longer than
 the ring is wide: they lie over its tubes, which are low, and mostly between its domes, which are few. The ring is open between the
 dock and the front dome, the way in. Angles go round the tile from its right (+X) by its front (+Z).
-
-The game draws no see-through surfaces here, so each dome's glass is drawn on its inner side only: the panes near the camera are not
-there and show the houses, and the far ones stand behind them, lit from the floor. Streaks on the outside say that there is glass.
 """
 from __future__ import annotations
 
@@ -17,16 +15,16 @@ from typing import NamedTuple
 from mathutils import Vector
 
 from .foam import FOAM_SOFT, circle, foam
-from .kit_works import GLOW, PAINT, WOOD, P, Part, shade, tone
+from .kit_works import GLOW, PAINT, P, Part, shade, tone
 
 REACH = 0.86
 
 WHITE, WHITE_WORN = tone(0xE9EAE6), tone(0xF6F4EE)
 WET = tone(0x4E6A70)
 TEAL = tone(0x84BDC4)
-PLANKS = [tone(c) for c in (0xF0E0C4, 0xE6D2B0, 0xF6EAD4)]
-SEAM = tone(0x7C684E)
-POST, POST_WORN = tone(0xC9A57C), tone(0xE2C6A0)
+CONCRETE = [tone(c) for c in (0xB9BCBA, 0xC6C8C4, 0xAEB2B1)]
+CONCRETE_SIDE, JOINT = tone(0x8E9494), tone(0x4C5356)
+STEEL = tone(0x5C666B)
 
 
 def lamp(hex_colour, k=1.0):
@@ -34,14 +32,9 @@ def lamp(hex_colour, k=1.0):
     return shade(tone(hex_colour), 0.4 * k)
 
 
-WALLS = [lamp(c, 0.78) for c in (0xF2DDB4, 0xEBCB98, 0xF4E6CC)]
-ROOFS = [lamp(c, 0.95) for c in (0xDD7748, 0xD0663C, 0xE38F58)]
-WINDOW = lamp(0xFFE27A, 2.4)
-FLAME = lamp(0xFFC266, 1.7)
-FLOOR, FLOOR_EDGE = lamp(0xFFD58A, 1.3), lamp(0xF3BC6C, 1.15)
-# The far panes, from the floor to the crown: warm light below, sea-green glass above.
-PANES = [lamp(0xFFC470, 1.05), lamp(0xEFC988, 0.95), lamp(0xB4CDB4, 0.85), lamp(0x86BCBC, 0.8), lamp(0x86BCBC, 0.85)]
-RIB_INSIDE = lamp(0xD9D6C2, 0.75)
+LIGHT = lamp(0x7FF0FF, 2.2)
+# The closed shell of a dome, from its foot to its crown: deep sea-green below, paler where it faces the sky.
+SHELL = [tone(c) for c in (0x2F7C8C, 0x3F93A1, 0x5FAFB9, 0x8CCBCF, 0xB4E0E0)]
 GLINT = tone(0xD6EEF0)
 
 
@@ -73,7 +66,7 @@ def spot(angle, r, y=0.0):
     return Vector((math.cos(a) * r, y, math.sin(a) * r))
 
 
-def fade(p, points, colours, out, kind=GLOW):
+def fade(p, points, colours, out, kind=PAINT):
     """A face with a colour for each of its corners."""
     face = p.d.facet(points, out, kind, colours[0])
     places = [(p.xf @ P(*q), colour) for q, colour in zip(points, colours)]
@@ -91,11 +84,11 @@ def shell(dome, i, turn, k=1.0):
 # --- the domes -------------------------------------------------------------------------------------------------------
 
 def frame(p, dome):
-    """The white foot at the water, the ribs, a thin bar between them and the crown."""
+    """The white foot at the water with its band of light, the ribs, a bar between them and the crown."""
     r, n = dome.radius, dome.panes * 2
     glass = r - GLASS_IN
-    p.d.revolve(0, 0, [(r, -0.05), (r - 0.003, 0.03), (r - 0.009, 0.039), (glass - 0.008, SPRING + 0.002), (glass - 0.008, 0.02)], n,
-                lambda i, k: (GLOW, PANES[0]) if k == 3 else (PAINT, (WHITE, WHITE_WORN, WHITE)[k]), smooth=True)
+    p.d.revolve(0, 0, [(r, -0.05), (r - 0.002, 0.018), (r - 0.002, 0.028), (r - 0.009, 0.039), (glass - 0.008, SPRING + 0.002)], n,
+                lambda i, k: (GLOW, LIGHT) if k == 1 and i % 4 else (PAINT, WHITE_WORN if k == 2 else WHITE), smooth=True)
     turns = (0.0, 0.36, 0.72, 1.08, 1.42)
     for i in range(dome.panes):
         a = i * math.tau / dome.panes
@@ -107,89 +100,40 @@ def frame(p, dome):
             rows.append((c - w, c + w, b + w, b - w))
         for low, high in zip(rows, rows[1:]):
             out = low[0] + low[1] - low[2] - low[3]
-            for k, (way, kind, colour) in enumerate(((out, PAINT, WHITE_WORN), (across, PAINT, WHITE), (-out, GLOW, RIB_INSIDE), (-across, PAINT, WHITE))):
+            for k, way, colour in ((0, out, WHITE_WORN), (1, across, WHITE), (3, -across, WHITE)):
                 j = (k + 1) % 4
-                p.d.facet([low[k], low[j], high[j], high[k]], way, kind, colour)
-        q, s = shell(dome, i, RINGS[2], 1.012), shell(dome, i + 1, RINGS[2], 1.012)
+                p.d.facet([low[k], low[j], high[j], high[k]], way, PAINT, colour)
+        q, s = shell(dome, i, RINGS[2], 1.014), shell(dome, i + 1, RINGS[2], 1.014)
         up, out = Vector((0, 0.0036, 0)), q + s - Vector((0, 2 * SPRING, 0))
         p.d.facet([q - up, s - up, s + up, q + up], out, PAINT, WHITE)
-        p.d.facet([q - up, s - up, s + up, q + up], -out, GLOW, RIB_INSIDE)
     top = shell(dome, 0, math.pi / 2).y
     k = glass / 0.134
-    p.d.revolve(0, 0, [(0.027 * k, top - 0.008), (0.034 * k, top + 0.001), (0.03 * k, top + 0.01), (0.014 * k, top + 0.017), (0.0, top + 0.018)], 8,
-                lambda i, k: (PAINT, WHITE if k < 2 else WHITE_WORN))
+    p.d.revolve(0, 0, [(0.027 * k, top - 0.008), (0.034 * k, top + 0.001), (0.03 * k, top + 0.01), (0.014 * k, top + 0.017), (0.0, top + 0.021)], 8,
+                lambda i, k: (GLOW, LIGHT) if k == 3 else (PAINT, WHITE if k < 2 else WHITE_WORN))
 
 
 def panes(p, dome):
-    """The glass: its far side, lit from below, and a few streaks of light on its near side."""
+    """The closed shell between the ribs, with a few streaks of light on it."""
     middle = Vector((0, SPRING, 0))
     for i in range(dome.panes):
         for k, (a, b) in enumerate(zip(RINGS, RINGS[1:])):
             corners = [shell(dome, i, a), shell(dome, i + 1, a), shell(dome, i + 1, b), shell(dome, i, b)]
-            tint = p.random.uniform(0.94, 1.06)
-            fade(p, corners, [shade(PANES[k], tint)] * 2 + [shade(PANES[k + 1], tint)] * 2, middle - corners[0])
-
-        def on(u, v, k=1.006):
-            """The point u across the pane and v of the way from its foot to its crown."""
-            t = v * RINGS[-1]
-            return shell(dome, i, t, k).lerp(shell(dome, i + 1, t, k), u)
-
-        # Sea-green round the crown and down one edge of every pane: the glass seen edge on.
-        teal = TEAL if i % 2 else shade(TEAL, 0.93)
-        p.d.facet([on(0.02, 0.72), on(0.98, 0.72), on(0.98, 0.99), on(0.02, 0.99)], on(0.5, 0.9) - middle, PAINT, teal)
-        p.d.facet([on(0.03, 0.26), on(0.32, 0.72), on(0.03, 0.72)], on(0.1, 0.5) - middle, PAINT, teal)
+            tint = p.random.uniform(0.95, 1.05)
+            fade(p, corners, [shade(SHELL[k], tint)] * 2 + [shade(SHELL[k + 1], tint)] * 2, sum(corners, Vector()) / 4 - middle)
         if i % 3 == 1:
-            p.d.facet([on(0.42, 0.22), on(0.54, 0.22), on(0.80, 0.66), on(0.68, 0.66)], on(0.6, 0.45) - middle, PAINT, GLINT)
+            def on(u, t):
+                """The point u across the pane at the angle t over the horizon."""
+                return shell(dome, i, t, 1.012).lerp(shell(dome, i + 1, t, 1.012), u)
 
-
-def house(p, x, z, yaw, wide, deep, wall, seed, base=0.02):
-    """A house of a few big shapes: pale walls, a lit window on each side and a tiled roof with a ridge along X."""
-    rise = deep * 0.42
-    walls, roof = WALLS[seed % 3], ROOFS[seed % 3]
-    w, d, top = wide / 2, deep / 2, base + wall
-    with p.at(x, 0, z, yaw):
-        p.d.box(-w, w, base, top, -d, d, GLOW, walls)
-        for s in (-1, 1):
-            p.d.facet([(s * w, top, -d), (s * w, top, d), (s * w, top + rise, 0)], (s, 0, 0), GLOW, shade(walls, 0.86))
-            o, e = 0.006, d + 0.007
-            low = top - 0.007 * rise / d
-            p.d.facet([(-w - o, low, s * e), (w + o, low, s * e), (w + o, top + rise + 0.003, 0), (-w - o, top + rise + 0.003, 0)], (0, d, s * rise), GLOW, shade(roof, 1.0 if s > 0 else 0.72))
-            h0, h1, u = base + wall * 0.3, base + wall * 0.82, min(0.011, w * 0.32)
-            for c in ((-w * 0.45, w * 0.45) if wide > 0.055 else (0.0,)):
-                p.d.facet([(c - u, h0, s * (d + 0.001)), (c + u, h0, s * (d + 0.001)), (c + u, h1, s * (d + 0.001)), (c - u, h1, s * (d + 0.001))], (0, 0, s), GLOW, WINDOW)
-            p.d.facet([(s * (w + 0.001), h0, -u), (s * (w + 0.001), h0, u), (s * (w + 0.001), h1, u), (s * (w + 0.001), h1, -u)], (s, 0, 0), GLOW, WINDOW)
-
-
-HOUSES = {  # x, z, turn, width, depth and wall height, before the dome's own turn is taken off
-    "great": [(-0.004, -0.044, 0.12, 0.09, 0.064, 0.1), (-0.06, 0.042, 0.5, 0.062, 0.052, 0.052), (0.05, 0.046, -0.35, 0.066, 0.052, 0.062)],
-    "middle": [(0.03, -0.038, -0.2, 0.078, 0.06, 0.09), (-0.044, 0.026, 0.3, 0.068, 0.054, 0.056), (0.046, 0.054, 0.1, 0.056, 0.046, 0.044)],
-    "front": [(-0.022, -0.03, 0.3, 0.074, 0.056, 0.08), (0.03, 0.04, -0.3, 0.064, 0.05, 0.05)],
-    "small": [(0.0, -0.004, -0.15, 0.078, 0.058, 0.07)],
-}
+            p.d.facet([on(0.3, 0.42), on(0.46, 0.42), on(0.72, 0.72), on(0.56, 0.72)], on(0.5, 0.57) - middle, PAINT, GLINT)
 
 
 def dome_town(dome):
-    """A dome's frame, its lit floor and its houses."""
     at = spot(dome.angle, dome.out)
     p = Part("dome_" + dome.name, at.x, at.z, seed=int(dome.angle))
+    panes(p, dome)
     frame(p, dome)
-    n = dome.panes
-    r = (dome.radius - GLASS_IN - 0.006) / math.cos(math.pi / n)  # its corners lie under the foot, so no gap shows at its edge
-    for i in range(n):
-        a, b = (Vector((math.cos(t) * r, 0.021, math.sin(t) * r)) for t in (i * math.tau / n, (i + 1) * math.tau / n))
-        fade(p, [Vector((0, 0.021, 0)), a, b], [FLOOR, FLOOR_EDGE, FLOOR_EDGE], (0, 1, 0))
-    for k, (x, z, yaw, *size) in enumerate(HOUSES[dome.name]):
-        house(p, x, z, yaw, *size, seed=k + int(dome.angle))
-    return p.weather(vary=0.06, size=0.08, foot=0.018, grime=WET, dirt=0.35, fill=2.3)
-
-
-def glass():
-    p = Part("glass", seed=8)
-    for dome in DOMES:
-        at = spot(dome.angle, dome.out)
-        with p.at(at.x, 0, at.z):
-            panes(p, dome)
-    return p
+    return p.weather(vary=0.05, size=0.08, foot=0.018, grime=WET, dirt=0.3, fill=2.3)
 
 
 # --- the tubes -------------------------------------------------------------------------------------------------------
@@ -240,29 +184,33 @@ def tubes():
 # --- the dock --------------------------------------------------------------------------------------------------------
 
 def dock():
-    """A plank pier on posts at the end of the tube, a shorter one off its outer side, and lamps on its corners. In the part's frame
-    +Z is outward and +X runs along the ring to the tube."""
+    """A landing of big concrete slabs on square piers at the end of the tube, a shorter one off its outer side, steel bollards and
+    low lamps on its corners. In the part's frame +Z is outward and +X runs along the ring to the tube."""
     at = spot(DOCK, 0.735)
     p = Part("dock", at.x, at.z, math.pi / 2 - math.radians(DOCK), seed=21)
-    y = 0.044
+    y, thick, gap = 0.046, 0.024, 0.0035
     half, inner, outer = 0.132, -0.078, 0.03
 
-    def deck(x0, x1, z0, z1, count):
-        for k in range(count):
-            a, b = x0 + (x1 - x0) * k / count, x0 + (x1 - x0) * (k + 1) / count - 0.0028
-            p.d.box(a, b, y - 0.012, y + p.random.uniform(0, 0.0015), z0, z1, WOOD, p.random.choice(PLANKS))
-        for z in (z0 + 0.006, z1 - 0.006):
-            p.d.box(x0, x1, y - 0.022, y - 0.008, z - 0.005, z + 0.005, WOOD, SEAM)
+    def deck(x0, x1, z0, z1, across, deep):
+        """Slabs with open joints on one darker bed."""
+        p.d.box(x0 + 0.004, x1 - 0.004, y - thick - 0.008, y - 0.006, z0 + 0.004, z1 - 0.004, PAINT, JOINT)
+        for i in range(across):
+            for k in range(deep):
+                a, b = (x0 + (x1 - x0) * t / across for t in (i, i + 1))
+                c, d = (z0 + (z1 - z0) * t / deep for t in (k, k + 1))
+                p.d.box(a + gap / 2, b - gap / 2, y - thick, y + p.random.uniform(0, 0.0012), c + gap / 2, d - gap / 2, PAINT, p.random.choice(CONCRETE))
 
-    deck(-half, half, inner, outer, 9)
-    deck(-0.055, 0.045, outer + 0.003, outer + 0.075, 4)
-    lit = [(-half, inner), (-half, outer), (0.045, outer + 0.075), (half - 0.01, outer)]
-    bare = [(half - 0.01, inner), (-0.055, outer + 0.075), (0.0, inner)]
-    for x, z in lit + bare:
-        high = y + (0.052 if (x, z) in lit else 0.024)
-        p.d.cylinder(x, z, 0.0095, 0.0085, -0.06, high, WOOD, POST, n=6, top=(WOOD, POST_WORN))
-        if (x, z) in lit:
-            p.d.revolve(x, z, [(0.008, high), (0.0135, high + 0.006), (0.0135, high + 0.02), (0.0, high + 0.032)], 6, lambda i, k: (GLOW, FLAME))
+    deck(-half, half, inner, outer, 4, 2)
+    deck(-0.06, 0.05, outer, outer + 0.072, 2, 1)
+    for x, z in ((-half + 0.02, inner + 0.02), (-half + 0.02, outer - 0.02), (half - 0.02, inner + 0.02), (half - 0.02, outer - 0.02), (-0.04, outer + 0.052), (0.03, outer + 0.052)):
+        p.d.box(x - 0.013, x + 0.013, -0.06, y - thick, z - 0.013, z + 0.013, PAINT, CONCRETE_SIDE)
+    for x, z in ((-half + 0.012, inner + 0.012), (-half + 0.012, outer - 0.012), (half - 0.012, outer - 0.012), (0.038, outer + 0.06)):
+        p.d.box(x - 0.0065, x + 0.0065, y, y + 0.026, z - 0.0065, z + 0.0065, PAINT, WHITE)
+        p.d.box(x - 0.0075, x + 0.0075, y + 0.026, y + 0.038, z - 0.0075, z + 0.0075, GLOW, LIGHT)
+        p.d.box(x - 0.009, x + 0.009, y + 0.038, y + 0.043, z - 0.009, z + 0.009, PAINT, WHITE_WORN)
+    for x, z in ((-0.048, outer + 0.06), (-0.04, inner + 0.012), (0.04, inner + 0.012)):
+        p.d.cylinder(x, z, 0.007, 0.007, y, y + 0.014, PAINT, STEEL, n=6, top=(PAINT, STEEL))
+        p.d.cylinder(x, z, 0.0105, 0.0095, y + 0.014, y + 0.02, PAINT, STEEL, n=6, top=(PAINT, STEEL))
     return p.weather(vary=0.1, size=0.05, foot=0.03, grime=WET, dirt=0.7, fill=2.2)
 
 
@@ -285,4 +233,4 @@ def wash():
 
 
 def submerged_town():
-    return [*(dome_town(dome) for dome in DOMES), glass(), tubes(), dock(), wash()]
+    return [*(dome_town(dome) for dome in DOMES), tubes(), dock(), wash()]

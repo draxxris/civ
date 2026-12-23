@@ -795,7 +795,7 @@ def platform():
     giant storage drum."""
     p = Part("platform", yaw=RIG_YAW, seed=29)
     rng = p.random
-    half, lower, deck, leg = 0.31, 0.044, 0.11, RIG_LEG
+    half, lower, deck, leg = 0.31, 0.225, 0.291, RIG_LEG
     for sx in (-1, 1):
         for sz in (-1, 1):
             tube = p.d.revolve(sx * leg, sz * leg, [(0.076, -0.14), (0.076, 0.0), (0.076, 0.022), (0.066, 0.034), (0.061, 0.036), (0.061, lower)],
