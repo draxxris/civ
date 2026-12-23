@@ -7,7 +7,7 @@
 
 A part whose texture the converter could not find has a material without one and draws solid white. This tool
 reads the unit's source art again and copies the texture, with the alpha settings that belong to it, into each
-such material. A rigging helper (unit_geometry.is_helper) keeps its node and loses its mesh. All other geometry, skeleton and animation bytes stay as they are, which a new conversion does not promise.
+such material, and where a part drew its picture with the wrong set of texture coordinates it writes the right set. A rigging helper (unit_geometry.is_helper) keeps its node and loses its mesh. All other geometry, skeleton and animation bytes stay as they are, which a new conversion does not promise.
 
 Run: mise run art:unit-textures -- [--units NAME ...] [--source DIR]
 """
@@ -17,6 +17,8 @@ import json
 from pathlib import Path
 import re
 import struct
+
+import numpy as np
 
 from convert_units import ROOT, build_model, source_symbols
 from source_assets import Assets, definitions
@@ -98,6 +100,34 @@ def restore(doc, binary, source):
     return changed
 
 
+def coordinates(doc, binary, primitive):
+    """The texture coordinates of a primitive as a float32 array, or None, with where they are stored."""
+    index = primitive["attributes"].get("TEXCOORD_0")
+    if index is None:
+        return None, None
+    accessor = doc["accessors"][index]
+    view = doc["bufferViews"][accessor["bufferView"]]
+    start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+    values = np.frombuffer(binary, dtype="<f4", count=accessor["count"] * 2, offset=start).reshape(-1, 2)
+    return values, start
+
+
+def restore_coordinates(doc, binary, source):
+    """Give each part the source model's texture coordinates where they differ (a part that drew its picture with the
+    wrong coordinate set). Same-sized data is written over the old, so no offset moves. Returns how many parts changed."""
+    if parts(doc) != parts(source.doc):
+        raise ValueError("the source model has other parts than the shipped one")
+    changed = 0
+    for mine, theirs in zip(drawn(doc), drawn(source.doc)):
+        old, start = coordinates(doc, binary, mine)
+        new, _ = coordinates(source.doc, source.binary, theirs)
+        if old is None or new is None or old.shape != new.shape or np.array_equal(old, new):
+            continue
+        binary[start:start + new.nbytes] = np.ascontiguousarray(new, dtype="<f4").tobytes()
+        changed += 1
+    return changed
+
+
 def update_report(text, unit_id, path, images, warnings):
     """Bring the unit's section of the conversion report in line with its rewritten file."""
     start = text.find(f"### {unit_id}\n")
@@ -118,7 +148,7 @@ def update_report(text, unit_id, path, images, warnings):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", type=Path, default=ROOT / "AND-extraction")
-    parser.add_argument("--units", nargs="*", help="unit id suffixes; every unit with an untextured part by default")
+    parser.add_argument("--units", nargs="*", help="unit id suffixes; every unit with an untextured part or a rigging helper by default; a unit named here is also checked for texture coordinates")
     args = parser.parse_args()
     units, art = definitions(args.source / "data")
     context = Assets(args.source / "media/assets"), units, art, source_symbols(ROOT), None
@@ -132,17 +162,20 @@ def main():
                 continue
             doc, binary = read_glb(path)
             helpers = strip_helpers(doc)
-            if not helpers and not untextured(doc):
+            if not helpers and not untextured(doc) and not args.units:
                 continue
             warnings = []
             try:
-                changed = restore(doc, binary, build_model(unit, context, warnings).glb) if untextured(doc) else 0
+                source = build_model(unit, context, warnings).glb
+                changed = restore(doc, binary, source) if untextured(doc) else 0
+                moved = restore_coordinates(doc, binary, source)
             except ValueError as error:
                 print(f"{name}: FAILED: {error}", flush=True)
                 failed = True
                 continue
-            print(f"{name}: {helpers} helpers removed, {changed} textures restored, {len(untextured(doc))} without a texture", flush=True)
-            if helpers or changed:
+            print(f"{name}: {helpers} helpers removed, {changed} textures restored, {moved} parts given their texture "
+                  f"coordinates, {len(untextured(doc))} without a texture", flush=True)
+            if helpers or changed or moved:
                 write_glb(path, doc, binary)
                 report = update_report(report, unit["id"], path, len(doc["images"]), warnings)
     REPORT.write_text(report)

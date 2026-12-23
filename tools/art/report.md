@@ -1565,7 +1565,7 @@ A source clip without matching transform targets does not count as an exported a
 - Geometry: 417 triangles, 3 skins, 10 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.3534, feet Y=0.
 - Clips: idle (17 channels), run (17 channels), fortify (17 channels), die (17 channels).
-- SHA-256: `67fff2afcd4d081aafcdf067de0e52402dc479277bb7ad13c7f5f41f9146ff38`.
+- SHA-256: `9fe3796b6efe6afe257d2aa91e31990ccf13935a5376a9690921bdea5c124a95`.
 - idle: `art/units/workboat_ancient/workboat_ancient_md_idle.kf`.
 - run: `art/units/workboat_ancient/workboat_ancient_md_run.kf`.
 - fortify: `art/units/workboat_ancient/workboat_ancient_md_fortifya.kf`.
@@ -4085,7 +4085,7 @@ A source clip without matching transform targets does not count as an exported a
 - Geometry: 489 triangles, 3 skins, 7 joint bindings, 5 textures.
 - Bounds: height 0.6000, radius 0.3644, feet Y=0.
 - Clips: idle (15 channels), run (15 channels), fortify (15 channels), die (15 channels).
-- SHA-256: `cccac2f9f044927b0e64d3d6b5101b3c387ce6509da62d2022ebc5eeea23efe6`.
+- SHA-256: `1a31761a8fa49fae83191a5c8b4c42698887b3e250fe14fe1afe99917ce20771`.
 - idle: `art/units/workboat_modern/workboat_modern_md_idle.kf`.
 - run: `art/units/workboat_modern/workboat_modern_md_run.kf`.
 - fortify: `art/units/workboat_modern/workboat_modern_md_fortifya.kf`.
@@ -5740,7 +5740,7 @@ A source clip without matching transform targets does not count as an exported a
 - Geometry: 417 triangles, 3 skins, 10 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.3534, feet Y=0.
 - Clips: idle (17 channels), run (17 channels), fortify (17 channels), die (17 channels).
-- SHA-256: `67fff2afcd4d081aafcdf067de0e52402dc479277bb7ad13c7f5f41f9146ff38`.
+- SHA-256: `9fe3796b6efe6afe257d2aa91e31990ccf13935a5376a9690921bdea5c124a95`.
 - idle: `art/units/workboat_ancient/workboat_ancient_md_idle.kf`.
 - run: `art/units/workboat_ancient/workboat_ancient_md_run.kf`.
 - fortify: `art/units/workboat_ancient/workboat_ancient_md_fortifya.kf`.
