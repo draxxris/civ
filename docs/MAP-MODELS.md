@@ -54,28 +54,38 @@ approved.
 ## Resources built from a concept
 
 "Module" is the file or folder in `tools/art/resources` that builds the model:
-`mise run art:resources -- --only ID`.
+`mise run art:resources -- --only ID`. The nine common minerals share one design, and so one folder of
+concepts. No picture was drawn of the gems: they are uranium's crystals in other colours.
 
 | Resource | Id | Concepts | Module | Finished |
 | --- | --- | --- | --- | --- |
+| Bauxite | `bauxite` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 |
+| Coal | `coal` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 |
 | Coffee | `coffee` | [concepts](resource-concepts/coffee) | `tallcrops` | 2026-12-22 |
+| Copper | `copper` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 |
 | Corn | `corn` | [concepts](resource-concepts/corn) | `tallcrops` | 2026-12-22 |
 | Cotton | `cotton` | [concepts](resource-concepts/cotton) | `tallcrops` | 2026-12-22 |
 | Cow | `cow` | [concepts](resource-concepts/cow) | `beasts` | 2026-12-22 |
 | Deer | `deer` | [concepts](resource-concepts/deer) | `beasts` | 2026-12-22 |
 | Dye (indigo) | `dye` | [concepts](resource-concepts/dye) | `tallcrops` | 2026-12-22 |
 | Fur | `fur` | [concepts](resource-concepts/fur) | `beasts` | 2026-12-22 |
+| Gems | `gems` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 |
+| Gold | `gold` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 |
 | Hemp | `cannabis` | [concepts](resource-concepts/cannabis) | `tallcrops` | 2026-12-22 |
 | Horse | `horse` | [concepts](resource-concepts/horse) | `beasts` | 2026-12-22 |
+| Iron | `iron` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 |
 | Ivory | `ivory` | [concepts](resource-concepts/ivory) | `beasts` | 2026-12-22 |
+| Lead | `lead` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 |
 | Pig | `pig` | [concepts](resource-concepts/pig) | `beasts` | 2026-12-22 |
 | Potatoes | `potato` | [concepts](resource-concepts/potato) | `tallcrops` | 2026-12-22 |
 | Salt | `salt` | [concepts](resource-concepts/salt) | `salt` | 2026-12-23 |
 | Sheep | `sheep` | [concepts](resource-concepts/sheep) | `beasts` | 2026-12-22 |
+| Silver | `silver` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 |
 | Spices | `spices` | [concepts](resource-concepts/spices) | `plants` | 2026-12-22 |
 | Sugar | `sugar` | [concepts](resource-concepts/sugar) | `tallcrops` | 2026-12-22 |
 | Tea | `tea` | [concepts](resource-concepts/tea) | `tallcrops` | 2026-12-22 |
 | Tobacco | `tobacco` | [concepts](resource-concepts/tobacco) | `tallcrops` | 2026-12-22 |
+| Uranium | `uranium` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 |
 | Wine | `wine` | [concepts](resource-concepts/wine) | `plants` | 2026-12-22 |
 
 ## Resources built without a concept
@@ -88,19 +98,12 @@ at step 1 of the workflow, and move its row to the table above when it is finish
 | Ancient Relics | `ancienttemple` | `sites` | 2026-12-21 |
 | Apple | `apple` | `plants` | 2026-12-22 |
 | Banana | `banana` | `plants` | 2026-12-22 |
-| Bauxite | `bauxite` | `minerals` | 2026-12-21 |
 | Clam | `clam` | `sea` | 2026-12-21 |
-| Coal | `coal` | `minerals` | 2026-12-21 |
-| Copper | `copper` | `minerals` | 2026-12-21 |
 | Crab | `crab` | `sea` | 2026-12-21 |
 | Fish | `fish` | `sea` | 2026-12-21 |
 | Fossils | `fossils` | `sites` | 2026-12-21 |
-| Gems | `gems` | `minerals` | 2026-12-21 |
 | Geothermal Energy | `thermal_vent` | `sites` | 2026-12-21 |
-| Gold | `gold` | `minerals` | 2026-12-21 |
 | Incense | `incense` | `groves` | 2026-12-22 |
-| Iron | `iron` | `minerals` | 2026-12-21 |
-| Lead | `lead` | `minerals` | 2026-12-21 |
 | Lemons | `lemon` | `plants` | 2026-12-22 |
 | Marble | `marble` | `minerals` | 2026-12-22 |
 | Methane Ice | `methane` | `sites` | 2026-12-21 |
@@ -112,8 +115,6 @@ at step 1 of the workflow, and move its row to the table above when it is finish
 | Rubber | `rubber` | `groves` | 2026-12-22 |
 | Shrimp | `shrimp` | `sea` | 2026-12-21 |
 | Silk | `silk` | `groves` | 2026-12-22 |
-| Silver | `silver` | `minerals` | 2026-12-21 |
 | Stone | `stone` | `minerals` | 2026-12-21 |
-| Uranium | `uranium` | `minerals` | 2026-12-21 |
 | Whale | `whale` | `sea` | 2026-12-21 |
 | Wheat | `wheat` | `crops` | 2026-12-22 |
