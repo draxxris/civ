@@ -5,7 +5,7 @@
 - crab: a big red crab and a smaller one on wet rocks;
 - clam: a heap of smooth, tightly shut clams in banded browns and creams on a sand bank, unlike the open oysters;
 - pearls: a giant dark oyster open on a reef rock, its nacre and pearl showing, and a smaller one beside it;
-- whale: one whale swimming, its back and raised flukes out of the water, blowing a spout.
+- whale: one whale swimming, its back and raised flukes out of the water.
 
 They show the animal only: no pots, nets or boats. What lies under y = 0 shows faintly through the water. Nothing here
 takes the baked ground occlusion (run.py), which would blacken what is under water: every mesh carries its own shade.
@@ -447,20 +447,9 @@ def whale() -> list[Part]:
     dorsal = fin([(-0.05, 0.13, 0), (-0.1, 0.165, 0), (-0.16, 0.185, 0)], [(-0.17, 0.08, 0), (-0.155, 0.12, 0), (-0.165, 0.18, 0)], 0.014)
     fins = merge([fluke, mirrored(fluke), flipper, mirrored(flipper), dorsal])
     eyes = merge([ball(0.011, (0.345, 0.05, k * 0.15)) for k in (1, -1)])
-    # The spout: jets rising together and curling out to fall all round, with drops flung off their ends.
-    hole = np.array([0.22, 0.17, 0.0])
-    spout = [tube([hole, hole + (0, 0.1, 0), hole + (0, 0.17, 0)], [0.017, 0.021, 0.02], sides=8)]
-    for k in range(7):
-        a = math.tau * k / 7
-        out = np.array([math.cos(a), 0, math.sin(a)])
-        end = hole + out * 0.125 + (0, 0.15, 0)
-        spout.append(tube([hole + (0, 0.13, 0), hole + out * 0.035 + (0, 0.215, 0), hole + out * 0.09 + (0, 0.215, 0), end],
-                          [0.013, 0.016, 0.013, 0.004], rows=14, sides=7))
-        spout += [ball(0.0125, end - (0, 0.022, 0)), ball(0.008, end + out * 0.018 - (0, 0.055, 0))]
     # Rolled a little toward the camera with its chin up, so its pale throat shows.
     turn = turn_of(-0.55, 0.1, 0.22) * 0.93
     beast = Part("whale", (0, 0, 0)).add(WHALE, lit(body)).add(WHALE_FIN, lit(fins)).add(EYE, lit(eyes))
-    beast.add(SPRAY, lit(merge(spout)))
     tail = turn @ np.array([-0.33, 0, 0])
     return [at(posed(beast, turn), 0, 0, "nodecal_whale"),
             foam("nodecal_foam", [(0.1, 0.07, 0.42, 0.27, 0.55), (tail[0], tail[2], 0.13, 0.11, 0.2)])]
