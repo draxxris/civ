@@ -25,7 +25,7 @@ HEARTH = [tone(c) for c in (0x7C7674, 0x8A8480, 0x6E6967)]
 CHIMNEY = tone(0xA56A50)
 CAP = tone(0x8E5C48)
 SOOT = tone(0x2E2A28)
-TILES = [tone(c) for c in (0xB65B47, 0xAA5341, 0xBE6551, 0x9F4C3B, 0xB15747)]
+TILES = [tone(c) for c in (0xA84B31, 0x9C432B, 0xAF5539, 0x913E29, 0xA2482F)]
 UNDER_TILES = tone(0x7A372B)
 RIDGE = [tone(c) for c in (0x9A8572, 0x8D7967, 0xA4907C)]
 PLANKS = [tone(c) for c in (0xA98763, 0x99795A, 0xB59472, 0x8E7052)]
@@ -164,7 +164,8 @@ def walls(p):
                 if across:
                     b.box(inner, outer, DEEP, y, a, c, PAINT, tint)
                 else:
-                    b.box(a, c, DEEP, y, inner, outer, PAINT, tint)
+                    past = out - 0.0006  # round the corners, just short of the end walls' blocks
+                    b.box(a - past * (k == 0), c + past * (k == count - 1), DEEP, y, inner, outer, PAINT, tint)
     rows = 6
     for sx in (-1, 1):  # quoins, long and short by turns
         for sz in (-1, 1):
@@ -285,22 +286,30 @@ def doorway(p):
 
 
 def tiles(p, eave, ridge, courses, width, seed, loose=0.0):
-    """A slope of tiles; loose is the share that have ridden up and stand proud of the rest, with all their edges showing."""
+    """A slope of tiles; loose is the share that have ridden up and stand proud of the rest, never one at a gable, where it would
+    be seen from beneath. Every tile that shows a side has one, down into the deck: a bare sheet looks hollow from the gable."""
     b, r = p.d, p.random
+    x0, x1 = sorted((eave[0][0], eave[1][0]))
     for rgb, faces, out in roofing.laid(eave, ridge, TILES, courses, width, thick=0.006, seed=seed):
         rgb = shade(rgb, r.uniform(0.93, 1.07))
-        top, lip = faces
-        if len(top) == 4 and r.random() < loose:
-            low = [Vector(q) for q in top]
-            up = [q + out * 0.0065 for q in low]
-            mid = sum(low, Vector()) / 4
-            b.facet([tuple(q) for q in up], tuple(out), PAINT, shade(rgb, 1.12))
+        top, lip = ([Vector(q) for q in face] for face in faces)
+        for q in top + lip:  # roofing.laid leaves out a last sliver of a tile: its neighbour takes its place
+            q.x = x0 if q.x < x0 + width * 0.13 else x1 if q.x > x1 - width * 0.13 else q.x
+        deck = [q - out * 0.0085 for q in top]
+        ends = [x for x in (x0, x1) if any(abs(q.x - x) < 1e-5 for q in top)]
+        if r.random() < loose and not ends:
+            up = [q + out * 0.0065 for q in top]
+            mid = sum(top, Vector()) / 4
+            b.facet([tuple(q) for q in up], tuple(out), PAINT, shade(rgb, 1.06))
             for i in range(4):
                 j = (i + 1) % 4
-                b.facet([tuple(low[i]), tuple(low[j]), tuple(up[j]), tuple(up[i])], tuple((low[i] + low[j]) / 2 - mid), PAINT, shade(rgb, 0.92))
-        else:
-            b.facet(top, tuple(out), PAINT, rgb)
-        b.facet(lip, (0, -0.3, 1 if eave[0][2] > 0 else -1), PAINT, shade(rgb, 0.85))
+                b.facet([tuple(deck[i]), tuple(deck[j]), tuple(up[j]), tuple(up[i])], tuple((top[i] + top[j]) / 2 - mid), PAINT, shade(rgb, 0.92))
+            continue
+        b.facet([tuple(q) for q in top], tuple(out), PAINT, rgb)
+        b.facet([tuple(q) for q in lip], (0, -0.3, 1 if eave[0][2] > 0 else -1), PAINT, shade(rgb, 0.85))
+        for x in ends:
+            i, j = [k for k, q in enumerate(top) if abs(q.x - x) < 1e-5]
+            b.facet([tuple(top[i]), tuple(top[j]), tuple(deck[j]), tuple(deck[i])], (1 if x == x1 else -1, 0, 0), PAINT, shade(rgb, 0.92))
 
 
 def roof(p):
@@ -314,7 +323,7 @@ def roof(p):
             (foot[1] - 0.003, foot[0] - 0.012), (kick[1] - 0.004, kick[0] - 0.014), (0, top - 0.017), (-kick[1] + 0.004, kick[0] - 0.014),
             (-foot[1] + 0.003, foot[0] - 0.012)]
     with p.at(yaw=math.pi / 2):  # its outline is drawn in (z, y), and goes along the house
-        b.plate([(-z, y) for z, y in deck], x0 + 0.003, x1 - 0.003, PAINT, UNDER_TILES, bevel=0.0015, face=shade(TILES[3], 0.95))
+        b.plate([(-z, y) for z, y in deck], x0 + 0.0008, x1 - 0.0008, PAINT, UNDER_TILES, bevel=0.0015, face=shade(TILES[3], 0.95))
     for s in (-1, 1):
         def edge(y, z):
             return [(x0, y, s * z), (x1, y, s * z)]
@@ -324,7 +333,7 @@ def roof(p):
     for k in range(count):
         a, c = x0 - 0.004 + (x1 - x0 + 0.008) * k / count, x0 - 0.004 + (x1 - x0 + 0.008) * (k + 1) / count
         y = top + r.uniform(-0.001, 0.0015)
-        ring = lambda x: [(x, y - 0.012, -0.021), (x, y + 0.008, -0.015), (x, y + 0.014, -0.006), (x, y + 0.014, 0.006), (x, y + 0.008, 0.015), (x, y - 0.012, 0.021)]
+        ring = lambda x: [(x, y - 0.021, -0.021), (x, y + 0.008, -0.015), (x, y + 0.014, -0.006), (x, y + 0.014, 0.006), (x, y + 0.008, 0.015), (x, y - 0.021, 0.021)]
         b.loft([ring(a + 0.0008), ring(c - 0.0008)], PAINT, shade(RIDGE[k % 3], r.uniform(0.95, 1.05)))
 
 
@@ -399,6 +408,7 @@ def lean_to(p):
             for i, way in ((0, -1), (1, 1)):
                 b.facet([lo_a[i], lo_b[i], up_b[i], up_a[i]], (way, 0, 0), PAINT, shade(rgb, 0.7))
         b.facet([low[1][0], low[1][1], up[1][1], up[1][0]], (0, 0, 1), PAINT, shade(rgb, 1.1))
+        b.facet([low[0][0], low[0][1], up[0][1], up[0][0]], (0, 0, -1), PAINT, shade(rgb, 0.7))
     beam_z = z1 - 0.022
     beam_y = height(beam_z) - 0.0085
     b.block((x0 + 0.002, beam_y, beam_z), (x1 - 0.002, beam_y, beam_z), 0.018, 0.017, PAINT, POSTS[1], bevel=0.0025, edge=shade(POSTS[1], 1.25))
@@ -464,16 +474,19 @@ def logs():
                 b.paint([f], PAINT, BARK[(i + k + row) % 3])
             for z, way in ((-half, -1), (half, 1)):
                 b.loft([ring(z, 1.0), ring(z + way * 0.002, 0.84)], PAINT, BARK[2], cap0=False, cap1=False)
-                b.facet(ring(z + way * 0.002, 0.84), (0, 0, way), PAINT, CUT_WOOD)
-                b.facet(ring(z + way * 0.0034, 0.42), (0, 0, way), PAINT, CUT_CORE)
+                rim, core = ring(z + way * 0.002, 0.84), ring(z + way * 0.002, 0.42)
+                for i in range(n):
+                    b.facet([rim[i], rim[(i + 1) % n], core[(i + 1) % n], core[i]], (0, 0, way), PAINT, CUT_WOOD)
+                b.facet(core, (0, 0, way), PAINT, CUT_CORE)
     for s in (-1, 1):  # two sleepers carry them; on a slope these fill the gap
         b.box(-0.066, 0.066, DEEP, 0.006, s * 0.045 - 0.009, s * 0.045 + 0.009, PAINT, POSTS[1])
     return p.weather(vary=0.1, size=0.05, foot=0.02, grime=GRIME, dirt=0.3, fill=1.7)
 
 
 def trough():
-    """The quench trough before the forge: planks flaring outward, brimming with water."""
-    p = beside("trough", -0.225, 0.262, 0.12, 13)
+    """The quench trough, end on to the front between the forge and the lean-to's post: the left of the tile is left to its resource
+    (BonusSpot). Planks flaring outward, brimming with water."""
+    p = beside("trough", -0.01, 0.254, math.pi / 2, 13)
     b = p.d
     length, width, h, flare, t = 0.066, 0.031, 0.05, 0.009, 0.0075
     rect = lambda grow, y: [(sx * (length + grow), y, sz * (width + grow)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
