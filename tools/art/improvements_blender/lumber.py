@@ -163,7 +163,7 @@ def knee(p: Works, post, head, t=0.013):
 
 def shed(name, x, z, yaw):
     """The firewood shed: six posts, knee-braced, a roof of long greyed planks falling to the front, boards round its lower half,
-    firewood filling both bays and leaning on its two ends."""
+    firewood filling both bays."""
     p = Works(name, x, z, yaw, seed=5)
     hw, hd, front, back, t = 0.225, 0.13, 0.232, 0.325, 0.026
     fall = (back - front) / (2 * hd)
@@ -203,12 +203,17 @@ def shed(name, x, z, yaw):
         skew = p.random.uniform(-0.002, 0.002)
         ends = [q + slope * p.random.uniform(-0.011, 0.011) + lift + Vector(((a + b) / 2 + w, 0, 0)) for q, w in ((low, skew), (high, -skew))]
         p.board(*ends, (b - a + (0.004 if k % 2 else -0.002), 0, 0), out, 0.012, GREYED, 3)
-    # Firewood: both bays full to within a hand of the eave, more against either end.
-    size = 0.04
-    firewood(p, -hw + 0.014, 0.086, (3, 4, 4, 4, 3), 0.17, size)
-    firewood(p, 0.012, 0.122, (3, 3, 4, 4, 4), 0.21, size)
-    firewood(p, -hw - 0.016 - 3 * size, 0.1, (1, 2, 3), 0.18, size)
-    firewood(p, hw + 0.018, 0.085, (3, 2), 0.16, size)
+    # Both bays full to within a hand of the eave, and no column so low that a hillside could bury it but for a corner.
+    firewood(p, -hw + 0.014, 0.086, (4, 4, 4, 4, 3), 0.17)
+    firewood(p, 0.012, 0.122, (3, 3, 4, 4, 4), 0.21)
+    return p
+
+
+def outer_stack(name, x, z, yaw, heights, length, seed):
+    """Firewood stacked outside the shed, about its own middle: a part of its own, seated on the ground where it lies, for on a slope
+    that is well above or below the shed's."""
+    p = Works(name, x, z, yaw, seed=seed)
+    firewood(p, -len(heights) * 0.02, length / 2, heights, length)
     return p
 
 
@@ -249,8 +254,16 @@ def sawhorse(name, x, z, yaw):
 
 
 def woodcutter():
-    yaw = 0.42
-    return [shed("shed", 0.05, -0.04, yaw), chopping_block("block", -0.03, 0.22, 0.25), sawhorse("sawhorse", 0.23, 0.19, 0.62)]
+    # A little to the front right, away from the back-left corner, where the tile's resource stands.
+    yaw, x, z = 0.42, 0.09, 0.0
+    c, s = math.cos(yaw), math.sin(yaw)
+
+    def on(u, v):
+        """A place in the shed's own axes, on the tile."""
+        return x + c * u + s * v, z - s * u + c * v
+
+    return [shed("shed", x, z, yaw), outer_stack("stack_left", *on(-0.283, 0.01), yaw, (2, 3), 0.18, 9), outer_stack("stack_right", *on(0.283, 0.005), yaw, (3, 2), 0.16, 4),
+            chopping_block("block", 0.01, 0.26, 0.25), sawhorse("sawhorse", 0.27, 0.23, 0.62)]
 
 
 def shingled(p: Works, low, high, end, sag, seed):
@@ -396,4 +409,4 @@ def lumbermill():
 
 # The ground each keeps clear of trees and rocks, as (x, z, radius) from the tile's centre: wider toward the front, where trees would
 # stand between it and the camera.
-CLEAR = {"woodcutter": [0.04, 0.06, 0.46], "lumbermill": [0.01, 0.05, 0.54]}
+CLEAR = {"woodcutter": [0.08, 0.1, 0.46], "lumbermill": [0.01, 0.05, 0.54]}
