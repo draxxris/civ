@@ -98,7 +98,7 @@ concepts. No picture was drawn of the gems: they are uranium's crystals in other
 
 | Resource | Id | Concepts | Module | Finished | Size check | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| Bauxite | `bauxite` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.41 high, 0.52 wide | In work: brown streaks, built and to be approved |
+| Bauxite | `bauxite` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.41 high, 0.52 wide | Done |
 | Coal | `coal` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.41 high, 0.53 wide | Done |
 | Coffee | `coffee` | [concepts](resource-concepts/coffee) | `tallcrops` | 2026-12-22 | by eye | Done |
 | Copper | `copper` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.39 high, 0.53 wide | Done |
@@ -114,7 +114,7 @@ concepts. No picture was drawn of the gems: they are uranium's crystals in other
 | Horse | `horse` | [concepts](resource-concepts/horse) | `beasts` | 2026-12-22 | by eye | Done |
 | Iron | `iron` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.42 high, 0.54 wide | Done |
 | Ivory | `ivory` | [concepts](resource-concepts/ivory) | `beasts` | 2026-12-22 | by eye | Done |
-| Lead | `lead` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.43 high, 0.55 wide | In work: smaller chunks, built and to be approved |
+| Lead | `lead` | [concepts](resource-concepts/minerals) | `minerals` | 2026-12-23 | OK: 0.43 high, 0.55 wide | Done |
 | Pig | `pig` | [concepts](resource-concepts/pig) | `beasts` | 2026-12-22 | by eye | Done |
 | Potatoes | `potato` | [concepts](resource-concepts/potato) | `tallcrops` | 2026-12-22 | by eye | Done |
 | Salt | `salt` | [concepts](resource-concepts/salt) | `salt` | 2026-12-23 | by eye | Done |
