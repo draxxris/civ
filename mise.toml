@@ -204,7 +204,7 @@ depends = ["cool"]
 run = "python3 tools/art/render_unit_models.py"
 
 [tasks."art:unit-textures"]
-description = "Put textures the unit converter lost back into the shipped unit GLBs from the source art, leaving their geometry and animations as they are: mise run art:unit-textures -- [--units NAME ...] [--source DIR]"
+description = "Put textures the unit converter lost back into the shipped unit GLBs from the source art and take left-over rigging helpers out, leaving their geometry and animations as they are: mise run art:unit-textures -- [--units NAME ...] [--source DIR]"
 depends = ["assets"]
 run = "uv run --script tools/art/restore_unit_textures.py"
 

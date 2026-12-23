@@ -13,19 +13,39 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [Fact]
     public void Cut_out_and_see_through_parts_have_a_texture()
     {
+        Assert.Empty(Models(HasBareCutOut));
+    }
+
+    /// <summary>A rigging helper stands for a bone or an effect. Drawn, it is a stray needle, and the unit is centred,
+    /// sized and seated by it: a sloop with such needles to one side lay at the edge of its tile.</summary>
+    [Fact]
+    public void Rigging_helpers_are_not_drawn() => Assert.Empty(Models(DrawsHelper));
+
+    private string?[] Models(Func<JsonElement, bool> fault)
+    {
         var models = mods.Content.Get<S.UnitDef>().All.Select(u => mods.Catalog.ModelPath(u.Id)).OfType<string>()
             .Distinct(StringComparer.Ordinal).ToArray();
         Assert.True(models.Length > 250, $"only {models.Length} unit models found");
-        Assert.Empty(models.Where(HasBareCutOut).Select(Path.GetFileNameWithoutExtension));
+        return models.Where(path =>
+        {
+            var bytes = File.ReadAllBytes(path);
+            Assert.True(Encoding.ASCII.GetString(bytes, 0, 4) == "glTF", $"{path} is not a GLB (run mise run assets)");
+            using var json = JsonDocument.Parse(bytes.AsMemory(20, BitConverter.ToInt32(bytes, 12)));
+            return fault(json.RootElement);
+        }).Select(Path.GetFileNameWithoutExtension).ToArray();
     }
 
-    private static bool HasBareCutOut(string path)
-    {
-        var bytes = File.ReadAllBytes(path);
-        Assert.True(Encoding.ASCII.GetString(bytes, 0, 4) == "glTF", $"{path} is not a GLB (run mise run assets)");
-        using var json = JsonDocument.Parse(bytes.AsMemory(20, BitConverter.ToInt32(bytes, 12)));
-        return json.RootElement.TryGetProperty("materials", out var materials) && materials.EnumerateArray().Any(m =>
-            m.TryGetProperty("alphaMode", out var mode) && mode.GetString() is "MASK" or "BLEND"
-            && !(m.TryGetProperty("pbrMetallicRoughness", out var surface) && surface.TryGetProperty("baseColorTexture", out _)));
-    }
+    private static bool HasBareCutOut(JsonElement model) =>
+        model.TryGetProperty("materials", out var materials) && materials.EnumerateArray().Any(m =>
+            m.TryGetProperty("alphaMode", out var mode) && mode.GetString() is "MASK" or "BLEND" && !HasTexture(m));
+
+    private static bool DrawsHelper(JsonElement model) => model.GetProperty("nodes").EnumerateArray().Any(node =>
+        node.TryGetProperty("mesh", out var mesh) && node.TryGetProperty("name", out var name)
+        && (name.GetString()!.StartsWith("Bone", StringComparison.Ordinal) || name.GetString()!.StartsWith("DUMMY_", StringComparison.Ordinal)
+            || name.GetString()!.StartsWith("EFFECT_", StringComparison.Ordinal))
+        && !model.GetProperty("meshes")[mesh.GetInt32()].GetProperty("primitives").EnumerateArray().Any(part =>
+            part.TryGetProperty("material", out var material) && HasTexture(model.GetProperty("materials")[material.GetInt32()])));
+
+    private static bool HasTexture(JsonElement material) =>
+        material.TryGetProperty("pbrMetallicRoughness", out var surface) && surface.TryGetProperty("baseColorTexture", out _);
 }

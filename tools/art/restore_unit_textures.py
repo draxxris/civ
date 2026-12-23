@@ -3,11 +3,11 @@
 # requires-python = ">=3.11,<3.12"
 # dependencies = ["pyffi==2.2.3", "numpy==2.4.6", "Pillow==12.3.0"]
 # ///
-"""Put lost textures back into the shipped unit GLBs, and change nothing else in them.
+"""Put lost textures back into the shipped unit GLBs and take left-over rigging helpers out, changing nothing else in them.
 
 A part whose texture the converter could not find has a material without one and draws solid white. This tool
 reads the unit's source art again and copies the texture, with the alpha settings that belong to it, into each
-such material. Geometry, skeleton and animation bytes stay as they are, which a new conversion does not promise.
+such material. A rigging helper (unit_geometry.is_helper) keeps its node and loses its mesh. All other geometry, skeleton and animation bytes stay as they are, which a new conversion does not promise.
 
 Run: mise run art:unit-textures -- [--units NAME ...] [--source DIR]
 """
@@ -20,6 +20,7 @@ import struct
 
 from convert_units import ROOT, build_model, source_symbols
 from source_assets import Assets, definitions
+from unit_geometry import is_helper
 
 REPORT = ROOT / "tools/art/report.md"
 
@@ -44,15 +45,33 @@ def texture_of(material):
     return material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
 
 
+def drawn(doc):
+    """The primitives of every mesh that a node shows."""
+    return [p for n in doc["nodes"] if "mesh" in n for p in doc["meshes"][n["mesh"]]["primitives"]]
+
+
+def untextured(doc):
+    """The materials without a texture that something is drawn in."""
+    return sorted({p["material"] for p in drawn(doc) if not texture_of(doc["materials"][p["material"]])})
+
+
+def strip_helpers(doc):
+    """Take the mesh off every node that shows a rigging helper. Returns how many there were."""
+    found = [n for n in doc["nodes"] if "mesh" in n and is_helper(
+        n["name"], any(texture_of(doc["materials"][p["material"]]) for p in doc["meshes"][n["mesh"]]["primitives"]))]
+    for node in found:
+        del node["mesh"]
+    return len(found)
+
+
 def parts(doc):
     """What each material is on: the size of every primitive, in material order."""
-    return sorted((p["material"], doc["accessors"][p["attributes"]["POSITION"]]["count"])
-                  for m in doc["meshes"] for p in m["primitives"])
+    return sorted((p["material"], doc["accessors"][p["attributes"]["POSITION"]]["count"]) for p in drawn(doc))
 
 
 def restore(doc, binary, source):
     """Give doc's untextured materials the source model's textures. Returns how many it changed."""
-    lost = [i for i, m in enumerate(doc["materials"]) if not texture_of(m)]
+    lost = untextured(doc)
     if parts(doc) != parts(source.doc):
         raise ValueError("the source model has other parts than the shipped one")
     copied = {}
@@ -112,18 +131,18 @@ def main():
             if (args.units and name not in args.units) or not path.exists():
                 continue
             doc, binary = read_glb(path)
-            if all(map(texture_of, doc["materials"])):
+            helpers = strip_helpers(doc)
+            if not helpers and not untextured(doc):
                 continue
             warnings = []
             try:
-                changed = restore(doc, binary, build_model(unit, context, warnings).glb)
+                changed = restore(doc, binary, build_model(unit, context, warnings).glb) if untextured(doc) else 0
             except ValueError as error:
                 print(f"{name}: FAILED: {error}", flush=True)
                 failed = True
                 continue
-            left = sum(not texture_of(m) for m in doc["materials"])
-            print(f"{name}: {changed} restored, {left} without a texture", flush=True)
-            if changed:
+            print(f"{name}: {helpers} helpers removed, {changed} textures restored, {len(untextured(doc))} without a texture", flush=True)
+            if helpers or changed:
                 write_glb(path, doc, binary)
                 report = update_report(report, unit["id"], path, len(doc["images"]), warnings)
     REPORT.write_text(report)

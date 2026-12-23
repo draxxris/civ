@@ -744,14 +744,14 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:brigantine
 
-- Model: `src/Ariel.Rules/Military/art/models/brigantine.glb` (216,552 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/brigantine.glb` (216,420 bytes).
 - Art: `ART_DEF_UNIT_CARAVEL_SQUARERIG`. Source scale: 0.22.
 - NIF: `art/units/brigantine/caravel.nif`.
 - KFM: `art/units/caravel/caravel.kfm`.
 - Geometry: 758 triangles, 3 skins, 13 joint bindings, 2 textures.
 - Bounds: height 0.5865, radius 0.4800, feet Y=0.
 - Clips: idle (20 channels), run (20 channels), fortify (20 channels), attack (20 channels), hurt (20 channels), die (20 channels).
-- SHA-256: `a8a965abf599b17873cf6fad1e4436649b944e1c90c3677dcc8fc04af52ab9e1`.
+- SHA-256: `01f692d5bd8e400caccd1addb3f0190be018356ffc3ed90896351f42b5fcc89e`.
 - idle: `art/units/caravel/caravel_md_idle.kf`.
 - run: `art/units/caravel/caravel_md_run.kf`.
 - fortify: `art/units/caravel/caravel_md_fortifya.kf`.
@@ -5041,14 +5041,14 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:sloop
 
-- Model: `src/Ariel.Rules/Military/art/models/sloop.glb` (217,728 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/sloop.glb` (217,608 bytes).
 - Art: `ART_DEF_UNIT_CARAVEL_SIMPLERIG`. Source scale: 0.18.
 - NIF: `art/units/sloop/caravel.nif`.
 - KFM: `art/units/caravel/caravel.kfm`.
 - Geometry: 797 triangles, 3 skins, 12 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.4187, feet Y=0.
 - Clips: idle (20 channels), run (20 channels), fortify (20 channels), attack (20 channels), hurt (20 channels), die (20 channels).
-- SHA-256: `d10105b9bf02577e6f20cec3098cc11a13f24031f63208fd5832b7ccb4f1de3a`.
+- SHA-256: `9d16996d8b7677840b3dfffd53594b8237872ef8e7f32407b22ea7a06352e95a`.
 - idle: `art/units/caravel/caravel_md_idle.kf`.
 - run: `art/units/caravel/caravel_md_run.kf`.
 - fortify: `art/units/caravel/caravel_md_fortifya.kf`.
@@ -5776,14 +5776,14 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:ww1_destroyer
 
-- Model: `src/Ariel.Rules/Military/art/models/ww1_destroyer.glb` (308,488 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/ww1_destroyer.glb` (308,476 bytes).
 - Art: `ART_DEF_UNIT_WW1_DESTROYER`. Source scale: 0.6.
 - NIF: `art/units/destroyer/american/4stacker.nif`.
 - KFM: `art/units/destroyer/american/4stacker.kfm`.
 - Geometry: 650 triangles, 2 skins, 5 joint bindings, 2 textures.
 - Bounds: height 0.4628, radius 0.4800, feet Y=0.
 - Clips: idle (21 channels), run (21 channels), fortify (21 channels), attack (21 channels), hurt (21 channels).
-- SHA-256: `e36bb5bcfded1297e809704b7711f2606cd9a40b8061452bf82b126e330e38a8`.
+- SHA-256: `419f88a661431429b425a0a93bf0e4ccc927ff2773bc79709671f0a0b1a571df`.
 - idle: `art/units/destroyer/american/4stacker_md_idle.kf`.
 - run: `art/units/destroyer/american/4stacker_md_run.kf`.
 - fortify: `art/units/destroyer/american/4stacker_md_rangedfortify.kf`.

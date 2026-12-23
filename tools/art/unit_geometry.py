@@ -1,4 +1,6 @@
 """Convert NIF hierarchy, geometry, materials, and skin bindings."""
+import re
+
 import numpy as np
 from PIL import Image
 from pyffi.formats.nif import NifFormat as N
@@ -280,6 +282,16 @@ def add_shape(glb, shape, ids, worlds, assets, folders, warnings, vis):
     return points, triangles
 
 
+# Names the source artists gave the solids that stand for bones and for the places of effects.
+HELPER = re.compile(r"(Bone|DUMMY_|EFFECT_)")
+
+
+def is_helper(name, textured):
+    """Whether a mesh is a rigging helper that was left visible: it stands for a bone or an effect and has no texture. Drawn,
+    it is a stray white needle, and the unit is centred, sized and seated by it."""
+    return not textured and HELPER.match(name) is not None
+
+
 class Visibility:
     """Visibility nodes for subtrees that animations show and hide; see visibility.py."""
 
@@ -346,6 +358,9 @@ def geometry(data, assets, folders, warnings, controlled=frozenset(), shown=lamb
         # Hidden meshes generally are projectile/effect attachments.
         if shape.flags & 1:
             warnings.append("Hidden geometry omitted: " + text(shape.name))
+            continue
+        if is_helper(text(shape.name), any(isinstance(p, N.NiTexturingProperty) and diffuse_source(p)[0] for p in shape.properties)):
+            warnings.append("Rigging helper omitted: " + text(shape.name))
             continue
         points, triangles = add_shape(glb, shape, ids, worlds, assets, folders, warnings, vis)
         all_points.append(points)
