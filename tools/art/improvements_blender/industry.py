@@ -1,7 +1,6 @@
-"""Wind and geothermal power and the oil well; the workshop (smithy.py), the two factories (factories.py), the groundwater well
-(water_tower.py) and the mills (watermill.py, windmill.py) are listed here with them. The wind farm and the windtrap are modelled after the reference sheet
-tools/art/sources/improvements/industry/reference_mills_power.png. The geothermal factory follows concept 3 of
-docs/resource-concepts/improvement_improvement_geothermal_borehole.
+"""Geothermal power and the oil well; the workshop (smithy.py), the two factories (factories.py), the groundwater well
+(water_tower.py), the mills (watermill.py, windmill.py) and the windfarm and windtrap (wind_power.py) are listed here with them.
+The geothermal factory follows concept 3 of docs/resource-concepts/improvement_improvement_geothermal_borehole.
 
 Each model is made of separate parts, each seated on the ground at its own origin, so a model on hills stands upright piece
 by piece. +Z is the front, toward the default camera.
@@ -11,167 +10,13 @@ from __future__ import annotations
 import math
 
 from . import factories, kit_works as KIT, smithy
-from .kit_works import (ASHLAR, DEEP, FOOT, GLASS, GLOW, METAL, PAINT, RUBBLE, WOOD, Part, shade, srgb, tone)
+from .kit_works import DEEP, FOOT, GLASS, PAINT, Part, shade, srgb, tone
 from .water_tower import groundwater_well
 from .watermill import watermill
+from .wind_power import windfarm, windtrap
 from .windmill import windmill
 
-STONE_LIGHT = srgb(0xCFC2A6)
-PANE = srgb(0x26303A)
-STEEL = srgb(0x8E969E)
-WHITE = srgb(0xE6E6E0)
-CONCRETE = srgb(0xC4BFB4)
-CONCRETE_DARK = srgb(0x9C978D)
-ASPHALT = srgb(0x5F6164)
-TEAL = srgb(0x2CA8A6)
-SAND = srgb(0xD6AD6A)
-SAND_DARK = srgb(0xB88A4C)
-BRONZE = srgb(0xA0733A)
 DARK = srgb(0x17130F)
-GRAVEL = srgb(0x77736C)
-
-
-# --- wind farm (desertwindmill) -------------------------------------------------------------------------------------
-
-def turbine(name, x, z, yaw, h, blade, phase):
-    """A three-bladed wind turbine: tapered tower, nacelle, spinner and blades in the XY plane facing +Z."""
-    p = Part(name, x, z, yaw, seed=61)
-    p.m.cylinder(0, 0, 0.05, 0.05, DEEP, 0.015, PAINT, CONCRETE_DARK, n=10)
-    p.m.cylinder(0, 0, 0.018, 0.01, 0.015, h, PAINT, WHITE, n=10, caps=False)
-    p.d.cylinder(0, 0, 0.0185, 0.0185, 0.015, 0.05, PAINT, srgb(0x6E9A6A), n=10, caps=False)  # a green foot band
-    p.d.box(-0.014, 0.014, h - 0.006, h + 0.022, -0.04, 0.02, PAINT, WHITE, bevel=0.004, bottom=True)
-    hub = (0.0, h + 0.008, 0.03)
-    p.d.tube((0, hub[1], 0.018), (0, hub[1], 0.04), 0.012, PAINT, WHITE, n=8, r_end=0.002)
-    for k in range(3):
-        a = phase + k * math.tau / 3
-        c, s = math.cos(a), math.sin(a)
-        pts = []
-        for r, wdt, th in ((0.012, 0.007, 0.004), (0.05, 0.012, 0.003), (blade, 0.003, 0.0015)):
-            for off in (-wdt / 2, wdt / 2):
-                for dz in (-th, th):
-                    pts.append((c * r - s * off, hub[1] + s * r + c * off, hub[2] + dz))
-        p.d.hull(pts, PAINT, shade(WHITE, 1.02))
-    return p
-
-
-def substation():
-    p = Part("substation", -0.36, 0.36, seed=67)
-    w, d = 0.26, 0.2
-    p.m.box(-w / 2, w / 2, DEEP, 0.006, -d / 2, d / 2, RUBBLE, GRAVEL)
-    # fence posts and mesh panels (dark, open-looking)
-    posts = 6
-    for side in range(4):
-        for i in range(posts):
-            t = i / (posts - 1)
-            if side < 2:
-                x, z = -w / 2 + w * t, (-d / 2 if side == 0 else d / 2)
-            else:
-                x, z = (-w / 2 if side == 2 else w / 2), -d / 2 + d * t
-            p.d.box(x - 0.003, x + 0.003, 0.0, 0.055, z - 0.003, z + 0.003, METAL, STEEL)
-    for (a, b, c, e) in ((-w / 2, w / 2, -d / 2, -d / 2), (-w / 2, w / 2, d / 2, d / 2),
-                         (-w / 2, -w / 2, -d / 2, d / 2), (w / 2, w / 2, -d / 2, d / 2)):
-        p.d.box(a - 0.001, b + 0.001, 0.05, 0.054, c - 0.001, e + 0.001, METAL, STEEL)
-    # transformers with cooling fins and bushings
-    for x in (-0.06, 0.04):
-        p.d.box(x - 0.03, x + 0.03, 0.006, 0.06, -0.05, 0.0, METAL, srgb(0x8C949A), bevel=0.003,
-                top=(PAINT, srgb(0x7A8288)))
-        for k in range(3):
-            xx = x - 0.018 + k * 0.018
-            p.d.cylinder(xx, -0.025, 0.004, 0.003, 0.06, 0.09, PAINT, srgb(0xB86A3A), n=6)
-    # a small switch house
-    p.m.box(0.04, 0.11, 0.006, 0.07, 0.02, 0.08, PAINT, CONCRETE, bevel=0.002)
-    p.d.box(0.036, 0.114, 0.07, 0.078, 0.016, 0.084, PAINT, CONCRETE_DARK)
-    p.opening("+z", 0.06, 0.085, 0.006, 0.052, 0.005, back=(METAL, STEEL), reveal=(PAINT, CONCRETE_DARK), at=0.08)
-    # an overhead gantry
-    for x in (-0.1, 0.1):
-        p.d.bar((x, 0.006, 0.05), (x, 0.11, 0.05), 0.006, METAL, STEEL)
-    p.d.bar((-0.1, 0.11, 0.05), (0.1, 0.11, 0.05), 0.006, METAL, STEEL)
-    return p
-
-
-def windfarm():
-    return [
-        turbine("turbine", -0.36, -0.34, 0.25, 0.6, 0.22, 0.3),
-        turbine("turbine_b", 0.36, -0.5, -0.15, 0.5, 0.19, 1.1),
-        turbine("turbine_c", 0.52, 0.22, -0.35, 0.44, 0.17, 0.75),
-        substation(),
-    ]
-
-
-# --- windtrap -------------------------------------------------------------------------------------------------------
-
-def spire(name, x, z, h, seed):
-    """A sandstone wind-catcher: a battered square shaft with teal glass strips, a bronze louvred head and a finial."""
-    p = Part(name, x, z, seed=seed)
-    b0, b1 = 0.055, 0.03
-    p.m.box(-b0 - 0.01, b0 + 0.01, DEEP, 0.02, -b0 - 0.01, b0 + 0.01, ASHLAR, SAND_DARK, bevel=0.003)
-    p.m.box(-b0, b0, 0.02, h * 0.75, -b0, b0, ASHLAR, SAND, taper=b0 - b1, bevel=0.003)
-    # teal glass strips inset down the front and right faces
-    for face in ("+z", "+x"):
-        p.opening(face, -0.007, 0.007, 0.06, h * 0.6, 0.006, back=(GLOW, TEAL), reveal=(METAL, BRONZE),
-                  at=b0 - (b0 - b1) * 0.35)
-    # the head: a wider bronze box with louvre slots on every side
-    y0, y1 = h * 0.75, h * 0.95
-    hb = b1 + 0.012
-    p.m.box(-hb, hb, y0, y1, -hb, hb, METAL, BRONZE, bevel=0.003, top=(METAL, shade(BRONZE, 0.85)))
-    for face in ("+z", "-z", "+x", "-x"):
-        for k in range(5):
-            yy = y0 + 0.012 + k * (y1 - y0 - 0.02) / 5
-            p.opening(face, -hb + 0.014, hb - 0.014, yy, yy + 0.01, 0.01, back=(PAINT, DARK), reveal=(METAL, BRONZE),
-                      at=hb)
-    p.d.cylinder(0, 0, hb * 0.6, 0.0, y1, h, METAL, BRONZE, n=4, phase=math.pi / 4)
-    p.d.cylinder(0, 0, 0.004, 0.004, h - 0.01, h + 0.03, GLOW, TEAL, n=6)
-    return p
-
-
-def condenser():
-    """A domed condenser hall: a sandstone drum with an arched door, under a teal glass dome on bronze ribs."""
-    p = Part("condenser", 0.4, 0.34, seed=71)
-    r, h = 0.11, 0.09
-    p.m.cylinder(0, 0, r + 0.012, r + 0.012, DEEP, 0.015, ASHLAR, SAND_DARK, n=16)
-    p.m.cylinder(0, 0, r, r, 0.015, h, ASHLAR, SAND, n=16, caps=False)
-    p.d.cylinder(0, 0, r + 0.008, r + 0.008, h - 0.006, h + 0.006, METAL, BRONZE, n=16)
-    p.opening("+z", -0.025, 0.025, 0.015, 0.06, 0.02, back=(WOOD, srgb(0x5A3A22)), reveal=(ASHLAR, SAND_DARK),
-              at=r - 0.004, arch=True)
-    for a in (0.9, 2.2):
-        with p.at(0, 0, 0, a):
-            p.opening("+z", -0.01, 0.01, 0.04, 0.065, 0.015, back=(GLOW, TEAL), reveal=(ASHLAR, SAND_DARK),
-                      at=r - 0.004, arch=True)
-    rings = [(r * math.cos(t), h + 0.006 + r * 0.9 * math.sin(t)) for t in (0.0, 0.45, 0.9, 1.25)]
-    loops = [[(math.cos(i * math.tau / 16) * rr, y, math.sin(i * math.tau / 16) * rr) for i in range(16)]
-             for rr, y in rings]
-    p.d.loft(loops, GLASS, srgb(0x2E8A88), cap0=False, cap1=True)
-    for i in range(8):
-        a = i * math.tau / 8
-        for (r_a, y_a), (r_b, y_b) in zip(rings, rings[1:]):
-            p.d.bar((math.cos(a) * (r_a + 0.003), y_a, math.sin(a) * (r_a + 0.003)),
-                    (math.cos(a) * (r_b + 0.003), y_b, math.sin(a) * (r_b + 0.003)), 0.006, METAL, BRONZE)
-    p.d.cylinder(0, 0, 0.02, 0.012, rings[-1][1] - 0.004, rings[-1][1] + 0.02, METAL, BRONZE, n=8)
-    p.d.cylinder(0, 0, 0.003, 0.003, rings[-1][1] + 0.02, rings[-1][1] + 0.05, METAL, BRONZE, n=6)
-    # pipes from the condenser into the ground
-    p.d.tube((r - 0.01, 0.03, -0.04), (r + 0.06, 0.03, -0.06), 0.009, METAL, BRONZE, n=8)
-    return p
-
-
-def cistern():
-    """A low sandstone cistern with a bronze lid and a teal water glow at its hatch."""
-    p = Part("cistern", -0.42, 0.28, seed=73)
-    r = 0.08
-    p.m.cylinder(0, 0, r + 0.01, r, DEEP, 0.05, ASHLAR, SAND, n=14, top=(ASHLAR, SAND_DARK))
-    p.d.cylinder(0, 0, r * 0.7, r * 0.5, 0.05, 0.07, METAL, BRONZE, n=14)
-    p.d.cylinder(0, 0, r * 0.3, r * 0.3, 0.07, 0.072, GLOW, TEAL, n=10)
-    p.d.box(-0.01, 0.01, 0.0, 0.045, r - 0.004, r + 0.012, METAL, BRONZE)
-    return p
-
-
-def windtrap():
-    return [
-        spire("spire", -0.38, -0.4, 0.56, 79),
-        spire("spire_b", 0.14, -0.58, 0.46, 83),
-        spire("spire_c", 0.54, -0.12, 0.4, 89),
-        condenser(),
-        cistern(),
-    ]
 
 
 # --- geothermal ------------------------------------------------------------------------------------------------------
@@ -660,7 +505,7 @@ MODELS = {
     "improvement_improvement_5factory": (factories.industrial_complex, "tile", {"lean": 0}),
     "improvement_improvement_watermill": (watermill, "tile", {"faceRiver": True, "scale": 0.95}),
     "improvement_improvement_windmill": windmill,
-    "improvement_improvement_desertwindmill": windfarm,
-    "improvement_improvement_windtrap": windtrap,
+    "improvement_improvement_desertwindmill": (windfarm, "tile", {"lean": 0}),
+    "improvement_improvement_windtrap": (windtrap, "tile", {"lean": 0}),
     "improvement_improvement_geothermal_borehole": (geothermal, "tile", GEOTHERMAL),
 }

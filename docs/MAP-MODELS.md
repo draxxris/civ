@@ -25,7 +25,7 @@ above; "wide" is how far from the tile's middle 95% of that area lies. One steep
 nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 
 - Improvements and minerals: at most **0.45 high and 0.80 wide**.
-- Towers (windmill, windfarm, well, groundwater well, forest preserve): the tallest point at most 0.94, and 0.80 wide.
+- Towers (windmill, windfarm, windtrap, well, groundwater well, forest preserve): the tallest point at most 0.94, and 0.80 wide.
 - "Accepted": over a limit, but approved as it is (`ACCEPTED` in `tools/art/model_sizes.py`).
 - "By eye": models on water, plants, animals and sites, which have no fixed limit.
 
@@ -69,7 +69,9 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Watermill | `improvement_improvement_watermill` | [concepts](resource-concepts/improvement_improvement_watermill) | `industry` | 2026-12-23 | OK: 0.45 high, 0.34 wide | Done |
 | Well | `improvement_improvement_well` | [concepts](resource-concepts/improvement_improvement_well) | `industry` | 2026-12-22 | OK: tower 0.94 high, 0.49 wide | Done |
 | Whaling Boats | `improvement_improvement_whaling_boats` | [concepts](resource-concepts/improvement_improvement_whaling_boats) | `water` | 2026-12-23 | by eye | Done |
+| Windfarm | `improvement_improvement_desertwindmill` | [concepts](resource-concepts/improvement_improvement_desertwindmill) | `industry` | 2026-12-23 | OK: tower 0.88 high, 0.53 wide | In work: built and to be approved |
 | Windmill | `improvement_improvement_windmill` | [concepts](resource-concepts/improvement_improvement_windmill) | `industry` | 2026-12-23 | OK: tower 0.88 high, 0.43 wide | Done |
+| Windtrap | `improvement_improvement_windtrap` | [concepts](resource-concepts/improvement_improvement_windtrap) | `industry` | 2026-12-23 | OK: tower 0.92 high, 0.68 wide | In work: built and to be approved |
 | Winery | `improvement_improvement_winery` | [concepts](resource-concepts/improvement_improvement_winery) | `farming` | 2026-12-22 | OK: 0.26 high, 0.76 wide | Done |
 | Woodcutter | `improvement_improvement_woodcutter` | [concepts](resource-concepts/improvement_improvement_woodcutter) | `forestry` | 2026-12-23 | OK: 0.35 high, 0.37 wide | Done |
 | Workshop | `improvement_improvement_workshop` | [concepts](resource-concepts/improvement_improvement_workshop) | `industry` | 2026-12-23 | OK: 0.38 high, 0.45 wide | Done |
@@ -94,8 +96,6 @@ concepts and date.
 | Climate Farm | `improvement_improvement_climate_farm` | `farming` | OK: 0.24 high, 0.55 wide | Not started |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
 | Submerged Town | `improvement_improvement_submerged_town` | `water` | by eye | Not started |
-| Windfarm | `improvement_improvement_desertwindmill` | `industry` | OK: tower 0.75 high, 0.63 wide | Not started |
-| Windtrap | `improvement_improvement_windtrap` | `industry` | OK: 0.44 high, 0.62 wide | Not started |
 
 ## Resources built from a concept
 

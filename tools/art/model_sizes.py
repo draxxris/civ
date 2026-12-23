@@ -33,7 +33,7 @@ sys.path.insert(0, str(REPO / "tools"))
 from content_roots import module_dir  # noqa: E402
 
 HEIGHT, REACH, TOWER_TOP = 0.45, 0.80, 0.94
-TOWERS = {f"improvement_improvement_{name}" for name in ("windmill", "desertwindmill", "well", "groundwater_well", "forest_preserve")}
+TOWERS = {f"improvement_improvement_{name}" for name in ("windmill", "desertwindmill", "windtrap", "well", "groundwater_well", "forest_preserve")}
 ACCEPTED = {"improvement_improvement_geothermal_borehole", "improvement_improvement_quarry"}  # over a limit, but approved as they are: their layout suits their tile
 LIMITED_MODULES = {"minerals", "salt"}  # the resources the limits hold for
 RESOURCE_SCALE = 1.4  # BonusSpot.ModelScale
