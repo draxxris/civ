@@ -23,6 +23,8 @@ depends = ["assets", "cool"]
 sources = [
   "src/**/*.cs",
   "src/**/*.csproj",
+  "src/**/mod.json",
+  "src/**/data/**/*.json",
   "Directory.Build.props",
   "Directory.Build.targets",
 ]
