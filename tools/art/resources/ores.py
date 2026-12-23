@@ -30,6 +30,19 @@ class Surface:
     chunk: int = 0
 
 
+# --- places ---------------------------------------------------------------------------------------------------------
+
+def outside_of(pieces, p: np.ndarray) -> np.ndarray:
+    """About how far each point is from the nearest piece; negative inside one."""
+    return np.min([(p @ piece.normals.T - piece.far).max(axis=1) for piece in pieces], axis=0)
+
+
+def shut_in(outside, p: np.ndarray, n: np.ndarray, scale: float = 1.0) -> np.ndarray:
+    """0 where a place lies open, to 1 deep in the corner between things. scale is the size of an outcrop's measure in that of p."""
+    reaches = ((0.05 * scale, 0.8), (0.13 * scale, 1.0), (0.26 * scale, 0.7))
+    return sum(weight * np.clip((r - outside(p + n * r)) / r, 0, 1) for r, weight in reaches) / 2.5
+
+
 # --- shapes ---------------------------------------------------------------------------------------------------------
 
 def _body(normals, far, at=(0.0, 0.0, 0.0), bevel: float = 0.0, rng=None) -> Piece:
@@ -324,7 +337,7 @@ GEMS = (  # deep, clear, tip, edge
 
 
 def paint_gems(s: Surface) -> np.ndarray:
-    return _crystal(s, *GEMS[s.chunk])
+    return _crystal(s, *GEMS[s.chunk % len(GEMS)])
 
 
 # --- the minerals ---------------------------------------------------------------------------------------------------

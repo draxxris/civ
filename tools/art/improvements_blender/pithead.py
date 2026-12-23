@@ -1,13 +1,14 @@
 """The shaft mine, after its concept in docs/resource-concepts/improvement_improvement_shaft_mine/: a brick engine house with
 its porch and chimney, and a timber headframe over the shaft with a great spoked winding wheel. The buildings stand on the
-right of the tile, so its resource has the back-left corner. The concept's heap of coal is not drawn yet (coal_heap)."""
+right of the tile, so its resource has the back-left corner. A cart of what it raises (carts.py) stands
+before the porch, in place of the concept's heap of coal."""
 from __future__ import annotations
 
 import math
 
-from . import roofing
+from . import carts, roofing
 from .kit_town import BRICK, PLAIN, Part, at, ngon, shade, srgb
-from .rocks import DEEP, heap
+from .rocks import DEEP
 
 BRICKWORK = srgb(0xCB8C67)
 ODD_BRICKS = [srgb(c) for c in (0x8E5E49, 0x9A664E, 0xC98F70, 0x7E5745)]
@@ -21,7 +22,6 @@ GLASS = srgb(0x46505A)
 IRON = srgb(0x6C6A68)
 SOOT = srgb(0x5E5047)
 DARK = srgb(0x0E0C0A)
-COAL = [srgb(c) for c in (0x403C39, 0x35312F, 0x4C4743, 0x2C2927, 0x45403C)]
 
 
 def timber(p: Part, a, b, t, tones=OAK, t2=None):
@@ -280,16 +280,10 @@ def pithead(name, seed=37):
     return p
 
 
-def coal_heap():
-    """A heap of coal before the porch, clear of the resource in the back-left corner. Not drawn for now: the mine also works
-    iron, gold and others, so each resource is to get a heap of its own (docs/ROADMAP.md)."""
-    return at(heap("bank_coal", 0.08, 0.066, COAL[1:4], COAL, lumps=105, strays=16, size=0.017, seed=45), -0.15, 0.54)
-
-
 def shaft_mine():
     """It stands on the right of the tile, clear of whatever resource has the back-left corner (BonusSpot.CornerReach), however
     far the slope turns it (DownhillTurn)."""
     return [
         at(pithead("pithead"), 0.46, 0.46, 0.62),
-        # coal_heap(),
+        *carts.loaded(carts.trough_cart(carts.CART), carts.TROUGH_BOX, carts.MODERN, -0.16, 0.62, 0.35),
     ]

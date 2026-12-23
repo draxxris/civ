@@ -8,7 +8,9 @@ or "centre" (only its middle is cleared); extras are scene extras (e.g. {"faceRi
 and "water": True, which marks a model floating at sea level (its occlusion bake has no ground plane), and "lean": r, which
 leaves out the faces nobody sees (surface.drop_unseen) and builds ropes, rails and rings thinner than the radius r of
 fewer pieces (kit_works.model; 0 for none), and "scale": s, which enlarges the finished model, layout and parts alike,
-beyond its group's SCALE. A group names
+beyond its group's SCALE, and "apart": {part: baked}, which
+leaves parts out of the model's occlusion bake: they neither shade the rest nor take shade from it, and each is baked by itself if
+baked, or has its shade in its texture. A group names
 the modelling kit its parts come from (KIT: kit_farm, kit_town or kit_works) and may enlarge its models (SCALE) or bake
 their occlusion its own way (OCCLUSION).
 
@@ -74,6 +76,7 @@ def main():
         lean = None if args.full else extras.get("lean")
         extras.pop("lean", None)
         scale = extras.pop("scale", 1.0)
+        apart = extras.pop("apart", {})
         kit = module.KIT
         surface.reset()
         try:
@@ -82,7 +85,8 @@ def main():
             missing.append(f"{name}: {why}")
             continue
         surface.enlarge(objects, getattr(module, "SCALE", 1.0) * scale)
-        surface.bake_occlusion(objects, ground=not water, **getattr(module, "OCCLUSION", kit.OCCLUSION))
+        for shaded in ([ob for ob in objects if ob.name not in apart], *([ob] for ob in objects if apart.get(ob.name))):
+            surface.bake_occlusion(shaded, ground=not water, **getattr(module, "OCCLUSION", kit.OCCLUSION))
         surface.convert(objects, kit.SURFACES, kit.KIND_STEPS)
         if lean is not None:
             surface.drop_unseen(objects)

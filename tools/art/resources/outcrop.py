@@ -18,7 +18,7 @@ from rockgen import bake, materials, noise, shapes
 from rockgen.solid import Solid, unit
 
 from .geometry import Mesh, merge
-from .ores import ORES, Cut, Ore, Surface, _turn
+from .ores import ORES, Cut, Ore, Surface, _turn, outside_of, shut_in
 from .unwrap import texels, unwrap
 from .writer import Material, Part
 
@@ -67,11 +67,6 @@ LOW = 2  # the socket low in the flank
 LIFT_TURN = 160  # how much more upward a lifted chunk goes, degrees for each unit of lift
 
 
-def _outside(pieces, p: np.ndarray) -> np.ndarray:
-    """About how far each point is from the nearest piece; negative inside one."""
-    return np.min([(p @ piece.normals.T - piece.far).max(axis=1) for piece in pieces], axis=0)
-
-
 @dataclass
 class Chunk:
     """A chunk in its place: its rock, its form, the turn that takes its own z out of the rock, its radius and where its middle is."""
@@ -86,7 +81,7 @@ class Chunk:
         return (p - self.at) @ self.turn / self.radius
 
     def outside(self, p: np.ndarray) -> np.ndarray:
-        return _outside(self.solid.pieces, p) if self.solid else self.form.depth(self.own(p)) * self.radius
+        return outside_of(self.solid.pieces, p) if self.solid else self.form.depth(self.own(p)) * self.radius
 
 
 def _set_in(socket: Socket, k: int, rocks: list[Solid], ore: Ore, layout: Layout) -> Chunk:
@@ -101,7 +96,7 @@ def _set_in(socket: Socket, k: int, rocks: list[Solid], ore: Ore, layout: Layout
     way = np.array([layout.side * np.cos(around) * np.cos(up), np.sin(around) * np.cos(up), np.sin(up)])
     start = np.array(socket.inside) * (layout.side, 1, 1)
     steps = start + way * np.arange(0, 1.2, 0.004)[:, None]
-    face = steps[np.flatnonzero(_outside(rocks[socket.rock].pieces, steps) <= 0).max()]
+    face = steps[np.flatnonzero(outside_of(rocks[socket.rock].pieces, steps) <= 0).max()]
     radius = socket.radius * ore.size * layout.size
     # The chunk stands halfway between the way it was pushed and upright.
     axis = unit(way + (0, 0, ore.upright))
@@ -112,12 +107,6 @@ def _set_in(socket: Socket, k: int, rocks: list[Solid], ore: Ore, layout: Layout
     if solid:
         solid.held = rocks[socket.rock].pieces
     return Chunk(socket.rock, form, turn, radius, at, solid)
-
-
-def _shut_in(outside, p: np.ndarray, n: np.ndarray) -> np.ndarray:
-    """0 where a place lies open, to 1 deep in the corner between things."""
-    total = sum(weight * np.clip((r - outside(p + n * r)) / r, 0, 1) for r, weight in ((0.05, 0.8), (0.13, 1.0), (0.26, 0.7)))
-    return total / 2.5
 
 
 def _picture(colour: np.ndarray) -> Image.Image:
@@ -158,7 +147,7 @@ def _stone(rocks: list[Solid], chunks: list[Chunk], ore: Ore, outside) -> tuple[
     maps = bake.bake(rocks, ROCK_PAGE)
     known = maps.rock < 255
     p, n = maps.position[known].astype(float), maps.world[known].astype(float)
-    maps.occlusion[known] = _shut_in(outside, p, n)
+    maps.occlusion[known] = shut_in(outside, p, n)
     colour = materials.paint(maps, STONE, 1)
     near = np.min([chunk.outside(p) for chunk in chunks], axis=0)
     if ore.stain:
@@ -173,9 +162,9 @@ def _painted(ore: Ore, k: int, chunk: Chunk, rocks: list[Solid], outside, p, n, 
     """The colour of a chunk's places, shaded toward the rock that holds it."""
     own = chunk.own(p)
     proud = chunk.form.proud(own) if chunk.solid is None else np.zeros(len(p))
-    rock = _outside(rocks[chunk.rock].pieces, p)
+    rock = outside_of(rocks[chunk.rock].pieces, p)
     colour = ore.paint(Surface(p, own, n, bevel, tone, proud, rock, k))
-    return colour * (1 - 0.45 * np.clip(_shut_in(outside, p, n) * 1.2, 0, 1) ** 1.4)[:, None]
+    return colour * (1 - 0.45 * np.clip(shut_in(outside, p, n) * 1.2, 0, 1) ** 1.4)[:, None]
 
 
 def _cut(ore: Ore, chunks: list[Chunk], rocks, outside) -> tuple[list[Mesh], Image.Image]:
@@ -193,7 +182,7 @@ def _lumpy(ore: Ore, chunks: list[Chunk], rocks, outside) -> tuple[list[Mesh], I
     for chunk in chunks:
         def shown(own, chunk=chunk):
             p = own @ chunk.turn.T * chunk.radius + chunk.at
-            return (_outside(rocks[chunk.rock].pieces, p) > -0.04) & (p[:, 2] > -0.4)
+            return (outside_of(rocks[chunk.rock].pieces, p) > -0.04) & (p[:, 2] > -0.4)
         meshes.append(chunk.form.mesh(ore.facets or LUMP_TRIANGLES, shown).transformed(chunk.turn * chunk.radius, chunk.at))
     owner = np.repeat(np.arange(len(meshes)), [len(m.triangles) for m in meshes])
     laid = unwrap(merge(meshes), CHUNK_PAGE)
@@ -248,7 +237,7 @@ def outcrop(name: str, layout: Layout) -> list[Part]:
     pieces = [piece for rock in rocks for piece in rock.pieces]
 
     def outside(p):
-        return np.minimum(np.minimum(_outside(pieces, p), np.maximum(p[:, 2], NEAR_GROUND)), np.min([chunk.outside(p) for chunk in chunks], axis=0))
+        return np.minimum(np.minimum(outside_of(pieces, p), np.maximum(p[:, 2], NEAR_GROUND)), np.min([chunk.outside(p) for chunk in chunks], axis=0))
 
     stones, stone_page = _stone(rocks, chunks, ore, outside)
     lumps, page = (_cut if chunks[0].solid else _lumpy)(ore, chunks, rocks, outside)
