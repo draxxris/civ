@@ -38,12 +38,17 @@ STONE_FILL = (0.022, 0.021, 0.019)  # a little light of its own, or the side awa
 @dataclass(frozen=True)
 class Layout:
     """An outcrop: the seed of its stone, the side its big shoulder is on (1 right, -1 left), the seed of its chunks, and how much
-    higher up the flank (lift) and deeper in the rock (sunk, in radii) its low chunk stands than usual."""
+    higher up the flank (lift) and deeper in the rock (sunk, in radii) its low chunk stands than usual. size is how large its chunks are beside
+    the usual, and moved how far from the usual place each stands in the rock: toward the shoulder, back and up.
+    reach is how far it reaches: more than the usual where a chunk moved outward would make the rock smaller."""
     seed: int
     side: int = 1
     chunks: int = 1
     lift: float = 0.0
     sunk: float = 0.0
+    size: float = 1.0
+    moved: tuple = ((0.0, 0.0, 0.0),) * 3
+    reach: float = REACH
 
 
 @dataclass(frozen=True)
@@ -91,12 +96,13 @@ def _set_in(socket: Socket, k: int, rocks: list[Solid], ore: Ore, layout: Layout
         x, y, z = socket.inside
         socket = replace(socket, inside=(x, y, z + layout.lift), up=socket.up + LIFT_TURN * layout.lift)
         out -= layout.sunk
+    socket = replace(socket, inside=tuple(np.add(socket.inside, layout.moved[k])))
     around, up = np.radians(socket.around + rng.uniform(-9, 9)), np.radians(socket.up)
     way = np.array([layout.side * np.cos(around) * np.cos(up), np.sin(around) * np.cos(up), np.sin(up)])
     start = np.array(socket.inside) * (layout.side, 1, 1)
     steps = start + way * np.arange(0, 1.2, 0.004)[:, None]
     face = steps[np.flatnonzero(_outside(rocks[socket.rock].pieces, steps) <= 0).max()]
-    radius = socket.radius * ore.size
+    radius = socket.radius * ore.size * layout.size
     # The chunk stands halfway between the way it was pushed and upright.
     axis = unit(way + (0, 0, ore.upright))
     turn = _turn(np.cross((0, 0, 1), axis), float(np.arccos(axis[2]))) @ _turn((0, 0, 1), rng.uniform(0, 2 * np.pi))
@@ -250,7 +256,7 @@ def outcrop(name: str, layout: Layout) -> list[Part]:
     mineral = Material(name.capitalize(), texture=page, metallic=ore.metallic, roughness=ore.roughness, emissive=ore.emissive)
     points = np.vstack([mesh.positions[np.unique(mesh.triangles)] for mesh in stones + lumps])[:, :2]
     middle = (points.min(axis=0) + points.max(axis=0)) / 2
-    scale = REACH / np.linalg.norm(points - middle, axis=1).max()
+    scale = layout.reach / np.linalg.norm(points - middle, axis=1).max()
     parts = []
     for r, mesh in enumerate(stones):
         above = mesh.positions[:, :2]
