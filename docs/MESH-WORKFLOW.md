@@ -21,7 +21,7 @@ was tried for rocks and not used.
 
 ```mermaid
 flowchart LR
-    Sheet["1. Grey sheet of the present model"] --> Grid["2. Nano Banana draws a 2x2 grid"]
+    Sheet["1. Grey sheet of the present model"] --> Grid["2. Nano Banana 3 or Muse Image 2 draws a 2x2 grid"]
     Grid --> Pick["3. The developer picks a cell"]
     Pick --> Build["4. An agent builds it in code"]
     Build --> Game["5. Shots in the game"]
@@ -45,6 +45,18 @@ model would only hold the new one back.
 
 ### 2. Draw four concepts in one image
 
+Either of two image models may draw the concepts. **Ask the operator which one to use before
+starting a session**, and use that one throughout.
+
+| Model | OpenRouter name | A 4K grid of four | Notes |
+| --- | --- | --- | --- |
+| Nano Banana 3 | `google/gemini-nano-banana-3` | about $0.13 | What `art:resource-concepts` calls |
+| Muse Image 2 | `meta/muse-image-2` | about $0.01 | Acceptable, not better |
+
+The task always calls Nano Banana 3. For Muse Image 2, take the prompt from `--print-prompt` and
+run the image script that the task uses (its path is in `tools/art/resources/concepts.py`) with
+`--model meta/muse-image-2`, the same references, and the prefix `muse1`.
+
 ```sh
 mise run art:resource-concepts -- improvement_improvement_quarry --grid --works ground \
   --subject "a stone quarry" --weak "It reads as a building, not as cut stone." \
@@ -59,7 +71,7 @@ mise run art:resource-concepts -- improvement_improvement_quarry --grid --works 
 - `--style NAME` sends finished resources to match in finish, but not in shape.
 - `--works crops|ground|water|buildings` picks the rules for an improvement.
 - Run it with `--print-prompt` first. It shows the prompt and costs nothing.
-- A 4K grid of four costs about $0.13; single 2K concepts cost about $0.06 each.
+- Single 2K concepts from Nano Banana 3 cost about $0.06 each.
 - `--revise FILE` changes an existing concept.
 
 It needs `OPENROUTER_API_KEY`. Prompts leave this machine, so keep names and private details out
