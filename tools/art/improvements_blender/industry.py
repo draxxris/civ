@@ -15,6 +15,7 @@ from . import kit_works as KIT, smithy
 from .kit_works import (ASHLAR, BRICK, DEEP, FOOT, GLASS, GLOW, METAL, PAINT, RUBBLE, SLATE, WOOD, Part,
                              face_box, shade, srgb, tone)
 from .watermill import watermill
+from .windmill import windmill
 
 BRICK_RED = srgb(0xA4503A)
 STONE_LIGHT = srgb(0xCFC2A6)
@@ -25,7 +26,6 @@ TIMBER = srgb(0x5E4128)
 TIMBER_LIGHT = srgb(0x9A7146)
 BOARDS = srgb(0x7A5434)
 PLASTER = srgb(0xE6DAC0)
-WHITEWASH = srgb(0xEDE8DC)
 PANE = srgb(0x26303A)
 ROOF_GLASS = srgb(0x3E5566)
 DOOR_GREEN = srgb(0x2F5A44)
@@ -45,7 +45,6 @@ TEAL = srgb(0x2CA8A6)
 SAND = srgb(0xD6AD6A)
 SAND_DARK = srgb(0xB88A4C)
 BRONZE = srgb(0xA0733A)
-CANVAS = srgb(0xE8DDC4)
 SACK = srgb(0xD8C8A0)
 DARK = srgb(0x17130F)
 GRAVEL = srgb(0x77736C)
@@ -442,89 +441,6 @@ def industrial_complex():
         apron(),
         containers(),
         lorry(),
-    ]
-
-
-# --- windmill -------------------------------------------------------------------------------------------------------
-
-def sail(p, hub, angle, length, inner=0.04, width=0.06, z=0.0, cloth=True):
-    """One lattice sail in the XY plane at depth z: a stock from the hub, a lattice frame beside it, canvas over part."""
-    c, s = math.cos(angle), math.sin(angle)
-    px, py = -s, c
-
-    def pt(r, off, dz=0.0):
-        return (hub[0] + c * r + px * off, hub[1] + s * r + py * off, z + dz)
-
-    p.d.bar(pt(0.0, 0.0), pt(length, 0.0), 0.009, WOOD, TIMBER)
-    p.d.bar(pt(inner, width), pt(length, width), 0.005, WOOD, TIMBER_LIGHT)
-    bars = 7
-    for k in range(bars + 1):
-        r = inner + (length - inner) * k / bars
-        p.d.bar(pt(r, -0.004), pt(r, width), 0.004, WOOD, TIMBER_LIGHT)
-    if cloth:
-        a, b = inner + 0.01, length - 0.02
-        pts = [pt(a, 0.004, -0.003), pt(b, 0.004, -0.003), pt(b, width - 0.004, -0.003), pt(a, width - 0.004, -0.003)]
-        pts += [(x, y, zz - 0.003) for x, y, zz in pts]
-        p.d.hull(pts, PAINT, CANVAS)
-
-
-def tower_mill():
-    """A plastered tower mill on a stone base, with a boat-shaped wooden cap and four lattice sails on the front."""
-    p = Part("mill", -0.12, -0.34, seed=47)
-    r0, r1, h = 0.1, 0.07, 0.36
-    p.m.cylinder(0, 0, r0 + 0.012, r0 + 0.006, DEEP, 0.05, RUBBLE, STONE, n=14)
-    p.m.cylinder(0, 0, r0, r1, 0.05, h, PAINT, WHITEWASH, n=14)
-    for y, rr in ((0.12, None), (0.24, None)):
-        f = (y - 0.05) / (h - 0.05)
-        rr = r0 + (r1 - r0) * f
-        p.opening("+z", -0.012, 0.012, y, y + 0.03, 0.02, back=(GLASS, PANE), reveal=(PAINT, shade(WHITEWASH, 0.8)),
-                  at=rr, arch=True)
-    p.opening("+z", -0.022, 0.022, 0.05, 0.11, 0.025, back=(WOOD, srgb(0x5A3A22)), reveal=(RUBBLE, STONE),
-              at=r0 - 0.01, arch=True)
-    p.opening("+x", -0.012, 0.012, 0.18, 0.21, 0.02, back=(GLASS, PANE), reveal=(PAINT, shade(WHITEWASH, 0.8)),
-              at=r0 + (r1 - r0) * 0.5, arch=True)
-    p.d.cylinder(0, 0, r0 + 0.016, r0 + 0.016, 0.046, 0.056, RUBBLE, STONE, n=14, caps=False)
-    # cap: a curb ring and a ribbed wooden dome
-    p.d.cylinder(0, 0, r1 + 0.012, r1 + 0.012, h, h + 0.014, WOOD, TIMBER, n=14, top=(WOOD, TIMBER))
-    p.d.cylinder(0, 0, r1 + 0.01, 0.0, h + 0.014, h + 0.11, SLATE, srgb(0x5A4632), n=14)
-    p.d.tube((0, h + 0.05, 0.0), (0, h + 0.05, r1 + 0.05), 0.012, WOOD, TIMBER, n=8)  # windshaft
-    hub = (0.0, h + 0.05)
-    zs = r1 + 0.05
-    for k in range(4):
-        sail(p, hub, math.pi / 4 + k * math.pi / 2, 0.3, z=zs)
-    p.d.tube((0, h + 0.05, zs - 0.005), (0, h + 0.05, zs + 0.014), 0.018, WOOD, shade(TIMBER, 0.8), n=8)
-    # a gallery ring around the waist
-    p.d.cylinder(0, 0, r0 + 0.02, r0 + 0.02, 0.15, 0.158, WOOD, TIMBER, n=14)
-    return p
-
-
-def store_shed():
-    p = Part("store", 0.44, -0.16, -0.45, seed=53)
-    w, d, h = 0.14, 0.11, 0.08
-    p.m.box(-w / 2 - 0.005, w / 2 + 0.005, DEEP, 0.01, -d / 2 - 0.005, d / 2 + 0.005, RUBBLE, STONE)
-    p.m.box(-w / 2, w / 2, 0.01, h, -d / 2, d / 2, WOOD, BOARDS, bevel=0.002)
-    p.d.gable(-w / 2, w / 2, -d / 2, d / 2, h, 0.06, SLATE, srgb(0x6E5C48), end=(WOOD, BOARDS), over=0.014, thick=0.008)
-    p.opening("+z", -0.022, 0.022, 0.01, 0.07, 0.008, back=(WOOD, shade(BOARDS, 0.7)), reveal=(WOOD, TIMBER), at=d / 2)
-    p.opening("+x", -0.014, 0.014, 0.04, 0.062, 0.006, back=(GLASS, PANE), reveal=(WOOD, TIMBER), at=w / 2)
-    barrel(p, w / 2 + 0.02, d / 2 + 0.02)
-    return p
-
-
-def haystack():
-    p = Part("haystack", 0.6, 0.1, seed=59)
-    hay, dark = srgb(0xD8B85E), srgb(0xA4813C)
-    p.m.cylinder(0, 0, 0.06, 0.068, FOOT, 0.05, PAINT, hay, n=10, caps=False)
-    p.m.cylinder(0, 0, 0.068, 0.0, 0.05, 0.15, SLATE, dark, n=10)
-    return p
-
-
-def windmill():
-    return [
-        tower_mill(),
-        store_shed(),
-        sacks("sacks", 0.36, 0.34, 5, 13, 0.2),
-        handcart("cart", -0.46, 0.24, 0.6),
-        haystack(),
     ]
 
 
