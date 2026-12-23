@@ -960,8 +960,8 @@ BOATS = {**WATER, "lean": 0.0085, "centreRoom": 0.4}
 # bubbles no more.
 ON_OIL = {"world:oil": {"room": 0.82, "without": "tar"}}
 PLATFORM = {**WATER, "lean": 0, "resources": ON_OIL}
-# This one lies round its resource, which stays in the open middle: a slick as wide as the ring, or the methane's chunks of ice.
-EXTRACTION = {**WATER, "lean": 0.005, "resources": {"world:oil": {"room": 0.66}, "world:methane": {"room": 0.55}}}
+# This one lies round its resource, which stays in the open middle: a still slick as wide as the ring, or the methane's chunks of ice.
+EXTRACTION = {**WATER, "lean": 0.005, "resources": {"world:oil": {"room": 0.66, "without": "tar"}, "world:methane": {"room": 0.55}}}
 
 MODELS = {
     "improvement_improvement_fishing_boats": (fishing_boats, "tile", BOATS),
@@ -970,5 +970,5 @@ MODELS = {
     "improvement_improvement_extraction_facility": (extraction_ring.extraction_facility, "tile", EXTRACTION),
     # In disrepair its shield is down and two pylons are gone.
     "improvement_improvement_sea_fort": (sea_fort, "tile", {**WATER, "ruin": "shield,pylon_1,pylon_4"}),
-    "improvement_improvement_submerged_town": (sea_town.submerged_town, "tile", {**WATER, "lean": 0, "apart": {"glass": False}}),
+    "improvement_improvement_submerged_town": (sea_town.submerged_town, "tile", {**WATER, "lean": 0}),
 }
