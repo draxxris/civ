@@ -27,6 +27,11 @@ and the trampled mud of a fort's yard.
 drapes over the terrain, one per GLB part named `cover_<texture>`. Each is 1024 × 1024, tiling,
 colour only.
 
+`salt.png` is the crust of the salt resource, which lies on the ground the same way. It does not
+tile: it is one picture of the whole crust, and its alpha is the crust's broken edge. It is drawn
+by code, with no source picture, together with the model: `mise run art:resources -- --only salt`
+(`tools/art/resources/salt.py`).
+
 A farm does not use `fields.png` as one patch. Its model asks for fields (scene extras
 `{"fields": "fields"}`), and the game lays them out itself, tile by tile (`FieldPlan`): whole
 rectangular fields on one lattice fixed to the map, kept off rivers, roads, water, the farm's
@@ -38,7 +43,7 @@ with a road through it has rows of fields along the road instead (`RoadsideRows`
 layout is procedural; the crops are the texture's. The groundwater well still lays a small
 patch of the whole texture, as before.
 
-They are built by `mise run art:cover-textures` (`tools/art/cover_textures.py`) from the
+The others are built by `mise run art:cover-textures` (`tools/art/cover_textures.py`) from the
 sources in `tools/art/sources/improvements/farming/`, which were generated with an OpenAI image
 model (gpt-image-2.6-flare) from text prompts asking for seamless top-down ground textures, on
 2026-12-03. The fields source had its seams repainted by the same model (rolled half a tile, the

@@ -241,40 +241,6 @@ def granite() -> Image.Image:
 
 
 @cache
-def salt_crust() -> Image.Image:
-    """A salt pan's crust: fine, sugary white crystal with a faint grey and buff mottle. The pan's polygon net of
-    ridges is modelled and shaded in the mesh, so the texture carries only the grain."""
-    base = _mix(_rgb(0xF2F0EA)[None, None], _rgb(0xD8D2C4)[None, None], periodic((SIZE, SIZE), 5, 172))
-    sparkle = np.clip(periodic((SIZE, SIZE), 0.6, 174) * 5 - 3.4, 0, 1)
-    base = _mix(base, _rgb(0xFFFFFF)[None, None], sparkle * 0.6)
-    return _image(base * _grain(173, 0.14, 0.8))
-
-
-@cache
-def halite() -> Image.Image:
-    """Halite crystal: glassy white with faint pink and grey clouding and pale growth steps."""
-    base = _mix(_rgb(0xFCFAF8)[None, None], _rgb(0xF0DCD8)[None, None], periodic((SIZE, SIZE), 8, 181))
-    steps = 0.5 + 0.5 * np.sin(np.arange(SIZE)[:, None] / SIZE * np.pi * 16 + 3 * periodic((SIZE, SIZE), 10, 183))
-    return _image(base * (0.92 + 0.08 * steps)[..., None] * _grain(182, 0.08, 1.0))
-
-
-@cache
-def brine() -> Image.Image:
-    """Shallow brine standing in a salt pan: pale grey-teal, faintly clouded."""
-    base = _mix(_rgb(0x8EA8AA)[None, None], _rgb(0xA8BEBC)[None, None], periodic((SIZE, SIZE), 12, 191))
-    return _image(base)
-
-
-@cache
-def salt_flat_mud() -> Image.Image:
-    """The damp grey-brown silt around a salt pan, dusted white where the salt creeps over it."""
-    base = _mix(_rgb(0x7A6E5E)[None, None], _rgb(0x948A78)[None, None], periodic((SIZE, SIZE), 6, 195))
-    dust = np.clip(periodic((SIZE, SIZE), 2, 196) * 3 - 1.7, 0, 1)
-    base = _mix(base, _rgb(0xD8D4CA)[None, None], dust * 0.5)
-    return _image(base * _grain(197, 0.2))
-
-
-@cache
 def soil() -> Image.Image:
     """Turned earth: dark, crumbly brown with paler clods."""
     base = _mix(_rgb(0x6A4A30)[None, None], _rgb(0x4A3220)[None, None], periodic((SIZE, SIZE), 9, 171))

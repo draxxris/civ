@@ -21,9 +21,10 @@ mise run art:rocks-preview -- /var/tmp/ariel/rocks/m7 out.png   # contact sheet 
    texel the baker moves the face's point onto the field's surface and writes the surface normal in the face's frame, plus masks
    (bevel, occlusion, face tone, piece, position). Nothing is ray cast and nothing is sampled by noise
    textures, so a texel is exact at any atlas size, and the same on every run on one machine.
-4. **Paint** (`materials.py`). A material turns masks into colour: faces of slightly different tone, brushed patches of value, a finer layer of flecks and strokes, a thin broken pale line on the bevels (cut blocks: each piece its own value and its own marble cut, joints shaded deeper), an olive tint rising from the foot; marble is the approved picture, a different cut for every piece, sandstone has strata, and obsidian breaks in shells: hollows of differing tone with ripples sweeping out from the blow, which bend its normal map too, on a glossier surface (`roughness`). No cracks: they did not convince, and the code was removed.
+4. **Paint** (`materials.py`). A material turns masks into colour: faces of slightly different tone, brushed patches of value, a finer layer of flecks and strokes, a thin broken pale line on the bevels (cut blocks: each piece its own value and its own marble cut, joints shaded deeper), an olive tint rising from the foot; salt is banded with white (`bands`); marble is the approved picture, a different cut for every piece, sandstone has strata, and obsidian breaks in shells: hollows of differing tone with ripples sweeping out from the blow, which bend its normal map too, on a glossier surface (`roughness`). No cracks: they did not convince, and the code was removed.
    **Glass is scooped** (`knapped.py`, sets with `scooped`): in place of steps 1 to 3 every piece gets shell-shaped scars as real hollows
    in a simplified mesh, whose page is baked from the exact shape. The raw obsidian resource is made of the same chunks.
+   The salt resource (`tools/art/resources/salt.py`) cuts its own crystals and has them baked and painted here, in the quarry's salt.
 5. **Export** (`export.py`). `set.obj` with one object per rock and UVs, `colour_MATERIAL.png` and `normal_MATERIAL.png` (OpenGL, tangent),
    `set.json`, and `masks.npz` for further paint.
 

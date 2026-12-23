@@ -4,7 +4,8 @@ Run: mise run art:resources -- [--only NAME ...]
 
 Every model is drawn in its own materials (writer.py), so the map keeps textures, metal and gloss; its occlusion is
 baked into vertex shade here, over all its parts and the ground together, before the textured surfaces get their
-coordinates.
+coordinates. A model with a ground cover of its own (a group's COVERS) also writes the cover's picture to
+src/Ariel.Godot/Improvements.
 """
 from __future__ import annotations
 
@@ -19,14 +20,15 @@ sys.path.insert(0, str(HERE.parent))  # tools/art: this package and glb_writer
 sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
 
 from content_roots import module_dir  # noqa: E402
-from resources import beasts, crops, groves, minerals, plants, rows, sea, sites, tallcrops  # noqa: E402
+from resources import beasts, crops, groves, minerals, plants, rows, salt, sea, sites, tallcrops  # noqa: E402
 from resources.geometry import box_uvs, finish  # noqa: E402
 from resources.minerals import TILE  # noqa: E402
 from resources.occlusion import bake  # noqa: E402
 from resources.writer import write  # noqa: E402
 
-GROUPS = [beasts, minerals, plants, crops, tallcrops, groves, sea, sites]
+GROUPS = [beasts, minerals, salt, plants, crops, tallcrops, groves, sea, sites]
 REPO_ROOT = HERE.parents[2]
+COVER_PICTURES = REPO_ROOT / "src/Ariel.Godot/Improvements"
 
 
 def models() -> dict:
@@ -60,6 +62,7 @@ def main():
     footings = {name: footing for group in GROUPS for name, footing in getattr(group, "FOOTINGS", {}).items()}
     ashore = {name: parts for group in GROUPS for name, parts in getattr(group, "ASHORE", {}).items()}
     reaches = {name: reach for group in GROUPS for name, reach in getattr(group, "REACHES", {}).items()}
+    covers = {name: pictures for group in GROUPS for name, pictures in getattr(group, "COVERS", {}).items()}
     out = module_dir("World") / "art" / "models"
     for name, build in models().items():
         if args.only and not any(o in name for o in args.only):
@@ -75,6 +78,8 @@ def main():
         if planted:
             extras["crop"] = planted.extras()
         size = write(out / f"{name}.glb", parts + grown, extras)
+        for picture, paint in covers.get(name, {}).items():
+            paint().save(COVER_PICTURES / f"{picture}.png", optimize=True)
         triangles = sum(len(mesh.triangles) for part in parts for _, mesh in part.surfaces)
         # How far the model reaches from its origin across the ground (BonusModelTests bounds it).
         reach = max(float(np.hypot(*(mesh.positions[:, [0, 2]] + np.asarray(part.offset)[[0, 2]]).T).max())

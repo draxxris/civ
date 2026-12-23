@@ -10,8 +10,9 @@
 - bauxite: rounded mounds of pisolitic ore, dull silvery white (the game's aluminium, not the real ore's red);
 - uranium: stained dark granite with glowing green crystals (green, not the real ore's yellow);
 - obsidian: chunks of glassy black, scooped by shell-shaped breaks, and broken pieces;
-- marble: white outcrops crossed on one slant by smoky grey veins; stone: weathered granite boulders;
-- salt: a salt pan of ridged polygon plates and brine pools in a silt margin, with clusters of cubic halite.
+- marble: white outcrops crossed on one slant by smoky grey veins; stone: weathered granite boulders.
+
+Salt has a module of its own, salt.py.
 
 A resource shows the deposit as found, before anyone works it: no quarried blocks, raked heaps or tools, which
 belong to the improvement built on the tile. Rubble at an outcrop's foot is scree, broken off by weather.
@@ -19,8 +20,7 @@ belong to the improvement built on the tile. Rubble at an outcrop's foot is scre
 Models are authored at the bonus kit's size (about 0.25 world units round the origin; the map draws them larger,
 BonusSpot.ModelScale). +Z faces the default camera. Minerals lie on hills and mountains too, and the renderer seats
 each part on the ground under its own origin, so an outcrop is several parts, each rock with a deep foot, and loose
-ore lies in "ground..." parts, which tilt with the slope. The salt pan is a "contour..." part, bent over the ground
-vertex by vertex.
+ore lies in "ground..." parts, which tilt with the slope.
 """
 from __future__ import annotations
 
@@ -33,7 +33,6 @@ from rockgen.knapped import Chunk
 
 from . import textures
 from .geometry import Mesh, band, blob, box_uvs, chisel, cuboid, finish, merge, orient, prism, seat, tilt
-from .ground import Plot, by_height, surface
 from .writer import Material, Part
 
 TILE = 0.12  # world units a stone texture spans
@@ -235,10 +234,6 @@ CARNOTITE = Material("Carnotite", colour=(0.5, 0.88, 0.22), roughness=0.7, emiss
 MARBLE_TILE = 0.42  # most of the biggest rock's width: its broad bands cross a whole rock, so they still read from the strategy camera
 MARBLE = Material("Marble", texture=textures.marble(), roughness=0.35, tile=MARBLE_TILE)
 GRANITE = Material("Granite", texture=textures.granite(), roughness=0.85)
-SALT_CRUST = Material("SaltCrust", texture=textures.salt_crust(), roughness=0.85)
-HALITE = Material("Halite", texture=textures.halite(), roughness=0.6)
-BRINE = Material("Brine", texture=textures.brine(), roughness=0.08, metallic=0.1)
-SALT_SILT = Material("SaltSilt", texture=textures.salt_flat_mud(), roughness=0.75)
 
 
 def copper() -> list[Part]:
@@ -275,7 +270,7 @@ def silver() -> list[Part]:
 
 
 def cube(size: float, seed: int) -> Mesh:
-    """A galena or halite cube: flat faces, hard edges, a little longer one way than the others."""
+    """A galena cube: flat faces, hard edges, a little longer one way than the others."""
     stretch = np.random.default_rng(seed).uniform(0.9, 1.15, 3)
     return cuboid(tuple(size * stretch))
 
@@ -413,67 +408,6 @@ def stone() -> list[Part]:
     ]
 
 
-def salt() -> list[Part]:
-    """A salt pan bent over the ground (a "contour" part): a crust of polygon plates whose rims push up into white
-    ridges, greyer in the hollows, a few plates sunk under shallow brine, a margin of damp silt, and clusters of
-    cubic halite crystals grown at the ridges. Its net of ridges, its pools and its crystals, not its whiteness, are
-    what tell it from marble's veined boulders."""
-    margin = Plot(0.28, 0.24, 1401)
-    pan = Plot(margin.half_x * 0.88, margin.half_z * 0.86, 1401)
-    rng = np.random.default_rng(1402)
-    pitch = 0.062
-    gx, gz = np.meshgrid(np.arange(-0.3, 0.31, pitch), np.arange(-0.27, 0.28, pitch))
-    seeds = np.stack([gx.ravel(), gz.ravel()], 1) + rng.uniform(-0.4, 0.4, (gx.size, 2)) * pitch
-    pools = set(np.argsort(np.hypot(seeds[:, 0] + 0.04, seeds[:, 1] - 0.03))[[0, 3, 7]].tolist())
-
-    def cells(x, z):
-        d = np.hypot(x[..., None] - seeds[:, 0], z[..., None] - seeds[:, 1])
-        order = np.argsort(d, axis=-1)
-        near = np.take_along_axis(d, order[..., :2], -1)
-        return order[..., 0], near[..., 1] - near[..., 0]
-
-    def rim(x, z):
-        return np.clip((1 - pan.reach(x, z)) / 0.18, 0, 1)
-
-    def ridge(edge):
-        return np.exp(-(edge / 0.007) ** 2)
-
-    def crust(x, z):
-        cell, edge = cells(x, z)
-        sunk = np.isin(cell, list(pools))
-        plate = np.where(sunk, 0.003, 0.006 + 0.002 * np.clip(1 - edge / 0.03, 0, 1))
-        return 0.002 + (plate + 0.007 * ridge(edge)) * rim(x, z)
-
-    def flooded(x, z):
-        # The brine reaches under the pool's rim, which rises out of it.
-        cell, _ = cells(x, z)
-        return np.isin(cell, list(pools))
-
-    plates = surface(pan, crust, tile=0.1, step=0.005, skirt=0.002)
-    _, edge = cells(plates.positions[:, 0], plates.positions[:, 2])
-    plates.shade = np.clip(0.74 + 0.26 * np.maximum(ridge(edge), np.clip((plates.positions[:, 1] - 0.002) / 0.008, 0, 1)),
-                           0, 1)
-    pools_mesh = surface(pan, lambda x, z: np.full(x.shape, 0.0068), tile=0.14, step=0.005, skirt=0.002, keep=flooded)
-    pools_mesh.shade = np.ones(len(pools_mesh.positions))
-    silt = surface(margin, lambda x, z: 0.001 + 0.002 * np.clip((1 - margin.reach(x, z)) / 0.15, 0, 1), tile=0.12,
-                   skirt=0.012)
-    silt.shade = np.full(len(silt.positions), 0.92)
-
-    clusters = []
-    for k, (cx, cz) in enumerate([(-0.13, -0.08), (0.12, -0.1), (0.15, 0.08), (-0.1, 0.12)]):
-        crng = np.random.default_rng(1410 + k)
-        for c in range(crng.integers(5, 9)):
-            size = crng.uniform(0.014, 0.03) * (1.2 if c == 0 else 1.0)
-            tilt_ = crng.normal(size=3) * 0.4 + (0, 1, 0)
-            off = crng.uniform(-0.024, 0.024, 2) * (0 if c == 0 else 1)
-            clusters.append(orient(cube(size, 1420 + 10 * k + c), tilt_, crng.uniform(0, 3))
-                            .transformed(np.eye(3), (cx + off[0], 0.004 + size * 0.35, cz + off[1])))
-    crystals = merge(clusters)
-    crystals.shade = 0.85 + 0.15 * np.clip(crystals.positions[:, 1] / 0.03, 0, 1)
-    return [Part("contour_pan", (0.0, 0, 0.0)).add(SALT_SILT, silt).add(SALT_CRUST, plates).add(BRINE, pools_mesh)
-            .add(HALITE, crystals)]
-
-
 # How far a spread-out mineral's parts reach across the ground from its origin. A resource on an unworked tile stands on
 # its centre and may reach 0.806 drawn, 0.576 authored at the map's 1.4x (BonusSpot.OpenReach, BonusModelTests); once
 # the tile is built on, the map draws it smaller on a corner. Parts stop at a share of it in turn, so they do not all
@@ -534,5 +468,4 @@ MODELS = {
     "obsidian": obsidian,
     "marble": roomy(marble, 1.9),
     "stone": roomy(stone, 1.9),
-    "salt": salt,
 }

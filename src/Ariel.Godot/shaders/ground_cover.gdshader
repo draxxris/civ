@@ -1,6 +1,7 @@
-// Textured ground covers of improvements (fields, vineyard rows; ImprovementRenderer.Covers.cs): a patch modelled
-// flat in the improvement's GLB, draped on the height field, painted with one texture of src/Ariel.Godot/Improvements
-// placed by the patch's own UVs. Vertex colour rgb is the fog shade; alpha feathers the edge into the terrain. Lit
+// Textured ground covers of improvements and resources (fields, vineyard rows, a salt crust; ImprovementRenderer.Covers.cs): a patch
+// modelled flat in the model's GLB, draped on the height field, painted with one texture of src/Ariel.Godot/Improvements
+// placed by the patch's own UVs. Vertex colour rgb is the fog shade; alpha feathers the edge into the terrain, and
+// so does the texture's own alpha, for a cover whose picture has an outline (the salt resource's crust). Lit
 // like the terrain, and pulled a little toward the camera like the earth patches (ground_decal), which draw over it.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_lambert, specular_disabled;
@@ -37,6 +38,6 @@ void fragment() {
 	// The rim frays with the noise rather than tracing the patch's outline.
 	float alpha = smoothstep(0.0, 0.6, edge + 0.45 * (n - 0.5));
 	ALBEDO = tex.rgb * COLOR.rgb * mix(0.9, 1.06, n);
-	ALPHA = clamp(alpha, 0.0, 1.0);
+	ALPHA = clamp(alpha, 0.0, 1.0) * tex.a;
 	ROUGHNESS = 0.95;
 }
