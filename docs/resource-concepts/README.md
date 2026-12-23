@@ -52,4 +52,8 @@ it has none). Muse Image 2 drew each from an in-game shot of the present mine (`
 `muse1` is the mine's wooden hand cart, `muse2` the shaft mine's iron-bound tub on a short rail, `muse3` the modern mine's steel
 wagon, each a 2x2 grid of four designs read left to right, top to bottom. `muse4` is nine loads in one wooden cart
 (`cart-ref.jpg`, a cell of `muse1`, and `minerals-ref.jpg`, the mineral models): iron, lead, silver, copper, gold, coal, bauxite,
-uranium, gems. Nothing is chosen yet.
+uranium, gems.
+
+Chosen carts: `muse1` top left for the mine, `muse2` bottom right for the shaft mine, without the rail and without the lever, and `muse3`
+bottom right for the modern mine. The loads are to be heaped above the rim, the gold as round nuggets like the resource's, and the
+uranium and gems as fewer, bigger crystals than in `muse4`.
