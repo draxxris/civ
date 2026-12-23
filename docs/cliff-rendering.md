@@ -719,7 +719,7 @@ A cliff change is ready when all of these hold on a fresh capture:
   rules change.
 - `mise run benchmark`: operational benchmarks.
 - The full switch list is in `src/Ariel.Godot/README.md` and the worked examples are in
-  `tools/shots/README.md`.
+  `docs/SCREENSHOTS.md`.
 
 ### Files
 
@@ -749,7 +749,7 @@ A cliff change is ready when all of these hold on a fresh capture:
   `terrain_common.gdshaderinc`: ground colour, surf and palette blending.
 - `src/Ariel.Godot/Debug/DebugOptions.cs`, `DebugShots.cs`: capture switches and pose
   files.
-- `tools/shots/README.md`: capture examples.
+- `docs/SCREENSHOTS.md`: capture examples.
 - `tools/shots/scenario_map.py`: plan-view renderer and rule checker.
 - `tools/Ariel.Validate/Program.cs`: the standalone validator.
 - `tests/Ariel.Mods.Tests/TerrainMathTests.cs`, `TerrainMeshTests.cs`,

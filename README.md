@@ -29,7 +29,7 @@ mise run start:game:debug            # the plain Debug client, for a debugger
 
 For gameplay and renderer details, see
 [src/Ariel.Godot/README.md](src/Ariel.Godot/README.md). For screenshot and visual-debug
-workflows, see [tools/shots/README.md](tools/shots/README.md). To look at terrain by
+workflows, see [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md). To look at terrain by
 hand instead of capturing it, start an inspection window with
 `mise run shot -- --inspect --stage world --clean --scenario <absolute path>`, then pan
 with WASD, turn with Q and E, and tilt with Z and X.

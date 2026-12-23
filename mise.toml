@@ -162,7 +162,7 @@ depends = ["cool"]
 run = "dotnet test Ariel.slnx --filter 'Category=Extractor'"
 
 [tasks.shot]
-description = "Build (if needed), then capture screenshots. Pass client options after --, e.g. -- --focus hills --clean --size 1280x720 --out-dir /var/tmp/ariel/shots --screenshot hills (see tools/shots/README.md)"
+description = "Build (if needed), then capture screenshots. Pass client options after --, e.g. -- --focus hills --clean --size 1280x720 --out-dir /var/tmp/ariel/shots --screenshot hills (see docs/SCREENSHOTS.md)"
 depends = ["build:game", "cool"]
 run = "tools/shots/shot.sh"
 
@@ -192,7 +192,7 @@ description = "Bake the Earth and Europe atlases (land, lakes, mountain ranges, 
 run = "uv run --no-project --with shapely==2.1.2 --with numpy==2.3.5 python3 -I tools/atlas/bake.py"
 
 [tasks."world:map"]
-description = "Generate worlds and draw them as PNGs with stats and a contact sheet per generator: mise run world:map -- [--generator ID|all] [--world SIZE] [--seeds 1-9] [--players N] [--option ID=VALUE ...] [--out DIR] [--hex PX] (see tools/shots/README.md)"
+description = "Generate worlds and draw them as PNGs with stats and a contact sheet per generator: mise run world:map -- [--generator ID|all] [--world SIZE] [--seeds 1-9] [--players N] [--option ID=VALUE ...] [--out DIR] [--hex PX] (see docs/SCREENSHOTS.md)"
 depends = ["assets"]
 run = "tools/shots/world-map.sh"
 

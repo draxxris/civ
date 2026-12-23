@@ -1,4 +1,4 @@
-"""Build docs/screenshots/city-stages.png from a cities.json capture (see tools/shots/README.md, "City buildings").
+"""Build docs/screenshots/city-stages.png from a cities.json capture (see docs/SCREENSHOTS.md).
 
     python3 tools/shots/city_stages.py <shot dir> docs/screenshots/city-stages.png
 """
