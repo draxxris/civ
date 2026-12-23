@@ -39,6 +39,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | --- | --- | --- | --- | --- | --- | --- |
 | Camp | `improvement_improvement_camp` | [concepts](resource-concepts/improvement_improvement_camp) | `forestry` | 2026-12-22 | OK: 0.25 high, 0.64 wide | Done |
 | Cottage | `improvement_improvement_cottage` | [concepts](resource-concepts/improvement_improvement_cottage) | `settlements` | 2026-12-23 | OK: 0.45 high, 0.47 wide | Done |
+| Dig Site | `improvement_improvement_exploretemple` | [concepts](resource-concepts/improvement_improvement_exploretemple) | `landmarks` | 2026-12-23 | OK: 0.32 high, 0.74 wide | In work: built and to be approved |
 | Extraction Facility | `improvement_improvement_extraction_facility` | [concepts](resource-concepts/improvement_improvement_extraction_facility) | `water` | 2026-12-22 | by eye | Done |
 | Farm | `improvement_improvement_farm` | [concepts](resource-concepts/improvement_improvement_farm) | `farming` | 2026-12-22 | OK: 0.32 high, 0.72 wide | Done |
 | Fishing Boats | `improvement_improvement_fishing_boats` | [concepts](resource-concepts/improvement_improvement_fishing_boats) | `water` | 2026-12-22 | by eye | Done |
@@ -88,7 +89,6 @@ concepts and date.
 | Bunker | `improvement_improvement_bunker` | `military` | OK: 0.17 high, 0.66 wide | In work: second round of concepts |
 | City Ruins | `city_ruins` | `landmarks` | OK: 0.32 high, 0.68 wide | In work: second round of concepts |
 | City Ruins | `city_ruins_arcology` | `landmarks` | **too tall**: 0.56 high, 0.64 wide | In work: second round of concepts |
-| Dig Site | `improvement_improvement_exploretemple` | `landmarks` | OK: 0.10 high, 0.69 wide | In work: concepts drawn, to be chosen |
 | Dome Farm | `improvement_improvement_dome_farm` | `farming` | OK: 0.24 high, 0.55 wide | Not started |
 | Forest Preserve | `improvement_improvement_forest_preserve` | `forestry` | OK: 0.43 high, 0.29 wide | In work: concepts drawn, to be chosen |
 | Hybrid Forest | `improvement_improvement_hybrid_forest` | `forestry` | OK: 0.29 high, 0.29 wide | In work: concepts drawn, to be chosen |

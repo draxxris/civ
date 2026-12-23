@@ -1,11 +1,12 @@
-"""Tribal village (goody hut, tribal_village.py), city ruins, the dig site and Machu Picchu.
+"""Tribal village (goody hut, tribal_village.py), city ruins, the dig site (dig_site.py) and Machu Picchu.
 
-Reference: tools/art/sources/improvements/landmarks/reference.png (ruins, arcology ruins, dig site, the Inca citadel).
+Reference: tools/art/sources/improvements/landmarks/reference.png (ruins, arcology ruins, the Inca citadel).
 """
 from __future__ import annotations
 
 import math
 
+from . import dig_site
 from . import kit_town as KIT
 from .kit_town import (ASHLAR, FOOT, GLOW, PLAIN, RUBBLE, SLATE, THATCH, WOOD, Part, at, grey, ngon, shade,
                   srgb)
@@ -276,120 +277,6 @@ def city_ruins_arcology():
     ]
 
 
-# --- the dig site ---------------------------------------------------------------------------------------------------
-
-SAND = srgb(0xD8B47A)
-SAND_DARK = srgb(0xB08C58)
-CANVAS = srgb(0xEDE2C4)
-STRING = srgb(0xF4F0E4)
-BONE_FOSSIL = srgb(0xEADFC2)
-
-
-def excavation(name, w, d, find, seed=29):
-    """A sandy pit dug in steps, raised spoil lips round it, posts with a string grid over it and a find exposed in its
-    floor. Tilts with the ground."""
-    p = Part(name, seed)
-    hw, hd = w / 2, d / 2
-    with p.walls():
-        p.box(-hw - 0.02, hw + 0.02, FOOT, 0.03, -hd - 0.02, hd + 0.02, PLAIN, SAND)
-    # The floor stays a hair above the ground: the terrain hides anything below it.
-    p.cut(-hw, hw, 0.004, 0.05, -hd, hd, PLAIN, SAND_DARK)
-    p.cut(-hw - 0.012, hw + 0.012, 0.017, 0.05, -hd - 0.012, hd + 0.012, PLAIN, SAND)
-    for sz in (-1, 1):
-        p.hull([(x, y, sz * z) for x in (-hw - 0.02, hw + 0.02) for (y, z) in ((0.03, hd + 0.02), (0.0, hd + 0.05),
-                                                                               (0.042, hd + 0.028))], PLAIN, SAND_DARK)
-    posts = [(x, z) for x in (-hw - 0.006, 0.0, hw + 0.006) for z in (-hd - 0.006, hd + 0.006)]
-    for x, z in posts:
-        p.box(x - 0.002, x + 0.002, 0.0, 0.052, z - 0.002, z + 0.002, WOOD, TIMBER)
-    for z in (-hd - 0.006, hd + 0.006):
-        p.box(-hw - 0.006, hw + 0.006, 0.047, 0.0485, z - 0.0007, z + 0.0007, PLAIN, STRING)
-    for x in (-hw - 0.006, 0.0, hw + 0.006):
-        p.box(x - 0.0007, x + 0.0007, 0.047, 0.0485, -hd - 0.006, hd + 0.006, PLAIN, STRING)
-    find(p)
-    return p
-
-
-def column_find(p: Part):
-    with p.place(0.0, 0.0, y=0.004):
-        column(p, -0.02, 0.0, 0.05, r=0.014)
-    p.log((0.01, 0.016, 0.0), (0.04, 0.016, 0.006), 0.012, ASHLAR, RUIN, n=10)
-
-
-def fossil_find(p: Part):
-    """The skeleton of a big beast: a curving spine, arched ribs and a long skull, laid in the pit floor."""
-    spine = [(-0.07 + k * 0.018, 0.012 + 0.004 * math.sin(k * 0.8), 0.006 * math.sin(k * 0.6)) for k in range(9)]
-    for a, b in zip(spine, spine[1:]):
-        p.beam(a, b, 0.006, PLAIN, BONE_FOSSIL)
-    for k in range(1, 6):
-        x, y, z = spine[k]
-        for sz in (-1, 1):
-            p.beam((x, y, z), (x - 0.006, y + 0.012, z + sz * 0.018), 0.003, PLAIN, BONE_FOSSIL)
-            p.beam((x - 0.006, y + 0.012, z + sz * 0.018), (x - 0.01, y - 0.002, z + sz * 0.028), 0.003, PLAIN,
-                   BONE_FOSSIL)
-    x, y, z = spine[-1]
-    p.hull([(x, y - 0.004, z - 0.008), (x, y - 0.004, z + 0.008), (x, y + 0.01, z), (x + 0.035, y - 0.004, z - 0.004),
-            (x + 0.035, y - 0.004, z + 0.004), (x + 0.03, y + 0.004, z)], PLAIN, BONE_FOSSIL)
-    p.box(x + 0.012, x + 0.018, y + 0.002, y + 0.007, z - 0.005, z + 0.005, PLAIN, BLACK)
-
-
-def tent(name, colour=CANVAS, seed=31):
-    """A ridge tent with its front flap tied open on a dark inside, guy ropes and pegs."""
-    p = Part(name, seed)
-    w, d, h = 0.05, 0.07, 0.06
-    with p.walls():
-        p.hull([(x, 0.0, z) for x in (-w, w) for z in (-d, d)] + [(0.0, h, z) for z in (-d, d)], PLAIN, colour)
-    p.cut_hull([(x * 0.6, 0.0, d + 0.02) for x in (-w, w)] + [(0.0, h * 0.6, d + 0.02)] +
-               [(x * 0.5, 0.0, d - 0.05) for x in (-w, w)] + [(0.0, h * 0.5, d - 0.05)], PLAIN, srgb(0x3A3024))
-    p.beam((0.0, 0.0, d + 0.002), (0.0, h + 0.012, d + 0.002), 0.004, WOOD, TIMBER)
-    p.panel([(-0.002, h * 0.9, d + 0.004), (-w * 0.55, 0.004, d + 0.004), (-w * 0.25, 0.004, d + 0.008)], PLAIN,
-            shade(colour, 0.85), thick=0.002)
-    for sx in (-1, 1):
-        p.beam((sx * w * 0.5, h * 0.5, d * 0.5), (sx * (w + 0.03), 0.0, d * 0.6), 0.0012, PLAIN, STRING)
-    return p
-
-
-def finds_table(name, seed=37):
-    """A trestle table with pots and a sieve, crates stacked by it and a wheelbarrow."""
-    p = Part(name, seed)
-    for sx in (-1, 1):
-        p.beam((sx * 0.04, 0.0, -0.012), (sx * 0.04, 0.028, 0.0), 0.004, WOOD, TIMBER)
-        p.beam((sx * 0.04, 0.0, 0.012), (sx * 0.04, 0.028, 0.0), 0.004, WOOD, TIMBER)
-    p.box(-0.048, 0.048, 0.028, 0.032, -0.016, 0.016, WOOD, TIMBER)
-    for x, colour in ((-0.025, srgb(0xB06A40)), (0.0, srgb(0x9A5A3A))):
-        p.drum(x, 0.0, 0.006, 0.009, 0.032, 0.046, PLAIN, colour, n=8)
-    p.drum(0.03, 0.0, 0.013, 0.013, 0.032, 0.038, WOOD, TIMBER, n=10)
-    p.drum(0.03, 0.0, 0.011, 0.011, 0.0365, 0.0385, PLAIN, srgb(0x3A3A3A), n=10)
-    for x, z, y in ((0.07, 0.0, 0.0), (0.07, 0.03, 0.0), (0.072, 0.014, 0.026)):
-        p.box(x - 0.013, x + 0.013, y if y else FOOT / 2, y + 0.026, z - 0.013, z + 0.013, WOOD, srgb(0xA0805A),
-              bevel=0.0012)
-    with p.place(-0.08, 0.02, yaw=0.5):  # wheelbarrow
-        p.hull([(x, 0.012, z) for x in (-0.012, 0.012) for z in (-0.016, 0.012)] +
-               [(x, 0.03, z) for x in (-0.018, 0.018) for z in (-0.024, 0.02)], WOOD, srgb(0x8A6A4A))
-        p.hull([(sx * 0.003, 0.01 + math.sin(a) * 0.01, 0.026 + math.cos(a) * 0.01) for sx in (-1, 1)
-                for a in [i * math.tau / 8 for i in range(8)]], PLAIN, IRON)
-        for sx in (-1, 1):
-            p.beam((sx * 0.012, 0.02, -0.02), (sx * 0.016, 0.022, -0.05), 0.003, WOOD, TIMBER)
-    return p
-
-
-def sand_spoil(name, seed=41):
-    p = Part(name, seed)
-    p.mound(0, 0, 0.07, 0.06, 0.055, PLAIN, SAND, rings=3, n=10, rough=0.1)
-    return p
-
-
-def exploretemple():
-    return [
-        at(excavation("ground_dig", 0.17, 0.11, column_find), -0.26, -0.28, 0.15),
-        at(excavation("ground_dig_b", 0.21, 0.11, fossil_find, seed=30), 0.3, 0.36, -0.2),
-        at(tent("tent"), 0.42, -0.4, 0.4),
-        at(tent("tent_b", colour=srgb(0xD8C9A0), seed=32), -0.5, 0.32, -0.9),
-        at(finds_table("table"), -0.16, 0.52, 0.1),
-        at(sand_spoil("spoil"), 0.58, 0.02),
-        at(sand_spoil("spoil_b", seed=42), -0.04, -0.6),
-    ]
-
-
 # --- Machu Picchu ---------------------------------------------------------------------------------------------------
 
 GRANITE = srgb(0xE4DCCC)  # ashlar tints: fitted granite
@@ -487,6 +374,6 @@ MODELS = {
     "goody_hut": (tribal_village, "tile", {"lean": 0.0}),
     "city_ruins": city_ruins,
     "city_ruins_arcology": city_ruins_arcology,
-    "improvement_improvement_exploretemple": exploretemple,
+    "improvement_improvement_exploretemple": (dig_site.dig_site, "tile", dig_site.EXTRAS),
     "machu_picchu": machu_picchu,
 }

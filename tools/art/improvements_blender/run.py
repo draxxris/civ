@@ -10,7 +10,8 @@ leaves out the faces nobody sees (surface.drop_unseen) and builds ropes, rails a
 fewer pieces (kit_works.model; 0 for none), and "scale": s, which enlarges the finished model, layout and parts alike,
 beyond its group's SCALE, and "apart": {part: baked}, which
 leaves parts out of the model's occlusion bake: they neither shade the rest nor take shade from it, and each is baked by itself if
-baked, or has its shade in its texture. A group names
+baked, or has its shade in its texture, and "covers": {name: draw}, the pictures of its ground covers that are drawn by code
+with the model (draw returns rows x columns x sRGB and alpha), written to src/Ariel.Godot/Improvements/<name>.png. A group names
 the modelling kit its parts come from (KIT: kit_farm, kit_town or kit_works) and may enlarge its models (SCALE) or bake
 their occlusion its own way (OCCLUSION).
 
@@ -77,6 +78,7 @@ def main():
         extras.pop("lean", None)
         scale = extras.pop("scale", 1.0)
         apart = extras.pop("apart", {})
+        covers = extras.pop("covers", {})
         kit = module.KIT
         surface.reset()
         try:
@@ -93,6 +95,8 @@ def main():
         out = module_dir(mod) / "art" / "models" / f"{name}.glb"
         if not args.no_write:
             surface.export(out, clear, extras)
+            for cover, draw in covers.items():
+                surface.save_picture(surface.REPO_ROOT / "src" / "Ariel.Godot" / "Improvements" / f"{cover}.png", draw())
         tris = sum(surface.triangles(o) for o in objects)
         print(f"{out}: {tris} triangles, {len(objects)} parts, clear={clear}" + (f", extras={extras}" if extras else ""))
         if args.parts:

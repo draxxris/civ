@@ -35,6 +35,10 @@ tile: it is one picture of the whole crust, and its alpha is the crust's broken 
 by code, with no source picture, together with the model: `mise run art:resources -- --only salt`
 (`tools/art/resources/salt.py`).
 
+`dig.png` is the loose earth strewn round the dig site's banks, also one picture with a broken edge
+drawn by code with its model: `mise run art:improvements-blender -- --only exploretemple`
+(`tools/art/improvements_blender/dig_site.py`).
+
 A farm does not use `fields.png` as one patch. Its model asks for fields (scene extras
 `{"fields": "fields"}`), and the game lays them out itself, tile by tile (`FieldPlan`): whole
 rectangular fields on one lattice fixed to the map, kept off rivers, roads, water, the farm's
