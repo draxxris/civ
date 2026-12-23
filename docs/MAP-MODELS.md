@@ -44,6 +44,8 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Fishing Boats | `improvement_improvement_fishing_boats` | [concepts](resource-concepts/improvement_improvement_fishing_boats) | `water` | 2026-12-22 | by eye | Done |
 | Geothermal Factory | `improvement_improvement_geothermal_borehole` | [concepts](resource-concepts/improvement_improvement_geothermal_borehole) | `industry` | 2026-12-22 | accepted, too wide: 0.31 high, 0.85 wide | Done |
 | Hamlet | `improvement_improvement_hamlet` | [concepts](resource-concepts/improvement_improvement_hamlet) | `settlements` | 2026-12-23 | OK: 0.40 high, 0.77 wide | Done |
+| Industrial Complex | `improvement_improvement_5factory` | [concepts](resource-concepts/improvement_improvement_5factory) | `industry` | 2026-12-23 | OK: 0.42 high, 0.64 wide | In work: built and to be approved |
+| Industry | `improvement_improvement_3factory` | [concepts](resource-concepts/improvement_improvement_3factory) | `industry` | 2026-12-23 | OK: 0.40 high, 0.61 wide | In work: built and to be approved |
 | Lumbermill | `improvement_improvement_lumbermill` | [concepts](resource-concepts/improvement_improvement_lumbermill) | `forestry` | 2026-12-23 | OK: 0.45 high, 0.33 wide | Done |
 | Mine | `improvement_improvement_mine` | [concepts](resource-concepts/improvement_improvement_mine) | `extraction` | 2026-12-22 | OK: 0.41 high, 0.79 wide | Done |
 | Modern Mine | `improvement_improvement_modern_mine` | [concepts](resource-concepts/improvement_improvement_modern_mine) | `extraction` | 2026-12-22 | OK: 0.32 high, 0.79 wide | Done |
@@ -89,8 +91,6 @@ concepts and date.
 | Forest Preserve | `improvement_improvement_forest_preserve` | `forestry` | OK: 0.43 high, 0.29 wide | In work: concepts drawn, to be chosen |
 | Groundwater Well | `improvement_improvement_groundwater_well` | `farming` | OK: 0.36 high, 0.64 wide | In work: concepts drawn, to be chosen |
 | Hybrid Forest | `improvement_improvement_hybrid_forest` | `forestry` | OK: 0.29 high, 0.29 wide | In work: concepts drawn, to be chosen |
-| Industrial Complex | `improvement_improvement_5factory` | `industry` | OK: 0.24 high, 0.63 wide | Not started |
-| Industry | `improvement_improvement_3factory` | `industry` | OK: 0.25 high, 0.59 wide | Not started |
 | Jungle Camp | `improvement_improvement_jungle_camp` | `forestry` | OK: 0.25 high, 0.33 wide | In work: concepts drawn, to be chosen |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
 | Submerged Town | `improvement_improvement_submerged_town` | `water` | by eye | Not started |
