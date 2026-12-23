@@ -29,3 +29,4 @@ src/Ariel.Godot/Sound/**/*.wav filter=lfs diff=lfs merge=lfs -text
 src/Ariel.Godot/Sound/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
 docs/resource-concepts/**/*.png filter=lfs diff=lfs merge=lfs -text
 docs/resource-concepts/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+docs/resource-concepts/**/*.webp filter=lfs diff=lfs merge=lfs -text

@@ -8,6 +8,7 @@ Each folder is one resource, or one improvement (`improvement_*`):
 - `before.png`: the model the concepts started from (`mise run art:resource-sheet -- NAME OUT.png`).
 - `option*.jpg`: the concepts, untouched.
 - `grid*.jpg`: four concepts in one image, a 2x2 grid (`--grid`), read left to right, top to bottom.
+- `muse*.webp`: the same grid drawn from the same prompt by a second image model, to compare the two.
 - `manifest.jsonl`: the model, prompt and cost of each.
 
 `mise run art:resource-concepts -- NAME --subject TEXT --direction TEXT [--direction TEXT ...]` draws one concept per
