@@ -197,3 +197,36 @@ def build(kind: str, seed: int) -> Solid:
         if holds(solid):
             return solid
     raise ValueError(f"no sound {kind} for seed {seed}")
+
+
+OUTCROP_FLOOR = 0.16  # how far the stones of an outcrop reach into the ground, so that a slope finds them painted there too
+# The stones of an outcrop, by the rock they belong to: where each stands (right and back, for one that has its big shoulder on the right), its
+# radius and its height. The first of a rock is its main body, and the others are its feet.
+OUTCROP = (
+    ((-0.02, 0.06, 0.42, 0.5), (0.14, 0.24, 0.3, 0.56), (0.09, -0.36, 0.26, 0.36), (-0.2, 0.36, 0.22, 0.3), (-0.14, -0.38, 0.17, 0.15)),
+    ((-0.47, 0.0, 0.29, 0.35), (-0.5, 0.24, 0.19, 0.2)),
+    ((0.46, -0.03, 0.31, 0.38), (0.42, -0.33, 0.2, 0.2), (0.52, 0.26, 0.19, 0.22)),
+)
+
+
+def outcrop(seed: int, side: int = 1) -> list[Solid]:
+    """A low broad outcrop of three rocks that stand into one another: a heart, a lower one at its side and one at the other. Each is whole by
+    itself, so that they may stand at different heights on a slope. side -1 lays them out the other way round."""
+    rocks = []
+    for r, stones in enumerate(OUTCROP):
+        for attempt in range(200):
+            rng = np.random.default_rng([seed, len(KINDS), r, attempt])
+            solid = Solid([], seed=seed * 10 + r)
+            for k, (x, y, radius, height) in enumerate(stones):
+                x, y = side * x + rng.uniform(-0.05, 0.05), y + rng.uniform(-0.05, 0.05)
+                stone = _piece(rng, radius * rng.uniform(0.92, 1.08), height * rng.uniform(0.86, 1.14), lean=2.6, tilt=(4, 13))
+                toward = (0.0, 0.05) if k == 0 else (side * stones[0][0], stones[0][1])
+                stone = _leaning(rng, stone, x, y, toward) if k else _rotate(stone, np.array([0.0, 0.0, 1.0]), 0.0, np.array([x, y, 0.0]))
+                stone.normals[stone.floor], stone.far[stone.floor] = (0.0, 0.0, -1.0), OUTCROP_FLOOR
+                solid.pieces.append(stone)
+            if holds(solid):
+                break
+        else:
+            raise ValueError(f"no sound outcrop for seed {seed}")
+        rocks.append(solid)
+    return rocks

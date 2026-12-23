@@ -1,11 +1,12 @@
 """A rock as a solid: convex pieces given by the planes that bound them, joined and cut, and the low mesh that is left of their faces."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
 EPS = 1e-7
+HELD = 0.02  # how deep in the solid that holds it a face lies that is not built
 FLOOR = 0.03  # the lowest plane lies this far under the ground, so a rock sits slightly in the soil
 
 
@@ -36,6 +37,7 @@ class Solid:
     seed: int = 0
     tooled: bool = False  # the vertical faces carry faint tool marks
     columns: int = 1  # how many of the first pieces are the main bodies; the rest are feet that must hold on to something
+    held: list[Piece] = field(default_factory=list)  # pieces of another solid it is stuck in: no face that lies wholly inside one is built
 
 
 @dataclass
@@ -127,4 +129,4 @@ def low_polygons(solid: Solid, min_area: float = 4e-5) -> list[Polygon]:
                     continue
                 parts = [q for part in parts for q in _outside(Polygon(part, polygon.normal, i, polygon.plane), other)]
             result += [Polygon(_order(q, polygon.normal), polygon.normal, i, polygon.plane) for q in parts]
-    return [p for p in result if p.area > min_area]
+    return [p for p in result if p.area > min_area and not any((p.corners @ other.normals.T < other.far - HELD).all() for other in solid.held)]
