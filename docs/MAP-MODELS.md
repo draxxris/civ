@@ -44,7 +44,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Climate Farm | `improvement_improvement_climate_farm` | [concepts](resource-concepts/improvement_improvement_climate_farm) | `industry` | 2026-12-23 | OK: 0.32 high, 0.70 wide | In work: built and to be approved |
 | Cottage | `improvement_improvement_cottage` | [concepts](resource-concepts/improvement_improvement_cottage) | `settlements` | 2026-12-23 | OK: 0.45 high, 0.47 wide | Done |
 | Dig Site | `improvement_improvement_exploretemple` | [concepts](resource-concepts/improvement_improvement_exploretemple) | `landmarks` | 2026-12-23 | OK: 0.32 high, 0.74 wide | Done |
-| Extraction Facility | `improvement_improvement_extraction_facility` | [concepts](resource-concepts/improvement_improvement_extraction_facility) | `water` | 2026-12-22 | by eye | In work: concept approved, being built |
+| Extraction Facility | `improvement_improvement_extraction_facility` | [concepts](resource-concepts/improvement_improvement_extraction_facility) | `water` | 2026-12-23 | by eye | In work: built and to be approved |
 | Farm | `improvement_improvement_farm` | [concepts](resource-concepts/improvement_improvement_farm) | `farming` | 2026-12-22 | OK: 0.32 high, 0.72 wide | Done |
 | Fishing Boats | `improvement_improvement_fishing_boats` | [concepts](resource-concepts/improvement_improvement_fishing_boats) | `water` | 2026-12-23 | by eye | Done |
 | Forest Preserve | `improvement_improvement_forest_preserve` | [concepts](resource-concepts/improvement_improvement_forest_preserve) | `forestry` | 2026-12-23 | OK: tower 0.93 high, 0.40 wide | Done |
