@@ -1,6 +1,6 @@
 """Workshops, factories, mills, wind and geothermal power, modelled after the reference sheets in
 tools/art/sources/improvements/industry: reference_workshop_factories.png (workshop, factory, industrial complex) and
-reference_mills_power.png (watermill, windmill, wind farm, windtrap). The geothermal factory follows concept 3 of
+reference_mills_power.png (windmill, wind farm, windtrap). The geothermal factory follows concept 3 of
 docs/resource-concepts/improvement_improvement_geothermal_borehole.
 
 Each model keeps the layout of the procedural models it replaces: separate parts, each seated on the ground at its own
@@ -14,6 +14,7 @@ import random
 from . import kit_works as KIT, smithy
 from .kit_works import (ASHLAR, BRICK, DEEP, FOOT, GLASS, GLOW, METAL, PAINT, RUBBLE, SLATE, WOOD, Part,
                              face_box, shade, srgb, tone)
+from .watermill import watermill
 
 BRICK_RED = srgb(0xA4503A)
 STONE_LIGHT = srgb(0xCFC2A6)
@@ -48,7 +49,6 @@ CANVAS = srgb(0xE8DDC4)
 SACK = srgb(0xD8C8A0)
 DARK = srgb(0x17130F)
 GRAVEL = srgb(0x77736C)
-QUERN = srgb(0xC9BFAA)
 FIRE = srgb(0xFF9A3C)
 
 
@@ -442,103 +442,6 @@ def industrial_complex():
         apron(),
         containers(),
         lorry(),
-    ]
-
-
-# --- watermill ------------------------------------------------------------------------------------------------------
-
-def mill_house():
-    """Stone ground floor, a timber-framed upper storey, a clay tile roof; the wheel hangs on the +X gable."""
-    p = Part("mill", -0.19, -0.05, seed=37)
-    w, d, h0, h = 0.24, 0.2, 0.09, 0.17
-    x0, x1, z0, z1 = -w / 2, w / 2, -d / 2, d / 2
-    p.m.box(x0 - 0.008, x1 + 0.008, DEEP, 0.012, z0 - 0.008, z1 + 0.008, RUBBLE, STONE, bevel=0.003)
-    p.m.box(x0, x1, 0.012, h0, z0, z1, RUBBLE, STONE, bevel=0.003)
-    p.m.box(x0 - 0.006, x1 + 0.006, h0, h, z0 - 0.006, z1 + 0.006, PAINT, PLASTER)
-    timber_frame(p, "+z", z1 + 0.006, x0 - 0.006, x1 + 0.006, h0, h, bays=4)
-    timber_frame(p, "+x", x1 + 0.006, z0 - 0.006, z1 + 0.006, h0, h, bays=3)
-    timber_frame(p, "-x", x0 - 0.006, z0 - 0.006, z1 + 0.006, h0, h, bays=3)
-    p.d.gable(x0 - 0.006, x1 + 0.006, z0 - 0.006, z1 + 0.006, h, 0.12, SLATE, CLAY, end=(PAINT, PLASTER), over=0.02,
-              thick=0.012)
-    timber_frame(p, "+x", x1 + 0.006, z0 + 0.02, z1 - 0.02, h, h + 0.07, bays=2, braces=False)
-    p.d.bar((x0 - 0.03, h + 0.122, 0), (x1 + 0.03, h + 0.122, 0), 0.014, SLATE, shade(CLAY, 0.8))
-    # chimney
-    p.d.box(x0 + 0.03, x0 + 0.065, h + 0.03, h + 0.16, -0.05, -0.015, RUBBLE, STONE, top=(PAINT, DARK))
-    # door and windows
-    p.opening("+z", -0.07, -0.03, 0.012, 0.075, 0.01, back=(WOOD, srgb(0x5A3A22)), reveal=(RUBBLE, STONE), at=z1, arch=True)
-    windows(p, "+z", z1, [0.04, 0.085], 0.035, 0.065, 0.026, sill=(WOOD, TIMBER), reveal=(RUBBLE, STONE))
-    windows(p, "+z", z1 + 0.006, [-0.07, 0.0, 0.07], 0.11, 0.145, 0.028, sill=(WOOD, TIMBER), reveal=(WOOD, TIMBER))
-    windows(p, "+x", x1, [-0.04, 0.04], 0.04, 0.07, 0.024, sill=(WOOD, TIMBER), reveal=(RUBBLE, STONE))
-    windows(p, "+x", x1 + 0.006, [0.0], 0.11, 0.145, 0.028, sill=(WOOD, TIMBER), reveal=(WOOD, TIMBER))
-    # loft hoist beam over the front
-    p.d.bar((0.0, h + 0.02, z1), (0.0, h + 0.02, z1 + 0.05), 0.01, WOOD, TIMBER)
-    # a flower box under the upper windows
-    p.d.box(-0.1, 0.1, 0.1, 0.108, z1 + 0.006, z1 + 0.018, WOOD, TIMBER)
-    return p
-
-
-def water_wheel():
-    """An undershot wheel turning about X, so it stands in the YZ plane along the river. The origin is on the
-    waterline, so the bottom paddles dip into the river; the axle runs from the mill wall (-X) to a trestle in the water."""
-    p = Part("nodecal_wheel", 0.06, 0.0, seed=41)
-    r = 0.14
-    y = r - 0.03
-    xa, xb = -0.035, 0.03
-    p.d.tube((-0.13, y, 0.0), (0.07, y, 0.0), 0.009, METAL, IRON, n=8)
-    n = 16
-    for x in (xa, xb):
-        for i in range(n):
-            a0, a1 = i * math.tau / n, (i + 1) * math.tau / n
-            p.d.bar((x, y + math.sin(a0) * r, math.cos(a0) * r), (x, y + math.sin(a1) * r, math.cos(a1) * r), 0.012,
-                    WOOD, TIMBER, h=0.012)
-        for i in range(8):
-            a = i * math.tau / 8 + 0.2
-            p.d.bar((x, y, 0.0), (x, y + math.sin(a) * r, math.cos(a) * r), 0.008, WOOD, TIMBER)
-        p.d.tube((x - 0.01, y, 0.0), (x + 0.01, y, 0.0), 0.022, WOOD, shade(TIMBER, 0.8), n=8)
-    for i in range(n):
-        a = (i + 0.5) * math.tau / n
-        c, s = math.cos(a), math.sin(a)
-        pts = []
-        for x in (xa - 0.006, xb + 0.006):
-            for rr, t in ((r * 0.78, -0.003), (r * 0.78, 0.003), (r * 1.08, 0.003), (r * 1.08, -0.003)):
-                pts.append((x, y + s * rr + c * t, c * rr - s * t))
-        p.d.hull(pts, WOOD, TIMBER_LIGHT)
-    # trestle in the river
-    for sz in (-1, 1):
-        p.d.bar((0.06, -0.06, sz * 0.05), (0.06, y - 0.008, sz * 0.008), 0.012, WOOD, TIMBER)
-    p.d.box(0.05, 0.072, y - 0.016, y - 0.006, -0.02, 0.02, WOOD, TIMBER_LIGHT)
-    return p
-
-
-def millstones():
-    p = Part("millstones", -0.5, -0.22, seed=43)
-    p.m.cylinder(0, 0, 0.05, 0.05, FOOT, 0.022, RUBBLE, QUERN, n=14, top=(ASHLAR, QUERN))
-    p.d.cylinder(0, 0, 0.012, 0.012, 0.022, 0.024, PAINT, DARK, n=8)
-    p.d.tube((0.02, 0.05, -0.05), (0.04, 0.05, -0.05), 0.048, RUBBLE, shade(QUERN, 0.92), n=14)
-    barrel(p, 0.08, 0.04)
-    return p
-
-
-def fence(name, x, z, yaw, length=0.32, posts=6):
-    p = Part(name, x, z, yaw)
-    for i in range(posts):
-        xx = -length / 2 + length * i / (posts - 1)
-        p.m.box(xx - 0.006, xx + 0.006, FOOT, 0.06, -0.006, 0.006, WOOD, TIMBER)
-    for y in (0.022, 0.046):
-        p.d.box(-length / 2, length / 2, y - 0.004, y + 0.004, 0.006, 0.012, WOOD, TIMBER_LIGHT)
-    return p
-
-
-def watermill():
-    """Convention for faceRiver models: the game puts the origin on the near waterline of the river, with +X straight
-    across the water and Z along the river. The wheel stands in the water; everything else stays on the bank (-X)."""
-    return [
-        mill_house(),
-        water_wheel(),
-        sacks("sacks", -0.2, 0.2, 5, 9),
-        handcart("cart", -0.5, 0.2, 0.4),
-        millstones(),
-        fence("fence", -0.38, -0.42, 0.1),
     ]
 
 
