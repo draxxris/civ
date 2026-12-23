@@ -739,6 +739,7 @@ PUMP_PIPE = tone(0xA6A7A5)
 PUMP_GRIME = tone(0x6B5A48)
 PUMP_OIL = tone(0x17130F)
 PUMP_SCALE = 0.75
+WELL_SCALE = 0.98         # how much smaller than modelled the whole well is drawn, to keep to the size limits (docs/MAP-MODELS.md)
 PUMP_AT, PUMP_YAW = (0.05, -0.05), 0.52
 PUMP_MIDDLE = 0.2         # the A-frame stands this far ahead (-X) of the pump's own origin
 OUTLETS = 0.5            # how far the wellhead's two pipes are turned from square to the pump, so both show
@@ -952,10 +953,10 @@ def leak():
 
 
 def leak_spot():
-    """The middle of the ground the leak has soaked: between the drip and the pipe's foot, a little out from them."""
+    """The middle of the ground the leak has soaked, on the well as drawn: between the drip and the pipe's foot, a little out from them."""
     x, z = wellhead_spot()
     turn, out = PUMP_YAW + OUTLETS, (LEAK + 0.02) * PUMP_SCALE
-    return [round(x + math.sin(turn) * out, 4), 0, round(z + math.cos(turn) * out, 4)]
+    return [round((x + math.sin(turn) * out) * WELL_SCALE, 4), 0, round((z + math.cos(turn) * out) * WELL_SCALE, 4)]
 
 
 def oil_well():
@@ -965,6 +966,7 @@ def oil_well():
 # The pit the well has tapped is gone; what leaks soaks into the ground (ImprovementRenderer.Effects.cs).
 WELL = {
     "lean": 0,
+    "scale": WELL_SCALE,
     "resources": {"world:oil": {"hidden": True}},
     "effects": [{"kind": "stain", "at": leak_spot(), "radius": 0.25, "height": 1, "where": "land"}],
 }
