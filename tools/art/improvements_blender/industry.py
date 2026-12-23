@@ -975,7 +975,7 @@ MODELS = {
     "improvement_improvement_workshop": (smithy.workshop, "tile", {"lean": 0}),
     "improvement_improvement_3factory": factory,
     "improvement_improvement_5factory": industrial_complex,
-    "improvement_improvement_watermill": (watermill, "tile", {"faceRiver": True}),
+    "improvement_improvement_watermill": (watermill, "tile", {"faceRiver": True, "scale": 0.95}),
     "improvement_improvement_windmill": windmill,
     "improvement_improvement_desertwindmill": windfarm,
     "improvement_improvement_windtrap": windtrap,

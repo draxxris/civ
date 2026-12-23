@@ -237,11 +237,14 @@ def hybrid_forest():
 
 # The camp keeps scatter props off its lodge and fire, which lie to one side of the tile's centre.
 CAMP_CLEAR = [round(v * SCALE, 3) for v in camp_footprint()]
+# How much smaller than modelled the lumbermill is drawn, to keep to the size limits (docs/MAP-MODELS.md). The disc it
+# clears keeps its full size: in a smaller one, trees stand right before the mill and hide it.
+LUMBERMILL = 0.77
 MODELS = {
     "improvement_improvement_camp": (hunting_camp, "centre", {"faceDownhill": True, "clearDisc": CAMP_CLEAR}),
     "improvement_improvement_jungle_camp": (jungle_camp, "centre"),
     "improvement_improvement_woodcutter": (lumber.woodcutter, "centre", {"clearDisc": lumber.CLEAR["woodcutter"], "lean": 0}),
-    "improvement_improvement_lumbermill": (lumber.lumbermill, "centre", {"clearDisc": lumber.CLEAR["lumbermill"], "lean": 0}),
+    "improvement_improvement_lumbermill": (lumber.lumbermill, "centre", {"clearDisc": lumber.CLEAR["lumbermill"], "lean": 0, "scale": LUMBERMILL}),
     "improvement_improvement_forest_preserve": (forest_preserve, "centre"),
     "improvement_improvement_hybrid_forest": (hybrid_forest, "centre"),
 }

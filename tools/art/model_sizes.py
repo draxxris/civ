@@ -8,6 +8,7 @@ whose bulk is right. Both are in world units: the tile's nearest edge is 0.87 fr
 
 - Improvements and minerals keep bulk height to HEIGHT and bulk reach to REACH.
 - Towers (TOWERS) are nearly all peak, so only their tallest point is held, to TOWER_TOP, with the same reach.
+- A model in ACCEPTED is over a limit with the developer's approval.
 - What stands on water, and the plants, animals and sites among the resources, are judged by eye.
 
 Resources are measured as large as they are drawn on the middle of a tile (RESOURCE_SCALE). Flat ground pieces are left out.
@@ -33,6 +34,7 @@ from content_roots import module_dir  # noqa: E402
 
 HEIGHT, REACH, TOWER_TOP = 0.45, 0.80, 0.94
 TOWERS = {f"improvement_improvement_{name}" for name in ("windmill", "desertwindmill", "well")}
+ACCEPTED = {"improvement_improvement_geothermal_borehole"}  # over a limit, but approved as they are: their layout suits their tile
 LIMITED_MODULES = {"minerals", "salt"}  # the resources the limits hold for
 RESOURCE_SCALE = 1.4  # BonusSpot.ModelScale
 FLAT = ("cover", "ground", "contour")  # parts that lie on the ground
@@ -120,6 +122,8 @@ def verdict(row: Row, resource: bool) -> str:
     tower = row.id in TOWERS
     faults = [word for word, over in (("too tall", peak > TOWER_TOP if tower else height > HEIGHT), ("too wide", reach > REACH)) if over]
     shown = f"{'tower ' if tower else ''}{peak if tower else height:.2f} high, {reach:.2f} wide"
+    if faults and row.id in ACCEPTED:
+        return f"accepted, {' and '.join(faults)}: {shown}"
     return f"**{' and '.join(faults)}**: {shown}" if faults else f"OK: {shown}"
 
 

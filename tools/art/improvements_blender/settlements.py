@@ -426,7 +426,7 @@ def town():
 OCCLUSION = {**KIT.OCCLUSION, "strength": 0.2}
 LEAN = {"lean": 0.0}  # leave out the faces nobody sees
 MODELS = {
-    "improvement_improvement_cottage": (cottage, "tile", LEAN),
+    "improvement_improvement_cottage": (cottage, "tile", {**LEAN, "scale": 0.96}),
     "improvement_improvement_hamlet": (hamlet, "tile", LEAN),
     "improvement_improvement_village": (village, "tile", LEAN),
     "improvement_improvement_town": (town, "tile", {**LEAN, "scale": 0.9}),
