@@ -266,7 +266,7 @@ description = "Model the modern city's towers and blocks in Blender and write sr
 run = "tools/art/blender.sh -P tools/art/city_towers.py --"
 
 [tasks."art:cover-textures"]
-description = "Write the improvement ground cover textures (src/Ariel.Godot/Improvements/*.png: fields, a fort's mud yard, and vineyard and plantation rows from the generated sources in tools/art/sources/improvements)"
+description = "Write the improvement ground cover textures (src/Ariel.Godot/Improvements/*.png: fields, a fort's mud yard, and vineyard and plantation rows from the generated sources in tools/art/sources/improvements, and a village's trodden earth, drawn by code)"
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/cover_textures.py"
 

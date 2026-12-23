@@ -27,6 +27,9 @@ and the trampled mud of a fort's yard.
 drapes over the terrain, one per GLB part named `cover_<texture>`. Each is 1024 × 1024, tiling,
 colour only.
 
+`trodden.png` is the dry earth worn bare in the tribal village (`cover_trodden`), which tiles too. It has no
+source picture: `mise run art:cover-textures -- --only trodden` draws it by code.
+
 `salt.png` is the crust of the salt resource, which lies on the ground the same way. It does not
 tile: it is one picture of the whole crust, and its alpha is the crust's broken edge. It is drawn
 by code, with no source picture, together with the model: `mise run art:resources -- --only salt`

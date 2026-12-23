@@ -13,6 +13,8 @@ and written at SIZE with full alpha (the shader feathers the edges itself).
 
 The trampled mud of a fort's yard ("mud") was made to tile the same way as the fields, and the rows and columns of the
 repainted cross were then evened in brightness to its surroundings, so it too is only shrunk.
+
+The dry earth trodden bare in a village ("trodden") has no source: it is drawn here, from noise that repeats.
 """
 from __future__ import annotations
 
@@ -69,14 +71,58 @@ def rows(rgb: np.ndarray) -> np.ndarray:
                       dtype=np.float32)
 
 
+def wrapped_noise(rng: np.random.Generator, cells: int) -> np.ndarray:
+    """Smooth noise in 0..1 over SIZE x SIZE pixels, of cells random values each way, that tiles."""
+    grid = rng.random((cells, cells))
+    at = np.arange(SIZE) * cells / SIZE
+    low = at.astype(int)
+    t = at - low
+    t = t * t * (3 - 2 * t)
+    high = (low + 1) % cells
+    across = grid[:, low] * (1 - t) + grid[:, high] * t
+    return across[low] * (1 - t)[:, None] + across[high] * t[:, None]
+
+
+def trodden() -> np.ndarray:
+    """Dry earth beaten flat by feet: broad pale and damp patches, a soft grain, and a few small stones let into it."""
+    rng = np.random.default_rng(7)
+    broad = 0.6 * wrapped_noise(rng, 5) + 0.4 * wrapped_noise(rng, 11)
+    grain = 0.5 * wrapped_noise(rng, 38) + 0.3 * wrapped_noise(rng, 90) + 0.2 * wrapped_noise(rng, 210)
+    damp, pale = np.array([122.0, 92.0, 62.0]), np.array([172.0, 137.0, 96.0])
+    t = np.clip(0.5 + 1.5 * (broad - 0.5) + 0.55 * (grain - 0.5), 0, 1)[..., None]
+    rgb = damp * (1 - t) + pale * t
+    y, x = np.mgrid[0:SIZE, 0:SIZE]
+    for _ in range(150):
+        cx, cy, r = rng.random() * SIZE, rng.random() * SIZE, rng.uniform(3, 10) * rng.uniform(0.6, 1.3)
+        turn, long, tone = rng.uniform(0, np.pi), rng.uniform(0.6, 1.0), rng.uniform(0.85, 1.15)
+        dx, dy = (x - cx + SIZE / 2) % SIZE - SIZE / 2, (y - cy + SIZE / 2) % SIZE - SIZE / 2
+        u, v = dx * np.cos(turn) + dy * np.sin(turn), (dy * np.cos(turn) - dx * np.sin(turn)) / long
+        d = np.hypot(u, v)
+        shade = np.clip((r + 3 - np.hypot(u - 2, v - 2)) / 3, 0, 1)[..., None]  # the hollow it lies in
+        stone = np.clip((r - d) / 1.5, 0, 1)[..., None]
+        rgb = rgb * (1 - 0.3 * shade)
+        lit = (1 - 0.25 * np.clip((dx + dy) / (2 * r), -1, 1))[..., None]
+        rgb = rgb * (1 - stone) + np.array([150.0, 134.0, 112.0]) * tone * lit * stone
+    return rgb.astype(np.float32)
+
+
+DRAWN = {"trodden": trodden}
+
+
 def build(name: str) -> Path:
+    if name in DRAWN:
+        return write(name, DRAWN[name]())
     group, layout, gain, saturation = COVERS[name]
     rgb = np.asarray(Image.open(SOURCES / group / f"{name}.png").convert("RGB"), dtype=np.float32)
     if layout == "rows":
         rgb = seamless(rows(rgb))
     grey = rgb.mean(axis=2, keepdims=True)
     rgb = grey + (rgb - grey) * saturation
-    image = Image.fromarray(np.clip(rgb * gain, 0, 255).astype(np.uint8)).resize((SIZE, SIZE), Image.LANCZOS)
+    return write(name, rgb * gain)
+
+
+def write(name: str, rgb: np.ndarray) -> Path:
+    image = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).resize((SIZE, SIZE), Image.LANCZOS)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{name}.png"
     image.save(path, optimize=True)
@@ -85,9 +131,9 @@ def build(name: str) -> Path:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--only", nargs="*", choices=list(COVERS))
+    parser.add_argument("--only", nargs="*", choices=[*COVERS, *DRAWN])
     args = parser.parse_args()
-    for name in args.only or COVERS:
+    for name in args.only or [*COVERS, *DRAWN]:
         print(build(name).relative_to(ROOT))
 
 

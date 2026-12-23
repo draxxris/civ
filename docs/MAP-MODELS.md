@@ -56,6 +56,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Quarry | `improvement_improvement_quarry` | [concepts](resource-concepts/improvement_improvement_quarry) | `extraction` | 2026-12-22 | accepted, too wide: 0.30 high, 0.89 wide | Done |
 | Shaft Mine | `improvement_improvement_shaft_mine` | [concepts](resource-concepts/improvement_improvement_shaft_mine) | `extraction` | 2026-12-22 | OK: 0.40 high, 0.80 wide | Done |
 | Town | `improvement_improvement_town` | [concepts](resource-concepts/improvement_improvement_town) | `settlements` | 2026-12-23 | OK: 0.42 high, 0.73 wide | Done |
+| Tribal Village | `goody_hut` | [concepts](resource-concepts/goody_hut) | `landmarks` | 2026-12-23 | OK: 0.33 high, 0.74 wide | In work: built and to be approved |
 | Village | `improvement_improvement_village` | [concepts](resource-concepts/improvement_improvement_village) | `settlements` | 2026-12-23 | OK: 0.43 high, 0.76 wide | Done |
 | Watermill | `improvement_improvement_watermill` | [concepts](resource-concepts/improvement_improvement_watermill) | `industry` | 2026-12-23 | OK: 0.45 high, 0.34 wide | Done |
 | Well | `improvement_improvement_well` | [concepts](resource-concepts/improvement_improvement_well) | `industry` | 2026-12-22 | OK: tower 0.94 high, 0.49 wide | Done |
@@ -94,7 +95,6 @@ concepts and date.
 | Jungle Camp | `improvement_improvement_jungle_camp` | `forestry` | OK: 0.25 high, 0.33 wide | In work: concepts drawn, to be chosen |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
 | Submerged Town | `improvement_improvement_submerged_town` | `water` | by eye | Not started |
-| Tribal Village | `goody_hut` | `landmarks` | OK: 0.32 high, 0.63 wide | In work: concepts drawn, to be chosen |
 | Windfarm | `improvement_improvement_desertwindmill` | `industry` | OK: tower 0.75 high, 0.63 wide | Not started |
 | Windtrap | `improvement_improvement_windtrap` | `industry` | OK: 0.44 high, 0.62 wide | Not started |
 
