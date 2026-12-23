@@ -63,6 +63,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Plantation | `improvement_improvement_plantation` | [concepts](resource-concepts/improvement_improvement_plantation) | `farming` | 2026-12-22 | OK: 0.43 high, 0.74 wide | Done |
 | Quarry | `improvement_improvement_quarry` | [concepts](resource-concepts/improvement_improvement_quarry) | `extraction` | 2026-12-22 | accepted, too wide: 0.30 high, 0.89 wide | Done |
 | Shaft Mine | `improvement_improvement_shaft_mine` | [concepts](resource-concepts/improvement_improvement_shaft_mine) | `extraction` | 2026-12-22 | OK: 0.40 high, 0.80 wide | Done |
+| Submerged Town | `improvement_improvement_submerged_town` | [concepts](resource-concepts/improvement_improvement_submerged_town) | `water` | 2026-12-23 | by eye | In work: built and to be approved |
 | Town | `improvement_improvement_town` | [concepts](resource-concepts/improvement_improvement_town) | `settlements` | 2026-12-23 | OK: 0.42 high, 0.73 wide | Done |
 | Tribal Village | `goody_hut` | [concepts](resource-concepts/goody_hut) | `landmarks` | 2026-12-23 | OK: 0.33 high, 0.74 wide | Done |
 | Village | `improvement_improvement_village` | [concepts](resource-concepts/improvement_improvement_village) | `settlements` | 2026-12-23 | OK: 0.43 high, 0.76 wide | Done |
@@ -95,7 +96,6 @@ concepts and date.
 | Aquatic Forcefield | `improvement_improvement_sea_fort` | `water` | by eye | Not started |
 | Climate Farm | `improvement_improvement_climate_farm` | `farming` | OK: 0.24 high, 0.55 wide | Not started |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
-| Submerged Town | `improvement_improvement_submerged_town` | `water` | by eye | Not started |
 
 ## Resources built from a concept
 

@@ -1,23 +1,21 @@
 """Water improvements: fishing and whaling boats, the offshore platform and the future sea structures, modelled after
-the reference sheet reference_sea_installations.png (air defence, sea fort, submerged town) in
-tools/art/sources/improvements/water, and the picked concepts in docs/resource-concepts/improvement_improvement_<name>:
+the reference sheet reference_sea_installations.png (sea fort) in tools/art/sources/improvements/water, and the picked concepts in docs/resource-concepts/improvement_improvement_<name>:
 fishing_boats (option 3), whaling_boats (4), offshore_platform (1) and extraction_facility (4).
 
-Every part is seated at sea level (y = 0). Hulls ride above it with a little draft below; legs, pilings and the
-submerged town's lower levels reach down into the translucent water, where they show faintly. These models bake their
-occlusion without a ground plane (the "water" extra).
+Every part is seated at sea level (y = 0). Hulls ride above it with a little draft below; legs and pilings reach down into
+the translucent water, where they show faintly. The submerged town is in sea_town.py. These models bake their occlusion
+without a ground plane (the "water" extra).
 """
 from __future__ import annotations
 
 import math
-import random
 from typing import NamedTuple
 
 from . import kit_works as KIT
+from . import sea_town
+from .foam import FOAM_SOFT, circle, foam
 from .kit_works import GLASS, GLOW, METAL, PAINT, Part, mix, shade, srgb, tone
 
-FOAM = srgb(0xC9E0E6)
-FOAM_Y = 0.006  # foam lies this far above the sea, clear of its surface
 SHIP_RAIL = srgb(0x96663A)
 WHITE = srgb(0xE6E8E6)
 PALE = srgb(0xC5CBCF)
@@ -26,41 +24,6 @@ YELLOW = srgb(0xD9A62B)
 PANE = srgb(0x26323C)
 TEAL = srgb(0x2FC8BC)
 TEAL_GLASS = srgb(0x2E8C92)
-
-
-# --- meeting the sea -----------------------------------------------------------------------------------------------
-
-def foam(p, outline, gap=0.012, width=0.03, arcs=((0.02, 0.3), (0.38, 0.6), (0.7, 0.94)), kind=PAINT, rgb=FOAM):
-    """Broken crescents of foam lying on the sea round a closed outline of (x, z) points: each of arcs, a from-to share of
-    the way round, is a strip gap away from the outline, widest in its middle and running out at both ends."""
-    n = len(outline)
-    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))
-    turn = 1 if area > 0 else -1
-
-    def at(t, d):
-        i = t % 1.0 * n
-        k, f = int(i) % n, i % 1.0
-        (ax, az), (bx, bz) = outline[k], outline[(k + 1) % n]
-        (px, pz), (qx, qz) = outline[k - 1], outline[(k + 2) % n]
-        ex, ez = (bx - px) * (1 - f) + (qx - ax) * f, (bz - pz) * (1 - f) + (qz - az) * f
-        e = math.hypot(ex, ez) or 1.0
-        return ax + (bx - ax) * f + ez / e * turn * d, FOAM_Y, az + (bz - az) * f - ex / e * turn * d
-
-    for t0, t1 in arcs:
-        steps = max(4, round((t1 - t0) * n))
-        ts = [t0 + (t1 - t0) * k / steps for k in range(steps + 1)]
-        spread = [width * math.sin(math.pi * k / steps) ** 0.7 for k in range(steps + 1)]
-        for k in range(steps):
-            quad = [at(ts[k], gap), at(ts[k + 1], gap), at(ts[k + 1], gap + spread[k + 1]), at(ts[k], gap + spread[k])]
-            if k == 0:
-                quad.pop()
-            elif k == steps - 1:
-                quad.pop(2)
-            p.d.facet(quad, (0, 1, 0), kind, rgb)
-
-
-def circle(x, z, r, n=16):
-    return [(x + math.cos(i * math.tau / n) * r, z + math.sin(i * math.tau / n) * r) for i in range(n)]
 
 
 # --- boats ---------------------------------------------------------------------------------------------------------
@@ -235,7 +198,6 @@ BOAT_BLACK = tone(0x4B4E56)
 BOAT_TYRE = tone(0x474B57)
 BOAT_WET = tone(0x5C5048)
 ROPE_LIGHT, ROPE_DARK, ROPE_SHADE = tone(0xC9B48F), tone(0xAC9470), tone(0x4A3828)
-FOAM_SOFT = tone(0xBFD6DF)
 
 FISHER = PlankedHull(Livery(BOAT_PLANKS, BOAT_SEAM, BOAT_TEAL, BOAT_TEAL_WORN, BOAT_POST, BOAT_DECK), 0.97, 0.4,
                      lambda t: 0.17 + (0.075 * t ** 2.2 if t > 0 else 0.04 * t ** 2), deck=0.085, transom=0.7, strake=0.042, rail=0.036)
@@ -1149,97 +1111,6 @@ def sea_fort():
     return parts
 
 
-# --- submerged town ------------------------------------------------------------------------------------------------
-
-def glass_dome(name, x, z, r, seed, towers=()):
-    """A glass dome on a white rim just above the water, with little white blocks and green inside it."""
-    p = Part(name, x, z, seed=seed)
-    rng = random.Random(seed)
-    p.m.cylinder(0, 0, r + 0.012, r + 0.012, -0.06, 0.02, PAINT, WHITE, n=18, top=(PAINT, srgb(0x6E9A5A)))
-    p.d.cylinder(0, 0, r + 0.014, r + 0.014, 0.0, 0.01, GLASS, PANE, n=18, caps=False)
-    for _ in range(5):
-        bx, bz = rng.uniform(-r * 0.5, r * 0.5), rng.uniform(-r * 0.5, r * 0.5)
-        bh = rng.uniform(0.02, 0.05)
-        p.d.box(bx - 0.014, bx + 0.014, 0.02, 0.02 + bh, bz - 0.012, bz + 0.012, PAINT, WHITE, top=(PAINT, PALE))
-    for tx, tz, th in towers:
-        p.d.box(tx - 0.012, tx + 0.012, 0.02, th, tz - 0.012, tz + 0.012, PAINT, WHITE, top=(PAINT, PALE))
-    rings = [(r * math.cos(t), 0.02 + r * 0.85 * math.sin(t)) for t in (0.0, 0.5, 0.95, 1.3)]
-    p.d.loft([[(math.cos(i * math.tau / 18) * rr, y, math.sin(i * math.tau / 18) * rr) for i in range(18)]
-              for rr, y in rings], GLASS, srgb(0x6FAAB4), cap0=False, cap1=True)
-    for i in range(6):
-        a = i * math.tau / 6
-        for (ra, ya), (rb, yb) in zip(rings, rings[1:]):
-            p.d.bar((math.cos(a) * (ra + 0.002), ya, math.sin(a) * (ra + 0.002)),
-                    (math.cos(a) * (rb + 0.002), yb, math.sin(a) * (rb + 0.002)), 0.005, PAINT, WHITE)
-    p.d.cylinder(0, 0, 0.012, 0.008, rings[-1][1] - 0.004, rings[-1][1] + 0.02, PAINT, WHITE, n=8)
-    return p
-
-
-def city_tower(name, x, z, h, r, seed):
-    p = Part(name, x, z, seed=seed)
-    p.m.cylinder(0, 0, r * 1.5, r * 1.5, -0.12, 0.03, PAINT, WHITE, n=12, top=(PAINT, PALE))
-    p.m.cylinder(0, 0, r, r * 0.9, 0.03, h, PAINT, WHITE, n=12, caps=False)
-    for a in (0.0, 2.1, 4.2):
-        with p.at(0, 0, 0, a):
-            p.opening("+z", -r * 0.45, r * 0.45, 0.06, h - 0.04, 0.008, back=(GLASS, TEAL_GLASS), reveal=(PAINT, PALE),
-                      at=r * 0.93)
-    p.d.cylinder(0, 0, r * 1.15, r * 1.15, h, h + 0.016, PAINT, PALE, n=12)
-    p.d.cylinder(0, 0, r * 0.6, r * 0.3, h + 0.016, h + 0.05, PAINT, WHITE, n=12)
-    p.d.cylinder(0, 0, 0.003, 0.003, h + 0.05, h + 0.1, METAL, STEEL, n=6)
-    p.d.cylinder(0, 0, 0.006, 0.006, h + 0.1, h + 0.11, GLOW, TEAL, n=6)
-    return p
-
-
-def landing_deck(name, x, z, yaw):
-    p = Part(name, x, z, yaw, seed=83)
-    w, d = 0.2, 0.14
-    p.m.box(-w / 2, w / 2, -0.05, 0.025, -d / 2, d / 2, PAINT, srgb(0xD8D4C8), bevel=0.004,
-            top=(PAINT, srgb(0x9EA4A8)))
-    p.d.box(-w / 2 + 0.015, w / 2 - 0.015, 0.025, 0.026, -d / 2 + 0.015, d / 2 - 0.015, PAINT, YELLOW)
-    p.d.box(-w / 2 + 0.02, w / 2 - 0.02, 0.026, 0.027, -d / 2 + 0.02, d / 2 - 0.02, PAINT, srgb(0x9EA4A8))
-    p.d.box(-0.004, 0.004, 0.027, 0.028, -0.03, 0.03, PAINT, YELLOW)
-    p.d.box(-0.03, 0.03, 0.027, 0.028, -0.004, 0.004, PAINT, YELLOW)
-    return p
-
-
-def tubes(links):
-    """Glass tubes on white rings joining the domes and towers, just above the water."""
-    p = Part("tubes", 0.0, 0.0, seed=89)
-    for (ax, az), (bx, bz) in links:
-        dx, dz = bx - ax, bz - az
-        L = math.hypot(dx, dz)
-        ux, uz = dx / L, dz / L
-        a = (ax + ux * 0.08, 0.04, az + uz * 0.08)
-        b = (bx - ux * 0.08, 0.04, bz - uz * 0.08)
-        p.d.tube(a, b, 0.02, GLASS, srgb(0x6FAAB4), n=8, caps=False)
-        k = max(2, int(L / 0.08))
-        for i in range(k + 1):
-            t = i / k
-            c = tuple(a[j] + (b[j] - a[j]) * t for j in range(3))
-            p.d.tube((c[0] - ux * 0.005, c[1], c[2] - uz * 0.005), (c[0] + ux * 0.005, c[1], c[2] + uz * 0.005), 0.023,
-                     PAINT, WHITE, n=8)
-    return p
-
-
-def submerged_town():
-    spots = {
-        "dome_a": (-0.34, -0.28), "dome_b": (0.4, -0.22), "dome_c": (-0.4, 0.34),
-        "tower_a": (0.02, -0.5), "tower_b": (0.52, 0.22), "deck": (0.16, 0.44),
-    }
-    links = [(spots["dome_a"], spots["tower_a"]), (spots["tower_a"], spots["dome_b"]),
-             (spots["dome_b"], spots["tower_b"]), (spots["tower_b"], spots["deck"]),
-             (spots["dome_a"], spots["dome_c"])]
-    return [
-        glass_dome("dome_a", *spots["dome_a"], 0.15, 97, towers=((0.04, -0.03, 0.12),)),
-        glass_dome("dome_b", *spots["dome_b"], 0.11, 101),
-        glass_dome("dome_c", *spots["dome_c"], 0.095, 103),
-        city_tower("tower_a", *spots["tower_a"], 0.4, 0.04, 107),
-        city_tower("tower_b", *spots["tower_b"], 0.3, 0.034, 109),
-        landing_deck("deck", *spots["deck"], 0.3),
-        tubes(links),
-    ]
-
-
 WATER = {"water": True}
 # Boats ring the tile and leave this radius free round its centre for the resource they work (BonusSpot.Place).
 BOATS = {**WATER, "lean": 0.0085, "centreRoom": 0.4}
@@ -1256,5 +1127,5 @@ MODELS = {
     "improvement_improvement_extraction_facility": (extraction_facility, "tile", EXTRACTION),
     # In disrepair its shield is down and two pylons are gone.
     "improvement_improvement_sea_fort": (sea_fort, "tile", {**WATER, "ruin": "shield,pylon_1,pylon_4"}),
-    "improvement_improvement_submerged_town": (submerged_town, "tile", WATER),
+    "improvement_improvement_submerged_town": (sea_town.submerged_town, "tile", {**WATER, "lean": 0, "apart": {"glass": False}}),
 }
