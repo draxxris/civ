@@ -292,6 +292,10 @@ description = "Model the terrain improvements in Blender (tools/art/improvements
 depends = ["assets"]
 run = "OPENBLAS_NUM_THREADS=1 tools/art/blender.sh -P tools/art/improvements_blender/run.py --"
 
+[tasks."art:improvements-remaining"]
+description = "List the improvements whose model has not yet been rebuilt from a chosen concept (every one with a model that has no row in docs/IMPROVEMENT-MODELS.md)"
+run = "python3 tools/art/improvements_remaining.py"
+
 [tasks."art:boulders"]
 description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/sandstone) by recolouring the rocks set's texture"
 depends = ["assets"]

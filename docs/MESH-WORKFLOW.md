@@ -115,6 +115,9 @@ the flaws you can see, and repeat until it is approved.
 
 Commit the code, the GLB and the concept folder together, only after approval.
 
+For an improvement, add its row to [IMPROVEMENT-MODELS.md](IMPROVEMENT-MODELS.md) in the same
+commit. `mise run art:improvements-remaining` lists the ones still to do.
+
 ---
 
 ## B. Generated rocks
