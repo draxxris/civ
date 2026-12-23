@@ -16,9 +16,9 @@ def paint(hex_colour):
     return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb(hex_colour))
 
 
-LIME = paint(0xF3EEE4)  # the whitewash
-WORN_LIME = paint(0xDED7C6)
-STONES = [paint(c) for c in (0xFCFAF4, 0xEAE4D7, 0xDFD7C8, 0xF8F4EA, 0xD2C9B9)]  # whitewashed too, its lime thinner on some
+LIME = [paint(c) for c in (0xF6F2E9, 0xF1ECE1, 0xF8F5EE, 0xECE6DA, 0xF4EFE5)]  # the whitewash, block by block
+WORN_LIME = [paint(c) for c in (0xDFD8CA, 0xE3DDD0)]  # and where it has thinned
+JOINT, JOINT_LIFT = LIME[3], 1.65
 DRESSED = [paint(c) for c in (0xBFB4A2, 0xB0A594, 0xCABFAD)]  # the bare stones round the openings
 SHINGLES = [paint(c) for c in (0xB3976A, 0xA48A5F, 0xC1A678, 0x977D55, 0xAB9167)]
 UNDER = paint(0x6B5038)
@@ -33,8 +33,9 @@ DEEP = -0.24           # the tower's foot: it stands on hills, and is wide
 R0, R1 = 0.147, 0.117  # the tower's radius at the ground and at its head
 HEAD = 0.495           # where the cap sits on it
 EAVE, APEX = 0.165, 0.71  # the cap's radius at its eaves, and its tip's height
-SIDES = 32
-BED, COURSE = 0.004, 0.0235  # where the tower's first course of stones lies, and the height of one
+SIDES = 28
+COURSE = 0.0262        # the height of one course of the tower's blocks, about
+BEHIND = 0.0045        # how far behind the blocks' faces the wall lies that their joints open on
 HUB = 0.53             # the height of the sails' axle
 SAIL_Z = 0.205         # how far before the tower's middle the sails stand, clear of the eaves
 REACH = 0.41           # the length of a sail
@@ -56,13 +57,14 @@ class Mill(Part):
         mesh.name = self.name
         for polygon in mesh.polygons:
             polygon.use_smooth = place(polygon) in rounded
-        beside: dict[tuple, list] = {}
+        # The blocks' faces are flat, but shaded as the round of the tower.
+        lean = (R0 - R1) / HEAD
+        shading = []
         for polygon in mesh.polygons:
-            for key in polygon.edge_keys:
-                beside.setdefault(key, []).append(polygon)
-        for edge in mesh.edges:
-            faces = beside[edge.key]
-            edge.use_edge_sharp = len(faces) != 2 or faces[0].normal.angle(faces[1].normal) >= self.CREASE
+            for i in polygon.vertices:
+                x, y, _ = mesh.vertices[i].co
+                shading.append(Vector((x, y, lean * math.hypot(x, y))).normalized() if polygon.use_smooth else polygon.normal.copy())
+        mesh.normals_split_custom_set(shading)
         return ob
 
 
@@ -80,54 +82,72 @@ WINDOWS = [(-0.12, 0.225, 0.264, 0.0145), (1.3, 0.37, 0.409, 0.0135), (-1.75, 0.
 
 
 def wall(p: Part):
-    """The whitewashed shaft, softly blotched, with stones showing through the lime here and there in drifts."""
-    levels = [DEEP, -0.03, 0.05, 0.15, 0.27, 0.39, HEAD]
+    """The whitewashed shaft: courses of blocks of all widths, laid close all round and staggered, each its own faint tone of
+    lime, before a plain core that closes the joints and holds the openings."""
+    levels = [DEEP, -0.03, 0.15, HEAD]
     around = [i * math.tau / SIDES for i in range(SIDES)]
-    faces = p.m.loft([[spot(a, y, radius(y)) for a in around] for y in levels], PAINT, LIME)  # closed, as it is cut into
-    p.m.smooth(faces)
-    p.m.stain(faces, WORN_LIME, (0.08, 0.08, 0.08), 0.5)
+    # Under the blocks the core lies in deep baked shade: it is painted so much the brighter, to leave the joints soft.
+    p.m.loft([[spot(a, y, radius(y) - BEHIND) for a in around] for y in levels], PAINT, shade_over(JOINT, JOINT_LIFT))
     rng = p.random
-    for c in range(-1, int(HEAD / COURSE) - 1):
-        y0 = BED + c * COURSE
-        count = 19
-        shift = rng.uniform(0, 1)
-        for k in range(count):
-            a = (k + shift) * math.tau / count
-            half = math.pi / count * rng.uniform(0.7, 0.93)
-            low = y0 + rng.uniform(0.001, 0.004)
-            high = y0 + COURSE - rng.uniform(0.0035, 0.006)
-            here = noise.noise(Vector(spot(a, y0 * 1.3, 0.145)) / 0.055 + Vector((3.1, 0.0, 7.7)))
-            if here + 0.1 * (y0 < 0.12) < 0.02 or blocked(a, half, low, high):
-                continue
-            stone(p, a, half, low, high)
+    first, last = -4, round(HEAD / COURSE)
+    beds = {c: c * HEAD / last + rng.uniform(-0.0032, 0.0032) for c in range(first + 1, last)}
+    beds[first], beds[last] = DEEP, HEAD  # what a slope lays bare below the courses is one tall one
+    for c in range(first, last):
+        low, high = beds[c], beds[c + 1]
+        widths = (0.22, 0.26, 0.3) if c < 1 else (0.24, 0.3, 0.36, 0.43)  # the foot is seen against the ground: rounder
+        start = a = rng.uniform(0, 1)
+        cuts = []
+        while a < start + math.tau - 0.2:
+            cuts.append(a)
+            a += rng.choice(widths) * rng.uniform(0.92, 1.08)
+        for a, b in zip(cuts, [*cuts[1:], start + math.tau]):
+            drift = noise.noise(Vector(spot((a + b) / 2, low, R0)) / 0.09)
+            tone = rng.choice(WORN_LIME if rng.random() < 0.13 + 0.25 * drift else LIME)
+            tone = shade(tone, 1 + 0.05 * drift)
+            out = rng.uniform(-0.0005, 0.0005)
+            for piece in clear(a, b, low, high):
+                block(p, *piece, out, tone, c >= -1)
 
 
-def blocked(a, half, low, high):
-    """Whether a stone would run into an opening or the stones round it."""
+def shade_over(rgb, f):
+    """A colour made brighter than white, for a place the bake will darken."""
+    return tuple(c * f for c in rgb)
+
+
+def clear(a, b, low, high):
+    """What the openings leave of a block from angle a to b and from low to high: up to four pieces, their edges under the stones
+    round the opening."""
+    pieces = [(a, b, low, high)]
     for at, y0, y1, w in [DOORWAY, *WINDOWS]:
-        apart = abs((a - at + math.pi) % math.tau - math.pi)
-        if apart < half + (w + 0.022) / R1 and high > y0 - 0.016 and low < y1 + 0.022:
-            return True
-    return False
+        half, y0, y1 = math.asin((w + 0.004) / radius(y0)), y0 - 0.004 if y0 else DEEP / 3, y1 + 0.004
+        left = []
+        for a, b, low, high in pieces:
+            turn = round(((a + b) / 2 - at) / math.tau) * math.tau
+            a0, a1 = at + turn - half, at + turn + half
+            if b <= a0 or a >= a1 or high <= y0 or low >= y1:
+                left.append((a, b, low, high))
+                continue
+            left += [(a, a0, low, high), (a1, b, low, high), (max(a, a0), min(b, a1), low, y0), (max(a, a0), min(b, a1), y1, high)]
+        pieces = [q for q in left if (q[1] - q[0]) * R0 > 0.006 and q[3] - q[2] > 0.005]
+    return pieces
 
 
-def stone(p: Part, a, half, low, high):
-    """One stone of the wall: a face just proud of the lime, on worn edges. The baked occlusion looks out from 0.002 off the wall:
-    any prouder and a stone would blot the wall round it."""
-    rng, out, edge = p.random, p.random.uniform(0.001, 0.0014), 0.0026
-    tone = rng.choice(STONES)
-    skew = lambda: rng.uniform(-0.0014, 0.0014)
-    foot, face = [], []
-    for s, y in ((-1, low), (1, low), (1, high), (-1, high)):
-        da, dy = skew() / R0, skew()
-        foot.append(spot(a + s * half + da, y + dy, radius(y) - 0.0012))
-        y += edge if y == low else -edge
-        face.append(spot(a + s * (half - edge / R0) + da, y + dy, radius(y) + out))
-    way = spot(a, 0.0, 1.0)
-    p.d.facet(face, way, PAINT, tone)
-    for i, up in enumerate((-1.0, 0.0, 1.0, 0.0)):
-        j = (i + 1) % 4
-        p.d.facet([foot[i], foot[j], face[j], face[i]], (way[0], up, way[2]), PAINT, shade(tone, 0.72 if i == 0 else 0.92))
+def block(p: Part, a, b, low, high, out, tone, seen):
+    """One block of the wall: its face, and if it is seen its worn upper and lower edges, falling back to the joint."""
+    rng = p.random
+    gap = 0.0011 / R0  # half a joint
+    a, b = a + gap, b - gap
+    edge = 0.003 if seen else 0.0005
+    ys = [low + 0.0006, low + edge, high - edge, high - 0.0006]
+    ys[1] += rng.uniform(-0.0006, 0.0006)
+    ys[2] += rng.uniform(-0.0006, 0.0006)
+    tilt = rng.uniform(-0.0007, 0.0007) if seen else 0.0  # laid a little out of level
+    rows = [[spot(u, y + t, radius(y) + out - back) for u, t in ((a, -tilt), (b, tilt))] for y, back in zip(ys, (0.0022, 0.0, 0.0, 0.0022))]
+    way = spot((a + b) / 2, 0.0, 1.0)
+    p.d.smooth([p.d.facet([*rows[1], *reversed(rows[2])], way, PAINT, tone)])
+    if seen:
+        p.d.facet([*rows[0], *reversed(rows[1])], way, PAINT, shade(tone, 0.9))
+        p.d.facet([*rows[2], *reversed(rows[3])], way, PAINT, tone)
 
 
 def dressed(p: Part, x0, x1, y0, y1, z0, z1, bevel=0.0, bottom=False):
