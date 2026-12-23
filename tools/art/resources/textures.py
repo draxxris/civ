@@ -199,16 +199,6 @@ def pitchblende() -> Image.Image:
 
 
 @cache
-def obsidian() -> Image.Image:
-    """Obsidian: glassy black with flow bands in smoky violet and pale chipped ripples, so its facets show from afar."""
-    y = np.arange(SIZE)[:, None] / SIZE + 0.22 * periodic((SIZE, SIZE), 26, 141)
-    flow = 0.5 + 0.5 * np.sin(y * np.pi * 8)
-    base = _mix(_rgb(0x15121C)[None, None], _rgb(0x5C5078)[None, None], flow ** 3 * np.ones((SIZE, SIZE)))
-    base = _mix(base, _rgb(0xA8A0C8)[None, None], _cracks(143, 16, 0.03) * 0.6)
-    return _image(base * _grain(142, 0.1))
-
-
-@cache
 def marble() -> Image.Image:
     """White marble in the manner of Carrara's: clouded white and pale cool grey, crossed on one slant by a couple of broad smoky bands,
     middling veins that fork at narrow angles, and hairlines, here and there stained ochre. The broad bands are what reads as marble from the

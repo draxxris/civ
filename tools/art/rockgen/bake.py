@@ -44,7 +44,10 @@ class Maps:
     nz: np.ndarray  # the finished surface's normal, up
     piece: np.ndarray  # which piece of its rock the point lies on
     world: np.ndarray  # the finished surface's normal
-    meshes: list  # per rock: (corners (n,3), uv (n,2), triangles (m,3)) of the low mesh
+    along: np.ndarray  # the way u runs on the face
+    up: np.ndarray  # the way v runs on the face
+    meshes: list  # per rock: (corners (n,3), uv (n,2), triangles (m,3)) of the low mesh, and its normals (n,3) where it is not flat-faced
+    breaks: np.ndarray | None = None  # for glass whose shape has its scars: the way out from the blow (3), how far out (about 0..1), the scar's tone
 
 
 def _frame(n: np.ndarray):
@@ -132,7 +135,8 @@ def bake(solids: list[Solid], size: int = 2048) -> Maps:
     density = layout(items, size)
     fields = [Field(s) for s in solids]
     maps = Maps(size, density, np.full((size, size), 255, np.uint8), np.zeros((size, size, 3), np.float32), np.zeros((size, size, 3), np.float32),
-                *[np.zeros((size, size), np.float32) for _ in range(4)], np.zeros((size, size), np.uint8), np.zeros((size, size, 3), np.float32), [])
+                *[np.zeros((size, size), np.float32) for _ in range(4)], np.zeros((size, size), np.uint8),
+                *[np.zeros((size, size, 3), np.float32) for _ in range(3)], [])
     maps.normal[..., 2] = 1.0
     texels = {r: [] for r in range(len(solids))}  # per rock: (x, y, point, island)
     for k, island in enumerate(items):
@@ -179,3 +183,4 @@ def _bake_chunk(maps: Maps, field: Field, x, y, point, k, items) -> None:
     maps.tone[y, x], maps.bevel[y, x] = tone[:, 0], tone[:, 1]
     maps.nz[y, x] = n[:, 2]
     maps.world[y, x] = n
+    maps.along[y, x], maps.up[y, x] = t, b

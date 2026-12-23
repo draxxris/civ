@@ -9,7 +9,7 @@
 - coal: banks of bedded sandstone cut by glossy coal seams, coal fallen at their foot;
 - bauxite: rounded mounds of pisolitic ore, dull silvery white (the game's aluminium, not the real ore's red);
 - uranium: stained dark granite with glowing green crystals (green, not the real ore's yellow);
-- obsidian: sprays of thick, glassy black blades from faceted bases, and flakes;
+- obsidian: chunks of glassy black, scooped by shell-shaped breaks, and broken pieces;
 - marble: white outcrops crossed on one slant by smoky grey veins; stone: weathered granite boulders;
 - salt: a salt pan of ridged polygon plates and brine pools in a silt margin, with clusters of cubic halite.
 
@@ -27,6 +27,9 @@ from __future__ import annotations
 import math
 
 import numpy as np
+
+from rockgen import knapped, materials, noise as stone_noise
+from rockgen.knapped import Chunk
 
 from . import textures
 from .geometry import Mesh, band, blob, box_uvs, chisel, cuboid, finish, merge, orient, prism, seat, tilt
@@ -229,8 +232,6 @@ PITCHBLENDE = Material("Pitchblende", texture=textures.pitchblende(), roughness=
 # Green, not the ore's real yellow: green glow is what players read as uranium.
 URANINITE = Material("Uraninite", colour=(0.3, 1.0, 0.25), roughness=0.15, emissive=(0.12, 0.55, 0.06))
 CARNOTITE = Material("Carnotite", colour=(0.5, 0.88, 0.22), roughness=0.7, emissive=(0.06, 0.2, 0.02))
-# Stretched, so a blade shows a few broad flows of glass instead of fine lines.
-OBSIDIAN = Material("Obsidian", texture=textures.obsidian(), roughness=0.08, metallic=0.2, tile=0.55)
 MARBLE_TILE = 0.42  # most of the biggest rock's width: its broad bands cross a whole rock, so they still read from the strategy camera
 MARBLE = Material("Marble", texture=textures.marble(), roughness=0.35, tile=MARBLE_TILE)
 GRANITE = Material("Granite", texture=textures.granite(), roughness=0.85)
@@ -359,34 +360,30 @@ def uranium() -> list[Part]:
     ]
 
 
-def shards(seed: int, count: int, length: tuple[float, float], width: tuple[float, float], spread: float,
-           reach: float) -> Mesh:
-    """Blades of volcanic glass: flat, four-sided points rooted round the origin, leaning out up to spread radians."""
-    rng = np.random.default_rng(seed)
-    found = []
-    for k in range(count):
-        a = rng.uniform(0, math.tau)
-        lean = rng.uniform(0.1, spread)
-        axis = np.array([math.cos(a) * math.sin(lean), math.cos(lean), math.sin(a) * math.sin(lean)])
-        size = rng.uniform(*length)
-        blade = prism(rng.uniform(*width), size, sides=4, tip=rng.uniform(0.35, 0.6), taper=0.75)
-        blade = blade.transformed(np.diag([1.0, 1.0, rng.uniform(0.6, 0.8)]))
-        root = np.array([math.cos(a), 0, math.sin(a)]) * rng.uniform(0, reach) - axis * size * 0.12
-        found.append(orient(blade, axis, rng.uniform(0, math.tau)).transformed(np.eye(3), root))
-    return merge(found)
-
-
 def obsidian() -> list[Part]:
-    """Glassy black: sprays of sharp blades from broken, faceted bases, and broken blades lying on the ground."""
+    """Black volcanic glass: a tall chunk and two lower ones, scooped all over by shell-shaped breaks, with broken pieces lying about. The
+    glass is the one the obsidian quarry is cut in. It keeps close about the origin (no roomy): glass comes in modest lumps. Every piece is
+    a part of its own, so on a hill each stands upright and sinks into the slope."""
+    # The chunk, its size, where it stands, its triangles.
+    lumps = {
+        "outcrop": (Chunk.raw(1, (1.0, 1.25, 0.8)), 0.253, (-0.165, -0.165), 1100),
+        "outcrop_b": (Chunk.raw(2, (1.0, 0.85, 0.8)), 0.2, (0.2, -0.109), 900),
+        "outcrop_c": (Chunk.raw(3, (1.0, 1.05, 0.85)), 0.16, (0.144, 0.225), 700),
+    }
+    for k, (x, z, size) in enumerate(((-0.102, 0.175, 0.073), (-0.029, 0.215, 0.048), (-0.169, 0.222, 0.04), (-0.082, 0.109, 0.035), (-0.135, 0.268, 0.029))):
+        lumps[f"piece_{k}"] = Chunk.raw(10 + k, (1.0, 0.55, 0.75), 9, 8), size, (x, z), 140
+    chunks, sizes, places, counts = zip(*lumps.values())
+    page = knapped.lay(chunks, [chunk.mesh(count) for chunk, count in zip(chunks, counts)], sizes, 1024)
+    glass = materials.MATERIALS["obsidian"]
+    colour, normal = (page.texels.image(paint(page.maps, glass, 1)[page.texels.rows, page.texels.columns]) for paint in (materials.paint, materials.relief))
+    skin = Material("Obsidian", texture=textures._image(colour * 255 + 0.5), normal=textures._image(normal * 255 + 0.5), roughness=glass.roughness)
     parts = []
-    for k, (x, z, s_) in enumerate([(-0.06, -0.06, 2.1), (0.11, -0.06, 1.6), (0.07, 0.11, 1.35)]):
-        base = rock((0.05 * s_, 0.03 * s_, 0.045 * s_), 1101 + k, cuts=12, depth=0.45, lumps=0.06, bury=0.25)
-        blades = shards(1110 + k, 6, (0.07 * s_, 0.12 * s_), (0.026 * s_, 0.036 * s_), 0.5, 0.025 * s_)
-        parts.append(Part(("outcrop", "outcrop_b", "outcrop_c")[k], (x, 0, z)).add(OBSIDIAN, merge([base, blades])))
-    flakes = scatter(1120, 5, (0.03, 0.08), lambda k, rng: orient(
-        prism(0.024, rng.uniform(0.07, 0.1), sides=4, tip=0.5, taper=0.8).transformed(np.diag([1.0, 1.0, 0.6])),
-        (rng.normal(), rng.uniform(0.25, 0.6), rng.normal())))
-    parts.append(Part("ground_flakes", (-0.07, 0, 0.12)).add(OBSIDIAN, flakes))
+    for k, (name, size, (x, z)) in enumerate(zip(lumps, sizes, places)):
+        mesh = page.part(k)
+        y = mesh.positions[:, 1]
+        mesh.shade = 0.5 + 0.5 * stone_noise.smoothstep(-0.02, 0.22, y / size)  # a foot is darker, where the ground hides the sky
+        y[y < -0.9 * knapped.DEEP * size] = -0.6 * size  # deep enough that no slope uncovers it
+        parts.append(Part(name, (x, 0, z)).add(skin, mesh))
     return parts
 
 
@@ -534,7 +531,7 @@ MODELS = {
     "coal": roomy(coal, 1.9),
     "bauxite": roomy(bauxite, 1.9),
     "uranium": roomy(uranium, 1.9),
-    "obsidian": roomy(obsidian, 1.9),
+    "obsidian": obsidian,
     "marble": roomy(marble, 1.9),
     "stone": roomy(stone, 1.9),
     "salt": salt,

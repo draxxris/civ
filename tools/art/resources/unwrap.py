@@ -57,16 +57,17 @@ def _fill(page: np.ndarray, known: np.ndarray) -> np.ndarray:
     return np.where(known[..., None] > 0, page, np.repeat(np.repeat(small, 2, 0), 2, 1))
 
 
-def unwrap(mesh: Mesh, page: int, density: np.ndarray | None = None) -> Mesh:
+def unwrap(mesh: Mesh, page: int, density: np.ndarray | None = None, chart_of: np.ndarray | None = None) -> Mesh:
     """The mesh with texture coordinates on a page of its own, its vertices split between charts, and tangents along the page's
     rows. It must have normals. density, per vertex, is how many times finer than the rest a place is to be drawn; a chart
-    takes the mean over it."""
-    charts = _charts(mesh)
-    count = charts.max() + 1
+    takes the mean over it. chart_of, per triangle, is the chart it is on (charts), found here when not given."""
+    if chart_of is None:
+        chart_of = charts(mesh)
+    count = chart_of.max() + 1
     p, t = mesh.positions, mesh.triangles
     flats, axes, scales = [], [], []
     for k in range(count):
-        mine = t[charts == k]
+        mine = t[chart_of == k]
         right, up = _lay(mesh, mine)
         flats.append(np.stack([p @ right, -(p @ up)], 1)[mine])
         axes.append(right)
@@ -77,10 +78,10 @@ def unwrap(mesh: Mesh, page: int, density: np.ndarray | None = None) -> Mesh:
     scale = math.sqrt(0.86 / area) * page
     while (places := _pack([f * scale for f in flats], page)) is None:
         scale *= 0.97
-    corners, owners = t.reshape(-1), np.repeat(charts, 3)
+    corners, owners = t.reshape(-1), np.repeat(chart_of, 3)
     pixels = np.empty((len(t), 3, 2))
     for k in range(count):
-        pixels[charts == k] = flats[k] * scale + places[k]
+        pixels[chart_of == k] = flats[k] * scale + places[k]
     # One vertex for each pair of a point and a chart.
     keys = corners.astype(np.int64) * count + owners
     _, first, triangles = np.unique(keys, return_index=True, return_inverse=True)
@@ -166,9 +167,9 @@ def _facing(mesh: Mesh, triangles: np.ndarray) -> np.ndarray:
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12) * area[:, None]
 
 
-def _charts(mesh: Mesh) -> np.ndarray:
-    """The chart of every triangle: patches grown side by side from seeds, each triangle going to the one it faces along with
-    most and lies nearest to."""
+def charts(mesh: Mesh, first: int = CHARTS) -> np.ndarray:
+    """The chart of every triangle, from about first of them: patches grown side by side from seeds, each triangle going
+    to the one it faces along with most and lies nearest to."""
     t = mesh.triangles
     heavy = _facing(mesh, t)
     area = np.linalg.norm(heavy, axis=1)
@@ -227,7 +228,7 @@ def _charts(mesh: Mesh) -> np.ndarray:
 
     seeds = [int(np.argmax(area))]
     apart = np.full(len(t), np.inf)
-    for _ in range(CHARTS - 1):
+    for _ in range(first - 1):
         apart = np.minimum(apart, cost(np.arange(len(t)), smooth[seeds[-1]], middle[seeds[-1]]))
         seeds.append(int(apart.argmax()))
     owner, facings = grow(seeds)
@@ -235,13 +236,13 @@ def _charts(mesh: Mesh) -> np.ndarray:
     count = len(seeds)
     left = set(misfits(owner, facings).tolist())
     while left:
-        first = min(left)
-        patch, wave = [], [first]
-        left.discard(first)
+        start = min(left)
+        patch, wave = [], [start]
+        left.discard(start)
         while wave:
             k = wave.pop()
             patch.append(k)
-            near = [o for o in beside[k] if o in left and smooth[o] @ smooth[first] > 0.75 and flat[o] @ smooth[first] > 0.3]
+            near = [o for o in beside[k] if o in left and smooth[o] @ smooth[start] > 0.75 and flat[o] @ smooth[start] > 0.3]
             left.difference_update(near)
             wave += near
         owner[patch] = count

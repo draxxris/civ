@@ -11,6 +11,7 @@ class Rock:
     materials: tuple = ("granite",)
     moss: float = 1.0  # how much of the material's green the rock gets
     blocks: float = 0.0  # how far the value of each piece of the rock differs from the others', for rocks of cut blocks
+    scooped: bool = False  # glass: every piece carries shell-shaped scars (knapped.py)
 
     @property
     def name(self) -> str:
@@ -20,10 +21,10 @@ class Rock:
 ALL = ("granite", "marble", "sandstone")
 
 
-def _quarry(seed: int, stone: str) -> list[Rock]:
+def _quarry(seed: int, stone: str, scooped: bool = False) -> list[Rock]:
     """What a quarry in one stone is put together from (tools/art/improvements_blender/quarry.py): its worked face, raw rock, and loose cut blocks."""
-    raw = [Rock("stump", k, (stone,), 0.6) for k in (2, 3, 5, 8)]
-    return [Rock("quarry", seed, (stone,), 0.25, 0.07), *raw, *(Rock("block", k, (stone,), 0.15) for k in (1, 2, 3, 4))]
+    raw = [Rock("stump", k, (stone,), 0.6, scooped=scooped) for k in (2, 3, 5, 8)]
+    return [Rock("quarry", seed, (stone,), 0.25, 0.07, scooped), *raw, *(Rock("block", k, (stone,), 0.15, scooped=scooped) for k in (1, 2, 3, 4))]
 
 
 SETS = {
@@ -37,4 +38,5 @@ SETS = {
     "quarry_granite": _quarry(1, "granite_grey"),
     "quarry_marble": _quarry(2, "marble"),
     "quarry_salt": _quarry(3, "salt"),
+    "quarry_obsidian": _quarry(1, "obsidian", scooped=True),
 }

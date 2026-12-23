@@ -145,7 +145,11 @@ Simple meshes are the point: the texture does the heavy lifting.
 - Carry each rock by one place on the ground (`stand`), or a slope will bend it.
 - Rock dug into a hill must sink into it. Never add the mound's height to the hill's.
 - Match the stone to its resource. The scene extra `beside` picks the parts for the tile's
-  resource, so one model can hold granite, marble and salt.
+  resource, so one model can hold granite, marble, salt and obsidian.
+- The generator can also paint a resource model, so the raw resource and its quarry are one stone.
+  Obsidian (`tools/art/rockgen/knapped.py`) scoops shell-shaped scars out of a block and paints
+  each from where its blow fell. Look at a photograph of the real stone first: a spray of blades
+  was well textured and still did not read as obsidian.
 
 ### What we learned
 
@@ -153,6 +157,7 @@ Simple meshes are the point: the texture does the heavy lifting.
 | --- | --- | --- |
 | Rounded or smoothed edges | Looks like clay | Flat planes with real, narrow bevels |
 | Cracks drawn as lines or grooves | Squiggles or lightning | No cracks |
+| Pale lines or whole rings where glass breaks | A web of cracks, bullseyes | A shade for each break, and only arcs |
 | Patches that vary in hue | Brown and blue stains | Vary brightness only |
 | Strong green at the foot | Looks dipped in paint | Muted olive, never fully covering |
 | Dense scratches, dots and pits | Noise | A few flecks, in clusters |

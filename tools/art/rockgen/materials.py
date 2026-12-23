@@ -1,7 +1,7 @@
 """Turns the baked masks into colour for a material: brushed patches that differ from face to face, a finer layer of flecks and
 strokes, a muted olive tint rising unevenly from the ground, a slightly lighter broken tone on the bevels. Colours are plain sRGB
 values; nothing is photographic. Marble is the approved marble picture (tools/art/resources/textures.marble, kept as marble_tile.png),
-laid on the rock from three sides."""
+laid on the rock from three sides. Obsidian breaks in shells, which also bend its normal map (relief)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
@@ -14,6 +14,9 @@ from . import noise
 from .bake import Maps
 
 MARBLE_TILE = Path(__file__).with_name("marble_tile.png")
+SHELL = 0.62  # how far apart, in rock widths, the blows fell that broke a glassy stone
+RIPPLES = 7  # how many ripples run out from one
+HOLLOW, RIPPLE = 0.16, 0.1  # how far the side of a break leans, and its ripples
 MARBLE_SPAN = 1.1  # how far, in rock widths, the marble picture runs before it repeats
 
 
@@ -34,6 +37,8 @@ class Material:
     strata: float = 0.0  # horizontal banding
     speckle: float = 0.0  # how strongly single crystals, dark and pale, stand out
     picture: bool = False  # the colour comes from the marble picture
+    shells: float = 0.0  # how strongly the shell-shaped breaks of glass show: hollows ringed by ripples
+    roughness: float = 0.85
 
 
 GRANITE = Material((0.43, 0.42, 0.385), (0.37, 0.365, 0.335))
@@ -46,12 +51,52 @@ MARBLE = Material((1.0, 1.0, 1.0), (1.0, 1.0, 1.0), moss=(0.72, 0.76, 0.6), face
                   foot=0.08, occlusion=0.25, bevel_gain=-0.12, picture=True)
 SALT = Material((0.93, 0.895, 0.86), (0.89, 0.835, 0.8), moss=(0.72, 0.7, 0.58), face_tone=0.04, cloud=0.04, fleck=0.1, moss_foot=0.2, moss_cap=0.25, moss_reach=0.12,
                 foot=0.1, occlusion=0.3, bevel_gain=-0.08, strata=0.05)
-MATERIALS = {"granite": GRANITE, "granite_pale": GRANITE_PALE, "granite_grey": GRANITE_GREY, "marble": MARBLE, "sandstone": SANDSTONE, "salt": SALT}
+# violet black glass, of the obsidian resource too (tools/art/resources/minerals.py)
+OBSIDIAN = Material((0.2, 0.185, 0.245), (0.27, 0.235, 0.36), moss=(0.2, 0.19, 0.17), face_tone=0.3, cloud=0.12, fleck=0.0, moss_foot=0.2, moss_cap=0.25,
+                    moss_reach=0.12, foot=0.1, occlusion=0.3, bevel_gain=0.36, shells=1.0, roughness=0.3)
+MATERIALS = {"granite": GRANITE, "granite_pale": GRANITE_PALE, "granite_grey": GRANITE_GREY, "marble": MARBLE, "sandstone": SANDSTONE, "salt": SALT, "obsidian": OBSIDIAN}
 
 
 def _brushed(x: np.ndarray, edge: float) -> np.ndarray:
     """Noise turned into patches with defined edges, -1 to 1, as a brush leaves them."""
     return noise.smoothstep(-edge, edge, x) * 2 - 1
+
+
+def _shells(maps: Maps, seed: int):
+    """The breaks of glass: each is a hollow about the point where the blow fell, ringed by ripples. No whole ring shows, only the arcs that
+    sweep over a face from a blow some way off. They are strewn at random, unless the shape has scars of its own (Maps.breaks). For each point of the surface, the way out from the blow, how far out it lies (0 to about 1),
+    the ripple there (-1 to 1, fading out in places), and the tone of the break (-1 to 1)."""
+    valid = maps.rock < 255
+    p = maps.position[valid].astype(np.float64)
+    if maps.breaks is not None:
+        found = maps.breaks[valid].astype(np.float64)
+        far = found[:, 3]
+        return found[:, :3], far, _ripple(np.maximum(far + 0.03 * noise.fbm(p, 0.3, 2, seed), 0), p, seed), found[:, 4]
+    ids = maps.rock[valid]
+    shift = np.random.default_rng(seed + 9).uniform(0, 50, (int(ids.max()) + 1, 256, 3))[ids, maps.piece[valid]]  # each piece broke by itself
+    bent = p + 0.04 * np.stack([noise.fbm(p, 0.4, 2, seed + k) for k in range(3)], axis=1)
+    way, far, own = noise.nearest(bent / SHELL + shift, seed + 3, 3 / (maps.density * SHELL))
+    return way / np.maximum(far, 1e-6)[:, None], far, _ripple(far, p + shift, seed), own * 2 - 1
+
+
+def _ripple(far: np.ndarray, p: np.ndarray, seed: int) -> np.ndarray:
+    ripple = np.sin(2 * np.pi * RIPPLES * far ** 0.8) * noise.smoothstep(0.4, 0.65, far)
+    return ripple * noise.smoothstep(-0.2, 0.3, noise.fbm(p, 0.4, 2, seed + 6))
+
+
+def relief(maps: Maps, material: Material, seed: int = 0) -> np.ndarray:
+    """The normal map of a set in a material, tangent space, 0..1: the baked one, bent by the breaks of a stone that has them."""
+    if not material.shells:
+        return maps.normal
+    valid = maps.rock < 255
+    out, _, ripple, _ = _shells(maps, seed + 40)
+    n = maps.normal[valid] * 2.0 - 1
+    lean = material.shells * ((HOLLOW if maps.breaks is None else 0.0) + RIPPLE * ripple)  # inward, as the side of a bowl does
+    n[:, 0] -= lean * (out * maps.along[valid]).sum(1)
+    n[:, 1] -= lean * (out * maps.up[valid]).sum(1)
+    bent = maps.normal.copy()
+    bent[valid] = n / np.linalg.norm(n, axis=1, keepdims=True) * 0.5 + 0.5
+    return bent
 
 
 def _triplanar(tile: np.ndarray, p: np.ndarray, n: np.ndarray) -> np.ndarray:
@@ -107,6 +152,10 @@ def paint(maps: Maps, material: Material, seed: int = 0, moss_scale: np.ndarray 
         crystals = noise.value(p * maps.density / 1.7, seed + 24)  # each about as large as the atlas can show
         dark, pale = noise.smoothstep(0.62, 0.72, crystals), noise.smoothstep(0.62, 0.72, -crystals)
         col = col * (1 - material.speckle * dark + 0.4 * material.speckle * pale)[:, None]
+    if material.shells:
+        _, far, ripple, own = _shells(maps, seed + 40)
+        plain = 0.5 * (far - 0.5) + 0.26 * ripple if maps.breaks is None else 0.7 * (np.clip(far, 0, 1) - 0.3) + 0.4 * ripple
+        col = col * (1 + material.shells * (0.35 * own + plain))[:, None]
     if material.strata:
         col = col * (1 + material.strata * noise.fbm(np.stack([p[:, 0] * 0.15, p[:, 1] * 0.15, p[:, 2] * 4.0], axis=1), 1.0, 2, seed + 8)[:, None])
     col = col * (1 - 0.03 * (nz - 0.25))[:, None]

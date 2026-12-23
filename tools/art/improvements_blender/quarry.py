@@ -11,7 +11,8 @@ from .kit_town import PLAIN, Part, at, shade, srgb
 from .rocks import DEEP
 
 # The stone of each resource quarried, and the set of generated rocks in it; "" stands for every other resource.
-STONES = {"": ("granite", "quarry_1"), "world:marble": ("marble", "quarry_2"), "world:salt": ("salt", "quarry_3")}
+STONES = {"": ("granite", "quarry_1"), "world:marble": ("marble", "quarry_2"), "world:salt": ("salt", "quarry_3"),
+          "world:obsidian": ("obsidian", "quarry_1")}
 BOARDS = [srgb(c) for c in (0xAB8A69, 0xA18161, 0xB59473, 0xA6866A)]
 POSTS = [srgb(c) for c in (0x8E7053, 0x82664B)]
 CLAY = srgb(0x9C6A4C)

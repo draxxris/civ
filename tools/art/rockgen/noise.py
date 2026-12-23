@@ -14,6 +14,27 @@ def _lattice(i: np.ndarray, seed: int) -> np.ndarray:
     return x.astype(np.float64) / 4294967296.0
 
 
+def nearest(p: np.ndarray, seed: int = 0, blend: float = 0.0) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Points strewn through space, one in each unit cell: for each row of p, the way from the nearest one, how far it is, and a number
+    in 0..1 of that point's own, which runs over into the next point's within blend of the border between them."""
+    cell = np.floor(p)
+    away, first, own = np.zeros_like(p), np.full(len(p), np.inf), np.zeros(len(p))
+    second, other = first.copy(), own.copy()
+    for step in np.ndindex(3, 3, 3):
+        there = cell + np.array(step) - 1
+        way = p - there - np.stack([_lattice(there, seed + k) for k in range(3)], axis=1)
+        far = np.linalg.norm(way, axis=1)
+        mine = _lattice(there, seed + 3)
+        closer = far < first
+        next_ = ~closer & (far < second)
+        second[closer], other[closer] = first[closer], own[closer]
+        second[next_], other[next_] = far[next_], mine[next_]
+        away[closer], first[closer], own[closer] = way[closer], far[closer], mine[closer]
+    if blend:
+        own += (other - own) * 0.5 * (1 - smoothstep(0.0, blend, second - first))
+    return away, first, own
+
+
 def value(p: np.ndarray, seed: int = 0) -> np.ndarray:
     """Smooth noise from -1 to 1 whose swells are about 1 across, at each row of p (n, 3)."""
     cell = np.floor(p)

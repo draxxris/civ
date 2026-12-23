@@ -484,8 +484,3 @@ ______________________________________________________________________
   tools/art/improvements_blender/pithead.py). Give each resource a heap in its own colours,
   chosen by the tile's resource (the scene extra `beside`, as the quarry does), and none where
   the tile has no resource.
-- [ ] **An obsidian quarry**: The quarry is cut in the stone of its tile (granite, marble,
-  salt), but on obsidian it still shows the granite. Give the rock generator
-  (tools/art/rockgen) a black glassy stone with sharp, shell-shaped breaks, add an obsidian
-  set to `STONES` in tools/art/improvements_blender/quarry.py, and rebuild the raw obsidian
-  resource from the same stone so the two match.

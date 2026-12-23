@@ -22,7 +22,8 @@ PAGE = 1024
 def _built(name) -> Path:
     """The folder of a set, generated once for each state of the generator."""
     state = hashlib.sha256()
-    for source in sorted([*GENERATOR.glob("*.py"), *GENERATOR.glob("*.png")]):
+    shared = [GENERATOR.parent / "resources" / f"{name}.py" for name in ("geometry", "simplify", "unwrap", "noise")]
+    for source in sorted([*GENERATOR.glob("*.py"), *GENERATOR.glob("*.png"), *shared]):
         state.update(source.read_bytes())
     out = SETS / f"{name}-{PAGE}-{state.hexdigest()[:12]}"
     if not (out / "set.json").exists():
@@ -32,8 +33,8 @@ def _built(name) -> Path:
 
 @functools.cache
 def _rocks(name) -> dict:
-    """The rocks of a set in the game's axes, by name, each its corners, UVs (v counting up) and flat normals, triangles x 3 x n."""
-    found, corners, uvs = {}, [], []
+    """The rocks of a set in the game's axes, by name, each its corners, UVs (v counting up) and normals (flat where the set gives none), triangles x 3 x n."""
+    found, corners, uvs, smooth = {}, [], [], []
     for line in (_built(name) / "set.obj").read_text().splitlines():
         what, *rest = line.split()
         if what == "o":
@@ -43,6 +44,9 @@ def _rocks(name) -> dict:
             corners.append((x, z, -y))
         elif what == "vt":
             uvs.append(tuple(map(float, rest)))
+        elif what == "vn":
+            x, y, z = map(float, rest)
+            smooth.append((x, z, -y))
         elif what == "f":
             tris.append([int(corner.split("/")[0]) - 1 for corner in rest])
     corners, uvs = np.array(corners), np.array(uvs)
@@ -53,7 +57,8 @@ def _rocks(name) -> dict:
         long = np.linalg.norm(n, axis=1)
         n = n / np.maximum(long, 1e-12)[:, None]
         kept = long > 1e-9
-        rocks[rock] = co[kept], uvs[np.array(tris)][kept], np.repeat(n[kept][:, None], 3, axis=1)
+        normals = np.array(smooth)[np.array(tris)] if smooth else np.repeat(n[:, None], 3, axis=1)
+        rocks[rock] = co[kept], uvs[np.array(tris)][kept], normals[kept]
     return rocks
 
 
@@ -91,8 +96,8 @@ def skin(parts):
     for part, ob in parts:
         if part.rocks not in pages:
             folder = _built(part.rocks)
-            stone, = folder.glob("colour_*.png")
-            pages[part.rocks] = textured.material(f"Rocks {part.rocks}", _picture(stone), _picture(folder / "normal.png"))
+            (stone, roughness), = json.loads((folder / "set.json").read_text())["roughness"].items()
+            pages[part.rocks] = textured.material(f"Rocks {part.rocks}", _picture(folder / f"colour_{stone}.png"), _picture(folder / f"normal_{stone}.png"), roughness)
         source = ob.data.uv_layers[SOURCE]
         places = [(d.uv[0], 1 - d.uv[1]) for d in source.data]
         ob.data.uv_layers.remove(source)

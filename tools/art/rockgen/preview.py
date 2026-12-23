@@ -4,6 +4,7 @@ its materials, under one sun and a plain background, the way a map shows it.
 blender -b -P preview.py -- SET_DIR OUT.png [--columns N] [--pitch DEG] [--yaw DEG]
 """
 import argparse
+import json
 import math
 import sys
 from pathlib import Path
@@ -21,7 +22,11 @@ args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
 CELL, SIZE = 2.1, 1.7
 
 
-def material(colour: Path, normal: Path):
+roughness = json.loads((args.set_dir / "set.json").read_text())["roughness"]
+
+
+def material(name: str):
+    colour, normal = args.set_dir / f"colour_{name}.png", args.set_dir / f"normal_{name}.png"
     m = bpy.data.materials.new(colour.stem)
     m.use_nodes = True
     tree = m.node_tree
@@ -35,14 +40,14 @@ def material(colour: Path, normal: Path):
     q = tree.nodes.new("ShaderNodeNormalMap")
     tree.links.new(n.outputs[0], q.inputs["Color"])
     tree.links.new(q.outputs[0], shader.inputs["Normal"])
-    shader.inputs["Roughness"].default_value = 0.8
+    shader.inputs["Roughness"].default_value = roughness[name]
     return m
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.wm.obj_import(filepath=str(args.set_dir / "set.obj"), forward_axis="Y", up_axis="Z")
 rocks = [o for o in bpy.data.objects if o.type == "MESH"]
-colours = sorted(args.set_dir.glob("colour_*.png"))
+colours = sorted(roughness)
 placed = []
 for k, (rock, colour) in enumerate((r, c) for r in rocks for c in colours):
     o = rock if colour == colours[0] else rock.copy()
@@ -50,7 +55,7 @@ for k, (rock, colour) in enumerate((r, c) for r in rocks for c in colours):
         o.data = rock.data.copy()
         bpy.context.collection.objects.link(o)
     o.data.materials.clear()
-    o.data.materials.append(material(colour, args.set_dir / "normal.png"))
+    o.data.materials.append(material(colour))
     bpy.context.view_layer.update()
     scale = SIZE / max(o.dimensions)
     o.matrix_world = mathutils.Matrix.Translation((k % args.columns * CELL, -(k // args.columns) * CELL * 1.15, 0)) @ mathutils.Matrix.Scale(scale, 4) @ o.matrix_world
