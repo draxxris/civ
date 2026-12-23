@@ -1,37 +1,26 @@
 """Camps, woodcutters, lumber mills, forest preserves and hybrid forests, modelled after
-tools/art/sources/improvements/forestry/ (camps.png: jungle stilt hut, log cabin, saw shed, ranger lodge
-and lookout tower; hybrid.png: research pod, sensor mast, engineered trees).
+tools/art/sources/improvements/forestry/ (camps.png: jungle stilt hut, ranger lodge and lookout tower; hybrid.png: research
+pod, sensor mast, engineered trees). The hunting camp is in hunting_camp.py, the woodcutter and the lumber mill in lumber.py.
 
 These stand among the tile's trees (clear "centre": the scatter keeps no tree trunk within 0.35 of the centre), so
 each keeps to the middle of the tile: its layout within about 0.3 of the centre once enlarged by SCALE. The camp lies to one
-side of it, away from the corner its tile's resource stands in, and says in the scene extra clearDisc which disc is kept clear.
+side of it, away from the corner its tile's resource stands in, and the woodcutter and the lumber mill are wider: each says in the
+scene extra clearDisc which disc is kept clear. "lean": 0 leaves out the faces nobody sees.
 """
 from __future__ import annotations
 
 import math
 
-from . import kit_farm as KIT
+from . import kit_farm as KIT, lumber
 from .hunting_camp import footprint as camp_footprint, hunting_camp
 from .kit_farm import (BOARDS, CLOTH, FOLIAGE, FOOT, GLASS, GLOW, LOGS, METAL, PANEL, PLAIN, THATCH, Part,
                        faces_of, paint)
-from .farm_props import (ASH, BARK, DARK, DOOR_OAK, EMBER, FIELDSTONE, FIELDSTONE_DARK, IRON, LOG, LOG_END,
-                         PANE, PLANKS, SHINGLES, SHINGLES_DARK, SLATES, TIMBER, TIMBER_LIGHT, WEATHERED,
-                         chimney, log, log_pile, stone_ring)
+from .farm_props import (ASH, BARK, DARK, DOOR_OAK, EMBER, FIELDSTONE, FIELDSTONE_DARK,
+                         PANE, PLANKS, SLATES, TIMBER, TIMBER_LIGHT, WEATHERED,
+                         chimney, log, stone_ring)
 
 # Drawn this much larger than modelled, to read among the tile's trees from the strategy camera.
-SCALE = 1.3
-
-STUMP = paint(0x7A5A3A, LOGS)
-STUMP_TOP = paint(0xC99E68)
-BLADE = paint(0xB8BEC4, METAL)
-
-
-def stump(p: Part, x, z, r=0.022, h=0.03, axe=False):
-    p.cyl(x, z, r * 1.15, r, FOOT * 0.3, h, STUMP, sides=8)
-    p.cyl(x, z, r * 0.92, r * 0.92, h, h + 0.002, STUMP_TOP, sides=8)
-    if axe:
-        p.beam((x - 0.004, h + 0.002, z), (x - 0.03, h + 0.05, z + 0.01), 0.005, TIMBER_LIGHT)
-        p.box(x - 0.012, x + 0.006, h - 0.004, h + 0.012, z - 0.002, z + 0.002, IRON)
+SCALE = lumber.GROUP_SCALE
 
 
 def fire(name, x, z):
@@ -108,126 +97,6 @@ def jungle_camp():
         fire("fire", 0.0, 0.1),
         canoe("canoe", -0.16, 0.14, 0.4),
     ]
-
-
-# Woodcutter: a log cabin with notched corners, a log pile, a chopping block with an axe, a sawhorse.
-
-def log_cabin(name, x, z, yaw):
-    """Round logs laid in courses (the walls carry the log pattern), log ends crossing at the corners, a shingle
-    roof, a plank door and a window cut into the logs, a fieldstone chimney."""
-    p = Part(name, x, z, yaw)
-    W, D, H = 0.2, 0.14, 0.1
-    p.box(-W / 2 - 0.006, W / 2 + 0.006, FOOT, 0.012, -D / 2 - 0.006, D / 2 + 0.006, FIELDSTONE, bevel=0.003)
-    p.walls(W, D, 0.012, H, LOG)
-    f = faces_of(W, D)
-    p.opening(f["front"], -0.04, -0.008, 0.012, 0.078, DOOR_OAK, depth=0.012, frame_paint=TIMBER_LIGHT)
-    p.opening(f["front"], 0.03, 0.062, 0.045, 0.072, PANE, depth=0.01, frame_paint=TIMBER_LIGHT, bars=True)
-    p.opening(f["right"], -0.016, 0.016, 0.045, 0.072, PANE, depth=0.01, frame_paint=TIMBER_LIGHT, bars=True)
-    # Log ends crossing at each corner, alternating courses along X and Z.
-    course = 0.017
-    n = int((H - 0.012) / course)
-    for k in range(n):
-        y = 0.012 + (k + 0.5) * course
-        for sx in (-1, 1):
-            for sz in (-1, 1):
-                if k % 2 == 0:
-                    a = (sx * W / 2 - sx * 0.006, y, sz * D / 2)
-                    b = (sx * W / 2 + sx * 0.016, y, sz * D / 2)
-                else:
-                    a = (sx * W / 2, y, sz * D / 2 - sz * 0.006)
-                    b = (sx * W / 2, y, sz * D / 2 + sz * 0.016)
-                p.rod(a, b, course * 0.5, LOG, sides=6, ends=LOG_END)
-    p.box(-0.05, 0.0, FOOT, 0.01, D / 2, D / 2 + 0.02, PLANKS, bevel=0.002)
-    top = p.gable(W, D, H, 0.085, 0.026, SHINGLES, LOG, thick=0.012, ridge=SHINGLES_DARK, overx=0.026)
-    chimney(p, -W / 2 - 0.014, 0.0, FOOT, top + 0.02, w=0.034)
-    return p
-
-
-def sawhorse(p: Part, x, z, yaw=0.0):
-    c, s = math.cos(yaw), math.sin(yaw)
-
-    def at(u, y, v):
-        return (x + c * u + s * v, y, z - s * u + c * v)
-    for su in (-1, 1):
-        for sv in (-1, 1):
-            p.beam(at(su * 0.03, FOOT * 0.1, sv * 0.016), at(su * 0.03, 0.04, 0.0), 0.004, TIMBER_LIGHT)
-    p.beam(at(-0.04, 0.042, 0.0), at(0.04, 0.042, 0.0), 0.006, TIMBER_LIGHT)
-    log(p, at(-0.035, 0.054, 0.0), at(0.05, 0.054, 0.0), 0.008)
-
-
-def woodcutter():
-    yard = Part("yard", 0.06, 0.1)
-    stump(yard, -0.16, -0.02, axe=True)
-    sawhorse(yard, 0.04, 0.06, 0.3)
-    for k in range(5):
-        a = k * 1.3
-        yard.box(-0.18 + math.cos(a) * 0.04 - 0.006, -0.18 + math.cos(a) * 0.04 + 0.006, 0.0, 0.004,
-                 0.02 + math.sin(a) * 0.03 - 0.003, 0.02 + math.sin(a) * 0.03 + 0.003, STUMP_TOP)
-    logs = Part("logs", 0.19, -0.06, -0.3)
-    log_pile(logs, 0.0, 0.0, length=0.14, r=0.014, rows=(4, 3, 2))
-    return [log_cabin("cabin", -0.05, -0.12, 0.15), logs, yard]
-
-
-# Lumber mill: an open timber saw shed with a circular saw bench, stacks of sawn planks, a log pile and a cart.
-
-SAWN = paint(0xD0A267, BOARDS)
-SAWN_DARK = paint(0xB78A52, BOARDS)
-
-
-def saw_shed(name, x, z, yaw):
-    """A big open-sided shed: a timber frame of posts, plates and knee braces under a plank gable roof, a boarded back
-    wall, a long saw bench down the middle with a circular blade and a log on the carriage."""
-    p = Part(name, x, z, yaw)
-    W, D, H = 0.32, 0.18, 0.11
-    p.box(-W / 2 - 0.01, W / 2 + 0.01, FOOT, 0.008, -D / 2 - 0.01, D / 2 + 0.01, paint(0x8A7A62, PLAIN), bevel=0.004)
-    posts = (-W / 2, -W / 6, W / 6, W / 2)
-    for xx in posts:
-        for zz in (-D / 2, D / 2):
-            p.box(xx - 0.007, xx + 0.007, 0.008, H, zz - 0.007, zz + 0.007, TIMBER, bevel=0.002)
-            p.beam((xx + (0.03 if xx < W / 2 else -0.03), H - 0.002, zz), (xx, H - 0.032, zz), 0.006, TIMBER)
-    for zz in (-D / 2, D / 2):
-        p.box(-W / 2 - 0.01, W / 2 + 0.01, H - 0.012, H, zz - 0.009, zz + 0.009, TIMBER, bevel=0.002)
-    for xx in posts:
-        p.box(xx - 0.008, xx + 0.008, H - 0.012, H, -D / 2, D / 2, TIMBER)
-    p.box(-W / 2, W / 2, 0.008, H - 0.012, -D / 2 - 0.004, -D / 2 + 0.004, WEATHERED)
-    p.gable(W, D, H, 0.08, 0.03, paint(0x9A7448, BOARDS), WEATHERED, thick=0.012, ridge=TIMBER, overx=0.02)
-    # Saw bench along X, the blade standing up through it, a log on the carriage.
-    p.box(-0.13, 0.13, 0.008, 0.04, -0.02, 0.02, TIMBER_LIGHT, bevel=0.002)
-    for xx in (-0.12, 0.12):
-        p.box(xx - 0.006, xx + 0.006, 0.008, 0.04, -0.026, 0.026, TIMBER)
-    p.rod((0.02, 0.05, -0.0015), (0.02, 0.05, 0.0015), 0.028, BLADE, sides=14)
-    log(p, (-0.12, 0.054, 0.0), (-0.01, 0.054, 0.0), 0.012)
-    p.box(0.03, 0.12, 0.04, 0.05, -0.012, 0.012, SAWN)
-    return p
-
-
-def plank_stack(p: Part, x, z, yaw, w=0.12, d=0.06, layers=5):
-    c, s = math.cos(yaw), math.sin(yaw)
-    for k in range(layers):
-        y = k * 0.011
-        pts = []
-        for u in (-w / 2, w / 2):
-            for v in (-d / 2, d / 2):
-                for yy in (y, y + 0.009):
-                    pts.append((x + c * u + s * v, yy, z - s * u + c * v))
-        p.hull(pts, SAWN if k % 2 == 0 else SAWN_DARK)
-        if k < layers - 1:
-            for u in (-w / 2 + 0.01, w / 2 - 0.01):
-                pts = []
-                for uu in (u - 0.004, u + 0.004):
-                    for v in (-d / 2, d / 2):
-                        for yy in (y + 0.009, y + 0.011):
-                            pts.append((x + c * uu + s * v, yy, z - s * uu + c * v))
-                p.hull(pts, TIMBER)
-
-
-def lumbermill():
-    yard = Part("yard", 0.0, 0.0)
-    plank_stack(yard, -0.19, 0.15, 0.3)
-    plank_stack(yard, -0.05, 0.2, 0.2, w=0.1, layers=4)
-    logs = Part("logs", 0.2, 0.12, 1.2)
-    log_pile(logs, 0.0, 0.0, length=0.14, r=0.016, rows=(4, 3, 2, 1))
-    return [saw_shed("mill", -0.02, -0.1, 0.1), logs, yard]
 
 
 # Forest preserve: a ranger lodge on a stone storey and a timber lookout tower.
@@ -371,8 +240,8 @@ CAMP_CLEAR = [round(v * SCALE, 3) for v in camp_footprint()]
 MODELS = {
     "improvement_improvement_camp": (hunting_camp, "centre", {"faceDownhill": True, "clearDisc": CAMP_CLEAR}),
     "improvement_improvement_jungle_camp": (jungle_camp, "centre"),
-    "improvement_improvement_woodcutter": (woodcutter, "centre"),
-    "improvement_improvement_lumbermill": (lumbermill, "centre"),
+    "improvement_improvement_woodcutter": (lumber.woodcutter, "centre", {"clearDisc": lumber.CLEAR["woodcutter"], "lean": 0}),
+    "improvement_improvement_lumbermill": (lumber.lumbermill, "centre", {"clearDisc": lumber.CLEAR["lumbermill"], "lean": 0}),
     "improvement_improvement_forest_preserve": (forest_preserve, "centre"),
     "improvement_improvement_hybrid_forest": (hybrid_forest, "centre"),
 }

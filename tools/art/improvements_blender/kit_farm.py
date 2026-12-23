@@ -380,4 +380,4 @@ def model(build) -> list:
     """The model's parts as objects in the (empty) scene, covers included."""
     city_kit.MATS.clear()
     city_kit.MATS.extend(bpy.data.materials.new(f"slot{i}") for i in range(SLOTS))
-    return [_object(p) for p in build()]
+    return [p.finish() for p in build()]
