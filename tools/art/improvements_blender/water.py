@@ -412,7 +412,7 @@ def fishing_boats():
 # --- whaling -------------------------------------------------------------------------------------------------------
 
 # The ship of concept 4 (docs/resource-concepts/improvement_improvement_whaling_boats) and one of its boats.
-WHALER_SCALE = 0.6  # see FISHER_SCALE
+WHALER_SCALE = 0.54  # see FISHER_SCALE
 SHIP_PLANKS = [tone(c) for c in (0x76573B, 0x806042, 0x6B5038, 0x614831, 0x58402B)]
 SHIP_SEAM = tone(0x3A281C)
 SHIP_RAIL, SHIP_RAIL_WORN = tone(0x8C6A4A), tone(0xAA8763)
