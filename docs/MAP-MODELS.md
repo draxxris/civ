@@ -43,7 +43,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | City Ruins, modern and later | `city_ruins_arcology` | [concepts](resource-concepts/city_ruins_arcology) | `landmarks` | 2026-12-23 | OK: 0.42 high, 0.76 wide | Done |
 | Cottage | `improvement_improvement_cottage` | [concepts](resource-concepts/improvement_improvement_cottage) | `settlements` | 2026-12-23 | OK: 0.45 high, 0.47 wide | Done |
 | Dig Site | `improvement_improvement_exploretemple` | [concepts](resource-concepts/improvement_improvement_exploretemple) | `landmarks` | 2026-12-23 | OK: 0.32 high, 0.74 wide | Done |
-| Extraction Facility | `improvement_improvement_extraction_facility` | [concepts](resource-concepts/improvement_improvement_extraction_facility) | `water` | 2026-12-22 | by eye | Done |
+| Extraction Facility | `improvement_improvement_extraction_facility` | [concepts](resource-concepts/improvement_improvement_extraction_facility) | `water` | 2026-12-22 | by eye | In work: new concepts to be chosen |
 | Farm | `improvement_improvement_farm` | [concepts](resource-concepts/improvement_improvement_farm) | `farming` | 2026-12-22 | OK: 0.32 high, 0.72 wide | Done |
 | Fishing Boats | `improvement_improvement_fishing_boats` | [concepts](resource-concepts/improvement_improvement_fishing_boats) | `water` | 2026-12-23 | by eye | Done |
 | Forest Preserve | `improvement_improvement_forest_preserve` | [concepts](resource-concepts/improvement_improvement_forest_preserve) | `forestry` | 2026-12-23 | OK: tower 0.93 high, 0.40 wide | Done |
@@ -57,7 +57,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Lumbermill | `improvement_improvement_lumbermill` | [concepts](resource-concepts/improvement_improvement_lumbermill) | `forestry` | 2026-12-23 | OK: 0.45 high, 0.33 wide | Done |
 | Mine | `improvement_improvement_mine` | [concepts](resource-concepts/improvement_improvement_mine) | `extraction` | 2026-12-22 | OK: 0.41 high, 0.79 wide | Done |
 | Modern Mine | `improvement_improvement_modern_mine` | [concepts](resource-concepts/improvement_improvement_modern_mine) | `extraction` | 2026-12-22 | OK: 0.32 high, 0.79 wide | Done |
-| Offshore Platform | `improvement_improvement_offshore_platform` | [concepts](resource-concepts/improvement_improvement_offshore_platform) | `water` | 2026-12-23 | by eye | In work: deck lowered for ships, to be approved |
+| Offshore Platform | `improvement_improvement_offshore_platform` | [concepts](resource-concepts/improvement_improvement_offshore_platform) | `water` | 2026-12-23 | by eye | In work: new concepts to be chosen |
 | Orchard | `improvement_improvement_apple_farm` | [concepts](resource-concepts/improvement_improvement_apple_farm) | `farming` | 2026-12-22 | OK: 0.21 high, 0.78 wide | Done |
 | Pasture | `improvement_improvement_pasture` | [concepts](resource-concepts/improvement_improvement_pasture) | `farming` | 2026-12-22 | OK: 0.23 high, 0.72 wide | Done |
 | Plantation | `improvement_improvement_plantation` | [concepts](resource-concepts/improvement_improvement_plantation) | `farming` | 2026-12-22 | OK: 0.43 high, 0.74 wide | Done |
@@ -93,8 +93,8 @@ concepts and date.
 
 | Improvement | Id | Group | Size check | Status |
 | --- | --- | --- | --- | --- |
-| Aquatic Forcefield | `improvement_improvement_sea_fort` | `water` | by eye | Not started |
-| Climate Farm | `improvement_improvement_climate_farm` | `farming` | OK: 0.24 high, 0.55 wide | Not started |
+| Aquatic Forcefield | `improvement_improvement_sea_fort` | `water` | by eye | In work: new concepts to be chosen |
+| Climate Farm | `improvement_improvement_climate_farm` | `farming` | OK: 0.24 high, 0.55 wide | In work: being built |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
 
 ## Resources built from a concept
