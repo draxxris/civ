@@ -1,5 +1,7 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
+render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled;
+
+#include "marker_common.gdshaderinc"
 
 // The go-to destination: a bevelled ring in the route colour with a dark outline, four inward chevrons that tap
 // toward the centre, a ripple that keeps spreading outward, and a jewel in the middle (a cross for an attack).
@@ -98,5 +100,5 @@ void fragment() {
 	colour.rgb = mix(colour.rgb, vec3(1.0), 0.5 * glint * step(ring, 0.0));
 
 	ALBEDO = colour.rgb;
-	ALPHA = colour.a * marker_colour.a;
+	ALPHA = colour.a * marker_colour.a * marker_seen(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
 }
