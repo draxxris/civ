@@ -8,8 +8,8 @@ backquotes. What is in the first and not in the second remains. One that has con
 row is marked, since its model may be in work.
 
 A row that links to concepts was built from a chosen picture; one without a link was built without one, and is counted
-apart. Exits with an error when a row names an id that has no model, links to concepts that are not there, leaves out
-concepts that are, or is there twice.
+apart, and named when concepts have been drawn for it since: it is being built again. Exits with an error when a row
+names an id that has no model, links to concepts that are not there, or is there twice.
 """
 from __future__ import annotations
 
@@ -42,10 +42,8 @@ def faults(rows: list[tuple[str, bool]], models: set[str]) -> list[str]:
     ids = [id for id, _ in rows]
     found = [f"{id} is listed twice" for id in sorted({id for id in ids if ids.count(id) > 1})]
     found += [f"{id} has no model" for id in ids if id not in models]
-    for id, linked in rows:
-        if linked != (CONCEPTS / id).is_dir():
-            found.append(f"{id} links to concepts that are not in docs/resource-concepts" if linked
-                         else f"{id} has concepts in docs/resource-concepts but does not link to them")
+    found += [f"{id} links to concepts that are not in docs/resource-concepts"
+              for id, linked in rows if linked and not (CONCEPTS / id).is_dir()]
     return found
 
 
@@ -66,6 +64,9 @@ def main() -> int:
               f"{len(remaining)} remaining")
         for name, id in remaining:
             print(f"  {name:<28}{id}{'  (concepts drawn)' if (CONCEPTS / id).is_dir() else ''}")
+        for id, name in models.items():
+            if done.get(id) is False and (CONCEPTS / id).is_dir():
+                print(f"  {name:<28}{id}  (finished without a concept, new concepts drawn)")
     return 0
 
 

@@ -39,3 +39,6 @@ grey outcrop built from generated rocks (`cluster_1`, `stump_6`, `stump_5`, `stu
 degrees down), the reference for Muse Image 2. `muse1` is four arrangements with gold, `muse2` the same four with coal, read
 left to right, top to bottom. The top left design was chosen, and
 `muse3` (iron, lead, silver, copper) and `muse4` (gold, coal, bauxite, uranium) draw it with each mineral.
+
+`salt/` has no `before.png`: the present model would have held the new one back. Muse Image 2 was sent an empty patch of desert
+(`ground-ref.jpg`) and a mineral outcrop for its finish (`finish-ref.jpg`).
