@@ -82,6 +82,8 @@ that describe what to show, and the client draws them in its own skin (see "Mod 
   tiers, counter-espionage, and spy operations.
 - **[docs/RESEARCH.md](docs/RESEARCH.md)**: Research formulas, calendar progression,
   technology trading gates, and research options.
+- **[docs/MESH-WORKFLOW.md](docs/MESH-WORKFLOW.md)**: How map models are made: concept
+  pictures to Blender models, generated rocks, and the checks in the game.
 
 ## Operational benchmarks
 

@@ -1,0 +1,205 @@
+# Mesh Workflows
+
+How the models on the map are made: what draws the idea, who chooses, how the mesh and its
+texture are built, and what must be true before a model is committed.
+
+| Workflow | Use it for | Shape comes from | Texture comes from |
+| --- | --- | --- | --- |
+| [A. Concept to Blender](#a-concept-to-blender) | One-off models: resources, improvements, animals | An agent's Blender or Python code, after a chosen concept | Code: shared surface kinds, or a texture baked for the model |
+| [B. Generated rocks](#b-generated-rocks) | Boulders, stumps, clusters, quarry faces, cut blocks | `tools/art/rockgen`, from a seed | `tools/art/rockgen`, baked and painted by code |
+
+They combine: the quarry was chosen as a concept (A) and is built from generated rocks (B).
+Both end with the same [checks in the game](#checks-in-the-game).
+
+**No picture from an image model is used as a texture in either workflow.** Concepts show
+what to build; code builds it. [Repainting a texture](#tried-repainting-the-unwrapped-texture)
+was tried for rocks and not used.
+
+---
+
+## A. Concept to Blender
+
+```mermaid
+flowchart LR
+    Sheet["1. Grey sheet of the present model"] --> Grid["2. Nano Banana draws a 2x2 grid"]
+    Grid --> Pick["3. The developer picks a cell"]
+    Pick --> Build["4. An agent builds it in code"]
+    Build --> Game["5. Shots in the game"]
+    Game -->|changes asked for| Build
+    Game -->|approved| Commit["6. Commit"]
+```
+
+### 1. Render the present model
+
+`art:resource-sheet` draws the model on plain grey, close up on the left and at gameplay size on
+the right. The image model gets this sheet as its reference, so every concept is drawn from the
+game's camera angle and must also read when small. `art:resource-concepts` renders the sheet by
+itself when there is none yet.
+
+```sh
+mise run art:resource-sheet -- coffee /var/tmp/ariel/coffee.png
+```
+
+Skip it for things the image model already knows, such as animals (`--no-reference`): the old
+model would only hold the new one back.
+
+### 2. Draw four concepts in one image
+
+```sh
+mise run art:resource-concepts -- improvement_improvement_quarry --grid --works ground \
+  --subject "a stone quarry" --weak "It reads as a building, not as cut stone." \
+  --style marble --style iron \
+  --direction "a deep cut in a rocky hillside with a few big benches" \
+  --direction "a round pit with a ramp" \
+  --direction "a trench with a tall derrick" \
+  --direction "a broken rock face with boulders, a lean-to and a stack of slabs"
+```
+
+- Give four clearly different directions, one per cell. Say what is wrong now (`--weak`).
+- `--style NAME` sends finished resources to match in finish, but not in shape.
+- `--works crops|ground|water` picks the rules for an improvement.
+- Run it with `--print-prompt` first. It shows the prompt and costs nothing.
+- A 4K grid of four costs about $0.13; single 2K concepts cost about $0.06 each.
+- `--revise FILE` changes an existing concept.
+
+It needs `OPENROUTER_API_KEY`. Prompts leave this machine, so keep names and private details out
+of them, and send only our own renders: no third-party art.
+
+**Keep every picture, chosen or not.** They cost money and cannot be drawn again the same way.
+The task saves them with their prompts in [`docs/resource-concepts`](resource-concepts/README.md).
+
+### 3. The developer picks
+
+Show the grid and wait. Name cells by place ("bottom right"). Nothing is built before a cell is
+chosen. The answer often adds changes ("three plants, not four"), which override the picture.
+
+### 4. Build it in Blender
+
+An agent reads the chosen cell and writes the model as code. The code is the source; the GLB is
+its output, and a rebuild must write the same bytes.
+
+| Models | Code | Build |
+| --- | --- | --- |
+| Improvements | `tools/art/improvements_blender` | `mise run art:improvements-blender -- --only NAME` |
+| Resources and animals | `tools/art/resources` | `mise run art:resources -- --only NAME` |
+
+Follow the concept's shapes and proportions, not its pixels. What has held for every model:
+
+- **Few, big shapes.** Three plants, one animal, large fruit. It must read at gameplay zoom.
+- **Middle detail.** Not bare flat-coloured facets, and not photo-like texture. Soft changes of
+  tone, and wear where edges would wear.
+- **A texture for each material.** One noise over everything looks lazy.
+- **A raw resource shows only the resource:** no crates, tools or harvest.
+- **Animals are smooth and painted.** They are sculpted, reduced to a light mesh, and their colour
+  and normal maps are baked from the sculpt.
+- **Improvements leave room** for the resource on their tile, and use its colours.
+
+### 5. Show it in the game
+
+See [checks in the game](#checks-in-the-game). Put the shots on a page beside the concept, name
+the flaws you can see, and repeat until it is approved.
+
+### 6. Commit
+
+Commit the code, the GLB and the concept folder together, only after approval.
+
+---
+
+## B. Generated rocks
+
+Rocks are not drawn one by one. `tools/art/rockgen` makes as many as needed from seeds, each
+different and all in one style. Its [README](../tools/art/rockgen/README.md) has the details.
+
+```sh
+mise run art:rocks -- quarry_granite /var/tmp/ariel/rocks/granite --size 1024
+mise run art:rocks-preview -- /var/tmp/ariel/rocks/granite /var/tmp/ariel/rocks/granite.png
+```
+
+```mermaid
+flowchart LR
+    Set["Set of rocks and seeds"] --> Shape["Planes with narrow bevels"]
+    Shape --> Mesh["Low mesh, UV unwrapped"]
+    Mesh --> Bake["Normal map and masks"]
+    Bake --> Paint["Colour for each material"]
+    Paint --> Model["Placed in a model"]
+```
+
+1. **Choose a set** in `sets.py`: kinds (`stump`, `pillar`, `cluster`, `quarry`, `block`), seeds
+   and materials.
+2. **Shape.** Rocks are cut from flat planes. A code test (`sound.py`) rejects any whose pieces do
+   not hold together.
+3. **Unwrap and bake.** Each face gets its own place in the texture. Code computes the normal map
+   and the masks: bevels, crevices, height, and which block a point belongs to.
+4. **Paint.** A material in `materials.py` turns the masks into colour: brushed light and dark
+   patches, flecks, edge tone, a muted olive tint near the ground, and a different shade for each
+   cut block. Marble uses a pattern that our own code also draws.
+5. **Use it in a model.** `GeneratedRocks` (`tools/art/improvements_blender/generated.py`) runs the
+   generator, keeps the result until the generator changes, and gives all rocks of a set one
+   shared texture. `quarry.py` is the example.
+
+Simple meshes are the point: the texture does the heavy lifting.
+
+### Rocks in a model
+
+- Name textured rock parts `bank*`. The baked texture only works on parts that follow the ground.
+- Carry each rock by one place on the ground (`stand`), or a slope will bend it.
+- Rock dug into a hill must sink into it. Never add the mound's height to the hill's.
+- Match the stone to its resource. The scene extra `beside` picks the parts for the tile's
+  resource, so one model can hold granite, marble and salt.
+
+### What we learned
+
+| Tried | Result | Do instead |
+| --- | --- | --- |
+| Rounded or smoothed edges | Looks like clay | Flat planes with real, narrow bevels |
+| Cracks drawn as lines or grooves | Squiggles or lightning | No cracks |
+| Patches that vary in hue | Brown and blue stains | Vary brightness only |
+| Strong green at the foot | Looks dipped in paint | Muted olive, never fully covering |
+| Dense scratches, dots and pits | Noise | A few flecks, in clusters |
+| Cut slabs laid close together | One lump | Open joints, and a shade for each block |
+| Third-party rock pack | Too few rocks for variety | Use it only to judge our own by |
+
+Try two single rocks and one cluster first, and look at them closely, before making a full set.
+
+### Tried: repainting the unwrapped texture
+
+The idea was to send the UV-unwrapped texture to Nano Banana, have it painted by hand, and use
+the result as the texture. Six pictures were made for about $0.38, and are kept in
+`docs/resource-concepts/rocks`:
+
+- **Texture layout:** the unwrapped texture of three rocks, with lit views of them and a style
+  picture. The layout came back intact, every face in its place.
+- **Six views of one rock** in a grid, to be painted over and projected back.
+
+Neither is used:
+
+- Faces that meet on the rock did not match in colour, so seams showed.
+- Any change to a shape changes its layout, and the painting must be paid for again.
+
+The test does not settle the question. What was sent had already been painted by code, so the
+image model changed little. To try again, send a plain, unpainted layout of a model whose shape
+is final, and plan how to blend the seams first.
+
+---
+
+## Checks in the game
+
+A Blender preview does not show how a model meets the ground. Before showing one, capture it with
+`mise run shot` ([SCREENSHOTS.md](SCREENSHOTS.md)):
+
+- on flat grass and on a hill;
+- close up, from the side, and at gameplay zoom;
+- with each resource it can stand beside, and with the layout flipped, if it has these.
+
+Then look at each picture:
+
+- [ ] The ground changes softly at the base, with no slab or plinth.
+- [ ] The foot is shaded and the model casts a shadow.
+- [ ] Nothing floats, and no gap shows on the slope.
+- [ ] It does not overlap the tile's resource.
+- [ ] It reads at gameplay zoom.
+- [ ] A second build writes the same GLB, byte for byte.
+- [ ] `mise run test` passes.
+
+The rules for the ground, and the code that draws it, are in [AGENTS.md](../AGENTS.md) under
+"Grounding 3D Models in Terrain".
