@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 import random
 
-from . import kit_works as KIT
+from . import kit_works as KIT, smithy
 from .kit_works import (ASHLAR, BRICK, DEEP, FOOT, GLASS, GLOW, METAL, PAINT, RUBBLE, SLATE, WOOD, Part,
                              face_box, shade, srgb, tone)
 
@@ -144,111 +144,6 @@ def wheel_disc(p, centre, r, axis="z", w=0.006, spokes=6, kind=WOOD, rgb=TIMBER)
         a = i * math.tau / spokes
         p.d.bar(pt(a, r * 0.15), pt(a, r * 0.95), w * 0.45, kind, rgb)
     p.d.tube(pt(0, 0, -w), pt(0, 0, w), r * 0.18, kind, shade(rgb, 0.8), n=6)
-
-
-def woodpile(name, x, z, yaw):
-    p = Part(name, x, z, yaw)
-    r = 0.012
-    for row, count in enumerate((4, 3, 2)):
-        for k in range(count):
-            zz = (k - (count - 1) / 2) * 2.05 * r
-            y = r + row * 1.75 * r
-            p.d.tube((-0.05, y, zz), (0.05, y, zz), r, WOOD, shade(TIMBER, 0.95 + 0.1 * ((k + row) % 2)), n=6)
-    return p
-
-
-# --- workshop -----------------------------------------------------------------------------------------------------
-
-def workshop_hall():
-    """A craftsman's hall: a stone ground storey, timber-framed plaster above, a steep clay tile roof, and wide double
-    doors standing open on a dark interior."""
-    p = Part("workshop", -0.16, -0.38, seed=7)
-    w, d, h0, h = 0.3, 0.2, 0.07, 0.15
-    x0, x1, z0, z1 = -w / 2, w / 2, -d / 2, d / 2
-    p.m.box(x0 - 0.008, x1 + 0.008, FOOT, 0.012, z0 - 0.008, z1 + 0.008, RUBBLE, STONE, bevel=0.003)
-    p.m.box(x0, x1, 0.012, h0, z0, z1, RUBBLE, STONE, bevel=0.003)
-    p.m.box(x0 - 0.004, x1 + 0.004, h0, h, z0 - 0.004, z1 + 0.004, PAINT, PLASTER)
-    timber_frame(p, "+z", z1 + 0.004, x0, x1, h0, h, bays=4)
-    timber_frame(p, "+x", x1 + 0.004, z0, z1, h0, h, bays=3)
-    timber_frame(p, "-x", x0 - 0.004, z0, z1, h0, h, bays=3)
-    p.d.gable(x0, x1, z0, z1, h, 0.13, SLATE, CLAY, end=(PAINT, PLASTER), over=0.02, thick=0.012)
-    timber_frame(p, "+x", x1 + 0.004, z0 + 0.02, z1 - 0.02, h, h + 0.08, bays=2, braces=False)
-    # ridge tiles and a little finial
-    p.d.bar((x0 - 0.02, h + 0.132, 0), (x1 + 0.02, h + 0.132, 0), 0.014, SLATE, shade(CLAY, 0.8))
-    # a dormer on the front slope
-    with p.at(0.06, 0, z1 - 0.045):
-        p.d.box(-0.025, 0.025, h - 0.01, h + 0.06, -0.03, 0.03, PAINT, PLASTER)
-        p.d.gable(-0.025, 0.025, -0.03, 0.03, h + 0.06, 0.03, SLATE, CLAY, end=(PAINT, PLASTER), over=0.008,
-                  thick=0.006)
-    # the big doorway, set deep, with the two leaves swung out
-    p.opening("+z", -0.105, -0.015, 0.012, 0.1, 0.12, back=(PAINT, INTERIOR), reveal=(WOOD, TIMBER), at=z1)
-    p.d.box(-0.11, -0.01, 0.1, 0.11, z1, z1 + 0.008, WOOD, TIMBER)  # lintel
-    for hinge, sgn in ((-0.105, -1), (-0.015, 1)):
-        with p.at(hinge, 0, z1 + 0.004, sgn * 1.15):
-            p.d.box(-0.045 if sgn > 0 else 0.0, 0.0 if sgn > 0 else 0.045, 0.012, 0.096, -0.004, 0.004, WOOD,
-                    TIMBER_LIGHT)
-            p.d.bar((0.0, 0.02, 0.005), (0.042 * -sgn, 0.09, 0.005), 0.006, WOOD, TIMBER)
-    windows(p, "+z", z1, [0.05, 0.11], 0.035, 0.06, 0.026, sill=(WOOD, TIMBER), reveal=(RUBBLE, STONE))
-    windows(p, "+z", z1 + 0.004, [-0.075, 0.075], 0.09, 0.13, 0.03, sill=(WOOD, TIMBER), reveal=(WOOD, TIMBER))
-    windows(p, "+x", x1, [-0.04, 0.04], 0.035, 0.06, 0.026, sill=(WOOD, TIMBER), reveal=(RUBBLE, STONE))
-    # a cart wheel and a bench just inside the door
-    wheel_disc(p, (-0.085, 0.035, z1 - 0.06), 0.024)
-    return p
-
-
-def smithy():
-    """A forge under a shingled lean-to: brick hearth with a glowing fire, a brick chimney, anvil on a stump."""
-    p = Part("smithy", 0.42, -0.14, -0.5, seed=11)
-    w, d = 0.17, 0.13
-    p.m.box(-w / 2, w / 2, FOOT, 0.008, -d / 2, d / 2, RUBBLE, STONE, bevel=0.002)
-    # back wall and the hearth
-    p.m.box(-w / 2, w / 2, 0.008, 0.1, -d / 2, -d / 2 + 0.03, RUBBLE, STONE, bevel=0.002)
-    p.m.box(-0.06, 0.03, 0.008, 0.05, -d / 2 + 0.03, -d / 2 + 0.075, BRICK, BRICK_RED, bevel=0.002)
-    p.opening("+z", -0.045, 0.015, 0.024, 0.045, 0.03, back=(GLOW, FIRE), reveal=(BRICK, shade(BRICK_RED, 0.6)),
-              at=-d / 2 + 0.075)
-    p.d.box(-0.05, 0.02, 0.018, 0.024, -d / 2 + 0.035, -d / 2 + 0.07, GLOW, shade(FIRE, 0.8))
-    # chimney rising behind the roof
-    p.m.box(-0.06, -0.01, 0.05, 0.2, -d / 2, -d / 2 + 0.05, BRICK, BRICK_RED, bevel=0.002, top=(PAINT, DARK))
-    p.d.box(-0.064, -0.006, 0.19, 0.198, -d / 2 - 0.004, -d / 2 + 0.054, ASHLAR, STONE_LIGHT)
-    # posts and a lean-to roof sloping to the front
-    for x in (-w / 2 + 0.008, w / 2 - 0.008):
-        p.d.box(x - 0.006, x + 0.006, 0.008, 0.08, d / 2 - 0.014, d / 2 - 0.002, WOOD, TIMBER)
-    p.d.box(-w / 2, w / 2, 0.076, 0.084, d / 2 - 0.014, d / 2 - 0.002, WOOD, TIMBER)
-    p.d.hull([(-w / 2 - 0.012, 0.11, -d / 2 - 0.01), (w / 2 + 0.012, 0.11, -d / 2 - 0.01),
-              (-w / 2 - 0.012, 0.08, d / 2 + 0.02), (w / 2 + 0.012, 0.08, d / 2 + 0.02),
-              (-w / 2 - 0.012, 0.1, -d / 2 - 0.01), (w / 2 + 0.012, 0.1, -d / 2 - 0.01),
-              (-w / 2 - 0.012, 0.07, d / 2 + 0.02), (w / 2 + 0.012, 0.07, d / 2 + 0.02)], SLATE, srgb(0x7B5A3E))
-    # anvil on a stump, quench barrel
-    p.d.cylinder(0.04, 0.03, 0.014, 0.012, 0.008, 0.03, WOOD, TIMBER_LIGHT, n=8)
-    p.d.hull([(0.025, 0.03, 0.025), (0.055, 0.03, 0.025), (0.025, 0.03, 0.035), (0.055, 0.03, 0.035),
-              (0.02, 0.042, 0.024), (0.066, 0.042, 0.03), (0.02, 0.042, 0.036)], METAL, IRON)
-    barrel(p, -0.06, 0.03)
-    return p
-
-
-def planks():
-    p = Part("planks", 0.36, 0.4, 0.15)
-    for i in range(5):
-        y = 0.006 + i * 0.007
-        p.m.box(-0.07, 0.07, y, y + 0.007, -0.028 + (i % 2) * 0.003, 0.028 - (i % 2) * 0.003, WOOD,
-                shade(TIMBER_LIGHT, 1.08 - 0.04 * i))
-    for x in (-0.05, 0.05):
-        p.m.box(x - 0.006, x + 0.006, FOOT, 0.006, -0.03, 0.03, WOOD, TIMBER)
-    for i in range(3):  # boards leaning on a trestle
-        x = -0.04 + i * 0.03
-        p.d.bar((x, 0.0, 0.06), (x + 0.005, 0.07, 0.035), 0.012, WOOD, shade(TIMBER_LIGHT, 0.95 + 0.05 * i), h=0.004)
-    return p
-
-
-def workshop():
-    return [
-        workshop_hall(),
-        smithy(),
-        planks(),
-        handcart("cart", -0.44, 0.22, 0.5),
-        woodpile("woodpile", -0.52, -0.06, 1.3),
-        sacks("sacks", 0.56, 0.16, 4, 5, -0.4),
-    ]
 
 
 # --- factory (3factory) -------------------------------------------------------------------------------------------
@@ -1351,7 +1246,7 @@ WELL = {
 
 MODELS = {
     "improvement_improvement_well": (oil_well, "tile", WELL),
-    "improvement_improvement_workshop": workshop,
+    "improvement_improvement_workshop": (smithy.workshop, "tile", {"lean": 0}),
     "improvement_improvement_3factory": factory,
     "improvement_improvement_5factory": industrial_complex,
     "improvement_improvement_watermill": (watermill, "tile", {"faceRiver": True}),
