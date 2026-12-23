@@ -29,15 +29,6 @@
       "source_batch": "cities-001"
     },
     {
-      "catalog_id": "cities:advanced_quality_control",
-      "path": "src/Ariel.Rules/Cities/art/icons/advanced_quality_control.png",
-      "label": "Advanced Quality Control",
-      "original_subject": "Factory inspection station with a metal gear beneath a magnifying lens and a bright checkmark",
-      "subject": "Factory inspection station with a metal gear beneath a magnifying lens and a bright checkmark",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
       "catalog_id": "cities:ad_agency",
       "path": "src/Ariel.Rules/Cities/art/icons/ad_agency.png",
       "label": "Advertising Agency",
@@ -54,15 +45,6 @@
       "label": "Agora",
       "original_subject": "Open Greek civic square ringed by pale marble colonnades, market awnings, and a central speaking platform",
       "subject": "Open Greek civic square ringed by pale marble colonnades, market awnings, and a central speaking platform",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:ai_surveillance",
-      "path": "src/Ariel.Rules/Cities/art/icons/ai_surveillance.png",
-      "label": "AI Surveillance",
-      "original_subject": "Futuristic surveillance center topped by a camera cluster, with glowing monitors visible through broad windows",
-      "subject": "Futuristic surveillance center topped by a camera cluster, with glowing monitors visible through broad windows",
       "rejection_reasons": [],
       "source_batch": "cities-001"
     },
@@ -99,15 +81,6 @@
       "label": "Apadana Palace",
       "original_subject": "Persian audience palace with a vast columned portico, carved stairways, and winged bull capitals",
       "subject": "Persian audience palace with a vast columned portico, carved stairways, and winged bull capitals",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:apiary",
-      "path": "src/Ariel.Rules/Cities/art/icons/apiary.png",
-      "label": "Apiary",
-      "original_subject": "Sunlit bee yard with wooden hive boxes, flowering clover, and bees circling a honeycomb frame",
-      "subject": "Sunlit bee yard with wooden hive boxes, flowering clover, and bees circling a honeycomb frame",
       "rejection_reasons": [],
       "source_batch": "cities-001"
     },
@@ -261,15 +234,6 @@
       "source_batch": "cities-001"
     },
     {
-      "catalog_id": "cities:body_exchange",
-      "path": "src/Ariel.Rules/Cities/art/icons/body_exchange.png",
-      "label": "Auxiliary Body Exchange",
-      "original_subject": "Futuristic body-exchange clinic with a translucent medical pod and a lifelike synthetic body silhouette",
-      "subject": "Futuristic body-exchange clinic with a translucent medical pod and a lifelike synthetic body silhouette",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
       "catalog_id": "cities:maya_ball_court",
       "path": "src/Ariel.Rules/Cities/art/icons/maya_ball_court.png",
       "label": "Ball Court",
@@ -306,40 +270,11 @@
       "source_batch": "cities-001"
     },
     {
-      "catalog_id": "cities:barbwire_fence",
-      "path": "src/Ariel.Rules/Cities/art/icons/barbwire_fence.png",
-      "label": "Barbwire Fence",
-      "original_subject": "Heavy iron fence line strung with sharp barbed wire between weathered stone posts",
-      "subject": "Barbed wire fence stretched between THIN metal posts. Clear wire silhouette, no thick stone pillars.",
-      "rejection_reasons": [
-        "pillars are too thick"
-      ],
-      "source_batch": "cities-001"
-    },
-    {
       "catalog_id": "cities:barracks",
       "path": "src/Ariel.Rules/Cities/art/icons/barracks.png",
       "label": "Barracks",
       "original_subject": "Military barracks with a long timber dormitory, visible bunk beds, and an orderly drill yard",
       "subject": "Military barracks with a long timber dormitory, visible bunk beds, and an orderly drill yard",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:bauhaus",
-      "path": "src/Ariel.Rules/Cities/art/icons/bauhaus.png",
-      "label": "Bauhaus School",
-      "original_subject": "Bauhaus design school with flat-roofed white blocks, steel-framed glass walls, and asymmetrical wings",
-      "subject": "Bauhaus design school with flat-roofed white blocks, steel-framed glass walls, and asymmetrical wings",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:beadmaker",
-      "path": "src/Ariel.Rules/Cities/art/icons/beadmaker.png",
-      "label": "Beadmaker",
-      "original_subject": "Beadmaker's workshop with colorful glass beads, a hand spindle, thread, and an artisan's workbench",
-      "subject": "Beadmaker's workshop with colorful glass beads, a hand spindle, thread, and an artisan's workbench",
       "rejection_reasons": [],
       "source_batch": "cities-001"
     },
@@ -564,24 +499,6 @@
       "source_batch": "cities-001"
     },
     {
-      "catalog_id": "cities:carhenge",
-      "path": "src/Ariel.Rules/Cities/art/icons/carhenge.png",
-      "label": "Carhenge",
-      "original_subject": "Circular monument of upright vintage automobiles arranged like standing stones beneath an open prairie sky",
-      "subject": "Circular monument of upright vintage automobiles arranged like standing stones beneath an open prairie sky",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:carpenter",
-      "path": "src/Ariel.Rules/Cities/art/icons/carpenter.png",
-      "label": "Carpenter",
-      "original_subject": "Carpenter's workshop with a wooden workbench, hand plane, saw, and neatly stacked lumber",
-      "subject": "Carpenter's workshop with a wooden workbench, hand plane, saw, and neatly stacked lumber",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
       "catalog_id": "cities:huns_cattle",
       "path": "src/Ariel.Rules/Cities/art/icons/huns_cattle.png",
       "label": "Cattle Herd",
@@ -596,15 +513,6 @@
       "label": "Cement Mill",
       "original_subject": "Cement mill with a long rotating kiln, stone aggregate piles, conveyor belts, and a dust-filter tower",
       "subject": "Cement mill with a long rotating kiln, stone aggregate piles, conveyor belts, and a dust-filter tower",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:cheomseongdae",
-      "path": "src/Ariel.Rules/Cities/art/icons/cheomseongdae.png",
-      "label": "Cheomseongdae",
-      "original_subject": "Cheomseongdae's tapered stone observatory tower with narrow openings, square top platform, and moonlit sky",
-      "subject": "Cheomseongdae's tapered stone observatory tower with narrow openings, square top platform, and moonlit sky",
       "rejection_reasons": [],
       "source_batch": "cities-001"
     },
@@ -703,15 +611,6 @@
       "source_batch": "cities-001"
     },
     {
-      "catalog_id": "cities:citycreche",
-      "path": "src/Ariel.Rules/Cities/art/icons/citycreche.png",
-      "label": "Citycreche",
-      "original_subject": "Bioengineered nursery complex with translucent greenhouse domes, organically grown building modules, and branching vine-like supports",
-      "subject": "Bioengineered nursery complex with translucent greenhouse domes, organically grown building modules, and branching vine-like supports",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
       "catalog_id": "cities:lombard_cloister",
       "path": "src/Ariel.Rules/Cities/art/icons/lombard_cloister.png",
       "label": "Cloister",
@@ -793,24 +692,6 @@
       "source_batch": "cities-001"
     },
     {
-      "catalog_id": "cities:construction_firm",
-      "path": "src/Ariel.Rules/Cities/art/icons/construction_firm.png",
-      "label": "Construction Firm",
-      "original_subject": "Construction company's headquarters beside a tower crane, scaffolding, stacked beams, and architectural drawing table",
-      "subject": "Construction company's headquarters beside a tower crane, scaffolding, stacked beams, and architectural drawing table",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:control_center",
-      "path": "src/Ariel.Rules/Cities/art/icons/control_center.png",
-      "label": "Control Center",
-      "original_subject": "Central control center with a broad command desk, circular wall display, and orderly instrument panels",
-      "subject": "Central control center with a broad command desk, circular wall display, and orderly instrument panels",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
       "catalog_id": "cities:corporate_enclave",
       "path": "src/Ariel.Rules/Cities/art/icons/corporate_enclave.png",
       "label": "Corporate Enclave",
@@ -880,17 +761,6 @@
       "original_subject": "Christ the Redeemer statue with outstretched arms atop Corcovado, overlooking Rio's bay and layered mountains",
       "subject": "Christ the Redeemer statue with outstretched arms atop Corcovado, overlooking Rio's bay and layered mountains",
       "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:cryogenic_prison",
-      "path": "src/Ariel.Rules/Cities/art/icons/cryogenic_prison.png",
-      "label": "Cryoprison",
-      "original_subject": "Cryogenic prison chamber with secure glass pods, frost-covered pipes, and a heavy sealed containment door",
-      "subject": "Exactly ONE upright glass cryogenic prison chamber containing one human silhouette, with icy pipes. No additional pods.",
-      "rejection_reasons": [
-        "should only show a single cryo chamber, this shows 3"
-      ],
       "source_batch": "cities-001"
     },
     {
@@ -1080,17 +950,6 @@
       "original_subject": "Grand exhibition pavilion with display cases, sculptural exhibits, hanging banners without lettering, and a glass roof",
       "subject": "Grand exhibition pavilion with display cases, sculptural exhibits, hanging banners without lettering, and a glass roof",
       "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:highway_project",
-      "path": "src/Ariel.Rules/Cities/art/icons/highway_project.png",
-      "label": "Expressway",
-      "original_subject": "Elevated expressway interchange with sweeping concrete ramps, support pillars, and small cars flowing between lanes",
-      "subject": "Clean plausible highway cloverleaf interchange with four smoothly connected loop ramps. No vehicles, buildings or extra disconnected roads.",
-      "rejection_reasons": [
-        "interchange does not look realistic, some distortion on the curves, exclude the cars in the request, just show the interchange"
-      ],
       "source_batch": "cities-001"
     },
     {
@@ -1312,15 +1171,6 @@
       "source_batch": "cities-001"
     },
     {
-      "catalog_id": "cities:geothermal_power_plant",
-      "path": "src/Ariel.Rules/Cities/art/icons/geothermal_power_plant.png",
-      "label": "Geothermal Power Plant",
-      "original_subject": "Geothermal power station with steam rising from a wellhead, insulated pipes, and a turbine hall",
-      "subject": "Geothermal power station with steam rising from a wellhead, insulated pipes, and a turbine hall",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
       "catalog_id": "cities:mongol_ger",
       "path": "src/Ariel.Rules/Cities/art/icons/mongol_ger.png",
       "label": "Ger",
@@ -1506,24 +1356,6 @@
       "label": "Biofuel Refinery",
       "original_subject": "Biofuel refinery with green feedstock tanks, copper pipes, fermenting vats, and a clean distillation column",
       "subject": "Biofuel refinery with green feedstock tanks, copper pipes, fermenting vats, and a clean distillation column",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
-      "catalog_id": "cities:blarney",
-      "path": "src/Ariel.Rules/Cities/art/icons/blarney.png",
-      "label": "Blarney Castle",
-      "original_subject": "Blarney Castle's weathered stone keep crowns a green crag, with narrow windows and ivy-covered walls",
-      "subject": "Blarney Castle's weathered stone keep crowns a green crag, with narrow windows and ivy-covered walls",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
-      "catalog_id": "cities:body_exchange_clinic",
-      "path": "src/Ariel.Rules/Cities/art/icons/body_exchange_clinic.png",
-      "label": "Body Exchange Clinic",
-      "original_subject": "Futuristic exchange clinic with two luminous medical pods, articulated monitors, and a sterile glass treatment room",
-      "subject": "Futuristic exchange clinic with two luminous medical pods, articulated monitors, and a sterile glass treatment room",
       "rejection_reasons": [],
       "source_batch": "cities-002"
     },
@@ -2309,15 +2141,6 @@
       "source_batch": "cities-002"
     },
     {
-      "catalog_id": "cities:edinburgh_castle",
-      "path": "src/Ariel.Rules/Cities/art/icons/edinburgh_castle.png",
-      "label": "Edinburgh Castle",
-      "original_subject": "Edinburgh Castle crowns a dark volcanic ridge, with stone curtain walls, square towers, and a guarded gate",
-      "subject": "Edinburgh Castle crowns a dark volcanic ridge, with stone curtain walls, square towers, and a guarded gate",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
       "catalog_id": "cities:edison",
       "path": "src/Ariel.Rules/Cities/art/icons/edison.png",
       "label": "Edison's Workshop",
@@ -2398,15 +2221,6 @@
       "badge": "dress"
     },
     {
-      "catalog_id": "cities:foundling_hospital",
-      "path": "src/Ariel.Rules/Cities/art/icons/foundling_hospital.png",
-      "label": "Foundling Hospital",
-      "original_subject": "Foundling hospital with a calm stone facade, arched windows, garden gate, and a sheltered courtyard",
-      "subject": "Foundling hospital with a calm stone facade, arched windows, garden gate, and a sheltered courtyard",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
       "catalog_id": "cities:foundry",
       "path": "src/Ariel.Rules/Cities/art/icons/foundry.png",
       "label": "Foundry",
@@ -2441,15 +2255,6 @@
       "label": "Globe Theatre",
       "original_subject": "Globe Theatre with a round timber gallery, open central courtyard, white plaster walls, and stage canopy",
       "subject": "Globe Theatre with a round timber gallery, open central courtyard, white plaster walls, and stage canopy",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
-      "catalog_id": "cities:golden_spike",
-      "path": "src/Ariel.Rules/Cities/art/icons/golden_spike.png",
-      "label": "Golden Spike",
-      "original_subject": "Golden railway spike rests on a wooden sleeper beside converging steel rails and a small hammer",
-      "subject": "Golden railway spike rests on a wooden sleeper beside converging steel rails and a small hammer",
       "rejection_reasons": [],
       "source_batch": "cities-002"
     },
@@ -2548,17 +2353,6 @@
       "source_batch": "cities-002"
     },
     {
-      "catalog_id": "cities:greekfire",
-      "path": "src/Ariel.Rules/Cities/art/icons/greekfire.png",
-      "label": "Greek Fire",
-      "original_subject": "Bronze shipboard siphon sprays a bright stream of Greek fire above choppy water and a wooden galley",
-      "subject": "A single bronze brazier filled with vivid flames. No boat, no ship, no human.",
-      "rejection_reasons": [
-        "drop the boat, just show fire in a brazier"
-      ],
-      "source_batch": "cities-002"
-    },
-    {
       "catalog_id": "cities:greenhouse",
       "path": "src/Ariel.Rules/Cities/art/icons/greenhouse.png",
       "label": "Greenhouse",
@@ -2582,15 +2376,6 @@
       "label": "Grove",
       "original_subject": "Sacred grove of ancient trees surrounding a small stone altar, winding path, and hanging votive ribbons",
       "subject": "Sacred grove of ancient trees surrounding a small stone altar, winding path, and hanging votive ribbons",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
-      "catalog_id": "cities:gun_turret",
-      "path": "src/Ariel.Rules/Cities/art/icons/gun_turret.png",
-      "label": "Gun Turret",
-      "original_subject": "Armored gun turret with rotating barrel, riveted steel housing, concrete base, and narrow observation slit",
-      "subject": "Armored gun turret with rotating barrel, riveted steel housing, concrete base, and narrow observation slit",
       "rejection_reasons": [],
       "source_batch": "cities-002"
     },
@@ -2796,15 +2581,6 @@
       "badge": "hindu"
     },
     {
-      "catalog_id": "cities:hippocratic",
-      "path": "src/Ariel.Rules/Cities/art/icons/hippocratic.png",
-      "label": "Hippocratic Oath",
-      "original_subject": "Ancient medical school with Hippocratic scroll, bronze instruments, herb jars, and a stone lecture hall",
-      "subject": "Ancient medical school with Hippocratic scroll, bronze instruments, herb jars, and a stone lecture hall",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
       "catalog_id": "cities:hoard",
       "path": "src/Ariel.Rules/Cities/art/icons/hoard.png",
       "label": "Hoard",
@@ -2830,15 +2606,6 @@
       "label": "Holographic Combat Simulator",
       "original_subject": "Combat simulator projecting a miniature battlefield around a seated pilot and compact armored vehicle",
       "subject": "Combat simulator projecting a miniature battlefield around a seated pilot and compact armored vehicle",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:holo_flight_simulator",
-      "path": "src/Ariel.Rules/Cities/art/icons/holo_flight_simulator.png",
-      "label": "Holographic Flight Simulator",
-      "original_subject": "Flight simulator with a projected cloudscape, wrapped cockpit canopy, instrument panels, and motion platform",
-      "subject": "Flight simulator with a projected cloudscape, wrapped cockpit canopy, instrument panels, and motion platform",
       "rejection_reasons": [],
       "source_batch": "cities-003"
     },
@@ -2920,15 +2687,6 @@
       "label": "Hypermarket",
       "original_subject": "Vast hypermarket with a glass entrance, stocked aisles, shopping carts, and a wide covered loading dock",
       "subject": "Vast hypermarket with a glass entrance, stocked aisles, shopping carts, and a wide covered loading dock",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:ice_hotel",
-      "path": "src/Ariel.Rules/Cities/art/icons/ice_hotel.png",
-      "label": "SnowCastle of Kemi",
-      "original_subject": "SnowCastle of Kemi with sculpted ice turrets, translucent walls, blue-lit entrance, and carved snow courtyard",
-      "subject": "SnowCastle of Kemi with sculpted ice turrets, translucent walls, blue-lit entrance, and carved snow courtyard",
       "rejection_reasons": [],
       "source_batch": "cities-003"
     },
@@ -3037,15 +2795,6 @@
       "label": "International Port",
       "original_subject": "International port with container ships, gantry cranes, customs sheds, and a crowded network of cargo docks",
       "subject": "International port with container ships, gantry cranes, customs sheds, and a crowded network of cargo docks",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:interrogation_building",
-      "path": "src/Ariel.Rules/Cities/art/icons/interrogation_building.png",
-      "label": "Interrogation Building",
-      "original_subject": "Secure interrogation facility with a stark concrete facade, barred windows, heavy door, and a single lit room",
-      "subject": "Secure interrogation facility with a stark concrete facade, barred windows, heavy door, and a single lit room",
       "rejection_reasons": [],
       "source_batch": "cities-003"
     },
@@ -3437,15 +3186,6 @@
       "source_batch": "cities-003"
     },
     {
-      "catalog_id": "cities:matter_decompiler",
-      "path": "src/Ariel.Rules/Cities/art/icons/matter_decompiler.png",
-      "label": "Matter Decompiler",
-      "original_subject": "Futuristic decompiler chamber with a glowing matter stream, segmented containment ring, and precision control consoles",
-      "subject": "Futuristic decompiler chamber with a glowing matter stream, segmented containment ring, and precision control consoles",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
       "catalog_id": "cities:mausoleum_of_maussollos",
       "path": "src/Ariel.Rules/Cities/art/icons/mausoleum_of_maussollos.png",
       "label": "Mausoleum of Maussollos",
@@ -3706,15 +3446,6 @@
       "label": "Nanite Lab",
       "original_subject": "Nanite laboratory with a magnified robotic swarm, sealed glass vessel, microscopes, and glowing blue instruments",
       "subject": "Nanite laboratory with a magnified robotic swarm, sealed glass vessel, microscopes, and glowing blue instruments",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:nanite_population",
-      "path": "src/Ariel.Rules/Cities/art/icons/nanite_population.png",
-      "label": "Utility Fog",
-      "original_subject": "Utility fog machine releasing a sparkling cloud of tiny robots around miniature tools and a small structure",
-      "subject": "Utility fog machine releasing a sparkling cloud of tiny robots around miniature tools and a small structure",
       "rejection_reasons": [],
       "source_batch": "cities-003"
     },
@@ -4002,29 +3733,11 @@
       "source_batch": "cities-003"
     },
     {
-      "catalog_id": "cities:park_arcology",
-      "path": "src/Ariel.Rules/Cities/art/icons/park_arcology.png",
-      "label": "Park Arcology",
-      "original_subject": "Green arcology tower with planted terraces, glass atrium, rooftop forest, and cascading garden balconies",
-      "subject": "Green arcology tower with planted terraces, glass atrium, rooftop forest, and cascading garden balconies",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
       "catalog_id": "cities:parthenon",
       "path": "src/Ariel.Rules/Cities/art/icons/parthenon.png",
       "label": "Parthenon",
       "original_subject": "Parthenon with fluted marble columns, sculpted triangular pediment, broad steps, and a sunlit Acropolis ridge",
       "subject": "Parthenon with fluted marble columns, sculpted triangular pediment, broad steps, and a sunlit Acropolis ridge",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:peace_movement",
-      "path": "src/Ariel.Rules/Cities/art/icons/peace_movement.png",
-      "label": "Peace Movement",
-      "original_subject": "Peace gathering beneath a white dove sculpture, with folded banners, flower wreaths, and a quiet civic square",
-      "subject": "Peace gathering beneath a white dove sculpture, with folded banners, flower wreaths, and a quiet civic square",
       "rejection_reasons": [],
       "source_batch": "cities-003"
     },
@@ -4056,24 +3769,6 @@
       "source_batch": "cities-003"
     },
     {
-      "catalog_id": "cities:pharmacy",
-      "path": "src/Ariel.Rules/Cities/art/icons/pharmacy.png",
-      "label": "Pharmacy",
-      "original_subject": "Old-world pharmacy with glass medicine jars, brass scales, herb drawers, and a green-painted wooden counter",
-      "subject": "Old-world pharmacy with glass medicine jars, brass scales, herb drawers, and a green-painted wooden counter",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:photographer",
-      "path": "src/Ariel.Rules/Cities/art/icons/photographer.png",
-      "label": "Photographer's Studio",
-      "original_subject": "Photographer's studio with a bellows camera, folding screen, portrait chair, glass plates, and darkroom lantern",
-      "subject": "Photographer's studio with a bellows camera, folding screen, portrait chair, glass plates, and darkroom lantern",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
       "catalog_id": "cities:pisa",
       "path": "src/Ariel.Rules/Cities/art/icons/pisa.png",
       "label": "Leaning Tower",
@@ -4088,15 +3783,6 @@
       "label": "Plague Hospital",
       "original_subject": "Plague hospital with a walled isolation ward, shuttered windows, herb garden, and a small watch pavilion",
       "subject": "Plague hospital with a walled isolation ward, shuttered windows, herb garden, and a small watch pavilion",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:planning_office",
-      "path": "src/Ariel.Rules/Cities/art/icons/planning_office.png",
-      "label": "Planning Office",
-      "original_subject": "Planning office with architectural models, rolled city plans, drafting tables, and orderly map cabinets",
-      "subject": "Planning office with architectural models, rolled city plans, drafting tables, and orderly map cabinets",
       "rejection_reasons": [],
       "source_batch": "cities-003"
     },
@@ -4135,15 +3821,6 @@
       "subject": "Greek polis council chamber with semicircular stone benches, a speaker's dais, columns, and a civic courtyard",
       "rejection_reasons": [],
       "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:porcelain_tower",
-      "path": "src/Ariel.Rules/Cities/art/icons/porcelain_tower.png",
-      "label": "Porcelain Tower",
-      "original_subject": "Porcelain Tower of Nanjing with a tall pagoda, white glazed tiles, layered eaves, and a riverside garden",
-      "subject": "Porcelain Tower of Nanjing with a tall pagoda, white glazed tiles, layered eaves, and a riverside garden",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
     },
     {
       "catalog_id": "cities:potter",
@@ -4199,15 +3876,6 @@
       "rejection_reasons": [
         "looks too ancient, should just be a generic building with a broadcast tower on top"
       ],
-      "source_batch": "cities-004"
-    },
-    {
-      "catalog_id": "cities:provincial_hall",
-      "path": "src/Ariel.Rules/Cities/art/icons/provincial_hall.png",
-      "label": "Provincial Hall",
-      "original_subject": "Provincial hall with a columned stone facade, council windows, broad stairs, and a flagless civic plaza",
-      "subject": "Provincial hall with a columned stone facade, council windows, broad stairs, and a flagless civic plaza",
-      "rejection_reasons": [],
       "source_batch": "cities-004"
     },
     {
@@ -4357,15 +4025,6 @@
       "source_batch": "cities-004"
     },
     {
-      "catalog_id": "cities:rosetta",
-      "path": "src/Ariel.Rules/Cities/art/icons/rosetta.png",
-      "label": "Rosetta Stone",
-      "original_subject": "Dark granite Rosetta Stone rests upright on a carved plinth, with three bands of weathered inscriptions",
-      "subject": "Dark granite Rosetta Stone rests upright on a carved plinth, with three bands of weathered inscriptions",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
       "catalog_id": "cities:russian_research_institute",
       "path": "src/Ariel.Rules/Cities/art/icons/russian_research_institute.png",
       "label": "Research Institute",
@@ -4492,15 +4151,6 @@
       "source_batch": "cities-004"
     },
     {
-      "catalog_id": "cities:shaolin",
-      "path": "src/Ariel.Rules/Cities/art/icons/shaolin.png",
-      "label": "Shaolin Monastery",
-      "original_subject": "Shaolin Monastery with red temple halls, forested mountain backdrop, stone steps, and a small training courtyard",
-      "subject": "Shaolin Monastery with red temple halls, forested mountain backdrop, stone steps, and a small training courtyard",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
       "catalog_id": "cities:shinto_cathedral",
       "path": "src/Ariel.Rules/Cities/art/icons/shinto_cathedral.png",
       "label": "Shinto Jingu",
@@ -4558,15 +4208,6 @@
       "source_batch": "cities-004"
     },
     {
-      "catalog_id": "cities:shwedagon_paya",
-      "path": "src/Ariel.Rules/Cities/art/icons/shwedagon_paya.png",
-      "label": "Shwedagon Paya",
-      "original_subject": "Shwedagon Paya with a towering gold-plated stupa, smaller spires, votive lamps, and a broad terrace",
-      "subject": "Shwedagon Paya with a towering gold-plated stupa, smaller spires, votive lamps, and a broad terrace",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
       "catalog_id": "cities:sid_sushi_restaurant",
       "path": "src/Ariel.Rules/Cities/art/icons/sid_sushi_restaurant.png",
       "label": "Sid's Sushi Restaurant",
@@ -4608,15 +4249,6 @@
       "label": "Social Justice Organization",
       "original_subject": "Community advocacy center with a civic doorway, balanced scales sculpture, meeting table, and peaceful gathering",
       "subject": "Community advocacy center with a civic doorway, balanced scales sculpture, meeting table, and peaceful gathering",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
-      "catalog_id": "cities:social_services",
-      "path": "src/Ariel.Rules/Cities/art/icons/social_services.png",
-      "label": "Social Services",
-      "original_subject": "Social services center with a welcoming reception, family waiting area, document shelves, and accessible entrance",
-      "subject": "Social services center with a welcoming reception, family waiting area, document shelves, and accessible entrance",
       "rejection_reasons": [],
       "source_batch": "cities-004"
     },
@@ -4808,15 +4440,6 @@
       "label": "Star Fort",
       "original_subject": "Star fort with angular earthwork bastions, brick ramparts, dry moat, and a central stone gatehouse",
       "subject": "Star fort with angular earthwork bastions, brick ramparts, dry moat, and a central stone gatehouse",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
-      "catalog_id": "cities:starport",
-      "path": "src/Ariel.Rules/Cities/art/icons/starport.png",
-      "label": "Starport",
-      "original_subject": "Starport terminal with a sleek spacecraft, docking gantry, launch platform, and illuminated observation windows",
-      "subject": "Starport terminal with a sleek spacecraft, docking gantry, launch platform, and illuminated observation windows",
       "rejection_reasons": [],
       "source_batch": "cities-004"
     },
@@ -5014,15 +4637,6 @@
       "source_batch": "cities-004"
     },
     {
-      "catalog_id": "cities:telephone_network",
-      "path": "src/Ariel.Rules/Cities/art/icons/telephone_network.png",
-      "label": "Telephone Network",
-      "original_subject": "Telephone exchange with switchboard panels, coiled wires, ceramic insulators, and a lattice rooftop antenna",
-      "subject": "Telephone exchange with switchboard panels, coiled wires, ceramic insulators, and a lattice rooftop antenna",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
       "catalog_id": "cities:temple_of_isis",
       "path": "src/Ariel.Rules/Cities/art/icons/temple_of_isis.png",
       "label": "Temple of Isis",
@@ -5082,15 +4696,6 @@
       "label": "Theatre",
       "original_subject": "Classical theatre with a proscenium stage, velvet curtains, tiered seats, and warm footlights",
       "subject": "Classical theatre with a proscenium stage, velvet curtains, tiered seats, and warm footlights",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
-      "catalog_id": "cities:theatre_of_dionysus",
-      "path": "src/Ariel.Rules/Cities/art/icons/theatre_of_dionysus.png",
-      "label": "Theatre of Dionysus",
-      "original_subject": "Theatre of Dionysus with semicircular stone seating, a low stage, carved masks, and Acropolis hillside",
-      "subject": "Theatre of Dionysus with semicircular stone seating, a low stage, carved masks, and Acropolis hillside",
       "rejection_reasons": [],
       "source_batch": "cities-004"
     },
@@ -5261,15 +4866,6 @@
       "source_batch": "cities-004"
     },
     {
-      "catalog_id": "cities:via_appia",
-      "path": "src/Ariel.Rules/Cities/art/icons/via_appia.png",
-      "label": "Via Appia",
-      "original_subject": "Ancient paved road lined with cypress trees, milestone stones, low walls, and distant Roman arches",
-      "subject": "Ancient paved road lined with cypress trees, milestone stones, low walls, and distant Roman arches",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
       "catalog_id": "cities:viking_trading_post",
       "path": "src/Ariel.Rules/Cities/art/icons/viking_trading_post.png",
       "label": "Trading Post",
@@ -5362,15 +4958,6 @@
       "source_batch": "cities-004"
     },
     {
-      "catalog_id": "cities:welfare_office",
-      "path": "src/Ariel.Rules/Cities/art/icons/welfare_office.png",
-      "label": "Welfare Office",
-      "original_subject": "Welfare office with a welcoming reception desk, family waiting chairs, accessible doorway, and community noticeboard without text",
-      "subject": "Welfare office with a welcoming reception desk, family waiting chairs, accessible doorway, and community noticeboard without text",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
       "catalog_id": "cities:west_point",
       "path": "src/Ariel.Rules/Cities/art/icons/west_point.png",
       "label": "West Point",
@@ -5385,15 +4972,6 @@
       "label": "Wheelwright",
       "original_subject": "Wheelwright's workshop with a wooden wagon wheel, spoke shaver, timber spokes, and sturdy workbench",
       "subject": "Wheelwright's workshop with a wooden wagon wheel, spoke shaver, timber spokes, and sturdy workbench",
-      "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
-      "catalog_id": "cities:willowrun",
-      "path": "src/Ariel.Rules/Cities/art/icons/willowrun.png",
-      "label": "Willow Run",
-      "original_subject": "Aircraft factory with a long assembly hall, unfinished bomber fuselage, overhead rail, and broad industrial windows",
-      "subject": "Aircraft factory with a long assembly hall, unfinished bomber fuselage, overhead rail, and broad industrial windows",
       "rejection_reasons": [],
       "source_batch": "cities-004"
     },

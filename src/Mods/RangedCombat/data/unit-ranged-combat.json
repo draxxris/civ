@@ -43,13 +43,6 @@
   },
   {
     "bombAccuracyPercent": 80,
-    "id": "ranged_combat:battlecruiser",
-    "name": "",
-    "requirements": null,
-    "target": "military:battlecruiser"
-  },
-  {
-    "bombAccuracyPercent": 80,
     "id": "ranged_combat:battleship",
     "name": "",
     "requirements": null,
@@ -113,13 +106,6 @@
   },
   {
     "bombAccuracyPercent": 80,
-    "id": "ranged_combat:dreadnought_helgoland",
-    "name": "",
-    "requirements": null,
-    "target": "military:dreadnought_helgoland"
-  },
-  {
-    "bombAccuracyPercent": 80,
     "id": "ranged_combat:ff_destroyer_i",
     "name": "",
     "requirements": null,
@@ -162,24 +148,10 @@
   },
   {
     "bombAccuracyPercent": 70,
-    "id": "ranged_combat:iron_frigate",
-    "name": "",
-    "requirements": null,
-    "target": "military:iron_frigate"
-  },
-  {
-    "bombAccuracyPercent": 70,
     "id": "ranged_combat:ironclad",
     "name": "",
     "requirements": null,
     "target": "military:ironclad"
-  },
-  {
-    "bombAccuracyPercent": 70,
-    "id": "ranged_combat:ironclad_cruiser",
-    "name": "",
-    "requirements": null,
-    "target": "military:ironclad_cruiser"
   },
   {
     "bombAccuracyPercent": 60,
@@ -224,13 +196,6 @@
     "target": "military:mali_skirmisher"
   },
   {
-    "bombAccuracyPercent": 60,
-    "id": "ranged_combat:manowar",
-    "name": "",
-    "requirements": null,
-    "target": "military:manowar"
-  },
-  {
     "bombAccuracyPercent": 80,
     "id": "ranged_combat:missile_cruiser",
     "name": "",
@@ -264,13 +229,6 @@
     "name": "",
     "requirements": null,
     "target": "military:power_armored_infantry"
-  },
-  {
-    "bombAccuracyPercent": 70,
-    "id": "ranged_combat:pre_dreadnought",
-    "name": "",
-    "requirements": null,
-    "target": "military:pre_dreadnought"
   },
   {
     "bombAccuracyPercent": 80,

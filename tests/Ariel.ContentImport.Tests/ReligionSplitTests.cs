@@ -13,7 +13,7 @@ namespace Ariel.ContentImport.Tests;
 public sealed class ReligionSplitTests
 {
     [Fact]
-    public void A_temple_is_the_mods_own_and_the_base_building_that_replaces_it_is_named_on_the_temple()
+    public void A_temple_is_the_mods_own_and_names_the_base_building_it_replaces()
     {
         var rows = Map(Faith("RELIGION_ISLAM"),
             Class("BUILDINGCLASS_ISLAMIC_TEMPLE", "BUILDING_ISLAMIC_TEMPLE"), Class("BUILDINGCLASS_FIREPIT", "BUILDING_FIREPIT"),
@@ -22,7 +22,11 @@ public sealed class ReligionSplitTests
                 Pairs("ReplaceBuildings", "BuildingClassType", "bReplace", ("BUILDINGCLASS_ISLAMIC_TEMPLE", "1"))));
         var temple = rows.One<Schema.BuildingDef>("religion:islamic_temple");
         Assert.Equal("religion", temple.Mod);
-        Assert.Equal(["cities:firepit"], temple.Definition.ReplacedBy.ToArray());
+        // The source lists the Fire Pit's replacers on the Fire Pit's row. That row may not name the temple, so the temple
+        // names the Fire Pit as a building it replaces.
+        Assert.Equal(["cities:firepit"], temple.Definition.ReplaceBuildings.Keys.ToArray());
+        Assert.Empty(temple.Definition.ReplacedBy);
+        Assert.Empty(rows.One<Schema.BuildingDef>("cities:firepit").Definition.ReplacedBy);
         Assert.Empty(rows.One<Schema.BuildingDef>("cities:firepit").Definition.ReplaceBuildings);
         Assert.DoesNotContain(rows.Of<Schema.BuildingDef>(), d => d.Definition.Id == "cities:islamic_temple");
     }

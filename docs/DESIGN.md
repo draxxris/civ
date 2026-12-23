@@ -927,8 +927,7 @@ fog snapshots carry the lift they derived when captured. The save schema is `4`;
 identities unless the caller explicitly forces loading. Hand-authored geometry tuning
 lives in `src/Ariel.Rules/Foundation/data/hex-overrides.json` and enters the content hash. The
 importer writes only its declared definition families and rejects that reserved
-filename. The committed `data/` sidecars are hand-maintained; the importer writes to the
-untracked `.import-staging/` and `mise run import:diff` compares it with them.
+filename. The committed `data/` sidecars are hand-maintained; the importer is disabled.
 
 ## City services
 
@@ -984,9 +983,13 @@ Free buildings calculate dynamically from team `FreeBuilding` sources and comple
 `EmpireFreeBuilding` wonders. Categories resolve through owner civilization overrides or
 original civilization under assimilation. Grants appear in `CityData.EffectiveBuildings`
 and `ActiveBuildings` without mutating `city.Buildings`. Building replacement is
-non-destructive. Constructed buildings remain in city storage when replaced. Active
-buildings with `ReplaceBuildings` suppress matching lower-tier buildings in
-`CityBuildingRules.Active`. Suppressed buildings reactivate automatically if the
+non-destructive. Constructed buildings remain in city storage when replaced. A building
+lists its replacers in `ReplacedBy`, by id or by class (the Forge names the Factory, so a
+civilization's unique Factory replaces it too), as the source's `ReplaceBuildings` lists
+them; the native rules read that list as "replaced by". A mod's building names the base
+buildings it replaces in its own `ReplaceBuildings` instead (a religion's temple and the
+Fire Pit), because a base row may not name it. An active replacer suppresses the
+building in `CityBuildingRules.Active`. Suppressed buildings reactivate automatically if the
 replacer becomes obsolete or is removed. `ProductionEligibility` blocks construction of
 replaced buildings and checks `ExtendsBuildingClass` prerequisites.
 
@@ -1871,11 +1874,11 @@ mod's namespace and `GameRules.OptionDefault` reads the row, so moving it needs 
 namespace for mod-owned option rows. Base rows cannot name these records, because a base module cannot
 depend on a feature mod. So the source's great merchants, scientists, engineers, artists
 and generals no longer list the headquarters among their `ConstructibleBuildings` (they
-never built them anyway). Sixteen base buildings replace a store in the source (the
-theatre and the Red Curtains Theater, the grocer and the MallWart store): the store's own
-row names them in `BuildingDef.ReplacedBy`, which the city rules read exactly as the
-replacer's `ReplaceBuildings`, so the replacement holds without the base row knowing the
-store. The rows other vocabularies keep about the mod's records are
+never built them anyway). A store replaces sixteen base buildings in the source (the Red
+Curtains Theater the theatre, the MallWart store the grocer), which the source lists on
+the base rows: the store's own row names them in `BuildingDef.ReplaceBuildings`, which the
+city rules read exactly as the base row's `ReplacedBy`, so the replacement holds without
+the base row knowing the store. The rows other vocabularies keep about the mod's records are
 the mod's own. `data/building-great-people.json` holds the great person each founding
 building's points count towards. It is the Great People mod's attachment type, which this
 mod carries a copy of. So it loads with or without that mod, and without it the rows are
@@ -3652,8 +3655,7 @@ Runtime environment variables use the `ARIEL_` prefix:
 - `ARIEL_MODS`: optional additional mod search root.
 - `ARIEL_TRACE_STARTUP`: enables startup phase timings.
 - `ARIEL_CONTENT_SOURCE`: specifies the root of the
-  source extraction for extractor test suites and the default `--source` of
-  `mise run import:stage`.
+  source extraction for extractor test suites.
 
 `StateHasher` hashes canonical state JSON and RNG words with FNV-1a. Canonical JSON
 sorts object properties ordinally, preserves array order and rejects non-integer

@@ -172,11 +172,11 @@ public sealed class ExtractionSmokeTests
         Assert.All(stores, s => Assert.Equal(("corporations", "corporations:"), (s.Mod, s.Definition.Id[..13])));
         Assert.Equal(["corporations:specialbuilding_corporate_store", "corporations:specialbuilding_corporation_hq", "corporations:specialbuilding_guild_hq"],
             result.Definitions.Where(d => d.Definition is Ariel.Content.Schema.BuildingCategoryDef && d.Mod == "corporations").Select(d => d.Definition.Id).Order(StringComparer.Ordinal));
-        // The base theatre replaces the Red Curtains Theater from the store's own row, which may name it.
+        // The Red Curtains Theater replaces the base theatre, and names it from the store's own row, which may name it.
         var theater = (Ariel.Content.Schema.BuildingDef)stores.Single(s => s.Definition.Id == "corporations:corporation_red_theater").Definition;
-        Assert.Contains("cities:theatre", theater.ReplacedBy);
+        Assert.True(theater.ReplaceBuildings.GetValueOrDefault("cities:theatre"));
         Assert.DoesNotContain(result.Definitions.Where(d => d.Mod != "corporations").Select(d => d.Definition).OfType<Ariel.Content.Schema.BuildingDef>(),
-            b => b.ReplaceBuildings.Keys.Any(k => k.StartsWith("corporations:", StringComparison.Ordinal)) || b.Founds is not null);
+            b => b.ReplaceBuildings.Keys.Concat(b.ReplacedBy).Any(k => k.StartsWith("corporations:", StringComparison.Ordinal)) || b.Founds is not null);
     }
 
     [SourceFact]

@@ -61,12 +61,16 @@ public sealed class BuildingDef : GameContentDef
     public YieldVector PowerYieldModifiers { get; init; } = default;
     [ContentReference(typeof(TraitDef), ReferencePart.Keys)]
     public ImmutableDictionary<string, int> TraitProductionModifiers { get; init; } = ImmutableDictionary<string, int>.Empty;
+    /// <summary>The other side of <see cref="ReplacedBy"/>: this building replaces each building listed here (by id,
+    /// or by class: a default building's id), exactly as if that building listed this one in its own
+    /// <see cref="ReplacedBy"/>. A mod's building takes part in a base building's replacement this way, so the base row
+    /// never names content of a mod it cannot depend on (a religion's temple replaces the Fire Pit, a corporation's
+    /// store the base buildings it supersedes).</summary>
     [ContentReference(typeof(BuildingDef), ReferencePart.Keys)]
     public ImmutableDictionary<string, bool> ReplaceBuildings { get; init; } = ImmutableDictionary<string, bool>.Empty;
-    /// <summary>The other side of <see cref="ReplaceBuildings"/>: each building listed here (by id) relates to this one
-    /// exactly as if it listed this building in its own <see cref="ReplaceBuildings"/>. A mod's building takes
-    /// part in a base building's replacement this way, so the base row never names content of a mod it cannot depend
-    /// on (a corporation's store and the base buildings that replace it).</summary>
+    /// <summary>The buildings that replace this one, by id or by class (a default building's id, which every civilization's
+    /// unique version of it shares), as the source's <c>ReplaceBuildings</c> lists them: the Forge names the Factory.
+    /// While a replacer is active in the city this building gives nothing and cannot be built.</summary>
     [ContentReference(typeof(BuildingDef), ReferencePart.Values)]
     public ImmutableArray<string> ReplacedBy { get; init; } = [];
     public YieldVector RiverPlotYieldChanges { get; init; } = default;

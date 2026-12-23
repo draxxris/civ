@@ -43,7 +43,7 @@ public sealed class CorporationModeTests
         var sim = P6RulesScenario.Create(realistic: true); var city = sim.State.Cities[0]; var other = sim.State.Cities[1];
         GameFactory.SatisfyFounding(sim, city, Cereal);
         string headquarters = GameFactory.Headquarters(sim, Cereal);
-        Assert.Contains("Founded automatically with Realistic Guilds/Corporations: a nation with Organic Chemistry and Wheat or Corn or Rice or Potatoes connected",
+        Assert.Contains("Founded automatically with Realistic Guilds/Corporations: a nation with Biology and Wheat or Corn or Rice or Potatoes connected",
             Refusals(sim, city, "cities:building", headquarters));
         GameFactory.SatisfyFounding(sim, city, Masons);
         Assert.Contains(Refusals(sim, city, "cities:building", GameFactory.Headquarters(sim, Masons)), r => r.StartsWith("Founded automatically", StringComparison.Ordinal));
@@ -263,7 +263,7 @@ public sealed class CorporationModeTests
         GameFactory.GrantFoundingTechs(sim, rival, Cereal);
         P6RulesScenario.Resource(sim, rival, "world:corn");
         Assert.Equal(rival.Id, Corps(sim).NaturalFoundingCity(sim, 1, Cereal));
-        sim.TeamOf(0).Techs.Remove("research:organic_chemistry"); // Leave the race to the other nation.
+        sim.TeamOf(0).Techs.Remove("research:biology"); // Leave the race to the other nation.
         for (int i = 0; i < 2000 && !Corps(sim).IsFounded(sim, Cereal); i++) Natural(sim);
         Assert.Equal(rival.Id, Corps(sim).Headquarters(sim, Cereal));
     }

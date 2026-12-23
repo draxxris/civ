@@ -44,10 +44,10 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             Call(NewAi(sim, "CitizenPlanner", ctx, army), "Plan");
             Call(NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), army), "Plan");
             Assert.Equal(new[] { "1:cities:unit/military:worker", "2:cities:unit/military:worker",
-                    "3:cities:building/cities:elder_council" },
+                    "3:cities:building/cities:storyteller_circle" },
                 sim.State.Cities.SelectMany(c => c.ProductionQueue.Select(q => $"{c.Id}:{q.Kind}/{q.ContentId}")));
             Assert.Equal(new[] { "produce:1:cities:unit/military:worker", "produce:2:cities:unit/military:worker",
-                "produce:3:cities:building/cities:elder_council" }, log.Commands);
+                "produce:3:cities:building/cities:storyteller_circle" }, log.Commands);
             Assert.Equal(rng, sim.Rng.State);
             hashes.Add(sim.ComputeHash());
         }
@@ -346,7 +346,7 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             // Recorded before candidate pruning, including duplicate process fallbacks.
             Assert.Equal(new[]
             {
-                "produce:1:cities:building/cities:sacrificial_altar",
+                "produce:1:cities:building/cities:storyteller_circle",
                 "rejected:produce:2:cities:building/cities:sacrificial_altar",
                 "rejected:produce:2:cities:building/cities:firepit",
                 "rejected:produce:2:economy:process/economy:process_wealth",

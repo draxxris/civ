@@ -140,16 +140,17 @@
     "era": "foundation:era_transhuman",
     "extraWaterSeeFrom": false,
     "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
+    "firstFreeTechs": 1,
     "firstFreeUnit": null,
     "flavors": {
-      "military": 1,
-      "production": 1,
-      "science": 9
+      "military": 4,
+      "production": 10,
+      "science": 9,
+      "gold": 2
     },
     "goldTrading": false,
     "goodyTech": false,
-    "gridX": 45,
+    "gridX": 43,
     "gridY": 9,
     "happiness": 0,
     "health": 0,
@@ -166,19 +167,24 @@
       "all": [
         {
           "all": [
-            "research:mesh_networks",
-            "research:particle_physics"
+            "research:particle_physics",
+            "research:knowledge_management"
           ]
         },
         {
           "any": [
-            "research:artificial_intelligence"
+            "research:cognitive_robotics"
+          ]
+        },
+        {
+          "any": [
+            "research:genetics"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Advanced Computers{/color} allows you to train {color:unit_text}Assault Droid{/color} units and build the {color:building_text}Computer Center{/color} National Wonder. This tech also enables the {color:highlight_text}Fuzzy Logic{/color} promotion.",
+    "strategy": "{color:tech_text}Advanced Computers{/color} allows you to train {color:unit_text}Assault Droid{/color} units and build the {color:building_text}Computer Center{/color} National Wonder. This tech also enables the {color:highlight_text}Fuzzy Logic{/color} promotion. {color:tech_text}Advanced Computers{/color} allows you to build the {color:project_text}SS Cockpit{/color} spaceship part and enables the {color:highlight_text}Combat AI 1.0{/color} promotion. {color:tech_text}Advanced Computers{/color} links every device into one network.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -298,18 +304,20 @@
       "all": [
         {
           "all": [
-            "research:shielding"
+            "research:shielding",
+            "research:androids",
+            "research:superstrong_alloys"
           ]
         },
         {
           "any": [
-            "research:warmachines"
+            "research:fusion"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Advanced Warmachines{/color} allows you to train {color:unit_text}Assault Mech{/color}, {color:unit_text}Dreadnought Armor{/color}, and {color:unit_text}Fusion Battleship{/color}.",
+    "strategy": "{color:tech_text}Advanced Warmachines{/color} allows you to train {color:unit_text}Assault Mech{/color}, {color:unit_text}Dreadnought Armor{/color}, and {color:unit_text}Fusion Battleship{/color}. {color:tech_text}Advanced Warmachines{/color} is required to train {color:unit_text}Anti-Personnel Mech{/color}, {color:unit_text}Scout Mech{/color}, {color:unit_text}Dropship{/color}, and {color:unit_text}Fusion Cruiser{/color} (with {color:tech_text}Fusion{/color} and {color:tech_text}Nanobotics{/color}).",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -375,7 +383,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Aesthetics{/color} allows the construction of {color:building_text}The Parthenon{/color} and {color:building_text}Shwedagon Paya{/color} Wonders and the {color:building_text}Tailor Shop{/color} building.",
+    "strategy": "{color:tech_text}Aesthetics{/color} allows the construction of {color:building_text}The Parthenon{/color} Wonder and the {color:building_text}Tailor Shop{/color} building.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -495,7 +503,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Alchemy{/color} allows you to build the {color:building_text}Alchemist\u0027s Lab{/color} city improvement and {color:building_text}Greek Fire{/color} wonder.",
+    "strategy": "{color:tech_text}Alchemy{/color} allows you to build the {color:building_text}Alchemist\u0027s Lab{/color} city improvement.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -811,7 +819,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Ancient Medicine{/color} allows you to build the {color:building_text}Apothecary{/color} building and the {color:building_text}Hippocratic Oath{/color} wonder.",
+    "strategy": "{color:tech_text}Ancient Medicine{/color} allows you to build the {color:building_text}Apothecary{/color} building.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -841,8 +849,9 @@
     "firstFreeTechs": 0,
     "firstFreeUnit": null,
     "flavors": {
-      "production": 1,
-      "science": 9
+      "production": 3,
+      "science": 9,
+      "military": 8
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -864,18 +873,24 @@
         {
           "all": [
             "research:automated_traffic",
-            "research:biomimetics"
+            "research:biomimetics",
+            "research:cognitive_robotics"
           ]
         },
         {
           "any": [
             "research:advanced_computers"
           ]
+        },
+        {
+          "any": [
+            "research:brain_scan"
+          ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Androids{/color} allows you to train {color:unit_text}Android{/color} worker units and to build {color:building_text}Android Factory{/color}. This tech improves {color:highlight_text}Quarry{/color} output and enables the {color:highlight_text}Post-Scarcity{/color} civic. The first civilization to discover this civic receives a {color:unit_text}Great Artist{/color}.",
+    "strategy": "{color:tech_text}Androids{/color} allows you to train {color:unit_text}Android{/color} worker units and to build {color:building_text}Android Factory{/color}. This tech improves {color:highlight_text}Quarry{/color} output and enables the {color:highlight_text}Post-Scarcity{/color} civic. The first civilization to discover this civic receives a {color:unit_text}Great Artist{/color}. {color:tech_text}Androids{/color} allows production of the {color:unit_text}Cyborg{/color} unit.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -974,7 +989,10 @@
       "gold": 10,
       "growth": 3,
       "production": 3,
-      "science": 2
+      "science": 2,
+      "culture": 8,
+      "espionage": 4,
+      "military": 2
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -995,18 +1013,21 @@
       "all": [
         {
           "all": [
-            "research:industrialism"
+            "research:industrialism",
+            "research:radio",
+            "research:psychology"
           ]
         },
         {
           "any": [
-            "research:propaganda"
+            "research:fascism",
+            "research:utopia"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Applied Economics{/color} allows you to adopt the {color:highlight_text}Regulated{/color} civic and build the {color:building_text}Expressway{/color} civic building. The first civilization to discover this tech receives a {color:unit_text}Great Merchant{/color}.",
+    "strategy": "{color:tech_text}Applied Economics{/color} allows you to adopt the {color:highlight_text}Regulated{/color} civic. The first civilization to discover this tech receives a {color:unit_text}Great Merchant{/color}. {color:tech_text}Applied Economics{/color} allows you to build the {color:building_text}Advertising Agency{/color} building and the {color:building_text}Propaganda Net{/color} National Wonder.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -1069,7 +1090,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Archeology{/color} allows you to build {color:highlight_text}Archeological Digs{/color} and {color:building_text}Rosetta Stone{/color} and increases the Science output of {color:building_text}Museums{/color}.",
+    "strategy": "{color:tech_text}Archeology{/color} allows you to build {color:highlight_text}Archeological Digs{/color} and increases the Science output of {color:building_text}Museums{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -1331,8 +1352,7 @@
         },
         {
           "any": [
-            "research:androids",
-            "research:cybernetics"
+            "research:androids"
           ]
         }
       ]
@@ -1350,65 +1370,6 @@
       "iAITradeModifier",
       "iAsset",
       "iPower"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 7400,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 1,
-    "firstFreeUnit": null,
-    "flavors": {
-      "production": 1,
-      "science": 9
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 43,
-    "gridY": 9,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/hal9000.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,5,8",
-    "id": "research:artificial_intelligence",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Artificial Intelligence",
-    "openBordersTrading": false,
-    "pedia": "\tArtificial intelligence (or AI) is \u0022the study and design of intelligent agents\u0022 where an intelligent agent is a system that perceives its environment and takes actions which maximizes its chances of success.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:cognitive_robotics"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Artificial Intelligence{/color} allows you to build the {color:project_text}SS Cockpit{/color} spaceship part and enables the {color:highlight_text}Combat AI 1.0{/color} promotion.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset"
     ],
     "waterWork": false,
     "workerSpeedModifier": 0
@@ -1464,7 +1425,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Artificial Life{/color} allows you to construct the {color:building_text}Auxiliary Body Exchange{/color} and {color:building_text}Body Exchange Clinic{/color}. The first civilization to discover this technology receives a free {color:unit_text}Great Scientist{/color}.",
+    "strategy": "{color:tech_text}Artificial Life{/color} lets life be designed from scratch. The first civilization to discover this technology receives a free {color:unit_text}Great Scientist{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -1660,7 +1621,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Astronomy{/color} allows you to train {color:unit_text}Fluyt{/color} (with {color:tech_text}Gunpowder{/color}). You can also build  {color:building_text}Observatories{/color} and the {color:building_text}Copernicus\u0027 Observatory{/color} wonder. It reveals the  {color:highlight_text}Ancient Relics{/color} resource and obsoletes {color:building_text}The Colossus{/color} and {color:building_text}Stonehenge{/color} Wonders and the {color:building_text}Monument{/color} building.",
+    "strategy": "{color:tech_text}Astronomy{/color} allows you to build {color:building_text}Observatories{/color} and the {color:building_text}Copernicus\u0027 Observatory{/color} wonder. It reveals the  {color:highlight_text}Ancient Relics{/color} resource and obsoletes {color:building_text}The Colossus{/color} and {color:building_text}Stonehenge{/color} Wonders and the {color:building_text}Monument{/color} building.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -1786,7 +1747,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Automated Traffic{/color} allows you to build the {color:building_text}Personal Rapid Train{/color} and train {color:unit_text}Hovercars{/color}.",
+    "strategy": "{color:tech_text}Automated Traffic{/color} allows you to train {color:unit_text}Hovercars{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -2018,7 +1979,9 @@
     "flavors": {
       "culture": 2,
       "growth": 6,
-      "science": 7
+      "science": 10,
+      "military": 4,
+      "production": 3
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -2050,7 +2013,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Biology{/color} allows your Workers to build {color:highlight_text} Farms{/color} without irrigation and increases the food production of {color:highlight_text}Farms{/color} by \u002B1. It also allows you to build the {color:building_text}National Park{/color} National Wonder and the {color:project_text}Theory of Evolution{/color} project.",
+    "strategy": "{color:tech_text}Biology{/color} allows your Workers to build {color:highlight_text} Farms{/color} without irrigation and increases the food production of {color:highlight_text}Farms{/color} by \u002B1. It also allows you to build the {color:building_text}National Park{/color} National Wonder and the {color:project_text}Theory of Evolution{/color} project. {color:tech_text}Biology{/color} increases the production of {color:highlight_text}Workshops{/color} and is necessary to found {color:highlight_text}Standard Ethanol{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -2170,14 +2133,19 @@
     "requirements": {
       "all": [
         {
+          "all": [
+            "research:virtual_reality"
+          ]
+        },
+        {
           "any": [
-            "research:human_machine_interface"
+            "research:genemanipulation"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Thought Scanning{/color} allows you to build {color:building_text}Mind-Control Centers{/color}.",
+    "strategy": "{color:tech_text}Thought Scanning{/color} allows you to build {color:building_text}Mind-Control Centers{/color}. {color:tech_text}Brain-Machine Interface{/color} links minds and machines.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -2514,7 +2482,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Chivalry{/color} allows you to train {color:unit_text}Mailed Knight{/color} units and build  {color:building_text}Blarney Castle{/color}. This tech also allows the {color:highlight_text}Standing Army{/color} civic.",
+    "strategy": "{color:tech_text}Chivalry{/color} allows you to train {color:unit_text}Mailed Knight{/color} units. This tech also allows the {color:highlight_text}Standing Army{/color} civic.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -2582,73 +2550,6 @@
     },
     "riverTrade": false,
     "strategy": "{color:tech_text}City Planning{/color} allows {color:highlight_text}Cottages{/color} to upgrade to {color:highlight_text}Hamlets{/color}. It is required for several buildings including the {color:highlight_text}Summer Palace{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 4000,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_industrial",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "gold": 1,
-      "growth": 8,
-      "military": 1,
-      "production": 2,
-      "science": 6
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 30,
-    "gridY": 9,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/concrete.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,7,4",
-    "id": "research:civil_engineering",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Civil Engineering",
-    "openBordersTrading": false,
-    "pedia": "\tCivil engineering is a professional engineering discipline that deals with the design, construction and maintenance of the physical and natural built environment, including works such as bridges, roads, canals, dams and buildings.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:explosives",
-            "research:medicine"
-          ]
-        },
-        {
-          "any": [
-            "research:electricity"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Civil Engineering{/color} allows you to build {color:building_text}Skyscrapers{/color}, {color:building_text}Construction Firms{/color} and {color:building_text}Industrial Parks{/color}. ",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -3105,7 +3006,7 @@
       "all": [
         {
           "all": [
-            "research:screw_propeller"
+            "research:steam_power"
           ]
         },
         {
@@ -3116,7 +3017,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Combustion{/color} allows you to construct the {color:unit_text}Ironclad Battleship{/color} naval unit and the {color:building_text}Oil Power Plant{/color} building. Your Worker units can now break Ice.",
+    "strategy": "{color:tech_text}Combustion{/color} allows you to construct the {color:building_text}Oil Power Plant{/color} building. Your Worker units can now break Ice.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -3245,7 +3146,7 @@
         },
         {
           "any": [
-            "research:storytelling"
+            "research:ritualism"
           ]
         }
       ]
@@ -3352,7 +3253,8 @@
     "firstFreeUnit": null,
     "flavors": {
       "military": 8,
-      "science": 3
+      "science": 3,
+      "gold": 2
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -3373,19 +3275,23 @@
       "all": [
         {
           "all": [
-            "research:microchip",
-            "research:synthetic_fibers"
+            "research:microchip"
           ]
         },
         {
           "any": [
             "research:satellites"
           ]
+        },
+        {
+          "any": [
+            "research:miniaturization"
+          ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Composites{/color} enables construction of {color:unit_text}Modern Armor{/color}, {color:unit_text}Rocket Artillery{/color}, {color:unit_text}Anti-Tank{/color}, {color:unit_text}Modern Marine{/color}, and {color:unit_text}Strike Fighter{/color} units.",
+    "strategy": "{color:tech_text}Composites{/color} enables construction of {color:unit_text}Modern Armor{/color}, {color:unit_text}Rocket Artillery{/color}, {color:unit_text}Anti-Tank{/color}, {color:unit_text}Modern Marine{/color}, and {color:unit_text}Strike Fighter{/color} units. {color:tech_text}Composites{/color} allows you to train {color:unit_text}Modern Infantry{/color} and {color:unit_text}Modern Paratroopers{/color} and found {color:building_text}Emperors Clothing{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -3459,68 +3365,6 @@
       "Sound",
       "SoundMP",
       "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 6250,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_modern",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "gold": 10,
-      "military": 3,
-      "production": 7,
-      "science": 7
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 38,
-    "gridY": 3,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,8,7",
-    "id": "research:conglomerates",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Conglomerates",
-    "openBordersTrading": false,
-    "pedia": ".",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:consumerism"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Conglomerates{/color} allows you to build the {color:building_text}World Trade Center{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset",
-      "iPower"
     ],
     "waterWork": false,
     "workerSpeedModifier": 0
@@ -3681,7 +3525,10 @@
     "firstFreeUnit": null,
     "flavors": {
       "culture": 3,
-      "gold": 9
+      "gold": 10,
+      "military": 3,
+      "production": 7,
+      "science": 7
     },
     "goldTrading": false,
     "goodyTech": true,
@@ -3713,7 +3560,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Consumerism{/color} allows you to build the {color:building_text}Shopping District{/color} and {color:building_text}Madison Avenue{/color}.",
+    "strategy": "{color:tech_text}Consumerism{/color} allows you to build the {color:building_text}Shopping District{/color} and {color:building_text}Madison Avenue{/color}. {color:tech_text}Consumerism{/color} allows you to build the {color:building_text}World Trade Center{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -3722,71 +3569,6 @@
       "Advisor",
       "Quote",
       "Sound",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 7600,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": "military:scientist",
-    "flavors": {
-      "military": 1,
-      "production": 2,
-      "science": 9
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 46,
-    "gridY": 19,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,6,8",
-    "id": "research:controlled_plasma",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Controlled Plasma",
-    "openBordersTrading": false,
-    "pedia": "\tIn physics and chemistry, plasma is a partially ionized gas, in which a certain proportion of electrons are free rather than being bound to an atom or molecule. The ability of the positive and negative charges to move somewhat independently makes the plasma electrically conductive so that it responds strongly to electromagnetic fields. Plasma therefore has properties quite unlike those of solids, liquids or gases and is considered to be a distinct state of matter. Plasma typically takes the form of neutral gas-like clouds, as seen, for example, in the case of stars. Like gas, plasma does not have a definite shape or a definite volume unless enclosed in a container, but unlike gas, in the influence of a magnetic field, it may form structures such as filaments, beams and double layers. [PARAGRAPH:2]For plasma to exist, ionization is necessary. The term \u0022plasma density\u0022 by itself usually refers to the \u0022electron density\u0022, that is, the number of free electrons per unit volume. The degree of ionization of a plasma is the proportion of atoms which have lost (or gained) electrons, and is controlled mostly by the temperature. Even a partially ionized gas in which as little as 1% of the particles are ionized can have the characteristics of a plasma (i.e. respond to magnetic fields and are highly electrically conductive).[PARAGRAPH:2]Temperature controls the degree of plasma ionization. In particular, plasma ionization is determined by the \u0022electron temperature\u0022 relative to the ionization energy (and more weakly by the density) in a relationship called the Saha equation. A plasma is sometimes referred to as being \u0022hot\u0022 if it is nearly fully ionized, or \u0022cold\u0022 if only a small fraction (for example 1%) of the gas molecules are ionized (but other definitions of the terms \u0022hot plasma\u0022 and \u0022cold plasma\u0022 are common). Even in a \u0022cold\u0022 plasma the electron temperature is still typically several thousand degrees Celsius. Plasmas utilized in \u0022plasma technology\u0022 (\u0022technological plasmas\u0022) are usually cold in this sense.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:railgun"
-          ]
-        },
-        {
-          "any": [
-            "research:wireless_electricity"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Controlled Plasma{/color} allows you to train {color:unit_text}Plasma Armor{/color} and the {color:project_text}International Thermonuclear Experimental Reactor{/color} which is required for any civilization to build the {color:building_text}Fusion Power Plant{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
       "iAsset"
     ],
     "waterWork": false,
@@ -3864,68 +3646,6 @@
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
-    "cost": 6500,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_modern",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": "military:prophet",
-    "flavors": {
-      "culture": 8
-    },
-    "goldTrading": false,
-    "goodyTech": true,
-    "gridX": 39,
-    "gridY": 15,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,1,8",
-    "id": "research:counterculture",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Counterculture",
-    "openBordersTrading": false,
-    "pedia": "Counterculture can be defined as any subculture that stands in at least deviation from, and often outright opposition to, the cultural norms of the majority. Examples of counterculture in history included the Romantics and the Bohemians. The most famous counterculture developed in the Western world in the 1960\u0027s, in opposition to the materialism of the 1950\u0027s and the Vietnam War. The 1960\u0027s counterculture embraced rock music, pop art, spirituality, and psychoactive drugs.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:consumerism"
-          ]
-        },
-        {
-          "any": [
-            "research:ecology"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Counterculture{/color} allows you to build the {color:building_text}Woodstock{/color} and (along with {color:tech_text}Communication Networks{/color} tech) {color:building_text}Burning Man{/color} wonders.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
     "cost": 800,
     "defensivePactTrading": false,
     "disable": false,
@@ -3980,72 +3700,6 @@
       "Quote",
       "Sound",
       "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 8000,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "growth": 10,
-      "production": 3,
-      "science": 7
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 49,
-    "gridY": 17,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/genetic_engineering.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,5,7",
-    "id": "research:cryogenics",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Cryogenics",
-    "openBordersTrading": false,
-    "pedia": "\tIn physics or engineering, cryogenics is the study of the production of very low temperatures and the behavior of materials at those temperatures. (Rather than the familiar temperature scales of Fahrenheit and Celsius, cryogenicists use the Kelvin (and formerly Rankine) scales.) [PARAGRAPH:2]The word cryogenics means \u0022the production of freezing cold\u0022; however the term is used today as a synonym for the low-temperature state. It is not well-defined at what point on the temperature scale refrigeration ends and cryogenics begins. The workers at the National Institute of Standards and Technology at Boulder, Colorado have chosen to consider the field of cryogenics as that involving temperatures below \u0096180 Celsius (93.15 Kelvin). This is a logical dividing line, since the normal boiling points of the so-called permanent gases (such as helium, hydrogen, neon, nitrogen, oxygen, and normal air) lie below -180 Celsius while the Freon refrigerants, hydrogen sulfide, and other common refrigerants have boiling points above -180 Celsius. [PARAGRAPH:2]Liquefied gases, such as liquid nitrogen and liquid helium, are used in many cryogenic applications. Liquid nitrogen is the most commonly used element in cryogenics and is legally purchasable around the world. Liquid helium is also commonly used and allows for the lowest attainable temperatures to be reached.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:advanced_computers"
-          ]
-        },
-        {
-          "any": [
-            "research:smart_drugs"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Cryogenics{/color} allows you to build the {color:building_text}SS Stasis Chamber{/color} spaceship part.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset",
-      "iPower"
     ],
     "waterWork": false,
     "workerSpeedModifier": 0
@@ -4112,71 +3766,6 @@
       "Sound",
       "SoundMP",
       "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 7600,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "military": 8,
-      "production": 3
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 47,
-    "gridY": 15,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/Robotics.dds,Art/Interface/Buttons/NextWar_Atlas.dds,7,3",
-    "id": "research:cybernetics",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Cybernetics",
-    "openBordersTrading": false,
-    "pedia": "\tCybernetics is the study of communication and control in complex systems - human, animal, insect, or machine. (The word \u0022cybernetics\u0022 is taken from a Greek word that means \u0022the art of steering.\u0022) The fields of study within this broad subject run from examinations of how social structures - beehives, cities - react to, store, and pass on information, to how humans can best interface with the ever-more-important machines that increasingly affect our world. [PARAGRAPH:2]In the early twenty-first century, cybernetics became increasingly interested in human prosthetics, creating ever-more functional and useful replacements for lost limbs and organs. The most exciting breakthrough came when a team in Switzerland successfully transplanted a human brain into a fully-functional humanoid robot, creating the first true \u0022cyborg\u0022 in history. And while the experiment was not a total success - the cyborg unfortunately went insane and killed the entire research team within moments after being awakened - the speed, skill and dexterity with which the cyborg dispatched the engineers were indeed quite impressive. Further experiments with cyborgs have since been limited to human clones, which are far less prone to psychosis.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:cognitive_robotics"
-          ]
-        },
-        {
-          "any": [
-            "research:brain_scan"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Cybernetics{/color} allows production of the {color:unit_text}Cyborg{/color} unit.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset",
-      "iPower"
     ],
     "waterWork": false,
     "workerSpeedModifier": 0
@@ -4425,7 +4014,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Drama{/color} allows you to adjust the Culture slider and lets you build {color:building_text}Theatres{/color} and the {color:building_text}Theatre of Dionysus{/color} Wonder.",
+    "strategy": "{color:tech_text}Drama{/color} allows you to adjust the Culture slider and lets you build {color:building_text}Theatres{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -4529,7 +4118,7 @@
     },
     "goldTrading": false,
     "goodyTech": false,
-    "gridX": 43,
+    "gridX": 44,
     "gridY": 13,
     "happiness": 0,
     "health": 0,
@@ -4545,14 +4134,25 @@
     "requirements": {
       "all": [
         {
+          "all": [
+            "research:ecology",
+            "research:metamaterials"
+          ]
+        },
+        {
           "any": [
             "research:genemanipulation"
+          ]
+        },
+        {
+          "any": [
+            "research:advanced_computers"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Ecological Engineering{/color} allows your Workers to build {color:highlight_text}Geothermal Factory{/color} and {color:highlight_text}Windtrap{/color}. It also allows the {color:highlight_text}Paradise{/color} civic and allows you to construct {color:project_text}SS Life Support{/color}.",
+    "strategy": "{color:tech_text}Ecological Engineering{/color} allows your Workers to build {color:highlight_text}Geothermal Factory{/color} and {color:highlight_text}Windtrap{/color}. It also allows the {color:highlight_text}Paradise{/color} civic and allows you to construct {color:project_text}SS Life Support{/color}. {color:tech_text}Ecological Engineering{/color} allows you to build {color:building_text}Farmscrapers{/color} and increases the commerce production of {color:highlight_text}Farms{/color} and {color:highlight_text}Plantations{/color}. {color:tech_text}Ecological Engineering{/color} allows workers to build {color:highlight_text}Treefarms{/color} and improves the output of {color:highlight_text}Lumbermill{/color} and {color:highlight_text}Watermill{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -4584,8 +4184,9 @@
     "flavors": {
       "gold": 4,
       "growth": 8,
-      "production": 4,
-      "science": 5
+      "production": 10,
+      "science": 10,
+      "military": 1
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -4606,19 +4207,23 @@
       "all": [
         {
           "all": [
-            "research:globalization",
-            "research:seismology"
+            "research:globalization"
           ]
         },
         {
           "any": [
             "research:nuclear_power"
           ]
+        },
+        {
+          "any": [
+            "research:electronics"
+          ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Ecology{/color} allows workers to {color:highlight_text}Scrub Fallout{/color}, {color:highlight_text}Plant Forest{/color}, {color:highlight_text}Make Jungle{/color} and build {color:highlight_text}Desert Windmills{/color}. It also increases the output of {color:highlight_text}Lumbermill{/color} and {color:highlight_text}Forest Preserve{/color} and allows the {color:highlight_text}Green{/color} civic.",
+    "strategy": "{color:tech_text}Ecology{/color} allows workers to {color:highlight_text}Scrub Fallout{/color}, {color:highlight_text}Plant Forest{/color}, {color:highlight_text}Make Jungle{/color} and build {color:highlight_text}Desert Windmills{/color}. It also increases the output of {color:highlight_text}Lumbermill{/color} and {color:highlight_text}Forest Preserve{/color} and allows the {color:highlight_text}Green{/color} civic. {color:tech_text}Modern Seismology{/color} allows your Workers to build {color:highlight_text}Modern Mines{/color} and {color:highlight_text}Groundwater Wells{/color}. It also enhances the production of {color:highlight_text}Wells{/color} and {color:highlight_text}Offshore Platforms{/color}. {color:tech_text}Ecology{/color} allows you to build {color:building_text}Hydroponic Farms{/color}. {color:tech_text}Ecology{/color} allows you to build {color:building_text}Recycling Centers{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -4777,15 +4382,17 @@
     "cost": 3800,
     "defensivePactTrading": false,
     "disable": false,
-    "domainExtraMoves": {},
+    "domainExtraMoves": {
+      "military:domain_sea": 1
+    },
     "era": "foundation:era_industrial",
     "extraWaterSeeFrom": false,
     "featureProductionModifier": 0,
     "firstFreeTechs": 0,
     "firstFreeUnit": null,
     "flavors": {
-      "gold": 4,
-      "growth": 2,
+      "gold": 7,
+      "growth": 7,
       "military": 1,
       "production": 3,
       "science": 7
@@ -4820,7 +4427,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Electricity{/color} allows the construction of {color:building_text}Bunkers{/color}, {color:building_text}Telephone Networks{/color}, and the first power plants (the {color:building_text}Coal Plant{/color} and {color:building_text}Oil Power Plant{/color}). {color:tech_text}Electricity{/color} also reduces city maintenance costs, increases the yield of {color:highlight_text}Watermills{/color} and {color:highlight_text}Windmills{/color}, and unlocks the {color:building_text}Broadway{/color} and {color:building_text}Edison\u0027s Workshop{/color} Wonders.",
+    "strategy": "{color:tech_text}Electricity{/color} allows the construction of {color:building_text}Bunkers{/color} and the first power plants (the {color:building_text}Coal Plant{/color} and {color:building_text}Oil Power Plant{/color}). {color:tech_text}Electricity{/color} also reduces city maintenance costs, increases the yield of {color:highlight_text}Watermills{/color} and {color:highlight_text}Windmills{/color}, and unlocks the {color:building_text}Broadway{/color} and {color:building_text}Edison\u0027s Workshop{/color} Wonders. {color:tech_text}Electricity{/color} increases the movement of all of your naval units by 1. It allows you to build {color:building_text}Supermarkets{/color} and allows Workers to build {color:highlight_text}Farms{/color} on {color:highlight_text}Deserts{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -4954,7 +4561,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Engineering{/color} allows production of the {color:unit_text}Crossbowman{/color} and allows construction of {color:building_text}Castles{/color} and the {color:building_text}Edinburgh Castle{/color} wonder.",
+    "strategy": "{color:tech_text}Engineering{/color} allows production of the {color:unit_text}Crossbowman{/color} and allows construction of {color:building_text}Castles{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -4964,71 +4571,6 @@
       "Quote",
       "Sound",
       "SoundMP",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 7600,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "gold": 5,
-      "growth": 10,
-      "production": 2,
-      "science": 5
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 47,
-    "gridY": 9,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,4,10",
-    "id": "research:environmental_economics",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Environmental Economics",
-    "openBordersTrading": false,
-    "pedia": "\tEnvironmental economics is a subfield of economics concerned with environmental issues. Central to environmental economics is the concept of an externality. This means that some effects of an activity are not taken into account in its price.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:ecological_engineering"
-          ]
-        },
-        {
-          "any": [
-            "research:advanced_computers"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Environmental Economics{/color} allows workers to build {color:highlight_text}Treefarms{/color} and improves the output of {color:highlight_text}Lumbermill{/color} and {color:highlight_text}Watermill{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
       "iAsset"
     ],
     "waterWork": false,
@@ -5117,10 +4659,10 @@
     "firstFreeTechs": 0,
     "firstFreeUnit": "military:great_general",
     "flavors": {
-      "culture": 1,
+      "culture": 3,
       "espionage": 4,
       "gold": 2,
-      "growth": 2,
+      "growth": 4,
       "military": 4,
       "production": 6
     },
@@ -5143,18 +4685,24 @@
       "all": [
         {
           "all": [
-            "research:imperialism"
+            "research:artillery"
           ]
         },
         {
           "any": [
             "research:psychology"
           ]
+        },
+        {
+          "any": [
+            "research:railroad",
+            "research:steam_power"
+          ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Fascism{/color} enables the {color:highlight_text}Fascist{/color} civic and the {color:building_text}Mt. Rushmore{/color} National Wonder. It also allows {color:highlight_text}Permanent Alliances{/color}. The first civilization to discover this technology receives a free {color:unit_text}Great General{/color}.",
+    "strategy": "{color:tech_text}Fascism{/color} enables the {color:highlight_text}Fascist{/color} civic and the {color:building_text}Mt. Rushmore{/color} National Wonder. It also allows {color:highlight_text}Permanent Alliances{/color}. The first civilization to discover this technology receives a free {color:unit_text}Great General{/color}. {color:tech_text}Fascism{/color} allows you to build the {color:building_text}Crystal Palace{/color} and {color:building_text}Reichstag{/color} wonders.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -5343,11 +4891,6 @@
           "all": [
             "research:laser"
           ]
-        },
-        {
-          "any": [
-            "research:synthetic_fibers"
-          ]
         }
       ]
     },
@@ -5438,8 +4981,8 @@
     "firstFreeUnit": null,
     "flavors": {
       "military": 1,
-      "production": 3,
-      "science": 8
+      "production": 4,
+      "science": 10
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -5459,19 +5002,19 @@
     "requirements": {
       "all": [
         {
-          "all": [
-            "research:theory_of_relativity"
+          "any": [
+            "research:plastics"
           ]
         },
         {
           "any": [
-            "research:plastics"
+            "research:radio"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Fission{/color} allows you to build the {color:building_text}Manhattan Project{/color} which allows production of the {color:unit_text}A-Bomb{/color} (along with {color:tech_text}Aviation{/color}). Any player can build {color:building_text}Bomb Shelters{/color} once {color:tech_text}Fission{/color} is discovered.",
+    "strategy": "{color:tech_text}Fission{/color} allows you to build the {color:building_text}Manhattan Project{/color} which allows production of the {color:unit_text}A-Bomb{/color} (along with {color:tech_text}Aviation{/color}). Any player can build {color:building_text}Bomb Shelters{/color} once {color:tech_text}Fission{/color} is discovered. {color:tech_text}Fission{/color} is required to build {color:building_text}Einstein\u0027s Laboratory{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -5636,9 +5179,12 @@
     "firstFreeTechs": 0,
     "firstFreeUnit": null,
     "flavors": {
-      "culture": 5,
-      "religion": 1,
-      "science": 4
+      "culture": 8,
+      "religion": 8,
+      "science": 9,
+      "growth": 6,
+      "military": 2,
+      "production": 6
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -5659,18 +5205,19 @@
       "all": [
         {
           "all": [
-            "research:humanism"
+            "research:humanism",
+            "research:invention"
           ]
         },
         {
           "any": [
-            "research:perspective"
+            "research:algebra"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Free Artistry{/color} allows building the {color:building_text}Artist Guild{/color}, the {color:building_text}Globe Theatre{/color}, and {color:building_text}J. S. Bach\u0027s Cathedral{/color}.",
+    "strategy": "{color:tech_text}Free Artistry{/color} allows building the {color:building_text}Artist Guild{/color}, the {color:building_text}Globe Theatre{/color}, and {color:building_text}J. S. Bach\u0027s Cathedral{/color}. {color:tech_text}Free Artistry{/color} allows you to build the {color:building_text}Sistine Chapel{/color} and the {color:building_text}Castle Garden{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -5786,7 +5333,7 @@
       "all": [
         {
           "all": [
-            "research:controlled_plasma"
+            "research:railgun"
           ]
         },
         {
@@ -5797,7 +5344,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Fusion{/color} allows you to build the {color:building_text}Fusion Power Plant{/color} National Wonder and the {color:project_text}SS Engine{/color} spaceship part. It also is a requirement for the {color:unit_text}Fusion Transport{/color} and {color:unit_text}Fusion Destroyer{/color} (with {color:tech_text}Invisibility{/color}), the {color:unit_text}Fusion Submarine{/color} (with {color:tech_text}Biomimetics{/color}), the {color:unit_text}Fusion Cruiser{/color} (with {color:tech_text}Warmachines{/color} and {color:tech_text}Nanobotics{/color}), the {color:unit_text}Fusion Battleship{/color} (with {color:tech_text}Advanced Warmachines{/color}), and the {color:unit_text}Fusion Carrier{/color} (with {color:tech_text}Megastructure Engineering{/color}). The first civilization to discover {color:tech_text}Fusion{/color} receives a free {color:unit_text}Great Engineer{/color}.",
+    "strategy": "{color:tech_text}Fusion{/color} allows you to build the {color:building_text}Fusion Power Plant{/color} National Wonder and the {color:project_text}SS Engine{/color} spaceship part. It also is a requirement for the {color:unit_text}Fusion Transport{/color} and {color:unit_text}Fusion Destroyer{/color} (with {color:tech_text}Metamaterials{/color}), the {color:unit_text}Fusion Submarine{/color} (with {color:tech_text}Biomimetics{/color}), the {color:unit_text}Fusion Cruiser{/color} (with {color:tech_text}Advanced Warmachines{/color} and {color:tech_text}Nanobotics{/color}), the {color:unit_text}Fusion Battleship{/color} (with {color:tech_text}Advanced Warmachines{/color}), and the {color:unit_text}Fusion Carrier{/color} (with {color:tech_text}Superstrong Alloys{/color}). The first civilization to discover {color:tech_text}Fusion{/color} receives a free {color:unit_text}Great Engineer{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -5861,11 +5408,6 @@
             "research:interstellar_travel",
             "research:sentient_earth",
             "research:teleportation"
-          ]
-        },
-        {
-          "any": [
-            "research:weather_control"
           ]
         }
       ]
@@ -6262,18 +5804,19 @@
           "all": [
             "research:rocketry",
             "research:laser",
-            "research:microprocessor"
+            "research:microprocessor",
+            "research:globalization"
           ]
         },
         {
           "any": [
-            "research:modern_warfare"
+            "research:jet_propulsion"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Guided Weapons{/color} allows you to train many modern units, including the {color:unit_text}Mobile SAM{/color}, {color:unit_text}Missile Cruiser{/color}, {color:unit_text}Missile Submarine{/color}, {color:unit_text}Strike Fighter{/color}, and {color:unit_text}Guided Missile{/color}. It also enables the {color:project_text}AA Missile Defense{/color} project and several advanced promotions.",
+    "strategy": "{color:tech_text}Guided Weapons{/color} allows you to train many modern units, including the {color:unit_text}Mobile SAM{/color}, {color:unit_text}Missile Cruiser{/color}, {color:unit_text}Strike Fighter{/color}, and {color:unit_text}Guided Missile{/color}. It also enables the {color:project_text}AA Missile Defense{/color} project and several advanced promotions. {color:tech_text}Guided Weapons{/color} allows you to train {color:unit_text}Modern Marines{/color}, {color:unit_text}Modern Paratroopers{/color}, {color:unit_text}AH64 Gunships{/color}, {color:unit_text}Hybrid Tanks{/color}, {color:unit_text}Supercarriers{/color}, and {color:unit_text}A-10 Thunderbolts{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -6490,70 +6033,6 @@
   {
     "advancedStartCost": 100,
     "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 7600,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": "military:artist",
-    "flavors": {
-      "culture": 8,
-      "military": 8
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 47,
-    "gridY": 7,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,5,10",
-    "id": "research:holographics",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Holographics",
-    "openBordersTrading": false,
-    "pedia": "Holographics is the practice of making holograms, recordings of the light interactions with an object that can be reconstructed into three-dimensional images. Holograms can be made with laser light or X-rays and an existing subject, or computer-generated to create images of things that were never real. Under optimal conditions, a hologram cannot be distinguished from its original subject. Holograpms can be used for creating art, securely labeling products, or storing information beyond the densities of current media.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:wireless_electricity"
-          ]
-        },
-        {
-          "any": [
-            "research:advanced_computers"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Holographics{/color} allows you to build {color:building_text}Holotheatres{/color}, {color:building_text}Holographic Combat Simulators{/color} and {color:building_text}Holographic Flight Simulators{/color}, as well as the {color:project_text}SS Cockpit{/color} spaceship component. The first civilization to discover this technology receives a free {color:unit_text}Great Artist{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset",
-      "iPower"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
     "aiWeight": 500,
     "bridgeBuilding": false,
     "canPassPeaks": false,
@@ -6603,7 +6082,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Horse Breeding{/color} allows you to train {color:unit_text}Mounted Infantry{/color} and {color:unit_text}Horse Archers{/color} and build {color:building_text}Circus Maximus{/color}.",
+    "strategy": "{color:tech_text}Horse Breeding{/color} allows you to train {color:unit_text}Mounted Infantry{/color} and {color:unit_text}Horse Archers{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -6679,71 +6158,6 @@
       "iAITradeModifier",
       "iAsset",
       "iPower"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 7400,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "espionage": 6,
-      "military": 6,
-      "production": 2,
-      "science": 6
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 43,
-    "gridY": 15,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/human_machine.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,8,8",
-    "id": "research:human_machine_interface",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Brain Machine Interface",
-    "openBordersTrading": false,
-    "pedia": "\tA human-machine interface or a brain-computer interface (BCI), sometimes called a direct neural interface or a brain-machine interface, is a direct communication pathway between a human or animal brain (or brain cell culture) and an external device. In one-way BCIs, computers either accept commands from the brain or send signals to it (for example, to restore vision) but not both. Two-way BCIs would allow brains and external devices to exchange information in both directions. [PARAGRAPH:2]Research on BCIs began in the 1970s, but it wasn\u0027t until the mid-1990s that the first working experimental implants in humans appeared. Following years of animal experimentation, early working implants in humans now exist, designed to restore damaged hearing, sight and movement. The common thread throughout the research is the remarkable cortical plasticity of the brain, which often adapts to BCIs, treating prostheses controlled by implants as natural limbs. With recent advances in technology and knowledge, pioneering researchers could now conceivably attempt to produce BCIs that augment human functions rather than simply restoring them, previously only the realm of science fiction.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:virtual_reality"
-          ]
-        },
-        {
-          "any": [
-            "research:genemanipulation"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Brain-Machine Interface{/color} allows you to build {color:building_text}Bioenhancement Centers{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset"
     ],
     "waterWork": false,
     "workerSpeedModifier": 0
@@ -6874,130 +6288,6 @@
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
-    "cost": 6500,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_modern",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "growth": 7,
-      "production": 2,
-      "science": 4
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 39,
-    "gridY": 19,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/Ecology.dds,Art/Interface/Buttons/NextWar_Atlas.dds,8,3",
-    "id": "research:hydroponics",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Hydroponics",
-    "openBordersTrading": false,
-    "pedia": "\tHydroponics is the science of growing vegetables in nutrient solutions rather than in soil. The earliest references to hydroponics date back to the seventeenth century, and while notable advances in research were seen over the following centuries, the first practical applications of hydroponics did not appear until the early twentieth century, and mass adoption didn\u0027t occur until the middle of the twenty-first century. There are two primary benefits to growing plants in nutrient solutions rather than in soil: the nutrient solution can be sterilized (unlike soil), greatly reducing the occurrence of disease and pests in the plants, and a much greater number of crops can be grown in a small area. [PARAGRAPH:2]The primary downside to this method of cultivation is that it requires a fair degree of technical know-how to install and maintain the complicated machines necessary to keep the \u0022scum-ponds\u0022 healthy and productive. However, once education levels improved in rural populations across the world, this was no longer an impediment, and the practice has since spread rapidly, greatly increasing the world\u0027s food supply.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:ecology"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Hydroponics{/color} allows you to build {color:building_text}Hydroponic Farms{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 4000,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_industrial",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "culture": 3,
-      "espionage": 2,
-      "growth": 4
-    },
-    "goldTrading": false,
-    "goodyTech": true,
-    "gridX": 30,
-    "gridY": 15,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,2,7",
-    "id": "research:imperialism",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Imperialism",
-    "openBordersTrading": false,
-    "pedia": "In its largest sense, imperialism is the establishment of power or authority by one country over another. Empires are usually established by military force, but in the modern age, \u0022imperialism\u0022 is sometimes used to describe cultural or economic control of weaker nations by more powerful ones.\n[PARAGRAPH:1]The phrase \u0022Age of Imperialism\u0022 is used to define the imperialistic policies of European nations, the United States, and Japan in the 19th and early 20th centuries, incluing the \u0022Great Game\u0022 of controlling Afghanistan and the \u0022Scramble for Africa\u0022 where the European powers divided nearly the whole continent into colonies. Much of this open imperialism stopped after the exhaustion of World War I and the Great Depression.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:artillery"
-          ]
-        },
-        {
-          "any": [
-            "research:railroad",
-            "research:screw_propeller"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Imperialism{/color} allows you to build the {color:building_text}Crystal Palace{/color} and {color:building_text}Reichstag{/color} wonders.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
     "cost": 4200,
     "defensivePactTrading": false,
     "disable": false,
@@ -7010,9 +6300,10 @@
     "flavors": {
       "espionage": 5,
       "gold": 3,
-      "growth": 4,
+      "growth": 8,
       "military": 2,
-      "production": 10
+      "production": 10,
+      "science": 6
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -7034,18 +6325,20 @@
         {
           "all": [
             "research:motorized_transportation",
-            "research:marxism"
+            "research:marxism",
+            "research:explosives",
+            "research:medicine"
           ]
         },
         {
           "any": [
-            "research:civil_engineering"
+            "research:electricity"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Industrialism{/color} reveals {color:highlight_text}Bauxite{/color} and allows construction of {color:building_text}Aluminum Factory{/color} to produce {color:highlight_text}Aluminum{/color}. It is also required to build the {color:unit_text}Battlecruiser{/color} and {color:unit_text}Dreadnought{/color} units and the {color:building_text}Women\u0027s Suffrage{/color} World Wonder.",
+    "strategy": "{color:tech_text}Industrialism{/color} reveals {color:highlight_text}Bauxite{/color} and allows construction of {color:building_text}Aluminum Factory{/color} to produce {color:highlight_text}Aluminum{/color}. It is also required to build the {color:building_text}Women\u0027s Suffrage{/color} World Wonder. {color:tech_text}Industrialism{/color} allows you to build {color:building_text}Skyscrapers{/color} and {color:building_text}Industrial Parks{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -7104,16 +6397,11 @@
             "research:shielding",
             "research:space_colonies"
           ]
-        },
-        {
-          "any": [
-            "research:cryogenics"
-          ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Interstellar Travel{/color} lets you build the {color:project_text}SS Thrusters{/color} spaceship part and the {color:building_text}Starport{/color}.",
+    "strategy": "{color:tech_text}Interstellar Travel{/color} lets you build the {color:project_text}SS Thrusters{/color} spaceship part.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -7191,71 +6479,6 @@
       "Quote",
       "Sound",
       "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 7800,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": "military:great_spy",
-    "flavors": {
-      "military": 8,
-      "science": 8
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 48,
-    "gridY": 7,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,3,11",
-    "id": "research:invisibility",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Invisibility",
-    "openBordersTrading": false,
-    "pedia": "\tInvisibility is the state of an object which cannot be seen. An object in this state is said to be Invisible (literally, \u0022not visible\u0022). Engineers and scientists have performed various kinds of research to investigate the possibility of finding ways to create real optical invisibility for objects. [PARAGRAPH:2]Although it has been shown that making opaque objects perfectly invisible (\u0022non-scattering scatterers\u0022) is impossible, 2006 theoretical work predicts that the imperfections need not be serious, and metamaterials may make real-life \u0022cloaking devices\u0022 practical. he technique is suspected to be applied to radio waves within five years, and eventually visible light is a possibility. The theory that light waves can be acted upon the same way as radio waves is now a popular idea among scientists and can be compared to a stone in a river, in where the water passes around it, but leaving no trace of a stone being in the water slightly down-stream. Comparing light waves to the water and whatever object that is being \u0022cloaked\u0022 to the stone, the desire is to have light waves pass around that object, leaving no visible aspects of it, possibly not even a shadow. [PARAGRAPH:2]Two teams of scientists worked separately to create two \u0022Invisibility Cloaks\u0022 from \u0027metamaterials\u0027 engineered at the nanoscale level. They demonstrated for the first time the possibility of cloaking 3-dimensional (3-D) objects with artificially engineered materials that redirect radar, light or other waves around an object, like water flowing around a smooth rock in a stream. While one uses a type of fishnet of metal layers to reverse the direction of light, the other uses tiny silver wires. Xiang Zhang, of the University of California, Berkeley said: \u0022In the case of invisibility cloaks or shields, the material would need to curve light waves completely around the object like a river flowing around a rock. An observer looking at the cloaked object would then see light from behind it, making it seem to disappear.\u0022 [PARAGRAPH:2]Researcher Jason Valentine\u0027s team made a material that affects light near the visible spectrum, in a region used in fibre optics: \u0027Instead of the fish appearing to be slightly ahead of where it is in the water, it would actually appear to be above the water\u0027s surface. It\u0027s kind of weird. For a metamaterial to produce negative refraction, it must have a structural array smaller than the wavelength of the electromagnetic radiation being used.\u0022 Valentine\u0027s team created their \u0027fishnet\u0027 material by stacking silver and metal dielectric layers on top of each other and then punched through with holes. The other team used an oxide template and grew silver nanowires inside porous aluminum oxide at tiny distances apart, smaller than the wavelength of visible light. This material refracts visible light.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:metamaterials"
-          ]
-        },
-        {
-          "any": [
-            "research:holographics"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Invisibility{/color} allows you to train {color:unit_text}Special Infantry{/color}, {color:unit_text}Fusion Destroyers{/color}, and {color:unit_text}Fusion Transports{/color}. The first civilization to discover {color:tech_text}Invisibility{/color} receives a free {color:unit_text}Great Spy{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset",
-      "iPower"
     ],
     "waterWork": false,
     "workerSpeedModifier": 0
@@ -7366,7 +6589,8 @@
       "all": [
         {
           "all": [
-            "research:advanced_flight"
+            "research:advanced_flight",
+            "research:computers"
           ]
         },
         {
@@ -7377,7 +6601,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Jet Propulsion{/color} allows you to build the {color:unit_text}P59{/color} and {color:unit_text}Carrier{/color}.",
+    "strategy": "{color:tech_text}Jet Propulsion{/color} allows you to build the {color:unit_text}P59{/color} and {color:unit_text}Carrier{/color}. {color:tech_text}Jet Propulsion{/color} allows you to train {color:unit_text}Jet Fighters{/color} and {color:unit_text}Strategic Bombers{/color} and enables the {color:highlight_text}Refuel in Air{/color} promotion.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -7493,7 +6717,7 @@
       "all": [
         {
           "all": [
-            "research:conglomerates"
+            "research:consumerism"
           ]
         },
         {
@@ -7822,7 +7046,7 @@
       "all": [
         {
           "all": [
-            "research:refrigeration"
+            "research:electricity"
           ]
         },
         {
@@ -8003,7 +7227,7 @@
     },
     "goldTrading": false,
     "goodyTech": false,
-    "gridX": 28,
+    "gridX": 29,
     "gridY": 11,
     "happiness": 0,
     "health": 0,
@@ -8021,7 +7245,7 @@
         {
           "all": [
             "research:representative_democracy",
-            "research:photography"
+            "research:telegraph"
           ]
         },
         {
@@ -8369,7 +7593,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Mechanized Warfare{/color} allows training {color:unit_text}Bazookas{/color}, {color:unit_text}Light Tanks{/color}, {color:unit_text}Tanks{/color}, and {color:unit_text}Heavy Tanks{/color} on land, and {color:unit_text}Cruisers{/color}, {color:unit_text}Heavy Cruisers{/color}, and {color:unit_text}Battleships{/color} to rule the seas.",
+    "strategy": "{color:tech_text}Mechanized Warfare{/color} allows training {color:unit_text}Bazookas{/color} and {color:unit_text}Tanks{/color} on land, and {color:unit_text}Cruisers{/color}, {color:unit_text}Heavy Cruisers{/color}, and {color:unit_text}Battleships{/color} to rule the seas.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -8571,74 +7795,6 @@
   {
     "advancedStartCost": 100,
     "advancedStartCostIncrease": 0,
-    "aiWeight": 1000,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 7800,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": "military:engineer",
-    "flavors": {
-      "culture": 7,
-      "growth": 10,
-      "military": 5,
-      "production": 7,
-      "religion": 2,
-      "science": 7
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 48,
-    "gridY": 5,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/cybercity.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,1,5",
-    "id": "research:megastructure_engineering",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Megastructure Engineering",
-    "openBordersTrading": false,
-    "pedia": "\tMegastructure engineering is a form of exploratory engineering concerned with the construction of structures on an enormous scale. Typically these structures are at least 1,000 kilometers in length\u0097in other words, at least 1 megameter, hence the name. Such large-scale structures are termed megastructures.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:wireless_electricity"
-          ]
-        },
-        {
-          "any": [
-            "research:superstrong_alloys"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Megastructure Engineering{/color} allows you to construct {color:unit_text}Fusion Carriers{/color} and build {color:building_text}Arcologies{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
@@ -8688,73 +7844,6 @@
     },
     "riverTrade": false,
     "strategy": "{color:tech_text}Mercantilism{/color} enables the {color:highlight_text}Mercantile{/color} civic and the {color:building_text}Central Bank{/color} National Wonder.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset",
-      "iPower"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 7400,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "gold": 2,
-      "military": 4,
-      "production": 10,
-      "science": 7
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 43,
-    "gridY": 17,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/mesh_network.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,3,4",
-    "id": "research:mesh_networks",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Mesh Networks",
-    "openBordersTrading": false,
-    "pedia": "\tMesh networking is a way to route data, voice and instructions between nodes. It allows for continuous connections and reconfiguration around broken or blocked paths by \u0093hopping\u0094 from node to node until the destination is reached. A mesh network whose nodes are all connected to each other is a fully connected network. Mesh networks differ from other networks in that the component parts can all connect to each other via multiple hops, and they generally are not mobile. Mesh networks can be seen as one type of ad hoc network. Mobile ad-hoc networking (MANet), and mesh networking are therefore closely related, but mobile ad hoc networks also have to deal with the problems introduced by the mobility of the nodes. -- Wikipedia",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:knowledge_management"
-          ]
-        },
-        {
-          "any": [
-            "research:genetics"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Mesh Networks{/color} enables cities to build {color:building_text}Advanced Quality Control{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -8886,7 +7975,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Metallurgy{/color} allows you to build the {color:building_text}Foundry{/color} and {color:building_text}Star Fort{/color} buildings and train {color:unit_text}Brigantine{/color} and {color:unit_text}Sloop{/color}.",
+    "strategy": "{color:tech_text}Metallurgy{/color} allows you to build the {color:building_text}Foundry{/color} and {color:building_text}Star Fort{/color} buildings.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -8916,7 +8005,7 @@
     "extraWaterSeeFrom": false,
     "featureProductionModifier": 0,
     "firstFreeTechs": 0,
-    "firstFreeUnit": null,
+    "firstFreeUnit": "military:great_spy",
     "flavors": {
       "military": 8,
       "science": 8
@@ -8951,7 +8040,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Metamaterials{/color} allows you to build the {color:building_text}Naval Yard{/color} building and the {color:highlight_text}Command Center{/color} improvement.",
+    "strategy": "{color:tech_text}Metamaterials{/color} allows you to build the {color:building_text}Naval Yard{/color} building and the {color:highlight_text}Command Center{/color} improvement. {color:tech_text}Metamaterials{/color} allows you to train {color:unit_text}Special Infantry{/color}, {color:unit_text}Fusion Destroyers{/color}, and {color:unit_text}Fusion Transports{/color}. The first civilization to discover {color:tech_text}Metamaterials{/color} receives a free {color:unit_text}Great Spy{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -9213,7 +8302,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Military Science{/color} allows {color:unit_text}Great Generals{/color} to build {color:building_text}Military Academies{/color}. It is also required to train the {color:unit_text}Ironclad{/color} (with {color:tech_text}Screw Propeller{/color}) and {color:unit_text}Iron Frigate{/color} (with {color:tech_text}Steel{/color}).",
+    "strategy": "{color:tech_text}Military Science{/color} allows {color:unit_text}Great Generals{/color} to build {color:building_text}Military Academies{/color}. It is also required to train the {color:unit_text}Ironclad{/color} (with {color:tech_text}Steam Power{/color}).",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -9623,71 +8712,6 @@
   {
     "advancedStartCost": 100,
     "advancedStartCostIncrease": 0,
-    "aiWeight": 1000,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 6500,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_modern",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "military": 8,
-      "science": 3
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 39,
-    "gridY": 7,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/ModernWarfare.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,1,12",
-    "id": "research:modern_warfare",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Modern Warfare",
-    "openBordersTrading": false,
-    "pedia": "\tModern warfare involves the widespread use of highly advanced technology.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:globalization"
-          ]
-        },
-        {
-          "any": [
-            "research:supersonic_flight"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Modern Warfare{/color} allows you to train {color:unit_text}Modern Marines{/color}, {color:unit_text}Modern Paratroopers{/color}, {color:unit_text}AH64 Gunships{/color}, {color:unit_text}Hybrid Tanks{/color}, {color:unit_text}Supercarriers{/color}, and {color:unit_text}A-10 Thunderbolts{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset",
-      "iPower"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
@@ -9751,67 +8775,6 @@
       "Sound",
       "SoundMP",
       "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 4000,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_industrial",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "culture": 9,
-      "military": 5,
-      "religion": 4,
-      "science": 3
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 30,
-    "gridY": 7,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/motionpictures.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,2,12",
-    "id": "research:motion_pictures",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Motion Pictures",
-    "openBordersTrading": false,
-    "pedia": "\tMotion Pictures is movie-making as an art and an industry, including its production techniques, its creative artists, and the distribution and exhibition of its products. The earliest experiments in photographing movement were made in the late 19th century. Notably, serial photographs of racehorses, intended to prove that all four hooves do leave the ground simultaneously, were obtained (c.1867) in California by Eadweard Muybridge and J. D. Isaacs by setting up a row of cameras with shutters tripped by wires. The first motion pictures made with a single camera were by E. J. Marey, a French physician, in the 1880s, in the course of his study of motion. [PARAGRAPH:2]In 1889 Thomas Edison and his staff developed the kinetograph, a camera using rolls of coated celluloid film, and the Kinetoscope, a device for peep-show viewing using photographs that flipped in sequence. Marketed in 1893, the Kinetoscope gained popularity in penny arcades, and experimentation turned to ways in which moving images might be shown to more than one person at a time. In France the Lumi\u00E8re brothers created the first projection device, the Cin\u00E9matographe (1895). In the United States, similar machines, notably the Pantopticon and the Vitascope, were developed and first used in New York City in 1896. [PARAGRAPH:2]At first the screenings formed part of vaudeville shows and arcades, but in 1902 a Los Angeles shop that showed only moving pictures had great success; soon \u0022movie houses\u0022 (converted shoprooms) sprang up all over the country. The first movie theater, complete with luxurious accessories and a piano, was built in Pittsburgh in 1905. A nickel was charged for admission, and the theater was called the nickelodeon. An industry developed to produce new material and the medium\u0027s potential for expressive ends began to assert itself. As business increased, the demand for product was met by many new companies incorporated to create the supply. The competition led to many innovations as each company tried to secure continued success and distinguish its product from the rest. Out of these efforts developed the star system, the establishment of dedicated \u0022studios\u0022 where the films would be made, and the organization of the filmmaking process into interlocking crafts; the latter became current disciplines such as acting, writing, and directing.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:electricity"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Motion Pictures{/color} allows the construction of {color:building_text}Movie Theatre{/color} and {color:building_text}Hollywood{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset",
-      "iPower"
     ],
     "waterWork": false,
     "workerSpeedModifier": 0
@@ -10049,11 +9012,6 @@
       "all": [
         {
           "all": [
-            "research:storytelling"
-          ]
-        },
-        {
-          "any": [
             "research:ritualism"
           ]
         }
@@ -10092,8 +9050,9 @@
     "firstFreeUnit": null,
     "flavors": {
       "culture": 5,
-      "production": 5,
-      "science": 5
+      "production": 10,
+      "science": 5,
+      "gold": 2
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -10125,67 +9084,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Nanobotics{/color} allows you to construct {color:building_text}Nanofactory{/color} and {color:building_text}Utility Fog{/color}. You can also construct {color:unit_text}Nanite Swarm{/color}, {color:unit_text}Fusion Cruiser{/color} (with {color:tech_text}Fusion{/color} and {color:tech_text}Warmachines{/color}) and the {color:project_text}SS Docking Bay{/color} spaceship part.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 7800,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "gold": 2,
-      "production": 10,
-      "science": 5
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 48,
-    "gridY": 15,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/Nanotechnology.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,6,12",
-    "id": "research:nanomining",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Nanomining",
-    "openBordersTrading": false,
-    "pedia": "\tNanoMining is the competitive approach to exploit georesources by nanobiotechnological strategies.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:nanobotics"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Nanomining{/color} increases the production of {color:highlight_text}Modern Mine{/color}, {color:highlight_text}Offshore Platform{/color}, and {color:highlight_text}Well{/color}.",
+    "strategy": "{color:tech_text}Nanobotics{/color} allows you to construct {color:building_text}Nanofactory{/color}. You can also construct {color:unit_text}Nanite Swarm{/color}, {color:unit_text}Fusion Cruiser{/color} (with {color:tech_text}Fusion{/color} and {color:tech_text}Advanced Warmachines{/color}) and the {color:project_text}SS Docking Bay{/color} spaceship part. {color:tech_text}Nanotechnology{/color} increases the production of {color:highlight_text}Modern Mine{/color}, {color:highlight_text}Offshore Platform{/color}, and {color:highlight_text}Well{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -10377,7 +9276,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Naval Tactics{/color} allows you to construct {color:unit_text}Man\u0027O\u0027War{/color} and build {color:building_text}Naval Academy{/color}.",
+    "strategy": "{color:tech_text}Naval Tactics{/color} allows you to build {color:building_text}Naval Academy{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -10586,7 +9485,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Nuclear Power{/color} allows you to construct {color:unit_text}Supercarrier{/color}, {color:unit_text}Attack Submarine{/color}, and {color:unit_text}Missile Submarine{/color} and build {color:building_text}Nuclear Plant{/color}.",
+    "strategy": "{color:tech_text}Nuclear Power{/color} allows you to construct {color:unit_text}Supercarrier{/color} and {color:unit_text}Nuclear Submarine{/color} (with {color:tech_text}Rocketry{/color}) and build {color:building_text}Nuclear Plant{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -10743,65 +9642,6 @@
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
-    "cost": 3800,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_industrial",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "military": 4,
-      "production": 3,
-      "science": 10
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 29,
-    "gridY": 5,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/organicChemistry.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,3,14",
-    "id": "research:organic_chemistry",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Organic Chemistry",
-    "openBordersTrading": false,
-    "pedia": "\tOrganic chemistry is a specific discipline within chemistry which involves the scientific study of the structure, properties, composition, reactions, and preparation (by synthesis or by other means) of chemical compounds consisting primarily of carbon and hydrogen, which may contain any number of other elements, including nitrogen, oxygen, halogens as well as phosphorus, silicon and sulfur. -- Wikipedia",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:biology"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Organic Chemistry{/color} increases the production of {color:highlight_text}Workshops{/color} and is necessary to found {color:highlight_text}Standard Ethanol{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
     "cost": 8000,
     "defensivePactTrading": false,
     "disable": false,
@@ -10839,12 +9679,12 @@
         {
           "all": [
             "research:smart_drugs",
-            "research:vertical_farming"
+            "research:ecological_engineering"
           ]
         },
         {
           "any": [
-            "research:megastructure_engineering"
+            "research:superstrong_alloys"
           ]
         }
       ]
@@ -11139,73 +9979,6 @@
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
-    "cost": 1400,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_renaissance",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "culture": 8,
-      "growth": 6,
-      "military": 2,
-      "production": 6,
-      "religion": 8,
-      "science": 9
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 18,
-    "gridY": 1,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/Perspective.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,4,14",
-    "id": "research:perspective",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Perspective",
-    "openBordersTrading": false,
-    "pedia": "\tPerspective (from Latin perspicere, to see through) in the graphic arts, such as drawing, is an approximate representation, on a flat surface (such as paper), of an image as it is perceived by the eye. [PARAGRAPH:2]Before perspective, paintings and drawings typically sized objects and characters according to their spiritual or thematic importance, not with distance. Especially in Medieval art, art was meant to be read as a group of symbols, rather than seen as a coherent picture. The only method to show distance was by overlapping characters. Overlapping alone made poor drawings of architecture; medieval paintings of cities are a hodgepodge of lines in every direction. With the exception of dice, heraldry typically ignores perspective in the treatment of charges, though sometimes in later centuries charges are specified as in perspective. [PARAGRAPH:2]Perspective perhaps first entered mainstream artistic use around the 5th century B.C. in ancient Greece in the subject of skenographia: using a flat panel on a stage to give the illusion of depth. The philosophers Anaxagoras and Democritus worked out geometric theories of perspective for use with skenographia. Alcibiades had paintings in his house designed based on skenographia, thus this art was not confined merely to the stage. Euclid\u0027s Optics introduced a mathematical theory of perspective; however, there is some debate over the extent to which Euclid\u0027s perspective coincides with a modern mathematical definition of perspective. [PARAGRAPH:2]A clearly modern optical basis of perspective was given in 1021, when Alhazen, an Iraqi physicist and mathematician, in his Book of Optics, explained that light projects conically into the eye. This was, theoretically, enough to translate objects convincingly onto a painting, but Alhalzen was concerned only with optics, not with painting. Conical translations are mathematically difficult, so a drawing constructed using them would be incredibly time consuming. [PARAGRAPH:2]In about 1415, Filippo Brunelleschi demonstrated the geometrical method of perspective, used today by artists, by painting the outlines of various Florentine buildings onto a mirror. When the building\u0027s outline was continued, he noticed that all of the lines converged on the horizon line. According to Vasari, he then set up a demonstration of his painting of the Baptistry in the incomplete doorway of the Duomo. He had the viewer look through a small hole on the back of the painting, facing the Baptistry. He would then set up a mirror, facing the viewer, which reflected his painting. To the viewer, the painting of the Baptistry and the Baptistry itself were nearly indistinguishable. [PARAGRAPH:2]Soon after, nearly every artist in Florence used geometrical perspective in their paintings, notably Donatello, who started sculpting elaborate checkerboard floors into the simple manger portrayed in the birth of Christ. Although hardly historically accurate, these checkerboard floors obeyed the primary laws of geometrical perspective: all lines converged to a vanishing point, and the rate at which the horizontal lines receded into the distance was graphically determined. This became an integral part of Quattrocento art. Not only was perspective a way of showing depth, it was also a new method of composing a painting. Paintings began to show a single, unified scene, rather than a combination of several.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:invention"
-          ]
-        },
-        {
-          "any": [
-            "research:algebra"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Perspective{/color} allows you to build the {color:building_text}Sistine Chapel{/color} and the {color:building_text}Castle Garden{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
     "cost": 400,
     "defensivePactTrading": false,
     "disable": false,
@@ -11250,7 +10023,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Philosophy{/color} allows building the {color:building_text}Angkor Wat{/color} and {color:building_text}Shaolin Monastery{/color} wonders. It also allows adopting the {color:highlight_text}Pacifism{/color} civic. The first civilization to discover this technology founds {color:highlight_text}Taoism{/color}.",
+    "strategy": "{color:tech_text}Philosophy{/color} allows building the {color:building_text}Angkor Wat{/color} wonder. It also allows adopting the {color:highlight_text}Pacifism{/color} civic. The first civilization to discover this technology founds {color:highlight_text}Taoism{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -11261,68 +10034,6 @@
       "Sound",
       "SoundMP",
       "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 3200,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_industrial",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": "military:artist",
-    "flavors": {
-      "culture": 7,
-      "espionage": 7,
-      "gold": 1,
-      "production": 2,
-      "science": 4
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 26,
-    "gridY": 17,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/Photography.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,5,14",
-    "id": "research:photography",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Photography",
-    "openBordersTrading": false,
-    "pedia": "\tPhotography is the process of recording pictures by means of capturing light on a light-sensitive medium, such as a film or electronic sensor. Light patterns reflected or emitted from objects expose a sensitive silver halide based chemical or electronic medium during a timed exposure, usually through a photographic lens in a device known as a camera that also stores the resulting information chemically or electronically.[PARAGRAPH:2]Photography is the result of combining several technical discoveries. Long before the first photographs were made, Ibn al-Haytham (Alhazen) (965\u00961040) invented the camera obscura and pinhole camera, Albertus Magnus (1193\u00961280) discovered silver nitrate, and Georges Fabricius (1516\u00961571) discovered silver chloride. Daniel Barbaro described a diaphragm in 1568. Wilhelm Homberg described how light darkened some chemicals (photochemical effect) in 1694. The fiction book Giphantie (by the French Thiphaigne de La Roche, 1729-1774) described what can be interpreted as photography.[PARAGRAPH:2]Photography as a usable process goes back to the 1820s with the development of chemical photography. The first permanent photograph was an image produced in 1826 by the French inventor Nicephore Niepce. -- Wikipedia",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:replaceable_parts"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Photography{/color} allows you to train {color:unit_text}Agents{/color} and build {color:building_text}Photographer\u0027s Studio{/color}. The first civilization to discover this technology receives a free {color:unit_text}Great Artist{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset",
-      "iPower"
     ],
     "waterWork": false,
     "workerSpeedModifier": 0
@@ -11434,7 +10145,7 @@
         },
         {
           "any": [
-            "research:environmental_economics"
+            "research:ecological_engineering"
           ]
         }
       ]
@@ -11495,7 +10206,7 @@
       "all": [
         {
           "all": [
-            "research:organic_chemistry"
+            "research:biology"
           ]
         },
         {
@@ -11573,7 +10284,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Political Philosophy{/color} allows construction of the {color:building_text}House of Parliament{/color} and {color:building_text}Porcelain Tower{/color} and enables you to make {color:highlight_text}Defensive Pacts{/color}.",
+    "strategy": "{color:tech_text}Political Philosophy{/color} allows construction of the {color:building_text}House of Parliament{/color} and enables you to make {color:highlight_text}Defensive Pacts{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -11856,75 +10567,6 @@
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
-    "cost": 4400,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_industrial",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": "military:great_diplomat",
-    "flavors": {
-      "culture": 8,
-      "espionage": 4,
-      "gold": 8,
-      "military": 2
-    },
-    "goldTrading": false,
-    "goodyTech": true,
-    "gridX": 32,
-    "gridY": 3,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,4,7",
-    "id": "research:propaganda",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Propaganda",
-    "openBordersTrading": false,
-    "pedia": "Propaganda is the art of communicating information in a way to influence its intended audience. Propaganda relies on selective reporting of facts, appeals to emotion, and repetition through multiple forms of media to sway a community to a particular point of view. Modern propaganda techniques were developed in the early 20th century, especially during World War I as governments used propaganda to keep their citizens in favor of the war despite the casualties incurred. Later, both the Communists in the Soviet Union and the Fascists in Nazi Germany refined propaganda techniques and used them quite extensively. ",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:motion_pictures",
-            "research:psychology"
-          ]
-        },
-        {
-          "any": [
-            "research:fascism",
-            "research:utopia"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Propaganda{/color} allows you to build the {color:building_text}Advertising Agency{/color} building and the {color:building_text}Propaganda Net{/color} National Wonder.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "TechArrowOverrides",
-      "TechArrowOverrides/TechType",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
     "cost": 4000,
     "defensivePactTrading": false,
     "disable": false,
@@ -11964,7 +10606,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Psychology{/color} allows you to build {color:building_text}Security Bureau{/color} and the {color:building_text}Amusement Park{/color} National Wonder.",
+    "strategy": "{color:tech_text}Psychology{/color} allows you to build {color:building_text}Security Bureau{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -12079,7 +10721,7 @@
       "all": [
         {
           "all": [
-            "research:theory_of_relativity"
+            "research:fission"
           ]
         },
         {
@@ -12123,7 +10765,7 @@
     "firstFreeUnit": null,
     "flavors": {
       "culture": 9,
-      "military": 2,
+      "military": 5,
       "religion": 5,
       "science": 3
     },
@@ -12152,7 +10794,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Radio{/color} allows you to build {color:building_text}Broadcast Towers{/color} and {color:building_text}Stadiums{/color} and the {color:building_text}Eiffel Tower{/color} Wonder.",
+    "strategy": "{color:tech_text}Radio{/color} allows you to build {color:building_text}Broadcast Towers{/color} and {color:building_text}Stadiums{/color} and the {color:building_text}Eiffel Tower{/color} Wonder. {color:tech_text}Radio{/color} allows the construction of {color:building_text}Movie Theatre{/color} and {color:building_text}Hollywood{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -12183,15 +10825,16 @@
     "extraWaterSeeFrom": false,
     "featureProductionModifier": 0,
     "firstFreeTechs": 0,
-    "firstFreeUnit": null,
+    "firstFreeUnit": "military:scientist",
     "flavors": {
       "growth": 3,
       "military": 8,
-      "science": 3
+      "science": 9,
+      "production": 2
     },
     "goldTrading": false,
     "goodyTech": false,
-    "gridX": 44,
+    "gridX": 46,
     "gridY": 7,
     "happiness": 0,
     "health": 0,
@@ -12216,11 +10859,16 @@
             "research:metamaterials",
             "research:automated_traffic"
           ]
+        },
+        {
+          "any": [
+            "research:wireless_electricity"
+          ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Railgun{/color} is required to build {color:unit_text}Plasma Armor{/color} (with {color:tech_text}Controlled Plasma{/color}) and the {color:project_text}Anti-Missile Railgun{/color} project.",
+    "strategy": "{color:tech_text}Railgun{/color} is required to build {color:unit_text}Plasma Armor{/color} (with {color:tech_text}Railgun{/color}) and the {color:project_text}Anti-Missile Railgun{/color} project. {color:tech_text}Railgun{/color} allows you to train {color:unit_text}Plasma Armor{/color} and the {color:project_text}International Thermonuclear Experimental Reactor{/color} which is required for any civilization to build the {color:building_text}Fusion Power Plant{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -12294,136 +10942,6 @@
       "Sound",
       "SoundMP",
       "iAITradeModifier",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 6500,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_modern",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "gold": 1,
-      "growth": 5,
-      "production": 2,
-      "science": 3
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 39,
-    "gridY": 17,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/Ecology.dds,Art/Interface/Buttons/TechTree_Atlas.dds,3,3",
-    "id": "research:recycling",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Recycling",
-    "openBordersTrading": false,
-    "pedia": "\tRecycling is the reprocessing of materials into new products. Recycling generally prevents the waste of potentially useful materials, reduces the consumption of raw materials and reduces energy usage, and hence greenhouse gas emissions, compared to virgin production.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:ecology"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Recycling{/color} allows you to build {color:building_text}Recycling Centers{/color} and {color:building_text}Carhenge{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 4000,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {
-      "military:domain_sea": 1
-    },
-    "era": "foundation:era_industrial",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "gold": 7,
-      "growth": 7,
-      "production": 2,
-      "science": 4
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 30,
-    "gridY": 11,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/Refrigeration.dds,Art/Interface/Buttons/TechTree_Atlas.dds,1,7",
-    "id": "research:refrigeration",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Refrigeration",
-    "openBordersTrading": false,
-    "pedia": "\tRefrigeration is the technology of cooling objects to temperatures below the current ambient temperature. In addition to its most obvious function of chilling or freezing foods to delay spoilage, refrigeration plays a vital part in modern human civilization. Air conditioners allow people to live and function in environments that would otherwise be too hot. And many mechanical and electronic devices require cooling to function properly. [PARAGRAPH:2]A number of advanced technologies are heavily dependent upon refrigeration. Superconductors, for instance, function best at extremely low temperatures. Space ships and suits must be refrigerated if their inhabitants are to survive in direct sunlight. And the interruption of a nuclear reactor\u0027s cooling system is likely to have extremely unfortunate consequences for those nearby. [PARAGRAPH:2]The invention of the first modern refrigeration system is in dispute, with scientists from England, Australia, Germany and the United States laying claim to the honor. The earliest refrigeration machines were built to make ice; they were constructed in the 1850s. The first home refrigeration systems were constructed around 1900, and the first air conditioning systems were implemented several years later. Residential air conditioners began to gain widespread use in the United States in the 1950s. ",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:medicine"
-          ]
-        },
-        {
-          "any": [
-            "research:electricity"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Refrigeration{/color} increases the movement of all of your naval units by 1. It allows you to build {color:building_text}Supermarkets{/color} and allows Workers to build {color:highlight_text}Farms{/color} on {color:highlight_text}Deserts{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "SoundMP",
-      "bAllowsDesertFarming",
       "iAsset"
     ],
     "waterWork": false,
@@ -12716,7 +11234,7 @@
     "flavors": {
       "culture": 8,
       "gold": 1,
-      "growth": 2,
+      "growth": 4,
       "religion": 9
     },
     "goldTrading": false,
@@ -12736,7 +11254,7 @@
     "repeat": false,
     "requirements": null,
     "riverTrade": false,
-    "strategy": "{color:tech_text}Ritualism{/color} allows you to build {color:building_text}Monuments{/color} and {color:building_text}Lascaux Caves{/color} (with {color:tech_text}Hunting{/color}).",
+    "strategy": "{color:tech_text}Ritualism{/color} allows you to build {color:building_text}Monuments{/color} and {color:building_text}Lascaux Caves{/color} (with {color:tech_text}Hunting{/color}). {color:tech_text}Ritualism{/color} allows you to build the {color:building_text}Storyteller Circle{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -13100,7 +11618,8 @@
     "flavors": {
       "gold": 2,
       "military": 3,
-      "science": 8
+      "science": 8,
+      "production": 2
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -13127,7 +11646,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Satellites{/color} reveals the entire World Map and allows you to build {color:building_text}Military Satellites{/color}.",
+    "strategy": "{color:tech_text}Satellites{/color} reveals the entire World Map and allows you to build {color:building_text}Military Satellites{/color}. {color:tech_text}Satellites{/color} is required to build the {color:project_text}Apollo Program{/color} and {color:project_text}Hubble Space Telescope{/color} projects, the {color:building_text}Communication Satellites{/color}, and the {color:building_text}Deep Space Research Institute{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -13206,72 +11725,6 @@
       "Quote",
       "Sound",
       "SoundMP",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 3400,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_industrial",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "growth": 3,
-      "military": 5,
-      "production": 5,
-      "science": 5
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 27,
-    "gridY": 13,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/Screw_propeller.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,6,15",
-    "id": "research:screw_propeller",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Screw Propeller",
-    "openBordersTrading": false,
-    "pedia": "\tThe principle employed in using a screw propeller is used in sculling. It is part of the skill of propelling a Venetian gondola but was used in a less refined way in other parts of Europe and probably elsewhere. [PARAGRAPH:2]In sculling, a single blade is moved through an arc, from side to side taking care to keep presenting the blade to the water at the effective angle. The innovation introduced with the screw propeller was the extension of that arc through more than 360 degrees by attaching the blade to a rotating shaft. In practice, there has to be more than one blade so as to balance the forces involved. The exception is the Single-blade propeller system. [PARAGRAPH:2]The origin of the actual screw propeller starts, in the West, with Archimedes, who used a screw to lift water for irrigation and bailing boats, so famously that it became known as the Archimedes screw. It was probably an application of spiral movement in space (spirals were a special study of Archimedes) to a hollow segmented water-wheel used for irrigation by Egyptians for centuries. Leonardo da Vinci adopted the principle to drive his theoretical helicopter, sketches of which involved a large canvas screw overhead. [PARAGRAPH:2]In 1784, J. P. Paucton proposed a gyrocopter-like aircraft using similar screws for both lift and propulsion. At about the same time, James Watt proposed using screws to propel boats, although he did not use them for his steam engines. This was not his own invention, though; Toogood and Hays had patented it a century earlier, and it had become an uncommon use as a means of propelling boats since that time. [PARAGRAPH:2]By 1827 Robert Welch had invented a screw propeller which had multiple blades fastened around a conical base; this new method of propulsion allowed steam ships to travel at much greater speeds without using sails thereby making ocean travel faster. Propellers remained extremely inefficient and little-utilized until 1835, when Francis Pettit Smith discovered a new way of building propellers. Up to that time, propellers were literally screws, of considerable length. But during the testing of a boat propelled by one, the screw snapped off, leaving a fragment shaped much like a modern boat propeller. The boat moved faster with the broken propeller.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:naval_tactics"
-          ]
-        },
-        {
-          "any": [
-            "research:steam_power"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Screw Propeller{/color} allows you to construct {color:unit_text}Ironclad{/color} and {color:unit_text}Modern Workboat{/color} and is required to found {color:highlight_text}Sid\u0027s Sushi Co{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
       "iAsset"
     ],
     "waterWork": false,
@@ -13486,68 +11939,6 @@
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
-    "cost": 5750,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_modern",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "gold": 2,
-      "growth": 2,
-      "military": 1,
-      "production": 10,
-      "science": 10
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 36,
-    "gridY": 13,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,7,7",
-    "id": "research:seismology",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Seismology",
-    "openBordersTrading": false,
-    "pedia": "\tSeismology (from the Greek seismos = earthquake and logos = knowledge ) is the scientific study of earthquakes and the propagation of elastic waves through the Earth. The field also includes studies of earthquake effects, such as tsunamis as well as diverse seismic sources such as volcanic, tectonic, oceanic, atmospheric, and artificial processes (such as explosions). A related field that uses geology to infer information regarding past earthquakes is paleoseismology. A recording of earth motion as a function of time is called a seismogram. - Wikipedia",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:electronics"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Modern Seismology{/color} allows your Workers to build {color:highlight_text}Modern Mines{/color} and {color:highlight_text}Groundwater Wells{/color}. It also enhances the production of {color:highlight_text}Wells{/color} and {color:highlight_text}Offshore Platforms{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset",
-      "iPower"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
     "cost": 8500,
     "defensivePactTrading": false,
     "disable": false,
@@ -13558,11 +11949,14 @@
     "firstFreeTechs": 0,
     "firstFreeUnit": null,
     "flavors": {
-      "gold": 1,
-      "growth": 1,
-      "military": 1,
-      "production": 1,
-      "science": 9
+      "gold": 5,
+      "growth": 5,
+      "military": 3,
+      "production": 5,
+      "science": 10,
+      "culture": 5,
+      "espionage": 2,
+      "religion": 5
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -13585,18 +11979,24 @@
           "all": [
             "research:artificial_life",
             "research:quantum_computing",
-            "research:terra_computer"
+            "research:terra_computer",
+            "research:orbital_flight"
           ]
         },
         {
           "any": [
             "research:organic_cities"
           ]
+        },
+        {
+          "any": [
+            "research:planetary_economics"
+          ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Sentient Earth{/color} allows you to build the {color:unit_text}Hi-Tech Robot{/color} and is one of the technologies required to build the {color:building_text}Ascension Gate{/color}.",
+    "strategy": "{color:tech_text}Sentient Earth{/color} allows you to build the {color:unit_text}Hi-Tech Robot{/color} and is one of the technologies required to build the {color:building_text}Ascension Gate{/color}. {color:tech_text}Sentient Earth{/color} allows you to build the {color:building_text}Paradise Garden{/color} and the {color:unit_text}Nanite Cloud{/color}. Your Workers can {color:highlight_text}Terraform{/color} terrain and you can create the {color:project_text}Eden Project{/color}. This technology is also one of the technologies needed to construct the {color:building_text}Ascension Gate{/color} that allows you to win a {color:highlight_text}Scientific Victory{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -13653,8 +12053,8 @@
       "all": [
         {
           "all": [
-            "research:invisibility",
-            "research:megastructure_engineering"
+            "research:metamaterials",
+            "research:superstrong_alloys"
           ]
         },
         {
@@ -13859,7 +12259,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Siegecraft{/color} allows you to train {color:unit_text}Trebuchets{/color} and build {color:building_text}Castle Gatehouses{/color}, {color:building_text}Castle Keeps{/color}, and {color:building_text}Edinburgh Castle{/color}.",
+    "strategy": "{color:tech_text}Siegecraft{/color} allows you to train {color:unit_text}Trebuchets{/color} and build {color:building_text}Castle Gatehouses{/color} and {color:building_text}Castle Keeps{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -13921,7 +12321,7 @@
         },
         {
           "any": [
-            "research:artificial_intelligence"
+            "research:advanced_computers"
           ]
         }
       ]
@@ -14216,7 +12616,7 @@
     "firstFreeUnit": null,
     "flavors": {
       "gold": 2,
-      "growth": 7,
+      "growth": 10,
       "military": 3,
       "production": 7,
       "science": 7
@@ -14240,7 +12640,8 @@
       "all": [
         {
           "all": [
-            "research:orbital_flight"
+            "research:orbital_flight",
+            "research:advanced_computers"
           ]
         },
         {
@@ -14251,69 +12652,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Space Colonies{/color} allows you to build {color:building_text}Orbital Factories{/color} and {color:building_text}Zero G Sports Arenas{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset",
-      "iPower"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 4000,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 6750,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_modern",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "gold": 2,
-      "military": 3,
-      "production": 2,
-      "science": 7
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 40,
-    "gridY": 5,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/Space Flight.dds,Art/Interface/Buttons/Atlases/Source_Techtree_Atlas.dds,7,16",
-    "id": "research:space_flight",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Space Flight",
-    "openBordersTrading": false,
-    "pedia": "\tUtilizing the now well-developed science of rocketry, the modern exploration of space began in October 1957 when the Soviet Union launched Sputnik one. This tiny satellite orbited the earth for 57 days, providing information on radiation and other phenomena in the upper atmosphere. In less than a year, the United States had also launched a satellite, Explorer one. This started the \u0022space race\u0022, years of competition between the U.S. and the U.S.S.R. to achieve new frontiers in space exploration. Space flight advanced rapidly from the simple sub-orbital flights of the 1950s, to manned missions to Earth\u0027s moon in the late 1960s. The rapid growth of space technology led to many practical applications, such as weather and surveillance satellites, and vastly improved worldwide communications. [PARAGRAPH:2]Today, although hindered by severe government budget cuts, the exploration of space continues. Plans in the near future call for continued orbitalexploration via the space shuttle program, and the eventual construction of the multi-national, manned space station \u0022Freedom\u0022 in the early 21st century. Exactly what it is free from is not clear, but bureaucracy is one thing that definitely is still present.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:satellites"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Space Flight{/color} is required to build the {color:project_text}Apollo Program{/color} and {color:project_text}Hubble Space Telescope{/color} projects, the {color:building_text}Communication Satellites{/color}, and the {color:building_text}Deep Space Research Institute{/color}.",
+    "strategy": "{color:tech_text}Space Colonies{/color} allows you to build {color:building_text}Orbital Factories{/color} and {color:building_text}Zero G Sports Arenas{/color}. {color:tech_text}Space Colonies{/color} allows you to build the {color:building_text}SS Stasis Chamber{/color} spaceship part.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -14369,13 +12708,13 @@
       "all": [
         {
           "all": [
-            "research:recycling",
+            "research:ecology",
             "research:robotics"
           ]
         },
         {
           "any": [
-            "research:space_flight"
+            "research:satellites"
           ]
         }
       ]
@@ -14555,7 +12894,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Stealth{/color} is required to build {color:unit_text}Stiletto Boat{/color}, {color:unit_text}Stealth Submarine{/color} (with {color:tech_text}Fuel Cells{/color}), {color:unit_text}Modern Fighter{/color} (with {color:tech_text}Wearable Computers{/color}), and {color:unit_text}Stealth Bomber{/color}, {color:unit_text}Stealth Destroyer{/color}, and {color:unit_text}Stealth Fighter{/color} (with {color:tech_text}Robotics{/color}).",
+    "strategy": "{color:tech_text}Stealth{/color} is required to build {color:unit_text}Stiletto Boat{/color}, {color:unit_text}Modern Fighter{/color} (with {color:tech_text}Wearable Computers{/color}), and {color:unit_text}Stealth Bomber{/color}, {color:unit_text}Stealth Destroyer{/color}, and {color:unit_text}Stealth Fighter{/color} (with {color:tech_text}Robotics{/color}).",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -14613,7 +12952,8 @@
       "all": [
         {
           "all": [
-            "research:physics"
+            "research:physics",
+            "research:naval_tactics"
           ]
         },
         {
@@ -14624,7 +12964,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Steam Power{/color} reveals the {color:highlight_text}Coal{/color} resource. It allows building {color:building_text}Levees{/color} and allows you to produce {color:unit_text}Pioneers{/color} and {color:unit_text}Steamers{/color}.",
+    "strategy": "{color:tech_text}Steam Power{/color} reveals the {color:highlight_text}Coal{/color} resource. It allows building {color:building_text}Levees{/color} and allows you to produce {color:unit_text}Pioneers{/color}. {color:tech_text}Steam Power{/color} allows you to construct {color:unit_text}Ironclad{/color} and {color:unit_text}Modern Workboat{/color} and is required to found {color:highlight_text}Sid\u0027s Sushi Co{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -14684,7 +13024,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Steel{/color} allows you to build {color:building_text}Ironworks{/color} and {color:building_text}Steel Mills{/color} to produce {color:highlight_text}Steel{/color} resources. It also allows you to build {color:building_text}Barbwire Fence{/color}, {color:unit_text}Iron Frigate{/color}, and the {color:building_text}Statue of Liberty{/color}.",
+    "strategy": "{color:tech_text}Steel{/color} allows you to build {color:building_text}Ironworks{/color} and {color:building_text}Steel Mills{/color} to produce {color:highlight_text}Steel{/color} resources. It also allows you to build the {color:building_text}Statue of Liberty{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -14825,57 +13165,6 @@
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
-    "cost": 30,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_ancient",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "culture": 8,
-      "growth": 4,
-      "religion": 2
-    },
-    "goldTrading": false,
-    "goodyTech": true,
-    "gridX": 1,
-    "gridY": 19,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,4,4",
-    "id": "research:storytelling",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Storytelling",
-    "openBordersTrading": false,
-    "pedia": "Storytelling is an ancient human art, used for both education and entertainment. Long before writing, information was transmitted orally, and stories were an important part of that transmission. Stories were composed of formulaic phrases and themes which appeal to the human need for structure, and form one of the basics of a culture.",
-    "repeat": false,
-    "requirements": null,
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Storytelling{/color} allows you to build the {color:building_text}Storyteller Circle{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
     "cost": 7000,
     "defensivePactTrading": false,
     "disable": false,
@@ -14932,72 +13221,6 @@
   {
     "advancedStartCost": 100,
     "advancedStartCostIncrease": 0,
-    "aiWeight": 1000,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 6250,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_modern",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "military": 8,
-      "science": 4
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 38,
-    "gridY": 7,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/SupersonicFlight.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,8,1",
-    "id": "research:supersonic_flight",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Supersonic Flight",
-    "openBordersTrading": false,
-    "pedia": "\tSupersonic Flight refers to flight at speeds which are faster than sound travels; supersonic speeds are measured in \u0022Mach\u0022 numbers where Mach 1 refers to the exact speed of sound itself. When an aircraft passes the sound barrier, shock waves are created that cause a sonic boom which can be heard on the ground. Charles Yeager, a US pilot, was the first person to achieve supersonic flight in a Bell VS-1 rocket plane on 14th October 1947.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:computers"
-          ]
-        },
-        {
-          "any": [
-            "research:jet_propulsion"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Supersonic Flight{/color} allows you to train {color:unit_text}Jet Fighters{/color} and {color:unit_text}Strategic Bombers{/color} and enables the {color:highlight_text}Refuel in Air{/color} promotion.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "bRebaseAnywhere",
-      "iAITradeModifier",
-      "iAsset",
-      "iPower"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
@@ -15009,11 +13232,14 @@
     "extraWaterSeeFrom": false,
     "featureProductionModifier": 0,
     "firstFreeTechs": 0,
-    "firstFreeUnit": null,
+    "firstFreeUnit": "military:engineer",
     "flavors": {
       "military": 10,
-      "production": 5,
-      "science": 5
+      "production": 7,
+      "science": 7,
+      "culture": 7,
+      "growth": 10,
+      "religion": 2
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -15034,19 +13260,20 @@
       "all": [
         {
           "all": [
-            "research:advanced_computers"
+            "research:advanced_computers",
+            "research:wireless_electricity"
           ]
         },
         {
           "any": [
             "research:biomimetics",
-            "research:invisibility"
+            "research:metamaterials"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Superstrong Alloys{/color} allows you to build the {color:project_text}SS Casing{/color} spaceship part. It also allows you to train {color:unit_text}Siege Droid{/color}, {color:unit_text}EMP SAM Infantry{/color}, and {color:unit_text}Extraction Facility{/color}.",
+    "strategy": "{color:tech_text}Superstrong Alloys{/color} allows you to build the {color:project_text}SS Casing{/color} spaceship part. It also allows you to train {color:unit_text}Siege Droid{/color}, {color:unit_text}EMP SAM Infantry{/color}, and {color:unit_text}Extraction Facility{/color}. {color:tech_text}Superstrong Alloys{/color} allows you to construct {color:unit_text}Fusion Carriers{/color} and build {color:building_text}Arcologies{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -15069,66 +13296,6 @@
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
-    "cost": 6000,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_modern",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "gold": 2,
-      "military": 7
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 37,
-    "gridY": 9,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,3,13",
-    "id": "research:synthetic_fibers",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Synthetic Fibers",
-    "openBordersTrading": false,
-    "pedia": "\tSynthetic fibers are artificial substitutes for natural clothing fibers such as cotton and silk. Synthetic fibers are produced from various organic substances and petrochemicals, converting the base substances into long polymer chains that can be turned into thread and then into cloth. The first artificial fibers were developed in the late 1800\u0027s with the invention of \u0022Chardonnet silk\u0022, a possible replacement for real silk that never became popular due to extreme flammability. Rayon was invented in 1894, nylon in the late 1930\u0027s, and polyester in 1941. Aramid fibers are used to make body armor that is far lighter than metal.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:miniaturization"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Synthetic Fibers{/color} allows you to train {color:unit_text}Modern Infantry{/color} and {color:unit_text}Modern Paratroopers{/color} and found {color:building_text}Emperors Clothing{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "SoundMP",
-      "iAsset",
-      "iPower"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
     "cost": 3600,
     "defensivePactTrading": false,
     "disable": false,
@@ -15137,12 +13304,15 @@
     "extraWaterSeeFrom": false,
     "featureProductionModifier": 0,
     "firstFreeTechs": 0,
-    "firstFreeUnit": null,
+    "firstFreeUnit": "military:artist",
     "flavors": {
       "culture": 9,
       "military": 2,
       "religion": 5,
-      "science": 3
+      "science": 4,
+      "espionage": 7,
+      "gold": 1,
+      "production": 2
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -15170,11 +13340,16 @@
           "any": [
             "research:railroad"
           ]
+        },
+        {
+          "any": [
+            "research:replaceable_parts"
+          ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Telegraph{/color} allows you to build {color:building_text}Telegraph Office{/color}.",
+    "strategy": "{color:tech_text}Telegraph{/color} allows you to build {color:building_text}Telegraph Office{/color}. {color:tech_text}Telegraph{/color} allows you to train {color:unit_text}Agents{/color}. The first civilization to discover this technology receives a free {color:unit_text}Great Artist{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -15240,7 +13415,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Teleportation{/color} allows Workers to build {color:highlight_text}Jumplanes{/color} and cities to build {color:building_text}Matter Decompilers{/color}. It also is a required technology to build the {color:building_text}Ascension Gate{/color}.",
+    "strategy": "{color:tech_text}Teleportation{/color} allows Workers to build {color:highlight_text}Jumplanes{/color}. It also is a required technology to build the {color:building_text}Ascension Gate{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -15304,7 +13479,7 @@
         },
         {
           "any": [
-            "research:nanomining"
+            "research:nanobotics"
           ]
         }
       ]
@@ -15454,65 +13629,6 @@
       "Quote",
       "Sound",
       "SoundMP",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 4200,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_industrial",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "military": 1,
-      "production": 4,
-      "science": 10
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 31,
-    "gridY": 13,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/TheoryofRelativity.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,6,2",
-    "id": "research:theory_of_relativity",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Relativity",
-    "openBordersTrading": false,
-    "pedia": "\tThe Theory of Relativity is a theory describing the relative -- rather than the absolute -- character of motion, mass, and the interdependence of matter, time and space. [PARAGRAPH:2]Albert Einstein developed this theory in two parts. [PARAGRAPH:2]1. The special theory of relativity, stated that the laws of nature are the same for all observers in unaccelerated motion. Also the speed of light is independent of the motion of its source. [PARAGRAPH:2]2. The general theory of relativity, stated that the geometrical properties of space-time were to be conceived as modified locally by the presence of a body with mass. [PARAGRAPH:2]As part of this theory, Einstein developed the now well-known formula [E = mc2] ie. (Energy = mass * Speed of light (in a vacuum) squared.)",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "any": [
-            "research:radio"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Relativity{/color} is required to build {color:building_text}Einstein\u0027s Laboratory{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
       "iAsset"
     ],
     "waterWork": false,
@@ -15687,7 +13803,7 @@
       "all": [
         {
           "all": [
-            "research:imperialism"
+            "research:fascism"
           ]
         },
         {
@@ -15787,72 +13903,6 @@
     "aiWeight": 0,
     "bridgeBuilding": false,
     "canPassPeaks": false,
-    "cost": 7500,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "growth": 7,
-      "production": 2,
-      "science": 4
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 45,
-    "gridY": 13,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,3,9",
-    "id": "research:vertical_farming",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Vertical Farming",
-    "openBordersTrading": false,
-    "pedia": "\tVertical farming is a proposal to conduct large-scale agriculture in urban high-rises or \u0022farmscrapers\u0022. Using recycled resources and greenhouse methods such as hydroponics, these buildings would produce fruit, vegetables, edible mushrooms and algae year-round. Their proponents argue that, by allowing traditional outdoor farms to revert to a natural state and reducing the energy costs needed to transport foods to consumers, vertical farms could significantly alleviate climate change produced by excess atmospheric carbon. [PARAGRAPH:2]Dickson Despommier, a professor of environmental health sciences and microbiology at Columbia University in New York City, developed the idea of vertical farming in 1999 with graduate students in a medical ecology class. Architectural designs have been produced by Andrew Kranis at Columbia University and Gordon Graff at the University of Waterloo.[PARAGRAPH:2]Several potential advantages of vertical farming have been discussed by Despommier. Many of these benefits are obtained from scaling up hydroponic or aeroponic growing methods. Others relate to vertical farming building designs that would allow the use of renewable energy sources (wind and solar) and the recycling of materials of production such as water.[PARAGRAPH:2]Unlike traditional farming, indoor farming can produce crops year-round. All-season farming multiplies the productivity of the farmed surface by a factor of 4 to 6 depending on the crop. With some crops, such as strawberries, the factor may be as high as 30.[PARAGRAPH:2]Because it provides a controlled environment, the productivity of vertical farms would be independent of weather and protected from extreme weather events. Protection from extreme weather may become a crucial feature as climate change increases the occurrence of such events.[PARAGRAPH:2]The widespread adoption of vertical farming would allow much existing farmland to be returned to nature. This could reduce deforestation, desertification, and other consequences of agricultural encroachment on natural biomes.[PARAGRAPH:2]Because vertical farming allows crops to be grown closer to consumers, it may substantially reduce the amount of fossil fuels currently used to transport and refrigerate farm produce. Producing food indoors reduces or eliminates conventional plowing, planting, and harvesting by farm machinery powered by fossil fuels. Burning less fossil fuel would reduce air pollution and the carbon dioxide emissions that cause climate change.[PARAGRAPH:2]The controlled growing environment and recycling reduces the need for pesticides, herbicides, and fertilizers. Advocates claim that producing organic crops in vertical farms is practical and the most likely production and marketing strategy.[PARAGRAPH:2]Because water recycling is more practical and economic in a controlled agricultural environment, vertical farming would use much less water than traditional farming. Vertical farming would convert black and gray water into potable water by collecting the water released into the air by evapotranspiration. Today, over 70% of the liquid fresh water on Earth is used for conventional agriculture. The agriculture often pollutes the water with fertilizers and pesticides. Vertical farms will use less water, and recycle it. The recycling condenses water transpired from the plants. This recycled water is pure, and can be used for crops or drinking.[PARAGRAPH:2]Vertical farms are potential locations for power generation. Methane digesters could be built on site to transform the organic waste generated at the farm into Biogas which is generally composed of 65% methane along with a host of other gasses. This Biogas can then be burned to generate electricity that can either be consumed at the farm or added to the grid.[PARAGRAPH:2]Because vertical farming would be conducted in a controlled indoor environment, there is opportunity to reduce the incidence of many infectious diseases that are acquired at the agricultural interface.[PARAGRAPH:2]Vertical Farming, used in conjunction with other technologies and socioeconomic practices, could allow cities to expand while remaining largely self sufficient. This would allow for large urban centers that could grow without destroying considerably larger areas of forest to provide food for their people.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:hydroponics",
-            "research:metamaterials"
-          ]
-        },
-        {
-          "any": [
-            "research:ecological_engineering"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Vertical Farming{/color} allows you to build {color:building_text}Farmscrapers{/color} and increases the commerce production of {color:highlight_text}Farms{/color} and {color:highlight_text}Plantations{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
     "cost": 7000,
     "defensivePactTrading": false,
     "disable": false,
@@ -15861,12 +13911,13 @@
     "extraWaterSeeFrom": false,
     "featureProductionModifier": 0,
     "firstFreeTechs": 0,
-    "firstFreeUnit": null,
+    "firstFreeUnit": "military:prophet",
     "flavors": {
       "gold": 10,
       "military": 2,
       "production": 2,
-      "science": 4
+      "science": 4,
+      "culture": 8
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -15887,83 +13938,23 @@
       "all": [
         {
           "all": [
-            "research:counterculture"
+            "research:consumerism"
           ]
         },
         {
           "any": [
             "research:communication_networks"
           ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Virtual Reality{/color} allows you to build the {color:building_text}E-Bank{/color}, the {color:building_text}Combat Simulator{/color}, and the {color:building_text}Flight Simulator{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 8000,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "military": 10,
-      "production": 5,
-      "science": 5
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 49,
-    "gridY": 1,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/Empty.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,4,11",
-    "id": "research:warmachines",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Warmachines",
-    "openBordersTrading": false,
-    "pedia": "\t",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:cybernetics",
-            "research:superstrong_alloys"
-          ]
         },
         {
           "any": [
-            "research:fusion"
+            "research:ecology"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Warmachines{/color} is required to train {color:unit_text}Anti-Personnel Mech{/color}, {color:unit_text}Scout Mech{/color}, {color:unit_text}Dropship{/color}, and {color:unit_text}Fusion Cruiser{/color} (with {color:tech_text}Fusion{/color} and {color:tech_text}Nanobotics{/color}).",
+    "strategy": "{color:tech_text}Virtual Reality{/color} allows you to build the {color:building_text}E-Bank{/color}, the {color:building_text}Combat Simulator{/color}, and the {color:building_text}Flight Simulator{/color}. {color:tech_text}Virtual Reality{/color} allows you to build the {color:building_text}Woodstock{/color} and (along with {color:tech_text}Communication Networks{/color} tech) {color:building_text}Burning Man{/color} wonders.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -15972,7 +13963,6 @@
       "Advisor",
       "Quote",
       "Sound",
-      "iAITradeModifier",
       "iAsset"
     ],
     "waterWork": false,
@@ -16029,7 +14019,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Canals{/color} allows construction of the  {color:building_text}Aqueduct{/color}, {color:building_text}Bath House{/color}, and {color:building_text}Irrigation Canals{/color} city improvements and the {color:building_text}Pont du Gard{/color} Wonder.",
+    "strategy": "{color:tech_text}Canals{/color} allows construction of the  {color:building_text}Aqueduct{/color}, {color:building_text}Bath House{/color}, and {color:building_text}Irrigation Canals{/color} city improvements.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -16039,79 +14029,6 @@
       "Quote",
       "Sound",
       "iAsset"
-    ],
-    "waterWork": false,
-    "workerSpeedModifier": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "aiWeight": 0,
-    "bridgeBuilding": false,
-    "canPassPeaks": false,
-    "cost": 8500,
-    "defensivePactTrading": false,
-    "disable": false,
-    "domainExtraMoves": {},
-    "era": "foundation:era_transhuman",
-    "extraWaterSeeFrom": false,
-    "featureProductionModifier": 0,
-    "firstFreeTechs": 0,
-    "firstFreeUnit": null,
-    "flavors": {
-      "culture": 5,
-      "espionage": 2,
-      "gold": 5,
-      "growth": 5,
-      "military": 3,
-      "production": 5,
-      "religion": 5,
-      "science": 10
-    },
-    "goldTrading": false,
-    "goodyTech": false,
-    "gridX": 50,
-    "gridY": 9,
-    "happiness": 0,
-    "health": 0,
-    "help": "",
-    "icon": ",Art/Interface/Buttons/TechTree/weather_control.dds,Art/Interface/Buttons/Atlases/Source_techtree_atlas2.dds,5,3",
-    "id": "research:weather_control",
-    "ignoreIrrigation": false,
-    "irrigation": false,
-    "name": "Weather Control",
-    "openBordersTrading": false,
-    "pedia": "\tWeather control is the act of manipulating or altering certain aspects of the environment to produce desirable changes in weather.",
-    "repeat": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:orbital_flight",
-            "research:terra_computer",
-            "research:quantum_computing"
-          ]
-        },
-        {
-          "any": [
-            "research:planetary_economics"
-          ]
-        }
-      ]
-    },
-    "riverTrade": false,
-    "strategy": "{color:tech_text}Weather Control{/color} allows you to build the {color:building_text}Paradise Garden{/color} and the {color:unit_text}Nanite Cloud{/color}. Your Workers can {color:highlight_text}Terraform{/color} terrain and you can create the {color:project_text}Eden Project{/color}. This technology is also one of the technologies needed to construct the {color:building_text}Ascension Gate{/color} that allows you to win a {color:highlight_text}Scientific Victory{/color}.",
-    "techTrading": false,
-    "trade": true,
-    "tradeTerrains": {},
-    "unitClassStrengthChanges": {},
-    "unsupported": [
-      "Advisor",
-      "Quote",
-      "Sound",
-      "iAITradeModifier",
-      "iAsset",
-      "iPower"
     ],
     "waterWork": false,
     "workerSpeedModifier": 0
@@ -16196,12 +14113,13 @@
     "extraWaterSeeFrom": false,
     "featureProductionModifier": 0,
     "firstFreeTechs": 0,
-    "firstFreeUnit": null,
+    "firstFreeUnit": "military:artist",
     "flavors": {
       "gold": 2,
-      "military": 4,
+      "military": 8,
       "production": 10,
-      "science": 7
+      "science": 7,
+      "culture": 8
     },
     "goldTrading": false,
     "goodyTech": false,
@@ -16222,13 +14140,13 @@
       "all": [
         {
           "any": [
-            "research:mesh_networks"
+            "research:advanced_computers"
           ]
         }
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Wireless Electricity{/color} allows you to construct {color:unit_text}Walker Mech{/color} and build {color:building_text}Holographic Combat Simulator{/color} and {color:building_text}Holographic Flight Simulator{/color}. It also improves the yields of {color:highlight_text}Watermills{/color}, {color:highlight_text}Windtraps{/color}, and {color:highlight_text}Desert Windmills{/color}.",
+    "strategy": "{color:tech_text}Wireless Electricity{/color} allows you to construct {color:unit_text}Walker Mech{/color} and build {color:building_text}Holographic Combat Simulator{/color}. It also improves the yields of {color:highlight_text}Watermills{/color}, {color:highlight_text}Windtraps{/color}, and {color:highlight_text}Desert Windmills{/color}. {color:tech_text}Wireless Electricity{/color} allows you to build {color:building_text}Holotheatres{/color} and {color:building_text}Holographic Combat Simulators{/color}, as well as the {color:project_text}SS Cockpit{/color} spaceship component. The first civilization to discover this technology receives a free {color:unit_text}Great Artist{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -16293,7 +14211,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Woodworking{/color} increases your production through the {color:building_text}Carpenter{/color} building and the {color:highlight_text}Woodcutter{/color} improvement. It also allows you to build {color:unit_text}Rams{/color} for early attacking and {color:building_text}Palisades{/color} for early defense.",
+    "strategy": "{color:tech_text}Woodworking{/color} increases your production through the {color:highlight_text}Woodcutter{/color} improvement. It also allows you to build {color:unit_text}Rams{/color} for early attacking and {color:building_text}Palisades{/color} for early defense.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},

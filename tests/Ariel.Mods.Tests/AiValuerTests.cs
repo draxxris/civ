@@ -214,7 +214,7 @@ public sealed class AiValuerTests
             sim.State.Turn = 60;
             var city = sim.State.Cities[0];
             city.Population = 1;
-            sim.TeamOf(0).Techs.UnionWith(["research:ritualism", "research:stone_tools", "research:storytelling", "research:agriculture"]);
+            sim.TeamOf(0).Techs.UnionWith(["research:ritualism", "research:stone_tools", "research:agriculture"]);
             for (int i = 0; i < 3; i++) AddUnit(sim, 0, Warrior, 4, 4);
             buildable = Buildable(sim, city).ToArray();
             CityPlan(sim);

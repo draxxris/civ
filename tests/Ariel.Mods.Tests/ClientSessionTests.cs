@@ -665,7 +665,7 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         // A world wonder and a national wonder land in the wonder tab; a building whose limits declare NoLimit keeps its
         // own copies (the corporation buildings) and stays an ordinary building.
         Assert.Contains(wonders, c => c.Id == "religion:abu_simbel");
-        Assert.Contains(wonders, c => c.Id == "cities:amusement_park");
+        Assert.Contains(wonders, c => c.Id == "cities:school_of_medicine");
         Assert.Contains(buildings, c => c.Id == "cities:aluminum_factory");
         Assert.DoesNotContain(buildings, c => c.Id == "religion:abu_simbel");
         Assert.DoesNotContain(wonders, c => c.Id == "cities:aluminum_factory");

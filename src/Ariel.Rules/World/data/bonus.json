@@ -441,7 +441,7 @@
     "strategy": "",
     "terrains": {},
     "tilesPer": 0,
-    "tradeTech": "research:civil_engineering",
+    "tradeTech": "research:industrialism",
     "unique": 0,
     "unsupported": [
       "ArtDefineTag"
@@ -493,7 +493,7 @@
     "strategy": "",
     "terrains": {},
     "tilesPer": 0,
-    "tradeTech": "research:organic_chemistry",
+    "tradeTech": "research:biology",
     "unique": 0,
     "unsupported": [
       "ArtDefineTag",
@@ -1311,7 +1311,7 @@
     "strategy": "",
     "terrains": {},
     "tilesPer": 0,
-    "tradeTech": "research:organic_chemistry",
+    "tradeTech": "research:biology",
     "unique": 0,
     "unsupported": [
       "ArtDefineTag",
@@ -2183,7 +2183,7 @@
     "placementOrder": 6,
     "player": 0,
     "requirements": null,
-    "revealTech": "research:seismology",
+    "revealTech": "research:ecology",
     "strategy": "",
     "terrains": {
       "world:ocean": true
@@ -3795,7 +3795,7 @@
     "placementOrder": 5,
     "player": 0,
     "requirements": null,
-    "revealTech": "research:seismology",
+    "revealTech": "research:ecology",
     "strategy": "",
     "terrains": {
       "world:desert": true,
@@ -3922,7 +3922,7 @@
     "placementOrder": 0,
     "player": 100,
     "requirements": null,
-    "revealTech": "research:theory_of_relativity",
+    "revealTech": "research:fission",
     "strategy": "",
     "terrains": {
       "world:desert": true,

@@ -28,11 +28,5 @@
     "catalog_id": "cities:zulu_ikhanda",
     "label": "Ikhanda",
     "subject": "Zulu ikhanda with a circular cattle enclosure, thatched council huts, timber palisade, and broad central yard"
-  },
-  {
-    "path": "src/Ariel.Rules/Cities/art/icons/zurich_orbital_uplink.png",
-    "catalog_id": "cities:zurich_orbital_uplink",
-    "label": "Zurich-Orbital Uplink",
-    "subject": "Orbital communications uplink with a rooftop dish, luminous signal beam, glass control tower, and starry sky"
   }
 ]

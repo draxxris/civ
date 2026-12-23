@@ -30,13 +30,15 @@ public static class CityBuildingRules
     public static IReadOnlyList<B> Effective(Simulation sim, City city, IEnumerable<string> buildings) =>
         new Selection(sim, city, buildings).Effective();
 
-    /// <summary>Whether the replacer replaces the building: it names the building or its class in its own
-    /// <c>ReplaceBuildings</c>, or the building names the replacer in <c>ReplacedBy</c>, as a mod's building does about
-    /// the base buildings that replace it.</summary>
+    /// <summary>Whether the replacer replaces the building: the building names the replacer or its class in its own
+    /// <c>ReplacedBy</c> (the Forge names the Factory), or the replacer names the building or its class in
+    /// <c>ReplaceBuildings</c>, as a mod's building does about the base buildings it replaces (a religion's temple and
+    /// the Fire Pit).</summary>
     public static bool Replaces(B replacer, B building) => replacer.Id != building.Id
-        && (replacer.ReplaceBuildings.GetValueOrDefault(building.DefaultBuilding)
-            || replacer.ReplaceBuildings.GetValueOrDefault(building.Id)
-            || building.ReplacedBy.Contains(replacer.Id, StringComparer.Ordinal));
+        && (building.ReplacedBy.Contains(replacer.DefaultBuilding, StringComparer.Ordinal)
+            || building.ReplacedBy.Contains(replacer.Id, StringComparer.Ordinal)
+            || replacer.ReplaceBuildings.GetValueOrDefault(building.DefaultBuilding)
+            || replacer.ReplaceBuildings.GetValueOrDefault(building.Id));
 
     /// <summary>A wonder is a building the world, a team or a player may hold only so many of. A building that declares
     /// no limit of its own covers its copies with `ClassLimits.NoLimit` (corporation buildings, the palace) and is not a
@@ -50,8 +52,8 @@ public static class CityBuildingRules
     private static IReadOnlyList<B> ReplacersOf(ContentDb content, B building) =>
         ReplacerTables.GetValue(content, BuildReplacers).GetValueOrDefault(building.Id, []);
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ContentDb, Dictionary<string, B[]>> ReplacerTables = new();
-    // Inverts the two ways a replacement is named: the replacer's ReplaceBuildings (a building id or class, set to
-    // true) and the replaced building's ReplacedBy. Replaces is asked of every pair found, so the relation is its own.
+    // Inverts the two ways a replacement is named: the replaced building's ReplacedBy and the replacer's
+    // ReplaceBuildings (each a building id or class). Replaces is asked of every pair found, so the relation is its own.
     private static Dictionary<string, B[]> BuildReplacers(ContentDb content)
     {
         var all = content.Get<B>().All.ToArray();
@@ -67,8 +69,9 @@ public static class CityBuildingRules
                 if (replaces && named.TryGetValue(name, out var buildings))
                     foreach (var building in buildings) Found(replacer, building);
         foreach (var building in all)
-            foreach (var id in building.ReplacedBy)
-                if (content.Get<B>().TryGet(id, out var replacer)) Found(replacer, building);
+            foreach (var name in building.ReplacedBy)
+                if (named.TryGetValue(name, out var replacers))
+                    foreach (var replacer in replacers) Found(replacer, building);
         return found.ToDictionary(p => p.Key, p => p.Value.Values.ToArray(), StringComparer.Ordinal);
 
         void Add(string name, B building)

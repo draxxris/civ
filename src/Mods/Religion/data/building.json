@@ -1295,11 +1295,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -1727,11 +1727,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -2175,11 +2175,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -2607,11 +2607,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -3055,11 +3055,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -3487,11 +3487,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -4151,11 +4151,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -4583,11 +4583,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -5279,7 +5279,7 @@
       "gold": 0,
       "research": 4
     },
-    "obsoleteTech": "research:theory_of_relativity",
+    "obsoleteTech": "research:fission",
     "occupationTimeModifier": 0,
     "pedia": "Dosan Seowon (alternatively, Tosansowon) was established in 1574 in what is present day Andong, South Korea, in memory of and four years after the death of Confucian scholar Yi Hwang by some of his disciples and other Confucian authorities. Yi Hwang had retired to the location in 1549 and begun construction on the facility, a private Confucian academy offering instruction in the classics and honouring the sages with regular memorial rites.  Like other Confucian academies, Dosan Seowon serves two purposes: education and commemoration. The site was well known in Korea as one of the leading academies and was home to the Toegye School of Thought for over 400 years. Although the educational function of the facility has long since ceased, the commemorative ceremonies have been and are still held twice a year.",
     "populationGrowthPercent": 0,
@@ -5772,11 +5772,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -6203,11 +6203,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -6873,11 +6873,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -7090,11 +7090,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -7792,11 +7792,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -8224,11 +8224,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -9109,11 +9109,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -9541,11 +9541,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -10462,11 +10462,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -10894,11 +10894,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -11349,11 +11349,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:press_agency": true,
-      "cities:printer": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:printer",
+      "cities:tv_station"
+    ],
     "requirements": {
       "all": [
         {
@@ -12032,11 +12032,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -12467,11 +12467,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -13182,7 +13182,7 @@
       "all": [
         {
           "all": [
-            "research:propaganda"
+            "research:applied_economics"
           ]
         },
         {
@@ -13868,12 +13868,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:press_agency": true,
-      "cities:printer": true,
-      "cities:tv_station": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:printer",
+      "cities:tv_station"
+    ],
     "requirements": {
       "all": [
         {
@@ -14542,11 +14541,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -14974,11 +14973,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -15638,11 +15637,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -16070,11 +16069,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -17833,11 +17832,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {
-      "cities:infomatrix": true,
-      "cities:public_school": true
-    },
-    "replacedBy": [],
+    "replaceBuildings": {},
+    "replacedBy": [
+      "cities:infomatrix",
+      "cities:public_school"
+    ],
     "requirements": {
       "all": [
         {
@@ -18265,11 +18264,11 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:firepit",
-      "cities:sacrificial_altar"
-    ],
+    "replaceBuildings": {
+      "cities:firepit": true,
+      "cities:sacrificial_altar": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {

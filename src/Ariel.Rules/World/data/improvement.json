@@ -517,6 +517,11 @@
     "routeYieldChanges": {},
     "strategy": "",
     "techYieldChanges": {
+      "research:biology": {
+        "commerce": 0,
+        "food": 1,
+        "production": 0
+      },
       "research:currency": {
         "commerce": 1,
         "food": 0,
@@ -536,11 +541,6 @@
         "commerce": 0,
         "food": 0,
         "production": 1
-      },
-      "research:organic_chemistry": {
-        "commerce": 0,
-        "food": 1,
-        "production": 0
       }
     },
     "tilesPerGoody": 0,
@@ -1141,7 +1141,7 @@
       "food": 0,
       "production": 0
     },
-    "prereqTech": "research:vertical_farming",
+    "prereqTech": "research:ecological_engineering",
     "requirements": null,
     "requiresFeature": false,
     "requiresFlatlands": true,
@@ -1290,15 +1290,15 @@
         "food": 0,
         "production": 0
       },
-      "research:nanomining": {
-        "commerce": 2,
-        "food": 0,
-        "production": 1
-      },
-      "research:seismology": {
+      "research:ecology": {
         "commerce": 3,
         "food": 0,
         "production": 0
+      },
+      "research:nanobotics": {
+        "commerce": 2,
+        "food": 0,
+        "production": 1
       }
     },
     "tilesPerGoody": 0,
@@ -1503,6 +1503,11 @@
     "routeYieldChanges": {},
     "strategy": "",
     "techYieldChanges": {
+      "research:biology": {
+        "commerce": 0,
+        "food": 1,
+        "production": 0
+      },
       "research:crop_rotation": {
         "commerce": 0,
         "food": 1,
@@ -1510,11 +1515,6 @@
       },
       "research:genetics": {
         "commerce": 1,
-        "food": 1,
-        "production": 0
-      },
-      "research:organic_chemistry": {
-        "commerce": 0,
         "food": 1,
         "production": 0
       }
@@ -1650,12 +1650,12 @@
         "food": 1,
         "production": 0
       },
-      "research:hydroponics": {
+      "research:ecology": {
         "commerce": 1,
         "food": 1,
         "production": 0
       },
-      "research:screw_propeller": {
+      "research:steam_power": {
         "commerce": 0,
         "food": 1,
         "production": 0
@@ -2158,12 +2158,12 @@
         "food": 1,
         "production": 0
       },
-      "research:hydroponics": {
+      "research:ecology": {
         "commerce": 2,
         "food": 1,
         "production": 0
       },
-      "research:weather_control": {
+      "research:sentient_earth": {
         "commerce": 3,
         "food": 0,
         "production": 0
@@ -2330,7 +2330,7 @@
       "food": 0,
       "production": 0
     },
-    "prereqTech": "research:environmental_economics",
+    "prereqTech": "research:ecological_engineering",
     "requirements": null,
     "requiresFeature": true,
     "requiresFlatlands": false,
@@ -3102,7 +3102,7 @@
       "food": 0,
       "production": 0
     },
-    "prereqTech": "research:seismology",
+    "prereqTech": "research:ecology",
     "requirements": null,
     "requiresFeature": false,
     "requiresFlatlands": false,
@@ -3153,7 +3153,7 @@
     },
     "strategy": "",
     "techYieldChanges": {
-      "research:nanomining": {
+      "research:nanobotics": {
         "commerce": 0,
         "food": 0,
         "production": 2
@@ -3236,7 +3236,7 @@
     "routeYieldChanges": {},
     "strategy": "",
     "techYieldChanges": {
-      "research:seismology": {
+      "research:ecology": {
         "commerce": 2,
         "food": 0,
         "production": 1
@@ -3353,12 +3353,12 @@
         "food": 0,
         "production": 1
       },
-      "research:genetics": {
+      "research:electricity": {
         "commerce": 0,
         "food": 1,
         "production": 0
       },
-      "research:refrigeration": {
+      "research:genetics": {
         "commerce": 0,
         "food": 1,
         "production": 0
@@ -3620,6 +3620,11 @@
     "routeYieldChanges": {},
     "strategy": "",
     "techYieldChanges": {
+      "research:biology": {
+        "commerce": 2,
+        "food": 0,
+        "production": 0
+      },
       "research:crop_rotation": {
         "commerce": 0,
         "food": 1,
@@ -3628,11 +3633,6 @@
       "research:genetics": {
         "commerce": 2,
         "food": 1,
-        "production": 0
-      },
-      "research:organic_chemistry": {
-        "commerce": 2,
-        "food": 0,
         "production": 0
       }
     },
@@ -3774,15 +3774,15 @@
         "food": 0,
         "production": 0
       },
+      "research:ecology": {
+        "commerce": 1,
+        "food": 0,
+        "production": 2
+      },
       "research:explosives": {
         "commerce": 0,
         "food": 0,
         "production": 1
-      },
-      "research:seismology": {
-        "commerce": 1,
-        "food": 0,
-        "production": 2
       }
     },
     "tilesPerGoody": 0,
@@ -4738,13 +4738,13 @@
     "routeYieldChanges": {},
     "strategy": "",
     "techYieldChanges": {
-      "research:electricity": {
-        "commerce": 2,
+      "research:ecological_engineering": {
+        "commerce": 0,
         "food": 0,
         "production": 1
       },
-      "research:environmental_economics": {
-        "commerce": 0,
+      "research:electricity": {
+        "commerce": 2,
         "food": 0,
         "production": 1
       },
@@ -4835,15 +4835,15 @@
     "routeYieldChanges": {},
     "strategy": "",
     "techYieldChanges": {
-      "research:nanomining": {
-        "commerce": 2,
-        "food": 0,
-        "production": 2
-      },
-      "research:seismology": {
+      "research:ecology": {
         "commerce": 2,
         "food": 0,
         "production": 1
+      },
+      "research:nanobotics": {
+        "commerce": 2,
+        "food": 0,
+        "production": 2
       }
     },
     "tilesPerGoody": 0,
@@ -4927,7 +4927,7 @@
         "food": 1,
         "production": 2
       },
-      "research:hydroponics": {
+      "research:ecology": {
         "commerce": 1,
         "food": 0,
         "production": 0
@@ -4937,7 +4937,7 @@
         "food": 0,
         "production": 1
       },
-      "research:screw_propeller": {
+      "research:steam_power": {
         "commerce": 0,
         "food": 1,
         "production": 0
@@ -5084,7 +5084,7 @@
     "routeYieldChanges": {},
     "strategy": "",
     "techYieldChanges": {
-      "research:weather_control": {
+      "research:sentient_earth": {
         "commerce": 0,
         "food": 1,
         "production": 1
@@ -5170,6 +5170,11 @@
     "routeYieldChanges": {},
     "strategy": "",
     "techYieldChanges": {
+      "research:biology": {
+        "commerce": 1,
+        "food": 1,
+        "production": 0
+      },
       "research:crop_rotation": {
         "commerce": 0,
         "food": 1,
@@ -5183,11 +5188,6 @@
       "research:globalization": {
         "commerce": 2,
         "food": 0,
-        "production": 0
-      },
-      "research:organic_chemistry": {
-        "commerce": 1,
-        "food": 1,
         "production": 0
       }
     },

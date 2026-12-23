@@ -20,7 +20,7 @@ public sealed class ProductionSummaryTests(LoadedMods mods) : IClassFixture<Load
     [InlineData("cities:building", "cities:library", "+2 [icon=culture], +15% [icon=research], +1 scientist slot")]
     [InlineData("cities:building", "cities:university", "+3 [icon=culture], +25% [icon=research], +1 scientist slot")]
     [InlineData("cities:building", "cities:walls", "+30% [icon=defence]")]
-    [InlineData("cities:building", "cities:edinburgh_castle", "+100% [icon=defence], +4 [icon=culture]")]
+    [InlineData("cities:building", "cities:national_redoubt", "+50% [icon=defence]")]
     [InlineData("cities:building", "cities:granary", "+1 [icon=health], Keeps 30% [icon=food] on growth")]
     [InlineData("cities:building", "cities:forge", "+15% [icon=production], -1 [icon=health], +1 engineer slot")]
     [InlineData("cities:building", "cities:market", "+25% [icon=gold], +1 merchant slot")]
@@ -69,7 +69,7 @@ public sealed class ProductionSummaryTests(LoadedMods mods) : IClassFixture<Load
                 Assert.True(summary.Split(", ").Length <= 3, $"{def.Id}: '{summary}' names more than three effects");
                 checkedItems++;
             }
-        Assert.True(checkedItems > 800);
+        Assert.True(checkedItems > 700);
     }
 
     [Fact]

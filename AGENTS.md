@@ -11,6 +11,10 @@ Run `mise run help` at the start of every session to see supported tasks.
 - Use `mise run <task>` instead of calling `tools/*.sh`, `tools/**/*.py`, `dotnet`, or `godot-mono` directly. Tasks encode required prerequisites (LFS assets, thermal gating, build flags).
 - If a workflow lacks a task, add one to `mise.toml` rather than running raw scripts.
 
+## Content Data
+
+The `data/*.json` files are edited by hand and are the source of truth. The content importer (`tools/Ariel.ContentImport`) is disabled: never re-enable it or copy its output into `src/`, which would bring back content that was cut.
+
 ## Art Assets (git-lfs)
 
 Models and terrain textures are stored in git-lfs. Fresh worktrees may only contain pointer files, causing `"is not a GLB"` test failures or missing scatter models. Build and test tasks depend on the hidden `assets` task (`git lfs checkout`, falling back to `git lfs pull` only for missing objects). If you hit an LFS failure, run `mise run assets`.

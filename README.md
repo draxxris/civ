@@ -113,8 +113,8 @@ suite. Run extractor tests when the source assets or importer change.
 
 ## Content
 
-Rules content is compiled into the mods' `data/` folders by `tools/Ariel.ContentImport`
-from a local extraction.
+The `data/` folders are maintained by hand. `tools/Ariel.ContentImport` first produced
+them and is now disabled.
 
 ## 3D terrain and nature art
 

@@ -208,8 +208,8 @@ public sealed class CorporationRulesTests
     {
         var sim = P6RulesScenario.Create(); var city = sim.State.Cities[0];
         string headquarters = GameFactory.Headquarters(sim, Cereal);
-        Assert.Contains("Required tech: research:organic_chemistry", Refusals(sim, city, headquarters));
-        sim.TeamOf(0).Techs.Add("research:organic_chemistry");
+        Assert.Contains("Required tech: research:biology", Refusals(sim, city, headquarters));
+        sim.TeamOf(0).Techs.Add("research:biology");
         Assert.Equal(["Requires a connected corporation resource"], Refusals(sim, city, headquarters));
         P6RulesScenario.Resource(sim, city, "world:corn");
         Assert.Empty(Refusals(sim, city, headquarters));
@@ -223,7 +223,7 @@ public sealed class CorporationRulesTests
         string headquarters = GameFactory.Headquarters(sim, Cereal);
         foreach (var (player, at) in new[] { (0, city), (1, rival) })
         {
-            sim.TeamOf(player).Techs.Add("research:organic_chemistry");
+            sim.TeamOf(player).Techs.Add("research:biology");
             P6RulesScenario.Resource(sim, at, "world:corn");
             QueueFinished(sim, at, headquarters);
         }
@@ -252,7 +252,7 @@ public sealed class CorporationRulesTests
     {
         var sim = P6RulesScenario.Create(); var city = sim.State.Cities[2];
         GameFactory.MakeBarbarian(sim, 1);
-        sim.TeamOf(1).Techs.Add("research:organic_chemistry");
+        sim.TeamOf(1).Techs.Add("research:biology");
         P6RulesScenario.Resource(sim, city, "world:corn");
         Assert.Contains("Barbarians cannot found anything", Refusals(sim, city, GameFactory.Headquarters(sim, Cereal)));
     }
@@ -402,7 +402,7 @@ public sealed class CorporationRulesTests
     {
         var sim = P6RulesScenario.Create(); var branch = sim.State.Cities[0]; var hq = sim.State.Cities[1]; var foreign = sim.State.Cities[2];
         const string Executive = "corporations:executive_1";
-        sim.TeamOf(0).Techs.Add("research:organic_chemistry");
+        sim.TeamOf(0).Techs.Add("research:biology");
         foreach (var city in sim.State.Cities) P6RulesScenario.Resource(sim, city, "world:corn");
         Assert.Contains(HeadquartersRefusal, UnitRefusals(sim, hq, Executive));
         Assert.Contains(BranchRefusal, UnitRefusals(sim, hq, Executive));
@@ -444,7 +444,7 @@ public sealed class CorporationRulesTests
         var sim = P6RulesScenario.Create(realistic: false); var hq = sim.State.Cities[0]; var plain = sim.State.Cities[1]; var foreign = sim.State.Cities[2];
         Assert.False(CorporationMode.Realistic(sim));
         const string Executive = "corporations:executive_1", Store = "corporations:cereal_mills_factory";
-        sim.TeamOf(0).Techs.Add("research:organic_chemistry");
+        sim.TeamOf(0).Techs.Add("research:biology");
         foreach (var city in sim.State.Cities) P6RulesScenario.Resource(sim, city, "world:corn");
         Assert.Contains(BranchRefusal, Refusals(sim, hq, Store));
 
@@ -473,21 +473,21 @@ public sealed class CorporationRulesTests
         Assert.Contains(Store, hq.Buildings);
     }
     [Fact]
-    public void A_base_theatre_replaces_the_corporations_theater_store_from_the_stores_own_row()
+    public void The_corporations_theater_store_replaces_the_base_theatre_from_the_stores_own_row()
     {
-        // The base theatre cannot name the mod's store, so the store names the theatre (ReplacedBy): the replacement
-        // works as the source's theatre row said, without the base row knowing the mod.
+        // The base theatre cannot name the mod's store, so the store names the theatre (ReplaceBuildings): the
+        // replacement works as the source's theatre row said (its replacers), without the base row knowing the mod.
         var sim = P6RulesScenario.Create(); var city = sim.State.Cities[0];
         const string Theater = "corporations:corporation_red_theater";
         var store = sim.Content.Get<Ariel.Content.Schema.BuildingDef>(Theater);
         var theatre = sim.Content.Get<Ariel.Content.Schema.BuildingDef>("cities:theatre");
-        Assert.DoesNotContain(theatre.ReplaceBuildings.Keys, k => k.StartsWith("corporations:", StringComparison.Ordinal));
-        Assert.Contains("cities:theatre", store.ReplacedBy);
-        Assert.True(CityBuildingRules.Replaces(theatre, store));
-        Assert.False(CityBuildingRules.Replaces(store, theatre));
-        Assert.Equal(["cities:theatre"], CityBuildingRules.Active(sim, city, ["cities:theatre", Theater]).Select(b => b.Id));
-        city.Buildings.Add("cities:theatre");
-        Assert.Contains("Replaced by an upgraded building", Refusals(sim, city, Theater));
+        Assert.DoesNotContain(theatre.ReplacedBy, k => k.StartsWith("corporations:", StringComparison.Ordinal));
+        Assert.True(store.ReplaceBuildings.GetValueOrDefault("cities:theatre"));
+        Assert.True(CityBuildingRules.Replaces(store, theatre));
+        Assert.False(CityBuildingRules.Replaces(theatre, store));
+        Assert.Equal([Theater], CityBuildingRules.Active(sim, city, ["cities:theatre", Theater]).Select(b => b.Id));
+        city.Buildings.Add(Theater);
+        Assert.Contains("Replaced by an upgraded building", Refusals(sim, city, "cities:theatre"));
     }
     [Fact]
     public void An_executive_whose_training_needs_a_building_no_city_can_build_fails_the_load()

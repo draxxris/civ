@@ -116,7 +116,8 @@ public sealed class FeatureIntegrationReplayTests
             Assert.Equal(0, game.TeamOf(0).ResearchProgress);
         }
         long[] years = [-4725, -4650, -4575, -4552]; // Inclusive endpoint retains one final 900-month step.
-        long[] percents = [90, 90, 90, 89]; // floor((floor(100*4^(1/36 - elapsed*7/1200))+10)*10/11).
+        long[] percents = [91, 90, 90, 89]; // floor((floor(100*4^(1/31 - elapsed*7/1200))+10)*10/11), 31 technologies per era.
+        long[] costs = [48, 47, 47, 47];
         for (int step = 0; step < years.Length; step++)
         {
             foreach (var game in games)
@@ -125,7 +126,7 @@ public sealed class FeatureIntegrationReplayTests
                 Assert.Equal(years[step] + (game == shifted ? 8000 : 0), session.Summary().CalendarDate!.Year);
                 var cost = Service<IResearchService>(game).CalculateCost(game, 0, Fishing);
                 Assert.Equal(percents[step], cost.Ledger.Total("research:timeline_percent"));
-                Assert.Equal(47, cost.Cost);
+                Assert.Equal(costs[step], cost.Cost);
                 Assert.Equal(step == 0 ? 0 : 15 + step, game.TeamOf(0).ResearchProgress);
             }
             SameReplay(sim, resumed);

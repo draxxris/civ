@@ -313,14 +313,6 @@ run = "uv run --no-project --with Pillow==12.3.0 python3 tools/art/symbol_finish
 description = "Report the height and cliff rules a save file or a debug scene breaks: mise run validate -- <file> [--save|--scene] [--map id] [--size id]"
 run = "dotnet run --project tools/Ariel.Validate/Ariel.Validate.csproj --"
 
-[tasks."import:stage"]
-description = "Run the content importer into the untracked .import-staging/ directory, never into src/: mise run import:stage -- --source DIR [--max-era ERA] (--source defaults to ARIEL_CONTENT_SOURCE; see tools/Ariel.ContentImport/README.md)"
-run = "dotnet run --project tools/Ariel.ContentImport/Ariel.ContentImport.csproj --"
-
-[tasks."import:diff"]
-description = "Compare the staged import with the committed data, record by record: mise run import:diff -- [Module ...] [--values] (run import:stage first)"
-run = "dotnet run --project tools/Ariel.ContentImport/Ariel.ContentImport.csproj -- diff"
-
 [tasks.benchmark]
 description = "Run operational benchmarks without timing thresholds: mise run benchmark -- [--bin DIR] [--quick|--startup|--world|--hash [--load SAVE ...]|--clone|--allocations|--gigantic|--borders|--terrain] (--bin DIR, first, runs a copied Ariel.Benchmarks build directory instead of building this tree)"
 depends = ["cool"]

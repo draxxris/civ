@@ -11,9 +11,8 @@ development roadmap are in [ROADMAP.md](ROADMAP.md).
 The committed `data/*.json` files are the hand-maintained source of truth. The content
 importer first produced them from the source extraction, but they have since been edited
 by hand and no longer match a fresh import. "Imported" in this document describes where a
-record came from, not a file that is regenerated. The importer is a reference extractor
-that writes to the untracked `.import-staging/` directory; `mise run import:diff` compares
-that output with the committed data so changes can be brought in piece-meal (see
+record came from, not a file that is regenerated. The importer is disabled and must not
+be run or re-enabled: a fresh import would bring back content that was cut by hand (see
 [the importer README](../tools/Ariel.ContentImport/README.md)).
 
 ## Definitions
@@ -152,9 +151,11 @@ the executives are the mod's own `BuildingDef`, `BuildingCategoryDef` and `UnitD
 gives a source record to a feature mod outright when a rule in `IdMapping.RecordOwners`
 claims it: a building that founds or needs a corporation (`FoundsCorporation` or
 `PrereqCorporation`), a special building type only such buildings use, or a unit with a
-positive `CorporationSpreads`. A base building that replaces a claimed building (the
-theatre and the Red Curtains Theater) cannot name it in `ReplaceBuildings`; the claimed
-row lists the base building in `ReplacedBy` instead, which the rules read the same way. The claiming mod then emits every row about the record, including
+positive `CorporationSpreads`. A building lists the buildings that replace it in
+`ReplacedBy` (by id or class), as the source's `ReplaceBuildings` lists them. A base
+building that a claimed building replaces (the theatre and the Red Curtains Theater)
+cannot name it there; the claimed row lists the base building in its own
+`ReplaceBuildings` instead, which the rules read the same way. The claiming mod then emits every row about the record, including
 other mods' attachments (`data/building-great-people.json`). A row of any other mod
 leaves out a map entry that names the record, such as a great person's
 `ConstructibleBuildings` or a civilization's `UnitOverrides`. A mapping field marked

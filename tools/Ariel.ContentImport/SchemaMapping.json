@@ -1956,8 +1956,8 @@
       },
       {
         "source": "ReplaceBuildings",
-        "property": "ReplaceBuildings",
-        "kind": "mapBool",
+        "property": "ReplacedBy",
+        "kind": "flaggedRefs",
         "target": "BuildingClassInfo",
         "key": "BuildingClassType",
         "value": "bReplace"

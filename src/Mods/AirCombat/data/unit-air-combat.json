@@ -60,16 +60,6 @@
     "target": "military:b52"
   },
   {
-    "airCombatLimit": 100,
-    "airRange": 4,
-    "bombRate": 0,
-    "evasionPercent": 65,
-    "id": "air_combat:biological_warfare_missile",
-    "name": "",
-    "requirements": null,
-    "target": "military:biological_warfare_missile"
-  },
-  {
     "airCombatLimit": 50,
     "airRange": 8,
     "bombRate": 15,
@@ -88,16 +78,6 @@
     "name": "",
     "requirements": null,
     "target": "military:dropship"
-  },
-  {
-    "airCombatLimit": 0,
-    "airRange": 0,
-    "bombRate": 0,
-    "evasionPercent": 50,
-    "id": "air_combat:experimental",
-    "name": "",
-    "requirements": null,
-    "target": "military:experimental"
   },
   {
     "airCombatLimit": 70,
@@ -150,16 +130,6 @@
     "target": "military:fusion_nova"
   },
   {
-    "airCombatLimit": 0,
-    "airRange": 0,
-    "bombRate": 0,
-    "evasionPercent": 50,
-    "id": "air_combat:fusion_nuke",
-    "name": "",
-    "requirements": null,
-    "target": "military:fusion_nuke"
-  },
-  {
     "airCombatLimit": 100,
     "airRange": 8,
     "bombRate": 16,
@@ -200,16 +170,6 @@
     "target": "military:il2"
   },
   {
-    "airCombatLimit": 0,
-    "airRange": 16,
-    "bombRate": 0,
-    "evasionPercent": 25,
-    "id": "air_combat:irbm",
-    "name": "",
-    "requirements": null,
-    "target": "military:irbm"
-  },
-  {
     "airCombatLimit": 50,
     "airRange": 10,
     "bombRate": 10,
@@ -248,16 +208,6 @@
     "name": "",
     "requirements": null,
     "target": "military:modern_paratrooper"
-  },
-  {
-    "airCombatLimit": 0,
-    "airRange": 8,
-    "bombRate": 0,
-    "evasionPercent": 32,
-    "id": "air_combat:mrbm",
-    "name": "",
-    "requirements": null,
-    "target": "military:mrbm"
   },
   {
     "airCombatLimit": 100,
@@ -308,26 +258,6 @@
     "name": "",
     "requirements": null,
     "target": "military:paratrooper"
-  },
-  {
-    "airCombatLimit": 0,
-    "airRange": -1,
-    "bombRate": 0,
-    "evasionPercent": 50,
-    "id": "air_combat:poison_nova",
-    "name": "",
-    "requirements": null,
-    "target": "military:poison_nova"
-  },
-  {
-    "airCombatLimit": 0,
-    "airRange": -1,
-    "bombRate": 0,
-    "evasionPercent": 50,
-    "id": "air_combat:poison_nuke",
-    "name": "",
-    "requirements": null,
-    "target": "military:poison_nuke"
   },
   {
     "airCombatLimit": 50,

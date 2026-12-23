@@ -305,7 +305,7 @@ public ContentMapper(IReadOnlyList<EffectiveRecord> effectiveRecords, Func<strin
         if (mapping.DefinitionType == typeof(Ariel.Mods.Corporations.CorporationDef)) values["seat"] = CorporationSeat(record);
         if ((string)values["id"]! != ids[(record.Class, record.Type)]) values["identity"] = ids[(record.Class, record.Type)];
         FoldClass(record, values, mapped);
-        if (record.Class == "BuildingInfo") values["replacedBy"] = ReplacedBy((string)values["id"]!, (string)values["defaultBuilding"]!);
+        if (record.Class == "BuildingInfo") values["replaceBuildings"] = ReplacedBuildings((string)values["id"]!, (string)values["defaultBuilding"]!);
         if (record.Class == "CivicOptionInfo") values["defaultCivic"] = CivicDefault(record);
         values["unsupported"] = FieldCensus.Flatten(record.Node).Where(f => !mapped.Contains(f.Path) && RecordMerger.IsNonDefault(f.Node))
             .Select(f => f.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
@@ -315,32 +315,35 @@ public ContentMapper(IReadOnlyList<EffectiveRecord> effectiveRecords, Func<strin
         return (GameContentDef)JsonSerializer.Deserialize(json, mapping.DefinitionType, Json)!;
     }
 
-    /// <summary>The buildings that replace this one but cannot say so in their own <c>ReplaceBuildings</c>, because this
-    /// building belongs outright to a mod theirs cannot depend on (a corporation's store, replaced by the base theatre):
-    /// the row names them in <c>ReplacedBy</c> instead, which the city rules read as the same replacement. A replacement
-    /// a base row may name stays in that row.</summary>
-    private string[] ReplacedBy(string id, string defaultBuilding)
+    /// <summary>The buildings this one replaces whose rows cannot name it in their own <c>ReplacedBy</c>, because this
+    /// building belongs outright to a mod theirs cannot depend on (a religion's temple, which replaces the base Fire Pit,
+    /// or a corporation's store, which replaces the base theatre): the source lists a building's replacers on the replaced
+    /// building's row (<c>ReplaceBuildings</c>, read by the native rules as "replaced by"), so this row names the replaced
+    /// building in <c>ReplaceBuildings</c> instead, which the city rules read as the same replacement. A replacer a row may
+    /// name stays in that row's <c>ReplacedBy</c>.</summary>
+    private SortedDictionary<string, bool> ReplacedBuildings(string id, string defaultBuilding)
     {
-        replacedBy ??= BuildReplacedBy();
-        return replacedBy.Where(p => p.Key == id || p.Key == defaultBuilding).SelectMany(p => p.Value)
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        replaced ??= BuildReplaced();
+        return new(replaced.Where(p => p.Key == id || p.Key == defaultBuilding).SelectMany(p => p.Value)
+            .Distinct(StringComparer.Ordinal).ToDictionary(r => r, _ => true, StringComparer.Ordinal), StringComparer.Ordinal);
     }
-    private Dictionary<string, List<string>>? replacedBy;
-    /// <summary>Each claimed building or class a source replacement names, with the buildings whose rows leave it out.</summary>
-    private Dictionary<string, List<string>> BuildReplacedBy()
+    private Dictionary<string, List<string>>? replaced;
+    /// <summary>Each claimed building or class a source replacement names as a replacer, with the replaced buildings whose
+    /// rows leave it out.</summary>
+    private Dictionary<string, List<string>> BuildReplaced()
     {
         var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var replacer in records.Values.Where(r => r.Class == "BuildingInfo"))
+        foreach (var building in records.Values.Where(r => r.Class == "BuildingInfo"))
         {
-            string replacerId = ids[(replacer.Class, replacer.Type)];
-            string writer = claimed.GetValueOrDefault(replacerId) ?? IdMapping.ClassMods["BuildingInfo"];
-            foreach (var entry in replacer.Node.Child("ReplaceBuildings")?.Children ?? [])
+            string buildingId = ids[(building.Class, building.Type)];
+            string writer = claimed.GetValueOrDefault(buildingId) ?? IdMapping.ClassMods["BuildingInfo"];
+            foreach (var entry in building.Node.Child("ReplaceBuildings")?.Children ?? [])
             {
                 if (entry.Children.Length < 2 || !Boolean(entry.Children[1].Text) || !Present(entry.Children[0].Text)) continue;
-                if (Reference("BuildingClassInfo", entry.Children[0].Text, replacer, "ReplaceBuildings") is not { } replaced) continue;
-                if (!claimed.TryGetValue(replaced, out var owner) || owner == writer) continue;
-                if (!result.TryGetValue(replaced, out var list)) result[replaced] = list = [];
-                list.Add(replacerId);
+                if (Reference("BuildingClassInfo", entry.Children[0].Text, building, "ReplaceBuildings") is not { } replacer) continue;
+                if (!claimed.TryGetValue(replacer, out var owner) || owner == writer) continue;
+                if (!result.TryGetValue(replacer, out var list)) result[replacer] = list = [];
+                list.Add(buildingId);
             }
         }
         return result;

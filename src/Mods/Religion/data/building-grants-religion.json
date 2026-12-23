@@ -1,13 +1,5 @@
 [
   {
-    "freePromotion": "religion:martial_arts",
-    "id": "religion:shaolin",
-    "name": "",
-    "requirementAlternatives": {},
-    "requirements": null,
-    "target": "cities:shaolin"
-  },
-  {
     "freePromotion": null,
     "id": "religion:throne_room",
     "name": "",

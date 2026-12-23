@@ -1,41 +1,11 @@
 [
   {
-    "id": "espionage:ai_surveillance",
-    "name": "",
-    "requirements": null,
-    "target": "cities:ai_surveillance",
-    "commerceChanges": {
-      "espionage": 6
-    },
-    "specialistSlots": {
-      "espionage:specialist_spy": 2
-    }
-  },
-  {
     "id": "espionage:anglo_saxon_moot_hill",
     "name": "",
     "requirements": null,
     "target": "cities:anglo_saxon_moot_hill",
     "commerceChanges": {
       "espionage": 2
-    }
-  },
-  {
-    "id": "espionage:bioenhancement_center",
-    "name": "",
-    "requirements": null,
-    "target": "cities:bioenhancement_center",
-    "specialistSlots": {
-      "espionage:specialist_spy": 2
-    }
-  },
-  {
-    "id": "espionage:blarney",
-    "name": "",
-    "requirements": null,
-    "target": "cities:blarney",
-    "commerceChanges": {
-      "espionage": 8
     }
   },
   {
@@ -90,36 +60,12 @@
     }
   },
   {
-    "id": "espionage:cryogenic_prison",
-    "name": "",
-    "requirements": null,
-    "target": "cities:cryogenic_prison",
-    "commerceChanges": {
-      "espionage": 4
-    },
-    "commerceModifiers": {
-      "espionage": 25
-    },
-    "specialistSlots": {
-      "espionage:specialist_spy": 2
-    }
-  },
-  {
     "id": "espionage:district_courthouse",
     "name": "",
     "requirements": null,
     "target": "cities:district_courthouse",
     "commerceChanges": {
       "espionage": 2
-    }
-  },
-  {
-    "id": "espionage:edinburgh_castle",
-    "name": "",
-    "requirements": null,
-    "target": "cities:edinburgh_castle",
-    "commerceChanges": {
-      "espionage": 5
     }
   },
   {
@@ -177,15 +123,6 @@
     },
     "specialistSlots": {
       "espionage:specialist_spy": 2
-    }
-  },
-  {
-    "id": "espionage:interrogation_building",
-    "name": "",
-    "requirements": null,
-    "target": "cities:interrogation_building",
-    "commerceChanges": {
-      "espionage": 6
     }
   },
   {
@@ -288,15 +225,6 @@
     },
     "commerceModifiers": {
       "espionage": 40
-    }
-  },
-  {
-    "id": "espionage:press_agency",
-    "name": "",
-    "requirements": null,
-    "target": "cities:press_agency",
-    "commerceModifiers": {
-      "espionage": 20
     }
   },
   {
@@ -448,15 +376,6 @@
     "target": "cities:welsh_caer",
     "commerceModifiers": {
       "espionage": 25
-    }
-  },
-  {
-    "id": "espionage:zurich_orbital_uplink",
-    "name": "",
-    "requirements": null,
-    "target": "cities:zurich_orbital_uplink",
-    "commerceModifiers": {
-      "espionage": 10
     }
   }
 ]

@@ -254,8 +254,8 @@ public sealed class EspionageSplitTests
     public void The_importers_rows_match_the_committed_amending_rows_for_the_same_input()
     {
         var rows = Map(Spy("SPECIALIST_SPY"), Record("SpecialistInfo", "SPECIALIST_GREAT_SPY"), Record("SpecialistInfo", "SPECIALIST_LAWYER"),
-            Class("BUILDINGCLASS_AI_SURVEILLANCE", "BUILDING_AI_SURVEILLANCE"),
-            Record("BuildingInfo", "BUILDING_AI_SURVEILLANCE", Leaf("BuildingClass", "BUILDINGCLASS_AI_SURVEILLANCE"), Vector("CommerceChanges", 0, 0, 0, 6),
+            Class("BUILDINGCLASS_SURVEILLANCE_NETWORK", "BUILDING_SURVEILLANCE_NETWORK"),
+            Record("BuildingInfo", "BUILDING_SURVEILLANCE_NETWORK", Leaf("BuildingClass", "BUILDINGCLASS_SURVEILLANCE_NETWORK"), Vector("CommerceChanges", 0, 0, 0, 6),
                 Pairs("SpecialistCounts", "SpecialistType", "iSpecialistCount", ("SPECIALIST_SPY", 2))),
             Record("TraitInfo", "TRAIT_DECEIVER", Vector("CommerceChanges", 0, 0, 0, 4)),
             Record("CivicOptionInfo", "CIVICOPTION_X"),
@@ -270,7 +270,7 @@ public sealed class EspionageSplitTests
         var checkedRows = 0;
         foreach (var (file, id) in new[]
                  {
-                     ("building-espionage.json", "espionage:ai_surveillance"), ("trait-espionage.json", "espionage:trait_deceiver"),
+                     ("building-espionage.json", "espionage:surveillance_network"), ("trait-espionage.json", "espionage:trait_deceiver"),
                      ("civic-espionage.json", "espionage:caste_system"), ("civic-espionage.json", "espionage:cosmopolitan"),
                      ("specialist-espionage.json", "espionage:specialist_great_diplomat"), ("leader-espionage.json", "espionage:leader_alaric"),
                      ("civilization-espionage.json", "espionage:barbarian"),

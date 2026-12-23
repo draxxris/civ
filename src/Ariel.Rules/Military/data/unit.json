@@ -589,7 +589,7 @@
       "all": [
         {
           "all": [
-            "research:modern_warfare"
+            "research:guided_weapons"
           ]
         },
         {
@@ -1311,7 +1311,7 @@
       "all": [
         {
           "all": [
-            "research:modern_warfare"
+            "research:guided_weapons"
           ]
         }
       ]
@@ -1956,171 +1956,6 @@
     "upgrades": {
       "military:modern_armor": true,
       "military:t95": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": -25,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_tracked",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 270,
-    "defaultUnit": "military:armored_car",
-    "defaultUnitAi": "military:unitai_attack",
-    "defenseExperience": 3,
-    "domain": "military:domain_land",
-    "domainMods": {},
-    "era": "foundation:era_industrial",
-    "extraCost": 1,
-    "featureAttacks": {
-      "world:forest": -50,
-      "world:jungle": -50,
-      "world:swamp": -50
-    },
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {
-      "military:blitz": true
-    },
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,8,12",
-    "id": "military:armored_car",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": true,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 3,
-    "name": "Armored Car",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": true,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tAt the beginning of the twentieth century a number of military armored vehicles were manufactured by adding armor and weapons to existing vehicles. Most of the early designs were a large car chassis to which a body made of steel plates had been added such as the Rolls-Royce Armoured Car. [PARAGRAPH:1]A military armored car is a type of armoured fighting vehicle having wheels (from four to ten large off-road wheels) instead of tracks, and usually light armor. Armored cars are typically less expensive and have superior speed and range compared to tracked military vehicles. Most are not intended for heavy fighting; their normal use is for reconnaissance, command, control, and communications, or for use against lightly armed insurgents or rioters. Only some are intended to enter close combat, often accompanying convoys to protect soft-skinned vehicles. They usually mount a machine gun, autocannon, or small tank gun. Other uses include as a way to move (or tow) various long-range rocket, missile, or mortar batteries through dangerous areas while giving some protection to the crew.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:motorized_transportation"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:diesel",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:vulcanized_rubber",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "Armored Car is a wheeled unit with movement rate of 3. It can perform flanking strikes against siege units and it should be used also against enemy Machineguns.",
-    "strength": 32,
-    "suicide": false,
-    "terrainAttacks": {
-      "world:desert": 25,
-      "world:grass": 25,
-      "world:peak": -50,
-      "world:plains": 25
-    },
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_attack": true,
-      "military:unitai_attack_city": true,
-      "military:unitai_pillage": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iCultureGarrison",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:light_tank": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -3471,187 +3306,10 @@
       "iPower"
     ],
     "upgrades": {
-      "military:irbm": true,
       "military:tactical_nuke": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": true,
-    "capture": null,
-    "cargo": 2,
-    "cargoCategories": [
-      "military:specialunit_people"
-    ],
-    "cargoDomain": "military:domain_land",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_submarine",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 650,
-    "defaultUnit": "military:attack_submarine",
-    "defaultUnitAi": "military:unitai_reserve_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_modern",
-    "extraCost": 1,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {
-      "military:fluyt": 50,
-      "military:galleon": 50,
-      "military:steamer": 50,
-      "military:transport": 50
-    },
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/ICBM.dds,Art/Interface/Buttons/Beyond_the_Sword_Atlas.dds,4,12",
-    "id": "military:attack_submarine",
-    "ignoreBuildingDefense": false,
-    "ignoreTerrainCost": true,
-    "interceptionPercent": 0,
-    "invisibility": "military:invisible_submarine",
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 8,
-    "name": "Attack Submarine",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tAn Attack Submarine is any submersible with the capacity to destroy enemy ships. In the past, nearly all subs would have been considered Attack Submarines, but with advances in technology, many shed their torpedoes for the capability to carry ballistic missiles. While able to attack land targets, such submarines are particularly vulnerable to attacks from their torpedo-armed cousins.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:rocketry"
-          ]
-        },
-        {
-          "all": [
-            "research:nuclear_power"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:steel",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:uranium",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": true,
-    "strategy": "The {color:unit_text}Attack Submarine{/color} is the ultimate defense against {color:unit_text}Submarines{/color}. While unable to carry missiles, it does receive a significant bonus against enemy {color:unit_text}Submarines{/color}.",
-    "strength": 130,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 2,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_explore_sea": true,
-      "military:unitai_missionary_sea": true,
-      "military:unitai_reserve_sea": true,
-      "military:unitai_settler_sea": true,
-      "military:unitai_spy_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitClassTargets",
-      "UnitClassTargets/UnitClassTarget",
-      "UnitClassTargets/UnitClassTarget/UnitClassTargetType",
-      "UnitClassTargets/UnitClassTarget/bUnitClassTarget",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower",
-      "iSpecialCargoSpace"
-    ],
-    "upgrades": {
-      "military:stealth_submarine": true
-    },
-    "visibleInvisibilityTypes": [
-      "military:invisible_submarine"
-    ],
-    "withdrawalPercent": 50,
     "workRate": 0
   },
   {
@@ -3747,7 +3405,7 @@
       "all": [
         {
           "all": [
-            "research:human_machine_interface"
+            "research:brain_scan"
           ]
         },
         {
@@ -4363,7 +4021,7 @@
       "all": [
         {
           "all": [
-            "research:supersonic_flight"
+            "research:jet_propulsion"
           ]
         },
         {
@@ -4705,167 +4363,6 @@
     ],
     "upgrades": {
       "military:catapult": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 1,
-    "bombardRate": 16,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [
-      "military:specialunit_seaplane"
-    ],
-    "cargoDomain": "military:domain_air",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_steam_ships",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 360,
-    "defaultUnit": "military:battlecruiser",
-    "defaultUnitAi": "military:unitai_attack_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_industrial",
-    "extraCost": 1,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,6,9",
-    "id": "military:battlecruiser",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": true,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 6,
-    "name": "Battlecruiser",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tBattlecruisers were large warships of the first half of the 20th century. First introduced by the British Royal Navy. The battlecruiser was developed as the successor to the armoured cruisers, but their evolution was more closely linked to that of the dreadnought battleships. The first such ship, the Invincible, was originally designated a \"dreadnought cruiser\". [PARAGRAPH:1]Battlecruisers shared the very large main armament of battleships, and were generally as large and costly as battleships of the same generation. They traded off armour or firepower for higher speed, which was made possible by their powerful engines and slender hulls. The earliest battlecruisers carried significantly less armour than the equivalent battleship, meaning they were not intended to stand up against the guns they themselves carried.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:industrialism"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:coal",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:iron",
-              "kind": "bonus"
-            },
-            {
-              "id": "world:steel",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "Battlecruiser is a very effective warship against wooden ships. It can perform ranged attacks and bombard city defenses.",
-    "strength": 52,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_assault_sea": true,
-      "military:unitai_attack_sea": true,
-      "military:unitai_reserve_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:cruiser": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -5435,162 +4932,6 @@
       "UnitMeshGroups/fPadTime",
       "UnitMeshGroups/iGroupSize",
       "UnitMeshGroups/iMeleeWaveSize"
-    ],
-    "upgrades": {},
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 90,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 60,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 0,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": "military:biological_warfare_missile",
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [
-      "military:specialunit_missile"
-    ],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 100,
-    "collateralDamageLimit": 60,
-    "collateralDamageMaxUnits": 8,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 0,
-    "combatType": "military:unitcombat_missile",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 270,
-    "defaultUnit": "military:biological_warfare_missile",
-    "defaultUnitAi": "military:unitai_missile_air",
-    "defenseExperience": 0,
-    "domain": "military:domain_air",
-    "domainMods": {},
-    "era": "foundation:era_modern",
-    "extraCost": 0,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,7,6",
-    "id": "military:biological_warfare_missile",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "Biological Warfare Missile",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": true,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tWhile medium and long-range missiles have been in use since the mid-twentieth century, they were never able to effectively carry biological warheads - the biological agent tended to be destroyed or too dispersed to be effective when the weapon was detonated. With the recent development of a sturdier virus (by a shadowy consortium located somewhere in the Pacific rim), biological missile weapons are now practical. [PARAGRAPH:1]Bio-missiles are banned by treaty across the planet. However, it is rumored that a number of empires are in fact stockpiling them, ready to be deployed if necessary. [PARAGRAPH:1]Though capable of being used against armies in the field, these weapons are most effective against targets in cities, where they damage the military assets and harm the civilian population as well. This has beneficial secondary effects as well - fleeing citizens might very well spread the disease to other enemy cities. [PARAGRAPH:1]The diseases are designed to be short-lived, lessening the risk of them spreading to friendly cities. However, there is always the possibility that once deployed the virus might mutate, becoming a menace to all of humanity. Thus leaders (sane ones, anyway) see these missiles as weapons of last resort.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:guided_weapons"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:chemicals",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "cities:biological_warfare_lab",
-              "kind": "building"
-            },
-            {
-              "id": "cities:gengineer",
-              "kind": "building"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "{color:unit_text}Biological Warfare Missiles{/color} can attack enemy units in the field. They can also target cities, reducing the city's population as well as damaging any units in the city.",
-    "strength": 0,
-    "suicide": true,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_attack_air": true,
-      "military:unitai_missile_air": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iPower"
     ],
     "upgrades": {},
     "visibleInvisibilityTypes": [],
@@ -6192,154 +5533,6 @@
     ],
     "upgrades": {
       "military:b52": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 7,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 2,
-    "cargoCategories": [],
-    "cargoDomain": "military:domain_land",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_wooden_ships",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 125,
-    "defaultUnit": "military:brigantine",
-    "defaultUnitAi": "military:unitai_attack_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_renaissance",
-    "extraCost": 0,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,2,9",
-    "id": "military:brigantine",
-    "ignoreBuildingDefense": false,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 4,
-    "name": "Brigantine",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tThe caravel was a small sailing ship with three or four masts, a broad bow, and a high, narrow stern. Though often used as a warship, the caravel could also carry just over 100 metric tons of cargo. The Spanish and the Portuguese used caravels for both commerce and exploration. Christopher Columbus' three ships, the \"Nina,\" \"Pinta,\" and \"Santa Maria,\" were caravels that risked the hazards of an ocean crossing.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:navigation"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:iron",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "Brigantine are early powerful wooden ship able to enter Ocean Squares.",
-    "strength": 10,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 2,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_assault_sea": true,
-      "military:unitai_attack_sea": true,
-      "military:unitai_explore_sea": true,
-      "military:unitai_reserve_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:frigate": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -9572,7 +8765,7 @@
       "iSpecialCargoSpace"
     ],
     "upgrades": {
-      "military:sloop": true
+      "military:privateer": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -10350,7 +9543,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:armored_car": true
+      "military:early_tank": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 20,
@@ -11724,7 +10917,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:fluyt": true
+      "military:galleon": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -12741,7 +11934,7 @@
       "all": [
         {
           "all": [
-            "research:cybernetics"
+            "research:androids"
           ]
         },
         {
@@ -13704,168 +12897,6 @@
     "animalCombat": 0,
     "attackExperience": 6,
     "baseTrade": 0,
-    "bombRange": 1,
-    "bombardRate": 18,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [
-      "military:specialunit_troop"
-    ],
-    "cargoDomain": "military:domain_land",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 50,
-    "collateralDamageLimit": 50,
-    "collateralDamageMaxUnits": 3,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_steam_ships",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 400,
-    "defaultUnit": "military:dreadnought_helgoland",
-    "defaultUnitAi": "military:unitai_reserve_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_industrial",
-    "extraCost": 1,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,1,5",
-    "id": "military:dreadnought_helgoland",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": true,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 5,
-    "name": "Dreadnought",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tThe dreadnought was the predominant type of 20th-century battleship. The first of the kind, the Royal Navy's Dreadnought had such an impact when launched in 1906 that battleships built after her were referred to as 'dreadnoughts', and earlier battleships became known as pre-dreadnoughts. Her design had two revolutionary features; an 'all-big-gun' armament scheme and steam turbine propulsion. The arrival of the dreadnoughts renewed the naval arms race, principally between Britain and Germany but reflected worldwide, as the new class of warships became a crucial symbol of national power.[PARAGRAPH:2]The concept of an all-big-gun ship had been in development for several years before Dreadnought's construction. The Imperial Japanese Navy had begun work on an all-big-gun battleship in 1904, but finished the ship as a pre-dreadnought; the United States Navy was also building all-big-gun battleships. Technical development continued rapidly through the dreadnought era. Successive designs increased rapidly in size and made use of improvements in armament, armor, and propulsion. Within ten years, new battleships outclassed Dreadnought herself. These more powerful vessels were known as 'super-dreadnoughts'. Most of the dreadnoughts were scrapped after the end of World War I under the terms of the Washington Naval Treaty, but many of the newer super-dreadnoughts continued serving through World War II.[PARAGRAPH:2]While dreadnought building consumed vast resources in the early 20th century, there was only one pitched battle between dreadnought fleets. At the Battle of Jutland, the British and German navies clashed with no decisive result. The term 'dreadnought' gradually dropped from use after World War I, as all battleships shared dreadnought characteristics; it can also be used to describe battlecruisers, the other type of ship resulting from the dreadnought revolution.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:industrialism"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:coal",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:iron",
-              "kind": "bonus"
-            },
-            {
-              "id": "world:steel",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": ".",
-    "strength": 60,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_assault_sea": true,
-      "military:unitai_attack_sea": true,
-      "military:unitai_explore_sea": true,
-      "military:unitai_reserve_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:ww2_battleship": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
     "bombRange": 0,
     "bombardRate": 0,
     "bonusProductionModifiers": {},
@@ -13991,7 +13022,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:fluyt": true
+      "military:galleon": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -14103,7 +13134,7 @@
       "all": [
         {
           "all": [
-            "research:warmachines"
+            "research:advanced_warmachines"
           ]
         },
         {
@@ -14333,7 +13364,6 @@
       "iPower"
     ],
     "upgrades": {
-      "military:heavy_tank_m26": true,
       "military:tank": true
     },
     "visibleInvisibilityTypes": [],
@@ -15277,8 +14307,7 @@
     "combatTypeModifiers": {},
     "conscription": 0,
     "constructibleBuildings": {
-      "cities:iron_works": true,
-      "cities:pont_du_gard_aqueduct": true
+      "cities:iron_works": true
     },
     "cost": -1,
     "defaultUnit": "military:engineer",
@@ -15786,168 +14815,6 @@
       "military:mounted_rifleman": true,
       "military:rifleman": true
     },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 1000,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 0,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 0,
-    "combatType": "military:unitcombat_missile",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 8000,
-    "defaultUnit": "military:experimental",
-    "defaultUnitAi": "military:unitai_icbm",
-    "defenseExperience": 0,
-    "domain": "military:domain_air",
-    "domainMods": {},
-    "era": "foundation:era_transhuman",
-    "extraCost": 25,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,5,8",
-    "id": "military:experimental",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": 1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "Peace Maker",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": true,
-    "nukeRange": 20,
-    "onlyDefensive": false,
-    "pedia": "Instructions:1. Select the hemisphere you want to get rid of.2. Declare war to everyone on that hemisphere3. Target at the Equator in selected hemisphere and watch as you turn whole continents to nuclear waste land.Caution: Use in extreme emergency only. Don\u00b4t use on smaller planets.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:superstrong_alloys"
-          ]
-        },
-        {
-          "all": [
-            "research:invisibility"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:uranium",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:durasteel",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "cities:warhead_factory",
-              "kind": "building"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "Game Winner -weapon. Using this weapon you may completely nuke many rivals' lands, so you can make a major invasion on a whole continent and capture it.",
-    "strength": 0,
-    "suicide": true,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_icbm": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iPower"
-    ],
-    "upgrades": {},
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
     "workRate": 0
@@ -16663,7 +15530,7 @@
       "all": [
         {
           "all": [
-            "research:invisibility"
+            "research:metamaterials"
           ]
         },
         {
@@ -17016,147 +15883,6 @@
     ],
     "upgrades": {
       "military:jet_fighter": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 4,
-    "cargoCategories": [],
-    "cargoDomain": "military:domain_land",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_wooden_ships",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 85,
-    "defaultUnit": "military:fluyt",
-    "defaultUnitAi": "military:unitai_assault_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_renaissance",
-    "extraCost": 0,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,5,8",
-    "id": "military:fluyt",
-    "ignoreBuildingDefense": false,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 3,
-    "name": "Fluyt",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tA Fluyt is a type of sailing vessel originally designed as a dedicated cargo vessel. Originating from the Netherlands in the 16th Century, the vessel was designed to facilitate transoceanic delivery with the maximum of space and crew efficiency. It usually carried 12 to 15 cannons, but was still an easy target for pirates. To the end, the standard design minimized or completely eliminated its armaments to maximize available cargo space, and used block and tackle extensively to facilitate ship operations. This ship class was credited in enhancing Dutch competitiveness in international trade, and was widely employed by the Dutch East India Company in the 17th and 18th centuries. However it gained such popularity beyond its native waters that it was soon in use by other sea faring nations.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:astronomy"
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "A wooden ship with a storage space to hold 3 units and able to enter Ocean Squares.",
-    "strength": 7,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 4,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_assault_sea": true,
-      "military:unitai_escort_sea": true,
-      "military:unitai_missionary_sea": true,
-      "military:unitai_settler_sea": true,
-      "military:unitai_spy_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:galleon": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -17746,7 +16472,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:iron_frigate": true
+      "military:ironclad": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -17992,7 +16718,7 @@
       "all": [
         {
           "all": [
-            "research:megastructure_engineering"
+            "research:superstrong_alloys"
           ]
         },
         {
@@ -18145,7 +16871,7 @@
       "all": [
         {
           "all": [
-            "research:warmachines"
+            "research:advanced_warmachines"
           ]
         },
         {
@@ -18368,165 +17094,6 @@
     "workRate": 0
   },
   {
-    "advancedStartCost": 500,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 0,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 0,
-    "combatType": "military:unitcombat_missile",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 3000,
-    "defaultUnit": "military:fusion_nuke",
-    "defaultUnitAi": "military:unitai_icbm",
-    "defenseExperience": 0,
-    "domain": "military:domain_air",
-    "domainMods": {},
-    "era": "foundation:era_transhuman",
-    "extraCost": 20,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,6,8",
-    "id": "military:fusion_nuke",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": 5,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "Tactical Fusi",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": true,
-    "nukeRange": 0,
-    "onlyDefensive": false,
-    "pedia": "The Tactical Fusi (short for Fusion) is the first in the latest and greatest way to give that special civilization a good surprise. This new type of bomb obsoletes the need for messy explosions including the all-elusive radiation fallout from nuclear bombs. Instead, this bomb expands upon the power of implosions, forcing everything within it's radius into a ball of mush the size of a baseball. Due to the pure intensity of this weapon, only so many may be made to try and keep the pothole count down. This is also a great weapon to make a canal or give that useless, landlocked city some water access. WARNING: try to keep as many civs allied at a time so your country won't end up as a big lake.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:fusion"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "cities:fusion_plant",
-              "kind": "building"
-            }
-          ]
-        },
-        {
-          "all": [
-            {
-              "count": 1,
-              "id": "cities:warhead_factory",
-              "kind": "building-class",
-              "param": 0
-            }
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "foundation:gameoption_advanced_nukes",
-              "kind": "game-option"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "This unit is a leftover from an older version of the source mod - the source mod. It can be activated by changing GAMEOPTION_ADVANCED_NUKES to 1 in Civ4GameOptionInfos.xml. It's not meant to be used anyway, especially since AI doesn't know how to use it. This weapon has two uses. To make waterways or to wage war. If used even on your own land, it may have diplomatic consequences. The Tactical Fusi is a small yet devastating bomb. It's implosion radius is just the square it was landed on, however, due to the effects that fusion provides, everything (even the plot) will be converted to water. Say there was a stack of any fifty units on a city of seventy population points sitting on top of an Oil resource. After this weapon is used, all fifty units are destroyed, the city has been wiped off the face of the planet, the Oil has been vaporized, the land has been fused into a ball the size of a baseball, and all thats left is the underlying water table that all the continents sit on. WARNING: AI use this bomb for nuking purposes only, and it is possible to eradicate your own units or cities.",
-    "strength": 0,
-    "suicide": true,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_icbm": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iPower"
-    ],
-    "upgrades": {},
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
     "advancedStartCost": 100,
     "advancedStartCostIncrease": 0,
     "airCombat": 0,
@@ -18577,9 +17144,7 @@
     "firstStrikeImmune": false,
     "firstStrikes": 1,
     "flankingStrikes": {
-      "military:fluyt": 100,
       "military:galleon": 100,
-      "military:steamer": 100,
       "military:transport": 100
     },
     "flatMovementCost": false,
@@ -19149,7 +17714,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:brigantine": true
+      "military:frigate": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -19292,7 +17857,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:brigantine": true
+      "military:frigate": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -19433,7 +17998,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:steamer": true
+      "military:transport": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -21747,179 +20312,6 @@
     "cargoDomain": null,
     "categories": [],
     "chanceFirstStrikes": 0,
-    "cityAttack": -25,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 60,
-    "collateralDamageMaxUnits": 5,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_tracked",
-    "combatTypeModifiers": {
-      "military:unitcombat_tracked": 25
-    },
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 500,
-    "defaultUnit": "military:heavy_tank_m26",
-    "defaultUnitAi": "military:unitai_attack",
-    "defenseExperience": 3,
-    "domain": "military:domain_land",
-    "domainMods": {},
-    "era": "foundation:era_industrial",
-    "extraCost": 2,
-    "featureAttacks": {
-      "world:forest": -50,
-      "world:jungle": -50,
-      "world:swamp": -50
-    },
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {
-      "military:blitz": true
-    },
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,1,8",
-    "id": "military:heavy_tank_m26",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": true,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "Heavy Tank",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": true,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tThe rise in the use of semi-automatic and automatic firearms in the late 19th and early 20th century led to the demise of horse-mounted cavalry. As a result, attackers lost a significant advantage in both scouting and deployment. It was only with the development of tanks, armored mobile attack vehicles equipped with high caliber-guns, that a weapon was found which could once more punch a hole through enemy field forces. First appearing in World War I, armored attack vehicles move quickly and strike with power, while still possessing an effective defensive strength. Tanks are powerful weapon against any ground unit.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:mechanized_warfare"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:diesel",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:steel",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "The {color:unit_text}Tank{/color} is a magnificent offensive weapon. It has a movement of 2 and can attack twice a turn. Tanks can hunt down and destroy pre-modern-era units at will but receive no terrain bonuses when defending.",
-    "strength": 60,
-    "suicide": false,
-    "terrainAttacks": {
-      "world:desert": 25,
-      "world:grass": 25,
-      "world:peak": -50,
-      "world:plains": 25
-    },
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_attack": true,
-      "military:unitai_attack_city": true,
-      "military:unitai_pillage": true
-    },
-    "unitAttackModifiers": {
-      "military:machine_gun": 50
-    },
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "CivilizationNames",
-      "CivilizationNames/CivilizationName",
-      "CivilizationNames/CivilizationName/CivilizationType",
-      "CivilizationNames/CivilizationName/CivilizationUniqueName",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iCultureGarrison",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:armor_m60": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [],
-    "chanceFirstStrikes": 0,
     "cityAttack": 20,
     "cityDefense": 0,
     "collateralDamage": 0,
@@ -22982,7 +21374,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:light_tank": true
+      "military:early_tank": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 10,
@@ -23318,164 +21710,6 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 30,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 150,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 0,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 0,
-    "combatType": "military:unitcombat_missile",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 2000,
-    "defaultUnit": "military:hydrogen",
-    "defaultUnitAi": "military:unitai_icbm",
-    "defenseExperience": 0,
-    "domain": "military:domain_air",
-    "domainMods": {},
-    "era": "foundation:era_modern",
-    "extraCost": 10,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,1,9",
-    "id": "military:hydrogen",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "Hydrogen Bomb",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": true,
-    "nukeRange": 2,
-    "onlyDefensive": false,
-    "pedia": "\tThe use of atomic bombs at Nagasaki and Hiroshima at the end of World War II changed the world's standards for measuring military power. Nuclear weapons can eradicate ground forces and armored divisions, and flatten cities with their awesome explosive power. In the years following World War II, arsenals of nuclear weapons were rapidly built by opposing nations, each fearing the capabilities of the other. This massive arms buildup has acted as a deterrent to full-scale war, since all the governments involved are aware of the consequences should such a war take place. The threat imposed by the huge nuclear arsenals of the world powers may one day be eradicated by the development of the Strategic Defense Initiative, or SDI, a system designed to destroy enemy missiles in flight before they can reach their targets.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:rocketry"
-          ]
-        },
-        {
-          "all": [
-            "research:nuclear_power"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:uranium",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "cities:warhead_factory",
-              "kind": "building"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "{color:unit_text}ICBMs{/color} can nuke enemy cities, causing a great deal of damage to buildings, units, and nearby terrain.",
-    "strength": 0,
-    "suicide": true,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_icbm": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "CivilizationNames",
-      "CivilizationNames/CivilizationName",
-      "CivilizationNames/CivilizationName/CivilizationType",
-      "CivilizationNames/CivilizationName/CivilizationUniqueName",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iPower"
-    ],
-    "upgrades": {},
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
     "workRate": 0
   },
   {
@@ -24254,157 +22488,6 @@
     "workRate": 0
   },
   {
-    "advancedStartCost": 150,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 0,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [
-      "military:specialunit_missile"
-    ],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 0,
-    "combatType": "military:unitcombat_missile",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 800,
-    "defaultUnit": "military:irbm",
-    "defaultUnitAi": "military:unitai_icbm",
-    "defenseExperience": 4,
-    "domain": "military:domain_air",
-    "domainMods": {},
-    "era": "foundation:era_modern",
-    "extraCost": 5,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,8,9",
-    "id": "military:irbm",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "Nuclear Missile",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": 1,
-    "onlyDefensive": false,
-    "pedia": "\tThe term \"Tactical Nuclear Weapon\" describes all non-strategic methods of nuclear-weapon delivery, including short-range nuclear missiles, bombs or artillery shells. These weapons can carry a variety of payloads, ranging anywhere from .1 kiloton to 1 megaton. While no tactical nuke has ever been detonated - unlike its strategic cousin - it is believed that a number of nuclear-capable nations have them in their arsenals.[PARAGRAPH:1]Used for specific engagements rather than long-term deterrence, tactical nukes tend to be only a few times greater in destructive power than their conventional-explosive counterparts, allowing a more efficient, but less widespread, effect. This permits commanders to deploy tactical nukes on the field of battle in conjunction with a conventional assault without fear of overtly harming their own troops.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:rocketry"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:uranium",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "cities:warhead_factory",
-              "kind": "building"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "These short-range Nukes can evade enemy {color:project_text}SDIs{/color} more easily than longer range {color:unit_text}ICBMs{/color}.",
-    "strength": 0,
-    "suicide": true,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_icbm": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iPower"
-    ],
-    "upgrades": {},
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
     "advancedStartCost": 100,
     "advancedStartCostIncrease": 0,
     "airCombat": 0,
@@ -24566,169 +22649,6 @@
     "attackExperience": 6,
     "baseTrade": 0,
     "bombRange": 1,
-    "bombardRate": 10,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": "military:domain_land",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_steam_ships",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 250,
-    "defaultUnit": "military:iron_frigate",
-    "defaultUnitAi": "military:unitai_attack_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_industrial",
-    "extraCost": 1,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,6,16",
-    "id": "military:iron_frigate",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": true,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 5,
-    "name": "Iron Frigate",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tThe first steam-powered screw frigates were built in the mid-1840s, and at the end of the decade the French Navy introduced steam power to its line of battle. The desire for change came from the ambition of Napoleon III to gain greater influence in Europe, which required a challenge to the British at sea. The introduction of the steam ship-of-the-line led to a building competition between France and Britain. By the end of the 1850s it was clear that France was unable to match British building of steam warships, and to regain the strategic initiative a dramatic change was required. The result was the first ocean-going ironclad, the La Gloire, begun in 1857 and launched in 1859. Britain's venture into iron was not in the form of an ironclad (a wooden hull armour plated) but the world's first all iron ship, (iron hull, armour plated) HMS Warrior. The Royal Navy had not been keen to sacrifice their advantage in steam ships of the line, but was determined that the first British iron ship would outmatch the French ships in every respect, particularly speed. A fast iron ship would have the advantage of being able to choose a range of engagement which could make her invulnerable to enemy fire. The British specification was more a large, powerful frigate than a ship-of-the-line. The resulting vessel was Warrior, built and launched in 1860, Britain's first iron warship. Warrior was a successful design; her weapons and armor were more effective than that of La Gloire, and with the largest set of steam engines yet fitted to a ship she could steam at 14.3 knots.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:steel"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:coal",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:iron",
-              "kind": "bonus"
-            },
-            {
-              "id": "world:steel",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "The Iron Frigate is one of the first ships that uses metal hull instead of wood. It can sink very effectively wooden ships, bombard enemy city fortifications and carry 1 unit.",
-    "strength": 24,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_assault_sea": true,
-      "military:unitai_attack_sea": true,
-      "military:unitai_escort_sea": true,
-      "military:unitai_missionary_sea": true,
-      "military:unitai_reserve_sea": true,
-      "military:unitai_settler_sea": true,
-      "military:unitai_spy_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:ww1_destroyer": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 1,
     "bombardRate": 12,
     "bonusProductionModifiers": {},
     "builds": {},
@@ -24809,7 +22729,7 @@
       "all": [
         {
           "all": [
-            "research:screw_propeller"
+            "research:steam_power"
           ]
         },
         {
@@ -24876,171 +22796,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:battlecruiser": true,
       "military:ww1_destroyer": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 1,
-    "bombardRate": 10,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": "military:domain_land",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_steam_ships",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 290,
-    "defaultUnit": "military:ironclad_cruiser",
-    "defaultUnitAi": "military:unitai_attack_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_industrial",
-    "extraCost": 1,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,7,16",
-    "id": "military:ironclad_cruiser",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": true,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 5,
-    "name": "Ironclad Cruiser",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tThe cruiser was the successor to the frigate once sailing ships gave way to steam. These ships were large enough to sail independently from the fleet and perform raiding and scouting missions without risking the larger ships of the line. Once steel could be made in sufficient quantity for armored ships, cruisers began to be built with armor. \"Protected cruisers\" had an armored deck below the waterline to protect the engines, but no side armor. \"Armored cruisers\" had armored decks both above and below the waterline and side armor. These ships could be nearly as large as a pre-dreadnought battleship.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:steel"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:coal",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:iron",
-              "kind": "bonus"
-            },
-            {
-              "id": "world:steel",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "The {color:unit_text}Ironclad Cruiser{/color} is a flexible Industrial Era naval unit. ",
-    "strength": 32,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_assault_sea": true,
-      "military:unitai_attack_sea": true,
-      "military:unitai_escort_sea": true,
-      "military:unitai_missionary_sea": true,
-      "military:unitai_reserve_sea": true,
-      "military:unitai_settler_sea": true,
-      "military:unitai_spy_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:battlecruiser": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -27033,177 +24789,6 @@
     "workRate": 0
   },
   {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": -25,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 60,
-    "collateralDamageMaxUnits": 5,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_tracked",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 335,
-    "defaultUnit": "military:light_tank",
-    "defaultUnitAi": "military:unitai_attack",
-    "defenseExperience": 3,
-    "domain": "military:domain_land",
-    "domainMods": {},
-    "era": "foundation:era_industrial",
-    "extraCost": 1,
-    "featureAttacks": {
-      "world:forest": -50,
-      "world:jungle": -50,
-      "world:swamp": -50
-    },
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {
-      "military:blitz": true
-    },
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,8,7",
-    "id": "military:light_tank",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": true,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 3,
-    "name": "Light Tank",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": true,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tLight tanks tend to be smaller, faster, and lighter vehicles, and cheaper to produce. Some light tanks are able to move over land rapidly compared to heavier tanks and are maneuverable through obstacles such as jungle thickets, while maintaining lethality against enemy infantry.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:mechanized_warfare"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:diesel",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:steel",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "Light Tanks are good against Early Tanks, Machineguns and Wheeled units but are weak against heavier tanks and armors. Has a movement rate of 2 and can attack twice per turn.",
-    "strength": 41,
-    "suicide": false,
-    "terrainAttacks": {
-      "world:desert": 25,
-      "world:grass": 25,
-      "world:peak": -50,
-      "world:plains": 25
-    },
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_attack": true,
-      "military:unitai_attack_city": true,
-      "military:unitai_pillage": true
-    },
-    "unitAttackModifiers": {
-      "military:machine_gun": 50
-    },
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "CivilizationNames",
-      "CivilizationNames/CivilizationName",
-      "CivilizationNames/CivilizationName/CivilizationType",
-      "CivilizationNames/CivilizationName/CivilizationUniqueName",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iCultureGarrison",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:armor_m60": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
     "advancedStartCost": -1,
     "advancedStartCostIncrease": 0,
     "airCombat": 0,
@@ -28575,157 +26160,6 @@
     "animalCombat": 0,
     "attackExperience": 6,
     "baseTrade": 0,
-    "bombRange": 1,
-    "bombardRate": 15,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 2,
-    "cargoCategories": [],
-    "cargoDomain": "military:domain_land",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_wooden_ships",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 200,
-    "defaultUnit": "military:manowar",
-    "defaultUnitAi": "military:unitai_attack_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_renaissance",
-    "extraCost": 0,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,2,7",
-    "id": "military:manowar",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 4,
-    "name": "Man'O'War",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tA man of war (also man-of-war, man'o'war or simply man) is an armed naval vessel. The term often refers to a ship armed with cannon and propelled primarily by sails, as opposed to a galley, which is propelled primarily by oars. The man of war was developed in the Mediterranean in the 15th century from earlier roundships with the addition of a second mast to form the carrack. The 16th century saw the carrack evolve into the galleon and then the ship of the line. The man'o'war (or men-o'-war) were some of the most powerful ships from the 16th\u009619th centuries. They were developed in England in the mid-16th century by Henry VIII.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:naval_tactics"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:iron",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "The Man'O'War is the most powerful wooden ship in the game. It can sink enemy ship and bombard enemy city fortifications.",
-    "strength": 15,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 2,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_assault_sea": true,
-      "military:unitai_attack_sea": true,
-      "military:unitai_escort_sea": true,
-      "military:unitai_missionary_sea": true,
-      "military:unitai_reserve_sea": true,
-      "military:unitai_settler_sea": true,
-      "military:unitai_spy_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:ironclad_cruiser": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
     "bombRange": 0,
     "bombardRate": 0,
     "bonusProductionModifiers": {},
@@ -29656,7 +27090,7 @@
       "all": [
         {
           "all": [
-            "research:modern_warfare"
+            "research:guided_weapons"
           ]
         }
       ]
@@ -30602,7 +28036,7 @@
       "all": [
         {
           "all": [
-            "research:synthetic_fibers"
+            "research:composites"
           ]
         }
       ]
@@ -30744,7 +28178,7 @@
       "all": [
         {
           "all": [
-            "research:modern_warfare"
+            "research:guided_weapons"
           ]
         }
       ]
@@ -30882,7 +28316,7 @@
       "all": [
         {
           "all": [
-            "research:synthetic_fibers"
+            "research:composites"
           ]
         }
       ]
@@ -31023,7 +28457,7 @@
       "all": [
         {
           "all": [
-            "research:screw_propeller"
+            "research:steam_power"
           ]
         },
         {
@@ -31902,165 +29336,6 @@
     "workRate": 0
   },
   {
-    "advancedStartCost": 150,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 0,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [
-      "military:specialunit_missile"
-    ],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 0,
-    "combatType": "military:unitcombat_missile",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 775,
-    "defaultUnit": "military:mrbm",
-    "defaultUnitAi": "military:unitai_icbm",
-    "defenseExperience": 4,
-    "domain": "military:domain_air",
-    "domainMods": {},
-    "era": "foundation:era_modern",
-    "extraCost": 5,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,1,10",
-    "id": "military:mrbm",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "MRBM",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": 1,
-    "onlyDefensive": false,
-    "pedia": "Unit Mrbm Pedia",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:jet_propulsion"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:uranium",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "cities:warhead_factory",
-              "kind": "building"
-            }
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "foundation:gameoption_advanced_nukes",
-              "kind": "game-option"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "This unit is a leftover from an older version of the source mod - the source mod. It can be activated by changing GAMEOPTION_ADVANCED_NUKES to 1 in Civ4GameOptionInfos.xml. It's not meant to be used anyway, especially since AI doesn't know how to use it.",
-    "strength": 0,
-    "suicide": true,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_icbm": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iPower"
-    ],
-    "upgrades": {},
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
     "advancedStartCost": 100,
     "advancedStartCostIncrease": 0,
     "airCombat": 0,
@@ -32777,7 +30052,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:steamer": true
+      "military:transport": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -33043,7 +30318,7 @@
       "all": [
         {
           "all": [
-            "research:supersonic_flight"
+            "research:jet_propulsion"
           ]
         },
         {
@@ -33139,7 +30414,8 @@
     "capture": null,
     "cargo": 6,
     "cargoCategories": [
-      "military:specialunit_missile"
+      "military:specialunit_missile",
+      "military:specialunit_people"
     ],
     "cargoDomain": "military:domain_air",
     "categories": [],
@@ -33155,7 +30431,7 @@
     "combatTypeModifiers": {},
     "conscription": 0,
     "constructibleBuildings": {},
-    "cost": 640,
+    "cost": 650,
     "defaultUnit": "military:nuclear_submarine",
     "defaultUnitAi": "military:unitai_reserve_sea",
     "defenseExperience": 3,
@@ -33169,9 +30445,7 @@
     "firstStrikeImmune": false,
     "firstStrikes": 0,
     "flankingStrikes": {
-      "military:fluyt": 50,
       "military:galleon": 50,
-      "military:steamer": 50,
       "military:transport": 50
     },
     "flatMovementCost": false,
@@ -33203,7 +30477,7 @@
     "militaryProduction": true,
     "militarySupport": true,
     "moves": 8,
-    "name": "Missile Submarine",
+    "name": "Nuclear Submarine",
     "noBadGoodies": false,
     "noCapture": false,
     "noDefensiveBonus": false,
@@ -33222,7 +30496,7 @@
         },
         {
           "all": [
-            "research:guided_weapons"
+            "research:rocketry"
           ]
         },
         {
@@ -33248,8 +30522,8 @@
       ]
     },
     "rivalTerritory": true,
-    "strategy": "Nuclear Submarines are invisible to most units. They can carry missiles and explore enemy territory but are vulnerable to enemy Destroyers and other subs.",
-    "strength": 100,
+    "strategy": "{color:unit_text}Nuclear Submarines{/color} are invisible to most units. They hunt enemy ships, carry missiles and explore enemy territory, but are vulnerable to enemy {color:unit_text}Destroyers{/color} and other subs.",
+    "strength": 130,
     "suicide": false,
     "terrainAttacks": {},
     "terrainImpassables": {},
@@ -33260,7 +30534,10 @@
     "unitAiTypes": {
       "military:unitai_explore_sea": true,
       "military:unitai_missile_carrier_sea": true,
-      "military:unitai_reserve_sea": true
+      "military:unitai_missionary_sea": true,
+      "military:unitai_reserve_sea": true,
+      "military:unitai_settler_sea": true,
+      "military:unitai_spy_sea": true
     },
     "unitAttackModifiers": {},
     "unitDefenseModifiers": {},
@@ -34708,7 +31985,7 @@
       "all": [
         {
           "all": [
-            "research:controlled_plasma"
+            "research:railgun"
           ]
         },
         {
@@ -34771,294 +32048,6 @@
     "visibleInvisibilityTypes": [
       "military:invisible_camouflage"
     ],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 260,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 0,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 0,
-    "combatType": "military:unitcombat_missile",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 4000,
-    "defaultUnit": "military:poison_nova",
-    "defaultUnitAi": "military:unitai_icbm",
-    "defenseExperience": 4,
-    "domain": "military:domain_air",
-    "domainMods": {},
-    "era": "foundation:era_transhuman",
-    "extraCost": 20,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,3,9",
-    "id": "military:poison_nova",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": 1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "Plague Bringer",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": 0,
-    "onlyDefensive": false,
-    "pedia": "Codenamed The Plague Bringer, this missile is beyond the BBM, perfect for weakening a few enemies within one nuke. Using the latest in Genetic manipulation, these new viruses not only make people sick, killing them at an extremely accelerated rate, but can spread like a wild fire. The new and improved smog also contains concentrated Sulfuric Acid vapors to easily take down anything from a tank to a battleship. If the viral entities enter water, it will become polluted, killing all sea life and plugging up all natural vents such as oil deposites. WARNING: Viral clouds are subject to wind will spread to other plots and could cause the entire planet to be consumed by this virus if not taken care of immediately.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:artificial_life"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "cities:gengineer",
-              "kind": "building"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "Unit Poison Nova Strategy",
-    "strength": 0,
-    "suicide": true,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_icbm": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iPower"
-    ],
-    "upgrades": {},
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 120,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 0,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [
-      "military:specialunit_missile"
-    ],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 0,
-    "combatType": "military:unitcombat_missile",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 2000,
-    "defaultUnit": "military:poison_nuke",
-    "defaultUnitAi": "military:unitai_icbm",
-    "defenseExperience": 4,
-    "domain": "military:domain_air",
-    "domainMods": {},
-    "era": "foundation:era_modern",
-    "extraCost": 10,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,2,9",
-    "id": "military:poison_nuke",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "BBM",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": 0,
-    "onlyDefensive": false,
-    "pedia": "The BBM, or Biological Ballistic Missile, is the next step up from the Biological Missile. This missile can be considered a nuke by it's devastating effects that it unleashes upon impact. Using genetic manipulation, the artificial viruses contained within make beings sick beyond anything they have ever experienced before all while the synthetic smog protects the viruses from the sun and also contains Hydrochloric Acid vapors to eat away at metal simultaneously. If the viral entities enter water, it will become polluted, killing all sea life and plugging up all natural vents such as oil deposites. WARNING: Viral clouds are subject to wind and may spread to other plots and may cause entire continents to be consumed if not taken care of.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:genemanipulation"
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "cities:biological_warfare_lab",
-              "kind": "building"
-            },
-            {
-              "id": "cities:gengineer",
-              "kind": "building"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": ".",
-    "strength": 0,
-    "suicide": true,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_icbm": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iPower"
-    ],
-    "upgrades": {},
-    "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
     "workRate": 0
   },
@@ -35499,7 +32488,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:brigantine": true
+      "military:frigate": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -35675,168 +32664,6 @@
   {
     "advancedStartCost": 100,
     "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 1,
-    "bombardRate": 16,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [
-      "military:specialunit_troop"
-    ],
-    "cargoDomain": "military:domain_land",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_steam_ships",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 320,
-    "defaultUnit": "military:pre_dreadnought",
-    "defaultUnitAi": "military:unitai_reserve_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_industrial",
-    "extraCost": 1,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,8,4",
-    "id": "military:pre_dreadnought",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": true,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 4,
-    "name": "Ironclad Battleship",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tThe dreadnought was the predominant type of 20th-century battleship. The first of the kind, the Royal Navy's Dreadnought had such an impact when launched in 1906 that battleships built after her were referred to as 'dreadnoughts', and earlier battleships became known as pre-dreadnoughts. Her design had two revolutionary features; an 'all-big-gun' armament scheme and steam turbine propulsion. The arrival of the dreadnoughts renewed the naval arms race, principally between Britain and Germany but reflected worldwide, as the new class of warships became a crucial symbol of national power.[PARAGRAPH:2]The concept of an all-big-gun ship had been in development for several years before Dreadnought's construction. The Imperial Japanese Navy had begun work on an all-big-gun battleship in 1904, but finished the ship as a pre-dreadnought; the United States Navy was also building all-big-gun battleships. Technical development continued rapidly through the dreadnought era. Successive designs increased rapidly in size and made use of improvements in armament, armor, and propulsion. Within ten years, new battleships outclassed Dreadnought herself. These more powerful vessels were known as 'super-dreadnoughts'. Most of the dreadnoughts were scrapped after the end of World War I under the terms of the Washington Naval Treaty, but many of the newer super-dreadnoughts continued serving through World War II.[PARAGRAPH:2]While dreadnought building consumed vast resources in the early 20th century, there was only one pitched battle between dreadnought fleets. At the Battle of Jutland, the British and German navies clashed with no decisive result. The term 'dreadnought' gradually dropped from use after World War I, as all battleships shared dreadnought characteristics; it can also be used to describe battlecruisers, the other type of ship resulting from the dreadnought revolution.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:combustion"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:coal",
-              "kind": "bonus"
-            }
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:iron",
-              "kind": "bonus"
-            },
-            {
-              "id": "world:steel",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": ".",
-    "strength": 44,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_assault_sea": true,
-      "military:unitai_attack_sea": true,
-      "military:unitai_explore_sea": true,
-      "military:unitai_reserve_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:dreadnought_helgoland": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
     "airCombat": 350,
     "airUnitCap": 0,
     "alwaysHostile": false,
@@ -35927,7 +32754,7 @@
       "all": [
         {
           "all": [
-            "research:cybernetics"
+            "research:androids"
           ]
         },
         {
@@ -36157,7 +32984,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:iron_frigate": true
+      "military:ironclad": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -37682,7 +34509,7 @@
       "all": [
         {
           "all": [
-            "research:warmachines"
+            "research:advanced_warmachines"
           ]
         },
         {
@@ -38328,148 +35155,6 @@
     "animalCombat": 0,
     "attackExperience": 6,
     "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_melee",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 60,
-    "defaultUnit": "military:shaolin",
-    "defaultUnitAi": "military:unitai_city_defense",
-    "defenseExperience": 3,
-    "domain": "military:domain_land",
-    "domainMods": {},
-    "era": "foundation:era_classical",
-    "extraCost": 0,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {
-      "military:medic1": true
-    },
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,3,11",
-    "id": "military:shaolin",
-    "ignoreBuildingDefense": false,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": true,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "Shaolin Monk",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": true,
-    "pedia": "The Shaolin Monks were the monks trained at the Shaolin Monastery. Their martial arts feats became the topics of legends across the globe.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:philosophy"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "cities:shaolin",
-              "kind": "building"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "{color:unit_text}Shaolin Monks{/color} are good defensive units and can serve as healers with their free {color:highlight_text}Medic I{/color} promotion.",
-    "strength": 10,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_city_defense": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "iAsset",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:rifleman": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
     "bombRange": 1,
     "bombardRate": 15,
     "bonusProductionModifiers": {},
@@ -38609,7 +35294,7 @@
       "iPower"
     ],
     "upgrades": {
-      "military:pre_dreadnought": true
+      "military:ironclad": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -39359,157 +36044,6 @@
     ],
     "upgrades": {
       "military:archer": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 5,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 2,
-    "cargoCategories": [
-      "military:specialunit_people"
-    ],
-    "cargoDomain": "military:domain_land",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_wooden_ships",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 100,
-    "defaultUnit": "military:sloop",
-    "defaultUnitAi": "military:unitai_explore_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_renaissance",
-    "extraCost": 0,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,4,8",
-    "id": "military:sloop",
-    "ignoreBuildingDefense": false,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 5,
-    "name": "Sloop",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tThe caravel was a small sailing ship with three or four masts, a broad bow, and a high, narrow stern. Though often used as a warship, the caravel could also carry just over 100 metric tons of cargo. The Spanish and the Portuguese used caravels for both commerce and exploration. Christopher Columbus' three ships, the \"Nina,\" \"Pinta,\" and \"Santa Maria,\" were caravels that risked the hazards of an ocean crossing.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:naval_tactics"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "world:iron",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": true,
-    "strategy": "A fast wooden ship strong againt Galleons and able to enter Ocean Squares.",
-    "strength": 9,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 2,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_assault_sea": true,
-      "military:unitai_attack_sea": true,
-      "military:unitai_explore_sea": true,
-      "military:unitai_reserve_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower",
-      "iSpecialCargoSpace"
-    ],
-    "upgrades": {
-      "military:iron_frigate": true
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
@@ -41065,333 +37599,6 @@
     "builds": {},
     "canFoundCity": false,
     "canMoveAllTerrain": false,
-    "canMoveImpassable": true,
-    "capture": null,
-    "cargo": 6,
-    "cargoCategories": [
-      "military:specialunit_missile",
-      "military:specialunit_people"
-    ],
-    "cargoDomain": "military:domain_air",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_submarine",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 920,
-    "defaultUnit": "military:stealth_submarine",
-    "defaultUnitAi": "military:unitai_reserve_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_modern",
-    "extraCost": 2,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 1,
-    "flankingStrikes": {
-      "military:fluyt": 100,
-      "military:galleon": 100,
-      "military:steamer": 100,
-      "military:transport": 100
-    },
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/rom_unit_atlas2.dds,5,9",
-    "id": "military:stealth_submarine",
-    "ignoreBuildingDefense": false,
-    "ignoreTerrainCost": true,
-    "interceptionPercent": 0,
-    "invisibility": "military:invisible_submarine",
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 9,
-    "name": "Stealth Submarine",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": false,
-    "pedia": "\tStealth submarine features diesel propulsion and an additional air-independent propulsion (AIP) system using proton exchange membrane (PEM) hydrogen fuel cells. The submarine can operate at high speed on diesel power or switch to the AIP system for silent slow cruising, staying submerged for up to three weeks without surfacing and with no exhaust heat. The system is also said to be vibration-free, extremely quiet and virtually undetectable.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:stealth"
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:steel",
-              "kind": "bonus"
-            },
-            {
-              "id": "world:durasteel",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": true,
-    "strategy": "Stealth submarines are invisible to most units. They can carry missiles and explore enemy territory. Stealth abilities grant first strike abilities against enemy destroyers and submarines",
-    "strength": 170,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 6,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_explore_sea": true,
-      "military:unitai_missile_carrier_sea": true,
-      "military:unitai_missionary_sea": true,
-      "military:unitai_reserve_sea": true,
-      "military:unitai_settler_sea": true,
-      "military:unitai_spy_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitClassTargets",
-      "UnitClassTargets/UnitClassTarget",
-      "UnitClassTargets/UnitClassTarget/UnitClassTargetType",
-      "UnitClassTargets/UnitClassTarget/bUnitClassTarget",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower",
-      "iSpecialCargoSpace"
-    ],
-    "upgrades": {
-      "military:fusion_submarine": true
-    },
-    "visibleInvisibilityTypes": [
-      "military:invisible_submarine"
-    ],
-    "withdrawalPercent": 50,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 5,
-    "cargoCategories": [],
-    "cargoDomain": "military:domain_land",
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 100,
-    "combatType": "military:unitcombat_steam_ships",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 200,
-    "defaultUnit": "military:steamer",
-    "defaultUnitAi": "military:unitai_assault_sea",
-    "defenseExperience": 3,
-    "domain": "military:domain_sea",
-    "domainMods": {},
-    "era": "foundation:era_industrial",
-    "extraCost": 1,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,4,13",
-    "id": "military:steamer",
-    "ignoreBuildingDefense": false,
-    "ignoreTerrainCost": true,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": false,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": -1,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 4,
-    "name": "Steamer",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": false,
-    "nukeRange": -1,
-    "onlyDefensive": true,
-    "pedia": "The steam engine was applied to ships shortly after its invention as a method of propulsion that did not rely on oars or sails. The first steam ships used the steam engine to drive paddle wheels on the sides of the hull. The SS Great Western began regular transits of the Atlantic Ocean in 1838. Eventually, these ships would be replaced by steamers with screw propellers, which were more efficient, and steam engines would give way to steam turbines and then marine diesel engines.",
-    "pillage": true,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:steam_power"
-          ]
-        },
-        {
-          "any": [
-            {
-              "id": "world:coal",
-              "kind": "bonus"
-            },
-            {
-              "id": "world:oil",
-              "kind": "bonus"
-            },
-            {
-              "id": "world:diesel",
-              "kind": "bonus"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "The {color:unit_text}Steamer{/color} is an Industrial Era cargo ship. Use it to transport your units across seas. It is stronger than some sailing ships, but will need escorts against Ships of the Line or more modern warships.",
-    "strength": 15,
-    "suicide": false,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 5,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_assault_sea": true,
-      "military:unitai_attack_sea": true,
-      "military:unitai_escort_sea": true,
-      "military:unitai_missionary_sea": true,
-      "military:unitai_settler_sea": true,
-      "military:unitai_spy_sea": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "bRenderBelowWater",
-      "iAsset",
-      "iMinAreaSize",
-      "iPower"
-    ],
-    "upgrades": {
-      "military:transport": true
-    },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 6,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
     "canMoveImpassable": false,
     "capture": null,
     "cargo": 4,
@@ -41589,9 +37796,7 @@
     "firstStrikeImmune": false,
     "firstStrikes": 0,
     "flankingStrikes": {
-      "military:fluyt": 50,
       "military:galleon": 50,
-      "military:steamer": 50,
       "military:transport": 50
     },
     "flatMovementCost": false,
@@ -41706,7 +37911,7 @@
       "iSpecialCargoSpace"
     ],
     "upgrades": {
-      "military:attack_submarine": true
+      "military:nuclear_submarine": true
     },
     "visibleInvisibilityTypes": [
       "military:invisible_submarine"
@@ -42978,7 +39183,6 @@
     "conscription": 0,
     "constructibleBuildings": {
       "cities:museum": true,
-      "cities:rosetta": true,
       "cities:treasury": true
     },
     "cost": -1,
@@ -43359,170 +39563,6 @@
       "military:caravel": true,
       "military:galleass": true
     },
-    "visibleInvisibilityTypes": [],
-    "withdrawalPercent": 0,
-    "workRate": 0
-  },
-  {
-    "advancedStartCost": 100,
-    "advancedStartCostIncrease": 0,
-    "airCombat": 0,
-    "airUnitCap": 0,
-    "alwaysHostile": false,
-    "animal": false,
-    "animalCombat": 0,
-    "attackExperience": 0,
-    "baseTrade": 0,
-    "bombRange": 0,
-    "bombardRate": 0,
-    "bonusProductionModifiers": {},
-    "builds": {},
-    "canFoundCity": false,
-    "canMoveAllTerrain": false,
-    "canMoveImpassable": false,
-    "capture": null,
-    "cargo": 0,
-    "cargoCategories": [],
-    "cargoDomain": null,
-    "categories": [],
-    "chanceFirstStrikes": 0,
-    "cityAttack": 0,
-    "cityDefense": 0,
-    "collateralDamage": 0,
-    "collateralDamageLimit": 0,
-    "collateralDamageMaxUnits": 0,
-    "collateralImmuneCombatTypes": {},
-    "combatLimit": 0,
-    "combatType": "military:unitcombat_missile",
-    "combatTypeModifiers": {},
-    "conscription": 0,
-    "constructibleBuildings": {},
-    "cost": 4000,
-    "defaultUnit": "military:turn",
-    "defaultUnitAi": "military:unitai_icbm",
-    "defenseExperience": 0,
-    "domain": "military:domain_air",
-    "domainMods": {},
-    "era": "foundation:era_transhuman",
-    "extraCost": 5,
-    "featureAttacks": {},
-    "featureDefenses": {},
-    "featureImpassables": {},
-    "firstStrikeImmune": false,
-    "firstStrikes": 0,
-    "flankingStrikes": {},
-    "flatMovementCost": false,
-    "flavors": {},
-    "foodProduction": false,
-    "forceObsoleteTech": null,
-    "freePromotions": {},
-    "goldenAge": false,
-    "help": "",
-    "hiddenNationality": false,
-    "hillsAttack": 0,
-    "hillsDefense": 0,
-    "hurryCostModifier": 0,
-    "icon": ",Art/Interface/Buttons/Units/empty.dds,Art/Interface/Buttons/Atlases/and_unit_atlas.dds,4,9",
-    "id": "military:turn",
-    "ignoreBuildingDefense": true,
-    "ignoreTerrainCost": false,
-    "interceptionPercent": 0,
-    "invisibility": null,
-    "invisible": true,
-    "limits": {
-      "extraPlayer": 0,
-      "noLimit": false,
-      "player": 5,
-      "team": -1,
-      "world": -1
-    },
-    "militaryHappiness": false,
-    "militaryProduction": true,
-    "militarySupport": true,
-    "moves": 1,
-    "name": "Y.A.M.",
-    "noBadGoodies": false,
-    "noCapture": false,
-    "noDefensiveBonus": false,
-    "noRevealMap": false,
-    "nukeImmune": true,
-    "nukeRange": 0,
-    "onlyDefensive": false,
-    "pedia": "The Y.A.M. or You Are Mine is the latest and greatest in thought scanning and uploading technology. On impact, the missile sends out a computer virus that is uploaded to nearby personell's minds, making them resistless to your control. Those who are under direct control of the enemy's leader will be forced to self-terminate in your favor, declaring the cities it lands on an open city. WARNING: Even though the city may turn, only the units with the strongest mind set may resist self-termination.",
-    "pillage": false,
-    "requirements": {
-      "all": [
-        {
-          "all": [
-            "research:mind_uploading"
-          ]
-        },
-        {
-          "all": [
-            "research:invisibility"
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "cities:mind_control_center",
-              "kind": "building"
-            }
-          ]
-        },
-        {
-          "all": [
-            {
-              "count": 1,
-              "id": "cities:warhead_factory",
-              "kind": "building-class",
-              "param": 0
-            }
-          ]
-        },
-        {
-          "all": [
-            {
-              "id": "foundation:gameoption_advanced_nukes",
-              "kind": "game-option"
-            }
-          ]
-        }
-      ]
-    },
-    "rivalTerritory": false,
-    "strategy": "This unit is a leftover from an older version of the source mod - the source mod. It can be activated by changing GAMEOPTION_ADVANCED_NUKES to 1 in Civ4GameOptionInfos.xml. It's not meant to be used anyway, especially since AI doesn't know how to use it. This weapon is used to make the enemy give his lands to you.",
-    "strength": 0,
-    "suicide": true,
-    "terrainAttacks": {},
-    "terrainImpassables": {},
-    "terrainPassableTechs": {},
-    "totalCargo": 0,
-    "tradeMultiplier": 0,
-    "traitProductionModifiers": {},
-    "unitAiTypes": {
-      "military:unitai_icbm": true
-    },
-    "unitAttackModifiers": {},
-    "unitDefenseModifiers": {},
-    "unsupported": [
-      "Advisor",
-      "FormationType",
-      "UnitMeshGroups",
-      "UnitMeshGroups/UnitMeshGroup",
-      "UnitMeshGroups/UnitMeshGroup/EarlyArtDefineTag",
-      "UnitMeshGroups/UnitMeshGroup/iRequired",
-      "UnitMeshGroups/fMaxSpeed",
-      "UnitMeshGroups/fPadTime",
-      "UnitMeshGroups/iGroupSize",
-      "UnitMeshGroups/iMeleeWaveSize",
-      "UnitMeshGroups/iRangedWaveSize",
-      "bMechanized",
-      "bMilitaryTrade",
-      "iAsset",
-      "iPower"
-    ],
-    "upgrades": {},
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
     "workRate": 0

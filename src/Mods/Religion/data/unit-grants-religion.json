@@ -30,15 +30,5 @@
     "name": "",
     "requirements": null,
     "target": "military:prophet"
-  },
-  {
-    "constructibleBuildings": {},
-    "freePromotions": {
-      "religion:martial_arts": true
-    },
-    "id": "religion:shaolin",
-    "name": "",
-    "requirements": null,
-    "target": "military:shaolin"
   }
 ]

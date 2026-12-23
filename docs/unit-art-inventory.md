@@ -13,9 +13,9 @@ Exception: 22 units the data could not classify were settled from their existing
 - **Archetype and weapon class**: derived from class, tech, name and stats. A trailing `?` marks a guess. Two archetypes beyond the requested list were added: `animal (quadruped)` and `mech/robot-walker`.
 - **Strength (Str) and air strength (Air)** are the raw data values, a size/tier hint only.
 
-## 1. Unit table (356 units, grouped by archetype)
+## 1. Unit table (331 units, grouped by archetype)
 
-### infantry (69)
+### infantry (68)
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -75,7 +75,6 @@ Exception: 22 units the data could not classify were settled from their existing
 | military:rifleman | Rifleman | rifleman | industrial | rifling | land | gun | infantry | rifle |  | 26/0 |
 | military:rome_praetorian | Praetorian | rome_praetorian | classical | iron_working | land | melee | infantry | sword | unique unit; replaces light_swordsman for rome | 9/0 |
 | military:sam_infantry | SAM Infantry | sam_infantry | modern | jet_propulsion | land | gun | infantry | launcher |  | 45/0 |
-| military:shaolin | Shaolin Monk | shaolin | classical | philosophy | land | melee | infantry | staff/religious | monk on foot with a staff (from its shot) | 10/0 |
 | military:slinger | Slinger | slinger | ancient | hunting | land | archer | infantry | sling? | shot shows a shield but no weapon (from its shot) | 2/0 |
 | military:spearman | Spearman | spearman | ancient | bronze_working | land | melee | infantry | spear/pike |  | 4/0 |
 | military:special_forces | Special Forces | special_forces | modern | laser | land | gun | infantry | automatic |  | 60/0 |
@@ -277,24 +276,21 @@ Exception: 22 units the data could not classify were settled from their existing
 | military:siege_ram | Siege Ram | siege_ram | classical | siege_warfare | land | siege | siege-wheeled | launcher |  | 8/0 |
 | military:trebuchet | Trebuchet | trebuchet | medieval | siegecraft | land | siege | siege-wheeled | launcher |  | 8/0 |
 
-### vehicle-tracked/wheeled (28)
+### vehicle-tracked/wheeled (25)
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
 | military:acv | ACV | acv | transhuman | advanced_computers | land | hitech | vehicle-tracked/wheeled | - |  | 100/0 |
 | military:acvsam | ACV SAM | acvsam | transhuman | advanced_computers | land | hitech | vehicle-tracked/wheeled | - |  | 85/0 |
 | military:armor_m60 | Main Battle Tank | armor_m60 | modern | laser | land | tracked | vehicle-tracked/wheeled | - |  | 72/0 |
-| military:armored_car | Armored Car | armored_car | industrial | motorized_transportation | land | tracked | vehicle-tracked/wheeled | - |  | 32/0 |
 | military:dreadnought | Dreadnought Armor | dreadnought | transhuman | advanced_warmachines | land | tracked | vehicle-tracked/wheeled | - |  | 240/0 |
 | military:early_tank | Early Tank | early_tank | industrial | motorized_transportation | land | tracked | vehicle-tracked/wheeled | - |  | 36/0 |
 | military:freight | Freight | freight | industrial | motorized_transportation | land | trade | vehicle-tracked/wheeled | - | trade unit; cargo truck (from its shot) | 5/0 |
 | military:future_armor | Hover Tank | future_armor | transhuman | skyroads | land | tracked | vehicle-tracked/wheeled | - |  | 150/0 |
 | military:german_panzer | Panzer | german_panzer | industrial | mechanized_warfare | land | tracked | vehicle-tracked/wheeled | - | unique unit; replaces tank for germany | 50/0 |
 | military:halftrack | Anti-Air Halftrack | halftrack | modern | advanced_flight | land | siege | vehicle-tracked/wheeled | - |  | 45/0 |
-| military:heavy_tank_m26 | Heavy Tank | heavy_tank_m26 | industrial | mechanized_warfare | land | tracked | vehicle-tracked/wheeled | - |  | 60/0 |
 | military:jeep | Jeep | jeep | modern | miniaturization | land | recon | vehicle-tracked/wheeled | - |  | 30/0 |
 | military:light_aa | Anti-Air Gun | light_aa | industrial | automatic_weapons | land | siege | vehicle-tracked/wheeled | - |  | 29/0 |
-| military:light_tank | Light Tank | light_tank | industrial | mechanized_warfare | land | tracked | vehicle-tracked/wheeled | - |  | 41/0 |
 | military:mechanized_infantry | Mechanized Infantry | mechanized_infantry | modern | robotics | land | tracked | vehicle-tracked/wheeled | - |  | 70/0 |
 | military:minigun | Minigun | minigun | modern | modern_warfare | land | siege | vehicle-tracked/wheeled | - |  | 60/0 |
 | military:mobile_artillery | Mobile Artillery | mobile_artillery | modern | microchip | land | siege | vehicle-tracked/wheeled | - |  | 48/0 |
@@ -333,36 +329,26 @@ Exception: 22 units the data could not classify were settled from their existing
 | military:trireme | Trireme | trireme | classical | naval_warfare | sea | wooden_ships | ship-oared | - |  | 4/0 |
 | military:wargalley | War Galley | wargalley | classical | seafaring | sea | wooden_ships | ship-oared | - |  | 3/0 |
 
-### ship-sail (14)
+### ship-sail (10)
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
-| military:brigantine | Brigantine | brigantine | renaissance | navigation | sea | wooden_ships | ship-sail | - |  | 10/0 |
 | military:caravel | Caravel | caravel | medieval | compass | sea | wooden_ships | ship-sail | - |  | 6/0 |
 | military:cog | Cog | cog | medieval | rudder | sea | wooden_ships | ship-sail | - |  | 4/0 |
 | military:danish_workboat | Fiskerfartoj | danish_workboat | ancient | sailing | sea | worker | ship-sail | - | unique unit; replaces workboat for denmark | 0/0 |
-| military:fluyt | Fluyt | fluyt | renaissance | astronomy | sea | wooden_ships | ship-sail | - |  | 7/0 |
 | military:frigate | Frigate | frigate | renaissance | naval_tactics | sea | wooden_ships | ship-sail | - |  | 12/0 |
 | military:galleon | Galleon | galleon | renaissance | mercantilism | sea | wooden_ships | ship-sail | - |  | 10/0 |
-| military:manowar | Man'O'War | manowar | renaissance | naval_tactics | sea | wooden_ships | ship-sail | - |  | 15/0 |
 | military:netherlands_oostindievaarder | East Indiaman | netherlands_oostindievaarder | renaissance | mercantilism | sea | wooden_ships | ship-sail | - | unique unit; replaces galleon for netherlands | 12/0 |
 | military:portugal_carrack | Carrack | portugal_carrack | medieval | compass | sea | wooden_ships | ship-sail | - | unique unit; replaces caravel for portugal | 6/0 |
 | military:privateer | Privateer | privateer | renaissance | mercantilism | sea | wooden_ships | ship-sail | - |  | 11/0 |
 | military:ship_of_the_line | Ship of the Line | ship_of_the_line | renaissance | grand_war | sea | wooden_ships | ship-sail | - |  | 20/0 |
-| military:sloop | Sloop | sloop | renaissance | naval_tactics | sea | wooden_ships | ship-sail | - |  | 9/0 |
 | military:workboat | Work Boat | workboat | ancient | sailing | sea | worker | ship-sail | - |  | 0/0 |
 
-### ship-steam (8)
+### ship-steam (2)
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
-| military:battlecruiser | Battlecruiser | NONE | industrial | industrialism | sea | steam_ships | ship-steam | - |  | 52/0 |
-| military:dreadnought_helgoland | Dreadnought | dreadnought_helgoland | industrial | industrialism | sea | steam_ships | ship-steam | - |  | 60/0 |
-| military:iron_frigate | Iron Frigate | iron_frigate | industrial | steel | sea | steam_ships | ship-steam | - |  | 24/0 |
 | military:ironclad | Ironclad | ironclad | industrial | screw_propeller | sea | steam_ships | ship-steam | - |  | 30/0 |
-| military:ironclad_cruiser | Ironclad Cruiser | ironclad_cruiser | industrial | steel | sea | steam_ships | ship-steam | - |  | 32/0 |
-| military:pre_dreadnought | Ironclad Battleship | pre_dreadnought | industrial | combustion | sea | steam_ships | ship-steam | - |  | 44/0 |
-| military:steamer | Steamer | steamer | industrial | steam_power | sea | steam_ships | ship-steam | - |  | 15/0 |
 | military:ww1_destroyer | Destroyer | ww1_destroyer | industrial | radio | sea | steam_ships | ship-steam | - |  | 45/0 |
 
 ### ship-modern (18)
@@ -388,14 +374,12 @@ Exception: 22 units the data could not classify were settled from their existing
 | military:transport | Transport | transport | industrial | amphibious_warfare | sea | diesel_ships | ship-modern | - |  | 50/0 |
 | military:ww2_battleship | Battleship | ww2_battleship | industrial | mechanized_warfare | sea | diesel_ships | ship-modern | - |  | 96/0 |
 
-### submarine (5)
+### submarine (3)
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
-| military:attack_submarine | Attack Submarine | attack_submarine | modern | rocketry,nuclear_power | sea | submarine | submarine | - |  | 130/0 |
 | military:fusion_submarine | Fusion Submarine | fusion_submarine | transhuman | biomimetics,fusion | sea | submarine | submarine | - |  | 280/0 |
 | military:nuclear_submarine | Missile Submarine | nuclear_submarine | modern | nuclear_power,guided_weapons | sea | submarine | submarine | - |  | 100/0 |
-| military:stealth_submarine | Stealth Submarine | stealth_submarine | modern | stealth | sea | submarine | submarine | - |  | 170/0 |
 | military:submarine | Submarine | submarine | industrial | radio | sea | submarine | submarine | - |  | 60/0 |
 
 ### aircraft-fixed (17)
@@ -429,26 +413,17 @@ Exception: 22 units the data could not classify were settled from their existing
 | military:gunship | Helicopter | gunship | modern | advanced_flight | air (rotor; domain=land in data) | helicopter | aircraft-rotor | automatic (gun and rockets) | attack helicopter (from its shot) | 55/0 |
 | military:hybrid_gunship | Hybrid Gunship | hybrid_gunship | transhuman | skyroads | air (rotor; domain=land in data) | helicopter | aircraft-rotor | launcher | tiltrotor gunship (from its shot) | 115/0 |
 
-### missile/other (17)
+### missile/other (8)
 
 | id | name | art id | era | tech | domain | class | archetype | weapon | notes | Str/Air |
 |---|---|---|---|---|---|---|---|---|---|---|
-| military:biological_warfare_missile | Biological Warfare Missile | biological_warfare_missile | modern | guided_weapons | air | missile | missile/other | - |  | 0/60 |
-| military:experimental | Peace Maker | experimental | transhuman | superstrong_alloys,invisibility | air | missile | missile/other | - |  | 0/0 |
 | military:fusion_nova | Fusion Nova | fusion_nova | transhuman | shielding | air | missile | missile/other | - |  | 0/0 |
-| military:fusion_nuke | Tactical Fusi | fusion_nuke | transhuman | fusion | air | missile | missile/other | - |  | 0/0 |
 | military:guided_missile | Cruise Missile | guided_missile | modern | guided_weapons | air | missile | missile/other | - |  | 0/200 |
-| military:hydrogen | Hydrogen Bomb | hydrogen | modern | rocketry,nuclear_power | air | missile | missile/other | - |  | 0/0 |
 | military:icbm | ICBM | icbm | modern | satellites | air (immobile; ICBM) | missile | missile/other | - | upright ballistic missile (from its shot) | 0/0 |
-| military:irbm | Nuclear Missile | irbm | modern | rocketry | air | missile | missile/other | - |  | 0/0 |
-| military:mrbm | MRBM | mrbm | modern | jet_propulsion | air | missile | missile/other | - |  | 0/0 |
 | military:nanite_cloud | Nanite Cloud | nanite_cloud | transhuman | terra_computer | land | nanite | missile/other | - | shapeless particle swarm, maybe an effect rather than a model (from its shot) | 400/100 |
 | military:nanite_swarm | Nanite Swarm | nanite_swarm | transhuman | nanobotics | land | nanite | missile/other | - | shapeless particle swarm, maybe an effect rather than a model (from its shot) | 200/100 |
-| military:poison_nova | Plague Bringer | poison_nova | transhuman | artificial_life | air | missile | missile/other | - |  | 0/0 |
-| military:poison_nuke | BBM | poison_nuke | modern | genemanipulation | air | missile | missile/other | - |  | 0/0 |
 | military:precision_attack_missile | Smart Missile | precision_attack_missile | transhuman | cybernetics | air | missile | missile/other | - |  | 0/350 |
 | military:tactical_nuke | Tactical Nuke | tactical_nuke | modern | jet_propulsion | air | missile | missile/other | - |  | 0/0 |
-| military:turn | Y.A.M. | turn | transhuman | mind_uploading,invisibility | air | missile | missile/other | - |  | 0/0 |
 | military:v1 | Missile | v1 | industrial | aviation | air | missile | missile/other | - |  | 0/75 |
 
 ## 2. Summary
@@ -457,23 +432,23 @@ Exception: 22 units the data could not classify were settled from their existing
 
 | archetype | units |
 |---|---|
-| infantry | 69 |
+| infantry | 68 |
 | cavalry-horse | 28 |
 | cavalry-other | 10 |
 | civilian/person | 78 |
 | animal (quadruped) | 34 |
 | siege-wheeled | 13 |
-| vehicle-tracked/wheeled | 28 |
+| vehicle-tracked/wheeled | 25 |
 | mech/robot-walker | 7 |
 | ship-oared | 6 |
-| ship-sail | 14 |
-| ship-steam | 8 |
+| ship-sail | 10 |
+| ship-steam | 2 |
 | ship-modern | 18 |
-| submarine | 5 |
+| submarine | 3 |
 | aircraft-fixed | 17 |
 | aircraft-rotor | 4 |
-| missile/other | 17 |
-| **total** | **356** |
+| missile/other | 8 |
+| **total** | **331** |
 
 ### Count per (archetype, weapon class)
 
@@ -495,7 +470,6 @@ Weapon "-" means not applicable (vehicles, ships, aircraft, animals, missiles). 
 | infantry | firearm-early? (grenades) | 1 |
 | infantry | rifle/automatic? | 1 |
 | infantry | launcher (grenade) + automatic | 1 |
-| infantry | staff/religious | 1 |
 | infantry | sling? | 1 |
 | cavalry-horse | spear/pike (lance)? | 8 |
 | cavalry-horse | sword | 7 |
@@ -523,20 +497,20 @@ Weapon "-" means not applicable (vehicles, ships, aircraft, animals, missiles). 
 | civilian/person | unarmed? (commander) | 1 |
 | animal (quadruped) | - | 34 |
 | siege-wheeled | launcher | 13 |
-| vehicle-tracked/wheeled | - | 27 |
+| vehicle-tracked/wheeled | - | 24 |
 | vehicle-tracked/wheeled | automatic? | 1 |
 | mech/robot-walker | - | 7 |
 | ship-oared | - | 6 |
-| ship-sail | - | 14 |
-| ship-steam | - | 8 |
+| ship-sail | - | 10 |
+| ship-steam | - | 2 |
 | ship-modern | - | 18 |
-| submarine | - | 5 |
+| submarine | - | 3 |
 | aircraft-fixed | - | 17 |
 | aircraft-rotor | launcher (rockets and missiles) | 1 |
 | aircraft-rotor | - | 1 |
 | aircraft-rotor | automatic (gun and rockets) | 1 |
 | aircraft-rotor | launcher | 1 |
-| missile/other | - | 17 |
+| missile/other | - | 8 |
 
 ### Shared art ids
 
@@ -544,12 +518,11 @@ None. Every art id belongs to exactly one unit id (art id = unit id suffix, and 
 
 ### Art ids without a unit
 
-None. `docs/models/` holds 354 folders and all 354 match a unit id exactly (cross-checked by name only).
+None. `docs/models/` holds 330 folders and all 330 match a unit id exactly (cross-checked by name only).
 
 ### Units without an art id
 
 - `military:ballista` (Ballista): siege-wheeled, classical era, tech mathematics. No model in `src/Ariel.Rules/Military/art/models` nor `docs/models`. The original art definition pointed to the same model as `khmer_ballista_elephant`, so it never had one of its own.
-- `military:battlecruiser` (Battlecruiser): ship-steam, industrial era, tech industrialism. No model in `src/Ariel.Rules/Military/art/models` nor `docs/models`. The original has its own mesh but borrows the destroyer's animation file, which the converter likely skipped.
 
 ### Unique units (58)
 

@@ -250,7 +250,7 @@
       "all": [
         {
           "all": [
-            "research:photography"
+            "research:telegraph"
           ]
         }
       ]
@@ -801,7 +801,7 @@
       "espionage": 1
     },
     "foodProduction": false,
-    "forceObsoleteTech": "research:photography",
+    "forceObsoleteTech": "research:telegraph",
     "freePromotions": {
       "military:commando": true
     },

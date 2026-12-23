@@ -928,24 +928,6 @@
   {
     "freeFromStateReligion": false,
     "globalReligionCommerce": null,
-    "id": "religion:jsbach_cathedral",
-    "name": "",
-    "religion": null,
-    "religionChanges": {},
-    "requirements": null,
-    "requiresReligion": false,
-    "requiresStateReligion": false,
-    "stateReligionCommerces": {
-      "culture": 0,
-      "gold": 0,
-      "research": 0
-    },
-    "stateReligionHappiness": 2,
-    "target": "cities:jsbach_cathedral"
-  },
-  {
-    "freeFromStateReligion": false,
-    "globalReligionCommerce": null,
     "id": "religion:kotoku",
     "name": "",
     "religion": "religion:buddhism",

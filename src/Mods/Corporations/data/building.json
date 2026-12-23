@@ -620,11 +620,10 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:beadmaker",
-      "cities:jewellery"
-    ],
+    "replaceBuildings": {
+      "cities:jewellery": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -842,7 +841,7 @@
       "all": [
         {
           "all": [
-            "research:organic_chemistry"
+            "research:biology"
           ]
         }
       ]
@@ -1055,7 +1054,7 @@
       "all": [
         {
           "all": [
-            "research:screw_propeller"
+            "research:steam_power"
           ]
         },
         {
@@ -1486,7 +1485,7 @@
       "all": [
         {
           "all": [
-            "research:civil_engineering"
+            "research:industrialism"
           ]
         }
       ]
@@ -5040,7 +5039,7 @@
       "all": [
         {
           "all": [
-            "research:synthetic_fibers"
+            "research:composites"
           ]
         }
       ]
@@ -7047,7 +7046,7 @@
       "all": [
         {
           "all": [
-            "research:conglomerates"
+            "research:consumerism"
           ]
         }
       ]
@@ -7291,12 +7290,12 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:grocer",
-      "cities:ice_house",
-      "cities:supermarket"
-    ],
+    "replaceBuildings": {
+      "cities:grocer": true,
+      "cities:ice_house": true,
+      "cities:supermarket": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -8414,7 +8413,7 @@
       "all": [
         {
           "all": [
-            "research:supersonic_flight"
+            "research:jet_propulsion"
           ]
         }
       ]
@@ -8631,7 +8630,7 @@
       "all": [
         {
           "all": [
-            "research:refrigeration"
+            "research:electricity"
           ]
         }
       ]
@@ -8865,10 +8864,10 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:butchery"
-    ],
+    "replaceBuildings": {
+      "cities:butchery": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -9084,7 +9083,7 @@
       "all": [
         {
           "all": [
-            "research:counterculture"
+            "research:virtual_reality"
           ]
         }
       ]
@@ -9535,7 +9534,7 @@
       "all": [
         {
           "all": [
-            "research:motion_pictures"
+            "research:radio"
           ]
         }
       ]
@@ -9761,15 +9760,15 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:chinese_pavillion",
-      "cities:firepit",
-      "cities:greek_odeon",
-      "cities:movietheatre",
-      "cities:storyteller_circle",
-      "cities:theatre"
-    ],
+    "replaceBuildings": {
+      "cities:chinese_pavillion": true,
+      "cities:firepit": true,
+      "cities:greek_odeon": true,
+      "cities:movietheatre": true,
+      "cities:storyteller_circle": true,
+      "cities:theatre": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {
@@ -10231,7 +10230,7 @@
       "all": [
         {
           "all": [
-            "research:imperialism"
+            "research:fascism"
           ]
         }
       ]
@@ -10674,13 +10673,12 @@
       "production": 0
     },
     "producesPower": false,
-    "replaceBuildings": {},
-    "replacedBy": [
-      "cities:combat_simulator",
-      "cities:flight_simulator",
-      "cities:holo_combat_simulator",
-      "cities:holo_flight_simulator"
-    ],
+    "replaceBuildings": {
+      "cities:combat_simulator": true,
+      "cities:flight_simulator": true,
+      "cities:holo_combat_simulator": true
+    },
+    "replacedBy": [],
     "requirements": {
       "all": [
         {

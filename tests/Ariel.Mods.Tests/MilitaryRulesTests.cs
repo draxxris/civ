@@ -6,6 +6,21 @@ namespace Ariel.Mods.Tests;
 
 public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
 {
+    // xunit builds a new test class instance per test, so the probe content must be static to be built once.
+    private static readonly Lazy<Ariel.Content.ContentDb> InterceptableMissileContent = new(() =>
+    {
+        var loaded = new LoadedMods();
+        var probe = new Ariel.Modding.ModSource { Manifest = new() { Id = "missile_probe", Version = "1", Dependencies = ["air_combat"], References = ["military"] },
+            Root = loaded.Root, Instance = new InterceptableMissile() };
+        return Ariel.Modding.ModLoader.Build(loaded.Sources.Append(probe));
+    });
+    private sealed class InterceptableMissile : Ariel.Modding.IMod
+    {
+        public void Register(Ariel.Modding.IModContext context) => context.Content<UnitAirCombatDef>().Override(new()
+        {
+            Id = "air_combat:v1", Target = "military:v1", AirCombatLimit = 100, AirRange = 4, EvasionPercent = 65,
+        });
+    }
     private static T Service<T>(Simulation sim) where T : class => sim.Content.Services.Get<T>().Single();
     private static Unit Add(Simulation sim, int owner, int tile, string type = "military:warrior")
     {
@@ -1167,8 +1182,9 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
     [Fact]
     public void Surviving_suicide_missile_is_not_consumed_when_interception_aborts_its_strike()
     {
-        var sim = GameFactory.Scenario(mods.Content);
-        var missile = Add(sim, 0, 39, "military:biological_warfare_missile");
+        // Every shipped missile evades interceptors outright, so the probe makes the Missile one that may be caught.
+        var sim = GameFactory.Scenario(InterceptableMissileContent.Value);
+        var missile = Add(sim, 0, 39, "military:v1");
         var defender = Add(sim, 1, 40); var secondary = Add(sim, 1, 40);
         var interceptor = Add(sim, 1, 40, "military:sam_infantry");
         sim.State.SetWar(0, 1, true);
