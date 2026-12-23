@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11,<3.12"
+# dependencies = ["pyffi==2.2.3", "numpy==2.4.6", "Pillow==12.3.0"]
+# ///
+"""Put lost textures back into the shipped unit GLBs, and change nothing else in them.
+
+A part whose texture the converter could not find has a material without one and draws solid white. This tool
+reads the unit's source art again and copies the texture, with the alpha settings that belong to it, into each
+such material. Geometry, skeleton and animation bytes stay as they are, which a new conversion does not promise.
+
+Run: mise run art:unit-textures -- [--units NAME ...] [--source DIR]
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import struct
+
+from convert_units import ROOT, build_model, source_symbols
+from source_assets import Assets, definitions
+
+REPORT = ROOT / "tools/art/report.md"
+
+
+def read_glb(path):
+    data = path.read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
+    return json.loads(data[20:20 + size]), bytearray(data[28 + size:])
+
+
+def write_glb(path, doc, binary):
+    binary.extend(b"\0" * (-len(binary) % 4))
+    doc["buffers"][0]["byteLength"] = len(binary)
+    encoded = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
+    encoded += b" " * (-len(encoded) % 4)
+    path.write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(encoded) + len(binary))
+                     + struct.pack("<II", len(encoded), 0x4E4F534A) + encoded
+                     + struct.pack("<II", len(binary), 0x004E4942) + bytes(binary))
+
+
+def texture_of(material):
+    return material.get("pbrMetallicRoughness", {}).get("baseColorTexture")
+
+
+def parts(doc):
+    """What each material is on: the size of every primitive, in material order."""
+    return sorted((p["material"], doc["accessors"][p["attributes"]["POSITION"]]["count"])
+                  for m in doc["meshes"] for p in m["primitives"])
+
+
+def restore(doc, binary, source):
+    """Give doc's untextured materials the source model's textures. Returns how many it changed."""
+    lost = [i for i, m in enumerate(doc["materials"]) if not texture_of(m)]
+    if parts(doc) != parts(source.doc):
+        raise ValueError("the source model has other parts than the shipped one")
+    copied = {}
+    changed = 0
+    for i in lost:
+        found = texture_of(source.doc["materials"][i])
+        if not found:
+            continue
+        index = found["index"]
+        if index not in copied:
+            image = source.doc["images"][source.doc["textures"][index]["source"]]
+            view = source.doc["bufferViews"][image["bufferView"]]
+            start = view["byteOffset"]
+            binary.extend(b"\0" * (-len(binary) % 4))
+            doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": view["byteLength"]})
+            binary.extend(source.binary[start:start + view["byteLength"]])
+            doc.setdefault("images", []).append({**image, "bufferView": len(doc["bufferViews"]) - 1})
+            doc.setdefault("textures", []).append({"sampler": 0, "source": len(doc["images"]) - 1})
+            copied[index] = len(doc["textures"]) - 1
+        material = json.loads(json.dumps(source.doc["materials"][i]))
+        texture_of(material)["index"] = copied[index]
+        doc["materials"][i] = {**material, "name": doc["materials"][i]["name"]}
+        changed += 1
+    return changed
+
+
+def update_report(text, unit_id, path, images, warnings):
+    """Bring the unit's section of the conversion report in line with its rewritten file."""
+    start = text.find(f"### {unit_id}\n")
+    if start < 0:
+        return text
+    end = text.find("\n### ", start)
+    end = len(text) if end < 0 else end
+    section = text[start:end]
+    data = path.read_bytes()
+    section = re.sub(r"\([\d,]+ bytes\)", f"({len(data):,} bytes)", section, count=1)
+    section = re.sub(r"\d+ textures\.", f"{images} textures.", section, count=1)
+    section = re.sub(r"SHA-256: `\w+`", f"SHA-256: `{hashlib.sha256(data).hexdigest()}`", section, count=1)
+    section = "\n".join(line for line in section.split("\n")
+                        if not line.startswith("- Note: Missing texture: ") or line[len("- Note: "):] in warnings)
+    return text[:start] + section + text[end:]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--source", type=Path, default=ROOT / "AND-extraction")
+    parser.add_argument("--units", nargs="*", help="unit id suffixes; every unit with an untextured part by default")
+    args = parser.parse_args()
+    units, art = definitions(args.source / "data")
+    context = Assets(args.source / "media/assets"), units, art, source_symbols(ROOT), None
+    report = REPORT.read_text()
+    failed = False
+    for registry in sorted([*ROOT.glob("src/Ariel.Rules/*/data/unit.json"), *ROOT.glob("src/Mods/*/data/unit.json")]):
+        for unit in json.loads(registry.read_text()):
+            name = unit["id"].split(":", 1)[1]
+            path = registry.parents[1] / "art/models" / (name + ".glb")
+            if (args.units and name not in args.units) or not path.exists():
+                continue
+            doc, binary = read_glb(path)
+            if all(map(texture_of, doc["materials"])):
+                continue
+            warnings = []
+            try:
+                changed = restore(doc, binary, build_model(unit, context, warnings).glb)
+            except ValueError as error:
+                print(f"{name}: FAILED: {error}", flush=True)
+                failed = True
+                continue
+            left = sum(not texture_of(m) for m in doc["materials"])
+            print(f"{name}: {changed} restored, {left} without a texture", flush=True)
+            if changed:
+                write_glb(path, doc, binary)
+                report = update_report(report, unit["id"], path, len(doc["images"]), warnings)
+    REPORT.write_text(report)
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

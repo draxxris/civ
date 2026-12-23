@@ -22,6 +22,7 @@ from pathlib import Path
 import shutil
 import sys
 import time
+from types import SimpleNamespace
 
 # PyFFI 2.2.3 still calls the removed time.clock function during XML loading.
 time.clock = time.perf_counter
@@ -84,8 +85,9 @@ def provenance(path, assets):
     return path.relative_to(assets.root).as_posix()
 
 
-def convert_unit(unit, context):
-    assets, units, art, symbols, output = context
+def build_model(unit, context, warnings):
+    """The unit's model before its animations, with what the caller needs to add them and to report on it."""
+    assets, units, art, symbols, _ = context
     tag, definition, group_count = resolve_art(unit, symbols, units, art)
     nif_name = field(definition, "NIF")
     nif = assets.resolve(nif_name)
@@ -95,7 +97,6 @@ def convert_unit(unit, context):
         raise ValueError("Missing NIF: " + nif_name)
     kfm_name = field(definition, "KFM")
     kfm = assets.resolve(kfm_name)
-    warnings = []
     if kfm is None and kfm_name not in ("", "None", "NONE"):
         warnings.append("Missing KFM: " + kfm_name)
     clip_data = read_clips(choose_clips(animation_files(assets, kfm, nif)), warnings)
@@ -105,20 +106,30 @@ def convert_unit(unit, context):
     glb, node_names, triangles, bounds, vis = geometry(
         read_nif(nif), assets, [nif.parent] + ([kfm.parent] if kfm else []), warnings,
         controlled, lambda n: visibility.visible_at(idle[n], 0) if n in idle else True)
-    animation_sources, channels = append_animations(glb, clip_data, tracks, node_names, vis, assets, warnings)
+    return SimpleNamespace(tag=tag, definition=definition, group_count=group_count, nif=nif, kfm=kfm,
+                           clip_data=clip_data, tracks=tracks, glb=glb, node_names=node_names,
+                           triangles=triangles, bounds=bounds, vis=vis)
+
+
+def convert_unit(unit, context):
+    assets, output = context[0], context[-1]
+    warnings = []
+    model = build_model(unit, context, warnings)
+    glb = model.glb
+    animation_sources, channels = append_animations(glb, model.clip_data, model.tracks, model.node_names, model.vis, assets, warnings)
     if not glb.doc["images"]:
         warnings.append("No diffuse texture resolved")
-    if group_count > 1:
-        warnings.append(f"First of {group_count} formation art groups exported")
+    if model.group_count > 1:
+        warnings.append(f"First of {model.group_count} formation art groups exported")
     name = unit["id"].split(":", 1)[1]
     if not name or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789_" for c in name):
         raise ValueError("Unsafe unit output name")
     path = output / (name + ".glb")
     size = glb.write(path)
-    return {"id": unit["id"], "status": "converted", "art": tag,
-            "nif": provenance(nif, assets), "kfm": provenance(kfm, assets) if kfm else None,
-            "sourceScale": field(definition, "fScale"), "bounds": bounds,
-            "triangles": triangles, "skins": len(glb.doc["skins"]),
+    return {"id": unit["id"], "status": "converted", "art": model.tag,
+            "nif": provenance(model.nif, assets), "kfm": provenance(model.kfm, assets) if model.kfm else None,
+            "sourceScale": field(model.definition, "fScale"), "bounds": model.bounds,
+            "triangles": model.triangles, "skins": len(glb.doc["skins"]),
             "joints": sum(len(s["joints"]) for s in glb.doc["skins"]),
             "textures": len(glb.doc["images"]), "clips": channels,
             "animationSources": animation_sources, "bytes": size,

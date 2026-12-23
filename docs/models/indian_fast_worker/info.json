@@ -1,8 +1,12 @@
 {
   "name": "indian_fast_worker",
   "model": "src/Ariel.Rules/Military/art/models/indian_fast_worker.glb",
-  "texture_path": "art/units/unique/india/worker/india_fast_worker_128.dds",
+  "texture_path": [
+    "art/shared/worker_tools.dds",
+    "art/units/unique/india/worker/india_fast_worker_128.dds"
+  ],
   "textures": [
+    "art/shared/worker_tools.dds",
     "art/units/unique/india/worker/india_fast_worker_128.dds"
   ],
   "triangles": 929,

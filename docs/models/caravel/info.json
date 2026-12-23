@@ -1,8 +1,12 @@
 {
   "name": "caravel",
   "model": "src/Ariel.Rules/Military/art/models/caravel.glb",
-  "texture_path": "art/units/caravel/caravel_256.dds",
+  "texture_path": [
+    "art/shared/ship_rope02.dds",
+    "art/units/caravel/caravel_256.dds"
+  ],
   "textures": [
+    "art/shared/ship_rope02.dds",
     "art/units/caravel/caravel_256.dds"
   ],
   "triangles": 427,

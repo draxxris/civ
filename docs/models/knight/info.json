@@ -4,12 +4,14 @@
   "texture_path": [
     "art/units/knight/knight_shield_64.dds",
     "art/units/knight/knight_128.dds",
-    "art/units/knight/knight-horse128.dds"
+    "art/units/knight/knight-horse128.dds",
+    "art/shared/knight_horse_128.dds"
   ],
   "textures": [
     "art/units/knight/knight_shield_64.dds",
     "art/units/knight/knight_128.dds",
-    "art/units/knight/knight-horse128.dds"
+    "art/units/knight/knight-horse128.dds",
+    "art/shared/knight_horse_128.dds"
   ],
   "triangles": 1143,
   "animation_count": 6,

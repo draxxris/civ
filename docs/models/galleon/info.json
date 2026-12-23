@@ -1,8 +1,12 @@
 {
   "name": "galleon",
   "model": "src/Ariel.Rules/Military/art/models/galleon.glb",
-  "texture_path": "art/units/galleon/galleon.dds",
+  "texture_path": [
+    "art/shared/ship_rope02.dds",
+    "art/units/galleon/galleon.dds"
+  ],
   "textures": [
+    "art/shared/ship_rope02.dds",
     "art/units/galleon/galleon.dds"
   ],
   "triangles": 1023,

@@ -201,6 +201,11 @@ description = "Render 5 views, composite sheet, and metadata JSON for unit GLBs:
 depends = ["cool"]
 run = "python3 tools/art/render_unit_models.py"
 
+[tasks."art:unit-textures"]
+description = "Put textures the unit converter lost back into the shipped unit GLBs from the source art, leaving their geometry and animations as they are: mise run art:unit-textures -- [--units NAME ...] [--source DIR]"
+depends = ["assets"]
+run = "uv run --script tools/art/restore_unit_textures.py"
+
 [tasks."art:fall-ledge"]
 description = "Write the waterfall ledge rock model to src/Ariel.Rules/World/art/scatter/fall_ledges/Ledge_1.glb"
 run = "uv run --script tools/art/fall_ledge.py"

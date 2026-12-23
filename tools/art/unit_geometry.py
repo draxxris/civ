@@ -83,12 +83,23 @@ def material_texture(glb, prop, assets, folders, warnings):
         return None, team_color, False
 
 
+def is_light_only(alpha, light):
+    """True for a flame's glow: drawn by addition (source ONE, destination ONE) in a material that only emits."""
+    additive = alpha.flags & 1 and not (alpha.flags >> 1) & 15 and not (alpha.flags >> 5) & 15
+    if not additive or light is None:
+        return False
+    color = light.diffuse_color
+    return max(color.r, color.g, color.b) <= 0
+
+
 def mesh_material(glb, shape, assets, folders, warnings):
     material = {"name": "Diffuse", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 1},
                 "doubleSided": True}
     team_color = soft = False
-    alpha = None
+    alpha = light = None
     for prop in shape.properties:
+        if isinstance(prop, N.NiMaterialProperty):
+            light = prop
         if isinstance(prop, N.NiTexturingProperty):
             texture, team_color, soft = material_texture(glb, prop, assets, folders, warnings)
             if texture is not None:
@@ -97,7 +108,12 @@ def mesh_material(glb, shape, assets, folders, warnings):
             alpha = prop
     if alpha is not None:
         blend, test = alpha.flags & 1, alpha.flags & 512
-        if blend and soft:
+        if is_light_only(alpha, light):
+            # glTF has neither additive blending nor the source's fade between clips, and a plain cutout shows
+            # the glow as a solid square on a unit at rest. Keep the part and its texture, but draw nothing.
+            material["alphaMode"] = "BLEND"
+            material["pbrMetallicRoughness"]["baseColorFactor"] = [1, 1, 1, 0]
+        elif blend and soft:
             # Blended textures with partial alpha (rotor blurs, smoke) must blend; a zero-threshold test would
             # otherwise draw them as solid discs.
             material["alphaMode"] = "BLEND"

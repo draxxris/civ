@@ -1,9 +1,13 @@
 {
   "name": "mrbm",
   "model": "src/Ariel.Rules/Military/art/models/mrbm.glb",
-  "texture_path": "art/units/nukes/mrbm/icbm_white_256.dds",
+  "texture_path": [
+    "art/units/nukes/mrbm/icbm_white_256.dds",
+    "art/shared/icbm glow.dds"
+  ],
   "textures": [
-    "art/units/nukes/mrbm/icbm_white_256.dds"
+    "art/units/nukes/mrbm/icbm_white_256.dds",
+    "art/shared/icbm glow.dds"
   ],
   "triangles": 386,
   "animation_count": 3,

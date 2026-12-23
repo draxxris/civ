@@ -1,9 +1,13 @@
 {
   "name": "experimental",
   "model": "src/Ariel.Rules/Military/art/models/experimental.glb",
-  "texture_path": "art/units/nukes/peacemaker/icbm_white_256.dds",
+  "texture_path": [
+    "art/units/nukes/peacemaker/icbm_white_256.dds",
+    "art/shared/icbm glow.dds"
+  ],
   "textures": [
-    "art/units/nukes/peacemaker/icbm_white_256.dds"
+    "art/units/nukes/peacemaker/icbm_white_256.dds",
+    "art/shared/icbm glow.dds"
   ],
   "triangles": 386,
   "animation_count": 3,

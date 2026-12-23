@@ -231,39 +231,37 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:arabia_camelarcher
 
-- Model: `src/Ariel.Rules/Military/art/models/arabia_camelarcher.glb` (672,236 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/arabia_camelarcher.glb` (673,492 bytes).
 - Art: `ART_DEF_UNIT_ARABIA_CAMELARCHER`. Source scale: 0.39.
 - NIF: `art/units/unique/arabia/camelarcher/arabiacamelarcher.nif`.
 - KFM: `art/units/unique/arabia/camelarcher/arabiacamelarcher.kfm`.
-- Geometry: 1250 triangles, 4 skins, 42 joint bindings, 3 textures.
+- Geometry: 1250 triangles, 4 skins, 42 joint bindings, 4 textures.
 - Bounds: height 0.6000, radius 0.2157, feet Y=0.
 - Clips: idle (118 channels), run (118 channels), fortify (118 channels), attack (118 channels), hurt (118 channels), die (118 channels).
-- SHA-256: `4ce91a4fb37cca21d00a14d0630245db5bd76a2d5369556e13c6b87f4dad9916`.
+- SHA-256: `5bb3b32529c776cd57363ba46616086d7c7a4cfbaa5bfe0a9c1875c40ed2d304`.
 - idle: `art/units/unique/arabia/camelarcher/arabiacamelarcher_md_idle.kf`.
 - run: `art/units/unique/arabia/camelarcher/arabiacamelarcher_md_run.kf`.
 - fortify: `art/units/unique/arabia/camelarcher/arabiacamelarcher_md_fortifya.kf`.
 - attack: `art/units/unique/arabia/camelarcher/arabiacamelarcher_md_strikea.kf`.
 - hurt: `art/units/unique/arabia/camelarcher/arabiacamelarcher_md_hurta.kf`.
 - die: `art/units/unique/arabia/camelarcher/arabiacamelarcher_md_diea.kf`.
-- Note: Missing texture: Archer_Arrow.dds
 
 ### military:archer
 
-- Model: `src/Ariel.Rules/Military/art/models/archer.glb` (367,084 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/archer.glb` (368,320 bytes).
 - Art: `ART_DEF_UNIT_ARCHER`. Source scale: 0.44.
 - NIF: `art/units/archer/archer.nif`.
 - KFM: `art/units/archer/archer.kfm`.
-- Geometry: 756 triangles, 3 skins, 20 joint bindings, 2 textures.
+- Geometry: 756 triangles, 3 skins, 20 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.2733, feet Y=0.
 - Clips: idle (68 channels), run (68 channels), fortify (68 channels), attack (68 channels), hurt (68 channels), die (68 channels).
-- SHA-256: `1ef0e5e50d3d3176381bc467ea2dc822b0901ea9beb2359f591781bd4464c99a`.
+- SHA-256: `05da5debe0cb5aacc8e6b5429847b5737bc364f7b1e147fdf0384c6ced705683`.
 - idle: `art/units/archer/archer_md_idle.kf`.
 - run: `art/units/archer/archer_md_run.kf`.
 - fortify: `art/units/archer/archer_md_fortifya.kf`.
 - attack: `art/units/archer/archer_md_strikea.kf`.
 - hurt: `art/units/archer/archer_md_hurta.kf`.
 - die: `art/units/archer/archer_md_diea.kf`.
-- Note: Missing texture: Archer_Arrow.dds
 
 ### military:armor_m60
 
@@ -673,21 +671,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:bleeder
 
-- Model: `src/Ariel.Rules/Military/art/models/bleeder.glb` (403,552 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/bleeder.glb` (464,720 bytes).
 - Art: `ART_DEF_UNIT_CYBORG1`. Source scale: 0.44.
 - NIF: `art/units/genetic soldier/saminfantry.nif`.
 - KFM: `art/units/saminfantry/saminfantry.kfm`.
-- Geometry: 1036 triangles, 1 skins, 16 joint bindings, 2 textures.
+- Geometry: 1036 triangles, 1 skins, 16 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.2812, feet Y=0.
 - Clips: idle (52 channels), run (52 channels), fortify (52 channels), attack (52 channels), hurt (52 channels), die (52 channels).
-- SHA-256: `66d2b5e4232cf1bdb5ca2318f2f2de4ae2c7927eba5b9ab1fb11ec2d3ae75e01`.
+- SHA-256: `7faa144db28d86f473761fad0161c0d13be0a76b41c449ab94e2e25c001e3cd0`.
 - idle: `art/units/saminfantry/saminfantry_md_idle.kf`.
 - run: `art/units/saminfantry/saminfantry_md_run.kf`.
 - fortify: `art/units/saminfantry/saminfantry_md_rangedfortify.kf`.
 - attack: `art/units/saminfantry/saminfantry_md_rangedstrike.kf`.
 - hurt: `art/units/saminfantry/saminfantry_md_rangedhurta.kf`.
 - die: `art/units/saminfantry/saminfantry_md_rangeddiea.kf`.
-- Note: Missing texture: //cca.dds
 
 ### military:boar
 
@@ -1152,21 +1149,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:caravel
 
-- Model: `src/Ariel.Rules/Military/art/models/caravel.glb` (198,988 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/caravel.glb` (199,600 bytes).
 - Art: `ART_DEF_UNIT_CARAVEL`. Source scale: 0.24.
 - NIF: `art/units/caravel/caravel.nif`.
 - KFM: `art/units/caravel/caravel.kfm`.
-- Geometry: 427 triangles, 3 skins, 15 joint bindings, 1 textures.
+- Geometry: 427 triangles, 3 skins, 15 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.3653, feet Y=0.
 - Clips: idle (26 channels), run (26 channels), fortify (26 channels), attack (26 channels), hurt (26 channels), die (26 channels).
-- SHA-256: `96feeb09fb12f7717d693d54fef1d9c43cbc90ead381bebc8f4dd85ad27155cf`.
+- SHA-256: `232bcde064686a469705a9b93177e7e071143b41c0df9d63727c94dee46f7ace`.
 - idle: `art/units/caravel/caravel_md_idle.kf`.
 - run: `art/units/caravel/caravel_md_run.kf`.
 - fortify: `art/units/caravel/caravel_md_fortifya.kf`.
 - attack: `art/units/caravel/caravel_md_strikea.kf`.
 - hurt: `art/units/caravel/caravel_md_hurta.kf`.
 - die: `art/units/caravel/caravel_md_diea.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:carrier
 
@@ -1390,19 +1386,17 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:clones
 
-- Model: `src/Ariel.Rules/Military/art/models/clones.glb` (238,208 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/clones.glb` (254,076 bytes).
 - Art: `ART_DEF_UNIT_CLONEWORKER`. Source scale: 0.44.
 - NIF: `art/units/nextwar_cloneworker/nextwar_cloneworker.nif`.
 - KFM: `art/units/nextwar_cloneworker/nextwar_cloneworker.kfm`.
-- Geometry: 802 triangles, 1 skins, 16 joint bindings, 1 textures.
+- Geometry: 802 triangles, 1 skins, 16 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.2852, feet Y=0.
 - Clips: idle (63 channels), run (63 channels), fortify (63 channels).
-- SHA-256: `fddf8316a24457d74f993a70472602cfe13d3d7aae79536b38e2634df7645a94`.
+- SHA-256: `f25a2c92eca2af7663f22ec7a4cfa5d8e2ee49a2fa1ac892817bd5a1d378960a`.
 - idle: `art/units/nextwar_cloneworker/nextwar_cloneworker_md_idle.kf`.
 - run: `art/units/nextwar_cloneworker/nextwar_cloneworker_md_run.kf`.
 - fortify: `art/units/nextwar_cloneworker/nextwar_cloneworker_md_fortify.kf`.
-- Note: Missing texture: Modern_Worker_tools_64.dds
-- Note: Missing texture: Worker_tools.dds
 
 ### military:cog
 
@@ -1468,21 +1462,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:crossbowman
 
-- Model: `src/Ariel.Rules/Military/art/models/crossbowman.glb` (375,804 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/crossbowman.glb` (376,444 bytes).
 - Art: `ART_DEF_UNIT_CROSSBOWMAN`. Source scale: 0.44.
 - NIF: `art/units/crossbowman/crossbowman.nif`.
 - KFM: `art/units/crossbowman/crossbowman.kfm`.
-- Geometry: 832 triangles, 3 skins, 22 joint bindings, 2 textures.
+- Geometry: 832 triangles, 3 skins, 22 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.3612, feet Y=0.
 - Clips: idle (74 channels), run (74 channels), fortify (74 channels), attack (74 channels), hurt (74 channels), die (74 channels).
-- SHA-256: `4aeb4ea50a5e3f7b6b5b3b0a41e8468da6aafdc0850c74aad14a6c36266a6725`.
+- SHA-256: `db7d116c13df67f1c16920a6a9e3c1445db172de39486e9af913f33fb6da71a6`.
 - idle: `art/units/crossbowman/crossbowman_md_idle.kf`.
 - run: `art/units/crossbowman/crossbowman_md_run.kf`.
 - fortify: `art/units/crossbowman/crossbowman_md_fortifya.kf`.
 - attack: `art/units/crossbowman/crossbowman_md_strikea.kf`.
 - hurt: `art/units/crossbowman/crossbowman_md_hurta.kf`.
 - die: `art/units/crossbowman/crossbowman_md_diea.kf`.
-- Note: Missing texture: Arrow_Bolt.dds
 
 ### military:cruiser
 
@@ -1565,19 +1558,18 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:danish_workboat
 
-- Model: `src/Ariel.Rules/Military/art/models/danish_workboat.glb` (212,332 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/danish_workboat.glb` (212,944 bytes).
 - Art: `ART_DEF_UNIT_DANISH_WORKBOAT`. Source scale: 0.19.
 - NIF: `art/units/workboat_ancient/workboat_ancient.nif`.
 - KFM: `art/units/workboat_ancient/workboat_ancient.kfm`.
-- Geometry: 417 triangles, 3 skins, 10 joint bindings, 2 textures.
+- Geometry: 417 triangles, 3 skins, 10 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.3534, feet Y=0.
 - Clips: idle (17 channels), run (17 channels), fortify (17 channels), die (17 channels).
-- SHA-256: `17df00ffcc1b1e902f40a6cbe1c3f36411d11da362b9bc42865090a0173eb06c`.
+- SHA-256: `67fff2afcd4d081aafcdf067de0e52402dc479277bb7ad13c7f5f41f9146ff38`.
 - idle: `art/units/workboat_ancient/workboat_ancient_md_idle.kf`.
 - run: `art/units/workboat_ancient/workboat_ancient_md_run.kf`.
 - fortify: `art/units/workboat_ancient/workboat_ancient_md_fortifya.kf`.
 - die: `art/units/workboat_ancient/workboat_ancient_md_die.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:destroyer
 
@@ -2405,18 +2397,17 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:experimental
 
-- Model: `src/Ariel.Rules/Military/art/models/experimental.glb` (68,736 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/experimental.glb` (74,316 bytes).
 - Art: `ART_DEF_UNIT_EXPERIMENTAL`. Source scale: 1.4.
 - NIF: `art/units/nukes/peacemaker/icbm.nif`.
 - KFM: `art/units/nukes/peacemaker/icbm.kfm`.
-- Geometry: 386 triangles, 1 skins, 2 joint bindings, 1 textures.
+- Geometry: 386 triangles, 1 skins, 2 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.1730, feet Y=0.
 - Clips: idle (21 channels), run (21 channels), attack (21 channels).
-- SHA-256: `2225a2301acb779b5ea5f68437ac5222fed29a4ca30d05b7f85c91c36f836d17`.
+- SHA-256: `851ab036b5331cdc3da18664faedaa6decbc8de395f15c4a681a4e729be0c0b2`.
 - idle: `art/units/nukes/peacemaker/icbm_md_idle.kf`.
 - run: `art/units/nukes/peacemaker/icbm_md_run.kf`.
 - attack: `art/units/nukes/peacemaker/icbm_md_strikea.kf`.
-- Note: Missing texture: ICBM Glow.dds
 
 ### military:explorer
 
@@ -2465,21 +2456,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:feral
 
-- Model: `src/Ariel.Rules/Military/art/models/feral.glb` (520,340 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/feral.glb` (581,512 bytes).
 - Art: `ART_DEF_UNIT_CYBORG2`. Source scale: 0.44.
 - NIF: `art/units/super soldier/saminfantry.nif`.
 - KFM: `art/units/saminfantry/saminfantry.kfm`.
-- Geometry: 1499 triangles, 1 skins, 16 joint bindings, 3 textures.
+- Geometry: 1499 triangles, 1 skins, 16 joint bindings, 4 textures.
 - Bounds: height 0.6000, radius 0.2610, feet Y=0.
 - Clips: idle (52 channels), run (52 channels), fortify (52 channels), attack (52 channels), hurt (52 channels), die (52 channels).
-- SHA-256: `c61df8396eb91436ab2648bcd08b1aee41115879fe65b32e6f75a55500088260`.
+- SHA-256: `7e69be0fdfffebba9c20cdc280ea0a400d452fabebfe3ac46f164a98e30e1a52`.
 - idle: `art/units/saminfantry/saminfantry_md_idle.kf`.
 - run: `art/units/saminfantry/saminfantry_md_run.kf`.
 - fortify: `art/units/saminfantry/saminfantry_md_rangedfortify.kf`.
 - attack: `art/units/saminfantry/saminfantry_md_rangedstrike.kf`.
 - hurt: `art/units/saminfantry/saminfantry_md_rangedhurta.kf`.
 - die: `art/units/saminfantry/saminfantry_md_rangeddiea.kf`.
-- Note: Missing texture: //cca.dds
 
 ### military:ff_destroyer_i
 
@@ -2515,21 +2505,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:fluyt
 
-- Model: `src/Ariel.Rules/Military/art/models/fluyt.glb` (300,800 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/fluyt.glb` (301,412 bytes).
 - Art: `ART_DEF_UNIT_FLUYT`. Source scale: 0.12.
 - NIF: `art/units/galleon/galleon.nif`.
 - KFM: `art/units/galleon/galleon.kfm`.
-- Geometry: 1023 triangles, 3 skins, 26 joint bindings, 1 textures.
+- Geometry: 1023 triangles, 3 skins, 26 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.2871, feet Y=0.
 - Clips: idle (42 channels), run (42 channels), fortify (42 channels), attack (42 channels), hurt (42 channels), die (42 channels).
-- SHA-256: `837c12d52c290c5bd62d69089e849906dcdb627a6cf393da5627605d170400c8`.
+- SHA-256: `0d7d9090c24b1f1459d6daf1fb8233215b15553a792fa0a8469bfb36eab6bba6`.
 - idle: `art/units/galleon/galleon_md_idle.kf`.
 - run: `art/units/galleon/galleon_md_run.kf`.
 - fortify: `art/units/galleon/galleon_md_fortifya.kf`.
 - attack: `art/units/galleon/galleon_md_strikea.kf`.
 - hurt: `art/units/galleon/galleon_md_hurta.kf`.
 - die: `art/units/galleon/galleon_md_diea.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:fokkerdr1
 
@@ -2581,21 +2570,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:frigate
 
-- Model: `src/Ariel.Rules/Military/art/models/frigate.glb` (311,616 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/frigate.glb` (312,228 bytes).
 - Art: `ART_DEF_UNIT_FRIGATE`. Source scale: 0.24.
 - NIF: `art/units/frigate/frigate.nif`.
 - KFM: `art/units/frigate/frigate.kfm`.
-- Geometry: 1174 triangles, 3 skins, 23 joint bindings, 1 textures.
+- Geometry: 1174 triangles, 3 skins, 23 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.4001, feet Y=0.
 - Clips: idle (44 channels), run (44 channels), fortify (44 channels), attack (44 channels), hurt (44 channels), die (44 channels).
-- SHA-256: `cb2529a8c7cb68da9f5aeeeb49dedeb32af724021a5c9c42da3eb57aaf0d1a69`.
+- SHA-256: `554fedb8782583da742de500b8990beecdd57877f44588612ac5a97125800997`.
 - idle: `art/units/frigate/frigate_md_idle.kf`.
 - run: `art/units/frigate/frigate_md_run.kf`.
 - fortify: `art/units/frigate/frigate_md_fortifya.kf`.
 - attack: `art/units/frigate/frigate_md_strikea.kf`.
 - hurt: `art/units/frigate/frigate_md_hurta.kf`.
 - die: `art/units/frigate/frigate_md_diea.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:fusion_battleship
 
@@ -2650,33 +2638,31 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:fusion_nova
 
-- Model: `src/Ariel.Rules/Military/art/models/fusion_nova.glb` (74,836 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/fusion_nova.glb` (80,416 bytes).
 - Art: `ART_DEF_UNIT_FUSION_NOVA`. Source scale: 1.
 - NIF: `art/units/nukes/fusionbombs/icbm.nif`.
 - KFM: `art/units/nukes/fusionbombs/icbm.kfm`.
-- Geometry: 386 triangles, 1 skins, 2 joint bindings, 1 textures.
+- Geometry: 386 triangles, 1 skins, 2 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.1730, feet Y=0.
 - Clips: idle (21 channels), run (21 channels), attack (21 channels).
-- SHA-256: `31d8abd6658bf843d9359db868fae259d3f51c5731a1ee11d128607e6d857e73`.
+- SHA-256: `de5100801be86c82235b1f33811b04f87902afde7de1ec226e04ca140ac989a7`.
 - idle: `art/units/nukes/fusionbombs/icbm_md_idle.kf`.
 - run: `art/units/nukes/fusionbombs/icbm_md_run.kf`.
 - attack: `art/units/nukes/fusionbombs/icbm_md_strikea.kf`.
-- Note: Missing texture: ICBM Glow.dds
 
 ### military:fusion_nuke
 
-- Model: `src/Ariel.Rules/Military/art/models/fusion_nuke.glb` (74,836 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/fusion_nuke.glb` (80,416 bytes).
 - Art: `ART_DEF_UNIT_FUSION_NUKE`. Source scale: 0.62.
 - NIF: `art/units/nukes/fusionbombs/icbm.nif`.
 - KFM: `art/units/nukes/fusionbombs/icbm.kfm`.
-- Geometry: 386 triangles, 1 skins, 2 joint bindings, 1 textures.
+- Geometry: 386 triangles, 1 skins, 2 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.1730, feet Y=0.
 - Clips: idle (21 channels), run (21 channels), attack (21 channels).
-- SHA-256: `31d8abd6658bf843d9359db868fae259d3f51c5731a1ee11d128607e6d857e73`.
+- SHA-256: `de5100801be86c82235b1f33811b04f87902afde7de1ec226e04ca140ac989a7`.
 - idle: `art/units/nukes/fusionbombs/icbm_md_idle.kf`.
 - run: `art/units/nukes/fusionbombs/icbm_md_run.kf`.
 - attack: `art/units/nukes/fusionbombs/icbm_md_strikea.kf`.
-- Note: Missing texture: ICBM Glow.dds
 
 ### military:fusion_submarine
 
@@ -2730,57 +2716,54 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:galleas
 
-- Model: `src/Ariel.Rules/Military/art/models/galleas.glb` (325,620 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/galleas.glb` (406,784 bytes).
 - Art: `ART_DEF_UNIT_GALLEAS`. Source scale: 0.10.
 - NIF: `art/venice/galleas/galley.nif`.
 - KFM: `art/units/galley/galley.kfm`.
-- Geometry: 1444 triangles, 3 skins, 23 joint bindings, 1 textures.
+- Geometry: 1444 triangles, 3 skins, 23 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.3701, feet Y=0.
 - Clips: idle (46 channels), run (46 channels), fortify (46 channels), attack (46 channels), hurt (46 channels), die (46 channels).
-- SHA-256: `5e412c86a456e0756efb0a7a312a9edf00d6ff0ffcd3c11bb6d724f0f8f70a53`.
+- SHA-256: `16448eee6bf54cd1ee203103abf7f17eb1e9ec91d71e4518361884c9d8c3b1d1`.
 - idle: `art/units/galley/galley_md_idle.kf`.
 - run: `art/units/galley/galley_md_run.kf`.
 - fortify: `art/units/galley/galley_md_fortifya.kf`.
 - attack: `art/units/galley/galley_md_strikea.kf`.
 - hurt: `art/units/galley/galley_md_hurta.kf`.
 - die: `art/units/galley/galley_md_diea.kf`.
-- Note: Missing texture: //frigate.dds
 
 ### military:galleass
 
-- Model: `src/Ariel.Rules/Military/art/models/galleass.glb` (320,608 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/galleass.glb` (401,772 bytes).
 - Art: `ART_DEF_UNIT_GALLEASS`. Source scale: 0.14.
 - NIF: `art/units/galleas/galley.nif`.
 - KFM: `art/units/galleas/galley.kfm`.
-- Geometry: 1444 triangles, 3 skins, 23 joint bindings, 1 textures.
+- Geometry: 1444 triangles, 3 skins, 23 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.3701, feet Y=0.
 - Clips: idle (50 channels), run (50 channels), fortify (50 channels), attack (44 channels), hurt (50 channels), die (50 channels).
-- SHA-256: `4917811587a90ca5ebf96900a572df047343c25b3e0e8dedbbdab319d0e33402`.
+- SHA-256: `86230e882bec4c1d8b0998fecbf7d22c174d07ee643383fd3125836ddf9cd1a8`.
 - idle: `art/units/galleas/galley_md_idle.kf`.
 - run: `art/units/galleas/galley_md_run.kf`.
 - fortify: `art/units/galleas/galley_md_fortifya.kf`.
 - attack: `art/units/galleas/galley_md_strikea.kf`.
 - hurt: `art/units/galleas/galley_md_hurta.kf`.
 - die: `art/units/galleas/galley_md_diea.kf`.
-- Note: Missing texture: \\frigate.dds
 
 ### military:galleon
 
-- Model: `src/Ariel.Rules/Military/art/models/galleon.glb` (300,800 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/galleon.glb` (301,412 bytes).
 - Art: `ART_DEF_UNIT_GALLEON`. Source scale: 0.2.
 - NIF: `art/units/galleon/galleon.nif`.
 - KFM: `art/units/galleon/galleon.kfm`.
-- Geometry: 1023 triangles, 3 skins, 26 joint bindings, 1 textures.
+- Geometry: 1023 triangles, 3 skins, 26 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.2871, feet Y=0.
 - Clips: idle (42 channels), run (42 channels), fortify (42 channels), attack (42 channels), hurt (42 channels), die (42 channels).
-- SHA-256: `837c12d52c290c5bd62d69089e849906dcdb627a6cf393da5627605d170400c8`.
+- SHA-256: `0d7d9090c24b1f1459d6daf1fb8233215b15553a792fa0a8469bfb36eab6bba6`.
 - idle: `art/units/galleon/galleon_md_idle.kf`.
 - run: `art/units/galleon/galleon_md_run.kf`.
 - fortify: `art/units/galleon/galleon_md_fortifya.kf`.
 - attack: `art/units/galleon/galleon_md_strikea.kf`.
 - hurt: `art/units/galleon/galleon_md_hurta.kf`.
 - die: `art/units/galleon/galleon_md_diea.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:galley
 
@@ -2833,21 +2816,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:gothic_cavalry
 
-- Model: `src/Ariel.Rules/Military/art/models/gothic_cavalry.glb` (733,280 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/gothic_cavalry.glb` (852,016 bytes).
 - Art: `ART_DEF_UNIT_GOTHIC_CAVALRY`. Source scale: 0.43.
 - NIF: `art/goths/gothiccavalry/mongelkeshik.nif`.
 - KFM: `art/units/unique/mongol/keshik/mongelkeshik.kfm`.
-- Geometry: 1505 triangles, 3 skins, 37 joint bindings, 5 textures.
+- Geometry: 1505 triangles, 3 skins, 37 joint bindings, 6 textures.
 - Bounds: height 0.6000, radius 0.3881, feet Y=0.
 - Clips: idle (123 channels), run (123 channels), fortify (123 channels), attack (123 channels), hurt (123 channels), die (123 channels).
-- SHA-256: `4ccb910844382f7118df942e7814c49b2252df6359b4356a885f8ce05f13eff5`.
+- SHA-256: `57afcacd77b578fedae9bc5226af55de57f8782abf467ba6463720031947ba9f`.
 - idle: `art/units/unique/mongol/keshik/mongelkeshik_md_idle.kf`.
 - run: `art/units/unique/mongol/keshik/mongelkeshik_md_run.kf`.
 - fortify: `art/units/unique/mongol/keshik/mongelkeshik_md_fortifya.kf`.
 - attack: `art/units/unique/mongol/keshik/mongelkeshik_md_strikea.kf`.
 - hurt: `art/units/unique/mongol/keshik/mongelkeshik_md_hurta.kf`.
 - die: `art/units/unique/mongol/keshik/mongelkeshik_md_diea.kf`.
-- Note: Missing texture: //bb2.dds
 
 ### military:great_diplomat
 
@@ -3153,21 +3135,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:horse_archer
 
-- Model: `src/Ariel.Rules/Military/art/models/horse_archer.glb` (598,704 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/horse_archer.glb` (603,920 bytes).
 - Art: `ART_DEF_UNIT_HORSE_ARCHER`. Source scale: 0.42.
 - NIF: `art/units/horsearcher/horsearcher.nif`.
 - KFM: `art/units/horsearcher/horsearcher.kfm`.
-- Geometry: 1116 triangles, 3 skins, 37 joint bindings, 2 textures.
+- Geometry: 1116 triangles, 3 skins, 37 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.3023, feet Y=0.
 - Clips: idle (108 channels), run (108 channels), fortify (108 channels), attack (108 channels), hurt (108 channels), die (108 channels).
-- SHA-256: `678ab8cfcd6740378fd5b57bf3f0bbfdfad32fb766291aa3350f01a05c469e32`.
+- SHA-256: `64e9401976c48bff78bf9db6a3118b66934640d1a09808e5d74b7af09df5fc69`.
 - idle: `art/units/horsearcher/horsearcher_md_idle.kf`.
 - run: `art/units/horsearcher/horsearcher_md_run.kf`.
 - fortify: `art/units/horsearcher/horsearcher_md_fortifya.kf`.
 - attack: `art/units/horsearcher/horsearcher_md_strikea.kf`.
 - hurt: `art/units/horsearcher/horsearcher_md_hurta.kf`.
 - die: `art/units/horsearcher/horsearcher_md_diea.kf`.
-- Note: Missing texture: HorseArcher_weapons_64.dds
 
 ### military:horseman
 
@@ -3205,21 +3186,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:huns_tarkan
 
-- Model: `src/Ariel.Rules/Military/art/models/huns_tarkan.glb` (729,832 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/huns_tarkan.glb` (735,052 bytes).
 - Art: `ART_DEF_UNIT_HUNS_TARKAN`. Source scale: 0.42.
 - NIF: `art/huns/tarkan/horsearcher.nif`.
 - KFM: `art/huns/tarkan/horsearcher.kfm`.
-- Geometry: 1132 triangles, 3 skins, 37 joint bindings, 2 textures.
+- Geometry: 1132 triangles, 3 skins, 37 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.2989, feet Y=0.
 - Clips: idle (108 channels), run (108 channels), fortify (108 channels), attack (108 channels), hurt (108 channels), die (108 channels).
-- SHA-256: `ceef2a4158d240113ff70076738ebefb2ba217daa22705e99d65a642312232ed`.
+- SHA-256: `d16297688b104d4b6411e4eb214824688de10bb113c1354212e94eb2ed0e510a`.
 - idle: `art/huns/tarkan/horsearcher_md_idle.kf`.
 - run: `art/huns/tarkan/horsearcher_md_run.kf`.
 - fortify: `art/huns/tarkan/horsearcher_md_fortifya.kf`.
 - attack: `art/huns/tarkan/horsearcher_md_strikea.kf`.
 - hurt: `art/huns/tarkan/horsearcher_md_hurta.kf`.
 - die: `art/huns/tarkan/horsearcher_md_diea.kf`.
-- Note: Missing texture: HorseArcher_weapons_64.dds
 
 ### military:hybrid_gunship
 
@@ -3239,18 +3219,17 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:hydrogen
 
-- Model: `src/Ariel.Rules/Military/art/models/hydrogen.glb` (124,456 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/hydrogen.glb` (130,036 bytes).
 - Art: `ART_DEF_UNIT_HYDROGEN`. Source scale: 0.85.
 - NIF: `art/units/nukes/topol-m/icbm.nif`.
 - KFM: `art/units/nukes/topol-m/icbm.kfm`.
-- Geometry: 386 triangles, 1 skins, 2 joint bindings, 1 textures.
+- Geometry: 386 triangles, 1 skins, 2 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.1730, feet Y=0.
 - Clips: idle (21 channels), run (21 channels), attack (21 channels).
-- SHA-256: `6d48da07dddda0331ee3fcf37d2e943fee06811c4db44540baa47c6170ea6a5e`.
+- SHA-256: `f8e01468b31443f0ae1fc5110db438f7d2642c073234c9fe4d1fefc84b382d59`.
 - idle: `art/units/nukes/topol-m/icbm_md_idle.kf`.
 - run: `art/units/nukes/topol-m/icbm_md_run.kf`.
 - attack: `art/units/nukes/topol-m/icbm_md_strikea.kf`.
-- Note: Missing texture: ICBM Glow.dds
 
 ### military:icbm
 
@@ -3300,18 +3279,17 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:indian_fast_worker
 
-- Model: `src/Ariel.Rules/Military/art/models/indian_fast_worker.glb` (248,452 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/indian_fast_worker.glb` (258,128 bytes).
 - Art: `ART_DEF_UNIT_INDIAN_FAST_WORKER`. Source scale: 0.44.
 - NIF: `art/units/unique/india/worker/indianfastworker.nif`.
 - KFM: `art/units/unique/india/worker/indianfastworker.kfm`.
-- Geometry: 929 triangles, 1 skins, 16 joint bindings, 1 textures.
+- Geometry: 929 triangles, 1 skins, 16 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.2734, feet Y=0.
 - Clips: idle (59 channels), run (59 channels), fortify (59 channels).
-- SHA-256: `ba674ad9e42c5dafe24db31824f45fa76f2da20a9c0798b8bf9876dd8816fa37`.
+- SHA-256: `3e6f4d300936f6f5a5b5e689a5f846e19c9d4fd09d1e421e259141eaa3bbbb8d`.
 - idle: `art/units/unique/india/worker/indianfastworker_md_idle.kf`.
 - run: `art/units/unique/india/worker/indianfastworker_md_run.kf`.
 - fortify: `art/units/unique/india/worker/indianfastworker_md_fortify.kf`.
-- Note: Missing texture: Worker_tools.dds
 
 ### military:infantry
 
@@ -3348,18 +3326,17 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:irbm
 
-- Model: `src/Ariel.Rules/Military/art/models/irbm.glb` (117,276 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/irbm.glb` (122,856 bytes).
 - Art: `ART_DEF_UNIT_IRBM`. Source scale: 0.85.
 - NIF: `art/units/nukes/irbm/icbm.nif`.
 - KFM: `art/units/nukes/irbm/icbm.kfm`.
-- Geometry: 386 triangles, 1 skins, 2 joint bindings, 1 textures.
+- Geometry: 386 triangles, 1 skins, 2 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.1730, feet Y=0.
 - Clips: idle (21 channels), run (21 channels), attack (21 channels).
-- SHA-256: `c9171a433396b2c5534ba10376a88d28fede80793c3802f94f6ebc3540cf69d5`.
+- SHA-256: `9927195160daf1a4e38ecf2452634fb4bd830ba605d631e3853ef437a4390c00`.
 - idle: `art/units/nukes/irbm/icbm_md_idle.kf`.
 - run: `art/units/nukes/irbm/icbm_md_run.kf`.
 - attack: `art/units/nukes/irbm/icbm_md_strikea.kf`.
-- Note: Missing texture: ICBM Glow.dds
 
 ### military:irish_fianna
 
@@ -3380,21 +3357,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:iron_frigate
 
-- Model: `src/Ariel.Rules/Military/art/models/iron_frigate.glb` (307,728 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/iron_frigate.glb` (361,572 bytes).
 - Art: `ART_DEF_UNIT_IRON_FRIGATE`. Source scale: 0.19.
 - NIF: `art/units/iron frigate/hms warrior.nif`.
 - KFM: `art/units/frigate/frigate.kfm`.
-- Geometry: 1393 triangles, 1 skins, 3 joint bindings, 1 textures.
+- Geometry: 1393 triangles, 1 skins, 3 joint bindings, 2 textures.
 - Bounds: height 0.4769, radius 0.4800, feet Y=0.
 - Clips: idle (41 channels), run (41 channels), fortify (41 channels), attack (41 channels), hurt (41 channels), die (41 channels).
-- SHA-256: `a7f1fc021f6cf9c37c88a2540a98ee72fe7aae89be623219c00397a500f44257`.
+- SHA-256: `ea5b0cf17343c194b847ff91e0b9d8ba072040f0f6fadb6e73d01af7f31a59c1`.
 - idle: `art/units/frigate/frigate_md_idle.kf`.
 - run: `art/units/frigate/frigate_md_run.kf`.
 - fortify: `art/units/frigate/frigate_md_fortifya.kf`.
 - attack: `art/units/frigate/frigate_md_strikea.kf`.
 - hurt: `art/units/frigate/frigate_md_hurta.kf`.
 - die: `art/units/frigate/frigate_md_diea.kf`.
-- Note: Missing texture: //hmswarrior256.dds
 
 ### military:ironclad
 
@@ -3432,21 +3408,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:iroquois_mohawkarcher
 
-- Model: `src/Ariel.Rules/Military/art/models/iroquois_mohawkarcher.glb` (390,836 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/iroquois_mohawkarcher.glb` (392,072 bytes).
 - Art: `ART_DEF_UNIT_IROQUOIS_MOHAWKARCHER`. Source scale: 0.44.
 - NIF: `art/units/unique/iroquois/mohawk longbowman/archer.nif`.
 - KFM: `art/units/archer/archer.kfm`.
-- Geometry: 848 triangles, 3 skins, 20 joint bindings, 3 textures.
+- Geometry: 848 triangles, 3 skins, 20 joint bindings, 4 textures.
 - Bounds: height 0.6000, radius 0.2691, feet Y=0.
 - Clips: idle (68 channels), run (68 channels), fortify (68 channels), attack (68 channels), hurt (68 channels), die (68 channels).
-- SHA-256: `4f628e8c17cb6f1cb73fc1aeff88b736dc291ecb76bdf040a3e0e833adbef34b`.
+- SHA-256: `4cc68e0d80ee051d5b9a859058bf8f92a386b4c2716a82eff5435ba23d5afb5e`.
 - idle: `art/units/archer/archer_md_idle.kf`.
 - run: `art/units/archer/archer_md_run.kf`.
 - fortify: `art/units/archer/archer_md_fortifya.kf`.
 - attack: `art/units/archer/archer_md_strikea.kf`.
 - hurt: `art/units/archer/archer_md_hurta.kf`.
 - die: `art/units/archer/archer_md_diea.kf`.
-- Note: Missing texture: Archer_Arrow.dds
 
 ### military:islamic_missionary
 
@@ -3561,21 +3536,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:knight
 
-- Model: `src/Ariel.Rules/Military/art/models/knight.glb` (617,896 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/knight.glb` (647,264 bytes).
 - Art: `ART_DEF_UNIT_KNIGHT`. Source scale: 0.42.
 - NIF: `art/units/knight/knight.nif`.
 - KFM: `art/units/knight/knight.kfm`.
-- Geometry: 1143 triangles, 3 skins, 37 joint bindings, 4 textures.
+- Geometry: 1143 triangles, 3 skins, 37 joint bindings, 5 textures.
 - Bounds: height 0.6000, radius 0.3002, feet Y=0.
 - Clips: idle (110 channels), run (110 channels), fortify (110 channels), attack (110 channels), hurt (110 channels), die (110 channels).
-- SHA-256: `3022557f86febd602fdb76ebf1d613889c10601dc0a4dedb602e8f9412fa3e13`.
+- SHA-256: `232879dcc058022438ae90938621dc51d5737c0a249fb3224bf27f7a5b8b606f`.
 - idle: `art/units/knight/knight_md_idle.kf`.
 - run: `art/units/knight/knight_md_run.kf`.
 - fortify: `art/units/knight/knight_md_fortifya.kf`.
 - attack: `art/units/knight/knight_md_strikea.kf`.
 - hurt: `art/units/knight/knight_md_hurta.kf`.
 - die: `art/units/knight/knight_md_diea.kf`.
-- Note: Missing texture: Knight_horse_128.dds
 
 ### military:korean_hwacha
 
@@ -4104,19 +4078,18 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:modern_workboat
 
-- Model: `src/Ariel.Rules/Military/art/models/modern_workboat.glb` (264,616 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/modern_workboat.glb` (265,228 bytes).
 - Art: `ART_DEF_UNIT_WORKBOAT_MODERN`. Source scale: 0.28.
 - NIF: `art/units/workboat_modern/workboat_modern.nif`.
 - KFM: `art/units/workboat_modern/workboat_modern.kfm`.
-- Geometry: 489 triangles, 3 skins, 7 joint bindings, 4 textures.
+- Geometry: 489 triangles, 3 skins, 7 joint bindings, 5 textures.
 - Bounds: height 0.6000, radius 0.3644, feet Y=0.
 - Clips: idle (15 channels), run (15 channels), fortify (15 channels), die (15 channels).
-- SHA-256: `4f5d972f0451e8299ebc2906abe639056a8aa3c8bda472c42b0727cc022fe720`.
+- SHA-256: `cccac2f9f044927b0e64d3d6b5101b3c387ce6509da62d2022ebc5eeea23efe6`.
 - idle: `art/units/workboat_modern/workboat_modern_md_idle.kf`.
 - run: `art/units/workboat_modern/workboat_modern_md_run.kf`.
 - fortify: `art/units/workboat_modern/workboat_modern_md_fortifya.kf`.
 - die: `art/units/workboat_modern/workboat_modern_md_die.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:mongol_keshik
 
@@ -4220,18 +4193,17 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:mrbm
 
-- Model: `src/Ariel.Rules/Military/art/models/mrbm.glb` (137,548 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/mrbm.glb` (143,128 bytes).
 - Art: `ART_DEF_UNIT_MRBM`. Source scale: 0.85.
 - NIF: `art/units/nukes/mrbm/icbm.nif`.
 - KFM: `art/units/nukes/mrbm/icbm.kfm`.
-- Geometry: 386 triangles, 1 skins, 2 joint bindings, 1 textures.
+- Geometry: 386 triangles, 1 skins, 2 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.1730, feet Y=0.
 - Clips: idle (21 channels), run (21 channels), attack (21 channels).
-- SHA-256: `6524246b1e6e1facecad101e0a1ac5e04c509e81888b875714fb767d1c057668`.
+- SHA-256: `02066c0be94cfa8f810b7ec09a1f18c2ad7d6bd5869d908f3858807b8cfd9d3e`.
 - idle: `art/units/nukes/mrbm/icbm_md_idle.kf`.
 - run: `art/units/nukes/mrbm/icbm_md_run.kf`.
 - attack: `art/units/nukes/mrbm/icbm_md_strikea.kf`.
-- Note: Missing texture: ICBM Glow.dds
 
 ### military:musketman
 
@@ -4336,21 +4308,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:netherlands_oostindievaarder
 
-- Model: `src/Ariel.Rules/Military/art/models/netherlands_oostindievaarder.glb` (270,024 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/netherlands_oostindievaarder.glb` (270,636 bytes).
 - Art: `ART_DEF_UNIT_NETHERLANDS_OOSTINDIEVAARDER`. Source scale: 0.2.
 - NIF: `art/units/dutch_east_india_man/dutch_east_india_man.nif`.
 - KFM: `art/units/dutch_east_india_man/dutch_east_india_man.kfm`.
-- Geometry: 844 triangles, 3 skins, 27 joint bindings, 1 textures.
+- Geometry: 844 triangles, 3 skins, 27 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.4458, feet Y=0.
 - Clips: idle (43 channels), run (43 channels), fortify (43 channels), attack (43 channels), hurt (43 channels), die (43 channels).
-- SHA-256: `82405ccf37113aec6066aef1cbd7e2ba9578903aa096532009b49f01abe8ee86`.
+- SHA-256: `2350126e657a9f377e4042f0a59717e27e877af452a371909a1f0d31bd2e0de8`.
 - idle: `art/units/dutch_east_india_man/dutch_east_india_man_md_idle.kf`.
 - run: `art/units/dutch_east_india_man/dutch_east_india_man_md_run.kf`.
 - fortify: `art/units/dutch_east_india_man/dutch_east_india_man_md_fortifya.kf`.
 - attack: `art/units/dutch_east_india_man/dutch_east_india_man_md_strikea.kf`.
 - hurt: `art/units/dutch_east_india_man/dutch_east_india_man_md_hurta.kf`.
 - die: `art/units/dutch_east_india_man/dutch_east_india_man_md_diea.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:nlos_cannon
 
@@ -4571,33 +4542,31 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:poison_nova
 
-- Model: `src/Ariel.Rules/Military/art/models/poison_nova.glb` (134,744 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/poison_nova.glb` (140,324 bytes).
 - Art: `ART_DEF_UNIT_POISON_NOVA`. Source scale: 0.85.
 - NIF: `art/units/nukes/poisonnova/icbm.nif`.
 - KFM: `art/units/nukes/poisonnova/icbm.kfm`.
-- Geometry: 386 triangles, 1 skins, 2 joint bindings, 1 textures.
+- Geometry: 386 triangles, 1 skins, 2 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.1730, feet Y=0.
 - Clips: idle (21 channels), run (21 channels), attack (21 channels).
-- SHA-256: `dd8ed43a6b618a0e9a96d6002bcf6031c7500badc3151a9d6d45acabc092c789`.
+- SHA-256: `2c8b707ade762d67127a2b21604569043927cc62d3bc7e11dc2b6249ffb0faa9`.
 - idle: `art/units/nukes/poisonnova/icbm_md_idle.kf`.
 - run: `art/units/nukes/poisonnova/icbm_md_run.kf`.
 - attack: `art/units/nukes/poisonnova/icbm_md_strikea.kf`.
-- Note: Missing texture: ICBM Glow.dds
 
 ### military:poison_nuke
 
-- Model: `src/Ariel.Rules/Military/art/models/poison_nuke.glb` (135,716 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/poison_nuke.glb` (141,296 bytes).
 - Art: `ART_DEF_UNIT_POISON_NUKE`. Source scale: 0.85.
 - NIF: `art/units/nukes/poisonnuke/icbm.nif`.
 - KFM: `art/units/nukes/poisonnuke/icbm.kfm`.
-- Geometry: 386 triangles, 1 skins, 2 joint bindings, 1 textures.
+- Geometry: 386 triangles, 1 skins, 2 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.1730, feet Y=0.
 - Clips: idle (21 channels), run (21 channels), attack (21 channels).
-- SHA-256: `67f62c2ec43e092ea1623c8f92933dafc6d53eab16888abd3257228fb081ce9c`.
+- SHA-256: `ed9b6868f53f3ccc04a51a58f38e156a1c1fec32f370aa4154b4c74771ecade2`.
 - idle: `art/units/nukes/poisonnuke/icbm_md_idle.kf`.
 - run: `art/units/nukes/poisonnuke/icbm_md_run.kf`.
 - attack: `art/units/nukes/poisonnuke/icbm_md_strikea.kf`.
-- Note: Missing texture: ICBM Glow.dds
 
 ### military:polarbear
 
@@ -4642,21 +4611,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:portugal_carrack
 
-- Model: `src/Ariel.Rules/Military/art/models/portugal_carrack.glb` (228,872 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/portugal_carrack.glb` (229,484 bytes).
 - Art: `ART_DEF_UNIT_PORTUGAL_CARRACK`. Source scale: 0.24.
 - NIF: `art/units/portugal_carrack/portugal_carrack.nif`.
 - KFM: `art/units/portugal_carrack/portugal_carrack.kfm`.
-- Geometry: 482 triangles, 3 skins, 15 joint bindings, 1 textures.
+- Geometry: 482 triangles, 3 skins, 15 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.4509, feet Y=0.
 - Clips: idle (40 channels), run (40 channels), fortify (40 channels), attack (40 channels), hurt (40 channels), die (40 channels).
-- SHA-256: `2f0fa835d7e38b6406b953c774497e843ff2ab4f0525b8fb1e6e4d9ac98d31b2`.
+- SHA-256: `8ec5e6bc321ce6d2e51ea3693603dd6e3160c93aed346976cb9ea2318a6ee34e`.
 - idle: `art/units/portugal_carrack/portugal_carrack_md_idle.kf`.
 - run: `art/units/portugal_carrack/portugal_carrack_md_run.kf`.
 - fortify: `art/units/portugal_carrack/portugal_carrack_md_fortifya.kf`.
 - attack: `art/units/portugal_carrack/portugal_carrack_md_strikea.kf`.
 - hurt: `art/units/portugal_carrack/portugal_carrack_md_hurta.kf`.
 - die: `art/units/portugal_carrack/portugal_carrack_md_diea.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:power_armored_infantry
 
@@ -4707,21 +4675,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:privateer
 
-- Model: `src/Ariel.Rules/Military/art/models/privateer.glb` (270,656 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/privateer.glb` (271,268 bytes).
 - Art: `ART_DEF_UNIT_PRIVATEER`. Source scale: 0.2.
 - NIF: `art/units/privateer/privateer.nif`.
 - KFM: `art/units/privateer/privateer.kfm`.
-- Geometry: 923 triangles, 3 skins, 23 joint bindings, 1 textures.
+- Geometry: 923 triangles, 3 skins, 23 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.3946, feet Y=0.
 - Clips: idle (41 channels), run (41 channels), fortify (41 channels), attack (41 channels), hurt (41 channels), die (41 channels).
-- SHA-256: `f2c316ce7513c826ec2915bf647b11e36b31e860bf8040bc47874e0e002c16e3`.
+- SHA-256: `04e214b83473ad633e167b2f9b7c1d6c141b4eac4aa2e2eb18a82b9472d8225e`.
 - idle: `art/units/privateer/privateer_md_idle.kf`.
 - run: `art/units/privateer/privateer_md_run.kf`.
 - fortify: `art/units/privateer/privateer_md_fortifya.kf`.
 - attack: `art/units/privateer/privateer_md_strikea.kf`.
 - hurt: `art/units/privateer/privateer_md_hurta.kf`.
 - die: `art/units/privateer/privateer_md_diea.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:prophet
 
@@ -4974,21 +4941,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:ship_of_the_line
 
-- Model: `src/Ariel.Rules/Military/art/models/ship_of_the_line.glb` (178,008 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/ship_of_the_line.glb` (178,620 bytes).
 - Art: `ART_DEF_UNIT_SHIP_OF_THE_LINE`. Source scale: 0.22.
 - NIF: `art/units/ship_0f_the_line/ship_0f_the_line.nif`.
 - KFM: `art/units/ship_0f_the_line/ship_of_the_line.kfm`.
-- Geometry: 1257 triangles, 2 skins, 2 joint bindings, 1 textures.
+- Geometry: 1257 triangles, 2 skins, 2 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.4446, feet Y=0.
 - Clips: idle (1 channels), run (1 channels), fortify (1 channels), attack (1 channels), hurt (1 channels), die (1 channels).
-- SHA-256: `df71060abe8360b635955bd8295a91c4c1142857fd674c296b70b0b7cd151bab`.
+- SHA-256: `d0344c56052e5de4b1006ccba726696c7648c7ca6cd928f52c6b5c6fc37ca638`.
 - idle: `art/units/ship_0f_the_line/ship_of_the_line_md_idle.kf`.
 - run: `art/units/ship_0f_the_line/ship_of_the_line_md_run.kf`.
 - fortify: `art/units/ship_0f_the_line/ship_of_the_line_md_fortifya.kf`.
 - attack: `art/units/ship_0f_the_line/ship_of_the_line_md_strikea.kf`.
 - hurt: `art/units/ship_0f_the_line/ship_of_the_line_md_hurta.kf`.
 - die: `art/units/ship_0f_the_line/ship_of_the_line_md_diea.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:siam_elephant
 
@@ -5092,21 +5058,20 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:spanish_conquistador
 
-- Model: `src/Ariel.Rules/Military/art/models/spanish_conquistador.glb` (603,008 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/spanish_conquistador.glb` (632,516 bytes).
 - Art: `ART_DEF_UNIT_SPANISH_CONQUISTADOR`. Source scale: 0.42.
 - NIF: `art/units/unique/spanish/conquistador/conquistador.nif`.
 - KFM: `art/units/unique/spanish/conquistador/conquistador.kfm`.
-- Geometry: 1019 triangles, 3 skins, 50 joint bindings, 2 textures.
+- Geometry: 1019 triangles, 3 skins, 50 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.2648, feet Y=0.
 - Clips: idle (106 channels), run (106 channels), fortify (106 channels), attack (106 channels), hurt (106 channels), die (106 channels).
-- SHA-256: `c2fdd35fa4fc5b650abd5962cd94b671ac57917fa839dd2c99f1e5c482874c46`.
+- SHA-256: `c6e95e1260ed7d0ecf4057205c153f5a6209ae45cc8fee192b6094510b62a2a8`.
 - idle: `art/units/unique/spanish/conquistador/conquistador_md_idle.kf`.
 - run: `art/units/unique/spanish/conquistador/conquistador_md_run.kf`.
 - fortify: `art/units/unique/spanish/conquistador/conquistador_md_fortifya.kf`.
 - attack: `art/units/unique/spanish/conquistador/conquistador_md_strikea.kf`.
 - hurt: `art/units/unique/spanish/conquistador/conquistador_md_hurta.kf`.
 - die: `art/units/unique/spanish/conquistador/conquistador_md_diea.kf`.
-- Note: Missing texture: Knight_horse_128.dds
 
 ### military:spearman
 
@@ -5550,18 +5515,17 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:turn
 
-- Model: `src/Ariel.Rules/Military/art/models/turn.glb` (135,792 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/turn.glb` (141,372 bytes).
 - Art: `ART_DEF_UNIT_TURN`. Source scale: 0.85.
 - NIF: `art/units/nukes/yam/icbm.nif`.
 - KFM: `art/units/nukes/yam/icbm.kfm`.
-- Geometry: 386 triangles, 1 skins, 2 joint bindings, 1 textures.
+- Geometry: 386 triangles, 1 skins, 2 joint bindings, 2 textures.
 - Bounds: height 0.6000, radius 0.1730, feet Y=0.
 - Clips: idle (21 channels), run (21 channels), attack (21 channels).
-- SHA-256: `9392cd98f3240c9d0f631dcc7c75cb4761dc4c6119fdee96b8b6d925518b9944`.
+- SHA-256: `7d9766ed98cd4323a2f640590e49ca6bd833b9a0aac549b6ac77949b424c27b2`.
 - idle: `art/units/nukes/yam/icbm_md_idle.kf`.
 - run: `art/units/nukes/yam/icbm_md_run.kf`.
 - attack: `art/units/nukes/yam/icbm_md_strikea.kf`.
-- Note: Missing texture: ICBM Glow.dds
 
 ### military:uav
 
@@ -5769,19 +5733,18 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:workboat
 
-- Model: `src/Ariel.Rules/Military/art/models/workboat.glb` (212,332 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/workboat.glb` (212,944 bytes).
 - Art: `ART_DEF_UNIT_WORKBOAT`. Source scale: 0.19.
 - NIF: `art/units/workboat_ancient/workboat_ancient.nif`.
 - KFM: `art/units/workboat_ancient/workboat_ancient.kfm`.
-- Geometry: 417 triangles, 3 skins, 10 joint bindings, 2 textures.
+- Geometry: 417 triangles, 3 skins, 10 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.3534, feet Y=0.
 - Clips: idle (17 channels), run (17 channels), fortify (17 channels), die (17 channels).
-- SHA-256: `17df00ffcc1b1e902f40a6cbe1c3f36411d11da362b9bc42865090a0173eb06c`.
+- SHA-256: `67fff2afcd4d081aafcdf067de0e52402dc479277bb7ad13c7f5f41f9146ff38`.
 - idle: `art/units/workboat_ancient/workboat_ancient_md_idle.kf`.
 - run: `art/units/workboat_ancient/workboat_ancient_md_run.kf`.
 - fortify: `art/units/workboat_ancient/workboat_ancient_md_fortifya.kf`.
 - die: `art/units/workboat_ancient/workboat_ancient_md_die.kf`.
-- Note: Missing texture: ship_rope02.dds
 
 ### military:worker
 
@@ -5799,18 +5762,17 @@ A source clip without matching transform targets does not count as an exported a
 
 ### military:worker_android
 
-- Model: `src/Ariel.Rules/Military/art/models/worker_android.glb` (254,636 bytes).
+- Model: `src/Ariel.Rules/Military/art/models/worker_android.glb` (264,128 bytes).
 - Art: `ART_DEF_UNIT_WORKER_ANDROID`. Source scale: 0.44.
 - NIF: `art/units/android worker/modernworker.nif`.
 - KFM: `art/units/android worker/modernworker.kfm`.
-- Geometry: 854 triangles, 1 skins, 16 joint bindings, 2 textures.
+- Geometry: 854 triangles, 1 skins, 16 joint bindings, 3 textures.
 - Bounds: height 0.6000, radius 0.2977, feet Y=0.
 - Clips: idle (63 channels), run (63 channels), fortify (63 channels).
-- SHA-256: `f65085b9d1cb74475bde7a0217063e814c192c7d03b4ba175a5dbdf4b12e55a8`.
+- SHA-256: `ad73f631049456ce09b51aa432b13d9c075b1d4589a087d2662a88694fd905be`.
 - idle: `art/units/android worker/modernworker_md_idle.kf`.
 - run: `art/units/android worker/modernworker_md_run.kf`.
 - fortify: `art/units/android worker/modernworker_md_fortify.kf`.
-- Note: Missing texture: Worker_tools.dds
 
 ### military:ww1_destroyer
 
