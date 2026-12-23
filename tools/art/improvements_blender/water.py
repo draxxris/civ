@@ -1,11 +1,9 @@
 """Water improvements: fishing and whaling boats, the offshore platform and the future sea structures, modelled after
-the reference sheet reference_sea_installations.png (sea fort) in tools/art/sources/improvements/water, and the picked concepts in docs/resource-concepts/improvement_improvement_<name>:
-fishing_boats (option 3) and whaling_boats (4).
+the picked concepts in docs/resource-concepts/improvement_improvement_<name>: fishing_boats (option 3) and whaling_boats (4).
 
 Every part is seated at sea level (y = 0). Hulls ride above it with a little draft below; legs and pilings reach down into
-the translucent water, where they show faintly. The submerged town is in sea_town.py, the offshore platform in
-offshore_platform.py and the extraction facility in extraction_ring.py. These models bake their occlusion without a ground
-plane (the "water" extra).
+the translucent water, where they show faintly. The other sea structures have modules of their own: offshore_platform.py,
+extraction_ring.py, forcefield.py and sea_town.py. These models bake their occlusion without a ground plane (the "water" extra).
 """
 from __future__ import annotations
 
@@ -13,18 +11,12 @@ import math
 from typing import NamedTuple
 
 from . import kit_works as KIT
-from . import extraction_ring, offshore_platform, sea_town
+from . import extraction_ring, forcefield, offshore_platform, sea_town
 from .foam import FOAM_SOFT, circle, foam
-from .kit_works import GLASS, GLOW, METAL, PAINT, Part, mix, shade, srgb, tone
+from .kit_works import GLASS, PAINT, Part, mix, shade, srgb, tone
 
 SHIP_RAIL = srgb(0x96663A)
-WHITE = srgb(0xE6E8E6)
-PALE = srgb(0xC5CBCF)
-STEEL = srgb(0x7C8288)
-YELLOW = srgb(0xD9A62B)
 PANE = srgb(0x26323C)
-TEAL = srgb(0x2FC8BC)
-TEAL_GLASS = srgb(0x2E8C92)
 
 
 # --- boats ---------------------------------------------------------------------------------------------------------
@@ -684,72 +676,7 @@ def whaling_boats():
     return [whaling_ship(), ship_wash(), longboat(), longboat_wash()]
 
 
-# --- sea fort (energy shield) -----------------------------------------------------------------------------------------
-
-def pontoon_ring(p, x, z, r, y0=-0.03, y1=0.03):
-    p.d.cylinder(x, z, r, r, y0, y1, PAINT, srgb(0x2E3236), n=16, top=(PAINT, srgb(0x3A3F44)))
-
-
-PYLON_R = 0.56
-
-
-def pylon(name, x, z):
-    """A slim white pylon on a dark float, teal light strips and a glowing crown."""
-    p = Part(name, x, z, seed=71)
-    p.d.cylinder(0, 0, 0.055, 0.055, -0.04, 0.025, PAINT, srgb(0x2E3236), n=12, top=(PAINT, srgb(0x3A3F44)))
-    p.m.cylinder(0, 0, 0.04, 0.024, 0.025, 0.24, PAINT, WHITE, n=8, caps=False)
-    for a in (0.0, math.pi / 2, math.pi, 3 * math.pi / 2):
-        with p.at(0, 0, 0, a):
-            p.d.box(-0.006, 0.006, 0.06, 0.2, 0.032 - 0.004 - 0.012 * 0.5, 0.036, GLOW, TEAL)
-    p.d.cylinder(0, 0, 0.028, 0.028, 0.24, 0.255, METAL, STEEL, n=8)
-    p.d.cylinder(0, 0, 0.02, 0.016, 0.255, 0.3, GLOW, TEAL, n=8)
-    p.d.cylinder(0, 0, 0.022, 0.0, 0.3, 0.32, METAL, STEEL, n=8)
-    return p
-
-
-def generator():
-    p = Part("generator", 0.0, -0.02, seed=73)
-    r = 0.15
-    pontoon_ring(p, 0, 0, r + 0.02)
-    p.m.cylinder(0, 0, r, r * 0.95, 0.03, 0.07, PAINT, WHITE, n=16, top=(PAINT, PALE))
-    p.d.cylinder(0, 0, r + 0.004, r + 0.004, 0.045, 0.055, PAINT, YELLOW, n=16, caps=False)
-    p.d.cylinder(0, 0, 0.07, 0.07, 0.07, 0.17, GLASS, TEAL_GLASS, n=12, caps=False)
-    p.d.cylinder(0, 0, 0.04, 0.04, 0.07, 0.16, GLOW, TEAL, n=10)
-    for i in range(6):
-        a = i * math.tau / 6
-        p.d.bar((math.cos(a) * 0.072, 0.07, math.sin(a) * 0.072), (math.cos(a) * 0.072, 0.17, math.sin(a) * 0.072),
-                0.008, PAINT, WHITE)
-    p.d.cylinder(0, 0, 0.085, 0.05, 0.17, 0.2, PAINT, WHITE, n=12)
-    p.d.cylinder(0, 0, 0.004, 0.004, 0.2, 0.27, METAL, STEEL, n=6)
-    # catwalk arms toward three of the pylons
-    for i in range(3):
-        a = math.pi / 6 + i * math.tau / 3
-        with p.at(0, 0, 0, -a):
-            p.d.box(r - 0.01, PYLON_R - 0.06, 0.06, 0.07, -0.012, 0.012, METAL, STEEL)
-            p.d.box(r - 0.01, PYLON_R - 0.06, 0.08, 0.084, 0.012, 0.015, METAL, STEEL)
-    return p
-
-
-def shield_ring():
-    """Pipes joining the pylons at mid height, and a faint glowing band between them."""
-    p = Part("shield", 0.0, 0.0, seed=79)
-    pts = [(math.cos(math.pi / 6 + i * math.tau / 6) * PYLON_R, math.sin(math.pi / 6 + i * math.tau / 6) * PYLON_R)
-           for i in range(6)]
-    for (ax, az), (bx, bz) in zip(pts, pts[1:] + pts[:1]):
-        p.d.tube((ax, 0.12, az), (bx, 0.12, bz), 0.008, PAINT, PALE, n=6)
-        p.d.tube((ax, 0.22, az), (bx, 0.22, bz), 0.003, GLOW, TEAL, n=4)
-    return p
-
-
-def sea_fort():
-    parts = []
-    for i in range(6):
-        a = math.pi / 6 + i * math.tau / 6
-        parts.append(pylon(f"pylon_{i}", math.cos(a) * PYLON_R, math.sin(a) * PYLON_R))
-    parts.append(generator())
-    parts.append(shield_ring())
-    return parts
-
+# --- the group -----------------------------------------------------------------------------------------------------
 
 WATER = {"water": True}
 # Boats ring the tile and leave this radius free round its centre for the resource they work (BonusSpot.Place).
@@ -765,7 +692,6 @@ MODELS = {
     "improvement_improvement_whaling_boats": (whaling_boats, "tile", BOATS),
     "improvement_improvement_offshore_platform": (offshore_platform.offshore_platform, "tile", PLATFORM),
     "improvement_improvement_extraction_facility": (extraction_ring.extraction_facility, "tile", EXTRACTION),
-    # In disrepair its shield is down and two pylons are gone.
-    "improvement_improvement_sea_fort": (sea_fort, "tile", {**WATER, "ruin": "shield,pylon_1,pylon_4"}),
+    "improvement_improvement_sea_fort": (forcefield.sea_fort, "tile", {**WATER, "lean": 0, "apart": {"field": False}, "centreRoom": 0.58, **forcefield.RUIN}),
     "improvement_improvement_submerged_town": (sea_town.submerged_town, "tile", {**WATER, "lean": 0}),
 }

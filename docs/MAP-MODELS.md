@@ -37,6 +37,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 
 | Improvement | Id | Concepts | Group | Finished | Size check | Status |
 | --- | --- | --- | --- | --- | --- | --- |
+| Aquatic Forcefield | `improvement_improvement_sea_fort` | [concepts](resource-concepts/improvement_improvement_sea_fort) | `water` | 2026-12-23 | by eye | In work: built and to be approved |
 | Bunker | `improvement_improvement_bunker` | [concepts](resource-concepts/improvement_improvement_bunker) | `military` | 2026-12-23 | OK: 0.29 high, 0.79 wide | Done |
 | Camp | `improvement_improvement_camp` | [concepts](resource-concepts/improvement_improvement_camp) | `forestry` | 2026-12-22 | OK: 0.25 high, 0.64 wide | Done |
 | City Ruins, ancient to industrial | `city_ruins` | [concepts](resource-concepts/city_ruins) | `landmarks` | 2026-12-23 | OK: 0.40 high, 0.78 wide | Done |
@@ -94,7 +95,6 @@ concepts and date.
 
 | Improvement | Id | Group | Size check | Status |
 | --- | --- | --- | --- | --- |
-| Aquatic Forcefield | `improvement_improvement_sea_fort` | `water` | by eye | In work: concept approved, being built |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
 
 ## Resources built from a concept
