@@ -11,13 +11,16 @@ from __future__ import annotations
 import contextlib
 import math
 
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from . import roofing
-from .kit_town import PLAIN, PLASTER, Part, _blender, shade, srgb
+from .kit_town import KIND_STEPS, PLAIN, PLASTER, SCALE, Part, _blender, shade, srgb
 from .rocks import DEEP
 
-CREAM = [(1.13, 1.07, 0.94), (1.12, 1.05, 0.9), (1.14, 1.09, 0.98)]  # plaster tints: over 1, for its texture is darker than limewash
+CREAM = [srgb(c) for c in (0xFFEEC4, 0xFFEABA, 0xFFF1CE)]  # plaster (see Built._limewash)
+SHADE = Vector((0.8, 0.0, 0.6))  # the way the sunlight goes over the ground, from the back left: walls that look this way are in shade
+LIFT = 1.3  # how far the plaster on those walls is turned up to the sky
+WARM = (1.0, 0.95, 0.76)  # and its tint there, against the blue of the sky's light
 TIMBER = [srgb(c) for c in (0x6E503A, 0x624632, 0x7A5A42)]
 DOOR = [srgb(c) for c in (0x8A5F3E, 0x7B5436, 0x966A47)]
 STONE = [srgb(c) for c in (0x9C9A94, 0x8C8A85, 0xABA8A0, 0x827F7A)]
@@ -36,6 +39,10 @@ SLATES = [srgb(c) for c in (0x4F5057, 0x474850, 0x595A61, 0x404148, 0x63636A)]
 class Built(Part):
     """A part whose sheets may take a colour for each of their corners."""
 
+    def __init__(self, name, seed=1):
+        super().__init__(name, seed)
+        self.eaves = []  # what its roofs cover, each (x0, x1, z0, z1) in the part (check_apart)
+
     def _lay_sheets(self):
         for points, kind, rgb, out in self.sheets:
             corners = [self.bm.verts.new(_blender(q)) for q in points]
@@ -46,6 +53,34 @@ class Built(Part):
             tones = [rgb] * len(corners) if isinstance(rgb[0], float) else rgb
             for loop in face.loops:
                 self.paint_corner(loop, kind, tones[corners.index(loop.vert)])
+
+    def finish(self):
+        ob = super().finish()
+        self._limewash(ob.data)
+        return ob
+
+    def _limewash(self, mesh):
+        """Keep the plaster pale in shade. The player mostly sees the walls that look away from the sun, where the plaster
+        texture's grain and joints turn them grey and an upright face gets little of the sky's light. So plaster is plain paint, and
+        what looks away from the sun, or to the front, where neighbours often shade it, is shaded as if it leaned back toward the sky;
+        the sunlit walls behind keep their own normals."""
+        colours = mesh.color_attributes["Color"].data
+        normals = [n.vector.copy() for n in mesh.corner_normals]
+        turned = Matrix.Rotation(-self.yaw, 3, "Z")
+        way, front = turned @ Vector((SHADE.x, -SHADE.z, 0.0)), turned @ Vector((0.0, -1.0, 0.0))
+        found = False
+        for face in mesh.polygons:
+            if round((1 - colours[face.loop_start].color[3]) * KIND_STEPS) != PLASTER:
+                continue
+            found = True
+            share = min(1.0, max(0.0, face.normal.dot(way) * 2.5, face.normal.dot(front) * 1.3))
+            normal = (face.normal + Vector((0.0, 0.0, LIFT * share))).normalized()
+            warm = [1 + (w - 1) * share for w in WARM]
+            for i in face.loop_indices:
+                colours[i].color = (*(c * w for c, w in zip(colours[i].color, warm)), 1.0 - PLAIN / KIND_STEPS)
+                normals[i] = normal
+        if found:
+            mesh.normals_split_custom_set(normals)
 
     def tone(self, tones, spread=0.05):
         return shade(self.random.choice(tones), self.random.uniform(1 - spread, 1 + spread))
@@ -103,6 +138,11 @@ class Gable:
         low = self.wall - self.over * self.rise / self.hd
         y = low + (self.wall + self.rise - low) * t - self.sag * 4 * u * (1 - u) * t + 0.008 * k ** 4
         return Vector((x, y, side * (self.hd + self.over) * k))
+
+    def outline(self):
+        """The ground the roof covers, as (x0, x1, z0, z1)."""
+        x, z = self.hw + self.ends + self.lean + 0.002, self.hd + self.over
+        return -x, x, -z, z
 
     def ridge(self, u):
         return self.at(u, 1.0, 1)
@@ -171,6 +211,32 @@ def tiles(p: Built, roof: Gable, tones, courses, across, thick=0.0042, ridge=Non
             p.sheet([(end.x, end.y + y * f + 0.004, z) for z, y in cap], PLAIN, shade(tone, 0.8), (-1 if i == 0 else 1, 0, 0))
 
 
+def check_apart(parts, gap=0.01):
+    """Stop when the roofs of two parts come nearer than gap (world units) to one another, seen from above. On a slope every
+    part stands at a height of its own, so roofs that lie over one another cut into each other there."""
+    def corners(p, eaves):
+        x0, x1, z0, z1 = (v * SCALE for v in eaves)
+        c, s = math.cos(p.yaw), math.sin(p.yaw)
+        return [Vector((p.offset[0] + x * c + z * s, p.offset[2] - x * s + z * c)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+
+    def clear(a, b):
+        """The widest gap between two rectangles along a side of either."""
+        widest = -math.inf
+        for q in (a, b):
+            for i in (0, 1):
+                way = (q[i + 1] - q[i]).normalized()
+                u, v = ([w.dot(way) for w in r] for r in (a, b))
+                widest = max(widest, min(u) - max(v), min(v) - max(u))
+        return widest
+
+    roofs = [(p, corners(p, e)) for p in parts for e in getattr(p, "eaves", ())]
+    for i, (p, a) in enumerate(roofs):
+        for q, b in roofs[i + 1:]:
+            if p is not q and clear(a, b) < gap:
+                raise ValueError(f"The roofs of {p.name} and {q.name} are {clear(a, b):.3f} apart, less than {gap}")
+    return parts
+
+
 # --- walls ------------------------------------------------------------------------------------------------------------
 
 def footing(p: Built, hw, hd, top, out=0.007, stone=0.034, tones=STONE):
@@ -196,7 +262,7 @@ def plaster(p: Built, points, tint=1.0):
     f = tint * p.random.uniform(0.965, 1.03)
     tone = tuple(c * f for c in p.random.choice(CREAM))
     lo, hi = min(q[1] for q in points), max(q[1] for q in points)
-    p.sheet([(*q, 0.0) for q in points], PLASTER, [tuple(c * (0.9 + 0.1 * (q[1] - lo) / (hi - lo)) for c in tone) for q in points], (0, 0, 1))
+    p.sheet([(*q, 0.0) for q in points], PLASTER, [tuple(c * (0.94 + 0.06 * (q[1] - lo) / (hi - lo)) for c in tone) for q in points], (0, 0, 1))
 
 
 def window(p: Built, x, y, w, h, shutters=None, frame=TIMBER):
@@ -316,7 +382,7 @@ def chimney(p: Built, x, z, foot, top, w=0.024, d=None, tones=STONE):
 
 
 def house(p: Built, w, d, floors, rise, front, back=None, left=None, right=None, ends="WK", base=0.018, jetty=0.007, courses=8, across=12,
-          stack=None, tones=REDS, shutters=None, tint=1.0, sag=0.006, over=0.015):
+          stack=None, tones=REDS, shutters=None, tint=1.0, sag=0.006, over=0.015, verge=0.012):
     """A house w along X (its ridge) by d, on its footing. floors are its storeys' heights, from the ground up, each standing out by
     jetty past the one below; front, back, left and right hold a wall's text for each storey (see wall), ends the letters of
     its left and right gables. stack places the chimney: (x, z, height above the ridge, width)."""
@@ -344,7 +410,8 @@ def house(p: Built, w, d, floors, rise, front, back=None, left=None, right=None,
                 a, b = sorted((sx * (hw - 0.0045), sx * (hw + 0.0062)))
                 c, e = sorted((sz * (hd - 0.0045), sz * (hd + 0.0062)))
                 p.block(a, b, y0 - (0.003 if storey else 0), under, c, e, p.tone(TIMBER))
-    roof = Gable(hw, hd, y, rise, over=over, sag=sag)
+    roof = Gable(hw, hd, y, rise, over=over, sag=sag, ends=verge)
+    p.eaves.append(roof.outline())
     for k, end, text in ((1, 1, ends[1]), (3, -1, ends[0])):
         with p.side(k, hw, hd):
             gable_end(p, roof, end, y, text, tint)

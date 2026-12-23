@@ -9,7 +9,7 @@ import math
 from . import kit_town as KIT
 from .kit_town import PLAIN, at, shade, srgb
 from .rocks import DEEP
-from .townhouses import (BLUE, CRIMSON, GREEN, OCHRE, REDS, RUST, SLATES, STONE, TIMBER, Built, Gable, boards, door, footing,
+from .townhouses import (BLUE, CRIMSON, GREEN, OCHRE, REDS, RUST, SLATES, STONE, TIMBER, Built, Gable, boards, check_apart, door, footing,
                          gable_end, house, lancet, plaster, spire, tiles, weathervane)
 
 OAK = [srgb(c) for c in (0x8C6A4A, 0x7E5E42, 0x9A7856)]  # fences, stalls
@@ -129,6 +129,7 @@ def well(name, seed=13, r=0.032):
     p.beam((0, 0.05, 0), (0, 0.07, 0), 0.002, PLAIN, OAK[2])
     p.drum(0, 0, 0.0065, 0.008, 0.038, 0.051, PLAIN, OAK[0], n=6)
     tiles(p, Gable(r + 0.004, r * 0.8, 0.087, 0.03, over=0.008, lean=0.002, sag=0.0, ends=0.005), RUST, 3, 5, thick=0.0035, spans=1)
+    p.eaves.append((-r - 0.013, r + 0.013, -r * 0.8 - 0.008, r * 0.8 + 0.008))
     return p
 
 
@@ -164,6 +165,7 @@ def stall(name, cloth, seed, w=0.115, d=0.08):
     p.block(-hw * 0.86, hw * 0.86, -0.02, 0.03, hd * 0.1, hd * 0.78, p.tone(OAK), top=1.15)
     for k in range(4):
         p.mound(-hw * 0.63 + k * hw * 0.42, hd * 0.44, hw * 0.19, hd * 0.27, 0.043, PLAIN, FRUIT[(k + seed) % 4], rings=2, n=6, y0=0.028)
+    p.eaves.append((-hw * 1.06, hw * 1.06, -hd * 1.1, hd * 1.22))
     stripes = 7
     for k in range(stripes):
         a, b = -hw * 1.06 + 2.12 * hw * k / stripes, -hw * 1.06 + 2.12 * hw * (k + 1) / stripes
@@ -202,8 +204,10 @@ def timber_church(name, seed=3):
         gable_end(p, roof, 1, base + tall, "K", 0.62)
         lancet(p, 0, base + tall + 0.012, 0.015, 0.034, WINDOWS)
     tiles(p, roof, SLATES, 8, 12)
+    p.eaves.append(roof.outline())
     # The tower: two stages, louvred openings at the top, then the spire.
     t, tx, mid, top = 0.046, -hw - 0.034, 0.14, 0.286
+    p.eaves += [(tx - t - 0.012, tx + t + 0.012, -t - 0.012, t + 0.012), (tx - t - 0.05, tx, -0.042, 0.042)]  # the spire and the porch
     with p.place(tx, 0):
         footing(p, t, t, base + 0.002, out=0.01)
         for k in range(4):
@@ -281,7 +285,9 @@ def town_church(name, seed=3):
             plaster(p, [(0, y0), (s * hd, y0), (0, peak)])
         lancet(p, 0, base + 0.024, 0.032, 0.074, STONE, thick=0.0075)
     tiles(p, roof, CRIMSON, 8, 14)
+    p.eaves.append(roof.outline())
     t, tx, top = 0.05, hw + 0.036, 0.325
+    p.eaves.append((tx - t - 0.01, tx + t + 0.01, 0.002 - t, t + 0.022))
     with p.place(tx, 0.012):
         footing(p, t, t, base + 0.006, out=0.011)
         for k in range(4):
@@ -321,7 +327,7 @@ def cottage():
 
 
 def hamlet():
-    return [
+    return check_apart([
         built("house_a", 2, 0.06, -0.36, 0.42, 0.215, 0.155, [0.082, 0.078], 0.13, ["\\DW", "/WW\\"], left=["/W", "/N\\"], right=["/\\", "\\N/"], ends="WK",
               courses=9, across=12, stack=(0.03, -0.028, 0.028, 0.026), tones=CRIMSON, sag=0.008),
         built("house_b", 3, -0.42, 0.13, -0.72, 0.2, 0.16, [0.088], 0.13, ["/WW\\"], left=["/\\"], right=["/D\\"], back=["/W\\"], ends="KV",
@@ -331,41 +337,42 @@ def hamlet():
         at(well("well", r=0.036), 0.0, 0.13, 0.35),
         at(paving("bank_yard", (0.085, 0.08), 6, size=0.03), 0.0, 0.15),
         at(garden("bank_garden", 0.1, 0.085, 2, 2, seed=8), 0.5, -0.24, 0.42),
-    ]
+    ])
 
 
 def village():
-    return [
+    return check_apart([
         at(timber_church("church"), 0.09, -0.3, 0.8),
-        built("house_a", 5, -0.48, -0.26, 0.45, 0.175, 0.13, [0.08], 0.108, ["/DW\\"], left=["/W\\"], ends="VK", courses=7, across=10, stack=(-0.03, -0.022, 0.02, 0.023), tones=REDS),
-        built("house_b", 6, -0.52, 0.22, -0.6, 0.165, 0.135, [0.078], 0.118, ["\\WD"], right=["/W\\"], ends="KV", courses=7, across=9, stack=(-0.036, 0.024, 0.0, 0.023), tones=RUST),
-        built("house_c", 7, -0.05, 0.47, 0.18, 0.185, 0.128, [0.082], 0.106, ["W-DW"], left=["/N\\"], ends="VK", courses=7, across=10, stack=(0.05, 0.02, 0.004, 0.024), tones=CRIMSON, shutters=GREEN),
-        built("house_d", 8, 0.47, 0.35, -0.5, 0.13, 0.14, [0.074, 0.07], 0.11, ["DW", "/W\\"], right=["/W\\", "\\N/"], left=["/\\", "/\\"], ends="KW", courses=7, across=7, stack=(-0.02, -0.03, 0.018, 0.022), tones=REDS),
-        built("house_e", 9, 0.6, -0.13, -1.05, 0.165, 0.125, [0.08], 0.11, ["/WW\\"], right=["/D\\"], ends="KV", courses=7, across=9, stack=(0.03, -0.022, 0.02, 0.022), tones=RUST),
-    ]
+        built("house_a", 5, -0.463, -0.268, 0.418, 0.175, 0.13, [0.08], 0.108, ["/DW\\"], left=["/W\\"], ends="VK", courses=7, across=10, stack=(-0.03, -0.022, 0.02, 0.023), tones=REDS),
+        built("house_b", 6, -0.48, 0.214, -0.599, 0.165, 0.135, [0.078], 0.118, ["\\WD"], right=["/W\\"], ends="KV", courses=7, across=9, stack=(-0.036, 0.024, 0.0, 0.023), tones=RUST),
+        built("house_c", 7, -0.043, 0.441, 0.182, 0.185, 0.128, [0.082], 0.106, ["W-DW"], left=["/N\\"], ends="VK", courses=7, across=10, stack=(0.05, 0.02, 0.004, 0.024), tones=CRIMSON, shutters=GREEN),
+        built("house_d", 8, 0.44, 0.326, -0.499, 0.13, 0.14, [0.074, 0.07], 0.11, ["DW", "/W\\"], right=["/W\\", "\\N/"], left=["/\\", "/\\"], ends="KW", courses=7, across=7, stack=(-0.02, -0.03, 0.018, 0.022), tones=REDS),
+        built("house_e", 9, 0.558, -0.121, -1.05, 0.165, 0.125, [0.08], 0.11, ["/WW\\"], right=["/D\\"], ends="KV", courses=7, across=9, stack=(0.03, -0.022, 0.02, 0.022), tones=RUST),
+    ])
 
 
 def town():
     a, b, c = 0.076, 0.07, 0.062
-    return [
-        at(town_church("church"), -0.2, -0.46, 0.05),
-        built("house_a", 10, 0.47, -0.4, 0.3, 0.112, 0.106, [a, b, c], 0.096, ["DW", "WW", "/W\\"], left=["/\\", "/N\\", "\\/"], ends="VK", courses=6, across=7, stack=(0.02, -0.024, 0.02, 0.02), tones=REDS),
-        built("house_b", 11, 0.64, -0.14, -1.35, 0.118, 0.1, [a, b], 0.1, ["/W", "WW"], right=["/D\\", "/W\\"], ends="KW", courses=6, across=8, stack=(-0.025, -0.02, 0.02, 0.02), tones=RUST),
-        built("house_c", 12, 0.6, 0.2, -1.66, 0.112, 0.106, [a, b, c * 0.9], 0.098, ["DW", "\\/", "W/"], right=["W\\", "/W\\", "WW"], ends="KV", courses=6, across=7, stack=(0.02, -0.022, 0.02, 0.02), tones=CRIMSON),
-        built("house_d", 13, 0.385, 0.49, 0.2, 0.13, 0.105, [a, b], 0.1, ["\\DW", "WW"], left=["/N\\", "\\/"], ends="VK", courses=6, across=8, stack=(0.03, 0.0, 0.014, 0.021), tones=REDS, shutters=BLUE),
-        built("house_e", 14, 0.045, 0.57, -0.04, 0.112, 0.1, [a * 0.95], 0.1, ["WD"], left=["/\\"], right=["/\\"], ends="VV", courses=6, across=7, stack=(-0.028, -0.01, 0.014, 0.02), tones=RUST),
-        built("house_f", 15, -0.26, 0.5, -0.3, 0.115, 0.112, [a, b], 0.112, ["DW", "/W\\"], right=["/W\\", "\\N/"], left=["/\\", "/\\"], ends="KW", courses=6, across=7, stack=(-0.022, -0.02, 0.018, 0.02), tones=CRIMSON),
-        built("house_g", 16, -0.57, 0.27, -0.75, 0.12, 0.108, [a, b, c], 0.098, ["WD", "WW", "/\\"], right=["/W\\", "W/", "/W\\"], ends="KV", courses=6, across=8, stack=(0.02, -0.024, 0.02, 0.02), tones=REDS),
-        built("house_h", 17, -0.64, -0.08, 1.3, 0.125, 0.105, [a, b], 0.1, ["DW", "WW"], left=["/\\", "/N\\"], ends="WK", courses=6, across=8, stack=(0.02, -0.02, 0.02, 0.02), tones=RUST, shutters=OCHRE),
+    close = {"over": 0.011, "verge": 0.009}  # short eaves, so the houses stand closer
+    return check_apart([
+        at(town_church("church"), -0.22, -0.5, 0.05),
+        built("house_a", 10, 0.459, -0.431, 0.222, 0.112, 0.106, [a, b, c], 0.096, ["DW", "WW", "/W\\"], left=["/\\", "/N\\", "\\/"], ends="VK", courses=6, across=7, stack=(0.02, -0.024, 0.02, 0.02), tones=REDS, **close),
+        built("house_b", 11, 0.595, -0.106, -1.452, 0.118, 0.1, [a, b], 0.1, ["/W", "WW"], right=["/D\\", "/W\\"], ends="KW", courses=6, across=8, stack=(-0.025, -0.02, 0.02, 0.02), tones=RUST, **close),
+        built("house_c", 12, 0.67, 0.262, -1.6, 0.112, 0.106, [a, b, c * 0.9], 0.098, ["DW", "\\/", "W/"], right=["W\\", "/W\\", "WW"], ends="KV", courses=6, across=7, stack=(0.02, -0.022, 0.02, 0.02), tones=CRIMSON, **close),
+        built("house_d", 13, 0.331, 0.482, 0.302, 0.125, 0.105, [a, b], 0.1, ["\\DW", "WW"], left=["/N\\", "\\/"], ends="VK", courses=6, across=8, stack=(0.03, 0.0, 0.014, 0.021), tones=REDS, shutters=BLUE, **close),
+        built("house_e", 14, 0.026, 0.704, -0.003, 0.108, 0.1, [a * 0.95], 0.1, ["WD"], left=["/\\"], right=["/\\"], ends="VV", courses=6, across=7, stack=(-0.028, -0.01, 0.014, 0.02), tones=RUST, **close),
+        built("house_f", 15, -0.294, 0.56, -0.337, 0.115, 0.108, [a, b], 0.112, ["DW", "/W\\"], right=["/W\\", "\\N/"], left=["/\\", "/\\"], ends="KW", courses=6, across=7, stack=(-0.022, -0.02, 0.018, 0.02), tones=CRIMSON, **close),
+        built("house_g", 16, -0.604, 0.281, -0.946, 0.118, 0.106, [a, b, c], 0.098, ["WD", "WW", "/\\"], right=["/W\\", "W/", "/W\\"], ends="KV", courses=6, across=8, stack=(0.02, -0.024, 0.02, 0.02), tones=REDS, **close),
+        built("house_h", 17, -0.598, -0.141, 1.422, 0.12, 0.105, [a, b], 0.1, ["DW", "WW"], left=["/\\", "/N\\"], ends="WK", courses=6, across=8, stack=(0.02, -0.02, 0.02, 0.02), tones=RUST, shutters=OCHRE, **close),
         at(paving("bank_square", (0.2, 0.16), 6, size=0.044), 0.0, 0.1),
         at(stall("stall_red", RED_CLOTH, 1), -0.2, 0.06, 0.12),
         at(stall("stall_blue", BLUE_CLOTH, 2), 0.13, -0.05, -0.12),
         at(stall("stall_gold", GOLD_CLOTH, 3), 0.1, 0.24, 0.3),
-    ]
+    ])
 
 
 # Softer than the kit's: the eaves shade the walls enough, and the plaster must stay pale.
-OCCLUSION = {**KIT.OCCLUSION, "strength": 0.3}
+OCCLUSION = {**KIT.OCCLUSION, "strength": 0.2}
 LEAN = {"lean": 0.0}  # leave out the faces nobody sees
 MODELS = {
     "improvement_improvement_cottage": (cottage, "tile", LEAN),
