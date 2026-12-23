@@ -63,7 +63,16 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Woodcutter | `improvement_improvement_woodcutter` | [concepts](resource-concepts/improvement_improvement_woodcutter) | `forestry` | 2026-12-23 | OK: 0.35 high, 0.37 wide | Done |
 | Workshop | `improvement_improvement_workshop` | [concepts](resource-concepts/improvement_improvement_workshop) | `industry` | 2026-12-23 | OK: 0.38 high, 0.45 wide | Done |
 
-## Improvements not started
+## Improvements kept as they were
+
+The developer turned down new concepts for these and approved the model they had, with small changes at most.
+
+| Improvement | Id | Group | Finished | Size check | Status |
+| --- | --- | --- | --- | --- | --- |
+| Command Center | `improvement_improvement_future_bunker` | `military` | 2026-12-23 | OK: 0.26 high, 0.64 wide | Done |
+| Fort | `improvement_improvement_fort` | `military` | 2026-12-23 | OK: 0.35 high, 0.70 wide | Done |
+
+## Improvements not finished
 
 These still have their old models. When one is finished, move its row to the table above and give it its
 concepts and date.
@@ -72,22 +81,20 @@ concepts and date.
 | --- | --- | --- | --- | --- |
 | Aquatic Anti-Air Defense | `improvement_improvement_sea_air_defense` | `water` | by eye | Not started |
 | Aquatic Forcefield | `improvement_improvement_sea_fort` | `water` | by eye | Not started |
-| Bunker | `improvement_improvement_bunker` | `military` | OK: 0.17 high, 0.66 wide | Not started |
-| City Ruins | `city_ruins` | `landmarks` | OK: 0.32 high, 0.68 wide | Not started |
-| City Ruins | `city_ruins_arcology` | `landmarks` | **too tall**: 0.56 high, 0.64 wide | Not started |
-| Command Center | `improvement_improvement_future_bunker` | `military` | OK: 0.26 high, 0.64 wide | Not started |
-| Dig Site | `improvement_improvement_exploretemple` | `landmarks` | OK: 0.10 high, 0.69 wide | Not started |
+| Bunker | `improvement_improvement_bunker` | `military` | OK: 0.17 high, 0.66 wide | In work: second round of concepts |
+| City Ruins | `city_ruins` | `landmarks` | OK: 0.32 high, 0.68 wide | In work: second round of concepts |
+| City Ruins | `city_ruins_arcology` | `landmarks` | **too tall**: 0.56 high, 0.64 wide | In work: second round of concepts |
+| Dig Site | `improvement_improvement_exploretemple` | `landmarks` | OK: 0.10 high, 0.69 wide | In work: concepts drawn, to be chosen |
 | Dome Farm | `improvement_improvement_dome_farm` | `farming` | OK: 0.24 high, 0.55 wide | Not started |
-| Forest Preserve | `improvement_improvement_forest_preserve` | `forestry` | OK: 0.43 high, 0.29 wide | Not started |
-| Fort | `improvement_improvement_fort` | `military` | OK: 0.35 high, 0.70 wide | Not started |
-| Groundwater Well | `improvement_improvement_groundwater_well` | `farming` | OK: 0.36 high, 0.64 wide | Not started |
-| Hybrid Forest | `improvement_improvement_hybrid_forest` | `forestry` | OK: 0.29 high, 0.29 wide | Not started |
+| Forest Preserve | `improvement_improvement_forest_preserve` | `forestry` | OK: 0.43 high, 0.29 wide | In work: concepts drawn, to be chosen |
+| Groundwater Well | `improvement_improvement_groundwater_well` | `farming` | OK: 0.36 high, 0.64 wide | In work: concepts drawn, to be chosen |
+| Hybrid Forest | `improvement_improvement_hybrid_forest` | `forestry` | OK: 0.29 high, 0.29 wide | In work: concepts drawn, to be chosen |
 | Industrial Complex | `improvement_improvement_5factory` | `industry` | OK: 0.24 high, 0.63 wide | Not started |
 | Industry | `improvement_improvement_3factory` | `industry` | OK: 0.25 high, 0.59 wide | Not started |
-| Jungle Camp | `improvement_improvement_jungle_camp` | `forestry` | OK: 0.25 high, 0.33 wide | Not started |
+| Jungle Camp | `improvement_improvement_jungle_camp` | `forestry` | OK: 0.25 high, 0.33 wide | In work: concepts drawn, to be chosen |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
 | Submerged Town | `improvement_improvement_submerged_town` | `water` | by eye | Not started |
-| Tribal Village | `goody_hut` | `landmarks` | OK: 0.32 high, 0.63 wide | Not started |
+| Tribal Village | `goody_hut` | `landmarks` | OK: 0.32 high, 0.63 wide | In work: concepts drawn, to be chosen |
 | Windfarm | `improvement_improvement_desertwindmill` | `industry` | OK: tower 0.75 high, 0.63 wide | Not started |
 | Windtrap | `improvement_improvement_windtrap` | `industry` | OK: 0.44 high, 0.62 wide | Not started |
 

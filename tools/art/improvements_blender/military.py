@@ -4,7 +4,7 @@ Reference: tools/art/sources/improvements/military/reference.png. A square stone
 buttressed curtain walls, corner towers (round here, square in the reference) under red tiled cones, a turreted
 gatehouse with a timber gate and a flag, and the wrecks that stand in for its lost parts in disrepair; a concrete pillbox
 ringed with sandbags beside a timber-revetted trench, dragon's teeth and a lattice radar mast; and an angular white
-composite command block with glowing teal light bands, a glazed deck, twin-barrel turrets, a dish and a landing pad.
+composite command block with glowing teal light bands, a glazed deck, twin-barrel turrets and a dish.
 """
 from __future__ import annotations
 
@@ -38,9 +38,7 @@ COMPOSITE_GREY = srgb(0xB8BEC4)
 COMPOSITE_DARK = srgb(0x6E767E)
 TEAL = srgb(0x3FE0D0)
 GLASS = srgb(0x1E3A48)
-PAD = srgb(0x50565C)
 HAZARD = srgb(0xE0B030)
-WHITE_MARK = srgb(0xE6E6E0)
 
 DEEP = -0.1  # walls and towers reach this deep so they stay seated on hills
 
@@ -524,27 +522,6 @@ def dish(name, seed=31):
     return p
 
 
-def landing_pad(name, r=0.12, seed=37):
-    """An octagonal pad: dark deck, a white ring and an H, hazard-striped edge and teal corner lights. Tilts with the
-    ground."""
-    p = Part(name, seed)
-    n = 8
-    ring = [(math.cos(a) * r, math.sin(a) * r) for a in [math.pi / 8 + i * math.tau / n for i in range(n)]]
-    p.prism([(x * 1.06, z * 1.06) for x, z in ring], FOOT / 2, 0.006, PLAIN, COMPOSITE_GREY)
-    p.prism(ring, 0.006, 0.01, PLAIN, PAD)
-    for i in range(16):  # the white ring, as short segments
-        a0, a1 = i * math.tau / 16, (i + 0.8) * math.tau / 16
-        rr = r * 0.72
-        p.hull([(math.cos(a) * rr * k, y, math.sin(a) * rr * k) for a in (a0, a1) for k in (0.9, 1.0)
-                for y in (0.0095, 0.0115)], PLAIN, WHITE_MARK)
-    for x in (-0.03, 0.03):
-        p.box(x - 0.006, x + 0.006, 0.0095, 0.0115, -0.04, 0.04, PLAIN, WHITE_MARK)
-    p.box(-0.03, 0.03, 0.0095, 0.0115, -0.005, 0.005, PLAIN, WHITE_MARK)
-    for x, z in ring:
-        p.box(x * 0.94 - 0.005, x * 0.94 + 0.005, 0.01, 0.016, z * 0.94 - 0.005, z * 0.94 + 0.005, GLOW, TEAL)
-    return p
-
-
 def barrier(name, seed=41):
     """A low composite barrier in sections with teal running lights."""
     p = Part(name, seed)
@@ -570,7 +547,6 @@ def future_bunker():
         at(dish("dish"), -0.5, -0.16, 0.6),
         at(turret("turret"), 0.5, 0.28, 0.4),
         at(turret("turret_b", seed=30), -0.46, 0.34, -0.4),
-        at(landing_pad("ground_pad"), 0.48, -0.2),
         at(barrier("barrier"), 0.02, 0.62),
         at(crates("crates"), -0.2, 0.06, 0.3),
     ]
