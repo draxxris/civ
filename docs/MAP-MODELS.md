@@ -37,23 +37,23 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 
 | Improvement | Id | Concepts | Group | Finished | Size check | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| Bunker | `improvement_improvement_bunker` | [concepts](resource-concepts/improvement_improvement_bunker) | `military` | 2026-12-23 | OK: 0.29 high, 0.79 wide | In work: built and to be approved |
+| Bunker | `improvement_improvement_bunker` | [concepts](resource-concepts/improvement_improvement_bunker) | `military` | 2026-12-23 | OK: 0.29 high, 0.79 wide | Done |
 | Camp | `improvement_improvement_camp` | [concepts](resource-concepts/improvement_improvement_camp) | `forestry` | 2026-12-22 | OK: 0.25 high, 0.64 wide | Done |
-| City Ruins, ancient to industrial | `city_ruins` | [concepts](resource-concepts/city_ruins) | `landmarks` | 2026-12-23 | OK: 0.40 high, 0.78 wide | In work: built and to be approved |
-| City Ruins, modern and later | `city_ruins_arcology` | [concepts](resource-concepts/city_ruins_arcology) | `landmarks` | 2026-12-23 | OK: 0.42 high, 0.76 wide | In work: built and to be approved |
+| City Ruins, ancient to industrial | `city_ruins` | [concepts](resource-concepts/city_ruins) | `landmarks` | 2026-12-23 | OK: 0.40 high, 0.78 wide | In work: changed as asked, to be approved |
+| City Ruins, modern and later | `city_ruins_arcology` | [concepts](resource-concepts/city_ruins_arcology) | `landmarks` | 2026-12-23 | OK: 0.42 high, 0.76 wide | Done |
 | Cottage | `improvement_improvement_cottage` | [concepts](resource-concepts/improvement_improvement_cottage) | `settlements` | 2026-12-23 | OK: 0.45 high, 0.47 wide | Done |
-| Dig Site | `improvement_improvement_exploretemple` | [concepts](resource-concepts/improvement_improvement_exploretemple) | `landmarks` | 2026-12-23 | OK: 0.32 high, 0.74 wide | In work: built and to be approved |
+| Dig Site | `improvement_improvement_exploretemple` | [concepts](resource-concepts/improvement_improvement_exploretemple) | `landmarks` | 2026-12-23 | OK: 0.32 high, 0.74 wide | Done |
 | Extraction Facility | `improvement_improvement_extraction_facility` | [concepts](resource-concepts/improvement_improvement_extraction_facility) | `water` | 2026-12-22 | by eye | Done |
 | Farm | `improvement_improvement_farm` | [concepts](resource-concepts/improvement_improvement_farm) | `farming` | 2026-12-22 | OK: 0.32 high, 0.72 wide | Done |
 | Fishing Boats | `improvement_improvement_fishing_boats` | [concepts](resource-concepts/improvement_improvement_fishing_boats) | `water` | 2026-12-22 | by eye | Done |
-| Forest Preserve | `improvement_improvement_forest_preserve` | [concepts](resource-concepts/improvement_improvement_forest_preserve) | `forestry` | 2026-12-23 | OK: tower 0.93 high, 0.40 wide | In work: built and to be approved |
+| Forest Preserve | `improvement_improvement_forest_preserve` | [concepts](resource-concepts/improvement_improvement_forest_preserve) | `forestry` | 2026-12-23 | OK: tower 0.93 high, 0.40 wide | Done |
 | Geothermal Factory | `improvement_improvement_geothermal_borehole` | [concepts](resource-concepts/improvement_improvement_geothermal_borehole) | `industry` | 2026-12-22 | accepted, too wide: 0.31 high, 0.85 wide | Done |
-| Groundwater Well | `improvement_improvement_groundwater_well` | [concepts](resource-concepts/improvement_improvement_groundwater_well) | `industry` | 2026-12-23 | OK: tower 0.76 high, 0.39 wide | In work: built and to be approved |
+| Groundwater Well | `improvement_improvement_groundwater_well` | [concepts](resource-concepts/improvement_improvement_groundwater_well) | `industry` | 2026-12-23 | OK: tower 0.76 high, 0.39 wide | In work: changed as asked, to be approved |
 | Hamlet | `improvement_improvement_hamlet` | [concepts](resource-concepts/improvement_improvement_hamlet) | `settlements` | 2026-12-23 | OK: 0.40 high, 0.77 wide | Done |
-| Hybrid Forest | `improvement_improvement_hybrid_forest` | [concepts](resource-concepts/improvement_improvement_hybrid_forest) | `forestry` | 2026-12-23 | OK: 0.38 high, 0.51 wide | In work: built and to be approved |
-| Industrial Complex | `improvement_improvement_5factory` | [concepts](resource-concepts/improvement_improvement_5factory) | `industry` | 2026-12-23 | OK: 0.42 high, 0.64 wide | In work: built and to be approved |
-| Industry | `improvement_improvement_3factory` | [concepts](resource-concepts/improvement_improvement_3factory) | `industry` | 2026-12-23 | OK: 0.40 high, 0.61 wide | In work: built and to be approved |
-| Jungle Camp | `improvement_improvement_jungle_camp` | [concepts](resource-concepts/improvement_improvement_jungle_camp) | `forestry` | 2026-12-23 | OK: 0.44 high, 0.37 wide | In work: built and to be approved |
+| Hybrid Forest | `improvement_improvement_hybrid_forest` | [concepts](resource-concepts/improvement_improvement_hybrid_forest) | `forestry` | 2026-12-23 | OK: 0.38 high, 0.51 wide | Done |
+| Industrial Complex | `improvement_improvement_5factory` | [concepts](resource-concepts/improvement_improvement_5factory) | `industry` | 2026-12-23 | OK: 0.42 high, 0.64 wide | Done |
+| Industry | `improvement_improvement_3factory` | [concepts](resource-concepts/improvement_improvement_3factory) | `industry` | 2026-12-23 | OK: 0.40 high, 0.61 wide | Done |
+| Jungle Camp | `improvement_improvement_jungle_camp` | [concepts](resource-concepts/improvement_improvement_jungle_camp) | `forestry` | 2026-12-23 | OK: 0.44 high, 0.37 wide | In work: changed as asked, to be approved |
 | Lumbermill | `improvement_improvement_lumbermill` | [concepts](resource-concepts/improvement_improvement_lumbermill) | `forestry` | 2026-12-23 | OK: 0.45 high, 0.33 wide | Done |
 | Mine | `improvement_improvement_mine` | [concepts](resource-concepts/improvement_improvement_mine) | `extraction` | 2026-12-22 | OK: 0.41 high, 0.79 wide | Done |
 | Modern Mine | `improvement_improvement_modern_mine` | [concepts](resource-concepts/improvement_improvement_modern_mine) | `extraction` | 2026-12-22 | OK: 0.32 high, 0.79 wide | Done |
@@ -64,7 +64,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Quarry | `improvement_improvement_quarry` | [concepts](resource-concepts/improvement_improvement_quarry) | `extraction` | 2026-12-22 | accepted, too wide: 0.30 high, 0.89 wide | Done |
 | Shaft Mine | `improvement_improvement_shaft_mine` | [concepts](resource-concepts/improvement_improvement_shaft_mine) | `extraction` | 2026-12-22 | OK: 0.40 high, 0.80 wide | Done |
 | Town | `improvement_improvement_town` | [concepts](resource-concepts/improvement_improvement_town) | `settlements` | 2026-12-23 | OK: 0.42 high, 0.73 wide | Done |
-| Tribal Village | `goody_hut` | [concepts](resource-concepts/goody_hut) | `landmarks` | 2026-12-23 | OK: 0.33 high, 0.74 wide | In work: built and to be approved |
+| Tribal Village | `goody_hut` | [concepts](resource-concepts/goody_hut) | `landmarks` | 2026-12-23 | OK: 0.33 high, 0.74 wide | Done |
 | Village | `improvement_improvement_village` | [concepts](resource-concepts/improvement_improvement_village) | `settlements` | 2026-12-23 | OK: 0.43 high, 0.76 wide | Done |
 | Watermill | `improvement_improvement_watermill` | [concepts](resource-concepts/improvement_improvement_watermill) | `industry` | 2026-12-23 | OK: 0.45 high, 0.34 wide | Done |
 | Well | `improvement_improvement_well` | [concepts](resource-concepts/improvement_improvement_well) | `industry` | 2026-12-22 | OK: tower 0.94 high, 0.49 wide | Done |

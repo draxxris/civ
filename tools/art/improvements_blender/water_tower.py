@@ -4,15 +4,14 @@ it through a thick pipe. A blue band round the tank says "water" from afar, and 
 sets it apart from the oil well. Rivets, braces and pipe are few and drawn larger than life, to last at the game's distance.
 
 Sizes are world units. The tower stands upright on the ground under its middle and so does the pump house; the pipe between them
-is a "bank" part, whose vertices name the ground that carries them (Pipe), so on a slope it leads from the one's height to the other's.
-The irrigated field is a cover the game drapes over the ground."""
+is a "bank" part, whose vertices name the ground that carries them (Pipe), so on a slope it leads from the one's height to the other's."""
 from __future__ import annotations
 
 import math
 
 from mathutils import Vector
 
-from . import kit_farm, roofing
+from . import roofing
 from .kit_works import BRICK, PAINT, Part, mix, shade, tone
 from .smithy import worn_block
 from .watermill import proud
@@ -310,10 +309,5 @@ def pump_house():
     return p.weather(vary=0.12, size=0.08, foot=0.04, grime=GRIME, dirt=0.15, fill=2.7)
 
 
-def field():
-    """The outline of the irrigated field: roundish, wandering in and out."""
-    return lambda a: 0.42 + 0.03 * (math.sin(3 * a + 0.5) * 0.6 + math.sin(5 * a + 2.6) * 0.4)
-
-
 def groundwater_well():
-    return [kit_farm.cover(None, "fields", field(), tile=1.1, angle=0.6, feather=0.12, seed=4, x=0.3, z=0.3), pump_house(), tower(), pipe()]
+    return [pump_house(), tower(), pipe()]

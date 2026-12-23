@@ -47,8 +47,7 @@ with a road through it has rows of fields along the road instead (`RoadsideRows`
 `ImprovementRenderer.Fields.cs` paints each field with one crop cut from `fields.png`; its
 `FieldSwatches` table lists, in texels, the pieces of the texture that hold a single crop
 (wheat, green rows, ploughed earth), so it must be updated if the texture is redrawn. The
-layout is procedural; the crops are the texture's. The groundwater well still lays a small
-patch of the whole texture, as before.
+layout is procedural; the crops are the texture's.
 
 The others are built by `mise run art:cover-textures` (`tools/art/cover_textures.py`) from the
 sources in `tools/art/sources/improvements/farming/`, which were generated with an OpenAI image

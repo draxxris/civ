@@ -1,6 +1,6 @@
 """The jungle camp, the forest preserve and the hybrid forest, after their concepts in docs/resource-concepts/improvement_improvement_jungle_camp/
 (top left), .../improvement_improvement_forest_preserve/ (top right) and .../improvement_improvement_hybrid_forest/ (top left, with one dome
-only): an open bamboo hut on stilts under palm leaves, a stout timber lookout tower under green shingles, and a glass dome with glowing
+only): an open bamboo hut on stilts under palm thatch, a stout timber lookout tower under green shingles, and a glass dome with glowing
 saplings joined to a low white laboratory.
 
 They stand among a forest's or a jungle's trees, so each keeps to the middle of its tile and names the disc it needs clear (CLEAR). Sizes are
@@ -13,7 +13,7 @@ import math
 from mathutils import Matrix, Vector
 
 from . import roofing
-from .kit_farm import FOLIAGE, GLASS, GLOW, PANEL, STONE
+from .kit_farm import FOLIAGE, GLASS, GLOW, PANEL, STONE, THATCH
 from .kit_town import PLAIN, SCALE, shade, srgb
 from .lumber import DEEP, GROUP_SCALE, Works
 
@@ -125,35 +125,15 @@ class Wild(Works):
 
 BAMBOO = tones(0xD0A24E, 0xC29245, 0xDCB262)
 CORD = tones(0x8A6638, 0x9A7444)
-PALM = tones(0x94A848, 0x83983F, 0xA8BC50, 0x748A38, 0xB2BE50)
-PALM_SHADE = srgb(0x5A6A2C)
+PALM = srgb(0xA2B552)
 WICKER = tones(0xB98548, 0x9C6B38, 0xC99A5C)
 GREENS = tones(0x6FA83A, 0x58912E, 0x8CBF4C)
 FIELDSTONE = tones(0xA7A298, 0x969288, 0xB6B0A4)
 CHARRED = tones(0x4A3426, 0x5C4230, 0x3B2B21)
 
 
-def palm_slope(p: Wild, foot, top, end, s):
-    """One slope of the palm roof: rows of long leaves, each row lying on the one below it, the lowest hanging past the eave. foot and top are
-    its (y, z) edges, s the side it faces (+1 front)."""
-    low, high = Vector((0, *foot)), Vector((0, *top))
-    fall = (low - high).normalized()
-    out = Vector((0, abs(fall.z), s * abs(fall.y)))
-    slope = (low - high).length
-    rows = 5
-    for row in range(rows):  # from the eave up
-        start = high.lerp(low, 0.7 - 0.74 * row / (rows - 1))
-        count = 15 if row % 2 else 16
-        for k in range(count):
-            u = ((k + 0.5) / count * 2 - 1) * (end - 0.004) + p.random.uniform(-0.008, 0.008)
-            fan = p.random.uniform(-0.22, 0.22) + 0.3 * (u / end) ** 3
-            way = fall + Vector((fan, 0, 0))
-            root = start + Vector((u, 0, 0)) + out * (0.004 + 0.0032 * row + p.random.uniform(0, 0.004))
-            p.leaf(root, way, out, slope * p.random.uniform(0.4, 0.5), p.random.uniform(0.042, 0.052), PALM, droop=0.022 if row == 0 else 0.006)
-
-
 def bamboo_hut(name, x, z, yaw):
-    """The hut: four tall posts, a floor of poles lashed to bearers high over the ground, rails on three sides, a steep roof of palm leaves
+    """The hut: four tall posts, a floor of poles lashed to bearers high over the ground, rails on three sides, a steep roof of palm thatch
     under a ridge pole held by crossed ends, and a ladder up its right end."""
     p = Wild(name, x, z, yaw, seed=4)
     hw, hd, floor, eave, top = 0.205, 0.15, 0.142, 0.292, 0.425
@@ -190,15 +170,9 @@ def bamboo_hut(name, x, z, yaw):
         p.cane((u, eave, -hd), (u, eave, hd), 0.0105, 2, 6)
         p.cane((u, eave, 0), (u, top - 0.01, 0), 0.0095, 1, 6)
     for s in (-1, 1):
-        edge = [(u, y, v) for u in (-end + 0.02, end - 0.02) for y, v in ((foot + 0.012, s * (hd + over)), (top + 0.008, 0.0))]
-        p.hull([(a, b - d, c) for a, b, c in edge for d in (0.0, 0.012)], PLAIN, PALM_SHADE)
-        palm_slope(p, (foot + 0.014, s * (hd + over)), (top + 0.012, 0.0), end, s)
-        # The leaves over the gable's edge, hanging outward.
-        for u in (-1, 1):
-            for k in range(6):
-                t = (k + 0.4) / 6
-                root = Vector((u * (end - 0.028), top + 0.018 + (foot - top) * t, s * (hd + over) * t))
-                p.leaf(root, (u * 0.8, -0.55, s * 0.5), (u * 0.5, 1, s * 0.6), 0.092, 0.036, PALM, droop=0.018)
+        # One thick coat of palm thatch. Its leaves are the texture's: modelled one by one they shaded each other into a dark, busy roof.
+        edge = [(u, y, v) for u in (-end, end) for y, v in ((foot + 0.008, s * (hd + over)), (top + 0.006, 0.0))]
+        p.hull([(a, b + d, c) for a, b, c in edge for d in (0.0, 0.024)], THATCH, PALM)
     p.cane((-end - 0.02, top + 0.024, 0), (end + 0.02, top + 0.024, 0), 0.0145, 4)
     for u in (-hw * 0.72, hw * 0.72):
         p.lash((u, top + 0.024, 0), (1, 0, 0), 0.0185)

@@ -103,6 +103,14 @@ class Ruin(Built):
             self.chunk(x + math.cos(a) * rx * s, h * (1 - s * s) * 0.85 + 0.004, z + math.sin(a) * rz * s, size * self.random.uniform(0.75, 1.35), tones)
 
 
+class StoneRuin(Ruin):
+    """A ruin of cut stone. Its stones are drawn one by one, so they are painted plain: the plaster's stains on top of the
+    joints and the broken edges were too much detail for the game's distance."""
+
+    def paint_corner(self, loop, kind, rgb):
+        super().paint_corner(loop, PLAIN if kind == PLASTER else kind, rgb)
+
+
 # --- masonry ----------------------------------------------------------------------------------------------------------
 
 def _less(span, holes):
@@ -233,7 +241,7 @@ def house(name, w, d, corners, seed, front="W D W", back="W W", left="W", right=
     corner. The texts hold a letter for each opening along a side, seen from outside: W a window, D a door, A an arched one, a space
     nothing. breach are gaps (side, middle, half width, height left standing), the side 0 to 3 from the front round by the right.
     heap are heaps outside, (x, z, size), and inside counts those within."""
-    p = Ruin(name, seed)
+    p = StoneRuin(name, seed)
     r = p.random
     hw, hd = w / 2, d / 2
     p.ground(hw + 0.012, hd + 0.012)
@@ -291,7 +299,7 @@ def house(name, w, d, corners, seed, front="W D W", back="W W", left="W", right=
 
 def gate(name, seed=5):
     """The city's gate: a round arch between columns under a broken attic, its walls torn off in steps at both sides."""
-    p = Ruin(name, seed)
+    p = StoneRuin(name, seed)
     course, thick, a = 0.036, 0.085, 0.082
     spring, over = 7 * course, 10  # where the arch springs, and the course over its crown
     top = over * course
@@ -318,7 +326,7 @@ def gate(name, seed=5):
 
 def temple(name, seed=6):
     """A temple's platform with what is left of its columns, two of them still under a piece of their beam."""
-    p = Ruin(name, seed)
+    p = StoneRuin(name, seed)
     hw, hd = 0.2, 0.15
     p.ground(hw, hd)
     for k in range(3):
