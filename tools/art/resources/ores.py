@@ -278,10 +278,29 @@ def paint_bauxite(s: Surface) -> np.ndarray:
     col = _mix(col, (0.86, 0.865, 0.87), 0.45 * _patches(s.own, 0.6, 72))
     pits = noise.nearest(s.own * 5 + 9, 73)[1]  # it is a chalk full of small pores
     col = _mix(col, (0.66, 0.665, 0.67), 0.5 * noise.smoothstep(0.26, 0.12, pits) * _patches(s.own, 0.9, 74, 0.4))
-    # a few big patches stained with iron, which tell it from silver: a brown red, neither copper's orange nor iron's thin rust
-    grown = noise.fbm(s.own + 5 + 4 * s.chunk, 0.95, 2, 75) + 0.07 * noise.fbm(s.own, 0.18, 2, 76)
     stain = _mix((0.5, 0.28, 0.2), (0.67, 0.4, 0.29), 0.5 * noise.smoothstep(-0.8, 0.4, s.proud) + 0.5 * _patches(s.own, 0.3, 77))
-    return _mix(col, stain, 0.9 * noise.smoothstep(0.1, 0.24, grown))
+    return _mix(col, stain, 0.9 * _streaks(s, 87))
+
+
+def _streaks(s: Surface, seed: int) -> np.ndarray:
+    """Bands of iron staining through a chunk, 0 to 1, which tell bauxite from silver: beds that all lie one tilted way, each chunk's own, a
+    very broad one, two less so and a few thin, some fainter than others, each swelling, pinching out and bleeding into the white."""
+    rng = np.random.default_rng([seed, s.chunk])
+    lean, a = rng.uniform(0.85, 1.25), rng.uniform(0, 2 * np.pi)
+    across = s.own @ np.array([np.sin(lean) * np.cos(a), np.sin(lean) * np.sin(a), np.cos(lean)])
+    across = across + 0.24 * noise.fbm(s.own + 9 * s.chunk, 1.1, 2, seed) + 0.035 * noise.fbm(s.own, 0.2, 2, seed + 1)
+    # (where, half as wide as, how strong, how seldom broken off)
+    beds = [(middle + rng.uniform(-0.12, 0.12), rng.uniform(*wide), strong, 0.4)
+            for middle, wide, strong in zip(rng.permutation((-0.5, 0.0, 0.52)), ((0.19, 0.24), (0.09, 0.13), (0.07, 0.1)), (1.0, 0.95, 0.85))]
+    beds += [(rng.uniform(-0.9, 0.9), rng.uniform(0.025, 0.045), rng.uniform(0.5, 0.8), 0.0) for _ in range(3)]
+    found = np.zeros(len(across))
+    for k, (middle, wide, strong, whole) in enumerate(beds):
+        there = s.own + 5 * k + 11 * s.chunk
+        swell = np.maximum(1 + 1.2 * noise.fbm(there, 0.9, 2, seed + 2), 0.15)
+        lasting = noise.smoothstep(-whole - 0.3, -whole + 0.1, noise.fbm(there, 0.9, 1, seed + 3))
+        off = np.abs(across - middle) / (wide * swell)
+        found = np.maximum(found, (0.8 * noise.smoothstep(1.15, 0.45, off) + 0.2 * noise.smoothstep(2.0, 0.6, off)) * strong * lasting)
+    return found
 
 
 def _crystal(s: Surface, deep, clear, tip, edge) -> np.ndarray:
