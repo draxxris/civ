@@ -37,4 +37,5 @@ and draws nothing.
 `minerals/` is the shared design for the common minerals (uranium, iron, copper, lead, gold, bauxite, coal): `source.png` is a
 grey outcrop built from generated rocks (`cluster_1`, `stump_6`, `stump_5`, `stump_3` of the `milestone7` set, granite, 50
 degrees down), the reference for Muse Image 2. `muse1` is four arrangements with gold, `muse2` the same four with coal, read
-left to right, top to bottom.
+left to right, top to bottom. The top left design was chosen, and
+`muse3` (iron, lead, silver, copper) and `muse4` (gold, coal, bauxite, uranium) draw it with each mineral.
