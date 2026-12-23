@@ -1,7 +1,7 @@
 """Cottage, hamlet, village and town: the commerce settlement chain, after the top left cells of their concepts in
 docs/resource-concepts/improvement_improvement_{cottage,hamlet,village,town}/. One house language (townhouses.py) grows from
-stage to stage: a farmhouse with its fenced garden, three houses round a well, four about a dark timber church, and a
-tight ring of tall houses round a market under a great plastered church. The steep red roofs are what reads from afar."""
+stage to stage: a farmhouse with its fenced garden, three houses round a well, four about a dark timber church, and
+houses round an open green under a great plastered church, with a timber gate, a stall and a rail for horses. The steep red roofs are what reads from afar."""
 from __future__ import annotations
 
 import math
@@ -9,7 +9,7 @@ import math
 from . import kit_town as KIT
 from .kit_town import PLAIN, at, shade, srgb
 from .rocks import DEEP
-from .townhouses import (BLUE, CRIMSON, GREEN, OCHRE, REDS, RUST, SLATES, STONE, TIMBER, Built, Gable, boards, check_apart, door, footing,
+from .townhouses import (CRIMSON, GREEN, IRON, OCHRE, REDS, RUST, SLATES, STONE, TIMBER, Built, Gable, boards, check_apart, door, footing,
                          gable_end, house, lancet, plaster, spire, tiles, weathervane)
 
 OAK = [srgb(c) for c in (0x8C6A4A, 0x7E5E42, 0x9A7856)]  # fences, stalls
@@ -20,7 +20,7 @@ PLANKS = [srgb(c) for c in (0x8C6543, 0x805B3B, 0x98704C)]  # the timber church
 WINDOWS = [srgb(0xC9AA80)]  # the pale oak round its windows
 SAND = [srgb(c) for c in (0xB3A083, 0xA69377, 0xBFAD90, 0x9C8A70)]  # paving
 WATER = srgb(0x2F5A72)
-RED_CLOTH, BLUE_CLOTH, GOLD_CLOTH, CANVAS = srgb(0xC8372B), srgb(0x2E62B4), srgb(0xE8AE2E), srgb(0xF4ECDA)
+RED_CLOTH, CANVAS = srgb(0xC8372B), srgb(0xF4ECDA)
 FRUIT = [srgb(0xD04A30), srgb(0xE8A534), srgb(0x78A53C), srgb(0xB8743C)]
 
 
@@ -162,8 +162,8 @@ def stall(name, cloth, seed, w=0.115, d=0.08):
     hw, hd, low, high = w / 2, d / 2, 0.066, 0.094
     for sx in (-1, 1):
         for sz in (-1, 1):
-            p.block(sx * hw * 0.9 - 0.0034, sx * hw * 0.9 + 0.0034, -0.05, low + 0.004, sz * hd * 0.84 - 0.0034, sz * hd * 0.84 + 0.0034, p.tone(TIMBER))
-    p.block(-hw * 0.86, hw * 0.86, -0.02, 0.03, hd * 0.1, hd * 0.78, p.tone(OAK), top=1.15)
+            p.block(sx * hw * 0.9 - 0.004, sx * hw * 0.9 + 0.004, DEEP, low + 0.004, sz * hd * 0.84 - 0.0034, sz * hd * 0.84 + 0.0034, p.tone(TIMBER))
+    p.block(-hw * 0.86, hw * 0.86, -0.06, 0.03, hd * 0.1, hd * 0.78, p.tone(OAK), top=1.15)
     for k in range(4):
         p.mound(-hw * 0.63 + k * hw * 0.42, hd * 0.44, hw * 0.19, hd * 0.27, 0.043, PLAIN, FRUIT[(k + seed) % 4], rings=2, n=6, y0=0.028)
     p.eaves.append((-hw * 1.06, hw * 1.06, -hd * 1.1, hd * 1.22))
@@ -178,6 +178,56 @@ def stall(name, cloth, seed, w=0.115, d=0.08):
             p.sheet([(a, y, z), (b, y, z), (b, y - 0.009, z), ((a + b) / 2, y - 0.014, z), (a, y - 0.009, z)], PLAIN, shade(tone, 0.92), (0, 0, out))
     for s in (-1, 1):
         p.sheet([(s * hw * 1.055, y, z) for z, y in rows], PLAIN, shade(CANVAS, 0.8), (s, 0, 0))
+    return p
+
+
+def pergola(name, seed=4, r=0.054, high=0.088):
+    """A square timber gate, open overhead: four stout posts braced to two beams, bars across them. Its posts go deep, to reach
+    the ground down a slope."""
+    p = Built(name, seed)
+    w = 0.0058
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            x, z = sx * r, sz * r
+            p.block(x - w * 1.5, x + w * 1.5, DEEP, 0.009, z - w * 1.5, z + w * 1.5, p.tone(STONE), top=1.15)
+            p.block(x - w, x + w, 0.009, high, z - w, z + w, p.tone(TIMBER))
+            p.beam((x, high - 0.03, z), (x - sx * 0.026, high + 0.002, z), 0.0062, PLAIN, TIMBER[2])
+            p.beam((x, high - 0.03, z), (x, high + 0.002, z - sz * 0.026), 0.0062, PLAIN, TIMBER[2])
+    out = r + 0.017
+    for s in (-1, 1):
+        p.beam((-out, high + 0.004, s * r), (out, high + 0.004, s * r), 0.0105, PLAIN, TIMBER[0])
+    for k in range(5):
+        x = -r + 2 * r * k / 4
+        p.beam((x, high + 0.0125, -out), (x, high + 0.0125, out), 0.0088, PLAIN, p.tone(OAK))
+    for s in (-1, 1):
+        p.beam((-out, high + 0.0195, s * r * 0.42), (out, high + 0.0195, s * r * 0.42), 0.0062, PLAIN, p.tone(OAK))
+    p.eaves.append((-out, out, -out, out))
+    return p
+
+
+def hitching_rail(name, seed=6, half=0.052, high=0.046):
+    """A rail to tie horses to: a stout pole through the heads of two deep posts, with irons to take the reins."""
+    p = Built(name, seed)
+    for s in (-1, 1):
+        x = s * half
+        p.block(x - 0.0058, x + 0.0058, DEEP, high + 0.009, -0.0058, 0.0058, p.tone(TIMBER), top=1.3)
+        p.beam((s * half * 0.45, high - 0.014, 0.0052), (s * half * 0.45, high + 0.003, 0.0052), 0.0036, PLAIN, IRON)
+    p.log((-half - 0.012, high, 0), (half + 0.012, high, 0), 0.0052, PLAIN, OAK[2])
+    p.eaves.append((-half - 0.013, half + 0.013, -0.007, 0.009))
+    return p
+
+
+def trough(name, seed=7, w=0.056, d=0.026, tall=0.021):
+    """A plank trough full of water on two deep feet."""
+    p = Built(name, seed)
+    a, b, t = w / 2, d / 2, 0.0042
+    for s in (-1, 1):
+        p.block(s * a * 0.62 - 0.005, s * a * 0.62 + 0.005, DEEP, 0.007, -b * 0.8, b * 0.8, p.tone(STONE))
+    p.block(-a, a, 0.006, tall - 0.004, -b, b, OAK[1])
+    for x0, x1, z0, z1 in ((-a, a, -b, t - b), (-a, a, b - t, b), (-a, t - a, t - b, b - t), (a - t, a, t - b, b - t)):
+        p.block(x0, x1, tall - 0.004, tall, z0, z1, p.tone(OAK), top=1.25)
+    p.sheet([(t - a, tall - 0.0032, t - b), (a - t, tall - 0.0032, t - b), (a - t, tall - 0.0032, b - t), (t - a, tall - 0.0032, b - t)], PLAIN, WATER, (0, 1, 0))
+    p.eaves.append((-a, a, -b, b))
     return p
 
 
@@ -254,63 +304,61 @@ def quoins(p: Built, r, y0, y1, step=0.023):
                 p.block(*sorted((sx * (r - a), sx * (r + 0.0035))), y, y + (y1 - y0) / n - 0.0008, *sorted((sz * (r - b), sz * (r + 0.0035))), p.tone(STONE, 0.05))
 
 
-def town_church(name, seed=3):
-    """The town's church: a long plastered nave with stone buttresses under a red roof, and a tall tower with stone corners,
-    pinnacles and a dark spire at its right end."""
+def town_church(name, seed=3, size=0.86):
+    """The town's church: a long plastered nave with stone buttresses under a red roof, and a tall tower with stone corners
+    and a dark spire over a broad cornice at its right end. size makes it larger or smaller as a whole."""
     p = Built(name, seed)
-    hw, hd, base, tall, rise = 0.135, 0.07, 0.022, 0.118, 0.112
-    footing(p, hw, hd, base, stone=0.04)
-    for k in range(4):
-        with p.side(k, hw, hd) as half:
-            bays = 4 if k % 2 == 0 else 2
-            for i in range(bays):
-                a, b = -half + 2 * half * i / bays, -half + 2 * half * (i + 1) / bays
-                plaster(p, [(a, base), (b, base), (b, base + tall), (a, base + tall)])
-                if k % 2 == 0:
-                    if k == 0 and i == 0:
-                        door(p, (a + b) / 2, base, 0.03, 0.05)
-                        for s in (-1, 1):
-                            p.strip(((a + b) / 2 + s * 0.02, base + 0.047), ((a + b) / 2, base + 0.075), 0.009, 0.008, STONE[2])
-                    else:
-                        lancet(p, (a + b) / 2, base + 0.03, 0.022, 0.066, STONE, thick=0.0062)
-                    if i:
-                        p.block(a - 0.0075, a + 0.0075, DEEP, base + tall * 0.55, 0, 0.018, p.tone(STONE, 0.04))
-                        p.block(a - 0.0065, a + 0.0065, base + tall * 0.55, base + tall * 0.86, 0, 0.009, p.tone(STONE, 0.04))
-            p.strip((-half - 0.003, base + tall - 0.0165), (half + 0.003, base + tall - 0.0165), 0.011, 0.006, STONE[2])
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.block(*sorted((sx * (hw - 0.01), sx * (hw + 0.005))), DEEP, base + tall - 0.0095, *sorted((sz * (hd - 0.01), sz * (hd + 0.005))), STONE[0])
-    roof = Gable(hw, hd, base + tall, rise, sag=0.002, over=0.016)
-    with p.side(3, hw, hd):
-        y0, peak = base + tall, roof.at(0.04, 1, 1).y - 0.004
-        for s in (-1, 1):
-            plaster(p, [(0, y0), (s * hd, y0), (0, peak)])
-        lancet(p, 0, base + 0.024, 0.032, 0.074, STONE, thick=0.0075)
-    tiles(p, roof, CRIMSON, 8, 14)
-    p.eaves.append(roof.outline())
-    t, tx, top = 0.05, hw + 0.036, 0.325
-    p.eaves.append((tx - t - 0.01, tx + t + 0.01, 0.002 - t, t + 0.022))
-    with p.place(tx, 0.012):
-        footing(p, t, t, base + 0.006, out=0.011)
+    with p.sized(size):
+        hw, hd, base, tall, rise = 0.135, 0.07, 0.022, 0.118, 0.112
+        footing(p, hw, hd, base, stone=0.04)
         for k in range(4):
-            with p.side(k, t, t) as half:
-                stages = (base, 0.145, 0.225, top)
-                for y0, y1 in zip(stages, stages[1:]):
-                    plaster(p, [(-half, y0), (half, y0), (half, y1), (-half, y1)])
-                for y in (stages[1], stages[2]):
-                    p.strip((-half - 0.005, y), (half + 0.005, y), 0.008, 0.0075, STONE[2])
-                p.strip((-half - 0.009, top - 0.003), (half + 0.009, top - 0.003), 0.011, 0.01, STONE[2])
-                lancet(p, 0, stages[2] + 0.018, 0.03, 0.066, STONE, thick=0.0075, louvres=3)
-                lancet(p, 0, stages[1] + 0.022, 0.013, 0.034, STONE, thick=0.006)
-        quoins(p, t, base + 0.006, top - 0.009)
-        p.sheet([(-t - 0.009, top, -t - 0.009), (t + 0.009, top, -t - 0.009), (t + 0.009, top, t + 0.009), (-t - 0.009, top, t + 0.009)], PLAIN, STONE[0], (0, 1, 0))
+            with p.side(k, hw, hd) as half:
+                bays = 4 if k % 2 == 0 else 2
+                for i in range(bays):
+                    a, b = -half + 2 * half * i / bays, -half + 2 * half * (i + 1) / bays
+                    plaster(p, [(a, base), (b, base), (b, base + tall), (a, base + tall)])
+                    if k % 2 == 0:
+                        if k == 0 and i == 0:
+                            door(p, (a + b) / 2, base, 0.03, 0.05)
+                            for s in (-1, 1):
+                                p.strip(((a + b) / 2 + s * 0.02, base + 0.047), ((a + b) / 2, base + 0.075), 0.009, 0.008, STONE[2])
+                        else:
+                            lancet(p, (a + b) / 2, base + 0.03, 0.022, 0.066, STONE, thick=0.0062)
+                        if i:
+                            p.block(a - 0.0075, a + 0.0075, DEEP, base + tall * 0.55, 0, 0.018, p.tone(STONE, 0.04))
+                            p.block(a - 0.0065, a + 0.0065, base + tall * 0.55, base + tall * 0.86, 0, 0.009, p.tone(STONE, 0.04))
+                p.strip((-half - 0.003, base + tall - 0.0165), (half + 0.003, base + tall - 0.0165), 0.011, 0.006, STONE[2])
         for sx in (-1, 1):
             for sz in (-1, 1):
-                x, z = sx * (t - 0.001), sz * (t - 0.001)
-                p.block(x - 0.008, x + 0.008, top, top + 0.018, z - 0.008, z + 0.008, STONE[2])
-                p.cone(x, z, 0.0115, top + 0.018, top + 0.054, PLAIN, SLATES[2], n=4, phase=math.pi / 4)
-        spire(p, 0, 0, t * 0.9, top, 0.55, 8, SLATES, 11, 0.02, turn=math.pi / 8)
-        weathervane(p, 0, 0, 0.548, tall=0.056)
+                p.block(*sorted((sx * (hw - 0.01), sx * (hw + 0.005))), DEEP, base + tall - 0.0095, *sorted((sz * (hd - 0.01), sz * (hd + 0.005))), STONE[0])
+        roof = Gable(hw, hd, base + tall, rise, sag=0.002, over=0.016)
+        with p.side(3, hw, hd):
+            y0, peak = base + tall, roof.at(0.04, 1, 1).y - 0.004
+            for s in (-1, 1):
+                plaster(p, [(0, y0), (s * hd, y0), (0, peak)])
+            lancet(p, 0, base + 0.024, 0.032, 0.074, STONE, thick=0.0075)
+        tiles(p, roof, REDS, 7, 11)
+        p.eaves.append(roof.outline())
+        t, tx, top = 0.05, hw + 0.036, 0.325
+        back = -0.016  # it stands a little behind the middle of the nave
+        p.eaves.append((tx - t - 0.014, tx + t + 0.014, back - t - 0.014, back + t + 0.014))
+        with p.place(tx, back):
+            footing(p, t, t, base + 0.006, out=0.011)
+            for k in range(4):
+                with p.side(k, t, t) as half:
+                    stages = (base, 0.145, 0.225, top)
+                    for y0, y1 in zip(stages, stages[1:]):
+                        plaster(p, [(-half, y0), (half, y0), (half, y1), (-half, y1)])
+                    for y in (stages[1], stages[2]):
+                        p.strip((-half - 0.005, y), (half + 0.005, y), 0.008, 0.0075, STONE[2])
+                    p.strip((-half - 0.007, top - 0.014), (half + 0.007, top - 0.014), 0.009, 0.0075, STONE[1])
+                    p.strip((-half - 0.013, top - 0.004), (half + 0.013, top - 0.004), 0.013, 0.0135, STONE[2])
+                    lancet(p, 0, stages[2] + 0.018, 0.03, 0.066, STONE, thick=0.0075, louvres=3)
+                    lancet(p, 0, stages[1] + 0.022, 0.013, 0.034, STONE, thick=0.006)
+            quoins(p, t, base + 0.006, top - 0.009)
+            p.sheet([(x * (t + 0.0135), top + 0.0022, z * (t + 0.0135)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))], PLAIN, STONE[0], (0, 1, 0))
+            spire(p, 0, 0, t * 0.96, top, 0.55, 8, SLATES, 9, 0.026, turn=math.pi / 8)
+            weathervane(p, 0, 0, 0.548, tall=0.056)
     return p
 
 
@@ -358,22 +406,19 @@ def village():
 
 
 def town():
-    a, b, c = 0.076, 0.07, 0.062
-    close = {"over": 0.011, "verge": 0.009}  # short eaves, so the houses stand closer
+    """Three houses and a great church round a wide green, which the gate and the hitching rail lead to at the front."""
     return check_apart([
-        at(town_church("church"), -0.22, -0.5, 0.05),
-        built("house_a", 10, 0.459, -0.431, 0.222, 0.112, 0.106, [a, b, c], 0.096, ["DW", "WW", "/W\\"], left=["/\\", "/N\\", "\\/"], ends="VK", courses=6, across=7, stack=(0.02, -0.024, 0.02, 0.02), tones=REDS, **close),
-        built("house_b", 11, 0.595, -0.106, -1.452, 0.118, 0.1, [a, b], 0.1, ["/W", "WW"], right=["/D\\", "/W\\"], ends="KW", courses=6, across=8, stack=(-0.025, -0.02, 0.02, 0.02), tones=RUST, **close),
-        built("house_c", 12, 0.67, 0.262, -1.6, 0.112, 0.106, [a, b, c * 0.9], 0.098, ["DW", "\\/", "W/"], right=["W\\", "/W\\", "WW"], ends="KV", courses=6, across=7, stack=(0.02, -0.022, 0.02, 0.02), tones=CRIMSON, **close),
-        built("house_d", 13, 0.331, 0.482, 0.302, 0.125, 0.105, [a, b], 0.1, ["\\DW", "WW"], left=["/N\\", "\\/"], ends="VK", courses=6, across=8, stack=(0.03, 0.0, 0.014, 0.021), tones=REDS, shutters=BLUE, **close),
-        built("house_e", 14, 0.026, 0.704, -0.003, 0.108, 0.1, [a * 0.95], 0.1, ["WD"], left=["/\\"], right=["/\\"], ends="VV", courses=6, across=7, stack=(-0.028, -0.01, 0.014, 0.02), tones=RUST, **close),
-        built("house_f", 15, -0.294, 0.56, -0.337, 0.115, 0.108, [a, b], 0.112, ["DW", "/W\\"], right=["/W\\", "\\N/"], left=["/\\", "/\\"], ends="KW", courses=6, across=7, stack=(-0.022, -0.02, 0.018, 0.02), tones=CRIMSON, **close),
-        built("house_g", 16, -0.604, 0.281, -0.946, 0.118, 0.106, [a, b, c], 0.098, ["WD", "WW", "/\\"], right=["/W\\", "W/", "/W\\"], ends="KV", courses=6, across=8, stack=(0.02, -0.024, 0.02, 0.02), tones=REDS, **close),
-        built("house_h", 17, -0.598, -0.141, 1.422, 0.12, 0.105, [a, b], 0.1, ["DW", "WW"], left=["/\\", "/N\\"], ends="WK", courses=6, across=8, stack=(0.02, -0.02, 0.02, 0.02), tones=RUST, shutters=OCHRE, **close),
-        at(paving("bank_square", (0.2, 0.16), 6, size=0.044), 0.0, 0.1),
-        at(stall("stall_red", RED_CLOTH, 1), -0.2, 0.06, 0.12),
-        at(stall("stall_blue", BLUE_CLOTH, 2), 0.13, -0.05, -0.12),
-        at(stall("stall_gold", GOLD_CLOTH, 3), 0.1, 0.24, 0.3),
+        at(town_church("church"), -0.03, -0.585, 0.06),
+        built("house_a", 10, 0.576, -0.128, 0.7, 0.15, 0.112, [0.062, 0.058], 0.094, ["\\DW", "/WW\\"], left=["\\D/", "/N\\"], right=["/\\", "\\N/"], ends="WK",
+              courses=6, across=8, stack=(0.024, -0.02, 0.022, 0.022), tones=REDS, sag=0.005, **SMALL),
+        built("house_b", 11, 0.575, 0.445, 0.605, 0.15, 0.11, [0.064], 0.09, ["W/DW"], left=["/W\\"], right=["/\\"], ends="VK",
+              courses=6, across=8, stack=(0.034, 0.02, 0.004, 0.022), tones=RUST, sag=0.005, **SMALL),
+        built("house_c", 12, -0.575, 0.325, -0.515, 0.146, 0.114, [0.066], 0.092, ["\\WW/"], left=["/\\"], right=["/D\\"], ends="KV",
+              courses=6, across=8, stack=(-0.034, 0.022, 0.002, 0.022), tones=CRIMSON, shutters=OCHRE, sag=0.005, **SMALL),
+        at(stall("stall", RED_CLOTH, 1, w=0.1, d=0.07), 0.06, 0.12, 0.2),
+        at(pergola("pergola"), -0.105, 0.67, 0.345),
+        at(hitching_rail("rail"), 0.255, 0.69, 0.36),
+        at(trough("trough"), 0.279, 0.757, 0.36),
     ])
 
 
