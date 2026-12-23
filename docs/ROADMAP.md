@@ -478,9 +478,3 @@ ______________________________________________________________________
   and a shorter, narrower elevated station (lift folded into its end, no side pavilion).
   The current look is not final (CityLayout.Props.cs, tools/art/city_buildings.py
   `rail_station`, tools/art/city_towers.py `maglev_station`).
-- [ ] **A heap per resource at the shaft mine**: The shaft mine works coal, iron, gold and
-  other resources, so its heap must show what the tile yields. The coal heap is modelled
-  and its place before the porch is free, but it is switched off (`coal_heap` in
-  tools/art/improvements_blender/pithead.py). Give each resource a heap in its own colours,
-  chosen by the tile's resource (the scene extra `beside`, as the quarry does), and none where
-  the tile has no resource.

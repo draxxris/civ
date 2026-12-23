@@ -45,7 +45,7 @@ left to right, top to bottom. The top left design was chosen, and
 The bottom left design, the ridges, was chosen (`ridges-ref.jpg`). `muse2` adds pink salt to its crust, which would be hard to see
 in pure white on desert and plains (`plains-ref.jpg`): a scatter of grains on the left, swirls on the right. The scatter is the one to build.
 
-`mine-carts/` has concepts for the ore cart that is to replace the heap of dirt and ore at each mine. The cart is part of the
+`mine-carts/` has concepts for the ore cart that replaced the heap of dirt and ore at each mine. The cart is part of the
 mine model; the chunks it carries are separate meshes, one set per mineral, shown by the tile's mineral (plain grey rock when
 it has none). Muse Image 2 drew each from an in-game shot of the present mine (`mine-ref.jpg`, `shaft-ref.jpg`,
 `modern-ref.jpg`), always loaded with gold so the designs compare:
@@ -57,3 +57,8 @@ uranium, gems.
 Chosen carts: `muse1` top left for the mine, `muse2` bottom right for the shaft mine, without the rail and without the lever, and `muse3`
 bottom right for the modern mine. The loads are to be heaped above the rim, the gold as round nuggets like the resource's, and the
 uranium and gems as fewer, bigger crystals than in `muse4`.
+
+They are built: `carts.py` in tools/art/improvements_blender has the three carts, and `loads.py` their loads, made from the shapes and
+paint of the resource models. The mine has loads for iron, lead, silver, copper, gold, coal and gems, the other two also for bauxite and
+uranium; every other resource, or none, gets grey rock. Bauxite is streaked with rust, unlike in `muse4`. The game's shader for
+improvements knows no metal, so the metals shine less in a cart than in the ground.
