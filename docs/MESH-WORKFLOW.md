@@ -115,7 +115,8 @@ the flaws you can see, and repeat until it is approved.
 
 Commit the code, the GLB and the concept folder together, only after approval.
 
-Add the model's row to [MAP-MODELS.md](MAP-MODELS.md) in the same commit.
+Update the model's row in [MAP-MODELS.md](MAP-MODELS.md) in the same commit: its status, and its size with
+`mise run art:model-sizes -- --write`.
 `mise run art:models-remaining` lists the improvements and resources still to do.
 
 ---
