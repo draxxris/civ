@@ -70,6 +70,7 @@ approved.
 | Ivory | `ivory` | [concepts](resource-concepts/ivory) | `beasts` | 2026-12-22 |
 | Pig | `pig` | [concepts](resource-concepts/pig) | `beasts` | 2026-12-22 |
 | Potatoes | `potato` | [concepts](resource-concepts/potato) | `tallcrops` | 2026-12-22 |
+| Salt | `salt` | [concepts](resource-concepts/salt) | `salt` | 2026-12-23 |
 | Sheep | `sheep` | [concepts](resource-concepts/sheep) | `beasts` | 2026-12-22 |
 | Spices | `spices` | [concepts](resource-concepts/spices) | `plants` | 2026-12-22 |
 | Sugar | `sugar` | [concepts](resource-concepts/sugar) | `tallcrops` | 2026-12-22 |
@@ -109,7 +110,6 @@ at step 1 of the workflow, and move its row to the table above when it is finish
 | Pearls | `pearls` | `sea` | 2026-12-21 |
 | Rice | `rice` | `crops` | 2026-12-22 |
 | Rubber | `rubber` | `groves` | 2026-12-22 |
-| Salt | `salt` | `minerals` | 2026-12-21 |
 | Shrimp | `shrimp` | `sea` | 2026-12-21 |
 | Silk | `silk` | `groves` | 2026-12-22 |
 | Silver | `silver` | `minerals` | 2026-12-21 |
