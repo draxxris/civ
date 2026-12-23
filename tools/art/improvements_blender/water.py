@@ -239,17 +239,9 @@ FOAM_SOFT = tone(0xBFD6DF)
 
 FISHER = PlankedHull(Livery(BOAT_PLANKS, BOAT_SEAM, BOAT_TEAL, BOAT_TEAL_WORN, BOAT_POST, BOAT_DECK), 0.97, 0.4,
                      lambda t: 0.17 + (0.075 * t ** 2.2 if t > 0 else 0.04 * t ** 2), deck=0.085, transom=0.7, strake=0.042, rail=0.036)
-# The boats and the net are built larger than they are shown, so that ships look right beside them. A boat's place is given on the
-# tile, so it keeps its distance from the middle, where the ships are.
-BOAT_SCALE = 0.85
-
-
-def boat_at(x, z):
-    """A place on the tile, for a part of a model that is then shrunk to BOAT_SCALE."""
-    return x / BOAT_SCALE, z / BOAT_SCALE
-
-
-FISHER_AT, FISHER_YAW = boat_at(-0.05, -0.6), math.pi + 0.2  # its bow to the left and toward the player, as in the concept
+# How much of its drawn size each boat is built at: about half as long as a warship, which the game draws 1.17 long.
+FISHER_SCALE, NET_SCALE = 0.52, 0.85
+FISHER_AT, FISHER_YAW = (-0.05, -0.6), math.pi + 0.2  # its bow to the left and toward the player, as in the concept
 
 
 def wheelhouse(p):
@@ -347,7 +339,7 @@ def sagging(a, b, drop, n=8):
 def fisher():
     """The fishing boat: a broad planked hull under a worn teal rail, a white wheelhouse with a red roof aft, a square mast
     forward with its ropes, a hatch, a coil of rope, a crate, a bollard at the bow and tyres over the side."""
-    p = Part("boat", *FISHER_AT, FISHER_YAW, seed=5)
+    p = Part("boat", *FISHER_AT, FISHER_YAW, seed=5, scale=FISHER_SCALE)
     deck = FISHER.deck
     FISHER.build(p)
     funnel = wheelhouse(p)
@@ -394,7 +386,7 @@ def fisher():
 
 def fisher_wash():
     """The foam round the boat, close to its side and in a few strokes further out."""
-    p = Part("wash", *FISHER_AT, FISHER_YAW, seed=6)
+    p = Part("wash", *FISHER_AT, FISHER_YAW, seed=6, scale=FISHER_SCALE)
     foam(p, FISHER.waterline(), gap=0.0, width=0.056, rgb=FOAM_SOFT, arcs=((0.0, 0.16), (0.17, 0.32), (0.33, 0.49), (0.51, 0.67), (0.68, 0.84), (0.85, 1.0)))
     foam(p, FISHER.waterline(), gap=0.066, width=0.022, rgb=FOAM_SOFT, arcs=((0.06, 0.17), (0.27, 0.37), (0.4, 0.49), (0.51, 0.6), (0.72, 0.84), (0.9, 0.97)))
     return p
@@ -409,7 +401,7 @@ NET_FROM, NET_TO = math.radians(204), math.radians(14)  # from the left, round t
 def net():
     """The net the boat has shot round the catch: a wide band of mesh lying on the sea, hung from a line of white floats
     along its outer edge, tied to the boat's bow at one end and to an orange marker buoy at the other."""
-    p = Part("net", 0.0, 0.0, seed=9)
+    p = Part("net", 0.0, 0.0, seed=9, scale=NET_SCALE)
     rng = p.random
     columns, rows = 34, 3
 
@@ -443,7 +435,8 @@ def net():
     # the head ropes up to the boat's bow
     c, s = math.cos(FISHER_YAW), math.sin(FISHER_YAW)
     bx, by, bz = FISHER.length / 2 * 0.6, FISHER.sheer(0.6) + 0.004, -FISHER.half(0.6)
-    bow = (FISHER_AT[0] + bx * c + bz * s, by, FISHER_AT[1] - bx * s + bz * c)
+    k = FISHER_SCALE  # the bow's place on the tile, then as the net's own drawing has it
+    bow = tuple(q / NET_SCALE for q in (FISHER_AT[0] + (bx * c + bz * s) * k, by * k, FISHER_AT[1] + (bz * c - bx * s) * k))
     for v in (0, 1):
         p.d.rope(sagging(at(0, v), bow, 0.02), 0.0065, ROPE_LIGHT, ROPE_DARK, lay=0.05, n=5)
     # the marker buoy: a striped float with a pennant on a staff
@@ -464,6 +457,7 @@ def fishing_boats():
 # --- whaling -------------------------------------------------------------------------------------------------------
 
 # The ship of concept 4 (docs/resource-concepts/improvement_improvement_whaling_boats) and one of its boats.
+WHALER_SCALE = 0.6  # see FISHER_SCALE
 SHIP_PLANKS = [tone(c) for c in (0x76573B, 0x806042, 0x6B5038, 0x614831, 0x58402B)]
 SHIP_SEAM = tone(0x3A281C)
 SHIP_RAIL, SHIP_RAIL_WORN = tone(0x8C6A4A), tone(0xAA8763)
@@ -592,7 +586,7 @@ def cabin(p):
 def whaling_ship():
     """The whaler: a full brown planked hull with a high stern and a cabin, one tall mast with a great cream sail, a
     bowsprit and heavy rigging."""
-    p = Part("ship", *WHALER_AT, WHALER_YAW, seed=13)
+    p = Part("ship", *WHALER_AT, WHALER_YAW, seed=13, scale=WHALER_SCALE)
     deck, sheer, half = WHALER.deck, WHALER.sheer, lambda x: WHALER.half(x / WHALER.length * 2)
     rail_y = lambda x: sheer(x / WHALER.length * 2)
     WHALER.build(p)
@@ -680,11 +674,11 @@ def whaling_ship():
     return p.weather(vary=0.14, size=0.1, foot=0.07, grime=SHIP_WET, dirt=0.6, fill=2.5)
 
 
-WHALER_AT, WHALER_YAW = boat_at(-0.06, -0.6), -0.1
+WHALER_AT, WHALER_YAW = (-0.06, -0.6), -0.1
 
 
 def ship_wash():
-    p = Part("wash", *WHALER_AT, WHALER_YAW, seed=14)
+    p = Part("wash", *WHALER_AT, WHALER_YAW, seed=14, scale=WHALER_SCALE)
     foam(p, WHALER.waterline(), gap=0.0, width=0.05, rgb=FOAM_SOFT, arcs=((0.0, 0.16), (0.18, 0.32), (0.34, 0.49), (0.51, 0.67), (0.69, 0.83), (0.85, 1.0)))
     foam(p, WHALER.waterline(), gap=0.062, width=0.02, rgb=FOAM_SOFT, arcs=((0.04, 0.15), (0.29, 0.38), (0.42, 0.49), (0.51, 0.59), (0.74, 0.85)))
     return p
@@ -695,12 +689,12 @@ LONGBOAT = PlankedHull(Livery(SKIFF_PALE, tone(0x8C8068), tone(0x7A5F58), tone(0
                        lambda t: 0.064 + 0.034 * t ** 2, deck=0.02, transom=0.34, strake=0.009, rail=0.011, planks=3, strips=5, gauge=0.45, tail=0.3)
 
 
-LONGBOAT_AT, LONGBOAT_YAW = boat_at(0.06, 0.63), -0.16
+LONGBOAT_AT, LONGBOAT_YAW = (0.06, 0.63), -0.16
 
 
 def longboat():
     """The whaler's one small boat, pale, with its oars out, across the water from the ship."""
-    p = Part("longboat", *LONGBOAT_AT, LONGBOAT_YAW, seed=17)
+    p = Part("longboat", *LONGBOAT_AT, LONGBOAT_YAW, seed=17, scale=WHALER_SCALE)
     LONGBOAT.build(p)
     inside = lambda x: LONGBOAT.inner(x / LONGBOAT.length * 2)[2]
     for x in (-0.14, -0.05, 0.04, 0.125):
@@ -717,7 +711,7 @@ def longboat():
 
 
 def longboat_wash():
-    p = Part("skiff_wash", *LONGBOAT_AT, LONGBOAT_YAW, seed=18)
+    p = Part("skiff_wash", *LONGBOAT_AT, LONGBOAT_YAW, seed=18, scale=WHALER_SCALE)
     foam(p, LONGBOAT.waterline(), gap=0.0, width=0.026, rgb=FOAM_SOFT, arcs=((0.02, 0.23), (0.26, 0.48), (0.52, 0.74), (0.77, 0.98)))
     return p
 
@@ -1248,7 +1242,7 @@ def submerged_town():
 
 WATER = {"water": True}
 # Boats ring the tile and leave this radius free round its centre for the resource they work (BonusSpot.Place).
-BOATS = {**WATER, "lean": 0.0085, "centreRoom": 0.4, "scale": BOAT_SCALE}
+BOATS = {**WATER, "lean": 0.0085, "centreRoom": 0.4}
 # These stand on the centre with the resource round them (ImprovementRenderer.Resources.cs): in the whole of an oil slick,
 # which bubbles no more, or inside a ring of the ice chunks the methane gas has frozen into.
 ON_OIL = {"world:oil": {"room": 0.82, "without": "tar"}}

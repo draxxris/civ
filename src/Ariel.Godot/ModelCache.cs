@@ -1,3 +1,4 @@
+using Ariel.Content.Schema;
 using Godot;
 
 namespace Ariel.Client;
@@ -11,14 +12,18 @@ internal sealed class ModelCache(GameCatalog catalog)
 
     public bool Has(string type) => Template(type) != null;
 
-    /// <summary>A fresh copy of the unit's model, scaled to fit one tile and standing on y = 0; null without a .glb.</summary>
+    /// <summary>A fresh copy of the unit's model, scaled to its <see cref="UnitDef.ModelSize"/> and standing on y = 0; null without a .glb.</summary>
     public Node3D? Instantiate(string type) => Template(type)?.Instantiate<Node3D>();
 
     private PackedScene? Template(string type)
     {
         if (_templates.TryGetValue(type, out var cached)) return cached;
-        return _templates[type] = Load(catalog.ModelPath(type));
+        return _templates[type] = Load(catalog.ModelPath(type), SizeOf(type));
     }
+
+    /// <summary>The size the unit's model is fitted to, from <see cref="UnitDef.ModelSize"/>.</summary>
+    private float SizeOf(string type) =>
+        TargetSize * (catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ModelSize : 100) / 100f;
 
     private static GltfDocumentExtensionConvertImporterMesh RegisterMeshConverter()
     {
@@ -28,7 +33,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         return converter;
     }
 
-    private static PackedScene? Load(string? path)
+    private static PackedScene? Load(string? path, float size)
     {
         if (path == null) return null;
         Node3D? root = null;
@@ -42,7 +47,7 @@ internal sealed class ModelCache(GameCatalog catalog)
             if (error != Error.Ok) throw new InvalidOperationException($"glTF import failed: {error}");
             if (document.GenerateScene(state) is not Node3D scene) return null;
             root = scene;
-            root = Normalize(scene);
+            root = Normalize(scene, size);
             HideMarkers(root);
             SetOwner(root, root);
             var packed = new PackedScene();
@@ -84,7 +89,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         }
     }
 
-    private static Node3D Normalize(Node3D scene)
+    private static Node3D Normalize(Node3D scene, float size)
     {
         var box = new Aabb();
         bool any = false;
@@ -92,7 +97,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         if (!any || box.Size.LengthSquared() < 1e-8f) throw new InvalidOperationException("Model has no renderable geometry");
         var holder = new Node3D { Name = "Model" };
         holder.AddChild(scene);
-        float scale = TargetSize / Mathf.Max(box.Size.Y, Mathf.Max(box.Size.X, box.Size.Z) * 0.8f);
+        float scale = size / Mathf.Max(box.Size.Y, Mathf.Max(box.Size.X, box.Size.Z) * 0.8f);
         var centre = new Vector3(box.GetCenter().X, box.Position.Y, box.GetCenter().Z);
         holder.Scale = Vector3.One * scale;
         holder.Position = -centre * scale + new Vector3(0, 0.03f, 0);

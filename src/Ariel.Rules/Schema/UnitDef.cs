@@ -114,6 +114,8 @@ public sealed class UnitDef : GameContentDef
     public int HillsDefense { get; init; } = 0;
     public int HurryCostModifier { get; init; } = 0;
     public int InterceptionPercent { get; init; } = 0;
+    /// <summary>How large the unit's model is drawn, in percent of the usual size, which fits every model to one tile alike.</summary>
+    public int ModelSize { get; init; } = 100;
     public int Moves { get; init; } = 0;
     public int NukeRange { get; init; } = 0;
     public int TotalCargo { get; init; } = 0;
