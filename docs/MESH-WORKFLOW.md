@@ -115,8 +115,8 @@ the flaws you can see, and repeat until it is approved.
 
 Commit the code, the GLB and the concept folder together, only after approval.
 
-For an improvement, add its row to [IMPROVEMENT-MODELS.md](IMPROVEMENT-MODELS.md) in the same
-commit. `mise run art:improvements-remaining` lists the ones still to do.
+Add the model's row to [MAP-MODELS.md](MAP-MODELS.md) in the same commit.
+`mise run art:models-remaining` lists the improvements and resources still to do.
 
 ---
 
