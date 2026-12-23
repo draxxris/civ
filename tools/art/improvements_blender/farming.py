@@ -1,4 +1,4 @@
-"""Farms, pastures, orchards, plantations, wineries and dome farms, modelled after
+"""Farms, pastures, orchards, plantations, wineries and climate farms, modelled after
 tools/art/sources/improvements/farming/ (buildings.png: cottage, plantation house, winery; modern.png: dome farm).
 
 A farm, plantation, winery or orchard is only its buildings here, small and at the back of the tile. What it grows is the
@@ -396,7 +396,7 @@ def winery():
     return [winery_house("winery", -0.3, -0.42, 0.3), yard]
 
 
-# Dome farm: geodesic greenhouse domes, a service block, a glass corridor and hydroponic beds.
+# Climate farm: geodesic greenhouse domes, a service block, a glass corridor and hydroponic beds.
 
 COMPOSITE = paint(0xE9E6DE, PANEL)
 TEAL = paint(0x2A9A9E, PANEL)
@@ -421,7 +421,7 @@ def geodome(p: Part, x, z, r):
     p.cyl(x, z, r * 0.16, r * 0.14, 0.036 + r * 0.88, 0.036 + r * 0.96, COMPOSITE, sides=10)
 
 
-def dome_farm():
+def climate_farm():
     base = Part("base", 0.0, -0.05)
     base.box(-0.5, 0.42, FOOT, 0.012, -0.36, 0.3, CONCRETE, bevel=0.01)
     big = Part("dome", -0.22, -0.16)
@@ -463,5 +463,5 @@ MODELS = {
     "improvement_improvement_apple_farm": (orchard, "tile", {"crop": "world:apple", **CART_EXTRAS}),
     "improvement_improvement_plantation": (plantation, "tile", {"crop": "world:tobacco", "yard": "house", **CART_EXTRAS}),
     "improvement_improvement_winery": (winery, "tile", {"crop": "world:wine", "yard": "winery"}),
-    "improvement_improvement_dome_farm": dome_farm,
+    "improvement_improvement_climate_farm": climate_farm,
 }

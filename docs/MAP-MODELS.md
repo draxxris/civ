@@ -91,7 +91,7 @@ concepts and date.
 | Improvement | Id | Group | Size check | Status |
 | --- | --- | --- | --- | --- |
 | Aquatic Forcefield | `improvement_improvement_sea_fort` | `water` | by eye | Not started |
-| Dome Farm | `improvement_improvement_dome_farm` | `farming` | OK: 0.24 high, 0.55 wide | Not started |
+| Climate Farm | `improvement_improvement_climate_farm` | `farming` | OK: 0.24 high, 0.55 wide | Not started |
 | Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
 | Submerged Town | `improvement_improvement_submerged_town` | `water` | by eye | Not started |
 | Windfarm | `improvement_improvement_desertwindmill` | `industry` | OK: tower 0.75 high, 0.63 wide | Not started |

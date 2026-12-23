@@ -479,7 +479,7 @@ Checked on 358 definitions with a visible direct image and an atlas cell.
 - `world:build_build_camp`: direct missing; atlas missing
 - `world:build_build_cottage`: direct missing; atlas missing
 - `world:build_build_desertwindmill`: direct blank; atlas missing
-- `world:build_build_dome_farm`: direct blank; atlas missing
+- `world:build_build_climate_farm`: direct blank; atlas missing
 - `world:build_build_exploretemple`: direct blank; atlas missing
 - `world:build_build_extraction_facility`: direct blank; atlas missing
 - `world:build_build_farm`: direct missing; atlas missing

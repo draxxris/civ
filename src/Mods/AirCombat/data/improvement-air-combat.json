@@ -71,10 +71,10 @@
   },
   {
     "airBombDefense": 5,
-    "id": "air_combat:improvement_improvement_dome_farm",
+    "id": "air_combat:improvement_improvement_climate_farm",
     "name": "",
     "requirements": null,
-    "target": "world:improvement_improvement_dome_farm"
+    "target": "world:improvement_improvement_climate_farm"
   },
   {
     "airBombDefense": -1,
