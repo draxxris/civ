@@ -42,6 +42,23 @@ class Built(Part):
     def __init__(self, name, seed=1):
         super().__init__(name, seed)
         self.eaves = []  # what its roofs cover, each (x0, x1, z0, z1) in the part (check_apart)
+        self.stones = []  # the corners of its paving stones, (x, z) in the part (check_apart)
+
+    @contextlib.contextmanager
+    def sized(self, k):
+        """Build the enclosed pieces, and note their roofs, k times as large."""
+        self._frames.append(self._frames[-1] @ Matrix.Scale(k, 4))
+        before, self.eaves = self.eaves, []
+        try:
+            yield self
+        finally:
+            self._frames.pop()
+            self.eaves = before + [tuple(v * k for v in e) for e in self.eaves]
+
+    def onto_tile(self, x, z):
+        """Where a point of the part comes to lie on the tile, seen from above, in world units."""
+        c, s, x, z = math.cos(self.yaw), math.sin(self.yaw), x * SCALE, z * SCALE
+        return Vector((self.offset[0] + x * c + z * s, self.offset[2] - x * s + z * c))
 
     def _lay_sheets(self):
         for points, kind, rgb, out in self.sheets:
@@ -211,20 +228,21 @@ def tiles(p: Built, roof: Gable, tones, courses, across, thick=0.0042, ridge=Non
             p.sheet([(end.x, end.y + y * f + 0.004, z) for z, y in cap], PLAIN, shade(tone, 0.8), (-1 if i == 0 else 1, 0, 0))
 
 
-def check_apart(parts, gap=0.01):
+def check_apart(parts, gap=0.01, lawn=None):
     """Stop when the roofs of two parts come nearer than gap (world units) to one another, seen from above. On a slope every
-    part stands at a height of its own, so roofs that lie over one another cut into each other there."""
+    part stands at a height of its own, so roofs that lie over one another cut into each other there. Stop also when a
+    roof comes nearer than lawn to a paving stone, but for the roof of a well: houses stand on grass, with a strip of it to
+    be seen between them and the paving, and room in it for a doorstep, which reaches 0.02 out past the eaves."""
     def corners(p, eaves):
-        x0, x1, z0, z1 = (v * SCALE for v in eaves)
-        c, s = math.cos(p.yaw), math.sin(p.yaw)
-        return [Vector((p.offset[0] + x * c + z * s, p.offset[2] - x * s + z * c)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+        x0, x1, z0, z1 = eaves
+        return [p.onto_tile(x, z) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
 
     def clear(a, b):
-        """The widest gap between two rectangles along a side of either."""
+        """The widest gap between two outlines along a line square to a side of either."""
         widest = -math.inf
         for q in (a, b):
-            for i in (0, 1):
-                way = (q[i + 1] - q[i]).normalized()
+            for i in range(len(q)):
+                way = (q[i] - q[i - 1]).normalized().orthogonal()
                 u, v = ([w.dot(way) for w in r] for r in (a, b))
                 widest = max(widest, min(u) - max(v), min(v) - max(u))
         return widest
@@ -234,6 +252,12 @@ def check_apart(parts, gap=0.01):
         for q, b in roofs[i + 1:]:
             if p is not q and clear(a, b) < gap:
                 raise ValueError(f"The roofs of {p.name} and {q.name} are {clear(a, b):.3f} apart, less than {gap}")
+    if lawn is not None:
+        stones = [(p, [p.onto_tile(*q) for q in stone]) for p in parts for stone in getattr(p, "stones", ())]
+        for p, a in roofs:
+            near = min((clear(a, stone) for _, stone in stones), default=math.inf)
+            if near < lawn and not p.name.startswith("well"):
+                raise ValueError(f"The roof of {p.name} is {near:.3f} from the paving, less than {lawn}")
     return parts
 
 

@@ -1,6 +1,6 @@
 """Cottage, hamlet, village and town: the commerce settlement chain, after the top left cells of their concepts in
 docs/resource-concepts/improvement_improvement_{cottage,hamlet,village,town}/. One house language (townhouses.py) grows from
-stage to stage: a farmhouse with its fenced garden, three houses round a well, five about a dark timber church, and a
+stage to stage: a farmhouse with its fenced garden, three houses round a well, four about a dark timber church, and a
 tight ring of tall houses round a market under a great plastered church. The steep red roofs are what reads from afar."""
 from __future__ import annotations
 
@@ -148,6 +148,7 @@ def paving(name, reach, seed, size=0.034):
             if far > 1.0 or r.random() < (far - 0.6) * 1.2:
                 continue
             top = [(x + (u - x) * 0.93, 0.004, z + (v - z) * 0.93) for u, v in corners]
+            p.stones.append([(u, v) for u, _, v in top])
             tone = p.tone(SAND, 0.06)
             p.sheet(top, PLAIN, tone, (0, 1, 0))
             for q, w in zip(top, top[1:] + top[:1]):
@@ -182,62 +183,63 @@ def stall(name, cloth, seed, w=0.115, d=0.08):
 
 # --- churches ---------------------------------------------------------------------------------------------------------
 
-def timber_church(name, seed=3):
+def timber_church(name, seed=3, size=0.78):
     """The village's church: dark boards under slate-dark shingles, a tower with a flared spire at its left gable, and a porch
-    before the tower's door."""
+    before the tower's door. size makes it larger or smaller as a whole."""
     p = Built(name, seed)
-    hw, hd, base, tall, rise = 0.105, 0.064, 0.02, 0.088, 0.108
-    footing(p, hw, hd, base)
-    for k in range(4):
-        with p.side(k, hw, hd) as half:
-            boards(p, half, base, base + tall, 10 if k % 2 == 0 else 6, PLANKS)
-            p.strip((-half - 0.004, base + 0.004), (half + 0.004, base + 0.004), 0.009, 0.0056, TIMBER[1])
-            p.strip((-half - 0.004, base + tall - 0.0155), (half + 0.004, base + tall - 0.0155), 0.009, 0.0052, TIMBER[1])
-            if k % 2 == 0:
-                for i in range(3):
-                    lancet(p, -half * 0.42 + i * half * 0.52, base + 0.022, 0.017, 0.05, WINDOWS, thick=0.0042)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.block(*sorted((sx * (hw - 0.005), sx * (hw + 0.0062))), base, base + tall - 0.012, *sorted((sz * (hd - 0.005), sz * (hd + 0.0062))), TIMBER[1])
-    roof = Gable(hw, hd, base + tall, rise, sag=0.003)
-    with p.side(1, hw, hd):
-        gable_end(p, roof, 1, base + tall, "K", 0.62)
-        lancet(p, 0, base + tall + 0.012, 0.015, 0.034, WINDOWS)
-    tiles(p, roof, SLATES, 8, 12)
-    p.eaves.append(roof.outline())
-    # The tower: two stages, louvred openings at the top, then the spire.
-    t, tx, mid, top = 0.046, -hw - 0.034, 0.14, 0.286
-    p.eaves += [(tx - t - 0.012, tx + t + 0.012, -t - 0.012, t + 0.012), (tx - t - 0.05, tx, -0.042, 0.042)]  # the spire and the porch
-    with p.place(tx, 0):
-        footing(p, t, t, base + 0.002, out=0.01)
+    with p.sized(size):
+        hw, hd, base, tall, rise = 0.105, 0.064, 0.02, 0.088, 0.108
+        footing(p, hw, hd, base)
         for k in range(4):
-            with p.side(k, t, t) as half:
-                boards(p, half, base, mid, 5, PLANKS)
-            with p.side(k, t - 0.004, t - 0.004) as half:
-                boards(p, half, mid, top, 5, PLANKS)
-                lancet(p, 0, mid + 0.05, 0.026, 0.058, WINDOWS, thick=0.005, louvres=3)
-                p.strip((-half - 0.006, mid + 0.003), (half + 0.006, mid + 0.003), 0.011, 0.0085, TIMBER[0])
-                p.strip((-half - 0.004, top - 0.004), (half + 0.004, top - 0.004), 0.01, 0.0062, TIMBER[0])
+            with p.side(k, hw, hd) as half:
+                boards(p, half, base, base + tall, 10 if k % 2 == 0 else 6, PLANKS)
+                p.strip((-half - 0.004, base + 0.004), (half + 0.004, base + 0.004), 0.009, 0.0056, TIMBER[1])
+                p.strip((-half - 0.004, base + tall - 0.0155), (half + 0.004, base + tall - 0.0155), 0.009, 0.0052, TIMBER[1])
+                if k % 2 == 0:
+                    for i in range(3):
+                        lancet(p, -half * 0.42 + i * half * 0.52, base + 0.022, 0.017, 0.05, WINDOWS, thick=0.0042)
         for sx in (-1, 1):
             for sz in (-1, 1):
-                for y0, y1, r in ((base, mid, t), (mid, top, t - 0.004)):
-                    p.block(*sorted((sx * (r - 0.006), sx * (r + 0.0055))), y0, y1, *sorted((sz * (r - 0.006), sz * (r + 0.0055))), TIMBER[1])
-        spire(p, 0, 0, t, top, 0.474, 4, SLATES, 10, 0.022, flare=0.012, skirt=0.03, turn=math.pi / 4)
-        weathervane(p, 0, 0, 0.472)
-        # The porch, its gable to the left.
-        with p.place(-t - 0.018, 0, -math.pi / 2):
-            pw, pd, high = 0.031, 0.02, 0.055
-            footing(p, pw, pd, base - 0.004)
-            for k in (0, 1, 3):
-                with p.side(k, pw, pd) as half:
-                    boards(p, half, base - 0.004, base + high, 3, PLANKS)
-            with p.side(0, pw, pd):
-                p.sheet([(-pw, base + high, 0), (pw, base + high, 0), (0, base + high + 0.036, 0)], PLAIN, PLANKS[0], (0, 0, 1))
-                door(p, 0, base - 0.004, 0.026, 0.044)
-                for s in (-1, 1):
-                    p.strip((s * 0.0145, base + 0.04), (0, base + 0.058), 0.006, 0.0075, WINDOWS[0])
-            with p.place(yaw=math.pi / 2):
-                tiles(p, Gable(pd, pw, base + high, 0.042, over=0.009, sag=0.0, ends=0.006, lean=0.003), SLATES, 4, 4, spans=1)
+                p.block(*sorted((sx * (hw - 0.005), sx * (hw + 0.0062))), base, base + tall - 0.012, *sorted((sz * (hd - 0.005), sz * (hd + 0.0062))), TIMBER[1])
+        roof = Gable(hw, hd, base + tall, rise, sag=0.003)
+        with p.side(1, hw, hd):
+            gable_end(p, roof, 1, base + tall, "K", 0.62)
+            lancet(p, 0, base + tall + 0.012, 0.015, 0.034, WINDOWS)
+        tiles(p, roof, SLATES, 6, 9)
+        p.eaves.append(roof.outline())
+        # The tower: two stages, louvred openings at the top, then the spire.
+        t, tx, mid, top = 0.046, -hw - 0.034, 0.14, 0.286
+        p.eaves += [(tx - t - 0.012, tx + t + 0.012, -t - 0.012, t + 0.012), (tx - t - 0.05, tx, -0.042, 0.042)]  # the spire and the porch
+        with p.place(tx, 0):
+            footing(p, t, t, base + 0.002, out=0.01)
+            for k in range(4):
+                with p.side(k, t, t) as half:
+                    boards(p, half, base, mid, 5, PLANKS)
+                with p.side(k, t - 0.004, t - 0.004) as half:
+                    boards(p, half, mid, top, 5, PLANKS)
+                    lancet(p, 0, mid + 0.05, 0.026, 0.058, WINDOWS, thick=0.005, louvres=3)
+                    p.strip((-half - 0.006, mid + 0.003), (half + 0.006, mid + 0.003), 0.011, 0.0085, TIMBER[0])
+                    p.strip((-half - 0.004, top - 0.004), (half + 0.004, top - 0.004), 0.01, 0.0062, TIMBER[0])
+            for sx in (-1, 1):
+                for sz in (-1, 1):
+                    for y0, y1, r in ((base, mid, t), (mid, top, t - 0.004)):
+                        p.block(*sorted((sx * (r - 0.006), sx * (r + 0.0055))), y0, y1, *sorted((sz * (r - 0.006), sz * (r + 0.0055))), TIMBER[1])
+            spire(p, 0, 0, t, top, 0.474, 4, SLATES, 8, 0.028, flare=0.012, skirt=0.03, turn=math.pi / 4)
+            weathervane(p, 0, 0, 0.472)
+            # The porch, its gable to the left.
+            with p.place(-t - 0.018, 0, -math.pi / 2):
+                pw, pd, high = 0.031, 0.02, 0.055
+                footing(p, pw, pd, base - 0.004)
+                for k in (0, 1, 3):
+                    with p.side(k, pw, pd) as half:
+                        boards(p, half, base - 0.004, base + high, 3, PLANKS)
+                with p.side(0, pw, pd):
+                    p.sheet([(-pw, base + high, 0), (pw, base + high, 0), (0, base + high + 0.036, 0)], PLAIN, PLANKS[0], (0, 0, 1))
+                    door(p, 0, base - 0.004, 0.026, 0.044)
+                    for s in (-1, 1):
+                        p.strip((s * 0.0145, base + 0.04), (0, base + 0.058), 0.006, 0.0075, WINDOWS[0])
+                with p.place(yaw=math.pi / 2):
+                    tiles(p, Gable(pd, pw, base + high, 0.042, over=0.009, sag=0.0, ends=0.006, lean=0.003), SLATES, 4, 4, spans=1)
     return p
 
 
@@ -314,40 +316,44 @@ def town_church(name, seed=3):
 
 # --- the settlements ------------------------------------------------------------------------------------------------
 
+SMALL = {"over": 0.012, "verge": 0.01, "base": 0.016, "jetty": 0.006}  # the eaves and footing of the small houses
+
+
 def cottage():
     yaw = 0.5
-    x, z = 0.2, -0.07
+    x, z = 0.24, -0.04
     c, s = math.cos(yaw), math.sin(yaw)
-    gx, gz = -0.475, 0.04  # the garden from the house, along its gable
-    return [
-        built("house", 1, x, z, yaw, 0.29, 0.2, [0.124], 0.142, ["/DS\\"], back=["\\W./"], left=["/N\\"], right=["/W\\"], ends="WK",
-              courses=10, across=15, stack=(-0.055, -0.03, 0.03, 0.032), shutters=GREEN, sag=0.01, over=0.014),
-        at(garden("bank_garden", 0.16, 0.2, 3, 4, open_side="right"), x + gx * c + gz * s, z - gx * s + gz * c, yaw),
-    ]
+    gx, gz = -0.465, 0.06  # the garden from the house, along its gable
+    return check_apart([
+        built("house", 1, x, z, yaw, 0.235, 0.162, [0.1], 0.118, ["/DS\\"], back=["\\W./"], left=["/N\\"], right=["/W\\"], ends="WK",
+              courses=8, across=12, stack=(-0.045, -0.026, 0.024, 0.028), shutters=GREEN, sag=0.008, over=0.013),
+        at(garden("bank_garden", 0.13, 0.16, 3, 3, open_side="right"), x + gx * c + gz * s, z - gx * s + gz * c, yaw),
+    ])
 
 
 def hamlet():
+    """Three small houses far apart on the grass, about a well on a little paving of its own. As in the village, the back left is
+    left open: there the game puts the tile's resource."""
     return check_apart([
-        built("house_a", 2, 0.06, -0.36, 0.42, 0.215, 0.155, [0.082, 0.078], 0.13, ["\\DW", "/WW\\"], left=["/W", "/N\\"], right=["/\\", "\\N/"], ends="WK",
-              courses=9, across=12, stack=(0.03, -0.028, 0.028, 0.026), tones=CRIMSON, sag=0.008),
-        built("house_b", 3, -0.42, 0.13, -0.72, 0.2, 0.16, [0.088], 0.13, ["/WW\\"], left=["/\\"], right=["/D\\"], back=["/W\\"], ends="KV",
-              courses=9, across=11, stack=(-0.045, 0.03, -0.002, 0.026), tones=RUST, sag=0.009),
-        built("house_c", 4, 0.44, 0.2, 0.62, 0.205, 0.145, [0.085], 0.115, ["/W-W\\"], left=["\\D/"], right=["/\\"], ends="VK",
-              courses=8, across=12, stack=(0.05, 0.028, 0.0, 0.025), tones=REDS, sag=0.008),
-        at(well("well", r=0.036), 0.0, 0.13, 0.35),
-        at(paving("bank_yard", (0.085, 0.08), 6, size=0.03), 0.0, 0.15),
-        at(garden("bank_garden", 0.1, 0.085, 2, 2, seed=8), 0.5, -0.24, 0.42),
-    ])
+        built("house_a", 2, 0.2, -0.5, 0.4, 0.155, 0.112, [0.062, 0.058], 0.094, ["\\DW", "/WW\\"], left=["/W", "/N\\"], right=["/\\", "\\N/"], ends="WK",
+              courses=6, across=8, stack=(0.022, -0.02, 0.022, 0.022), tones=CRIMSON, sag=0.005, **SMALL),
+        built("house_b", 3, -0.42, 0.498, -0.6, 0.146, 0.116, [0.066], 0.094, ["/WW\\"], left=["/\\"], right=["/D\\"], back=["/W\\"], ends="KV",
+              courses=6, across=8, stack=(-0.032, 0.022, 0.002, 0.022), tones=RUST, sag=0.006, **SMALL),
+        built("house_c", 4, 0.56, 0.14, 0.6, 0.15, 0.106, [0.064], 0.084, ["/W-W\\"], left=["\\D/"], right=["/\\"], ends="VK",
+              courses=6, across=8, stack=(0.036, 0.02, 0.004, 0.021), tones=REDS, sag=0.005, **SMALL),
+        at(well("well"), 0.02, 0.14, 0.35),
+        at(paving("bank_yard", (0.068, 0.062), 25, size=0.028), 0.02, 0.16),
+        at(garden("bank_garden", 0.11, 0.094, 2, 2, seed=8), 0.36, 0.62, 0.3),
+    ], lawn=0.08)
 
 
 def village():
     return check_apart([
-        at(timber_church("church"), 0.09, -0.3, 0.8),
-        built("house_a", 5, -0.463, -0.268, 0.418, 0.175, 0.13, [0.08], 0.108, ["/DW\\"], left=["/W\\"], ends="VK", courses=7, across=10, stack=(-0.03, -0.022, 0.02, 0.023), tones=REDS),
-        built("house_b", 6, -0.48, 0.214, -0.599, 0.165, 0.135, [0.078], 0.118, ["\\WD"], right=["/W\\"], ends="KV", courses=7, across=9, stack=(-0.036, 0.024, 0.0, 0.023), tones=RUST),
-        built("house_c", 7, -0.043, 0.441, 0.182, 0.185, 0.128, [0.082], 0.106, ["W-DW"], left=["/N\\"], ends="VK", courses=7, across=10, stack=(0.05, 0.02, 0.004, 0.024), tones=CRIMSON, shutters=GREEN),
-        built("house_d", 8, 0.44, 0.326, -0.499, 0.13, 0.14, [0.074, 0.07], 0.11, ["DW", "/W\\"], right=["/W\\", "\\N/"], left=["/\\", "/\\"], ends="KW", courses=7, across=7, stack=(-0.02, -0.03, 0.018, 0.022), tones=REDS),
-        built("house_e", 9, 0.558, -0.121, -1.05, 0.165, 0.125, [0.08], 0.11, ["/WW\\"], right=["/D\\"], ends="KV", courses=7, across=9, stack=(0.03, -0.022, 0.02, 0.022), tones=RUST),
+        at(timber_church("church"), 0.218, -0.339, 0.803),
+        built("house_a", 6, -0.616, 0.226, -0.602, 0.128, 0.1, [0.06], 0.086, ["\\WD"], right=["/W\\"], ends="KV", courses=5, across=7, stack=(-0.028, 0.018, 0.002, 0.02), tones=RUST, sag=0.004, **SMALL),
+        built("house_b", 7, -0.2, 0.581, 0.181, 0.138, 0.098, [0.062], 0.08, ["W-DW"], left=["/N\\"], ends="VK", courses=5, across=7, stack=(0.038, 0.016, 0.004, 0.02), tones=CRIMSON, shutters=GREEN, sag=0.004, **SMALL),
+        built("house_c", 8, 0.354, 0.512, -0.403, 0.1, 0.104, [0.056, 0.054], 0.084, ["DW", "/W\\"], right=["/W\\", "\\N/"], left=["/\\", "/\\"], ends="KW", courses=5, across=5, stack=(-0.016, -0.022, 0.016, 0.02), tones=REDS, sag=0.004, **SMALL),
+        built("house_d", 9, 0.638, 0.02, -1.054, 0.126, 0.096, [0.06], 0.082, ["/WW\\"], right=["/D\\"], ends="KV", courses=5, across=7, stack=(0.024, -0.018, 0.018, 0.02), tones=RUST, sag=0.004, **SMALL),
     ])
 
 
