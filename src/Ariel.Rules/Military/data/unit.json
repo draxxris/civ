@@ -17670,6 +17670,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelSize": 150,
     "moves": 5,
     "name": "Frigate",
     "noBadGoodies": false,
