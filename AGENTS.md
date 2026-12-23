@@ -96,6 +96,11 @@ Optimize allocations in player-facing wait paths (turn processing, map generatio
 - **Worker-thread safety**: Closures passed to `SkinCache.Texture`/`Textures` run on worker threads—capture fields like `BrassSkin._scale` into locals first, and read other cached textures via `SkinCache.ImageOf` (never `GetImage`).
 - **Bump `SkinCache.Version`** (`src/Ariel.Godot/Skin/SkinCache.cs`) whenever changing `BrassSkin`, `BrassPainter`, `ScrapedPaint`, `BackdropStyleBox`, or `BrushedStyleBox`. Keys are deterministic FNV-1a hashes of paint inputs; delete `skin-cache` in Godot user data to clear manually.
 
+## Player Preferences
+
+- **Setup choices persist**: World generation choices (map type and each map type's options) are remembered between launches in `ClientPreferences`, like the parallel AI planning setting. Players should never have to reselect them after a restart.
+- **New setup options** for world generation pre-fill from the remembered value. A stale value falls back to that one option's default and never blocks starting a game.
+
 ## Naming, Commits & Sub-Agents
 
 - **Codename**: `Ariel` (code, IDs, paths, developer docs).
