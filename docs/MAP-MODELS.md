@@ -37,6 +37,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 
 | Improvement | Id | Concepts | Group | Finished | Size check | Status |
 | --- | --- | --- | --- | --- | --- | --- |
+| Bunker | `improvement_improvement_bunker` | [concepts](resource-concepts/improvement_improvement_bunker) | `military` | 2026-12-23 | OK: 0.29 high, 0.79 wide | In work: built and to be approved |
 | Camp | `improvement_improvement_camp` | [concepts](resource-concepts/improvement_improvement_camp) | `forestry` | 2026-12-22 | OK: 0.25 high, 0.64 wide | Done |
 | Cottage | `improvement_improvement_cottage` | [concepts](resource-concepts/improvement_improvement_cottage) | `settlements` | 2026-12-23 | OK: 0.45 high, 0.47 wide | Done |
 | Dig Site | `improvement_improvement_exploretemple` | [concepts](resource-concepts/improvement_improvement_exploretemple) | `landmarks` | 2026-12-23 | OK: 0.32 high, 0.74 wide | In work: built and to be approved |
@@ -89,7 +90,6 @@ concepts and date.
 | --- | --- | --- | --- | --- |
 | Aquatic Anti-Air Defense | `improvement_improvement_sea_air_defense` | `water` | by eye | Not started |
 | Aquatic Forcefield | `improvement_improvement_sea_fort` | `water` | by eye | Not started |
-| Bunker | `improvement_improvement_bunker` | `military` | OK: 0.17 high, 0.66 wide | In work: second round of concepts |
 | City Ruins | `city_ruins` | `landmarks` | OK: 0.32 high, 0.68 wide | In work: second round of concepts |
 | City Ruins | `city_ruins_arcology` | `landmarks` | **too tall**: 0.56 high, 0.64 wide | In work: second round of concepts |
 | Dome Farm | `improvement_improvement_dome_farm` | `farming` | OK: 0.24 high, 0.55 wide | Not started |

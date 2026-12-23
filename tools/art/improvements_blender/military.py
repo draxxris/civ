@@ -1,9 +1,8 @@
-"""Forts, bunkers and the future command base.
+"""Forts and the future command base, and the bunker, which bunker.py builds.
 
 Reference: tools/art/sources/improvements/military/reference.png. A square stone fort with crenellated,
 buttressed curtain walls, corner towers (round here, square in the reference) under red tiled cones, a turreted
-gatehouse with a timber gate and a flag, and the wrecks that stand in for its lost parts in disrepair; a concrete pillbox
-ringed with sandbags beside a timber-revetted trench, dragon's teeth and a lattice radar mast; and an angular white
+gatehouse with a timber gate and a flag, and the wrecks that stand in for its lost parts in disrepair; and an angular white
 composite command block with glowing teal light bands, a glazed deck, twin-barrel turrets and a dish.
 """
 from __future__ import annotations
@@ -11,6 +10,7 @@ from __future__ import annotations
 import math
 
 from . import kit_town as KIT
+from .bunker import EXTRAS as BUNKER_EXTRAS, bunker
 from .kit_farm import cover
 from .kit_town import (ASHLAR, FOOT, GLOW, PLAIN, PLASTER, RUBBLE, TILE, WOOD, Part, at, grey, shade, srgb)
 
@@ -26,12 +26,6 @@ IRON = srgb(0x3E3E42)
 FLAG = srgb(0xB8302A)
 FLAG_GOLD = srgb(0xE0B840)
 FIRE = srgb(0xFFA040)
-CONCRETE = srgb(0xD6D2C8)  # ashlar tints for poured concrete
-CONCRETE_DARK = srgb(0xB4B0A6)
-SANDBAG = srgb(0xC8B48A)
-SANDBAG_DARK = srgb(0xA8946C)
-EARTH = srgb(0x7A5E40)
-TRENCH = srgb(0x3A2C20)
 STEEL = srgb(0x5A5E62)
 COMPOSITE = srgb(0xE6E9EB)
 COMPOSITE_GREY = srgb(0xB8BEC4)
@@ -339,120 +333,6 @@ def fort():
     return parts
 
 
-# --- the bunker -----------------------------------------------------------------------------------------------------
-
-def sandbags(p: Part, points, rows=2, r=0.0):
-    """Sandbags laid along a polyline of (x, z) points, rows high, alternate bags offset."""
-    for row in range(rows):
-        y = r + row * 0.0105
-        for (x0, z0), (x1, z1) in zip(points, points[1:]):
-            length = math.hypot(x1 - x0, z1 - z0)
-            n = max(1, round(length / 0.027))
-            yaw = math.atan2(-(z1 - z0), x1 - x0)
-            for k in range(n):
-                t = (k + 0.5 + (0.5 if row % 2 else 0)) / n
-                if t > 1:
-                    continue
-                cx, cz = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
-                with p.place(cx, cz, yaw=yaw, y=y):
-                    p.hull([(-0.0135, 0.0, -0.008), (0.0135, 0.0, -0.008), (-0.0135, 0.0, 0.008), (0.0135, 0.0, 0.008),
-                            (-0.011, 0.011, -0.0055), (0.011, 0.011, -0.0055), (-0.011, 0.011, 0.0055),
-                            (0.011, 0.011, 0.0055), (-0.015, 0.005, 0.0), (0.015, 0.005, 0.0)],
-                           PLAIN, SANDBAG if (k + row) % 2 else SANDBAG_DARK)
-
-
-def pillbox(name, r=0.075, seed=7):
-    """A squat octagonal concrete pillbox with firing slits cut into the front faces, a steel door, a slab roof
-    with a sandbag ring and a periscope."""
-    p = Part(name, seed)
-    n = 8
-    with p.walls():
-        p.drum(0, 0, r * 1.06, r, FOOT, 0.06, ASHLAR, CONCRETE, n=n, phase=math.pi / 8, bevel=0.003)
-    for k in (1, 2, 3):  # slits on the front faces
-        a = math.pi / 8 + k * math.tau / n + math.pi / 8
-        with p.place(yaw=math.pi / 2 - a):
-            p.cut(-0.016, 0.016, 0.03, 0.039, r * 0.9 - 0.02, r + 0.03, PLAIN, DARK)
-            p.box(-0.02, 0.02, 0.026, 0.03, r * 0.92, r * 0.98 + 0.006, ASHLAR, CONCRETE_DARK)
-    p.drum(0, 0, r * 1.12, r * 1.1, 0.06, 0.072, ASHLAR, CONCRETE_DARK, n=n, phase=math.pi / 8, bevel=0.002)
-    ring = [(math.cos(a) * r * 0.85, math.sin(a) * r * 0.85) for a in [i * math.tau / 12 for i in range(13)]]
-    sandbags(p, ring, rows=1, r=0.072)
-    p.drum(0, 0, 0.007, 0.007, 0.072, 0.1, PLAIN, STEEL, n=6)
-    p.box(-0.006, 0.006, 0.095, 0.104, -0.002, 0.012, PLAIN, STEEL)
-    return p
-
-
-def trench(name, points, seed=11):
-    """A zigzag trench: a dark cut floor with plank revetments and earth berms on both lips. Tilts with the ground."""
-    p = Part(name, seed)
-    for (x0, z0), (x1, z1) in zip(points, points[1:]):
-        length = math.hypot(x1 - x0, z1 - z0) + 0.024
-        yaw = math.atan2(-(z1 - z0), x1 - x0)
-        with p.place((x0 + x1) / 2, (z0 + z1) / 2, yaw=yaw):
-            p.box(-length / 2, length / 2, FOOT / 2, -0.004, -0.014, 0.014, PLAIN, TRENCH)
-            for sz in (-1, 1):
-                p.box(-length / 2, length / 2, -0.004, 0.012, sz * 0.014 - 0.002, sz * 0.014 + 0.002, WOOD, TIMBER)
-                p.hull([(x, y, sz * z) for x in (-length / 2, length / 2)
-                        for (y, z) in ((0.0, 0.016), (0.0, 0.04), (0.018, 0.02), (0.012, 0.03))], PLAIN, EARTH)
-            for x in (-length / 3, 0.0, length / 3):
-                for sz in (-1, 1):
-                    p.box(x - 0.002, x + 0.002, -0.004, 0.016, sz * 0.016 - 0.002, sz * 0.016 + 0.002, WOOD, TIMBER_DARK)
-    return p
-
-
-def radar(name, seed=13):
-    """A lattice mast on a concrete pad carrying a rectangular radar screen."""
-    p = Part(name, seed)
-    p.box(-0.03, 0.03, FOOT, 0.008, -0.03, 0.03, ASHLAR, CONCRETE, bevel=0.002)
-    h = 0.17
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            p.beam((sx * 0.022, 0.008, sz * 0.022), (sx * 0.008, h, sz * 0.008), 0.004, PLAIN, STEEL)
-    for k in range(4):
-        y0, y1 = 0.01 + k * (h - 0.02) / 4, 0.01 + (k + 1) * (h - 0.02) / 4
-        w0, w1 = 0.022 - 0.014 * y0 / h, 0.022 - 0.014 * y1 / h
-        for sz in (-1, 1):
-            p.beam((-w0, y0, sz * w0), (w1, y1, sz * w1), 0.0025, PLAIN, STEEL)
-            p.beam((sz * w0, y0, -w0), (sz * w1, y1, w1), 0.0025, PLAIN, STEEL)
-    for i in range(5):  # the screen: a grid of bars, tilted back
-        y = h + 0.012 + i * 0.01
-        p.beam((-0.035, y, 0.004 - i * 0.003), (0.035, y, 0.004 - i * 0.003), 0.003, PLAIN, IRON)
-    for x in (-0.035, -0.012, 0.012, 0.035):
-        p.beam((x, h + 0.012, 0.004), (x, h + 0.052, -0.008), 0.003, PLAIN, IRON)
-    p.drum(0, 0, 0.008, 0.008, h - 0.004, h + 0.014, PLAIN, IRON, n=6)
-    return p
-
-
-def tank_traps(name, count=5, seed=17):
-    """A row of concrete dragon's teeth: truncated pyramids."""
-    p = Part(name, seed)
-    for k in range(count):
-        x = (k - (count - 1) / 2) * 0.05
-        z = 0.012 * ((k % 2) * 2 - 1)
-        p.box(x - 0.017, x + 0.017, FOOT / 2, 0.04, z - 0.017, z + 0.017, ASHLAR, CONCRETE, taper=0.012, bevel=0.002)
-    return p
-
-
-def sandbag_wall(name, n=6, seed=19):
-    p = Part(name, seed)
-    pts = [((k - n / 2) * 0.027, 0.02 * math.cos((k - n / 2) / n * math.pi)) for k in range(n + 1)]
-    sandbags(p, pts, rows=2)
-    return p
-
-
-def bunker():
-    return [
-        at(pillbox("pillbox", r=0.08), -0.3, -0.32, 0.3),
-        at(pillbox("pillbox_b", r=0.064, seed=8), 0.46, -0.1, -0.5),
-        at(radar("radar"), 0.12, -0.56),
-        at(trench("ground_trench", [(-0.11, 0.0), (-0.05, 0.035), (0.02, -0.01), (0.1, 0.03)]), -0.3, 0.42, -0.25),
-        at(trench("ground_trench_b", [(-0.1, 0.02), (-0.03, -0.02), (0.04, 0.025), (0.1, -0.01)], seed=12), 0.28, 0.44,
-           0.3),
-        at(sandbag_wall("sandbags"), -0.56, 0.04, 1.3),
-        at(sandbag_wall("sandbags_b", n=5, seed=20), 0.54, 0.3, -1.1),
-        at(tank_traps("traps"), 0.0, 0.66),
-    ]
-
-
 # --- the future command base -----------------------------------------------------------------------------------------
 
 def command(name, seed=23):
@@ -562,6 +442,6 @@ FORT_EXTRAS = {
 
 MODELS = {
     "improvement_improvement_fort": (fort, "tile", FORT_EXTRAS),
-    "improvement_improvement_bunker": bunker,
+    "improvement_improvement_bunker": (bunker, "tile", BUNKER_EXTRAS),
     "improvement_improvement_future_bunker": future_bunker,
 }
