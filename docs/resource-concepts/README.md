@@ -42,3 +42,5 @@ left to right, top to bottom. The top left design was chosen, and
 
 `salt/` has no `before.png`: the present model would have held the new one back. Muse Image 2 was sent an empty patch of desert
 (`ground-ref.jpg`) and a mineral outcrop for its finish (`finish-ref.jpg`).
+The bottom left design, the ridges, was chosen (`ridges-ref.jpg`). `muse2` adds pink salt to its crust, which would be hard to see
+in pure white on desert and plains (`plains-ref.jpg`): a scatter of grains on the left, swirls on the right. The scatter is the one to build.
