@@ -1,6 +1,6 @@
 // Shared by the markers on the ground (selection.gdshader, destination.gdshader). They are drawn without a depth
 // test, so what stands on the tile does not hide them: they show in full on open ground and fainter through whatever
-// is in front of them.
+// is in front of them, except a unit, which hides them (the stencil test in each shader).
 
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
 

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled;
+stencil_mode read, compare_not_equal, 1; // not over a unit (UnitActor.HideMarkers)
 
 #include "marker_common.gdshaderinc"
 

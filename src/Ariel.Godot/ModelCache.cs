@@ -43,6 +43,7 @@ internal sealed class ModelCache(GameCatalog catalog)
             if (document.GenerateScene(state) is not Node3D scene) return null;
             root = scene;
             root = Normalize(scene);
+            HideMarkers(root);
             SetOwner(root, root);
             var packed = new PackedScene();
             error = packed.Pack(root);
@@ -59,6 +60,19 @@ internal sealed class ModelCache(GameCatalog catalog)
         {
             root?.Free();
         }
+    }
+
+    private static void HideMarkers(Node node)
+    {
+        if (node is MeshInstance3D { Mesh: { } mesh } instance)
+            for (int i = 0; i < mesh.GetSurfaceCount(); i++)
+            {
+                var material = instance.GetActiveMaterial(i);
+                // A surface without a material of its own is drawn in the engine's default one, which cannot be marked.
+                if (material == null) mesh.SurfaceSetMaterial(i, material = new StandardMaterial3D());
+                if (material is BaseMaterial3D drawn) UnitActor.HideMarkers(drawn);
+            }
+        foreach (var child in node.GetChildren()) HideMarkers(child);
     }
 
     private static void SetOwner(Node node, Node root)
