@@ -275,6 +275,18 @@ description = "Write the improvement surface textures (src/Ariel.Godot/Improveme
 depends = ["assets"]
 run = "uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 tools/art/improvement_textures.py"
 
+[tasks."art:rocks"]
+description = "Generate stylised rocks (tools/art/rockgen: planes, an implicit field, a baked normal map and masks, colour per material): mise run art:rocks -- SET OUT_DIR [--size N]"
+run = """
+PYTHONPATH=tools/art uv run --no-project --with numpy==2.4.6 --with Pillow==12.3.0 python3 -m rockgen "$@"
+"""
+
+[tasks."art:rocks-preview"]
+description = "Render a baked rock set as a contact sheet in Blender: mise run art:rocks-preview -- SET_DIR OUT.png [--columns N] [--pitch DEG] [--yaw DEG]"
+run = """
+blender -b --factory-startup --python-exit-code 1 -P tools/art/rockgen/preview.py -- "$@"
+"""
+
 [tasks."art:improvements-blender"]
 description = "Model the terrain improvements in Blender (tools/art/improvements_blender, one module per group) and write each GLB into its module's art/models: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [--preview DIR] [--no-write]"
 depends = ["assets"]

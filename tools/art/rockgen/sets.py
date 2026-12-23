@@ -1,0 +1,29 @@
+"""Named sets of rocks: what each is (a kind and a seed) and in which materials it is painted."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Rock:
+    kind: str
+    seed: int
+    materials: tuple = ("granite",)
+    moss: float = 1.0  # how much of the material's green the rock gets
+    blocks: float = 0.0  # how far the value of each piece of the rock differs from the others', for rocks of cut blocks
+
+    @property
+    def name(self) -> str:
+        return f"{self.kind}_{self.seed}"
+
+
+ALL = ("granite", "marble", "sandstone")
+SETS = {
+    "milestone7": [
+        Rock("stump", 2, ALL), Rock("stump", 3), Rock("stump", 5, ALL), Rock("stump", 6), Rock("stump", 7), Rock("stump", 8),
+        Rock("pillar", 1, ("granite_pale",)), Rock("pillar", 2, ("granite_pale",)),
+        Rock("cluster", 1, ("granite_pale",)), Rock("cluster", 2, ("granite_pale",)), Rock("cluster", 3, ("granite_pale",)),
+        Rock("cluster", 4, ("granite_pale",)),
+        Rock("quarry", 1, ALL, 0.25, 0.07), Rock("quarry", 2, ALL, 0.25, 0.07), Rock("quarry", 3, ALL, 0.25, 0.07),
+    ],
+}
