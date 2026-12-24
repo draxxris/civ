@@ -9,6 +9,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_tanks import (Ship, V, barrel, block, bolt, box, curved, cyl, flat, lathe, loft, mirrored, plate, ring_at,  # noqa: E402
                        round_bar, shell, torus, unit, write)
+from kit_tanks import soften  # noqa: E402
+
+# many small plates: lighter seams, and (below) a lighter skin under the plates where it shows through them
+soften(edge=.55, near=.80, foot=.70)
 
 TAU = math.tau
 ship = Ship()
@@ -27,7 +31,7 @@ for n, px, pz in PODS:
     # the duct, as a closed section turned round the axis: (cell, radius, height, which way it faces)
     section = [(R * .80, .012), (R * .92, .006), (R, .030), (R * 1.0, .050), (R * .95, .078), (R * .86, .092),
                (R * .74, .086), (R * .72, .020)]
-    cells = ["glow", "yellow", "light", "paint", "yellow", "steel", "dark", "gun"]
+    cells = ["glow", "yellow", "paint", "paint", "yellow", "steel", "dark", "gun"]
     facing = [(0, -1), (.6, -1), (1, 0), (1, .2), (1, 1), (0, 1), (-1, .3), (-1, -.2)]
     for i, cell in enumerate(cells):
         (r0, y0), (r1, y1) = section[i], section[(i + 1) % len(section)]
@@ -40,7 +44,7 @@ for n, px, pz in PODS:
             r = R * 1.0 + (R * .95 - R) * max(v - .050, 0) / .028 + .003
             return V(px + r * math.cos(u), v + LOW, pz + r * math.sin(u))
 
-        curved(ship, "light", casing, (t, t + TAU / 6), (.031, .076), V(px, .05 + LOW, pz), nu=3, nv=2,
+        curved(ship, "paint", casing, (t, t + TAU / 6), (.031, .076), V(px, .05 + LOW, pz), nu=3, nv=2,
                width=.011, seam=.004, lift=.002, rivets=.13, rivet=.0055)
         a = TAU * (k + .06) / 6
         box(ship, "yellow", (px + math.cos(a) * R * .93, .090 + LOW, pz + math.sin(a) * R * .93), (.026, .012, .018),
@@ -93,7 +97,7 @@ def at(z, k):
 
 CUTS = [-.470, -.400, -.275, -.150, -.035, .080, .330, .550]
 rings = [section((z,) + tuple(at(z, k) for k in range(1, 7))) for z in CUTS]
-loft(ship, "light", rings, top=True, bottom=True, shade=.4)
+loft(ship, "paint", rings, top=True, bottom=True, shade=.8)
 for i in range(len(CUTS) - 1):
     a, b = rings[i], rings[i + 1]
     middle = V(0, (a[0][1] + a[3][1]) / 2, (CUTS[i] + CUTS[i + 1]) / 2)
@@ -101,15 +105,15 @@ for i in range(len(CUTS) - 1):
         m = (k + 1) % 6
         q = [a[k], a[m], b[m], b[k]]
         out = sum(q) / 4 - middle
-        plate(ship, "light", q, V(out[0], out[1] + .02, 0), width=.012, lift=.004, seam=.0045,
+        plate(ship, "paint", q, V(out[0], out[1] + .02, 0), width=.012, lift=.004, seam=.0045,
               rivets=.12 if k in (2, 4) else 0, rivet=.0055)
     # the deck: a middle plate and a strip down each side
     for u0, u1 in ((0, .22), (.22, .78), (.78, 1.0)):
         q = [a[3] + (a[4] - a[3]) * u0, a[3] + (a[4] - a[3]) * u1, b[3] + (b[4] - b[3]) * u1,
              b[3] + (b[4] - b[3]) * u0]
-        plate(ship, "light", q, V(0, 1, 0), width=.012, lift=.004, seam=.0045, rivets=.15 if u0 else 0, rivet=.0055)
+        plate(ship, "paint", q, V(0, 1, 0), width=.012, lift=.004, seam=.0045, rivets=.15 if u0 else 0, rivet=.0055)
 for ring_, away in ((rings[0], V(0, 0, -1)), (rings[-1], V(0, 0, 1))):
-    plate(ship, "light", ring_, away, width=.012)
+    plate(ship, "paint", ring_, away, width=.012)
 
 
 def slope(side, z, v, out=.005):
@@ -158,7 +162,7 @@ for side in (1, -1):
 # raised hatches down the glacis
 for z0, z1, half in ((.09, .195, .070), (.215, .320, .055), (.345, .425, .040)):
     pts = [V(x, at(z, 6) + .011, z) for x, z in ((-half, z0), (half, z0), (half * .84, z1), (-half * .84, z1))]
-    plate(ship, "light", pts, V(0, 1, 0), width=.012, lift=.005, seam=.005, rivets=.07, rivet=.0055)
+    plate(ship, "paint", pts, V(0, 1, 0), width=.012, lift=.005, seam=.005, rivets=.07, rivet=.0055)
 # nose grille and the stern plate
 box(ship, "dark", (0, .146, .548), (.070, .024, .010))
 for k in range(3):
@@ -171,7 +175,7 @@ box(ship, "gun", (0, .312, -.39), (.12, .014, .08))
 
 # ---------------------------------------------------------------------- the turret
 CZ = -.135
-round_bar(ship, "light", (0, .295, CZ), (0, .318, CZ), .150, 28)
+round_bar(ship, "paint", (0, .295, CZ), (0, .318, CZ), .150, 28)
 round_bar(ship, "gun", (0, .318, CZ), (0, .338, CZ), .115, 28)
 ship.part("turret_1", pivot=(0, .338, CZ))
 
@@ -184,13 +188,13 @@ base = tz(mirrored([(.085, -.165), (.140, -.060), (.128, .050), (.055, .140)]))
 mid = tz(mirrored([(.085, -.165), (.135, -.060), (.122, .048), (.052, .135)]))
 top = tz(mirrored([(.060, -.150), (.082, -.060), (.074, .025), (.038, .085)]))
 trings = [ring_at(base, .338), ring_at(mid, .375), ring_at(top, .440)]
-loft(ship, "light", trings, shade=.45)
-shell(ship, "light", trings, width=.012, lift=.004, seam=.005, rivets=.075, rivet=.0055)
+loft(ship, "paint", trings, shade=.8)
+shell(ship, "paint", trings, width=.012, lift=.004, seam=.005, rivets=.075, rivet=.0055)
 # the owner-colour cap on the roof
 cap = tz(mirrored([(.062, -.160), (.076, -.050), (.072, .055), (.050, .085)]))
 capt = tz(mirrored([(.052, -.150), (.066, -.050), (.062, .048), (.042, .075)]))
 crings = [ring_at(cap, .436), ring_at(capt, .476)]
-loft(ship, "blue", crings, top=False, shade=.45)
+loft(ship, "blue", crings, top=False, shade=.8)
 shell(ship, "blue", crings, top=False, width=.010, lift=.003, seam=.004)
 # the cap's roof in two riveted sections
 for z0, z1, w0, w1 in ((-.150, -.050, .052, .066), (-.050, .075, .066, .042)):
