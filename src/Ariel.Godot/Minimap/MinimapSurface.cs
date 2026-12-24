@@ -184,23 +184,23 @@ internal sealed partial class MinimapSurface : Control
         {
             if (unit.Military ? !_options.Military : !_options.Civilian) continue;
             var at = CentreOf(unit.Tile) + shift;
-            var color = Ui.ToColor(MinimapRaster.ColorOf(_model, _options.View, unit.Owner));
+            var color = MarkerColor(unit.Owner);
             if (unit.Military)
             {
-                canvas.DrawCircle(at, 2.6f * k, outline);
-                canvas.DrawCircle(at, 1.7f * k, color);
+                canvas.DrawCircle(at, 2.8f * k, outline);
+                canvas.DrawCircle(at, 2f * k, color);
             }
             else
             {
-                canvas.DrawArc(at, 2f * k, 0, Mathf.Tau, 10, outline, 2.4f * k);
-                canvas.DrawArc(at, 2f * k, 0, Mathf.Tau, 10, color, 1.1f * k);
+                canvas.DrawArc(at, 2.6f * k, 0, Mathf.Tau, 12, outline, 1.9f * k);
+                canvas.DrawArc(at, 2.6f * k, 0, Mathf.Tau, 12, color, 0.9f * k);
             }
         }
         if (!_options.Cities) return;
         foreach (var city in _model.Cities)
         {
             var at = CentreOf(city.Tile) + shift;
-            var color = Ui.ToColor(MinimapRaster.ColorOf(_model, _options.View, city.Owner));
+            var color = MarkerColor(city.Owner);
             float half = (city.Population <= 5 ? 2.5f : city.Population <= 12 ? 3.2f : 4f) * k;
             if (city.Capital) Star(canvas, at, half * 1.7f, color, outline);
             else
@@ -209,6 +209,15 @@ internal sealed partial class MinimapSurface : Control
                 canvas.DrawRect(new Rect2(at - new Vector2(half, half), new Vector2(half, half) * 2), color);
             }
         }
+    }
+
+    /// <summary>The owner's colour; where territory is filled with that same colour, shaded away from it so the marker
+    /// still stands out on its own ground.</summary>
+    private Color MarkerColor(int owner)
+    {
+        var color = Ui.ToColor(MinimapRaster.ColorOf(_model, _options.View, owner));
+        if (_options.View == MinimapView.Terrain) return color;
+        return color.Luminance > 0.6f ? color.Darkened(0.55f) : color.Lightened(0.6f);
     }
 
     private static ReadOnlySpan<Vector2> CollectionsMarshalSpan(List<Vector2> list) =>
