@@ -169,7 +169,7 @@ for s in (1, -1):
     v.lathe(V(s * .30, .43, 1.10), (0, 0, 1), [(0, .022, None), (.008, .018, "grey"), (.009, 0, "lens")], 8)
     v.path("yellow", [V(s * .15, .46, 1.10), V(s * .15, .45, 1.15), V(s * .15, .39, 1.16), V(s * .15, .38, 1.11)], .017, 5)
 
-# where the idling truck's exhaust puffs out (src/Ariel.Godot/TruckIdle.cs); draws nothing
+# where the idling truck's exhaust puffs out (src/Ariel.Godot/Idle/TruckExhaust.cs); draws nothing
 v.part("hull")
 v.marker("puff_1", V(-.30, .29, -1.12))
 

@@ -72,7 +72,7 @@ internal sealed partial class WalkRig
         if (_wreck != null) return;
         _walking = false;
         _weight = 0;
-        ClearIdle();
+        _idle = default;
         var stance = new (Basis, Basis, Basis)[_legs.Length];
         for (int i = 0; i < _legs.Length; i++)
             stance[i] = (_legs[i].Hip.Basis, _legs[i].Shin.Basis, _legs[i].Foot?.Basis ?? Basis.Identity);

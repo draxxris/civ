@@ -178,7 +178,7 @@ for i, z in enumerate(REAR):
                                                        (.075, .30, "rubber"), (.07, .24, "rubber"), (.07, 0, "iron")], 14)
         v.part("hull")
 
-# where the idling truck's exhaust puffs out (src/Ariel.Godot/TruckIdle.cs); draws nothing
+# where the idling truck's exhaust puffs out (src/Ariel.Godot/Idle/TruckExhaust.cs); draws nothing
 v.part("hull")
 v.marker("puff_1", V(-.34, .40, -1.60))
 
