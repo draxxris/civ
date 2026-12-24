@@ -207,6 +207,10 @@ v.block("olive", .055, .225, 1.35, 1.375, -.94, -.69)
 v.beam("iron", V(0, 1.30, -.80), V(.08, 1.30, -.80), .06, .06)
 v.marker("muzzle_1", along(1.32))
 
+# where the idling truck's exhaust puffs out (src/Ariel.Godot/TruckIdle.cs); draws nothing
+v.part("hull")
+v.marker("puff_1", V(-.40, .30, -1.38))
+
 for i, z in enumerate((.73, -.71)):
     for k, s in enumerate((1, -1)):
         v.wheel(f"wheel_{i * 2 + k}", V(s * .50, .31, z), .31, .23, treads=16, sides=18, dish=.55)

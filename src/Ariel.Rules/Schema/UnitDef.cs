@@ -142,6 +142,11 @@ public sealed class UnitDef : GameContentDef
     /// <summary>How the unit's model moves as a ship on screen: it bobs, leaves a wake under way, rows any oars it has, fights
     /// and sinks in the ways named here. Null for a unit drawn without any of it.</summary>
     public ShipAnimation? ShipAnimation { get; init; } = null;
+    /// <summary>Whether the model rides as a vehicle while it travels: its body sways from side to side, dust rises behind
+    /// it and its <c>whip_*</c> aerials lash. Presentation only: no rule reads it.</summary>
+    public bool RideSway { get; init; } = false;
+    /// <summary>For a skinned cart with <see cref="RideSway"/>, the bone that sways; its animals keep their gait.</summary>
+    public string? RideSwayBone { get; init; } = null;
     public int Moves { get; init; } = 0;
     public int NukeRange { get; init; } = 0;
     public int TotalCargo { get; init; } = 0;

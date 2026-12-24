@@ -152,9 +152,11 @@ for x, z in ((-.07, -.20), (.09, -.23)):
     cyl(ship, "gun", (x - .02, .428, z + CZ), (x + .02, .428, z + CZ), .007, 6)
 box(ship, "paint", (0, .345, -.292 + CZ), (.30, .065, .040))
 box(ship, "amber", (-.09, .385, -.30 + CZ), (.07, .022, .022))
-for x in (-.165, .160):
+for i, x in enumerate((-.165, .160)):
     z = -.262 + CZ
+    ship.part("turret_1")
     cyl(ship, "gun", (x, .39, z), (x, .43, z), .010, 6)
+    ship.part(f"whip_{i + 1}", pivot=(x, .43, z))  # lashes while driving (src/Ariel.Godot/Ride)
     cyl(ship, "iron", (x, .43, z), (x, .59, z), .0042, 5)
 
 ship.part("barrel_1", pivot=(0, .333, front + .02))
@@ -165,4 +167,4 @@ tip = gun(ship, (0, .333, front + .025), (0, .012, 1),
 box(ship, "iron", (0, .333 + .012 * .73 + .034, front + .025 + .73), (.020, .016, .060))
 ship.marker("muzzle_1", tip)
 
-write(ship, "modern_armor", {"barrel_1": "turret_1"})
+write(ship, "modern_armor", {"barrel_1": "turret_1", "whip_1": "turret_1", "whip_2": "turret_1"})

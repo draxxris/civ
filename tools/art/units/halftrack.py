@@ -142,4 +142,8 @@ for name, surfaces in v.parts.items():
 v.wheel("wheel_0", V(ww2.WHEEL_X, ww2.WHEEL_R, ww2.FRONT_Z + CAB_EXTRA), ww2.WHEEL_R, .21, treads=14)
 v.wheel("wheel_1", V(-ww2.WHEEL_X, ww2.WHEEL_R, ww2.FRONT_Z + CAB_EXTRA), ww2.WHEEL_R, .21, treads=14)
 
+# where the idling truck's exhaust puffs out (src/Ariel.Godot/TruckIdle.cs); draws nothing
+v.part("hull")
+v.marker("puff_1", V(-.32, .42, -1.12))
+
 v.write(output("halftrack"))

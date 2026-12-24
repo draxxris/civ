@@ -126,6 +126,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": ".",
     "strength": 100,
@@ -293,6 +294,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "The {color:unit_text}Mobile SAM{/color} is the most effective land-based anti-air unit in the game. Use it to intercept enemy planes or pluck those pesky {color:unit_text}Gunships{/color} from the sky.",
     "strength": 85,
@@ -1198,6 +1200,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "A fast modern medical vehicle capable of keeping up with armored thrusts. Heals friendly units on the same tile (+25%) and adjacent tiles (+15%).",
     "strength": 0,
@@ -1917,6 +1920,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "{color:unit_text}Modern Armor{/color} units are extremely powerful offensive weapons. Warlike leaders should build them early and often.",
     "strength": 72,
@@ -2219,6 +2223,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "{color:unit_text}Artillery{/color} units are very effective at attacking enemy cities; they can bombard enemy city fortifications and have a chance to withdraw from combat when losing. They also cause collateral damage to other enemy units sharing the target's space.",
     "strength": 26,
@@ -2831,6 +2836,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "The {color:unit_text}Battering Ram{/color} is an upgrade of the {color:unit_text}Ram{/color}. Use it to reduce enemy fortifications before attacking.",
     "strength": 4,
@@ -5355,6 +5361,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "This early gunpower based seige unit is much more dangerous than the Catapult or Trebuchet.",
     "strength": 11,
@@ -6127,6 +6134,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "{color:unit_text}Cannon{/color} can bombard enemy city fortifications and have a chance to withdraw from combat when losing. When attacking another unit, they cause collateral damage to other enemy units sharing the target's space.",
     "strength": 16,
@@ -9232,6 +9240,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "A {color:unit_text}Catapult{/color} can bombard enemy city fortifications and has a chance to withdraw from combat when losing. When attacking another unit, they cause collateral damage to other enemy units sharing the target's space.",
     "strength": 6,
@@ -10116,6 +10125,8 @@
         }
       ]
     },
+    "rideSway": true,
+    "rideSwayBone": "Bone_Chariot_Chariot",
     "rivalTerritory": false,
     "strategy": "Build this most primitive of the mounted combat units when speed is important but stay on the offensive as it gets no defensive bonuses.",
     "strength": 5,
@@ -13402,6 +13413,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "The Early Tank is the first wheeled armored unit and a great offensive weapon as it has movement of 2 and can attack twice per turn. However it does not get any defensive bonuses.",
     "strength": 36,
@@ -13562,6 +13574,8 @@
         }
       ]
     },
+    "rideSway": true,
+    "rideSwayBone": "Dummy_Chariot Body",
     "rivalTerritory": false,
     "strategy": "This early mounted combat unit (the Egyptian replacement for the {color:unit_text}Chariot{/color}) is immune to first strikes but gets no defensive bonuses.",
     "strength": 6,
@@ -16230,6 +16244,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": true,
     "strategy": "{color:unit_text}Great Merchants{/color} can complete a {color:highlight_text}Trade Mission{/color} in a foreign city which generates a lot of dinars. Try to complete it in really far away cities.",
     "strength": 5,
@@ -18410,6 +18425,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "{color:unit_text}Gatling Guns{/color} are the first pure-defensive gunpowder unit. They are especially strong against enemy gunpowder units. Use them to defend your cities and other units.",
     "strength": 30,
@@ -18572,6 +18588,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "The {color:unit_text}Panzer{/color} is the German replacement for the {color:unit_text}Tank{/color} and gets a bonus when fighting other tanks. ",
     "strength": 50,
@@ -19949,6 +19966,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": ".",
     "strength": 45,
@@ -20878,6 +20896,8 @@
         }
       ]
     },
+    "rideSway": true,
+    "rideSwayBone": "Dummy_Chariot Body",
     "rivalTerritory": false,
     "strategy": "Build this most primitive of the mounted combat units when speed is important but stay on the offensive as it gets no defensive bonuses.",
     "strength": 5,
@@ -23532,6 +23552,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "Jeeps are very fast wheeled units and they can attack multiple times per turn; They can also make flanking strikes against siege units.",
     "strength": 30,
@@ -24161,6 +24182,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "A {color:unit_text}Catapult{/color} can bombard enemy city fortifications and has a chance to withdraw from combat when losing. When attacking another unit, they cause collateral damage to other enemy units sharing the target's space.",
     "strength": 6,
@@ -24460,6 +24482,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "Light Anti-Air Gun is an anti-aircraft and anti-tank cannon capable of only defending.",
     "strength": 29,
@@ -24611,6 +24634,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "{color:unit_text}Artillery{/color} units are very effective at attacking enemy cities; they can bombard enemy city fortifications and have a chance to withdraw from combat when losing. They also cause collateral damage to other enemy units sharing the target's space.",
     "strength": 22,
@@ -26755,6 +26779,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "This is the strongest gunpowder unit. It moves faster than the other infantry units and it has a chance of intercepting enemy aircraft.  It starts with the {color:highlight_text}March{/color} promotion",
     "strength": 70,
@@ -26901,6 +26926,8 @@
         }
       ]
     },
+    "rideSway": true,
+    "rideSwayBone": "bone_Cart",
     "rivalTerritory": true,
     "strategy": "{color:unit_text}Great Merchants{/color} can complete a {color:highlight_text}Trade Mission{/color} in a foreign city which generates a lot of dinars. Try to complete it in really far away cities.",
     "strength": 3,
@@ -27617,6 +27644,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "{color:unit_text}Mobile Artillery{/color} is both the fastest and the most powerful siege weapon in the game. It also receives an impressive bonus against siege weapons.",
     "strength": 48,
@@ -27774,6 +27802,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "The {color:unit_text}Mobile SAM{/color} is the most effective land-based anti-air unit in the game. Use it to intercept enemy planes or pluck those pesky {color:unit_text}Gunships{/color} from the sky.",
     "strength": 65,
@@ -27946,6 +27975,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "{color:unit_text}Modern Armor{/color} units are extremely powerful offensive weapons. Warlike leaders should build them early and often.",
     "strength": 105,
@@ -29011,6 +29041,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "Motorcycles are fast moving wheeled units which can perform flanking strikes against siege units.",
     "strength": 20,
@@ -29166,6 +29197,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "Build {color:unit_text}Motorized Infantry{/color} as a mobile Industrial Era defense unit.",
     "strength": 36,
@@ -32236,6 +32268,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "This is the most powerful armor unit.",
     "strength": 180,
@@ -33626,6 +33659,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "Rocket Artillery can bombard targets 2 squares away and causes massive collateral damage. Due to its speed, it can evade collateral damage from enemy siege units.",
     "strength": 65,
@@ -33932,6 +33966,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "The {color:unit_text}Rover{/color} is a scouting unit. With its {color:highlight_text}Commando{/color} and {color:highlight_text}Sentry{/color} promotions, it can easily scout out enemy territory before you attack.",
     "strength": 50,
@@ -37186,6 +37221,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": ".",
     "strength": 140,
@@ -38636,6 +38672,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "The {color:unit_text}Tank{/color} is a magnificent offensive weapon. It has a movement of 2 and can attack twice a turn. Tanks can hunt down and destroy pre-modern-era units at will but receive no terrain bonuses when defending.",
     "strength": 50,
@@ -38791,6 +38828,8 @@
         }
       ]
     },
+    "rideSway": true,
+    "rideSwayBone": "BONE_ROOT",
     "rivalTerritory": true,
     "strategy": "{color:unit_text}Great Merchants{/color} can complete a {color:highlight_text}Trade Mission{/color} in a foreign city which generates a lot of dinars. Try to complete it in really far away cities.",
     "strength": 2,
@@ -39082,6 +39121,8 @@
     "pedia": ".",
     "pillage": false,
     "requirements": null,
+    "rideSway": true,
+    "rideSwayBone": "CartBase_bone",
     "rivalTerritory": true,
     "strategy": "Found treasuries can be used to hurry city's production or to increase your city's culture rapidly.",
     "strength": 0,
@@ -39215,6 +39256,7 @@
         }
       ]
     },
+    "rideSway": true,
     "rivalTerritory": false,
     "strategy": "A {color:unit_text}Trebuchet{/color} is especially effective when assaulting cities, can bombard enemy city fortifications, and has a chance to withdraw from combat when losing. When attacking another unit, they cause collateral damage to other enemy units sharing the target's space.",
     "strength": 8,

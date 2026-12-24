@@ -28,7 +28,11 @@ internal sealed class ModelCache(GameCatalog catalog)
     public Node3D? Instantiate(string type, Color owner)
     {
         var model = Template(type).Scene?.Instantiate<Node3D>();
-        if (model != null) _tint.Apply(model, owner);
+        if (model != null)
+        {
+            _tint.Apply(model, owner);
+            if (catalog.Content.TryGet<UnitDef>(type, out var unit) && unit.RideSway) RideRig.Attach(model, unit.RideSwayBone);
+        }
         return model;
     }
 

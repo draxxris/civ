@@ -23,19 +23,26 @@ internal sealed class WheelRig
     private static readonly StringName TravelParam = "travel";
     private static Shader? _treadShader;
 
-    private readonly record struct Wheel(Node3D Node, Basis Rest, float InvRadius);
+    private readonly record struct Wheel(Node3D Node, Basis Rest, float InvRadius, float Ahead)
+    {
+        public bool Front { get; init; }
+    }
     private readonly record struct Track(ShaderMaterial Material, float InvScale);
 
     private readonly Wheel[] _wheels;
     private readonly Track[] _tracks;
     private Vector3 _last;
     private bool _placed;
-    private float _travel;
+    private float _travel, _steer;
 
     private WheelRig(Wheel[] wheels, Track[] tracks)
     {
         _wheels = wheels;
         _tracks = tracks;
+        // The front axle: the wheels furthest ahead.
+        float ahead = float.MinValue;
+        foreach (var w in wheels) ahead = Mathf.Max(ahead, w.Ahead);
+        for (int i = 0; i < wheels.Length; i++) wheels[i] = wheels[i] with { Front = wheels[i].Ahead > ahead - 0.01f };
     }
 
     /// <summary>Whether a mesh of this name is a wheel or a tread.</summary>
@@ -74,7 +81,7 @@ internal sealed class WheelRig
         float worldRadius = (size.Y + size.Z) * 0.25f * scale;
         if (worldRadius < 1e-4f) return;
         float effectiveRadius = Mathf.Max(worldRadius, MinEffectiveRadius);
-        wheels.Add(new Wheel(mesh, mesh.Basis, 1f / effectiveRadius));
+        wheels.Add(new Wheel(mesh, mesh.Basis, 1f / effectiveRadius, toActor.Origin.Z));
     }
 
     private static void AddTrack(MeshInstance3D mesh, Transform3D toActor, List<Track> tracks)
@@ -127,12 +134,23 @@ internal sealed class WheelRig
         float sign = delta.X * forward.X + delta.Z * forward.Z < 0f ? -1f : 1f;
         _travel += dist * RollScale * sign;
 
-        foreach (var w in _wheels)
-        {
-            float angle = Mathf.PosMod(_travel * w.InvRadius, Mathf.Tau);
-            w.Node.Basis = w.Rest * new Basis(Vector3.Right, angle);
-        }
+        foreach (var w in _wheels) Pose(w);
         foreach (var t in _tracks)
             t.Material.SetShaderParameter(TravelParam, _travel * t.InvScale);
+    }
+
+    /// <summary>Turn the front wheels <paramref name="angle"/> radians off straight ahead, about the upright.</summary>
+    public void Steer(float angle)
+    {
+        if (angle == _steer) return;
+        _steer = angle;
+        foreach (var w in _wheels)
+            if (w.Front) Pose(w);
+    }
+
+    private void Pose(in Wheel w)
+    {
+        var basis = w.Rest * new Basis(Vector3.Right, Mathf.PosMod(_travel * w.InvRadius, Mathf.Tau));
+        w.Node.Basis = w.Front && _steer != 0 ? new Basis(Vector3.Up, _steer) * basis : basis;
     }
 }

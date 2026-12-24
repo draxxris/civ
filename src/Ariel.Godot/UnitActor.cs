@@ -53,6 +53,12 @@ internal sealed partial class UnitActor : Node3D
 
     /// <summary>The ship's motion, or null for a unit that is not drawn as one. A ship processes every frame.</summary>
     public ShipRig? Ship { get; }
+    /// <summary>Where the unit's dust and smoke go, or null where nothing draws them.</summary>
+    public SeaEffects? Effects => _effects;
+    /// <summary>Whether the unit is travelling over water.</summary>
+    public bool Wet { get; set; }
+    /// <summary>True unless the last clip asked for was a move, a blow, a hurt or a death.</summary>
+    public bool Resting => _state is "" or "idle" or "fortify";
     /// <summary>True while a non-ship unit is smoothly turning to face a new direction.</summary>
     public bool Turning => _heading != null;
 
@@ -108,6 +114,7 @@ internal sealed partial class UnitActor : Node3D
         if (PartSpinner.For(model) is { } spinner) AddChild(spinner);
         if (sea != null && ExhaustRig.For(model, sea) is { } exhaust) AddChild(Exhaust = exhaust);
         if (!HasClip("run")) _wheels = WheelRig.For(model);
+        if (sea != null && TruckIdle.For(this, model, _wheels, sea, seed) is { } truck) AddChild(truck);
         if (ship == null && sea != null && SiegeRig.For(model, sea) is { } siege) AddChild(Siege = siege);
     }
 

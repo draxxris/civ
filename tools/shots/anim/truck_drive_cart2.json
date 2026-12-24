@@ -1,0 +1,141 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    38,
+    24
+   ],
+   "type": "trade_caravan",
+   "owner": 0
+  },
+  {
+   "at": [
+    38,
+    25
+   ],
+   "type": "egypt_warchariot",
+   "owner": 0
+  },
+  {
+   "at": [
+    38,
+    26
+   ],
+   "type": "hittites_hittite_chariot",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  25
+ ],
+ "anim": {
+  "seconds": 4,
+  "events": [
+   {
+    "at": 0.5,
+    "move": {
+     "from": [
+      38,
+      24
+     ],
+     "path": [
+      [
+       39,
+       24
+      ],
+      [
+       40,
+       24
+      ],
+      [
+       41,
+       24
+      ],
+      [
+       42,
+       24
+      ]
+     ]
+    }
+   },
+   {
+    "at": 0.5,
+    "move": {
+     "from": [
+      38,
+      25
+     ],
+     "path": [
+      [
+       39,
+       25
+      ],
+      [
+       40,
+       25
+      ],
+      [
+       41,
+       25
+      ],
+      [
+       42,
+       25
+      ]
+     ]
+    }
+   },
+   {
+    "at": 0.5,
+    "move": {
+     "from": [
+      38,
+      26
+     ],
+     "path": [
+      [
+       39,
+       26
+      ],
+      [
+       40,
+       26
+      ],
+      [
+       41,
+       26
+      ],
+      [
+       42,
+       26
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    39,
+    25
+   ],
+   [
+    41,
+    25
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "pitch": 24,
+   "yaw": 80,
+   "distance": 4.6
+  }
+ }
+}
