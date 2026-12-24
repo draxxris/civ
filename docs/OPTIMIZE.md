@@ -85,14 +85,17 @@ validation, canonical hashing, world generation stages, and starting positions:
 ARIEL_TRACE_STARTUP=1 mise run start:game
 # Or with the benchmark harness:
 ARIEL_TRACE_STARTUP=1 mise run benchmark -- --quick
-# Whole client launches under a private Xvfb, timed from process start to each mark
+# Whole client launches on a private display, timed from process start to each mark
 # (catalog loaded, world built, in-game screen, first map refresh, capture), median of runs:
 ARIEL_TRACE_STARTUP=1 mise run benchmark:launch -- --runs 3 -- --stage map --world tiny \
     --screenshot /var/tmp/ariel/shots/m.png --frames 3
 ```
 
-Under Xvfb the client renders on llvmpipe (software), so the marks after the first map
-refresh measure software rendering, not the GPU (see Pass S1).
+`benchmark:launch` prints which display it used. On `weston` the client renders on the GPU;
+on `xvfb` (the fallback, or `ARIEL_DISPLAY=xvfb`) it renders on llvmpipe (software), so the
+marks after the first map refresh measure software rendering (see Pass S1). Numbers recorded
+under llvmpipe are not comparable with GPU ones. Every launch timing recorded in this file
+under Xvfb is an llvmpipe one: to compare with it, run with `ARIEL_DISPLAY=xvfb`.
 
 #### Renderer Rebuild Tracing
 

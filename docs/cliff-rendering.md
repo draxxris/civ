@@ -395,13 +395,11 @@ change that covers the face but turns the top into a fence is not finished.
 - Run `mise run help` first. Use the mise tasks; do not call `godot-mono`, `dotnet` or
   `tools/*.sh` directly when a task covers the job.
 - Write temporary files to `/var/tmp/ariel`.
-- Use `Xvfb`, not the Wayland desktop, so the client is not throttled and frame timing
-  is real:
+- `mise run shot` puts the game on a private display of its own, so the desktop cannot
+  throttle it; start no display server yourself:
 
 ```sh
-Xvfb :99 -screen 0 1600x900x24 -nolisten tcp &
-DISPLAY=:99 mise run shot -- --stage world --clean --screenshot smoke --out-dir /var/tmp/ariel/smoke
-pkill -f "Xvfb :99"
+mise run shot -- --stage world --clean --screenshot smoke --out-dir /var/tmp/ariel/smoke
 ```
 
 `mise run shot` builds the game and then runs `tools/shots/shot.sh`. Relative
@@ -605,7 +603,7 @@ specific:
 - `tools/shots/scenarios/cliffs-two-states.json`: a land-to-land run and a land-to-water
   run, so the inland wall and the coastal wall can be compared in one capture.
   `python3 tools/shots/cliffs-two-states.py --out /var/tmp/ariel/sheet.png` captures all its
-  poses (ends, corners, both sides, height and slope plans) in one Xvfb launch; use
+  poses (ends, corners, both sides, height and slope plans) in one launch; use
   `--only name,name` for a subset and `--tuning Name=value` for an A/B.
 - `tools/shots/scenarios/cliff-river.json`: a river crossing a cliff, for the waterfall
   and foam path.

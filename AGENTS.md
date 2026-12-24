@@ -50,7 +50,7 @@ Put all temporary files in `/var/tmp/ariel`. Never use `/tmp` (RAM-backed tmpfs;
 - `mise run test:worldgen`: World generation tests (`Category=WorldGen`). Run when changing `src/Ariel.Rules/World/`, map generators, `MapSpec`/`HexGrid`, terrain/relief, rivers, or cliffs.
 - `mise run test:e2e`: End-to-end simulation tests.
 - `mise run test:extractor`: Extractor tests.
-- `mise run check:exit`: Cold-start terrain capture + 10 tiny-map runs under Xvfb; fails on hang (>180s), nonzero exit, or `Leaked unsafe reference`. Run when changing shutdown, `_ExitTree`, predelete, or engine worker tasks.
+- `mise run check:exit`: Cold-start terrain capture + 10 tiny-map runs under Xvfb (software rendering on purpose, see below); fails on hang (>180s), nonzero exit, or `Leaked unsafe reference`. Run when changing shutdown, `_ExitTree`, predelete, or engine worker tasks.
 
 ### Slow Verification Checks (CI Only)
 
@@ -68,7 +68,7 @@ Put all temporary files in `/var/tmp/ariel`. Never use `/tmp` (RAM-backed tmpfs;
 
 ### Running & Capturing the Game
 
-Run automated captures and benchmarks under `Xvfb` (not Wayland, which throttles unfocused windows to ~1 fps). `mise` tasks manage a private `Xvfb -displayfd` automatically. Under `Xvfb`, Godot falls back to Mesa `llvmpipe` software rendering (ignore `No DRI3 support detected` notices)—CPU startup timings are accurate, but frame/shader times are not GPU timings.
+Never run automated captures or benchmarks on the desktop's Wayland session, which throttles unfocused windows to ~1 fps. Every task that runs the client unattended goes through `tools/private-display.sh`: a private headless `weston` per run, whose Xwayland lets Godot render on the GPU, with `Xvfb` as the fallback (no GPU, no `weston`, or it does not start). `ARIEL_DISPLAY=weston|xvfb|desktop` forces one; don't start `Xvfb` or `weston` by hand. The log's `Using Device` line names the renderer. Under `Xvfb`, Godot renders with Mesa `llvmpipe` on the CPU (ignore `No DRI3 support detected` notices)—CPU startup timings are accurate, but frame/shader times are not GPU timings, and times recorded under `llvmpipe` are not comparable with GPU ones. `check:exit` stays on `Xvfb`: the exit hang it guards against needs shader compilations still queued at exit, which software rendering provokes.
 
 Game tasks (`start:game`, `shot`, `benchmark:launch`, `check:exit`, `check:multiplayer`, UI gallery) use the JIT-optimized client (`mise run build:game`, incremental via `sources`/`outputs` into `*-optimized` folders so `mise run test` never clobbers it). For debugging, use `mise run start:game:debug` / `build:game:debug`. Both variants deploy into `src/Ariel.Godot/.godot/mono/temp/bin/Debug`.
 

@@ -7,7 +7,7 @@
     python3 tools/shots/cliffs-two-states.py --only end,west --tuning CliffRamp=2
 
 The scene is tools/shots/scenarios/cliffs-two-states.json. Every pose is taken from one
-`mise run shot --shots` launch, which captures on a private Xvfb display (no Wayland
+`mise run shot --shots` launch, which captures on a private display (no Wayland
 throttling) and builds only when the code changed. The sheet goes to docs/screenshots/cliffs-two-states.png
 unless --out says otherwise; the individual captures go to /var/tmp/ariel/cliffs-two-states.
 """

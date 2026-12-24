@@ -6,7 +6,7 @@ All ways to capture, plot, and preview the game and its 3D assets—via `mise` t
 
 ```mermaid
 flowchart LR
-    InGame["mise run shot (Godot + Xvfb)"] --> Sheet["shot:sheet / shot:compare"]
+    InGame["mise run shot (Godot + weston or Xvfb)"] --> Sheet["shot:sheet / shot:compare"]
     Scen["Scenario JSON"] --> Map2D["shot:map (2D hex plan)"]
     Scen --> Mesh2D["shot:mesh (2D triangle plot)"]
     World["world:dump"] --> World2D["world:map (2D world PNGs)"]
@@ -17,7 +17,7 @@ flowchart LR
 
 ## 1. In-Game Screenshots (`mise run shot`)
 
-`mise run shot` runs `build:game` (skipped automatically when C# sources are up to date), starts a private `Xvfb` display (avoiding Wayland's ~1 fps background-window throttling), and launches `godot-mono` via `tools/shots/shot.sh`. Set `ARIEL_SHOT_DESKTOP=1` to watch on your desktop display instead.
+`mise run shot` runs `build:game` (skipped automatically when C# sources are up to date), and launches `godot-mono` via `tools/shots/shot.sh` on a private display (`tools/private-display.sh`, avoiding Wayland's ~1 fps background-window throttling). The display is a headless `weston` with Xwayland, so the game renders on the GPU, or `Xvfb` (CPU rendering) when there is no GPU or weston is missing or does not start. `ARIEL_DISPLAY=weston|xvfb|desktop` forces one; use `desktop` (or `ARIEL_SHOT_DESKTOP=1`) to watch on your desktop display.
 
 ```sh
 # Single capture
@@ -35,7 +35,7 @@ mise run shot -- --inspect --stage world --clean \
 ```
 
 Key flags:
-- `--size WxH`: Sets Xvfb and Godot viewport resolution (e.g. `1280x720`, `2560x1440`).
+- `--size WxH`: Sets the private display and Godot viewport resolution (e.g. `1280x720`, `2560x1440`).
 - `--shots <poses.json>`: Captures multiple poses in one launch (`name`, `focus`, `focusTile`, `pitch`, `yaw`, `distance`, `terrainDebug`, `wireframe`; omitted fields carry over). First pose waits `--frames` (default 60; 30 for scenes; pass `--frames 3` for fast captures); subsequent poses wait `--pose-frames` (default 1). PNG encoding runs asynchronously on background threads.
 - `--focus hills|forest|jungle|road|peak|river|city` or `--focus-tile col,row`.
 - `--pitch`, `--yaw`, `--distance` (defaults: 62, 0, 18).

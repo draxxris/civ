@@ -5,7 +5,8 @@
 
 With --compare PROJECT, runs alternate between this tree and that built copy, under the same load.
 
-Each run starts the client under a private Xvfb display (picked with -displayfd, so concurrent runs never collide),
+The client runs on a private display (tools/private-display.sh: headless weston on the GPU, else Xvfb, where Mesa
+renders on the CPU; the output names which, and times from the two are not comparable). The task
 stamps every output line with the milliseconds since launch, and keeps the log as DIR/run-N.log. The summary gives the
 median and range of each marker over the runs, plus the load average before each run, since other processes on the
 machine move these numbers.
@@ -44,25 +45,6 @@ MARKERS = [
 NAMES = [name for name, _ in MARKERS] + ["exit"]
 
 
-def start_xvfb():
-    read, write = os.pipe()
-    proc = subprocess.Popen(["Xvfb", "-displayfd", str(write), "-screen", "0", "1600x900x24", "-nolisten", "tcp"],
-                            pass_fds=(write,), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    os.close(write)
-    number = b""
-    deadline = time.monotonic() + 10
-    while not number.endswith(b"\n") and time.monotonic() < deadline:
-        chunk = os.read(read, 16)
-        if not chunk:
-            break
-        number += chunk
-    os.close(read)
-    if not number.strip():
-        proc.kill()
-        sys.exit("launch-time: Xvfb did not start")
-    return proc, ":" + number.decode().strip()
-
-
 def run_once(project, client_args, env, log_path, timeout, fail_on=()):
     marks = {}
     matched = None
@@ -98,6 +80,11 @@ def run_once(project, client_args, env, log_path, timeout, fail_on=()):
 
 
 def main():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if "ARIEL_PRIVATE_DISPLAY" not in os.environ:
+        # Start over on a private display, which every run of this task then shares.
+        helper = os.path.join(root, "tools", "private-display.sh")
+        os.execv(helper, [helper, sys.executable, os.path.abspath(__file__), *sys.argv[1:]])
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--cold", action="store_true", help="a fresh, empty user-data directory for every run")
@@ -116,7 +103,6 @@ def main():
     fail_on = [re.compile(pattern) for pattern in options.fail_on]
     client = options.client[1:] if options.client[:1] == ["--"] else options.client
     here = os.environ.get("MISE_ORIGINAL_CWD", os.getcwd())
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     project = os.path.join(root, "src", "Ariel.Godot")
     # Godot runs in its own directory, so file switches resolve against the directory the task ran from.
     resolved, previous = [], ""
@@ -127,9 +113,8 @@ def main():
         resolved.append(arg)
         previous = arg
     os.makedirs(options.out, exist_ok=True)
-    xvfb, display = start_xvfb()
-    env = dict(os.environ, DISPLAY=display)
-    env.pop("WAYLAND_DISPLAY", None)
+    env = dict(os.environ)
+    print(f"display: {env['ARIEL_PRIVATE_DISPLAY']}", flush=True)
     warm_data = None
     if not options.shared_data and not options.cold:
         warm_data = tempfile.mkdtemp(prefix="data-", dir=options.out)
@@ -163,7 +148,6 @@ def main():
                 print(f"{name} run {run}: exit {code}, load {load:.1f}, {shown}", flush=True)
                 time.sleep(options.pause)
     finally:
-        xvfb.kill()
         if warm_data:
             shutil.rmtree(warm_data, ignore_errors=True)
     print(f"logs in {options.out}")
