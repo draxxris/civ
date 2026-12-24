@@ -73,6 +73,7 @@ internal sealed class ModelCache(GameCatalog catalog)
             root = scene;
             root = Normalize(scene, size, shift, draft);
             HideMarkers(root);
+            SailCloth.Apply(root);
             SetOwner(root, root);
             var packed = new PackedScene();
             error = packed.Pack(root);

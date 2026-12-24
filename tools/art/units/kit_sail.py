@@ -199,9 +199,11 @@ def square_sail(ship, z, y_bot, y_top, w_bot, w_top, belly=.05, lower=.36, strip
 
         out = unit(b * V(1, 0, 1)) * .002
         us = np.linspace(0, 1, 9)
-        for path in ([at(u, 0) for u in us[::1 if fine else 2]], [at(0, v) for v in us[::2 if fine else 4]],
-                     [at(1, v) for v in us[::2 if fine else 4]]):
-            ship.tube(trim, [p + out for p in path], .0065, 4 if fine else 3, (True, True))
+        sway = shipkit.billow(b, shipkit.loose_foot)
+        for path in ([(u, 0) for u in us[::1 if fine else 2]], [(0, v) for v in us[::2 if fine else 4]],
+                     [(1, v) for v in us[::2 if fine else 4]]):
+            ship.tube(trim, [at(*p) + out for p in path], .0065, 4 if fine else 3, (True, True),
+                      sway=[sway(*p) for p in path])
 
 
 def lateen(ship, z, y_high, y_low, y_clew, length=.30, lower=.34, stripes=None, trim=None, belly=.035):
@@ -218,13 +220,16 @@ def lateen(ship, z, y_high, y_low, y_clew, length=.30, lower=.34, stripes=None, 
     ship.tube("mast", [high + unit(high - low) * .03, (high + low) / 2, low + unit(low - high) * .03],
               [.005, .009, .005], 6, (True, True))
     if trim:
-        ship.tube(trim, [clew, (clew + tack) / 2 + normal * belly * .5, tack], .006, 4, (True, True))
+        sway = shipkit.billow(normal * belly, shipkit.loose_foot)
+        ship.tube(trim, [clew, (clew + tack) / 2 + normal * belly * .5, tack], .006, 4, (True, True),
+                  sway=[sway(0, 0), sway(.5, 0), sway(1, 0)])
         ship.tube(trim, [high, clew], .005, 4)
 
 
 def jib(ship, head, tack, clew, belly=(-.022, 0, 0), lower=.3, trim=None):
     head, tack, clew = (np.asarray(p, float) for p in (head, tack, clew))
-    ship.sail([head, head, clew, tack], belly, lower=None if not lower else (lambda u: lower), nu=6, nv=8)
+    ship.sail([head, head, clew, tack], belly, lower=None if not lower else (lambda u: lower), nu=6, nv=8,
+              pin=shipkit.held_foot if trim else shipkit.loose_foot)  # a trimmed foot stays on its straight edging
     ship.rope(head, tack)
     if trim:
         ship.tube(trim, [tack, clew], .005, 4)

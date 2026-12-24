@@ -6,6 +6,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_sail import *  # noqa: E402,F403
+from shipkit import driver  # noqa: E402
 
 repaint("paint", (186, 192, 198))
 repaint("sailred", (238, 128, 40))
@@ -84,7 +85,7 @@ for i, (z, top, sails) in enumerate(RIG):
     if i == 0:
         # the mizzen carries a gaff driver behind it in place of a course
         ship.sail([V(.004, .68, z - .018), V(.05, .75, z - .22), V(.045, .40, z - .20), V(.004, .40, z - .018)],
-                  V(-.03, 0, 0), nu=8, nv=8)
+                  V(-.03, 0, 0), nu=8, nv=8, pin=driver)
         ship.rope(V(0, .67, z - .012), V(.05, .755, z - .225), .006)
         ship.tube("mast", [V(0, .398, z), V(.047, .398, z - .22)], .006, 5, (True, True))
     ship.part("hull")

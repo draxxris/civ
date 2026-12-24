@@ -47,7 +47,7 @@ internal readonly record struct ShipOar(Node3D Node, float Side, Transform3D Fra
 
 /// <summary>
 /// The motion of one ship's model (<see cref="UnitDef.ShipAnimation"/>): the idle bob, turning to a heading, rowing while
-/// under way and the wake behind it, the roll of its own guns and of hits, and sinking. It reads the parts it moves from
+/// under way and the wake behind it, the filling of its sails, the roll of its own guns and of hits, and sinking. It reads the parts it moves from
 /// the model's node names, and updates without allocating.
 /// </summary>
 internal sealed class ShipRig
@@ -57,6 +57,8 @@ internal sealed class ShipRig
     private const float TurnSpeed = 5f, RollStiffness = 70f, RollDamping = 3.2f, SinkSeconds = 2.8f;
     /// <summary>A ship moving slower than this (world units a second) is not under way.</summary>
     private const float Underway = 0.15f;
+    /// <summary>Seconds for sails to fill as the ship gets under way, and to ease back as it stops.</summary>
+    private const float FillSeconds = 0.8f, SlackSeconds = 1.5f;
     private const float StrokeSeconds = 0.8f, Sweep = 0.42f, Lift = 0.36f, Dip = 0.07f;
 
     private readonly Node3D _actor, _model;
@@ -65,6 +67,9 @@ internal sealed class ShipRig
     private readonly List<ShipMuzzle> _muzzles = new();
     private readonly List<ShipTurret> _turrets = new();
     private readonly List<ShipOar> _oars = new();
+    private readonly List<GeometryInstance3D> _sails = new();
+    private float _fill;
+    private bool _under;
     private readonly float _halfLength, _halfBeam, _phase;
     private readonly ShipWaterline _waterline;
     /// <summary>How far the oars are raised for their blades to be at the water, at the two ends of a stroke.</summary>
@@ -95,6 +100,7 @@ internal sealed class ShipRig
         _waterline = ShipWaterline.Of(model, SeaEffects.FoamLift - SeaEffects.WaterBelowAnchor);
         _catchRaise = CatchRaise(model.Transform);
         Beam = BeamFor(animation.Attack);
+        foreach (var sail in _sails) sail.SetInstanceShaderParameter(SailCloth.Phase, _phase);
     }
 
     /// <summary>The angle off the bow, in radians, the ship brings its target to before firing.</summary>
@@ -141,6 +147,8 @@ internal sealed class ShipRig
             }
             else if (name.StartsWith("oar_", StringComparison.Ordinal))
                 _oars.Add(new ShipOar(spatial, Mathf.Sign(placed.Origin.X), toShip, BladeEnd(spatial)));
+            else if (name.StartsWith(SailCloth.NodePrefix, StringComparison.Ordinal) && spatial is GeometryInstance3D sail)
+                _sails.Add(sail);
             Collect(spatial, mine, placed);
         }
     }
@@ -271,8 +279,9 @@ internal sealed class ShipRig
             _push += _pushSpeed * dt;
         }
 
+        if (!Sinking) Travel(delta);
+        FillSails(delta);
         if (Sinking) return SinkPose(delta);
-        Travel(delta);
         float clock = _effects.Clock;
         var basis = Basis.FromEuler(new Vector3(
             Mathf.Sin(clock * 1.3f + _phase) * 0.028f, 0,
@@ -291,7 +300,7 @@ internal sealed class ShipRig
         // A jump of a whole world width is the camera wrapping, not travel.
         if (delta <= 0 || moved > 1) moved = 0;
         _speed = Mathf.Lerp(_speed, moved / Mathf.Max(delta, 1e-4f), Mathf.Min(1, delta * 12));
-        bool under = _speed > Underway;
+        bool under = _under = _speed > Underway;
         if (under)
         {
             _wake ??= _effects.StartWake(_waterline);
@@ -336,6 +345,16 @@ internal sealed class ShipRig
             _effects.Foam(at, 0.03f, 0.075f, 0.9f, 0.85f, 0);
             _effects.Puff(at, Vector3.Up * 0.07f, 0.012f, 0.035f, 0.3f, new Color(0.93f, 0.97f, 1f, 0.7f), 0);
         }
+    }
+
+    private void FillSails(float delta)
+    {
+        if (_sails.Count == 0) return;
+        bool filling = _under && !Sinking;
+        float fill = Mathf.MoveToward(_fill, filling ? 1 : 0, delta / (filling ? FillSeconds : SlackSeconds));
+        if (fill == _fill) return;
+        _fill = fill;
+        foreach (var sail in _sails) sail.SetInstanceShaderParameter(SailCloth.Billow, Smooth(fill));
     }
 
     private Transform3D SinkPose(float delta)

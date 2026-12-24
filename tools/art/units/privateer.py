@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from shipkit import Hull, Ship, V, output, unit  # noqa: E402
+from shipkit import Hull, Ship, V, loose_foot, output, unit  # noqa: E402
 import kit_oared as K  # noqa: E402
 
 ship = Ship()
@@ -139,7 +139,7 @@ for i, (head, tack, clew) in enumerate([(.985, .96, V(.040, .385, .545)), (.885,
     if i == 2:
         t = V(0, .255, .430)
     ship.part(f"sail_{i + 2}", pivot=(h + t) / 2)
-    K.sail(ship, [h, h, clew, t + V(0, .012, 0)], V(.040, 0, 0), nu=6, rows=8, hem="rope")
+    K.sail(ship, [h, h, clew, t + V(0, .012, 0)], V(.040, 0, 0), nu=6, rows=8, hem="rope", pin=loose_foot)
     ship.part("hull")
     ship.rope(h, t, .0026)
     ship.rope(clew, hull.point(clew[2] - .12, 1.0, 1, -.01), .0018)
