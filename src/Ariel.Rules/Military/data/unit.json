@@ -163,6 +163,7 @@
       "iAsset",
       "iPower"
     ],
+    "turretAnimation": true,
     "upgrades": {},
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 20,
@@ -1961,6 +1962,7 @@
       "iCultureGarrison",
       "iPower"
     ],
+    "turretAnimation": true,
     "upgrades": {
       "military:modern_armor": true
     },
@@ -13447,6 +13449,7 @@
       "iCultureGarrison",
       "iPower"
     ],
+    "turretAnimation": true,
     "upgrades": {
       "military:tank": true
     },
@@ -17698,6 +17701,7 @@
       "iCultureGarrison",
       "iPower"
     ],
+    "turretAnimation": true,
     "upgrades": {
       "military:dreadnought": true
     },
@@ -18615,6 +18619,7 @@
       "iCultureGarrison",
       "iPower"
     ],
+    "turretAnimation": true,
     "upgrades": {
       "military:armor_m60": true
     },
@@ -26792,6 +26797,7 @@
       "iCultureGarrison",
       "iPower"
     ],
+    "turretAnimation": true,
     "upgrades": {
       "military:acv": true,
       "military:acvsam": true
@@ -27991,6 +27997,7 @@
       "iCultureGarrison",
       "iPower"
     ],
+    "turretAnimation": true,
     "upgrades": {
       "military:future_armor": true,
       "military:plasma_armor": true,
@@ -32277,6 +32284,7 @@
       "iCultureGarrison",
       "iPower"
     ],
+    "turretAnimation": true,
     "upgrades": {
       "military:dreadnought": true
     },
@@ -37228,6 +37236,7 @@
       "iCultureGarrison",
       "iPower"
     ],
+    "turretAnimation": true,
     "upgrades": {
       "military:dreadnought": true
     },
@@ -38684,6 +38693,7 @@
       "iCultureGarrison",
       "iPower"
     ],
+    "turretAnimation": true,
     "upgrades": {
       "military:armor_m60": true
     },

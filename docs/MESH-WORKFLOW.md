@@ -217,6 +217,7 @@ every unit that names its parts the same way.
 | Walk rig | Any unit with at least two `leg_*` → `shin_*` (→ `foot_*`) chains: distance-tied walk cycle, slope-adapted feet, body bob/sway, smooth turning and settling | `WalkRig.cs` |
 | Walk rig: death | Any walk-rig unit without a `die` clip: more than two legs splay, figures with `arm_*` fall forward, other bipeds crash onto one side; flash, sparks and smoke, then the wreck fades | `WalkRig.Collapse.cs` |
 | Part spinner | Any unit with `propeller_*` or `rotor_*` nodes | `PartSpinner.cs` |
+| Turret rig | Units with `turretAnimation` in their data: standing, the top `turret*` now and then turns and the `barrel*` nodes lift; under way the barrels bob | `TurretRig.cs` |
 | Siege rig | The attack of a unit with a `throwing_arm` (with its `projectile`, and on a trebuchet a `sling` and `counterweight`), a `ram` (on `hanger_N` ropes) or a rack of `arrows` (beside `muzzle_N` markers) | `Siege/SiegeRig.cs` |
 | Wheel & track rig | Any unit without a `run` clip that has `wheel*` or `track*` meshes: calm distance-driven wheel spin, tread scroll, and slight ground sink | `WheelRig.cs`, `shaders/track_tread.gdshader` |
 | Exhaust rig | Units with `exhaust_<style>_N` markers (`ship.exhaust(style, at, radius, length, toward)`): flame, plume, heat shimmer, underwater glow and smoke or bubble trails, shown only while the unit travels. Styles: `early`, `jet`, `plume`, `fusion`, `wake`, `rocket`, `shimmer` | `Exhaust/ExhaustRig.cs`, `shaders/exhaust_flame.gdshader`, `shaders/exhaust_haze.gdshader` |

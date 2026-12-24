@@ -109,7 +109,8 @@ internal sealed partial class MapRenderer
     private UnitActor NewActor(string art, int owner, int unit) => NewActor(art, OwnerColor(owner), unit);
 
     private UnitActor NewActor(string art, Color colour, int unit) =>
-        new(_models.Instantiate(art, colour), colour, _models.ShipOf(art), _sea, unit, _models.FootingOf(art), _models.IdlesOf(art))
+        new(_models.Instantiate(art, colour), colour, _models.ShipOf(art), _sea, unit, _models.FootingOf(art), _models.IdlesOf(art),
+            _models.TurretOf(art))
             { Ground = DrawnAt, Art = art };
 
     /// <summary>One of the six hex facings: the direction of the unit's last step, or the previous facing.</summary>

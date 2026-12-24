@@ -24,6 +24,9 @@ internal sealed class ModelCache(GameCatalog catalog)
     /// <summary>How the unit moves as a ship (<see cref="UnitDef.ShipAnimation"/>), or null.</summary>
     public ShipAnimation? ShipOf(string type) => catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ShipAnimation : null;
 
+    /// <summary>Whether the unit's gun moves on screen (<see cref="UnitDef.TurretAnimation"/>).</summary>
+    public bool TurretOf(string type) => catalog.Content.TryGet<UnitDef>(type, out var unit) && unit.TurretAnimation;
+
     /// <summary>A fresh copy of the unit's model in its <paramref name="owner"/>'s colour (<see cref="OwnerTint"/>), scaled to
     /// its <see cref="UnitDef.ModelSize"/>, moved by its <see cref="UnitDef.ModelShift"/> and set at the height its
     /// <see cref="Footing"/> and <see cref="UnitDef.ModelDraft"/> give; null without a .glb.</summary>

@@ -1,0 +1,68 @@
+{
+  "fill": {
+    "terrain": "world:grass",
+    "kind": "Flat",
+    "owner": null
+  },
+  "clearUnits": true,
+  "units": [
+    {
+      "at": [
+        39,
+        24
+      ],
+      "type": "tank",
+      "owner": 0
+    },
+    {
+      "at": [
+        40,
+        24
+      ],
+      "type": "modern_armor",
+      "owner": 1
+    }
+  ],
+  "focus": [
+    40,
+    24
+  ],
+  "anim": {
+    "seconds": 8,
+    "events": [
+      {
+        "at": 4.0,
+        "battle": {
+          "attacker": [
+            39,
+            24
+          ],
+          "defender": [
+            40,
+            24
+          ],
+          "winner": "attacker",
+          "died": true,
+          "advance": true
+        }
+      }
+    ],
+    "look": [
+      [
+        39,
+        24
+      ],
+      [
+        40,
+        24
+      ]
+    ]
+  },
+  "views": {
+    "close": {
+      "pitch": 30,
+      "yaw": 20,
+      "distance": 3.6
+    }
+  }
+}

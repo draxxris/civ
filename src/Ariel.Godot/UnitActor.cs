@@ -35,6 +35,7 @@ internal sealed partial class UnitActor : Node3D
     }
     private Vector3 _anchor;
     private readonly WheelRig? _wheels;
+    private readonly TurretRig? _turret;
     /// <summary>Visible surface height, used to keep procedural lunges and shakes above slopes.</summary>
     public Func<float, float, float>? Ground { get; init; }
     /// <summary>How the model meets the ground.</summary>
@@ -82,7 +83,7 @@ internal sealed partial class UnitActor : Node3D
     public Color OwnerColor { get; }
 
     public UnitActor(Node3D? model, Color owner, ShipAnimation? ship = null, SeaEffects? sea = null, int seed = 0,
-        Footing footing = default, bool idles = false)
+        Footing footing = default, bool idles = false, bool turret = false)
     {
         OwnerColor = owner;
         Footing = footing;
@@ -110,6 +111,7 @@ internal sealed partial class UnitActor : Node3D
         if (PartSpinner.For(model) is { } spinner) AddChild(spinner);
         if (sea != null && ExhaustRig.For(model, sea) is { } exhaust) AddChild(Exhaust = exhaust);
         if (!HasClip("run")) _wheels = WheelRig.For(model);
+        if (turret && TurretRig.For(model, seed) is { } gun) AddChild(_turret = gun);
         if (ship == null && sea != null && SiegeRig.For(model, sea) is { } siege) AddChild(Siege = siege);
     }
 
@@ -198,6 +200,7 @@ internal sealed partial class UnitActor : Node3D
     public bool Play(string state, float duration = 0)
     {
         if (state == "die") _banner.Visible = false;
+        _turret?.SetState(state);
         if (Walk != null && Walk.Dying) return true;
         if (state == "die" && Walk != null && _effects != null && !_clips.ContainsKey(state))
         {
