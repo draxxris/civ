@@ -35,6 +35,7 @@ internal sealed partial class UnitActor : Node3D
     private float _lunge, _shake, _fall;
     private readonly GeometryInstance3D[] _hull = [];
     private Node3D? _footShadow;
+    private readonly SeaEffects? _effects;
     private float _fade;
 
     /// <summary>The ship's motion, or null for a unit that is not drawn as one. A ship processes every frame.</summary>
@@ -58,6 +59,7 @@ internal sealed partial class UnitActor : Node3D
     public UnitActor(Node3D? model, Color owner, ShipAnimation? ship = null, SeaEffects? sea = null, int seed = 0)
     {
         OwnerColor = owner;
+        _effects = sea;
         AddChild(_pivot);
         _banner = Banner(owner);
         AddChild(_banner);
@@ -147,6 +149,15 @@ internal sealed partial class UnitActor : Node3D
     public bool Play(string state, float duration = 0)
     {
         if (state == "die") _banner.Visible = false;
+        if (Walk != null && Walk.Dying) return true;
+        if (state == "die" && Walk != null && _effects != null && !_clips.ContainsKey(state))
+        {
+            Lunge = Shake = 0;
+            Walk.Die(_effects);
+            SetProcess(true);
+            _state = state;
+            return false;
+        }
         if (Walk != null)
         {
             Walk.SetWalking(state == "run");
@@ -177,6 +188,11 @@ internal sealed partial class UnitActor : Node3D
             PoseShip(Ship, (float)delta);
             return;
         }
+        if (Walk?.Dying == true)
+        {
+            PoseWreck(Walk, (float)delta);
+            return;
+        }
         var motion = new Vector3(Shake, 0, Lunge);
         if (Walk != null && Walk.Active && motion == Vector3.Zero && Fall == 0)
         {
@@ -197,6 +213,22 @@ internal sealed partial class UnitActor : Node3D
         if (ship.Fade == _fade) return;
         _fade = ship.Fade;
         foreach (var part in _hull) part.Transparency = _fade;
+    }
+
+    private void PoseWreck(WalkRig walk, float delta)
+    {
+        _pivot.Transform = walk.Update(delta);
+        // The contact shadow leaves the feet for wherever the body now lies.
+        if (_footShadow != null && walk.WreckBounds(out var bounds))
+        {
+            var shadow = ContactShadows.Foot(bounds, 1f);
+            var centre = bounds.GetCenter();
+            var world = Anchor + Basis * centre;
+            shadow.Origin = new Vector3(centre.X, Ground != null ? Ground(world.X, world.Z) - Anchor.Y : 0, centre.Z);
+            _footShadow.Transform = shadow;
+            _footShadow.Visible = walk.Fade < 0.5f;
+        }
+        SetProcess(walk.Active);
     }
 
     private float MotionRise(Vector3 motion)

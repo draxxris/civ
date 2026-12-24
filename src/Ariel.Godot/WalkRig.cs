@@ -9,7 +9,7 @@ namespace Ariel.Client;
 /// bobs and sways the body via the actor's pivot, and settles smoothly back to rest when stopped. Updates without
 /// allocating, and goes idle (<see cref="Active"/> = false) once settled so standing units do not process.
 /// </summary>
-internal sealed class WalkRig
+internal sealed partial class WalkRig
 {
     private const float TurnSpeed = 9f;
     private const float BlendInRate = 8f, BlendOutRate = 4.2f;
@@ -133,7 +133,7 @@ internal sealed class WalkRig
     }
 
     /// <summary>True while walking, settling back to rest, or turning toward a heading.</summary>
-    public bool Active => _walking || _weight > 0f || _heading.HasValue;
+    public bool Active => _wreck != null ? !Dead : _walking || _weight > 0f || _heading.HasValue;
 
     /// <summary>Builds a <see cref="WalkRig"/> when <paramref name="model"/> contains at least two <c>leg_*</c> → <c>shin_*</c> chains.</summary>
     public static WalkRig? For(UnitActor actor, Node3D model)
@@ -181,7 +181,7 @@ internal sealed class WalkRig
         }
 
         AssignPhases(found, radialGait);
-        return new WalkRig(actor, found.ToArray());
+        return new WalkRig(actor, found.ToArray()) { _model = model };
     }
 
     private static void Collect(Node node, Transform3D toActor, List<Leg> legs)
@@ -285,6 +285,8 @@ internal sealed class WalkRig
     /// <summary>Advance by <paramref name="delta"/> seconds and return the pose for the actor's pivot.</summary>
     public Transform3D Update(float delta)
     {
+        if (_wreck != null) return UpdateDeath(_wreck, delta);
+
         if (_heading is { } heading)
         {
             float yaw = _actor.Rotation.Y;

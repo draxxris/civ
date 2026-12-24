@@ -151,7 +151,9 @@ internal sealed partial class MapRenderer
         return new Battle(p, attacker, defender, from, to, strikes, slides)
         {
             Prelude = prelude, Durations = durations, StrikesEnd = prelude + durations.Sum(),
-            FinaleDuration = p.LoserDied && loser.Ship is { } sunk ? sunk.SinkDuration : FinaleTime,
+            FinaleDuration = !p.LoserDied ? FinaleTime
+                : loser.Ship is { } sunk ? sunk.SinkDuration
+                : loser.Walk is { } legs && !loser.HasClip("die") ? legs.DeathDuration : FinaleTime,
         };
     }
 
@@ -209,7 +211,7 @@ internal sealed partial class MapRenderer
         if (b.Playback.LoserDied)
         {
             var loser = b.Playback.LoserId == b.Playback.AttackerId ? a : d;
-            if (!loser.HasClip("die")) loser.Fall = f;
+            if (!loser.HasClip("die") && loser.Walk?.Dying != true) loser.Fall = f;
         }
         if (b.Slides)
         {
