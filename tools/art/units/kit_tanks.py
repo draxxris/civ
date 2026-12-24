@@ -306,6 +306,14 @@ def write(ship: Ship, name: str, parents: dict[str, str] | None = None) -> int:
 # ---------------------------------------------------------------------- panels that read apart
 # Vertex shade is linear light, so a seam has to go far down to look dark: these are the tones from the edge inward.
 EDGE, NEAR = .10, .42
+FOOT = .38  # the foot of a rivet head
+
+
+def soften(edge, near, foot):
+    """Lighter seams and rivets for every panel drawn after this call: for a model whose many small plates would read as
+    a grid of black lines at game size. It lasts for the process, which builds one model."""
+    global EDGE, NEAR, FOOT
+    EDGE, NEAR, FOOT = edge, near, foot
 
 
 def _inset(pts, normal, d):
@@ -325,7 +333,7 @@ def _inset(pts, normal, d):
     return out
 
 
-def plate(ship, cell, pts, out, width=.016, lift=.004, seam=.0045, rivets=0.0, rivet=.0062, edge=EDGE, shade=1.0,
+def plate(ship, cell, pts, out, width=.016, lift=.004, seam=.0045, rivets=0.0, rivet=.0062, edge=None, shade=1.0,
           rivet_cell=None):
     """One armour panel over a convex outline: dark at its edge, lightening inward, its face a little proud so the edge
     catches the light. rivets is their spacing along the border (0 for none). out is a rough outward direction."""
@@ -334,6 +342,7 @@ def plate(ship, cell, pts, out, width=.016, lift=.004, seam=.0045, rivets=0.0, r
     pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-5]
     if len(pts) < 3:
         return
+    edge = EDGE if edge is None else edge
     normal = unit(sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3)))
     if np.dot(normal, out) < 0:
         pts, normal = pts[::-1], -normal
@@ -381,7 +390,7 @@ def stud(ship, at, normal, r=.0062, cell="paint"):
     for d in ring:
         pts.append(at + d * r)
         ns.append(unit(d + n * .55))
-        sh.append(.38)
+        sh.append(FOOT)
     tris = [(0, 1 + k, 1 + (k + 1) % 6) for k in range(6)]
     uvs = np.full((7, 2), .5)
     ship._emit(cell, np.array(pts), np.array(ns), shipkit.uv_of(cell, uvs[:, 0], uvs[:, 1]), np.array(sh), tris)
@@ -416,12 +425,13 @@ def shell(ship, cell, rings, top=True, cells=None, top_cell=None, centre=None, *
         plate(ship, top_cell or cell, list(rings[-1]), V(0, 1, 0), **kw)
 
 
-def curved(ship, cell, f, u, v, centre, nu=8, nv=8, width=.015, seam=.0045, lift=.0, edge=EDGE, edges=(1, 1, 1, 1),
+def curved(ship, cell, f, u, v, centre, nu=8, nv=8, width=.015, seam=.0045, lift=.0, edge=None, edges=(1, 1, 1, 1),
            rivets=0.0, rivet=.0062):
     """A smooth curved panel of the surface f(u, v) over u=(u0, u1), v=(v0, v1), darkening toward its four edges and
     shaded with the surface's own normals. centre is a point inside, to tell outward. edges turns the seam on or off along
     u0, u1, v0, v1; rivets is their spacing along the seamed edges."""
     centre = np.asarray(centre, float)
+    edge = EDGE if edge is None else edge
     (u0, u1), (v0, v1) = u, v
 
     def length(a, b):
