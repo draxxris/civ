@@ -1,0 +1,12 @@
+{
+  "fill": {"terrain": "world:grass", "kind": "Flat", "owner": null},
+  "clearUnits": true,
+  "units": [
+    {"at": [39, 24], "type": "ah64_gunship", "owner": 0},
+    {"at": [40, 24], "type": "gunship", "owner": 0},
+    {"at": [41, 24], "type": "seaplane", "owner": 0}
+  ],
+  "focus": [40, 24],
+  "anim": {"seconds": 3, "events": [], "look": [[40, 24]]},
+  "views": {"close": {"distance": 4.2, "yaw": 55}}
+}
