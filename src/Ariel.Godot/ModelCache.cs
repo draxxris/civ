@@ -35,7 +35,23 @@ internal sealed class ModelCache(GameCatalog catalog)
     private (PackedScene? Scene, Footing Footing) Template(string type)
     {
         if (_templates.TryGetValue(type, out var cached)) return cached;
-        return _templates[type] = Load(catalog.ModelPath(type), SizeOf(type), ShiftOf(type), DraftOf(type), FootingDataOf(type));
+        return _templates[type] = Load(catalog.ModelPath(type), SizeOf(type), ShiftOf(type), DraftOf(type), FootingDataOf(type), AltitudeOf(type), LeanOf(type));
+    }
+
+    /// <summary>How high the unit's model flies: its own <see cref="UnitDef.ModelAltitude"/>, else its domain's.</summary>
+    private float AltitudeOf(string type)
+    {
+        if (!catalog.Content.TryGet<UnitDef>(type, out var unit)) return 0;
+        if (unit.ModelAltitude is { } own) return own / 100f;
+        return catalog.Content.TryGet<DomainDef>(unit.Domain!, out var domain) ? domain.ModelAltitude / 100f : 0;
+    }
+
+    /// <summary>How far the unit leans with a slope: its own <see cref="UnitDef.ModelLean"/>, else its domain's.</summary>
+    private float LeanOf(string type)
+    {
+        if (!catalog.Content.TryGet<UnitDef>(type, out var unit)) return 0;
+        if (unit.ModelLean is { } own) return own / 100f;
+        return catalog.Content.TryGet<DomainDef>(unit.Domain!, out var domain) ? domain.ModelLean / 100f : 0;
     }
 
     /// <summary>What the unit stands on: its own <see cref="UnitDef.ModelFooting"/>, else its domain's.</summary>
@@ -68,7 +84,8 @@ internal sealed class ModelCache(GameCatalog catalog)
         return converter;
     }
 
-    private static (PackedScene?, Footing) Load(string? path, float size, float shift, float draft, UnitFooting stands)
+    private static (PackedScene?, Footing) Load(string? path, float size, float shift, float draft, UnitFooting stands,
+        float altitude, float lean)
     {
         if (path == null) return (null, Footing.None);
         Node3D? root = null;
@@ -82,7 +99,7 @@ internal sealed class ModelCache(GameCatalog catalog)
             if (error != Error.Ok) throw new InvalidOperationException($"glTF import failed: {error}");
             if (document.GenerateScene(state) is not Node3D scene) return (null, Footing.None);
             root = scene;
-            (root, var footing) = Normalize(scene, size, shift, draft, stands);
+            (root, var footing) = Normalize(scene, size, shift, draft, stands, altitude, lean);
             HideMarkers(root);
             SailCloth.Apply(root);
             SetOwner(root, root);
@@ -125,7 +142,8 @@ internal sealed class ModelCache(GameCatalog catalog)
         }
     }
 
-    private static (Node3D, Footing) Normalize(Node3D scene, float size, float shift, float draft, UnitFooting stands)
+    private static (Node3D, Footing) Normalize(Node3D scene, float size, float shift, float draft, UnitFooting stands,
+        float altitude, float lean)
     {
         var box = new Aabb();
         bool any = false;
@@ -136,9 +154,12 @@ internal sealed class ModelCache(GameCatalog catalog)
         float scale = size / Mathf.Max(box.Size.Y, Mathf.Max(box.Size.X, box.Size.Z) * 0.8f);
         var centre = box.GetCenter();
         holder.Scale = Vector3.One * scale;
-        var footing = Footing.None;
+        var footing = Footing.None with { Altitude = altitude };
         float bottom = box.Position.Y;
         if (stands != UnitFooting.Hover) (footing, bottom) = FootingUnder(scene, centre, scale, shift, stands);
+        // A hovering figure tips about its own middle.
+        float middle = footing.ModelLift(draft) + (box.GetCenter().Y - bottom) * scale;
+        footing = footing with { Lean = lean, Pivot = middle };
         holder.Position = -new Vector3(centre.X, bottom, centre.Z) * scale + new Vector3(0, footing.ModelLift(draft), shift);
         return (holder, footing);
     }

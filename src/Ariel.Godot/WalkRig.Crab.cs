@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -14,23 +15,35 @@ internal sealed partial class WalkRig
     private const float SquatDrop = 0.15f;
 
     private const float CrabDuty = 0.6f, CrabCycleDistance = 1.1f;
-    private const float TurretSway = 0.035f;
+    private const float TurretSway = 0.035f, BarrelNod = 0.07f;
 
     private Node3D? _turret;
     private Basis _restTurret;
+    private (Node3D Node, Basis Start)[] _barrels = [];
 
     private void FindGun(Node model)
     {
-        if (!_squat) return;
-        _turret = model.FindChild("turret_1", true, false) as Node3D;
-        if (_turret != null) _restTurret = _turret.Basis;
+        if (!_squat && !_hauler) return;
+        // The mortar's mount is turret_0, a twin gun house turret_1.
+        _turret = model.FindChild("turret_*", true, false) as Node3D;
+        if (_turret == null) return;
+        _restTurret = _turret.Basis;
+        if (!_hauler) return;
+        var barrels = new List<(Node3D, Basis)>(2);
+        foreach (var child in _turret.GetChildren())
+            if (child is Node3D barrel && ((string)barrel.Name).StartsWith("barrel_", StringComparison.Ordinal))
+                barrels.Add((barrel, barrel.Basis));
+        _barrels = barrels.ToArray();
     }
 
-    /// <summary>The turret, and the barrel with it, swings slowly a little behind the hull's roll. It never nods.</summary>
+    /// <summary>The turret, and the barrels with it, swings slowly a little behind the hull's roll. A hauler's barrels also
+    /// dip and rise, once with each group's step.</summary>
     private void SwayGun(float weight)
     {
         if (_turret != null)
             _turret.Basis = new Basis(Vector3.Up, TurretSway * weight * Mathf.Sin(_phase * Mathf.Tau - 0.9f)) * _restTurret;
+        float nod = BarrelNod * weight * Mathf.Sin(_phase * Mathf.Tau * 2 - 0.6f);
+        foreach (var (barrel, start) in _barrels) barrel.Basis = new Basis(Vector3.Right, nod) * start;
     }
 
     /// <summary>The colour a lamp's own paint dulls to once it is out.</summary>

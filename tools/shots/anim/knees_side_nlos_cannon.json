@@ -1,0 +1,59 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "nlos_cannon",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 3.0,
+  "events": [
+   {
+    "at": 0.4,
+    "move": {
+     "from": [
+      39,
+      24
+     ],
+     "path": [
+      [
+       40,
+       24
+      ],
+      [
+       41,
+       24
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "pitch": 18,
+   "yaw": 0,
+   "distance": 3.4
+  }
+ }
+}

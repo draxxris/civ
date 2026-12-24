@@ -9,6 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_guns  # noqa: E402
 from kit_guns import Gun, V, fit, frame, panel_box, plate, stud, unit  # noqa: E402
+from shipkit import nest, output  # noqa: E402
 
 kit_guns.THIN = .065
 ANGLES = [math.radians(a) for a in (120, 180, 240, 300)]  # the four legs the concept shows, from +Z towards +X
@@ -71,6 +72,7 @@ for n in range(6):
     gun.cyl("iron", hip + along * disc + low, hip + (knee - hip) * .55 + low, disc * .34, 8, .006)
     gun.cyl("grey", hip + (knee - hip) * .5 + low, knee - along * disc * .6 + low * .7, disc * .22, 8)
     joint(knee, disc * 1.25, disc * 1.2)
+    gun.part(f"shin_{n}", knee)
     side, up, along = frame(ankle - knee, out)
     gun.beam("cream", knee + along * disc * .5 + out * disc * .25, knee + (ankle - knee) * .72 + out * disc * .25,
              disc * 1.55, disc * 1.35, up=out, bevel=disc * .28)
@@ -85,6 +87,7 @@ for n in range(6):
     gun.cyl("grey", knee + (ankle - knee) * .7 - out * disc * .45, ankle - out * disc * .45, disc * .16, 6)
     joint(ankle, disc * 1.02, disc * .95)
     # the foot: a dark wedge with a toe
+    gun.part(f"foot_{n}", ankle)
     foot = out * (ra + disc * .3)
     base = [foot + across * a * disc * 1.15 + out * b * disc for a, b in ((-1, -1.25), (1, -1.25), (.8, 1.7), (-.8, 1.7))]
     top = [foot + across * a * disc * .8 + out * b * disc + V(0, max(ha - disc * .55, disc * .5), 0)
@@ -296,3 +299,8 @@ gun.cyl("iron", (-mx, trunnion[1], trunnion[2]), (mx, trunnion[1], trunnion[2]),
 gun.cyl("iron", (0, y_top, 0), (0, y_top + 22 * u1, 0), rc * .46, 12, .012)
 
 gun.finish("nlos_cannon", cam)
+# the mortar rides in its mount, so that what turns the cheeks turns the tube
+parents = {"barrel_0": "turret_0"}
+for n in range(6):
+    parents.update({f"shin_{n}": f"leg_{n}", f"foot_{n}": f"shin_{n}"})
+nest(output("nlos_cannon"), parents)

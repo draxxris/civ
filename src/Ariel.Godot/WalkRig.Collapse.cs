@@ -86,7 +86,7 @@ internal sealed partial class WalkRig
         var parts = new List<Part>();
         var hulls = new List<Hull>();
         var meshes = new List<GeometryInstance3D>();
-        Gather(_model, [], parts, hulls, meshes, style);
+        Gather(_model, [], parts, hulls, meshes, style, _hauler);
         w.Parts = parts.ToArray();
         w.Hulls = hulls.ToArray();
         w.Meshes = meshes.ToArray();
@@ -115,13 +115,13 @@ internal sealed partial class WalkRig
     }
 
     private static void Gather(Node node, List<Node3D> chain, List<Part> parts, List<Hull> hulls,
-        List<GeometryInstance3D> meshes, DeathStyle style)
+        List<GeometryInstance3D> meshes, DeathStyle style, bool hauler)
     {
         if (node is Node3D spatial)
         {
             chain.Add(spatial);
             string name = spatial.Name;
-            if (Slack(name, style) is { } slack)
+            if (Slack(name, style, hauler) is { } slack)
                 parts.Add(new Part { Node = spatial, Rest = spatial.Basis, Turn = slack.Turn, From = slack.From, To = slack.To });
             if (spatial is MeshInstance3D { Mesh: { } mesh } instance)
             {
@@ -131,12 +131,12 @@ internal sealed partial class WalkRig
                 hulls.Add(new Hull { Chain = up, Points = Outermost(mesh) });
             }
         }
-        foreach (var child in node.GetChildren()) Gather(child, chain, parts, hulls, meshes, style);
+        foreach (var child in node.GetChildren()) Gather(child, chain, parts, hulls, meshes, style, hauler);
         if (node is Node3D) chain.RemoveAt(chain.Count - 1);
     }
 
     /// <summary>How far a named part sags or flops, and over which seconds.</summary>
-    private static (Vector3 Turn, float From, float To)? Slack(string name, DeathStyle style)
+    private static (Vector3 Turn, float From, float To)? Slack(string name, DeathStyle style, bool hauler)
     {
         float side = name.EndsWith("_l", StringComparison.Ordinal) ? 1 : -1;
         if (style == DeathStyle.Figure)
@@ -153,6 +153,9 @@ internal sealed partial class WalkRig
             if (name.StartsWith("barrel_", StringComparison.Ordinal)) return (new Vector3(0.41f, 0, 0), 1.0f, 1.8f);
             return null;
         }
+        if (hauler)
+            // The gun mount holds; only the barrels sag.
+            return name.StartsWith("barrel_", StringComparison.Ordinal) ? (new Vector3(0.25f, 0, 0), 0.8f, 1.7f) : null;
         if (name.StartsWith("turret_", StringComparison.Ordinal)) return (new Vector3(0.08f, 0.45f, 0.05f), 0.5f, 1.8f);
         if (name.StartsWith("barrel_", StringComparison.Ordinal))
             return (new Vector3(0.35f, 0, 0), name.EndsWith('1') ? 0.45f : 1.55f, name.EndsWith('1') ? 1.0f : 2.2f);
@@ -315,11 +318,14 @@ internal sealed partial class WalkRig
                 default:
                 {
                     // Thighs rise and shins swing outward, one after another, so the hull sinks between its knees.
-                    float from = 0.3f + 0.28f * ((i - w.First + _legs.Length) % _legs.Length);
+                    // A hauler's many legs all give within the same time that four would.
+                    float spacing = _hauler ? 1.1f / _legs.Length : 0.28f;
+                    float from = 0.3f + spacing * ((i - w.First + _legs.Length) % _legs.Length);
                     float give = Drop(t, from, from + 0.55f);
                     hip = -0.55f * give;
                     shin = -0.55f * give;
-                    sole = 0;
+                    // Broad soles stay flat on the ground; a pointed claw goes with its shin.
+                    sole = _hauler ? -(hip + shin) : 0;
                     break;
                 }
             }
@@ -327,6 +333,7 @@ internal sealed partial class WalkRig
             leg.Shin.Basis = new Basis(leg.HingeAxis, shin) * leg.RestShinBasis;
             if (leg.Foot != null) leg.Foot.Basis = new Basis(leg.HingeAxis, sole) * leg.RestFootBasis;
         }
+        AimStruts();
     }
 
     /// <summary>Lower (or raise) the pose until the lowest point of the figure rests on the ground, and ease a fallen
