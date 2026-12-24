@@ -73,6 +73,30 @@ def face(ship, cell, pts, out, **kw):
     ship.poly(cell, inner)
 
 
+FULL_FACE = face
+
+
+def small_faces(limit=.004, edge=.30):
+    """For squads, whose figures are a few pixels a panel: faces under `limit` square units become a fan dark at its
+    corners, at under half the triangles."""
+    def fan(ship, cell, pts, out, **kw):
+        pts = [v3(p) for p in pts]
+        pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-5]
+        if len(pts) < 3:
+            return
+        normal = sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3))
+        if np.linalg.norm(normal) / 2 > limit:
+            FULL_FACE(ship, cell, pts, out, **kw)
+            return
+        if np.dot(normal, out) < 0:
+            pts, normal = pts[::-1], -normal
+        mid = sum(pts) / len(pts) + unit(normal) * .002
+        for i in range(len(pts)):
+            flat(ship, cell, [pts[i], pts[(i + 1) % len(pts)], mid], normal, shade=[edge, edge, 1.0])
+
+    globals()["face"] = fan
+
+
 def skin(ship, cell, rings, ends=(True, True), cells=None, **kw):
     """Plates on every face between successive rings, and on both ends. cells maps (band, side) to another cell."""
     rings = [[v3(p) for p in r] for r in rings]
@@ -156,6 +180,19 @@ def drum(ship, centre, axis, r, half, body="gun", rim="yellow", hub="steel", sid
             box_at = c + a * (half + .0135)
             u, w = basis(a)
             ship.box("dark", box_at, (r * .42, r * .09, .003), axes=[u, w, a])
+
+
+def joint(ship, centre, axis, r, half, body="gun", rim="yellow", hub="steel", sides=14, faces=(1, -1)):
+    """drum() at a third of the triangles, for figures with many small joints."""
+    c, d = v3(centre), unit(v3(axis))
+    lathe(ship, body, c, d, [(-half, r * .80), (-half * .66, r), (half * .66, r), (half, r * .80)], sides,
+          shades=[.45, 1, 1, .45])
+    for s in faces:
+        a = d * s
+        lathe(ship, rim, c, a, [(half - .001, r * .72), (half + .006, r * .62), (half + .004, r * .42)], sides,
+              shades=[.4, 1, .45], caps=(False, False))
+        lathe(ship, hub, c, a, [(half + .002, r * .42), (half + .009, r * .30), (half + .010, r * .06)], 8,
+              shades=[.5, 1, .8], caps=(False, False))
 
 
 def band(ship, cell, a, b, r, sides=16, chamfer=.003):
