@@ -58,15 +58,18 @@ internal sealed partial class MapRenderer
                 _actors.Remove(unit.Id);
                 actor = null;
             }
+            bool reused = actor != null;
             if (actor == null)
             {
                 actor = NewActor(art, unit.Owner, unit.Id);
                 _actors[unit.Id] = actor;
                 AddChild(actor);
             }
-            actor.Anchor = at;
+            actor.Anchor = SurfaceAnchor(at, actor);
             actor.Position = actor.Anchor;
-            actor.Rotation = new Vector3(0, FacingOf(unit), 0);
+            float yaw = FacingOf(unit);
+            if (reused && actor.Ship != null) actor.Ship.SteerTo(yaw);
+            else actor.Rotation = new Vector3(0, yaw, 0);
             actor.SetHealth(health);
             actor.Play(_session.ActivityOf(unit) is UnitActivity.Fortify or UnitActivity.Sentry ? "fortify" : "idle");
             actor.SeatOnGround();
@@ -82,6 +85,20 @@ internal sealed partial class MapRenderer
                 _facing.Remove(id);
             }
         }
+    }
+
+    private float SurfaceY(UnitActor actor, float x, float z) =>
+        (actor.Walk != null ? DrawnAt(x, z) : GroundAt(x, z)) + WalkLift;
+
+    private Vector3 SurfaceAnchor(Vector3 at, UnitActor actor) =>
+        new(at.X, SurfaceY(actor, at.X, at.Z), at.Z);
+
+    private Vector3 StandAnchor(Hex hex, UnitActor actor, float? nearX = null)
+    {
+        var at = PositionOf(hex) + StandOffsetOf(hex);
+        if (nearX is { } x && Period > 0) at.X += Mathf.Round((x - at.X) / Period) * Period;
+        at.Y = SurfaceY(actor, at.X, at.Z);
+        return at;
     }
 
     /// <summary>An actor showing <paramref name="art"/> in the owner's colour; <paramref name="unit"/> keeps a ship's idle

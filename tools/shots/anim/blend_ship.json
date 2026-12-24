@@ -1,0 +1,22 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  { "at": [39, 24], "type": "galley", "owner": 0 }
+ ],
+ "focus": [41, 24],
+ "anim": {
+  "seconds": 3.2,
+  "events": [
+   { "at": 0.4, "move": { "from": [39, 24], "path": [[40, 24], [41, 24]] } }
+  ],
+  "look": [[40, 24], [41, 24]]
+ },
+ "views": {
+  "close": { "pitch": 26, "yaw": 20, "distance": 3.8 }
+ }
+}

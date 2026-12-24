@@ -394,16 +394,18 @@ internal sealed partial class WalkRig
                 leg.RestAnklePos.X,
                 leg.RestAnklePos.Y + footGroundDelta + liftY,
                 leg.RestAnklePos.Z + strideZ);
-            leg.FootPitch = grounded ? slopePitch : Mathf.Lerp(slopePitch, swingPitch, 0.7f);
+            leg.FootPitch = grounded ? slopePitch : Mathf.Lerp(slopePitch, swingPitch, 0.7f * weight);
             leg.Grounded = grounded;
         }
 
         // 2. If a steep slope pulls any grounded foot beyond reach, crouch the body slightly so it stays planted.
+        // Blend swinging legs in as weight -> 0 so settling onto a slope never pops on the last frame.
         float extraDrop = 0f;
         for (int i = 0; i < _legs.Length; i++)
         {
             ref var leg = ref _legs[i];
-            if (!leg.Grounded) continue;
+            float groundWeight = leg.Grounded ? 1f : 1f - weight;
+            if (groundWeight <= 0f) continue;
             float maxR = (leg.L1 + leg.L2) * 0.975f;
             float dy = leg.TargetAnkleActor.Y - (leg.RestHipPos.Y + bobY);
             float du;
@@ -421,7 +423,7 @@ internal sealed partial class WalkRig
             if (distSq > maxR * maxR && maxR > Mathf.Abs(du))
             {
                 float maxNegDy = -Mathf.Sqrt(maxR * maxR - du * du);
-                float needDrop = maxNegDy - dy; // Positive drop to apply downward.
+                float needDrop = (maxNegDy - dy) * groundWeight; // Positive drop to apply downward.
                 if (needDrop > extraDrop) extraDrop = needDrop;
             }
         }
