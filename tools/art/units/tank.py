@@ -9,6 +9,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_tanks import (Ship, V, across, barrel, lathe, plate, round_bar, shell, split, bolt, bolts, box, cyl, flat, gun, loft, mirrored, panel, ring_at, track, unit,  # noqa: E402
                        wheel, write)
+from kit_tanks import soften  # noqa: E402
+
+soften(edge=.40, near=.70, foot=.60)
 
 ship = Ship()
 ship.part("hull")
