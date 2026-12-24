@@ -9,7 +9,7 @@ public sealed class RouteThinningTests
     private static readonly HexGrid Grid = new(new MapSpec(20, 20));
 
     /// <summary>Random networks of mixed looks with cities and rivers: both ends agree on every link, and hiding links
-    /// never splits a network. With one look and no cities or rivers, no tile keeps more than four links.</summary>
+    /// never splits a network.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -36,7 +36,6 @@ public sealed class RouteThinningTests
             foreach (var tile in Grid.Tiles)
             {
                 if (nodes[tile.Value] == null) continue;
-                int links = 0;
                 for (int d = 0; d < 6; d++)
                 {
                     if (Grid.Neighbor(tile, d) is not TileId other || nodes[other.Value] == null) continue;
@@ -45,33 +44,41 @@ public sealed class RouteThinningTests
                     all.Join(tile.Value, other.Value);
                     if (hidden) continue;
                     drawn.Join(tile.Value, other.Value);
-                    links++;
                 }
-                if (!mixed) Assert.True(links <= 4, $"round {round}: tile {tile.Value} draws {links} links");
             }
             foreach (var tile in Grid.Tiles)
                 Assert.True(drawn.Root(tile.Value) == drawn.Root(all.Root(tile.Value)), $"round {round}: tile {tile.Value} cut off");
         }
     }
 
-    /// <summary>A better road through a filled area of a lesser one, along any axis: its tiles keep four arms.</summary>
+    /// <summary>A map filled with one look: few tiles keep five or more links, and the links left differ from tile to
+    /// tile.</summary>
+    [Fact]
+    public void A_filled_area_is_irregular_with_small_junctions()
+    {
+        var grid = new HexGrid(new MapSpec(60, 60));
+        RouteNode? Node(TileId t) => new RouteNode(RouteLook.Road, false);
+        var shapes = grid.Tiles.Select(tile => Enumerable.Range(0, 6)
+                .Where(d => grid.Neighbor(tile, d) != null && !RouteThinning.Hidden(grid, tile, d, Node, (_, _) => false))
+                .Aggregate(0, (mask, d) => mask | 1 << d))
+            .ToArray();
+
+        Assert.InRange(shapes.Count(s => int.PopCount(s) > 4), 0, grid.Count / 10);
+        Assert.True(shapes.Distinct().Count() > 20);
+    }
+
+    /// <summary>A better road through a filled area of a lesser one is drawn unbroken along any axis.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
-    public void A_better_road_through_a_filled_area_keeps_four_arms(int axis)
+    public void A_better_road_through_a_filled_area_stays_whole(int axis)
     {
-        var line = new HashSet<TileId> { Grid.TileAt(10, 10) };
-        foreach (int d in (int[])[axis, axis + 3])
-            for (var (tile, i) = (Grid.TileAt(10, 10), 0); i < 4; i++) line.Add(tile = Grid.Neighbor(tile, d)!.Value);
+        var line = new List<TileId> { Grid.TileAt(5, 10) };
+        for (int i = 0; i < 8; i++) line.Add(Grid.Neighbor(line[^1], axis)!.Value);
         RouteNode? Node(TileId t) => new RouteNode(line.Contains(t) ? RouteLook.Railroad : RouteLook.Road, false);
 
-        var middle = Grid.TileAt(10, 10);
-        var drawn = Enumerable.Range(0, 6).Where(d => !RouteThinning.Hidden(Grid, middle, d, Node, (_, _) => false)).ToArray();
-
-        Assert.Equal(4, drawn.Length);
-        Assert.Contains(axis, drawn);
-        Assert.Contains(axis + 3, drawn);
+        Assert.All(line.SkipLast(1), tile => Assert.False(RouteThinning.Hidden(Grid, tile, axis, Node, (_, _) => false)));
     }
 
     private sealed class Union(int count)
