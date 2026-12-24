@@ -92,4 +92,6 @@ fin.skin(ship, spans=[0, .06, .13, .195, .235], chords=(0, .24, .70, 1),
          cells=lambda i, j, side: "yellow" if i == 3 else ("blue" if i >= 1 and j < 2 else "white"), caps=(False, True))
 for side in (1, -1):
     fin.edge(ship, .70, .02, .19, .0025, "iron", side, .0005)
+for s in (1, -1):
+    ship.exhaust("jet", V(s * .23, Y - .004, -.24), .044, .34)
 write(ship, "bomber")

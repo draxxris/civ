@@ -122,4 +122,5 @@ for s in (1, -1):
             c = "yellow" if cell == "yellow" else c
             plate(ship, c, [at(h0, z00) + side * .006, at(h1, z01) + side * .006, at(h1, z11) + side * .006,
                             at(h0, z10) + side * .006], side * .012)
+ship.exhaust("shimmer", V(0, Y + .018, -.50), .070, .45)
 write(ship, "f117")

@@ -18,6 +18,9 @@ RIGID = [(-.250, .045)]
 F = k.stretcher(RIGID, 1.70)
 
 
+k.cool_drives()
+
+
 def section(w, keel, sheer):
     h = sheer - keel
     return [(0, keel), (w * .66, keel + h * .03), (w * 1.02, keel + h * .28), (w * 1.12, keel + h * .50), (w * .90, sheer)]
@@ -203,14 +206,14 @@ k.prism(ship, "paint", k.shrink(o, .92), .034, o, .068, top="blade", bottom="dec
 k.prism(ship, "paint", o, .112, k.shrink(o, .93), .140, top="blade", bottom="wood")
 k.prism(ship, "iron", k.shrink(o, .86), .068, k.shrink(o, .86), .112)
 for x in (-.072, -.024, .024, .072):
-    ship.box("glow", (x, .090, -.4995), (.034, .038, .004))
+    ship.box("drive", (x, .090, -.4995), (.034, .038, .004))
     ship.box("gold", (x + .020, .090, -.501), (.006, .044, .008))
 ship.box("gold", (-.094, .090, -.501), (.006, .044, .008))
 for s in (1, -1):
-    k.grille(ship, "glow", (s * .150, .090, -.458), V(s * .006, 0, .045), V(0, .022, 0), (s, 0, -.2), 3, "iron")
+    k.grille(ship, "drive", (s * .150, .090, -.458), V(s * .006, 0, .045), V(0, .022, 0), (s, 0, -.2), 3, "iron")
     ship.tube("gold", [V(s * .140, .060, -.497), V(s * .160, .060, -.45)], .0055, 4, (True, True))
     ship.box("wood", (s * .085, .030, -.455), (.014, .064, .020))
-ship.box("glow", (0, .054, -.490), (.165, .008, .006))
+ship.box("drive", (0, .054, -.490), (.165, .008, .006))
 
 k.stretch(ship, F)
 ship.part("hull")
@@ -224,5 +227,7 @@ ship.part("hull")  # gun mouths, for the game's fire
 # The sponson guns, at their stretched places.
 ship.muzzles(lambda side: [V(side * .232, .134, F(z + dz)) for z in (-.33, .06) for dz in (-.018, .012)])
 
+for x in (-.072, -.024, .024, .072):  # the stern's four drive banks
+    ship.exhaust("fusion", V(x, .090, float(F(-.4995)) - .006), .026, .36)
 k.centre(ship)
 ship.write(output("fusion_carrier"))

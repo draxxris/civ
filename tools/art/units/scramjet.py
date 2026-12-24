@@ -138,4 +138,6 @@ for k in range(8):
             face(ship, c, q, sum(q) / 4 - V(x, Y + .006, sum(q)[2] / 4), w=.0035)
     face(ship, "dark", b, V(0, 0, -1), w=.004)
     rod(ship, (x, Y - .034, z0), (x, Y - .040, -.44), .016, "orange", 6, .010)
+for k in range(8):
+    ship.exhaust("plume", V(-.231 + k * .066, Y + .003, -.47), .017, .36)
 write(ship, "scramjet")

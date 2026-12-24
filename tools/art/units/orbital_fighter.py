@@ -49,4 +49,5 @@ for s, wing in zip((1, -1), wings):
 # intakes and fairings under the root
 for s in (1, -1):
     fairing(ship, s * .070, Y)
+ship.exhaust("plume", V(0, Y, -.50), .072, .55)
 write(ship, "orbital_fighter")

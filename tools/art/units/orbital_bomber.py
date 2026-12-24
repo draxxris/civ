@@ -58,6 +58,7 @@ for s in (1, -1):
 
     canopy(ship, body, x, Y)
     engine(ship, x, Y)
+    ship.exhaust("plume", V(x, Y, -.50), .072, .55)
 
     # the one outer wing
     stations = [(.07, .095, -.335, 0, .012), (.20, -.045, -.338, 0, .008), (.345, -.195, -.345, 0, .005)]

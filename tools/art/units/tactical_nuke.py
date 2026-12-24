@@ -59,4 +59,5 @@ for k in range(4):
     for z, h in ((.175, .012), (.065, .012), (-.29, .014), (-.45, .014)):
         block(ship, "grey", d * (R + .008) + V(0, 0, z), (.030, .030, .040), c=.006,
               axes=[d, unit(np.cross(V(0, 0, 1), d)), V(0, 0, 1)])
+ship.exhaust("rocket", V(0, 0, -.82), .090, .48)
 write(ship, "tactical_nuke")

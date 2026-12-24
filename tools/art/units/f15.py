@@ -86,4 +86,5 @@ pod(ship, (0, Y + .085, -.45), .11, .016, nose="grey", body="white", band="yello
 for x, z, r in ((0, .20, .026), (.085, -.17, .030), (-.085, -.17, .030)):
     rod(ship, (x, Y - .05, z), (x, r, z), .007, "steel", 8)
     wheel(ship, (x + (.012 if x >= 0 else -.012), r, z), r, .016, sides=12)
+ship.exhaust("jet", V(0, Y + .006, -.508), .052, .34)
 write(ship, "f15")

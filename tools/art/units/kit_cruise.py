@@ -51,6 +51,7 @@ def airframe(ship):
     # tail collar and nozzle
     collar(ship, -.675, .034, R * .68, .008, bolts=8)
     nozzle_bell(ship, -.69, R * .62, R * .70, .11, "iron")
+    ship.exhaust("rocket", V(0, 0, -.80), .048, .32)
     for a in (.6, math.pi / 2, 2.5):
         d = radial(a)
         plate(ship, "steel", [d * R * .69 + V(0, 0, z) + radial(a + math.pi / 2) * s * .012

@@ -93,4 +93,8 @@ for side in (1, -1):
     fin.edge(ship, .70, .02, .33, .0025, "iron", side, .0005)
 rod(ship, (0, Y + .39, -.73), (0, Y + .425, -.73), .005, "orange", 6, .002)
 rod(ship, (0, Y + .372, -.70), (0, Y + .372, -.80), .007, "grey", 8, .003)
+for s in (1, -1):
+    for x in (.265, .485):
+        for d in (-.038, .038):
+            ship.exhaust("jet", V(s * x + d, WY + wings[0].lift(x) - .063, wings[0].le(x) + .105 - .165), .030, .28)
 write(ship, "b52")

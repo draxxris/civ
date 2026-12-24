@@ -136,6 +136,7 @@ for s in (1, -1):
     revolve(ship, front + V(0, 0, -.006), (0, 0, 1), [(0, .037, "grey"), (.035, .032, "white"), (.125, .001, None)], 24, 1)
     # the exhaust: a lipped hole, dark inside, with its small centre cone
     at = front + V(0, 0, -.455)
+    ship.exhaust("jet", at, .036, .30)
     revolve(ship, at, (0, 0, 1), [(0, .044, "dark"), (.040, .036, "dark"), (.040, .001, None)], 28, 1)
     revolve(ship, at + V(0, 0, .040), back, [(0, .020, "iron"), (.048, .001, None)], 14, 1)
     # bands and round hatches

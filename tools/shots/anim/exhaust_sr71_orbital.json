@@ -1,0 +1,114 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    37,
+    23
+   ],
+   "type": "military:sr71",
+   "owner": 0
+  },
+  {
+   "at": [
+    37,
+    25
+   ],
+   "type": "military:orbital_bomber",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  25
+ ],
+ "anim": {
+  "seconds": 4.2,
+  "events": [
+   {
+    "at": 0.3,
+    "move": {
+     "from": [
+      37,
+      23
+     ],
+     "path": [
+      [
+       38,
+       23
+      ],
+      [
+       39,
+       23
+      ],
+      [
+       40,
+       23
+      ],
+      [
+       41,
+       23
+      ],
+      [
+       42,
+       23
+      ]
+     ]
+    }
+   },
+   {
+    "at": 0.3,
+    "move": {
+     "from": [
+      37,
+      25
+     ],
+     "path": [
+      [
+       38,
+       25
+      ],
+      [
+       39,
+       25
+      ],
+      [
+       40,
+       25
+      ],
+      [
+       41,
+       25
+      ],
+      [
+       42,
+       25
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    23
+   ],
+   [
+    40,
+    25
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "pitch": 40,
+   "yaw": 0,
+   "distance": 6.5
+  }
+ }
+}

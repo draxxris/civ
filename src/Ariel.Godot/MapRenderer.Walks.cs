@@ -20,7 +20,7 @@ internal sealed partial class MapRenderer
 
     /// <summary>One step of a walk. <paramref name="Art"/> is the unit's art once its move is over, which the session
     /// records for every step of it.</summary>
-    private readonly record struct Step(Vector3 From, Vector3 To, Hex ToHex, int After, string Art);
+    private readonly record struct Step(Vector3 From, Vector3 To, Hex ToHex, int After, string Art, bool Wet);
 
     private sealed class Walker(UnitActor actor, string type)
     {
@@ -82,8 +82,14 @@ internal sealed partial class MapRenderer
                 : SurfaceAnchor(PositionOf(step.From), walker.Actor);
             var to = SurfaceAnchor(PositionOf(step.To), walker.Actor);
             if (Period > 0) to.X += Mathf.Round((from.X - to.X) / Period) * Period;
-            walker.Steps.Enqueue(new Step(from, to, step.To, _battlesQueued, step.Art));
+            walker.Steps.Enqueue(new Step(from, to, step.To, _battlesQueued, step.Art, Wet(step.From) || Wet(step.To)));
         }
+    }
+
+    private bool Wet(Hex hex)
+    {
+        var plot = _session.Sim.State.PlotAt(hex);
+        return plot.IsLake || _session.Sim.Content.Get<Ariel.Content.Schema.TerrainDef>(plot.Terrain).IsWater;
     }
 
     /// <summary>Start the next battle once every step before it has finished; ones nobody can see are skipped.</summary>
@@ -136,7 +142,7 @@ internal sealed partial class MapRenderer
             var actor = walker.Actor;
             if (!walker.Steps.TryPeek(out var step))
             {
-                if (actor.Walk?.Active != true) _walked.Add(id);
+                if (actor.Walk?.Active != true && actor.Exhaust?.Active != true) _walked.Add(id);
                 continue;
             }
             if (walker.Time < 0)
@@ -169,6 +175,7 @@ internal sealed partial class MapRenderer
             var at = walker.StepFrom.Lerp(walker.StepTo, Glide(f, walker.First, walker.Steps.Count == 1));
             at.Y = SurfaceY(actor, at.X, at.Z);
             actor.Anchor = at;
+            actor.Exhaust?.Drive(step.Wet);
             if (f < 1f) continue;
             walker.Steps.Dequeue();
             walker.Time = -1;
@@ -183,7 +190,7 @@ internal sealed partial class MapRenderer
             if (walker.Steps.Count == 0)
             {
                 actor.Play("idle");
-                if (actor.Walk == null) _walked.Add(id);
+                if (actor.Walk == null && actor.Exhaust == null) _walked.Add(id); // A plume eases out first.
             }
             else if (walker.Steps.Peek().After > _battlesDone) actor.Play("idle");
         }

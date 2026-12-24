@@ -45,6 +45,16 @@ def _panelled_atlas() -> Image.Image:
 shipkit.atlas = _panelled_atlas
 
 
+def cool_drives():
+    """Adds the "drive" cell, the blue-white glow of a fusion drive, in place of the unused sail cell (so every other
+    cell of the atlas keeps its grain)."""
+    cells = [("drive", (*CELLS["sail"][:2], (96, 196, 255), "glow")) if name == "sail" else (name, cell)
+             for name, cell in CELLS.items()]
+    CELLS.clear()
+    CELLS.update(cells)
+    shipkit.MATERIAL_OF["drive"] = "drive"
+
+
 def face(ship: Ship, cell, pts, inside, shade=1.0):
     """A flat polygon turned to face away from the point `inside`."""
     pts = np.asarray(pts, float)
@@ -249,7 +259,7 @@ class Loft:
                           radius, 4, (True, True), turn=math.pi / 4)
 
 
-def drive(ship, x, z, width, y0, y1, depth=.085):
+def drive(ship, x, z, width, y0, y1, depth=.085, glow="glow"):
     """A yellow hood standing from z forward, its glowing mouth raked up and aft."""
     h, w, rake = y1 - y0, width / 2, (y1 - y0) * .5
     low = [(x - w, z), (x + w, z), (x + w, z + depth), (x - w, z + depth)]
@@ -260,7 +270,7 @@ def drive(ship, x, z, width, y0, y1, depth=.085):
     mid = V(x, (y0 + y1) / 2, z + rake / 2) + out * .004
     tall = float(np.hypot(h, rake)) * .66
     axes = [V(1, 0, 0), up, out]
-    ship.box("glow", mid, (width * .62, tall, .004), axes=axes)
+    ship.box(glow, mid, (width * .62, tall, .004), axes=axes)
     for dx in (-width * .11, width * .11):
         ship.box("red", mid + out * .004 + V(dx, 0, 0), (width * .05, tall, .004), axes=axes)
     for d in (-1, 1):

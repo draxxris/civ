@@ -143,4 +143,6 @@ Body([(-.17, .010), (-.06, .085), (.14, .090), (.30, .050), (.36, .012)], top=[(
 for s in (1, -1):
     face(ship, "yellow", [V(s * .093, Y - .045, .10), V(s * .093, Y - .045, .03), V(s * .086, Y - .062, .03), V(s * .086, Y - .062, .10)],
          V(s, -.2, 0))
+for s in (1, -1):  # no flame, so no nozzle: the heat leaves the trailing edge behind each intake
+    ship.exhaust("shimmer", V(s * .105, Y + .022, -.29), .055, .40)
 write(ship, "stealth_bomber")

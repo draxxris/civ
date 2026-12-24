@@ -1,0 +1,153 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    37,
+    22
+   ],
+   "type": "military:fusion_battleship",
+   "owner": 0
+  },
+  {
+   "at": [
+    37,
+    24
+   ],
+   "type": "military:fusion_carrier",
+   "owner": 0
+  },
+  {
+   "at": [
+    37,
+    26
+   ],
+   "type": "military:fusion_cruiser",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  39,
+  24
+ ],
+ "anim": {
+  "seconds": 8.0,
+  "events": [
+   {
+    "at": 0.3,
+    "move": {
+     "from": [
+      37,
+      22
+     ],
+     "path": [
+      [
+       38,
+       22
+      ],
+      [
+       39,
+       22
+      ],
+      [
+       40,
+       22
+      ],
+      [
+       41,
+       22
+      ],
+      [
+       42,
+       22
+      ]
+     ]
+    }
+   },
+   {
+    "at": 0.3,
+    "move": {
+     "from": [
+      37,
+      24
+     ],
+     "path": [
+      [
+       38,
+       24
+      ],
+      [
+       39,
+       24
+      ],
+      [
+       40,
+       24
+      ],
+      [
+       41,
+       24
+      ],
+      [
+       42,
+       24
+      ]
+     ]
+    }
+   },
+   {
+    "at": 0.3,
+    "move": {
+     "from": [
+      37,
+      26
+     ],
+     "path": [
+      [
+       38,
+       26
+      ],
+      [
+       39,
+       26
+      ],
+      [
+       40,
+       26
+      ],
+      [
+       41,
+       26
+      ],
+      [
+       42,
+       26
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    39,
+    22
+   ],
+   [
+    39,
+    26
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "pitch": 38,
+   "yaw": -55,
+   "distance": 6.0
+  }
+ }
+}

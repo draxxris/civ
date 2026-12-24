@@ -147,4 +147,6 @@ for k in range(4):
     for r, z in ((R + .255, -.700), (R + .255, -.575), (R * 1.08, -.345)):
         block(ship, "orange", d * r + V(0, 0, z), (.030, .030, .045), c=.006,
               axes=[d, unit(np.cross(V(0, 0, 1), d)), V(0, 0, 1)])
+for x in (-.028, .028):
+    ship.exhaust("fusion", V(x, 0, -.80), .034, .46)
 write(ship, "fusion_nova")

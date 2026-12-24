@@ -87,4 +87,5 @@ for s in (1, -1):
                          V(x, TY - .056, TZ + .006)], (1, 0, 0), .016)
     line(ship, [V(x + s * .008, TY - .036, TZ - .040), V(x + s * .008, TY + .068, TZ - .040)], .0018, "steel")
 
+ship.exhaust("early", V(0, JY, -.30), .028, .20)
 write(ship, "v1")
