@@ -7,13 +7,15 @@ namespace Ariel.Client;
 /// How a unit's model meets the ground, the one place that decides it. <see cref="ModelCache"/> sets the model's height
 /// under its actor from <see cref="ModelLift"/>, so that a land unit's base ends a hair below the surface; on uneven ground
 /// <see cref="Seat"/> settles and tips the whole figure to fit what it stands on. Ships, aircraft and units that hover
-/// (<see cref="UnitFooting.Hover"/>) keep the height their models were authored at and are never seated.
+/// (<see cref="UnitFooting.Hover"/>) keep the height their models were authored at, raised by any
+/// <see cref="UnitDef.ModelAltitude"/>, and are never seated.
 /// </summary>
 /// <param name="Grounded">Whether the unit stands on the ground at all.</param>
 /// <param name="Middle">The middle of the base that touches the ground (x, z), in actor space.</param>
 /// <param name="Half">Half that base's width and length, in actor space.</param>
 /// <param name="Bite">How far the base lies below the surface, in world units.</param>
-internal readonly record struct Footing(bool Grounded, Vector2 Middle, Vector2 Half, float Bite)
+/// <param name="Altitude">How high a model that is not grounded flies above its authored height, in world units.</param>
+internal readonly record struct Footing(bool Grounded, Vector2 Middle, Vector2 Half, float Bite, float Altitude = 0)
 {
     /// <summary>How far a unit's actor stands above the surface, so that what is drawn at its origin (the contact shadow,
     /// the health bar) clears the ground.</summary>
@@ -37,7 +39,7 @@ internal readonly record struct Footing(bool Grounded, Vector2 Middle, Vector2 H
         footing == UnitFooting.Surface ? SurfaceBite : rolls ? RollingBite : FootBite;
 
     /// <summary>The model's height over its actor's origin, given the draught its data asks for.</summary>
-    public float ModelLift(float draft) => Grounded ? -(AnchorLift + Bite) : AuthoredLift - draft;
+    public float ModelLift(float draft) => Grounded ? -(AnchorLift + Bite) : AuthoredLift + Altitude - draft;
 
     /// <summary>
     /// The pose that fits the figure to the ground under its base, about an actor at <paramref name="anchor"/> turned by

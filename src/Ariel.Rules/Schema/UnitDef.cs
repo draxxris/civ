@@ -131,6 +131,10 @@ public sealed class UnitDef : GameContentDef
     /// <summary>How the unit's model meets the ground on screen; null for its domain's way
     /// (<see cref="DomainDef.ModelFooting"/>).</summary>
     public UnitFooting? ModelFooting { get; init; } = null;
+
+    /// <summary>How high a hovering model flies above its authored height, in percent of a tile's width; null takes the
+    /// domain's (<see cref="DomainDef.ModelAltitude"/>). Grounded models ignore it.</summary>
+    public int? ModelAltitude { get; init; } = null;
     /// <summary>How the unit's model moves as a ship on screen: it bobs, leaves a wake under way, rows any oars it has, fights
     /// and sinks in the ways named here. Null for a unit drawn without any of it.</summary>
     public ShipAnimation? ShipAnimation { get; init; } = null;

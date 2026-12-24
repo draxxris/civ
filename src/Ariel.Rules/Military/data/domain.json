@@ -4,6 +4,7 @@
     "help": "",
     "icon": "",
     "id": "military:domain_air",
+    "modelAltitude": 30,
     "name": "Air Units",
     "pedia": "",
     "requirements": null,
