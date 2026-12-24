@@ -113,14 +113,34 @@ internal sealed partial class MapRenderer
     private static T LinkLook<T>(T own, T theirs, bool cityHere, bool cityThere, bool first) =>
         cityHere ? (cityThere && first ? own : theirs) : cityThere ? own : theirs;
 
-    /// <summary>The neighbours (direction in <c>Hex.Directions</c> order, tile, route) the local team knows to carry a route.</summary>
+    /// <summary>The tiles of the known cities, as of the last <see cref="BuildLand"/>.</summary>
+    private HashSet<TileId> _routeCities = new();
+
+    /// <summary>The neighbours (direction in <c>Hex.Directions</c> order, tile, route) the tile's drawn routes link to: those
+    /// the local team knows to carry a route, less the links <see cref="RouteThinning"/> leaves undrawn.</summary>
     private IEnumerable<(int Direction, TileId Tile, string Route)> RoutedNeighbours(TileId tile)
     {
         var grid = _session.Sim.State.Grid;
         for (int d = 0; d < 6; d++)
-            if (grid.Neighbor(tile, d) is TileId n && n != tile && _session.PerceivedPlot(n)?.Route is { } route)
+            if (grid.Neighbor(tile, d) is TileId n && n != tile && _session.PerceivedPlot(n)?.Route is { } route
+                && !RouteThinning.Hidden(grid, tile, d, RouteNodeOf, RiverAlong))
                 yield return (d, n, route);
     }
+
+    private RouteNode? RouteNodeOf(TileId tile) => _session.PerceivedPlot(tile)?.Route is { } route
+        ? new RouteNode(LookOfRoute(route), _routeCities.Contains(tile))
+        : null;
+
+    /// <summary><see cref="RouteLooks.Of"/> by route id, kept because thinning asks it of every routed tile many times.</summary>
+    private readonly Dictionary<string, RouteLook> _lookOfRoute = new();
+
+    private RouteLook LookOfRoute(string route) => _lookOfRoute.TryGetValue(route, out var look)
+        ? look : _lookOfRoute[route] = RouteLooks.Of(_session.Sim.Content, route);
+
+    private bool RiverAlong(TileId tile, int direction) =>
+        ((_session.PerceivedPlot(tile)?.RiverEdges ?? 0) & (1 << direction)) != 0
+        || _session.Sim.State.Grid.Neighbor(tile, direction) is TileId n
+            && ((_session.PerceivedPlot(n)?.RiverEdges ?? 0) & (1 << ((direction + 3) % 6))) != 0;
 
     /// <summary>Lays all planned routes over the terrain (<see cref="RouteProfile"/>), then sends the ground ribbons to
     /// <paramref name="ground"/> and the decks, bridges, supports and masts to <paramref name="parts"/>. Fog is the shaders'
