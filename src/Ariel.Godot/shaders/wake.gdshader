@@ -1,5 +1,5 @@
 // A ship's wake (Ships/ShipWake): two bright arms of foam along the ribbon's edges and churned water between them near the
-// hull. UV = (across -1..1, distance travelled), UV2.x = distance behind the bow, COLOR.a = freshness.
+// hull. UV = (across -1..1, distance travelled), UV2.x = distance behind the stern (0 along the hull), COLOR.a = freshness.
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 
