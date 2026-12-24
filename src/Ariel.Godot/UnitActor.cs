@@ -1,3 +1,4 @@
+using Ariel.Content.Schema;
 using Godot;
 
 namespace Ariel.Client;
@@ -5,7 +6,7 @@ namespace Ariel.Client;
 /// <summary>
 /// One unit standing on the map: a 3D model (or a 3D question-mark placeholder when the unit has no .glb) under a
 /// floating faction banner. Plays the model's idle/fortify/attack/hurt/die clips, and falls back to simple code-driven
-/// motion for any clip it lacks.
+/// motion for any clip it lacks. A ship (<see cref="ShipRig"/>) moves by its own rig instead of that fallback.
 /// </summary>
 internal sealed partial class UnitActor : Node3D
 {
@@ -32,6 +33,12 @@ internal sealed partial class UnitActor : Node3D
     public float Shake { get => _shake; set => SetMotion(ref _shake, value); }
     public float Fall { get => _fall; set => SetMotion(ref _fall, value); }
     private float _lunge, _shake, _fall;
+    private readonly GeometryInstance3D[] _hull = [];
+    private Node3D? _footShadow;
+    private float _fade;
+
+    /// <summary>The ship's motion, or null for a unit that is not drawn as one. A ship processes every frame.</summary>
+    public ShipRig? Ship { get; }
 
     private void SetMotion(ref float field, float value)
     {
@@ -41,12 +48,12 @@ internal sealed partial class UnitActor : Node3D
     }
 
     // Only the procedural battle pose needs this callback. Child animation players keep processing.
-    public override void _Ready() => SetProcess(Lunge != 0 || Shake != 0 || Fall != 0);
+    public override void _Ready() => SetProcess(Ship != null || Lunge != 0 || Shake != 0 || Fall != 0);
 
     /// <summary>The owner's colour the banner and figurine are drawn in.</summary>
     public Color OwnerColor { get; }
 
-    public UnitActor(Node3D? model, Color owner)
+    public UnitActor(Node3D? model, Color owner, ShipAnimation? ship = null, SeaEffects? sea = null, int seed = 0)
     {
         OwnerColor = owner;
         AddChild(_pivot);
@@ -55,7 +62,12 @@ internal sealed partial class UnitActor : Node3D
         AddChild(_health);
         model ??= QuestionMark(owner);
         _pivot.AddChild(model);
-        AddShadows(model);
+        var bounds = AddShadows(model);
+        if (ship != null && sea != null)
+        {
+            Ship = new ShipRig(this, model, ship, sea, bounds, seed);
+            _hull = model.FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>().ToArray();
+        }
         _player = FindPlayer(model);
         if (_player != null) IndexClips(_player);
     }
@@ -76,13 +88,13 @@ internal sealed partial class UnitActor : Node3D
 
     /// <summary>The model casts the sun's shadow (<see cref="SunShadows"/>), and a soft contact shadow under its feet
     /// (<see cref="ContactShadows"/>) keeps it on the ground where the sun's shadow map is too coarse to show a figure.</summary>
-    private void AddShadows(Node3D model)
+    private Aabb AddShadows(Node3D model)
     {
         var bounds = new Aabb();
         bool any = false;
         Visit(model, model.Transform);
-        if (!any) return;
-        AddChild(new MeshInstance3D
+        if (!any) return bounds;
+        AddChild(_footShadow = new MeshInstance3D
         {
             Name = "FootShadow", Mesh = ContactShadows.Mesh, MaterialOverride = ContactShadows.UnderFigures,
             Transform = ContactShadows.Foot(bounds, 1f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -100,6 +112,15 @@ internal sealed partial class UnitActor : Node3D
             foreach (var child in node.GetChildren())
                 Visit(child, child is Node3D spatial ? toActor * spatial.Transform : toActor);
         }
+        return bounds;
+    }
+
+    /// <summary>Face <paramref name="direction"/>, <paramref name="beam"/> radians off it for a ship, which turns there at its
+    /// own pace; anything else faces it at once.</summary>
+    public void TurnToward(Vector3 direction, float beam = 0)
+    {
+        if (Ship != null) Ship.Steer(direction, beam);
+        else FaceToward(direction);
     }
 
     /// <summary>Face a direction on the ground (x, z); zero length keeps the current facing.</summary>
@@ -132,11 +153,25 @@ internal sealed partial class UnitActor : Node3D
         // Banners billboard, so "right of the head" is the camera's right, not a fixed world direction.
         if (GetViewport()?.GetCamera3D() is { } camera)
             _banner.GlobalPosition = GlobalPosition + new Vector3(0, BannerHeight, 0) + camera.GlobalBasis.X * BannerSideOffset;
+        if (Ship != null)
+        {
+            PoseShip(Ship, (float)delta);
+            return;
+        }
         var motion = new Vector3(Shake, 0, Lunge);
         float rise = MotionRise(motion);
         _pivot.Position = motion + new Vector3(0, rise - Fall * 0.2f, 0);
         _pivot.Rotation = new Vector3(0, 0, HasClip("die") ? 0 : Fall * Mathf.Pi / 2);
         SetProcess(motion != Vector3.Zero);
+    }
+
+    private void PoseShip(ShipRig ship, float delta)
+    {
+        _pivot.Transform = ship.Update(delta).Translated(new Vector3(0, 0, Lunge));
+        if (ship.Sinking && _footShadow != null) _footShadow.Visible = false;
+        if (ship.Fade == _fade) return;
+        _fade = ship.Fade;
+        foreach (var part in _hull) part.Transparency = _fade;
     }
 
     private float MotionRise(Vector3 motion)

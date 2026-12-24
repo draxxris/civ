@@ -9,6 +9,9 @@ internal sealed partial class MapRenderer
     private const float StrikeTime = 0.3f, FinaleTime = 0.45f, HoldTime = 0.15f, MaxLunge = 0.35f;
     private const float FacingStep = Mathf.Pi / 3, FacingOffset = Mathf.Pi / 6;
 
+    /// <summary>A battle with a ship that turns to fight starts with this long to come round.</summary>
+    private const float TurnTime = 0.55f;
+
     private sealed class Battle(BattlePlayback playback, UnitActor attacker, UnitActor defender, Vector3 from, Vector3 to, bool[] strikes, bool slides)
     {
         public BattlePlayback Playback { get; } = playback;
@@ -21,6 +24,13 @@ internal sealed partial class MapRenderer
         public float Time { get; set; }
         public int Strike { get; set; } = -1;
         public bool Finale { get; set; }
+        /// <summary>Whether the current blow has landed on its target.</summary>
+        public bool Landed { get; set; }
+        /// <summary>Seconds before the first blow, and each blow's length.</summary>
+        public float Prelude { get; init; }
+        public float[] Durations { get; init; } = [];
+        public float StrikesEnd { get; init; }
+        public float FinaleDuration { get; init; }
     }
 
     private readonly Dictionary<int, UnitActor> _actors = new();
@@ -50,8 +60,7 @@ internal sealed partial class MapRenderer
             }
             if (actor == null)
             {
-                var colour = OwnerColor(unit.Owner);
-                actor = new UnitActor(_models.Instantiate(art, colour), colour) { Ground = GroundAt, Art = art };
+                actor = NewActor(art, unit.Owner, unit.Id);
                 _actors[unit.Id] = actor;
                 AddChild(actor);
             }
@@ -69,6 +78,13 @@ internal sealed partial class MapRenderer
             _facing.Remove(id);
         }
     }
+
+    /// <summary>An actor showing <paramref name="art"/> in the owner's colour; <paramref name="unit"/> keeps a ship's idle
+    /// bob in step from one actor to the next.</summary>
+    private UnitActor NewActor(string art, int owner, int unit) => NewActor(art, OwnerColor(owner), unit);
+
+    private UnitActor NewActor(string art, Color colour, int unit) =>
+        new(_models.Instantiate(art, colour), colour, _models.ShipOf(art), _sea, unit) { Ground = GroundAt, Art = art };
 
     /// <summary>One of the six hex facings: the direction of the unit's last step, or the previous facing.</summary>
     private float FacingOf(Unit unit)
@@ -116,16 +132,41 @@ internal sealed partial class MapRenderer
         var from = WorldOf(p.AttackerHex, 0.015f);
         var to = WorldOf(p.DefenderHex, 0.015f);
         if (Period > 0) to.X += Mathf.Round((from.X - to.X) / Period) * Period;
-        var attacker = new UnitActor(_models.Instantiate(p.AttackerType, OwnerColor(p.AttackerOwner)), OwnerColor(p.AttackerOwner)) { Anchor = from, Ground = GroundAt };
-        var defender = new UnitActor(_models.Instantiate(p.DefenderType, OwnerColor(p.DefenderOwner)), OwnerColor(p.DefenderOwner)) { Anchor = to, Ground = GroundAt };
-        AddChild(attacker);
-        AddChild(defender);
-        attacker.FaceToward(to - from);
-        defender.FaceToward(from - to);
+        var attacker = NewActor(p.AttackerType, p.AttackerOwner, p.AttackerId);
+        var defender = NewActor(p.DefenderType, p.DefenderOwner, p.DefenderId);
+        StandIn(attacker, p.AttackerId, from, to - from);
+        StandIn(defender, p.DefenderId, to, from - to);
         attacker.Play("idle");
         defender.Play("idle");
         bool slides = p.WinnerId == p.AttackerId && _session.Sim.State.FindUnit(p.AttackerId)?.Position == p.DefenderHex;
-        return new Battle(p, attacker, defender, from, to, Strikes(p), slides);
+        var strikes = Strikes(p);
+        var durations = strikes.Select(byAttacker => (byAttacker ? attacker : defender).Ship?.Attack.Duration ?? StrikeTime).ToArray();
+        float prelude = attacker.Ship?.Attack.Beam > 0 || defender.Ship?.Attack.Beam > 0 ? TurnTime : 0;
+        var loser = p.LoserId == p.AttackerId ? attacker : defender;
+        ComeAbout(attacker, defender);
+        ComeAbout(defender, attacker);
+        return new Battle(p, attacker, defender, from, to, strikes, slides)
+        {
+            Prelude = prelude, Durations = durations, StrikesEnd = prelude + durations.Sum(),
+            FinaleDuration = p.LoserDied && loser.Ship is { } sunk ? sunk.SinkDuration : FinaleTime,
+        };
+    }
+
+    /// <summary>Put a fighter on its plot. A ship keeps the way it was lying and comes round from there.</summary>
+    private void StandIn(UnitActor actor, int unit, Vector3 at, Vector3 toEnemy)
+    {
+        actor.Anchor = at;
+        actor.Position = at;
+        AddChild(actor);
+        if (actor.Ship != null) actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(unit), 0);
+        else actor.FaceToward(toEnemy);
+    }
+
+    private static void ComeAbout(UnitActor ship, UnitActor enemy)
+    {
+        if (ship.Ship is not { } rig) return;
+        ship.TurnToward(enemy.Anchor - ship.Anchor, rig.Attack.Beam);
+        rig.Aim(enemy.Anchor + (ship.Position - ship.Anchor));
     }
 
     /// <summary>Who lands each blow, true for the attacker; at most four, ending with the winner's.</summary>
@@ -156,24 +197,12 @@ internal sealed partial class MapRenderer
     private void Advance(Battle b, float delta)
     {
         b.Time += delta;
-        float strikesEnd = b.Strikes.Length * StrikeTime;
         var a = b.Attacker; var d = b.Defender;
-        if (b.Time < strikesEnd) { Exchange(b); return; }
-        if (!b.Finale)
-        {
-            b.Finale = true;
-            a.Lunge = d.Lunge = a.Shake = d.Shake = 0;
-            var (winner, loser) = b.Playback.WinnerId == b.Playback.AttackerId ? (a, d) : (d, a);
-            winner.Play("idle");
-            if (b.Playback.LoserDied)
-            {
-                loser.Play("die", FinaleTime);
-                var p = b.Playback;
-                _sounds.Play(_session.Voice(p.LoserId == p.AttackerId ? p.AttackerType : p.DefenderType, Audio.UnitSound.Die));
-            }
-            else loser.Play("idle");
-        }
-        float f = Mathf.Clamp((b.Time - strikesEnd) / FinaleTime, 0f, 1f);
+        if (b.Time < b.Prelude) return;
+        if (b.Time < b.StrikesEnd) { Exchange(b); return; }
+        if (!b.Finale) StartFinale(b);
+        float since = b.Time - b.StrikesEnd;
+        float f = Mathf.Clamp(since / FinaleTime, 0f, 1f);
         if (b.Playback.LoserDied)
         {
             var loser = b.Playback.LoserId == b.Playback.AttackerId ? a : d;
@@ -181,30 +210,74 @@ internal sealed partial class MapRenderer
         }
         if (b.Slides)
         {
-            var at = b.From.Lerp(b.To, f * f * (3 - 2 * f));
+            // The winner moves up once the loser is out of its way: at the end of a long finale.
+            float s = Mathf.Clamp((since - (b.FinaleDuration - FinaleTime)) / FinaleTime, 0f, 1f);
+            if (s > 0) a.TurnToward(b.To - b.From);
+            var at = b.From.Lerp(b.To, s * s * (3 - 2 * s));
             at.Y = GroundAt(at.X, at.Z) + 0.015f;
             a.Anchor = at;
         }
-        if (b.Time >= strikesEnd + FinaleTime + HoldTime) EndBattle(b);
+        if (since >= b.FinaleDuration + HoldTime) EndBattle(b);
+    }
+
+    private void StartFinale(Battle b)
+    {
+        b.Finale = true;
+        var a = b.Attacker; var d = b.Defender;
+        a.Lunge = d.Lunge = a.Shake = d.Shake = 0;
+        bool attackerWon = b.Playback.WinnerId == b.Playback.AttackerId;
+        var (winner, loser) = attackerWon ? (a, d) : (d, a);
+        winner.Play("idle");
+        Resume(winner, b.Playback.WinnerId);
+        if (b.Playback.LoserDied)
+        {
+            loser.Play("die", FinaleTime);
+            loser.Ship?.Sink();
+            var p = b.Playback;
+            _sounds.Play(_session.Voice(p.LoserId == p.AttackerId ? p.AttackerType : p.DefenderType, Audio.UnitSound.Die));
+        }
+        else
+        {
+            loser.Play("idle");
+            Resume(loser, b.Playback.LoserId);
+        }
+    }
+
+    /// <summary>A ship done fighting trains its guns fore and aft and comes back to the way it was lying.</summary>
+    private void Resume(UnitActor actor, int unit)
+    {
+        if (actor.Ship is not { } rig) return;
+        rig.Relax();
+        rig.SteerTo(_facing.GetValueOrDefault(unit));
     }
 
     private void Exchange(Battle b)
     {
-        int i = Mathf.Min((int)(b.Time / StrikeTime), b.Strikes.Length - 1);
-        float f = Mathf.Clamp((b.Time - i * StrikeTime) / StrikeTime, 0f, 1f);
+        int i = 0;
+        float start = b.Prelude;
+        while (i < b.Strikes.Length - 1 && b.Time >= start + b.Durations[i]) start += b.Durations[i++];
+        float into = b.Time - start, f = Mathf.Clamp(into / b.Durations[i], 0f, 1f);
         bool attackerHits = b.Strikes[i];
         var hitter = attackerHits ? b.Attacker : b.Defender;
         var victim = attackerHits ? b.Defender : b.Attacker;
         if (i != b.Strike)
         {
             b.Strike = i;
-            hitter.Play("attack", StrikeTime);
-            victim.Play("hurt", StrikeTime);
+            b.Landed = false;
+            hitter.Play("attack", b.Durations[i]);
+            victim.Play("hurt", b.Durations[i]);
+            hitter.Ship?.Attack.Fire(hitter.Ship, victim.Position, _sea);
             var p = b.Playback;
             _sounds.Play(_session.Voice(attackerHits ? p.AttackerType : p.DefenderType, Audio.UnitSound.Attack));
             _sounds.Play(_session.Voice(attackerHits ? p.DefenderType : p.AttackerType, Audio.UnitSound.Hurt));
         }
-        hitter.Lunge = hitter.HasClip("attack") ? 0 : Mathf.Sin(f * Mathf.Pi) * MaxLunge;
+        if (!b.Landed && into >= (hitter.Ship?.Attack.HitAt ?? b.Durations[i] * 0.4f))
+        {
+            b.Landed = true;
+            victim.Ship?.Hit(hitter.Position);
+        }
+        bool lunges = !hitter.HasClip("attack") && hitter.Ship?.Attack.Lunges != false;
+        hitter.Lunge = lunges ? Mathf.Sin(f * Mathf.Pi) * MaxLunge : 0;
         hitter.Shake = 0;
         victim.Lunge = 0;
         victim.Shake = !victim.HasClip("hurt") && f > 0.4f ? Mathf.Sin(f * 50f) * 0.05f * (1 - f) : 0;

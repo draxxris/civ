@@ -1,0 +1,298 @@
+using Ariel.Content.Schema;
+using Godot;
+
+namespace Ariel.Client;
+
+/// <summary>A gun's mouth on a ship's model (an empty node named <c>muzzle*</c>): the side of the hull it is on (+1 port,
+/// -1 starboard, in the model's frame) and the turret it rides, if any.</summary>
+internal readonly record struct ShipMuzzle(Node3D Node, float Side, ShipTurret? Turret);
+
+/// <summary>A <c>turret_N</c> node that trains on the ship's target. It rests facing the way its muzzles point.</summary>
+internal sealed class ShipTurret(Node3D node, Node3D ship, int index, float rest)
+{
+    private const float Arc = 2.5f, Speed = 5f;
+    private float _angle, _wanted;
+
+    public int Index { get; } = index;
+    /// <summary>Whether it can point at what it was last aimed at.</summary>
+    public bool Bears { get; private set; } = true;
+
+    public void Aim(Vector3 toTarget)
+    {
+        float wanted = Mathf.AngleDifference(rest + ship.Rotation.Y, Mathf.Atan2(toTarget.X, toTarget.Z));
+        Bears = Mathf.Abs(wanted) <= Arc;
+        _wanted = Bears ? wanted : 0;
+    }
+
+    public void Relax() => _wanted = 0;
+
+    /// <summary>The way the barrels point, level, in the world.</summary>
+    public Vector3 Barrel()
+    {
+        float yaw = ship.Rotation.Y + rest + _angle;
+        return new Vector3(Mathf.Sin(yaw), 0.05f, Mathf.Cos(yaw));
+    }
+
+    public void Update(float delta)
+    {
+        if (_angle == _wanted) return;
+        _angle = Mathf.MoveToward(_angle, _wanted, Speed * delta);
+        node.Rotation = new Vector3(0, _angle, 0);
+    }
+}
+
+/// <summary>An <c>oar_left_N</c> or <c>oar_right_N</c> node, pivoting at its oarlock.</summary>
+internal readonly record struct ShipOar(Node3D Node, float Side);
+
+/// <summary>
+/// The motion of one ship's model (<see cref="UnitDef.ShipAnimation"/>): the idle bob, turning to a heading, rowing while
+/// under way and the wake behind it, the roll of its own guns and of hits, and sinking. It reads the parts it moves from
+/// the model's node names, and updates without allocating.
+/// </summary>
+internal sealed class ShipRig
+{
+    private const float TurnSpeed = 5f, RollStiffness = 70f, RollDamping = 3.2f, SinkSeconds = 2.8f;
+    /// <summary>A ship moving slower than this (world units a second) is not under way.</summary>
+    private const float Underway = 0.15f;
+    private const float StrokeSeconds = 0.8f, Sweep = 0.42f, Lift = 0.36f, Dip = 0.07f;
+
+    private readonly Node3D _actor;
+    private readonly SeaEffects _effects;
+    private readonly ShipSinking _sinking;
+    private readonly List<ShipMuzzle> _muzzles = new();
+    private readonly List<ShipTurret> _turrets = new();
+    private readonly List<ShipOar> _oars = new();
+    private readonly float _halfLength, _halfBeam, _phase;
+
+    private float? _heading;
+    private Vector3? _aim;
+    private float _roll, _rollSpeed, _push, _pushSpeed, _stroke, _rowing, _speed;
+    private float _sinkTime = -1, _foam, _bubbles, _smoke, _spray;
+    private Vector3 _last;
+    private bool _placed;
+    private ShipWake? _wake;
+
+    public ShipRig(Node3D actor, Node3D model, ShipAnimation animation, SeaEffects effects, Aabb bounds, int seed)
+    {
+        _actor = actor;
+        _effects = effects;
+        _sinking = animation.Sinking;
+        Attack = ShipAttackStyle.For(animation.Attack);
+        _halfLength = Mathf.Max(bounds.Size.Z / 2, 0.2f);
+        _halfBeam = Mathf.Min(bounds.Size.X / 2, _halfLength * 0.3f);
+        _phase = seed % 97 / 97f * Mathf.Tau;
+        Collect(model, null, Transform3D.Identity);
+    }
+
+    public ShipAttackStyle Attack { get; }
+    public IReadOnlyList<ShipMuzzle> Muzzles => _muzzles;
+    public Vector3 Position => _actor.GlobalPosition;
+    public bool Sinking => _sinkTime >= 0;
+    public float SinkDuration => SinkSeconds;
+
+    private void Collect(Node node, ShipTurret? turret, Transform3D toShip)
+    {
+        foreach (var child in node.GetChildren())
+        {
+            if (child is not Node3D spatial) continue;
+            var placed = toShip * spatial.Transform;
+            string name = spatial.Name;
+            var mine = turret;
+            if (name.StartsWith("turret_", StringComparison.Ordinal))
+            {
+                // Its muzzles say which way it faces.
+                float rest = 0;
+                foreach (var part in spatial.GetChildren())
+                    if (part is Node3D muzzle && muzzle.Position.Z < 0) rest = Mathf.Pi;
+                _turrets.Add(mine = new ShipTurret(spatial, _actor, _turrets.Count, rest));
+            }
+            else if (name.StartsWith("muzzle", StringComparison.Ordinal))
+                _muzzles.Add(new ShipMuzzle(spatial, Mathf.Sign(placed.Origin.X), turret));
+            else if (name.StartsWith("oar_", StringComparison.Ordinal))
+                _oars.Add(new ShipOar(spatial, Mathf.Sign(placed.Origin.X)));
+            Collect(spatial, mine, placed);
+        }
+    }
+
+    /// <summary>The side (+1 port, -1 starboard) a direction lies on.</summary>
+    public float SideOf(Vector3 direction) => direction.Dot(_actor.Basis.X) >= 0 ? 1 : -1;
+
+    /// <summary>The level unit vector out of one side of the hull.</summary>
+    public Vector3 Across(float side) => _actor.Basis.X * side;
+
+    /// <summary>Turn, at the ship's own pace, to bring <paramref name="direction"/> <paramref name="beam"/> radians off the
+    /// bow, on whichever side is the shorter turn.</summary>
+    public void Steer(Vector3 direction, float beam = 0)
+    {
+        if (direction.X * direction.X + direction.Z * direction.Z < 1e-6f) return;
+        float toward = Mathf.Atan2(direction.X, direction.Z), now = _actor.Rotation.Y;
+        float left = toward - beam, right = toward + beam;
+        _heading = Mathf.Abs(Mathf.AngleDifference(now, left)) <= Mathf.Abs(Mathf.AngleDifference(now, right)) ? left : right;
+    }
+
+    public void SteerTo(float yaw) => _heading = yaw;
+
+    public void Aim(Vector3 target) => _aim = target;
+
+    public void Relax()
+    {
+        _aim = null;
+        foreach (var turret in _turrets) turret.Relax();
+    }
+
+    /// <summary>Roll away from the side that fired or was struck, and slide the other way.</summary>
+    public void Recoil(float side, float roll, float push)
+    {
+        _rollSpeed += side * roll;
+        _pushSpeed -= side * push * 8;
+    }
+
+    /// <summary>A blow from <paramref name="from"/> lands: the ship rocks and water flies along its side.</summary>
+    public void Hit(Vector3 from)
+    {
+        float side = SideOf(from - Position);
+        Recoil(side, 1.3f, 0.04f);
+        for (int i = 0; i < 3; i++)
+            _effects.Splash(Position + Across(side) * _halfBeam + _actor.Basis.Z * _effects.Range(-0.6f, 0.6f) * _halfLength,
+                0.55f, i * 0.04f);
+    }
+
+    public void Sink()
+    {
+        if (Sinking) return;
+        _sinkTime = 0;
+        _rowing = 0;
+        Relax();
+    }
+
+    /// <summary>Advance by <paramref name="delta"/> seconds; the pose of the pivot the model hangs from.</summary>
+    public Transform3D Update(float delta)
+    {
+        if (_heading is { } heading)
+        {
+            float yaw = _actor.Rotation.Y, turn = Mathf.AngleDifference(yaw, heading);
+            float step = Mathf.Min(Mathf.Abs(turn), TurnSpeed * delta);
+            _actor.Rotation = new Vector3(0, yaw + Mathf.Sign(turn) * step, 0);
+            if (Mathf.Abs(turn) <= step) _heading = null;
+        }
+        if (_aim is { } target)
+            foreach (var turret in _turrets) turret.Aim(target - Position);
+        foreach (var turret in _turrets) turret.Update(delta);
+
+        // Damped springs, stepped finely enough to stay stable on a slow frame.
+        for (float left = Mathf.Min(delta, 0.1f); left > 0; left -= 1f / 60)
+        {
+            float dt = Mathf.Min(left, 1f / 60);
+            _rollSpeed += (-RollStiffness * _roll - RollDamping * _rollSpeed) * dt;
+            _roll += _rollSpeed * dt;
+            _pushSpeed += (-RollStiffness * _push - 2 * RollDamping * _pushSpeed) * dt;
+            _push += _pushSpeed * dt;
+        }
+
+        if (Sinking) return SinkPose(delta);
+        Travel(delta);
+        float clock = _effects.Clock;
+        var basis = Basis.FromEuler(new Vector3(
+            Mathf.Sin(clock * 1.3f + _phase) * 0.028f, 0,
+            _roll + Mathf.Sin(clock * 1.7f + _phase * 2) * 0.052f));
+        return new Transform3D(basis, new Vector3(_push, Mathf.Sin(clock * 2.1f + _phase) * 0.018f, 0));
+    }
+
+    /// <summary>Read how fast the ship is going from where it now stands, then row and trail a wake to match.</summary>
+    private void Travel(float delta)
+    {
+        var at = Position;
+        var way = _placed ? new Vector3(at.X - _last.X, 0, at.Z - _last.Z) : Vector3.Zero;
+        float moved = way.Length();
+        _last = at;
+        _placed = true;
+        // A jump of a whole world width is the camera wrapping, not travel.
+        if (delta <= 0 || moved > 1) moved = 0;
+        _speed = Mathf.Lerp(_speed, moved / Mathf.Max(delta, 1e-4f), Mathf.Min(1, delta * 12));
+        bool under = _speed > Underway;
+        if (under)
+        {
+            _wake ??= _effects.StartWake(_halfBeam);
+            // Laid from the stern, so it never shows inside an open hull, and along the way the ship is going rather than
+            // the way it points, so one still coming round does not kink it.
+            if (moved > 1e-4f)
+            {
+                var course = way / moved;
+                _wake.Add(at - course * _halfLength * 0.8f, _effects.Clock);
+                // Spray hangs where it was thrown while the ship runs on past it, which would put it inside an open hull:
+                // a ship under oars has their splashes instead.
+                if (_oars.Count == 0 && Every(ref _spray, delta, 0.05f))
+                    _effects.Puff(at + course * _halfLength * 0.92f + _effects.Disc(0.035f), course * 0.1f + Vector3.Up * 0.14f,
+                        0.025f, 0.07f, 0.35f, new Color(0.94f, 0.98f, 1f, 0.85f), 0);
+            }
+        }
+        else _wake = null;
+        if (_oars.Count == 0) return;
+        _rowing = Mathf.MoveToward(_rowing, under ? 1 : 0, delta * 4);
+        if (_rowing <= 0) { if (_stroke == 0) return; _stroke = 0; }
+        else _stroke += delta * Mathf.Tau / StrokeSeconds;
+        // Drive: blade in the water, sweeping aft. Recovery: blade raised, swinging forward.
+        float sweep = -Mathf.Cos(_stroke) * Sweep * _rowing;
+        float raise = (Mathf.Sin(_stroke) < 0 ? -Mathf.Sin(_stroke) * Lift : -Mathf.Sin(_stroke) * Dip) * _rowing;
+        foreach (var oar in _oars)
+        {
+            var turn = new Basis(Vector3.Up, oar.Side * sweep) * new Basis(Vector3.Back, oar.Side * raise);
+            oar.Node.Transform = new Transform3D(turn, oar.Node.Position);
+        }
+        if (under && Mathf.Sin(_stroke) >= 0 && Mathf.Sin(_stroke - delta * Mathf.Tau / StrokeSeconds) < 0)
+            foreach (var oar in _oars)
+                _effects.Puff(at + Across(oar.Side) * (_halfBeam + 0.2f) + _actor.Basis.Z * _effects.Range(-0.25f, 0.25f),
+                    Vector3.Up * 0.08f, 0.02f, 0.055f, 0.4f, new Color(0.93f, 0.97f, 1f, 0.7f), 0.05f);
+    }
+
+    private Transform3D SinkPose(float delta)
+    {
+        _sinkTime += delta;
+        float p = Mathf.Min(_sinkTime / SinkSeconds, 1);
+        Basis basis;
+        Vector3 offset;
+        if (_sinking == ShipSinking.Founder)
+        {
+            // Every other ship goes down by the bow.
+            float end = _phase > Mathf.Pi ? 1 : -1;
+            float tilt = Smooth(p / 0.65f) * 0.72f, under = Mathf.Max(0, (p - 0.28f) / 0.72f);
+            basis = Basis.FromEuler(new Vector3(end * tilt, 0, _roll + Smooth(p) * 0.22f));
+            offset = new Vector3(0, -under * under * (_halfLength * 1.25f + 0.35f), end * under * _halfLength * 0.45f);
+            if (p < 0.85f && Every(ref _smoke, delta, 0.07f))
+                _effects.Puff(Position + _effects.Disc(_halfBeam * 2.5f) + Vector3.Up * 0.3f * (1 - under),
+                    new Vector3(0.22f, 0.4f, 0) + _effects.Disc(0.2f),
+                    0.06f, _effects.Range(0.16f, 0.3f), _effects.Range(1.2f, 2f), new Color(0.2f, 0.19f, 0.18f, 0.6f), 0);
+        }
+        else
+        {
+            float under = Mathf.Max(0, (p - 0.35f) / 0.65f);
+            basis = Basis.FromEuler(new Vector3(under * 0.25f, 0, Smooth(p / 0.6f) * 1.5f + _roll));
+            offset = new Vector3(Smooth(p / 0.6f) * _halfBeam, -under * under * (_halfBeam * 2 + 0.55f), 0);
+        }
+        var along = _actor.Basis.Z * _halfLength;
+        var across = _actor.Basis.X;
+        if (p < 0.9f && Every(ref _foam, delta, 0.05f))
+            _effects.Foam(Position + along * _effects.Range(-1, 1) + across * (_effects.Range(-1.6f, 1.6f) * _halfBeam),
+                0.07f, 0.26f, 1.5f, 0.7f, 0);
+        if (p > 0.15f && Every(ref _bubbles, delta, 0.035f))
+            _effects.Bubble(Position + along * _effects.Range(-0.8f, 0.8f) + across * (_effects.Range(-1.8f, 1.8f) * _halfBeam));
+        return new Transform3D(basis, offset);
+    }
+
+    /// <summary>The share of the model still to be seen through as it goes under, 0 solid to 1 gone.</summary>
+    public float Fade => Sinking ? Mathf.Clamp((_sinkTime / SinkSeconds - 0.8f) / 0.2f, 0, 1) : 0;
+
+    private static float Smooth(float x)
+    {
+        x = Mathf.Clamp(x, 0, 1);
+        return x * x * (3 - 2 * x);
+    }
+
+    private static bool Every(ref float due, float delta, float interval)
+    {
+        due += delta;
+        if (due < interval) return false;
+        due -= interval;
+        return true;
+    }
+}

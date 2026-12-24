@@ -26,6 +26,14 @@ public sealed partial class GameSession
     /// <summary>Take the oldest step or battle to animate, or null when none is waiting.</summary>
     public MapPlayback? DequeuePlayback() => _playback.Count > 0 ? _playback.Dequeue() : null;
 
+    /// <summary>Capture aid (<c>--anim</c>): queue a step or a battle the rules did not report, for a caller that has edited
+    /// the state by hand, and have the map redraw.</summary>
+    public void Stage(MapPlayback item)
+    {
+        Enqueue(item);
+        Revision++;
+    }
+
     private void Enqueue(MapPlayback item)
     {
         _playback.Enqueue(item);

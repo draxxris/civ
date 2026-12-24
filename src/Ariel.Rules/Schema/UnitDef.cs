@@ -128,6 +128,9 @@ public sealed class UnitDef : GameContentDef
     public int ModelDraft { get; init; } = 0;
     /// <summary>The deepest a model may sit (<see cref="ModelDraft"/>), in percent of a tile's width.</summary>
     public const int MaxModelDraft = 25;
+    /// <summary>How the unit's model moves as a ship on screen: it bobs, leaves a wake under way, rows any oars it has, fights
+    /// and sinks in the ways named here. Null for a unit drawn without any of it.</summary>
+    public ShipAnimation? ShipAnimation { get; init; } = null;
     public int Moves { get; init; } = 0;
     public int NukeRange { get; init; } = 0;
     public int TotalCargo { get; init; } = 0;
@@ -141,4 +144,34 @@ public sealed class UnitDef : GameContentDef
     public ClassLimits Limits { get; init; } = new();
     [ContentReference(typeof(UnitAiDef))]
     public string? DefaultUnitAi { get; init; }
+}
+
+/// <summary>The ways a ship's model moves (<see cref="UnitDef.ShipAnimation"/>). Presentation only: no rule reads it.</summary>
+public sealed record ShipAnimation
+{
+    public ShipAttack Attack { get; init; } = ShipAttack.Ram;
+    public ShipSinking Sinking { get; init; } = ShipSinking.Capsize;
+}
+
+/// <summary>How a ship strikes.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(Ariel.Content.CamelCaseEnumConverter<ShipAttack>))]
+public enum ShipAttack
+{
+    /// <summary>Drives at the enemy.</summary>
+    Ram,
+    /// <summary>Turns side-on and fires the guns of the near side: flashes, white smoke and a roll away from the shot.
+    /// Each gun is an empty model node named <c>muzzle*</c>.</summary>
+    Broadside,
+    /// <summary>Trains the <c>turret_N</c> nodes on the enemy and fires shells from the <c>muzzle*</c> nodes under them.</summary>
+    Turrets,
+}
+
+/// <summary>How a sunk ship goes down.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(Ariel.Content.CamelCaseEnumConverter<ShipSinking>))]
+public enum ShipSinking
+{
+    /// <summary>Rolls onto its side and sinks.</summary>
+    Capsize,
+    /// <summary>One end rises as the ship slides under.</summary>
+    Founder,
 }

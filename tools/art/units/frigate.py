@@ -33,6 +33,9 @@ stem_and_rudder(ship, hull)
 head_rails(ship, hull, .12, levels=3)
 rail(ship, hull, -.50, .30, lift=.022, posts=20)
 gun_row(ship, hull, .755, -.37, .28, 10, frame="wood", size=.030, length=.024)
+for side, name in ((1, "port"), (-1, "starboard")):
+    for i, z in enumerate(np.linspace(-.37, .28, 10)):
+        ship.marker(f"muzzle_{name}_{i + 1}", hull.point(z, .755, side) + V(side * .026, 0, 0))
 
 # stern gallery
 s = hull.stern

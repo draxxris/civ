@@ -16448,6 +16448,10 @@
       ]
     },
     "rivalTerritory": false,
+    "shipAnimation": {
+      "attack": "broadside",
+      "sinking": "capsize"
+    },
     "strategy": "The Frigate is a powerful wooden ship. It can sink enemy ships, bombard enemy city fortifications and carry 1 special unit.",
     "strength": 12,
     "suicide": false,
@@ -18144,6 +18148,10 @@
       ]
     },
     "rivalTerritory": false,
+    "shipAnimation": {
+      "attack": "ram",
+      "sinking": "capsize"
+    },
     "strategy": "The earliest armed naval vessel, {color:unit_text}Galleys{/color} can transport 2 land units. They cannot enter ocean spaces. ",
     "strength": 2,
     "suicide": false,
@@ -42101,6 +42109,10 @@
       ]
     },
     "rivalTerritory": false,
+    "shipAnimation": {
+      "attack": "turrets",
+      "sinking": "founder"
+    },
     "strategy": ".",
     "strength": 96,
     "suicide": false,

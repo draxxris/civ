@@ -58,6 +58,7 @@ internal sealed partial class MapRenderer : Node3D
     private readonly List<CityNameplate> _plates = new();
     private readonly Dictionary<int, CityNameplate> _stalePlates = new();
     private readonly ModelCache _models;
+    private readonly SeaEffects _sea;
     private readonly ImprovementRenderer _improvements;
     private readonly CityRenderer _cities;
     private int _worldRevision = -1, _revision = -1, _yieldRevision = -1;
@@ -96,6 +97,7 @@ internal sealed partial class MapRenderer : Node3D
         _icons = icons;
         _atlas = new IconAtlas(icons);
         _models = new ModelCache(icons.Catalog);
+        _sea = new SeaEffects { Water = GroundAt };
         Period = (float)session.WrapPeriod;
         _opaque = Material(null, false, 0);
         _landIconMaterial = Material(_atlas.Texture, true, DrawOrder.LandIcons);
@@ -115,6 +117,7 @@ internal sealed partial class MapRenderer : Node3D
         AddChild(_terrain);
         AddChild(_improvements);
         AddChild(_cities);
+        AddChild(_sea);
         _land = Layer();
         _roads = Layer();
         // Sand about the supports' feet: flat on the ground, so it shades nothing.

@@ -107,6 +107,7 @@ class Ship:
     def __init__(self):
         self.parts: dict[str, dict] = {}
         self.pivots: dict[str, np.ndarray] = {}
+        self.markers: dict[str, list] = {}
         self.current = "hull"
         self.count = 0
 
@@ -115,6 +116,11 @@ class Ship:
         if pivot is not None:
             self.pivots[name] = np.asarray(pivot, float)
         return self
+
+    def marker(self, name, at):
+        """An empty node under the current part, for the game to read a place from (a gun's muzzle); it draws nothing and
+        moves with its part."""
+        self.markers.setdefault(self.current, []).append((name, np.asarray(at, float)))
 
     def _emit(self, cell, p, n, uv, shade, tris):
         material = MATERIAL_OF.get(cell, "hull")
@@ -325,8 +331,14 @@ class Ship:
             glb.doc["meshes"].append({"name": name, "primitives": primitives})
             nodes.append({"name": name, "mesh": len(glb.doc["meshes"]) - 1,
                           "translation": [float(v) for v in moved]})
+        tops = len(nodes)
+        for i, name in enumerate(list(self.parts)):
+            origin = self.pivots.get(name, V(0, low, 0))
+            for marker, at in self.markers.get(name, []):
+                nodes[i].setdefault("children", []).append(len(nodes))
+                nodes.append({"name": marker, "translation": [float(v) for v in at - origin]})
         glb.doc["nodes"] = nodes
-        glb.doc["scenes"] = [{"nodes": list(range(len(nodes)))}]
+        glb.doc["scenes"] = [{"nodes": list(range(tops))}]
         glb.write(path)
         print(f"{path.name}: {self.count} triangles, raised by {-low:.4f}, parts {list(self.parts)}")
         return self.count

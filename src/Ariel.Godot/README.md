@@ -58,6 +58,21 @@ mise run start:ui-gallery    # All skinned controls in every state (no mods)
 mise run start:ui-replica    # Reference-sheet layout at scale 3 (1672x1000)
 ```
 
+## Ship animations
+
+A unit with `shipAnimation` in its data (`{"attack": "ram" | "broadside" | "turrets", "sinking": "capsize" | "founder"}`)
+is moved by `Ships/ShipRig.cs`: an idle bob, turning, a wake under way, its attack (`Ships/ShipAttackStyle.cs`) and sinking.
+Effects are CPU-driven MultiMesh pools (`Ships/SeaEffects.cs`), not GPU particles, so they also render on llvmpipe. The model
+supplies the moving parts by node name, written by the builder in `tools/art/units/`:
+
+| Node | Used for |
+| --- | --- |
+| `muzzle*` (empty, `Ship.marker`) | where guns fire from; its side of the hull picks the broadside |
+| `turret_N` with `muzzle*` children | trained on the target; rests the way its muzzles point |
+| `oar_left_N`, `oar_right_N` | rowed under way, each about its own pivot (the oarlock) |
+
+A new way of fighting is a new `ShipAttack` value and style. `mise run shot:anim` records review clips.
+
 ## Unattended CLI Switches (Screenshots & Smoke Checks)
 
 Pass switches after `--` (e.g. `mise run shot -- <switches>`). `LaunchPlan` (`src/Ariel.Client.Core/LaunchPlan.cs`) routes unattended runs straight to the requested stage without building intermediate screens.
@@ -66,6 +81,7 @@ Pass switches after `--` (e.g. `mise run shot -- <switches>`). `LaunchPlan` (`sr
 - `--screenshot <path|name>`: Capture one PNG and quit (bare names go to `--out-dir`).
 - `--screenshots`: Run the full built-in stage tour into `docs/screenshots/` (UI stages under `gui/`).
 - `--shots <file.json>`: Capture multiple poses in one launch (`name`, `focus`, `focusTile`, `pitch`, `yaw`, `distance`, `terrainDebug`, `wireframe`).
+- `--anim <file.json>`: Play the file's scripted moves and battles over the `--scenario` scene (`Debug/DebugAnimation.cs`), hide the HUD and quit. `mise run shot:anim` records the clips in `tools/shots/anim/` with it.
 - `--inspect`: Open directly into the scene with all switches applied and stay open for manual camera control.
 - `--out-dir <dir>`: Output directory (default `docs/screenshots`).
 - `--stage <name>`: `setup`, `map`, `map-city`, `city`, `research`, `civics`, `path`, `world`, `terrain`, `rivers`, `peak`, `wrap`, base dialogs (`conquest`, `pedia`, `techtree`, `load`, `menu`, `settings`), or a registered screen (`diplomacy`, `corporations`, `espionage`, `events`).

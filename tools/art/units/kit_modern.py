@@ -222,13 +222,14 @@ def turret(ship, name, at, facing, s=1.0, barrels=2, ring_cell="yellow", cell="p
         prism(ship, "glass", rect(x + side * .040 * s, z - .006 * s * facing, .006 * s, .018 * s),
               y + .030 * s, y + .040 * s)
     offsets = [0.0] if barrels == 1 else ([-.016, .016] if barrels == 2 else [-.020, 0.0, .020])
-    for off in offsets:
+    for i, off in enumerate(offsets):
         root = V(x + off * s, y + .034 * s, z + .030 * s * facing)
         d = unit(V(0, elevate, facing))
         ship.tube("white", [root, root + d * .026 * s], [.010 * s, .008 * s], 7, (False, True))
         tip = root + d * length * s
         ship.tube("iron", [root + d * .02 * s, tip], [.0065 * s, .005 * s], 6)
         ship.tube("iron", [tip - d * .012 * s, tip], .0068 * s, 6, (True, True))
+        ship.marker(f"muzzle_{i + 1}", tip)
     ship.part("hull")
 
 

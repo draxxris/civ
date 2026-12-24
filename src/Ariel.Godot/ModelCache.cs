@@ -16,6 +16,9 @@ internal sealed class ModelCache(GameCatalog catalog)
 
     public bool Has(string type) => Template(type) != null;
 
+    /// <summary>How the unit moves as a ship (<see cref="UnitDef.ShipAnimation"/>), or null.</summary>
+    public ShipAnimation? ShipOf(string type) => catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ShipAnimation : null;
+
     /// <summary>A fresh copy of the unit's model in its <paramref name="owner"/>'s colour (<see cref="OwnerTint"/>), scaled to
     /// its <see cref="UnitDef.ModelSize"/>, moved by its <see cref="UnitDef.ModelShift"/> and standing on y = 0, less its
     /// <see cref="UnitDef.ModelDraft"/>; null without a .glb.</summary>

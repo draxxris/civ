@@ -43,6 +43,16 @@ internal sealed partial class GameView : Node3D
 
     private bool _clean;
 
+    /// <summary>Capture aid: hide the HUD, hover and selection, keeping units on the map.</summary>
+    public void HideHud()
+    {
+        _clean = true;
+        _session.ClearSelection();
+        _ui.Visible = false;
+        _map.ShowHover(null);
+        _map.ShowPath(null, null);
+    }
+
     private Hex? _forcedHover;
 
     public void ForceHover(Hex? hex) => _forcedHover = hex;

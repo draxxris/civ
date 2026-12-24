@@ -56,6 +56,27 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
     public void A_models_draught_is_shallow() =>
         Assert.All(mods.Content.Get<S.UnitDef>().All, u => Assert.InRange(u.ModelDraft, 0, S.UnitDef.MaxModelDraft));
 
+    /// <summary>A ship's way of fighting works from nodes of its model: a broadside fires from <c>muzzle*</c> nodes, turrets
+    /// from those under its <c>turret_N</c> nodes. Without them the ship turns to fight and nothing happens.</summary>
+    [Fact]
+    public void Ships_that_shoot_have_the_guns_their_attack_fires()
+    {
+        var shooters = mods.Content.Get<S.UnitDef>().All.Where(u => u.ShipAnimation?.Attack is S.ShipAttack.Broadside or S.ShipAttack.Turrets)
+            .ToArray();
+        Assert.NotEmpty(shooters);
+        Assert.All(shooters, unit =>
+        {
+            var bytes = File.ReadAllBytes(mods.Catalog.ModelPath(unit.Id)!);
+            using var json = JsonDocument.Parse(bytes.AsMemory(20, BitConverter.ToInt32(bytes, 12)));
+            var nodes = json.RootElement.GetProperty("nodes").EnumerateArray().ToArray();
+            static string Name(JsonElement node) => node.TryGetProperty("name", out var name) ? name.GetString()! : "";
+            var firing = unit.ShipAnimation!.Attack == S.ShipAttack.Broadside ? nodes
+                : nodes.Where(n => Name(n).StartsWith("turret_", StringComparison.Ordinal) && n.TryGetProperty("children", out _))
+                    .SelectMany(n => n.GetProperty("children").EnumerateArray().Select(c => nodes[c.GetInt32()]));
+            Assert.Contains(firing, n => Name(n).StartsWith("muzzle", StringComparison.Ordinal));
+        });
+    }
+
     private string?[] Models(Func<JsonElement, bool> fault) => Models((model, _) => fault(model));
 
     private string?[] Models(Func<JsonElement, byte[], bool> fault)

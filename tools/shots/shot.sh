@@ -36,6 +36,8 @@ done
 # ARIEL_FIXED_FPS=N steps the engine N frames per simulated second however slowly frames really render, so captures
 # of animations (walks, battles) land at the same moment on a throttled desktop as under Xvfb.
 [[ -n "${ARIEL_FIXED_FPS:-}" ]] && engine+=(--fixed-fps "$ARIEL_FIXED_FPS")
+# ARIEL_MOVIE=file.avi records every frame with the engine's movie maker (set ARIEL_FIXED_FPS to the clip's rate).
+[[ -n "${ARIEL_MOVIE:-}" ]] && engine+=(--write-movie "$ARIEL_MOVIE")
 # Captures run on a display of their own: a desktop throttles a window it does not focus to about one frame a second,
 # so a capture there takes many times longer. ARIEL_SHOT_DESKTOP=1 uses the current display instead, to watch one;
 # --inspect, which stays open for the camera, always does.

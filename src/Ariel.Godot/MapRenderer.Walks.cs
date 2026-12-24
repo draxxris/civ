@@ -10,7 +10,8 @@ namespace Ariel.Client;
 /// </summary>
 internal sealed partial class MapRenderer
 {
-    private const float StepTime = 0.22f, WalkLift = 0.015f;
+    /// <summary>Seconds a step takes; a ship takes longer, so that its oars and wake can be seen.</summary>
+    private const float StepTime = 0.22f, SailTime = 0.6f, WalkLift = 0.015f;
     /// <summary>Longest run of steps a walker plays at full length; longer runs speed up to fit.</summary>
     private const int FullSpeedSteps = 6;
 
@@ -27,6 +28,7 @@ internal sealed partial class MapRenderer
         public bool Heard { get; set; }
         public Queue<Step> Steps { get; } = new();
         public float Time { get; set; } = -1; // Negative until the first step may start.
+        public bool First { get; set; } = true;
     }
 
     private readonly Dictionary<int, Walker> _walkers = new();
@@ -55,7 +57,8 @@ internal sealed partial class MapRenderer
             {
                 // The walk starts as the unit stood (its standing model's art), not as it ends up.
                 string art = _actors.TryGetValue(step.UnitId, out var standing) ? standing.Art : step.Art;
-                var actor = new UnitActor(_models.Instantiate(art, OwnerColor(step.Owner)), OwnerColor(step.Owner)) { Ground = GroundAt, Art = art };
+                var actor = NewActor(art, step.Owner, step.UnitId);
+                if (actor.Ship != null) actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(step.UnitId), 0);
                 actor.Anchor = WorldOf(step.From, WalkLift);
                 actor.Position = actor.Anchor;
                 AddChild(actor);
@@ -91,10 +94,12 @@ internal sealed partial class MapRenderer
     }
 
     /// <summary>Replace a walker's model with one drawn as <paramref name="art"/>, keeping its colour and visibility.</summary>
-    private UnitActor Restyle(Walker walker, string art)
+    private UnitActor Restyle(Walker walker, int unit, string art)
     {
         var old = walker.Actor;
-        var actor = new UnitActor(_models.Instantiate(art, old.OwnerColor), old.OwnerColor) { Ground = GroundAt, Art = art, Visible = old.Visible };
+        var actor = NewActor(art, old.OwnerColor, unit);
+        actor.Visible = old.Visible;
+        actor.Rotation = old.Rotation;
         actor.Anchor = old.Anchor;
         actor.Position = old.Position;
         AddChild(actor);
@@ -102,6 +107,15 @@ internal sealed partial class MapRenderer
         walker.Actor = actor;
         return actor;
     }
+
+    /// <summary>A ship gathers way over its first step and loses it over its last.</summary>
+    private static float Glide(float f, bool first, bool last) => (first, last) switch
+    {
+        (true, true) => f * f * (3 - 2 * f),
+        (true, false) => f * f * (2 - f),
+        (false, true) => f * (1 + f - f * f),
+        _ => f,
+    };
 
     private void AdvanceWalkers(float delta)
     {
@@ -115,21 +129,29 @@ internal sealed partial class MapRenderer
                 walker.Time = 0;
                 // Embarking, landing and boarding each end the unit's moves, so its look changes only on the last step
                 // of a move: take on the art it ends with there.
-                if (walker.Steps.Count == 1 && step.Art != actor.Art) actor = Restyle(walker, step.Art);
+                if (walker.Steps.Count == 1 && step.Art != actor.Art) actor = Restyle(walker, id, step.Art);
                 actor.Anchor = step.From;
-                actor.FaceToward(step.To - step.From);
+                actor.TurnToward(step.To - step.From);
                 actor.Play("run");
                 if (!walker.Heard) { walker.Heard = true; _sounds.Play(_session.Voice(walker.Type, Audio.UnitSound.Move)); }
             }
-            float duration = StepTime * Mathf.Min(1f, (float)FullSpeedSteps / walker.Steps.Count);
+            float duration = (actor.Ship != null ? SailTime : StepTime) * Mathf.Min(1f, (float)FullSpeedSteps / walker.Steps.Count);
             walker.Time += delta;
             float f = Mathf.Clamp(walker.Time / duration, 0f, 1f);
-            var at = step.From.Lerp(step.To, f);
+            var at = step.From.Lerp(step.To, actor.Ship != null ? Glide(f, walker.First, walker.Steps.Count == 1) : f);
             at.Y = GroundAt(at.X, at.Z) + WalkLift;
             actor.Anchor = at;
             if (f < 1f) continue;
             walker.Steps.Dequeue();
             walker.Time = -1;
+            walker.First = false;
+            if (actor.Ship != null)
+            {
+                // It stays lying the way it sailed in, not at the bearing from where it started.
+                var course = step.To - step.From;
+                _facing[id] = Mathf.Atan2(course.X, course.Z);
+                _lastHex.Remove(id);
+            }
             _stepsDone++;
             if (walker.Steps.Count == 0) _walked.Add(id);
             else actor.Play("idle");

@@ -8,6 +8,7 @@ namespace Ariel.Client;
 /// <code>
 /// --screenshot [path|name]   save one capture (a bare name goes to --out-dir)
 /// --screenshots              the built-in stage tour into docs/screenshots (interface stages under gui/, or --out-dir)
+/// --anim file.json           play the file's scripted moves and battles, then quit (with --scenario and --write-movie, a clip)
 /// --inspect                  start straight into the game and stay open for the camera, with every other switch applied
 ///                            (a --stage other than setup or lobby without a capture implies it)
 /// --shots tools/shots/poses/poses.json   several captures from one launch: [{name, focus, focusTile, pitch, yaw, distance, terrainDebug, wireframe}]
@@ -69,6 +70,8 @@ internal sealed record DebugOptions
     public bool Clean { get; private init; }
     public string? ScenarioFile { get; private init; }
     public string? DumpScenarioFile { get; private init; }
+    /// <summary>Play this file's scripted moves and battles over the scene, then quit (see <see cref="DebugAnimation"/>).</summary>
+    public string? AnimationFile { get; private init; }
     /// <summary>Save the game here once it has launched, before any <see cref="LoadSaveFile"/>.</summary>
     public string? SaveToFile { get; private init; }
     /// <summary>Load this save once the game has launched, as the Load screen would.</summary>
@@ -124,7 +127,7 @@ internal sealed record DebugOptions
             OutDir = Raw("--out-dir"), ShotsFile = Raw("--shots"), Focus = Raw("--focus"),
             FocusTile = Raw("--focus-tile") is { } t && t.Split(',') is [var c, var r] ? (int.Parse(c), int.Parse(r)) : null,
             Pitch = Float("--pitch"), Yaw = Float("--yaw"), Distance = Float("--distance"), Clean = args.Contains("--clean"),
-            ScenarioFile = Raw("--scenario"), DumpScenarioFile = Raw("--dump-scenario"),
+            ScenarioFile = Raw("--scenario"), AnimationFile = Raw("--anim"), DumpScenarioFile = Raw("--dump-scenario"),
             SaveToFile = Raw("--save-to"), LoadSaveFile = Raw("--load-save"), Wireframe = args.Contains("--wireframe"), Stats = args.Contains("--stats"), Tuning = tuning,
             OpenScreen = Raw("--open-screen"),
             Press = Raw("--press")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [],

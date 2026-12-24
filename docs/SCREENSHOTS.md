@@ -45,6 +45,17 @@ Key flags:
 - `--tuning Key=val,...`, `--tuning-file file.json`, `--scatter-density-scale F`, `--scatter-keep tree=F,other=F`: Live overrides without rebuilding.
 - `--stats`: Writes `<name>.json` (prop counts, triangle counts, height stats, FPS) beside each PNG.
 
+### Animation clips (`mise run shot:anim`)
+
+Records each file in `tools/shots/anim/` (a scenario plus an `anim` script, see `src/Ariel.Godot/Debug/DebugAnimation.cs`)
+with Godot's movie maker at 30 fps, as looping H.264 MP4s in a close and a gameplay-zoom view, under
+`/var/tmp/ariel/shots/anim/`. A scripted battle or move is staged, not decided by the rules.
+
+```sh
+mise run shot:anim                                   # every clip, both views
+mise run shot:anim -- frigate_death --view close     # one clip, one view
+```
+
 ### Post-Processing
 - **Contact sheet**: `mise run shot:sheet -- --out /var/tmp/ariel/sheet.png [--cols N] [--width PX] [--label] <dir|pngs...>` (`tools/shots/sheet.py`).
 - **Side-by-side diff**: `mise run shot:compare -- before.png after.png diff.png` (`tools/shots/compare.sh`).

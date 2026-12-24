@@ -459,6 +459,7 @@ public partial class Main : Node3D
         if (_debug.Stage == "path") _game.ForceHover(PathTarget(session));
         OpenDebugPanel();
         if (_debug.ScreenshotPath != null && multiplayer == null) _framesSinceReady = 0;
+        if (_debug.AnimationFile is { } script) AddChild(new DebugAnimation(script, _game, session));
         if (_debug.Stats) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         if (_debug.FpsProbe)
         {

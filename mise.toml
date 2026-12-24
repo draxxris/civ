@@ -168,6 +168,11 @@ description = "Build (if needed), then capture screenshots. Pass client options 
 depends = ["build:game", "cool"]
 run = "tools/shots/shot.sh"
 
+[tasks."shot:anim"]
+description = "Record the unit animation clips (tools/shots/anim/*.json: scripted battles and moves on water) as looping H.264 MP4s, a close view and a gameplay-zoom view of each: mise run shot:anim -- [NAME ...] [--view close|game] [--out DIR] (default /var/tmp/ariel/shots/anim)"
+depends = ["build:game"]
+run = "python3 tools/shots/anim.py"
+
 [tasks."shot:sheet"]
 description = "Tile PNG screenshots into a contact sheet: mise run shot:sheet -- --out SHEET.png [--cols N] [--width PX] [--label] img1.png ..."
 run = "uv run --no-project --with Pillow==12.3.0 python3 tools/shots/sheet.py"

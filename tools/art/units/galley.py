@@ -100,11 +100,11 @@ for side in (1, -1):
     ship.tube("iron", [root + V(-.022, .006, 0), root + V(.022, .006, 0)], .009, 6, (True, True))
 
 # oars
-for side, name in ((1, "oars_left"), (-1, "oars_right")):
+for side, name in ((1, "oar_left"), (-1, "oar_right")):
     zs = np.linspace(-.225, .235, 6)
-    ship.part(name, pivot=(side * .146, hull.point(0, .72, 1)[1], .0))
-    for z in zs:
+    for i, z in enumerate(zs):  # one node each, pivoting at its own oarlock, so the game can row them
         root = hull.point(z, .66, side, -.014)
+        ship.part(f"{name}_{i + 1}", pivot=root)
         K.oar(ship, root, root + V(side * .205, .012 - root[1], -.028), width=.040, radius=.0062, inboard=.012)
     ship.part("hull")
     for z in zs:
