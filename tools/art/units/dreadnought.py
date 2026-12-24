@@ -58,7 +58,10 @@ for n, (sx, sz) in enumerate(((1, 1), (-1, 1), (1, -1), (-1, -1)), 1):
         return out * r + V(0, y, 0)
 
     hip, knee, ankle, foot = at(.190, .340), at(.545, .420), at(.615, .120), at(.630, 0)
-    ship.part(f"leg_{n}", pivot=hip)
+    # thigh, shin and foot turn at hip, knee and ankle; the low piston aims at the ankle and its rod back at the belly
+    anchor = at(.20, .230)
+    for part, pivot in (("shin", knee), ("foot", ankle), ("piston", anchor), ("rod", ankle), ("leg", hip)):
+        ship.part(f"{part}_{n}", pivot=pivot)
     # hip block
     beam("light", at(.12, .335), at(.23, .340), .125, .12, plated=False)
     joint(hip + out * .03, across_leg, .048, .150, "gun", "yellow")
@@ -71,34 +74,49 @@ for n, (sx, sz) in enumerate(((1, 1), (-1, 1), (1, -1), (-1, -1)), 1):
     beam("light", knee + V(0, .030, 0), knee + out * .045 + V(0, .045, 0), .085, .050, plated=False)
     box(ship, "orange", knee + V(0, .078, 0), (.050, .014, .040), yaw=math.atan2(out[0], out[2]))
     # shin: an armoured plate over a dark strut
+    ship.part(f"shin_{n}")
     beam("light", knee + out * .022 + V(0, -.035, 0), ankle + out * .020 + V(0, .040, 0), .130, .095, .100, .075, rivets=.30)
     beam("gun", knee - out * .025 + V(0, -.03, 0), ankle - out * .015, .045, .040)
     box(ship, "yellow", (knee + ankle) / 2 + out * .062 + V(0, .03, 0), (.048, .050, .014),
         yaw=math.atan2(out[0], out[2]), pitch=.25)
     # the low piston from the belly to the ankle
+    ship.part(f"piston_{n}")
     round_bar(ship, "gun", at(.20, .225), at(.44, .165), .028, 10, caps=(False, False))
+    ship.part(f"rod_{n}")
     round_bar(ship, "steel", at(.435, .168), at(.60, .115), .017, 8, caps=(False, False))
-    joint(at(.20, .230), across_leg, .036, .090, "gun", "yellow")
+    # the rest of the rod, hidden in the cylinder until a bent leg draws it out
+    round_bar(ship, "steel", at(.245, .214), at(.437, .1675), .014, 8, caps=(False, False))
+    ship.part(f"leg_{n}")
+    joint(anchor, across_leg, .036, .090, "gun", "yellow")
+    ship.part(f"shin_{n}")
     joint(ankle, across_leg, .052, .140)
+    ship.part(f"foot_{n}")
     beam("gun", ankle, foot + V(0, .05, 0), .095, .080)
     # hoses over the knee, a clevis at the ankle, and lit blocks on the limbs
     for off in (-.052, .052):
         path = [at(.21, .315) + across_leg * off, at(.33, .43) + across_leg * off * 1.25,
                 at(.47, .50) + across_leg * off * 1.3, knee + out * .085 + V(0, -.01, 0) + across_leg * off,
                 at(.62, .245) + across_leg * off]
-        ship.tube("iron", path, .011, 5)
+        # parted at the knee, the lower run starting a little way back up so that a bent knee shows no break
+        ship.part(f"leg_{n}")
+        ship.tube("iron", path[:4], .011, 5)
+        ship.part(f"shin_{n}")
+        ship.tube("iron", [path[2] * .3 + path[3] * .7, *path[3:]], .011, 5)
         box(ship, "steel", ankle + across_leg * off * 1.25 + V(0, .006, 0), (.022, .055, .040),
             yaw=math.atan2(out[0], out[2]))
     face = math.atan2(out[0], out[2])
+    ship.part(f"leg_{n}")
     for side_ in (1, -1):
         spot = (hip + knee) / 2 + across_leg * side_ * .068
         cyl(ship, "yellow", spot, spot + across_leg * side_ * .016, .036, 4)
         cyl(ship, "gun", spot + across_leg * side_ * .016, spot + across_leg * side_ * .022, .019, 4)
     # a slotted guard down the shin
+    ship.part(f"shin_{n}")
     for k in range(2):
         p = knee.copy() * (1 - (.38 + .14 * k)) + ankle * (.38 + .14 * k) + out * .078
         box(ship, "gun", p, (.052, .012, .012), yaw=face)
     # the square foot: a pale sole under an orange pad
+    ship.part(f"foot_{n}")
     yaw = math.atan2(out[0], out[2])
 
     def pad(r, y, foot=foot, yaw=yaw):
@@ -280,7 +298,7 @@ for k, side in ((1, 1), (2, -1)):
 LIFT = V(0, .135, 0)
 GROW = 1.07  # the body is broad over its legs
 for part, surfaces in ship.parts.items():
-    if part.startswith("leg_"):
+    if part.startswith(("leg_", "shin_", "foot_", "piston_", "rod_")):
         continue
     for store in surfaces.values():
         store[0] = [p * (GROW, 1, GROW) + LIFT for p in store[0]]
@@ -288,4 +306,7 @@ for part, surfaces in ship.parts.items():
         ship.pivots[part] = ship.pivots[part] * (GROW, 1, GROW) + LIFT
     ship.markers[part] = [(name, at * (GROW, 1, GROW) + LIFT) for name, at in ship.markers.get(part, [])]
 
-write(ship, "dreadnought", {"barrel_1": "turret_1", "barrel_2": "turret_1"})
+parents = {"barrel_1": "turret_1", "barrel_2": "turret_1"}
+for n in range(1, 5):
+    parents.update({f"shin_{n}": f"leg_{n}", f"foot_{n}": f"shin_{n}", f"piston_{n}": f"leg_{n}", f"rod_{n}": f"shin_{n}"})
+write(ship, "dreadnought", parents)

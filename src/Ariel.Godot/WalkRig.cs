@@ -28,6 +28,7 @@ internal sealed partial class WalkRig
         public Node3D Hip;
         public Node3D Shin;
         public Node3D? Foot;
+        public Strut? Strut;
         public Basis RestHipBasis;
         public Basis RestShinBasis;
         public Basis RestFootBasis;
@@ -61,6 +62,9 @@ internal sealed partial class WalkRig
     private readonly Leg[] _legs;
     private readonly bool _isRadialGait;
     private readonly bool _squat;
+    /// <summary>A walker that carries its guns on a <c>hull</c> rather than a <c>torso</c>: many splayed legs under a heavy
+    /// body, stepping in two alternating groups as an insect does.</summary>
+    private readonly bool _hauler;
     private readonly float _duty;
     private readonly float _halfStride;
     private readonly float _cycleDistance;
@@ -78,7 +82,7 @@ internal sealed partial class WalkRig
     private Vector3 _lastAnchor;
     private bool _hasLast;
 
-    private WalkRig(UnitActor actor, Leg[] legs)
+    private WalkRig(UnitActor actor, Leg[] legs, bool hull)
     {
         _actor = actor;
         _legs = legs;
@@ -98,7 +102,8 @@ internal sealed partial class WalkRig
         avgDrop /= legs.Length;
         avgRestR /= legs.Length;
 
-        _squat = _isRadialGait && avgDrop < SquatDrop;
+        _hauler = _isRadialGait && hull;
+        _squat = !_hauler && _isRadialGait && avgDrop < SquatDrop;
         if (_isRadialGait)
         {
             // Keep stride clear of the central hull and within comfortable yaw/reach for radial legs.
@@ -135,7 +140,7 @@ internal sealed partial class WalkRig
         _stepHeight = Mathf.Min(avgDrop * 0.24f, _halfStride * 0.62f);
         _maxDrop = Mathf.Max(0.04f, avgDrop * 0.45f);
 
-        if (_isRadialGait && !_squat)
+        if (_isRadialGait && !_squat && !_hauler)
         {
             // A tall walker on splayed legs strides like the squat one (below): long steps, pairs taking turns.
             _duty = CrabDuty;
@@ -146,6 +151,20 @@ internal sealed partial class WalkRig
             _swayAmp = avgDrop * 0.09f;
             _rollAmp = 0.04f;
             _pitchLean = 0f;
+            PairAlternateLegs();
+        }
+        if (_hauler)
+        {
+            _duty = CrabDuty;
+            _halfStride = avgDrop * 0.75f;
+            _cycleDistance = CrabCycleDistance;
+            _stepHeight = avgDrop * 0.4f;
+            // Heavy: no bounce, and the siege droid's slow roll and side shift, which the guns ride.
+            _bobAmp = 0f;
+            _swayAmp = 0.021f;
+            _rollAmp = 0.025f;
+            _pitchLean = 0f;
+            _maxDrop = Mathf.Max(0.1f, _maxDrop);
             PairAlternateLegs();
         }
         // Sink far enough, and stay there, that both ends of a stride are in reach: no dipping at each step to get there.
@@ -242,7 +261,8 @@ internal sealed partial class WalkRig
         }
 
         AssignPhases(found, radialGait);
-        var rig = new WalkRig(actor, found.ToArray()) { _model = model };
+        bool hull = model.FindChild("hull", true, false) != null;
+        var rig = new WalkRig(actor, found.ToArray(), hull) { _model = model };
         rig.FindGun(model);
         return rig;
     }
@@ -268,6 +288,7 @@ internal sealed partial class WalkRig
                         Hip = spatial,
                         Shin = shin,
                         Foot = foot,
+                        Strut = FindStrut(spatial, shin, suffix),
                         RestHipBasis = spatial.Basis,
                         RestShinBasis = shin.Basis,
                         RestFootBasis = foot?.Basis ?? Basis.Identity,
@@ -390,6 +411,7 @@ internal sealed partial class WalkRig
             leg.Shin.Basis = leg.RestShinBasis;
             if (leg.Foot != null) leg.Foot.Basis = leg.RestFootBasis;
         }
+        AimStruts();
         SwayGun(0f);
     }
 
@@ -561,6 +583,7 @@ internal sealed partial class WalkRig
             }
         }
 
+        AimStruts();
         return pivotXform;
     }
 }
