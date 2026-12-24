@@ -16,16 +16,17 @@ internal sealed class OwnerTint
     {
         if (node is MeshInstance3D { Mesh: { } mesh } instance)
             for (int i = 0; i < mesh.GetSurfaceCount(); i++)
-                if (mesh.SurfaceGetMaterial(i) is BaseMaterial3D material && material.ResourceName == MaterialName)
+                if (mesh.SurfaceGetMaterial(i) is { ResourceName: MaterialName } material)
                     instance.SetSurfaceOverrideMaterial(i, Tinted(material, owner));
         foreach (var child in node.GetChildren()) Apply(child, owner);
     }
 
-    private Material Tinted(BaseMaterial3D material, Color owner)
+    private Material Tinted(Material material, Color owner)
     {
         if (_tinted.TryGetValue((material, owner), out var cached)) return cached;
-        var copy = (BaseMaterial3D)material.Duplicate();
-        copy.AlbedoColor = owner;
+        var copy = (Material)material.Duplicate();
+        if (copy is BaseMaterial3D standard) standard.AlbedoColor = owner;
+        else ((ShaderMaterial)copy).SetShaderParameter(SailCloth.Albedo, owner);
         return _tinted[(material, owner)] = copy;
     }
 }

@@ -249,6 +249,10 @@ Paths are under `src/Ariel.Godot/`. The ship node names and attack styles are li
 - No allocations per frame; a unit that is not moving should not process.
 - A model without the named parts keeps the fallback pose.
 
+Sails billow without moving a node: `ship.sail` and `kit_oared.sail` store in `TEXCOORD_1` how far each vertex moves
+when full (0 where it is made fast, chosen by `pin`; give ropes and trim along an edge the same `sway`), and
+`Ships/SailCloth.cs` with `shaders/sail_cloth.gdshaderinc` fills the `sail_N` meshes while the ship is under way.
+
 `PartSpinner` is the smallest example: it finds nodes by prefix, takes the thinnest side of
 each mesh as its axis and turns it about the node's origin. `ShipRig` is the full one.
 

@@ -1,0 +1,97 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "frigate",
+   "owner": 0
+  },
+  {
+   "at": [
+    39,
+    26
+   ],
+   "type": "cog",
+   "owner": 1
+  }
+ ],
+ "focus": [
+  41,
+  25
+ ],
+ "anim": {
+  "seconds": 5.5,
+  "events": [
+   {
+    "at": 1.0,
+    "move": {
+     "from": [
+      39,
+      24
+     ],
+     "path": [
+      [
+       40,
+       24
+      ],
+      [
+       41,
+       24
+      ],
+      [
+       42,
+       24
+      ]
+     ]
+    }
+   },
+   {
+    "at": 1.0,
+    "move": {
+     "from": [
+      39,
+      26
+     ],
+     "path": [
+      [
+       40,
+       26
+      ],
+      [
+       41,
+       26
+      ],
+      [
+       42,
+       26
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    25
+   ],
+   [
+    41,
+    25
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 5.6,
+   "yaw": 0
+  }
+ }
+}
