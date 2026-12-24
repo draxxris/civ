@@ -1,0 +1,5 @@
+[
+  {"name": "overview", "focusTile": [10, 6], "distance": 12, "pitch": 62},
+  {"name": "block", "focusTile": [7, 6], "distance": 5, "pitch": 75},
+  {"name": "network", "focusTile": [14, 7], "distance": 5, "pitch": 75}
+]

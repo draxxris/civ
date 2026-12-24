@@ -27,6 +27,7 @@ internal sealed partial class MapRenderer
         // laid out last, once all that runs over the ground is known.
         var worked = new Dictionary<TileId, int>();
         var routeOf = new Dictionary<TileId, RouteTilePlan>();
+        _routeCities = _session.KnownCities().Select(c => sim.State.Grid.TileAt(c.Position)).ToHashSet();
         // Cities first: a route stops at the edge of a city's ground, where the city's own street takes over.
         var walls = WallSites();
         var cities = CitySites(walls);

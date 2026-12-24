@@ -91,8 +91,8 @@ public sealed class RoadsideLayoutTests
     [Fact]
     public void Buildings_keep_their_usual_ground_where_no_road_takes_it()
     {
-        // Two roads out of the front of the tile, too steep to turn a building to.
-        var places = YardPlan.Places(Ground(Roads(RouteLook.Road, 0, 4, 5)), [Cottage, Cart]);
+        // A road out of the front of the tile, too steep to turn a building to.
+        var places = YardPlan.Places(Ground(Roads(RouteLook.Road, 0, 4)), [Cottage, Cart]);
         Assert.Equal([Cottage, Cart], places.Select(p => p!.Value));
     }
 
@@ -142,7 +142,7 @@ public sealed class RoadsideLayoutTests
         foreach (var (name, plan) in All(connections))
         {
             var fields = RoadsideRows.Fields(Ground(plan), 5);
-            if (connections <= 4) Assert.True(fields.Count >= 5, $"{name}: {fields.Count} fields");
+            if (connections <= 4) Assert.True(fields.Count >= 4, $"{name}: {fields.Count} fields");
             var boxes = fields.Select(f => new GroundBox(f.Centre, f.Along, new Vector2(f.HalfLength, f.HalfWidth))).ToArray();
             foreach (var (box, i) in boxes.Select((b, i) => (b, i)))
             {

@@ -101,7 +101,9 @@ public sealed class RoutePlanTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [InlineData(RouteLook.Railroad, new[] { 0, 2 })]
     [InlineData(RouteLook.Maglev, new[] { 0, 1 })]
     [InlineData(RouteLook.Highway, new[] { 0, 2, 3, 4 })]
-    public void Engineered_routes_run_smoothly_through_a_tile_and_repeat_patterns_whole(RouteLook look, int[] directions)
+    [InlineData(RouteLook.Road, new[] { 0, 2, 4 })]
+    [InlineData(RouteLook.Track, new[] { 0, 1, 3, 4 })]
+    public void Routes_run_smoothly_through_a_tile_and_repeat_patterns_whole(RouteLook look, int[] directions)
     {
         var plan = Plan(look, 0, 0, [], directions.Select(d => (d, look)));
         var through = plan.Paths.Where(p => p.End == RouteEnd.Through).ToArray();
@@ -121,6 +123,22 @@ public sealed class RoutePlanTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal(directions.Length - 2, plan.Paths.Count(p => p.End == RouteEnd.Merge));
     }
 
+    [Fact]
+    public void Two_links_of_any_look_are_one_curve_with_no_corner()
+    {
+        foreach (var look in Enum.GetValues<RouteLook>())
+            for (int a = 0; a < 6; a++)
+                for (int b = a + 1; b < 6; b++)
+                {
+                    var plan = Plan(look, 3, 3, [], [(a, look), (b, look)]);
+                    Assert.False(plan.Hub, $"{look} {a}-{b}: hub");
+                    Assert.All(plan.Paths, p => Assert.Equal(RouteEnd.Through, p.End));
+                    var (one, two) = (plan.Paths[0].Samples[^1], plan.Paths[1].Samples[^1]);
+                    Assert.True(Vector2.Distance(one.Position, two.Position) < 1e-4f, $"{look} {a}-{b}: gap");
+                    Assert.True(Vector2.Dot(one.Tangent, two.Tangent) < -0.999f, $"{look} {a}-{b}: corner");
+                }
+    }
+
     private static Vector2 Centre(int q, int r)
     {
         var (x, z) = new Hex(q, r).ToPixel(1);
@@ -133,6 +151,8 @@ public sealed class RoutePlanTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [InlineData(RouteLook.Paved, new[] { 0, 2, 3, 5 })]
     [InlineData(RouteLook.Jumplane, new[] { 0, 1, 2, 3, 4, 5 })]
     [InlineData(RouteLook.Maglev, new[] { 0, 1, 3, 4 })]
+    [InlineData(RouteLook.Road, new[] { 0, 2, 4 })]
+    [InlineData(RouteLook.Track, new[] { 0, 1, 2, 4 })]
     public void Every_point_a_junction_covers_belongs_to_a_path_that_covers_it(RouteLook look, int[] directions)
     {
         for (int q = 0; q < 4; q++)
