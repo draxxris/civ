@@ -58,6 +58,11 @@ mise run start:ui-gallery    # All skinned controls in every state (no mods)
 mise run start:ui-replica    # Reference-sheet layout at scale 3 (1672x1000)
 ```
 
+## Idle walkers
+
+A legged unit with `modelIdle` in its data also moves while it stands (`WalkRig.Idle.cs`): after a still pause it leans,
+raises its guns or shifts a foot (or several of these), holds, and goes back to rest.
+
 ## Ship animations
 
 A unit with `shipAnimation` in its data is moved by `Ships/ShipRig.cs`: an idle bob, turning, a wake under way, its

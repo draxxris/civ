@@ -131,6 +131,9 @@ public sealed class UnitDef : GameContentDef
     /// <summary>How the unit's model meets the ground on screen; null for its domain's way
     /// (<see cref="DomainDef.ModelFooting"/>).</summary>
     public UnitFooting? ModelFooting { get; init; } = null;
+    /// <summary>A legged model now and then moves while it stands: it leans, raises its guns or shifts a foot. Ignored for a
+    /// model without jointed legs.</summary>
+    public bool ModelIdle { get; init; } = false;
 
     /// <summary>How high a hovering model flies above its authored height, in percent of a tile's width; null takes the
     /// domain's (<see cref="DomainDef.ModelAltitude"/>). Grounded models ignore it.</summary>

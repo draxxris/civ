@@ -19,6 +19,8 @@ internal sealed class ModelCache(GameCatalog catalog)
     /// <summary>How the unit's model meets the ground; <see cref="Footing.None"/> without a .glb.</summary>
     public Footing FootingOf(string type) => Template(type).Footing;
 
+    /// <summary>Whether the unit's legged model moves while it stands (<see cref="UnitDef.ModelIdle"/>).</summary>
+    public bool IdlesOf(string type) => catalog.Content.TryGet<UnitDef>(type, out var unit) && unit.ModelIdle;
     /// <summary>How the unit moves as a ship (<see cref="UnitDef.ShipAnimation"/>), or null.</summary>
     public ShipAnimation? ShipOf(string type) => catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ShipAnimation : null;
 

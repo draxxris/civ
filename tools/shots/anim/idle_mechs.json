@@ -1,0 +1,63 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    40,
+    23
+   ],
+   "type": "siege_droid",
+   "owner": 0
+  },
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "siege_droid",
+   "owner": 0
+  },
+  {
+   "at": [
+    40,
+    25
+   ],
+   "type": "assault_mech",
+   "owner": 0
+  },
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "assault_mech",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 12.0,
+  "events": [],
+  "look": [
+   [
+    40,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "pitch": 30,
+   "yaw": 35,
+   "distance": 4.6
+  }
+ }
+}

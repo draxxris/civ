@@ -24,6 +24,8 @@ internal sealed partial class WalkRig
         public int First;
         public float Side;
         public Part[] Parts = [];
+        /// <summary>Each leg's joints as it stood when struck, which the fall starts from.</summary>
+        public (Basis Hip, Basis Shin, Basis Foot)[] Stance = [];
         public Hull[] Hulls = [];
         public GeometryInstance3D[] Meshes = [];
         public StandardMaterial3D Char = null!;
@@ -52,7 +54,7 @@ internal sealed partial class WalkRig
 
     public bool Dying => _wreck != null;
     private static float SecondsFor(DeathStyle style) => style == DeathStyle.Figure ? 2.9f : 3.4f;
-    private const float FadeSeconds = 0.45f;
+    private const float FadeSeconds = 0.45f, StanceSeconds = 0.3f;
 
     /// <summary>How long the whole death takes, wreck and fade included.</summary>
     public float DeathDuration => SecondsFor(_wreck?.Style ?? Style);
@@ -70,10 +72,14 @@ internal sealed partial class WalkRig
         if (_wreck != null) return;
         _walking = false;
         _weight = 0;
+        ClearIdle();
+        var stance = new (Basis, Basis, Basis)[_legs.Length];
+        for (int i = 0; i < _legs.Length; i++)
+            stance[i] = (_legs[i].Hip.Basis, _legs[i].Shin.Basis, _legs[i].Foot?.Basis ?? Basis.Identity);
         ResetToRest();
 
         var style = Style;
-        var w = _wreck = new Wreck { Style = style, Effects = effects };
+        var w = _wreck = new Wreck { Style = style, Effects = effects, Stance = stance };
         for (int i = 0; i < _legs.Length; i++)
             if (_legs[i].RestHipPos.X < _legs[w.First].RestHipPos.X) w.First = i;
         // Buckling starts at a front leg.
@@ -332,6 +338,12 @@ internal sealed partial class WalkRig
             leg.Hip.Basis = new Basis(Vector3.Back, splay) * new Basis(leg.HingeAxis, hip) * leg.RestHipBasis;
             leg.Shin.Basis = new Basis(leg.HingeAxis, shin) * leg.RestShinBasis;
             if (leg.Foot != null) leg.Foot.Basis = new Basis(leg.HingeAxis, sole) * leg.RestFootBasis;
+            if (t >= StanceSeconds) continue;
+            var (stoodHip, stoodShin, stoodFoot) = w.Stance[i];
+            float gone = Ease(t, 0, StanceSeconds);
+            leg.Hip.Basis = stoodHip.Slerp(leg.Hip.Basis, gone);
+            leg.Shin.Basis = stoodShin.Slerp(leg.Shin.Basis, gone);
+            if (leg.Foot != null) leg.Foot.Basis = stoodFoot.Slerp(leg.Foot.Basis, gone);
         }
         AimStruts();
     }
