@@ -94,12 +94,21 @@ def _steps(a, b, n, dw, low=True, high=True):
     return np.concatenate([[a] if low else [], inner, [b] if high else []])
 
 
+LIGHT = ("white", "cream")
+LIGHT_SEAM = SEAM  # a builder raises this to shade its pale panels' edges more gently
+
+
+def seam_for(cell, seam):
+    return max(seam, LIGHT_SEAM) if cell in LIGHT else seam
+
+
 def patch(ship, cell, f, u0, u1, v0, v1, nu=2, nv=2, hint=None, nf=None, seam=SEAM, w=W, shade=1.0,
           rim=(True, True, True, True), domain=None):
     """One skin panel of the surface f(u, v), its edges darkened. hint(point) is a rough outward direction; nf(u, v) a
     normal, else it is taken from the surface. rim says which of the u0, u1, v0, v1 edges carry the seam."""
     if domain is None:
         domain = (u0, u1, v0, v1)
+    seam = seam_for(cell, seam)
     if seam >= shade:  # nothing to darken: spare the rim's triangles
         rim = (False, False, False, False)
     um, vm = (u0 + u1) / 2, (v0 + v1) / 2
@@ -176,6 +185,7 @@ def oriented(ship, cell, pts, out, shade=1.0, uvs=None):
 
 def face(ship, cell, pts, out, w=W * 1.4, seam=SEAM, shade=1.0, rivets=False):
     """A flat convex panel whose colour darkens toward every edge."""
+    seam = seam_for(cell, seam)
     pts = [np.asarray(p, float) for p in pts]
     pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-6]
     if len(pts) < 3:

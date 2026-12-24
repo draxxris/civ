@@ -7,7 +7,10 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kit_air
 from kit_flight import *  # noqa: E402,F403
+
+kit_air.LIGHT_SEAM = .66
 
 ship = Ship()
 ship.part("airframe")
