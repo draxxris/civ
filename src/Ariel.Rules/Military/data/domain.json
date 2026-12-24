@@ -4,7 +4,7 @@
     "help": "",
     "icon": "",
     "id": "military:domain_air",
-    "modelAltitude": 30,
+    "modelAltitude": 17,
     "modelLean": 25,
     "modelMotion": { "bank": 25 },
     "name": "Air Units",

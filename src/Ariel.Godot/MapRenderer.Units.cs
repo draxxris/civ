@@ -110,7 +110,7 @@ internal sealed partial class MapRenderer
 
     private UnitActor NewActor(string art, Color colour, int unit) =>
         new(_models.Instantiate(art, colour), colour, _models.ShipOf(art), _sea, unit, _models.FootingOf(art), _models.IdlesOf(art),
-            _models.TurretOf(art))
+            _models.TurretOf(art), _models.WeaponOf(art))
             { Ground = DrawnAt, Art = art };
 
     /// <summary>One of the six hex facings: the direction of the unit's last step, or the previous facing.</summary>
@@ -178,13 +178,14 @@ internal sealed partial class MapRenderer
         {
             Prelude = prelude, Durations = durations, StrikesEnd = prelude + durations.Sum(),
             FinaleDuration = !p.LoserDied ? FinaleTime
+                : loser.Aloft && !loser.HasClip("die") ? UnitActor.CrashTime + HoldTime * 2
                 : loser.Ship is { } sunk ? sunk.SinkDuration
                 : loser.Walk is { } legs && !loser.HasClip("die") ? legs.DeathDuration : FinaleTime,
             SlideTime = FinaleTime * MoveTimeScale,
         };
     }
 
-    private static float DurationOf(UnitActor actor) => actor.Ship?.Attack.Duration ?? actor.Siege?.Duration ?? StrikeTime;
+    private static float DurationOf(UnitActor actor) => actor.Ship?.Attack.Duration ?? actor.Weapon?.Duration ?? StrikeTime;
 
     /// <summary>Put a fighter on its plot. A ship keeps the way it was lying and comes round from there.</summary>
     private void StandIn(UnitActor actor, int unit, Vector3 at, Vector3 toEnemy)
@@ -241,7 +242,8 @@ internal sealed partial class MapRenderer
         if (b.Playback.LoserDied)
         {
             var loser = b.Playback.LoserId == b.Playback.AttackerId ? a : d;
-            if (!loser.HasClip("die") && loser.Walk?.Dying != true) loser.Fall = f;
+            if (!loser.HasClip("die") && loser.Walk?.Dying != true)
+                loser.Fall = loser.Aloft ? Mathf.Clamp(since / UnitActor.CrashTime, 0f, 1f) : f;
         }
         float done = b.FinaleDuration;
         if (b.Slides)
@@ -308,19 +310,19 @@ internal sealed partial class MapRenderer
             b.Landed = false;
             hitter.Play("attack", b.Durations[i]);
             victim.Play("hurt", b.Durations[i]);
-            hitter.Ship?.Attack.Fire(hitter.Ship, victim.Position, _sea);
-            hitter.Siege?.Strike(victim.Position + Vector3.Up * 0.1f);
+            hitter.Ship?.Attack.Fire(hitter.Ship, victim.Airborne ? victim.Middle : victim.Position, victim.Airborne, _sea);
+            hitter.Weapon?.Strike(victim);
             var p = b.Playback;
             _sounds.Play(_session.Voice(attackerHits ? p.AttackerType : p.DefenderType, Audio.UnitSound.Attack));
             _sounds.Play(_session.Voice(attackerHits ? p.DefenderType : p.AttackerType, Audio.UnitSound.Hurt));
         }
-        if (!b.Landed && into >= (hitter.Ship?.Attack.HitAt ?? hitter.Siege?.HitAt ?? b.Durations[i] * 0.4f))
+        if (!b.Landed && into >= (hitter.Ship?.Attack.HitAt ?? hitter.Weapon?.HitAt ?? b.Durations[i] * 0.4f))
         {
             b.Landed = true;
             victim.Ship?.Hit(hitter.Position, hitter.Ship?.Attack.Impact ?? 1);
         }
         bool lunges = hitter.Ship == null && !hitter.HasClip("attack");
-        hitter.Lunge = lunges ? Mathf.Sin(f * Mathf.Pi) * (hitter.Siege?.Advance ?? MaxLunge) : 0;
+        hitter.Lunge = lunges ? Mathf.Sin(f * Mathf.Pi) * (hitter.Weapon?.Advance ?? MaxLunge) : 0;
         hitter.Shake = 0;
         victim.Lunge = 0;
         victim.Shake = !victim.HasClip("hurt") && b.Landed ? Mathf.Sin(f * 50f) * 0.05f * (1 - f) : 0;

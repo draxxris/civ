@@ -1,0 +1,150 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "tiles": [
+  {
+   "at": [
+    40,
+    24
+   ],
+   "kind": "Hills"
+  },
+  {
+   "at": [
+    40,
+    25
+   ],
+   "kind": "Hills"
+  },
+  {
+   "at": [
+    40,
+    26
+   ],
+   "kind": "Hills"
+  },
+  {
+   "at": [
+    42,
+    24
+   ],
+   "kind": "Hills"
+  },
+  {
+   "at": [
+    42,
+    25
+   ],
+   "kind": "Hills"
+  },
+  {
+   "at": [
+    42,
+    26
+   ],
+   "kind": "Hills"
+  }
+ ],
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    25
+   ],
+   "type": "future_armor",
+   "owner": 0
+  },
+  {
+   "at": [
+    39,
+    26
+   ],
+   "type": "tank",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  41,
+  25
+ ],
+ "anim": {
+  "seconds": 4.0,
+  "events": [
+   {
+    "at": 0.35,
+    "move": {
+     "from": [
+      39,
+      25
+     ],
+     "path": [
+      [
+       40,
+       25
+      ],
+      [
+       41,
+       25
+      ],
+      [
+       42,
+       25
+      ],
+      [
+       43,
+       25
+      ]
+     ]
+    }
+   },
+   {
+    "at": 0.35,
+    "move": {
+     "from": [
+      39,
+      26
+     ],
+     "path": [
+      [
+       40,
+       26
+      ],
+      [
+       41,
+       26
+      ],
+      [
+       42,
+       26
+      ],
+      [
+       43,
+       26
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    25
+   ],
+   [
+    42,
+    25
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "pitch": 14,
+   "yaw": 0,
+   "distance": 5.0
+  }
+ }
+}

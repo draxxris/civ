@@ -1,0 +1,99 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "feature": null,
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "fighter",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "tank",
+   "owner": 1
+  },
+  {
+   "at": [
+    40,
+    26
+   ],
+   "type": "bomber",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    26
+   ],
+   "type": "infantry",
+   "owner": 1
+  }
+ ],
+ "focus": [
+  40,
+  25
+ ],
+ "anim": {
+  "seconds": 9.5,
+  "events": [
+   {
+    "at": 0.4,
+    "battle": {
+     "attacker": [
+      40,
+      24
+     ],
+     "defender": [
+      41,
+      24
+     ],
+     "winner": "attacker",
+     "died": false
+    }
+   },
+   {
+    "at": 4.6,
+    "battle": {
+     "attacker": [
+      40,
+      26
+     ],
+     "defender": [
+      41,
+      26
+     ],
+     "winner": "attacker",
+     "died": false
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    25
+   ],
+   [
+    41,
+    25
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 4.6,
+   "pitch": 18,
+   "yaw": 0
+  }
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "feature": null,
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "tank",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "infantry",
+   "owner": 1
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 4.5,
+  "events": [
+   {
+    "at": 0.4,
+    "battle": {
+     "attacker": [
+      40,
+      24
+     ],
+     "defender": [
+      41,
+      24
+     ],
+     "winner": "attacker",
+     "died": false
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    24
+   ],
+   [
+    41,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 3.2,
+   "pitch": 12,
+   "yaw": 0
+  }
+ }
+}

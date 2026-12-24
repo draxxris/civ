@@ -156,6 +156,9 @@ public sealed class UnitDef : GameContentDef
     public bool RideSway { get; init; } = false;
     /// <summary>For a skinned cart with <see cref="RideSway"/>, the bone that sways; its animals keep their gait.</summary>
     public string? RideSwayBone { get; init; } = null;
+    /// <summary>What the unit's model is drawn firing when it strikes a blow, from the model's <c>muzzle*</c> nodes or, without
+    /// any, from an estimated point. None for a unit that fights by touch, or that a ship or siege animation already covers.</summary>
+    public UnitWeapon ModelWeapon { get; init; } = UnitWeapon.None;
     public int Moves { get; init; } = 0;
     public int NukeRange { get; init; } = 0;
     public int TotalCargo { get; init; } = 0;
@@ -190,6 +193,29 @@ public sealed record AirMotion
     public int Bob { get; init; } = 0;
     /// <summary>The tenths of a second one rise and fall takes.</summary>
     public int BobTime { get; init; } = 28;
+}
+
+/// <summary>What a unit's model fires on screen (<see cref="UnitDef.ModelWeapon"/>). Presentation only: no rule reads it.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(Ariel.Content.CamelCaseEnumConverter<UnitWeapon>))]
+public enum UnitWeapon
+{
+    None,
+    Arrows,
+    /// <summary>One flash and a cloud of powder smoke.</summary>
+    Musket,
+    /// <summary>A short burst of tracers.</summary>
+    Rifle,
+    /// <summary>A long stream of tracers.</summary>
+    MachineGun,
+    /// <summary>A flat, fast shell.</summary>
+    Cannon,
+    /// <summary>A lobbed shell.</summary>
+    Artillery,
+    Missile,
+    /// <summary>Bombs dropped from under the model.</summary>
+    Bomb,
+    /// <summary>A charge at the muzzle, then a bolt.</summary>
+    Plasma,
 }
 
 /// <summary>How a unit's model meets the ground.</summary>

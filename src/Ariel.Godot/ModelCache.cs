@@ -21,6 +21,10 @@ internal sealed class ModelCache(GameCatalog catalog)
 
     /// <summary>Whether the unit's legged model moves while it stands (<see cref="UnitDef.ModelIdle"/>).</summary>
     public bool IdlesOf(string type) => catalog.Content.TryGet<UnitDef>(type, out var unit) && unit.ModelIdle;
+
+    /// <summary>What the unit's model fires in a battle (<see cref="UnitDef.ModelWeapon"/>).</summary>
+    public UnitWeapon WeaponOf(string type) => catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ModelWeapon : UnitWeapon.None;
+
     /// <summary>How the unit moves as a ship (<see cref="UnitDef.ShipAnimation"/>), or null.</summary>
     public ShipAnimation? ShipOf(string type) => catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ShipAnimation : null;
 
@@ -59,8 +63,8 @@ internal sealed class ModelCache(GameCatalog catalog)
     private float AltitudeOf(string type)
     {
         if (!catalog.Content.TryGet<UnitDef>(type, out var unit)) return 0;
-        if (unit.ModelAltitude is { } own) return own / 100f;
-        return catalog.Content.TryGet<DomainDef>(unit.Domain!, out var domain) ? domain.ModelAltitude / 100f : 0;
+        if (unit.ModelAltitude is { } own) return TileWidth * own / 100f;
+        return catalog.Content.TryGet<DomainDef>(unit.Domain!, out var domain) ? TileWidth * domain.ModelAltitude / 100f : 0;
     }
 
     /// <summary>How far the unit leans with a slope: its own <see cref="UnitDef.ModelLean"/>, else its domain's.</summary>
