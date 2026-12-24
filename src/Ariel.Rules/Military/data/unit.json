@@ -2866,7 +2866,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 92
   },
   {
     "advancedStartCost": 100,
@@ -3477,7 +3478,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 81
   },
   {
     "advancedStartCost": 100,
@@ -4376,7 +4378,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 82
   },
   {
     "advancedStartCost": 100,
@@ -9263,7 +9266,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 86
   },
   {
     "advancedStartCost": 100,
@@ -24177,7 +24181,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 86
   },
   {
     "advancedStartCost": 100,
@@ -32870,7 +32875,8 @@
     },
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 15,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 77
   },
   {
     "advancedStartCost": 100,
@@ -34661,7 +34667,8 @@
     "upgrades": {},
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 25,
-    "workRate": 0
+    "workRate": 0,
+    "modelSize": 91
   },
   {
     "advancedStartCost": 100,
