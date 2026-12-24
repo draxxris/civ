@@ -53,7 +53,9 @@ internal abstract class ShipAttackStyle
 
         public override void Fire(ShipRig ship, Vector3 target, SeaEffects effects)
         {
-            float side = ship.SideOf(target - ship.Position);
+            var toTarget = target - ship.Position;
+            float side = ship.SideOf(toTarget);
+            var back = -new Vector3(toTarget.X, 0, toTarget.Z).Normalized();
             foreach (var muzzle in ship.Muzzles)
             {
                 if (muzzle.Side * side < 0) continue;
@@ -61,9 +63,12 @@ internal abstract class ShipAttackStyle
                 for (int i = 0; i < 3; i++)
                 {
                     float delay = effects.Range(0, 0.22f), flight = Flight * effects.Range(0.93f, 1.07f);
-                    var mark = target + effects.Disc(0.3f) + Vector3.Up * 0.06f;
+                    // One in three falls short, into open water: a splash inside the target's open deck reads as litter.
+                    bool wide = i == 0;
+                    var mark = target + (wide ? back * effects.Range(0.38f, 0.55f) + effects.Disc(0.1f) : effects.Disc(0.3f))
+                        + Vector3.Up * 0.06f;
                     effects.Arrow(at + effects.Disc(0.03f), mark, flight, delay);
-                    if (i == 0) effects.Splash(mark, 0.22f, delay + flight);
+                    if (wide) effects.Splash(mark, 0.22f, delay + flight);
                 }
             }
         }
