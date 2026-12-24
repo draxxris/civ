@@ -147,9 +147,12 @@ lathe(ship, "iron", (0, AXIS, .500), Z, [(0, .074), (.012, .072), (.090, .024)],
       caps=(False, False))
 lathe(ship, "steel", (0, AXIS, .500), Z, [(.090, .024), (.118, .008), (.122, .001)], 8, shades=[.55, 1, 1],
       caps=(False, False))
-for z in (-.175, .165):
+# the ropes are parts of their own, each pair swinging from where it is tied under the ridge
+for i, z in enumerate((-.175, .165), 1):
+    ship.part(f"hanger_{i}", pivot=(0, RIDGE - .045, z))
     for s in (1, -1):
         rope_line(ship, V(s * .060, AXIS + .050, z), V(s * .020, RIDGE - .045, z), .0085, "tan", 6)
+ship.part("ram")
 ship.marker("muzzle_1", (0, AXIS, .622))
 ship.part("hull")
 for z in (-.175, .165):

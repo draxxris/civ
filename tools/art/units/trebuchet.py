@@ -281,3 +281,5 @@ for f in faces:
 gun.marker("muzzle_0", stone_at)
 
 gun.finish("trebuchet", cam)
+# the weight and the sling hang from the arm, and the stone lies in the sling
+shipkit.nest(shipkit.output("trebuchet"), {"counterweight": "throwing_arm", "sling": "throwing_arm", "projectile": "sling"})

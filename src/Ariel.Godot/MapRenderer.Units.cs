@@ -142,7 +142,7 @@ internal sealed partial class MapRenderer
         var strikes = Strikes(p);
         // An unarmed ship strikes no blows.
         strikes = strikes.Where(byAttacker => (byAttacker ? attacker : defender).Ship?.Attack.Armed != false).ToArray();
-        var durations = strikes.Select(byAttacker => (byAttacker ? attacker : defender).Ship?.Attack.Duration ?? StrikeTime).ToArray();
+        var durations = strikes.Select(byAttacker => DurationOf(byAttacker ? attacker : defender)).ToArray();
         float prelude = attacker.Ship?.Attack.Armed == true || defender.Ship?.Attack.Armed == true ? TurnTime : 0;
         var loser = p.LoserId == p.AttackerId ? attacker : defender;
         ComeAbout(attacker, defender);
@@ -153,6 +153,8 @@ internal sealed partial class MapRenderer
             FinaleDuration = p.LoserDied && loser.Ship is { } sunk ? sunk.SinkDuration : FinaleTime,
         };
     }
+
+    private static float DurationOf(UnitActor actor) => actor.Ship?.Attack.Duration ?? actor.Siege?.Duration ?? StrikeTime;
 
     /// <summary>Put a fighter on its plot. A ship keeps the way it was lying and comes round from there.</summary>
     private void StandIn(UnitActor actor, int unit, Vector3 at, Vector3 toEnemy)
@@ -269,20 +271,21 @@ internal sealed partial class MapRenderer
             hitter.Play("attack", b.Durations[i]);
             victim.Play("hurt", b.Durations[i]);
             hitter.Ship?.Attack.Fire(hitter.Ship, victim.Position, _sea);
+            hitter.Siege?.Strike(victim.Position + Vector3.Up * 0.1f);
             var p = b.Playback;
             _sounds.Play(_session.Voice(attackerHits ? p.AttackerType : p.DefenderType, Audio.UnitSound.Attack));
             _sounds.Play(_session.Voice(attackerHits ? p.DefenderType : p.AttackerType, Audio.UnitSound.Hurt));
         }
-        if (!b.Landed && into >= (hitter.Ship?.Attack.HitAt ?? b.Durations[i] * 0.4f))
+        if (!b.Landed && into >= (hitter.Ship?.Attack.HitAt ?? hitter.Siege?.HitAt ?? b.Durations[i] * 0.4f))
         {
             b.Landed = true;
             victim.Ship?.Hit(hitter.Position, hitter.Ship?.Attack.Impact ?? 1);
         }
         bool lunges = hitter.Ship == null && !hitter.HasClip("attack");
-        hitter.Lunge = lunges ? Mathf.Sin(f * Mathf.Pi) * MaxLunge : 0;
+        hitter.Lunge = lunges ? Mathf.Sin(f * Mathf.Pi) * (hitter.Siege?.Advance ?? MaxLunge) : 0;
         hitter.Shake = 0;
         victim.Lunge = 0;
-        victim.Shake = !victim.HasClip("hurt") && f > 0.4f ? Mathf.Sin(f * 50f) * 0.05f * (1 - f) : 0;
+        victim.Shake = !victim.HasClip("hurt") && b.Landed ? Mathf.Sin(f * 50f) * 0.05f * (1 - f) : 0;
     }
 
     private void EndBattle(Battle b)

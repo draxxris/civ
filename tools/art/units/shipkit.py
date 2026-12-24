@@ -4,7 +4,9 @@ Space is glTF's: +Y up, +Z the bow, +X port, -X starboard. The keel is at y = 0,
 """
 from __future__ import annotations
 
+import json
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -348,6 +350,26 @@ class Ship:
         glb.write(path)
         print(f"{path.name}: {self.count} triangles, raised by {-low:.4f}, parts {list(self.parts)}")
         return self.count
+
+
+def nest(path: Path, parents: dict[str, str]):
+    data = path.read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20 + size])
+    rest = data[20 + size:]
+    nodes = doc["nodes"]
+    index = {n["name"]: i for i, n in enumerate(nodes)}
+    origin = {n: np.array(nodes[i]["translation"]) for n, i in index.items()}
+    top = doc["scenes"][0]["nodes"]
+    for child, parent in parents.items():
+        c, p = index[child], index[parent]
+        nodes[c]["translation"] = [float(v) for v in origin[child] - origin[parent]]
+        nodes[p].setdefault("children", []).append(c)
+        top.remove(c)
+    body = json.dumps(doc, separators=(",", ":")).encode()
+    body += b" " * (-len(body) % 4)
+    head = struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(body) + len(rest)) + struct.pack("<I4s", len(body), b"JSON")
+    path.write_bytes(head + body + rest)
 
 
 class Hull:

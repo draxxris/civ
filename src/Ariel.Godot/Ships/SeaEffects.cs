@@ -150,13 +150,13 @@ internal sealed partial class SeaEffects : Node3D
     }
 
     /// <summary>An arrow loosed high from <paramref name="from"/> to fall on <paramref name="to"/>.</summary>
-    public void Arrow(Vector3 from, Vector3 to, float seconds, float delay)
+    public void Arrow(Vector3 from, Vector3 to, float seconds, float delay, float halfLength = 0.085f)
     {
         const float Gravity = 6f;
         var velocity = (to - from) / seconds + Vector3.Up * (Gravity * seconds / 2);
         var p = New(from, velocity, 0.012f, 0.012f, seconds, new Color(0.13f, 0.08f, 0.04f), delay);
         p.Gravity = Gravity;
-        p.Shape = 0.085f; // Half the arrow's length.
+        p.Shape = halfLength;
         _arrows.Add(p);
     }
 
