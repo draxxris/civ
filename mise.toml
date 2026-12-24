@@ -412,3 +412,8 @@ run = "tools/mutation-test.sh"
 description = "Coverage of the default tests as Cobertura XML under /var/tmp/ariel/coverage (Microsoft.CodeCoverage, offline): mise run test:coverage -- [--filter 'FullyQualifiedName~Ariel.Mods.Tests.ResearchRulesTests.']"
 depends = ["assets", "cool"]
 run = "tools/coverage.sh"
+
+[tasks."music:review"]
+description = "Serve a player for the game's music tracks on the Tailscale IP (tools/music/catalog.json): mise run music:review -- [--host ADDR] [--port N]"
+depends = ["assets"]
+run = "python3 -I tools/music/review.py"

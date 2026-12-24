@@ -5,6 +5,7 @@ Only era music ships so far, generated with ElevenLabs Music: a folder of tracks
 era in `src/Ariel.Rules/Foundation/art/music/`, with the Transhuman and Future eras
 holding the same tracks. Every other sound below is silent until its file exists, and
 adding a file needs no code change.
+`tools/music/README.md` covers auditioning the tracks and how they were made.
 
 ## How it works
 

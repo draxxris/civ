@@ -1,0 +1,550 @@
+[
+  {
+    "name": "ancient",
+    "about": "frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization",
+    "tracks": [
+      {
+        "title": "Sample theme",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_ancient/theme.mp3"
+        ],
+        "role": "sample"
+      },
+      {
+        "title": "Slow sunrise over a river valley",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_ancient/01.mp3"
+        ],
+        "prompt": "Ancient world strategy-game theme: frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization. Mood: slow sunrise over a river valley."
+      },
+      {
+        "title": "Caravan crossing the desert",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_ancient/02.mp3"
+        ],
+        "prompt": "Ancient world strategy-game theme: frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization. Mood: caravan crossing the desert."
+      },
+      {
+        "title": "Temple procession, solemn",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_ancient/03.mp3"
+        ],
+        "prompt": "Ancient world strategy-game theme: frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization. Mood: temple procession, solemn."
+      },
+      {
+        "title": "Harvest festival, joyful dance",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_ancient/04.mp3"
+        ],
+        "prompt": "Ancient world strategy-game theme: frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization. Mood: harvest festival, joyful dance."
+      },
+      {
+        "title": "Tense marching drums before battle",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_classical/05.mp3"
+        ],
+        "prompt": "Ancient world strategy-game theme: frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization. Mood: tense marching drums before battle."
+      },
+      {
+        "title": "Night sky, astronomers, quiet",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_classical/06.mp3"
+        ],
+        "prompt": "Ancient world strategy-game theme: frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization. Mood: night sky, astronomers, quiet."
+      },
+      {
+        "title": "Founding a city, hopeful",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_ancient/07.mp3"
+        ],
+        "prompt": "Ancient world strategy-game theme: frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization. Mood: founding a city, hopeful."
+      },
+      {
+        "title": "Storm at sea, trireme voyage",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_classical/08.mp3"
+        ],
+        "prompt": "Ancient world strategy-game theme: frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization. Mood: storm at sea, trireme voyage."
+      },
+      {
+        "title": "Lament for a fallen king",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_classical/09.mp3"
+        ],
+        "prompt": "Ancient world strategy-game theme: frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization. Mood: lament for a fallen king."
+      },
+      {
+        "title": "Triumphant return with horns of ram and drum",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_classical/10.mp3"
+        ],
+        "prompt": "Ancient world strategy-game theme: frame drums, lyre, double flute (aulos), kithara, low drone, modal melody, hypnotic, dawn of civilization. Mood: triumphant return with horns of ram and drum."
+      }
+    ]
+  },
+  {
+    "name": "medieval",
+    "about": "lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint",
+    "tracks": [
+      {
+        "title": "Sample theme",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/theme.mp3"
+        ],
+        "role": "sample"
+      },
+      {
+        "title": "Castle courtyard, stately pavane",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/01.mp3"
+        ],
+        "prompt": "Medieval and Renaissance strategy-game theme: lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint. Mood: castle courtyard, stately pavane."
+      },
+      {
+        "title": "Pilgrimage road, gentle",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/02.mp3"
+        ],
+        "prompt": "Medieval and Renaissance strategy-game theme: lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint. Mood: pilgrimage road, gentle."
+      },
+      {
+        "title": "Village fair, lively jig",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/03.mp3"
+        ],
+        "prompt": "Medieval and Renaissance strategy-game theme: lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint. Mood: village fair, lively jig."
+      },
+      {
+        "title": "Cathedral, reverent polyphony",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/04.mp3"
+        ],
+        "prompt": "Medieval and Renaissance strategy-game theme: lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint. Mood: cathedral, reverent polyphony."
+      },
+      {
+        "title": "Knights riding out, driving drums",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/05.mp3"
+        ],
+        "prompt": "Medieval and Renaissance strategy-game theme: lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint. Mood: knights riding out, driving drums."
+      },
+      {
+        "title": "Winter feast, warm and cozy",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/06.mp3"
+        ],
+        "prompt": "Medieval and Renaissance strategy-game theme: lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint. Mood: winter feast, warm and cozy."
+      },
+      {
+        "title": "Plague and uncertainty, somber",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/07.mp3"
+        ],
+        "prompt": "Medieval and Renaissance strategy-game theme: lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint. Mood: plague and uncertainty, somber."
+      },
+      {
+        "title": "Merchant ships and trade winds, bright",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/08.mp3"
+        ],
+        "prompt": "Medieval and Renaissance strategy-game theme: lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint. Mood: merchant ships and trade winds, bright."
+      },
+      {
+        "title": "Court intrigue, tense and sly",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/09.mp3"
+        ],
+        "prompt": "Medieval and Renaissance strategy-game theme: lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint. Mood: court intrigue, tense and sly."
+      },
+      {
+        "title": "Age of discovery, rising wonder",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_medieval/10.mp3"
+        ],
+        "prompt": "Medieval and Renaissance strategy-game theme: lute, recorder, viol consort, hurdy-gurdy, tabor drum, harpsichord, stately modal dance, Renaissance counterpoint. Mood: age of discovery, rising wonder."
+      }
+    ]
+  },
+  {
+    "name": "modern",
+    "about": "full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic",
+    "tracks": [
+      {
+        "title": "Sample theme",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/theme.mp3"
+        ],
+        "role": "sample"
+      },
+      {
+        "title": "Factories and railways, relentless pulse",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/01.mp3"
+        ],
+        "prompt": "Modern era strategy-game theme: full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic. Mood: factories and railways, relentless pulse."
+      },
+      {
+        "title": "Quiet city dawn, solo piano",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/02.mp3"
+        ],
+        "prompt": "Modern era strategy-game theme: full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic. Mood: quiet city dawn, solo piano."
+      },
+      {
+        "title": "Great exposition, grand and proud",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/03.mp3"
+        ],
+        "prompt": "Modern era strategy-game theme: full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic. Mood: great exposition, grand and proud."
+      },
+      {
+        "title": "War room, tense and low strings",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/04.mp3"
+        ],
+        "prompt": "Modern era strategy-game theme: full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic. Mood: war room, tense and low strings."
+      },
+      {
+        "title": "Homefront, bittersweet and tender",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/05.mp3"
+        ],
+        "prompt": "Modern era strategy-game theme: full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic. Mood: homefront, bittersweet and tender."
+      },
+      {
+        "title": "Skyscrapers and jazz-tinged nightlife, subtle",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/06.mp3"
+        ],
+        "prompt": "Modern era strategy-game theme: full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic. Mood: skyscrapers and jazz-tinged nightlife, subtle."
+      },
+      {
+        "title": "Space race, soaring brass",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/07.mp3"
+        ],
+        "prompt": "Modern era strategy-game theme: full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic. Mood: space race, soaring brass."
+      },
+      {
+        "title": "Peace and prosperity, warm and open",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/08.mp3"
+        ],
+        "prompt": "Modern era strategy-game theme: full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic. Mood: peace and prosperity, warm and open."
+      },
+      {
+        "title": "Crisis and resolve, building drama",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/09.mp3"
+        ],
+        "prompt": "Modern era strategy-game theme: full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic. Mood: crisis and resolve, building drama."
+      },
+      {
+        "title": "Reflection, slow strings and horn",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_modern/10.mp3"
+        ],
+        "prompt": "Modern era strategy-game theme: full orchestra with piano, warm strings, french horns, steady building pulse, optimistic and industrious, cinematic. Mood: reflection, slow strings and horn."
+      }
+    ]
+  },
+  {
+    "name": "future",
+    "about": "evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman",
+    "tracks": [
+      {
+        "title": "Sample theme",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/theme.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/theme.mp3"
+        ],
+        "role": "sample"
+      },
+      {
+        "title": "Orbital city waking, serene",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/01.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/01.mp3"
+        ],
+        "prompt": "Far-future strategy-game theme: evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman. Mood: orbital city waking, serene."
+      },
+      {
+        "title": "Machine minds awakening, curious",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/02.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/02.mp3"
+        ],
+        "prompt": "Far-future strategy-game theme: evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman. Mood: machine minds awakening, curious."
+      },
+      {
+        "title": "Fleet in transit, steady pulse",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/03.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/03.mp3"
+        ],
+        "prompt": "Far-future strategy-game theme: evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman. Mood: fleet in transit, steady pulse."
+      },
+      {
+        "title": "Terraforming a barren world, slow and vast",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/04.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/04.mp3"
+        ],
+        "prompt": "Far-future strategy-game theme: evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman. Mood: terraforming a barren world, slow and vast."
+      },
+      {
+        "title": "Cold war of the stars, tense and dark",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/05.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/05.mp3"
+        ],
+        "prompt": "Far-future strategy-game theme: evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman. Mood: cold war of the stars, tense and dark."
+      },
+      {
+        "title": "Digital garden, playful and bright",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/06.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/06.mp3"
+        ],
+        "prompt": "Far-future strategy-game theme: evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman. Mood: digital garden, playful and bright."
+      },
+      {
+        "title": "Fusion ignition, powerful build",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/07.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/07.mp3"
+        ],
+        "prompt": "Far-future strategy-game theme: evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman. Mood: fusion ignition, powerful build."
+      },
+      {
+        "title": "Lonely probe among the stars",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/08.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/08.mp3"
+        ],
+        "prompt": "Far-future strategy-game theme: evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman. Mood: lonely probe among the stars."
+      },
+      {
+        "title": "Uploaded consciousness, ethereal",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/09.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/09.mp3"
+        ],
+        "prompt": "Far-future strategy-game theme: evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman. Mood: uploaded consciousness, ethereal."
+      },
+      {
+        "title": "New dawn for humanity, triumphant",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_transhuman/10.mp3",
+          "src/Ariel.Rules/Foundation/art/music/era_future/10.mp3"
+        ],
+        "prompt": "Far-future strategy-game theme: evolving synthesizer pads, glassy arpeggios, deep sub bass, ambient electronic with soft beats, awe and wonder, transhuman. Mood: new dawn for humanity, triumphant."
+      }
+    ]
+  },
+  {
+    "name": "renaissance",
+    "about": "Late-18th-century Viennese chamber orchestra; tracks conditioned on the anchor song at low strength",
+    "tracks": [
+      {
+        "title": "Anchor song",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_renaissance/anchor.mp3"
+        ],
+        "role": "anchor",
+        "song_id": "ZcDMC6ObTcQKHgWcuXA4"
+      },
+      {
+        "title": "Court ball, stately and graceful",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_renaissance/01.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Anchor song",
+        "styles": [
+          "minuet and gavotte feel",
+          "elegant dance rhythm"
+        ]
+      },
+      {
+        "title": "Explorers set sail, rising wonder",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_renaissance/02.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Anchor song",
+        "styles": [
+          "building crescendo",
+          "bright horns",
+          "hopeful"
+        ]
+      },
+      {
+        "title": "Scholar's study, contemplative",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_renaissance/03.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Anchor song",
+        "styles": [
+          "slow andante",
+          "intimate fortepiano",
+          "gentle strings"
+        ]
+      },
+      {
+        "title": "Siege and cannon fire, dramatic",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_renaissance/04.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Anchor song",
+        "styles": [
+          "stormy minor key",
+          "driving staccato strings",
+          "timpani",
+          "sudden dynamic contrasts"
+        ]
+      },
+      {
+        "title": "Spring garden, pastoral",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_renaissance/05.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Anchor song",
+        "styles": [
+          "light and airy",
+          "flowing oboe melody",
+          "lilting rhythm"
+        ]
+      },
+      {
+        "title": "Test: Lyria 3 Pro via Venice (not in the game)",
+        "files": [
+          "tools/music/extras/lyria-test.mp3"
+        ],
+        "role": "test"
+      }
+    ]
+  },
+  {
+    "name": "industrial",
+    "about": "full orchestra, piano, warm strings, french horns, snare and timpani, steady building pulse, cinematic strategy-game theme from the age of steam, steel and early flight",
+    "tracks": [
+      {
+        "title": "Iron Rails",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_industrial/iron-rails.mp3"
+        ],
+        "song_id": "AkQ4lEdBExMUULLReIw0",
+        "role": "anchor",
+        "prompt": "Factories and railways, relentless mechanical pulse, driving strings and brass, proud industry."
+      },
+      {
+        "title": "Great Exposition",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_industrial/great-exposition.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Iron Rails",
+        "mood": "grand and proud world's fair, triumphant brass fanfares",
+        "styles": [
+          "majestic",
+          "celebratory"
+        ]
+      },
+      {
+        "title": "Smokestack Dawn",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_industrial/smokestack-dawn.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Iron Rails",
+        "mood": "quiet city waking, solo piano and soft strings, slow build",
+        "styles": [
+          "gentle",
+          "hopeful"
+        ]
+      },
+      {
+        "title": "Wings Aloft",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_industrial/wings-aloft.mp3"
+        ],
+        "song_id": "J1AMk7nUzfIXz2RSpb6D",
+        "role": "anchor",
+        "prompt": "Early aviation and expansion, soaring french horns and sweeping strings, open and optimistic."
+      },
+      {
+        "title": "Steel Horizon",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_industrial/steel-horizon.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Wings Aloft",
+        "mood": "confident expansion and progress, bright and forward-moving",
+        "styles": [
+          "optimistic",
+          "rising"
+        ]
+      },
+      {
+        "title": "Gaslight Evening",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_industrial/gaslight-evening.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Wings Aloft",
+        "mood": "warm city lights at dusk, lilting waltz-like strings and piano",
+        "styles": [
+          "warm",
+          "nostalgic"
+        ]
+      },
+      {
+        "title": "Letters Home",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_industrial/letters-home.mp3"
+        ],
+        "song_id": "RdCI4eMW9gBO7ytdP7Kt",
+        "role": "anchor",
+        "prompt": "Homefront, bittersweet and tender, solo violin and piano with gentle strings, longing."
+      },
+      {
+        "title": "Long Winter",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_industrial/long-winter.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Letters Home",
+        "mood": "slow reflective strings and lone horn, sorrowful and still",
+        "styles": [
+          "somber",
+          "slow"
+        ]
+      },
+      {
+        "title": "Hard Reckoning",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_industrial/hard-reckoning.mp3"
+        ],
+        "role": "variant",
+        "anchor": "Letters Home",
+        "mood": "crisis and resolve, building dramatic tension towards defiance",
+        "styles": [
+          "dramatic",
+          "building"
+        ]
+      },
+      {
+        "title": "Trenchline",
+        "files": [
+          "src/Ariel.Rules/Foundation/art/music/era_industrial/trenchline.mp3"
+        ],
+        "role": "combat",
+        "prompt": "Combat theme: war, driving snare and timpani ostinato, aggressive low strings and brass stabs, tense and relentless, mechanized battle."
+      }
+    ]
+  }
+]
