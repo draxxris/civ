@@ -66,6 +66,7 @@ internal sealed partial class WalkRig
     /// body, stepping in two alternating groups as an insect does.</summary>
     private readonly bool _hauler;
     private readonly float _duty;
+    private readonly float _hipHeight;
     private readonly float _halfStride;
     private readonly float _cycleDistance;
     private readonly float _stepHeight;
@@ -101,6 +102,7 @@ internal sealed partial class WalkRig
         avgReach /= legs.Length;
         avgDrop /= legs.Length;
         avgRestR /= legs.Length;
+        foreach (var leg in legs) _hipHeight += leg.RestHipPos.Y / legs.Length;
 
         _hauler = _isRadialGait && hull;
         _squat = !_hauler && _isRadialGait && avgDrop < SquatDrop;
@@ -428,6 +430,14 @@ internal sealed partial class WalkRig
         float swayX = -_swayAmp * Mathf.Sin(_phase * Mathf.Tau) * weight;
         float rollZ = _rollAmp * Mathf.Sin(_phase * Mathf.Tau) * weight;
         float pitchX = _pitchLean * weight;
+        // The body tips a share of the way with the slope, about the height of its hips; the legs still reach the ground.
+        float lean = _actor.Footing.Lean;
+        var (slopeX, slopeZ) = ground != null && lean > 0 ? _actor.Footing.LeanOver(ground, anchor, actorBasis) : default;
+        pitchX += slopeX;
+        rollZ += slopeZ;
+        var pivotBasis = Basis.FromEuler(new Vector3(pitchX, 0f, rollZ));
+        var hips = new Vector3(0, _hipHeight, 0);
+        var turned = hips - Basis.FromEuler(new Vector3(slopeX, 0f, slopeZ)) * hips;
 
         // 1. Compute each foot's target in actor space (stride + lift + terrain slope).
         for (int i = 0; i < _legs.Length; i++)
@@ -495,7 +505,8 @@ internal sealed partial class WalkRig
             float groundWeight = leg.Grounded ? 1f : 1f - weight;
             if (groundWeight <= 0f) continue;
             float maxR = (leg.L1 + leg.L2) * 0.975f;
-            float dy = leg.TargetAnkleActor.Y - (leg.RestHipPos.Y + bobY);
+            float hipRise = lean > 0 ? (pivotBasis * leg.RestHipPos + turned).Y - leg.RestHipPos.Y : 0f;
+            float dy = leg.TargetAnkleActor.Y - (leg.RestHipPos.Y + hipRise + bobY);
             float du;
             if (leg.IsRadial)
             {
@@ -517,8 +528,7 @@ internal sealed partial class WalkRig
         }
         bobY -= Mathf.Min(extraDrop, _maxDrop * 0.75f);
 
-        var pivotBasis = Basis.FromEuler(new Vector3(pitchX, 0f, rollZ));
-        var pivotXform = new Transform3D(pivotBasis, new Vector3(swayX, bobY, 0f));
+        var pivotXform = new Transform3D(pivotBasis, turned + new Vector3(swayX, bobY, 0f));
         SwayGun(weight);
         var invPivot = pivotXform.AffineInverse();
 
