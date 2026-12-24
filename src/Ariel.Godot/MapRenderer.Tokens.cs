@@ -43,14 +43,18 @@ internal sealed partial class MapRenderer
         _plates.Add(plate);
     }
 
+    private Vector3 StandOffsetOf(Hex hex)
+    {
+        var city = _session.Sim.State.CityAt(hex);
+        if (city == null) return Vector3.Zero;
+        return _improvements.CityRing(city) != null ? new Vector3(0.25f, 0, 0.2f) : new Vector3(0.42f, 0, 0.36f);
+    }
+
     private void DrawUnitStack(List<Unit> stack)
     {
         var selected = stack.FirstOrDefault(u => u.Id == _session.SelectedUnitId);
         var top = selected ?? stack.OrderByDescending(u => _session.DefOf(u).Strength).First();
-        var city = _session.Sim.State.CityAt(top.Position);
-        bool inCity = city != null;
-        var offset = _improvements.CityRing(city) != null ? new Vector3(0.25f, 0, 0.2f) : new Vector3(0.42f, 0, 0.36f);
-        var at = PositionOf(top.Position, YTokens + 0.01f) + (inCity ? offset : Vector3.Zero);
+        var at = PositionOf(top.Position, YTokens + 0.01f) + StandOffsetOf(top.Position);
         var art = _session.ArtOf(top);
         // Every unit stands as a 3D actor (its .glb model, or UnitActor's generic question-mark mesh when it has none),
         // carrying its own banner and health bar; the flat layer only adds selection and the stack count.

@@ -38,7 +38,7 @@ internal sealed partial class UnitActor : Node3D
     public float Lunge { get => _lunge; set => SetMotion(ref _lunge, value); }
     public float Shake { get => _shake; set => SetMotion(ref _shake, value); }
     public float Fall { get => _fall; set => SetMotion(ref _fall, value); }
-    private const float TurnSpeed = 18f;
+    private const float TurnSpeed = 18f, ClipBlend = 0.2f;
     private float _lunge, _shake, _fall;
     private float? _heading;
     private readonly GeometryInstance3D[] _hull = [];
@@ -193,13 +193,21 @@ internal sealed partial class UnitActor : Node3D
         if (!_clips.TryGetValue(state, out var clip) && !(state == "fortify" && _clips.TryGetValue("idle", out clip))) { _state = state; return false; }
         if (_player != null && (_state != state || !_player.IsPlaying() || state is "attack" or "hurt" or "die"))
         {
-            // Each blow restarts its one-shot clip. Fit it to the battle phase instead of cutting it off.
-            _player.Stop();
             var length = _player.GetAnimation(clip).Length;
-            _player.Play(clip, customSpeed: duration > 0 ? (float)length / duration : 1);
-            // Pose the skeleton now. Otherwise a fresh actor (a selection cycle swaps the shown unit) renders one frame
-            // in its bind pose, arms out, before the player's own process step applies the clip.
-            _player.Advance(0);
+            float speed = duration > 0 ? (float)length / duration : 1;
+            bool blend = _state != "" && _player.IsPlaying() && state is not ("attack" or "hurt" or "die");
+            if (blend)
+            {
+                _player.Play(clip, customBlend: ClipBlend, customSpeed: speed);
+            }
+            else
+            {
+                // Fresh actors and battle one-shots pose immediately so a new model never renders a frame in its bind
+                // pose and each blow restarts cleanly.
+                _player.Stop();
+                _player.Play(clip, customSpeed: speed);
+                _player.Advance(0);
+            }
         }
         _state = state;
         return true;
@@ -207,9 +215,6 @@ internal sealed partial class UnitActor : Node3D
 
     public override void _Process(double delta)
     {
-        // Banners billboard, so "right of the head" is the camera's right, not a fixed world direction.
-        if (GetViewport()?.GetCamera3D() is { } camera)
-            _banner.GlobalPosition = GlobalPosition + new Vector3(0, BannerHeight, 0) + camera.GlobalBasis.X * BannerSideOffset;
         if (Ship != null)
         {
             PoseShip(Ship, (float)delta);
@@ -234,11 +239,19 @@ internal sealed partial class UnitActor : Node3D
             else Rotation = new Vector3(0, yaw + Mathf.Sign(diff) * step, 0);
         }
         var motion = new Vector3(Shake, 0, Lunge);
-        if (Walk != null && Walk.Active && motion == Vector3.Zero && Fall == 0)
+        if (Walk != null && motion == Vector3.Zero && Fall == 0)
         {
-            _pivot.Transform = Walk.Update((float)delta);
-            SetProcess(Walk.Active);
-            return;
+            if (Walk.Active)
+            {
+                _pivot.Transform = Walk.Update((float)delta);
+                SetProcess(Walk.Active || _heading != null);
+                return;
+            }
+            if (_heading != null)
+            {
+                _pivot.Transform = Walk.SeatOnGround();
+                return;
+            }
         }
         float rise = MotionRise(motion);
         _pivot.Position = motion + new Vector3(0, rise - Fall * 0.2f, 0);

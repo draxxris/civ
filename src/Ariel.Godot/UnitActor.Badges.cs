@@ -95,7 +95,9 @@ internal sealed partial class UnitActor
     /// </summary>
     private static MeshInstance3D Banner(Color owner)
     {
-        var shape = ShieldOutline(BannerHalfWidth, BannerHalfHeight);
+        // Offset in mesh X so the billboard always sits right of the head without per-frame positioning.
+        var shift = new Vector2(BannerSideOffset, 0);
+        var shape = ShieldOutline(BannerHalfWidth, BannerHalfHeight).Select(p => p + shift).ToArray();
         float top = BannerHalfHeight + BannerEdge, bottom = -top;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
@@ -105,7 +107,7 @@ internal sealed partial class UnitActor
         Band(st, Offset(shape, BannerLine), shape, _ => BannerInk with { A = 0.8f });
         Fan(st, shape, y => FillAt(owner, y));
         float sheenBottom = BannerHalfHeight * 0.15f, x = BannerHalfWidth * 0.86f, y0 = BannerHalfHeight * 0.9f;
-        Vector2[] sheen = [new(-x, y0), new(x, y0), new(x, sheenBottom), new(-x, sheenBottom)];
+        Vector2[] sheen = [new(-x + BannerSideOffset, y0), new(x + BannerSideOffset, y0), new(x + BannerSideOffset, sheenBottom), new(-x + BannerSideOffset, sheenBottom)];
         Fan(st, sheen, y => new Color(1, 1, 1, 0.3f * Mathf.InverseLerp(sheenBottom, y0, y)));
         return new MeshInstance3D
         {
