@@ -78,9 +78,10 @@ internal abstract partial class SiegeRig : Node
         node.Transform = new Transform3D(rest.Basis * new Basis(Vector3.Right, angle), rest.Origin);
 
     /// <summary>
-    /// A throwing arm on its axle: it is drawn back over the top, whipped forward, lets go of its stone and settles. With a
-    /// <c>sling</c> and <c>counterweight</c> (a trebuchet) it swings further and slower, the weight hanging plumb from the
-    /// short end and the sling trailing the long one.
+    /// A throwing arm on its axle: it is drawn back, whipped forward, lets go of its stone and settles. A catapult's model
+    /// rests loaded: it is drawn a little lower, swings up past upright to its stop, and is wound back down for the next
+    /// stone. With a <c>sling</c> and <c>counterweight</c> (a trebuchet) it is drawn back over the top and swings further
+    /// and slower, ending at rest, the weight hanging plumb from the short end and the sling trailing the long one.
     /// </summary>
     private sealed partial class Thrower : SiegeRig
     {
@@ -88,7 +89,7 @@ internal abstract partial class SiegeRig : Node
         private readonly Node3D? _sling, _weight, _stone;
         private readonly Transform3D _armRest, _slingRest, _weightRest;
         private readonly Node3D? _flying;
-        private readonly float _back, _draw, _swingFrom, _swing, _power, _release, _flight, _arc, _duration;
+        private readonly float _back, _stop, _draw, _swingFrom, _swing, _power, _release, _flight, _arc, _duration;
         private Vector3 _target, _from;
         private Basis _spin;
         private bool _loosed;
@@ -103,15 +104,18 @@ internal abstract partial class SiegeRig : Node
             if (_sling != null) _slingRest = _sling.Transform;
             if (_weight != null) _weightRest = _weight.Transform;
             bool heavy = _weight != null;
-            _back = Mathf.DegToRad(heavy ? -182 : -118);
+            // Angles from the model's rest pose, negative drawn back.
+            _back = Mathf.DegToRad(heavy ? -182 : -25);
+            _stop = Mathf.DegToRad(heavy ? 0 : 75);
             _draw = heavy ? 0.65f : 0.55f;
             _swingFrom = _draw + 0.12f;
             _swing = heavy ? 0.42f : 0.17f;
             _power = heavy ? 1.7f : 2;
-            _release = _swingFrom + _swing * (heavy ? 0.79f : 0.95f);
+            // The catapult lets go short of upright, its cup still climbing.
+            _release = _swingFrom + _swing * (heavy ? 0.79f : 0.72f);
             _flight = 0.6f;
             _arc = heavy ? 0.3f : 0.55f;
-            _duration = _release + _flight + 0.4f;
+            _duration = _release + _flight + (heavy ? 0.4f : 0.6f);
             if (_stone == null) return;
             _flying = (Node3D)_stone.Duplicate();
             _flying.Visible = false;
@@ -134,7 +138,9 @@ internal abstract partial class SiegeRig : Node
             float swung = Span(time, _swingFrom, _swingFrom + _swing), after = Mathf.Max(0, time - _swingFrom - _swing);
             float angle = time < _swingFrom
                 ? _back * Smooth(Span(time, 0, _draw))
-                : _back * (1 - Mathf.Pow(swung, _power));
+                : Mathf.Lerp(_back, _stop, Mathf.Pow(swung, _power));
+            // Wound back down from the stop, home before the next stone is laid in the cup.
+            angle -= _stop * Smooth(Span(time, _swingFrom + _swing + 0.35f, _duration - 0.2f));
             // It hits its stop, carries past it and shudders.
             float ring = time < _duration ? Mathf.Sin(after * (_weight != null ? 8 : 20)) * Mathf.Exp(-after * (_weight != null ? 4 : 9)) : 0;
             angle += ring * Mathf.DegToRad(_weight != null ? 16 : 11) * (1 - Span(time, _duration - 0.2f, _duration));
