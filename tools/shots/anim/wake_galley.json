@@ -1,0 +1,82 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "galley",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 3.8,
+  "events": [
+   {
+    "at": 0.4,
+    "move": {
+     "from": [
+      39,
+      24
+     ],
+     "path": [
+      [
+       40,
+       24
+      ],
+      [
+       41,
+       24
+      ]
+     ]
+    }
+   },
+   {
+    "at": 2.0,
+    "move": {
+     "from": [
+      41,
+      24
+     ],
+     "path": [
+      [
+       40,
+       25
+      ],
+      [
+       39,
+       25
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    24
+   ],
+   [
+    41,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 3.6,
+   "yaw": 0,
+   "pitch": 42
+  }
+ }
+}

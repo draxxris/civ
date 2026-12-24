@@ -41,8 +41,9 @@ internal sealed class ShipTurret(Node3D node, Node3D ship, int index, float rest
     }
 }
 
-/// <summary>An <c>oar_left_N</c> or <c>oar_right_N</c> node, pivoting at its oarlock.</summary>
-internal readonly record struct ShipOar(Node3D Node, float Side);
+/// <summary>An <c>oar_left_N</c> or <c>oar_right_N</c> node, pivoting at its oarlock: the frame it turns in (its parent's,
+/// in the ship's) and the end of its blade (in its own).</summary>
+internal readonly record struct ShipOar(Node3D Node, float Side, Transform3D Frame, Vector3 Tip);
 
 /// <summary>
 /// The motion of one ship's model (<see cref="UnitDef.ShipAnimation"/>): the idle bob, turning to a heading, rowing while
@@ -58,13 +59,16 @@ internal sealed class ShipRig
     private const float Underway = 0.15f;
     private const float StrokeSeconds = 0.8f, Sweep = 0.42f, Lift = 0.36f, Dip = 0.07f;
 
-    private readonly Node3D _actor;
+    private readonly Node3D _actor, _model;
     private readonly SeaEffects _effects;
     private readonly ShipSinking _sinking;
     private readonly List<ShipMuzzle> _muzzles = new();
     private readonly List<ShipTurret> _turrets = new();
     private readonly List<ShipOar> _oars = new();
     private readonly float _halfLength, _halfBeam, _phase;
+    private readonly ShipWaterline _waterline;
+    /// <summary>How far the oars are raised for their blades to be at the water, at the two ends of a stroke.</summary>
+    private readonly float _catchRaise;
 
     private float? _heading;
     private Vector3? _aim;
@@ -79,6 +83,7 @@ internal sealed class ShipRig
     public ShipRig(Node3D actor, Node3D model, ShipAnimation animation, SeaEffects effects, Aabb bounds, int seed)
     {
         _actor = actor;
+        _model = model;
         _effects = effects;
         _sinking = animation.Sinking;
         Attack = ShipAttackStyle.For(animation.Attack);
@@ -87,6 +92,8 @@ internal sealed class ShipRig
         _phase = seed % 97 / 97f * Mathf.Tau;
         _depth = bounds.Size.Y;
         Collect(model, null, Transform3D.Identity);
+        _waterline = ShipWaterline.Of(model, SeaEffects.FoamLift - SeaEffects.WaterBelowAnchor);
+        _catchRaise = CatchRaise(model.Transform);
         Beam = BeamFor(animation.Attack);
     }
 
@@ -133,9 +140,46 @@ internal sealed class ShipRig
                 _bowGuns &= at.Z > 1.5f * Mathf.Abs(at.X);
             }
             else if (name.StartsWith("oar_", StringComparison.Ordinal))
-                _oars.Add(new ShipOar(spatial, Mathf.Sign(placed.Origin.X)));
+                _oars.Add(new ShipOar(spatial, Mathf.Sign(placed.Origin.X), toShip, BladeEnd(spatial)));
             Collect(spatial, mine, placed);
         }
+    }
+
+    /// <summary>The end of an oar's blade: the middle of what lies furthest outboard of its pivot.</summary>
+    private static Vector3 BladeEnd(Node3D oar)
+    {
+        if (oar is not MeshInstance3D { Mesh: { } mesh }) return Vector3.Zero;
+        var sum = Vector3.Zero;
+        float reach = 0;
+        int count = 0;
+        for (int surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+            foreach (var vertex in mesh.SurfaceGetArrays(surface)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+            {
+                float outboard = Mathf.Abs(vertex.X);
+                if (outboard > reach + 0.01f) { reach = outboard; sum = Vector3.Zero; count = 0; }
+                if (outboard >= reach - 0.01f) { sum += vertex; count++; }
+            }
+        return count > 0 ? sum / count : Vector3.Zero;
+    }
+
+    /// <summary>The raise that puts the blades' ends at the water, so that they enter it as each stroke begins.</summary>
+    private float CatchRaise(Transform3D model)
+    {
+        if (_oars.Count == 0) return 0;
+        float total = 0;
+        foreach (var oar in _oars)
+        {
+            float low = 0, high = Lift - 0.1f;
+            for (int i = 0; i < 12; i++)
+            {
+                float raise = (low + high) / 2;
+                var tip = model * (oar.Frame * (new Transform3D(new Basis(Vector3.Back, oar.Side * raise), oar.Node.Position) * oar.Tip));
+                if (tip.Y < -SeaEffects.WaterBelowAnchor) low = raise;
+                else high = raise;
+            }
+            total += low;
+        }
+        return total / _oars.Count;
     }
 
     /// <summary>The side (+1 port, -1 starboard) a direction lies on.</summary>
@@ -250,17 +294,18 @@ internal sealed class ShipRig
         bool under = _speed > Underway;
         if (under)
         {
-            _wake ??= _effects.StartWake(_halfBeam);
-            // Laid from the stern, so it never shows inside an open hull, and along the way the ship is going rather than
-            // the way it points, so one still coming round does not kink it.
-            if (moved > 1e-4f)
+            _wake ??= _effects.StartWake(_waterline);
+            var ahead = _actor.Basis.Z;
+            _wake.Follow(new Transform3D(_actor.Basis, at), Mathf.Clamp((_speed - Underway) * 2, 0, 1), _effects.Clock);
+            // The trail leaves from the stern, once the ship has come round to the way it is going, so a turn neither
+            // kinks it nor flings spray off the swinging bow.
+            if (moved > 1e-4f && way.Dot(ahead) > 0.85f * moved)
             {
-                var course = way / moved;
-                _wake.Add(at - course * _halfLength * 0.8f, _effects.Clock);
+                _wake.Add(at + ahead * _waterline.Stern, _effects.Clock);
                 // Spray hangs where it was thrown while the ship runs on past it, which would put it inside an open hull:
                 // a ship under oars has their splashes instead.
                 if (_oars.Count == 0 && Every(ref _spray, delta, 0.05f))
-                    _effects.Puff(at + course * _halfLength * 0.92f + _effects.Disc(0.035f), course * 0.1f + Vector3.Up * 0.14f,
+                    _effects.Puff(at + ahead * _waterline.Bow + _effects.Disc(0.025f), ahead * 0.1f + Vector3.Up * 0.14f,
                         0.025f, 0.07f, 0.35f, new Color(0.94f, 0.98f, 1f, 0.85f), 0);
             }
         }
@@ -269,18 +314,28 @@ internal sealed class ShipRig
         _rowing = Mathf.MoveToward(_rowing, under ? 1 : 0, delta * 4);
         if (_rowing <= 0) { if (_stroke == 0) return; _stroke = 0; }
         else _stroke += delta * Mathf.Tau / StrokeSeconds;
-        // Drive: blade in the water, sweeping aft. Recovery: blade raised, swinging forward.
-        float sweep = -Mathf.Cos(_stroke) * Sweep * _rowing;
-        float raise = (Mathf.Sin(_stroke) < 0 ? -Mathf.Sin(_stroke) * Lift : -Mathf.Sin(_stroke) * Dip) * _rowing;
+        // Drive: blade in the water, sweeping aft. Recovery: blade raised, swinging forward. It meets the water at both
+        // ends of the stroke.
+        float sweep = -Mathf.Cos(_stroke) * Sweep * _rowing, beat = Mathf.Sin(_stroke);
+        float raise = (_catchRaise - beat * (beat < 0 ? Lift - _catchRaise : _catchRaise + Dip)) * _rowing;
         foreach (var oar in _oars)
         {
             var turn = new Basis(Vector3.Up, oar.Side * sweep) * new Basis(Vector3.Back, oar.Side * raise);
             oar.Node.Transform = new Transform3D(turn, oar.Node.Position);
         }
-        if (under && Mathf.Sin(_stroke) >= 0 && Mathf.Sin(_stroke - delta * Mathf.Tau / StrokeSeconds) < 0)
-            foreach (var oar in _oars)
-                _effects.Puff(at + Across(oar.Side) * (_halfBeam + 0.2f) + _actor.Basis.Z * _effects.Range(-0.25f, 0.25f),
-                    Vector3.Up * 0.08f, 0.02f, 0.055f, 0.4f, new Color(0.93f, 0.97f, 1f, 0.7f), 0.05f);
+        if (under && beat >= 0 && Mathf.Sin(_stroke - delta * Mathf.Tau / StrokeSeconds) < 0) SplashBlades();
+    }
+
+    /// <summary>White water where each blade goes in, left lying there as the ship moves on.</summary>
+    private void SplashBlades()
+    {
+        var ship = _actor.GlobalTransform;
+        foreach (var oar in _oars)
+        {
+            var at = ship * (_model.Transform * (oar.Frame * (oar.Node.Transform * oar.Tip)));
+            _effects.Foam(at, 0.03f, 0.075f, 0.9f, 0.85f, 0);
+            _effects.Puff(at, Vector3.Up * 0.07f, 0.012f, 0.035f, 0.3f, new Color(0.93f, 0.97f, 1f, 0.7f), 0);
+        }
     }
 
     private Transform3D SinkPose(float delta)
