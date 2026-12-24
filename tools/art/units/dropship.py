@@ -8,12 +8,19 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_flight import *  # noqa: E402,F403
+from soft_panels import gentle  # noqa: E402
+
+gentle()
 
 ship = Ship()
 ship.part("airframe")
 
 
+TALL, BELLY = 1.55, .018  # how much deeper than first drawn the carrier is, measured up from its belly
+
+
 def sec(belly, w0, y0, w1, y1, w2, y2, w3, top):
+    w0 *= 1.12  # a fuller keel
     return [(0, belly), (w0, belly + .002), (w1, y0), (w2, y1), (w3, y2), (0, top)]
 
 
@@ -113,19 +120,33 @@ for s in (1, -1):
     block(ship, "orange", (s * .186, .228, -.33), (.020, .012, .060), c=.003)
     block(ship, "orange", (s * .060, .110, -.492), (.040, .016, .014), c=.003)
 
+
+
+def deepen(k, base):
+    """Stretch everything built so far (the hull and what is fixed to it) upward from base, which lands on y = 0."""
+    for surfaces in ship.parts.values():
+        for store in surfaces.values():
+            store[0] = [np.column_stack([p[:, 0], (p[:, 1] - base) * k, p[:, 2]]) for p in store[0]]
+            normals = [n / np.array([1, k, 1]) for n in store[1]]
+            store[1] = [n / np.linalg.norm(n, axis=1, keepdims=True) for n in normals]
+
+
+deepen(TALL, BELLY)
+
 # ducted fans
-FY, FZ, R = .085, -.055, .228
+FY, FZ, R = .100, -.055, .228
+DUCT = 1.22  # the ducts are deepened with the hull
 for n, s in enumerate((1, -1)):
-    x = s * .435
-    revolve(ship, (x, FY, FZ), (0, 1, 0),
-            [(0, R * .74, "grey"), (0, R * .91, "yellow"), (.020, R * .99, "white"), (.040, R, "yellow"),
-             (.058, R, "white"), (.104, R * .975, "yellow"), (.120, R * .91, "white"), (.122, R * .83, "grey"),
-             (.098, R * .76, "iron"), (0, R * .74, None)], 24, 6, w=.0035)
+    x = s * .456
+    profile = [(0, R * .74, "grey"), (0, R * .91, "yellow"), (.020, R * .99, "white"), (.040, R, "yellow"),
+               (.058, R, "white"), (.104, R * .975, "yellow"), (.120, R * .91, "white"), (.122, R * .83, "grey"),
+               (.098, R * .76, "iron"), (0, R * .74, None)]
+    revolve(ship, (x, FY, FZ), (0, 1, 0), [(t * DUCT, r, cell) for t, r, cell in profile], 24, 6, w=.0035)
     for a in (math.pi * .5 * s + .75, math.pi * .5 * s - .75, -math.pi * .5 * s):
         d = V(math.sin(a), 0, math.cos(a))
         axes = [np.cross(V(0, 1, 0), d), V(0, 1, 0), d]
-        block(ship, "grey", V(x, FY + .070, FZ) + d * R * .995, (.040, .042, .016), c=.004, axes=axes)
-        block(ship, "yellow", V(x, FY + .070, FZ) + d * R * 1.04, (.018, .016, .006), c=.001, axes=axes)
+        block(ship, "grey", V(x, FY + .070 * DUCT, FZ) + d * R * .995, (.040, .042, .016), c=.004, axes=axes)
+        block(ship, "yellow", V(x, FY + .070 * DUCT, FZ) + d * R * 1.04, (.018, .016, .006), c=.001, axes=axes)
     # motor on three stators, so the rotor is carried
     revolve(ship, (x, FY + .004, FZ), (0, 1, 0), [(0, .030, "iron"), (.012, .046, "iron"), (.045, .044, "steel"),
                                                   (.056, .022, None)], 12, 4)
@@ -133,7 +154,7 @@ for n, s in enumerate((1, -1)):
         a = TAU * k / 3 + .5
         d = V(math.sin(a), 0, math.cos(a))
         rod(ship, V(x, FY + .022, FZ) + d * .035, V(x, FY + .022, FZ) + d * R * .76, .012, "iron", 6)
-    hub = V(x, FY + .075, FZ)
+    hub = V(x, FY + .092, FZ)
     ship.part(f"rotor_{n + 1}", pivot=hub)
     revolve(ship, hub, (0, 1, 0), [(-.022, .040, "iron"), (.004, .054, "iron"), (.012, .046, "yellow"), (.032, .040, "yellow"),
                                    (.050, .022, "yellow"), (.056, .0005, None)], 16, 4)
@@ -143,10 +164,10 @@ for n, s in enumerate((1, -1)):
         rotor_blade(ship, hub, d, c, .045, R * .735, .064, "grey", edge="steel", pitch=.32, thick=.004)
     ship.part("airframe")
     # stub mount
-    block(ship, "steel", (s * .222, .135, FZ), (.050, .070, .120), c=.012)
+    block(ship, "steel", (s * .224, FY + .060, FZ), (.056, .090, .120), c=.012)
     for dz in (-.038, .038):
-        rod(ship, (s * .19, .150, FZ + dz), (s * .265, .140, FZ + dz), .020, "grey", 10)
-    block(ship, "grey", (s * .212, .180, FZ), (.050, .022, .070), c=.005)
-    block(ship, "orange", (s * .214, .110, FZ + .085), (.024, .018, .030), c=.003)
+        rod(ship, (s * .19, FY + .070, FZ + dz), (s * .265, FY + .060, FZ + dz), .020, "grey", 10)
+    block(ship, "grey", (s * .212, FY + .106, FZ), (.050, .022, .070), c=.005)
+    block(ship, "orange", (s * .214, FY + .030, FZ + .085), (.024, .018, .030), c=.003)
 
 write(ship, "dropship")

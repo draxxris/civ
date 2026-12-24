@@ -7,7 +7,15 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kit_air  # noqa: E402
+import shipkit  # noqa: E402
 from kit_flight import *  # noqa: E402,F403
+from soft_panels import gentle  # noqa: E402
+
+gentle()
+# the concept's glass is a dark slate blue: lighter on the roof panes, nearly navy on the flanks
+kit_air._CELLS["glass"] = (3, 2, (66, 96, 120), "glass")
+kit_air._CELLS["sky"] = shipkit.CELLS["sky"] = (0, 3, (40, 60, 80), "glass")
 
 ship = Ship()
 ship.part("airframe")
@@ -52,23 +60,66 @@ block(ship, "white", (0, .216, .505), (.045, .016, .020), c=.005)
 for x in (-.012, .012):
     knob(ship, (x, .200, .515), (0, 0, 1), .008, .006, "steel", "dark")
 
-# the stepped canopy and its frames
+# the stepped canopy: two cockpits, each pane set in its own thin frame, and a solid roof over the rear seat
+# (z, sill half width, sill height, eave half width, eave height)
 canopy = [
-    (.475, [(.044, .214), (.040, .219), (.026, .224), (0, .225)]),
-    (.385, [(.064, .232), (.056, .276), (.034, .294), (0, .297)]),
-    (.285, [(.072, .250), (.062, .294), (.038, .310), (0, .313)]),
-    (.205, [(.074, .262), (.064, .338), (.040, .362), (0, .366)]),
-    (.105, [(.076, .282), (.064, .350), (.042, .372), (0, .376)]),
-    (.070, [(.072, .290), (.060, .345), (.040, .362), (0, .364)]),
+    (.492, .046, .196, .034, .217),  # nose
+    (.420, .072, .214, .050, .272),  # top of the front windscreen
+    (.300, .087, .240, .056, .312),  # top of the gunner's roof pane
+    (.272, .090, .246, .060, .324),  # foot of the pilot's windscreen
+    (.168, .095, .266, .062, .388),  # its top
+    (.062, .090, .282, .056, .390),  # end of the roof, against the engine deck
 ]
-canopy = [(z, [(x * 1.1, y) for x, y in sec]) for z, sec in canopy]
-loft(ship, canopy, lambda i, j, s: "white" if i == 4 else "glass", axis_y=.24, w=.003, caps=(None, "white"))
-for j in (0, 1, 2):
-    seam_line(ship, canopy, j, .0058, "white", out=0)
-seam_line(ship, canopy, 0, .004, "yellow", i1=5, out=.004)
-for z, sec in canopy[:5]:
-    line(ship, [V(x, y, z) for x, y in sec] + [V(-x, y, z) for x, y in sec[::-1][1:]], .0055, "white")
-line(ship, [V(0, y, z) for y, z in ((.225, .475), (.297, .385), (.313, .285))], .004, "white")
+FRAME, SHADE = .0050, .86
+
+
+def pane(cell, quad, out, glass, inner=None, shape=None):
+    """A facet of the canopy: a frame in hull colour and, inside it, one pane (none when glass is None). shape lists
+    the pane's corners as (along, up) fractions of the facet, when it is not the facet inset by the frame."""
+    q = [np.asarray(p, float) for p in quad]
+    if glass is None:
+        face(ship, cell, q, out, w=.004, shade=SHADE)
+        return
+    n = unit(np.cross(q[2] - q[0], q[3] - q[1]))
+    if np.dot(n, out) < 0:
+        n = -n
+
+    def at(u, v):
+        return (q[0] * (1 - u) + q[1] * u) * (1 - v) + (q[3] * (1 - u) + q[2] * u) * v
+
+    fu = min(FRAME / np.linalg.norm((q[1] + q[2]) / 2 - (q[0] + q[3]) / 2), .2)
+    fv = min(FRAME / np.linalg.norm((q[3] + q[2]) / 2 - (q[0] + q[1]) / 2), .2)
+    oriented(ship, cell, [q[0], q[1], q[2], q[3]], n, shade=SHADE)
+    corners = shape or [(0, 0), (1, 0), (1, 1), (0, 1)]
+    uv = [(fu + u * (1 - 2 * fu), fv + v * (1 - 2 * fv)) for u, v in corners]
+    pts = [at(u, v) + n * .0014 for u, v in uv]
+    # a dark reveal round the pane, then the glass
+    mid = sum(pts) / len(pts)
+    oriented(ship, "iron", [p + unit(p - mid) * .0022 - n * .0006 for p in pts], n)
+    oriented(ship, glass, pts, n, uvs=[(.08 + .84 * u, .08 + .84 * v) for u, v in corners])
+
+
+for i in range(len(canopy) - 1):
+    (z0, xb0, yb0, xe0, ye0), (z1, xb1, yb1, xe1, ye1) = canopy[i], canopy[i + 1]
+    top = [V(-xe0, ye0, z0), V(xe0, ye0, z0), V(xe1, ye1, z1), V(-xe1, ye1, z1)]
+    pane("white", top, V(0, 1, .4), "glass" if i in (0, 1, 3) else None)
+    for s in (1, -1):
+        q = [V(s * xb0, yb0, z0), V(s * xb1, yb1, z1), V(s * xe1, ye1, z1), V(s * xe0, ye0, z0)]
+        shape = {0: [(.30, .12), (1, 0), (1, 1)],  # the sliver beside the front windscreen
+                 4: [(0, 0), (.62, 0), (.72, .55), (.52, 1), (0, 1)]}.get(i)  # the pilot's rear side window
+        pane("white", q, V(s, .3, 0), None if i == 2 else "sky", shape=shape)
+z, xb, yb, xe, ye = canopy[0]
+face(ship, "white", [V(-xb, yb, z), V(xb, yb, z), V(xe, ye, z), V(-xe, ye, z)], V(0, 0, 1), shade=SHADE)
+z, xb, yb, xe, ye = canopy[-1]
+face(ship, "white", [V(-xb, yb, z), V(xb, yb, z), V(xe, ye, z), V(-xe, ye, z)], V(0, 0, -1), shade=SHADE)
+for s in (1, -1):
+    line(ship, [V(s * (xb + .004), yb + .001, z) for z, xb, yb, _, _ in canopy], .0050, "yellow")
+    line(ship, [V(s * xe, ye, z) for z, _, _, xe, ye in canopy[4:]], .0032, "yellow")
+    line(ship, [V(s * canopy[-1][1], canopy[-1][2], .066), V(s * canopy[-1][3], canopy[-1][4], .066)], .0038, "yellow")
+# the marking on the rear roof
+line(ship, [V(x, .392, z) for x, z in ((.020, .085), (.016, .125), (-.016, .125), (-.020, .085))], .0030, "yellow")
+for x in (-.014, .014):  # the two sensor studs on the nose
+    knob(ship, (x, .212, .489), (0, .5, 1), .009, .010, "steel", "grey")
 
 # engine deck under the rotor
 deck = [(.085, [(.060, .285), (.060, .335), (.040, .366), (0, .368)]),
