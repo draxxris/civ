@@ -10945,3 +10945,19 @@ passes:
 | **Pass 54: Requirement Loops, Effect Keys & Large-Empire Economy** | `5bbe2942` | 50-turn 8-player industrial-start AI game (seed 5, `--waves 1`) | Total managed bytes | 1,403 MiB | 1,306 MiB | **-6.9% (-97 MiB)** |
 |                                         |                      | Same                                                       | `ai:cities` / `ai:workers` | 699 / 536 ms | 600 / 467 ms | **-14.2% / -12.9%** |
 | **Pass 55: `HexGrid.Range` Struct Enumerator & Garrison Cache** | `1ea88f52` | 50-turn 8-player industrial-start AI game (seed 5, `--waves 1`) | Total managed bytes | 1,306 MiB | 1,284 MiB | **-1.7% (-8.5% vs Pass 53)** |
+
+## Minimap on a late Gigantic map (2026-12-24)
+
+`mise run benchmark -- --minimap`, 4 logical CPUs, Release. 24,000 tiles with every land tile owned and roaded, 212
+cities and 4,012 units. Median of fifteen; the minimap collects and paints after every change to the world.
+
+| | explored, little in sight | every tile in sight |
+|---|---|---|
+| Collect | 9.7 ms | 9.2 ms |
+| Paint, small (default layers) | 5.6 ms | 6.2 ms |
+| Paint, small, with routes and one resource | 8.7 ms | 11.0 ms |
+| Paint, large (default layers) | 7.8 ms | 8.6 ms |
+
+Markers were first drawn as Godot canvas commands, one or two per marker, repeated for each wrapped copy. With 4,000
+synthetic units and 212 cities that took 170–177 ms per change in the engine. They are now stamped into the picture from
+pre-smoothed sprites, and the engine draws one texture.

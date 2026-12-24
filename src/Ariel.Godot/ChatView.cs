@@ -38,7 +38,7 @@ internal sealed partial class ChatView : VBoxContainer
     }
 }
 
-/// <summary>In-game multiplayer overlay above the end-turn button: who is playing, the turn timer, chat, and a banner
+/// <summary>In-game multiplayer overlay beside the minimap: who is playing, the turn timer, chat, and a banner
 /// when the connection fails. It also ticks the game's per-frame work. Labels change only when their text would.</summary>
 internal sealed partial class MultiplayerOverlay : CanvasLayer
 {
@@ -56,7 +56,9 @@ internal sealed partial class MultiplayerOverlay : CanvasLayer
     {
         var panel = Ui.Panel();
         panel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
-        panel.OffsetLeft = -372; panel.OffsetRight = -12; panel.OffsetTop = -300; panel.OffsetBottom = -76;
+        // Left of the minimap, above the status line.
+        const int right = -(MinimapPanel.FrameWidth + 20);
+        panel.OffsetLeft = right - 360; panel.OffsetRight = right; panel.OffsetTop = -324; panel.OffsetBottom = -100;
         var column = Ui.VBox(4);
         _problem.Visible = false;
         column.AddChild(_problem);
