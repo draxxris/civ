@@ -56,6 +56,19 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
     public void A_models_draught_is_shallow() =>
         Assert.All(mods.Content.Get<S.UnitDef>().All, u => Assert.InRange(u.ModelDraft, 0, S.UnitDef.MaxModelDraft));
 
+    /// <summary>Helicopters, the dropship and the hover tank bob and dip their noses; aircraft only bank, by their domain's
+    /// data; a missile is stilled by its own.</summary>
+    [Fact]
+    public void Hovering_units_and_aircraft_have_the_motion_their_data_gives()
+    {
+        var units = mods.Content.Get<S.UnitDef>().All;
+        Assert.Equal(
+            ["military:ah64_gunship", "military:dropship", "military:future_armor", "military:gunship", "military:hybrid_gunship"],
+            units.Where(u => u.ModelMotion is { Bob: > 0, Pitch: > 0 }).Select(u => u.Id).Order(StringComparer.Ordinal));
+        Assert.True(mods.Content.Get<S.DomainDef>().Get("military:domain_air").ModelMotion is { Bank: > 0, Bob: 0, Pitch: 0 });
+        Assert.Equal(new S.AirMotion(), units.Single(u => u.Id == "military:tactical_nuke").ModelMotion);
+    }
+
     /// <summary>A ship's arrows and guns leave from the <c>muzzle*</c> nodes of its model: without them the ship turns to fight
     /// and nothing happens. A torpedo needs none.</summary>
     [Fact]
