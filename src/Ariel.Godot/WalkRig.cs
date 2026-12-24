@@ -60,6 +60,7 @@ internal sealed partial class WalkRig
     private readonly UnitActor _actor;
     private readonly Leg[] _legs;
     private readonly bool _isRadialGait;
+    private readonly bool _squat;
     private readonly float _duty;
     private readonly float _halfStride;
     private readonly float _cycleDistance;
@@ -97,12 +98,15 @@ internal sealed partial class WalkRig
         avgDrop /= legs.Length;
         avgRestR /= legs.Length;
 
+        _squat = _isRadialGait && avgDrop < SquatDrop;
         if (_isRadialGait)
         {
             // Keep stride clear of the central hull and within comfortable yaw/reach for radial legs.
             float maxInward = Mathf.Max(0.04f, avgRestR * 0.45f);
             float maxOutward = Mathf.Sqrt(Mathf.Max(0.001f, (avgReach * 0.94f) * (avgReach * 0.94f) - avgDrop * avgDrop)) - avgRestR * 0.65f;
-            _halfStride = Mathf.Clamp(Mathf.Min(maxInward, Mathf.Max(0.05f, maxOutward)), 0.05f, avgDrop * 0.34f);
+            // A squat walker's longest step here is under the shortest one, so the lower bound gives way to it.
+            float longest = avgDrop * 0.34f;
+            _halfStride = Mathf.Clamp(Mathf.Min(maxInward, Mathf.Max(0.05f, maxOutward)), Mathf.Min(0.05f, longest), longest);
             _crouchBase = 0.006f;
             _bobAmp = avgDrop * 0.025f;
             _swayAmp = 0f;
@@ -129,6 +133,24 @@ internal sealed partial class WalkRig
         _cycleDistance = Mathf.Max(MinCycleDistance, 2f * _halfStride / _duty);
         _stepHeight = Mathf.Min(avgDrop * 0.24f, _halfStride * 0.62f);
         _maxDrop = Mathf.Max(0.04f, avgDrop * 0.45f);
+
+        if (_squat)
+        {
+            _duty = CrabDuty;
+            _halfStride = avgDrop * 1.2f;
+            _cycleDistance = CrabCycleDistance;
+            _stepHeight = avgDrop * 0.55f;
+            _crouchBase = 0.006f;
+            // A heavy hull: no bounce, and one slow roll from side to side for each full cycle of the legs.
+            _bobAmp = 0f;
+            _swayAmp = avgDrop * 0.18f;
+            _rollAmp = 0.025f;
+            _pitchLean = 0f;
+            // Its feet stand far apart on short legs, so on a crest they must reach down further than its height suggests.
+            _maxDrop = Mathf.Max(0.1f, _maxDrop);
+            // The legs run round the hull in order, so every other one makes a diagonal pair.
+            for (int i = 0; i < _legs.Length; i++) _legs[i].PhaseOffset = (i & 1) * 0.5f;
+        }
     }
 
     /// <summary>True while walking or settling back to rest, or while a collapse is playing.</summary>
@@ -180,7 +202,9 @@ internal sealed partial class WalkRig
         }
 
         AssignPhases(found, radialGait);
-        return new WalkRig(actor, found.ToArray()) { _model = model };
+        var rig = new WalkRig(actor, found.ToArray()) { _model = model };
+        rig.FindGun(model);
+        return rig;
     }
 
     private static void Collect(Node node, Transform3D toActor, List<Leg> legs)
@@ -326,6 +350,7 @@ internal sealed partial class WalkRig
             leg.Shin.Basis = leg.RestShinBasis;
             if (leg.Foot != null) leg.Foot.Basis = leg.RestFootBasis;
         }
+        SwayGun(0f);
     }
 
     private Transform3D Pose(float weight)
@@ -432,6 +457,7 @@ internal sealed partial class WalkRig
 
         var pivotBasis = Basis.FromEuler(new Vector3(pitchX, 0f, rollZ));
         var pivotXform = new Transform3D(pivotBasis, new Vector3(swayX, bobY, 0f));
+        SwayGun(weight);
         var invPivot = pivotXform.AffineInverse();
 
         // 3. Solve exact 2-bone IK (+ hip yaw for radial legs) in pivot-local space so planted feet stay locked.
