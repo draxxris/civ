@@ -1,0 +1,26 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  { "at": [39, 23], "type": "walker", "owner": 0 },
+  { "at": [39, 24], "type": "assault_mech", "owner": 0 },
+  { "at": [39, 25], "type": "scout_mech", "owner": 0 }
+ ],
+ "focus": [40, 24],
+ "anim": {
+  "seconds": 3.5,
+  "events": [
+   { "at": 0.4, "move": { "from": [39, 23], "path": [[40, 23], [41, 23]] } },
+   { "at": 0.4, "move": { "from": [39, 24], "path": [[40, 24], [41, 24]] } },
+   { "at": 0.4, "move": { "from": [39, 25], "path": [[40, 25], [41, 25]] } }
+  ],
+  "look": [[40, 24], [41, 24]]
+ },
+ "views": {
+  "close": { "pitch": 22, "yaw": 22, "distance": 5.0 }
+ }
+}

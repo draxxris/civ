@@ -58,11 +58,12 @@ internal sealed partial class MapRenderer
                 // The walk starts as the unit stood (its standing model's art), not as it ends up.
                 string art = _actors.TryGetValue(step.UnitId, out var standing) ? standing.Art : step.Art;
                 var actor = NewActor(art, step.Owner, step.UnitId);
-                if (actor.Ship != null) actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(step.UnitId), 0);
+                if (actor.Ship != null || actor.Walk != null) actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(step.UnitId), 0);
                 actor.Anchor = WorldOf(step.From, WalkLift);
                 actor.Position = actor.Anchor;
                 AddChild(actor);
                 actor.Play("idle");
+                actor.SeatOnGround();
                 walker = new Walker(actor, step.Type);
                 _walkers[step.UnitId] = walker;
                 _revision = -1; // Redraw the stacks without the walker.
@@ -121,8 +122,12 @@ internal sealed partial class MapRenderer
     {
         foreach (var (id, walker) in _walkers)
         {
-            if (!walker.Steps.TryPeek(out var step)) { _walked.Add(id); continue; }
             var actor = walker.Actor;
+            if (!walker.Steps.TryPeek(out var step))
+            {
+                if (actor.Walk?.Active != true) _walked.Add(id);
+                continue;
+            }
             if (walker.Time < 0)
             {
                 if (step.After > _battlesDone) continue; // A battle before this step is still to play.
@@ -135,26 +140,32 @@ internal sealed partial class MapRenderer
                 actor.Play("run");
                 if (!walker.Heard) { walker.Heard = true; _sounds.Play(_session.Voice(walker.Type, Audio.UnitSound.Move)); }
             }
-            float duration = (actor.Ship != null ? SailTime : StepTime) * Mathf.Min(1f, (float)FullSpeedSteps / walker.Steps.Count);
+            float baseTime = actor.Ship != null ? SailTime : actor.Walk != null ? WalkRig.WalkStepTime : StepTime;
+            float duration = baseTime * Mathf.Min(1f, (float)FullSpeedSteps / walker.Steps.Count);
             walker.Time += delta;
             float f = Mathf.Clamp(walker.Time / duration, 0f, 1f);
-            var at = step.From.Lerp(step.To, actor.Ship != null ? Glide(f, walker.First, walker.Steps.Count == 1) : f);
-            at.Y = GroundAt(at.X, at.Z) + WalkLift;
+            bool eased = actor.Ship != null || actor.Walk != null;
+            var at = step.From.Lerp(step.To, eased ? Glide(f, walker.First, walker.Steps.Count == 1) : f);
+            at.Y = (actor.Walk != null ? DrawnAt(at.X, at.Z) : GroundAt(at.X, at.Z)) + WalkLift;
             actor.Anchor = at;
             if (f < 1f) continue;
             walker.Steps.Dequeue();
             walker.Time = -1;
             walker.First = false;
-            if (actor.Ship != null)
+            if (actor.Ship != null || actor.Walk != null)
             {
-                // It stays lying the way it sailed in, not at the bearing from where it started.
+                // Keep the facing it walked/sailed in with, not the bearing from where it started.
                 var course = step.To - step.From;
                 _facing[id] = Mathf.Atan2(course.X, course.Z);
                 _lastHex.Remove(id);
             }
             _stepsDone++;
-            if (walker.Steps.Count == 0) _walked.Add(id);
-            else actor.Play("idle");
+            if (walker.Steps.Count == 0)
+            {
+                if (actor.Walk != null) actor.Play("idle"); // Settle back to rest before returning to its stack.
+                else _walked.Add(id);
+            }
+            else if (walker.Steps.Peek().After > _battlesDone) actor.Play("idle");
         }
         if (_walked.Count == 0) return;
         foreach (int id in _walked)

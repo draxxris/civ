@@ -214,6 +214,7 @@ every unit that names its parts the same way.
 | What moves a unit | Used for | Code |
 | --- | --- | --- |
 | Ship rig | Units with `shipAnimation` in their data: bob, turning, wake, rowing, attacks, sinking | `Ships/ShipRig.cs`, `ShipAttackStyle.cs`, `SeaEffects.cs` |
+| Walk rig | Any unit with at least two `leg_*` → `shin_*` (→ `foot_*`) chains: distance-tied walk cycle, slope-adapted feet, body bob/sway, smooth turning and settling | `WalkRig.cs` |
 | Part spinner | Any unit with `propeller_*` or `rotor_*` nodes | `PartSpinner.cs` |
 | Clips in the GLB | Older models only: `idle`, `run`, `fortify`, `attack`, `hurt`, `die` (aliases in `UnitActor.Aliases`) | `UnitActor.Play` |
 | Fallback pose | Any clip a model lacks: lunge, shake and fall | `UnitActor.cs`, driven by the battle playback |

@@ -133,7 +133,7 @@ for i, s in enumerate((-1, 1), 1):
 shift(ship, ["torso", "turret_1", "barrel_1", "barrel_2"], (0, .075, 0), (1, 1, .93))
 
 # ---------------------------------------------------------------------- legs
-for name, s, dz in (("leg_r", -1, -.045), ("leg_l", 1, .15)):
+for name, s, dz in (("leg_r", -1, .025), ("leg_l", 1, .025)):
     hip = V(s * .190, .415, -.080 + dz)
     knee = V(s * .295, .300, -.245 + dz)
     ankle = V(s * .295, .095, -.045 + dz)

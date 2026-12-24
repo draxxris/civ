@@ -39,6 +39,8 @@ internal sealed partial class UnitActor : Node3D
 
     /// <summary>The ship's motion, or null for a unit that is not drawn as one. A ship processes every frame.</summary>
     public ShipRig? Ship { get; }
+    /// <summary>The walk cycle for a legged unit, or null when the model has no <c>leg_*</c>/<c>shin_*</c> hierarchy.</summary>
+    public WalkRig? Walk { get; }
 
     private void SetMotion(ref float field, float value)
     {
@@ -47,8 +49,8 @@ internal sealed partial class UnitActor : Node3D
         SetProcess(true);
     }
 
-    // Only the procedural battle pose needs this callback. Child animation players keep processing.
-    public override void _Ready() => SetProcess(Ship != null || Lunge != 0 || Shake != 0 || Fall != 0);
+    // Only the procedural battle pose or an active rig needs this callback. Child animation players keep processing.
+    public override void _Ready() => SetProcess(Ship != null || Walk?.Active == true || Lunge != 0 || Shake != 0 || Fall != 0);
 
     /// <summary>The owner's colour the banner and figurine are drawn in.</summary>
     public Color OwnerColor { get; }
@@ -67,6 +69,10 @@ internal sealed partial class UnitActor : Node3D
         {
             Ship = new ShipRig(this, model, ship, sea, bounds, seed);
             _hull = model.FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>().ToArray();
+        }
+        else
+        {
+            Walk = WalkRig.For(this, model);
         }
         _player = FindPlayer(model);
         if (_player != null) IndexClips(_player);
@@ -117,11 +123,18 @@ internal sealed partial class UnitActor : Node3D
     }
 
     /// <summary>Face <paramref name="direction"/>, <paramref name="beam"/> radians off it for a ship, which turns there at its
-    /// own pace; anything else faces it at once.</summary>
+    /// own pace; a legged unit turns smoothly toward it; anything else faces it at once.</summary>
     public void TurnToward(Vector3 direction, float beam = 0)
     {
         if (Ship != null) Ship.Steer(direction, beam);
+        else if (Walk != null) { Walk.Steer(direction); if (Walk.Active) SetProcess(true); }
         else FaceToward(direction);
+    }
+
+    /// <summary>Adapt a standing legged unit's feet to the ground slope once without enabling per-frame processing.</summary>
+    public void SeatOnGround()
+    {
+        if (Walk != null && !Walk.Active) _pivot.Transform = Walk.SeatOnGround();
     }
 
     /// <summary>Face a direction on the ground (x, z); zero length keeps the current facing.</summary>
@@ -134,6 +147,11 @@ internal sealed partial class UnitActor : Node3D
     public bool Play(string state, float duration = 0)
     {
         if (state == "die") _banner.Visible = false;
+        if (Walk != null)
+        {
+            Walk.SetWalking(state == "run");
+            if (Walk.Active) SetProcess(true);
+        }
         if (!_clips.TryGetValue(state, out var clip) && !(state == "fortify" && _clips.TryGetValue("idle", out clip))) { _state = state; return false; }
         if (_player != null && (_state != state || !_player.IsPlaying() || state is "attack" or "hurt" or "die"))
         {
@@ -160,10 +178,16 @@ internal sealed partial class UnitActor : Node3D
             return;
         }
         var motion = new Vector3(Shake, 0, Lunge);
+        if (Walk != null && Walk.Active && motion == Vector3.Zero && Fall == 0)
+        {
+            _pivot.Transform = Walk.Update((float)delta);
+            SetProcess(Walk.Active);
+            return;
+        }
         float rise = MotionRise(motion);
         _pivot.Position = motion + new Vector3(0, rise - Fall * 0.2f, 0);
         _pivot.Rotation = new Vector3(0, 0, HasClip("die") ? 0 : Fall * Mathf.Pi / 2);
-        SetProcess(motion != Vector3.Zero);
+        SetProcess(motion != Vector3.Zero || (Walk?.Active == true && Fall == 0));
     }
 
     private void PoseShip(ShipRig ship, float delta)
