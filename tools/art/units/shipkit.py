@@ -4,6 +4,7 @@ Space is glTF's: +Y up, +Z the bow, +X port, -X starboard. The keel is at y = 0,
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import struct
@@ -148,6 +149,8 @@ class Ship:
         self.markers: dict[str, list] = {}
         self.aims: dict[str, tuple] = {}  # exhaust marker -> (direction, radius, plume length)
         self.current = "hull"
+        self.parents: dict[str, str] = {}  # part -> the part it hangs from and moves with
+        self.host: str | None = None  # the turret that keeps the markers while its barrels are being built
         self.count = 0
 
     def part(self, name, pivot=None):
@@ -159,7 +162,27 @@ class Ship:
     def marker(self, name, at):
         """An empty node under the current part, for the game to read a place from (a gun's muzzle); it draws nothing and
         moves with its part."""
-        self.markers.setdefault(self.current, []).append((name, np.asarray(at, float)))
+        self.markers.setdefault(self.host or self.current, []).append((name, np.asarray(at, float)))
+
+    @contextlib.contextmanager
+    def elevating(self, pivot):
+        """What is built inside is the barrels of the current `turret_N`: a part `barrel_N` of its own, hung from the turret
+        and pivoting at the barrels' roots, that the game raises. Markers stay on the turret."""
+        turret = self.current
+        name = turret.replace("turret", "barrel")
+        self.parents[name] = turret
+        self.host = turret
+        self.part(name, pivot=pivot)
+        try:
+            yield
+        finally:
+            self.host = None
+            self.current = turret
+
+    def funnel_mouth(self, at):
+        """A marker at the top of a smokestack, where the game lets its smoke out (src/Ariel.Godot/Ships/FunnelSmoke.cs)."""
+        count = sum(name.startswith("funnel_") for name, _ in self.markers.get(self.current, []))
+        self.marker(f"funnel_{count + 1}", at)
 
     def exhaust(self, style, at, radius, length, toward=(0, 0, -1)):
         """A nozzle for the game's engine exhaust (src/Ariel.Godot/Exhaust/ExhaustRig.cs, which lists the styles): a
@@ -409,6 +432,8 @@ class Ship:
         glb.doc["nodes"] = nodes
         glb.doc["scenes"] = [{"nodes": list(range(tops))}]
         glb.write(path)
+        if self.parents:
+            nest(path, self.parents)
         print(f"{path.name}: {self.count} triangles, raised by {-low:.4f}, parts {list(self.parts)}")
         return self.count
 

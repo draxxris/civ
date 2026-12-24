@@ -7,24 +7,56 @@ namespace Ariel.Client;
 /// -1 starboard, 0 amidships, in the model's frame) and the turret it rides, if any.</summary>
 internal readonly record struct ShipMuzzle(Node3D Node, float Side, ShipTurret? Turret);
 
-/// <summary>A <c>turret_N</c> node that trains on the ship's target. It rests facing the way its muzzles point.</summary>
+/// <summary>A <c>turret_N</c> node that trains on the ship's target. It rests facing the way its muzzles point. Its
+/// <c>barrel_N</c> child, where it has one, is raised while the ship stands idle.</summary>
 internal sealed class ShipTurret(Node3D node, Node3D ship, int index, float rest)
 {
-    private const float Arc = 2.5f, Speed = 5f;
-    private float _angle, _wanted;
+    private const float Arc = 2.5f, Speed = 5f, LowerSpeed = 3f;
+    private float _angle, _wanted, _raised;
+    private bool _aiming;
 
     public int Index { get; } = index;
+    public Node3D Node => node;
+    /// <summary>The way it rests in the ship's frame, 0 toward the bow or π aft.</summary>
+    public float RestYaw => rest;
+    /// <summary>The barrels, pivoting at their roots, or null for guns fused into the gun house.</summary>
+    public Node3D? Elevation { get; set; }
     /// <summary>Whether it can point at what it was last aimed at.</summary>
     public bool Bears { get; private set; } = true;
+    /// <summary>Whether it is still training to where it was last told to.</summary>
+    public bool Slewing => _angle != _wanted;
 
     public void Aim(Vector3 toTarget)
     {
         float wanted = Mathf.AngleDifference(rest + ship.Rotation.Y, Mathf.Atan2(toTarget.X, toTarget.Z));
         Bears = Mathf.Abs(wanted) <= Arc;
         _wanted = Bears ? wanted : 0;
+        _aiming = true;
     }
 
-    public void Relax() => _wanted = 0;
+    public void Relax()
+    {
+        _wanted = 0;
+        _aiming = true;
+    }
+
+    /// <summary>Put it <paramref name="angle"/> from rest with its barrels <paramref name="raised"/> above it, in radians:
+    /// an idle gesture's pose.</summary>
+    public void Pose(float angle, float raised)
+    {
+        _aiming = false;
+        _angle = _wanted = angle;
+        node.Rotation = new Vector3(0, angle, 0);
+        Raise(raised);
+    }
+
+    private void Raise(float raised)
+    {
+        if (Elevation == null || raised == _raised) return;
+        _raised = raised;
+        // About +X a turn below zero lifts a muzzle that points to +Z.
+        Elevation.Rotation = new Vector3(rest == 0 ? -raised : raised, 0, 0);
+    }
 
     /// <summary>The way the barrels point, level, in the world.</summary>
     public Vector3 Barrel()
@@ -35,6 +67,7 @@ internal sealed class ShipTurret(Node3D node, Node3D ship, int index, float rest
 
     public void Update(float delta)
     {
+        if (_aiming && _raised > 0) Raise(Mathf.MoveToward(_raised, 0, LowerSpeed * delta));
         if (_angle == _wanted) return;
         _angle = Mathf.MoveToward(_angle, _wanted, Speed * delta);
         node.Rotation = new Vector3(0, _angle, 0);
@@ -127,6 +160,28 @@ internal sealed class ShipRig
     public IReadOnlyList<ShipMuzzle> Muzzles => _muzzles;
     public Vector3 Position => _actor.GlobalPosition;
     public bool Sinking => _sinkTime >= 0;
+    /// <summary>Whether the ship made way when last posed.</summary>
+    public bool UnderWay => _under;
+    /// <summary>Whether it is aiming at a target.</summary>
+    public bool Engaged => _aim != null;
+    /// <summary>Whether it is coming round, fighting, sinking or still training its guns: not the time to idle.</summary>
+    public bool Busy
+    {
+        get
+        {
+            if (Engaged || Sinking) return true;
+            if (_heading is { } heading && Mathf.Abs(Mathf.AngleDifference(_actor.Rotation.Y, heading)) > 1e-3f) return true;
+            foreach (var turret in _turrets)
+                if (turret.Slewing) return true;
+            return false;
+        }
+    }
+
+    /// <summary>What the ship's guns may do while it stands, where it has turrets.</summary>
+    public void AddIdleGestures(List<IdleGesture> gestures)
+    {
+        if (_turrets.Count > 0) ShipGunGesture.Add(gestures, this, _turrets.ToArray(), ShipTurretArcs.Of(_model, _turrets));
+    }
     public float SinkDuration => SinkSeconds;
     /// <summary>The stem, on the water.</summary>
     public Vector3 Bow => Position + _actor.Basis.Z * _halfLength * 0.9f;
@@ -147,6 +202,8 @@ internal sealed class ShipRig
                     if (part is Node3D muzzle && muzzle.Position.Z < 0) rest = Mathf.Pi;
                 _turrets.Add(mine = new ShipTurret(spatial, _actor, _turrets.Count, rest));
             }
+            else if (turret != null && name.StartsWith("barrel_", StringComparison.Ordinal))
+                turret.Elevation = spatial;
             else if (name.StartsWith("muzzle", StringComparison.Ordinal))
             {
                 var at = placed.Origin;

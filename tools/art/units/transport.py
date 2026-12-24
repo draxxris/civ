@@ -164,6 +164,7 @@ for cell, h0, h1, r in (("dark", .090, .175, .036), ("blade", .175, .197, .0375)
                         ("iron", .250, .262, .039)):
     ship.tube(cell, [V(0, base + h0, fz), V(0, base + h1, fz)], r, 14, (False, cell == "iron"))
 ship.tube("dark", [V(0, base + .262, fz), V(0, base + .2635, fz)], .028, 14, (False, True))
+ship.funnel_mouth((0, base + .264, fz))
 
 # crates, winches, vents and bitts
 for x, z, sx, sz in [(.030, .430, .075, .042), (.135, -.165, .048, .036), (.085, -.435, .055, .040),

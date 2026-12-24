@@ -153,7 +153,8 @@ k.slab(ship, "gold", 0, ty + .030, TZ - .008, .086, .042, .085, .75, top="paint"
 k.slab(ship, "mast", 0, ty + .064, TZ - .028, .044, .020, .040, .7, top="wood")
 for s in (1, -1):
     k.slab(ship, "wood", s * .048, ty + .034, TZ, .020, .030, .056, .8, top="iron")
-    k.barrel(ship, (s * .022, ty + .060, TZ + .024), (0, .17, 1), .205, .0078, "mast")
+    with ship.elevating((0, ty + .060, TZ + .024)):
+        k.barrel(ship, (s * .022, ty + .060, TZ + .024), (0, .17, 1), .205, .0078, "mast")
     ship.tube("iron", [V(s * .022, ty + .050, TZ - .030), V(s * .022, ty + .062, TZ + .030)], .011, 8, (True, True))
 
 k.centre(ship)

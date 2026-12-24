@@ -1,0 +1,148 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "destroyer",
+   "owner": 0
+  },
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "ww1_destroyer",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "littoral_combat_ship",
+   "owner": 0
+  },
+  {
+   "at": [
+    42,
+    24
+   ],
+   "type": "stealth_destroyer",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  41,
+  24
+ ],
+ "anim": {
+  "seconds": 19,
+  "events": [
+   {
+    "at": 15,
+    "move": {
+     "from": [
+      39,
+      24
+     ],
+     "path": [
+      [
+       39,
+       25
+      ],
+      [
+       39,
+       26
+      ]
+     ]
+    }
+   },
+   {
+    "at": 15,
+    "move": {
+     "from": [
+      40,
+      24
+     ],
+     "path": [
+      [
+       40,
+       25
+      ],
+      [
+       40,
+       26
+      ]
+     ]
+    }
+   },
+   {
+    "at": 15,
+    "move": {
+     "from": [
+      41,
+      24
+     ],
+     "path": [
+      [
+       41,
+       25
+      ],
+      [
+       41,
+       26
+      ]
+     ]
+    }
+   },
+   {
+    "at": 15,
+    "move": {
+     "from": [
+      42,
+      24
+     ],
+     "path": [
+      [
+       42,
+       25
+      ],
+      [
+       42,
+       26
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    41,
+    24
+   ],
+   [
+    41,
+    24
+   ],
+   [
+    41,
+    25
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 3.8,
+   "yaw": 35,
+   "pitch": 32
+  }
+ }
+}
