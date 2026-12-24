@@ -8,8 +8,7 @@ namespace Ariel.Client.Terrain;
 /// draped ground strip, out to the faint edge of its verge; Surface is the half width of its plain surface inside the verge
 /// (the road shader's track, paving, carriageway or ballast bed), which a city's street widens to where it takes over
 /// (CityRenderer.Lanes.cs). Bow and Wiggle scale the hashed sideways bend of a link
-/// (<see cref="RoutePlan"/>). Engineered routes run in smooth curves through a tile, organic ones meet at the tile
-/// centre. Elevated routes stand on supports; Lift is the height of their deck top over the ground. Apron is how much
+/// (<see cref="RoutePlan"/>). A lone link of an organic look stops in a round cap, of an engineered one square. Elevated routes stand on supports; Lift is the height of their deck top over the ground. Apron is how much
 /// further than Ribbon the draped strip reaches on each side, for what a look leaves on the ground beside it (a rail
 /// bed's scattered stones and the earth they stain); the look's own shapes, and its bed (<see cref="RouteBed"/>), stay in
 /// shares of Ribbon.</summary>
@@ -88,9 +87,9 @@ public sealed record RouteTilePlan(RouteLook Look, Vector2 Centre, IReadOnlyList
 /// Plans the route curves of one tile, engine-free. Each link between two tile centres is one gently swerving curve: a bow
 /// plus a weaker S-bend, both zero at the centres, scaled by the straightness of the looks at each end. Both tiles of a
 /// link compute the same curve, so their halves meet at the shared edge with the same point and tangent.
-/// Organic looks (track, road) run each half link to the centre and meet at a hub. Engineered looks join two links with
-/// one smooth curve; at a junction the straightest pair forms that curve and the other links merge into its middle, like
-/// a rail switch. Where looks change, Blend crossfades them about the shared edge: slowly between two ground looks, and
+/// A tile with two links joins them with one smooth curve; at a junction the straightest pair forms that curve and the
+/// other links merge into its middle, like a rail switch. Organic looks (track, road) swerve more than engineered ones.
+/// Where looks change, Blend crossfades them about the shared edge: slowly between two ground looks, and
 /// over a shorter stretch where a ground route climbs to meet a descending deck, so the structures merge where they meet.
 /// </summary>
 public static class RoutePlan
@@ -112,12 +111,11 @@ public static class RoutePlan
         if (city != null) return CityPlan(centre, links, city);
         var style = RouteLooks.Style(look);
         var paths = new List<RoutePath>();
-        if (!style.Engineered || links.Count == 1)
+        if (links.Count == 1)
         {
-            var end = style.Engineered ? RouteEnd.DeadEnd : RouteEnd.Centre;
-            foreach (var link in links) paths.Add(HalfLink(look, centre, link, end));
+            paths.Add(HalfLink(look, centre, links[0], style.Engineered ? RouteEnd.DeadEnd : RouteEnd.Centre));
             bool hub = !style.Engineered || look is RouteLook.Paved or RouteLook.Highway;
-            return new RouteTilePlan(look, centre, paths, hub || links.Count == 0);
+            return new RouteTilePlan(look, centre, paths, hub);
         }
         if (links.Count == 0) return new RouteTilePlan(look, centre, paths, true);
 
