@@ -10,8 +10,9 @@ namespace Ariel.Client;
 /// <code>
 /// { "seconds": 6, "events": [
 ///     { "at": 0.5, "move": { "from": [5, 5], "path": [[6, 5], [7, 5]] } },
-///     { "at": 0.5, "battle": { "attacker": [5, 5], "defender": [6, 5], "winner": "attacker", "died": true } } ] }
+///     { "at": 0.5, "battle": { "attacker": [5, 5], "defender": [6, 5], "winner": "attacker", "died": true, "advance": true } } ] }
 /// </code>
+/// <c>"fastTravel": true</c> records the moves at the fast travel pace.
 /// A move or battle names the units by the tile they stand on; <c>look</c> (a list of tiles) centres the camera between them. The HUD is hidden, the clip starts once the scene has
 /// settled (the frame is printed for the recorder to cut from) and the game quits when its seconds are up.
 /// </summary>
@@ -29,6 +30,7 @@ internal sealed partial class DebugAnimation(string file, GameView view, GameSes
         if (_frames == Settle)
         {
             view.HideHud();
+            if (_script.TryGetProperty("fastTravel", out var fast) && fast.GetBoolean()) view.DebugFastTravel();
             LookBetween();
             return;
         }
@@ -80,6 +82,9 @@ internal sealed partial class DebugAnimation(string file, GameView view, GameSes
             attackerWins ? CombatOutcome.AttackerWon : CombatOutcome.DefenderWon,
             attackerWins ? attacker.Id : defender.Id, loser.Id, died, []);
         if (died) state.RemoveUnit(loser.Id);
+        // With "advance", a winning attacker takes the fallen defender's tile, as the rules would have it.
+        if (died && attackerWins && battle.TryGetProperty("advance", out var on) && on.GetBoolean())
+            state.MoveUnit(attacker.Id, playback.DefenderHex);
         session.Stage(playback);
     }
 }

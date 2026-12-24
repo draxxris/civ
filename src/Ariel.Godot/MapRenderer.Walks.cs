@@ -10,10 +10,13 @@ namespace Ariel.Client;
 /// </summary>
 internal sealed partial class MapRenderer
 {
-    /// <summary>Seconds a step takes; a ship takes longer, so that its oars and wake can be seen.</summary>
+    /// <summary>Base seconds a step takes, before <see cref="MoveTimeScale"/>; a ship takes longer, so that its oars and wake
+    /// can be seen.</summary>
     private const float StepTime = 0.22f, SailTime = 0.6f, WalkLift = 0.015f;
     /// <summary>Longest run of steps a walker plays at full length; longer runs speed up to fit.</summary>
     private const int FullSpeedSteps = 6;
+    /// <summary>The player's pace of movement (<see cref="ClientPreferences.MoveTimeScale"/>).</summary>
+    public float MoveTimeScale { get; set; } = new ClientPreferences().MoveTimeScale;
 
     /// <summary>One step of a walk. <paramref name="Art"/> is the unit's art once its move is over, which the session
     /// records for every step of it.</summary>
@@ -27,7 +30,7 @@ internal sealed partial class MapRenderer
         /// <summary>Whether the walk has made its move sound: once a walk, when it first sets off.</summary>
         public bool Heard { get; set; }
         public Queue<Step> Steps { get; } = new();
-        public float Time { get; set; } = -1; // Negative until the first step may start.
+        public float Time { get; set; } = -1; // The share of the step walked; negative until it may start.
         public bool First { get; set; } = true;
         public bool Moving { get; set; }
     }
@@ -148,10 +151,10 @@ internal sealed partial class MapRenderer
                 actor.Play("run");
                 if (!walker.Heard) { walker.Heard = true; _sounds.Play(_session.Voice(walker.Type, Audio.UnitSound.Move)); }
             }
-            float baseTime = actor.Ship != null ? SailTime : actor.Walk != null ? WalkRig.WalkStepTime : StepTime;
-            float duration = baseTime * Mathf.Min(1f, (float)FullSpeedSteps / walker.Steps.Count);
-            walker.Time += delta;
-            float f = Mathf.Clamp(walker.Time / duration, 0f, 1f);
+            float baseTime = actor.Ship != null ? SailTime : StepTime;
+            float duration = baseTime * MoveTimeScale * Mathf.Min(1f, (float)FullSpeedSteps / walker.Steps.Count);
+            walker.Time += delta / duration; // A share, so a change of pace mid-step does not jump the unit.
+            float f = Mathf.Clamp(walker.Time, 0f, 1f);
             bool eased = actor.Ship != null || actor.Walk != null;
             var at = step.From.Lerp(step.To, eased ? Glide(f, walker.First, walker.Steps.Count == 1) : f);
             at.Y = (actor.Walk != null ? DrawnAt(at.X, at.Z) : GroundAt(at.X, at.Z)) + WalkLift;

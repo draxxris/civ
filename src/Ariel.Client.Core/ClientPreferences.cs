@@ -22,6 +22,15 @@ public sealed record ClientPreferences
     /// <summary>Whether AI players plan in speculative parallel waves. Off by default.</summary>
     public bool ParallelAiPlanning { get; init; }
 
+    /// <summary>Whether units cross the map quickly on this computer's screen (see <see cref="MoveTimeScale"/>). Off by
+    /// default; it only paces what is drawn.</summary>
+    public bool FastTravel { get; init; }
+
+    /// <summary>How long a unit's movement takes on screen, as a multiple of the drawn base step times: twice as long,
+    /// or 0.9 times with <see cref="FastTravel"/>.</summary>
+    [JsonIgnore]
+    public float MoveTimeScale => FastTravel ? 0.9f : 2f;
+
     /// <summary>Volumes, as percentages: of everything, then of music, game sounds and interface clicks.</summary>
     public int MasterVolume { get; init; } = 80;
     public int MusicVolume { get; init; } = 60;

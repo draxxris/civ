@@ -1,0 +1,67 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "axeman",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "archer",
+   "owner": 1
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "fastTravel": true,
+  "seconds": 3.6,
+  "events": [
+   {
+    "at": 0.4,
+    "battle": {
+     "attacker": [
+      40,
+      24
+     ],
+     "defender": [
+      41,
+      24
+     ],
+     "winner": "attacker",
+     "died": true,
+     "advance": true
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    24
+   ],
+   [
+    41,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 3.6
+  }
+ }
+}

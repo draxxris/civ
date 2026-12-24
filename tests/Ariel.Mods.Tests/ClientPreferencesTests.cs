@@ -29,6 +29,22 @@ public sealed class ClientPreferencesTests
     }
 
     [Fact]
+    public void Fast_travel_is_off_by_default_is_remembered_and_paces_movement()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"ariel-prefs-{Guid.NewGuid():N}.json");
+        try
+        {
+            Assert.False(new ClientPreferences().FastTravel);
+            Assert.Equal(2f, new ClientPreferences().MoveTimeScale);
+            new ClientPreferences { FastTravel = true }.Save(path);
+            var loaded = ClientPreferences.Load(path);
+            Assert.True(loaded.FastTravel);
+            Assert.Equal(0.9f, loaded.MoveTimeScale);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void A_file_from_before_the_graphics_settings_loads_with_their_defaults()
     {
         var loaded = ClientPreferences.Parse("""{ "ParallelAiPlanning": true, "MasterVolume": 40 }""");

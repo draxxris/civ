@@ -15,8 +15,9 @@ internal sealed partial class WalkRig
     private const float SlopeSampleStep = 0.05f, MaxFootPitch = 0.42f;
     private const float SwingToePitch = 0.16f;
 
-    /// <summary>Recommended seconds per hex step so walking legs read cleanly.</summary>
-    public const float WalkStepTime = 1.0f;
+    /// <summary>Most leg cycles a second. A unit travels at the pace every other does, however fast; only its legs hold
+    /// this calm rate, gliding a little to make up the ground.</summary>
+    private const float MaxCadence = 1.25f;
 
     /// <summary>Least ground covered by one full leg cycle. The figures are tiny beside a hex, so a stride that kept their
     /// planted feet still would flicker; they glide a little instead.</summary>
@@ -293,7 +294,7 @@ internal sealed partial class WalkRig
             _lastAnchor = at;
             _hasLast = true;
 
-            _phase = Mathf.PosMod(_phase + moved / _cycleDistance, 1f);
+            _phase = Mathf.PosMod(_phase + Mathf.Min(moved / _cycleDistance, MaxCadence * delta), 1f);
             _weight = Mathf.MoveToward(_weight, 1f, BlendInRate * delta);
         }
         else
