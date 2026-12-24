@@ -229,7 +229,11 @@ void fragment() {
 		hover = b.b > 0.5;
 	}
 	vec2 d = p - hex_centre(hex);
-	if (debug_mode == 0 && sight > 0) colour = map_overlays(p, colour, linear);
+	// Under open water the surface paints the lines and marks (water.gdshader). Painted on the floor too, they would show
+	// through the water offset from the surface's, like a shadow. Ground below sea level with no water over it, such as a
+	// river's channel inland, keeps them.
+	float drowned = world_pos.y < 0.0 && land_water_edge(p) < 0.0 ? smoothstep(0.0, LINE_HAND_OVER_DEPTH, -world_pos.y) : 0.0;
+	if (debug_mode == 0 && sight > 0) colour = mix(map_overlays(p, colour, linear), colour, drowned);
 
 	float cover = debug_mode == 0 ? sky.a : 0.0;
 	if (debug_mode == 1) colour = w;
@@ -255,7 +259,7 @@ void fragment() {
 	vec3 emission = (glow + lava_light * (molten + 0.12 * smoothstep(0.0, 0.25, crater))) * (1.0 - cover) + sky.rgb * cover;
 	colour = mix(colour, colour * 0.2, molten);
 	if (hover) {
-		float outline = hover_outline(d);
+		float outline = hover_outline(d) * (1.0 - drowned);
 		emission = mix(emission, vec3(0.9), outline);
 		cover = max(cover, outline);
 	}

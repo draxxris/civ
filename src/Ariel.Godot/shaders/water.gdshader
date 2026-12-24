@@ -238,6 +238,8 @@ void fragment() {
 	colour *= cast_shade(lit);
 	ALBEDO = colour * (1.0 - sky.a);
 	EMISSION = sky.rgb * sky.a;
+	// The lines are solid on the surface however clear the water is: the floor under it does not paint them.
+	alpha = max(alpha, tile_lines(vec2(wrap_world_x(p.x), p.y)) * smoothstep(0.0, LINE_HAND_OVER_DEPTH, water_depth));
 	ALPHA = mix(alpha, 1.0, sky.a);
 	// Water shines like all water (WATER_ROUGHNESS, WATER_SPECULAR). Ice is matte; under storm clouds the sea has no sun
 	// to reflect.
