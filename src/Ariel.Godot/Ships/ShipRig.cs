@@ -46,8 +46,8 @@ internal sealed class ShipTurret(Node3D node, Node3D ship, int index, float rest
 internal readonly record struct ShipOar(Node3D Node, float Side, Transform3D Frame, Vector3 Tip);
 
 /// <summary>
-/// The motion of one ship's model (<see cref="UnitDef.ShipAnimation"/>): the idle bob, turning to a heading, rowing while
-/// under way and the wake behind it, the filling of its sails, the roll of its own guns and of hits, and sinking. It reads the parts it moves from
+/// The motion of one ship's model (<see cref="UnitDef.ShipAnimation"/>): the idle bob, turning to a heading and heeling into
+/// the turn, rowing while under way and the wake behind it, the filling of its sails, the roll of its own guns and of hits, and sinking. It reads the parts it moves from
 /// the model's node names, and updates without allocating.
 /// </summary>
 internal sealed class ShipRig
@@ -55,6 +55,11 @@ internal sealed class ShipRig
     /// <summary>A muzzle this close to the centreline, in the model's units, is on neither side.</summary>
     private const float Amidships = 0.02f;
     private const float TurnSpeed = 5f, RollStiffness = 70f, RollDamping = 3.2f, SinkSeconds = 2.8f;
+    /// <summary>A turn of this much, two hex sides, heels the ship the whole way (<see cref="ShipAnimation.Heel"/>); one
+    /// under <see cref="SlightTurn"/> does not heel it.</summary>
+    private const float FullTurn = Mathf.Pi * 2 / 3, SlightTurn = Mathf.Pi / 12;
+    /// <summary>Seconds the heel holds after the turn is made, and how briskly it comes on and goes off.</summary>
+    private const float HeelHold = 0.35f, HeelIn = 9f, HeelOut = 4.5f;
     /// <summary>A ship moving slower than this (world units a second) is not under way.</summary>
     private const float Underway = 0.15f;
     /// <summary>Seconds for sails to fill as the ship gets under way, and to ease back as it stops.</summary>
@@ -78,6 +83,8 @@ internal sealed class ShipRig
     private float? _heading;
     private Vector3? _aim;
     private float _roll, _rollSpeed, _push, _pushSpeed, _stroke, _rowing, _speed;
+    private readonly float _fullHeel;
+    private float _heel, _heelSpeed, _heelTarget, _heelLeft;
     private float _sinkTime = -1, _foam, _bubbles, _smoke, _spray;
     private Vector3 _last;
     private readonly float _depth;
@@ -91,6 +98,7 @@ internal sealed class ShipRig
         _model = model;
         _effects = effects;
         _sinking = animation.Sinking;
+        _fullHeel = Mathf.DegToRad(animation.Heel);
         Attack = ShipAttackStyle.For(animation.Attack);
         _halfLength = Mathf.Max(bounds.Size.Z / 2, 0.2f);
         _halfBeam = Mathf.Min(bounds.Size.X / 2, _halfLength * 0.3f);
@@ -203,10 +211,28 @@ internal sealed class ShipRig
         if (direction.X * direction.X + direction.Z * direction.Z < 1e-6f) return;
         float toward = Mathf.Atan2(direction.X, direction.Z), now = _actor.Rotation.Y;
         float left = toward - beam, right = toward + beam;
-        _heading = Mathf.Abs(Mathf.AngleDifference(now, left)) <= Mathf.Abs(Mathf.AngleDifference(now, right)) ? left : right;
+        SteerTo(Mathf.Abs(Mathf.AngleDifference(now, left)) <= Mathf.Abs(Mathf.AngleDifference(now, right)) ? left : right);
     }
 
-    public void SteerTo(float yaw) => _heading = yaw;
+    public void SteerTo(float yaw)
+    {
+        _heading = yaw;
+        Heel(Mathf.AngleDifference(_actor.Rotation.Y, yaw));
+    }
+
+    /// <summary>Lean into a turn of <paramref name="turn"/> radians now starting, the further the sharper it is.</summary>
+    private void Heel(float turn)
+    {
+        float size = Mathf.Abs(turn);
+        if (size < SlightTurn || Sinking) return;
+        // A square root, so that the usual one-side bend still shows well.
+        float heel = _fullHeel * Mathf.Sqrt(Mathf.Min(size / FullTurn, 1));
+        // A turn still being made is asked for again every frame with less left of it.
+        if (_heelLeft > 0 && heel <= Mathf.Abs(_heelTarget) && turn * _heelTarget < 0) return;
+        // A heading that grows turns the ship to its own left (+X), and a roll below zero drops that side.
+        _heelTarget = -Mathf.Sign(turn) * heel;
+        _heelLeft = size / TurnSpeed + HeelHold;
+    }
 
     public void Aim(Vector3 target) => _aim = target;
 
@@ -240,6 +266,7 @@ internal sealed class ShipRig
         if (Sinking) return;
         _sinkTime = 0;
         _rowing = 0;
+        _heelLeft = 0;
         Relax();
         if (_sinking == ShipSinking.Dive) Blow();
     }
@@ -277,6 +304,11 @@ internal sealed class ShipRig
             _roll += _rollSpeed * dt;
             _pushSpeed += (-RollStiffness * _push - 2 * RollDamping * _pushSpeed) * dt;
             _push += _pushSpeed * dt;
+            // Critically damped: the heel gathers and settles without a jerk or a swing past.
+            _heelLeft = Mathf.Max(_heelLeft - dt, 0);
+            float to = _heelLeft > 0 ? _heelTarget : 0, rate = _heelLeft > 0 ? HeelIn : HeelOut;
+            _heelSpeed += (rate * rate * (to - _heel) - 2 * rate * _heelSpeed) * dt;
+            _heel += _heelSpeed * dt;
         }
 
         if (!Sinking) Travel(delta);
@@ -285,7 +317,7 @@ internal sealed class ShipRig
         float clock = _effects.Clock;
         var basis = Basis.FromEuler(new Vector3(
             Mathf.Sin(clock * 1.3f + _phase) * 0.028f, 0,
-            _roll + Mathf.Sin(clock * 1.7f + _phase * 2) * 0.052f));
+            _roll + _heel + Mathf.Sin(clock * 1.7f + _phase * 2) * 0.052f));
         return new Transform3D(basis, new Vector3(_push, Mathf.Sin(clock * 2.1f + _phase) * 0.018f, 0));
     }
 
@@ -360,13 +392,14 @@ internal sealed class ShipRig
     private Transform3D SinkPose(float delta)
     {
         _sinkTime += delta;
+        float roll = _roll + _heel;
         float p = Mathf.Min(_sinkTime / SinkSeconds, 1);
         Basis basis;
         Vector3 offset;
         if (_sinking == ShipSinking.Dive)
         {
             float under = Smooth(p / 0.85f);
-            basis = Basis.FromEuler(new Vector3(Mathf.Sin(p * Mathf.Pi) * 0.14f, 0, _roll));
+            basis = Basis.FromEuler(new Vector3(Mathf.Sin(p * Mathf.Pi) * 0.14f, 0, roll));
             offset = new Vector3(0, -under * (_depth + 0.1f), 0);
         }
         else if (_sinking == ShipSinking.Founder)
@@ -374,7 +407,7 @@ internal sealed class ShipRig
             // Every other ship goes down by the bow.
             float end = _phase > Mathf.Pi ? 1 : -1;
             float tilt = Smooth(p / 0.65f) * 0.72f, under = Mathf.Max(0, (p - 0.28f) / 0.72f);
-            basis = Basis.FromEuler(new Vector3(end * tilt, 0, _roll + Smooth(p) * 0.22f));
+            basis = Basis.FromEuler(new Vector3(end * tilt, 0, roll + Smooth(p) * 0.22f));
             offset = new Vector3(0, -under * under * (_halfLength * 1.25f + 0.35f), end * under * _halfLength * 0.45f);
             if (p < 0.85f && Every(ref _smoke, delta, 0.07f))
                 _effects.Puff(Position + _effects.Disc(_halfBeam * 2.5f) + Vector3.Up * 0.3f * (1 - under),
@@ -384,7 +417,7 @@ internal sealed class ShipRig
         else
         {
             float under = Mathf.Max(0, (p - 0.35f) / 0.65f);
-            basis = Basis.FromEuler(new Vector3(under * 0.25f, 0, Smooth(p / 0.6f) * 1.5f + _roll));
+            basis = Basis.FromEuler(new Vector3(under * 0.25f, 0, Smooth(p / 0.6f) * 1.5f + roll));
             offset = new Vector3(Smooth(p / 0.6f) * _halfBeam, -under * under * (_halfBeam * 2 + 0.55f), 0);
         }
         var along = _actor.Basis.Z * _halfLength;
