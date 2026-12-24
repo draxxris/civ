@@ -36,6 +36,7 @@ internal sealed partial class UnitActor : Node3D
     private Vector3 _anchor;
     private readonly WheelRig? _wheels;
     private readonly TurretRig? _turret;
+    private readonly IdleScheduler? _idle;
     /// <summary>Visible surface height, used to keep procedural lunges and shakes above slopes.</summary>
     public Func<float, float, float>? Ground { get; init; }
     /// <summary>How the model meets the ground.</summary>
@@ -83,11 +84,10 @@ internal sealed partial class UnitActor : Node3D
         SetProcess(true);
     }
 
-    // Only the procedural battle pose, an active turn, an active rig or an idling walker needs this callback. Child animation players keep
+    // Only the procedural battle pose, an active turn or an active rig needs this callback. Child animation players keep
     // processing.
     public override void _Ready() =>
-        SetProcess(Ship != null || Walk?.Active == true || Walk?.Idles == true || _heading != null || Lunge != 0 ||
-            Shake != 0 || Fall != 0);
+        SetProcess(Ship != null || Walk?.Active == true || _heading != null || Lunge != 0 || Shake != 0 || Fall != 0);
 
     /// <summary>The owner's colour the banner and figurine are drawn in.</summary>
     public Color OwnerColor { get; }
@@ -113,18 +113,23 @@ internal sealed partial class UnitActor : Node3D
             Ship = new ShipRig(this, model, ship, sea, bounds, seed);
             _hull = model.FindChildren("*", nameof(GeometryInstance3D), true, false).OfType<GeometryInstance3D>().ToArray();
         }
-        else
-        {
-            Walk = WalkRig.For(this, model);
-            if (idles) Walk?.EnableIdle(seed);
-        }
+        else Walk = WalkRig.For(this, model);
         _player = FindPlayer(model);
         if (_player != null) IndexClips(_player);
         if (PartSpinner.For(model) is { } spinner) AddChild(spinner);
         if (sea != null && ExhaustRig.For(model, sea) is { } exhaust) AddChild(Exhaust = exhaust);
         if (!HasClip("run")) _wheels = WheelRig.For(model);
         if (turret && TurretRig.For(model, seed) is { } gun) AddChild(_turret = gun);
-        if (sea != null && TruckIdle.For(this, model, _wheels, sea, seed) is { } truck) AddChild(truck);
+        // What the unit may do while it stands: each gesture only where the model has its parts.
+        var gestures = new List<IdleGesture>(2);
+        if (idles && Walk != null) gestures.Add(Walk.EnableIdle());
+        if (_turret != null) gestures.Add(new TurretRig.Gesture(_turret));
+        if (sea != null && model.FindChild("puff_*", true, false) is Node3D pipe)
+        {
+            AddChild(new TruckExhaust(this, pipe, sea, seed));
+            if (_wheels != null) gestures.Add(new SteerGesture(_wheels));
+        }
+        if (IdleScheduler.For(this, gestures, seed) is { } idle) AddChild(_idle = idle);
         if (ship == null && sea != null
             && ((AttackRig?)SiegeRig.For(model, sea) ?? GunRig.For(_pivot, model, weapon, bounds, Airborne, Walk != null, sea)) is { } rig)
             AddChild(Weapon = rig);
@@ -293,10 +298,10 @@ internal sealed partial class UnitActor : Node3D
         }
         if (Walk != null && motion == Vector3.Zero && Fall == 0)
         {
-            if (Walk.Active || (Walk.Idles && !Walk.Resting((float)delta)))
+            if (Walk.Active || Walk.Stale)
             {
                 _pivot.Transform = Walk.Update((float)delta);
-                SetProcess(Walk.Active || Walk.Idles || _heading != null);
+                SetProcess(Walk.Active || _heading != null);
                 return;
             }
             if (_heading != null)
@@ -304,13 +309,29 @@ internal sealed partial class UnitActor : Node3D
                 _pivot.Transform = Walk.SeatOnGround();
                 return;
             }
-            if (Walk.Idles) return; // Between gestures: only the clock runs.
+            if (Walk.Idles) // Posed already: its gesture poses it from here on (PoseStanding).
+            {
+                SetProcess(false);
+                return;
+            }
         }
-        Walk?.HoldStill(); // A lunge or a shake moves the whole body: no leg is left in the air or leaning.
+        // A lunge or a shake moves the whole body: no leg is left in the air or leaning.
+        if (motion != Vector3.Zero || Fall != 0)
+        {
+            _idle?.DropBody();
+            Walk?.HoldStill();
+        }
         float rise = MotionRise(motion);
         _pivot.Position = motion + new Vector3(0, rise + (Walk?.Sink ?? 0) - Fall * 0.2f, 0);
         _pivot.Rotation = new Vector3(0, 0, HasClip("die") ? 0 : Fall * Mathf.Pi / 2);
-        SetProcess(motion != Vector3.Zero || _heading != null || ((Walk?.Active == true || Walk?.Idles == true) && Fall == 0));
+        SetProcess(motion != Vector3.Zero || _heading != null || ((Walk?.Active == true || Walk?.Stale == true) && Fall == 0));
+    }
+
+    /// <summary>Pose a standing walker whose idle gesture has moved, unless something else is posing it.</summary>
+    internal void PoseStanding()
+    {
+        if (Walk is { Active: false, Dying: false } && Lunge == 0 && Shake == 0 && Fall == 0)
+            _pivot.Transform = Walk.SeatOnGround();
     }
 
     private void PoseShip(ShipRig ship, float delta)

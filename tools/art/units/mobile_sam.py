@@ -281,7 +281,7 @@ for t in (.08, .5, .9):
     a = F - axis * L * t - up * (sp + box * .5)
     gun.beam("grey", a - side * sp * 1.9, a + side * sp * 1.9, .045, .04, up=up)
 
-# where the idling truck's exhaust puffs out (src/Ariel.Godot/TruckIdle.cs); draws nothing
+# where the idling truck's exhaust puffs out (src/Ariel.Godot/Idle/TruckExhaust.cs); draws nothing
 gun.part("hull")
 gun.marker("puff_1", (-cw * .5, deck - .17, end - .05))
 

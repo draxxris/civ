@@ -58,10 +58,21 @@ mise run start:ui-gallery    # All skinned controls in every state (no mods)
 mise run start:ui-replica    # Reference-sheet layout at scale 3 (1672x1000)
 ```
 
-## Idle walkers
+## Idle gestures
 
-A legged unit with `modelIdle` in its data also moves while it stands (`WalkRig.Idle.cs`): after a still pause it leans,
-raises its guns or shifts a foot (or several of these), holds, and goes back to rest.
+A standing unit now and then does one thing. `Idle/IdleScheduler.cs`, one per unit, waits a few seconds, picks one of the
+unit's gestures by weight (never the same twice running where it has more than one), plays it to the end and waits again;
+moving, turning, fighting or dying cancels it and its parts ease back. A unit off the screen starts none. Ambient motion
+(rotors, radar, hover bob, exhaust puffs) is not a gesture.
+
+| Gesture | Units | Code |
+| --- | --- | --- |
+| Turret turns and barrels lift | `turretAnimation` | `TurretRig.Gesture` |
+| Lean, gun lift or foot shift (or several) | legged, with `modelIdle` | `WalkRig.Idle.cs` |
+| Front wheels steered and straightened | a `puff_*` marker and wheels | `Idle/SteerGesture.cs` |
+
+To add one, derive from `Idle/IdleGesture.cs` (or `PoseGesture` for one that goes into a pose, holds and undoes it) and
+add it to the list in `UnitActor`'s constructor, only where the model has its parts.
 
 ## Ship animations
 

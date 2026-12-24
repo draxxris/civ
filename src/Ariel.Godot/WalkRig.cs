@@ -383,7 +383,7 @@ internal sealed partial class WalkRig
     {
         if (_wreck != null) return UpdateDeath(_wreck, delta);
 
-        AdvanceIdle(delta);
+        _stale = false;
         if (_walking)
         {
             var at = _actor.Anchor;
