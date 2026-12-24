@@ -1,0 +1,21 @@
+{
+  "fill": {"terrain": "world:grass", "kind": "Flat", "owner": null},
+  "clearUnits": true,
+  "units": [
+    {"at": [39, 24], "type": "jeep", "owner": 0},
+    {"at": [40, 24], "type": "ambulance", "owner": 0},
+    {"at": [41, 24], "type": "freight", "owner": 0},
+    {"at": [39, 25], "type": "motorized_infantry", "owner": 0},
+    {"at": [40, 25], "type": "halftrack", "owner": 0},
+    {"at": [41, 25], "type": "mobile_sam", "owner": 0}
+  ],
+  "focus": [40, 25],
+  "anim": {
+    "seconds": 8,
+    "events": [],
+    "look": [[40, 24], [40, 25]]
+  },
+  "views": {
+    "close": {"pitch": 32, "yaw": 65, "distance": 4.6}
+  }
+}

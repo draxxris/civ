@@ -169,6 +169,10 @@ for s in (1, -1):
             v.hexa("yellow", [V(s * .30, y0, z0), V(s * .57, y0, z0), V(s * .57, y1, z1), V(s * .30, y1, z1)],
                    [V(s * .30, y0 + .05, z0), V(s * .57, y0 + .05, z0), V(s * .57, y1 + .05, z1), V(s * .30, y1 + .05, z1)])
 
+# where the idling truck's exhaust puffs out (src/Ariel.Godot/TruckIdle.cs); draws nothing
+v.part("hull")
+v.marker("puff_1", V(-.32, .40, -1.58))
+
 for i, z in enumerate(WZ):
     for k, s in enumerate((1, -1)):
         v.wheel(f"wheel_{i * 2 + k}", V(s * .42, WR, z), WR, .21, treads=14, sides=16)

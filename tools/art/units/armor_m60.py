@@ -73,10 +73,12 @@ for x in np.linspace(-.18, .18, 8):
     bolt(ship, (x, .218, -.502), (0, 0, -1), .006)
 # antenna with a pennant at the left rear
 cyl(ship, "gun", (.235, .23, -.47), (.235, .27, -.47), .018, 8)
+ship.part("whip_1", pivot=(.235, .27, -.47))  # lashes while driving (src/Ariel.Godot/Ride)
 cyl(ship, "iron", (.235, .27, -.47), (.245, .44, -.485), .005, 5)
 flag = [V(.245, .44, -.485), V(.242, .40, -.478), V(.243, .425, -.535)]
 ship.poly("gun", flag)
 ship.poly("gun", flag[::-1])
+ship.part("hull")
 
 # turret ring and the rounded turret
 CZ = .03

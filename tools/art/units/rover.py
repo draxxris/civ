@@ -137,9 +137,12 @@ v.block("iron", .215, .265, H + .02, H + .22, Hz - .08, Hz + .07)
 for x, r, y in ((.085, .075, .11), (-.11, .05, .14)):
     v.block("iron", x - r - .015, x + r + .015, H + y - r - .015, H + y + r + .015, Hz + .09, Hz + .11)
     v.lathe(V(x, H + y, Hz + .11), (0, 0, 1), [(0, r, None), (.025, r * .92, "steel"), (.028, r * .66, "iron"), (.015, 0, "glass")], 12)
+v.part("whip_1", pivot=V(.15, H + .24, Hz - .04))  # lashes while driving (src/Ariel.Godot/Ride)
+v.parents["whip_1"] = "turret_0"
 v.rod("steel", V(.15, H + .24, Hz - .04), V(.15, H + .55, Hz - .04), .012, 5)
 v.rod("steel", V(.15, H + .24, Hz - .04), V(.15, H + .29, Hz - .04), .028, 6)
 v.lathe(V(.15, H + .54, Hz - .04), (0, 1, 0), [(0, .03, None), (.05, .03, "orange"), (.07, .018, "red"), (.075, 0, "red")], 8)
+v.part("turret_0")
 
 # ------------------------------------------------------------------ dish
 D = V(0, 1.03, -.34)
@@ -170,6 +173,8 @@ def shrink(name, about, k):
 
 
 shrink("turret_0", M + V(0, .07, 0), .80)
+shrink("whip_1", M + V(0, .07, 0), .80)
+v.pivots["whip_1"] = M + V(0, .07, 0) + (v.pivots["whip_1"] - M - V(0, .07, 0)) * .80
 shrink("radar_0", D + V(0, .07, 0), .82)
 
 # ------------------------------------------------------------------ open mesh wheels

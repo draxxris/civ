@@ -167,7 +167,7 @@ base = cam.above(267, 455, (0, 0, cab_back - .14))
 base_z = cab_back - .15
 base_y = top + .01
 gun.cyl("white", (0, deck - .02, base_z), (0, base_y, base_z), .11, 10, .01)
-gun.part("turret_0", (0, base_y, base_z))
+gun.part("radar_0", (0, base_y, base_z))  # sweeps (src/Ariel.Godot/PartSpinner.cs)
 gun.turned("white", (0, base_y, base_z), (0, 1, 0), [
     (0, 0.0), (0, .17), (.075, .16), (.08, .13), (.15, .10), (.17, .085), (.17, 0.0)], 18)
 # the turntable's blue collar, in bolted segments
@@ -280,5 +280,9 @@ gun.cyl("iron", (-cw * .6, hinge[1], hinge[2] + .06), (cw * .6, hinge[1], hinge[
 for t in (.08, .5, .9):
     a = F - axis * L * t - up * (sp + box * .5)
     gun.beam("grey", a - side * sp * 1.9, a + side * sp * 1.9, .045, .04, up=up)
+
+# where the idling truck's exhaust puffs out (src/Ariel.Godot/TruckIdle.cs); draws nothing
+gun.part("hull")
+gun.marker("puff_1", (-cw * .5, deck - .17, end - .05))
 
 gun.finish("mobile_sam", cam)

@@ -175,6 +175,7 @@ internal sealed partial class MapRenderer
             var at = walker.StepFrom.Lerp(walker.StepTo, Glide(f, walker.First, walker.Steps.Count == 1));
             at.Y = SurfaceY(actor, at.X, at.Z);
             actor.Anchor = at;
+            actor.Wet = step.Wet;
             actor.Exhaust?.Drive(step.Wet);
             if (f < 1f) continue;
             walker.Steps.Dequeue();

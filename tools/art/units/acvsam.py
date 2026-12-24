@@ -91,8 +91,10 @@ for k in range(5):
 v.block("cream", -.28, .28, ROOF - .02, ROOF + .02, .74, .90)
 v.block("white", -.24, .24, DECK, DECK + .03, -.16, .18)
 v.block("grey", -.30, .30, DECK, DECK + .018, .22, .34)
-for s in (1, -1):
+for i, s in enumerate((1, -1)):
+    v.part(f"whip_{i + 1}", pivot=V(s * .33, DECK, .72))  # lashes while driving (src/Ariel.Godot/Ride)
     v.rod("iron", V(s * .33, DECK, .72), V(s * .34, DECK + .26, .70), .012, 4)
+    v.part("hull")
     v.path("grey", [V(s * .30, DECK + .02, .30), V(s * .30, DECK + .05, .42), V(s * .30, DECK + .02, .54)], .01, 4)
 
 # radar: a flat panel on a ribbed pedestal
