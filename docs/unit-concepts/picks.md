@@ -205,3 +205,28 @@ tank, armor_m60, early_tank, dreadnought, future_armor, stealth_armor, plasma_ar
 acvsam, mechanized_infantry, ambulance, motorized_infantry, jeep, mobile_artillery,
 mobile_sam, nlos_cannon.
 german_panzer approved too.
+
+v1: top-right. korean_hwacha: top-right is closest, but rotate the holder panel 90
+degrees counter-clockwise.
+
+## Aircraft and mech models, review
+
+Approved: f117, scramjet, stealth_bomber, uav, atomic, walker, assault_mech.
+
+Fix: panel edge shading too harsh on white panels (fighter, fokkerdr1, jet_fighter, f15,
+orbital_fighter, bomber, seaplane, b52, gunship). ah64_gunship: cockpit glass is not
+correct. dropship: chassis taller, fatter looking.
+
+korean_hwacha: grid7 (Nano Banana 3, from the style references and a photo), image A.
+Model it with fewer, bigger arrows so they read zoomed out.
+
+hybrid_gunship approved.
+
+Second aircraft review: approved fighter, fokkerdr1, f15, f117, orbital_fighter,
+scramjet, stealth_bomber, uav, bomber, seaplane, atomic, b52, gunship, hybrid_gunship,
+walker, assault_mech. jet_fighter: fix (no note given).
+
+jet_fighter, ah64_gunship, dropship, v1 approved.
+
+Missiles: approved airship, guided_missile, precision_attack_missile, tactical_nuke, icbm.
+fusion_nova: the inner sphere should be more bluish.
