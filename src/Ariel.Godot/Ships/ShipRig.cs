@@ -4,7 +4,7 @@ using Godot;
 namespace Ariel.Client;
 
 /// <summary>A gun's mouth on a ship's model (an empty node named <c>muzzle*</c>): the side of the hull it is on (+1 port,
-/// -1 starboard, in the model's frame) and the turret it rides, if any.</summary>
+/// -1 starboard, 0 amidships, in the model's frame) and the turret it rides, if any.</summary>
 internal readonly record struct ShipMuzzle(Node3D Node, float Side, ShipTurret? Turret);
 
 /// <summary>A <c>turret_N</c> node that trains on the ship's target. It rests facing the way its muzzles point.</summary>
@@ -51,6 +51,8 @@ internal readonly record struct ShipOar(Node3D Node, float Side);
 /// </summary>
 internal sealed class ShipRig
 {
+    /// <summary>A muzzle this close to the centreline, in the model's units, is on neither side.</summary>
+    private const float Amidships = 0.02f;
     private const float TurnSpeed = 5f, RollStiffness = 70f, RollDamping = 3.2f, SinkSeconds = 2.8f;
     /// <summary>A ship moving slower than this (world units a second) is not under way.</summary>
     private const float Underway = 0.15f;
@@ -69,6 +71,8 @@ internal sealed class ShipRig
     private float _roll, _rollSpeed, _push, _pushSpeed, _stroke, _rowing, _speed;
     private float _sinkTime = -1, _foam, _bubbles, _smoke, _spray;
     private Vector3 _last;
+    private readonly float _depth;
+    private bool _bowGuns = true;
     private bool _placed;
     private ShipWake? _wake;
 
@@ -81,14 +85,30 @@ internal sealed class ShipRig
         _halfLength = Mathf.Max(bounds.Size.Z / 2, 0.2f);
         _halfBeam = Mathf.Min(bounds.Size.X / 2, _halfLength * 0.3f);
         _phase = seed % 97 / 97f * Mathf.Tau;
+        _depth = bounds.Size.Y;
         Collect(model, null, Transform3D.Identity);
+        Beam = BeamFor(animation.Attack);
     }
+
+    /// <summary>The angle off the bow, in radians, the ship brings its target to before firing.</summary>
+    public float Beam { get; }
+
+    private float BeamFor(ShipAttack attack) => attack switch
+    {
+        ShipAttack.Arrows or ShipAttack.Broadside => Mathf.Pi / 2,
+        ShipAttack.Torpedo or ShipAttack.None => 0,
+        _ when _turrets.Count > 0 => Mathf.Pi * 0.36f,
+        // Fixed guns: those set in the bows are pointed by the whole ship, those along the sides by lying beam-on.
+        _ => _bowGuns ? 0 : Mathf.Pi / 2,
+    };
 
     public ShipAttackStyle Attack { get; }
     public IReadOnlyList<ShipMuzzle> Muzzles => _muzzles;
     public Vector3 Position => _actor.GlobalPosition;
     public bool Sinking => _sinkTime >= 0;
     public float SinkDuration => SinkSeconds;
+    /// <summary>The stem, on the water.</summary>
+    public Vector3 Bow => Position + _actor.Basis.Z * _halfLength * 0.9f;
 
     private void Collect(Node node, ShipTurret? turret, Transform3D toShip)
     {
@@ -107,7 +127,11 @@ internal sealed class ShipRig
                 _turrets.Add(mine = new ShipTurret(spatial, _actor, _turrets.Count, rest));
             }
             else if (name.StartsWith("muzzle", StringComparison.Ordinal))
-                _muzzles.Add(new ShipMuzzle(spatial, Mathf.Sign(placed.Origin.X), turret));
+            {
+                var at = placed.Origin;
+                _muzzles.Add(new ShipMuzzle(spatial, Mathf.Abs(at.X) < Amidships ? 0 : Mathf.Sign(at.X), turret));
+                _bowGuns &= at.Z > 1.5f * Mathf.Abs(at.X);
+            }
             else if (name.StartsWith("oar_", StringComparison.Ordinal))
                 _oars.Add(new ShipOar(spatial, Mathf.Sign(placed.Origin.X)));
             Collect(spatial, mine, placed);
@@ -147,11 +171,13 @@ internal sealed class ShipRig
         _pushSpeed -= side * push * 8;
     }
 
-    /// <summary>A blow from <paramref name="from"/> lands: the ship rocks and water flies along its side.</summary>
-    public void Hit(Vector3 from)
+    /// <summary>A blow from <paramref name="from"/> lands: the ship rocks and, for a heavy one, water flies along its side.
+    /// <paramref name="weight"/> is 1 for a gun's.</summary>
+    public void Hit(Vector3 from, float weight)
     {
         float side = SideOf(from - Position);
-        Recoil(side, 1.3f, 0.04f);
+        Recoil(side, 1.3f * weight, 0.04f * weight);
+        if (weight < 0.5f) return;
         for (int i = 0; i < 3; i++)
             _effects.Splash(Position + Across(side) * _halfBeam + _actor.Basis.Z * _effects.Range(-0.6f, 0.6f) * _halfLength,
                 0.55f, i * 0.04f);
@@ -163,6 +189,18 @@ internal sealed class ShipRig
         _sinkTime = 0;
         _rowing = 0;
         Relax();
+        if (_sinking == ShipSinking.Dive) Blow();
+    }
+
+    /// <summary>The air bursting out of a submarine's tanks as it goes under.</summary>
+    private void Blow()
+    {
+        var along = _actor.Basis.Z * _halfLength;
+        var across = _actor.Basis.X * _halfBeam;
+        for (int i = 0; i < 90; i++)
+            _effects.Bubble(Position + along * _effects.Range(-0.95f, 0.95f) + across * _effects.Range(-2.2f, 2.2f),
+                _effects.Range(0, 1.1f));
+        for (int i = -2; i <= 2; i++) _effects.Splash(Position + along * (i * 0.38f), 0.55f, 0.08f * (i + 2));
     }
 
     /// <summary>Advance by <paramref name="delta"/> seconds; the pose of the pivot the model hangs from.</summary>
@@ -251,7 +289,13 @@ internal sealed class ShipRig
         float p = Mathf.Min(_sinkTime / SinkSeconds, 1);
         Basis basis;
         Vector3 offset;
-        if (_sinking == ShipSinking.Founder)
+        if (_sinking == ShipSinking.Dive)
+        {
+            float under = Smooth(p / 0.85f);
+            basis = Basis.FromEuler(new Vector3(Mathf.Sin(p * Mathf.Pi) * 0.14f, 0, _roll));
+            offset = new Vector3(0, -under * (_depth + 0.1f), 0);
+        }
+        else if (_sinking == ShipSinking.Founder)
         {
             // Every other ship goes down by the bow.
             float end = _phase > Mathf.Pi ? 1 : -1;

@@ -112,4 +112,7 @@ ship.rope(V(0, 1.12, -.05), V(0, .90, -.29))
 ship.rope(V(0, .89, -.29), V(0, .46, -.46))
 pennant(ship, 0, 1.152, -.05, cell="sailred", length=.06, height=.022, pole=.03)
 
+ship.part("hull")  # gun mouths, for the game's fire
+ship.muzzles(lambda side: [hull.point(z, .38, side) + V(side * .010, 0, 0) for z in np.linspace(-.25, .23, 7)])
+
 ship.write(output("netherlands_oostindievaarder"))

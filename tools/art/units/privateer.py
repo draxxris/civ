@@ -156,4 +156,7 @@ ship.rope(V(0, 1.09, MZ), SPRIT1, .0024)
 ship.rope(YB, BB, .0018)
 ship.rope(SPRIT1, V(0, .09, .44), .0024)
 
+ship.part("hull")  # gun mouths, for the game's fire
+ship.muzzles(lambda side: [V(side * (K.half_at(hull, z, .96) + .048), hull.sheer(z) + .010, z) for z in (-.135, -.065, .145)])
+
 ship.write(output("privateer"))

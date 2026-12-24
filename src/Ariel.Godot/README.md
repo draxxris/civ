@@ -60,14 +60,25 @@ mise run start:ui-replica    # Reference-sheet layout at scale 3 (1672x1000)
 
 ## Ship animations
 
-A unit with `shipAnimation` in its data (`{"attack": "ram" | "broadside" | "turrets", "sinking": "capsize" | "founder"}`)
-is moved by `Ships/ShipRig.cs`: an idle bob, turning, a wake under way, its attack (`Ships/ShipAttackStyle.cs`) and sinking.
-Effects are CPU-driven MultiMesh pools (`Ships/SeaEffects.cs`), not GPU particles, so they also render on llvmpipe. The model
-supplies the moving parts by node name, written by the builder in `tools/art/units/`:
+A unit with `shipAnimation` in its data is moved by `Ships/ShipRig.cs`: an idle bob, turning, a wake under way, its
+attack (`Ships/ShipAttackStyle.cs`) and sinking. Effects are CPU-driven MultiMesh pools (`Ships/SeaEffects.cs`), not GPU
+particles, so they also render on llvmpipe.
+
+| `attack` | What it shows |
+| --- | --- |
+| `none` | unarmed: no blow of its own |
+| `arrows` | a volley from the near side |
+| `broadside` | the near side's guns, black-powder smoke |
+| `guns` | turrets and fixed guns, arcing shells |
+| `railgun` | a charge glow, then a fast rod and its streak |
+| `torpedo` | a track of white water and bubbles, then a tall column |
+
+`sinking` is `capsize`, `founder` or `dive` (submarines). The model supplies the moving parts by node name, written by the
+builder in `tools/art/units/`:
 
 | Node | Used for |
 | --- | --- |
-| `muzzle*` (empty, `Ship.marker`) | where guns fire from; its side of the hull picks the broadside |
+| `muzzle*` (empty, `Ship.marker`) | where arrows and guns leave from; its side of the hull picks the near side. Guns all set in the bows make the ship fire bow-on |
 | `turret_N` with `muzzle*` children | trained on the target; rests the way its muzzles point |
 | `oar_left_N`, `oar_right_N` | rowed under way, each about its own pivot (the oarlock) |
 

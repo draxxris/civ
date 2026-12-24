@@ -74,7 +74,7 @@ internal sealed partial class SeaEffects : Node3D
     }
 
     private readonly Random _random = new(5);
-    private readonly Pool _smoke, _spray, _flash, _foam, _shells;
+    private readonly Pool _smoke, _spray, _flash, _foam, _shells, _arrows, _rails;
     private readonly List<ShipWake> _wakes = new();
     private ShaderMaterial? _wakeMaterial;
 
@@ -85,6 +85,8 @@ internal sealed partial class SeaEffects : Node3D
         _smoke = new Pool(this, 1024, "sea_puff", DrawOrder.Mist);
         _spray = new Pool(this, 512, "sea_puff", DrawOrder.Mist);
         _shells = new Pool(this, 64, "sea_shell", DrawOrder.Mist, streak: true);
+        _arrows = new Pool(this, 128, "sea_arrow", DrawOrder.Mist, streak: true);
+        _rails = new Pool(this, 32, "sea_rail", DrawOrder.Mist, streak: true);
         _flash = new Pool(this, 128, "sea_flash", DrawOrder.Mist);
     }
 
@@ -147,6 +149,45 @@ internal sealed partial class SeaEffects : Node3D
         _shells.Add(p);
     }
 
+    /// <summary>An arrow loosed high from <paramref name="from"/> to fall on <paramref name="to"/>.</summary>
+    public void Arrow(Vector3 from, Vector3 to, float seconds, float delay)
+    {
+        const float Gravity = 6f;
+        var velocity = (to - from) / seconds + Vector3.Up * (Gravity * seconds / 2);
+        var p = New(from, velocity, 0.012f, 0.012f, seconds, new Color(0.13f, 0.08f, 0.04f), delay);
+        p.Gravity = Gravity;
+        p.Shape = 0.085f; // Half the arrow's length.
+        _arrows.Add(p);
+    }
+
+    /// <summary>The glow gathering at a rail gun's mouth.</summary>
+    public void Charge(Vector3 at, float seconds, float delay)
+    {
+        var p = New(at, Vector3.Zero, 0.015f, 0.13f, seconds, new Color(0.3f, 0.65f, 1f), delay);
+        p.Shape = 1; // A round blue-white glow rather than a powder flash (shaders/sea_flash.gdshader).
+        _flash.Add(p);
+    }
+
+    /// <summary>A rail gun's rod, flying flat and very fast, and the streak it leaves hanging behind it.</summary>
+    public void Rod(Vector3 from, Vector3 to, float seconds, float delay)
+    {
+        var way = to - from;
+        var rod = New(from, way / seconds, 0.022f, 0.022f, seconds, new Color(0.75f, 0.92f, 1f), delay);
+        rod.Shape = 0.22f;
+        _rails.Add(rod);
+        var trail = New(from + way / 2, way.Normalized() * 0.001f, 0.014f, 0.004f, 0.3f, new Color(0.25f, 0.55f, 1f), delay + seconds * 0.5f);
+        trail.Shape = way.Length() / 2;
+        _rails.Add(trail);
+    }
+
+    /// <summary>The burst where a rod strikes.</summary>
+    public void Spark(Vector3 at, float size, float delay)
+    {
+        var p = New(at, Vector3.Zero, size * 0.5f, size, 0.18f, new Color(0.4f, 0.75f, 1f), delay);
+        p.Shape = 1;
+        _flash.Add(p);
+    }
+
     /// <summary>A shot striking the sea: a white column that falls back, and a ring spreading from it.</summary>
     public void Splash(Vector3 at, float scale, float delay)
     {
@@ -171,12 +212,12 @@ internal sealed partial class SeaEffects : Node3D
     }
 
     /// <summary>A bubble welling up and bursting on the surface.</summary>
-    public void Bubble(Vector3 at)
+    public void Bubble(Vector3 at, float delay = 0)
     {
         at.Y = Surface(at);
         _spray.Add(New(at, Vector3.Up * Range(0.04f, 0.12f), 0.012f, Range(0.022f, 0.05f), Range(0.25f, 0.6f),
-            new Color(0.95f, 0.99f, 1f, 0.95f), 0));
-        if (_random.Next(3) == 0) Foam(at, 0.02f, 0.1f, 0.8f, 0.8f, 0.3f, ring: true);
+            new Color(0.95f, 0.99f, 1f, 0.95f), delay));
+        if (_random.Next(3) == 0) Foam(at, 0.02f, 0.1f, 0.8f, 0.8f, delay + 0.3f, ring: true);
     }
 
     /// <summary>The water's height at a point: the surface the map seats things on.</summary>
@@ -202,6 +243,8 @@ internal sealed partial class SeaEffects : Node3D
         _flash.Update(dt);
         _foam.Update(dt);
         _shells.Update(dt);
+        _arrows.Update(dt);
+        _rails.Update(dt);
         for (int i = _wakes.Count - 1; i >= 0; i--)
             if (!_wakes[i].Redraw(Clock))
             {

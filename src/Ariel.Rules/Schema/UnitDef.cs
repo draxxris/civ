@@ -149,21 +149,27 @@ public sealed class UnitDef : GameContentDef
 /// <summary>The ways a ship's model moves (<see cref="UnitDef.ShipAnimation"/>). Presentation only: no rule reads it.</summary>
 public sealed record ShipAnimation
 {
-    public ShipAttack Attack { get; init; } = ShipAttack.Ram;
+    public ShipAttack Attack { get; init; } = ShipAttack.None;
     public ShipSinking Sinking { get; init; } = ShipSinking.Capsize;
 }
 
-/// <summary>How a ship strikes.</summary>
+/// <summary>How a ship strikes. Each gun or archer is an empty model node named <c>muzzle*</c>.</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(Ariel.Content.CamelCaseEnumConverter<ShipAttack>))]
 public enum ShipAttack
 {
-    /// <summary>Drives at the enemy.</summary>
-    Ram,
-    /// <summary>Turns side-on and fires the guns of the near side: flashes, white smoke and a roll away from the shot.
-    /// Each gun is an empty model node named <c>muzzle*</c>.</summary>
+    /// <summary>Unarmed: it moves, idles and sinks, and shows no blow of its own.</summary>
+    None,
+    /// <summary>Turns side-on and looses a volley of arrows from the near side, arcing onto the enemy.</summary>
+    Arrows,
+    /// <summary>Turns side-on and fires the guns of the near side: flashes, white smoke and a roll away from the shot.</summary>
     Broadside,
-    /// <summary>Trains the <c>turret_N</c> nodes on the enemy and fires shells from the <c>muzzle*</c> nodes under them.</summary>
-    Turrets,
+    /// <summary>Fires shells. <c>turret_N</c> nodes train on the enemy and fire from the muzzles under them; muzzles outside a
+    /// turret are fixed, on the sides of the hull or in the bows.</summary>
+    Guns,
+    /// <summary>Guns as above that charge with a glow and throw fast rods.</summary>
+    Railgun,
+    /// <summary>Sends torpedoes from the bow, running under the surface to the enemy.</summary>
+    Torpedo,
 }
 
 /// <summary>How a sunk ship goes down.</summary>
@@ -174,4 +180,6 @@ public enum ShipSinking
     Capsize,
     /// <summary>One end rises as the ship slides under.</summary>
     Founder,
+    /// <summary>A submarine: it settles level and goes under in a burst of bubbles.</summary>
+    Dive,
 }

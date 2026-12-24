@@ -132,5 +132,8 @@ fin((-1, .32, 0), .058, .165)
 fin((.80, -.40, 0), .055, .120)
 fin((-.80, -.40, 0), .055, .120)
 
+ship.part("hull")  # the sensor pods' eyes, where its rail guns fire from
+for s in (1, -1):
+    ship.marker(f"muzzle_{'port' if s > 0 else 'starboard'}", V(s * .200, .075, .515))
 k.centre(ship)
 ship.write(output("fusion_submarine"))

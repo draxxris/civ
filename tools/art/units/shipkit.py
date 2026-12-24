@@ -122,6 +122,12 @@ class Ship:
         moves with its part."""
         self.markers.setdefault(self.current, []).append((name, np.asarray(at, float)))
 
+    def muzzles(self, at):
+        """Muzzle markers for both sides of a hull: at(side) gives the places of one side, port (+1) then starboard (-1)."""
+        for side, name in ((1, "port"), (-1, "starboard")):
+            for i, p in enumerate(at(side)):
+                self.marker(f"muzzle_{name}_{i + 1}", p)
+
     def _emit(self, cell, p, n, uv, shade, tris):
         material = MATERIAL_OF.get(cell, "hull")
         store = self.parts.setdefault(self.current, {}).setdefault(material, [[], [], [], [], [], 0])

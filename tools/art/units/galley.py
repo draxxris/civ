@@ -110,4 +110,7 @@ for side, name in ((1, "oar_left"), (-1, "oar_right")):
     for z in zs:
         ship.box("dark", hull.point(z, .66, side, .006), (.008, .018, .022))
 
+ship.part("hull")  # where the archers stand, for the game's arrows
+ship.muzzles(lambda side: [hull.point(z, 1.0, side, -.02) + V(0, 0.035, 0) for z in np.linspace(-0.2, 0.2, 5)])
+
 ship.write(output("galley"))

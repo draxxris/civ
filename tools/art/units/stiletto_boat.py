@@ -195,4 +195,8 @@ for x, y, r in ((-.078, .130, .030), (0, .168, .028), (.078, .130, .030)):
     rod(ship, "dark", (x, y, z - .10), (x, y, z - .106), r * .84, 20, (True, True))
     rod(ship, "glow", (x, y, z - .106), (x, y, z - .108), r * .5, 16)
 
+ship.part("hull")  # gun mouths at the needle bows, for the game's fire
+for s in (1, -1):
+    ship.marker(f"muzzle_{'port' if s > 0 else 'starboard'}", V(s * .078, .062, .505))
+
 ship.write(output("stiletto_boat"))

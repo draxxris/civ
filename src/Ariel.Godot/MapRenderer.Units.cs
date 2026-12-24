@@ -140,8 +140,10 @@ internal sealed partial class MapRenderer
         defender.Play("idle");
         bool slides = p.WinnerId == p.AttackerId && _session.Sim.State.FindUnit(p.AttackerId)?.Position == p.DefenderHex;
         var strikes = Strikes(p);
+        // An unarmed ship strikes no blows.
+        strikes = strikes.Where(byAttacker => (byAttacker ? attacker : defender).Ship?.Attack.Armed != false).ToArray();
         var durations = strikes.Select(byAttacker => (byAttacker ? attacker : defender).Ship?.Attack.Duration ?? StrikeTime).ToArray();
-        float prelude = attacker.Ship?.Attack.Beam > 0 || defender.Ship?.Attack.Beam > 0 ? TurnTime : 0;
+        float prelude = attacker.Ship?.Attack.Armed == true || defender.Ship?.Attack.Armed == true ? TurnTime : 0;
         var loser = p.LoserId == p.AttackerId ? attacker : defender;
         ComeAbout(attacker, defender);
         ComeAbout(defender, attacker);
@@ -164,8 +166,8 @@ internal sealed partial class MapRenderer
 
     private static void ComeAbout(UnitActor ship, UnitActor enemy)
     {
-        if (ship.Ship is not { } rig) return;
-        ship.TurnToward(enemy.Anchor - ship.Anchor, rig.Attack.Beam);
+        if (ship.Ship is not { Attack.Armed: true } rig) return;
+        ship.TurnToward(enemy.Anchor - ship.Anchor, rig.Beam);
         rig.Aim(enemy.Anchor + (ship.Position - ship.Anchor));
     }
 
@@ -274,9 +276,9 @@ internal sealed partial class MapRenderer
         if (!b.Landed && into >= (hitter.Ship?.Attack.HitAt ?? b.Durations[i] * 0.4f))
         {
             b.Landed = true;
-            victim.Ship?.Hit(hitter.Position);
+            victim.Ship?.Hit(hitter.Position, hitter.Ship?.Attack.Impact ?? 1);
         }
-        bool lunges = !hitter.HasClip("attack") && hitter.Ship?.Attack.Lunges != false;
+        bool lunges = hitter.Ship == null && !hitter.HasClip("attack");
         hitter.Lunge = lunges ? Mathf.Sin(f * Mathf.Pi) * MaxLunge : 0;
         hitter.Shake = 0;
         victim.Lunge = 0;

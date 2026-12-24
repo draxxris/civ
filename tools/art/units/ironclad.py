@@ -161,4 +161,7 @@ for k in range(3):
     d, e = V(math.cos(a), math.sin(a), 0), V(-math.sin(a), math.cos(a), 0)
     ship.box("gold", V(0, .045, -.525) + d * .025, (.040, .020, .005), axes=[d, e, V(0, 0, 1)])
 
+ship.part("hull")  # gun mouths, for the game's fire
+ship.muzzles(lambda side: [V(side * (.118 + .121), .214, z) for z in (-.215, -.055, .105)])
+
 ship.write(output("ironclad"))

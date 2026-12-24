@@ -1,0 +1,65 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "carrier",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "transport",
+   "owner": 1
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 6.0,
+  "events": [
+   {
+    "at": 0.4,
+    "battle": {
+     "attacker": [
+      40,
+      24
+     ],
+     "defender": [
+      41,
+      24
+     ],
+     "winner": "attacker",
+     "died": false
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    24
+   ],
+   [
+    41,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 4.0
+  }
+ }
+}

@@ -167,7 +167,7 @@ internal sealed partial class UnitActor : Node3D
 
     private void PoseShip(ShipRig ship, float delta)
     {
-        _pivot.Transform = ship.Update(delta).Translated(new Vector3(0, 0, Lunge));
+        _pivot.Transform = ship.Update(delta);
         if (ship.Sinking && _footShadow != null) _footShadow.Visible = false;
         if (ship.Fade == _fade) return;
         _fade = ship.Fade;

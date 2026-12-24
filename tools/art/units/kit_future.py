@@ -137,6 +137,7 @@ def barrel(ship, at, direction, length, radius, sleeve="gold", sides=8):
     ship.tube("iron", [at + d * length * .6, at + d * length * .93], radius * .88, sides)
     ship.tube("iron", [at + d * length * .92, at + d * length], radius * 1.3, sides, (True, True))
     tip = at + d * (length + .0006)
+    ship.marker("muzzle", tip)
     ref = unit(np.cross(V(0, 1, 0), d))
     up = np.cross(d, ref)
     ship.poly("dark", [tip + (ref * math.cos(t) + up * math.sin(t)) * radius * .9
@@ -333,6 +334,7 @@ def centre(ship: Ship):
         for surface in materials.values():
             surface[0] = [p - shift for p in surface[0]]
     ship.pivots = {name: pivot - shift for name, pivot in ship.pivots.items()}
+    ship.markers = {name: [(marker, at - shift) for marker, at in markers] for name, markers in ship.markers.items()}
 
 
 def stretcher(rigid, factor):

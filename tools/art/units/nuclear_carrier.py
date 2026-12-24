@@ -159,4 +159,7 @@ for x, z in [(-.104, -.030), (-.104, .002), (-.090, -.245), (.150, -.11)]:
 for k, x in enumerate((-.055, -.022, .022, .055)):
     propeller(ship, f"propeller_{k + 1}", (x, .028, -.462), .022)
 
+ship.part("hull")  # gun mouths, for the game's fire
+ship.muzzles(lambda side: [V(side * (abs(width(z, side)) + .012), .182, z) for z in (-.33, -.10, .13)])
+
 ship.write(output("nuclear_carrier"))

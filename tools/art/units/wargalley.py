@@ -116,16 +116,19 @@ for side in (1, -1):
 ship.rope(V(0, .795, MZ), V(0, .40, -.45), .0030)
 
 # the oars, run out through gilded ports
-for side, name in ((1, "oars_left"), (-1, "oars_right")):
+for side, name in ((1, "oar_left"), (-1, "oar_right")):
     zs = np.linspace(-.245, .150, 11)
-    ship.part(name, pivot=(side * .176, hull.point(0, .62, 1)[1], -.05))
-    for z in zs:
+    for i, z in enumerate(zs):  # one node each, pivoting at its own oarlock, so the game can row them
         root = hull.point(z, .62, side, -.014)
+        ship.part(f"{name}_{i + 1}", pivot=root)
         K.oar(ship, root, root + V(side * .160, -.055, -.012), width=.018, shaft="cream", blade="cream",
               radius=.0064, inboard=.008)
     ship.part("hull")
     for z in zs:
         ship.box("gold", hull.point(z, .62, side, .006), (.008, .022, .024))
         ship.box("dark", hull.point(z, .62, side, .0095), (.006, .012, .014))
+
+ship.part("hull")  # where the archers stand, for the game's arrows
+ship.muzzles(lambda side: [hull.point(z, 1.0, side, -.02) + V(0, 0.035, 0) for z in np.linspace(-0.22, 0.18, 6)])
 
 ship.write(output("wargalley"))

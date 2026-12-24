@@ -154,4 +154,7 @@ ship.rope(V(0, .935, .255), V(0, .342, .606))
 ship.rope(V(0, .80, .255), V(0, .315, .560))
 K.pennant(ship, (0, 1.005, .020), (.8, 0, -.6), .070, .026, cell="gold")
 
+ship.part("hull")  # where the archers stand, for the game's arrows
+ship.muzzles(lambda side: [hull.point(z, 1.0, side, -.02) + V(0, 0.035, 0) for z in np.linspace(-0.28, 0.28, 6)])
+
 ship.write(output("caravel"))

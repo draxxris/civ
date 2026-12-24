@@ -220,5 +220,9 @@ for x, z, a in ((-.100, -.570, -.12), (-.135, -.470, .25), (-.115, -.370, .30), 
                 (.060, .450, -1.05)):
     jet(x, z, a)
 
+ship.part("hull")  # gun mouths, for the game's fire
+# The sponson guns, at their stretched places.
+ship.muzzles(lambda side: [V(side * .232, .134, F(z + dz)) for z in (-.33, .06) for dz in (-.018, .012)])
+
 k.centre(ship)
 ship.write(output("fusion_carrier"))

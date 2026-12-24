@@ -150,4 +150,7 @@ rod(ship, "steel", (ix, DECK + .148, .046), (ix, DECK + .18, .046), .004)
 propeller(ship, "propeller_1", (.045, .030, -.452), .028)
 propeller(ship, "propeller_2", (-.045, .030, -.452), .028)
 
+ship.part("hull")  # gun mouths, for the game's fire
+ship.muzzles(lambda side: [V(side * .147, .185, z + .012) for z in (-.34, -.15, .02)])
+
 ship.write(output("carrier"))

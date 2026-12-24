@@ -155,12 +155,11 @@ ship.rope(V(0, .77, .185), V(0, .295, .54))
 ship.rope(V(0, .72, -.115), V(0, .31, -.465))
 
 # oars
-for side, name in ((1, "oars_left"), (-1, "oars_right")):
+for side, name in ((1, "oar_left"), (-1, "oar_right")):
     zs_ = np.linspace(-0.31, 0.27, 12)
-    pivot = V(side * .120, hull.point(0, .34, side)[1], -.02)
-    ship.part(name, pivot=pivot)
-    for z in zs_:
+    for i, z in enumerate(zs_):  # one node each, pivoting at its own oarlock, so the game can row them
         root = hull.point(z, 0.33, side, -.006)
+        ship.part(f"{name}_{i + 1}", pivot=root)
         tip = root + V(side * .175, -(root[1] - .012), -.012)
         mid = root + (tip - root) * .70
         ship.tube("blade", [root, mid], .0046, 4)
@@ -189,5 +188,8 @@ for v in (0, .5, 1):
     pts.append(row)
     uvs.append(uvrow)
 ship.grid("bluecloth", pts, uvs)
+
+ship.part("hull")  # gun mouths, for the game's fire
+ship.muzzles(lambda side: [hull.point(z, 0.50, side) + V(side * .052, .001, 0) for z in np.linspace(-0.33, 0.25, 10)])
 
 ship.write(output("galleass"))
