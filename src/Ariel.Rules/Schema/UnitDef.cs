@@ -138,6 +138,9 @@ public sealed class UnitDef : GameContentDef
     /// <summary>How the unit's model moves as a ship on screen: it bobs, leaves a wake under way, rows any oars it has, fights
     /// and sinks in the ways named here. Null for a unit drawn without any of it.</summary>
     public ShipAnimation? ShipAnimation { get; init; } = null;
+    /// <summary>Whether the model's <c>turret*</c> and <c>barrel*</c> nodes move on screen: the gun looks about while the
+    /// unit stands and its barrels bob under way. Presentation only: no rule reads it.</summary>
+    public bool TurretAnimation { get; init; } = false;
     public int Moves { get; init; } = 0;
     public int NukeRange { get; init; } = 0;
     public int TotalCargo { get; init; } = 0;

@@ -1,0 +1,25 @@
+{
+  "fill": {"terrain": "world:grass", "kind": "Flat", "owner": null},
+  "clearUnits": true,
+  "units": [
+    {"at": [39, 24], "type": "tank", "owner": 0},
+    {"at": [40, 24], "type": "early_tank", "owner": 0},
+    {"at": [41, 24], "type": "german_panzer", "owner": 0},
+    {"at": [39, 25], "type": "armor_m60", "owner": 0},
+    {"at": [40, 25], "type": "modern_armor", "owner": 0},
+    {"at": [41, 25], "type": "future_armor", "owner": 0},
+    {"at": [39, 26], "type": "plasma_armor", "owner": 0},
+    {"at": [40, 26], "type": "stealth_armor", "owner": 0},
+    {"at": [41, 26], "type": "mechanized_infantry", "owner": 0},
+    {"at": [42, 25], "type": "acv", "owner": 0}
+  ],
+  "focus": [40, 25],
+  "anim": {
+    "seconds": 12,
+    "events": [],
+    "look": [[40, 25], [41, 25]]
+  },
+  "views": {
+    "close": {"pitch": 30, "yaw": 35, "distance": 6}
+  }
+}
