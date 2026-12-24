@@ -19,9 +19,6 @@ internal sealed class WheelRig
     private const float MaxVisualStep = 0.28f;
     /// <summary>Single-frame jumps larger than this (world units) are teleports or snaps, not rolling travel.</summary>
     private const float MaxStepDistanceSq = 1.44f;
-    /// <summary>Lowers wheeled/tracked models slightly into the terrain (cancelling the 0.045 m model+walk lift plus
-    /// ~0.035 m of turf bite) so wheels stay seated over uneven ground and crests.</summary>
-    private const float GroundSink = 0.08f;
 
     private static readonly StringName TravelParam = "travel";
     private static Shader? _treadShader;
@@ -41,6 +38,10 @@ internal sealed class WheelRig
         _tracks = tracks;
     }
 
+    /// <summary>Whether a mesh of this name is a wheel or a tread.</summary>
+    public static bool Rolls(string name) =>
+        name.StartsWith("wheel", StringComparison.Ordinal) || name.StartsWith("track", StringComparison.Ordinal);
+
     /// <summary>The wheel/track rig for <paramref name="model"/>, or null when it has no <c>wheel*</c> or <c>track*</c>
     /// meshes.</summary>
     public static WheelRig? For(Node3D model)
@@ -49,7 +50,6 @@ internal sealed class WheelRig
         var tracks = new List<Track>();
         Collect(model, model.Transform, wheels, tracks);
         if (wheels.Count == 0 && tracks.Count == 0) return null;
-        model.Position = new Vector3(model.Position.X, model.Position.Y - GroundSink, model.Position.Z);
         return new WheelRig(wheels.ToArray(), tracks.ToArray());
     }
 

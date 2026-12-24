@@ -658,7 +658,8 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 30,
     "workRate": 0,
-    "modelSize": 105
+    "modelSize": 105,
+    "modelFooting": "hover"
   },
   {
     "advancedStartCost": 100,
@@ -13273,7 +13274,8 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 30,
     "workRate": 0,
-    "modelSize": 111
+    "modelSize": 111,
+    "modelFooting": "hover"
   },
   {
     "advancedStartCost": 100,
@@ -17695,7 +17697,8 @@
     ],
     "withdrawalPercent": 0,
     "workRate": 0,
-    "modelSize": 77
+    "modelSize": 77,
+    "modelFooting": "hover"
   },
   {
     "advancedStartCost": 100,
@@ -19819,7 +19822,8 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 25,
     "workRate": 0,
-    "modelSize": 108
+    "modelSize": 108,
+    "modelFooting": "hover"
   },
   {
     "advancedStartCost": 100,
@@ -20752,7 +20756,8 @@
     "upgrades": {},
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 100
+    "workRate": 100,
+    "modelFooting": "hover"
   },
   {
     "advancedStartCost": 100,
@@ -21868,7 +21873,8 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 30,
     "workRate": 0,
-    "modelSize": 98
+    "modelSize": 98,
+    "modelFooting": "hover"
   },
   {
     "advancedStartCost": 100,
@@ -29814,7 +29820,8 @@
       "military:invisible_camouflage"
     ],
     "withdrawalPercent": 30,
-    "workRate": 0
+    "workRate": 0,
+    "modelFooting": "surface"
   },
   {
     "advancedStartCost": -1,
@@ -29964,7 +29971,8 @@
       "military:invisible_camouflage"
     ],
     "withdrawalPercent": 30,
-    "workRate": 0
+    "workRate": 0,
+    "modelFooting": "surface"
   },
   {
     "advancedStartCost": 100,
