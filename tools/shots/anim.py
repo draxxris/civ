@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Record the clips in tools/shots/anim/: each file is a debug scene (--scenario) with an `anim` script (--anim) and the
-tile the camera looks at. The game is run once per view under shot.sh's private Xvfb with Godot's movie maker at a fixed
+tile the camera looks at. The game is run once per view on shot.sh's private display with Godot's movie maker at a fixed
 frame rate, so a clip comes out the same however slowly the machine renders; ffmpeg cuts off the start-up frames."""
 import argparse
 import json

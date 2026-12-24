@@ -40,10 +40,11 @@ inside this repo, and mise sets `DOTNET_ROOT` for it. Without `DOTNET_ROOT`, God
 cannot find the .NET host and does not exit.
 
 Smoke test (after `mise run build:game`; exits 0 after 200 frames):
-`xvfb-run -a godot-mono --headless --path src/Ariel.Godot --quit-after 200`
+`godot-mono --headless --path src/Ariel.Godot --quit-after 200`
 
-Headless on Linux: `xvfb-run` plus software GL
-(`LIBGL_ALWAYS_SOFTWARE=1 godot-mono --rendering-driver opengl3 --path src/Ariel.Godot`).
+To render without a window on the desktop on Linux, use the capture tasks (`mise run shot`),
+or run a command on a private display with `tools/private-display.sh`: headless `weston` on
+the GPU, else `Xvfb` with software rendering.
 
 Mods are DLLs (plus `data/*.json`) in a `mods/` folder next to the client or in the user
 data folder. The game ships its main mods in `mods/`, loaded by default, and its optional
