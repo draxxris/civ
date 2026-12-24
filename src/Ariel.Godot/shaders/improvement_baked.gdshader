@@ -10,6 +10,7 @@ uniform sampler2D skin_colour : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D skin_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float skin_roughness = 0.85;
 #include "res://shaders/improvement_wear.gdshaderinc"
+#include "res://shaders/motion.gdshaderinc"
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -17,10 +18,12 @@ varying flat float disrepair;
 varying float above_ground;
 
 void vertex() {
+	// Moves only (a turning radar): the second UVs are the texture's, so there is no weight to read.
+	motion(MODEL_MATRIX, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3, vec2(1.0, 0.0), TIME, step(1.5, UV.y), VERTEX, NORMAL);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	above_ground = UV.x;
-	disrepair = UV.y;
+	disrepair = step(1.5, UV.y);
 }
 
 void fragment() {

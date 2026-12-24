@@ -42,6 +42,7 @@ uniform vec3 tile_size_b = vec3(0.1, 0.2, 0.07);
 #include "res://shaders/hash.gdshaderinc"
 #include "res://shaders/weathering.gdshaderinc"
 #include "res://shaders/improvement_wear.gdshaderinc"
+#include "res://shaders/motion.gdshaderinc"
 uniform sampler2D cracks_texture : filter_linear_mipmap_anisotropic, repeat_disable;
 // World size of one crack cell on masonry in disrepair, and the share of cells that hold a crack.
 uniform float crack_size = 0.11;
@@ -63,15 +64,28 @@ varying flat int kind_id;
 // Disrepair and splash of the instance, and the height of the point above the piece's ground.
 varying flat vec2 wear;
 varying float above_ground;
+varying float light_weight;
+varying flat float light_code;
+varying flat float light_phase;
+varying flat float fog;
 
 void vertex() {
+	vec3 rest = VERTEX;
+	// Disrepair comes with the fog: 2 more than it, on a sound improvement 0 more.
+	float state = contoured ? UV.y : INSTANCE_CUSTOM.x;
+	float decay = step(1.5, state);
+	fog = state - 2.0 * decay;
+	light_phase = motion(MODEL_MATRIX, CUSTOM0, CUSTOM1, CUSTOM2, CUSTOM3, UV2, TIME, decay, VERTEX, NORMAL);
+	light_code = UV2.y;
+	light_weight = UV2.x;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	kind_id = int((1.0 - COLOR.a) * 16.0 + 0.5);
 	vec3 origin = MODEL_MATRIX[3].xyz;
-	wear = contoured ? vec2(UV.y, 0.0) : INSTANCE_CUSTOM.xy;
+	wear = contoured ? vec2(decay, 0.0) : vec2(decay, INSTANCE_CUSTOM.y);
 	// The slope only lowers the ground: hills are round, and up the slope it would soon stand above the real ground.
-	above_ground = contoured ? UV.x : world_pos.y - origin.y - min(dot(INSTANCE_CUSTOM.zw, world_pos.xz - origin.xz), 0.0);
+	// The height at rest, so what moves is not shaded as if it stood elsewhere.
+	above_ground = contoured ? UV.x : (MODEL_MATRIX * vec4(rest, 1.0)).y - origin.y - min(dot(INSTANCE_CUSTOM.zw, world_pos.xz - origin.xz), 0.0);
 }
 
 vec4 surface(int kind, vec2 uv) {
@@ -212,6 +226,7 @@ void fragment() {
 	float foot = foot_shade(n, above_ground, 1.0);
 	colour *= foot;
 	occlusion *= foot;
+	emission += light_of(light_code, light_weight, light_phase, TIME, COLOR.rgb) * fog;
 	emission *= 1.0 - decay;
 	colour = mix(colour, colour * 0.12, decay * float(kind == 8));
 	rough = mix(rough, 0.95, decay);

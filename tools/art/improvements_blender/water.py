@@ -685,7 +685,8 @@ BOATS = {**WATER, "lean": 0.0085, "centreRoom": 0.4}
 # methane's chunks of ice.
 SLICK = {"world:oil": {"room": 0.66, "without": "tar"}}
 PLATFORM = {**WATER, "lean": 0, "resources": SLICK}
-EXTRACTION = {**WATER, "lean": 0.005, "resources": {**SLICK, "world:methane": {"room": 0.55}}}
+# The ring leaves the oil its bubbles; the platform stands too close over them.
+EXTRACTION = {**WATER, "lean": 0.005, "resources": {"world:oil": {"room": 0.66}, "world:methane": {"room": 0.55}}}
 
 MODELS = {
     "improvement_improvement_fishing_boats": (fishing_boats, "tile", BOATS),

@@ -185,8 +185,17 @@ def tower_flag(name, h=0.13, seed=2):
     p = Part(name, seed)
     top = h + 0.1
     p.box(-0.0018, 0.0018, top - 0.01, top + 0.08, -0.0018, 0.0018, PLAIN, IRON)
-    p.panel([(0.002, top + 0.078, 0.0), (0.07, top + 0.066, 0.0), (0.05, top + 0.055, 0.0), (0.066, top + 0.042, 0.0),
-             (0.002, top + 0.045, 0.0)], PLAIN, FLAG, thick=0.003)
+    # Cut into strips, so the game can ripple the cloth: the hoist to the notch, then the two tails.
+    def upper(x):
+        return top + 0.078 - (x - 0.002) * 0.012 / 0.068
+
+    def lower(x):
+        return top + 0.045 - (x - 0.002) * 0.003 / 0.064
+    cuts = (0.002, 0.014, 0.026, 0.038, 0.05)
+    for a, b in zip(cuts, cuts[1:]):
+        p.panel([(a, upper(a), 0.0), (b, upper(b), 0.0), (b, lower(b), 0.0), (a, lower(a), 0.0)], PLAIN, FLAG, thick=0.003)
+    p.panel([(0.05, upper(0.05), 0.0), (0.07, upper(0.07), 0.0), (0.05, top + 0.055, 0.0)], PLAIN, FLAG, thick=0.003)
+    p.panel([(0.05, top + 0.055, 0.0), (0.066, lower(0.066), 0.0), (0.05, lower(0.05), 0.0)], PLAIN, FLAG, thick=0.003)
     p.panel([(0.016, top + 0.066, 0.0), (0.026, top + 0.06, 0.0), (0.016, top + 0.054, 0.0), (0.008, top + 0.06, 0.0)],
             PLAIN, FLAG_GOLD, thick=0.0045)
     return p

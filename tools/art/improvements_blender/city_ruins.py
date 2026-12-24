@@ -320,6 +320,8 @@ def gate(name, seed=5):
             column(p, x, z, 0.045, spring - 0.08, r=0.021, whole=True)
     p.heap(-0.215, 0.085, 0.07, 0.045, 0.03, LIMESTONE + WORN, DUST, 6, 0.04)
     p.heap(0.2, 0.09, 0.075, 0.045, 0.034, LIMESTONE + WORN, DUST, 6, 0.042)
+    vines(p, -0.112, top + course, thick / 2 + 0.016, 0.2, 4, 0.06)
+    vines(p, 0.118, top + course * 0.5, thick / 2 + 0.016, 0.15, 3, 0.045)
     p.ground(0.235, 0.066)
     return p
 
@@ -353,11 +355,56 @@ def temple(name, seed=6):
     top = 0.06 + tall + 0.032
     p.weather(p.hull([(x, y, z + zs[0]) for z in (-0.03, 0.03) for x, y in ((-0.09, top), (0.075, top), (-0.082, top + 0.04), (0.098, top + 0.037))],
                      PLASTER, TRIM[0], bevel=0.002), PLASTER, TRIM[0], 0.05)
+    vines(p, -0.04, 0.062, hd + 0.004, 0.06, 4, 0.08)
+    vines(p, zs[1] + 0.05, top + 0.03, zs[0] + 0.033, 0.13, 3, 0.05)
     p.heap(0.09, hd + 0.035, 0.1, 0.035, 0.014, LIMESTONE, DUST, 0)
     drums(p, 0.03, hd + 0.05, 0.25, 3)
     p.heap(-0.13, hd + 0.025, 0.06, 0.04, 0.026, LIMESTONE + WORN, DUST, 5, 0.034)
     p.heap(hw + 0.02, -0.03, 0.045, 0.07, 0.03, LIMESTONE + WORN, DUST, 5, 0.036)
     return p
+
+
+VINE = [srgb(c) for c in (0x547326, 0x5F8030, 0x4B681F)]
+GRASS = [srgb(c) for c in (0x7C9436, 0x93A445, 0x66822A)]
+
+
+def leaf(p: Ruin, points, tone):
+    """A leaf or blade seen from both sides."""
+    for out in ((0, 0, 1), (0, 0, -1)):
+        p.sheet(points, PLAIN, tone, out)
+
+
+def vines(p: Ruin, x, y, z, fall, strands=3, spread=0.05):
+    """Ivy come over the top of a wall at (x, y) and hanging down its face at z, which looks to +Z."""
+    r = p.random
+    for i in range(strands):
+        u = x + spread * (i / max(1, strands - 1) - 0.5) + r.uniform(-0.006, 0.006)
+        length = fall * r.uniform(0.55, 1.0)
+        count = max(3, round(length / 0.022))
+        for k in range(count):
+            a, b = y - length * k / count, y - length * (k + 1.25) / count
+            side, size = (-1) ** k * r.uniform(0.004, 0.009), 0.018 * (1 - 0.4 * k / count)
+            leaf(p, [(u + side, a, z), (u + side + size, (a + b) / 2, z + 0.004), (u + side, b, z), (u + side - size, (a + b) / 2, z + 0.004)],
+                 VINE[(i + k) % len(VINE)])
+
+
+def tufts(name, spots, seed=61):
+    """Grass come up between the stones. A part that follows the ground, each blade upright on it."""
+    p = Ruin(name, seed)
+    r = p.random
+    for x, z, size in spots:
+        for i in range(11):
+            a, d = i * 2.4 + r.uniform(-0.3, 0.3), size * math.sqrt((i + 0.3) / 11)
+            u, v, h = x + math.cos(a) * d, z + math.sin(a) * d, r.uniform(0.035, 0.07)
+            lean = (math.cos(a) * h * 0.35, math.sin(a) * h * 0.35)
+            turn = r.uniform(-0.6, 0.6)
+            w = (math.cos(turn) * 0.008, math.sin(turn) * 0.008)
+            leaf(p, [(u - w[0], -0.01, v - w[1]), (u + w[0], -0.01, v + w[1]), (u + lean[0], h, v + lean[1])], GRASS[i % len(GRASS)])
+    return p
+
+
+GREENERY = ((-0.3, -0.34, 0.045), (0.2, -0.4, 0.04), (-0.02, 0.3, 0.05), (0.36, 0.02, 0.045), (-0.4, -0.03, 0.04),
+            (0.42, 0.4, 0.045), (-0.42, 0.42, 0.04), (0.06, -0.36, 0.035), (-0.24, 0.2, 0.04), (0.3, -0.2, 0.035))
 
 
 def city_ruins():
@@ -379,7 +426,7 @@ def city_ruins():
         at(house("house_j", 0.17, 0.15, (0.09, 0.04, 0.05, 0.14), 20, front="", back="", left="", right="D", inside=0, heap=[(0.02, 0.01, 0.05)]), -0.557, 0.51, -0.75),
         at(house("house_k", 0.15, 0.14, (0.03, 0.06, 0.12, 0.08), 21, front="D", back="", left="", right="", inside=0, heap=[(0.0, 0.0, 0.045)]), 0.31, -0.22, 0.2),
         at(house("house_l", 0.15, 0.14, (0.07, 0.03, 0.05, 0.13), 22, front="", back="", left="", right="", inside=0, heap=[(0.01, 0.0, 0.045)]), -0.31, -0.2, -0.15),
-    ], gap=0.018)
+    ], gap=0.018) + [tufts("contour_green", GREENERY)]
 
 
 # --- the ruins of concrete ------------------------------------------------------------------------------------------------

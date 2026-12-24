@@ -39,6 +39,15 @@ class Standing:
     def place(self, coat: Mesh) -> Mesh:
         return coat.transformed(self._axes, self._axes @ (-self.middle, 0, 0))
 
+    def out(self, points) -> np.ndarray:
+        """Points of the animal, in the model."""
+        return (np.asarray(points, float) - (self.middle, 0, 0)) @ self._axes.T
+
+    def way(self, direction) -> np.ndarray:
+        """A direction of the animal's, in the model, a unit long."""
+        turned = self._axes @ np.asarray(direction, float)
+        return turned / np.linalg.norm(turned)
+
     def extras(self) -> dict:
         feet = np.array([(x - self.middle, 0, z) for x, z in self.feet]) @ self._axes.T
         return {"feet": [round(float(v), 5) for v in feet[:, [0, 2]].reshape(-1)], "foot": round(self.foot * self.size, 5),

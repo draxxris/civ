@@ -209,6 +209,10 @@ def mill():
     quoins(p, rng, hx, hz, -0.075, EAVES - 0.02, [(-1, -1), (-1, 1), (1, -1), (1, 1)])
     roof(p, rng)
     porch(p, rng)
+    # The hearth's chimney, astride the ridge toward the back gable.
+    p.d.box(-0.028, 0.028, EAVES + 0.08, EAVES + RISE + 0.07, -0.122, -0.068, PAINT, shade(DRESSED[0], 0.85), bevel=0.004)
+    p.d.box(-0.036, 0.036, EAVES + RISE + 0.07, EAVES + RISE + 0.088, -0.13, -0.06, PAINT, DRESSED[1], bevel=0.003)
+    p.d.box(-0.017, 0.017, EAVES + RISE + 0.087, EAVES + RISE + 0.091, -0.111, -0.079, PAINT, DARK)
     return p.weather(vary=0.12, size=0.07, foot=0.06, grime=MOSS, dirt=0.45, fill=1.75)
 
 

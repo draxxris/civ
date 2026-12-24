@@ -366,12 +366,15 @@ def crab_body(name: str, s: float) -> Part:
             .add(CRAB_TIP, lit(merge(tips))).add(EYE, lit(merge(eyes))))
 
 
+# The two crabs: size across the shell, yaw, height of the feet, and the place on the tile.
+CRABS = {"nodecal_crab_a": (0.3, 0.15, 0.055, -0.12, -0.06), "nodecal_crab_b": (0.2, -0.45, 0.032, 0.24, 0.13)}
+
+
 def crab() -> list[Part]:
     rocks = [at(rock("rock", 921, (0.27, 0.14, 0.2), 0.08), -0.12, -0.06, "nodecal_rock_a"),
              at(rock("rock", 922, (0.18, 0.12, 0.15), 0.05), 0.24, 0.13, "nodecal_rock_b")]
-    big = at(posed(crab_body("crab", 0.3), turn_of(0.15), (0, 0.055, 0)), -0.12, -0.06, "nodecal_crab_a")
-    small = at(posed(crab_body("crab", 0.2), turn_of(-0.45), (0, 0.032, 0)), 0.24, 0.13, "nodecal_crab_b")
-    return [*rocks, big, small, foam("nodecal_foam", [(-0.12, -0.05, 0.38, 0.29, 0.2), (0.24, 0.14, 0.26, 0.22, 1.1)])]
+    crabs = [at(posed(crab_body("crab", s), turn_of(yaw), (0, high, 0)), x, z, name) for name, (s, yaw, high, x, z) in CRABS.items()]
+    return [*rocks, *crabs, foam("nodecal_foam", [(-0.12, -0.05, 0.38, 0.29, 0.2), (0.24, 0.14, 0.26, 0.22, 1.1)])]
 
 
 # --- clam and pearls ----------------------------------------------------------------------------------------------

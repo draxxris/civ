@@ -26,7 +26,9 @@ float billow(vec2 p, float scale, float drift) {
 float oil(vec2 p) {
 	vec2 warp = vec2(billow(p, 0.35, 0.008), billow(p + 5.3, 0.35, 0.008)) - 0.5;
 	vec2 q = p + warp * 0.55;
-	return 0.78 - length(q) + (billow(q, 0.5, 0.012) - 0.5) * 0.9;
+	// Its edges creep out and draw back in slow swells.
+	float swell = 0.075 * sin(TIME * 1.15 - length(q) * 5.0 + seed * 20.0) + 0.045 * sin(TIME * 0.7 + atan(q.y, q.x) * 3.0 + seed * 9.0);
+	return 0.76 - length(q) + (billow(q, 0.5, 0.045) - 0.5) * 0.9 + swell;
 }
 
 void fragment() {
