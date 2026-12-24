@@ -52,7 +52,7 @@ internal sealed partial class WalkRig
 
     public bool Dying => _wreck != null;
     private static float SecondsFor(DeathStyle style) => style == DeathStyle.Figure ? 2.9f : 3.4f;
-    private const float FadeSeconds = 0.45f, Sink = 0.008f;
+    private const float FadeSeconds = 0.45f;
 
     /// <summary>How long the whole death takes, wreck and fade included.</summary>
     public float DeathDuration => SecondsFor(_wreck?.Style ?? Style);
@@ -359,7 +359,7 @@ internal sealed partial class WalkRig
             }
         }
         if (rise == float.MinValue) rise = 0;
-        pose.Origin.Y = rise - Sink * landed;
+        pose.Origin.Y = rise - Footing.FootBite;
         w.Low = low;
         w.High = high;
         w.Centre = (low + high) / 2;

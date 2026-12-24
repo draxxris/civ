@@ -59,7 +59,7 @@ internal sealed partial class MapRenderer
         // Every unit stands as a 3D actor (its .glb model, or UnitActor's generic question-mark mesh when it has none),
         // carrying its own banner and health bar; the flat layer only adds selection and the stack count.
         var anchor = at;
-        anchor.Y = GroundAt(anchor.X, anchor.Z) + 0.015f;
+        anchor.Y = GroundAt(anchor.X, anchor.Z) + Footing.AnchorLift;
         _standing.Add((top, art, anchor, StackHealth(stack)));
         const float radius = 0.4f;
         if (selected != null) _selectionAt = (at, 0.48f);

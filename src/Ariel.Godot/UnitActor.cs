@@ -17,6 +17,9 @@ internal sealed partial class UnitActor : Node3D
     };
 
     private readonly Node3D _pivot = new() { Name = "Pivot" };
+    /// <summary>Holds the pivot and fits it to the ground (<see cref="Client.Footing.Seat"/>); a legged unit places its own
+    /// feet instead.</summary>
+    private readonly Node3D _seat = new() { Name = "Seat" };
     private readonly AnimationPlayer? _player;
     private readonly Dictionary<string, string> _clips = new();
     private string _state = "";
@@ -28,12 +31,14 @@ internal sealed partial class UnitActor : Node3D
     public Vector3 Anchor
     {
         get => _anchor;
-        set { _anchor = value; _wheels?.MoveTo(value, Basis.Z); }
+        set { _anchor = value; _wheels?.MoveTo(value, Basis.Z); SeatBase(); }
     }
     private Vector3 _anchor;
     private readonly WheelRig? _wheels;
     /// <summary>Visible surface height, used to keep procedural lunges and shakes above slopes.</summary>
     public Func<float, float, float>? Ground { get; init; }
+    /// <summary>How the model meets the ground.</summary>
+    public Footing Footing { get; }
     /// <summary>Procedural pose: metres toward the facing, sideways shake, and 0..1 fall.</summary>
     public float Lunge { get => _lunge; set => SetMotion(ref _lunge, value); }
     public float Shake { get => _shake; set => SetMotion(ref _shake, value); }
@@ -75,11 +80,14 @@ internal sealed partial class UnitActor : Node3D
     /// <summary>The owner's colour the banner and figurine are drawn in.</summary>
     public Color OwnerColor { get; }
 
-    public UnitActor(Node3D? model, Color owner, ShipAnimation? ship = null, SeaEffects? sea = null, int seed = 0)
+    public UnitActor(Node3D? model, Color owner, ShipAnimation? ship = null, SeaEffects? sea = null, int seed = 0,
+        Footing footing = default)
     {
         OwnerColor = owner;
+        Footing = footing;
         _effects = sea;
-        AddChild(_pivot);
+        AddChild(_seat);
+        _seat.AddChild(_pivot);
         _banner = Banner(owner);
         AddChild(_banner);
         AddChild(_health);
@@ -157,16 +165,23 @@ internal sealed partial class UnitActor : Node3D
         {
             Rotation = new Vector3(0, target, 0);
             _heading = null;
+            SeatBase();
             return;
         }
         _heading = target;
         SetProcess(true);
     }
 
-    /// <summary>Adapt a standing legged unit's feet to the ground slope once without enabling per-frame processing.</summary>
+    /// <summary>Fit a standing unit to the ground it now stands and faces on, without enabling per-frame processing.</summary>
     public void SeatOnGround()
     {
+        SeatBase();
         if (Walk != null && !Walk.Active) _pivot.Transform = Walk.SeatOnGround();
+    }
+
+    private void SeatBase()
+    {
+        if (Walk == null && Ground != null) _seat.Transform = Footing.Seat(Ground, _anchor, Basis);
     }
 
     /// <summary>Face a direction on the ground (x, z); zero length keeps the current facing.</summary>
@@ -174,6 +189,7 @@ internal sealed partial class UnitActor : Node3D
     {
         _heading = null;
         if (direction.X * direction.X + direction.Z * direction.Z > 1e-6f) Rotation = new Vector3(0, Mathf.Atan2(direction.X, direction.Z), 0);
+        SeatBase();
     }
 
     /// <summary>Play a clip by state name (idle, run, fortify, attack, hurt, die); false when the model has none.</summary>
@@ -241,6 +257,7 @@ internal sealed partial class UnitActor : Node3D
                 SeatOnGround(); // A standing legged unit's feet fit the slope it now faces.
             }
             else Rotation = new Vector3(0, yaw + Mathf.Sign(diff) * step, 0);
+            SeatBase();
         }
         var motion = new Vector3(Shake, 0, Lunge);
         if (Walk != null && motion == Vector3.Zero && Fall == 0)

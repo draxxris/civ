@@ -128,6 +128,9 @@ public sealed class UnitDef : GameContentDef
     public int ModelDraft { get; init; } = 0;
     /// <summary>The deepest a model may sit (<see cref="ModelDraft"/>), in percent of a tile's width.</summary>
     public const int MaxModelDraft = 25;
+    /// <summary>How the unit's model meets the ground on screen; null for its domain's way
+    /// (<see cref="DomainDef.ModelFooting"/>).</summary>
+    public UnitFooting? ModelFooting { get; init; } = null;
     /// <summary>How the unit's model moves as a ship on screen: it bobs, leaves a wake under way, rows any oars it has, fights
     /// and sinks in the ways named here. Null for a unit drawn without any of it.</summary>
     public ShipAnimation? ShipAnimation { get; init; } = null;
@@ -151,6 +154,18 @@ public sealed record ShipAnimation
 {
     public ShipAttack Attack { get; init; } = ShipAttack.None;
     public ShipSinking Sinking { get; init; } = ShipSinking.Capsize;
+}
+
+/// <summary>How a unit's model meets the ground.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(Ariel.Content.CamelCaseEnumConverter<UnitFooting>))]
+public enum UnitFooting
+{
+    /// <summary>It stands on the ground, its base a hair below the surface.</summary>
+    Ground,
+    /// <summary>Its model carries its own flat ground plate, which rests on the surface.</summary>
+    Surface,
+    /// <summary>It flies or floats over the ground, at the height the model was made at.</summary>
+    Hover,
 }
 
 /// <summary>How a ship strikes. Each gun or archer is an empty model node named <c>muzzle*</c>.</summary>

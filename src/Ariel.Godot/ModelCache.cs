@@ -10,29 +10,40 @@ internal sealed class ModelCache(GameCatalog catalog)
     /// <summary>A tile's width in world units: a hex of circumradius 1 (<see cref="UnitDef.ModelShift"/> is a percentage of it).</summary>
     private static readonly float TileWidth = MathF.Sqrt(3);
     private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
-    private readonly Dictionary<string, PackedScene?> _templates = new();
+    private readonly Dictionary<string, (PackedScene? Scene, Footing Footing)> _templates = new();
 
     private readonly OwnerTint _tint = new();
 
-    public bool Has(string type) => Template(type) != null;
+    public bool Has(string type) => Template(type).Scene != null;
+
+    /// <summary>How the unit's model meets the ground; <see cref="Footing.None"/> without a .glb.</summary>
+    public Footing FootingOf(string type) => Template(type).Footing;
 
     /// <summary>How the unit moves as a ship (<see cref="UnitDef.ShipAnimation"/>), or null.</summary>
     public ShipAnimation? ShipOf(string type) => catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ShipAnimation : null;
 
     /// <summary>A fresh copy of the unit's model in its <paramref name="owner"/>'s colour (<see cref="OwnerTint"/>), scaled to
-    /// its <see cref="UnitDef.ModelSize"/>, moved by its <see cref="UnitDef.ModelShift"/> and standing on y = 0, less its
-    /// <see cref="UnitDef.ModelDraft"/>; null without a .glb.</summary>
+    /// its <see cref="UnitDef.ModelSize"/>, moved by its <see cref="UnitDef.ModelShift"/> and set at the height its
+    /// <see cref="Footing"/> and <see cref="UnitDef.ModelDraft"/> give; null without a .glb.</summary>
     public Node3D? Instantiate(string type, Color owner)
     {
-        var model = Template(type)?.Instantiate<Node3D>();
+        var model = Template(type).Scene?.Instantiate<Node3D>();
         if (model != null) _tint.Apply(model, owner);
         return model;
     }
 
-    private PackedScene? Template(string type)
+    private (PackedScene? Scene, Footing Footing) Template(string type)
     {
         if (_templates.TryGetValue(type, out var cached)) return cached;
-        return _templates[type] = Load(catalog.ModelPath(type), SizeOf(type), ShiftOf(type), DraftOf(type));
+        return _templates[type] = Load(catalog.ModelPath(type), SizeOf(type), ShiftOf(type), DraftOf(type), FootingDataOf(type));
+    }
+
+    /// <summary>What the unit stands on: its own <see cref="UnitDef.ModelFooting"/>, else its domain's.</summary>
+    private UnitFooting FootingDataOf(string type)
+    {
+        if (!catalog.Content.TryGet<UnitDef>(type, out var unit)) return UnitFooting.Ground;
+        if (unit.ModelFooting is { } own) return own;
+        return catalog.Content.TryGet<DomainDef>(unit.Domain, out var domain) ? domain.ModelFooting : UnitFooting.Ground;
     }
 
     /// <summary>The size the unit's model is fitted to, from <see cref="UnitDef.ModelSize"/>.</summary>
@@ -57,9 +68,9 @@ internal sealed class ModelCache(GameCatalog catalog)
         return converter;
     }
 
-    private static PackedScene? Load(string? path, float size, float shift, float draft)
+    private static (PackedScene?, Footing) Load(string? path, float size, float shift, float draft, UnitFooting stands)
     {
-        if (path == null) return null;
+        if (path == null) return (null, Footing.None);
         Node3D? root = null;
         try
         {
@@ -69,22 +80,22 @@ internal sealed class ModelCache(GameCatalog catalog)
             using var state = new GltfState();
             var error = document.AppendFromFile(path, state);
             if (error != Error.Ok) throw new InvalidOperationException($"glTF import failed: {error}");
-            if (document.GenerateScene(state) is not Node3D scene) return null;
+            if (document.GenerateScene(state) is not Node3D scene) return (null, Footing.None);
             root = scene;
-            root = Normalize(scene, size, shift, draft);
+            (root, var footing) = Normalize(scene, size, shift, draft, stands);
             HideMarkers(root);
             SailCloth.Apply(root);
             SetOwner(root, root);
             var packed = new PackedScene();
             error = packed.Pack(root);
-            if (error == Error.Ok) return packed;
+            if (error == Error.Ok) return (packed, footing);
             packed.Dispose();
             throw new InvalidOperationException($"Scene packing failed: {error}");
         }
         catch (Exception e)
         {
             GD.PushWarning($"Could not load model {path}: {e.Message}");
-            return null;
+            return (null, Footing.None);
         }
         finally
         {
@@ -114,7 +125,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         }
     }
 
-    private static Node3D Normalize(Node3D scene, float size, float shift, float draft)
+    private static (Node3D, Footing) Normalize(Node3D scene, float size, float shift, float draft, UnitFooting stands)
     {
         var box = new Aabb();
         bool any = false;
@@ -123,38 +134,99 @@ internal sealed class ModelCache(GameCatalog catalog)
         var holder = new Node3D { Name = "Model" };
         holder.AddChild(scene);
         float scale = size / Mathf.Max(box.Size.Y, Mathf.Max(box.Size.X, box.Size.Z) * 0.8f);
-        var centre = new Vector3(box.GetCenter().X, box.Position.Y, box.GetCenter().Z);
+        var centre = box.GetCenter();
         holder.Scale = Vector3.One * scale;
-        holder.Position = -centre * scale + new Vector3(0, 0.03f - draft, shift);
-        return holder;
+        var footing = Footing.None;
+        float bottom = box.Position.Y;
+        if (stands != UnitFooting.Hover) (footing, bottom) = FootingUnder(scene, centre, scale, shift, stands);
+        holder.Position = -new Vector3(centre.X, bottom, centre.Z) * scale + new Vector3(0, footing.ModelLift(draft), shift);
+        return (holder, footing);
     }
+
+    /// <summary>The share of a model's height, up from its lowest point, whose vertices count as its base.</summary>
+    private const float BaseBand = 0.1f;
+
+    /// <summary>The footing of a model that stands on the ground, the outline of its base and how deep it sinks, and the
+    /// height of its lowest vertex. That is measured vertex by vertex: the box of a turned skeleton reaches below the feet,
+    /// which would hold the figure off the ground.</summary>
+    private static (Footing, float Bottom) FootingUnder(Node scene, Vector3 centre, float scale, float shift, UnitFooting stands)
+    {
+        var points = new List<Vector3>();
+        bool rolls = false;
+        Visit(scene, Transform3D.Identity);
+        float bottom = points.Min(p => p.Y), top = bottom + (points.Max(p => p.Y) - bottom) * BaseBand;
+        var low = Vector2.Inf;
+        var high = -Vector2.Inf;
+        foreach (var p in points)
+        {
+            if (p.Y > top) continue;
+            low = low.Min(new Vector2(p.X, p.Z));
+            high = high.Max(new Vector2(p.X, p.Z));
+        }
+        var middle = ((low + high) / 2 - new Vector2(centre.X, centre.Z)) * scale + new Vector2(0, shift);
+        return (new Footing(true, middle, (high - low) / 2 * scale, Footing.BiteOf(stands, rolls)), bottom);
+
+        void Visit(Node node, Transform3D parent)
+        {
+            var local = parent;
+            if (node is Node3D n3)
+            {
+                if (Collapsed(n3)) return;
+                local = parent * n3.Transform;
+            }
+            if (node is MeshInstance3D { Mesh: not null } mesh)
+            {
+                rolls |= WheelRig.Rolls(mesh.Name);
+                foreach (var (point, inModel) in Posed(mesh, local)) points.Add(inModel * point);
+            }
+            foreach (var child in node.GetChildren()) Visit(child, local);
+        }
+    }
+
+    /// <summary>Props hidden at the start of idle are collapsed to 1e-6 scale; they must not size or seat the unit.</summary>
+    private static bool Collapsed(Node3D node) => Mathf.Abs(node.Transform.Basis.Determinant()) < 1e-12f;
 
     private static Aabb Bounds(MeshInstance3D mesh, Transform3D local)
     {
-        if (mesh.Skin is not { } skin || mesh.GetNodeOrNull<Skeleton3D>(mesh.Skeleton) is not { } skeleton)
+        if (mesh.Skin == null || mesh.GetNodeOrNull<Skeleton3D>(mesh.Skeleton) == null)
             return local * mesh.GetAabb();
 
-        // Raw mesh vertices are in bind space, not the character's standing pose.
-        // Godot reparents skinned meshes beneath the skeleton during import.
-        var binds = RestBinds(skin, skeleton);
         var box = new Aabb();
         bool any = false;
+        Transform3D toModel = Transform3D.Identity;
+        foreach (var (point, inModel) in Posed(mesh, local))
+        {
+            toModel = inModel;
+            box = any ? box.Expand(point) : new Aabb(point, Vector3.Zero);
+            any = true;
+        }
+        return toModel * box;
+    }
+
+    /// <summary>The mesh's vertices as it stands, each with the transform that takes it into the model's space.</summary>
+    private static IEnumerable<(Vector3 Point, Transform3D InModel)> Posed(MeshInstance3D mesh, Transform3D local)
+    {
+        // Raw mesh vertices are in bind space, not the character's standing pose.
+        // Godot reparents skinned meshes beneath the skeleton during import.
+        var skeleton = mesh.Skin == null ? null : mesh.GetNodeOrNull<Skeleton3D>(mesh.Skeleton);
+        var binds = skeleton == null ? null : RestBinds(mesh.Skin!, skeleton);
+        var inModel = skeleton == null ? local : ModelTransform(skeleton);
         for (int surface = 0; surface < mesh.Mesh.GetSurfaceCount(); surface++)
         {
             var arrays = mesh.Mesh.SurfaceGetArrays(surface);
             var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             if (vertices.Length == 0) continue;
+            if (binds == null)
+            {
+                foreach (var vertex in vertices) yield return (vertex, inModel);
+                continue;
+            }
             var joints = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array();
             var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
             int influences = joints.Length / vertices.Length;
             for (int i = 0; i < vertices.Length; i++)
-            {
-                var point = SkinVertex(vertices[i], i * influences, influences, joints, weights, binds);
-                box = any ? box.Expand(point) : new Aabb(point, Vector3.Zero);
-                any = true;
-            }
+                yield return (SkinVertex(vertices[i], i * influences, influences, joints, weights, binds), inModel);
         }
-        return ModelTransform(skeleton) * box;
     }
 
     private static Transform3D[] RestBinds(Skin skin, Skeleton3D skeleton)
@@ -190,8 +262,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         var local = parent;
         if (node is Node3D n3)
         {
-            // Props hidden at the start of idle are collapsed to 1e-6 scale; they must not size the unit.
-            if (Mathf.Abs(n3.Transform.Basis.Determinant()) < 1e-12f) return;
+            if (Collapsed(n3)) return;
             local = parent * n3.Transform;
         }
         if (node is MeshInstance3D { Mesh: not null } mesh)

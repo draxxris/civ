@@ -12,7 +12,7 @@ internal sealed partial class MapRenderer
 {
     /// <summary>Base seconds a step takes, before <see cref="MoveTimeScale"/>; a ship takes longer, so that its oars and wake
     /// can be seen.</summary>
-    private const float StepTime = 0.22f, SailTime = 0.6f, WalkLift = 0.015f;
+    private const float StepTime = 0.22f, SailTime = 0.6f;
     /// <summary>Longest run of steps a walker plays at full length; longer runs speed up to fit.</summary>
     private const int FullSpeedSteps = 6;
     /// <summary>The player's pace of movement (<see cref="ClientPreferences.MoveTimeScale"/>).</summary>

@@ -89,8 +89,9 @@ internal sealed partial class MapRenderer
         }
     }
 
+    /// <summary>A unit that stands on the ground follows the terrain as drawn; one afloat or aloft, the height field.</summary>
     private float SurfaceY(UnitActor actor, float x, float z) =>
-        (actor.Walk != null ? DrawnAt(x, z) : GroundAt(x, z)) + WalkLift;
+        (actor.Footing.Grounded ? DrawnAt(x, z) : GroundAt(x, z)) + Footing.AnchorLift;
 
     private Vector3 SurfaceAnchor(Vector3 at, UnitActor actor) =>
         new(at.X, SurfaceY(actor, at.X, at.Z), at.Z);
@@ -108,7 +109,8 @@ internal sealed partial class MapRenderer
     private UnitActor NewActor(string art, int owner, int unit) => NewActor(art, OwnerColor(owner), unit);
 
     private UnitActor NewActor(string art, Color colour, int unit) =>
-        new(_models.Instantiate(art, colour), colour, _models.ShipOf(art), _sea, unit) { Ground = DrawnAt, Art = art };
+        new(_models.Instantiate(art, colour), colour, _models.ShipOf(art), _sea, unit, _models.FootingOf(art))
+            { Ground = DrawnAt, Art = art };
 
     /// <summary>One of the six hex facings: the direction of the unit's last step, or the previous facing.</summary>
     private float FacingOf(Unit unit)
@@ -153,8 +155,8 @@ internal sealed partial class MapRenderer
             if (_actors.Remove(id, out var old)) old.QueueFree();
         }
         _revision = -1; // Redraw the flat layer without the two fighters.
-        var from = WorldOf(p.AttackerHex, 0.015f);
-        var to = WorldOf(p.DefenderHex, 0.015f);
+        var from = WorldOf(p.AttackerHex, Footing.AnchorLift);
+        var to = WorldOf(p.DefenderHex, Footing.AnchorLift);
         if (Period > 0) to.X += Mathf.Round((from.X - to.X) / Period) * Period;
         var attacker = NewActor(p.AttackerType, p.AttackerOwner, p.AttackerId);
         var defender = NewActor(p.DefenderType, p.DefenderOwner, p.DefenderId);
@@ -186,6 +188,7 @@ internal sealed partial class MapRenderer
     /// <summary>Put a fighter on its plot. A ship keeps the way it was lying and comes round from there.</summary>
     private void StandIn(UnitActor actor, int unit, Vector3 at, Vector3 toEnemy)
     {
+        at = SurfaceAnchor(at, actor);
         actor.Anchor = at;
         actor.Position = at;
         AddChild(actor);
@@ -252,7 +255,7 @@ internal sealed partial class MapRenderer
                 a.Play(s < 1f ? "run" : "idle");
             }
             var at = b.From.Lerp(b.To, s * s * (3 - 2 * s));
-            at.Y = GroundAt(at.X, at.Z) + 0.015f;
+            at.Y = SurfaceY(a, at.X, at.Z);
             a.Anchor = at;
         }
         if (since >= done + HoldTime) EndBattle(b);
