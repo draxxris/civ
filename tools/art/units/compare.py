@@ -1,7 +1,10 @@
 """Render a written GLB from the concept's camera (50 degrees down, bow to the upper right, starboard side seen) on a grey
 ground, close up on the left and small on the right like the concept sheet, and put it beside the reference.
 
-mise run art:unit-model -- tools/art/units/compare.py -- MODEL.glb REF.png OUT.png [--yaw DEG]
+mise run art:unit-model -- tools/art/units/compare.py -- MODEL.glb REF.png OUT.png [--yaw DEG] [--pitch DEG] [--back DIST] [--lift Z]
+
+--pitch lowers or raises the camera (50 by default) --back sets its distance and
+--lift the height it looks at, for tall models.
 """
 import math
 import sys
@@ -71,10 +74,10 @@ cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 cam.data.lens = 50
 scene.collection.objects.link(cam)
 scene.camera = cam
-pitch = math.radians(50)
+pitch = math.radians(float(argv[argv.index("--pitch") + 1]) if "--pitch" in argv else 50.0)
 # camera on the starboard (-X) quarter, abaft the beam, so the bow points to the upper right
-target = right * 1.25 + forward * 0.30 + Vector((0, 0, 0.45))
-dist = 7.3
+target = right * 1.25 + forward * 0.30 + Vector((0, 0, float(argv[argv.index("--lift") + 1]) if "--lift" in argv else 0.45))
+dist = float(argv[argv.index("--back") + 1]) if "--back" in argv else 7.3
 d = Vector((-forward.x * math.cos(pitch), -forward.y * math.cos(pitch), math.sin(pitch)))
 cam.location = target + d * dist
 cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
