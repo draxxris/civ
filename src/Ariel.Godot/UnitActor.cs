@@ -70,6 +70,7 @@ internal sealed partial class UnitActor : Node3D
         }
         _player = FindPlayer(model);
         if (_player != null) IndexClips(_player);
+        if (PartSpinner.For(model) is { } spinner) AddChild(spinner);
     }
 
     /// <summary>What a unit is drawn in marks its pixels in the stencil buffer, where the selection ring and the target marker,

@@ -125,6 +125,8 @@ for k in range(4):
     rod(ship, hub + d * .10, hub + d * .165, .011, "steel", 8)
     rotor_blade(ship, hub, d, c, .155, .665, .090, "iron", edge="iron", droop=.006, thick=.006)
 
+ship.part("airframe")
+
 # gun pods on braced outriggers
 n = 0
 for s in (1, -1):
