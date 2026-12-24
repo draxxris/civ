@@ -25,7 +25,13 @@ internal sealed partial class UnitActor : Node3D
     /// new actor.</summary>
     public string Art { get; init; } = "";
     /// <summary>Where the unit stands before any wrap-around shift.</summary>
-    public Vector3 Anchor { get; set; }
+    public Vector3 Anchor
+    {
+        get => _anchor;
+        set { _anchor = value; _wheels?.MoveTo(value, Basis.Z); }
+    }
+    private Vector3 _anchor;
+    private readonly WheelRig? _wheels;
     /// <summary>Visible surface height, used to keep procedural lunges and shakes above slopes.</summary>
     public Func<float, float, float>? Ground { get; init; }
     /// <summary>Procedural pose: metres toward the facing, sideways shake, and 0..1 fall.</summary>
@@ -74,6 +80,7 @@ internal sealed partial class UnitActor : Node3D
         _player = FindPlayer(model);
         if (_player != null) IndexClips(_player);
         if (PartSpinner.For(model) is { } spinner) AddChild(spinner);
+        if (!HasClip("run")) _wheels = WheelRig.For(model);
         if (ship == null && sea != null && SiegeRig.For(model, sea) is { } siege) AddChild(Siege = siege);
     }
 

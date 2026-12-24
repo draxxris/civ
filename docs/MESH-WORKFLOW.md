@@ -216,6 +216,7 @@ every unit that names its parts the same way.
 | Ship rig | Units with `shipAnimation` in their data: bob, turning, wake, rowing, attacks, sinking | `Ships/ShipRig.cs`, `ShipAttackStyle.cs`, `SeaEffects.cs` |
 | Part spinner | Any unit with `propeller_*` or `rotor_*` nodes | `PartSpinner.cs` |
 | Siege rig | The attack of a unit with a `throwing_arm` (with its `projectile`, and on a trebuchet a `sling` and `counterweight`), a `ram` (on `hanger_N` ropes) or a rack of `arrows` (beside `muzzle_N` markers) | `Siege/SiegeRig.cs` |
+| Wheel & track rig | Any unit without a `run` clip that has `wheel*` or `track*` meshes: calm distance-driven wheel spin, tread scroll, and slight ground sink | `WheelRig.cs`, `shaders/track_tread.gdshader` |
 | Clips in the GLB | Older models only: `idle`, `run`, `fortify`, `attack`, `hurt`, `die` (aliases in `UnitActor.Aliases`) | `UnitActor.Play` |
 | Fallback pose | Any clip a model lacks: lunge, shake and fall | `UnitActor.cs`, driven by the battle playback |
 
