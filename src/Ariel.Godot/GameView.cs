@@ -26,6 +26,8 @@ internal sealed partial class GameView : Node3D
 
     public void DebugFocus(Vector3 world) => _camera.FocusOn(world);
 
+    public void DebugFastTravel() => _map.MoveTimeScale = new ClientPreferences { FastTravel = true }.MoveTimeScale;
+
     public void DebugView(float? pitch, float? yaw, float? distance) => _camera.SetView(pitch, yaw, distance);
 
     public TerrainRenderer Terrain => _map.Terrain;
@@ -102,6 +104,7 @@ internal sealed partial class GameView : Node3D
     private void OnSettingsChanged(ClientPreferences before)
     {
         if (before.Graphics != _settings.Graphics) ApplyGraphics();
+        _map.MoveTimeScale = _settings.MoveTimeScale;
     }
 
     /// <summary>The graphics preferences this view draws itself (the window's own are <see cref="DisplaySettings"/>):
@@ -125,7 +128,7 @@ internal sealed partial class GameView : Node3D
         AddChild(new WorldEnvironment { Environment = environment });
         using (Ariel.Modding.StartupTrace.Phase("game view map renderer"))
         {
-            _map = new MapRenderer(_session, _icons, _assets, _sounds);
+            _map = new MapRenderer(_session, _icons, _assets, _sounds) { MoveTimeScale = _settings.MoveTimeScale };
             AddChild(_map);
         }
         _camera = new CameraRig(_map.Period, _map.MapDepth);

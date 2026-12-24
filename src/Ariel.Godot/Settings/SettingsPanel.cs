@@ -2,7 +2,7 @@ using Godot;
 
 namespace Ariel.Client;
 
-/// <summary>The preferences of this computer as controls: sound volumes and graphics. Shown by the setup screen and by
+/// <summary>The preferences of this computer as controls: unit movement, sound volumes and graphics. Shown by the setup screen and by
 /// the in-game settings dialog. Built once per showing; every control writes through <see cref="ClientSettings"/>, so
 /// the change is stored and applied wherever it matters, and the panel itself is never rebuilt under the pointer.</summary>
 internal sealed partial class SettingsPanel : VBoxContainer
@@ -17,6 +17,12 @@ internal sealed partial class SettingsPanel : VBoxContainer
         _settings = settings;
         AddThemeConstantOverride("separation", 6);
         var current = settings.Current;
+        AddChild(Ui.Text("Movement", 15, Ui.Accent, wrap: false));
+        var movement = Table();
+        var fast = new CheckBox { ButtonPressed = current.FastTravel, TooltipText = "Units cross the map more than twice as fast." };
+        fast.Toggled += on => _settings.Set(p => p with { FastTravel = on });
+        Row(movement, "Fast travel", fast);
+        AddChild(movement);
         AddChild(Ui.Text("Sound", 15, Ui.Accent, wrap: false));
         var sound = Table();
         Row(sound, "Volume", Volume(current.MasterVolume, (p, v) => p with { MasterVolume = v }));

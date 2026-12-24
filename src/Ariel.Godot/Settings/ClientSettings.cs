@@ -14,6 +14,10 @@ internal sealed class ClientSettings(ClientPreferences preferences, GraphicsPref
     /// <summary>Whether the graphics in effect are fixed for an unattended run.</summary>
     public bool GraphicsFixed => fixedGraphics is not null;
 
+    /// <summary>The pace units move at (<see cref="ClientPreferences.MoveTimeScale"/>): the player's, or the default for an
+    /// unattended run.</summary>
+    public float MoveTimeScale => (rememberSetup ? Current : new()).MoveTimeScale;
+
     /// <summary>Raised after a change with the preferences before it.</summary>
     public event Action<ClientPreferences>? Changed;
 

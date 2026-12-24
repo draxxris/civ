@@ -31,6 +31,8 @@ internal sealed partial class MapRenderer
         public float[] Durations { get; init; } = [];
         public float StrikesEnd { get; init; }
         public float FinaleDuration { get; init; }
+        /// <summary>Seconds the winner takes to move up, when it <see cref="Slides"/>.</summary>
+        public float SlideTime { get; init; }
     }
 
     private readonly Dictionary<int, UnitActor> _actors = new();
@@ -175,6 +177,7 @@ internal sealed partial class MapRenderer
             FinaleDuration = !p.LoserDied ? FinaleTime
                 : loser.Ship is { } sunk ? sunk.SinkDuration
                 : loser.Walk is { } legs && !loser.HasClip("die") ? legs.DeathDuration : FinaleTime,
+            SlideTime = FinaleTime * MoveTimeScale,
         };
     }
 
@@ -236,10 +239,13 @@ internal sealed partial class MapRenderer
             var loser = b.Playback.LoserId == b.Playback.AttackerId ? a : d;
             if (!loser.HasClip("die") && loser.Walk?.Dying != true) loser.Fall = f;
         }
+        float done = b.FinaleDuration;
         if (b.Slides)
         {
             // The winner moves up once the loser is out of its way: at the end of a long finale.
-            float s = Mathf.Clamp((since - (b.FinaleDuration - FinaleTime)) / FinaleTime, 0f, 1f);
+            float start = b.FinaleDuration - FinaleTime;
+            done = Mathf.Max(done, start + b.SlideTime);
+            float s = Mathf.Clamp((since - start) / b.SlideTime, 0f, 1f);
             if (s > 0)
             {
                 a.TurnToward(b.To - b.From);
@@ -249,7 +255,7 @@ internal sealed partial class MapRenderer
             at.Y = GroundAt(at.X, at.Z) + 0.015f;
             a.Anchor = at;
         }
-        if (since >= b.FinaleDuration + HoldTime) EndBattle(b);
+        if (since >= done + HoldTime) EndBattle(b);
     }
 
     private void StartFinale(Battle b)
