@@ -69,6 +69,7 @@ internal sealed partial class MapRenderer
             actor.Rotation = new Vector3(0, FacingOf(unit), 0);
             actor.SetHealth(health);
             actor.Play(_session.ActivityOf(unit) is UnitActivity.Fortify or UnitActivity.Sentry ? "fortify" : "idle");
+            actor.SeatOnGround();
         }
         foreach (var id in _actors.Keys.Where(id => !wanted.Contains(id)).ToList())
         {
@@ -88,7 +89,7 @@ internal sealed partial class MapRenderer
     private UnitActor NewActor(string art, int owner, int unit) => NewActor(art, OwnerColor(owner), unit);
 
     private UnitActor NewActor(string art, Color colour, int unit) =>
-        new(_models.Instantiate(art, colour), colour, _models.ShipOf(art), _sea, unit) { Ground = GroundAt, Art = art };
+        new(_models.Instantiate(art, colour), colour, _models.ShipOf(art), _sea, unit) { Ground = DrawnAt, Art = art };
 
     /// <summary>One of the six hex facings: the direction of the unit's last step, or the previous facing.</summary>
     private float FacingOf(Unit unit)
@@ -154,7 +155,9 @@ internal sealed partial class MapRenderer
         return new Battle(p, attacker, defender, from, to, strikes, slides)
         {
             Prelude = prelude, Durations = durations, StrikesEnd = prelude + durations.Sum(),
-            FinaleDuration = p.LoserDied && loser.Ship is { } sunk ? sunk.SinkDuration : FinaleTime,
+            FinaleDuration = !p.LoserDied ? FinaleTime
+                : loser.Ship is { } sunk ? sunk.SinkDuration
+                : loser.Walk is { } legs && !loser.HasClip("die") ? legs.DeathDuration : FinaleTime,
         };
     }
 
@@ -212,13 +215,17 @@ internal sealed partial class MapRenderer
         if (b.Playback.LoserDied)
         {
             var loser = b.Playback.LoserId == b.Playback.AttackerId ? a : d;
-            if (!loser.HasClip("die")) loser.Fall = f;
+            if (!loser.HasClip("die") && loser.Walk?.Dying != true) loser.Fall = f;
         }
         if (b.Slides)
         {
             // The winner moves up once the loser is out of its way: at the end of a long finale.
             float s = Mathf.Clamp((since - (b.FinaleDuration - FinaleTime)) / FinaleTime, 0f, 1f);
-            if (s > 0) a.TurnToward(b.To - b.From);
+            if (s > 0)
+            {
+                a.TurnToward(b.To - b.From);
+                a.Play(s < 1f ? "run" : "idle");
+            }
             var at = b.From.Lerp(b.To, s * s * (3 - 2 * s));
             at.Y = GroundAt(at.X, at.Z) + 0.015f;
             a.Anchor = at;
