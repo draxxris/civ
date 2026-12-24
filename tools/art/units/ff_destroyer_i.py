@@ -205,7 +205,8 @@ for a, b in zip(mid, top):
 k.grille(ship, "mast", (-.008, ty + .084, TZ - .065), V(.050, 0, 0), V(0, 0, .046), (0, 1, 0), 4)
 k.slab(ship, "blade", 0, ty + .056, TZ + .106, .056, .040, .060, .7)
 ship.tube("iron", [V(-.034, ty + .080, TZ + .128), V(.034, ty + .080, TZ + .128)], .010, 10, (True, True))
-k.barrel(ship, (0, ty + .082, TZ + .142), (0, .035, 1), .36, .0115, "blade", 10)
+with ship.elevating((0, ty + .082, TZ + .142)):
+    k.barrel(ship, (0, ty + .082, TZ + .142), (0, .035, 1), .36, .0115, "blade", 10)
 for s in (1, -1):
     ship.box("iron", (s * .018, ty + .076, TZ + .157), (.009, .012, .055))
     k.rivets(ship, [V(s * .080, ty + .052, TZ + d) for d in (-.040, -.004, .030)], .006, "iron")

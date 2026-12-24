@@ -128,7 +128,8 @@ def turret(name, on, z, raise_, facing):
         ship.box("iron", (s * .097, b + .036, z - f * .005), (.004, .014, .018))
         # the gun: mantlet and one barrel on each side of the face
         k.slab(ship, "paint", s * .040, b + .018, z + f * .068, .042, .040, .040, .8)
-        k.barrel(ship, (s * .040, b + .039, z + f * .082), (0, .055, f), .175, .0115, "gold", 10)
+        with ship.elevating((0, b + .039, z + f * .082)):
+            k.barrel(ship, (s * .040, b + .039, z + f * .082), (0, .055, f), .175, .0115, "gold", 10)
         k.rivets(ship, [V(s * .060, b + .052, z + f * d) for d in (-.035, .000, .035)], .006, "iron")
     ship.part("hull")
 

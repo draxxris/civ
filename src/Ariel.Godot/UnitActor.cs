@@ -124,6 +124,8 @@ internal sealed partial class UnitActor : Node3D
         var gestures = new List<IdleGesture>(2);
         if (idles && Walk != null) gestures.Add(Walk.EnableIdle());
         if (_turret != null) gestures.Add(new TurretRig.Gesture(_turret));
+        Ship?.AddIdleGestures(gestures);
+        if (Ship != null && sea != null && FunnelSmoke.For(this, model, Ship, sea, seed) is { } smoke) AddChild(smoke);
         if (sea != null && model.FindChild("puff_*", true, false) is Node3D pipe)
         {
             AddChild(new TruckExhaust(this, pipe, sea, seed));

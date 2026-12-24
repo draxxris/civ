@@ -94,7 +94,8 @@ def turret(name, on, z):
     ship.tube("dark", [V(0, b + .073, z - .004), V(0, b + .075, z - .004)], .009, 10, (False, True))
     for s in (1, -1):
         k.slab(ship, "mast", s * .022, b + .028, z + .050, .026, .030, .040, .75)
-        k.barrel(ship, (s * .022, b + .043, z + .062), (0, .09, 1), .118, .0068, "blade", 8)
+        with ship.elevating((0, b + .043, z + .062)):
+            k.barrel(ship, (s * .022, b + .043, z + .062), (0, .09, 1), .118, .0068, "blade", 8)
     ship.part("hull")
 
 

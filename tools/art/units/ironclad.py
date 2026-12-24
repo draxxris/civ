@@ -138,6 +138,7 @@ for i in range(16):
     e, f = ring(.052, .500)[i], ring(.052, .500)[i + 1]
     ship.poly("dark", [d, c, f, e], shade=.55)
 ship.poly("dark", ring(.052, .502)[:-1], shade=.35)
+ship.funnel_mouth((0, .556, fz))
 
 # fore and after decks: cowl, bitts and small orange plates
 ship.tube("gold", [V(0, top(.41), .41), V(0, top(.41) + .030, .41), V(0, top(.41) + .040, .432)], [.020, .019, .016], 10,

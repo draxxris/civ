@@ -138,7 +138,8 @@ ship.tube("iron", [V(0, gy + .014, GZ), V(0, gy + .03, GZ)], .022, 10, (False, T
 k.slab(ship, "gold", 0, gy + .024, GZ - .004, .056, .048, .060, .84)
 for s in (1, -1):
     ship.tube("iron", [V(s * .026, gy + .048, GZ - .004), V(s * .038, gy + .048, GZ - .004)], .012, 10, (True, True))
-k.barrel(ship, (0, gy + .052, GZ + .026), (0, .03, 1), .140, .0085, "iron")
+with ship.elevating((0, gy + .052, GZ + .026)):
+    k.barrel(ship, (0, gy + .052, GZ + .026), (0, .03, 1), .140, .0085, "iron")
 ship.box("dark", (.016, gy + .075, GZ), (.008, .010, .026))
 
 k.centre(ship)

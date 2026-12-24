@@ -63,13 +63,18 @@ mise run start:ui-replica    # Reference-sheet layout at scale 3 (1672x1000)
 A standing unit now and then does one thing. `Idle/IdleScheduler.cs`, one per unit, waits a few seconds, picks one of the
 unit's gestures by weight (never the same twice running where it has more than one), plays it to the end and waits again;
 moving, turning, fighting or dying cancels it and its parts ease back. A unit off the screen starts none. Ambient motion
-(rotors, radar, hover bob, exhaust puffs) is not a gesture.
+(rotors, radar, hover bob, exhaust puffs, funnel smoke) is not a gesture.
 
 | Gesture | Units | Code |
 | --- | --- | --- |
 | Turret turns and barrels lift | `turretAnimation` | `TurretRig.Gesture` |
 | Lean, gun lift or foot shift (or several) | legged, with `modelIdle` | `WalkRig.Idle.cs` |
 | Front wheels steered and straightened | a `puff_*` marker and wheels | `Idle/SteerGesture.cs` |
+| Ship's turrets train about, raise their barrels, or all train to one side | ships with `turret_*` nodes | `Idle/ShipGunGesture.cs` |
+
+A ship's turrets keep inside arcs measured from its model (`Ships/ShipTurretArcs.cs`): the barrels (`barrel_N`, a child
+of `turret_N`) are raised and swung out until they would meet the hull, its fittings or another gun house. Rigging too
+thin to be seen does not count. An art script makes the barrels a part of their own with `ship.elevating(pivot)`.
 
 To add one, derive from `Idle/IdleGesture.cs` (or `PoseGesture` for one that goes into a pose, holds and undoes it) and
 add it to the list in `UnitActor`'s constructor, only where the model has its parts.
