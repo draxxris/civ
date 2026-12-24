@@ -130,10 +130,13 @@ public sealed class ClientMinimapTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(7.25, z, 6);
     }
 
-    private static byte[] Paint(MinimapModel model, MinimapOptions options, MinimapGeometry geometry)
+    /// <summary>Tiles only, so a marker cannot colour the pixels under test.</summary>
+    private static readonly MinimapOptions Bare = new() { Cities = false, Military = false, Civilian = false };
+
+    private static byte[] Paint(MinimapModel model, MinimapOptions options, MinimapGeometry geometry, float markerScale = 1)
     {
         var pixels = new byte[geometry.Tiles.Length * 4];
-        new MinimapRaster().Paint(model, options, geometry, pixels);
+        new MinimapRaster().Paint(model, options, geometry, pixels, markerScale);
         return pixels;
     }
 
@@ -151,7 +154,7 @@ public sealed class ClientMinimapTests(LoadedMods mods) : IClassFixture<LoadedMo
         var model = Model(session);
         var geometry = new MinimapGeometry(model.Map, 300, 180, 1);
 
-        var pixels = Paint(model, new(), geometry);
+        var pixels = Paint(model, Bare, geometry);
 
         int seen = Brightness(ColoursOf(pixels, geometry, Home)[0]);
         int remembered = Brightness(ColoursOf(pixels, geometry, Far)[0]);
@@ -167,12 +170,79 @@ public sealed class ClientMinimapTests(LoadedMods mods) : IClassFixture<LoadedMo
         var model = Model(session);
         var geometry = new MinimapGeometry(model.Map, 300, 180, 2);
 
-        var on = Paint(model, new() { Borders = true }, geometry);
-        var off = Paint(model, new() { Borders = false }, geometry);
+        var on = Paint(model, Bare with { Borders = true }, geometry);
+        var off = Paint(model, Bare with { Borders = false }, geometry);
 
         Assert.True(ColoursOf(on, geometry, Home).Count > 1);
         Assert.Single(ColoursOf(off, geometry, Home));
         Assert.Equal(ColoursOf(off, geometry, Near), ColoursOf(on, geometry, Near));
+    }
+
+    [Fact]
+    public void A_unit_marks_its_tile_only_while_its_layer_is_on()
+    {
+        var session = Session((Near, 0, "military:warrior"));
+        var model = Model(session);
+        var geometry = new MinimapGeometry(model.Map, 300, 180, 2);
+
+        var bare = Paint(model, Bare, geometry);
+        var marked = Paint(model, Bare with { Military = true }, geometry);
+
+        Assert.NotEqual(ColoursOf(bare, geometry, Near), ColoursOf(marked, geometry, Near));
+        Assert.Equal(ColoursOf(bare, geometry, Far), ColoursOf(marked, geometry, Far));
+    }
+
+    [Fact]
+    public void A_marker_on_the_seam_of_a_wrapping_map_shows_at_both_edges()
+    {
+        // Column 0 of an even row stands half a column inside the left edge, so a large marker there crosses it.
+        const int Seam = 4 * Width;
+        var session = Session((Seam, 0, "military:warrior"));
+        var model = Model(session);
+        var geometry = new MinimapGeometry(model.Map, 300, 180, 2);
+
+        var bare = Paint(model, Bare, geometry);
+        var marked = Paint(model, Bare with { Military = true }, geometry, markerScale: 3);
+
+        int y = (int)geometry.CentreOf(Seam).Y;
+        bool Changed(int x) => !bare.AsSpan((y * geometry.PixelWidth + x) * 4, 3)
+            .SequenceEqual(marked.AsSpan((y * geometry.PixelWidth + x) * 4, 3));
+        Assert.True(Changed(1));
+        Assert.True(Changed(geometry.PixelWidth - 2));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_city_marker_fills_its_middle_with_the_owners_colour(bool capital)
+    {
+        var session = Session();
+        var model = Model(session);
+        model.Cities.Add(new(Near, 99, 1, "Test", 8, capital));
+        var geometry = new MinimapGeometry(model.Map, 300, 180, 2);
+
+        var pixels = Paint(model, Bare with { Cities = true }, geometry);
+
+        var (x, y) = geometry.CentreOf(Near);
+        int at = ((int)y * geometry.PixelWidth + (int)x) * 4;
+        var owner = MapStyle.PlayerColor(1);
+        Assert.Equal((owner.R, owner.G, owner.B), (pixels[at] / 255f, pixels[at + 1] / 255f, pixels[at + 2] / 255f));
+    }
+
+    [Fact]
+    public void A_route_is_drawn_from_tile_to_tile_only_while_its_layer_is_on()
+    {
+        var session = Session();
+        session.Sim.State.Plots[Home].Route = session.Sim.State.Plots[Near].Route = "world:route_route_road";
+        var model = Model(session);
+        var geometry = new MinimapGeometry(model.Map, 300, 180, 2);
+
+        var bare = Paint(model, Bare, geometry);
+        var drawn = Paint(model, Bare with { Routes = true }, geometry);
+
+        Assert.NotEqual(ColoursOf(bare, geometry, Home), ColoursOf(drawn, geometry, Home));
+        Assert.NotEqual(ColoursOf(bare, geometry, Near), ColoursOf(drawn, geometry, Near));
+        Assert.Equal(ColoursOf(bare, geometry, Far), ColoursOf(drawn, geometry, Far));
     }
 
     [Fact]

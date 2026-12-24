@@ -19,7 +19,7 @@ public readonly record struct MinimapUnit(int Tile, int Owner, bool Military);
 /// </summary>
 public sealed class MinimapModel
 {
-    private readonly Dictionary<(string Terrain, string? Feature, PlotKind Kind), Rgb> _colors = new();
+    private readonly Dictionary<(string Terrain, string? Feature, PlotKind Kind), (Rgb Color, bool Water)> _colors = new();
     private readonly Dictionary<int, int> _unitAt = new();
     private Simulation? _sim;
 
@@ -62,9 +62,11 @@ public sealed class MinimapModel
         }
         UpdateSides(session);
         Cities.Clear();
+        var visibility = session.Service<IVisibilityService>();
+        int team = session.MyTeam.Id;
         for (int i = 0; i < count; i++)
         {
-            var plot = session.PerceivedPlot(new TileId(i));
+            var plot = visibility.SnapshotOf(sim, new TileId(i), team);
             Sight[i] = session.SightOf(state.Plots[i]);
             if (plot is null)
             {
@@ -72,9 +74,9 @@ public sealed class MinimapModel
                 Ground[i] = default; Water[i] = false; Owner[i] = 0; Route[i] = false; Resource[i] = null;
                 continue;
             }
-            var terrain = sim.Content.Get<Schema.TerrainDef>(plot.Terrain);
-            Water[i] = terrain.IsWater || plot.IsLake;
-            Ground[i] = GroundColor(sim.Content, plot.Terrain, plot.Feature, plot.Kind);
+            var (color, water) = GroundOf(sim.Content, plot.Terrain, plot.Feature, plot.Kind);
+            Water[i] = water || plot.IsLake;
+            Ground[i] = color;
             Owner[i] = plot.Owner is int owner ? owner + 1 : 0;
             Route[i] = plot.Route is not null;
             Resource[i] = plot.Bonus is { } bonus && session.BonusVisible(bonus) ? bonus : null;
@@ -121,16 +123,16 @@ public sealed class MinimapModel
         }
     }
 
-    private Rgb GroundColor(Ariel.Content.ContentDb content, string terrain, string? feature, PlotKind kind)
+    private (Rgb Color, bool Water) GroundOf(Ariel.Content.ContentDb content, string terrain, string? feature, PlotKind kind)
     {
-        if (_colors.TryGetValue((terrain, feature, kind), out var color)) return color;
-        color = MapStyle.TerrainColor(content, terrain);
+        if (_colors.TryGetValue((terrain, feature, kind), out var ground)) return ground;
+        var color = MapStyle.TerrainColor(content, terrain);
         // Hills keep a hint of the ground under them; a peak is all rock.
         if (MapStyle.ReliefColor(content, kind) is { } relief)
             color = color.Lerp(relief, kind == PlotKind.Peak ? 1f : 0.55f);
         if (feature is not null && MapStyle.FeatureOf(content, feature) is { } style)
             color = color.Lerp(style.Tint, style.TintStrength);
-        return _colors[(terrain, feature, kind)] = color;
+        return _colors[(terrain, feature, kind)] = (color, content.Get<Schema.TerrainDef>(terrain).IsWater);
     }
 
     private static bool IsCapital(Ariel.Content.ContentDb content, RevealedCitySnapshot city)

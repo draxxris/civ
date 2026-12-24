@@ -4,8 +4,8 @@ using Godot;
 namespace Ariel.Client;
 
 /// <summary>
-/// The map picture: tiles from <see cref="MinimapRaster"/>, markers over them and the camera's view outlined. The tiles
-/// and markers hang on a node that slides to scroll a wrapping map, so moving the camera redraws only the outline.
+/// The map picture from <see cref="MinimapRaster"/>, with the camera's view outlined over it. The picture hangs on a node
+/// that slides to scroll a wrapping map, so moving the camera redraws only the outline.
 /// Left click or drag sends the camera there; right click orders the selected unit there.
 /// </summary>
 internal sealed partial class MinimapSurface : Control
@@ -24,7 +24,6 @@ internal sealed partial class MinimapSurface : Control
     private readonly MinimapRaster _raster = new();
     private readonly Layer _content = new();
     private readonly Layer _overlay = new();
-    private readonly List<Vector2> _routes = [];
     private readonly List<(int Tile, double Left)> _pings = [];
     private readonly Vector2[] _footprint = new Vector2[4];
     private MinimapGeometry? _geometry;
@@ -67,7 +66,7 @@ internal sealed partial class MinimapSurface : Control
     {
         if (_geometry is not { } geometry) return;
         _options = options;
-        _raster.Paint(_model, options, geometry, _pixels);
+        _raster.Paint(_model, options, geometry, _pixels, _markerScale);
         if (_image is null)
         {
             _image = Image.CreateFromData(geometry.PixelWidth, geometry.PixelHeight, false, Image.Format.Rgba8, _pixels);
@@ -78,7 +77,6 @@ internal sealed partial class MinimapSurface : Control
             _image.SetData(geometry.PixelWidth, geometry.PixelHeight, false, Image.Format.Rgba8, _pixels);
             _texture!.Update(_image);
         }
-        BuildRoutes(geometry);
         _content.QueueRedraw();
         _overlay.QueueRedraw();
     }
@@ -119,125 +117,18 @@ internal sealed partial class MinimapSurface : Control
 
     private Vector2 CentreOf(int tile)
     {
-        var grid = _session.Sim.State.Grid;
-        var (x, z) = grid.HexOf(new TileId(tile)).ToPixel(1);
-        var (px, py) = _geometry!.FromWorld(x, z);
-        return new Vector2((float)px, (float)py);
-    }
-
-    private void BuildRoutes(MinimapGeometry geometry)
-    {
-        _routes.Clear();
-        if (!_options.Routes) return;
-        var grid = _session.Sim.State.Grid;
-        for (int tile = 0; tile < _model.Route.Length; tile++)
-        {
-            if (!_model.Route[tile]) continue;
-            var hex = grid.HexOf(new TileId(tile));
-            var from = CentreOf(tile);
-            bool joined = false;
-            for (int d = 0; d < 6; d++)
-            {
-                if (!grid.TryTile(hex + Hex.Directions[d], out var next) || !_model.Route[next.Value]) continue;
-                joined = true;
-                // Each pair once: the lower tile draws the line.
-                if (next.Value < tile) continue;
-                var to = CentreOf(next.Value);
-                // A neighbour across the seam is drawn beyond this picture's edge, where the next copy continues.
-                if (geometry.Map.Wrap && to.X - from.X > geometry.Width / 2f) to.X -= geometry.Width;
-                else if (geometry.Map.Wrap && from.X - to.X > geometry.Width / 2f) to.X += geometry.Width;
-                _routes.Add(from);
-                _routes.Add(to);
-            }
-            if (joined) continue;
-            _routes.Add(from - new Vector2(1, 0));
-            _routes.Add(from + new Vector2(1, 0));
-        }
+        var (x, y) = _geometry!.CentreOf(tile);
+        return new Vector2((float)x, (float)y) / _geometry.Samples;
     }
 
     private void PaintContent(CanvasItem canvas)
     {
         if (_geometry is not { } geometry || _texture is null) return;
         var size = new Vector2(geometry.Width, geometry.Height);
-        // A wrapping map is drawn twice side by side, with one more marker copy on each side for those that straddle an edge.
+        // A wrapping map is drawn twice side by side.
         int copies = geometry.Map.Wrap ? 2 : 1;
         for (int copy = 0; copy < copies; copy++)
             canvas.DrawTextureRect(_texture, new Rect2(new Vector2(copy * size.X, 0), size), false);
-        for (int copy = geometry.Map.Wrap ? -1 : 0; copy <= (geometry.Map.Wrap ? 2 : 0); copy++)
-            PaintMarkers(canvas, new Vector2(copy * size.X, 0));
-    }
-
-    private void PaintMarkers(CanvasItem canvas, Vector2 shift)
-    {
-        float k = _markerScale;
-        if (_routes.Count > 0)
-        {
-            canvas.DrawSetTransform(shift);
-            canvas.DrawMultiline(CollectionsMarshalSpan(_routes), new Color(0.2f, 0.12f, 0.06f), k);
-            canvas.DrawSetTransform(Vector2.Zero);
-        }
-        var outline = new Color(0, 0, 0, 0.9f);
-        if (_options.Resource is { } resource)
-            for (int tile = 0; tile < _model.Resource.Length; tile++)
-                if (_model.Resource[tile] == resource) Diamond(canvas, CentreOf(tile) + shift, 3.5f * k, Colors.White, outline);
-        foreach (var unit in _model.Units)
-        {
-            if (unit.Military ? !_options.Military : !_options.Civilian) continue;
-            var at = CentreOf(unit.Tile) + shift;
-            var color = MarkerColor(unit.Owner);
-            if (unit.Military)
-            {
-                canvas.DrawCircle(at, 2.8f * k, outline);
-                canvas.DrawCircle(at, 2f * k, color);
-            }
-            else
-            {
-                canvas.DrawArc(at, 2.6f * k, 0, Mathf.Tau, 12, outline, 1.9f * k);
-                canvas.DrawArc(at, 2.6f * k, 0, Mathf.Tau, 12, color, 0.9f * k);
-            }
-        }
-        if (!_options.Cities) return;
-        foreach (var city in _model.Cities)
-        {
-            var at = CentreOf(city.Tile) + shift;
-            var color = MarkerColor(city.Owner);
-            float half = (city.Population <= 5 ? 2.5f : city.Population <= 12 ? 3.2f : 4f) * k;
-            if (city.Capital) Star(canvas, at, half * 1.7f, color, outline);
-            else
-            {
-                canvas.DrawRect(new Rect2(at - new Vector2(half + 1, half + 1), new Vector2(half + 1, half + 1) * 2), outline);
-                canvas.DrawRect(new Rect2(at - new Vector2(half, half), new Vector2(half, half) * 2), color);
-            }
-        }
-    }
-
-    /// <summary>The owner's colour; where territory is filled with that same colour, shaded away from it so the marker
-    /// still stands out on its own ground.</summary>
-    private Color MarkerColor(int owner)
-    {
-        var color = Ui.ToColor(MinimapRaster.ColorOf(_model, _options.View, owner));
-        if (_options.View == MinimapView.Terrain) return color;
-        return color.Luminance > 0.6f ? color.Darkened(0.55f) : color.Lightened(0.6f);
-    }
-
-    private static ReadOnlySpan<Vector2> CollectionsMarshalSpan(List<Vector2> list) =>
-        System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list);
-
-    private static void Diamond(CanvasItem canvas, Vector2 at, float half, Color fill, Color outline)
-    {
-        Span<Vector2> points = [at + new Vector2(0, -half), at + new Vector2(half, 0), at + new Vector2(0, half), at + new Vector2(-half, 0)];
-        canvas.DrawColoredPolygon(points.ToArray(), fill);
-        canvas.DrawPolyline([points[0], points[1], points[2], points[3], points[0]], outline, 1);
-    }
-
-    private static void Star(CanvasItem canvas, Vector2 at, float radius, Color fill, Color outline)
-    {
-        var points = new Vector2[11];
-        for (int i = 0; i < 10; i++)
-            points[i] = at + Vector2.Up.Rotated(i * Mathf.Pi / 5) * (i % 2 == 0 ? radius : radius * 0.48f);
-        points[10] = points[0];
-        canvas.DrawColoredPolygon(points[..10], fill);
-        canvas.DrawPolyline(points, outline, 1.2f);
     }
 
     private void PaintOverlay(CanvasItem canvas)

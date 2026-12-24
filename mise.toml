@@ -339,7 +339,7 @@ description = "Report the height and cliff rules a save file or a debug scene br
 run = "dotnet run --project tools/Ariel.Validate/Ariel.Validate.csproj --"
 
 [tasks.benchmark]
-description = "Run operational benchmarks without timing thresholds: mise run benchmark -- [--bin DIR] [--quick|--startup|--world|--hash [--load SAVE ...]|--clone|--allocations|--gigantic|--borders|--terrain] (--bin DIR, first, runs a copied Ariel.Benchmarks build directory instead of building this tree)"
+description = "Run operational benchmarks without timing thresholds: mise run benchmark -- [--bin DIR] [--quick|--startup|--world|--hash [--load SAVE ...]|--clone|--allocations|--gigantic|--borders|--terrain|--minimap] (--bin DIR, first, runs a copied Ariel.Benchmarks build directory instead of building this tree)"
 depends = ["cool"]
 run = "tools/benchmark.sh"
 

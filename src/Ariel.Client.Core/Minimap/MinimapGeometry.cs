@@ -29,7 +29,7 @@ public sealed class MinimapGeometry
         PixelWidth = Width * samples;
         PixelHeight = Height * samples;
 
-        var grid = new HexGrid(map);
+        var grid = Grid = new HexGrid(map);
         Tiles = new int[PixelWidth * PixelHeight];
         for (int y = 0; y < PixelHeight; y++)
             for (int x = 0; x < PixelWidth; x++)
@@ -40,6 +40,7 @@ public sealed class MinimapGeometry
     }
 
     public MapSpec Map { get; }
+    public HexGrid Grid { get; }
     public int Width { get; }
     public int Height { get; }
     public int Samples { get; }
@@ -59,6 +60,14 @@ public sealed class MinimapGeometry
         double px = (x + Sqrt3 / 2) * ScaleX;
         if (Map.Wrap) px = Wrapped(px);
         return (px, (z + 1) * ScaleY);
+    }
+
+    /// <summary>A tile's middle in image pixels.</summary>
+    public (double X, double Y) CentreOf(int tile)
+    {
+        var (x, z) = Grid.HexOf(new TileId(tile)).ToPixel(1);
+        var (px, py) = FromWorld(x, z);
+        return (px * Samples, py * Samples);
     }
 
     public (double X, double Z) ToWorld(double x, double y) => (x / ScaleX - Sqrt3 / 2, y / ScaleY - 1);

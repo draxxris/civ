@@ -1,8 +1,8 @@
 namespace Ariel.Client;
 
-/// <summary>Paints a minimap's tiles and borders into an RGBA8 buffer. Markers are drawn over it by the front end, so
-/// they keep a readable size on maps whose tiles are barely a pixel wide.</summary>
-public sealed class MinimapRaster
+/// <summary>Paints a minimap into an RGBA8 buffer: tiles and borders, then markers at a size of their own, so they stay
+/// readable on maps whose tiles are barely a pixel wide.</summary>
+public sealed partial class MinimapRaster
 {
     private static readonly Rgb Unexplored = Rgb.Hex(0x12141a);
     private static readonly Rgb MutedLand = Rgb.Hex(0x8d8a80);
@@ -24,7 +24,8 @@ public sealed class MinimapRaster
             _ => Rgb.Hex(0xd8d4c4),
         };
 
-    public void Paint(MinimapModel model, MinimapOptions options, MinimapGeometry geometry, byte[] rgba)
+    /// <param name="markerScale">Size of the markers against their size on the small map.</param>
+    public void Paint(MinimapModel model, MinimapOptions options, MinimapGeometry geometry, byte[] rgba, float markerScale = 1)
     {
         if (rgba.Length != geometry.Tiles.Length * 4) throw new ArgumentException("The buffer does not fit the picture.", nameof(rgba));
         int count = model.Sight.Length;
@@ -72,6 +73,8 @@ public sealed class MinimapRaster
                 rgba[to + 2] = (byte)(color >> 16);
                 rgba[to + 3] = (byte)(color >> 24);
             }
+
+        PaintMarkers(model, options, geometry, rgba, geometry.Samples * markerScale);
 
         bool Differs(int x, int y, int owner)
         {
