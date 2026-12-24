@@ -14,7 +14,7 @@ Y = .50
 body = Body([(-.74, .030), (-.66, .062), (-.54, .112), (-.40, .160), (-.20, .196), (.05, .208), (.28, .202), (.46, .178),
              (.58, .138), (.66, .086), (.70, .030)], centre=Y)
 body.skin(ship, [-.74, -.63, -.52, -.40, -.26, -.10, .08, .25, .40, .50, .59, .66, .70], cells="white", sectors=8,
-          seg=4, nz=2, caps=(True, True))
+          seg=3, nz=2, caps=(True, True))
 ball(ship, (0, Y, .695), .030, .030, .022, "steel", 16, 6, panels=1)
 revolve(ship, (0, Y, -.735), (0, 0, -1), [(0, .036, "yellow"), (.035, .030, "steel"), (.075, .001, None)], 20, 1)
 
@@ -29,10 +29,15 @@ def half(z):
 
 for z0, z1 in ((ZA, -.08), (-.08, .20), (.20, ZB)):
     for t0, t1 in ((-1, 0), (0, 1)):
-        patch(ship, "blue", lambda z, t: body.point(z, math.pi / 2 + t * half(z), .0045), z0, z1, t0, t1, nu=4, nv=3,
+        patch(ship, "blue", lambda z, t: body.point(z, math.pi / 2 + t * half(z), .0075), z0, z1, t0, t1, nu=4, nv=3,
               hint=lambda p: V(p[0], p[1] - Y, 0), w=.0065, seam=.22, domain=(ZA, ZB, -1, 1))
-for t in (-1, 1):
-    line(ship, [body.point(z, math.pi / 2 + t * half(z), .004) for z in np.linspace(ZA, ZB, 20)], .0048, "steel", 3)
+# the steel edge: points crowd toward the ends, where the outline turns fastest
+zs = (ZA + ZB) / 2 - (ZB - ZA) / 2 * np.cos(np.linspace(0, math.pi, 22))
+edge = [body.point(z, math.pi / 2 - half(z), .0075) for z in zs]
+edge += [body.point(ZB, math.pi / 2 + t * half(ZB), .0075) for t in np.linspace(-1, 1, 5)]
+edge += [body.point(z, math.pi / 2 + half(z), .0075) for z in zs[::-1]]
+edge += [body.point(ZA, math.pi / 2 - t * half(ZA), .0075) for t in np.linspace(-1, 1, 5)]
+line(ship, edge, .0052, "steel", 3)
 for z, r in ((-.415, .0125), (.49, .0095), (.585, .0095)):
     body.seam_ring(ship, z, r, "yellow", n=32, out=.001)
 for s in (1, -1):
