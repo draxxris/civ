@@ -1,0 +1,22 @@
+{
+  "fill": {"terrain": "world:grass", "kind": "Flat", "owner": null},
+  "clearUnits": true,
+  "units": [
+    {"at": [39, 24], "type": "tank", "owner": 0},
+    {"at": [39, 25], "type": "halftrack", "owner": 0},
+    {"at": [39, 26], "type": "modern_armor", "owner": 0}
+  ],
+  "focus": [40, 25],
+  "anim": {
+    "seconds": 1.8,
+    "events": [
+      {"at": 0.35, "move": {"from": [39, 24], "path": [[40, 24], [41, 24], [42, 24]]}},
+      {"at": 0.35, "move": {"from": [39, 25], "path": [[40, 25], [41, 25], [42, 25]]}},
+      {"at": 0.35, "move": {"from": [39, 26], "path": [[40, 26], [41, 26], [42, 26]]}}
+    ],
+    "look": [[40, 25], [41, 25]]
+  },
+  "views": {
+    "close": {"pitch": 30, "yaw": 20, "distance": 4.8}
+  }
+}

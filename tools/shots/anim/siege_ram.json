@@ -1,0 +1,66 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "feature": null,
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "assyria_ram",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "warrior",
+   "owner": 1
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 7.4,
+  "events": [
+   {
+    "at": 0.4,
+    "battle": {
+     "attacker": [
+      40,
+      24
+     ],
+     "defender": [
+      41,
+      24
+     ],
+     "winner": "attacker",
+     "died": false
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    24
+   ],
+   [
+    41,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 3.8
+  }
+ }
+}

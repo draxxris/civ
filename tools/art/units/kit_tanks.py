@@ -6,9 +6,7 @@ Importing this takes kit_modern's steel colours and swaps the three timber cells
 """
 from __future__ import annotations
 
-import json
 import math
-import struct
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +14,7 @@ import numpy as np
 import kit_modern  # noqa: F401  (swaps the atlas colours)
 import shipkit
 from kit_modern import octagon, oval, prism, rect  # noqa: F401
-from shipkit import Ship, V, output, unit  # noqa: F401
+from shipkit import Ship, V, nest, output, unit  # noqa: F401
 
 for _old, _new, _colour in (("wood", "gun", (96, 101, 110)), ("deck", "cream", (232, 222, 192)),
                             ("teak", "amber", (238, 150, 34))):
@@ -303,26 +301,6 @@ def write(ship: Ship, name: str, parents: dict[str, str] | None = None) -> int:
     if parents:
         nest(path, parents)
     return count
-
-
-def nest(path: Path, parents: dict[str, str]):
-    data = path.read_bytes()
-    size = struct.unpack_from("<I", data, 12)[0]
-    doc = json.loads(data[20:20 + size])
-    rest = data[20 + size:]
-    nodes = doc["nodes"]
-    index = {n["name"]: i for i, n in enumerate(nodes)}
-    origin = {n: np.array(nodes[i]["translation"]) for n, i in index.items()}
-    top = doc["scenes"][0]["nodes"]
-    for child, parent in parents.items():
-        c, p = index[child], index[parent]
-        nodes[c]["translation"] = [float(v) for v in origin[child] - origin[parent]]
-        nodes[p].setdefault("children", []).append(c)
-        top.remove(c)
-    body = json.dumps(doc, separators=(",", ":")).encode()
-    body += b" " * (-len(body) % 4)
-    head = struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(body) + len(rest)) + struct.pack("<I4s", len(body), b"JSON")
-    path.write_bytes(head + body + rest)
 
 
 # ---------------------------------------------------------------------- panels that read apart

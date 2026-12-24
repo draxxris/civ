@@ -119,11 +119,8 @@ for z in (FRONT + .040, BACK - .030):
     timber(ship, "yellow", (0, RIDGE + .030, z - .034), (0, RIDGE + .030, z + .034), .082, .066, ends="yellow")
 lashing(ship, (0, RIDGE + .030, -.175), Z, .042, 2, .009, 8, 3)
 
-# ---------------------------------------------------------------------- the wheels
-for name, z in (("wheel_f", .225), ("wheel_b", -.330)):
-    for s, side in ((1, "l"), (-1, "r")):
-        ship.part(f"{name}{side}", pivot=(s * .274, .148, z))
-        wheel(ship, (s * .274, .148, z), .148, .056, s, spokes=8, sides=16, shoes=4, light=True)
+# ---------------------------------------------------------------------- the axles (wheels added after Z-stretch so they stay round)
+for z in (.225, -.330):
     ship.part("hull")
     pole(ship, "brown", (-.264, .148, z), (.264, .148, z), .022, sides=8)
     for s in (1, -1):
@@ -147,9 +144,12 @@ lathe(ship, "iron", (0, AXIS, .500), Z, [(0, .074), (.012, .072), (.090, .024)],
       caps=(False, False))
 lathe(ship, "steel", (0, AXIS, .500), Z, [(.090, .024), (.118, .008), (.122, .001)], 8, shades=[.55, 1, 1],
       caps=(False, False))
-for z in (-.175, .165):
+# the ropes are parts of their own, each pair swinging from where it is tied under the ridge
+for i, z in enumerate((-.175, .165), 1):
+    ship.part(f"hanger_{i}", pivot=(0, RIDGE - .045, z))
     for s in (1, -1):
         rope_line(ship, V(s * .060, AXIS + .050, z), V(s * .020, RIDGE - .045, z), .0085, "tan", 6)
+ship.part("ram")
 ship.marker("muzzle_1", (0, AXIS, .622))
 ship.part("hull")
 for z in (-.175, .165):
@@ -159,5 +159,10 @@ timber(ship, "brown", (0, RIDGE - .030, BACK + .01), (0, RIDGE - .030, FRONT - .
 from kit_mechs import shift  # noqa: E402
 
 # drawn out to the concept's long, low proportion
-shift(ship, list(ship.parts), (0, 0, 0), (1, 1, 1.18))
+Z_STRETCH = 1.18
+shift(ship, list(ship.parts), (0, 0, 0), (1, 1, Z_STRETCH))
+for name, z in (("wheel_f", .225 * Z_STRETCH), ("wheel_b", -.330 * Z_STRETCH)):
+    for s, side in ((1, "l"), (-1, "r")):
+        ship.part(f"{name}{side}", pivot=(s * .274, .148, z))
+        wheel(ship, (s * .274, .148, z), .148, .056, s, spokes=8, sides=16, shoes=4, light=True)
 write(ship, "assyria_ram")

@@ -125,7 +125,7 @@ for name, z in (("wheel_f", .262), ("wheel_b", -.262)):
 LEAN = math.radians(38)  # forward of upright
 AIM = V(0, math.cos(LEAN), math.sin(LEAN))
 FACE = V(0, math.sin(LEAN), -math.cos(LEAN))  # the spoon's hollow, up and back
-ship.part("arm", pivot=HUB)
+ship.part("throwing_arm", pivot=HUB)
 
 
 def along(t, out=0.0):
@@ -148,9 +148,11 @@ lathe(ship, "brown", bowl, FACE, [(-.034, .030), (-.024, .066), (.004, .088), (.
       shades=[.6, .85, 1, 1, .9, .6, .5, .5])
 torus(ship, "amber", bowl + FACE * .028, FACE, .077, .0085, 18, 5)
 stone = bowl + FACE * .034
+# its own part, so the game can throw it
+ship.part("projectile", pivot=stone)
 lathe(ship, "steel", stone, unit(FACE + X * .25), [(-.048, .010), (-.034, .036), (-.008, .051), (.022, .046),
                                                    (.042, .028), (.050, .001)], 9,
       shades=[.55, .8, 1, 1, 1, 1])
 ship.marker("muzzle_1", stone)
 
-write(ship, "catapult")
+write(ship, "catapult", {"projectile": "throwing_arm"})
