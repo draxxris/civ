@@ -5816,7 +5816,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Guided Weapons{/color} allows you to train many modern units, including the {color:unit_text}Mobile SAM{/color}, {color:unit_text}Missile Cruiser{/color}, {color:unit_text}Strike Fighter{/color}, and {color:unit_text}Guided Missile{/color}. It also enables the {color:project_text}AA Missile Defense{/color} project and several advanced promotions. {color:tech_text}Guided Weapons{/color} allows you to train {color:unit_text}Modern Marines{/color}, {color:unit_text}Modern Paratroopers{/color}, {color:unit_text}AH64 Gunships{/color}, {color:unit_text}Hybrid Tanks{/color}, {color:unit_text}Supercarriers{/color}, and {color:unit_text}A-10 Thunderbolts{/color}.",
+    "strategy": "{color:tech_text}Guided Weapons{/color} allows you to train many modern units, including the {color:unit_text}Mobile SAM{/color}, {color:unit_text}Missile Cruiser{/color}, {color:unit_text}Strike Fighter{/color}, and {color:unit_text}Guided Missile{/color}. It also enables the {color:project_text}AA Missile Defense{/color} project and several advanced promotions. {color:tech_text}Guided Weapons{/color} allows you to train {color:unit_text}Modern Marines{/color}, {color:unit_text}Modern Paratroopers{/color}, {color:unit_text}AH64 Gunships{/color}, {color:unit_text}Supercarriers{/color}, and {color:unit_text}A-10 Thunderbolts{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -12198,7 +12198,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Siege Warfare{/color} allows you to train {color:unit_text}Pikemen{/color}, {color:unit_text}Catapults{/color}, and {color:unit_text}Siege Rams{/color} and increases the strength of {color:unit_text}War Elephants{/color}. It also allows you to build {color:building_text}High Walls{/color} and {color:building_text}City Gatehouse{/color}.",
+    "strategy": "{color:tech_text}Siege Warfare{/color} allows you to train {color:unit_text}Pikemen{/color} and {color:unit_text}Catapults{/color} and increases the strength of {color:unit_text}War Elephants{/color}. It also allows you to build {color:building_text}High Walls{/color} and {color:building_text}City Gatehouse{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},

@@ -272,8 +272,6 @@ Exception: 22 units the data could not classify were settled from their existing
 | military:korean_hwacha | Hwacha | korean_hwacha | classical | siege_warfare | land | siege | siege-wheeled | launcher | unique unit; replaces catapult for korea | 6/0 |
 | military:light_artillery | Artillery | light_artillery | industrial | artillery | land | siege | siege-wheeled | launcher |  | 22/0 |
 | military:machine_gun | Machine Gun | machine_gun | industrial | automatic_weapons | land | siege | siege-wheeled | launcher |  | 38/0 |
-| military:ram | Ram | ram | ancient | woodworking | land | siege | siege-wheeled | launcher |  | 2/0 |
-| military:siege_ram | Siege Ram | siege_ram | classical | siege_warfare | land | siege | siege-wheeled | launcher |  | 8/0 |
 | military:trebuchet | Trebuchet | trebuchet | medieval | siegecraft | land | siege | siege-wheeled | launcher |  | 8/0 |
 
 ### vehicle-tracked/wheeled (25)
@@ -303,7 +301,6 @@ Exception: 22 units the data could not classify were settled from their existing
 | military:rocket_artillery | Rocket Artillery | rocket_artillery | modern | composites | land | siege | vehicle-tracked/wheeled | - |  | 65/0 |
 | military:rover | Rover | rover | transhuman | automated_traffic | land | hitech | vehicle-tracked/wheeled | - |  | 50/0 |
 | military:stealth_armor | Stealth Armor | stealth_armor | transhuman | biomimetics | land | tracked | vehicle-tracked/wheeled | - |  | 140/0 |
-| military:t95 | Hybrid Tank | t95 | modern | superconductors | land | tracked | vehicle-tracked/wheeled | - |  | 95/0 |
 | military:tank | Tank | tank | industrial | mechanized_warfare | land | tracked | vehicle-tracked/wheeled | - |  | 50/0 |
 
 ### mech/robot-walker (7)
@@ -632,7 +629,7 @@ Captured versions are the wild animal with a rope or halter prop (no new body).
 
 | group | members | variation |
 |---|---|---|
-| S1 Ram | ram, assyria_ram, siege_ram | frame and roof |
+| S1 Ram | assyria_ram | frame and roof |
 | S2 Throwing-arm engine | ballista, catapult, korean_hwacha, trebuchet | arm, frame; hwacha is a rocket-rack variant |
 | S3 Gunpowder gun on carriage | bombard, cannon, light_artillery, artillery, gatling_gun, machine_gun | barrel and carriage by era; crew can reuse H3 |
 | S4 Anti-air or rapid-fire on mount | light_aa, minigun | mount type |
@@ -642,7 +639,7 @@ Captured versions are the wild animal with a rope or halter prop (no new body).
 | group | members | variation |
 |---|---|---|
 | V1 Small wheeled | freight (cargo truck), jeep, motorcycle, armored_car, motorized_infantry, halftrack | chassis; motorcycle could be its own base |
-| V2 Tracked tank hull | early_tank, light_tank, tank, german_panzer, heavy_tank_m26, armor_m60, modern_armor, t95, mechanized_infantry, acv, acvsam, dreadnought (land), stealth_armor | turret and hull size by tier; about 3 hull sizes |
+| V2 Tracked tank hull | early_tank, light_tank, tank, german_panzer, heavy_tank_m26, armor_m60, modern_armor, mechanized_infantry, acv, acvsam, dreadnought (land), stealth_armor | turret and hull size by tier; about 3 hull sizes |
 | V3 Self-propelled artillery or missile | mobile_artillery, rocket_artillery, mobile_sam, nlos_cannon | launcher module on a V2 chassis |
 | V4 Hover or future | future_armor, plasma_armor, rover | needs a separate hover or rail concept |
 | X1 Walker mech | assault_mech, assault_droid, scout_mech, siege_droid, power_armored_infantry, walker, hitech_robot | one biped or walker rig, plus 1 to 2 extra (walker droid, power armor) |

@@ -32,7 +32,7 @@ Generated from the data in `src/Ariel.Rules` and `src/Mods` with every mod loade
 | Pottery | 50 | buildings: Granary; wonders: Potter, Terracotta Army; 1 worker actions; 1 trades |
 | Community | 50 | buildings: Menagerie, Palisade, Village Hall |
 | Tradition | 50 | buildings: Shrine; wonders: Hill of Tara; civics: prophets; reveals: cannabis, incense, tobacco |
-| Crafting | 50 | units: Javelineer, Ram; buildings: Funeral Pyre; 1 worker actions |
+| Crafting | 50 | units: Javelineer; buildings: Funeral Pyre; 1 worker actions |
 | Animal Husbandry | 50 | buildings: Butchery, Tannery; wonders: Labyrinth of Knossos; 1 worker actions; reveals: horse; 4 trades |
 | Mining | 50 | 1 worker actions; reveals: gems, gold, lead, silver; 10 trades; 1 improvements |
 | The Wheel | 70 | units: Chariot; buildings: Wheelwright; 1 worker actions |
@@ -82,7 +82,7 @@ Generated from the data in `src/Ariel.Rules` and `src/Mods` with every mod loade
 | Drama | 500 | buildings: Theatre |
 | Politics | 500 | buildings: Agora, Festival; civics: imperium, proletariat, republic; firstFreeUnit=great_diplomat |
 | Stirrup | 500 | units: Heavy Horseman, War Elephant; buildings: Knight's Stable; firstFreeUnit=great_general |
-| Mechanics | 500 | units: Catapult, Siege Ram; buildings: Siege Weapons Workshop; wonders: Masada; 1 promotions; unitClassStrengthChanges={archer: 1} |
+| Mechanics | 500 | units: Catapult; buildings: Siege Weapons Workshop; wonders: Masada; 1 promotions; unitClassStrengthChanges={archer: 1} |
 | Sanitation | 600 | buildings: Bath House, Sewer System |
 | Music | 600 | wonders: The Sagas; process: process culture; firstFreeUnit=artist |
 | Vassalage | 600 | units: Pikeman; buildings: City Gatehouse, High Walls |
@@ -220,7 +220,7 @@ Generated from the data in `src/Ariel.Rules` and `src/Mods` with every mod loade
 | Composites | 6750 | units: Anti-Tank, Modern Armor, Modern Infantry, Modern Paratrooper, Rocket Artillery, Strike Fighter; wonders: Emperors Clothing Headquarters, Three Gorges Dam; 1 promotions; projects: ss casing |
 | Guided Weapons | 6750 | units: Cruise Missile, Gunship, Minigun, Missile Cruiser, Mobile SAM, Modern Marine; 1 promotions |
 | Networking | 6750 | buildings: Convention Centre, Surveillance Network; wonders: Burning Man, Mapster Headquarters; 1 promotions |
-| Superconductors | 7000 | units: Hybrid Tank; 1 worker actions; projects: ss thrusters; firstFreeUnit=scientist |
+| Superconductors | 7000 | 1 worker actions; projects: ss thrusters; firstFreeUnit=scientist |
 | Space Stations | 7000 | wonders: Deep Space Research Institute, Space Elevator |
 | Stealth | 7000 | units: Nighthawk, Stealth Bomber, Stealth Destroyer, Stiletto Boat |
 | Virtual Reality | 7000 | buildings: Combat Simulator, E-Bank, Flight Simulator; wonders: Burning Man, MoonBean Coffee Headquarters, Woodstock; firstFreeUnit=prophet |
@@ -842,7 +842,7 @@ Shown as name (strength / moves / cost) → what it upgrades to. Air units show 
 - **Melee (3)**: Warrior (2/1/15) → Archer or Axeman or Spearman; Javelineer (3/1/25) → Spearman; Spearman (4/1/35) → Pikeman
 - **Archers (2)**: Slinger (2/1/20) → Archer; Archer (3/1/40) → Crossbowman or Longbowman
 - **Mounted (3)**: Horseman (4/2/30) → Horse Archer; Chariot (5/2/40) → Heavy Horseman; Elephant Rider (6/1/65) → War Elephant
-- **Siege & guns (2)**: Ram (2/1/25) → Battering Ram; Battering Ram (4/1/50) → Siege Ram
+- **Siege & guns (1)**: Battering Ram (4/1/50) → Catapult or Trebuchet
 - **Recon (1)**: Scout (1/2/15) → Explorer
 - **Ships (sail) (1)**: Galley (2/2/25) → Cog
 - **Trade (1)**: Trader (2/2/60) → Caravan
@@ -854,7 +854,7 @@ Shown as name (strength / moves / cost) → what it upgrades to. Air units show 
 
 - **Melee (4)**: Axeman (5/1/40) → Maceman; Pikeman (6/1/50) → Heavy Pikeman; Light Swordsman (7/1/60) → Swordsman; Swordsman (9/1/85) → Heavy Swordsman
 - **Mounted (4)**: Mounted Infantry (6/2/50) → Man-at-Arms; Horse Archer (7/2/60) → Rider; Heavy Horseman (8/2/65) → Knight; War Elephant (9/1/90) → Elephant Bombardier
-- **Siege & guns (3)**: Ballista (5/1/75) → Catapult; Catapult (6/1/100) → Trebuchet; Siege Ram (8/1/100) → Bombard
+- **Siege & guns (2)**: Ballista (5/1/75) → Catapult; Catapult (6/1/100) → Trebuchet
 - **Recon (1)**: Explorer (3/2/45) → Adventurer
 - **Ships (sail) (2)**: War Galley (3/2/34) → Cog or Trireme; Trireme (4/2/50) → Caravel or Galleass
 - **Spies (1)**: Spy (0/1/40) → Agent
@@ -904,7 +904,7 @@ Shown as name (strength / moves / cost) → what it upgrades to. Air units show 
 ### Modern
 
 - **Gunpowder & infantry (6)**: SAM Infantry (45/1/450) → Mobile SAM; Modern Infantry (50/1/420) → Mechanized Infantry or Bolter Infantry; Anti-Tank (55/1/540) → EMP Infantry or Mechanized Infantry; Special Forces (60/2/500) → Bolter Infantry; Modern Marine (62/1/460) → Dropship; Modern Paratrooper (62/1/490) → Dropship
-- **Armour (4)**: Mechanized Infantry (70/2/590) → ACV or ACV SAM; Main Battle Tank (72/2/600) → Modern Armor or Hybrid Tank; Hybrid Tank (95/3/770) → Hover Tank or Stealth Armor; Modern Armor (105/2/875) → Plasma Armor
+- **Armour (3)**: Mechanized Infantry (70/2/590) → ACV or ACV SAM; Main Battle Tank (72/2/600) → Modern Armor; Modern Armor (105/2/875) → Hover Tank, Plasma Armor or Stealth Armor
 - **Helicopters (2)**: Helicopter (55/4/480) → Gunship; Gunship (80/5/710) → Hybrid Gunship
 - **Siege & guns (5)**: Anti-Air Halftrack (45/2/350) → Mobile SAM; Mobile Artillery (48/2/400) → Rocket Artillery; Minigun (60/1/440) → Bolter Infantry; Rocket Artillery (65/2/550) → NLOS Cannon; Mobile SAM (65/2/580) → ACV SAM
 - **Recon (1)**: Jeep (30/3/320) → Rover

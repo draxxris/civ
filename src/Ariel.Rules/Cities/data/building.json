@@ -81866,7 +81866,7 @@
     },
     "unitClassProductionModifiers": {
       "military:catapult": 100,
-      "military:siege_ram": 100,
+      "military:assyria_ram": 100,
       "military:trebuchet": 100
     },
     "unitCombatExtraStrengths": {},
