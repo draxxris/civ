@@ -124,15 +124,32 @@ internal sealed partial class WalkRig
                 ? Mathf.Sqrt(maxReach * maxReach - contactDrop * contactDrop)
                 : avgDrop * 0.25f;
             _halfStride = Mathf.Min(avgDrop * 0.54f, geomStride);
-            _bobAmp = Mathf.Min(avgDrop * 0.065f, _halfStride * 0.14f);
-            _swayAmp = avgDrop * 0.035f;
-            _rollAmp = 0.035f;
+            // A machine's weight goes over the planted foot once a step, with hardly any bounce.
+            _bobAmp = avgDrop * 0.012f;
+            _swayAmp = avgDrop * 0.1f;
+            _rollAmp = 0.045f;
             _pitchLean = 0.04f;
         }
 
         _cycleDistance = Mathf.Max(MinCycleDistance, 2f * _halfStride / _duty);
         _stepHeight = Mathf.Min(avgDrop * 0.24f, _halfStride * 0.62f);
         _maxDrop = Mathf.Max(0.04f, avgDrop * 0.45f);
+
+        if (_isRadialGait && !_squat)
+        {
+            // A tall walker on splayed legs strides like the squat one (below): long steps, pairs taking turns.
+            _duty = CrabDuty;
+            _halfStride = avgDrop * 0.45f;
+            _cycleDistance = CrabCycleDistance;
+            _stepHeight = avgDrop * 0.3f;
+            _bobAmp = 0f;
+            _swayAmp = avgDrop * 0.09f;
+            _rollAmp = 0.04f;
+            _pitchLean = 0f;
+            PairAlternateLegs();
+        }
+        // Sink far enough, and stay there, that both ends of a stride are in reach: no dipping at each step to get there.
+        if (!_squat) _crouchBase = Mathf.Max(_crouchBase, CrouchToReach());
 
         if (_squat)
         {
@@ -148,9 +165,32 @@ internal sealed partial class WalkRig
             _pitchLean = 0f;
             // Its feet stand far apart on short legs, so on a crest they must reach down further than its height suggests.
             _maxDrop = Mathf.Max(0.1f, _maxDrop);
-            // The legs run round the hull in order, so every other one makes a diagonal pair.
-            for (int i = 0; i < _legs.Length; i++) _legs[i].PhaseOffset = (i & 1) * 0.5f;
+            PairAlternateLegs();
         }
+    }
+
+    /// <summary>Radial legs run round the hull in order, so taking every other one pairs those that step together.</summary>
+    private void PairAlternateLegs()
+    {
+        for (int i = 0; i < _legs.Length; i++) _legs[i].PhaseOffset = (i & 1) * 0.5f;
+    }
+
+    /// <summary>How far the hull must sit below its rest height for every foot to reach both ends of its stride.</summary>
+    private float CrouchToReach()
+    {
+        float crouch = 0f;
+        foreach (var leg in _legs)
+        {
+            float reach = (leg.L1 + leg.L2) * 0.97f;
+            var rest = leg.RestAnklePos - leg.RestHipPos;
+            for (int end = -1; end <= 1; end += 2)
+            {
+                float z = rest.Z + end * _halfStride;
+                float flatSq = z * z + (leg.IsRadial ? rest.X * rest.X : 0f);
+                if (flatSq < reach * reach) crouch = Mathf.Max(crouch, -rest.Y - Mathf.Sqrt(reach * reach - flatSq));
+            }
+        }
+        return crouch;
     }
 
     /// <summary>True while walking or settling back to rest, or while a collapse is playing.</summary>
