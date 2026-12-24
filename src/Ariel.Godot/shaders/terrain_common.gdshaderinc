@@ -176,6 +176,8 @@ int owner_of(ivec2 hex) {
 uniform float border_width = 0.075;
 uniform bool show_borders = true;
 uniform bool show_grid = false;
+// Water depth over which the lines pass from the floor to the water surface; the two lie too close there to tell apart.
+const float LINE_HAND_OVER_DEPTH = 0.02;
 
 float band(float distance, float width) {
 	return 1.0 - smoothstep(width * 0.7, width, distance);
