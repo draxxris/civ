@@ -1,0 +1,63 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "automatons",
+   "owner": 1
+  },
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "siege_droid",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 5.0,
+  "events": [
+   {
+    "at": 0.4,
+    "battle": {
+     "attacker": [
+      39,
+      24
+     ],
+     "defender": [
+      40,
+      24
+     ],
+     "winner": "attacker",
+     "died": true
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "pitch": 30,
+   "yaw": 20,
+   "distance": 3.6
+  }
+ }
+}

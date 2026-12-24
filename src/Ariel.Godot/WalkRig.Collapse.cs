@@ -12,7 +12,7 @@ namespace Ariel.Client;
 /// </summary>
 internal sealed partial class WalkRig
 {
-    private enum DeathStyle { Figure, Heavy, Splayed }
+    private enum DeathStyle { Figure, Heavy, Splayed, Kneel }
 
     private sealed class Wreck
     {
@@ -60,7 +60,8 @@ internal sealed partial class WalkRig
     /// <summary>0..1 transparency of the wreck as it goes.</summary>
     public float Fade => _wreck is { } w ? Mathf.Clamp((w.Time - (DeathDuration - FadeSeconds)) / FadeSeconds, 0, 1) : 0;
 
-    private DeathStyle Style => _isRadialGait ? DeathStyle.Splayed
+    private DeathStyle Style => _squat ? DeathStyle.Kneel
+        : _isRadialGait ? DeathStyle.Splayed
         : _model.FindChild("arm_*", true, false) != null ? DeathStyle.Figure : DeathStyle.Heavy;
 
     /// <summary>Start the death from the standing pose.</summary>
@@ -75,6 +76,10 @@ internal sealed partial class WalkRig
         var w = _wreck = new Wreck { Style = style, Effects = effects };
         for (int i = 0; i < _legs.Length; i++)
             if (_legs[i].RestHipPos.X < _legs[w.First].RestHipPos.X) w.First = i;
+        // Buckling starts at a front leg.
+        if (style == DeathStyle.Kneel)
+            for (int i = 0; i < _legs.Length; i++)
+                if (_legs[i].Radial.Z > 0 && _legs[i].Radial.X < 0) w.First = i;
         w.Side = Mathf.Sign(_legs[w.First].RestHipPos.X);
         if (w.Side == 0) w.Side = -1;
 
@@ -85,6 +90,7 @@ internal sealed partial class WalkRig
         w.Parts = parts.ToArray();
         w.Hulls = hulls.ToArray();
         w.Meshes = meshes.ToArray();
+        if (style == DeathStyle.Kneel) TakeLamps(meshes);
         // Scorched: a thin soot laid over the wreck as it dies.
         w.Char = new StandardMaterial3D
         {
@@ -139,6 +145,12 @@ internal sealed partial class WalkRig
             if (name.StartsWith("forearm_", StringComparison.Ordinal)) return (new Vector3(1.35f, 0, 0), 0.6f, 1.45f);
             if (name.StartsWith("arm_", StringComparison.Ordinal)) return (new Vector3(0.12f, 0, side * 0.7f), 0.5f, 1.4f);
             if (name == "head") return (new Vector3(-0.2f, 1.1f, 0), 0.25f, 0.9f);
+            return null;
+        }
+        if (style == DeathStyle.Kneel)
+        {
+            // The gun stays pointing ahead and droops onto its mouth.
+            if (name.StartsWith("barrel_", StringComparison.Ordinal)) return (new Vector3(0.41f, 0, 0), 1.0f, 1.8f);
             return null;
         }
         if (name.StartsWith("turret_", StringComparison.Ordinal)) return (new Vector3(0.08f, 0.45f, 0.05f), 0.5f, 1.8f);
@@ -213,6 +225,12 @@ internal sealed partial class WalkRig
                 roll = -w.Side * (0.22f * list + 1.18f * landed - 0.08f * Bounce(t, impact));
                 pitch = 0.1f * list + 0.02f * landed;
                 break;
+            case DeathStyle.Kneel:
+                // The front sags as its legs give, then the hull goes over onto its nose and stays hunched.
+                impact = 1.75f;
+                landed = Drop(t, 1.15f, impact);
+                pitch = 0.2f * Drop(t, 0.3f, 0.85f) + 0.15f * landed - 0.04f * Bounce(t, impact);
+                break;
             default:
                 impact = 1.7f;
                 landed = Ease(t, 0.3f, impact);
@@ -272,6 +290,26 @@ internal sealed partial class WalkRig
                     // As it goes over, the legs are thrown toward the side left uppermost: the lower one is crushed in under
                     // the belly, so the flank comes to the ground, and the upper one kicks out clear of it.
                     splay = -w.Side * (first ? 0.75f * Ease(t, 0.9f, 1.85f) : 0.3f * Ease(t, 1.35f, 1.95f));
+                    break;
+                }
+                case DeathStyle.Kneel:
+                {
+                    // The angles leave the feet and gun mouth resting on flat ground: front legs folded, rear still standing.
+                    if (leg.Radial.Z > 0)
+                    {
+                        float late = i == w.First ? 0 : 0.1f;
+                        float buckle = Drop(t, 0.25f + late, 0.85f + late);
+                        hip = -1.3f * buckle;
+                        shin = 0.8f * buckle;
+                    }
+                    else
+                    {
+                        float brace = Ease(t, 0.9f, 1.75f);
+                        hip = 0.2f * brace;
+                        shin = 0.1f * brace;
+                    }
+                    // Soles stay level under the tipped hull.
+                    sole = -(hip + shin) - leg.Radial.Z * (0.2f * Drop(t, 0.3f, 0.85f) + 0.15f * Drop(t, 1.15f, 1.75f));
                     break;
                 }
                 default:
@@ -400,6 +438,7 @@ internal sealed partial class WalkRig
     {
         float before = Fade;
         var pose = Collapse(w, delta);
+        DimLamps(w.Time);
         float fade = Fade;
         if (fade != before)
             foreach (var mesh in w.Meshes)
