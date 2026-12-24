@@ -478,6 +478,9 @@ public partial class Main : Node3D
         if (_scenarioFocus is { } scene) _game!.DebugFocus(MapRenderer.PositionOf(scene));
         if (FocusHex(session, _debug.Focus, _debug.FocusTile is { } t ? new[] { t.Col, t.Row } : null) is { } focus) _game!.DebugFocus(MapRenderer.PositionOf(focus));
         _game!.DebugView(_debug.Pitch, _debug.Yaw, _debug.Distance);
+        if (_debug.Minimap is { } minimap) _game.Minimap.SetOptions(minimap);
+        if (_debug.MinimapLarge) _game.Minimap.ToggleLarge();
+        if (_debug.MinimapResources) _game.Minimap.TogglePicker();
         if (_debug.Wireframe) _game.Terrain.SetWireframe(true);
         if (_debug.ScreenshotPath == null) return;
         _shotPath = _debug.ScreenshotPath;

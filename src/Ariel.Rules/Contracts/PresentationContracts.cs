@@ -259,6 +259,8 @@ public interface ITileAppearanceService
 {
     TileAppearance? Terrain(string id);
     TileAppearance? Feature(string id);
+    /// <summary>The flat colour (0xRRGGBB) a small map gives hills or peaks, or null to leave them their terrain's.</summary>
+    int? Relief(PlotKind kind) => null;
     string? Surface(TerrainSurface surface) => null;
     /// <summary>The look of a surface layer, read for its <see cref="TileAppearance.TurnDegrees"/> only, or null to let the
     /// surface turn like the terrain whose art it borrows (and freely when it borrows none).</summary>

@@ -103,6 +103,7 @@ Pass switches after `--` (e.g. `mise run shot -- <switches>`). `LaunchPlan` (`sr
 - `--stage <name>`: `setup`, `map`, `map-city`, `city`, `research`, `civics`, `path`, `world`, `terrain`, `rivers`, `peak`, `wrap`, base dialogs (`conquest`, `pedia`, `techtree`, `load`, `menu`, `settings`), or a registered screen (`diplomacy`, `corporations`, `espionage`, `events`).
 - `--open-screen <id>` / `--press <id>[,...]`: Open a registered screen (meeting rivals first) and click controls by element ID.
 - `--overlays yields,grid,borders`: Set exact map overlays.
+- `--minimap political,cities,resource=world:iron`: Show exactly these minimap views and layers; `--minimap-large`, `--minimap-resources` open the large map and the resource list.
 - `--frames N`: Ready frames before capture (default 60; 30 for scenes; 90 for stage tour).
 - `--pose-frames N`: Frames between `--shots` poses (default 1).
 - `--stats`: Save `<name>.json` (scatter counts, triangles, height ranges, FPS) alongside each PNG.

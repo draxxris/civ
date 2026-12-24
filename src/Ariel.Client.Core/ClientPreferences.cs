@@ -44,6 +44,9 @@ public sealed record ClientPreferences
     /// generator's last option values.</summary>
     public MapSetupPreferences MapSetup { get; init; } = new();
 
+    /// <summary>What the minimap shows.</summary>
+    public MinimapOptions Minimap { get; init; } = new();
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     /// <summary>The wave width this preference asks of a simulation: one (strictly in turn) when off.</summary>
@@ -69,7 +72,7 @@ public sealed record ClientPreferences
         var merged = (JsonObject)JsonSerializer.SerializeToNode(new ClientPreferences(), Json)!;
         foreach (var (name, value) in saved)
         {
-            // A section (Graphics, MapSetup) is taken value by value too, so one bad setting there keeps its neighbours.
+            // A section (Graphics, MapSetup, Minimap) is taken value by value too, so one bad setting there keeps its neighbours.
             if (value is JsonObject section && merged[name] is JsonObject defaults)
                 foreach (var (inner, innerValue) in section) TryTake(merged, defaults, inner, innerValue);
             else TryTake(merged, merged, name, value);

@@ -73,6 +73,12 @@ internal sealed class TileAppearanceService : ITileAppearanceService
 
     public TileAppearance? Terrain(string id) => Terrains.GetValueOrDefault(id);
     public TileAppearance? Feature(string id) => Features.GetValueOrDefault(id);
+    public int? Relief(PlotKind kind) => kind switch
+    {
+        PlotKind.Hills => Terrains["world:hill"].Rgb,
+        PlotKind.Peak => Terrains["world:peak"].Rgb,
+        _ => null,
+    };
     public RouteLook? Route(string id) => Routes.TryGetValue(id, out var look) ? look : null;
 
     public string? Surface(TerrainSurface surface) => surface switch

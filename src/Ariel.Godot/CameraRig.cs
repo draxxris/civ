@@ -3,7 +3,7 @@ using Godot;
 namespace Ariel.Client;
 
 /// <summary>Tilted strategy camera over the map. The focus wraps east-west on a cylinder map and is clamped at the poles.</summary>
-internal sealed partial class CameraRig : Camera3D
+internal sealed partial class CameraRig : Camera3D, IMapCamera
 {
     private const float MinDistance = 6f, MaxDistance = 44f;
 
@@ -59,6 +59,24 @@ internal sealed partial class CameraRig : Camera3D
         _yaw += yawDegrees;
         _pitch = Mathf.Clamp(_pitch + pitchDegrees, 5f, 89f);
         Apply();
+    }
+
+    public void GroundFootprint(Span<Vector2> corners)
+    {
+        var size = GetViewport().GetVisibleRect().Size;
+        float reach = _distance * 4;
+        var eye = new Vector2(Position.X, Position.Z);
+        for (int i = 0; i < 4; i++)
+        {
+            var screen = new Vector2(i is 1 or 2 ? size.X : 0, i >= 2 ? size.Y : 0);
+            var origin = ProjectRayOrigin(screen);
+            var ray = ProjectRayNormal(screen);
+            var flat = new Vector2(ray.X, ray.Z);
+            Vector2 offset = ray.Y < -1e-3f
+                ? new Vector2(origin.X, origin.Z) + flat * (-origin.Y / ray.Y) - eye
+                : flat.Normalized() * reach;
+            corners[i] = eye + offset.LimitLength(reach);
+        }
     }
 
     public void Zoom(float delta) { _distance = Mathf.Clamp(_distance + delta, MinDistance, MaxDistance); Apply(); }

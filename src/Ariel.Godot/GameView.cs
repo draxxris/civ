@@ -13,6 +13,7 @@ internal sealed partial class GameView : Node3D
     private MapRenderer _map = null!;
     private CameraRig _camera = null!;
     private GameUi _ui = null!;
+    private MinimapPanel _minimap = null!;
     private Hex? _hover;
     private int _hoverRevision = -1;
     private bool _dragging;
@@ -21,6 +22,7 @@ internal sealed partial class GameView : Node3D
 
     public GameSession Session => _session;
     public GameUi Ui => _ui;
+    public MinimapPanel Minimap => _minimap;
 
     public void DebugZoom(float delta) => _camera.Zoom(delta);
 
@@ -146,6 +148,8 @@ internal sealed partial class GameView : Node3D
             // buttons, and a control can sit, for that frame, where the pointer rests: its tooltip then shows over the
             // real layout.
             _ui.Refresh();
+            _minimap = new MinimapPanel(_session, _camera, _settings);
+            _ui.Host(_minimap);
         }
         ApplyGraphics();
         _settings.Changed += OnSettingsChanged;
@@ -172,6 +176,7 @@ internal sealed partial class GameView : Node3D
         _map.Refresh();
         _map.WrapLabels(_camera.Focus.X);
         _ui.Refresh();
+        _minimap.Refresh(delta);
         UpdateHover();
     }
 
@@ -289,7 +294,7 @@ internal sealed partial class GameView : Node3D
             case Key.Enter or Key.KpEnter or Key.Space: _session.EndTurn(); break;
             // Esc backs out one step at a time: a dialog, then the selected unit or open city, then the menu.
             case Key.Escape:
-                if (_ui.CloseDialogs()) break;
+                if (_ui.CloseDialogs() || _minimap.CloseOverlay()) break;
                 if (_session.Unit != null || _session.City != null) _session.ClearSelection(); else _ui.OpenMenu();
                 break;
             case Key.Tab: _session.SelectNextUnit(); FocusSelection(); break;
@@ -299,6 +304,7 @@ internal sealed partial class GameView : Node3D
             case Key.C: _ui.ToggleGovernment(); break;
             case Key.F5: _ui.QuickSaveGame(); break;
             case Key.F9: _ui.QuickLoadGame(); break;
+            case Key.M: _minimap.ToggleLarge(); break;
         }
     }
 

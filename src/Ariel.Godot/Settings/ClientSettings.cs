@@ -35,6 +35,14 @@ internal sealed class ClientSettings(ClientPreferences preferences, GraphicsPref
     /// whose captures must not depend on what this computer's player last chose.</summary>
     public MapSetupPreferences MapSetup => rememberSetup ? Current.MapSetup : new();
 
+    /// <summary>What the minimap starts out showing; the defaults for an unattended run.</summary>
+    public MinimapOptions Minimap => rememberSetup ? Current.Minimap : new();
+
+    public void RememberMinimap(MinimapOptions options)
+    {
+        if (rememberSetup) Set(p => p with { Minimap = options });
+    }
+
     /// <summary>Remember a world choice for the next setup; an unattended run remembers nothing.</summary>
     public void RememberMapSetup(Func<MapSetupPreferences, MapSetupPreferences> change)
     {
