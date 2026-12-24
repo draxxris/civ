@@ -139,4 +139,5 @@ for k in range(4):
         for r, f in ((1.05, .200), (1.05, .095), (1.90, .122)):
             bolt(ship, P(r, f), n * side, .0055)
     knob(ship, pts[0] + d * .006, d + V(0, .8, 0), .012, .016, "steel", "yellow")
+ship.exhaust("rocket", V(0, y(.085) - .085, 0), .070, .30, (0, -1, 0))
 write(ship, "icbm")

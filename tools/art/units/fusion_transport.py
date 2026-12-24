@@ -12,6 +12,9 @@ import kit_future as k  # noqa: E402
 ship = Ship()
 
 
+k.cool_drives()
+
+
 def section(w, keel, sheer):
     h = sheer - keel
     return [(0, keel), (w * .70, keel + h * .06), (w, keel + h * .30), (w * 1.02, keel + h * .66), (w * .86, sheer)]
@@ -44,6 +47,13 @@ for s in (1, -1):
     ship.tube("gold", [V(s * .148, .066, .495), V(s * .148, .100, .508)], .007, 6, (True, True))
     for x in (-.032, .032):
         ship.tube("gold", [V(s * .148 + x, y(.33), .33), V(s * .148 + x, y(.33) + .016, .33)], .006, 6, (False, True))
+
+# a small drive mouth in each pontoon's flat stern
+for s in (1, -1):
+    x = s * .148
+    ship.tube("iron", [V(x, .060, -.455), V(x, .060, -.462)], .030, 12, (False, False))
+    ship.tube("drive", [V(x, .060, -.460), V(x, .060, -.4615)], [.024, .012], 12, (False, True))
+    ship.exhaust("fusion", V(x, .060, -.463), .032, .34)
 
 # the deck across both hulls
 deck = [(-.205, -.455), (.205, -.455), (.218, -.40), (.218, .24), (.188, .285), (-.188, .285), (-.218, .24), (-.218, -.40)]

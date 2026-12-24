@@ -57,6 +57,9 @@ internal sealed partial class UnitActor : Node3D
     /// <summary>The attack of a siege engine's own parts, or null for a model without them.</summary>
     public SiegeRig? Siege { get; }
 
+    /// <summary>The engine exhaust shown while travelling, or null for a model without nozzle markers.</summary>
+    public ExhaustRig? Exhaust { get; }
+
     private void SetMotion(ref float field, float value)
     {
         if (field == value) return;
@@ -95,6 +98,7 @@ internal sealed partial class UnitActor : Node3D
         _player = FindPlayer(model);
         if (_player != null) IndexClips(_player);
         if (PartSpinner.For(model) is { } spinner) AddChild(spinner);
+        if (sea != null && ExhaustRig.For(model, sea) is { } exhaust) AddChild(Exhaust = exhaust);
         if (!HasClip("run")) _wheels = WheelRig.For(model);
         if (ship == null && sea != null && SiegeRig.For(model, sea) is { } siege) AddChild(Siege = siege);
     }

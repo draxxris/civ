@@ -18,6 +18,9 @@ RIGID = [(-.060, .200)]
 F = k.stretcher(RIGID, 1.66)
 
 
+k.cool_drives()
+
+
 def section(w, keel, sheer):
     h = sheer - keel
     return [(0, keel), (w * .70, keel + h * .05), (w * .90, keel + h * .34), (w * 1.04, keel + h * .66), (w, sheer)]
@@ -67,7 +70,7 @@ for s in (1, -1):
         for i in range(4):
             ship.box("iron", (x1 + s * .001, .040, z0 + .048 + i * .024), (.006, .014, .012))
         ship.tube("gold", [V(x1 - s * .001, .0505, z0 + .035), V(x1 - s * .001, .0505, z1 - .045)], .0045, 4, (True, True))
-        k.grille(ship, "glow", (x1 - s * .006, .066, (z0 + z1) / 2 - .025), V(0, 0, .058), V(0, .017, 0), (s, .45, 0), 3)
+        k.grille(ship, "drive", (x1 - s * .006, .066, (z0 + z1) / 2 - .025), V(0, 0, .058), V(0, .017, 0), (s, .45, 0), 3)
         k.hatch(ship, x1 - s * .045, .093, z0 + .05, .038, .045, "wood", "paint", .009)
         k.grille(ship, "red", (x1 - s * .042, .097, z1 - .065), V(.030, 0, 0), V(0, 0, .040), (0, 1, 0), 3)
         ship.tube("iron", [V(s * .19, .055, z1 - .005), V(s * .19, .055, z1 + .022)], .022, 10, (False, True))
@@ -81,10 +84,10 @@ for s in (1, -1):
     o = [(s * .060, -.500), (s * .150, -.470), (s * .185, -.400), (s * .120, -.395), (s * .060, -.420)]
     k.prism(ship, "paint", o, .030, k.shrink(o, .86), .100, top="blade", bottom="deck")
     ship.tube("gold", [V(s * .062, .070, -.501), V(s * .150, .070, -.471), V(s * .187, .070, -.402)], .006, 4, (True, True))
-    k.grille(ship, "glow", (s * .105, .048, -.488), V(s * .060, 0, .020), V(0, .022, 0), (s * .32, 0, -.95), 3)
-    k.grille(ship, "glow", (s * .170, .052, -.436), V(s * .022, 0, .045), V(0, .020, 0), (s * .9, 0, -.44), 2)
+    k.grille(ship, "drive", (s * .105, .048, -.488), V(s * .060, 0, .020), V(0, .022, 0), (s * .32, 0, -.95), 3)
+    k.grille(ship, "drive", (s * .170, .052, -.436), V(s * .022, 0, .045), V(0, .020, 0), (s * .9, 0, -.44), 2)
 for x in (-.030, .030):
-    k.grille(ship, "glow", (x, .068, -.459), V(.045, 0, 0), V(0, .028, 0), (0, 0, -1), 3, "gold")
+    k.grille(ship, "drive", (x, .068, -.459), V(.045, 0, 0), V(0, .028, 0), (0, 0, -1), 3, "gold")
 
 # deck plating
 for z in (-.40, -.22, -.02, .17, .33):
@@ -195,5 +198,9 @@ turret("turret_1", .255, .370, .016, 1)
 turret("turret_2", -.135, -.150, .040, -1)
 turret("turret_3", -.305, -.545, 0, -1)
 
+ship.part("hull")  # the stern's drive mouths
+for x, y_, z, r, long in ((-.030, .068, -.459, .028, .36), (.030, .068, -.459, .028, .36),
+                          (-.105, .048, -.488, .030, .32), (.105, .048, -.488, .030, .32)):
+    ship.exhaust("fusion", V(x, y_, float(F(z)) - .006), r, long)
 k.centre(ship)
 ship.write(output("fusion_battleship"))

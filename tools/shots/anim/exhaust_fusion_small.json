@@ -1,0 +1,114 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    37,
+    23
+   ],
+   "type": "military:fusion_submarine",
+   "owner": 0
+  },
+  {
+   "at": [
+    37,
+    25
+   ],
+   "type": "military:fusion_transport",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  39,
+  25
+ ],
+ "anim": {
+  "seconds": 8.0,
+  "events": [
+   {
+    "at": 0.3,
+    "move": {
+     "from": [
+      37,
+      23
+     ],
+     "path": [
+      [
+       38,
+       23
+      ],
+      [
+       39,
+       23
+      ],
+      [
+       40,
+       23
+      ],
+      [
+       41,
+       23
+      ],
+      [
+       42,
+       23
+      ]
+     ]
+    }
+   },
+   {
+    "at": 0.3,
+    "move": {
+     "from": [
+      37,
+      25
+     ],
+     "path": [
+      [
+       38,
+       25
+      ],
+      [
+       39,
+       25
+      ],
+      [
+       40,
+       25
+      ],
+      [
+       41,
+       25
+      ],
+      [
+       42,
+       25
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    39,
+    23
+   ],
+   [
+    39,
+    25
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "pitch": 38,
+   "yaw": -55,
+   "distance": 6.0
+  }
+ }
+}

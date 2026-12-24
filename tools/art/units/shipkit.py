@@ -146,6 +146,7 @@ class Ship:
         self.parts: dict[str, dict] = {}
         self.pivots: dict[str, np.ndarray] = {}
         self.markers: dict[str, list] = {}
+        self.aims: dict[str, tuple] = {}  # exhaust marker -> (direction, radius, plume length)
         self.current = "hull"
         self.count = 0
 
@@ -159,6 +160,14 @@ class Ship:
         """An empty node under the current part, for the game to read a place from (a gun's muzzle); it draws nothing and
         moves with its part."""
         self.markers.setdefault(self.current, []).append((name, np.asarray(at, float)))
+
+    def exhaust(self, style, at, radius, length, toward=(0, 0, -1)):
+        """A nozzle for the game's engine exhaust (src/Ariel.Godot/Exhaust/ExhaustRig.cs, which lists the styles): a
+        marker at the nozzle's mouth whose +Z points the way the gas goes, scaled to the nozzle's radius and the plume's
+        length."""
+        name = f"exhaust_{style}_{len(self.aims) + 1}"
+        self.marker(name, at)
+        self.aims[name] = (unit(np.asarray(toward, float)), radius, length)
 
     def muzzles(self, at):
         """Muzzle markers for both sides of a hull: at(side) gives the places of one side, port (+1) then starboard (-1)."""
@@ -349,6 +358,9 @@ class Ship:
                     entry["pbrMetallicRoughness"]["baseColorFactor"] = [0.012, 0.19, 0.69, 1.0]
                 if name in ("cloth", "owner"):
                     entry["doubleSided"] = True
+                if name == "drive":  # a fusion drive's cool light (kit_future.cool_drives)
+                    entry["emissiveTexture"] = {"index": texture}
+                    entry["emissiveFactor"] = [0.45, 0.7, 1.0]
                 if name == "lantern":
                     entry["emissiveTexture"] = {"index": texture}
                     entry["emissiveFactor"] = [0.8, 0.65, 0.4]
@@ -386,7 +398,14 @@ class Ship:
             origin = self.pivots.get(name, V(0, low, 0))
             for marker, at in self.markers.get(name, []):
                 nodes[i].setdefault("children", []).append(len(nodes))
-                nodes.append({"name": marker, "translation": [float(v) for v in at - origin]})
+                node = {"name": marker, "translation": [float(v) for v in at - origin]}
+                if marker in self.aims:
+                    d, radius, length = self.aims[marker]
+                    # the shortest turn from +Z onto d
+                    q = V(-d[1], d[0], 0, 1 + d[2]) if d[2] > -0.999999 else V(0, 1, 0, 0)
+                    node["rotation"] = [float(v) for v in q / np.linalg.norm(q)]
+                    node["scale"] = [radius, radius, length]
+                nodes.append(node)
         glb.doc["nodes"] = nodes
         glb.doc["scenes"] = [{"nodes": list(range(tops))}]
         glb.write(path)

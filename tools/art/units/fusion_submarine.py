@@ -12,6 +12,9 @@ import kit_future as k  # noqa: E402
 ship = Ship()
 
 
+k.cool_drives()
+
+
 def section(w, lo, hi):
     m = (lo + hi) / 2
     return [(0, lo), (w * .62, lo + .004), (w, m - .02), (w * .97, m + .025), (w * .64, hi)]
@@ -98,9 +101,9 @@ for i in range(20):
     a = math.tau * i / 20
     r = V(math.cos(a), math.sin(a), 0)
     ship.tube("red", [V(0, CY, -.384) + r * .074, V(0, CY, -.420) + r * .066], .006, 4, (True, True))
-ship.tube("glow", [V(0, CY, z) for z in (-.405, -.435, -.458, -.468)], [.052, .045, .028, .004], 14)
+ship.tube("drive", [V(0, CY, z) for z in (-.405, -.435, -.458, -.468)], [.052, .045, .028, .004], 14)
 for s in (1, -1):
-    k.grille(ship, "glow", (s * .056, .052, -.27), V(0, 0, .07), V(0, .018, 0), (s, -.3, 0), 3)
+    k.grille(ship, "drive", (s * .056, .052, -.27), V(0, 0, .07), V(0, .018, 0), (s, -.3, 0), 3)
 
 
 def fin(direction, root_r, span, tip_chord=.040):
@@ -135,5 +138,7 @@ fin((-.80, -.40, 0), .055, .120)
 ship.part("hull")  # the sensor pods' eyes, where its rail guns fire from
 for s in (1, -1):
     ship.marker(f"muzzle_{'port' if s > 0 else 'starboard'}", V(s * .200, .075, .515))
+ship.part("hull")  # the reactor's glow: the boat runs low, so it wakes rather than flames
+ship.exhaust("wake", V(0, CY, -.455), .060, .22)
 k.centre(ship)
 ship.write(output("fusion_submarine"))

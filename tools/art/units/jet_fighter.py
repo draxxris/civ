@@ -89,4 +89,5 @@ pod(ship, (0, top + .006, -.425), .13, .016, nose="grey", body="grey", band="gre
 plate(ship, "white", [V(.004, Y - .055, -.27), V(.004, Y - .12, -.36), V(.004, Y - .115, -.39), V(.004, Y - .055, -.40)],
       V(.008, 0, 0))
 plate(ship, "grey", [V(.004, Y - .055, .34), V(.004, Y - .09, .27), V(.004, Y - .09, .24), V(.004, Y - .055, .22)], V(.008, 0, 0))
+ship.exhaust("early", V(0, Y + .008, -.49), .036, .20)
 write(ship, "jet_fighter")

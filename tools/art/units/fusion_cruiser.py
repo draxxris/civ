@@ -12,6 +12,9 @@ import kit_future as k  # noqa: E402
 ship = Ship()
 
 
+k.cool_drives()
+
+
 def section(w, keel, sheer):
     h = sheer - keel
     return [(0, keel), (w * .62, keel + h * .03), (w, keel + h * .36), (w * .99, keel + h * .68), (w * .72, sheer)]
@@ -61,7 +64,8 @@ for s in (1, -1):
 
 # the two drives, their glowing mouths raked up and aft
 for s in (1, -1):
-    k.drive(ship, s * .072, -.466, .098, .030, .122)
+    k.drive(ship, s * .072, -.466, .098, .030, .122, glow="drive")
+    ship.exhaust("fusion", V(s * .072, .076, -.452), .042, .40, (0, .12, -1))
 ship.tube("gold", [V(-.098, .142, -.398), V(-.055, .142, -.398), V(-.040, .120, -.401)], .0055, 4, (True, True))
 ship.tube("gold", [V(.098, .142, -.398), V(.055, .142, -.398), V(.040, .120, -.401)], .0055, 4, (True, True))
 
