@@ -1,0 +1,41 @@
+{
+ "Iron Rails": {
+  "song_id": "AkQ4lEdBExMUULLReIw0",
+  "role": "anchor"
+ },
+ "Great Exposition": {
+  "role": "variant",
+  "anchor": "Iron Rails"
+ },
+ "Smokestack Dawn": {
+  "role": "variant",
+  "anchor": "Iron Rails"
+ },
+ "Wings Aloft": {
+  "song_id": "J1AMk7nUzfIXz2RSpb6D",
+  "role": "anchor"
+ },
+ "Steel Horizon": {
+  "role": "variant",
+  "anchor": "Wings Aloft"
+ },
+ "Gaslight Evening": {
+  "role": "variant",
+  "anchor": "Wings Aloft"
+ },
+ "Letters Home": {
+  "song_id": "RdCI4eMW9gBO7ytdP7Kt",
+  "role": "anchor"
+ },
+ "Long Winter": {
+  "role": "variant",
+  "anchor": "Letters Home"
+ },
+ "Hard Reckoning": {
+  "role": "variant",
+  "anchor": "Letters Home"
+ },
+ "Trenchline": {
+  "role": "combat"
+ }
+}

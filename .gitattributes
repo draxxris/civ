@@ -34,3 +34,4 @@ docs/resource-concepts/**/*.webp filter=lfs diff=lfs merge=lfs -text
 docs/unit-concepts/**/*.jpg filter=lfs diff=lfs merge=lfs -text
 docs/unit-concepts/**/*.webp filter=lfs diff=lfs merge=lfs -text
 tools/music/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
+sound-review/**/*.mp3 filter=lfs diff=lfs merge=lfs -text

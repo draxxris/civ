@@ -1,0 +1,14 @@
+{"era":"industrial",
+ "palette":"full orchestra, piano, warm strings, french horns, snare and timpani, steady building pulse, cinematic strategy-game theme from the age of steam, steel and early flight",
+ "avoid":["vocals","electronic","synth"],
+ "groups":[
+  {"anchor":{"name":"Iron Rails","prompt":"Factories and railways, relentless mechanical pulse, driving strings and brass, proud industry."},
+   "variants":[{"name":"Great Exposition","mood":"grand and proud world's fair, triumphant brass fanfares","styles":["majestic","celebratory"]},
+               {"name":"Smokestack Dawn","mood":"quiet city waking, solo piano and soft strings, slow build","styles":["gentle","hopeful"]}]},
+  {"anchor":{"name":"Wings Aloft","prompt":"Early aviation and expansion, soaring french horns and sweeping strings, open and optimistic."},
+   "variants":[{"name":"Steel Horizon","mood":"confident expansion and progress, bright and forward-moving","styles":["optimistic","rising"]},
+               {"name":"Gaslight Evening","mood":"warm city lights at dusk, lilting waltz-like strings and piano","styles":["warm","nostalgic"]}]},
+  {"anchor":{"name":"Letters Home","prompt":"Homefront, bittersweet and tender, solo violin and piano with gentle strings, longing."},
+   "variants":[{"name":"Long Winter","mood":"slow reflective strings and lone horn, sorrowful and still","styles":["somber","slow"]},
+               {"name":"Hard Reckoning","mood":"crisis and resolve, building dramatic tension towards defiance","styles":["dramatic","building"]}]}],
+ "combat":{"name":"Trenchline","prompt":"Combat theme: war, driving snare and timpani ostinato, aggressive low strings and brass stabs, tense and relentless, mechanized battle."}}
