@@ -31,6 +31,8 @@ internal sealed partial class MapRenderer
         public float[] Durations { get; init; } = [];
         public float StrikesEnd { get; init; }
         public float FinaleDuration { get; init; }
+        /// <summary>Seconds the winner takes to move up, when it <see cref="Slides"/>.</summary>
+        public float SlideTime { get; init; }
     }
 
     private readonly Dictionary<int, UnitActor> _actors = new();
@@ -58,25 +60,47 @@ internal sealed partial class MapRenderer
                 _actors.Remove(unit.Id);
                 actor = null;
             }
+            bool reused = actor != null;
             if (actor == null)
             {
                 actor = NewActor(art, unit.Owner, unit.Id);
                 _actors[unit.Id] = actor;
                 AddChild(actor);
             }
-            actor.Anchor = at;
+            actor.Anchor = SurfaceAnchor(at, actor);
             actor.Position = actor.Anchor;
-            actor.Rotation = new Vector3(0, FacingOf(unit), 0);
+            float yaw = FacingOf(unit);
+            if (reused && actor.Ship != null) actor.Ship.SteerTo(yaw);
+            else actor.Rotation = new Vector3(0, yaw, 0);
             actor.SetHealth(health);
             actor.Play(_session.ActivityOf(unit) is UnitActivity.Fortify or UnitActivity.Sentry ? "fortify" : "idle");
+            actor.SeatOnGround();
         }
         foreach (var id in _actors.Keys.Where(id => !wanted.Contains(id)).ToList())
         {
             _actors[id].QueueFree();
             _actors.Remove(id);
-            _lastHex.Remove(id);
-            _facing.Remove(id);
+            // Keep facing across walks, battles and stack hiding; only forget units removed from the game.
+            if (_session.Sim.State.FindUnit(id) == null)
+            {
+                _lastHex.Remove(id);
+                _facing.Remove(id);
+            }
         }
+    }
+
+    private float SurfaceY(UnitActor actor, float x, float z) =>
+        (actor.Walk != null ? DrawnAt(x, z) : GroundAt(x, z)) + WalkLift;
+
+    private Vector3 SurfaceAnchor(Vector3 at, UnitActor actor) =>
+        new(at.X, SurfaceY(actor, at.X, at.Z), at.Z);
+
+    private Vector3 StandAnchor(Hex hex, UnitActor actor, float? nearX = null)
+    {
+        var at = PositionOf(hex) + StandOffsetOf(hex);
+        if (nearX is { } x && Period > 0) at.X += Mathf.Round((x - at.X) / Period) * Period;
+        at.Y = SurfaceY(actor, at.X, at.Z);
+        return at;
     }
 
     /// <summary>An actor showing <paramref name="art"/> in the owner's colour; <paramref name="unit"/> keeps a ship's idle
@@ -84,7 +108,7 @@ internal sealed partial class MapRenderer
     private UnitActor NewActor(string art, int owner, int unit) => NewActor(art, OwnerColor(owner), unit);
 
     private UnitActor NewActor(string art, Color colour, int unit) =>
-        new(_models.Instantiate(art, colour), colour, _models.ShipOf(art), _sea, unit) { Ground = GroundAt, Art = art };
+        new(_models.Instantiate(art, colour), colour, _models.ShipOf(art), _sea, unit) { Ground = DrawnAt, Art = art };
 
     /// <summary>One of the six hex facings: the direction of the unit's last step, or the previous facing.</summary>
     private float FacingOf(Unit unit)
@@ -142,7 +166,7 @@ internal sealed partial class MapRenderer
         var strikes = Strikes(p);
         // An unarmed ship strikes no blows.
         strikes = strikes.Where(byAttacker => (byAttacker ? attacker : defender).Ship?.Attack.Armed != false).ToArray();
-        var durations = strikes.Select(byAttacker => (byAttacker ? attacker : defender).Ship?.Attack.Duration ?? StrikeTime).ToArray();
+        var durations = strikes.Select(byAttacker => DurationOf(byAttacker ? attacker : defender)).ToArray();
         float prelude = attacker.Ship?.Attack.Armed == true || defender.Ship?.Attack.Armed == true ? TurnTime : 0;
         var loser = p.LoserId == p.AttackerId ? attacker : defender;
         ComeAbout(attacker, defender);
@@ -150,9 +174,14 @@ internal sealed partial class MapRenderer
         return new Battle(p, attacker, defender, from, to, strikes, slides)
         {
             Prelude = prelude, Durations = durations, StrikesEnd = prelude + durations.Sum(),
-            FinaleDuration = p.LoserDied && loser.Ship is { } sunk ? sunk.SinkDuration : FinaleTime,
+            FinaleDuration = !p.LoserDied ? FinaleTime
+                : loser.Ship is { } sunk ? sunk.SinkDuration
+                : loser.Walk is { } legs && !loser.HasClip("die") ? legs.DeathDuration : FinaleTime,
+            SlideTime = FinaleTime * MoveTimeScale,
         };
     }
+
+    private static float DurationOf(UnitActor actor) => actor.Ship?.Attack.Duration ?? actor.Siege?.Duration ?? StrikeTime;
 
     /// <summary>Put a fighter on its plot. A ship keeps the way it was lying and comes round from there.</summary>
     private void StandIn(UnitActor actor, int unit, Vector3 at, Vector3 toEnemy)
@@ -208,18 +237,25 @@ internal sealed partial class MapRenderer
         if (b.Playback.LoserDied)
         {
             var loser = b.Playback.LoserId == b.Playback.AttackerId ? a : d;
-            if (!loser.HasClip("die")) loser.Fall = f;
+            if (!loser.HasClip("die") && loser.Walk?.Dying != true) loser.Fall = f;
         }
+        float done = b.FinaleDuration;
         if (b.Slides)
         {
             // The winner moves up once the loser is out of its way: at the end of a long finale.
-            float s = Mathf.Clamp((since - (b.FinaleDuration - FinaleTime)) / FinaleTime, 0f, 1f);
-            if (s > 0) a.TurnToward(b.To - b.From);
+            float start = b.FinaleDuration - FinaleTime;
+            done = Mathf.Max(done, start + b.SlideTime);
+            float s = Mathf.Clamp((since - start) / b.SlideTime, 0f, 1f);
+            if (s > 0)
+            {
+                a.TurnToward(b.To - b.From);
+                a.Play(s < 1f ? "run" : "idle");
+            }
             var at = b.From.Lerp(b.To, s * s * (3 - 2 * s));
             at.Y = GroundAt(at.X, at.Z) + 0.015f;
             a.Anchor = at;
         }
-        if (since >= b.FinaleDuration + HoldTime) EndBattle(b);
+        if (since >= done + HoldTime) EndBattle(b);
     }
 
     private void StartFinale(Battle b)
@@ -269,30 +305,53 @@ internal sealed partial class MapRenderer
             hitter.Play("attack", b.Durations[i]);
             victim.Play("hurt", b.Durations[i]);
             hitter.Ship?.Attack.Fire(hitter.Ship, victim.Position, _sea);
+            hitter.Siege?.Strike(victim.Position + Vector3.Up * 0.1f);
             var p = b.Playback;
             _sounds.Play(_session.Voice(attackerHits ? p.AttackerType : p.DefenderType, Audio.UnitSound.Attack));
             _sounds.Play(_session.Voice(attackerHits ? p.DefenderType : p.AttackerType, Audio.UnitSound.Hurt));
         }
-        if (!b.Landed && into >= (hitter.Ship?.Attack.HitAt ?? b.Durations[i] * 0.4f))
+        if (!b.Landed && into >= (hitter.Ship?.Attack.HitAt ?? hitter.Siege?.HitAt ?? b.Durations[i] * 0.4f))
         {
             b.Landed = true;
             victim.Ship?.Hit(hitter.Position, hitter.Ship?.Attack.Impact ?? 1);
         }
         bool lunges = hitter.Ship == null && !hitter.HasClip("attack");
-        hitter.Lunge = lunges ? Mathf.Sin(f * Mathf.Pi) * MaxLunge : 0;
+        hitter.Lunge = lunges ? Mathf.Sin(f * Mathf.Pi) * (hitter.Siege?.Advance ?? MaxLunge) : 0;
         hitter.Shake = 0;
         victim.Lunge = 0;
-        victim.Shake = !victim.HasClip("hurt") && f > 0.4f ? Mathf.Sin(f * 50f) * 0.05f * (1 - f) : 0;
+        victim.Shake = !victim.HasClip("hurt") && b.Landed ? Mathf.Sin(f * 50f) * 0.05f * (1 - f) : 0;
     }
 
     private void EndBattle(Battle b)
     {
+        var p = b.Playback;
+        var dir = b.To - b.From;
+        if (dir.X * dir.X + dir.Z * dir.Z > 1e-6f)
+        {
+            if (b.Attacker.Ship == null || b.Slides)
+            {
+                _facing[p.AttackerId] = Mathf.Atan2(dir.X, dir.Z);
+                _lastHex.Remove(p.AttackerId);
+            }
+            if (b.Defender.Ship == null)
+            {
+                _facing[p.DefenderId] = Mathf.Atan2(-dir.X, -dir.Z);
+                _lastHex.Remove(p.DefenderId);
+            }
+        }
+        if (p.LoserDied)
+        {
+            _facing.Remove(p.LoserId);
+            _lastHex.Remove(p.LoserId);
+        }
         b.Attacker.QueueFree();
         b.Defender.QueueFree();
-        _battleIds.Remove(b.Playback.AttackerId);
-        _battleIds.Remove(b.Playback.DefenderId);
-        SetWalkerVisible(b.Playback.AttackerId, true);
-        SetWalkerVisible(b.Playback.DefenderId, true);
+        _battleIds.Remove(p.AttackerId);
+        _battleIds.Remove(p.DefenderId);
+        SetWalkerVisible(p.AttackerId, true);
+        SetWalkerVisible(p.DefenderId, true);
+        if (_walkers.TryGetValue(p.AttackerId, out var aw)) aw.Actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(p.AttackerId), 0);
+        if (_walkers.TryGetValue(p.DefenderId, out var dw)) dw.Actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(p.DefenderId), 0);
         _battle = null;
         _battlesDone++;
         _revision = -1;

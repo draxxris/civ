@@ -8,6 +8,8 @@ texture are built, and what must be true before a model is committed.
 | [A. Concept to Blender](#a-concept-to-blender) | One-off models: resources, improvements, animals | An agent's Blender or Python code, after a chosen concept | Code: shared surface kinds, or a texture baked for the model |
 | [B. Generated rocks](#b-generated-rocks) | Boulders, stumps, clusters, quarry faces, cut blocks | `tools/art/rockgen`, from a seed | `tools/art/rockgen`, baked and painted by code |
 
+Unit models that move follow [C. Animating a unit](#c-animating-a-unit).
+
 They combine: the quarry was chosen as a concept (A) and is built from generated rocks (B).
 Both end with the same [checks in the game](#checks-in-the-game).
 
@@ -200,6 +202,72 @@ Neither is used:
 The test does not settle the question. What was sent had already been painted by code, so the
 image model changed little. To try again, send a plain, unpainted layout of a model whose shape
 is final, and plan how to blend the seams first.
+
+---
+
+## C. Animating a unit
+
+The builders in `tools/art/units/` write no animation clips. A model supplies **named parts**
+with their pivots in the right place, and the client moves them in code. One rig then serves
+every unit that names its parts the same way.
+
+| What moves a unit | Used for | Code |
+| --- | --- | --- |
+| Ship rig | Units with `shipAnimation` in their data: bob, turning, wake, rowing, attacks, sinking | `Ships/ShipRig.cs`, `ShipAttackStyle.cs`, `SeaEffects.cs` |
+| Walk rig | Any unit with at least two `leg_*` → `shin_*` (→ `foot_*`) chains: distance-tied walk cycle, slope-adapted feet, body bob/sway, smooth turning and settling | `WalkRig.cs` |
+| Walk rig: death | Any walk-rig unit without a `die` clip: more than two legs splay, figures with `arm_*` fall forward, other bipeds crash onto one side; flash, sparks and smoke, then the wreck fades | `WalkRig.Collapse.cs` |
+| Part spinner | Any unit with `propeller_*` or `rotor_*` nodes | `PartSpinner.cs` |
+| Siege rig | The attack of a unit with a `throwing_arm` (with its `projectile`, and on a trebuchet a `sling` and `counterweight`), a `ram` (on `hanger_N` ropes) or a rack of `arrows` (beside `muzzle_N` markers) | `Siege/SiegeRig.cs` |
+| Wheel & track rig | Any unit without a `run` clip that has `wheel*` or `track*` meshes: calm distance-driven wheel spin, tread scroll, and slight ground sink | `WheelRig.cs`, `shaders/track_tread.gdshader` |
+| Clips in the GLB | Older models only: `idle`, `run`, `fortify`, `attack`, `hurt`, `die` (aliases in `UnitActor.Aliases`) | `UnitActor.Play` |
+| Fallback pose | Any clip a model lacks: lunge, shake and fall | `UnitActor.cs`, driven by the battle playback |
+
+Paths are under `src/Ariel.Godot/`. The ship node names and attack styles are listed in its
+[README](../src/Ariel.Godot/README.md#ship-animations).
+
+### Parts in the builder
+
+- `ship.part(name, pivot=(x, y, z))` starts a node. Put the pivot where the part really turns:
+  the hub, the axle, the hip, the knee, the oarlock. A part without a good pivot cannot be
+  animated.
+- A part that rides another is its child: give the parents when writing the model, so a shin
+  follows its thigh.
+- Name numbered parts `name_1`, `name_2`; sides `_l` and `_r`. Names already in use include
+  `turret_N`, `oar_left_N`, `propeller_N`, `rotor_N`, `leg_l`, `shin_l`, `foot_l`, `arm_l`,
+  `forearm_l`, `wheel_N`. Read the builder for a unit's actual names.
+- `ship.marker("muzzle_1", at)` adds an empty node where shots leave from. It moves with the
+  part it was added under.
+- Keep everything that must not spin out of a `rotor_*` or `propeller_*` node. Start the next
+  part explicitly after the blades.
+- Check the pivots by turning each part before writing code: no gap may open and nothing may
+  pass through the body over the motion's range.
+
+### Code rigs
+
+- Drive motion from node names and unit data, never from a unit's id.
+- Keep the rest transform and pose relative to it.
+- No allocations per frame; a unit that is not moving should not process.
+- A model without the named parts keeps the fallback pose.
+
+Sails billow without moving a node: `ship.sail` and `kit_oared.sail` store in `TEXCOORD_1` how far each vertex moves
+when full (0 where it is made fast, chosen by `pin`; give ropes and trim along an edge the same `sway`), and
+`Ships/SailCloth.cs` with `shaders/sail_cloth.gdshaderinc` fills the `sail_N` meshes while the ship is under way.
+
+`PartSpinner` is the smallest example: it finds nodes by prefix, takes the thinnest side of
+each mesh as its axis and turns it about the node's origin. `ShipRig` is the full one.
+
+### Review
+
+`mise run shot:anim -- NAME` records a scripted scene from `tools/shots/anim/NAME.json` as two
+MP4s, close up and at gameplay zoom ([SCREENSHOTS.md](SCREENSHOTS.md#animation-clips-mise-run-shotanim)).
+A scene is a scenario plus an `anim` script of moves and battles (`Debug/DebugAnimation.cs`).
+Add one for each new kind of motion. Then look at the frames:
+
+- [ ] Each part turns about its joint, with no gaps or clipping.
+- [ ] Feet, wheels and hulls stay on the ground or water: no sliding, floating or sinking.
+- [ ] The motion reads at gameplay zoom.
+- [ ] Idle, move, attack and death still work, including for units without the new parts.
+- [ ] The developer approves the clips before it is applied to more units.
 
 ---
 

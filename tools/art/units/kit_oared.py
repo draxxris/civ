@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from shipkit import V, uv_of, unit
+from shipkit import V, billow, laced, uv_of, unit
 
 UP = V(0, 1, 0)
 
@@ -51,13 +51,14 @@ def deck_height(hull, z, t):
 
 
 # ---------------------------------------------------------------------- sails
-def sail(ship, corners, belly, bands=None, nu=10, edges=None, rows=4, hem="rope", droop=0.0):
+def sail(ship, corners, belly, bands=None, nu=10, edges=None, rows=4, hem="rope", droop=0.0, pin=laced):
     """corners: top0, top1, bottom1, bottom0.  bands: list of (top(u), cell) from the foot upwards; the last top should
     give 1.  edges: extra u values where a painted stripe starts.  A column's cell may be chosen by passing cell as a
     function of u."""
     t0, t1, b1, b0 = (np.asarray(c, float) for c in corners)
     belly = np.asarray(belly, float)
     bands = bands or [(lambda u: 1.0, "sail")]
+    sway = billow(belly, pin)
 
     def at(u, v):
         top, low = t0 + (t1 - t0) * u, b0 + (b1 - b0) * u
@@ -85,12 +86,12 @@ def sail(ship, corners, belly, bands=None, nu=10, edges=None, rows=4, hem="rope"
                         continue
                     ship._emit(name, np.array(pts), np.array([normal(*p) for p in tri]),
                                uv_of(name, np.array([p[0] for p in tri]), np.array([p[1] for p in tri])),
-                               np.ones(3), [(0, 1, 2)])
+                               np.ones(3), [(0, 1, 2)], [sway(*p) for p in tri])
             low = top
     if hem:
-        for edge in ([at(0, v) for v in np.linspace(0, 1, 6)], [at(1, v) for v in np.linspace(0, 1, 6)],
-                     [at(u, 0) for u in np.linspace(0, 1, 9)]):
-            ship.tube(hem, edge, .0022, 3)
+        for edge in ([(0, v) for v in np.linspace(0, 1, 6)], [(1, v) for v in np.linspace(0, 1, 6)],
+                     [(u, 0) for u in np.linspace(0, 1, 9)]):
+            ship.tube(hem, [at(*p) for p in edge], .0022, 3, sway=[sway(*p) for p in edge])
     return at
 
 

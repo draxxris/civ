@@ -82,6 +82,11 @@ builder in `tools/art/units/`:
 | `turret_N` with `muzzle*` children | trained on the target; rests the way its muzzles point |
 | `oar_left_N`, `oar_right_N` | rowed under way, each about its own pivot (the oarlock) |
 
+The wake follows the outline the hull cuts in the water (`Ships/ShipWaterline.cs`, measured from the triangles), so it
+starts at the stem whatever overhangs it. Parts named `oar_*`, `sail*`, `flag*` and `propeller*` are left out of that
+outline; the hull must reach below the water (`ModelDraft`). An oar's blade is taken to be the end furthest outboard of
+its pivot, and splashes where it goes in at the start of each stroke.
+
 A new way of fighting is a new `ShipAttack` value and style. `mise run shot:anim` records review clips.
 
 ## Unattended CLI Switches (Screenshots & Smoke Checks)

@@ -1,0 +1,129 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    23
+   ],
+   "type": "automatons",
+   "owner": 1
+  },
+  {
+   "at": [
+    40,
+    23
+   ],
+   "type": "walker",
+   "owner": 0
+  },
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "automatons",
+   "owner": 1
+  },
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "assault_mech",
+   "owner": 0
+  },
+  {
+   "at": [
+    39,
+    25
+   ],
+   "type": "automatons",
+   "owner": 1
+  },
+  {
+   "at": [
+    40,
+    25
+   ],
+   "type": "scout_mech",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 15.4,
+  "events": [
+   {
+    "at": 0.4,
+    "battle": {
+     "attacker": [
+      39,
+      23
+     ],
+     "defender": [
+      40,
+      23
+     ],
+     "winner": "attacker",
+     "died": true
+    }
+   },
+   {
+    "at": 5.4,
+    "battle": {
+     "attacker": [
+      39,
+      24
+     ],
+     "defender": [
+      40,
+      24
+     ],
+     "winner": "attacker",
+     "died": true
+    }
+   },
+   {
+    "at": 10.4,
+    "battle": {
+     "attacker": [
+      39,
+      25
+     ],
+     "defender": [
+      40,
+      25
+     ],
+     "winner": "attacker",
+     "died": true
+    }
+   }
+  ],
+  "look": [
+   [
+    39,
+    24
+   ],
+   [
+    40,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "pitch": 34,
+   "yaw": 20,
+   "distance": 4.8
+  }
+ }
+}

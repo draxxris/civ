@@ -122,10 +122,12 @@ for name, z in (("wheel_f", .262), ("wheel_b", -.262)):
     pole(ship, "brown", (-.285, .104, z), (.285, .104, z), .018, sides=8)
 
 # ---------------------------------------------------------------------- the throwing arm
-LEAN = math.radians(38)  # forward of upright
-AIM = V(0, math.cos(LEAN), math.sin(LEAN))
-FACE = V(0, math.sin(LEAN), -math.cos(LEAN))  # the spoon's hollow, up and back
-ship.part("arm", pivot=HUB)
+# The model rests cocked, leaning back over the winch; the game draws it a little further and swings it forward. The
+# hollow is on the arm's forward side, so it opens upward while loaded and faces the target as the arm comes up.
+LEAN = math.radians(55)  # back of upright
+AIM = V(0, math.cos(LEAN), -math.sin(LEAN))
+FACE = V(0, math.sin(LEAN), math.cos(LEAN))  # the spoon's hollow, up and forward
+ship.part("throwing_arm", pivot=HUB)
 
 
 def along(t, out=0.0):
@@ -143,14 +145,16 @@ for t, turns in ((-.150, 5), (.090, 3), (.285, 4)):
     lashing(ship, along(t), AIM, .045 if t < .2 else .040, turns, .0095, 8, 3)
 # the spoon
 bowl = along(.442)
-lathe(ship, "brown", bowl, FACE, [(-.034, .030), (-.024, .066), (.004, .088), (.026, .086), (.030, .070),
-                                  (.012, .060), (.000, .034), (-.002, .001)], 16,
+lathe(ship, "brown", bowl, FACE, [(-.034, .030), (-.024, .066), (.004, .088), (.036, .086), (.040, .071),
+                                  (.016, .061), (.000, .036), (-.002, .001)], 16,
       shades=[.6, .85, 1, 1, .9, .6, .5, .5])
-torus(ship, "amber", bowl + FACE * .028, FACE, .077, .0085, 18, 5)
-stone = bowl + FACE * .034
+torus(ship, "amber", bowl + FACE * .038, FACE, .078, .0085, 18, 5)
+stone = bowl + FACE * .032
+# its own part, so the game can throw it
+ship.part("projectile", pivot=stone)
 lathe(ship, "steel", stone, unit(FACE + X * .25), [(-.048, .010), (-.034, .036), (-.008, .051), (.022, .046),
                                                    (.042, .028), (.050, .001)], 9,
       shades=[.55, .8, 1, 1, 1, 1])
 ship.marker("muzzle_1", stone)
 
-write(ship, "catapult")
+write(ship, "catapult", {"projectile": "throwing_arm"})

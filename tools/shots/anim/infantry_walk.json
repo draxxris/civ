@@ -1,0 +1,28 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "tiles": [
+  { "at": [40, 24], "kind": "Hills" },
+  { "at": [40, 25], "kind": "Hills" }
+ ],
+ "clearUnits": true,
+ "units": [
+  { "at": [39, 24], "type": "automatons", "owner": 0 },
+  { "at": [39, 25], "type": "power_armored_infantry", "owner": 0 }
+ ],
+ "focus": [40, 24],
+ "anim": {
+  "seconds": 5.0,
+  "events": [
+   { "at": 0.4, "move": { "from": [39, 24], "path": [[40, 24], [41, 24]] } },
+   { "at": 0.4, "move": { "from": [39, 25], "path": [[40, 25], [41, 25]] } }
+  ],
+  "look": [[40, 24], [40, 25]]
+ },
+ "views": {
+  "close": { "pitch": 22, "yaw": 22, "distance": 4.5 }
+ }
+}

@@ -81,6 +81,8 @@ internal sealed partial class SeaEffects : Node3D
     public SeaEffects()
     {
         Name = "SeaEffects";
+        // After the ships have moved, so the foam along their hulls does not trail them by a frame.
+        ProcessPriority = 1;
         _foam = new Pool(this, 384, "sea_foam", DrawOrder.Falls);
         _smoke = new Pool(this, 1024, "sea_puff", DrawOrder.Mist);
         _spray = new Pool(this, 512, "sea_puff", DrawOrder.Mist);
@@ -94,7 +96,9 @@ internal sealed partial class SeaEffects : Node3D
     public float Clock { get; private set; }
 
     /// <summary>The height ships float at under an actor's feet, below its anchor.</summary>
-    private const float WaterBelowAnchor = 0.015f;
+    public const float WaterBelowAnchor = 0.015f;
+    /// <summary>How far above the water foam lies, to be seen over it.</summary>
+    public const float FoamLift = 0.012f;
 
     public float Range(float from, float to) => from + (float)_random.NextDouble() * (to - from);
 
@@ -150,13 +154,13 @@ internal sealed partial class SeaEffects : Node3D
     }
 
     /// <summary>An arrow loosed high from <paramref name="from"/> to fall on <paramref name="to"/>.</summary>
-    public void Arrow(Vector3 from, Vector3 to, float seconds, float delay)
+    public void Arrow(Vector3 from, Vector3 to, float seconds, float delay, float halfLength = 0.085f)
     {
         const float Gravity = 6f;
         var velocity = (to - from) / seconds + Vector3.Up * (Gravity * seconds / 2);
         var p = New(from, velocity, 0.012f, 0.012f, seconds, new Color(0.13f, 0.08f, 0.04f), delay);
         p.Gravity = Gravity;
-        p.Shape = 0.085f; // Half the arrow's length.
+        p.Shape = halfLength;
         _arrows.Add(p);
     }
 
@@ -223,12 +227,12 @@ internal sealed partial class SeaEffects : Node3D
     /// <summary>The water's height at a point: the surface the map seats things on.</summary>
     public Func<float, float, float>? Water { get; init; }
 
-    private float Surface(Vector3 at) => (Water?.Invoke(at.X, at.Z) ?? at.Y - WaterBelowAnchor) + 0.012f;
+    private float Surface(Vector3 at) => (Water?.Invoke(at.X, at.Z) ?? at.Y - WaterBelowAnchor) + FoamLift;
 
-    public ShipWake StartWake(float halfBeam)
+    public ShipWake StartWake(ShipWaterline hull)
     {
         _wakeMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/wake.gdshader"), RenderPriority = DrawOrder.Falls };
-        var wake = new ShipWake(halfBeam, _wakeMaterial, Surface);
+        var wake = new ShipWake(hull, _wakeMaterial, Surface);
         _wakes.Add(wake);
         AddChild(wake);
         return wake;

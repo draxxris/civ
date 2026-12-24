@@ -10,14 +10,17 @@ namespace Ariel.Client;
 /// </summary>
 internal sealed partial class MapRenderer
 {
-    /// <summary>Seconds a step takes; a ship takes longer, so that its oars and wake can be seen.</summary>
+    /// <summary>Base seconds a step takes, before <see cref="MoveTimeScale"/>; a ship takes longer, so that its oars and wake
+    /// can be seen.</summary>
     private const float StepTime = 0.22f, SailTime = 0.6f, WalkLift = 0.015f;
     /// <summary>Longest run of steps a walker plays at full length; longer runs speed up to fit.</summary>
     private const int FullSpeedSteps = 6;
+    /// <summary>The player's pace of movement (<see cref="ClientPreferences.MoveTimeScale"/>).</summary>
+    public float MoveTimeScale { get; set; } = new ClientPreferences().MoveTimeScale;
 
     /// <summary>One step of a walk. <paramref name="Art"/> is the unit's art once its move is over, which the session
     /// records for every step of it.</summary>
-    private readonly record struct Step(Vector3 From, Vector3 To, int After, string Art);
+    private readonly record struct Step(Vector3 From, Vector3 To, Hex ToHex, int After, string Art);
 
     private sealed class Walker(UnitActor actor, string type)
     {
@@ -27,8 +30,11 @@ internal sealed partial class MapRenderer
         /// <summary>Whether the walk has made its move sound: once a walk, when it first sets off.</summary>
         public bool Heard { get; set; }
         public Queue<Step> Steps { get; } = new();
-        public float Time { get; set; } = -1; // Negative until the first step may start.
+        public Vector3 StepFrom { get; set; }
+        public Vector3 StepTo { get; set; }
+        public float Time { get; set; } = -1; // The share of the step walked; negative until it may start.
         public bool First { get; set; } = true;
+        public bool Moving { get; set; }
     }
 
     private readonly Dictionary<int, Walker> _walkers = new();
@@ -55,22 +61,28 @@ internal sealed partial class MapRenderer
             if (Clean || (!Seen(step.From) && !Seen(step.To))) { _stepsDone++; continue; }
             if (!_walkers.TryGetValue(step.UnitId, out var walker))
             {
-                // The walk starts as the unit stood (its standing model's art), not as it ends up.
-                string art = _actors.TryGetValue(step.UnitId, out var standing) ? standing.Art : step.Art;
-                var actor = NewActor(art, step.Owner, step.UnitId);
-                if (actor.Ship != null) actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(step.UnitId), 0);
-                actor.Anchor = WorldOf(step.From, WalkLift);
-                actor.Position = actor.Anchor;
-                AddChild(actor);
-                actor.Play("idle");
+                // Adopt the standing actor when present so clip crossfades, wheel/tread phase, oars and turn state
+                // carry seamlessly into the move instead of snapping to a fresh actor.
+                if (!_actors.Remove(step.UnitId, out var actor))
+                {
+                    actor = NewActor(step.Art, step.Owner, step.UnitId);
+                    actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(step.UnitId), 0);
+                    actor.Anchor = StandAnchor(step.From, actor);
+                    actor.Position = actor.Anchor;
+                    AddChild(actor);
+                    actor.Play("idle");
+                    actor.SeatOnGround();
+                }
                 walker = new Walker(actor, step.Type);
                 _walkers[step.UnitId] = walker;
                 _revision = -1; // Redraw the stacks without the walker.
             }
-            var from = WorldOf(step.From, WalkLift);
-            var to = WorldOf(step.To, WalkLift);
+            var from = walker.Steps.Count == 0 && walker.Time < 0
+                ? walker.Actor.Anchor
+                : SurfaceAnchor(PositionOf(step.From), walker.Actor);
+            var to = SurfaceAnchor(PositionOf(step.To), walker.Actor);
             if (Period > 0) to.X += Mathf.Round((from.X - to.X) / Period) * Period;
-            walker.Steps.Enqueue(new Step(from, to, _battlesQueued, step.Art));
+            walker.Steps.Enqueue(new Step(from, to, step.To, _battlesQueued, step.Art));
         }
     }
 
@@ -121,46 +133,68 @@ internal sealed partial class MapRenderer
     {
         foreach (var (id, walker) in _walkers)
         {
-            if (!walker.Steps.TryPeek(out var step)) { _walked.Add(id); continue; }
             var actor = walker.Actor;
+            if (!walker.Steps.TryPeek(out var step))
+            {
+                if (actor.Walk?.Active != true) _walked.Add(id);
+                continue;
+            }
             if (walker.Time < 0)
             {
                 if (step.After > _battlesDone) continue; // A battle before this step is still to play.
                 walker.Time = 0;
+                walker.Moving = false;
                 // Embarking, landing and boarding each end the unit's moves, so its look changes only on the last step
                 // of a move: take on the art it ends with there.
                 if (walker.Steps.Count == 1 && step.Art != actor.Art) actor = Restyle(walker, id, step.Art);
-                actor.Anchor = step.From;
-                actor.TurnToward(step.To - step.From);
+                walker.StepFrom = SurfaceAnchor(step.From, actor);
+                walker.StepTo = walker.Steps.Count == 1
+                    ? StandAnchor(step.ToHex, actor, walker.StepFrom.X)
+                    : SurfaceAnchor(step.To, actor);
+                actor.Anchor = walker.StepFrom;
+                actor.TurnToward(walker.StepTo - walker.StepFrom);
+                if (actor.Turning) actor.Play("idle");
+            }
+            if (!walker.Moving)
+            {
+                if (actor.Turning) continue;
+                walker.Moving = true;
                 actor.Play("run");
                 if (!walker.Heard) { walker.Heard = true; _sounds.Play(_session.Voice(walker.Type, Audio.UnitSound.Move)); }
             }
-            float duration = (actor.Ship != null ? SailTime : StepTime) * Mathf.Min(1f, (float)FullSpeedSteps / walker.Steps.Count);
-            walker.Time += delta;
-            float f = Mathf.Clamp(walker.Time / duration, 0f, 1f);
-            var at = step.From.Lerp(step.To, actor.Ship != null ? Glide(f, walker.First, walker.Steps.Count == 1) : f);
-            at.Y = GroundAt(at.X, at.Z) + WalkLift;
+            float baseTime = actor.Ship != null ? SailTime : StepTime;
+            float duration = baseTime * MoveTimeScale * Mathf.Min(1f, (float)FullSpeedSteps / walker.Steps.Count);
+            walker.Time += delta / duration; // A share, so a change of pace mid-step does not jump the unit.
+            float f = Mathf.Clamp(walker.Time, 0f, 1f);
+            var at = walker.StepFrom.Lerp(walker.StepTo, Glide(f, walker.First, walker.Steps.Count == 1));
+            at.Y = SurfaceY(actor, at.X, at.Z);
             actor.Anchor = at;
             if (f < 1f) continue;
             walker.Steps.Dequeue();
             walker.Time = -1;
+            walker.Moving = false;
             walker.First = false;
-            if (actor.Ship != null)
-            {
-                // It stays lying the way it sailed in, not at the bearing from where it started.
-                var course = step.To - step.From;
+            // Keep the facing the unit arrived with, not the bearing from where it started.
+            var course = walker.StepTo - walker.StepFrom;
+            if (course.X * course.X + course.Z * course.Z > 1e-6f)
                 _facing[id] = Mathf.Atan2(course.X, course.Z);
-                _lastHex.Remove(id);
-            }
+            _lastHex.Remove(id);
             _stepsDone++;
-            if (walker.Steps.Count == 0) _walked.Add(id);
-            else actor.Play("idle");
+            if (walker.Steps.Count == 0)
+            {
+                actor.Play("idle");
+                if (actor.Walk == null) _walked.Add(id);
+            }
+            else if (walker.Steps.Peek().After > _battlesDone) actor.Play("idle");
         }
         if (_walked.Count == 0) return;
         foreach (int id in _walked)
         {
             _walkers.Remove(id, out var done);
-            done!.Actor.QueueFree();
+            // Hand the actor back to the standing map so idle crossfades, wheel/tread offsets, oars and turns settle
+            // without a swap; SyncActors frees it if the unit is hidden under a stronger stack member.
+            if (!_actors.ContainsKey(id)) _actors[id] = done!.Actor;
+            else done!.Actor.QueueFree();
         }
         _walked.Clear();
         _revision = -1; // Put the walkers back into their stacks.

@@ -4,7 +4,9 @@ Space is glTF's: +Y up, +Z the bow, +X port, -X starboard. The keel is at y = 0,
 """
 from __future__ import annotations
 
+import json
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -103,6 +105,42 @@ def unit(a):
     return a / n if n > 1e-12 else V(0, 1, 0)
 
 
+# ---------------------------------------------------------------------------- billowing
+#
+# The game fills the sails of a ship under way. Each vertex of a sail carries in TEXCOORD_1 how far it then moves, as
+# (x, z) in the model's units; the rest of the shape is untouched, and a vertex with (0, 0) stays put. A pin says how
+# much of that a point (u across, v up from the foot) may take: 0 where the cloth or its edge is made fast.
+
+def laced(u, v):
+    """Head and foot laced to spars; the sides are free."""
+    return math.sin(math.pi * v) * (.35 + .65 * math.sin(math.pi * u))
+
+
+def loose_foot(u, v):
+    """Head laced to a yard or stay and the two clews sheeted home; the foot between them is free."""
+    return math.sin(math.pi * u) * math.sin(math.pi * (.08 + .92 * v))
+
+
+def held_foot(u, v):
+    """As loose_foot, but the foot itself stays put."""
+    return math.sin(math.pi * u) * math.sin(math.pi * v)
+
+
+def driver(u, v):
+    """Luff on the mast (u = 0), head on a gaff and foot on a boom; the leech is free."""
+    return math.sin(math.pi * .85 * u) * math.sin(math.pi * v)
+
+
+def billow(belly, pin):
+    """sway(u, v) -> (x, z): how far that point of a sail bellying along `belly` moves when it fills."""
+    belly = np.asarray(belly, float)
+    way = unit(belly * V(1, 0, 1))
+    if way[2] < .35:  # a fore-and-aft sail fills to leeward, and a little ahead with the way on the ship
+        way = unit(way + V(0, 0, .35))
+    reach = float(np.clip(np.linalg.norm(belly), .055, .085))
+    return lambda u, v: way[[0, 2]] * reach * max(pin(min(max(u, 0), 1), min(max(v, 0), 1)), 0)
+
+
 class Ship:
     def __init__(self):
         self.parts: dict[str, dict] = {}
@@ -128,9 +166,10 @@ class Ship:
             for i, p in enumerate(at(side)):
                 self.marker(f"muzzle_{name}_{i + 1}", p)
 
-    def _emit(self, cell, p, n, uv, shade, tris):
+    def _emit(self, cell, p, n, uv, shade, tris, sway=None):
         material = MATERIAL_OF.get(cell, "hull")
-        store = self.parts.setdefault(self.current, {}).setdefault(material, [[], [], [], [], [], 0])
+        store = self.parts.setdefault(self.current, {}).setdefault(material, [[], [], [], [], [], 0, []])
+        store[6].append(np.zeros((len(p), 2)) if sway is None else np.asarray(sway, float))
         store[0].append(p)
         store[1].append(n)
         store[2].append(uv)
@@ -139,7 +178,7 @@ class Ship:
         store[5] += len(p)
         self.count += len(tris)
 
-    def poly(self, cell, pts, uvs=None, shade=1.0):
+    def poly(self, cell, pts, uvs=None, shade=1.0, sway=None):
         """A flat convex polygon, counter-clockwise seen from its front."""
         pts = np.asarray(pts, float)
         normal = sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3))
@@ -156,7 +195,7 @@ class Ship:
         uvs = np.asarray(uvs, float)
         shades = np.broadcast_to(shade, len(pts)).astype(float)
         self._emit(cell, pts, np.tile(normal, (len(pts), 1)), uv_of(cell, uvs[:, 0], uvs[:, 1]), shades,
-                   [(0, i, i + 1) for i in range(1, len(pts) - 1)])
+                   [(0, i, i + 1) for i in range(1, len(pts) - 1)], sway)
 
     def grid(self, cell, pts, uvs, shade=None, flip=False, smooth=True):
         """A rows x cols sheet of points; with flip False the front is along d(col) x d(row)."""
@@ -196,8 +235,8 @@ class Ship:
                     q = q[::-1]
                 self.poly(cell, q, shade=shade)
 
-    def tube(self, cell, path, radii, sides=6, caps=(False, False), shade=1.0, turn=0.0):
-        """A swept polygon along path, flat faced."""
+    def tube(self, cell, path, radii, sides=6, caps=(False, False), shade=1.0, turn=0.0, sway=None):
+        """A swept polygon along path, flat faced. `sway` gives each path point's billow, for an edge of a sail."""
         path = np.asarray(path, float)
         radii = np.broadcast_to(radii, len(path))
         rings = []
@@ -213,11 +252,11 @@ class Ship:
                 m = (k + 1) % sides
                 q = [rings[i][k], rings[i][m], rings[i + 1][m], rings[i + 1][k]]
                 u0, v0 = (self.count % 7) / 10, i / max(len(path) - 1, 1)
-                self.poly(cell, q, uvs=[(u0, v0), (u0 + .2, v0), (u0 + .2, v0 + .3), (u0, v0 + .3)], shade=shade)
-        if caps[0]:
-            self.poly(cell, rings[0][::-1], shade=shade)
-        if caps[1]:
-            self.poly(cell, rings[-1], shade=shade)
+                self.poly(cell, q, uvs=[(u0, v0), (u0 + .2, v0), (u0 + .2, v0 + .3), (u0, v0 + .3)], shade=shade,
+                          sway=None if sway is None else [sway[i], sway[i], sway[i + 1], sway[i + 1]])
+        for end, ring in ((0, rings[0][::-1]), (-1, rings[-1])):
+            if caps[end]:
+                self.poly(cell, ring, shade=shade, sway=None if sway is None else [sway[end]] * sides)
 
     def cone(self, cell, a, b, r, sides=6):
         self.tube(cell, [a, b], [r, 0.0005], sides)
@@ -255,11 +294,13 @@ class Ship:
             t = i / (rungs + 1)
             self.rope(a + (head - a) * t, b + (head - b) * t, .0018)
 
-    def sail(self, corners, belly, lower=None, lower_cell="bluecloth", cell="sail", nu=10, nv=8, stripes=None):
+    def sail(self, corners, belly, lower=None, lower_cell="bluecloth", cell="sail", nu=10, nv=8, stripes=None,
+             pin=loose_foot):
         """corners: top0, top1, bottom1, bottom0. The sheet bellies along `belly`. lower(u) is the height to which the foot
         is painted lower_cell; stripes is (v0, v1, cell) painting one band across."""
         t0, t1, b1, b0 = (np.asarray(c, float) for c in corners)
         belly = np.asarray(belly, float)
+        sway = billow(belly, pin)
 
         def at(u, v):
             top, low = t0 + (t1 - t0) * u, b0 + (b1 - b0) * u
@@ -287,10 +328,10 @@ class Ship:
                                                  at(u, min(v + .01, 1)) - at(u, max(v - .01, 0)))) for u, v in tri]
                         self._emit(name, np.array(pts), np.array(normals),
                                    uv_of(name, np.array([p[0] for p in tri]), np.array([p[1] for p in tri])),
-                                   np.ones(3), [(0, 1, 2)])
+                                   np.ones(3), [(0, 1, 2)], [sway(*p) for p in tri])
         # a seam rope round the edge
-        for edge in ([at(0, v) for v in vs[::2]], [at(1, v) for v in vs[::2]], [at(u, 0) for u in us[::2]]):
-            self.tube("rope", edge, .0018, 3)
+        for edge in ([(0, v) for v in vs[::2]], [(1, v) for v in vs[::2]], [(u, 0) for u in us[::2]]):
+            self.tube("rope", [at(*p) for p in edge], .0018, 3, sway=[sway(*p) for p in edge])
 
     # ------------------------------------------------------------------ writing
     def write(self, path: Path) -> int:
@@ -321,7 +362,8 @@ class Ship:
             pivot = self.pivots.get(name, np.zeros(3))
             moved = pivot - V(0, low, 0) if name in self.pivots else pivot
             primitives = []
-            for mat, (p, n, uv, shade, tris, count) in surfaces.items():
+            billows = any(np.any(a) for s in surfaces.values() for a in s[6])
+            for mat, (p, n, uv, shade, tris, count, sway) in surfaces.items():
                 p = (np.concatenate(p) - pivot).astype(np.float32)
                 if name not in self.pivots:
                     p[:, 1] -= low
@@ -331,6 +373,8 @@ class Ship:
                     "NORMAL": glb.accessor(np.concatenate(n), "VEC3", target=34962),
                     "TEXCOORD_0": glb.accessor(np.concatenate(uv), "VEC2", target=34962),
                     "COLOR_0": glb.accessor(np.stack([shade] * 3 + [np.ones(count)], 1), "VEC4", target=34962)}
+                if billows:
+                    attributes["TEXCOORD_1"] = glb.accessor(np.concatenate(sway).astype(np.float32), "VEC2", target=34962)
                 primitives.append({"attributes": attributes, "material": material(mat),
                                    "indices": glb.accessor(np.concatenate(tris).reshape(-1), "SCALAR",
                                                            dtype="<u2" if count < 65536 else "<u4", target=34963)})
@@ -348,6 +392,26 @@ class Ship:
         glb.write(path)
         print(f"{path.name}: {self.count} triangles, raised by {-low:.4f}, parts {list(self.parts)}")
         return self.count
+
+
+def nest(path: Path, parents: dict[str, str]):
+    data = path.read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20 + size])
+    rest = data[20 + size:]
+    nodes = doc["nodes"]
+    index = {n["name"]: i for i, n in enumerate(nodes)}
+    origin = {n: np.array(nodes[i]["translation"]) for n, i in index.items()}
+    top = doc["scenes"][0]["nodes"]
+    for child, parent in parents.items():
+        c, p = index[child], index[parent]
+        nodes[c]["translation"] = [float(v) for v in origin[child] - origin[parent]]
+        nodes[p].setdefault("children", []).append(c)
+        top.remove(c)
+    body = json.dumps(doc, separators=(",", ":")).encode()
+    body += b" " * (-len(body) % 4)
+    head = struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(body) + len(rest)) + struct.pack("<I4s", len(body), b"JSON")
+    path.write_bytes(head + body + rest)
 
 
 class Hull:

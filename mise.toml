@@ -169,7 +169,7 @@ depends = ["build:game", "cool"]
 run = "tools/shots/shot.sh"
 
 [tasks."shot:anim"]
-description = "Record the unit animation clips (tools/shots/anim/*.json: scripted battles and moves on water) as looping H.264 MP4s, a close view and a gameplay-zoom view of each: mise run shot:anim -- [NAME ...] [--view close|game] [--out DIR] (default /var/tmp/ariel/shots/anim)"
+description = "Record the unit animation clips (tools/shots/anim/*.json: scripted battles and moves on water) as looping H.264 MP4s, a close view and a gameplay-zoom view of each: mise run shot:anim -- [NAME ...] [--view close|game] [--out DIR] (default /var/tmp/ariel/shots/anim). Waits for the laptop to cool before each view."
 depends = ["build:game"]
 run = "python3 tools/shots/anim.py"
 

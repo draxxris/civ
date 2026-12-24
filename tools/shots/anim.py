@@ -22,6 +22,7 @@ def record(name: str, view: str, out: Path) -> Path:
     camera = VIEWS[view] | clip.get("views", {}).get(view, {})
     movie = out / "raw" / f"{name}-{view}.avi"
     target = out / f"{name}-{view}.mp4"
+    subprocess.run([str(ROOT / "tools/cool-wait.sh")], check=True)  # before each view: a batch runs for long
     env = os.environ | {"ARIEL_MOVIE": str(movie), "ARIEL_FIXED_FPS": str(FPS), "MISE_ORIGINAL_CWD": str(ROOT)}
     command = [str(ROOT / "tools/shots/shot.sh"), "--stage", "map", "--world", "standard", "--opponents", "1",
                "--scenario", str(spec), "--anim", str(spec), "--reveal", "--size", "1280x720",

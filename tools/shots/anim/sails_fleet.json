@@ -1,0 +1,170 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    23
+   ],
+   "type": "caravel",
+   "owner": 0
+  },
+  {
+   "at": [
+    39,
+    25
+   ],
+   "type": "galleass",
+   "owner": 1
+  },
+  {
+   "at": [
+    39,
+    27
+   ],
+   "type": "privateer",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "netherlands_oostindievaarder",
+   "owner": 1
+  },
+  {
+   "at": [
+    41,
+    26
+   ],
+   "type": "drekar",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  41,
+  25
+ ],
+ "anim": {
+  "seconds": 5.0,
+  "events": [
+   {
+    "at": 1.0,
+    "move": {
+     "from": [
+      39,
+      23
+     ],
+     "path": [
+      [
+       40,
+       23
+      ],
+      [
+       41,
+       23
+      ]
+     ]
+    }
+   },
+   {
+    "at": 1.0,
+    "move": {
+     "from": [
+      39,
+      25
+     ],
+     "path": [
+      [
+       40,
+       25
+      ],
+      [
+       41,
+       25
+      ]
+     ]
+    }
+   },
+   {
+    "at": 1.0,
+    "move": {
+     "from": [
+      39,
+      27
+     ],
+     "path": [
+      [
+       40,
+       27
+      ],
+      [
+       41,
+       27
+      ]
+     ]
+    }
+   },
+   {
+    "at": 1.0,
+    "move": {
+     "from": [
+      41,
+      24
+     ],
+     "path": [
+      [
+       42,
+       24
+      ],
+      [
+       43,
+       24
+      ]
+     ]
+    }
+   },
+   {
+    "at": 1.0,
+    "move": {
+     "from": [
+      41,
+      26
+     ],
+     "path": [
+      [
+       42,
+       26
+      ],
+      [
+       43,
+       26
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    25
+   ],
+   [
+    42,
+    25
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 6.5,
+   "yaw": 0
+  }
+ }
+}
