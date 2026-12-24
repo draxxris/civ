@@ -32,13 +32,17 @@ internal sealed partial class UnitActor : Node3D
     public float Lunge { get => _lunge; set => SetMotion(ref _lunge, value); }
     public float Shake { get => _shake; set => SetMotion(ref _shake, value); }
     public float Fall { get => _fall; set => SetMotion(ref _fall, value); }
+    private const float TurnSpeed = 18f;
     private float _lunge, _shake, _fall;
+    private float? _heading;
     private readonly GeometryInstance3D[] _hull = [];
     private Node3D? _footShadow;
     private float _fade;
 
     /// <summary>The ship's motion, or null for a unit that is not drawn as one. A ship processes every frame.</summary>
     public ShipRig? Ship { get; }
+    /// <summary>True while a non-ship unit is smoothly turning to face a new direction.</summary>
+    public bool Turning => _heading != null;
 
     private void SetMotion(ref float field, float value)
     {
@@ -47,8 +51,8 @@ internal sealed partial class UnitActor : Node3D
         SetProcess(true);
     }
 
-    // Only the procedural battle pose needs this callback. Child animation players keep processing.
-    public override void _Ready() => SetProcess(Ship != null || Lunge != 0 || Shake != 0 || Fall != 0);
+    // Only the procedural battle pose or an active turn needs this callback. Child animation players keep processing.
+    public override void _Ready() => SetProcess(Ship != null || _heading != null || Lunge != 0 || Shake != 0 || Fall != 0);
 
     /// <summary>The owner's colour the banner and figurine are drawn in.</summary>
     public Color OwnerColor { get; }
@@ -117,16 +121,26 @@ internal sealed partial class UnitActor : Node3D
     }
 
     /// <summary>Face <paramref name="direction"/>, <paramref name="beam"/> radians off it for a ship, which turns there at its
-    /// own pace; anything else faces it at once.</summary>
+    /// own pace; anything else turns quickly and smoothly toward it.</summary>
     public void TurnToward(Vector3 direction, float beam = 0)
     {
-        if (Ship != null) Ship.Steer(direction, beam);
-        else FaceToward(direction);
+        if (Ship != null) { Ship.Steer(direction, beam); return; }
+        if (direction.X * direction.X + direction.Z * direction.Z <= 1e-6f) return;
+        float target = Mathf.Atan2(direction.X, direction.Z);
+        if (Mathf.Abs(Mathf.AngleDifference(Rotation.Y, target)) <= 1e-3f)
+        {
+            Rotation = new Vector3(0, target, 0);
+            _heading = null;
+            return;
+        }
+        _heading = target;
+        SetProcess(true);
     }
 
     /// <summary>Face a direction on the ground (x, z); zero length keeps the current facing.</summary>
     public void FaceToward(Vector3 direction)
     {
+        _heading = null;
         if (direction.X * direction.X + direction.Z * direction.Z > 1e-6f) Rotation = new Vector3(0, Mathf.Atan2(direction.X, direction.Z), 0);
     }
 
@@ -159,11 +173,19 @@ internal sealed partial class UnitActor : Node3D
             PoseShip(Ship, (float)delta);
             return;
         }
+        if (_heading is { } heading)
+        {
+            float yaw = Rotation.Y;
+            float diff = Mathf.AngleDifference(yaw, heading);
+            float step = TurnSpeed * (float)delta;
+            if (Mathf.Abs(diff) <= step) { Rotation = new Vector3(0, heading, 0); _heading = null; }
+            else Rotation = new Vector3(0, yaw + Mathf.Sign(diff) * step, 0);
+        }
         var motion = new Vector3(Shake, 0, Lunge);
         float rise = MotionRise(motion);
         _pivot.Position = motion + new Vector3(0, rise - Fall * 0.2f, 0);
         _pivot.Rotation = new Vector3(0, 0, HasClip("die") ? 0 : Fall * Mathf.Pi / 2);
-        SetProcess(motion != Vector3.Zero);
+        SetProcess(motion != Vector3.Zero || _heading != null);
     }
 
     private void PoseShip(ShipRig ship, float delta)

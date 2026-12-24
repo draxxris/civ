@@ -29,6 +29,7 @@ internal sealed partial class MapRenderer
         public Queue<Step> Steps { get; } = new();
         public float Time { get; set; } = -1; // Negative until the first step may start.
         public bool First { get; set; } = true;
+        public bool Moving { get; set; }
     }
 
     private readonly Dictionary<int, Walker> _walkers = new();
@@ -58,7 +59,7 @@ internal sealed partial class MapRenderer
                 // The walk starts as the unit stood (its standing model's art), not as it ends up.
                 string art = _actors.TryGetValue(step.UnitId, out var standing) ? standing.Art : step.Art;
                 var actor = NewActor(art, step.Owner, step.UnitId);
-                if (actor.Ship != null) actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(step.UnitId), 0);
+                actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(step.UnitId), 0);
                 actor.Anchor = WorldOf(step.From, WalkLift);
                 actor.Position = actor.Anchor;
                 AddChild(actor);
@@ -127,11 +128,18 @@ internal sealed partial class MapRenderer
             {
                 if (step.After > _battlesDone) continue; // A battle before this step is still to play.
                 walker.Time = 0;
+                walker.Moving = false;
                 // Embarking, landing and boarding each end the unit's moves, so its look changes only on the last step
                 // of a move: take on the art it ends with there.
                 if (walker.Steps.Count == 1 && step.Art != actor.Art) actor = Restyle(walker, id, step.Art);
                 actor.Anchor = step.From;
                 actor.TurnToward(step.To - step.From);
+                if (actor.Turning) actor.Play("idle");
+            }
+            if (!walker.Moving)
+            {
+                if (actor.Turning) continue;
+                walker.Moving = true;
                 actor.Play("run");
                 if (!walker.Heard) { walker.Heard = true; _sounds.Play(_session.Voice(walker.Type, Audio.UnitSound.Move)); }
             }
@@ -144,17 +152,16 @@ internal sealed partial class MapRenderer
             if (f < 1f) continue;
             walker.Steps.Dequeue();
             walker.Time = -1;
+            walker.Moving = false;
             walker.First = false;
-            if (actor.Ship != null)
-            {
-                // It stays lying the way it sailed in, not at the bearing from where it started.
-                var course = step.To - step.From;
+            // Keep the facing the unit arrived with, not the bearing from where it started.
+            var course = step.To - step.From;
+            if (course.X * course.X + course.Z * course.Z > 1e-6f)
                 _facing[id] = Mathf.Atan2(course.X, course.Z);
-                _lastHex.Remove(id);
-            }
+            _lastHex.Remove(id);
             _stepsDone++;
             if (walker.Steps.Count == 0) _walked.Add(id);
-            else actor.Play("idle");
+            else if (walker.Steps.Peek().After > _battlesDone) actor.Play("idle");
         }
         if (_walked.Count == 0) return;
         foreach (int id in _walked)

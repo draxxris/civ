@@ -74,8 +74,12 @@ internal sealed partial class MapRenderer
         {
             _actors[id].QueueFree();
             _actors.Remove(id);
-            _lastHex.Remove(id);
-            _facing.Remove(id);
+            // Keep facing across walks, battles and stack hiding; only forget units removed from the game.
+            if (_session.Sim.State.FindUnit(id) == null)
+            {
+                _lastHex.Remove(id);
+                _facing.Remove(id);
+            }
         }
     }
 
@@ -287,12 +291,34 @@ internal sealed partial class MapRenderer
 
     private void EndBattle(Battle b)
     {
+        var p = b.Playback;
+        var dir = b.To - b.From;
+        if (dir.X * dir.X + dir.Z * dir.Z > 1e-6f)
+        {
+            if (b.Attacker.Ship == null || b.Slides)
+            {
+                _facing[p.AttackerId] = Mathf.Atan2(dir.X, dir.Z);
+                _lastHex.Remove(p.AttackerId);
+            }
+            if (b.Defender.Ship == null)
+            {
+                _facing[p.DefenderId] = Mathf.Atan2(-dir.X, -dir.Z);
+                _lastHex.Remove(p.DefenderId);
+            }
+        }
+        if (p.LoserDied)
+        {
+            _facing.Remove(p.LoserId);
+            _lastHex.Remove(p.LoserId);
+        }
         b.Attacker.QueueFree();
         b.Defender.QueueFree();
-        _battleIds.Remove(b.Playback.AttackerId);
-        _battleIds.Remove(b.Playback.DefenderId);
-        SetWalkerVisible(b.Playback.AttackerId, true);
-        SetWalkerVisible(b.Playback.DefenderId, true);
+        _battleIds.Remove(p.AttackerId);
+        _battleIds.Remove(p.DefenderId);
+        SetWalkerVisible(p.AttackerId, true);
+        SetWalkerVisible(p.DefenderId, true);
+        if (_walkers.TryGetValue(p.AttackerId, out var aw)) aw.Actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(p.AttackerId), 0);
+        if (_walkers.TryGetValue(p.DefenderId, out var dw)) dw.Actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(p.DefenderId), 0);
         _battle = null;
         _battlesDone++;
         _revision = -1;

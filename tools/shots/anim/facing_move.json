@@ -1,0 +1,35 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  { "at": [39, 23], "type": "archer", "owner": 0 },
+  { "at": [39, 24], "type": "knight", "owner": 0 },
+  { "at": [39, 25], "type": "tank", "owner": 1 },
+  { "at": [39, 26], "type": "ah64_gunship", "owner": 1 }
+ ],
+ "focus": [40, 24],
+ "anim": {
+  "seconds": 4.5,
+  "events": [
+   { "at": 0.5, "move": { "from": [39, 23], "path": [[40, 23], [41, 23]] } },
+   { "at": 0.5, "move": { "from": [39, 24], "path": [[40, 24], [41, 24]] } },
+   { "at": 0.5, "move": { "from": [39, 25], "path": [[40, 25], [41, 25]] } },
+   { "at": 0.5, "move": { "from": [39, 26], "path": [[40, 26], [41, 26]] } },
+   { "at": 2.2, "move": { "from": [41, 23], "path": [[41, 22], [40, 22]] } },
+   { "at": 2.2, "move": { "from": [41, 24], "path": [[40, 24], [39, 24]] } },
+   { "at": 2.2, "move": { "from": [41, 25], "path": [[40, 25], [40, 26]] } },
+   { "at": 2.2, "move": { "from": [41, 26], "path": [[41, 27], [40, 27]] } }
+  ],
+  "look": [[40, 24], [40, 25]]
+ },
+ "views": {
+  "close": {
+   "distance": 6.0,
+   "yaw": 0
+  }
+ }
+}
