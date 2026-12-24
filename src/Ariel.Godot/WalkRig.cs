@@ -364,6 +364,7 @@ internal sealed partial class WalkRig
     {
         if (_wreck != null) return UpdateDeath(_wreck, delta);
 
+        AdvanceIdle(delta);
         if (_walking)
         {
             var at = _actor.Anchor;
@@ -413,6 +414,7 @@ internal sealed partial class WalkRig
         }
         AimStruts();
         SwayGun(0f);
+        PoseIdleGuns();
     }
 
     private Transform3D Pose(float weight)
@@ -428,6 +430,10 @@ internal sealed partial class WalkRig
         float swayX = -_swayAmp * Mathf.Sin(_phase * Mathf.Tau) * weight;
         float rollZ = _rollAmp * Mathf.Sin(_phase * Mathf.Tau) * weight;
         float pitchX = _pitchLean * weight;
+        bobY += _idle.Dip;
+        swayX += _idle.Sway;
+        rollZ += _idle.Roll;
+        pitchX += _idle.Pitch;
 
         // 1. Compute each foot's target in actor space (stride + lift + terrain slope).
         for (int i = 0; i < _legs.Length; i++)
@@ -459,11 +465,22 @@ internal sealed partial class WalkRig
                 }
             }
 
+            var idleStep = Vector3.Zero;
+            float idleToe = 0f;
+            if (i == _idle.Leg)
+            {
+                // Lifted, moved and put down; it stays where it was put until the gesture is undone.
+                idleStep = leg.Radial * _idle.Step;
+                liftY += _idle.Lift;
+                idleToe = _idle.Toe;
+                if (_idle.Lift > 0f) grounded = false;
+            }
+
             float footGroundDelta = 0f;
             float slopePitch = 0f;
             if (ground != null)
             {
-                var footLocal = new Vector3(leg.RestFootContact.X, 0f, leg.RestFootContact.Z + strideZ);
+                var footLocal = new Vector3(leg.RestFootContact.X, 0f, leg.RestFootContact.Z + strideZ) + idleStep;
                 var footWorld = anchor + actorBasis * footLocal;
                 footGroundDelta = Mathf.Clamp(ground(footWorld.X, footWorld.Z) - anchorGround, -_maxDrop, _maxDrop);
 
@@ -481,8 +498,8 @@ internal sealed partial class WalkRig
             leg.TargetAnkleActor = new Vector3(
                 leg.RestAnklePos.X,
                 leg.RestAnklePos.Y + footGroundDelta + liftY,
-                leg.RestAnklePos.Z + strideZ);
-            leg.FootPitch = grounded ? slopePitch : Mathf.Lerp(slopePitch, swingPitch, 0.7f * weight);
+                leg.RestAnklePos.Z + strideZ) + idleStep;
+            leg.FootPitch = (grounded ? slopePitch : Mathf.Lerp(slopePitch, swingPitch, 0.7f * weight)) + idleToe;
             leg.Grounded = grounded;
         }
 
@@ -520,6 +537,7 @@ internal sealed partial class WalkRig
         var pivotBasis = Basis.FromEuler(new Vector3(pitchX, 0f, rollZ));
         var pivotXform = new Transform3D(pivotBasis, new Vector3(swayX, bobY, 0f));
         SwayGun(weight);
+        PoseIdleGuns();
         var invPivot = pivotXform.AffineInverse();
 
         // 3. Solve exact 2-bone IK (+ hip yaw for radial legs) in pivot-local space so planted feet stay locked.
@@ -530,6 +548,7 @@ internal sealed partial class WalkRig
             var toTarget = targetInPivot - leg.RestHipPos;
 
             float deltaYaw = 0f;
+            float splay = !leg.IsRadial && Posing ? SplayHip(leg, ref toTarget) * (1f - weight) : 0f;
             float tu, tv;
             if (leg.IsRadial)
             {
@@ -570,8 +589,10 @@ internal sealed partial class WalkRig
 
             var hipRot = new Basis(leg.HingeAxis, deltaHip);
             if (leg.IsRadial) hipRot = new Basis(Vector3.Up, deltaYaw) * hipRot;
+            if (splay != 0f) hipRot = new Basis(Vector3.Back, splay) * hipRot;
+            var kneeRot = new Basis(leg.HingeAxis, deltaKnee);
             leg.Hip.Basis = hipRot * leg.RestHipBasis;
-            leg.Shin.Basis = new Basis(leg.HingeAxis, deltaKnee) * leg.RestShinBasis;
+            leg.Shin.Basis = kneeRot * leg.RestShinBasis;
 
             if (leg.Foot != null)
             {
@@ -580,6 +601,12 @@ internal sealed partial class WalkRig
                 float desiredFoot = leg.FootPitch - pivotPlanePitch;
                 float deltaAnkle = Mathf.AngleDifference(totalShin, desiredFoot);
                 leg.Foot.Basis = new Basis(leg.HingeAxis, deltaAnkle) * leg.RestFootBasis;
+                if (Posing)
+                {
+                    // Standing, undo the whole chain's lean and twist, so a planted sole does not move at all.
+                    var level = (pivotBasis * hipRot * kneeRot).Inverse() * new Basis(leg.HingeAxis, leg.FootPitch) * leg.RestFootBasis;
+                    leg.Foot.Basis = leg.Foot.Basis.Slerp(level, 1f - weight);
+                }
             }
         }
 

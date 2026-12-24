@@ -70,6 +70,7 @@ internal sealed partial class WalkRig
         if (_wreck != null) return;
         _walking = false;
         _weight = 0;
+        ClearIdle();
         ResetToRest();
 
         var style = Style;

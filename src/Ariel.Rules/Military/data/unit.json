@@ -2729,7 +2729,8 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 15,
     "workRate": 0,
-    "modelSize": 113
+    "modelSize": 113,
+    "modelIdle": true
   },
   {
     "advancedStartCost": 100,
@@ -35877,7 +35878,8 @@
     "upgrades": {},
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
-    "workRate": 0
+    "workRate": 0,
+    "modelIdle": true
   },
   {
     "advancedStartCost": 100,

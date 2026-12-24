@@ -1,0 +1,39 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "assault_mech",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 12.0,
+  "events": [],
+  "look": [
+   [
+    40,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "pitch": 27,
+   "yaw": 65,
+   "distance": 2.9
+  }
+ }
+}
