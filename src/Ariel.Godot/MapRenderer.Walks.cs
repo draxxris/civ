@@ -159,11 +159,12 @@ internal sealed partial class MapRenderer
                     : SurfaceAnchor(step.To, actor);
                 actor.Anchor = walker.StepFrom;
                 actor.TurnToward(walker.StepTo - walker.StepFrom);
-                if (actor.Turning) actor.Play("idle");
+                if (actor.Turning && walker.First) actor.Play("idle");
             }
             if (!walker.Moving)
             {
-                if (actor.Turning) continue;
+                // It turns on the spot before setting off, and takes later bends on the move.
+                if (actor.Turning && walker.First) continue;
                 walker.Moving = true;
                 actor.Play("run");
                 if (!walker.Heard) { walker.Heard = true; _sounds.Play(_session.Voice(walker.Type, Audio.UnitSound.Move)); }

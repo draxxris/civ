@@ -43,9 +43,11 @@ internal sealed partial class UnitActor : Node3D
     public float Lunge { get => _lunge; set => SetMotion(ref _lunge, value); }
     public float Shake { get => _shake; set => SetMotion(ref _shake, value); }
     public float Fall { get => _fall; set => SetMotion(ref _fall, value); }
-    private const float TurnSpeed = 18f, ClipBlend = 0.2f;
+    /// <summary>How long any turn takes, whatever its angle.</summary>
+    private const float TurnSeconds = 0.2f, ClipBlend = 0.2f;
     private float _lunge, _shake, _fall;
     private float? _heading;
+    private float _turnSpeed;
     private readonly GeometryInstance3D[] _hull = [];
     private Node3D? _footShadow;
     private readonly SeaEffects? _effects;
@@ -168,6 +170,9 @@ internal sealed partial class UnitActor : Node3D
             SeatBase();
             return;
         }
+        // A turn already under way keeps its pace; a new heading gets the whole time.
+        if (_heading is not { } old || Mathf.Abs(Mathf.AngleDifference(old, target)) > 1e-3f)
+            _turnSpeed = Mathf.Abs(Mathf.AngleDifference(Rotation.Y, target)) / TurnSeconds;
         _heading = target;
         SetProcess(true);
     }
@@ -249,7 +254,7 @@ internal sealed partial class UnitActor : Node3D
         {
             float yaw = Rotation.Y;
             float diff = Mathf.AngleDifference(yaw, heading);
-            float step = TurnSpeed * (float)delta;
+            float step = _turnSpeed * (float)delta;
             if (Mathf.Abs(diff) <= step)
             {
                 Rotation = new Vector3(0, heading, 0);
