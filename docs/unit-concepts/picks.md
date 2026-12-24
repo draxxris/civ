@@ -238,3 +238,7 @@ automatons (one figure), ballista, assyria_ram, korean_hwacha, catapult. assault
 arm blades point more up. hitech_robot: remove the blue ring.
 
 assault_droid, hitech_robot and fusion_nova approved.
+
+Air and mech redraws: sr71 top-left (move the vertical fins forward, clear of the engine
+exhaust), orbital_bomber bottom-left. siege_droid top-right, redrawn with a more
+fusion-looking cannon. nanite_cloud and nanite_swarm: not modelled for now.

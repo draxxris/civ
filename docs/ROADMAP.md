@@ -463,6 +463,8 @@ ______________________________________________________________________
 
 ### UI & Client
 
+- [ ] **Nanite cloud and swarm models**: Deferred by choice; do not model these two
+  units for now.
 - [ ] **City view panes**: Clicking most GUI panes (Religion, Corporations, Espionage,
   etc.) currently does nothing when you are in city view; handle transitions or modal
   displays cleanly.
