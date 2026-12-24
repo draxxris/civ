@@ -25,8 +25,8 @@ for n, (side, z) in enumerate(((1, .325), (-1, .325), (1, -.330), (-1, -.330)), 
     for k, wz in enumerate((za, zb)):
         wheel(ship, f"wheel_{(n - 1) * 2 + k + 1}", x + side * .012, .064, wz, .048, .10, side, face="gun",
               hub="steel", sides=10)
-    ship.part("hull")
-    # the armoured housing saddling the belt
+    # the armoured housing saddling the belt, its own part so that the game can tilt the whole carriage
+    ship.part(f"carriage_{n}", pivot=(x, .064, z))
     profile = [(z - .130, .085), (z - .095, .070), (z + .095, .070), (z + .130, .085), (z + .130, .145),
                (z + .095, .182), (z - .095, .182), (z - .130, .145)]
     across(ship, "paint", profile, x + side * .064, x + side * .090, shade=.45)
@@ -47,6 +47,7 @@ for n, (side, z) in enumerate(((1, .325), (-1, .325), (1, -.330), (-1, -.330)), 
         for y in (.094, .150):
             bolt(ship, (x + side * .090, y, z + dz), (side, 0, 0), .009)
     # the arm into the belly
+    ship.part("hull")
     cyl(ship, "gun", (side * .15, .15, z * .9), (x - side * .06, .10, z), .038, 8)
 
 # the pods stand large under the shell: each grown about its own foot

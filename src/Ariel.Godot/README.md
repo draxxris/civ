@@ -68,6 +68,7 @@ moving, turning, fighting or dying cancels it and its parts ease back. A unit of
 | Gesture | Units | Code |
 | --- | --- | --- |
 | Turret turns and barrels lift | `turretAnimation` | `TurretRig.Gesture` |
+| One track carriage pitches nose down | `carriage_*` meshes | `Idle/CarriageGesture.cs` |
 | Lean, gun lift or foot shift (or several) | legged, with `modelIdle` | `WalkRig.Idle.cs` |
 | Front wheels steered and straightened | a `puff_*` marker and wheels | `Idle/SteerGesture.cs` |
 

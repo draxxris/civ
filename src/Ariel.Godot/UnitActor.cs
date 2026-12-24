@@ -121,9 +121,10 @@ internal sealed partial class UnitActor : Node3D
         if (!HasClip("run")) _wheels = WheelRig.For(model);
         if (turret && TurretRig.For(model, seed) is { } gun) AddChild(_turret = gun);
         // What the unit may do while it stands: each gesture only where the model has its parts.
-        var gestures = new List<IdleGesture>(2);
+        var gestures = new List<IdleGesture>(3);
         if (idles && Walk != null) gestures.Add(Walk.EnableIdle());
         if (_turret != null) gestures.Add(new TurretRig.Gesture(_turret));
+        if (CarriageGesture.For(model) is { } carriage) gestures.Add(carriage);
         if (sea != null && model.FindChild("puff_*", true, false) is Node3D pipe)
         {
             AddChild(new TruckExhaust(this, pipe, sea, seed));
