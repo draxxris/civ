@@ -4538,7 +4538,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "guns",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 11
     },
     "strategy": "{color:unit_text}Battleships{/color} are the most powerful warships afloat. They can sink most other vessels they meet (though they are vulnerable to submarine and air attack). Further, when attacking, {color:unit_text}Battleships{/color} cause collateral damage to other enemy naval units sharing the target's space. They can also bombard enemy city defenses.",
     "strength": 180,
@@ -8790,7 +8791,8 @@
     "rivalTerritory": true,
     "shipAnimation": {
       "attack": "arrows",
-      "sinking": "capsize"
+      "sinking": "capsize",
+      "heel": 20
     },
     "strategy": "This small and fast ship can explore oceans and rival territory. {color:unit_text}Caravels{/color} can transport one special unit - {color:unit_text}Scout{/color}, {color:unit_text}Explorer{/color}, {color:unit_text}Spy{/color}, {color:unit_text}Missionary{/color}, or {color:unit_text}Great Person{/color}.",
     "strength": 6,
@@ -8965,7 +8967,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "guns",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 11
     },
     "strategy": "{color:unit_text}Carriers{/color} are moderately-powerful naval units in themselves, but their primary ability is to carry up to three {color:unit_text}Fighters{/color}. These fighters can defend the stack against enemy aircraft, they can scout terrain, and they can attack enemy units and cities. ",
     "strength": 60,
@@ -10962,7 +10965,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "arrows",
-      "sinking": "capsize"
+      "sinking": "capsize",
+      "heel": 20
     },
     "strategy": "The {color:unit_text}Cog{/color} is a Medieval Era cargo ship. Use it to transport units. Like other ships, it cannot enter ocean until you discover {color:tech_text}Astronomy{/color}.",
     "strength": 4,
@@ -11587,7 +11591,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "guns",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 11
     },
     "strategy": "Cruiser is good warship against wooden and steam ships. It can bombard city defenses, perform ranged attacks, intercept aircraft and carry Seaplanes.",
     "strength": 80,
@@ -12335,7 +12340,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "none",
-      "sinking": "capsize"
+      "sinking": "capsize",
+      "heel": 20
     },
     "strategy": "Unarmed vessels that can create fishing boats and whaling boats. {color:unit_text}Fiskerfartoj{/color} - the Danish replacement of {color:unit_text}Work Boats{/color} can enter Ocean spaces, cheaper, faster and can even carry a cargo unit.",
     "strength": 0,
@@ -13105,7 +13111,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "arrows",
-      "sinking": "capsize"
+      "sinking": "capsize",
+      "heel": 20
     },
     "strategy": "The Drekar is the Norwegian replacement for the Cog. The Scandinavians were intrepid explorers and skilled navigators; the Drekar is able to cross Ocean tiles long before regular transport ships are able.",
     "strength": 6,
@@ -16749,7 +16756,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "railgun",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 11
     },
     "strategy": "Fusion Battleships are the most powerful warships afloat. They can sink most other vessels they meet (though they are vulnerable to submarine and air attack). Further, when attacking Fusion Battleships cause collateral damage to all units in the same space and they can also bombard city defenses.",
     "strength": 350,
@@ -16909,7 +16917,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "railgun",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 11
     },
     "strategy": "Fusion Carriers are powerful stealth naval units themselves, but their primary ability is to carry up to 10 fighters.",
     "strength": 160,
@@ -17063,7 +17072,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "railgun",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 11
     },
     "strategy": "Fusion Cruiser can carry up to 6 missiles, can sink warships, sees submarines, performs ranged attacks and can bombard city defenses.",
     "strength": 300,
@@ -17549,7 +17559,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "none",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 11
     },
     "strategy": "The Fusion Transport is a cargo ship. It can carry up to 6 units and advanced technologies makes it invisible to most units which gives it more protection against modern warships than any other transport ship has.",
     "strength": 120,
@@ -18326,7 +18337,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "arrows",
-      "sinking": "capsize"
+      "sinking": "capsize",
+      "heel": 20
     },
     "strategy": "The earliest armed naval vessel, {color:unit_text}Galleys{/color} can transport 2 land units. They cannot enter ocean spaces. ",
     "strength": 2,
@@ -28808,7 +28820,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "none",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 20
     },
     "strategy": "Unarmed vessels that can create fishing boats, whaling boats, and (in late game) oil rigs. {color:unit_text}Work Boats{/color} cannot enter Ocean spaces.",
     "strength": 0,
@@ -30700,7 +30713,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "guns",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 11
     },
     "strategy": "{color:unit_text}Carriers{/color} are moderately-powerful naval units in themselves, but their primary ability is to carry up to three {color:unit_text}Fighters{/color}. These fighters can defend the stack against enemy aircraft, they can scout terrain, and they can attack enemy units and cities. ",
     "strength": 100,
@@ -35521,7 +35535,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "broadside",
-      "sinking": "capsize"
+      "sinking": "capsize",
+      "heel": 11
     },
     "strategy": "This is the ultimate wooden ship. While not as fast as the {color:unit_text}Frigate{/color}, the {color:unit_text}Ship of the Line{/color} receives a significant bonus against its quicker rival, making it the top of the naval pecking order.",
     "strength": 20,
@@ -37843,7 +37858,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "guns",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 20
     },
     "strategy": "Stiletto Boat is a stealth vessel which can carry up to 3 troops.",
     "strength": 96,
@@ -39097,7 +39113,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "none",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 11
     },
     "strategy": "The {color:unit_text}Transport{/color} is a cargo ship. It can carry up to 4 units and can enter ocean spaces but is extremely vulnerable to planes and modern warships.",
     "strength": 50,
@@ -40618,7 +40635,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "arrows",
-      "sinking": "capsize"
+      "sinking": "capsize",
+      "heel": 20
     },
     "strategy": "War Galley is more combat efficient navy vessel than the Galley, sacrificing one of its cargo spaces for more firepower. They cannot enter ocean spaces.",
     "strength": 3,
@@ -41317,7 +41335,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "none",
-      "sinking": "capsize"
+      "sinking": "capsize",
+      "heel": 20
     },
     "strategy": "Unarmed vessels that can create fishing boats, whaling boats, and (in late game) oil rigs. {color:unit_text}Work Boats{/color} cannot enter Ocean spaces.",
     "strength": 0,
@@ -42049,7 +42068,8 @@
     "rivalTerritory": false,
     "shipAnimation": {
       "attack": "guns",
-      "sinking": "founder"
+      "sinking": "founder",
+      "heel": 11
     },
     "strategy": ".",
     "strength": 96,

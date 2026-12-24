@@ -179,6 +179,9 @@ public sealed record ShipAnimation
 {
     public ShipAttack Attack { get; init; } = ShipAttack.None;
     public ShipSinking Sinking { get; init; } = ShipSinking.Capsize;
+    /// <summary>The roll into a turn of two hex sides or more, in degrees; a gentler turn rolls less. Smaller craft heel
+    /// further than big ships.</summary>
+    public int Heel { get; init; } = 15;
 }
 
 /// <summary>The motion of a flying or hovering unit's model (<see cref="UnitDef.ModelMotion"/>). Presentation only: no rule
