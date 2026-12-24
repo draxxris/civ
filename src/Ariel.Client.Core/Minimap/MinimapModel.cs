@@ -125,8 +125,9 @@ public sealed class MinimapModel
     {
         if (_colors.TryGetValue((terrain, feature, kind), out var color)) return color;
         color = MapStyle.TerrainColor(content, terrain);
-        if (kind == PlotKind.Hills) color = color.Lerp(MapStyle.TerrainColor(content, "world:hill"), 0.55f);
-        else if (kind == PlotKind.Peak) color = MapStyle.TerrainColor(content, "world:peak");
+        // Hills keep a hint of the ground under them; a peak is all rock.
+        if (MapStyle.ReliefColor(content, kind) is { } relief)
+            color = color.Lerp(relief, kind == PlotKind.Peak ? 1f : 0.55f);
         if (feature is not null && MapStyle.FeatureOf(content, feature) is { } style)
             color = color.Lerp(style.Tint, style.TintStrength);
         return _colors[(terrain, feature, kind)] = color;

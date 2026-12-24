@@ -33,6 +33,10 @@ public static class MapStyle
     public static Rgb TerrainColor(ContentDb content, string id) => Rgb.Hex(
         content.Services.Get<ITileAppearanceService>().Select(s => s.Terrain(id)).FirstOrDefault(a => a != null)?.Rgb ?? 0x777777);
 
+    public static Rgb? ReliefColor(ContentDb content, PlotKind kind) =>
+        content.Services.Get<ITileAppearanceService>().Select(s => s.Relief(kind)).FirstOrDefault(c => c != null) is int rgb
+            ? Rgb.Hex(rgb) : null;
+
     public static FeatureStyle? FeatureOf(ContentDb content, string id)
     {
         var appearance = content.Services.Get<ITileAppearanceService>().Select(s => s.Feature(id)).FirstOrDefault(a => a != null);

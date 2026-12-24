@@ -109,8 +109,7 @@ internal sealed partial class GameUi : CanvasLayer
         InitLeft();
         InitTop();
         InitResearchDialog();
-        foreach (var node in new Node[] { _top, _left, _feed, _message, _endTurn, _researchDialog, _city, _governmentDialog, _modal, _hoverTip }) AddChild(node);
-        AddChild(MapOverlayControls());
+        foreach (var node in new Node[] { _top, _left, _feed, _message, _endTurn, MapOverlayControls(), _researchDialog, _city, _governmentDialog, _modal, _hoverTip }) AddChild(node);
     }
 
     /// <summary>Adds a HUD panel of its own, under every dialog.</summary>
