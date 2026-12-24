@@ -15,4 +15,7 @@ public sealed class DomainDef : GameContentDef
     /// <summary>The percentage of a slope its units' hovering models or walking bodies tip by (<see cref="UnitDef.ModelLean"/>).
     /// </summary>
     public int ModelLean { get; init; } = 0;
+
+    /// <summary>How its units' models move in the air (<see cref="UnitDef.ModelMotion"/>).</summary>
+    public AirMotion? ModelMotion { get; init; } = null;
 }

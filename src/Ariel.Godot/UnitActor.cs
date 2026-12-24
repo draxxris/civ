@@ -48,6 +48,7 @@ internal sealed partial class UnitActor : Node3D
     private float? _heading;
     private readonly GeometryInstance3D[] _hull = [];
     private Node3D? _footShadow;
+    private readonly AirMotionRig? _air;
     private readonly SeaEffects? _effects;
     private float _fade;
 
@@ -94,6 +95,8 @@ internal sealed partial class UnitActor : Node3D
         model ??= QuestionMark(owner);
         _pivot.AddChild(model);
         var bounds = AddShadows(model);
+        _air = model as AirMotionRig;
+        _air?.Start(seed, bounds);
         if (ship != null && sea != null)
         {
             Ship = new ShipRig(this, model, ship, sea, bounds, seed);
@@ -161,6 +164,7 @@ internal sealed partial class UnitActor : Node3D
         if (Ship != null) { Ship.Steer(direction, beam); return; }
         if (direction.X * direction.X + direction.Z * direction.Z <= 1e-6f) return;
         float target = Mathf.Atan2(direction.X, direction.Z);
+        _air?.Turn(Rotation.Y, target);
         if (Mathf.Abs(Mathf.AngleDifference(Rotation.Y, target)) <= 1e-3f)
         {
             Rotation = new Vector3(0, target, 0);
@@ -196,6 +200,7 @@ internal sealed partial class UnitActor : Node3D
     public bool Play(string state, float duration = 0)
     {
         if (state == "die") _banner.Visible = false;
+        _air?.Follow(state);
         if (Walk != null && Walk.Dying) return true;
         if (state == "die" && Walk != null && _effects != null && !_clips.ContainsKey(state))
         {

@@ -27,9 +27,20 @@ internal sealed class ModelCache(GameCatalog catalog)
     /// <see cref="Footing"/> and <see cref="UnitDef.ModelDraft"/> give; null without a .glb.</summary>
     public Node3D? Instantiate(string type, Color owner)
     {
-        var model = Template(type).Scene?.Instantiate<Node3D>();
-        if (model != null) _tint.Apply(model, owner);
-        return model;
+        var (scene, footing) = Template(type);
+        var model = scene?.Instantiate<Node3D>();
+        if (model == null) return null;
+        _tint.Apply(model, owner);
+        return MotionOf(type) is { } motion ? new AirMotionRig(model, motion, footing) : model;
+    }
+
+    /// <summary>How the unit's model moves in the air: its own <see cref="UnitDef.ModelMotion"/>, else its domain's.</summary>
+    private AirMotion? MotionOf(string type)
+    {
+        if (!catalog.Content.TryGet<UnitDef>(type, out var unit)) return null;
+        var motion = unit.ModelMotion
+            ?? (catalog.Content.TryGet<DomainDef>(unit.Domain!, out var domain) ? domain.ModelMotion : null);
+        return motion is { Bank: 0, Pitch: 0, Bob: 0 } ? null : motion;
     }
 
     private (PackedScene? Scene, Footing Footing) Template(string type)

@@ -1,0 +1,82 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "military:gunship",
+   "owner": 0
+  },
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "military:gunship",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "military:hybrid_gunship",
+   "owner": 0
+  },
+  {
+   "at": [
+    39,
+    25
+   ],
+   "type": "military:ah64_gunship",
+   "owner": 0
+  },
+  {
+   "at": [
+    40,
+    25
+   ],
+   "type": "military:dropship",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    25
+   ],
+   "type": "military:future_armor",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 5,
+  "events": [],
+  "look": [
+   [
+    40,
+    24
+   ],
+   [
+    40,
+    25
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 5.0,
+   "yaw": 50
+  }
+ }
+}

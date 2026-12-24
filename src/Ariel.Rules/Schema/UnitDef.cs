@@ -139,6 +139,9 @@ public sealed class UnitDef : GameContentDef
     /// <summary>The percentage of the ground's slope that a hovering model or a walker's body tips by; null takes the
     /// domain's (<see cref="DomainDef.ModelLean"/>). Vehicles settle flat on the slope whatever this says.</summary>
     public int? ModelLean { get; init; } = null;
+    /// <summary>How the unit's model moves in the air (<see cref="AirMotion"/>); null takes the domain's
+    /// (<see cref="DomainDef.ModelMotion"/>). It replaces the domain's whole, so an empty one stills the unit.</summary>
+    public AirMotion? ModelMotion { get; init; } = null;
     /// <summary>How the unit's model moves as a ship on screen: it bobs, leaves a wake under way, rows any oars it has, fights
     /// and sinks in the ways named here. Null for a unit drawn without any of it.</summary>
     public ShipAnimation? ShipAnimation { get; init; } = null;
@@ -162,6 +165,20 @@ public sealed record ShipAnimation
 {
     public ShipAttack Attack { get; init; } = ShipAttack.None;
     public ShipSinking Sinking { get; init; } = ShipSinking.Capsize;
+}
+
+/// <summary>The motion of a flying or hovering unit's model (<see cref="UnitDef.ModelMotion"/>). Presentation only: no rule
+/// reads it.</summary>
+public sealed record AirMotion
+{
+    /// <summary>The roll into a turn of a hex side or more, in degrees.</summary>
+    public int Bank { get; init; } = 0;
+    /// <summary>How far the nose dips while the unit moves, in degrees.</summary>
+    public int Pitch { get; init; } = 0;
+    /// <summary>How far the model rises and falls above its resting height, in percent of a tile's width.</summary>
+    public int Bob { get; init; } = 0;
+    /// <summary>The tenths of a second one rise and fall takes.</summary>
+    public int BobTime { get; init; } = 28;
 }
 
 /// <summary>How a unit's model meets the ground.</summary>
