@@ -306,14 +306,15 @@ internal sealed class ShipRig
             _wake ??= _effects.StartWake(_waterline);
             var ahead = _actor.Basis.Z;
             _wake.Follow(new Transform3D(_actor.Basis, at), Mathf.Clamp((_speed - Underway) * 2, 0, 1), _effects.Clock);
-            // The trail leaves from the stern, once the ship has come round to the way it is going, so a turn neither
-            // kinks it nor flings spray off the swinging bow.
-            if (moved > 1e-4f && way.Dot(ahead) > 0.85f * moved)
+            // The trail leaves from the stern and is laid once the ship has come round to the way it is going, so a turn
+            // neither kinks it nor flings spray off the swinging bow.
+            if (moved > 1e-4f)
             {
-                _wake.Add(at + ahead * _waterline.Stern, _effects.Clock);
+                bool settled = way.Dot(ahead) > 0.99f * moved;
+                _wake.Add(at + ahead * _waterline.Stern, ahead, settled, _effects.Clock);
                 // Spray hangs where it was thrown while the ship runs on past it, which would put it inside an open hull:
                 // a ship under oars has their splashes instead.
-                if (_oars.Count == 0 && Every(ref _spray, delta, 0.05f))
+                if (settled && _oars.Count == 0 && Every(ref _spray, delta, 0.05f))
                     _effects.Puff(at + ahead * _waterline.Bow + _effects.Disc(0.025f), ahead * 0.1f + Vector3.Up * 0.14f,
                         0.025f, 0.07f, 0.35f, new Color(0.94f, 0.98f, 1f, 0.85f), 0);
             }
