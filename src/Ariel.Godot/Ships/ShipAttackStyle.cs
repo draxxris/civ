@@ -32,8 +32,15 @@ internal abstract class ShipAttackStyle
     /// <summary>How hard the blow rocks a ship, 1 for a gun's.</summary>
     public virtual float Impact => 1;
 
-    /// <summary>Strike at <paramref name="target"/>, a point on the water.</summary>
-    public virtual void Fire(ShipRig ship, Vector3 target, SeaEffects effects) { }
+    /// <summary>Strike at <paramref name="target"/>, a point on the water, or in the air when <paramref name="airborne"/>.</summary>
+    public virtual void Fire(ShipRig ship, Vector3 target, bool airborne, SeaEffects effects) { }
+
+    /// <summary>A shot arriving: a column of water, or a burst where a flying unit is.</summary>
+    private static void Arrive(SeaEffects effects, Vector3 at, float scale, float delay, bool airborne)
+    {
+        if (airborne) effects.Burst(at, scale, delay);
+        else effects.Splash(at, scale, delay);
+    }
 
     private sealed class UnarmedStyle : ShipAttackStyle
     {
@@ -51,7 +58,7 @@ internal abstract class ShipAttackStyle
         public override float HitAt => Flight + 0.08f;
         public override float Impact => 0.3f;
 
-        public override void Fire(ShipRig ship, Vector3 target, SeaEffects effects)
+        public override void Fire(ShipRig ship, Vector3 target, bool airborne, SeaEffects effects)
         {
             var toTarget = target - ship.Position;
             float side = ship.SideOf(toTarget);
@@ -64,8 +71,8 @@ internal abstract class ShipAttackStyle
                 {
                     float delay = effects.Range(0, 0.22f), flight = Flight * effects.Range(0.93f, 1.07f);
                     // One in three falls short, into open water: a splash inside the target's open deck reads as litter.
-                    bool wide = i == 0;
-                    var mark = target + (wide ? back * effects.Range(0.38f, 0.55f) + effects.Disc(0.1f) : effects.Disc(0.3f))
+                    bool wide = i == 0 && !airborne;
+                    var mark = target + (wide ? back * effects.Range(0.38f, 0.55f) + effects.Disc(0.1f) : effects.Disc(airborne ? 0.18f : 0.3f))
                         + Vector3.Up * 0.06f;
                     effects.Arrow(at + effects.Disc(0.03f), mark, flight, delay);
                     if (wide) effects.Splash(mark, 0.22f, delay + flight);
@@ -80,7 +87,7 @@ internal abstract class ShipAttackStyle
         public override float Duration => 1.1f;
         public override float HitAt => 0.55f;
 
-        public override void Fire(ShipRig ship, Vector3 target, SeaEffects effects)
+        public override void Fire(ShipRig ship, Vector3 target, bool airborne, SeaEffects effects)
         {
             var toTarget = target - ship.Position;
             float side = ship.SideOf(toTarget);
@@ -95,14 +102,14 @@ internal abstract class ShipAttackStyle
             }
             ship.Recoil(side, 1.5f, 0.09f);
             for (int i = 0; i < 5; i++)
-                effects.Splash(target + effects.Disc(0.45f), 0.6f, 0.45f + effects.Range(0, 0.2f));
+                Arrive(effects, target + effects.Disc(airborne ? 0.2f : 0.45f), 0.6f, 0.45f + effects.Range(0, 0.2f), airborne);
         }
     }
 
     /// <summary>Every gun that bears fires: the turrets trained on the target, and the fixed guns of the near side.</summary>
     private abstract class MountedStyle : ShipAttackStyle
     {
-        public override void Fire(ShipRig ship, Vector3 target, SeaEffects effects)
+        public override void Fire(ShipRig ship, Vector3 target, bool airborne, SeaEffects effects)
         {
             var toTarget = target - ship.Position;
             float side = ship.SideOf(toTarget);
@@ -112,18 +119,18 @@ internal abstract class ShipAttackStyle
             {
                 if (muzzle.Turret is { } turret)
                 {
-                    if (turret.Bears) Shoot(muzzle.Node.GlobalPosition, turret.Barrel(), target, turret.Index * 0.07f, effects);
+                    if (turret.Bears) Shoot(muzzle.Node.GlobalPosition, turret.Barrel(), target, airborne, turret.Index * 0.07f, effects);
                     else continue;
                 }
                 // Guns in the bows are aimed by the ship, so all of them bear.
                 else if (ship.Beam > 0 && muzzle.Side * side < 0) continue;
-                else Shoot(muzzle.Node.GlobalPosition, level, target, fired % 4 * 0.06f, effects);
+                else Shoot(muzzle.Node.GlobalPosition, level, target, airborne, fired % 4 * 0.06f, effects);
                 fired++;
             }
             ship.Recoil(side, 0.75f, 0.035f);
         }
 
-        protected abstract void Shoot(Vector3 at, Vector3 along, Vector3 target, float delay, SeaEffects effects);
+        protected abstract void Shoot(Vector3 at, Vector3 along, Vector3 target, bool airborne, float delay, SeaEffects effects);
     }
 
     /// <summary>A hard flash, a little smoke, and a shell that arcs onto the target.</summary>
@@ -134,13 +141,13 @@ internal abstract class ShipAttackStyle
         public override float Duration => 1.1f;
         public override float HitAt => Flight + 0.08f;
 
-        protected override void Shoot(Vector3 at, Vector3 along, Vector3 target, float delay, SeaEffects effects)
+        protected override void Shoot(Vector3 at, Vector3 along, Vector3 target, bool airborne, float delay, SeaEffects effects)
         {
             effects.Flash(at + along * 0.04f, along, 0.2f, delay);
             effects.Puff(at + along * 0.08f, along * 0.45f, 0.05f, 0.17f, 0.8f, new Color(0.45f, 0.43f, 0.4f, 0.55f), delay);
-            var mark = target + effects.Disc(0.55f);
+            var mark = target + effects.Disc(airborne ? 0.2f : 0.55f);
             effects.Shell(at, mark, Flight, delay);
-            effects.Splash(mark, 0.85f, delay + Flight);
+            Arrive(effects, mark, 0.85f, delay + Flight, airborne);
         }
     }
 
@@ -152,16 +159,16 @@ internal abstract class ShipAttackStyle
         public override float Duration => 1.25f;
         public override float HitAt => Charge + Flight;
 
-        protected override void Shoot(Vector3 at, Vector3 along, Vector3 target, float delay, SeaEffects effects)
+        protected override void Shoot(Vector3 at, Vector3 along, Vector3 target, bool airborne, float delay, SeaEffects effects)
         {
             var mouth = at + along * 0.02f;
-            var mark = target + effects.Disc(0.3f) + Vector3.Up * 0.12f;
+            var mark = target + (airborne ? effects.Disc(0.1f) : effects.Disc(0.3f) + Vector3.Up * 0.12f);
             float shot = Charge + delay;
             effects.Charge(mouth, shot, 0);
             effects.Spark(mouth, 0.16f, shot);
             effects.Rod(mouth, mark, Flight, shot);
             effects.Spark(mark, 0.22f, shot + Flight);
-            effects.Splash(mark, 0.7f, shot + Flight);
+            if (!airborne) effects.Splash(mark, 0.7f, shot + Flight);
         }
     }
 
@@ -176,9 +183,19 @@ internal abstract class ShipAttackStyle
         public override float HitAt => Run + 0.08f;
         public override float Impact => 1.4f;
 
-        public override void Fire(ShipRig ship, Vector3 target, SeaEffects effects)
+        public override void Fire(ShipRig ship, Vector3 target, bool airborne, SeaEffects effects)
         {
             var from = ship.Bow;
+            // A torpedo cannot reach a flying unit: a missile leaves the bow instead, in the same time.
+            if (airborne)
+            {
+                var launch = from + Vector3.Up * 0.12f;
+                effects.Flash(launch, Vector3.Up, 0.16f, 0);
+                effects.Shell(launch, target, Run, 0);
+                effects.Trail(launch, target, Run, 0);
+                effects.Burst(target, 1.4f, Run);
+                return;
+            }
             var across = ship.Across(1) * 0.05f;
             for (int i = 1; i < Marks; i++)
             {

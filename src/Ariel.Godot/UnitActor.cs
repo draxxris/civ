@@ -59,8 +59,9 @@ internal sealed partial class UnitActor : Node3D
     /// <summary>The walk cycle for a legged unit, or null when the model has no <c>leg_*</c>/<c>shin_*</c> hierarchy.</summary>
     public WalkRig? Walk { get; }
 
-    /// <summary>The attack of a siege engine's own parts, or null for a model without them.</summary>
-    public SiegeRig? Siege { get; }
+    /// <summary>What the unit strikes with on screen, a siege engine's parts or its guns; null for a ship or a unit that
+    /// shows neither.</summary>
+    public AttackRig? Weapon { get; }
 
     /// <summary>The engine exhaust shown while travelling, or null for a model without nozzle markers.</summary>
     public ExhaustRig? Exhaust { get; }
@@ -81,7 +82,7 @@ internal sealed partial class UnitActor : Node3D
     public Color OwnerColor { get; }
 
     public UnitActor(Node3D? model, Color owner, ShipAnimation? ship = null, SeaEffects? sea = null, int seed = 0,
-        Footing footing = default)
+        Footing footing = default, UnitWeapon weapon = UnitWeapon.None)
     {
         OwnerColor = owner;
         Footing = footing;
@@ -93,7 +94,7 @@ internal sealed partial class UnitActor : Node3D
         AddChild(_health);
         model ??= QuestionMark(owner);
         _pivot.AddChild(model);
-        var bounds = AddShadows(model);
+        var bounds = _bounds = AddShadows(model);
         if (ship != null && sea != null)
         {
             Ship = new ShipRig(this, model, ship, sea, bounds, seed);
@@ -108,7 +109,9 @@ internal sealed partial class UnitActor : Node3D
         if (PartSpinner.For(model) is { } spinner) AddChild(spinner);
         if (sea != null && ExhaustRig.For(model, sea) is { } exhaust) AddChild(Exhaust = exhaust);
         if (!HasClip("run")) _wheels = WheelRig.For(model);
-        if (ship == null && sea != null && SiegeRig.For(model, sea) is { } siege) AddChild(Siege = siege);
+        if (ship == null && sea != null
+            && ((AttackRig?)SiegeRig.For(model, sea) ?? GunRig.For(_pivot, model, weapon, bounds, Airborne, Walk != null, sea)) is { } rig)
+            AddChild(Weapon = rig);
     }
 
     /// <summary>What a unit is drawn in marks its pixels in the stencil buffer, where the selection ring and the target marker,
@@ -260,6 +263,12 @@ internal sealed partial class UnitActor : Node3D
             SeatBase();
         }
         var motion = new Vector3(Shake, 0, Lunge);
+        if (Crashing)
+        {
+            PoseCrash(motion);
+            SetProcess(_heading != null);
+            return;
+        }
         if (Walk != null && motion == Vector3.Zero && Fall == 0)
         {
             if (Walk.Active)

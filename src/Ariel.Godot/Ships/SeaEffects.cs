@@ -88,7 +88,7 @@ internal sealed partial class SeaEffects : Node3D
         _spray = new Pool(this, 512, "sea_puff", DrawOrder.Mist);
         _shells = new Pool(this, 64, "sea_shell", DrawOrder.Mist, streak: true);
         _arrows = new Pool(this, 128, "sea_arrow", DrawOrder.Mist, streak: true);
-        _rails = new Pool(this, 32, "sea_rail", DrawOrder.Mist, streak: true);
+        _rails = new Pool(this, 128, "sea_rail", DrawOrder.Mist, streak: true);
         _flash = new Pool(this, 128, "sea_flash", DrawOrder.Mist);
     }
 
@@ -142,13 +142,15 @@ internal sealed partial class SeaEffects : Node3D
         _flash.Add(New(at + outward * size * 0.7f, outward * 0.4f, size * 0.4f, size * 0.65f, 0.08f, new Color(1f, 0.5f, 0.15f), delay));
     }
 
+    /// <summary>How hard a shell in flight falls, which sets how high it arcs.</summary>
+    private const float ShellGravity = 3.5f;
+
     /// <summary>A shell that arcs from <paramref name="from"/> onto <paramref name="to"/> in <paramref name="seconds"/>.</summary>
     public void Shell(Vector3 from, Vector3 to, float seconds, float delay)
     {
-        const float Gravity = 3.5f;
-        var velocity = (to - from) / seconds + Vector3.Up * (Gravity * seconds / 2);
+        var velocity = (to - from) / seconds + Vector3.Up * (ShellGravity * seconds / 2);
         var p = New(from, velocity, 0.022f, 0.022f, seconds, new Color(1f, 0.82f, 0.45f), delay);
-        p.Gravity = Gravity;
+        p.Gravity = ShellGravity;
         p.Shape = 0.16f; // The streak's length.
         _shells.Add(p);
     }
@@ -162,6 +164,59 @@ internal sealed partial class SeaEffects : Node3D
         p.Gravity = Gravity;
         p.Shape = halfLength;
         _arrows.Add(p);
+    }
+
+    /// <summary>The smoke a missile leaves behind it, flying from <paramref name="from"/> to <paramref name="to"/> as
+    /// <see cref="Shell"/> does.</summary>
+    public void Trail(Vector3 from, Vector3 to, float seconds, float delay)
+    {
+        const int Puffs = 12;
+        for (int i = 0; i < Puffs; i++)
+        {
+            float f = (float)i / Puffs;
+            var at = from.Lerp(to, f) + Vector3.Up * (ShellGravity * seconds * seconds / 2 * f * (1 - f));
+            Puff(at, Disc(0.02f), 0.018f, Range(0.045f, 0.065f), 0.55f, new Color(0.86f, 0.85f, 0.83f, 0.8f), delay + f * seconds);
+        }
+    }
+
+    /// <summary>A bright streak flying flat from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    public void Tracer(Vector3 from, Vector3 to, float seconds, float delay)
+    {
+        var p = New(from, (to - from) / seconds, 0.014f, 0.014f, seconds, new Color(1f, 0.7f, 0.2f), delay);
+        p.Shape = 0.11f; // The streak's length.
+        _rails.Add(p);
+    }
+
+    /// <summary>A bomb let go at <paramref name="from"/> that falls on <paramref name="to"/>.</summary>
+    public void Bomb(Vector3 from, Vector3 to, float seconds, float delay)
+    {
+        float gravity = Mathf.Max(0, 2 * (from.Y - to.Y)) / (seconds * seconds);
+        var velocity = (to - from) / seconds + Vector3.Up * (gravity * seconds / 2);
+        var p = New(from, velocity, 0.026f, 0.026f, seconds, new Color(0.16f, 0.17f, 0.15f), delay);
+        p.Gravity = gravity;
+        p.Shape = 0.06f;
+        _shells.Add(p);
+    }
+
+    /// <summary>A shot bursting in the air: a flash and a knot of dark smoke. <paramref name="scale"/> is 1 for a shell.</summary>
+    public void Burst(Vector3 at, float scale, float delay)
+    {
+        Flash(at, Vector3.Up, 0.19f * scale, delay);
+        for (int i = 0; i < 5; i++)
+        {
+            float shade = Range(0.2f, 0.42f);
+            Puff(at + Disc(0.05f * scale), Disc(0.22f * scale) + Vector3.Up * Range(-0.08f, 0.18f), 0.04f * scale,
+                Range(0.08f, 0.13f) * scale, Range(0.6f, 1f), new Color(shade, shade, shade, 0.85f), delay);
+        }
+    }
+
+    /// <summary>A shot striking a unit or the ground beside it: a flash and thrown earth.</summary>
+    public void Impact(Vector3 at, float scale, float delay)
+    {
+        Flash(at, Vector3.Up, 0.13f * scale, delay);
+        for (int i = 0; i < 4; i++)
+            Puff(at + Disc(0.04f * scale), Disc(0.25f * scale) + Vector3.Up * Range(0.05f, 0.3f), 0.03f * scale,
+                Range(0.07f, 0.12f) * scale, Range(0.45f, 0.8f), new Color(0.44f, 0.35f, 0.24f, 0.85f), delay);
     }
 
     /// <summary>The glow gathering at a rail gun's mouth.</summary>

@@ -7,23 +7,9 @@ namespace Ariel.Client;
 /// <c>projectile</c>, a <c>ram</c> swings on its ropes, and a rack of <c>arrows</c> looses them as a volley. Parts are posed
 /// about their rest transforms. It processes only while a blow is running and allocates nothing as it does.
 /// </summary>
-internal abstract partial class SiegeRig : Node
+internal abstract partial class SiegeRig : AttackRig
 {
-    private readonly SeaEffects _effects;
-    private float _time = -1;
-
-    private SiegeRig(SeaEffects effects)
-    {
-        _effects = effects;
-        Name = "SiegeRig";
-    }
-
-    /// <summary>Seconds one blow lasts.</summary>
-    public abstract float Duration { get; }
-    /// <summary>Seconds into the blow at which the target is struck.</summary>
-    public abstract float HitAt { get; }
-    /// <summary>How far the engine rolls toward its target during the blow in hand: none unless it strikes by touch.</summary>
-    public virtual float Advance => 0;
+    private SiegeRig(SeaEffects effects) : base(effects) => Name = "SiegeRig";
 
     /// <summary>The rig for <paramref name="model"/>'s moving parts, or null when it has none.</summary>
     public static SiegeRig? For(Node3D model, SeaEffects effects)
@@ -36,36 +22,17 @@ internal abstract partial class SiegeRig : Node
 
     private static Node3D? Find(Node node, string name) => node.FindChild(name, true, false) as Node3D;
 
-    /// <summary>Begin a blow at <paramref name="target"/>, a point in the world.</summary>
-    public void Strike(Vector3 target)
-    {
-        _time = 0;
-        Begin(target);
-        Pose(0);
-        SetProcess(true);
-    }
+    protected sealed override void Begin(UnitActor victim) =>
+        Begin(victim.Airborne ? victim.Middle : victim.Position + Vector3.Up * 0.1f, victim.Airborne);
 
-    public override void _Ready() => SetProcess(_time >= 0);
-
-    public override void _Process(double delta)
-    {
-        _time = Mathf.Min(_time + (float)delta, Duration);
-        Pose(_time);
-        if (_time < Duration) return;
-        _time = -1;
-        SetProcess(false);
-    }
-
-    protected virtual void Begin(Vector3 target) { }
-
-    /// <summary>Pose the parts <paramref name="time"/> seconds into a blow; at <see cref="Duration"/> they are back at rest.</summary>
-    protected abstract void Pose(float time);
+    /// <summary>Begin a blow at <paramref name="target"/>, a point in the world, on the ground or in the air.</summary>
+    protected abstract void Begin(Vector3 target, bool airborne);
 
     private void Dust(Vector3 at, int puffs, float size, float delay)
     {
         for (int i = 0; i < puffs; i++)
-            _effects.Puff(at + _effects.Disc(size), _effects.Disc(size * 2.5f) + Vector3.Up * _effects.Range(0.05f, 0.35f),
-                size * 0.4f, size * _effects.Range(0.8f, 1.4f), _effects.Range(0.6f, 1.1f),
+            Effects.Puff(at + Effects.Disc(size), Effects.Disc(size * 2.5f) + Vector3.Up * Effects.Range(0.05f, 0.35f),
+                size * 0.4f, size * Effects.Range(0.8f, 1.4f), Effects.Range(0.6f, 1.1f),
                 new Color(0.42f, 0.32f, 0.2f, 0.9f), delay);
     }
 
@@ -125,12 +92,13 @@ internal abstract partial class SiegeRig : Node
         public override float Duration => _duration;
         public override float HitAt => _release + _flight;
 
-        protected override void Begin(Vector3 target)
+        protected override void Begin(Vector3 target, bool airborne)
         {
             _target = target;
             _loosed = false;
             if (_flying != null) _flying.Visible = false;
-            Dust(target, 14, 0.17f, HitAt);
+            if (airborne) Effects.Burst(target, 1.2f, HitAt);
+            else Dust(target, 14, 0.17f, HitAt);
         }
 
         protected override void Pose(float time)
@@ -211,9 +179,10 @@ internal abstract partial class SiegeRig : Node
         public override float HitAt => Contact;
         public override float Advance => _advance;
 
-        protected override void Begin(Vector3 target)
+        protected override void Begin(Vector3 target, bool airborne)
         {
-            Dust(target, 11, 0.13f, Contact);
+            // A ram cannot reach a flying unit, and raises no dust beneath it.
+            if (!airborne) Dust(target, 11, 0.13f, Contact);
             var at = _model.GlobalPosition;
             var head = (_head ?? _log).GlobalPosition;
             float swing = _length * Mathf.Sin(Forward) * _model.GlobalBasis.Z.Length();
@@ -266,18 +235,19 @@ internal abstract partial class SiegeRig : Node
         public override float Duration => Total;
         public override float HitAt => Loose + Flight + 0.1f;
 
-        protected override void Begin(Vector3 target)
+        protected override void Begin(Vector3 target, bool airborne)
         {
             foreach (var muzzle in _muzzles)
             {
                 var at = muzzle.GlobalPosition;
-                float delay = Loose + _effects.Range(0, 0.18f), flight = Flight * _effects.Range(0.93f, 1.07f);
-                var mark = target + _effects.Disc(0.34f);
-                _effects.Arrow(at, mark, flight, delay, 0.15f);
-                _effects.Flash(at, _rest.Basis.Z, 0.05f, delay);
-                _effects.Puff(at, _effects.Disc(0.25f) + Vector3.Up * 0.1f, 0.03f, _effects.Range(0.08f, 0.15f),
-                    _effects.Range(0.6f, 1f), new Color(0.8f, 0.77f, 0.72f, 0.7f), delay);
-                Dust(mark, 1, 0.05f, delay + flight);
+                float delay = Loose + Effects.Range(0, 0.18f), flight = Flight * Effects.Range(0.93f, 1.07f);
+                var mark = target + Effects.Disc(airborne ? 0.18f : 0.34f);
+                Effects.Arrow(at, mark, flight, delay, 0.15f);
+                Effects.Flash(at, _rest.Basis.Z, 0.05f, delay);
+                Effects.Puff(at, Effects.Disc(0.25f) + Vector3.Up * 0.1f, 0.03f, Effects.Range(0.08f, 0.15f),
+                    Effects.Range(0.6f, 1f), new Color(0.8f, 0.77f, 0.72f, 0.7f), delay);
+                if (airborne) Effects.Burst(mark, 0.3f, delay + flight);
+                else Dust(mark, 1, 0.05f, delay + flight);
             }
         }
 

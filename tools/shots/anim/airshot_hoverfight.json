@@ -1,0 +1,99 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "feature": null,
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "future_armor",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "gunship",
+   "owner": 1
+  },
+  {
+   "at": [
+    40,
+    26
+   ],
+   "type": "tank",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    26
+   ],
+   "type": "future_armor",
+   "owner": 1
+  }
+ ],
+ "focus": [
+  40,
+  25
+ ],
+ "anim": {
+  "seconds": 9.5,
+  "events": [
+   {
+    "at": 0.4,
+    "battle": {
+     "attacker": [
+      40,
+      24
+     ],
+     "defender": [
+      41,
+      24
+     ],
+     "winner": "attacker",
+     "died": false
+    }
+   },
+   {
+    "at": 4.6,
+    "battle": {
+     "attacker": [
+      40,
+      26
+     ],
+     "defender": [
+      41,
+      26
+     ],
+     "winner": "attacker",
+     "died": true
+    }
+   }
+  ],
+  "look": [
+   [
+    40,
+    25
+   ],
+   [
+    41,
+    25
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 4.4,
+   "pitch": 14,
+   "yaw": 0
+  }
+ }
+}
