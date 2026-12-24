@@ -279,7 +279,7 @@ internal sealed partial class UnitActor : Node3D
         }
         Walk?.HoldStill(); // A lunge or a shake moves the whole body: no leg is left in the air or leaning.
         float rise = MotionRise(motion);
-        _pivot.Position = motion + new Vector3(0, rise - Fall * 0.2f, 0);
+        _pivot.Position = motion + new Vector3(0, rise + (Walk?.Sink ?? 0) - Fall * 0.2f, 0);
         _pivot.Rotation = new Vector3(0, 0, HasClip("die") ? 0 : Fall * Mathf.Pi / 2);
         SetProcess(motion != Vector3.Zero || _heading != null || ((Walk?.Active == true || Walk?.Idles == true) && Fall == 0));
     }

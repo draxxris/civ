@@ -23,6 +23,10 @@ internal sealed partial class WalkRig
     /// planted feet still would flicker; they glide a little instead.</summary>
     private const float MinCycleDistance = 1.4f;
 
+    /// <summary>How far below the ground at the unit's centre a foot follows the terrain: about the height of a hill, so a
+    /// walker on a summit stretches its outer legs down the flanks.</summary>
+    private const float FootReachDown = 0.24f;
+
     private struct Leg
     {
         public Node3D Hip;
@@ -70,6 +74,11 @@ internal sealed partial class WalkRig
     private readonly float _cycleDistance;
     private readonly float _stepHeight;
     private readonly float _crouchBase;
+    /// <summary>How far the body sits below its rest height while standing, so that legs modelled nearly straight stand
+    /// with bent knees and have reach to spare.</summary>
+    private readonly float _standCrouch;
+    /// <summary>The most the body sinks further, to keep a planted foot on ground that falls away.</summary>
+    private readonly float _maxSink;
     private readonly float _bobAmp;
     private readonly float _swayAmp;
     private readonly float _rollAmp;
@@ -122,7 +131,9 @@ internal sealed partial class WalkRig
         {
             // Nearly straight-legged bipeds crouch slightly at stride extremes so the planted foot never lifts.
             float slack = avgReach - avgDrop;
-            _crouchBase = slack < avgReach * 0.14f ? avgReach * 0.085f : avgDrop * 0.03f;
+            bool straight = slack < avgReach * 0.14f;
+            _crouchBase = straight ? avgReach * 0.085f : avgDrop * 0.03f;
+            if (straight) _standCrouch = _crouchBase;
             float contactDrop = Mathf.Max(0.04f, avgDrop - _crouchBase);
             float maxReach = avgReach * 0.965f;
             float geomStride = maxReach > contactDrop
@@ -186,6 +197,10 @@ internal sealed partial class WalkRig
             _maxDrop = Mathf.Max(0.1f, _maxDrop);
             PairAlternateLegs();
         }
+        // A walker that walks no lower than it stands must not bob up as it sets off.
+        _standCrouch = Mathf.Min(_standCrouch, _crouchBase);
+        // A squat or hauling walker carries its belly low, where sinking would put it into the hill.
+        _maxSink = _maxDrop * (_squat || _hauler ? 0.75f : 1.25f);
     }
 
     /// <summary>Radial legs run round the hull in order, so taking every other one pairs those that step together.</summary>
@@ -348,13 +363,15 @@ internal sealed partial class WalkRig
         }
     }
 
+    /// <summary>How far the last pose lowered the body, which a lunge or a shake keeps so that the feet stay down.</summary>
+    public float Sink { get; private set; }
+
     /// <summary>Immediately adapt a standing unit's legs to the ground slope without enabling per-frame processing.</summary>
     public Transform3D SeatOnGround()
     {
         if (_actor.Ground == null)
         {
-            ResetToRest();
-            return Transform3D.Identity;
+            return ResetAndIdentity();
         }
         return Pose(weight: 0f);
     }
@@ -400,6 +417,7 @@ internal sealed partial class WalkRig
     private Transform3D ResetAndIdentity()
     {
         ResetToRest();
+        Sink = 0f;
         return Transform3D.Identity;
     }
 
@@ -426,7 +444,7 @@ internal sealed partial class WalkRig
 
         // Body bob, sway and lean (all zero when weight == 0).
         const float bobFreq = 2f;
-        float bobY = (-_crouchBase - _bobAmp * Mathf.Cos(_phase * Mathf.Tau * bobFreq)) * weight;
+        float bobY = -Mathf.Lerp(_standCrouch, _crouchBase, weight) - _bobAmp * Mathf.Cos(_phase * Mathf.Tau * bobFreq) * weight;
         float swayX = -_swayAmp * Mathf.Sin(_phase * Mathf.Tau) * weight;
         float rollZ = _rollAmp * Mathf.Sin(_phase * Mathf.Tau) * weight;
         float pitchX = _pitchLean * weight;
@@ -482,7 +500,8 @@ internal sealed partial class WalkRig
             {
                 var footLocal = new Vector3(leg.RestFootContact.X, 0f, leg.RestFootContact.Z + strideZ) + idleStep;
                 var footWorld = anchor + actorBasis * footLocal;
-                footGroundDelta = Mathf.Clamp(ground(footWorld.X, footWorld.Z) - anchorGround, -_maxDrop, _maxDrop);
+                footGroundDelta = Mathf.Clamp(ground(footWorld.X, footWorld.Z) - anchorGround,
+                    -Mathf.Max(FootReachDown, _maxDrop), _maxDrop);
 
                 // Sample local terrain pitch along the leg's bending plane so flat soles meet slopes cleanly.
                 // Pointed radial claws stay upright so their tips do not swing sideways on slopes.
@@ -532,7 +551,8 @@ internal sealed partial class WalkRig
                 if (needDrop > extraDrop) extraDrop = needDrop;
             }
         }
-        bobY -= Mathf.Min(extraDrop, _maxDrop * 0.75f);
+        bobY -= Mathf.Min(extraDrop, _maxSink);
+        Sink = bobY;
 
         var pivotBasis = Basis.FromEuler(new Vector3(pitchX, 0f, rollZ));
         var pivotXform = new Transform3D(pivotBasis, new Vector3(swayX, bobY, 0f));

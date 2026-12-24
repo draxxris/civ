@@ -16,7 +16,7 @@ internal sealed partial class WalkRig
     private const float LeastRoll = 0.03f, MostRoll = 0.045f, LeastPitch = 0.015f, MostPitch = 0.03f, LeanSway = 0.012f;
     /// <summary>Lean onto the planted feet while one is up.</summary>
     private const float ShiftRoll = 0.02f, ShiftSway = 0.012f;
-    /// <summary>A standing biped's legs are nearly straight: it sits this low so they can follow a lean.</summary>
+    /// <summary>A walker sits this low so its legs can follow a lean; one that already stands crouched needs no more.</summary>
     private const float IdleCrouch = 0.018f;
     private const float LeastCannonLift = 0.09f, MostCannonLift = 0.12f, LeastLauncherLift = 0.13f, MostLauncherLift = 0.17f;
     private const float ToeDip = 0.14f;
@@ -165,7 +165,7 @@ internal sealed partial class WalkRig
         _idle.Roll = _leanRoll * _share;
         _idle.Pitch = _leanPitch * _share;
         _idle.Sway = _leanRoll == 0f ? 0f : -Mathf.Sign(_leanRoll) * LeanSway * _share;
-        if (_leanRoll != 0f || _foot >= 0) _idle.Dip = -IdleCrouch * Mathf.Max(_share, _up);
+        if (_leanRoll != 0f || _foot >= 0) _idle.Dip = -Mathf.Max(0f, IdleCrouch - _standCrouch) * Mathf.Max(_share, _up);
         if (_foot < 0) return;
         var leg = _legs[_foot];
         float side = Mathf.Sign(leg.RestHipPos.X);
