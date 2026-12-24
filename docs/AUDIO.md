@@ -1,8 +1,10 @@
 # Audio
 
 The client plays background music, game event sounds, unit sounds and interface clicks.
-No sound files ship yet. Every sound below is silent until its file exists, and adding a
-file needs no code change.
+Only era music ships so far, generated with ElevenLabs Music: a folder of tracks for each
+era in `src/Ariel.Rules/Foundation/art/music/`, with the Transhuman and Future eras
+holding the same tracks. Every other sound below is silent until its file exists, and
+adding a file needs no code change.
 
 ## How it works
 
