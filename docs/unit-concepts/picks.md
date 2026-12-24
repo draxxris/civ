@@ -230,3 +230,11 @@ jet_fighter, ah64_gunship, dropship, v1 approved.
 
 Missiles: approved airship, guided_missile, precision_attack_missile, tactical_nuke, icbm.
 fusion_nova: the inner sphere should be more bluish.
+
+catapult: option 7 of eight (grid5, bottom-left) approved.
+
+Mechs and siege: approved power_armored_infantry (one figure, not three), scout_mech,
+automatons (one figure), ballista, assyria_ram, korean_hwacha, catapult. assault_droid:
+arm blades point more up. hitech_robot: remove the blue ring.
+
+assault_droid, hitech_robot and fusion_nova approved.
