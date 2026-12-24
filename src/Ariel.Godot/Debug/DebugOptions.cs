@@ -20,6 +20,9 @@ namespace Ariel.Client;
 ///                            screen (espionage); rivals are met first so a screen about them has content
 /// --press id[,id...]         then press these controls of the open screen by element id, in order (rival:1)
 /// --overlays a[,b...]      turn on exactly these map overlays: yields, grid, borders (as the checkboxes under the map)
+/// --minimap a[,b...]        show exactly these: terrain|political|diplomacy, cities, military, civilian, borders,
+///                            routes, resource=id
+/// --minimap-large            open the large minimap; --minimap-resources opens its resource list
 /// --focus kind               hills|forest|jungle|road|peak|river|city: centre on the best patch of that kind
 /// --focus-tile col,row       centre on a tile
 /// --pitch deg --yaw deg --distance n   camera pose (yaw 0 looks north; pitch 62 and distance 18 are the defaults)
@@ -84,6 +87,11 @@ internal sealed record DebugOptions
     public IReadOnlyList<string> Press { get; private init; } = [];
     /// <summary>The map overlays to show (yields, grid, borders), or null to keep the player's own.</summary>
     public MapOverlays? Overlays { get; private init; }
+    /// <summary>What the minimap shows (see <see cref="MinimapOptions.Parse"/>), or null for the defaults.</summary>
+    public MinimapOptions? Minimap { get; private init; }
+    /// <summary>Open the large minimap, or its resource list.</summary>
+    public bool MinimapLarge { get; private init; }
+    public bool MinimapResources { get; private init; }
     public IReadOnlyDictionary<string, double> Tuning { get; private init; } = new Dictionary<string, double>();
     public double ScatterDensityScale { get; private init; } = 1;
     public double? TreeKeep { get; private init; }
@@ -132,6 +140,8 @@ internal sealed record DebugOptions
             OpenScreen = Raw("--open-screen"),
             Press = Raw("--press")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [],
             Overlays = Raw("--overlays") is { } overlays ? ParseOverlays(overlays) : null,
+            Minimap = Raw("--minimap") is { } minimap ? MinimapOptions.Parse(minimap) : null,
+            MinimapLarge = args.Contains("--minimap-large"), MinimapResources = args.Contains("--minimap-resources"),
             ScatterDensityScale = Float("--scatter-density-scale") ?? 1,
             TreeKeep = keep.TryGetValue("tree", out var tk) ? tk : null, OtherKeep = keep.TryGetValue("other", out var ok) ? ok : null,
         };

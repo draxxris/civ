@@ -113,6 +113,13 @@ internal sealed partial class GameUi : CanvasLayer
         AddChild(MapOverlayControls());
     }
 
+    /// <summary>Adds a HUD panel of its own, under every dialog.</summary>
+    public void Host(Control panel)
+    {
+        AddChild(panel);
+        MoveChild(panel, _researchDialog.GetIndex());
+    }
+
     public void Refresh()
     {
         RefreshOverlayChecks();

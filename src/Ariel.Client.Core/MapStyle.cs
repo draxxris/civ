@@ -25,6 +25,9 @@ public static class MapStyle
     private static readonly Rgb[] Players =
     [
         Rgb.Hex(0xe8c33a), Rgb.Hex(0xd9453d), Rgb.Hex(0x4a86e8), Rgb.Hex(0x8a4fd0), Rgb.Hex(0xee8a2e), Rgb.Hex(0x30b8a6), Rgb.Hex(0xe86fb0), Rgb.Hex(0xe8e8e8),
+        // Further colours, so a crowded game does not give two players one colour.
+        Rgb.Hex(0x8fce3c), Rgb.Hex(0x8c2f39), Rgb.Hex(0x2a3f9e), Rgb.Hex(0x7a5230), Rgb.Hex(0x66d9ff), Rgb.Hex(0xc23bd1),
+        Rgb.Hex(0x2f7d32), Rgb.Hex(0xffa6a0), Rgb.Hex(0x7d7f2a), Rgb.Hex(0xb9a6ff), Rgb.Hex(0x1d6f7a), Rgb.Hex(0x4d5560),
     ];
 
     public static Rgb TerrainColor(ContentDb content, string id) => Rgb.Hex(
