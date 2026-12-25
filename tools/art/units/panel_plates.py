@@ -91,6 +91,17 @@ class Look:
         self.small_area, self.bevel, self.panel = SMALL_AREA * k * k, SMALL_BEVEL * k, PANEL * k
         self.grain, self.lift = GRAIN / k, self.skin["lift"]
 
+    def abutting(self):
+        """For a model whose flat sides set plates edge to edge: two borders lie side by side, so each is half a seam
+        wide, and a little lighter than the mech's, or the pair reads as one heavy black line. Its long sides are narrow
+        and riveted plating all the same, so smaller faces take the hull's rivets."""
+        self.small_area *= .6
+        for style in (self.skin, self.block):
+            style["width"] *= .5
+            style["seam"] *= .5
+            style["edge"] = .26
+        return self
+
     def face(self, ship, cell, pts, out, shade=1.0):
         """The mech's two tiers: hull plating on a large face, a block's bevel on a small one."""
         pts = [np.asarray(p, float) for p in pts]

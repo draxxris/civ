@@ -3,11 +3,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from panel_plates import matched  # noqa: E402
 from kit_vehicles import V, Vehicle, output, unit  # noqa: E402
 
 v = Vehicle()
 v.part("hull")
-v.panelled(lean=True, size=.46, spacing=.32)
+v.plated(matched("mechanized_infantry", (1.336, 1.234, 2.67), "grey"), flush=True)  # the built model's extents
 W, ROOF = 0.62, 0.86
 
 
@@ -89,14 +90,6 @@ for s in (1, -1):
 plate = [(-.34, .50), (.34, .50), (.34, 1.06), (-.34, 1.06)]
 v.slab("white", [V(x, roof_y(z), z) for x, z in (plate[0], plate[1], (.34, .80), (-.34, .80))], (0, .022, 0))
 v.slab("white", [V(x, roof_y(z), z) for x, z in ((-.34, .80), (.34, .80), plate[2], plate[3])], (0, .022, 0))
-# rivet lines
-for z in (.55, .72, .90, 1.02):
-    for x in (-.30, -.10, .10, .30):
-        v.box("grey", V(x, roof_y(z) + .028, z), (.02, .012, .02), skip=((1, -1),))
-for x in (-.44, .44):
-    for z in (-.95, -.70, -.45, -.20, .05, .30):
-        v.box("grey", V(x, ROOF + .006, z), (.02, .012, .02), skip=((1, -1),))
-
 # driver's hatches and the sight box on the front deck
 for x, z in ((-.30, .46), (.24, .48)):
     y = roof_y(z) if z > .42 else ROOF
@@ -146,12 +139,6 @@ mid = octagon(ROOF + .15, .37, .43, .21, .23)
 top = octagon(ROOF + .28, .27, .32, .15, .17, -.02)
 shell("blue", base, mid, top=False)
 shell("blue", mid, top)
-for ring_, out in ((base, 1.0), (mid, 1.0)):
-    for i in range(8):
-        for t in (.2, .5, .8):
-            p = ring_[i] * (1 - t) + ring_[(i + 1) % 8] * t
-            p = p + unit(V(p[0], 0, p[2] - C[2])) * .004 + V(0, .025 if ring_ is base else 0, 0)
-            v.box("blue", p, (.022, .022, .022))
 # pale mantlet, side boxes, hatch and cupola
 v.hexa("white", [V(-.19, ROOF + .045, .20), V(.19, ROOF + .045, .20), V(.19, ROOF + .045, .35), V(-.19, ROOF + .045, .35)],
        [V(-.17, ROOF + .25, .14), V(.17, ROOF + .25, .14), V(.17, ROOF + .23, .31), V(-.17, ROOF + .23, .31)])
