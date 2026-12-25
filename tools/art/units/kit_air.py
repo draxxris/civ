@@ -143,7 +143,11 @@ def patch(ship, cell, f, u0, u1, v0, v1, nu=2, nv=2, hint=None, nf=None, seam=SE
                 normals[r][c] = normals[rr][cc] if normals[rr][cc] is not None else V(0, 1, 0)
     normals = np.array(normals)
     if nf is None and hint is not None:
-        score = sum(np.dot(normals[r, c], unit(hint(pts[r, c]))) for r in range(1, rows - 1) for c in range(1, cols - 1))
+        # a patch one step across with no rim has no inner point; ask all of them then, or it stays inside out
+        inner = rows > 2 and cols > 2
+        score = sum(np.dot(normals[r, c], unit(hint(pts[r, c])))
+                    for r in (range(1, rows - 1) if inner else range(rows))
+                    for c in (range(1, cols - 1) if inner else range(cols)))
         if score < 0:
             normals = -normals
     sh = np.full((rows, cols), float(shade))
@@ -182,10 +186,13 @@ PLATE_EDGE = {"blue": .36}
 PLATE_CELLS = ("white", "cream", "grey", "blue", "yellow", "orange", "shade")
 
 
-def plate_up(ship, look):
+def plate_up(ship, look, own_panels=False, spine=False):
     """From here on (None stops it) Body.skin, Wing.skin, revolve and the flat panels draw the units' shared armour
-    panels (panel_plates) at `look`'s sizes, and what is painted on them goes out by their height."""
-    ship.look = look
+    panels (panel_plates) at `look`'s sizes, and what is painted on them goes out by their height.
+
+    own_panels keeps the builder's layout, one panel to each of its bands, arcs, chords and faces, where the model was
+    drawn with the number of panels it should show. spine puts a seam along the top of every body."""
+    ship.look, ship.own_panels, ship.spine = look, own_panels, spine
     if look:
         ship.lift = look.lift
         if not getattr(look, "halved", False):
@@ -234,6 +241,19 @@ def runs(keys):
     return out
 
 
+def kept(breaks, keys, line, least):
+    """(from, to, key) of each of the builder's pieces between breaks, a sliver shorter than least joined to the piece
+    of the same paint before it."""
+    out = []
+    for a, b, key in zip(breaks[:-1], breaks[1:], keys):
+        short = out and np.linalg.norm(line(b) - line(a)) < least
+        if out and out[-1][2] == key and (short or np.linalg.norm(line(out[-1][1]) - line(out[-1][0])) < least):
+            out[-1][1] = b
+        else:
+            out.append([a, b, key])
+    return out
+
+
 def cuts(line, a, b, size, least=1):
     """Parameters that cut line(t), t from a to b, into panels of equal length about `size` long."""
     ts = np.linspace(a, b, 33)
@@ -271,7 +291,8 @@ def armour(ship, cell, f, u, v, hint, shade=1.0, studs=True, most=4, round_=0.0,
     panel_plates.curved(ship, cell, f, u, v, hint=hint, nu=nu, nv=nv, width=skin["width"], seam=skin["seam"],
                         lift=skin["lift"], edge=PLATE_EDGE.get(cell, skin["edge"]), rivet=skin["rivet"],
                         rivet_cell=skin["rivet_cell"],
-                        corners=studs and narrow > 2 * (skin["width"] + 2 * skin["rivet"]), bevelled=True,
+                        corners=studs and narrow > (.06 * ship.look.k if ship.own_panels else 2 * (skin["width"] + 2 * skin["rivet"])),
+                        bevelled=True,
                         uv=(.5 - size / 2, .5 + size / 2), shade=shade)
 
 
@@ -352,7 +373,7 @@ def _flat_plate(ship, cell, pts, out, shade):
         panel_plates.face(ship, cell, pts, out, small_area=(.004 if wide else 1) * look.k ** 2, bevel=look.bevel,
                           shade=shade, grain=look.grain, **style)
 
-    if len(pts) == 4 and max(edges) > look.panel * 1.4:
+    if len(pts) == 4 and max(edges) > look.panel * 1.4 and not ship.own_panels:
         panel_plates.tiled(ship, cell, pts, out, look.panel, face=draw, shade=shade)
     else:
         draw(ship, cell, pts, out, shade)
@@ -449,20 +470,34 @@ class Body:
         paint = lambda cell: cell if cell in PLATE_CELLS else None  # glass and the rest stay the builder's
         keys = [tuple(paint(pick(i, (zs[i] + zs[i + 1]) / 2, (a0 + a1) / 2 % TAU)) for a0, a1 in zip(arcs[:-1], arcs[1:]))
                 for i in range(len(zs) - 1)]
-        for first, past, column in runs(keys):
-            z_cuts = cuts(lambda z: self.point(z, math.pi / 2), zs[first], zs[past], size)
-            around = [[arcs[a], arcs[b], cell] for a, b, cell in runs(column)]
-            full = abs(arcs[-1] - arcs[0] - TAU) < 1e-6
-            if full and len(around) > 1 and around[0][2] == around[-1][2]:
-                last = around.pop()
-                around[0][0] = last[0] - TAU
+        full = abs(arcs[-1] - arcs[0] - TAU) < 1e-6
+        if ship.own_panels:
+            top = lambda z: self.point(z, math.pi / 2)
+            groups = [([z0, z1], [list(p) for p in zip(arcs[:-1], arcs[1:], column)])
+                      for z0, z1, column in kept(zs, keys, top, .3 * size)]
+        else:
+            groups = []
+            for first, past, column in runs(keys):
+                around = [[arcs[a], arcs[b], cell] for a, b, cell in runs(column)]
+                if full and len(around) > 1 and around[0][2] == around[-1][2]:
+                    last = around.pop()
+                    around[0][0] = last[0] - TAU
+                groups.append((cuts(lambda z: self.point(z, math.pi / 2), zs[first], zs[past], size), around))
+        for z_cuts, around in groups:
+            if ship.spine:  # cut each arc that crosses the top there
+                halves = []
+                for a0, a1, cell in around:
+                    top_at = math.pi / 2 + TAU * math.ceil((a0 - math.pi / 2) / TAU + 1e-9)
+                    halves += [[a0, top_at, cell], [top_at, a1, cell]] if top_at < a1 - 1e-6 else [[a0, a1, cell]]
+                around = halves
             # the run's widest section sets the seams round it, so that they run on from panel to panel and the
             # neighbouring edges meet
             wide = max(z_cuts, key=lambda z: self.width(z) + self.top(z))
             for a0, a1, cell in around:
                 if cell is None:
                     continue
-                split = cuts(lambda a: self.point(wide, a), a0, a1, size, math.ceil((a1 - a0) / (TAU / 3) - 1e-6))
+                split = [a0, a1] if ship.own_panels else cuts(lambda a: self.point(wide, a), a0, a1, size,
+                                                              math.ceil((a1 - a0) / (TAU / 3) - 1e-6))
                 for b0, b1 in zip(split[:-1], split[1:]):
                     # v runs by length round the section, or a squared one is cut across its corners
                     angles = np.linspace(b0, b1, 65)
@@ -478,7 +513,7 @@ class Body:
                     low = math.sin(am) < -.5  # hardly seen from the game's camera: fewer points and no studs
                     for z0, z1 in zip(z_cuts[:-1], z_cuts[1:]):
                         armour(ship, cell, f, (z0, z1), (0.0, 1.0), V(math.cos(am), math.sin(am), 0),
-                               shade_below if low else 1.0, studs=not low, count_v=4 if low else 6)
+                               shade_below if low else 1.0, studs=not low, count_v=4 if low or ship.own_panels else 6)
 
     def seam_ring(self, ship, z, r=0.006, cell="yellow", a0=0.0, a1=TAU, n=32, out=0.001):
         """A raised band round the body."""
@@ -558,18 +593,28 @@ class Wing:
             keys = [tuple(paint(pick(i, j, side) if side > 0 or under is None else under) for j in range(len(breaks) - 1))
                     for i in range(len(spans) - 1)]
             point = lambda s, c, side=side: self.point(s, c, side)
-            for first, past, row in runs(keys):
-                s_cuts = cuts(lambda s: point(s, .4), spans[first], spans[past], size)
-                for s0, s1 in zip(s_cuts[:-1], s_cuts[1:]):
+            along = lambda s: point(s, .4)
+            if ship.own_panels:
+                pieces = [(s0, s1, row) for s0, s1, row in kept(spans, keys, along, .3 * size)]
+            else:
+                pieces = []
+                for first, past, row in runs(keys):
+                    s_cuts = cuts(along, spans[first], spans[past], size)
+                    pieces += [(s0, s1, row) for s0, s1 in zip(s_cuts[:-1], s_cuts[1:])]
+            for s0, s1, row in pieces:
+                chord = lambda c: point((s0 + s1) / 2, c)
+                if ship.own_panels:
+                    split = kept(breaks, row, chord, .12 * size)
+                else:
+                    split = []
                     for a, b, cell in runs(row):
-                        if cell is None:
-                            continue
-                        c_cuts = cuts(lambda c: point((s0 + s1) / 2, c), breaks[a], breaks[b], size)
-                        for c0, c1 in zip(c_cuts[:-1], c_cuts[1:]):
-                            # the underside is hardly seen from the game's camera: it takes no studs
-                            armour(ship, cell, point, (s0, s1), (c0, c1), self.N * side, 1.0 if side > 0 else .85,
-                                   studs=side > 0)
-
+                        c_cuts = cuts(chord, breaks[a], breaks[b], size)
+                        split += [(c0, c1, cell) for c0, c1 in zip(c_cuts[:-1], c_cuts[1:])]
+                for c0, c1, cell in split:
+                    if cell is not None:
+                        # the underside is hardly seen from the game's camera: it takes no studs
+                        armour(ship, cell, point, (s0, s1), (c0, c1), self.N * side, 1.0 if side > 0 else .85,
+                               studs=side > 0)
         # the two faces stop a hair apart at the leading and trailing edge: join them, or the ground shows between
         for c, j, facing in ((chords[0], 0, 1), (chords[-1], len(chords) - 2, -1)):
             for i in range(len(spans) - 1):
