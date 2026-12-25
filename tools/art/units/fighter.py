@@ -8,11 +8,9 @@ import kit_air
 from kit_air import *  # noqa: E402,F403
 from panel_plates import matched  # noqa: E402
 
-kit_air.LIGHT_SEAM = .66
-
 ship = Ship()
 ship.part("airframe")
-LOOK = matched("fighter", (1.11, .46, 1.005), rivet_cell="grey")  # the built model's extents
+LOOK = matched("fighter", (1.11, .46, 1.005))  # the built model's extents
 plate_up(ship, LOOK)
 Y = .20
 body = Body([(-.47, .010), (-.36, .030), (-.22, .050), (-.06, .074), (.10, .080), (.24, .072), (.34, .062), (.40, .052)],

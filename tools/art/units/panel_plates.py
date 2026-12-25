@@ -424,28 +424,35 @@ def curved(ship, cell, f, u, v, centre=None, nu=8, nv=8, width=SKIN["width"], se
 
 
 def _emit_bevelled(ship, cell, pts, ns, uvs, sh, tris, quads, cols, rows, lift, seam, width):
-    """Each triangle of a curved panel on its own corners, so that a rim band leans toward its edge as a plate's does."""
+    """A curved panel whose rim bands lean toward their edge as a plate's do: a corner is shared by the triangles that
+    lean it the same way, and doubled only where two bands meet."""
     steep, gentle = lift * .75 / max(seam, 1e-9), lift * .25 / max(width - seam, 1e-9)
 
     def lean(k, last):
-        """(slope, sign) of band k of last bands: sign points out of the panel along the parameter."""
+        """The slope of band k of last bands, signed to point out of the panel along the parameter."""
         if k in (0, last - 1):
-            return steep, -1 if k == 0 else 1
+            return -steep if k == 0 else steep
         if k in (1, last - 2):
-            return gentle, -1 if k == 1 else 1
-        return 0.0, 0
+            return -gentle if k == 1 else gentle
+        return 0.0
 
-    out_p, out_n, out_uv, out_sh, out_t = [], [], [], [], []
+    def along(k, step, at, count):
+        return unit(pts[k + step * (1 if at < count - 1 else 0)] - pts[k - step * (1 if at > 0 else 0)])
+
+    index, out_p, out_n, out_uv, out_sh, out_t = {}, [], [], [], [], []
     for t, (i, j) in zip(tris, quads):
-        a = j * cols + i
-        along_u, along_v = unit(pts[a + 1] - pts[a]), unit(pts[a + cols] - pts[a])
-        (su, du), (sv, dv) = lean(i, cols - 1), lean(j, rows - 1)
-        out_t.append(tuple(range(len(out_p), len(out_p) + 3)))
+        su, sv = lean(i, cols - 1), lean(j, rows - 1)
+        corners = []
         for k in t:
-            out_p.append(pts[k])
-            out_n.append(unit(ns[k] + along_u * su * du + along_v * sv * dv))
-            out_uv.append(uvs[k])
-            out_sh.append(sh[k])
+            key = (k, su, sv)
+            if key not in index:
+                index[key] = len(out_p)
+                out_p.append(pts[k])
+                out_n.append(unit(ns[k] + along(k, 1, k % cols, cols) * su + along(k, cols, k // cols, rows) * sv))
+                out_uv.append(uvs[k])
+                out_sh.append(sh[k])
+            corners.append(index[key])
+        out_t.append(tuple(corners))
     out_uv = np.array(out_uv)
     ship._emit(cell, np.array(out_p), np.array(out_n), shipkit.uv_of(cell, out_uv[:, 0], out_uv[:, 1]), np.array(out_sh),
                out_t)
