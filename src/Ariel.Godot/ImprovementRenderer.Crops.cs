@@ -50,7 +50,8 @@ internal sealed partial class ImprovementRenderer
         if (extra == null) return null;
         var cells = parts.Where(p => int.TryParse(p.Key, out _)).OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Value).ToArray();
         if (cells.Length == 0) throw new InvalidOperationException("Crop has no crop_0 part");
-        var rows = new CropRows((float)extra["gap"].AsDouble(), (float)extra["step"].AsDouble(), extra["joined"].AsBool(), (float)extra["hides"].AsDouble());
+        var rows = new CropRows((float)extra["gap"].AsDouble(), (float)extra["step"].AsDouble(), extra["joined"].AsBool(), (float)extra["hides"].AsDouble(),
+            extra.TryGetValue("bends", out var bends) && bends.AsBool(), extra.TryGetValue("most", out var most) ? most.AsInt32() : 0);
         bool wet = extra.TryGetValue("wet", out var water) && water.AsBool();
         return new Crop(extra["improvement"].AsString(), rows, cells.Select(mesh => PartOf(mesh, rows, wet)).ToArray(),
             parts.GetValueOrDefault("post"), parts.GetValueOrDefault("load"));
