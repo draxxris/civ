@@ -5,9 +5,7 @@ Space is shipkit's: +Y up, +Z front, +X the vehicle's left.
 """
 from __future__ import annotations
 
-import json
 import math
-import struct
 from pathlib import Path
 
 import numpy as np
@@ -451,31 +449,11 @@ class Vehicle(Ship):
         self.pivots = {k: v - shift for k, v in self.pivots.items()}
         self.markers = {k: [(n, at - shift) for n, at in v] for k, v in self.markers.items()}
         low = every[:, 1].min()
-        count = super().write(path)
-        _reparent(path, self.parents)
+        count = super().write(path)  # which also hangs self.parents' children under them
         hi, lo = every.max(0) - shift, every.min(0) - shift
         print(f"size {np.round(hi - lo, 3)}; markers " + ", ".join(
             f"{n}@{np.round(at - [0, low, 0], 3).tolist()}" for v in self.markers.values() for n, at in v))
         return count
-
-
-def _reparent(path: Path, parents: dict[str, str]):
-    """Hang child nodes (a barrel on its turret) under their parents in a written GLB."""
-    if not parents:
-        return
-    data = Path(path).read_bytes()
-    size = struct.unpack_from("<I", data, 12)[0]
-    doc = json.loads(data[20:20 + size])
-    index = {n["name"]: i for i, n in enumerate(doc["nodes"])}
-    where = {n["name"]: np.array(n.get("translation", [0, 0, 0]), float) for n in doc["nodes"]}
-    for child, parent in parents.items():
-        doc["nodes"][index[child]]["translation"] = [float(v) for v in where[child] - where[parent]]
-        doc["nodes"][index[parent]].setdefault("children", []).append(index[child])
-        doc["scenes"][0]["nodes"].remove(index[child])
-    body = json.dumps(doc, separators=(",", ":")).encode()
-    body += b" " * (-len(body) % 4)
-    rest = data[20 + size:]
-    Path(path).write_bytes(struct.pack("<4sIIII", b"glTF", 2, 20 + len(body) + len(rest), len(body), 0x4E4F534A) + body + rest)
 
 
 def recolour(name, colour, pattern="metal"):
