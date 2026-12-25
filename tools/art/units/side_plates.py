@@ -6,6 +6,11 @@ def plate(ship, cell, point, z0, z1, t0, t1, knots=(), lift=.005, bevel=.007, sl
     """A plate on both sides of a hull from z0 to z1 and profile height t0 to t1. Its rim lies on the hull and rounds up to
     a face `lift` proud of it, a little shaded toward the rim, so no edge draws a hard line. slant moves the top edge
     along z. knots are the hull profile's t breakpoints, so the plate bends where the hull does."""
+    plating = ship.plating
+    if plating and plating.takes(cell):
+        for side in sides:
+            plating.raised(cell, point, z0, z1, t0, t1, slant, lift, side)
+        return
     inset = min((t1 - t0) * .18, .06)
     ts = sorted({t0, t0 + inset, t1 - inset, t1, (t0 + t1) / 2, *[k for k in knots if t0 < k < t1]})
     fs = [0.0, bevel / (z1 - z0), *np.linspace(.2, .8, 7), 1 - bevel / (z1 - z0), 1.0]

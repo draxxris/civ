@@ -8,8 +8,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, boat, disc, flag, funnel, lid, octagon, output, panes, patch, pole_mast,  # noqa: E402
                         porthole, prism, propeller, rail, rect, rod, side_rail, turret)
+from ship_plates import close_stem, plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "ww1_destroyer", (0.183, 0.432, 1.008))
 hull = Hull(
     stern=-0.50, bow=0.50,
     half=[(-0.50, .055), (-0.40, .076), (-0.15, .085), (0.12, .084), (0.30, .066), (0.42, .036), (0.50, .004)],
@@ -22,6 +24,8 @@ hull.band(ship, "orange", 0.0, 0.26, n=40, steps=3)
 hull.band(ship, "paint", 0.26, 1.0, n=40, steps=4)
 hull.close_end(ship, "orange", hull.stern, [0, .14, .26], -1)
 hull.close_end(ship, "paint", hull.stern, [.26, .62, 1.0], -1)
+# the stem, closed: the two sides stop short of each other
+close_stem(ship, hull, ("orange", 0, 0.26), ("paint", 0.26, 1))
 patch(ship, hull, "blue", .30, .98, (-0.13, -0.09), (0.17, 0.20))
 patch(ship, hull, "yellow", .30, .98, (0.176, 0.206), (0.190, 0.220), out=.003, n=3)
 hull.strip(ship, "yellow", 1.0, .0045, z0=-.50, z1=-.40, n=6)

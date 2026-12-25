@@ -146,6 +146,7 @@ def billow(belly, pin):
 
 class Ship:
     def __init__(self):
+        self.plating = None  # set by ship_plates.plate_ship()
         self.parts: dict[str, dict] = {}
         self.pivots: dict[str, np.ndarray] = {}
         self.markers: dict[str, list] = {}
@@ -418,6 +419,8 @@ class Ship:
 
     def tube(self, cell, path, radii, sides=6, caps=(False, False), shade=1.0, turn=0.0, sway=None):
         """A swept polygon along path, flat faced. `sway` gives each path point's billow, for an edge of a sail."""
+        if self.plating and cell in self.plating.seams and np.max(radii) <= .0025:
+            return
         path = np.asarray(path, float)
         radii = np.broadcast_to(radii, len(path))
         rings = []
@@ -682,12 +685,27 @@ class Hull:
 
     def band(self, ship, cell, t0, t1, z0=None, z1=None, n=26, steps=2, out=0.0, shade=None):
         zs, ts = self.stations(n, z0, z1), np.linspace(t0, t1, steps + 1)
+        plating = ship.plating
+        if plating and plating.takes(cell):
+            self._plated(plating, cell, t0, t1, zs[0], zs[-1], out, shade)
+            return
         for side in (1, -1):
             pts = [[self.point(z, t, side, out) for z in zs] for t in ts]
             uvs = [[((z - self.stern) / (self.bow - self.stern), t) for z in zs] for t in ts]
             sh = [[(0.62 + 0.38 * min(t / 0.55, 1)) if shade is None else shade for _ in zs] for t in ts]
             # +X faces +x: d(col) = +z, d(row) = up, z x y = -x, so port flips
             ship.grid(cell, pts, uvs, sh, flip=side > 0)
+
+    def _plated(self, plating, cell, t0, t1, z0, z1, out, shade):
+        height = self.point(0, t1, 1)[1] - self.point(0, t0, 1)[1]
+        rows = np.linspace(t0, t1, max(round(height / (plating.look.panel * .9)), 1) + 1)
+        cuts = plating.columns(z0, z1)
+        tone = (lambda z, t: 0.62 + 0.38 * min(t / 0.55, 1)) if shade is None else shade
+        for side in (1, -1):
+            for a, b in zip(cuts[:-1], cuts[1:]):
+                for low, high in zip(rows[:-1], rows[1:]):
+                    plating.patch(cell, lambda z, t: self.point(z, t, side, out), (a, b), (low, high), V(side, 0, 0),
+                                  shade=tone)
 
     def strip(self, ship, cell, t, radius, z0=None, z1=None, n=22, out=0.002, lift=0.0, sides=4):
         for side in (1, -1):
@@ -700,10 +718,25 @@ class Hull:
             q = [self.point(z, a, 1), self.point(z, a, -1), self.point(z, b, -1), self.point(z, b, 1)]
             if facing > 0:
                 q = q[::-1]
-            ship.poly(cell, q, uvs=[(0, a), (1, a), (1, b), (0, b)], shade=0.62 + 0.38 * min(a / .55, 1))
+            shade = 0.62 + 0.38 * min(a / .55, 1)
+            plating = ship.plating
+            if plating and plating.takes(cell):
+                # set in by its own lift, so that no edge of it shows past the ends of the side plates
+                sunk = [p - V(0, 0, facing * plating.lift) for p in q]
+                if plating.face(cell, sunk, V(0, 0, facing), shade):
+                    continue
+            ship.poly(cell, q, uvs=[(0, a), (1, a), (1, b), (0, b)], shade=shade)
 
     def deck(self, ship, cell, drop, z0=None, z1=None, n=26, inset=0.008):
         zs = self.stations(n, z0, z1)
+        plating = ship.plating
+        if plating and plating.takes(cell):
+            def at(z, x):
+                p = self.point(z, 1 - drop, 1)
+                return V(x * max(p[0] - inset, 0), p[1], z)
+
+            plating.deck(cell, at, zs[0], zs[-1])
+            return
         xs = np.linspace(1, -1, 5)
         pts = [[V(x * max(self.point(z, 1 - drop, 1)[0] - inset, 0), self.point(z, 1 - drop, 1)[1], z) for z in zs]
                for x in xs]

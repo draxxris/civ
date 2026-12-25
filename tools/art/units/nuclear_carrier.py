@@ -9,8 +9,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, disc, dome, lattice, lid, octagon, output, panes, patch, porthole, prism,  # noqa: E402
                         propeller, radar, raft, rail, rect, rod, stripe, unit)
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "nuclear_carrier", (0.336, 0.515, 1.021))
 hull = Hull(
     stern=-0.49, bow=0.49,
     half=[(-0.49, .084), (-0.34, .095), (0.10, .095), (0.26, .078), (0.40, .044), (0.49, .004)],
@@ -34,6 +36,9 @@ lid(ship, hull, "iron", n=34)
 def panel(side, z0, z1, t0, t1, slant):
     """A raised plate on the hull's side with slanted ends, rounded corners and bevelled edges. z0, z1 are its ends at
     the foot, `slant` how much further forward they stand at the top."""
+    if ship.plating:
+        ship.plating.raised("blue", hull.point, z0, z1, t0, t1, slant, .0042, side)
+        return
     rows = [(0, .020, .0006), (.08, .007, .0036), (.20, 0, .0042), (.5, 0, .0042), (.80, 0, .0042), (.92, .007, .0036),
             (1, .020, .0006)]  # height in the plate, corner inset, standing out
     cols = [(0, 0), (0, .007), (0, .016), (.25, 0), (.5, 0), (.75, 0), (1, -.016), (1, -.007), (1, 0)]
@@ -56,9 +61,10 @@ def panel(side, z0, z1, t0, t1, slant):
 for side in (1, -1):
     for z0, z1 in ((-.445, -.225), (-.185, .065), (.105, .285)):
         panel(side, z0, z1, .38, .90, .035)
-        # a seam down the middle of each plate
-        ship.tube("steel", [hull.point((z0 + z1) / 2 + .035 * f, .38 + .52 * f, side, .0048) for f in (.2, .5, .8)],
-                  .0012, 3)
+        if not ship.plating:
+            # a seam down the middle of each plate
+            ship.tube("steel", [hull.point((z0 + z1) / 2 + .035 * f, .38 + .52 * f, side, .0048) for f in (.2, .5, .8)],
+                      .0012, 3)
 hull.strip(ship, "steel", .30, .0028, n=34)
 hull.strip(ship, "light", .975, .0038, n=34)
 for z in (-.198, .092):

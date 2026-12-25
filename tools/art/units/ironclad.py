@@ -5,55 +5,23 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import shipkit  # noqa: E402
 from kit_sail import *  # noqa: E402,F403
+from ship_plates import close_stem, plate_ship  # noqa: E402
 
-repaint("paint", (184, 130, 94), "metal")    # weathered armour plate
-repaint("cream", (150, 92, 62), "metal")      # its darker plate, ribs and rivets
-repaint("deck", (166, 118, 88), "metal")
+repaint("paint", (206, 208, 206), "metal")   # white armour plate, as the other ships'
+repaint("cream", (168, 174, 178), "metal")    # its ribs and rivets
+repaint("deck", (170, 174, 176), "metal")
 repaint("iron", (92, 88, 92))
 repaint("dark", (46, 36, 34))
 repaint("gold", (228, 168, 44))
 repaint("blade", (226, 104, 30), "metal")     # orange fittings
 
 
-def weathered(page):
-    """Rust over the plating: brown scale in blotches, paler patches, dull steel showing through and orange runs falling
-    from the seams. The owner-colour cells are left as they are."""
-    pixels = np.asarray(page, np.float32).copy()
-    rng = np.random.default_rng(1862)
-    size = shipkit.CELL
-
-    def noise(across, down):
-        small = Image.fromarray(rng.random((down, across)).astype(np.float32))
-        return np.asarray(small.resize((size, size), Image.BICUBIC))
-
-    def mix(area, colour, amount):
-        area += (np.array(colour, np.float32) - area) * np.clip(amount, 0, 1)[..., None]
-
-    fall = np.linspace(0, 1, size, dtype=np.float32)[:, None]
-    for name, strength in (("paint", 1.0), ("cream", .8), ("deck", .7), ("iron", .25), ("gold", .3)):
-        cx, cy = shipkit.CELLS[name][:2]
-        area = pixels[cy * size:(cy + 1) * size, cx * size:(cx + 1) * size]
-        mix(area, (112, 62, 40), np.clip((noise(9, 9) - .50) * 2.6, 0, 1) * .85 * strength)
-        mix(area, (210, 172, 136), np.clip((noise(6, 6) - .58) * 2.8, 0, 1) * .65 * strength)
-        if name in ("paint", "cream", "deck"):    # dull steel still showing through says iron, not timber
-            mix(area, (156, 154, 158), np.clip((noise(5, 5) - .50) * 3.2, 0, 1) * .85)
-        # streaks: narrow across, long down, starting at three seams
-        for top in (.04, .36, .68):
-            run = np.clip((fall - top) / .04, 0, 1) * np.clip(1 - (fall - top) / .30, 0, 1)
-            mix(area, (216, 100, 32), np.clip((noise(34, 3) - .52) * 3.2, 0, 1) * run * strength)
-        mix(area, (92, 48, 32), np.clip((noise(48, 48) - .72) * 4, 0, 1) * .8 * strength)
-    return Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8))
-
-
-clean = shipkit.atlas
-shipkit.atlas = lambda: weathered(clean())
-
 ship = Ship()
+plate_ship(ship, "ironclad", (0.478, 0.556, 1.038)).flatten("cream")
+ship.plating.look.skin["rivets"] = .034  # rows of heads along every seam, as an ironclad is put together
 hull = Hull(
     stern=-0.50, bow=0.50,
     half=[(-0.50, .130), (-0.34, .168), (0.00, .178), (0.22, .166), (0.36, .112), (0.50, .010)],
@@ -65,6 +33,8 @@ ship.part("hull")
 hull.band(ship, "dark", 0, .24, steps=2)
 hull.band(ship, "paint", .24, 1.0, steps=3, shade=1.0)
 transom(ship, hull, [(0, .24, "dark"), (.24, 1.0, "paint")])
+# the stem, closed: the two sides stop short of each other
+close_stem(ship, hull, ("dark", 0, 0.24), ("paint", 0.24, 1))
 for t, r in ((.24, .0048), (1.0, .0042)):
     hull.strip(ship, "gold", t, r, n=18)
 hull.strip(ship, "cream", .66, .0042, n=18)
@@ -80,7 +50,7 @@ for side in (1, -1):
         axes = [out, V(0, 1, 0), unit(np.cross(out, V(0, 1, 0)))]
         ship.box("blade", p + out * .004, (.008, .030, .048), axes=axes)
         ship.box("dark", p + out * .009, (.004, .014, .030), axes=axes)
-    for z in np.linspace(-.47, .40, 24):
+    for z in [] if ship.plating else np.linspace(-.47, .40, 24):
         ship.box("cream", hull.point(z, .86, side, .002), (.006, .008, .008), skip={(0, -side)})
 
 # the casemate: an eight-sided plan, its walls leaning in to a narrow roof
@@ -97,16 +67,16 @@ for i in range(8):
     normal = np.cross(face[1] - face[0], face[2] - face[0])
     if np.dot(normal, (face[0] + face[1]) / 2 * V(1, 0, 1)) < 0:
         face = face[::-1]
-    ship.poly("paint" if i % 2 else "paint", face)
+    ship.plating.quad("paint", face, np.mean(face, 0) * V(1, 0, 1)) or ship.poly("paint", face)
     for a, b, n in ((low[i], high[i], 6), (low[i], low[j], 9), (high[i], high[j], 7)):
-        for f in np.linspace(.08, .92, n):
+        for f in [] if ship.plating else np.linspace(.08, .92, n):  # the plates bring their own rivets
             ship.box("cream", a + (b - a) * f + V(0, .003, 0), (.007, .007, .007), skip={(1, -1)})
     ship.tube("cream", [low[i], high[i]], .0055, 4)
     ship.tube("cream", [high[i], high[j]], .0055, 4)
     ship.tube("gold", [low[i] + V(0, .006, 0), low[j] + V(0, .006, 0)], .0068, 4, (True, True))
 roof = high
 normal = sum(np.cross(roof[i], roof[(i + 1) % 8]) for i in range(8))
-ship.poly("deck", roof if normal[1] > 0 else roof[::-1])
+ship.plating.face("deck", roof, V(0, 1, 0))
 
 # three guns a side in the sloped walls
 for side in (1, -1):

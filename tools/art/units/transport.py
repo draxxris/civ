@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_sail import *  # noqa: E402,F403
+from ship_plates import plate_ship  # noqa: E402
 
 repaint("paint", (198, 200, 200), "metal")    # hull plate
 repaint("cream", (230, 226, 210), "metal")    # houses and hold roof
@@ -18,6 +19,7 @@ repaint("dark", (40, 42, 50))
 repaint("gold", (232, 176, 40))
 
 ship = Ship()
+plate_ship(ship, "transport", (0.402, 0.658, 1.101)).flatten("iron")
 BOW = 0.53
 hull = Hull(
     stern=-0.55, bow=BOW,
@@ -38,10 +40,15 @@ def edge(t):
 ts = np.linspace(.16, 1.0, 7)
 for side in (1, -1):
     for cell, lo, hi, n in (("paint", lambda t: hull.stern, edge, 24), ("blue", edge, lambda t: BOW, 9)):
-        pts = [[hull.point(z, t, side) for z in np.linspace(lo(t), hi(t), n)] for t in ts]
-        uvs = [[(i / (n - 1), t) for i in range(n)] for t in ts]
-        sh = [[1.0 if cell == "blue" else .66 + .34 * min(t / .55, 1) for _ in range(n)] for t in ts]
-        ship.grid(cell, pts, uvs, sh, flip=side > 0)
+        def at(u, t):
+            return hull.point(lo(t) + (hi(t) - lo(t)) * u, t, side)
+
+        count = max(round(np.linalg.norm(at(1, .6) - at(0, .6)) / (ship.plating.look.panel * 1.15)), 1)
+        rows = np.linspace(.16, 1.0, 3)
+        for i in range(count):
+            for low, high in zip(rows[:-1], rows[1:]):
+                ship.plating.patch(cell, at, (i / count, (i + 1) / count), (low, high), V(side, 0, 0),
+                                   shade=1.0 if cell == "blue" else lambda u, t: .66 + .34 * min(t / .55, 1))
     ship.tube("gold", [hull.point(edge(t), t, side, .002) for t in ts], .0055, 4)
 transom(ship, hull, [(0, .16, "red"), (.16, 1.0, "paint")])
 hull.close_end(ship, "red", BOW, [0, .14, .16], 1)
@@ -103,14 +110,19 @@ y0 = dy(.1) + .012
 angles = np.linspace(0, math.pi, 13)
 arch = lambda z, r: [V(r * math.cos(a), y0 + r * .92 * math.sin(a), z) for a in angles]
 zs = np.linspace(HZ0, HZ1, 8)
-ship.grid("cream", [arch(z, R) for z in zs], [[(i / 12, k / 7) for i in range(13)] for k in range(8)],
-          [[.80 + .20 * math.sin(a) for a in angles] for z in zs])
+plates = np.linspace(HZ0, HZ1, 5)
+for a, b in zip(plates[:-1], plates[1:]):
+    for i in range(4):
+        turn = math.pi * (i + .5) / 4
+        ship.plating.patch("cream", lambda z, a: V(R * math.cos(a), y0 + R * .92 * math.sin(a), z), (a, b),
+                           (math.pi * i / 4, math.pi * (i + 1) / 4), V(math.cos(turn), math.sin(turn), 0),
+                           shade=lambda z, a: .80 + .20 * math.sin(a), nu=3, nv=4)
 for k, z in enumerate(zs):
     end = k in (0, len(zs) - 1)
     ship.tube("gold" if end or k % 2 else "paint", arch(z, R + .003), .0085 if end else .0052, 4, (True, True))
 for z, face in ((HZ0, -1), (HZ1, 1)):
     ring = arch(z, R)
-    ship.poly("cream", ring if face > 0 else ring[::-1], shade=.9)
+    ship.plating.face("cream", ring, V(0, 0, face), .9)
     ship.tube("gold", [ring[0], ring[-1]], .0075, 4, (True, True))
     ship.box("iron", (0, y0 + .030, z + face * .004), (.040, .050, .006))
 for side in (1, -1):

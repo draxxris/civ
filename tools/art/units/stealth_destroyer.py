@@ -9,8 +9,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shipkit import Ship, V, output, unit  # noqa: E402
 import kit_future as k  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "stealth_destroyer", (0.378, 0.514, 1.424))
 
 
 # a long hull; the mast keeps its plan and the turrets are set on the finished deck
@@ -89,17 +91,18 @@ def turret(name, on, z):
            (-.022, z + .056), (-.056, z + .036), (-.072, z - .014)]
     mid = k.shrink(low, 1.06)
     top = k.shrink(low, .72, -.002)
-    k.prism(ship, "deck", low, b + .013, mid, b + .034)
-    k.prism(ship, "blade", mid, b + .034, top, b + .068, top="gold",
-            side_cells=["paint", "blade", "paint", "blade", "paint", "blade", "paint", "blade"])
-    for a_, b_ in zip(top, top[1:] + top[:1]):
-        ship.tube("gold", [V(a_[0], b + .068, a_[1]), V(b_[0], b + .068, b_[1])], .0040, 4, (True, True))
-    ship.tube("red", [V(0, b + .068, z - .004), V(0, b + .073, z - .004)], .020, 14, (False, True))
-    ship.tube("dark", [V(0, b + .073, z - .004), V(0, b + .075, z - .004)], .009, 10, (False, True))
-    for s in (1, -1):
-        k.slab(ship, "mast", s * .022, b + .028, z + .050, .026, .030, .040, .75)
-        with ship.elevating((0, b + .043, z + .062)):
-            k.barrel(ship, (s * .022, b + .043, z + .062), (0, .09, 1), .118, .0068, "blade", 8)
+    with ship.plating.turret():
+        k.prism(ship, "deck", low, b + .013, mid, b + .034)
+        k.prism(ship, "blade", mid, b + .034, top, b + .068, top="gold",
+                side_cells=["paint", "blade", "paint", "blade", "paint", "blade", "paint", "blade"])
+        for a_, b_ in zip(top, top[1:] + top[:1]):
+            ship.tube("gold", [V(a_[0], b + .068, a_[1]), V(b_[0], b + .068, b_[1])], .0040, 4, (True, True))
+        ship.tube("red", [V(0, b + .068, z - .004), V(0, b + .073, z - .004)], .020, 14, (False, True))
+        ship.tube("dark", [V(0, b + .073, z - .004), V(0, b + .075, z - .004)], .009, 10, (False, True))
+        for s in (1, -1):
+            k.slab(ship, "mast", s * .022, b + .028, z + .050, .026, .030, .040, .75)
+            with ship.elevating((0, b + .043, z + .062)):
+                k.barrel(ship, (s * .022, b + .043, z + .062), (0, .09, 1), .118, .0068, "blade", 8)
     ship.part("hull")
 
 

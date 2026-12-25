@@ -120,11 +120,12 @@ class Look:
         self.small_area, self.bevel, self.panel = SMALL_AREA * k * k, SMALL_BEVEL * k, PANEL * k
         self.grain, self.lift = GRAIN / k, self.skin["lift"]
 
-    def abutting(self):
-        """For a model whose flat sides set plates edge to edge: two borders lie side by side, so each is half a seam
-        wide, and a little lighter than the mech's, or the pair reads as one heavy black line. Its long sides are narrow
-        and riveted plating all the same, so smaller faces take the hull's rivets."""
-        self.small_area *= .6
+    def abutting(self, small=.6):
+        """For flat hulls and walls, which set plates edge to edge: two borders lie side by side, so each is half a
+        seam wide, and a little lighter than the mech's, or the pair reads as one heavy black line. `small` scales
+        the area under which a face takes a block's bevel: a vehicle's long sides are narrow and riveted plating all
+        the same, so smaller faces take the hull's rivets; a ship passes 1."""
+        self.small_area *= small
         for style in (self.skin, self.block):
             style["width"] *= .5
             style["seam"] *= .5
@@ -391,12 +392,13 @@ def slab(ship, cell, centre, size, yaw=0.0, pitch=0.0, roll=0.0, ch=.25, chunk=c
 # ---------------------------------------------------------------------- curved panels
 def curved(ship, cell, f, u, v, centre=None, nu=8, nv=8, width=SKIN["width"], seam=SKIN["seam"], lift=.0,
            edge=SKIN["edge"], edges=(1, 1, 1, 1), rivets=0.0, rivet=RIVET, hint=None, corners=False, bevelled=False,
-           uv=(0.0, 1.0), rivet_cell=None, shade=1.0):
+           uv=(0.0, 1.0), rivet_cell=None, shade=1.0, sink=0.0):
     """A smooth curved panel of the surface f(u, v) over u=(u0, u1), v=(v0, v1), darkening toward its four edges and
     shaded with the surface's own normals. centre is a point inside, to tell outward, or hint a rough outward direction.
     edges turns the seam on or off along u0, u1, v0, v1; rivets is their spacing along the seamed edges, corners puts one
-    at each corner instead. bevelled tilts the normals of the raised rim as plate()'s bevel is tilted; uv is the part of
-    the cell the panel is painted from."""
+    at each corner instead. sink lowers the whole panel into the surface; shade may be a function of (u, v). bevelled
+    tilts the normals of the raised rim as plate()'s bevel is tilted; uv is the part of the cell the panel is painted
+    from."""
     centre = None if centre is None else np.asarray(centre, float)
     width, seam, edge, rivets, rivet, rivet_cell = _held(width, seam, EDGE if edge is None else edge, rivets, rivet,
                                                       rivet_cell)
@@ -439,9 +441,9 @@ def curved(ship, cell, f, u, v, centre=None, nu=8, nv=8, width=SKIN["width"], se
             # a little inside the range for the normal, so a pole or a crease does not spoil it
             n = normal(u0 + (u1 - u0) * min(max(tu, .01), .99), v0 + (v1 - v0) * min(max(tv, .01), .99))
             proud = min(rise(i, len(us) - 1), rise(j, len(vs) - 1))
-            pts.append(f(x, y) + n * proud)
+            pts.append(f(x, y) + n * (proud - sink))
             ns.append(n)
-            sh.append(min(a, b) * shade)
+            sh.append(min(a, b) * (shade(x, y) if callable(shade) else shade))
             uvs.append((uv[0] + (uv[1] - uv[0]) * tu, uv[0] + (uv[1] - uv[0]) * tv))
     pts, ns, sh, uvs = map(np.array, (pts, ns, sh, uvs))
     cols = len(us)
@@ -466,7 +468,7 @@ def curved(ship, cell, f, u, v, centre=None, nu=8, nv=8, width=SKIN["width"], se
     def rivet_at(tu, tv):
         a, b = u0 + (u1 - u0) * tu, v0 + (v1 - v0) * tv
         n = normal(a, b)
-        stud(ship, f(a, b) + n * (lift - .001 if not bevelled else lift), n, rivet, rivet_cell or cell)
+        stud(ship, f(a, b) + n * ((lift - .001 if not bevelled else lift) - sink), n, rivet, rivet_cell or cell)
 
     if corners:
         for tu, tv in ((cu, cv), (1 - cu, cv), (1 - cu, 1 - cv), (cu, 1 - cv)):

@@ -8,8 +8,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shipkit import Ship, V, output  # noqa: E402
 import kit_future as k  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "submarine", (0.308, 0.428, 1.345))
 R = [(-.47, .024), (-.40, .046), (-.30, .074), (-.15, .089), (.10, .092), (.30, .087), (.40, .074), (.46, .050),
      (.49, .024), (.50, .004)]
 CY = .10
@@ -138,7 +140,8 @@ GZ = .285
 ship.part("turret_1", pivot=(0, gy, GZ))
 ship.tube("gold", [V(0, gy - .004, GZ), V(0, gy + .014, GZ)], .038, 14, (False, True))
 ship.tube("iron", [V(0, gy + .014, GZ), V(0, gy + .03, GZ)], .022, 10, (False, True))
-k.slab(ship, "gold", 0, gy + .024, GZ - .004, .056, .048, .060, .84)
+with ship.plating.turret():
+    k.slab(ship, "gold", 0, gy + .024, GZ - .004, .056, .048, .060, .84)
 for s in (1, -1):
     ship.tube("iron", [V(s * .026, gy + .048, GZ - .004), V(s * .038, gy + .048, GZ - .004)], .012, 10, (True, True))
 with ship.elevating((0, gy + .052, GZ + .026)):
