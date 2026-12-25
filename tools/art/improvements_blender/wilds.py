@@ -325,6 +325,11 @@ def tower(name, x, z, yaw):
             else:
                 p.timber((-room + 0.028, sill + 0.003, room + 0.004), (room - 0.028, sill + 0.003, room + 0.004), 0.018, 0.013, DECK)
                 p.timber((0, sill, room - 0.004), (0, eave - 0.02, room - 0.004), 0.011, 0.011, DECK)
+    # A lantern hung out of the front window: the warden is about.
+    lamp_z = room + 0.032
+    p.timber((0.045, sill + 0.082, room), (0.045, sill + 0.082, lamp_z + 0.004), 0.008, 0.008, DECK)
+    p.box(0.045 - 0.017, 0.045 + 0.017, sill + 0.022, sill + 0.064, lamp_z - 0.017, lamp_z + 0.017, GLOW, shade(srgb(0xFFB040), 0.9))
+    p.box(0.045 - 0.021, 0.045 + 0.021, sill + 0.064, sill + 0.076, lamp_z - 0.021, lamp_z + 0.021, PLAIN, shade(TIMBER[1], 0.6))
     # The roof: a pyramid of big shingles on a dark soffit, with a cap over each hip.
     span, foot, tip = 0.156, eave + 0.002, 0.924
     p.hull([(a * span, y, b * span) for a, b in corners for y in (foot, foot - 0.012)] + [(0, tip - 0.012, 0)], PLAIN, shade(TIMBER[1], 0.6))

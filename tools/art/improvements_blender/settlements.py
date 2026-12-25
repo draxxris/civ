@@ -126,8 +126,8 @@ def well(name, seed=13, r=0.032):
     for s in (-1, 1):
         p.beam((s * r * 0.86, 0.02, 0), (s * r * 0.86, 0.092, 0), 0.0072, PLAIN, TIMBER[2])
     p.log((-r, 0.07, 0), (r, 0.07, 0), 0.0042, PLAIN, OAK[1])
-    p.beam((0, 0.05, 0), (0, 0.07, 0), 0.002, PLAIN, OAK[2])
-    p.drum(0, 0, 0.0065, 0.008, 0.038, 0.051, PLAIN, OAK[0], n=6)
+    p.beam((0, 0.056, 0), (0, 0.07, 0), 0.0026, PLAIN, OAK[2])
+    p.drum(0, 0, 0.011, 0.013, 0.035, 0.056, PLAIN, OAK[0], n=6)
     tiles(p, Gable(r + 0.004, r * 0.8, 0.087, 0.03, over=0.008, lean=0.002, sag=0.0, ends=0.005), RUST, 3, 5, thick=0.0035, spans=1)
     p.eaves.append((-r - 0.013, r + 0.013, -r * 0.8 - 0.008, r * 0.8 + 0.008))
     return p

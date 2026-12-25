@@ -1,0 +1,53 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "revealResources": true,
+ "tiles": [
+  {
+   "at": [
+    4,
+    4
+   ],
+   "improvement": "world:improvement_improvement_lumbermill",
+   "feature": "world:forest"
+  },
+  {
+   "at": [
+    5,
+    4
+   ],
+   "improvement": "world:improvement_improvement_bunker"
+  },
+  {
+   "at": [
+    6,
+    4
+   ],
+   "improvement": "world:improvement_improvement_fort"
+  }
+ ],
+ "focus": [
+  5,
+  4
+ ],
+ "views": {
+  "close": {
+   "pitch": 36,
+   "yaw": 0,
+   "distance": 4.2
+  },
+  "game": {
+   "pitch": 62,
+   "yaw": 0,
+   "distance": 10
+  }
+ },
+ "anim": {
+  "seconds": 6,
+  "events": []
+ }
+}

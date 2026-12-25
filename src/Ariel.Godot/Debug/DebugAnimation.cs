@@ -9,11 +9,13 @@ namespace Ariel.Client;
 /// to produce them. The file's <c>anim</c> object is
 /// <code>
 /// { "seconds": 6, "events": [
+///     { "at": 0.0, "look": [[5, 5]] },
 ///     { "at": 0.5, "move": { "from": [5, 5], "path": [[6, 5], [7, 5]] } },
 ///     { "at": 0.5, "battle": { "attacker": [5, 5], "defender": [6, 5], "winner": "attacker", "died": true, "advance": true } } ] }
 /// </code>
 /// <c>"fastTravel": true</c> records the moves at the fast travel pace.
-/// A move or battle names the units by the tile they stand on; <c>look</c> (a list of tiles) centres the camera between them. The HUD is hidden, the clip starts once the scene has
+/// A move or battle names the units by the tile they stand on; <c>look</c> (a list of tiles) centres the camera between them,
+/// for the whole clip or, as an event, from its time on. The HUD is hidden, the clip starts once the scene has
 /// settled (the frame is printed for the recorder to cut from) and the game quits when its seconds are up.
 /// </summary>
 internal sealed partial class DebugAnimation(string file, GameView view, GameSession session) : Node
@@ -31,7 +33,7 @@ internal sealed partial class DebugAnimation(string file, GameView view, GameSes
         {
             view.HideHud();
             if (_script.TryGetProperty("fastTravel", out var fast) && fast.GetBoolean()) view.DebugFastTravel();
-            LookBetween();
+            if (_script.TryGetProperty("look", out var first)) LookBetween(first);
             return;
         }
         if (_frames == Settle + 2) GD.Print($"anim: clip starts at frame {Engine.GetProcessFrames()}");
@@ -44,9 +46,8 @@ internal sealed partial class DebugAnimation(string file, GameView view, GameSes
     }
 
     /// <summary>Centre the camera between the tiles <c>look</c> lists, when a scene's action lies between tiles.</summary>
-    private void LookBetween()
+    private void LookBetween(JsonElement look)
     {
-        if (!_script.TryGetProperty("look", out var look)) return;
         var grid = session.Sim.State.Grid;
         var sum = Vector3.Zero;
         foreach (var at in look.EnumerateArray())
@@ -61,6 +62,11 @@ internal sealed partial class DebugAnimation(string file, GameView view, GameSes
         Unit Standing(JsonElement point) => state.Units.FirstOrDefault(u => u.Position == At(point))
             ?? throw new ArgumentException($"{file}: no unit stands at {point}");
 
+        if (entry.TryGetProperty("look", out var look))
+        {
+            LookBetween(look);
+            return;
+        }
         if (entry.TryGetProperty("move", out var move))
         {
             var unit = Standing(move.GetProperty("from"));

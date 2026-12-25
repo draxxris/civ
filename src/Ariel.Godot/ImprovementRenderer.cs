@@ -9,6 +9,9 @@ namespace Ariel.Client;
 internal readonly record struct ImprovementSite(string Id, Vector3 Centre, float Yaw, float Fog)
 {
     public bool Decayed { get; init; }
+    /// <summary>For an improvement, the colour of the tile's owner as far as the player knows, or null: what a model with the
+    /// scene extra <c>ownerColour</c> paints its owner's parts in.</summary>
+    public Color? Owner { get; init; }
     /// <summary>The model is laid out the other way round, left for right: its parts stand mirrored, each still itself, and
     /// its banks (ImprovementRenderer.Contours.cs) are mirrored whole.</summary>
     public bool Mirrored { get; init; }
@@ -64,6 +67,9 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// Scene extras <c>{"fields": "&lt;texture&gt;"}</c> ask for fields laid out over the model's tile (ImprovementRenderer.Fields.cs).
 /// The plants an improvement grows in rows are in ImprovementRenderer.Crops.cs, and buildings moved off a road in
 /// ImprovementRenderer.Yards.cs.
+/// Scene extras <c>{"gridAligned": true}</c> keep a model laid out along the hex grid as authored, without the random turn
+/// (a hexagonal ring whose sides lie along the tile's edges).
+/// Scene extras <c>{"ownerColour": true}</c> draw the surface kind for owner's paint in the site's owner colour.
 /// Scene extras <c>{"splash": 1}</c> ask the shader to muddy the model's upright faces near the ground, and
 /// <c>{"ruin": "flag,hall_b"}</c> name the parts an improvement in disrepair has lost, and <c>{"wreck": "hall_b_burnt"}</c>
 /// the parts that stand only then (a breached wall, a burnt-out hall, in the place of a lost part or beside it); each
@@ -72,6 +78,7 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// only (contoured parts always are). Steam, bubbles and slicks a model asks for (scene extras <c>effects</c>)
 /// are in ImprovementRenderer.Effects.cs, and what an improvement makes of its tile's resource (scene extras <c>centreRoom</c>,
 /// <c>resources</c> and <c>beside</c>) in ImprovementRenderer.Resources.cs.
+/// Parts that move and faces that shine (scene extras <c>anim</c>) are in ImprovementRenderer.Motion.cs.
 /// </summary>
 /// <param name="ground">The terrain's height field, which models stand on.</param>
 /// <param name="drawnGround">The terrain exactly as drawn, which contoured parts lie on.</param>
@@ -104,7 +111,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// resources (ImprovementRenderer.Resources.cs).</summary>
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, bool FacesDownhill, int CityRing, WallKit? Kit,
         IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields,
-        float Reach, float Clearing, ResourceStances Resources, Effect[] Effects, bool[] Ashore,
+        float Reach, float Clearing, bool OwnerColoured, bool GridAligned, ResourceStances Resources, Effect[] Effects, bool[] Ashore,
         Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House, (float X, float Z, float Radius)? Disc, DugIn?[] Dug, ResourceParts Beside);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
@@ -113,7 +120,11 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// the fog shade and the seed of its ground patch's wobble, whether its improvement is in disrepair, whether the
     /// part is lost to it (drawn as its earth patch only), and the crop its improvement grows.</summary>
     private readonly record struct Placement(string Id, int Piece, Vector3 At, Basis Basis, float Fog, uint Seed,
-        bool Decayed = false, bool Lost = false, string? Crop = null);
+        bool Decayed = false, bool Lost = false, string? Crop = null, IReadOnlySet<string>? Without = null)
+    {
+        /// <summary>The owner colour of a model that shows it (<see cref="Model.OwnerColoured"/>), else null.</summary>
+        public Color? Owner { get; init; }
+    }
     private static readonly Dictionary<string, WallPartKind> KitPartNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ["curtain"] = WallPartKind.Curtain, ["tower"] = WallPartKind.Tower, ["gate"] = WallPartKind.Gate,
@@ -127,7 +138,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     private ShaderMaterial? _wallMaterial;
     /// <summary>The surface shaders models name in their scene extras (<c>shader</c>), by name, as rigid and as contoured meshes
     /// (ImprovementRenderer.Contours.cs) draw them.</summary>
-    private readonly Dictionary<(string Shader, bool Contoured), ShaderMaterial> _shaderMaterials = new();
+    private readonly Dictionary<(string Shader, bool Contoured, Color? Owner), ShaderMaterial> _shaderMaterials = new();
 
     /// <summary>Instances drawn by the last rebuild (one world copy).</summary>
     public int Instances { get; private set; }
@@ -170,6 +181,9 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// <summary>True when the model asks (scene extras <c>"faceRiver": true</c>) to stand on the river bank, +X across the water.</summary>
     public bool FacesRiver(string id) => ModelOf(id)?.FacesRiver == true;
 
+    /// <summary>True when the model asks (scene extras <c>"gridAligned": true</c>) to stand unturned, along the hex grid.</summary>
+    public bool IsGridAligned(string id) => ModelOf(id)?.GridAligned == true;
+
     /// <summary>True when the model asks (scene extras <c>"faceDownhill": true</c>) for its front, +Z, to look down the slope.</summary>
     public bool FacesDownhill(string id) => ModelOf(id)?.FacesDownhill == true;
 
@@ -186,25 +200,25 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     {
         foreach (var child in GetChildren()) child.QueueFree();
         var placements = Placements(sites, walls);
-        var batches = new Dictionary<(string Id, int Piece), List<(Transform3D At, Color Fog, Color Custom)>>();
+        var batches = new Dictionary<(string Id, int Piece, Color? Owner), List<(Transform3D At, Color Fog, Color Custom)>>();
         foreach (var placement in placements)
         {
             var model = _models[placement.Id]!;
             var drawn = model.Pieces[placement.Piece];
             if (drawn.Cover != null || drawn.Contour != null || placement.Lost) continue;
-            var key = (placement.Id, placement.Piece);
+            var key = (placement.Id, placement.Piece, placement.Owner);
             if (!batches.TryGetValue(key, out var list)) batches[key] = list = new();
             var seat = Seat(model.Pieces[placement.Piece], placement);
             var up = NormalAt(seat.Origin.X, seat.Origin.Z);
             list.Add((seat, new Color(placement.Fog, placement.Fog, placement.Fog),
-                new Color(placement.Decayed ? 1 : 0, model.Splash, -up.X / up.Y, -up.Z / up.Y)));
+                new Color(Wear(placement), model.Splash, -up.X / up.Y, -up.Z / up.Y)));
         }
         Instances = Triangles = 0;
-        foreach (var ((id, index), list) in batches)
+        foreach (var ((id, index, owner), list) in batches)
         {
             var model = _models[id]!;
             var material = model.Kit != null ? _wallMaterial ??= WallMaterial()
-                : model.Shader is { } shader ? ShaderMaterialOf(shader) : null;
+                : model.Shader is { } shader ? ShaderMaterialOf(shader, owner: owner) : null;
             Instances += list.Count;
             Triangles += AddBatch(model.Pieces[index].Mesh, list, material);
         }
@@ -214,7 +228,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         AddCovers(placements);
         AddContours(placements);
         AddFields(sites);
-        AddEffects(sites);
+        AddEffects(sites, placements);
     }
 
     /// <summary>Draw one mesh at many places, once per world copy, and return its triangles in one copy. Material
@@ -261,6 +275,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             if (ModelOf(site.Id) is not { Kit: null } model) continue;
             var turn = new Basis(Vector3.Up, site.Yaw);
             bool atSea = IsAtSea(site);
+            int first = placements.Count;
             for (int i = 0, footprint = 0; i < model.Pieces.Length; i++)
             {
                 if ((atSea && model.Ashore[i]) || !StandsWithCrop(model, i, site.Crop) || !model.Beside.Stands(i, site.Resource)) continue;
@@ -269,9 +284,11 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 // A wreck is absent from a sound improvement altogether; a ruined part stays as its earth patch.
                 if (site.Decayed || model.Stands[i] != Stands.Decayed)
                     placements.Add(new Placement(site.Id, i, place.At, place.Turn * LaidOut(site, piece).Scaled(Vector3.One * site.Scale), site.Fog,
-                        Seed(site.Centre, footprint), site.Decayed, site.Decayed && model.Stands[i] == Stands.Sound, site.Crop));
+                        Seed(site.Centre, footprint), site.Decayed, site.Decayed && model.Stands[i] == Stands.Sound, site.Crop, site.Stance.Without));
                 if (piece.Footprint != null) footprint++;
             }
+            if (model.OwnerColoured && site.Owner is { } owner)
+                for (int k = first; k < placements.Count; k++) placements[k] = placements[k] with { Owner = owner };
         }
         foreach (var wall in walls)
         {
@@ -294,6 +311,10 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     private static Basis LaidOut(ImprovementSite site, Piece piece) =>
         !site.Mirrored ? piece.Basis : piece.Contour != null ? LeftForRight * piece.Basis : LeftForRight * piece.Basis * LeftForRight;
 
+    /// <summary>What an improvement shader is told of an instance's state: the fog it is seen through, and 2 more when it is
+    /// in disrepair.</summary>
+    private static float Wear(Placement placement) => placement.Fog + (placement.Decayed ? 2 : 0);
+
     private bool IsAtSea(ImprovementSite site) => ground(site.Centre.X, site.Centre.Z) <= SeaLevel;
 
     /// <summary>The wall kits' material: the wall_masonry shader with its surface textures (src/Ariel.Godot/Walls).</summary>
@@ -301,12 +322,13 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
 
     /// <summary>The material of models whose scene extras name a shader (<c>res://shaders/&lt;name&gt;.gdshader</c>), shared
     /// by every model naming it. Contoured meshes give in their UVs what an instance's custom data would tell it.</summary>
-    private ShaderMaterial ShaderMaterialOf(string shader, bool contoured = false)
+    private ShaderMaterial ShaderMaterialOf(string shader, bool contoured = false, Color? owner = null)
     {
-        if (_shaderMaterials.TryGetValue((shader, contoured), out var material)) return material;
+        if (_shaderMaterials.TryGetValue((shader, contoured, owner), out var material)) return material;
         material = SurfaceMaterials.Create(shader);
         if (contoured) material.SetShaderParameter("contoured", true);
-        return _shaderMaterials[(shader, contoured)] = material;
+        if (owner is { } colour) material.SetShaderParameter("owner_colour", colour);
+        return _shaderMaterials[(shader, contoured, owner)] = material;
     }
 
     private Transform3D Seat(Piece piece, Placement placement)
@@ -355,13 +377,15 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
             var kitPieces = new Dictionary<WallPartKind, int>();
             var outlines = new Dictionary<WallPartKind, (double X, double Z)[]>();
             var pieceNames = new List<string>();
+            var surfaceNodes = new List<List<string>>();
             var cropParts = new Dictionary<string, ArrayMesh>(StringComparer.Ordinal);
             _baked.Clear();
             foreach (var child in root.GetChildren())
             {
                 if (child is not Node3D part) continue;
                 var mesh = new ArrayMesh();
-                Extract(part, Transform3D.Identity, mesh, ownMaterials);
+                var nodes = new List<string>(); // per surface, its node's path below the part's own
+                Extract(part, Transform3D.Identity, mesh, ownMaterials, nodes);
                 if (mesh.GetSurfaceCount() == 0) continue;
                 string name = part.Name.ToString();
                 if (name.StartsWith(CropPrefix, StringComparison.Ordinal))
@@ -380,8 +404,14 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                     footprint, footprint ?? (name.StartsWith("ground", StringComparison.OrdinalIgnoreCase) ? BaseOf(mesh) : null), CoverOf(name, mesh), ContourOf(name, mesh), ContactOf(name, mesh, footprint),
                     FootingOf(name, ExtraOf(state, "footing"))));
                 pieceNames.Add(name);
+                surfaceNodes.Add(nodes);
             }
             if (pieces.Count == 0) throw new InvalidOperationException("Model has no renderable parts");
+            var rules = RulesOf(state);
+            if (rules.FirstOrDefault(rule => !pieceNames.Any(name => Names(PartOf(rule.Part), name))) is { } stray)
+                throw new InvalidOperationException($"Animation rule names no part {stray.Part}");
+            var effects = EffectsOf(state, pieceNames, pieces);
+            for (int i = 0; i < pieces.Count; i++) pieces[i] = Animated(pieceNames[i], pieces[i], surfaceNodes[i], rules, effects, i, ownMaterials);
             string[] lost = PartsNamed(state, "ruin", pieceNames), wrecks = PartsNamed(state, "wreck", pieceNames);
             if (lost.Intersect(wrecks).FirstOrDefault() is { } both)
                 throw new InvalidOperationException($"Part {both} is both a ruin and a wreck");
@@ -395,7 +425,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 ExtraOf(state, "faceRiver")?.AsBool() == true, ExtraOf(state, "faceDownhill")?.AsBool() == true, cityRing, kit, kitPieces, ExtraOf(state, "shader")?.AsString(),
                 (float)(ExtraOf(state, "splash")?.AsDouble() ?? 0), pieceNames.Select(n => lost.Contains(n) ? Stands.Sound : wrecks.Contains(n) ? Stands.Decayed : Stands.Always).ToArray(),
                 ExtraOf(state, "fields")?.AsString(), ExtraOf(state, "reach")?.AsSingle() ?? ReachOf(pieces), (float)(ExtraOf(state, "clearing")?.AsDouble() ?? 0),
-                StancesOf(state), EffectsOf(state), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray(),
+                ExtraOf(state, "ownerColour")?.AsBool() == true, ExtraOf(state, "gridAligned")?.AsBool() == true,
+                StancesOf(state), effects.ToArray(), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray(),
                 CropFrom(rows, cropParts), cropExtra is { VariantType: Variant.Type.String } ? cropExtra.Value.AsString() : null,
                 cart.Length == 0 ? -1 : pieceNames.IndexOf(cart[0]), pieceNames.Select(idle.Contains).ToArray(),
                 house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]), DiscOf(state), DugOf(state, pieceNames, pieces), BesideOf(state, pieceNames));
@@ -498,7 +529,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// <summary>Bake a part's mesh and its descendants, relative to the part's own origin, into one surface per source
     /// surface: in the shared vertex-colour material, in the texture baked for it, or in each surface's own material when the
     /// model keeps its own.</summary>
-    private void Extract(Node node, Transform3D transform, ArrayMesh target, bool ownMaterials)
+    private void Extract(Node node, Transform3D transform, ArrayMesh target, bool ownMaterials, List<string> nodes, string path = "")
     {
         if (node is MeshInstance3D { Mesh: not null } instance)
             for (int surface = 0; surface < instance.Mesh.GetSurfaceCount(); surface++)
@@ -508,9 +539,11 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 var source = instance.GetActiveMaterial(surface);
                 tool.SetMaterial(ownMaterials ? OwnMaterial(source) : BakedMaterial(source) ?? _material);
                 tool.Commit(target);
+                nodes.Add(path);
             }
         foreach (var child in node.GetChildren())
-            if (child is Node3D spatial) Extract(spatial, transform * spatial.Transform, target, ownMaterials);
+            if (child is Node3D spatial)
+                Extract(spatial, transform * spatial.Transform, target, ownMaterials, nodes, path.Length == 0 ? spatial.Name : $"{path}/{spatial.Name}");
     }
 
     /// <summary>A model's own material, multiplied by the vertex colour, which carries the baked shade and the fog. glTF

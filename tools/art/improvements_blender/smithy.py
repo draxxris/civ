@@ -14,7 +14,7 @@ import math
 from mathutils import Vector
 
 from . import roofing
-from .kit_works import BRICK, GLOW, PAINT, RUBBLE, Part, mix, shade, tone
+from .kit_works import BRICK, GLOW, KIND_STEPS, PAINT, RUBBLE, Part, mix, shade, tone
 
 DEEP = -0.2  # the footings reach this far down: the house is long, and may stand across a hill
 
@@ -209,7 +209,7 @@ def lit(b, points, out, colour):
     spots = [(b.part.xf @ Vector((x, -z, y)), colour(x, y, z)) for x, y, z in points]
     for loop in face.loops:
         rgb = min(spots, key=lambda s: (s[0] - loop.vert.co).length)[1]
-        loop[b.colour] = (*rgb, 1.0 - GLOW / 8)
+        loop[b.colour] = (*rgb, 1.0 - GLOW / KIND_STEPS)
 
 
 def forge(p):
@@ -375,7 +375,7 @@ def chimney(p):
             f.normal_flip()
         for loop in f.loops:  # black at the mouth, brick at the edge
             near = max(abs(loop.vert.co.x - cx), abs(-loop.vert.co.y - cz)) < mouth + 0.002
-            loop[b.colour] = (*(SOOT if near else mix(CAP, SOOT, 0.6)), 1.0 - PAINT / 8)
+            loop[b.colour] = (*(SOOT if near else mix(CAP, SOOT, 0.6)), 1.0 - PAINT / KIND_STEPS)
     for i in range(4):
         q, low = ring(mouth, top), ring(mouth, top - 0.03)
         j = (i + 1) % 4

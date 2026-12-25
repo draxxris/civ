@@ -20,7 +20,7 @@ sys.path.insert(0, str(HERE.parent))  # tools/art: this package and glb_writer
 sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
 
 from content_roots import module_dir  # noqa: E402
-from resources import beasts, crops, groves, minerals, plants, rows, salt, sea, sites, tallcrops  # noqa: E402
+from resources import beasts, crops, groves, idle, minerals, plants, rows, salt, sea, sites, tallcrops  # noqa: E402
 from resources.geometry import box_uvs, finish  # noqa: E402
 from resources.minerals import TILE  # noqa: E402
 from resources.occlusion import bake  # noqa: E402
@@ -77,6 +77,10 @@ def main():
         extras = {key: found[name] for key, found in (("clearing", clearings), ("effects", effects), ("ashore", ashore), ("footing", footings), ("reach", reaches)) if name in found}
         if planted:
             extras["crop"] = planted.extras()
+        if name in idle.ANIM:
+            extras["anim"] = idle.ANIM[name]
+        if name in idle.EFFECTS:
+            extras["effects"] = [*extras.get("effects", []), *idle.EFFECTS[name]]
         size = write(out / f"{name}.glb", parts + grown, extras)
         for picture, paint in covers.get(name, {}).items():
             paint().save(COVER_PICTURES / f"{picture}.png", optimize=True)

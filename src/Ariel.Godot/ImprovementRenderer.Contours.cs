@@ -35,6 +35,8 @@ internal sealed partial class ImprovementRenderer
     {
         /// <summary>For a surface with a texture baked for it (improvement_baked.gdshader), its place on that texture; else empty.</summary>
         public Vector2[] Baked { get; init; } = [];
+        /// <summary>The moves and lights of its points (ImprovementRenderer.Motion.cs); null when it has none.</summary>
+        public VertexMotion[]? Motion { get; init; }
     }
 
     /// <summary>Triangles in the last contoured meshes (one world copy).</summary>
@@ -104,13 +106,16 @@ internal sealed partial class ImprovementRenderer
     {
         ContourTriangles = 0;
         var meshes = new Dictionary<Material, (List<Vector3> Vertices, List<Vector3> Normals, List<float> Tangents, List<Vector2> Uvs, List<Vector2> Baked, List<Color> Colours, List<int> Indices)>();
+        var moved = new Dictionary<Material, List<(int First, VertexMotion[] Motion)>>();
         foreach (var placement in placements)
         {
             if (placement.Lost || _models[placement.Id]!.Pieces[placement.Piece].Contour is not { } surfaces) continue;
             if (ground(placement.At.X, placement.At.Z) <= SeaLevel) continue;
             // Only a bank, which has a patch: it stands among the model's rigid parts and must be shaded as they are.
             var model = _models[placement.Id]!;
-            var shaded = model.Shader is { } shader && model.Pieces[placement.Piece].Footprint != null ? ShaderMaterialOf(shader, contoured: true) : null;
+            bool patched = model.Shader != null && model.Pieces[placement.Piece].Footprint != null;
+            // What moves needs the model's shader too, patch or none: its glTF material would leave it still.
+            var shaded = model.Shader is { } shader && (patched || surfaces.Any(s => s.Motion != null)) ? ShaderMaterialOf(shader, contoured: true) : null;
             float foot = drawnGround(placement.At.X, placement.At.Z);
             var dug = model.Dug[placement.Piece];
             double hill = dug == null ? 0 : DugIn.Hill(Ground, placement.At.X, placement.At.Z, Ahead(placement));
@@ -122,19 +127,25 @@ internal sealed partial class ImprovementRenderer
                 if (!meshes.TryGetValue(drawnIn, out var mesh))
                     meshes[drawnIn] = mesh = (new(), new(), new(), new(), new(), new(), new());
                 int first = mesh.Vertices.Count;
+                var motion = surface.Motion == null ? null : new VertexMotion[surface.Motion.Length];
+                if (motion != null)
+                {
+                    if (!moved.TryGetValue(drawnIn, out var list)) moved[drawnIn] = list = new();
+                    list.Add((first, motion));
+                }
                 for (int i = 0; i < surface.Points.Length; i++)
                 {
                     var local = placement.Basis * surface.Points[i];
                     var at = placement.At + new Vector3(local.X, 0, local.Z);
                     var normal = (placement.Basis * surface.Normals[i]).Normalized();
                     var carried = at;
-                    if (shaded != null && surface.Uvs.Length > 0)
+                    if (patched && surface.Uvs.Length > 0)
                         carried = placement.At + placement.Basis * new Vector3(surface.Uvs[i].X, 0, surface.Uvs[i].Y);
                     bool loose = new Vector2(carried.X - at.X, carried.Z - at.Z).LengthSquared() > 1e-8f;
                     var slope = stood?.Up ?? NormalAt(carried.X, carried.Z);
                     // On the terrain as drawn, so it neither floats over its facets on a brow nor lets them show through in a hollow.
                     float land = drawnGround(carried.X, carried.Z);
-                    if (shaded != null) land = Math.Min(land, foot + BankClimb);
+                    if (patched) land = Math.Min(land, foot + BankClimb);
                     if (surface.Body) land = Math.Min(land, Math.Min(drawnGround(at.X, at.Z), foot + BodyClimb));
                     // A small stone must stand out of the earth patch, which lies a little over the ground.
                     if (loose) land = Math.Max(land, Math.Min(ground(carried.X, carried.Z), foot + BankClimb)) + Lift + SlopeLift * (1 - slope.Y);
@@ -148,6 +159,7 @@ internal sealed partial class ImprovementRenderer
                     }
                     at.Y = stood?.Height(at.X, at.Z, local.Y) ?? land + local.Y;
                     mesh.Vertices.Add(at);
+                    if (motion != null) motion[i] = Carried(surface.Motion![i], placement, stood, land);
                     var turn = new Basis(new Quaternion(Vector3.Up, slope));
                     mesh.Normals.Add(loose ? normal : turn * normal);
                     if (surface.Tangents.Length > 0)
@@ -156,7 +168,7 @@ internal sealed partial class ImprovementRenderer
                         var tangent = turn * (placement.Basis * new Vector3(surface.Tangents[k], surface.Tangents[k + 1], surface.Tangents[k + 2])).Normalized();
                         mesh.Tangents.AddRange([tangent.X, tangent.Y, tangent.Z, surface.Tangents[k + 3]]);
                     }
-                    if (shaded != null) mesh.Uvs.Add(new Vector2(local.Y, placement.Decayed ? 1 : 0));
+                    if (shaded != null) mesh.Uvs.Add(new Vector2(local.Y, Wear(placement)));
                     else if (surface.Uvs.Length > 0) mesh.Uvs.Add(surface.Uvs[i]);
                     if (surface.Baked.Length > 0) mesh.Baked.Add(surface.Baked[i]);
                     var c = surface.Colours[i];
@@ -183,8 +195,9 @@ internal sealed partial class ImprovementRenderer
             if (mesh.Baked.Count > 0) arrays[(int)Mesh.ArrayType.TexUV2] = mesh.Baked.ToArray();
             arrays[(int)Mesh.ArrayType.Color] = mesh.Colours.ToArray();
             arrays[(int)Mesh.ArrayType.Index] = mesh.Indices.ToArray();
+            var format = moved.TryGetValue(material, out var moves) ? AddMotion(arrays, mesh.Vertices.Count, moves) : 0;
             var contoured = new ArrayMesh();
-            contoured.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            contoured.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: format);
             contoured.SurfaceSetMaterial(0, material);
             ContourTriangles += mesh.Indices.Count / 3;
             foreach (float offset in copies)
@@ -197,5 +210,51 @@ internal sealed partial class ImprovementRenderer
                 AddChild(node);
             }
         }
+    }
+
+    /// <summary>A point's moves carried onto the map with it: its pivots where the part stands, its axes turned with it.</summary>
+    private static VertexMotion Carried(VertexMotion motion, Placement placement, Stood? stood, float land)
+    {
+        Vector4 Pivot(Vector4 p)
+        {
+            var local = placement.Basis * new Vector3(p.X, p.Y, p.Z);
+            var at = placement.At + new Vector3(local.X, 0, local.Z);
+            return new Vector4(at.X, stood?.Height(at.X, at.Z, local.Y) ?? land + local.Y, at.Z, p.W);
+        }
+        Vector4 Axis(Vector4 a, Vector4 pivot)
+        {
+            var turned = placement.Basis * new Vector3(a.X, a.Y, a.Z);
+            // A turn's axis keeps its length, and mirrored it turns the other way.
+            float length = new Vector3(a.X, a.Y, a.Z).Length();
+            turned = turned.Normalized() * length;
+            if (placement.Basis.Determinant() < 0 && Turns(pivot.W)) turned = -turned;
+            return new Vector4(turned.X, turned.Y, turned.Z, a.W);
+        }
+        motion.Pivot1 = Pivot(motion.Pivot1);
+        motion.Axis1 = Axis(motion.Axis1, motion.Pivot1);
+        motion.Pivot2 = Pivot(motion.Pivot2);
+        motion.Axis2 = Axis(motion.Axis2, motion.Pivot2);
+        return motion;
+    }
+
+    /// <summary>Puts the moved surfaces' data into a merged mesh's arrays; the rest of it stands still.</summary>
+    private static Mesh.ArrayFormat AddMotion(Godot.Collections.Array arrays, int count, List<(int First, VertexMotion[] Motion)> moves)
+    {
+        var custom = new float[4][];
+        for (int c = 0; c < 4; c++) custom[c] = new float[count * 4];
+        var extra = new Vector2[count];
+        foreach (var (first, motion) in moves)
+            for (int i = 0; i < motion.Length; i++)
+            {
+                var one = motion[i];
+                ReadOnlySpan<Vector4> four = [one.Pivot1, one.Axis1, one.Pivot2, one.Axis2];
+                for (int c = 0; c < 4; c++)
+                    for (int k = 0; k < 4; k++) custom[c][(first + i) * 4 + k] = four[c][k];
+                extra[first + i] = one.Extra;
+            }
+        for (int c = 0; c < 4; c++) arrays[(int)Mesh.ArrayType.Custom0 + c] = custom[c];
+        // A baked surface's second UVs are its texture's: its parts move whole (improvement_baked.gdshader), with no weight or light.
+        if (arrays[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.Nil) arrays[(int)Mesh.ArrayType.TexUV2] = extra;
+        return CustomFormat;
     }
 }

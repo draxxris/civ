@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 from . import surface
 from .kit_town import ASHLAR, KIND_STEPS, PLAIN, PLASTER, SCALE, WOOD, _linear, at, shade, srgb
@@ -236,7 +237,7 @@ def drums(p: Ruin, x, z, yaw, count, r=0.027):
 # --- the ruins of stone -------------------------------------------------------------------------------------------------
 
 def house(name, w, d, corners, seed, front="W D W", back="W W", left="W", right="W", thick=0.036, course=0.036, storeys=1, heap=(), inside=1,
-          breach=(), timbers=0, clay=False):
+          breach=(), timbers=0, clay=False, vine=None):
     """A roofless house w by d. corners are the heights at which it broke off at its front left, front right, back right and back left
     corner. The texts hold a letter for each opening along a side, seen from outside: W a window, D a door, A an arched one, a space
     nothing. breach are gaps (side, middle, half width, height left standing), the side 0 to 3 from the front round by the right.
@@ -294,6 +295,10 @@ def house(name, w, d, corners, seed, front="W D W", back="W W", left="W", right=
     for i in range(timbers):  # roof beams that fell in, one end still on a wall
         x = (i - (timbers - 1) / 2) * 0.09
         p.beam((x + 0.05, 0.0, hd * 0.5), (x - 0.045, min(bl, br) * 0.8, -hd + thick * 0.6), 0.015, WOOD, CHARRED[i % 2])
+    if vine is not None:  # (where along the front, how far it hangs, how wide), on a pier clear of the openings
+        x, fall, spread = vine
+        with p.side(0, hw, hd):
+            ivy(p, x, max(fl, fr) + 0.06, 0.0, fall, 3, spread)
     return p
 
 
@@ -320,6 +325,7 @@ def gate(name, seed=5):
             column(p, x, z, 0.045, spring - 0.08, r=0.021, whole=True)
     p.heap(-0.215, 0.085, 0.07, 0.045, 0.03, LIMESTONE + WORN, DUST, 6, 0.04)
     p.heap(0.2, 0.09, 0.075, 0.045, 0.034, LIMESTONE + WORN, DUST, 6, 0.042)
+    ivy(p, -0.12, top + course, thick / 2, 0.12, 4, 0.06)
     p.ground(0.235, 0.066)
     return p
 
@@ -353,6 +359,8 @@ def temple(name, seed=6):
     top = 0.06 + tall + 0.032
     p.weather(p.hull([(x, y, z + zs[0]) for z in (-0.03, 0.03) for x, y in ((-0.09, top), (0.075, top), (-0.082, top + 0.04), (0.098, top + 0.037))],
                      PLASTER, TRIM[0], bevel=0.002), PLASTER, TRIM[0], 0.05)
+    # Over the beam, down the face of the column under it.
+    ivy(p, 0.04, top + 0.038, zs[0] + 0.03, 0.14, 3, 0.028)
     p.heap(0.09, hd + 0.035, 0.1, 0.035, 0.014, LIMESTONE, DUST, 0)
     drums(p, 0.03, hd + 0.05, 0.25, 3)
     p.heap(-0.13, hd + 0.025, 0.06, 0.04, 0.026, LIMESTONE + WORN, DUST, 5, 0.034)
@@ -360,19 +368,87 @@ def temple(name, seed=6):
     return p
 
 
+VINE = [srgb(c) for c in (0x547326, 0x5F8030, 0x4B681F)]
+
+
+def leaf(p: Ruin, points, tone):
+    """A leaf seen from both sides."""
+    for out in ((0, 0, 1), (0, 0, -1)):
+        p.sheet(points, PLAIN, tone, out)
+
+
+def surfaces(p: Ruin) -> BVHTree:
+    """Everything built of a part so far, for ivy to lie on, in authoring units (game axes)."""
+    p.bm.verts.ensure_lookup_table()
+    p.bm.verts.index_update()
+    points = [Vector((v.co.x, v.co.z, -v.co.y)) / SCALE for v in p.bm.verts]
+    faces = [[v.index for v in f.verts] for f in p.bm.faces]
+    for sheet, *_ in p.sheets:
+        faces.append(list(range(len(points), len(points) + len(sheet))))
+        points += [Vector(q) for q in sheet]
+    return BVHTree.FromPolygons(points, faces)
+
+
+def ivy(p: Ruin, x, y, z, fall, strands=3, spread=0.05):
+    """Ivy come over the top of a wall that looks to +Z at about depth z, and hanging from height y down to y - fall. Every
+    corner of every leaf is laid on what is there, so it follows cornices and columns and nothing stands off the stone:
+    call it after all it hangs on is built. Returns the heights of its top and foot in the part."""
+    tree, frame, r = surfaces(p), p._frames[-1], p.random
+    back = frame.inverted()
+    ahead = (frame.to_3x3() @ Vector((0, 0, -1))).normalized()
+
+    def on(u, v):
+        """The depth of the foremost face at (u, v), or None where there is nothing near z."""
+        hit = tree.ray_cast(frame @ Vector((u, v, z + 0.06)), ahead)[0]
+        if hit is None:
+            return None
+        depth = (back @ hit).z
+        return depth if depth > z - 0.045 else None
+
+    top, foot = None, None
+    for i in range(strands):
+        u = x + spread * (i / max(1, strands - 1) - 0.5) + r.uniform(-0.005, 0.005)
+        high = y
+        while on(u, high) is None and high > y - 0.35:  # down to where the wall still stands
+            high -= 0.004
+        length = min(fall * r.uniform(0.65, 1.0), high - 0.035)  # clear of the ground
+        count, begun = max(3, round(length / 0.022)), False
+        for k in range(count):
+            a, b = high - length * k / count, high - length * (k + 1.25) / count
+            side, size = (-1) ** k * r.uniform(0.003, 0.007), 0.018 * (1 - 0.4 * k / count)
+            m, mid = (a + b) / 2, u + side
+            for narrow in (1.0, 0.6, 0.3):  # a narrower leaf on a narrow column
+                corners = [(mid, min(a, high - 0.002)), (mid + size * narrow, m), (mid, b), (mid - size * narrow, m)]
+                depths = [on(*c) for c in corners]
+                if None not in depths and max(depths) - min(depths) < 0.03:
+                    break
+            else:
+                if begun:
+                    break  # the strand ends rather than hang on in pieces
+                continue
+            begun = True
+            leaf(p, [(cu, cv, d + lift) for (cu, cv), d, lift in zip(corners, depths, (0.0025, 0.004, 0.0025, 0.004))],
+                 VINE[(i + k) % len(VINE)])
+            tip = (frame @ Vector((mid, corners[0][1], depths[0]))).y
+            top = tip if top is None else max(top, tip)
+            low = (frame @ Vector((mid, b, depths[2]))).y
+            foot = low if foot is None else min(foot, low)
+    print(f"ivy on {p.name}: from {top:.3f} down to {foot:.3f}")
+
+
 def city_ruins():
     return check_apart([
         at(gate("gate"), 0.0, -0.62),
         at(temple("temple"), 0.0, 0.0),
         # Behind the crossing.
-        at(house("house_a", 0.29, 0.26, (0.17, 0.2, 0.32, 0.36), 11, front="WD", back="WW", left="W", right="W", heap=[(0.1, 0.16, 0.055)], timbers=2), -0.405, -0.5, 0.5),
-        at(house("house_b", 0.27, 0.25, (0.1, 0.3, 0.34, 0.24), 12, front="DW", back="WW", left="W", right="W", breach=[(0, -0.09, 0.06, 0.03)], heap=[(-0.1, 0.16, 0.055)]), 0.415, -0.49, -0.45),
+        at(house("house_a", 0.29, 0.26, (0.17, 0.2, 0.32, 0.36), 11, front="WD", back="WW", left="W", right="W", heap=[(0.1, 0.16, 0.055)], timbers=2, vine=(-0.003, 0.12, 0.04)), -0.405, -0.5, 0.5),
+        at(house("house_b", 0.27, 0.25, (0.1, 0.3, 0.34, 0.24), 12, front="DW", back="WW", left="W", right="W", breach=[(0, -0.09, 0.06, 0.03)], heap=[(-0.1, 0.16, 0.055)], vine=(0.012, 0.15, 0.034)), 0.415, -0.49, -0.45),
         at(house("house_c", 0.24, 0.2, (0.05, 0.12, 0.23, 0.17), 13, front="D", back="W", left="", right="W", heap=[(-0.09, 0.12, 0.05)]), -0.64, -0.155, 1.42),
         at(house("house_d", 0.24, 0.21, (0.2, 0.1, 0.27, 0.31), 14, front=" D", back="WW", left="W", right="W", breach=[(1, 0.02, 0.06, 0.04)], heap=[(0.14, 0.08, 0.05)], clay=True), 0.635, -0.145, -1.45),
         # Before it.
-        at(house("house_e", 0.3, 0.26, (0.4, 0.3, 0.33, 0.44), 15, front="WA", back="W W", left="W", right="W", storeys=2, heap=[(0.13, 0.155, 0.05)], timbers=2), -0.57, 0.205, 0.12),
-        at(house("house_f", 0.25, 0.25, (0.15, 0.09, 0.2, 0.3), 16, front="WD", back="WW", left="W", right="", heap=[(0.1, 0.15, 0.055)], clay=True), 0.605, 0.21, -0.1),
-        at(house("house_g", 0.27, 0.24, (0.12, 0.18, 0.3, 0.22), 17, front="DW", back="WW", left="W", right="W", breach=[(3, 0.0, 0.05, 0.05)], heap=[(-0.12, 0.13, 0.055)]), -0.235, 0.59, 0.22),
+        at(house("house_e", 0.3, 0.26, (0.4, 0.3, 0.33, 0.44), 15, front="WA", back="W W", left="W", right="W", storeys=2, heap=[(0.13, 0.155, 0.05)], timbers=2, vine=(-0.008, 0.22, 0.042)), -0.57, 0.205, 0.12),
+        at(house("house_f", 0.25, 0.25, (0.15, 0.09, 0.2, 0.3), 16, front="WD", back="WW", left="W", right="", heap=[(0.1, 0.15, 0.055)], clay=True, vine=(-0.104, 0.14, 0.012)), 0.605, 0.21, -0.1),
+        at(house("house_g", 0.27, 0.24, (0.12, 0.18, 0.3, 0.22), 17, front="DW", back="WW", left="W", right="W", breach=[(3, 0.0, 0.05, 0.05)], heap=[(-0.12, 0.13, 0.055)], vine=(0.008, 0.12, 0.036)), -0.235, 0.59, 0.22),
         at(house("house_h", 0.26, 0.25, (0.2, 0.08, 0.24, 0.33), 18, front="W ", back="WW", left="W", right="D", breach=[(0, 0.08, 0.06, 0.03)], heap=[(0.1, 0.15, 0.06)]), 0.235, 0.595, -0.16),
         # Stumps.
         at(house("house_i", 0.17, 0.15, (0.04, 0.09, 0.15, 0.06), 19, front="D", back="", left="", right="", inside=0, heap=[(-0.02, -0.01, 0.05)]), 0.555, 0.505, 0.75),

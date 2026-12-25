@@ -482,6 +482,8 @@ def model(build) -> list:
     """The model's parts as finished objects in the (empty) scene."""
     parts = build()
     objects = [part.finish() for part in parts]
-    for skin in dict.fromkeys(part.skin for part in parts if part.skin):
-        skin([(part, ob) for part, ob in zip(parts, objects) if part.skin == skin])
+    # A part of another kit has no skin of this one.
+    skins = [getattr(part, "skin", None) for part in parts]
+    for skin in dict.fromkeys(s for s in skins if s):
+        skin([(part, ob) for part, ob, own in zip(parts, objects, skins) if own == skin])
     return objects

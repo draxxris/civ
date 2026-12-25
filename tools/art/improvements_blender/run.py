@@ -15,6 +15,8 @@ with the model (draw returns rows x columns x sRGB and alpha), written to src/Ar
 the modelling kit its parts come from (KIT: kit_farm, kit_town or kit_works) and may enlarge its models (SCALE) or bake
 their occlusion its own way (OCCLUSION).
 
+What moves and shines on a model while nothing happens is listed for all of them in idle.py.
+
 Every model then goes through the shared contract in surface.py: the kit's kinds and colours are rewritten into the one
 kind table and average-colour convention the improvement shader reads, its occlusion is baked into the colours, and
 the GLB carries the scene extra "shader": "improvement". The references each group follows are in
@@ -36,10 +38,10 @@ sys.path.insert(0, str(HERE.parent))  # tools/art: this package and city_kit
 sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
 
 from content_roots import module_dir  # noqa: E402
-from improvements_blender import surface  # noqa: E402
+from improvements_blender import idle, surface  # noqa: E402
 from improvements_blender.rockpack import Missing  # noqa: E402
 
-GROUPS = ["farming", "forestry", "settlements", "extraction", "military", "landmarks", "industry", "water"]
+GROUPS = ["farming", "forestry", "settlements", "extraction", "military", "command_center", "landmarks", "industry", "water"]
 
 
 def models(groups) -> dict:
@@ -71,7 +73,7 @@ def main():
     for name, (module, build, clear, extras) in models(args.group or GROUPS).items():
         if args.only and not any(o in name for o in args.only):
             continue
-        extras = dict(extras)
+        extras = idle.extras(name, extras)
         mod = extras.pop("mod", "World")
         water = extras.pop("water", False)
         lean = None if args.full else extras.get("lean")

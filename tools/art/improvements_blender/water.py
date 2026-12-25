@@ -353,20 +353,42 @@ BUOY_ORANGE, BUOY_WHITE = tone(0xE07A3C), tone(0xE6E1D5)
 NET_FROM, NET_TO = math.radians(204), math.radians(14)  # from the left, round the front (+Z is 90) to the right
 
 
+def net_point(u, v):
+    """A place on the net, as its own drawing has it: u along it, v from its inner edge to the float line; it lies in soft
+    folds."""
+    a = NET_FROM + (NET_TO - NET_FROM) * (u + 0.006 * math.sin(v * 5 + u * 23))
+    inner = 0.485 + 0.012 * math.sin(u * 15)
+    outer = 0.66 + 0.018 * math.sin(u * 11 + 1)
+    r = inner + (outer - inner) * v
+    return math.cos(a) * r, 0.008 + 0.006 * v + 0.002 * math.sin(u * 47 + v * 4) * (1 - v), math.sin(a) * r
+
+
+def towline():
+    """The net's two head ropes, up to the boat's rail at the bow. A part of their own, laid out as the boat is: what moves
+    them (idle.py) turns about the same axes as the hull, so their upper ends stay on the rail while their lower ends lie
+    with the net."""
+    p = Part("towline", *FISHER_AT, FISHER_YAW, seed=10, scale=FISHER_SCALE)
+    c, s = math.cos(FISHER_YAW), math.sin(FISHER_YAW)
+
+    def on_boat(q):
+        """A place of the net's drawing, as the boat's drawing has it."""
+        x, y, z = (w * NET_SCALE for w in q)
+        x, z = x - FISHER_AT[0], z - FISHER_AT[1]
+        return (x * c - z * s) / FISHER_SCALE, y / FISHER_SCALE, (x * s + z * c) / FISHER_SCALE
+
+    bow = (FISHER.length / 2 * 0.6, FISHER.sheer(0.6) + 0.004, -FISHER.half(0.6))
+    for v in (0, 1):
+        p.d.rope(sagging(on_boat(net_point(0, v)), bow, 0.02 * NET_SCALE / FISHER_SCALE, n=16), 0.0065 * NET_SCALE / FISHER_SCALE,
+                 ROPE_LIGHT, ROPE_DARK, lay=0.05 * NET_SCALE / FISHER_SCALE, n=5)
+    return p.weather(vary=0.12, size=0.12, fill=2.2)
+
+
 def net():
     """The net the boat has shot round the catch: a wide band of mesh lying on the sea, hung from a line of white floats
-    along its outer edge, tied to the boat's bow at one end and to an orange marker buoy at the other."""
+    along its outer edge, tied to the boat's bow at one end (towline) and to an orange marker buoy at the other."""
     p = Part("net", 0.0, 0.0, seed=9, scale=NET_SCALE)
     rng = p.random
     columns, rows = 34, 3
-
-    def at(u, v):
-        """u along the net, v from its inner edge to the float line; it lies in soft folds."""
-        a = NET_FROM + (NET_TO - NET_FROM) * (u + 0.006 * math.sin(v * 5 + u * 23))
-        inner = 0.485 + 0.012 * math.sin(u * 15)
-        outer = 0.66 + 0.018 * math.sin(u * 11 + 1)
-        r = inner + (outer - inner) * v
-        return math.cos(a) * r, 0.008 + 0.006 * v + 0.002 * math.sin(u * 47 + v * 4) * (1 - v), math.sin(a) * r
 
     def strand(a, b, w, rgb):
         """A cord drawn as a low ridge, so it catches the light on one side."""
@@ -378,24 +400,17 @@ def net():
                       (nx * s, w, nz * s), PAINT, rgb)
     for i in range(columns):
         for k in range(rows):
-            for a, b in ((at(i / columns, k / rows), at((i + 1) / columns, (k + 1) / rows)), (at((i + 1) / columns, k / rows), at(i / columns, (k + 1) / rows))):
+            for a, b in ((net_point(i / columns, k / rows), net_point((i + 1) / columns, (k + 1) / rows)), (net_point((i + 1) / columns, k / rows), net_point(i / columns, (k + 1) / rows))):
                 strand(a, b, 0.0085, mix(NET_LIGHT, NET_DARK, rng.random()))
-        strand(at(i / columns, 0), at((i + 1) / columns, 0), 0.012, NET_DARK)
-    p.d.rope([at(i / columns, 1) for i in range(columns + 1)], 0.0085, ROPE_LIGHT, ROPE_DARK, lay=0.06, n=5)
+        strand(net_point(i / columns, 0), net_point((i + 1) / columns, 0), 0.012, NET_DARK)
+    p.d.rope([net_point(i / columns, 1) for i in range(columns + 1)], 0.0085, ROPE_LIGHT, ROPE_DARK, lay=0.06, n=5)
     floats = 14
     for i in range(floats):
-        x, _, z = at((i + 0.5) / floats, 1)
+        x, _, z = net_point((i + 0.5) / floats, 1)
         p.d.revolve(x, z, [(0.024, -0.012), (0.032, 0.008), (0.03, 0.026), (0.018, 0.04), (0.0, 0.045)], 10,
                     lambda i, k: (PAINT, FLOAT_WHITE if k else BOAT_WET), smooth=True)
-    # the head ropes up to the boat's bow
-    c, s = math.cos(FISHER_YAW), math.sin(FISHER_YAW)
-    bx, by, bz = FISHER.length / 2 * 0.6, FISHER.sheer(0.6) + 0.004, -FISHER.half(0.6)
-    k = FISHER_SCALE  # the bow's place on the tile, then as the net's own drawing has it
-    bow = tuple(q / NET_SCALE for q in (FISHER_AT[0] + (bx * c + bz * s) * k, by * k, FISHER_AT[1] + (bz * c - bx * s) * k))
-    for v in (0, 1):
-        p.d.rope(sagging(at(0, v), bow, 0.02), 0.0065, ROPE_LIGHT, ROPE_DARK, lay=0.05, n=5)
     # the marker buoy: a striped float with a pennant on a staff
-    x, _, z = at(1, 1)
+    x, _, z = net_point(1, 1)
     p.d.revolve(x, z, [(0.036, -0.03), (0.052, -0.006), (0.056, 0.014), (0.05, 0.036), (0.034, 0.054), (0.015, 0.064), (0.012, 0.075), (0.0, 0.076)], 20,
                 lambda i, k: (PAINT, BUOY_WHITE if k in (2, 3) else BUOY_ORANGE), smooth=True)
     p.d.tube((x, 0.07, z), (x, 0.235, z), 0.0065, PAINT, BOAT_POST, n=8)
@@ -406,7 +421,7 @@ def net():
 
 def fishing_boats():
     """One large boat along the back of the tile and its net round the front, with the catch, the tile's resource, between."""
-    return [fisher(), fisher_wash(), net()]
+    return [fisher(), fisher_wash(), net(), towline()]
 
 
 # --- whaling -------------------------------------------------------------------------------------------------------
@@ -685,7 +700,8 @@ BOATS = {**WATER, "lean": 0.0085, "centreRoom": 0.4}
 # methane's chunks of ice.
 SLICK = {"world:oil": {"room": 0.66, "without": "tar"}}
 PLATFORM = {**WATER, "lean": 0, "resources": SLICK}
-EXTRACTION = {**WATER, "lean": 0.005, "resources": {**SLICK, "world:methane": {"room": 0.55}}}
+# The ring leaves the oil its bubbles; the platform stands too close over them.
+EXTRACTION = {**WATER, "lean": 0.005, "resources": {"world:oil": {"room": 0.66}, "world:methane": {"room": 0.55}}}
 
 MODELS = {
     "improvement_improvement_fishing_boats": (fishing_boats, "tile", BOATS),

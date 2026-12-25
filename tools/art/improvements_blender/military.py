@@ -1,9 +1,8 @@
-"""Forts and the future command base, and the bunker, which bunker.py builds.
+"""Forts, and the bunker, which bunker.py builds. The future Command Center is command_center.py's.
 
 Reference: tools/art/sources/improvements/military/reference.png. A square stone fort with crenellated,
 buttressed curtain walls, corner towers (round here, square in the reference) under red tiled cones, a turreted
-gatehouse with a timber gate and a flag, and the wrecks that stand in for its lost parts in disrepair; and an angular white
-composite command block with glowing teal light bands, a glazed deck, twin-barrel turrets and a dish.
+gatehouse with a timber gate and a flag, and the wrecks that stand in for its lost parts in disrepair.
 """
 from __future__ import annotations
 
@@ -26,13 +25,6 @@ IRON = srgb(0x3E3E42)
 FLAG = srgb(0xB8302A)
 FLAG_GOLD = srgb(0xE0B840)
 FIRE = srgb(0xFFA040)
-STEEL = srgb(0x5A5E62)
-COMPOSITE = srgb(0xE6E9EB)
-COMPOSITE_GREY = srgb(0xB8BEC4)
-COMPOSITE_DARK = srgb(0x6E767E)
-TEAL = srgb(0x3FE0D0)
-GLASS = srgb(0x1E3A48)
-HAZARD = srgb(0xE0B030)
 
 DEEP = -0.1  # walls and towers reach this deep so they stay seated on hills
 
@@ -185,8 +177,17 @@ def tower_flag(name, h=0.13, seed=2):
     p = Part(name, seed)
     top = h + 0.1
     p.box(-0.0018, 0.0018, top - 0.01, top + 0.08, -0.0018, 0.0018, PLAIN, IRON)
-    p.panel([(0.002, top + 0.078, 0.0), (0.07, top + 0.066, 0.0), (0.05, top + 0.055, 0.0), (0.066, top + 0.042, 0.0),
-             (0.002, top + 0.045, 0.0)], PLAIN, FLAG, thick=0.003)
+    # Cut into strips, so the game can ripple the cloth: the hoist to the notch, then the two tails.
+    def upper(x):
+        return top + 0.078 - (x - 0.002) * 0.012 / 0.068
+
+    def lower(x):
+        return top + 0.045 - (x - 0.002) * 0.003 / 0.064
+    cuts = (0.002, 0.014, 0.026, 0.038, 0.05)
+    for a, b in zip(cuts, cuts[1:]):
+        p.panel([(a, upper(a), 0.0), (b, upper(b), 0.0), (b, lower(b), 0.0), (a, lower(a), 0.0)], PLAIN, FLAG, thick=0.003)
+    p.panel([(0.05, upper(0.05), 0.0), (0.07, upper(0.07), 0.0), (0.05, top + 0.055, 0.0)], PLAIN, FLAG, thick=0.003)
+    p.panel([(0.05, top + 0.055, 0.0), (0.066, lower(0.066), 0.0), (0.05, lower(0.05), 0.0)], PLAIN, FLAG, thick=0.003)
     p.panel([(0.016, top + 0.066, 0.0), (0.026, top + 0.06, 0.0), (0.016, top + 0.054, 0.0), (0.008, top + 0.06, 0.0)],
             PLAIN, FLAG_GOLD, thick=0.0045)
     return p
@@ -333,105 +334,6 @@ def fort():
     return parts
 
 
-# --- the future command base -----------------------------------------------------------------------------------------
-
-def command(name, seed=23):
-    """An angular armoured command block: a chamfered base with glowing teal bands, sloped armour, a recessed lit
-    doorway on the front, and a glazed command deck on top under a slab roof with antennas."""
-    p = Part(name, seed)
-    w, d = 0.15, 0.1
-    oct_ = lambda hw, hd, c: [(-hw + c, -hd), (hw - c, -hd), (hw, -hd + c), (hw, hd - c), (hw - c, hd), (-hw + c, hd),
-                              (-hw, hd - c), (-hw, -hd + c)]
-    with p.walls():
-        p.prism(oct_(w, d, 0.03), FOOT, 0.05, PLAIN, COMPOSITE_GREY, bevel=0.002)
-        p.prism(oct_(w, d, 0.03), 0.05, 0.085, PLAIN, COMPOSITE, shrink=0.86, bevel=0.002)
-    p.cut(-0.022, 0.022, 0.0, 0.05, d - 0.016, d + 0.03, PLAIN, COMPOSITE_DARK)
-    p.box(-0.02, 0.02, 0.002, 0.046, d - 0.015, d - 0.012, GLOW, shade(TEAL, 0.6))
-    p.box(-0.0015, 0.0015, 0.002, 0.046, d - 0.012, d - 0.0105, PLAIN, COMPOSITE_DARK)
-    for sx in (-1, 1):  # teal light bands
-        p.box(sx * 0.04 - 0.03, sx * 0.04 + 0.03, 0.03, 0.036, d - 0.001, d + 0.003, GLOW, TEAL)
-    for sx in (-1, 1):
-        x0, x1 = sorted((sx * (w - 0.001), sx * (w + 0.003)))
-        p.box(x0, x1, 0.03, 0.036, -d * 0.5, d * 0.5, GLOW, TEAL)
-    # the deck: glazed band of panes under a slab roof
-    dw, dd = w * 0.6, d * 0.62
-    p.prism(oct_(dw, dd, 0.02), 0.085, 0.118, PLAIN, GLASS)
-    for k in range(8):
-        a = k * math.tau / 8
-        x, z = math.cos(a) * dw * 1.01, math.sin(a) * dd * 1.01
-        p.box(x - 0.002, x + 0.002, 0.085, 0.118, z - 0.002, z + 0.002, PLAIN, COMPOSITE_GREY)
-    p.prism(oct_(dw + 0.008, dd + 0.008, 0.024), 0.118, 0.13, PLAIN, COMPOSITE, shrink=0.94, bevel=0.0015)
-    p.box(-dw - 0.006, dw + 0.006, 0.112, 0.116, dd + 0.004, dd + 0.008, GLOW, TEAL)
-    for x, h in ((-0.05, 0.08), (0.04, 0.05)):
-        p.drum(x, -0.02, 0.003, 0.002, 0.13, 0.13 + h, PLAIN, COMPOSITE_DARK, n=5)
-        p.box(x - 0.0035, x + 0.0035, 0.127 + h, 0.134 + h, -0.0235, -0.0165, GLOW, TEAL)
-    return p
-
-
-def turret(name, seed=29):
-    """A turret pod: a hexagonal armoured base with a teal ring, a faceted head and twin barrels pointing +Z."""
-    p = Part(name, seed)
-    p.drum(0, 0, 0.05, 0.044, FOOT, 0.03, PLAIN, COMPOSITE_GREY, n=6, bevel=0.002)
-    p.drum(0, 0, 0.0445, 0.0445, 0.024, 0.029, GLOW, TEAL, n=6)
-    p.hull([(-0.03, 0.03, -0.03), (0.03, 0.03, -0.03), (-0.034, 0.03, 0.02), (0.034, 0.03, 0.02),
-            (-0.024, 0.064, -0.024), (0.024, 0.064, -0.024), (-0.022, 0.058, 0.03), (0.022, 0.058, 0.03)],
-           PLAIN, COMPOSITE, bevel=0.002)
-    for sx in (-1, 1):
-        p.beam((sx * 0.011, 0.046, 0.02), (sx * 0.011, 0.05, 0.09), 0.009, PLAIN, COMPOSITE_DARK)
-        p.beam((sx * 0.011, 0.05, 0.088), (sx * 0.011, 0.0503, 0.096), 0.012, PLAIN, STEEL)
-    p.box(-0.014, 0.014, 0.05, 0.056, 0.028, 0.031, GLOW, TEAL)
-    return p
-
-
-def dish(name, seed=31):
-    """A satellite dish on a pylon, tilted toward the sky."""
-    p = Part(name, seed)
-    p.box(-0.03, 0.03, FOOT, 0.01, -0.03, 0.03, PLAIN, COMPOSITE_GREY, bevel=0.002)
-    p.drum(0, 0, 0.012, 0.009, 0.01, 0.07, PLAIN, COMPOSITE, n=8)
-    with p.place(y=0.085):
-        r, depth = 0.06, 0.022
-        tilt = math.radians(50)
-        def q(x, y, z):  # tip the dish back about X
-            return (x, 0.0 + y * math.cos(tilt) - z * math.sin(tilt), y * math.sin(tilt) + z * math.cos(tilt))
-        rim = [(math.cos(a) * r, math.sin(a) * r) for a in [i * math.tau / 12 for i in range(12)]]
-        p.hull([q(x, y, depth) for x, y in rim] + [q(0, 0, 0.0)] + [q(x * 0.5, y * 0.5, depth * 0.3) for x, y in rim],
-               PLAIN, COMPOSITE)
-        p.beam(q(0, 0, 0.0), q(0, 0, 0.06), 0.004, PLAIN, COMPOSITE_DARK)
-        _, fy, fz = q(0, 0, 0.06)
-        p.box(-0.005, 0.005, fy - 0.005, fy + 0.005, fz - 0.005, fz + 0.005, GLOW, TEAL)  # the feed horn
-    return p
-
-
-def barrier(name, seed=41):
-    """A low composite barrier in sections with teal running lights."""
-    p = Part(name, seed)
-    for k in range(-2, 3):
-        x = k * 0.05
-        p.box(x - 0.022, x + 0.022, FOOT / 2, 0.03, -0.012, 0.012, PLAIN, COMPOSITE_GREY, taper=0.004, bevel=0.002)
-        p.box(x - 0.014, x + 0.014, 0.012, 0.018, 0.009, 0.0115, GLOW, TEAL)
-    return p
-
-
-def crates(name, seed=43):
-    p = Part(name, seed)
-    for x, z, s in ((0.0, 0.0, 0.016), (0.034, 0.004, 0.014), (0.016, -0.03, 0.013), (0.01, 0.0, 0.012)):
-        y = 0.032 if s == 0.012 else 0.0
-        p.box(x - s, x + s, y if y else FOOT / 2, y + 2 * s, z - s, z + s, PLAIN, COMPOSITE_DARK, bevel=0.0015)
-        p.box(x - s * 0.6, x + s * 0.6, y + s * 0.9, y + s * 1.1, z + s, z + s + 0.0015, GLOW, TEAL)
-    return p
-
-
-def future_bunker():
-    return [
-        at(command("command"), 0.0, -0.38),
-        at(dish("dish"), -0.5, -0.16, 0.6),
-        at(turret("turret"), 0.5, 0.28, 0.4),
-        at(turret("turret_b", seed=30), -0.46, 0.34, -0.4),
-        at(barrier("barrier"), 0.02, 0.62),
-        at(crates("crates"), -0.2, 0.06, 0.3),
-    ]
-
-
 # A fort's walls are splashed with mud near the ground. In disrepair it strikes its flag, and a hall, a tower roof and
 # two stretches of wall give way to their wrecks: the hall burnt out, the roof down to its rafters, the walls breached.
 FORT_EXTRAS = {
@@ -443,5 +345,4 @@ FORT_EXTRAS = {
 MODELS = {
     "improvement_improvement_fort": (fort, "tile", FORT_EXTRAS),
     "improvement_improvement_bunker": (bunker, "tile", BUNKER_EXTRAS),
-    "improvement_improvement_future_bunker": future_bunker,
 }

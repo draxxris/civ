@@ -15,7 +15,7 @@ from typing import NamedTuple
 from mathutils import Vector
 
 from .foam import FOAM_SOFT, circle, foam
-from .kit_works import GLOW, PAINT, P, Part, shade, tone
+from .kit_works import GLOW, KIND_STEPS, PAINT, P, Part, shade, tone
 
 REACH = 0.86
 
@@ -72,7 +72,7 @@ def fade(p, points, colours, out, kind=PAINT):
     places = [(p.xf @ P(*q), colour) for q, colour in zip(points, colours)]
     for loop in face.loops:
         colour = min(places, key=lambda c: (c[0] - loop.vert.co).length)[1]
-        loop[p.d.colour] = (*colour, 1.0 - kind / 8)
+        loop[p.d.colour] = (*colour, 1.0 - kind / KIND_STEPS)
 
 
 def shell(dome, i, turn, k=1.0):

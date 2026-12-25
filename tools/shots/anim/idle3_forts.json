@@ -1,0 +1,71 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "revealResources": true,
+ "tiles": [
+  {
+   "at": [
+    4,
+    4
+   ],
+   "terrain": "world:coast",
+   "improvement": "world:improvement_improvement_sea_fort"
+  },
+  {
+   "at": [
+    5,
+    4
+   ],
+   "terrain": "world:coast",
+   "improvement": "world:improvement_improvement_submerged_town"
+  },
+  {
+   "at": [
+    4,
+    5
+   ],
+   "terrain": "world:coast",
+   "bonus": "crab"
+  },
+  {
+   "at": [
+    5,
+    5
+   ],
+   "terrain": "world:coast",
+   "bonus": "pearls"
+  },
+  {
+   "at": [
+    6,
+    5
+   ],
+   "terrain": "world:coast",
+   "bonus": "oil"
+  }
+ ],
+ "focus": [
+  5,
+  5
+ ],
+ "views": {
+  "close": {
+   "pitch": 45,
+   "yaw": 0,
+   "distance": 5.2
+  },
+  "game": {
+   "pitch": 62,
+   "yaw": 0,
+   "distance": 10
+  }
+ },
+ "anim": {
+  "seconds": 8,
+  "events": []
+ }
+}
