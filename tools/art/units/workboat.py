@@ -153,4 +153,6 @@ for x in (-.09, -.045, 0, .045, .09):
 # a second small coil and a float line by the sweep
 K.coil(ship, -.070, height(-.13, .24), -.13, .034, 2, .0058)
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("workboat"))

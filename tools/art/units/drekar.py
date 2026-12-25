@@ -114,13 +114,14 @@ for side in (1, -1):
     ship.rope(at(side * W, LOW, .035), hull.point(-.15, 1.0, side, -.01), .0022)
     ship.rope(at(side * (W + .02), YARD, .026), hull.point(-.24, 1.0, side, -.01), .0022)
 
-# oars
+# oars: at rest the blades hang clear of the water (the draft in unit.json), and dip only at the stroke
+OAR_REST = .055
 for side, name in ((1, "oar_left"), (-1, "oar_right")):
     zs = np.linspace(-.245, .265, 11)
     for i, z in enumerate(zs):  # one node each, pivoting at its own oarlock, so the game can row them
         root = hull.point(z, .66, side, -.012)
         ship.part(f"{name}_{i + 1}", pivot=root)
-        K.oar(ship, root, root + V(side * .185, .010 - root[1], -.012), width=.024, inboard=.01)
+        K.oar(ship, root, root + V(side * .185, OAR_REST - root[1], -.012), width=.024, inboard=.01)
     ship.part("hull")
     for z in zs:
         ship.box("dark", hull.point(z, .66, side, .005), (.006, .014, .018))
@@ -128,4 +129,6 @@ for side, name in ((1, "oar_left"), (-1, "oar_right")):
 ship.part("hull")  # where the archers stand, for the game's arrows
 ship.muzzles(lambda side: [hull.point(z, 1.0, side, -.02) + V(0, 0.035, 0) for z in np.linspace(-0.24, 0.24, 6)])
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("drekar"))

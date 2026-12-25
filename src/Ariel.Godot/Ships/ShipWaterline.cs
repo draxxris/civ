@@ -35,12 +35,31 @@ internal sealed class ShipWaterline
     {
         ulong key = FirstMesh(model)?.GetInstanceId() ?? 0;
         if (key != 0 && Measured.TryGetValue(key, out var known)) return known;
-        var triangles = new List<Vector3>();
-        Gather(model, model.Transform, triangles);
+        var triangles = Hull(model);
         var line = new ShipWaterline();
         line.Cut(triangles, height);
         if (key != 0) Measured[key] = line;
         return line;
+    }
+
+    /// <summary>The lines in which the hull's sides meet the level <paramref name="height"/>, whatever their shape: unlike
+    /// the stations, they follow pods and outriggers.</summary>
+    public static List<(Vector3, Vector3)> Outline(Node3D model, float height)
+    {
+        var triangles = Hull(model);
+        var segments = Slice(triangles, height);
+        if (segments.Count > 0) return segments;
+        float lowest = float.MaxValue;
+        foreach (var point in triangles) lowest = Mathf.Min(lowest, point.Y);
+        return Slice(triangles, lowest + ShoalCut);
+    }
+
+    /// <summary>The hull's triangles in the ship's frame, as it hangs at rest, three points each.</summary>
+    public static List<Vector3> Hull(Node3D model)
+    {
+        var triangles = new List<Vector3>();
+        Gather(model, model.Transform, triangles);
+        return triangles;
     }
 
     /// <summary>Parts that are not the hull: they may reach the water, but do not part it.</summary>

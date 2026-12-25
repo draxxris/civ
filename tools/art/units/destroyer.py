@@ -9,6 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, disc, dome, flag, lid, octagon, output, panes, patch, porthole, prism,  # noqa: E402
                         propeller, radar, raft, rail, rect, ring, rod, side_rail, turret, unit)
+import side_plates  # noqa: E402
 
 ship = Ship()
 hull = Hull(
@@ -23,12 +24,27 @@ hull.band(ship, "iron", 0.0, 0.28, n=34, steps=3)
 hull.band(ship, "paint", 0.28, 1.0, n=34, steps=4)
 hull.close_end(ship, "iron", hull.stern, [0, .16, .28], -1)
 hull.close_end(ship, "paint", hull.stern, [.28, .68, 1.0], -1)
-patch(ship, hull, "blue", .29, .99, (0.12, -0.03), (0.30, 0.19))
+# slanted owner plates down each flank, above the water, with ribs between them and rivet rows above and below
+KNOTS = [p[0] for p in hull.section]
+for z0, z1 in ((-.225, -.105), (-.085, .045), (.065, .185), (.205, .325)):
+    side_plates.plate(ship, "blue", hull.point, z0, z1, .57, .89, KNOTS, lift=.0055, slant=.028)
+for side in (1, -1):
+    for z in (-.095, .055, .195):
+        ship.tube("steel", [hull.point(z + .028 * f, .57 + .32 * f, side, .002) for f in np.linspace(0, 1, 5)], .0022, 4)
+    for t in (.52, .945):
+        for z in np.linspace(-.22, .34, 24):
+            ship.box("steel", hull.point(z, t, side, .0012), (.004, .004, .004))
+    for z in (-.165, .125):
+        p = hull.point(z, .73, side, .005)
+        ship.tube("orange", [p, p + V(side * .005, 0, 0)], .010, 10, (False, True))
+        ship.tube("dark", [p + V(side * .005, 0, 0), p + V(side * .007, 0, 0)], .004, 8, (False, True))
+    for z in (-.45, -.43, -.41):
+        ship.tube("dark", [hull.point(z, t, side, .002) for t in (.62, .84)], .0028, 4, (True, True))
 hull.strip(ship, "steel", 1.0, .0035, n=34)
 hull.strip(ship, "orange", 1.0, .0038, z0=.40, z1=.50, n=8, lift=.001)
 lid(ship, hull, "light", n=34, inset=.002)
 for z in (-.40, -.33, -.26):
-    porthole(ship, hull, z, .68, .016)
+    porthole(ship, hull, z, .70, .016)
 side_rail(ship, hull, -.485, .485, n=22, height=.022, spacing=.032)
 rail(ship, [hull.point(-.485, 1, 1, -.006), hull.point(-.485, 1, -1, -.006)], .022)
 
@@ -75,18 +91,25 @@ rod(ship, "steel", (-.03, y + .26, -.002), (.03, y + .26, -.002), .0018, 3)
 flag(ship, (0, y + .298, -.004), .045, .025)
 
 # after house carrying the missile boxes
-aft = prism(ship, "light", rect(0, -.125, .120, .160), y, y + .052)
+aft = prism(ship, "light", rect(0, -.150, .120, .210), y, y + .052)
 panes(ship, aft, "dark", .2, .65, .012, .030)
-rail(ship, [V(x, y + .052, z) for x, z in rect(0, -.125, .116, .156)], .014, closed=True)
+rail(ship, [V(x, y + .052, z) for x, z in rect(0, -.150, .116, .206)], .014, closed=True)
 tilt = math.radians(38)
 along = V(0, math.sin(tilt), math.cos(tilt))  # the boxes rise toward the bow
 up = V(0, math.cos(tilt), -math.sin(tilt))
-for z in (-.085, -.170):
+for z in (-.144, -.226):  # far enough aft that the close-in gun's barrels swing clear
     for x in (-.039, 0, .039):
         c = V(x, y + .093, z)
         axes = [V(1, 0, 0), up, along]
         ship.box("yellow", c, (.035, .026, .100), axes=axes)
-        ship.box("white", c + up * .0145, (.028, .004, .090), axes=axes)
+        if x == 0:
+            ship.box("dark", c + up * .0133, (.024, .0006, .082), axes=axes)
+            ship.tube("orange", [c + up * .0142 - along * .034, c + up * .0142 + along * .022, c + up * .0142 + along * .040],
+                      [.0042, .0042, .0006], 8, (True, False))
+            with ship.hatch_lid(c + up * .0145 - V(.014, 0, 0), along):
+                ship.box("white", c + up * .0165, (.028, .004, .090), axes=axes)
+        else:
+            ship.box("white", c + up * .0145, (.028, .004, .090), axes=axes)
         ship.box("steel", c + along * .0515, (.028, .020, .004), axes=axes)
     for x in (-.045, .045):
         rod(ship, "steel", (x, y + .052, z + .02), (x, y + .11, z + .02), .004, 4)
@@ -129,4 +152,8 @@ propeller(ship, "propeller_1", (.048, .032, -.462), .030)
 propeller(ship, "propeller_2", (0, .026, -.452), .026)
 propeller(ship, "propeller_3", (-.048, .032, -.462), .030)
 
+ship.part("hull")
+ship.ciws((0, y + .052, -.035), -1)
+ship.part("hull")
+ship.searchlight((.052, .150 + .104, .045), (1, 0, .2), cell="steel")
 ship.write(output("destroyer"))

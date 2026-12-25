@@ -192,4 +192,6 @@ ship.grid("bluecloth", pts, uvs)
 ship.part("hull")  # gun mouths, for the game's fire
 ship.muzzles(lambda side: [hull.point(z, 0.50, side) + V(side * .052, .001, 0) for z in np.linspace(-0.33, 0.25, 10)])
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("galleass"))

@@ -139,6 +139,8 @@ def lantern(x, y, z, s=1.0):
     ship.cone("gold", V(x, y + .127 * s, z), V(x, y + .150 * s, z), .004 * s, 4)
 
 
+for at in ((0, .394, -.458), (.096, .394, -.452), (-.096, .394, -.452)):
+    ship.lantern_flame(at)
 lantern(0, .394, -.458, 1.08)
 lantern(.096, .394, -.452, .96)
 lantern(-.096, .394, -.452, .96)

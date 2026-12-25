@@ -1,0 +1,91 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "cruiser",
+   "owner": 0
+  },
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "ww1_destroyer",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "ww2_battleship",
+   "owner": 0
+  },
+  {
+   "at": [
+    42,
+    24
+   ],
+   "type": "transport",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 24,
+  "events": [
+   {
+    "at": 19,
+    "move": {
+     "from": [
+      41,
+      24
+     ],
+     "path": [
+      [
+       41,
+       25
+      ],
+      [
+       41,
+       26
+      ]
+     ]
+    }
+   }
+  ],
+  "look": [
+   [
+    39,
+    24
+   ],
+   [
+    42,
+    24
+   ],
+   [
+    42,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 3.9,
+   "yaw": 35,
+   "pitch": 32
+  }
+ }
+}

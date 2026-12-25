@@ -4584,7 +4584,7 @@
     "visibleInvisibilityTypes": [],
     "withdrawalPercent": 0,
     "workRate": 0,
-    "modelSize": 145
+    "modelSize": 170
   },
   {
     "advancedStartCost": 100,
@@ -13087,7 +13087,7 @@
     "militaryHappiness": true,
     "militaryProduction": true,
     "militarySupport": true,
-    "modelDraft": 6,
+    "modelDraft": 3,
     "moves": 2,
     "name": "Drekar",
     "noBadGoodies": false,
@@ -16880,7 +16880,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
-    "modelDraft": 7,
+    "modelDraft": 3,
     "moves": 11,
     "name": "Fusion Carrier",
     "noBadGoodies": false,
@@ -37644,7 +37644,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
-    "modelDraft": 7,
+    "modelDraft": 3,
     "moves": 11,
     "name": "Stealth Destroyer",
     "noBadGoodies": false,

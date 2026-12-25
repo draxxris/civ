@@ -110,4 +110,6 @@ ship.muzzles(lambda side: [hull.point(z, t, side) + V(side * .026, 0, 0)
                            for t, z0, z1, count in ((.385, -.34, .28, 6), (.60, -.37, .30, 7), (.81, -.35, .31, 6))
                            for z in np.linspace(z0, z1, count)])
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("ship_of_the_line"))

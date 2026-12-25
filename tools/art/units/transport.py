@@ -190,4 +190,6 @@ for side, name in ((1, "propeller_1"), (-1, "propeller_2")):
     ship.part("hull")
     ship.tube("iron", [at + V(0, 0, .015), at + V(0, .02, .08)], .006, 5)
 
+ship.part("hull")
+ship.searchlight((.075, dy(-.27) + .116, -.20), (1, 0, .2), cell="steel")
 ship.write(output("transport"))

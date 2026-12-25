@@ -1,4 +1,4 @@
-"""The cruiser: a broad deep hull, two twin turrets forward and one aft, two yellow-capped funnels, a blue-sided midships
+"""The cruiser: a broad deep hull, one twin turret forward and one aft, two yellow-capped funnels, a blue-sided midships
 house, a tiered bridge and boats along the deck. No aircraft: the catapult space holds boats under a crane."""
 import sys
 from pathlib import Path
@@ -31,10 +31,6 @@ rod(ship, "orange", (-.06, .136, -.502), (.06, .136, -.502), .005)
 lid(ship, hull, "deck", n=40, inset=.002)
 for z in np.linspace(-.42, .36, 22):
     porthole(ship, hull, z, .74, .0075)
-for side in (1, -1):  # anchors
-    p = hull.point(.43, .72, side, .006)
-    rod(ship, "iron", p + V(0, .016, 0), p - V(0, .018, 0), .004)
-    rod(ship, "iron", p - V(0, .016, .014), p - V(0, .016, -.014), .004)
 side_rail(ship, hull, -.49, .47, n=22, height=.018, spacing=.036, cell="yellow")
 
 
@@ -43,8 +39,7 @@ def deck(z):
 
 
 turret(ship, "turret_1", (0, deck(-.34), -.34), -1, s=1.15, length=.095)
-turret(ship, "turret_2", (0, deck(.215), .215) , 1, s=1.10, length=.085)
-turret(ship, "turret_3", (0, deck(.345), .345), 1, s=1.0, length=.085)
+turret(ship, "turret_2", (0, deck(.265), .265), 1, s=1.10, length=.085)
 
 # midships house with blue walls
 y = .130
@@ -105,7 +100,7 @@ disc(ship, "iron", .052, y + .075, -.175, .012, .02, 8)
 
 # deck fittings
 ship.part("hull")
-for x, z, w, l in [(.055, .285, .018, .016), (-.055, .28, .018, .02), (.028, .43, .014, .022), (-.025, .41, .02, .012),
+for x, z, w, l in [(.055, .345, .016, .016), (-.055, .34, .016, .02), (.028, .43, .014, .022), (-.025, .41, .02, .012),
                    (.06, -.41, .02, .018), (-.055, -.42, .016, .024), (0, -.44, .034, .016)]:
     ship.box("steel", (x, deck(z) + .007, z), (w, .014, l))
 for x in (-.02, .02):
@@ -116,4 +111,6 @@ for x, z in [(.085, .14), (-.085, .14), (.088, -.14), (-.088, -.14)]:
 propeller(ship, "propeller_1", (.04, .030, -.472), .026)
 propeller(ship, "propeller_2", (-.04, .030, -.472), .026)
 
+ship.part("hull")
+ship.searchlight((.046, .130 + .106, .095), (.7, 0, .7), cell="steel")
 ship.write(output("cruiser"))

@@ -30,10 +30,6 @@ hull.strip(ship, "yellow", 1.0, .0058, z0=.56, z1=.72, n=10, lift=.002)
 lid(ship, hull, "light", n=40, inset=.002)
 for z in np.linspace(-.60, .58, 28):
     porthole(ship, hull, z, .76, .0065)
-for side in (1, -1):
-    p = hull.point(.64, .72, side, .006)
-    rod(ship, "iron", p + V(0, .016, 0), p - V(0, .018, 0), .004)
-    rod(ship, "iron", p - V(0, .016, .014), p - V(0, .016, -.014), .004)
 side_rail(ship, hull, -.67, .70, n=25, height=.018, spacing=.048)
 
 
@@ -129,4 +125,6 @@ rod(ship, "steel", (0, deck(-.67), -.67), (0, deck(-.67) + .09, -.67), .0024, 5)
 propeller(ship, "propeller_1", (.038, .030, -.652), .028)
 propeller(ship, "propeller_2", (-.038, .030, -.652), .028)
 
+ship.part("hull")
+ship.searchlight((.050, .127 + .091, .046), (1, 0, .3), cell="steel")
 ship.write(output("ww2_battleship"))

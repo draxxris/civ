@@ -124,6 +124,8 @@ internal sealed class ShipRig
     private bool _bowGuns = true;
     private bool _placed;
     private ShipWake? _wake;
+    private readonly ShipLapping _lapping;
+    private readonly ShipLanterns _lanterns;
 
     public ShipRig(Node3D actor, Node3D model, ShipAnimation animation, SeaEffects effects, Aabb bounds, int seed)
     {
@@ -142,6 +144,8 @@ internal sealed class ShipRig
         _catchRaise = CatchRaise(model.Transform);
         Beam = BeamFor(animation.Attack);
         foreach (var sail in _sails) sail.SetInstanceShaderParameter(SailCloth.Phase, _phase);
+        _lapping = new ShipLapping(actor, model, _waterline);
+        _lanterns = new ShipLanterns(model, seed);
     }
 
     /// <summary>The angle off the bow, in radians, the ship brings its target to before firing.</summary>
@@ -162,6 +166,8 @@ internal sealed class ShipRig
     public bool Sinking => _sinkTime >= 0;
     /// <summary>Whether the ship made way when last posed.</summary>
     public bool UnderWay => _under;
+    /// <summary>How far an idle gesture has it settled below its waterline.</summary>
+    public float Submerge { get; set; }
     /// <summary>Whether it is aiming at a target.</summary>
     public bool Engaged => _aim != null;
     /// <summary>Whether it is coming round, fighting, sinking or still training its guns: not the time to idle.</summary>
@@ -177,10 +183,11 @@ internal sealed class ShipRig
         }
     }
 
-    /// <summary>What the ship's guns may do while it stands, where it has turrets.</summary>
+    /// <summary>What the ship may do while it stands: each gesture only where the model has its parts.</summary>
     public void AddIdleGestures(List<IdleGesture> gestures)
     {
         if (_turrets.Count > 0) ShipGunGesture.Add(gestures, this, _turrets.ToArray(), ShipTurretArcs.Of(_model, _turrets));
+        ShipGestures.Add(gestures, this, _model, _effects);
     }
     public float SinkDuration => SinkSeconds;
     /// <summary>The stem, on the water.</summary>
@@ -242,12 +249,15 @@ internal sealed class ShipRig
         float total = 0;
         foreach (var oar in _oars)
         {
-            float low = 0, high = Lift - 0.1f;
+            // Blades that rest clear of the water are lowered to it instead.
+            bool clear = Height(0) > -SeaEffects.WaterBelowAnchor;
+            float low = clear ? -Lift : 0, high = clear ? 0 : Lift - 0.1f;
+            float Height(float raise) =>
+                (model * (oar.Frame * (new Transform3D(new Basis(Vector3.Back, oar.Side * raise), oar.Node.Position) * oar.Tip))).Y;
             for (int i = 0; i < 12; i++)
             {
                 float raise = (low + high) / 2;
-                var tip = model * (oar.Frame * (new Transform3D(new Basis(Vector3.Back, oar.Side * raise), oar.Node.Position) * oar.Tip));
-                if (tip.Y < -SeaEffects.WaterBelowAnchor) low = raise;
+                if (Height(raise) < -SeaEffects.WaterBelowAnchor) low = raise;
                 else high = raise;
             }
             total += low;
@@ -339,6 +349,11 @@ internal sealed class ShipRig
         for (int i = -2; i <= 2; i++) _effects.Splash(Position + along * (i * 0.38f), 0.55f, 0.08f * (i + 2));
     }
 
+    /// <summary>A point on the water beside the hull: <paramref name="along"/> and <paramref name="across"/> in shares of its
+    /// half-length and half-breadth.</summary>
+    public Vector3 Beside(float along, float across) =>
+        Position + _actor.Basis.Z * (_halfLength * along) + _actor.Basis.X * (_halfBeam * across);
+
     /// <summary>Advance by <paramref name="delta"/> seconds; the pose of the pivot the model hangs from.</summary>
     public Transform3D Update(float delta)
     {
@@ -370,12 +385,14 @@ internal sealed class ShipRig
 
         if (!Sinking) Travel(delta);
         FillSails(delta);
+        _lapping.Update(delta, !_under && !Sinking);
+        _lanterns.Update(Sinking);
         if (Sinking) return SinkPose(delta);
         float clock = _effects.Clock;
         var basis = Basis.FromEuler(new Vector3(
             Mathf.Sin(clock * 1.3f + _phase) * 0.028f, 0,
             _roll + _heel + Mathf.Sin(clock * 1.7f + _phase * 2) * 0.052f));
-        return new Transform3D(basis, new Vector3(_push, Mathf.Sin(clock * 2.1f + _phase) * 0.018f, 0));
+        return new Transform3D(basis, new Vector3(_push, Mathf.Sin(clock * 2.1f + _phase) * 0.018f - Submerge, 0));
     }
 
     /// <summary>Read how fast the ship is going from where it now stands, then row and trail a wake to match.</summary>
@@ -413,24 +430,37 @@ internal sealed class ShipRig
         _rowing = Mathf.MoveToward(_rowing, under ? 1 : 0, delta * 4);
         if (_rowing <= 0) { if (_stroke == 0) return; _stroke = 0; }
         else _stroke += delta * Mathf.Tau / StrokeSeconds;
+        PoseOars(_stroke, _rowing, 0);
+        if (under && Mathf.Sin(_stroke) >= 0 && Mathf.Sin(_stroke - delta * Mathf.Tau / StrokeSeconds) < 0) SplashBlades(0);
+    }
+
+    public bool HasOars => _oars.Count > 0;
+    /// <summary>Whether the oars are still rowing the ship along, or coming to rest from it.</summary>
+    public bool Rowing => _rowing > 0;
+
+    /// <summary>Put the oars at <paramref name="stroke"/> radians through a stroke, <paramref name="reach"/> (0 at rest, 1
+    /// rowing) of the way out. <paramref name="side"/> is +1 for port's alone, -1 starboard's, 0 both.</summary>
+    public void PoseOars(float stroke, float reach, float side)
+    {
         // Drive: blade in the water, sweeping aft. Recovery: blade raised, swinging forward. It meets the water at both
         // ends of the stroke.
-        float sweep = -Mathf.Cos(_stroke) * Sweep * _rowing, beat = Mathf.Sin(_stroke);
-        float raise = (_catchRaise - beat * (beat < 0 ? Lift - _catchRaise : _catchRaise + Dip)) * _rowing;
+        float sweep = -Mathf.Cos(stroke) * Sweep * reach, beat = Mathf.Sin(stroke);
+        float raise = (_catchRaise - beat * (beat < 0 ? Lift - _catchRaise : Mathf.Max(_catchRaise, 0) + Dip)) * reach;
         foreach (var oar in _oars)
         {
+            if (side != 0 && oar.Side != side) continue;
             var turn = new Basis(Vector3.Up, oar.Side * sweep) * new Basis(Vector3.Back, oar.Side * raise);
             oar.Node.Transform = new Transform3D(turn, oar.Node.Position);
         }
-        if (under && beat >= 0 && Mathf.Sin(_stroke - delta * Mathf.Tau / StrokeSeconds) < 0) SplashBlades();
     }
 
     /// <summary>White water where each blade goes in, left lying there as the ship moves on.</summary>
-    private void SplashBlades()
+    public void SplashBlades(float side)
     {
         var ship = _actor.GlobalTransform;
         foreach (var oar in _oars)
         {
+            if (side != 0 && oar.Side != side) continue;
             var at = ship * (_model.Transform * (oar.Frame * (oar.Node.Transform * oar.Tip)));
             _effects.Foam(at, 0.03f, 0.075f, 0.9f, 0.85f, 0);
             _effects.Puff(at, Vector3.Up * 0.07f, 0.012f, 0.035f, 0.3f, new Color(0.93f, 0.97f, 1f, 0.7f), 0);

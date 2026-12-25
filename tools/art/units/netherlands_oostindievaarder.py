@@ -15,10 +15,10 @@ repaint("gold", (242, 186, 30))
 
 ship = Ship()
 hull = Hull(
-    stern=-0.43, bow=0.43,
-    half=[(-0.43, .130), (-0.30, .172), (-0.05, .192), (0.20, .178), (0.33, .138), (0.43, .030)],
-    keel=[(-0.43, .060), (-0.33, .008), (-0.18, .000), (0.18, .000), (0.33, .024), (0.43, .100)],
-    sheer=[(-0.43, .360), (-0.28, .330), (-0.12, .262), (0.08, .248), (0.26, .256), (0.43, .290)],
+    stern=-0.49, bow=0.47,
+    half=[(-0.49, .130), (-0.35, .174), (-0.07, .194), (0.21, .180), (0.36, .140), (0.47, .030)],
+    keel=[(-0.49, .060), (-0.38, .008), (-0.21, .000), (0.20, .000), (0.36, .024), (0.47, .100)],
+    sheer=[(-0.49, .360), (-0.34, .328), (-0.17, .262), (0.09, .248), (0.29, .256), (0.47, .290)],
     section=[(0, .12), (.12, .72), (.30, .96), (.52, 1.0), (.76, .94), (1.0, .87)])
 
 BANDS = [(0, .48, "paint"), (.48, .66, "cream"), (.66, .83, "gold"), (.83, 1.0, "paint")]
@@ -28,20 +28,17 @@ transom(ship, hull, BANDS)
 for t, r, c in ((.30, .004, "paint"), (.48, .0045, "cream"), (.66, .004, "wood"), (.83, .004, "wood"),
                 (1.0, .0062, "gold")):
     hull.strip(ship, c, t, r)
-hull.band(ship, "blue", .66, .985, z0=.23, z1=.425, n=9, out=.004, shade=1.0)
-hull.strip(ship, "gold", .66, .0045, z0=.23, z1=.43, n=8, out=.006)
-hull.strip(ship, "gold", .84, .0038, z0=.25, z1=.42, n=7, out=.006)
+hull.band(ship, "blue", .66, .985, z0=.27, z1=.465, n=9, out=.004, shade=1.0)
+hull.strip(ship, "gold", .66, .0045, z0=.27, z1=.47, n=8, out=.006)
+hull.strip(ship, "gold", .84, .0038, z0=.29, z1=.46, n=7, out=.006)
 hull.deck(ship, "deck", .09)
 bulwark(ship, hull, "wood", .09)
 stem_and_rudder(ship, hull)
 head_rails(ship, hull, .10, levels=2)
-rail(ship, hull, -.43, -.20, lift=.026, posts=7)
-# the row of small square scuttles low on the side
-for side in (1, -1):
-    for z in np.linspace(-.30, .28, 14):
-        p = hull.point(z, .38, side)
-        ship.box("cream", p + V(side * .001, 0, 0), (.007, .022, .018), skip={(0, -side)})
-        ship.box("dark", p + V(side * .005, 0, 0), (.003, .015, .011), skip={(0, -side)})
+rail(ship, hull, -.49, -.26, lift=.026, posts=7)
+# the gun ports, one deck up on the gold wale, each with its muzzle run out
+GUNS_Z = np.linspace(-.31, .25, 9)
+gun_row(ship, hull, .745, GUNS_Z[0], GUNS_Z[-1], len(GUNS_Z), frame="cream", size=.025, length=.022)
 
 
 def dy(z):
@@ -71,8 +68,8 @@ for side in (1, -1):
 
 # cargo
 for x, z, s_ in [(0, .325, .046), (-.05, .285, .042), (.05, .283, .036), (-.01, .040, .052), (.050, .030, .050),
-                 (.02, -.02, .046), (-.065, -.02, .04), (0, -.36, .046)]:
-    y = .430 if z < -.30 else dy(z)
+                 (.02, -.02, .046), (-.065, -.02, .04), (0, -.42, .046)]:
+    y = .430 if z < -.35 else dy(z)
     crate(ship, x, y, z, s_)
 for x, z, s_ in [(-.012, .040, .040), (.036, .016, .038)]:
     crate(ship, x, dy(z) + .052, z, s_, turn=.2)
@@ -82,11 +79,11 @@ for x, z in [(.085, -.13), (.085, -.175), (.04, -.165), (.11, -.095), (.035, -.1
 for x, z, w, l in [(0, .17, .07, .06), (-.02, -.14, .07, .07)]:
     hatch(ship, x, dy(z), z, w, l, frame="wood")
 
-# rig
+# rig: the mizzen stands on the main deck, clear of the poop, its shrouds too
 RIG = [
-    (-.29, .91, []),
-    (-.05, 1.14, [(.455, .725, .48, .41), (.765, .975, .36, .28)]),
-    (.20, 1.02, [(.420, .655, .42, .36), (.690, .885, .32, .24)]),
+    (-.23, .91, []),
+    (.01, 1.14, [(.455, .725, .48, .41), (.765, .975, .36, .28)]),
+    (.26, 1.02, [(.420, .655, .42, .36), (.690, .885, .32, .24)]),
 ]
 for i, (z, top, sails) in enumerate(RIG):
     ship.part("hull")
@@ -99,20 +96,21 @@ for i, (z, top, sails) in enumerate(RIG):
         lateen(ship, z, .965, .60, .54, length=.22, lower=.22)
 
 # bowsprit and two jibs
-tip = V(0, .47, .76)
+tip = V(0, .47, .80)
 ship.part("hull")
-bowsprit(ship, hull, tip, root_z=.33)
-ship.part("sail_4", pivot=(0, .5, .42))
-jib(ship, V(0, .80, .235), tip + V(0, -.006, -.015), V(-.07, .42, .50), lower=.24)
-jib(ship, V(0, .76, .23), V(0, .415, .60), V(-.10, .40, .33), lower=.30)
+bowsprit(ship, hull, tip, root_z=.37)
+ship.part("sail_4", pivot=(0, .5, .48))
+jib(ship, V(0, .80, .295), tip + V(0, -.006, -.015), V(-.07, .42, .55), lower=.24)
+jib(ship, V(0, .76, .29), V(0, .415, .65), V(-.10, .40, .39), lower=.30)
 ship.part("hull")
-ship.rope(V(0, 1.12, -.05), V(0, .88, .20))
-ship.rope(V(0, 1.00, .20), tip)
-ship.rope(V(0, 1.12, -.05), V(0, .90, -.29))
-ship.rope(V(0, .89, -.29), V(0, .46, -.46))
-pennant(ship, 0, 1.152, -.05, cell="sailred", length=.06, height=.022, pole=.03)
+ship.rope(V(0, 1.12, .01), V(0, .88, .26))
+ship.rope(V(0, 1.00, .26), tip)
+ship.rope(V(0, 1.12, .01), V(0, .90, -.23))  # no backstay from the mizzen: it would cut through its sail
+pennant(ship, 0, 1.152, .01, cell="sailred", length=.06, height=.022, pole=.03)
 
 ship.part("hull")  # gun mouths, for the game's fire
-ship.muzzles(lambda side: [hull.point(z, .38, side) + V(side * .010, 0, 0) for z in np.linspace(-.25, .23, 7)])
+ship.muzzles(lambda side: [hull.point(z, .745, side) + V(side * .022, 0, 0) for z in GUNS_Z])
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("netherlands_oostindievaarder"))

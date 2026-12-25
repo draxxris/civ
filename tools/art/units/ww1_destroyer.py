@@ -94,13 +94,15 @@ flag(ship, (0, .428, .120), .045, .020, cell="orange")
 for side in (1, -1):
     ship.poly("orange", [V(side * .058, .362, .121), V(side * .058, .338, .117), V(side * .058, .353, .09)][::side])
 
-# the big bow turret
-turret(ship, "turret_2", (0, deck(.362), .362), 1, s=1.22, barrels=1, length=.10, ring_cell="paint")
+# the bow turret, small and far enough aft to stay within the deck as it turns
+turret(ship, "turret_2", (0, deck(.31), .31), 1, s=.95, barrels=1, length=.10, ring_cell="paint")
 for x, z in [(.01, .44), (0, .455), (-.01, .43)]:
     ship.box("yellow", (x, deck(z) + .004, z), (.007, .008, .022))
-ship.box("orange", (-.02, deck(.31) + .006, .312), (.026, .012, .018))
+ship.box("orange", (-.018, deck(.40) + .006, .395), (.020, .012, .018))
 
 propeller(ship, "propeller_1", (.032, .026, -.475), .022)
 propeller(ship, "propeller_2", (-.032, .026, -.475), .022)
 
+ship.part("hull")
+ship.searchlight((.036, deck(.16) + .103, .170), (.7, 0, .7), cell="steel")
 ship.write(output("ww1_destroyer"))

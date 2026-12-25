@@ -221,13 +221,21 @@ ship.part("hull")
 for x, z, a in ((-.100, -.570, -.12), (-.135, -.470, .25), (-.115, -.370, .30), (-.130, -.275, .20), (.020, -.540, -.20),
                 (.135, -.515, -.55), (.120, -.400, -.45), (.092, .120, -1.05), (.083, .230, -1.05), (.072, .340, -1.05),
                 (.060, .450, -1.05)):
-    jet(x, z, a)
+    if (x, z) == (.020, -.540):
+        with ship.moving("elevator", (.020, TOP, -.540), travel=(0, -.034, 0)):
+            jet(x, z, a)
+    else:
+        jet(x, z, a)
 
+ship.part("elevator_1")
+ship.cut_deck(-.036, .076, -.602, -.478, TOP, TOP - .042)
 ship.part("hull")  # gun mouths, for the game's fire
 # The sponson guns, at their stretched places.
 ship.muzzles(lambda side: [V(side * .232, .134, F(z + dz)) for z in (-.33, .06) for dz in (-.018, .012)])
 
 for x in (-.072, -.024, .024, .072):  # the stern's four drive banks
     ship.exhaust("fusion", V(x, .090, float(F(-.4995)) - .006), .026, .36)
+ship.part("hull")
+ship.ciws((.135, TOP, .02), 1, house="paint", steel="blade", gun="iron", band="mast")
 k.centre(ship)
 ship.write(output("fusion_carrier"))

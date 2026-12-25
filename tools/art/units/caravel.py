@@ -68,7 +68,7 @@ for side in (1, -1):
     pts = [[V(side * max(K.half_at(hull, z, t) - .010, .002), K.deck_height(hull, z, t), z) for z in zs] for t in (.86, 1.0)]
     ship.grid("wood", pts, [[(i / 23, t) for i in range(24)] for t in (0, .4)], flip=side < 0)
 
-# the quarterdeck, railed all round, with a companion of pale steps
+# the quarterdeck, railed at the sides and aft
 Q0, Q1, QY = -.455, -.27, .283
 zs = np.linspace(Q0, Q1, 8)
 width = lambda z: hull.half(z) * .96
@@ -91,12 +91,6 @@ for z in (Q0,):
 ship.poly("wood", [(-width(Q1), dy(Q1), Q1), (width(Q1), dy(Q1), Q1), (width(Q1), QY, Q1), (-width(Q1), QY, Q1)])
 for side in (1, -1):
     ship.box("dark", (side * .082, dy(Q1) + .032, Q1 + .002), (.034, .058, .004))
-for i in range(5):
-    y = QY - i * (QY - dy(Q1)) / 5
-    ship.box("cream", (0, (y + dy(Q1)) / 2, Q1 + .012 + i * .022), (.098, y - dy(Q1), .022))
-ship.box("cream", (0, QY + .016, -.305), (.105, .032, .060))
-ship.box("blade", (0, QY + .034, -.305), (.085, .008, .044))
-ship.box("gold", (0, QY + .006, -.305), (.111, .010, .066))
 
 # the rudder hanging low under the counter, and the stem with its bowsprit
 ship.box("wood", (0, .078, -.485), (.018, .156, .050))
@@ -157,4 +151,6 @@ K.pennant(ship, (0, 1.005, .020), (.8, 0, -.6), .070, .026, cell="gold")
 ship.part("hull")  # where the archers stand, for the game's arrows
 ship.muzzles(lambda side: [hull.point(z, 1.0, side, -.02) + V(0, 0.035, 0) for z in np.linspace(-0.28, 0.28, 6)])
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("caravel"))

@@ -179,6 +179,153 @@ class Ship:
             self.host = None
             self.current = turret
 
+    @staticmethod
+    def _cells(*names):
+        """Each kit renames some of the atlas's cells: a fitting shared by all takes the nearest the kit has."""
+        near = {"steel": ("steel", "blade", "iron"), "white": ("white", "paint", "cream"),
+                "red": ("red", "orange", "yellow", "gold", "iron")}
+        return [next(n for n in near.get(name, (name,)) if n in CELLS) for name in names]
+
+    def _number(self, prefix):
+        return sum(name.startswith(prefix) for name in [*self.parts, *(m for ms in self.markers.values() for m, _ in ms)]) + 1
+
+    @contextlib.contextmanager
+    def moving(self, kind, pivot, **toward):
+        """What is built inside is a part `<kind>_N` of its own that the game moves. A marker says how: `swing` lies along
+        the hinge from the pivot (a positive turn about it opens), `travel` is where the pivot goes."""
+        name = f"{kind}_{self._number(kind + '_')}"
+        before = self.current
+        self.part(name, pivot=pivot)
+        for marker, offset in toward.items():
+            self.marker(marker, np.asarray(pivot, float) + np.asarray(offset, float))
+        try:
+            yield name
+        finally:
+            self.current = before
+
+    def hatch_lid(self, pivot, axis):
+        """A missile hatch's lid, hinged at `pivot`; a positive turn about `axis` opens it."""
+        return self.moving("hatch", pivot, swing=unit(np.asarray(axis, float)) * .02)
+
+    def silo(self, at, r, cell="dark", nose="red"):
+        """What lies under a hatch: the dark mouth of the tube and the nose of the missile in it."""
+        x, y, z = at
+        cell, nose = self._cells(cell, nose)
+        self.tube(cell, [V(x, y - .002, z), V(x, y + .0012, z)], r, 12, (False, True))
+        self.tube(nose, [V(x, y + .001, z), V(x, y + .006, z), V(x, y + .011, z)], [r * .55, r * .5, .001], 10)
+
+    def searchlight(self, at, toward=(0, 0, 1), cell="steel"):
+        """A signal lamp on a short post, its lens facing `toward`, where the game blinks it."""
+        x, y, z = at
+        cell, white = self._cells(cell, "white")
+        d = unit(np.asarray(toward, float))
+        self.tube(cell, [V(x, y, z), V(x, y + .022, z)], .003, 6)
+        head = V(x, y + .029, z)
+        self.tube("dark", [head - d * .011, head + d * .007], [.008, .012], 10, (True, False))
+        self.tube(white, [head + d * .006, head + d * .008], .0105, 10, (False, True))
+        self.marker(f"lamp_{self._number('lamp_')}", head + d * .012)
+
+    def lantern(self, at, foot=None, s=1.0):
+        """A stern lantern on a post up from `foot`; the game lets its flame flicker."""
+        x, y, z = at
+        if foot is not None:
+            self.tube("dark", [V(x, foot, z), V(x, y - .012 * s, z)], .0035, 5)
+        self.tube("dark", [V(x, y - .016 * s, z), V(x, y - .012 * s, z)], .013 * s, 8, (True, True))
+        self.tube("glow", [V(x, y - .012 * s, z), V(x, y + .012 * s, z)], [.010 * s, .012 * s], 8, (True, True))
+        for k in range(4):
+            a = math.tau * (k + .5) / 4
+            dx, dz = math.cos(a) * .0118 * s, math.sin(a) * .0118 * s
+            self.tube("dark", [V(x + dx, y - .012 * s, z + dz), V(x + dx, y + .012 * s, z + dz)], .0015 * s, 3)
+        self.tube("dark", [V(x, y + .012 * s, z), V(x, y + .022 * s, z), V(x, y + .026 * s, z)], [.015 * s, .004 * s, .001], 8)
+        self.lantern_flame((x, y, z))
+
+    def stern_lantern(self, stern, s=1.5):
+        """A lantern on the rail right aft, over whatever stands highest there (call it once the stern is built), so that
+        no castle or roof hides it."""
+        pts = np.vstack([np.reshape(p, (-1, 3)) for store in self.parts["hull"].values() for p in store[0]])
+        aft = pts[(np.abs(pts[:, 0]) < .07) & (pts[:, 2] < stern + .045)]
+        top = aft[:, 1].max()
+        z = aft[aft[:, 1] > top - .035][:, 2].min()
+        self.lantern((0, top + .016 * s + .012, z + .006), foot=top - .012, s=s)
+
+    def lantern_flame(self, at):
+        self.marker(f"lantern_{self._number('lantern_')}", at)
+
+    def ciws(self, at, facing=1, house="white", steel="steel", gun="iron", band="dark", s=1.6):
+        """A close-in gun: a mount `ciws_N` that turns under its radome and a cluster of barrels `gatling_N` that spins."""
+        x, y, z = at
+        house, steel, gun, band = self._cells(house, steel, gun, band)
+        before = self.current
+        self.tube(steel, [V(x, y - .004, z), V(x, y + .014 * s, z)], .017 * s, 10, (False, True))
+        name = f"ciws_{self._number('ciws_')}"
+        top = y + .014 * s
+        self.part(name, pivot=(x, top, z))
+        self.box(steel, (x, top + .008 * s, z), (.030 * s, .016 * s, .024 * s))
+        self.tube(house, [V(x, top + .014 * s, z - .002 * s * facing), V(x, top + .036 * s, z - .002 * s * facing),
+                          V(x, top + .046 * s, z - .002 * s * facing), V(x, top + .050 * s, z - .002 * s * facing)],
+                  [.012 * s, .012 * s, .008 * s, .001], 10)
+        self.tube(band, [V(x, top + .022 * s, z - .002 * s * facing), V(x, top + .026 * s, z - .002 * s * facing)],
+                  .0126 * s, 10)
+        spin = name.replace("ciws", "gatling")
+        muzzle = V(x, top + .008 * s, z + .012 * s * facing)
+        self.parents[spin] = name
+        self.part(spin, pivot=muzzle)
+        for k in range(5):
+            a = math.tau * k / 5
+            off = V(math.cos(a), math.sin(a), 0) * .0058 * s
+            self.tube(gun, [muzzle + off, muzzle + off + V(0, 0, .036 * s * facing)], .0026 * s, 5, (False, True))
+        for d in (.012, .032):
+            self.tube(house, [muzzle + V(0, 0, d * s * facing), muzzle + V(0, 0, (d + .004) * s * facing)], .0095 * s, 10,
+                      (True, True))
+        self.current = before
+
+    def cut_deck(self, x0, x1, z0, z1, deck, floor, wall="dark", bottom="iron", edge="steel", well=True):
+        """Cuts a deck elevator out of the hull: the deck (and what is painted on it) within the rectangle goes to the
+        current elevator part, with a well under it down to `floor` (a deck-edge elevator,
+        `well=False`, gets neither well nor edges). Nothing
+        looks different until it moves."""
+        lift = self.current
+        wall, bottom, edge = self._cells(wall, bottom, edge)
+        for material, store in list(self.parts["hull"].items()):
+            data = np.column_stack([np.concatenate(store[0]), np.concatenate(store[1]), np.concatenate(store[2]),
+                                    np.concatenate(store[3]), np.concatenate(store[6])])
+            kept, moved = [], []
+            for tri in np.concatenate(store[4]):
+                poly = data[tri]
+                if poly[:, 1].max() < floor:
+                    kept.append(poly)
+                    continue
+                for axis, bound, sign in ((0, x0, 1), (0, x1, -1), (2, z0, 1), (2, z1, -1)):
+                    poly, out = _split(poly, axis, bound, sign)
+                    if len(out) >= 3:
+                        kept.append(out)
+                    if len(poly) < 3:
+                        break
+                if len(poly) >= 3:
+                    height = poly[:, 1].mean()
+                    if height >= deck - .0025:
+                        moved.append(poly)
+                    elif height <= floor:
+                        kept.append(poly)
+            self.parts["hull"][material] = _store(kept, self)
+            if moved:
+                self.parts[lift][material] = _merge(self.parts[lift].get(material), _store(moved, self))
+        if not well:  # the caller builds the platform's own sides
+            return
+        # the platform's edges, and the well it goes down into
+        for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))):
+            q = [V(a[0], deck - .009, a[1]), V(b[0], deck - .009, b[1]), V(b[0], deck - .0006, b[1]),
+                 V(a[0], deck - .0006, a[1])]
+            self.poly(edge, q)
+            self.poly(edge, q[::-1])
+        self.part("hull")
+        for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))):
+            q = [V(a[0], floor, a[1]), V(b[0], floor, b[1]), V(b[0], deck - .001, b[1]), V(a[0], deck - .001, a[1])]
+            self.poly(wall, q)
+            self.poly(wall, q[::-1])
+        self.poly(bottom, [V(x0, floor, z0), V(x0, floor, z1), V(x1, floor, z1), V(x1, floor, z0)])
+        self.part(lift)
+
     def funnel_mouth(self, at):
         """A marker at the top of a smokestack, where the game lets its smoke out (src/Ariel.Godot/Ships/FunnelSmoke.cs)."""
         count = sum(name.startswith("funnel_") for name, _ in self.markers.get(self.current, []))
@@ -436,6 +583,40 @@ class Ship:
             nest(path, self.parents)
         print(f"{path.name}: {self.count} triangles, raised by {-low:.4f}, parts {list(self.parts)}")
         return self.count
+
+
+def _split(poly, axis, bound, sign):
+    """A polygon of vertex rows (position first) cut by a plane: what is on the inner side, and what is outside."""
+    inside, outside = [], []
+    for i, a in enumerate(poly):
+        b = poly[(i + 1) % len(poly)]
+        da, db = (a[axis] - bound) * sign, (b[axis] - bound) * sign
+        (inside if da >= 0 else outside).append(a)
+        if (da >= 0) != (db >= 0):
+            cut = a + (b - a) * (da / (da - db))
+            inside.append(cut)
+            outside.append(cut)
+    return np.array(inside), np.array(outside)
+
+
+def _store(polys, ship):
+    """Polygons of vertex rows as a material's store, as Ship._emit keeps it."""
+    out, count = [[], [], [], [], [], 0, []], 0
+    for poly in polys:
+        for at, part in ((0, slice(0, 3)), (1, slice(3, 6)), (2, slice(6, 8))):
+            out[at].append(poly[:, part])
+        out[3].append(poly[:, 8])
+        out[6].append(poly[:, 9:11])
+        out[4].append(np.array([(0, i, i + 1) for i in range(1, len(poly) - 1)]) + count)
+        count += len(poly)
+    out[5] = count
+    return out
+
+
+def _merge(a, b):
+    if a is None:
+        return b
+    return [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3], a[4] + [t + a[5] for t in b[4]], a[5] + b[5], a[6] + b[6]]
 
 
 def nest(path: Path, parents: dict[str, str]):

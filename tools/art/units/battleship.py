@@ -1,4 +1,4 @@
-"""The battleship: a long grey hull with a blue lens on each flank, a red bottom, four owner-coloured triple turrets on a
+"""The battleship: a long grey hull with a blue lens on each flank, a red bottom, three owner-coloured triple turrets (a small one in the bows, a large one raised behind it, one aft) on a
 pale plank deck and a tall fire-control mast. No funnels, by request."""
 import sys
 from pathlib import Path
@@ -11,10 +11,10 @@ from kit_modern import (Hull, Ship, V, aa_mount, boat, disc, lattice, lid, octag
 
 ship = Ship()
 hull = Hull(
-    stern=-0.50, bow=0.52,
-    half=[(-0.50, .044), (-0.40, .078), (-0.18, .096), (0.10, .095), (0.30, .078), (0.42, .048), (0.52, .004)],
-    keel=[(-0.50, .060), (-0.38, .008), (-0.20, .000), (0.30, .000), (0.45, .012), (0.52, .055)],
-    sheer=[(-0.50, .122), (0.10, .122), (0.32, .132), (0.52, .165)],
+    stern=-0.58, bow=0.62,
+    half=[(-0.58, .044), (-0.47, .078), (-0.22, .096), (0.14, .097), (0.36, .086), (0.50, .060), (0.62, .004)],
+    keel=[(-0.58, .060), (-0.46, .008), (-0.28, .000), (0.40, .000), (0.55, .012), (0.62, .055)],
+    sheer=[(-0.58, .122), (0.14, .122), (0.42, .132), (0.62, .165)],
     section=[(0, .14), (.14, .70), (.34, .93), (.62, 1.0), (1.0, .99)])
 
 ship.part("hull")
@@ -31,35 +31,31 @@ def lens(cell, t0, t1, z0, z1, out):
     patch(ship, hull, cell, mid, t1, (z0, z0 + .09), (z1, z1 - .09), out=out, n=18)
 
 
-lens("blue", .38, .90, -.22, .20, .005)
+lens("blue", .38, .90, -.26, .26, .005)
 hull.strip(ship, "iron", .34, .003, n=40)
 hull.strip(ship, "steel", 1.0, .0032, n=40)
-hull.strip(ship, "yellow", 1.0, .0055, z0=.36, z1=.52, n=10, lift=.002)
-hull.strip(ship, "yellow", 1.0, .0055, z0=-.50, z1=-.42, n=5, lift=.002)
+hull.strip(ship, "yellow", 1.0, .0055, z0=.44, z1=.62, n=10, lift=.002)
+hull.strip(ship, "yellow", 1.0, .0055, z0=-.58, z1=-.50, n=5, lift=.002)
 lid(ship, hull, "teak", n=40, inset=.002)
-for z in np.linspace(-.42, .40, 28):
+for z in np.linspace(-.50, .50, 33):
     porthole(ship, hull, z, .75, .0068)
-for side in (1, -1):
-    p = hull.point(.44, .72, side, .006)
-    rod(ship, "iron", p + V(0, .016, 0), p - V(0, .018, 0), .004)
-    rod(ship, "iron", p - V(0, .016, .014), p - V(0, .016, -.014), .004)
-side_rail(ship, hull, -.49, .49, n=24, height=.016, spacing=.036)
+side_rail(ship, hull, -.57, .59, n=28, height=.016, spacing=.036)
 
 
 def deck(z):
     return hull.sheer(z)
 
 
-# four triple turrets, the inner pair raised to fire over the outer
-for name, z, facing, lift in (("turret_1", .335, 1, 0), ("turret_2", .195, 1, .030),
-                              ("turret_3", -.230, -1, .030), ("turret_4", -.370, -1, 0)):
+# three triple turrets: a small one in the bows, a large one behind it raised to fire over it, and one aft. The two
+# forward stand far enough apart that the rear guns never reach the front house.
+for name, z, facing, size, lift in (("turret_1", .460, 1, .90, .012), ("turret_2", .235, 1, 1.20, .030),
+                                    ("turret_3", -.450, -1, 1.15, 0)):
     y = deck(z)
     ship.part("hull")
     if lift:
-        prism(ship, "paint", oval(0, z, .048, .048, 14), y, y + lift)
-    ring_y = y + lift
-    prism(ship, "yellow", oval(0, z, .057, .057, 16), ring_y, ring_y + .004)
-    turret(ship, name, (0, ring_y + .002, z), facing, s=1.15, barrels=3, cell="blue", ring_cell="steel", length=.105,
+        prism(ship, "paint", oval(0, z, .050, .050, 14), y, y + lift)
+    prism(ship, "yellow", oval(0, z, .050 * size, .050 * size, 16), y + lift, y + lift + .004)
+    turret(ship, name, (0, y + lift + .002, z), facing, s=size, barrels=3, cell="blue", ring_cell="steel", length=.100,
            elevate=.05)
 
 # superstructure: stacked decks, narrowing
@@ -103,15 +99,15 @@ rod(ship, "iron", (0, top + .154, .016), (0, top + .235, .016), .002, 4)
 disc(ship, "orange", 0, top + .235, .016, .006, .012, 8)
 
 # deck fittings
-for x, z, w, l in [(.022, .43, .014, .022), (-.024, .41, .018, .014), (0, .47, .012, .028), (.06, -.45, .016, .016),
-                   (-.04, -.46, .022, .014), (.082, .14, .014, .026), (-.082, .14, .014, .026), (.07, .27, .014, .018),
+for x, z, w, l in [(.012, .550, .012, .022), (-.014, .545, .014, .014), (0, .580, .010, .024), (.052, -.53, .016, .016),
+                   (-.030, -.545, .022, .014), (.082, .14, .014, .026), (-.082, .14, .014, .026), (.07, .27, .014, .018),
                    (-.07, .27, .014, .018), (.075, -.29, .014, .02), (-.075, -.29, .014, .02)]:
     ship.box("steel", (x, deck(z) + .006, z), (w, .012, l))
-for x in (-.018, .018):
-    rod(ship, "iron", (x, deck(.42) + .004, .42), (x * .4, deck(.49) + .004, .49), .0024)
-rod(ship, "steel", (0, deck(.51), .51), (0, deck(.51) + .06, .51), .002, 4)
+rod(ship, "steel", (0, deck(.61), .61), (0, deck(.61) + .06, .61), .002, 4)
 
-propeller(ship, "propeller_1", (.040, .030, -.472), .028)
-propeller(ship, "propeller_2", (-.040, .030, -.472), .028)
+propeller(ship, "propeller_1", (.040, .030, -.552), .028)
+propeller(ship, "propeller_2", (-.040, .030, -.552), .028)
 
+ship.part("hull")
+ship.searchlight((.034, .124 + .135, .058), (.7, 0, .7), cell="steel")
 ship.write(output("battleship"))
