@@ -2,7 +2,7 @@
 // waves of a normal map (Water/README.md) drifting along the water's motion, the sky reflected toward grazing angles, and
 // how it shines. Sea and lake water (water.gdshader) drift the waves with the wind and add swells offshore; rivers
 // (river.gdshader) drift them downstream and show their bed through the shallows.
-// Needs terrain_common.gdshaderinc (period, decode_colour). TerrainRenderer sets water_normal on both materials.
+// Needs terrain_common.gdshaderinc (period, decode_colour) and surf.gdshaderinc. TerrainRenderer sets water_normal on both materials.
 
 // The normal map, at water_tiling repeats per world unit and again twice as fine, each drifted in two cross-faded
 // phases. A phase lasts 1 / flow_rate seconds and drifts flow_distance world units at unit speed.
@@ -13,11 +13,10 @@ uniform float flow_rate = 0.22;
 uniform float flow_distance = 0.25;
 
 // sRGB colours, decoded like the terrain palette (see decode_colour): shallow coastal water and the open ocean's deep
-// water, the sky the surface reflects, and foam.
+// water, and the sky the surface reflects (foam's is WATER_FOAM, surf.gdshaderinc).
 const vec3 WATER_SHALLOW = vec3(0.07, 0.40, 0.50);
 const vec3 WATER_DEEP = vec3(0.07, 0.27, 0.52);
 const vec3 WATER_SKY = vec3(0.66, 0.76, 0.84);
-const vec3 WATER_FOAM = vec3(0.92, 0.96, 1.0);
 // Shallow water lets its floor through: WATER_BED_SHOW of the floor's colour mixes into the water's own colour, and the
 // water is WATER_SHALLOW_ALPHA opaque over the floor (the sea draws itself translucent over the terrain's sea floor, so
 // it gets the second share by blending; a river, drawing its own floor, takes both shares in water_over_floor).

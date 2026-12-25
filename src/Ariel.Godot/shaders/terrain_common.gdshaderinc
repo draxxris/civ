@@ -44,7 +44,6 @@ uniform float ground_noise_frequency = 1.4;
 
 uniform ivec2 map_size = ivec2(1, 1);
 uniform bool wrap_x = true;
-uniform float period = 1.0;
 uniform float sharpness = 4.0;
 uniform float warp_amplitude = 0.3;
 uniform ivec2 warp_size = ivec2(1, 2);
@@ -52,19 +51,9 @@ uniform vec2 warp_step = vec2(1.0, 1.0);
 uniform float warp_z_min = 0.0;
 
 #include "res://shaders/hash.gdshaderinc"
+#include "res://shaders/surf_common.gdshaderinc"
 
 const float SQRT3 = 1.7320508075688772;
-
-vec3 srgb_to_linear(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
-}
-
-// Colour data is stored as sRGB. Pass `!OUTPUT_IS_SRGB` as `linear`: Forward+ and Mobile light in linear space, but the
-// Compatibility renderer lights and outputs in sRGB space, like its source_color textures. Decoding there would show
-// every texture as its linearised value (mid-grey rock nearly black, sand neon orange) and out of step with the props.
-vec3 decode_colour(vec3 c, bool linear) {
-	return linear ? srgb_to_linear(c) : c;
-}
 
 int byte_of(float v) {
 	return int(round(v * 255.0));
@@ -345,23 +334,6 @@ vec3 fog_tone(vec3 c) {
 }
 
 
-
-// Value noise in [0, 1] that repeats every period in x. The seed picks an independent field.
-float seeded_noise(vec2 p, float frequency, uint seed) {
-	int cells = max(1, int(round(period * frequency)));
-	vec2 u = p * (float(cells) / period);
-	vec2 f = floor(u);
-	vec2 t = u - f;
-	t = t * t * (3.0 - 2.0 * t);
-	// GLSL leaves % of negative ints undefined, so wrap in float (exact for these small integers).
-	int x0 = int(mod(f.x, float(cells)));
-	if (x0 >= cells) x0 -= cells;
-	int x1 = x0 + 1 == cells ? 0 : x0 + 1;
-	int y = int(f.y);
-	float a = lattice_hash(ivec2(x0, y), seed), b = lattice_hash(ivec2(x1, y), seed);
-	float c = lattice_hash(ivec2(x0, y + 1), seed), d = lattice_hash(ivec2(x1, y + 1), seed);
-	return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
-}
 
 // Value noise in [0, 1] that repeats every period in x (a whole number of cells per period).
 float periodic_noise(vec2 p, float frequency) {

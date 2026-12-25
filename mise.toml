@@ -173,6 +173,11 @@ description = "Record the unit animation clips (tools/shots/anim/*.json: scripte
 depends = ["build:game"]
 run = "python3 tools/shots/anim.py"
 
+[tasks."shot:idle-ships"]
+description = "Record one idle-animation clip per ship, each alone on open water, close and at gameplay zoom: mise run shot:idle-ships -- [SHIP ...] [--view close|game] [--out DIR] (default /var/tmp/ariel/shots/ship-idle-assets)"
+depends = ["build:game"]
+run = "python3 tools/shots/idle_ships.py"
+
 [tasks."shot:sheet"]
 description = "Tile PNG screenshots into a contact sheet: mise run shot:sheet -- --out SHEET.png [--cols N] [--width PX] [--label] img1.png ..."
 run = "uv run --no-project --with Pillow==12.3.0 python3 tools/shots/sheet.py"

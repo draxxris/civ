@@ -71,8 +71,12 @@ for s in (1, -1):
     for z, w in ((-.02, .024), (-.34, .022)):
         k.hatch(ship, s * .078, y(z), z, w, .040, "deck", "wood", .006)
     k.rail(ship, [(s * hull.half(z) * .93, y(z), z) for z in (-.41, -.34, -.27)], .016, "mast", .035, .0016)
-k.hatch(ship, .012, y(-.335), -.335, .056, .062, "red", "red", .010)
-k.hatch(ship, .028, y(.355), .355, .034, .042, "red", "red", .008)
+ship.silo((.012, y(-.335), -.335), .022)
+with ship.hatch_lid((-.016, y(-.335) + .001, -.335), (0, 0, 1)):
+    k.hatch(ship, .012, y(-.335), -.335, .056, .062, "red", "red", .010)
+ship.silo((.028, y(.355), .355), .014)
+with ship.hatch_lid((.011, y(.355) + .001, .355), (0, 0, 1)):
+    k.hatch(ship, .028, y(.355), .355, .034, .042, "red", "red", .008)
 k.hatch(ship, -.045, y(-.04), -.04, .020, .024, "red", "gold", .010)
 
 
@@ -141,5 +145,9 @@ k.stretch(ship, F)
 turret("turret_1", .235, .390)
 turret("turret_2", .085, .130)
 
+ship.part("hull")
+ship.ciws((0, y(-.40), -.40), -1, house="paint", steel="blade", gun="iron", band="mast")
+ship.part("hull")
+ship.searchlight((.028, base + H + .020, MZ + .030), (.7, 0, .7), cell="mast")
 k.centre(ship)
 ship.write(output("stealth_destroyer"))

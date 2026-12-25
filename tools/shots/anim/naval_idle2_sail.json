@@ -1,0 +1,64 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "galleon",
+   "owner": 0
+  },
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "caravel",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "cog",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 16,
+  "events": [
+   ],
+  "look": [
+   [
+    39,
+    24
+   ],
+   [
+    41,
+    24
+   ],
+   [
+    41,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 3.2,
+   "yaw": 200,
+   "pitch": 32
+  }
+ }
+}

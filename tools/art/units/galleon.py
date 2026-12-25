@@ -109,4 +109,6 @@ ship.rope(V(0, .91, -.30), V(0, .45, -.47))
 ship.part("hull")  # gun mouths, for the game's fire
 ship.muzzles(lambda side: [hull.point(z, .74, side) + V(side * .012, 0, 0) for z in np.linspace(-.20, .20, 5)])
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("galleon"))

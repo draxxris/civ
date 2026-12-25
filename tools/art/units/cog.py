@@ -164,4 +164,6 @@ ship.rope(V(0, .455, .535), V(0, .20, .39), .0022)
 ship.part("hull")  # where the archers stand, for the game's arrows
 ship.muzzles(lambda side: [hull.point(z, 1.0, side, -.02) + V(0, 0.035, 0) for z in np.linspace(-0.24, 0.24, 6)])
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("cog"))

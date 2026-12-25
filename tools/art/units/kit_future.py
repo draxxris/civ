@@ -20,6 +20,14 @@ for _name, _colour, _pattern in (
     CELLS[_name] = (*CELLS[_name][:2], _colour, _pattern)
 
 _plain_atlas = shipkit.atlas
+# how strongly the atlas's panel seams and their rivets are drawn, 0 to 255
+SEAM, SEAM_RIVET = 80, 95
+
+
+def soften_seams(seam=28, rivet=40):
+    """Faint panel seams, for a build whose pale plating reads as a grid of hard lines. It lasts for the process."""
+    global SEAM, SEAM_RIVET
+    SEAM, SEAM_RIVET = seam, rivet
 
 
 def _panelled_atlas() -> Image.Image:
@@ -32,11 +40,11 @@ def _panelled_atlas() -> Image.Image:
         draw = ImageDraw.Draw(seams)
         for row in range(4):
             y = row * 64 + 30
-            draw.line([(0, y), (CELL, y)], fill=80, width=2)
+            draw.line([(0, y), (CELL, y)], fill=SEAM, width=2)
             for x in range((row * 37) % 90 + 12, CELL, 92):
-                draw.line([(x, y), (x, y + 64)], fill=80, width=2)
+                draw.line([(x, y), (x, y + 64)], fill=SEAM, width=2)
                 for dx, dy in ((6, 7), (6, 56), (-6, 7), (-6, 56)):
-                    draw.ellipse([x + dx - 2, y + dy - 2, x + dx + 2, y + dy + 2], fill=95)
+                    draw.ellipse([x + dx - 2, y + dy - 2, x + dx + 2, y + dy + 2], fill=SEAM_RIVET)
         tile = Image.composite(Image.new("RGB", tile.size, (40, 44, 52)), tile, seams)
         page.paste(tile, box[:2])
     return page
@@ -377,4 +385,6 @@ def stretch(ship: Ship, f):
                     surface[1][i] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
                     p[:, 2] = f(p[:, 2])
                 surface[0][i] = p
+    ship.markers = {name: [(marker, at + V(0, 0, f(ship.pivots[name][2]) - ship.pivots[name][2]) if name in ship.pivots else at)
+                           for marker, at in markers] for name, markers in ship.markers.items()}
     ship.pivots = {name: V(p[0], p[1], f(p[2])) for name, p in ship.pivots.items()}

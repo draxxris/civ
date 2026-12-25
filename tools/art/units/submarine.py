@@ -109,6 +109,9 @@ ship.part("radar_1", pivot=(0, base + .10, TZ + .045))
 ship.tube("mast", [V(0, base + .10, TZ + .045), V(0, base + .215, TZ + .045)], .0075, 8)
 k.slab(ship, "dark", 0, base + .205, TZ + .05, .028, .040, .034, .7)
 ship.box("gold", (0, base + .222, TZ + .069), (.020, .024, .006))
+ship.parents["radar_1"] = "periscope_1"
+with ship.moving("periscope", (0, base + .10, TZ + .045), travel=(0, .075, 0)):
+    ship.tube("mast", [V(0, base + .005, TZ + .045), V(0, base + .101, TZ + .045)], .0065, 8)
 ship.part("hull")
 ship.tube("mast", [V(.022, base + .10, TZ + .055), V(.022, base + .145, TZ + .055)], .0035, 5)
 ship.tube("red", [V(.022, base + .142, TZ + .055), V(.022, base + .162, TZ + .055)], [.010, .007], 8, (True, True))

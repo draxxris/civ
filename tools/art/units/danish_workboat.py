@@ -153,4 +153,6 @@ K.barrel(ship, 0, .150, HZ, .048, .100, hoop="gold", lid="wood", sides=12)
 for k in (1, -1):
     ship.rope(V(0, .282, HZ), V(k * .036, .252, HZ), .0026)
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("danish_workboat"))

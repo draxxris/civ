@@ -99,4 +99,6 @@ ship.rope(V(0, .84, .24), V(0, .42, .66))
 ship.rope(V(0, .96, -.30), V(0, .36, -.50))
 ship.rope(V(0, 1.20, -.04), V(0, .96, -.30))
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("frigate"))

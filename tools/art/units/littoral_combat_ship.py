@@ -7,8 +7,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit_modern import (Hull, Ship, V, disc, lid, octagon, output, panes, patch, porthole, prism,  # noqa: E402
+from kit_modern import (Hull, Ship, V, disc, lid, octagon, output, panes, prism,  # noqa: E402
                         radar, raft, rail, ring, rod, turret)
+import side_plates  # noqa: E402
 
 ship = Ship()
 
@@ -38,25 +39,26 @@ hull.close_end(ship, "orange", hull.stern, [.14, .28, .30], -1)
 hull.close_end(ship, "white", hull.stern, [.30, .50, 1.0], -1)
 ship.poly("white", [hull.point(.5, 0, -1), hull.point(.5, 0, 1), hull.point(.5, .5, 1), hull.point(.5, .5, -1)])
 ship.poly("white", [hull.point(.5, .5, -1), hull.point(.5, .5, 1), hull.point(.5, 1, 1), hull.point(.5, 1, -1)])
-# the blue armour plates, standing off the flank
-patch(ship, hull, "blue", .42, .72, (-0.22, -0.24), (0.22, 0.29), out=.010, n=24)
-patch(ship, hull, "blue", .72, .97, (-0.24, -0.20), (0.29, 0.21), out=.008, n=24)
+# the armour: two rows of slanted plates on each flank, owner colour over grey, with a rib in every gap
+KNOTS = [p[0] for p in hull.section]
+for z0, z1 in ((-.40, -.28), (-.26, -.11), (-.09, .06), (.08, .21), (.23, .33)):
+    side_plates.plate(ship, "blue", hull.point, z0, z1, .72, .93, KNOTS, lift=.006, slant=.022)
+    side_plates.plate(ship, "light", hull.point, z0 - .012, z1 - .012, .52, .69, KNOTS, lift=.005, slant=.012)
 for side in (1, -1):
-    for t, z0, z1 in ((.42, -.22, .22), (.94, -.20, .21)):
-        ship.tube("steel", [hull.point(z, t, side, .009) for z in np.linspace(z0, z1, 14)], .0028, 4)
-    for z in (-.13, -.02, .09, .16):
-        ship.tube("steel", [hull.point(z, t, side, .0105) for t in (.43, .72, .93)], .0016, 3)
+    for z in (-.27, -.10, .07, .22):
+        ship.tube("steel", [hull.point(z + d, t, side, .002) for d, t in ((-.012, .52), (0, .72), (.02, .93))], .0022, 4)
+    for t in (.475, .965):
+        for z in np.linspace(-.40, .34, 30):
+            ship.box("steel", hull.point(z, t, side, .0012), (.0045, .0045, .0045))
+    for z in (-.185, .145):
+        p = hull.point(z, .825, side, .0055)
+        ship.tube("orange", [p, p + V(side * .005, 0, 0)], .012, 10, (False, True))
+        ship.tube("dark", [p + V(side * .005, 0, 0), p + V(side * .007, 0, 0)], .005, 8, (False, True))
+    for z in (-.36, -.34, -.32, -.015, .005, .025):
+        ship.tube("dark", [hull.point(z, t, side, .0065) for t in (.555, .665)], .0028, 4, (True, True))
 hull.strip(ship, "yellow", 1.0, .0055, n=36)
 hull.strip(ship, "yellow", .50, .0024, n=36, out=.001)
 lid(ship, hull, "teak", n=36, inset=.004)
-for z in (-.38, -.31, .27, .33):
-    for side in (1, -1):
-        p = hull.point(z, .80, side, .003)
-        ship.box("orange", p, (.006, .014, .034))
-for z in (-.40, -.26, .25, .38):
-    porthole(ship, hull, z, .62, .012)
-
-
 def deck(z):
     return hull.sheer(z)
 
@@ -72,13 +74,6 @@ ship.box("steel", (0, deck(.15) + .001, .15), (.096, .002, .006))
 for side in (1, -1):
     rail(ship, [hull.point(z, 1.0, side, -.008) for z in (.36, .20, .02)], .020, .03)
     rail(ship, [hull.point(z, 1.0, side, -.008) for z in (.02, -.12)], .020, .03)
-# bow thruster nozzles and chin guns
-for side in (1, -1):
-    p = hull.point(.37, .20, side)
-    rod(ship, "iron", p, p + V(side * .034, -.004, .006), .017, 10)
-    rod(ship, "steel", p + V(side * .024, -.003, .004), p + V(side * .036, -.004, .006), .019, 10)
-    rod(ship, "iron", (side * .014, .070, .485), (side * .016, .064, .535), .0042, 6)
-
 # the bridge: two faceted tiers, built small and then grown about its footing
 from_count = {k: len(v[0]) for k, v in ship.parts["hull"].items()}
 y = .178
@@ -163,4 +158,9 @@ for side in (1, -1):
     rod(ship, "iron", (side * .075, .060, -.495), (side * .075, .060, -.512), .018, 10)
     rod(ship, "dark", (side * .075, .060, -.511), (side * .075, .060, -.513), .012, 10)
 
+ship.part("hull")
+prism(ship, "steel", octagon(0, -.082, .052, .052, .3), .178, .216, lid_cell="light")
+ship.ciws((0, .219, -.082), -1)
+ship.part("hull")
+ship.searchlight((.052, .178 + .142, .072), (.7, 0, .7), cell="steel")
 ship.write(output("littoral_combat_ship"))

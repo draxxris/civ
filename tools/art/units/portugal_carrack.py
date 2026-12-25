@@ -17,10 +17,10 @@ repaint("wood", (172, 96, 42))
 
 ship = Ship()
 hull = Hull(
-    stern=-0.40, bow=0.40,
-    half=[(-0.40, .120), (-0.28, .158), (-0.05, .174), (0.18, .160), (0.30, .122), (0.40, .024)],
-    keel=[(-0.40, .060), (-0.30, .008), (-0.16, .000), (0.16, .000), (0.30, .030), (0.40, .115)],
-    sheer=[(-0.40, .350), (-0.24, .310), (-0.05, .272), (0.14, .272), (0.28, .295), (0.40, .332)],
+    stern=-0.52, bow=0.48,
+    half=[(-0.52, .120), (-0.37, .160), (-0.08, .176), (0.21, .164), (0.37, .124), (0.48, .024)],
+    keel=[(-0.52, .060), (-0.41, .008), (-0.25, .000), (0.20, .000), (0.37, .030), (0.48, .115)],
+    sheer=[(-0.52, .350), (-0.36, .308), (-0.12, .270), (0.17, .270), (0.35, .295), (0.48, .332)],
     section=[(0, .12), (.12, .70), (.30, .93), (.52, 1.0), (.76, .97), (1.0, .90)])
 
 BANDS = [(0, .50, "paint"), (.50, .88, "blue"), (.88, 1.0, "wood")]
@@ -34,9 +34,9 @@ hull.deck(ship, "deck", .08)
 bulwark(ship, hull, "wood", .08)
 stem_and_rudder(ship, hull)
 head_rails(ship, hull, .15, levels=3)
-rail(ship, hull, .14, .34, lift=.026, posts=7)
-rail(ship, hull, -.12, .12, lift=.018, posts=9)
-gun_row(ship, hull, .69, -.24, .25, 8, frame="gold", size=.027, length=.008)
+rail(ship, hull, .20, .42, lift=.026, posts=7)
+rail(ship, hull, -.14, .16, lift=.018, posts=9)
+gun_row(ship, hull, .69, -.30, .31, 9, frame="gold", size=.027, length=.008)
 
 
 def dy(z):
@@ -66,43 +66,44 @@ box_rail(ship, STOREYS[1][1] - .06, STOREYS[1][1], .146, .150, .480, lift=.030, 
 box_rail(ship, STOREYS[0][1] - .10, STOREYS[0][1], .156, .166, .385, lift=.030, posts=4, ends=(False, True))
 hatch(ship, 0, .560, s - .01, .06, .05)
 
-for x, z, w, l in [(0, -.06, .08, .07), (0, .11, .08, .07), (0, .28, .05, .05)]:
+for x, z, w, l in [(0, -.08, .08, .07), (0, .14, .08, .07), (0, .35, .05, .05)]:
     hatch(ship, x, dy(z), z, w, l, frame="wood")
-crate(ship, .03, dy(-.06) + .02, -.06, .04)
-for x, z in [(.09, .02), (-.10, -.10), (.10, -.11), (-.09, .14), (.055, .31), (-.055, .30)]:
+crate(ship, .03, dy(-.08) + .02, -.08, .04)
+for x, z in [(.09, .05), (-.11, -.12), (.11, -.14), (-.09, .18), (.055, .38), (-.055, .37)]:
     barrel(ship, x, dy(z), z, r=.017, h=.038)
 
-# rig
+# rig: the mizzen stands on the main deck, clear of the castle's front balconies, its shrouds too
 RIG = [
-    (-.27, 1.02, []),
-    (-.03, 1.36, [(.475, .745, .50, .43), (.780, .995, .40, .33), (1.035, 1.190, .28, .22)]),
-    (.20, 1.24, [(.440, .670, .43, .37), (.705, .900, .35, .29), (.940, 1.085, .25, .19)]),
+    (-.22, 1.02, []),
+    (.04, 1.36, [(.475, .745, .50, .43), (.780, .995, .40, .33), (1.035, 1.190, .28, .22)]),
+    (.29, 1.24, [(.440, .670, .43, .37), (.705, .900, .35, .29), (.940, 1.085, .25, .19)]),
 ]
 for i, (z, top, sails) in enumerate(RIG):
-    foot = dy(z) if sails else .385
+    foot = dy(z)
     ship.part("hull")
     mast(ship, z, foot, top, .0175 if sails else .014, tops=[sails[1][0] - .022] if sails else [.86])
-    shrouds(ship, hull, z, (sails[1][0] - .025) if sails else .84, channels=bool(sails))
+    shrouds(ship, hull, z, (sails[1][0] - .025) if sails else .84, channels=True, spread=.085 if sails else .062)
     ship.part(f"sail_{i + 1}", pivot=(0, .7, z))
     for bot, high, wb, wt in sails:
         square_sail(ship, z, bot, high, wb, wt, belly=.058, lower=.40, brace=36)
     if not sails:
         lateen(ship, z, 1.04, .66, .62, length=.24, lower=.30)
 
-tip = V(0, .50, .74)
+tip = V(0, .50, .82)
 ship.part("hull")
-bowsprit(ship, hull, tip, root_z=.30)
-ship.part("sail_4", pivot=(0, .6, .42))
-jib(ship, V(0, .90, .25), tip + V(0, -.004, -.02), V(-.11, .46, .40), lower=.28)
+bowsprit(ship, hull, tip, root_z=.38)
+ship.part("sail_4", pivot=(0, .6, .50))
+jib(ship, V(0, .90, .34), tip + V(0, -.004, -.02), V(-.11, .46, .49), lower=.28)
 ship.part("hull")
-ship.rope(V(0, 1.33, -.03), V(0, 1.10, .20))
-ship.rope(V(0, 1.22, .20), tip)
-ship.rope(V(0, 1.33, -.03), V(0, 1.01, -.27))
-ship.rope(V(0, 1.00, -.27), V(0, .60, -.46))
-pennant(ship, 0, 1.375, -.03, length=.11, height=.036, pole=.03)
-pennant(ship, .11, .66, -.45, cell="sailred", length=.05, height=.026, pole=.07, node="hull")
+ship.rope(V(0, 1.33, .04), V(0, 1.10, .29))
+ship.rope(V(0, 1.22, .29), tip)
+ship.rope(V(0, 1.33, .04), V(0, 1.01, -.22))  # no backstay from the mizzen: it would cut through its sail
+pennant(ship, 0, 1.375, .04, length=.11, height=.036, pole=.03)
+pennant(ship, .11, .63, s + .03, cell="sailred", length=.05, height=.026, pole=.07, node="hull")
 
 ship.part("hull")  # gun mouths, for the game's fire
-ship.muzzles(lambda side: [hull.point(z, .69, side) + V(side * .010, 0, 0) for z in np.linspace(-.24, .25, 8)])
+ship.muzzles(lambda side: [hull.point(z, .69, side) + V(side * .010, 0, 0) for z in np.linspace(-.30, .31, 9)])
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("portugal_carrack"))

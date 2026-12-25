@@ -1,7 +1,11 @@
-// Surf coverage in [0, 1] beside a cliff, for the sea (water.gdshader) and for rivers (river.gdshader). The cliff share
+// The colour of foam, stored as sRGB (see decode_colour).
+const vec3 WATER_FOAM = vec3(0.92, 0.96, 1.0);
+
+// Surf coverage in [0, 1] beside a cliff, for the sea (water.gdshader), for rivers (river.gdshader) and round a standing
+// ship's hull (ship_lap.gdshader, which passes how near the hull a point is as the share). The cliff share
 // (TerrainField.CliffAt: 1 at the cliff edge, where the rock columns stand, falling to 0 about 0.42 world units out)
 // stands in for the distance to the rock; churn_weight scales the white water against it and streak_weight the foam
-// lines drawn out from it. Needs seeded_noise from terrain_common.gdshaderinc.
+// lines drawn out from it. Needs seeded_noise from surf_common.gdshaderinc.
 float cliff_surf(vec2 p, float share, float time, float churn_weight, float streak_weight) {
 	if (share <= 0.01) return 0.0;
 	float lace = seeded_noise(p + vec2(time * 0.07, -time * 0.05), 9.0, 16u) * 0.6

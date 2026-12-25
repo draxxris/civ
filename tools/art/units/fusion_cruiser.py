@@ -8,11 +8,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shipkit import Ship, V, output, unit  # noqa: E402
 import kit_future as k  # noqa: E402
+import side_plates  # noqa: E402
 
 ship = Ship()
 
 
 k.cool_drives()
+k.soften_seams()
 
 
 def section(w, keel, sheer):
@@ -26,15 +28,14 @@ hull = k.Loft([(-.40, section(.135, .030, .140)), (-.30, section(.160, .006, .15
 ship.part("hull")
 hull.skin(ship, ["deck", "paint", "paint", "blade"], deck="paint", ends="paint")
 y = hull.deck_y
-# owner armour along the shoulders, raised plates with rivets
-for z0, z1 in ((-.19, -.07), (-.066, .065), (.069, .19)):
-    hull.panel(ship, "blue", z0, z1, 2.45, 4.0, out=.009)
+# owner armour along the shoulders: raised plates whose edges round down into the hull
+for z0, z1 in ((-.19, -.072), (-.060, .060), (.072, .19)):
+    side_plates.plate(ship, "blue", hull.at, z0, z1, 2.4, 3.96, (3,), lift=.010, bevel=.012, edge=.9)
     for s in (1, -1):
-        ship.tube("rope", [hull.at(z1, t, s, .010) for t in (2.45, 3.0, 3.999)], .0028, 3)
-        k.rivets(ship, [hull.at(z, 2.62, s, .012) for z in np.linspace(z0 + .014, z1 - .014, 4)], .006, "mast")
-        k.rivets(ship, [hull.at(z, 3.85, s, .012) for z in np.linspace(z0 + .014, z1 - .014, 4)], .006, "mast")
+        k.rivets(ship, [hull.at(z, 2.66, s, .0105) for z in np.linspace(z0 + .018, z1 - .018, 4)], .0045, "wood")
+        k.rivets(ship, [hull.at(z, 3.78, s, .0105) for z in np.linspace(z0 + .018, z1 - .018, 4)], .0045, "wood")
 hull.line(ship, "gold", 1.0, .0075, out=.003)
-hull.line(ship, "rope", 2.0, .0022, out=.002)
+hull.line(ship, "wood", 2.0, .0016, out=.001)
 hull.line(ship, "blade", 4.0, .0040, lift=.002)
 for s in (1, -1):
     # the yellow stripe climbing the bow
@@ -46,10 +47,10 @@ for s in (1, -1):
         p = hull.at(z, t, s, .004)
         ship.tube("red", [p, p + V(s * .006, .002, 0)], .016, 12, (False, True))
         ship.tube("dark", [p + V(s * .006, .002, 0), p + V(s * .008, .0026, 0)], .006, 8, (False, True))
-    k.rivets(ship, [hull.at(z, 2.15, s, .002) for z in np.linspace(-.36, .20, 26)], .0048, "iron")
-    k.rivets(ship, [hull.at(z, 3.7, s, .002) for z in np.linspace(.21, .46, 12)], .0048, "iron")
+    k.rivets(ship, [hull.at(z, 2.15, s, .002) for z in np.linspace(-.36, .20, 26)], .004, "wood")
+    k.rivets(ship, [hull.at(z, 3.7, s, .002) for z in np.linspace(.21, .46, 12)], .004, "wood")
     for z in (-.33, -.19, .12, .24, .36):
-        ship.tube("rope", [hull.at(z, t, s, .002) for t in (1.0, 2.0, 3.0, 4.0)], .002, 3)
+        ship.tube("wood", [hull.at(z, t, s, .001) for t in (1.0, 2.0, 3.0, 4.0)], .0016, 3)
     # stern wing stubs
     o = [(s * .135, -.385), (s * .215, -.372), (s * .215, -.300), (s * .140, -.215)]
     k.prism(ship, "paint", o, .050, o, .078, top="blade", bottom="deck")
@@ -72,15 +73,18 @@ ship.tube("gold", [V(.098, .142, -.398), V(.055, .142, -.398), V(.040, .120, -.4
 # four aft hatches
 for x in (-.046, .046):
     for z in (-.335, -.245):
-        k.hatch(ship, x, y(z) - .001, z, .080, .076, "wood", "paint", .016)
+        s = math.copysign(1, x)
+        ship.silo((x, y(z), z), .026)
+        with ship.hatch_lid((x + s * .040, y(z), z), (0, 0, -s)):
+            k.hatch(ship, x, y(z) - .001, z, .080, .076, "wood", "paint", .016)
         for dz in (-.02, .02):
             ship.box("gold", (x + math.copysign(.042, x), y(z) + .012, z + dz), (.012, .010, .014))
 # deck seams and small fittings
 for z in (-.385, -.19, -.12, .16, .23, .37):
-    ship.tube("rope", [V(-hull.half(z) * .93, y(z) + .001, z), V(hull.half(z) * .93, y(z) + .001, z)], .0018, 3)
+    ship.tube("wood", [V(-hull.half(z) * .93, y(z) + .001, z), V(hull.half(z) * .93, y(z) + .001, z)], .0018, 3)
 for s in (1, -1):
-    ship.tube("rope", [V(s * hull.half(z) * .62, y(z) + .001, z) for z in (.17, .28, .38, .47)], .0018, 3)
-    k.rivets(ship, [V(s * hull.half(z) * .84, y(z) + .002, z) for z in np.linspace(.20, .45, 14)], .0048, "iron")
+    ship.tube("wood", [V(s * hull.half(z) * .62, y(z) + .001, z) for z in (.17, .28, .38, .47)], .0018, 3)
+    k.rivets(ship, [V(s * hull.half(z) * .84, y(z) + .002, z) for z in np.linspace(.20, .45, 14)], .004, "wood")
     k.hatch(ship, s * .040, y(.19), .19, .034, .042, "wood", "deck", .007)
     k.slab(ship, "wood", s * .048, y(-.165) - .002, -.165, .048, .022, .075, .8, top="paint")
 

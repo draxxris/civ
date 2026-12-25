@@ -75,7 +75,9 @@ for s in (1, -1):
 
 # the four hatches along the spine
 for z in (.11, .025, -.06, -.145):
-    k.hatch(ship, 0, body.deck_y(z) + .001, z, .098, .070, "gold", "paint", .016)
+    ship.silo((0, body.deck_y(z) + .001, z), .028)
+    with ship.hatch_lid((-.049, body.deck_y(z) + .002, z), (0, 0, 1)):
+        k.hatch(ship, 0, body.deck_y(z) + .001, z, .098, .070, "gold", "paint", .016)
     ship.box("deck", (0, body.deck_y(z) + .003, z - .042), (.085, .004, .006))
 # flank doors, strips and vents
 for s in (1, -1):
@@ -140,5 +142,11 @@ for s in (1, -1):
     ship.marker(f"muzzle_{'port' if s > 0 else 'starboard'}", V(s * .200, .075, .515))
 ship.part("hull")  # the reactor's glow: the boat runs low, so it wakes rather than flames
 ship.exhaust("wake", V(0, CY, -.455), .060, .22)
+# a periscope that lies wholly inside the hull until it is raised
+with ship.moving("periscope", (0, body.deck_y(.175) - .030, .175), travel=(0, .105, 0)):
+    py = body.deck_y(.175) - .030
+    ship.tube("mast", [V(0, py - .055, .175), V(0, py + .010, .175)], .0075, 8)
+    ship.box("dark", (0, py + .016, .178), (.020, .016, .024))
+    ship.box("glow", (0, py + .016, .191), (.014, .009, .002))
 k.centre(ship)
 ship.write(output("fusion_submarine"))

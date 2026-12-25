@@ -159,4 +159,9 @@ ship.rope(SPRIT1, V(0, .09, .44), .0024)
 ship.part("hull")  # gun mouths, for the game's fire
 ship.muzzles(lambda side: [V(side * (K.half_at(hull, z, .96) + .048), hull.sheer(z) + .010, z) for z in (-.135, -.065, .145)])
 
+ship.part("hull")
+# On the port corner of the sterncastle rail, under the boom. `stern_lantern` would hang it from the rigging at the
+# mainsail's peak, the highest thing over the stern.
+rail = SY + .040
+ship.lantern((wid(S0) - .004, rail + .030, S0 + .006), foot=rail - .004, s=1.3)
 ship.write(output("privateer"))

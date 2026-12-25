@@ -23,17 +23,60 @@ hull.band(ship, "orange", 0.0, 0.26, n=34, steps=2)
 hull.band(ship, "paint", 0.26, 1.0, n=34, steps=4)
 hull.close_end(ship, "orange", hull.stern, [0, .14, .26], -1)
 hull.close_end(ship, "paint", hull.stern, [.26, .62, 1.0], -1)
-patch(ship, hull, "blue", .30, .97, (-0.30, -0.30), (0.10, 0.14))
 hull.strip(ship, "orange", .28, .003, n=34)
 hull.strip(ship, "yellow", .99, .003, n=34)
-for z in np.linspace(-.40, .38, 24):
-    porthole(ship, hull, z, .52, .008)
-for z in np.linspace(.16, .36, 7):
-    porthole(ship, hull, z, .76, .007)
+
+
+def side_panel(cell, z0, z1, slant, t0=.36, t1=.93, out=.0048):
+    """A raised plate on each flank, its ends leaning `slant` aft at the foot, with a bevelled rim in the hull's own
+    shading so no edge reads as a dark seam."""
+    def ring(inset_z, inset_t, lift, side):
+        lo, hi = t0 + inset_t, t1 - inset_t
+        rows = []
+        for t in (lo, .445, .63, .78, hi):
+            lean = slant * ((t - t0) / (t1 - t0) - 1)
+            rows.append([(z, t, hull.point(z, t, side, lift))
+                         for z in np.linspace(z0 + lean + inset_z, z1 + lean - inset_z, 12)])
+        return rows
+
+    def shade(t):
+        return 0.62 + 0.38 * min(t / 0.55, 1)
+
+    def grid(rows, side):
+        ship.grid(cell, [[p for _, _, p in row] for row in rows], [[(i / 11, t) for i in range(12)] for row in rows
+                  for t in [row[0][1]]], [[shade(t) for _, t, _ in row] for row in rows], flip=side > 0)
+
+    def edges(rows):
+        return [rows[0], [row[-1] for row in rows], rows[-1][::-1], [row[0] for row in rows][::-1]]
+
+    for side in (1, -1):
+        face, foot = ring(.007, .045, out, side), ring(0, 0, .0008, side)
+        grid(face, side)
+        for low, high in zip(edges(foot), edges(face)):
+            for k in range(len(low) - 1):
+                quad = [low[k], low[k + 1], high[k + 1], high[k]]
+                if side > 0:
+                    quad = quad[::-1]
+                ship.poly(cell, [p for _, _, p in quad], shade=[shade(t) for _, t, _ in quad])
+
+
+# the flanks: slanted plates with ribs between them, riveted along head and foot
+for cell, z0, z1 in (("light", -.385, -.300), ("blue", -.272, -.100), ("blue", -.072, .110), ("steel", .140, .250),
+                     ("blue", .278, .372)):
+    side_panel(cell, z0, z1, .036)
 for side in (1, -1):
-    p = hull.point(.44, .72, side, .006)
-    rod(ship, "yellow", p + V(0, .016, 0), p - V(0, .018, 0), .004)
-    rod(ship, "yellow", p - V(0, .016, .014), p - V(0, .016, -.014), .004)
+    for z in (-.286, -.086, .125, .264):
+        ship.tube("yellow", [hull.point(z + .036 * ((t - .36) / .57 - 1), t, side, .003) for t in (.36, .63, .93)],
+                  .0032, 4, (True, True))
+    for z0, z1, t in ((-.42, .39, .955), (-.42, .37, .325)):
+        for z in np.linspace(z0, z1, 34):
+            ship.box("iron", hull.point(z, t, side, .0035), (.0042, .0042, .0042))
+    # round ports, standing on the plates
+    for z in (-.358, -.330, .162, .190, .218, -.205, -.180, -.005, .020):
+        y_t = .63
+        at, out = hull.point(z - .016, y_t, side, .0045), V(side, 0, 0)
+        ship.tube("yellow", [at, at + out * .0022], .0085, 8, (False, True))
+        ship.tube("dark", [at + out * .0022, at + out * .0034], .0052, 8, (False, True))
 
 # the flight deck, a notched outline built of convex strips
 DECK = 0.215
@@ -50,7 +93,8 @@ for side in (1, -1):
     for z in np.linspace(-.42, .38, 17):
         w = float(np.interp(z, [e[0] for e in EDGE], [e[1] for e in EDGE]))
         rod(ship, "steel", (side * (w - .012), .153, z), (side * (w - .006), .201, z), .0032, 4)
-        ship.box("dark", (side * .0975, .175, z + .022), (.002, .024, .022))
+        if z < .36:  # the foremost opening would hang in the air past the narrowing bow
+            ship.box("dark", (side * .0975, .175, z + .022), (.002, .024, .022))
     rail(ship, [hull.point(z, 1.0, side) for z in np.linspace(-.42, .34, 8)], .018, .04, cell="steel")
     for z in (-.34, -.15, .02):
         prism(ship, "steel", rect(side * .108, z, .030, .042), .153, .171)
@@ -105,7 +149,11 @@ def plane(x, z, heading=0.0):
 
 
 for x, z in [(.066, .385), (.005, .29), (.055, .17), (.040, .045), (.042, -.085), (.038, -.215)]:
-    plane(x, z, .10)
+    if (x, z) == (.005, .29):
+        with ship.moving("elevator", (0, DECK, .286), travel=(0, -.042, 0)):
+            plane(x, z, .10)
+    else:
+        plane(x, z, .10)
 
 # the island on the starboard side
 ship.part("hull")
@@ -153,4 +201,9 @@ propeller(ship, "propeller_2", (-.045, .030, -.452), .028)
 ship.part("hull")  # gun mouths, for the game's fire
 ship.muzzles(lambda side: [V(side * .147, .185, z + .012) for z in (-.34, -.15, .02)])
 
+ship.part("elevator_1")
+ship.cut_deck(-.064, .066, .228, .352, DECK, DECK - .056)
+ship.part("hull")
+ship.part("hull")
+ship.searchlight((ix + .014, DECK + .148, .040), (1, 0, .3), cell="steel")
 ship.write(output("carrier"))

@@ -71,6 +71,7 @@ moving, turning, fighting or dying cancels it and its parts ease back. A unit of
 | Lean, gun lift or foot shift (or several) | legged, with `modelIdle` | `WalkRig.Idle.cs` |
 | Front wheels steered and straightened | a `puff_*` marker and wheels | `Idle/SteerGesture.cs` |
 | Ship's turrets train about, raise their barrels, or all train to one side | ships with `turret_*` nodes | `Idle/ShipGunGesture.cs` |
+| Missile hatches open; a periscope rises as the boat settles; a carrier's elevator rides down; the close-in guns swing and spin; a signal lamp blinks; a bolt thrower trains round; oars take a stroke or two | ships with `hatch_*`, `periscope_*`, `elevator_*`, `ciws_*`, `lamp_*`, `ballista_*` or `oar_*` nodes | `Idle/ShipGestures.cs` |
 
 A ship's turrets keep inside arcs measured from its model (`Ships/ShipTurretArcs.cs`): the barrels (`barrel_N`, a child
 of `turret_N`) are raised and swung out until they would meet the hull, its fittings or another gun house. Rigging too
@@ -102,6 +103,13 @@ builder in `tools/art/units/`:
 | `muzzle*` (empty, `Ship.marker`) | where arrows and guns leave from; its side of the hull picks the near side. Guns all set in the bows make the ship fire bow-on |
 | `turret_N` with `muzzle*` children | trained on the target; rests the way its muzzles point |
 | `oar_left_N`, `oar_right_N` | rowed under way, each about its own pivot (the oarlock) |
+| `hatch_N` with a `swing` child (`ship.hatch_lid`) | opened while idle, about the axis the child's position names |
+| `periscope_N`, `elevator_N` with a `travel` child (`ship.moving`, `ship.cut_deck`) | raised or lowered while idle, by the child's position |
+| `ciws_N` with a `gatling_N` child (`ship.ciws`) | swung about the upright and spun while idle |
+| `lamp_N`, `lantern_N` (empty; `ship.searchlight`, `ship.stern_lantern`) | a lamp blinked while idle; a lantern's flame, always lit |
+
+Every ship that lies still has foam round its hull (`Ships/ShipLapping.cs`, `shaders/ship_lap.gdshader`): the coast's own
+surf (`shaders/surf.gdshaderinc`), fed with the distance to the hull's waterline. It fades out as the ship gets under way.
 
 The wake follows the outline the hull cuts in the water (`Ships/ShipWaterline.cs`, measured from the triangles), so it
 starts at the stem whatever overhangs it. Parts named `oar_*`, `sail*`, `flag*` and `propeller*` are left out of that

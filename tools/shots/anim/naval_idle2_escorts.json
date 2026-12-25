@@ -1,0 +1,72 @@
+{
+ "fill": {
+  "terrain": "world:coast",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "units": [
+  {
+   "at": [
+    39,
+    24
+   ],
+   "type": "destroyer",
+   "owner": 0
+  },
+  {
+   "at": [
+    40,
+    24
+   ],
+   "type": "stealth_destroyer",
+   "owner": 0
+  },
+  {
+   "at": [
+    41,
+    24
+   ],
+   "type": "littoral_combat_ship",
+   "owner": 0
+  },
+  {
+   "at": [
+    42,
+    24
+   ],
+   "type": "fusion_cruiser",
+   "owner": 0
+  }
+ ],
+ "focus": [
+  40,
+  24
+ ],
+ "anim": {
+  "seconds": 28,
+  "events": [
+   ],
+  "look": [
+   [
+    39,
+    24
+   ],
+   [
+    42,
+    24
+   ],
+   [
+    42,
+    24
+   ]
+  ]
+ },
+ "views": {
+  "close": {
+   "distance": 3.9,
+   "yaw": 60,
+   "pitch": 32
+  }
+ }
+}

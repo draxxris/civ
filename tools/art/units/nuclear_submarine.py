@@ -66,12 +66,14 @@ for s in (1, -1):
     for z in (-.19, -.07, .04):
         ship.tube("rope", [V(s * .0915, CY + .060, z), V(s * .0895, CY + .110, z), V(s * .063, CT + .001, z)], .0022, 3)
 for z in (-.185, -.105, -.025, .055):
-    ship.tube("mast", [V(0, CT - .003, z), V(0, CT + .011, z)], .036, 18, (False, True))
-    ship.tube("blade", [V(0, CT + .011, z), V(0, CT + .017, z)], .027, 18, (False, True))
-    ship.tube("iron", [V(0, CT + .017, z), V(0, CT + .021, z)], .007, 8, (False, True))
-    for i in range(8):
-        t = math.tau * i / 8
-        ship.box("iron", (math.cos(t) * .031, CT + .012, z + math.sin(t) * .031), (.0045, .004, .0045), skip={(1, -1)})
+    ship.silo((0, CT, z), .030)
+    with ship.hatch_lid((-.036, CT + .002, z), (0, 0, 1)):
+        ship.tube("mast", [V(0, CT - .003, z), V(0, CT + .011, z)], .036, 18, (False, True))
+        ship.tube("blade", [V(0, CT + .011, z), V(0, CT + .017, z)], .027, 18, (False, True))
+        ship.tube("iron", [V(0, CT + .017, z), V(0, CT + .021, z)], .007, 8, (False, True))
+        for i in range(8):
+            t = math.tau * i / 8
+            ship.box("iron", (math.cos(t) * .031, CT + .012, z + math.sin(t) * .031), (.0045, .004, .0045), skip={(1, -1)})
 
 # the sail
 SZ = .165
@@ -105,6 +107,9 @@ ship.tube("mast", [V(.012, ST, SZ + .030), V(.012, ST + .066, SZ + .030)], .0085
 ship.tube("dark", [V(.012, ST + .062, SZ + .026), V(.012, ST + .080, SZ + .032), V(.012, ST + .078, SZ + .050)],
           .011, 8, (True, True))
 ship.tube("red", [V(.012, ST + .086, SZ + .030), V(.012, ST + .102, SZ + .030)], [.006, .003], 6, (True, True))
+ship.parents["radar_1"] = "periscope_1"
+with ship.moving("periscope", (.012, ST, SZ + .030), travel=(0, .075, 0)):
+    ship.tube("mast", [V(.012, ST - .095, SZ + .030), V(.012, ST + .002, SZ + .030)], .0072, 8)
 ship.part("hull")
 for x, z, h in ((-.018, .000, .115), (-.016, .042, .048), (.022, -.012, .040)):
     ship.tube("iron", [V(x, ST, SZ + z), V(x, ST + h * .6, SZ + z)], .0055, 6)

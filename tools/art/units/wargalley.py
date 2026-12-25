@@ -38,7 +38,7 @@ def dy(z):
 # hatches, chests and coiled gear
 for x, z, w, l, yaw in [(-.075, -.02, .075, .070, .1), (-.02, .13, .085, .055, -.05), (.085, .10, .045, .045, .3),
                         (.070, -.19, .050, .065, 0), (-.085, -.24, .040, .050, -.3), (.090, -.06, .030, .045, .2),
-                        (-.095, .19, .040, .035, 0), (.00, -.31, .055, .045, .15)]:
+                        (-.095, .19, .040, .035, 0), (-.074, -.315, .050, .042, .15)]:
     K.crate(ship, x, dy(z), z, w, .026, l, "wood", "mast", yaw)
     ship.box("blade", (x, dy(z) + .029, z), (w * .5, .006, l * .4))
 for x, z in [(.075, .19), (-.065, -.15)]:
@@ -46,6 +46,8 @@ for x, z in [(.075, .19), (-.065, -.15)]:
 
 
 def bolt_thrower(x, y, z, facing, s=1.0):
+    """A part of its own, `ballista_N`, turning on its stock: the game trains it round now and then."""
+    ship.part(f"ballista_{ship._number('ballista_')}", pivot=(x, y, z))
     ship.box("wood", (x, y + .016 * s, z), (.040 * s, .032 * s, .055 * s))
     ship.box("iron", (x, y + .040 * s, z + facing * .012 * s), (.020 * s, .018 * s, .140 * s))
     ship.tube("iron", [V(x - .090 * s, y + .052 * s, z + facing * .026 * s), V(x - .045 * s, y + .048 * s, z + facing * .060 * s),
@@ -67,7 +69,8 @@ for z in (.254, .456):
 for side in (1, -1):
     ship.tube("wood", [hull.point(.33, .9, side, -.01), V(side * .100, PY - .02, .42)], .013, 5)
 bolt_thrower(0, PY + .004, .365, 1, 1.05)
-bolt_thrower(.02, dy(-.28) + .0, -.27, -1, .72)
+bolt_thrower(.02, dy(-.28), -.27, -1, .72)
+ship.part("hull")
 
 # the ram
 ship.tube("iron", [V(0, .052, .395), V(0, .062, .475)], [.040, .036], 8, (True, True))
@@ -131,4 +134,6 @@ for side, name in ((1, "oar_left"), (-1, "oar_right")):
 ship.part("hull")  # where the archers stand, for the game's arrows
 ship.muzzles(lambda side: [hull.point(z, 1.0, side, -.02) + V(0, 0.035, 0) for z in np.linspace(-0.22, 0.18, 6)])
 
+ship.part("hull")
+ship.stern_lantern(hull.stern)
 ship.write(output("wargalley"))
