@@ -50,10 +50,19 @@ internal sealed partial class DiplomacyService : IDiplomacyService
     /// <summary>Either participant can supply the unlock. Content without an enabling flag has no technology gate.</summary>
     internal static string? TradeTech(Simulation sim, int teamA, int teamB, Func<S.TechDef, bool> flag, string what)
     {
-        var techs = sim.Content.Get<S.TechDef>().All;
-        if (!techs.Any(flag)) return null;
-        bool enabled = new[] { teamA, teamB }.Any(t => sim.State.TeamById(t).Techs.Any(id => sim.Content.TryGet<S.TechDef>(id, out var def) && flag(def)));
-        return enabled ? null : $"no team has researched the technology enabling {what}";
+        bool anyGate = false;
+        foreach (var t in sim.Content.Get<S.TechDef>().All)
+            if (flag(t)) { anyGate = true; break; }
+        if (!anyGate) return null;
+        if (TeamHasTechFlag(sim, teamA, flag) || TeamHasTechFlag(sim, teamB, flag)) return null;
+        return $"no team has researched the technology enabling {what}";
+    }
+
+    private static bool TeamHasTechFlag(Simulation sim, int teamId, Func<S.TechDef, bool> flag)
+    {
+        foreach (var id in sim.State.TeamById(teamId).Techs)
+            if (sim.Content.TryGet<S.TechDef>(id, out var def) && flag(def)) return true;
+        return false;
     }
     public void SignAgreement(Simulation sim, int player, int target, DiplomaticAgreement agreement) => Sign(sim, player, target, agreement);
     private static void Sign(Simulation sim, int player, int target, DiplomaticAgreement agreement) =>

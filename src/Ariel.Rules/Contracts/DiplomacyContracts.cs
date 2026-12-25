@@ -79,6 +79,8 @@ public sealed record TradeItemCancelled(int DealId, int ItemId, int Player) : Do
 public interface IDiplomacyService
 {
     AttitudeResult GetAttitude(Simulation sim, int fromPlayer, int towardPlayer);
+    /// <summary>The disposition tier of <see cref="GetAttitude"/> without building an explanation ledger.</summary>
+    Disposition GetAttitudeTier(Simulation sim, int fromPlayer, int towardPlayer) => GetAttitude(sim, fromPlayer, towardPlayer).Tier;
     /// <summary>Whether the teams are one team, or at peace with open borders signed.</summary>
     bool HasOpenBorders(Simulation sim, int teamA, int teamB);
     /// <summary>Whether two different teams at peace have pledged to defend each other.</summary>
@@ -102,6 +104,17 @@ public interface IDiplomacyService
     string? ValidateCancelTradeItem(Simulation sim, int player, int dealId, int itemId);
     void CancelTradeItem(Simulation sim, int player, int dealId, int itemId);
     IReadOnlyList<DiplomaticDeal> Deals(Simulation sim);
+    /// <summary>Active deals in ascending deal id order (defensive copies).</summary>
+    IReadOnlyList<DiplomaticDeal> ActiveDeals(Simulation sim) =>
+        Deals(sim).Where(d => d.Status == DiplomaticDealStatus.Active).ToArray();
+    /// <summary>Proposed deals in ascending deal id order, optionally filtered to one recipient (defensive copies).</summary>
+    IReadOnlyList<DiplomaticDeal> ProposedDeals(Simulation sim, int? recipient = null) =>
+        Deals(sim).Where(d => d.Status == DiplomaticDealStatus.Proposed && (recipient is null || d.Recipient == recipient.Value)).ToArray();
+    /// <summary>Deals proposed by <paramref name="proposer"/> that are still proposed or were proposed within
+    /// <paramref name="maxAgeTurns"/> turns, in ascending deal id order (defensive copies).</summary>
+    IReadOnlyList<DiplomaticDeal> RecentDeals(Simulation sim, int proposer, int maxAgeTurns) =>
+        Deals(sim).Where(d => d.Proposer == proposer
+            && (d.Status == DiplomaticDealStatus.Proposed || sim.State.Turn - d.ProposedTurn <= maxAgeTurns)).ToArray();
     /// <summary>Whether a live deal has the first team embargo the second, in either direction.</summary>
     bool HasEmbargo(Simulation sim, int teamA, int teamB);
     /// <summary>Net imported minus exported copies. Physical resource counts remain with IResourceNetwork.</summary>

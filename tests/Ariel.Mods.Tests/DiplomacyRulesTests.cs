@@ -687,6 +687,65 @@ public sealed class DiplomacyRulesTests
         Assert.Equal(DiplomaticDealStatus.Completed, finishedDeal.Status);
         Assert.Empty(finishedDeal.Items);
     }
+
+    [Fact]
+    public void Expired_finished_deals_are_pruned_while_active_proposed_and_recent_deals_stay()
+    {
+        var sim = Scenario(); Meet(sim);
+        sim.TeamOf(0).Techs.Add("research:currency");
+        sim.State.PlayerById(0).Treasury = 1000;
+        var service = Service(sim);
+        // Completed deal, cancelled deal, active deal, and proposed deal all created on turn 1.
+        Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.Gold, Amount: 5)] });
+        int completedId = service.Deals(sim).Last().Id;
+        Apply(sim, new ExecuteDealCommand { Player = 1, Deal = completedId });
+
+        Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.Gold, Amount: 5)] });
+        int cancelledId = service.Deals(sim).Last().Id;
+        Apply(sim, new CancelDealCommand { Player = 1, Deal = cancelledId });
+
+        Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.GoldPerTurn, Amount: 1)] });
+        int activeId = service.Deals(sim).Last().Id;
+        Apply(sim, new ExecuteDealCommand { Player = 1, Deal = activeId });
+
+        Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.Gold, Amount: 5)] });
+        int proposedId = service.Deals(sim).Last().Id;
+
+        Assert.Single(service.ActiveDeals(sim), d => d.Id == activeId);
+        Assert.Single(service.ProposedDeals(sim, 1), d => d.Id == proposedId);
+
+        // Within the retention window, finished deals remain visible.
+        sim.State.Turn += 20;
+        sim.AdvanceTurn();
+        Assert.Contains(service.Deals(sim), d => d.Id == completedId);
+        Assert.Contains(service.Deals(sim), d => d.Id == cancelledId);
+
+        // Add a recent cancelled deal, then advance past the retention window for the turn-1 deals.
+        Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.Gold, Amount: 5)] });
+        int recentCancelledId = service.Deals(sim).Last().Id;
+        Apply(sim, new CancelDealCommand { Player = 1, Deal = recentCancelledId });
+
+        sim.State.Turn += 10;
+        sim.AdvanceTurn();
+
+        var remaining = service.Deals(sim);
+        Assert.DoesNotContain(remaining, d => d.Id == completedId);
+        Assert.DoesNotContain(remaining, d => d.Id == cancelledId);
+        Assert.Contains(remaining, d => d.Id == activeId && d.Status == DiplomaticDealStatus.Active);
+        Assert.Contains(remaining, d => d.Id == proposedId && d.Status == DiplomaticDealStatus.Proposed);
+        Assert.Contains(remaining, d => d.Id == recentCancelledId && d.Status == DiplomaticDealStatus.Cancelled);
+    }
+
+    [Fact]
+    public void Attitude_tier_matches_full_attitude_result()
+    {
+        var sim = Scenario();
+        var service = Service(sim);
+        foreach (var from in sim.State.Players)
+            foreach (var toward in sim.State.Players)
+                if (from.Id != toward.Id)
+                    Assert.Equal(service.GetAttitude(sim, from.Id, toward.Id).Tier, service.GetAttitudeTier(sim, from.Id, toward.Id));
+    }
     /// <summary>Five gold per player, run after the Gold phase so settlement sees income earned during the turn.</summary>
     private sealed class IncomeProbe : IPlayerTurnSystem
     {

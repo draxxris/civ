@@ -6,16 +6,136 @@ namespace Ariel.Rules.Diplomacy;
 
 internal sealed partial class DiplomacyService
 {
+    private sealed class DealSnapshot(DiplomaticDeal[] active, DiplomaticDeal[] proposed, DiplomaticDeal[] recent)
+    {
+        public readonly DiplomaticDeal[] Active = active;
+        public readonly DiplomaticDeal[] Proposed = proposed;
+        public readonly DiplomaticDeal[] Recent = recent;
+    }
+
+    private const int RecentWindowTurns = 20;
+    /// <summary>Turns after a finished deal's last activity before it is pruned from state. Exceeds the AI's
+    /// repeat-proposal window (20 turns) so pruning never alters any rule or AI decision.</summary>
+    internal const int FinishedDealRetentionTurns = 25;
+    private static readonly ReadEpochMemo<int, DealSnapshot> Snapshots = new();
+
+    private static DealSnapshot Snapshot(Simulation sim) =>
+        Snapshots.GetOrAdd(sim, 0, 0, static (s, _, _) => BuildSnapshot(s));
+
+    private static DealSnapshot BuildSnapshot(Simulation sim)
+    {
+        var deals = Read(sim).Deals;
+        if (deals.Count == 0) return new DealSnapshot([], [], []);
+        List<DiplomaticDeal>? active = null;
+        List<DiplomaticDeal>? proposed = null;
+        List<DiplomaticDeal>? recent = null;
+        int turn = sim.State.Turn;
+        bool sorted = true;
+        int prevId = int.MinValue;
+        for (int i = 0; i < deals.Count; i++)
+        {
+            var d = deals[i];
+            if (d.Id < prevId) sorted = false;
+            prevId = d.Id;
+            if (d.Status == DiplomaticDealStatus.Active)
+            {
+                (active ??= []).Add(d);
+            }
+            else if (d.Status == DiplomaticDealStatus.Proposed)
+            {
+                (proposed ??= []).Add(d);
+                (recent ??= []).Add(d);
+            }
+            else if (turn - d.ProposedTurn <= RecentWindowTurns)
+            {
+                (recent ??= []).Add(d);
+            }
+        }
+        if (!sorted)
+        {
+            active?.Sort(static (a, b) => a.Id.CompareTo(b.Id));
+            proposed?.Sort(static (a, b) => a.Id.CompareTo(b.Id));
+            recent?.Sort(static (a, b) => a.Id.CompareTo(b.Id));
+        }
+        return new DealSnapshot(
+            active is null ? [] : active.ToArray(),
+            proposed is null ? [] : proposed.ToArray(),
+            recent is null ? [] : recent.ToArray());
+    }
+
+    private static DiplomaticDeal[] ActiveDealList(Simulation sim) => Snapshot(sim).Active;
+
+    private static DiplomaticDeal CloneDeal(DiplomaticDeal d) => new()
+    {
+        Id = d.Id, Proposer = d.Proposer, Recipient = d.Recipient, StartedTurn = d.StartedTurn,
+        LastSettledTurn = d.LastSettledTurn, Status = d.Status, Items = new List<DiplomaticTradeItem>(d.Items),
+        ProposedTurn = d.ProposedTurn, Intent = d.Intent, CounterTo = d.CounterTo,
+    };
+
     private static bool Ongoing(DiplomaticTradeItem item) => item.Kind is TradeItemKind.Resource or TradeItemKind.GoldPerTurn or TradeItemKind.Embargo;
     private static bool Live(Simulation sim, DiplomaticDeal deal) => deal.Status == DiplomaticDealStatus.Active &&
         !sim.TeamOf(deal.Proposer).Wars.Contains(sim.TeamOf(deal.Recipient).Id);
-    private static DiplomaticDeal? Deal(Simulation sim, int id) => Read(sim).Deals.FirstOrDefault(d => d.Id == id);
-    public IReadOnlyList<DiplomaticDeal> Deals(Simulation sim) => Read(sim).Deals.OrderBy(d => d.Id).Select(d => new DiplomaticDeal
+    private static DiplomaticDeal? Deal(Simulation sim, int id)
     {
-        Id = d.Id, Proposer = d.Proposer, Recipient = d.Recipient, StartedTurn = d.StartedTurn,
-        LastSettledTurn = d.LastSettledTurn, Status = d.Status, Items = d.Items.ToList(),
-        ProposedTurn = d.ProposedTurn, Intent = d.Intent, CounterTo = d.CounterTo,
-    }).ToArray();
+        var deals = Read(sim).Deals;
+        // Deals are appended with strictly increasing Ids; binary search first, fall back to linear scan if unsorted.
+        int lo = 0, hi = deals.Count - 1;
+        while (lo <= hi)
+        {
+            int mid = lo + ((hi - lo) >> 1);
+            int midId = deals[mid].Id;
+            if (midId == id) return deals[mid];
+            if (midId < id) lo = mid + 1;
+            else hi = mid - 1;
+        }
+        for (int i = 0; i < deals.Count; i++)
+            if (deals[i].Id == id) return deals[i];
+        return null;
+    }
+    public IReadOnlyList<DiplomaticDeal> Deals(Simulation sim) => Read(sim).Deals.OrderBy(d => d.Id).Select(CloneDeal).ToArray();
+    public IReadOnlyList<DiplomaticDeal> ActiveDeals(Simulation sim)
+    {
+        var active = Snapshot(sim).Active;
+        if (active.Length == 0) return [];
+        var result = new DiplomaticDeal[active.Length];
+        for (int i = 0; i < active.Length; i++) result[i] = CloneDeal(active[i]);
+        return result;
+    }
+    public IReadOnlyList<DiplomaticDeal> ProposedDeals(Simulation sim, int? recipient = null)
+    {
+        var proposed = Snapshot(sim).Proposed;
+        if (proposed.Length == 0) return [];
+        if (recipient is null)
+        {
+            var all = new DiplomaticDeal[proposed.Length];
+            for (int i = 0; i < proposed.Length; i++) all[i] = CloneDeal(proposed[i]);
+            return all;
+        }
+        int target = recipient.Value;
+        List<DiplomaticDeal>? list = null;
+        for (int i = 0; i < proposed.Length; i++)
+            if (proposed[i].Recipient == target) (list ??= []).Add(CloneDeal(proposed[i]));
+        return list is null ? [] : list.ToArray();
+    }
+    public IReadOnlyList<DiplomaticDeal> RecentDeals(Simulation sim, int proposer, int maxAgeTurns)
+    {
+        if (maxAgeTurns <= RecentWindowTurns)
+        {
+            var recent = Snapshot(sim).Recent;
+            if (recent.Length == 0) return [];
+            int turn = sim.State.Turn;
+            List<DiplomaticDeal>? list = null;
+            for (int i = 0; i < recent.Length; i++)
+            {
+                var d = recent[i];
+                if (d.Proposer == proposer && (d.Status == DiplomaticDealStatus.Proposed || turn - d.ProposedTurn <= maxAgeTurns))
+                    (list ??= []).Add(CloneDeal(d));
+            }
+            return list is null ? [] : list.ToArray();
+        }
+        return Deals(sim).Where(d => d.Proposer == proposer
+            && (d.Status == DiplomaticDealStatus.Proposed || sim.State.Turn - d.ProposedTurn <= maxAgeTurns)).ToArray();
+    }
     public string? ValidateProposal(Simulation sim, int player, int target, IReadOnlyList<DiplomaticTradeItem> items,
         DealIntent intent = DealIntent.Trade, int? counterTo = null)
     {
@@ -58,16 +178,18 @@ internal sealed partial class DiplomacyService
     }
     private static string? ValidateItems(Simulation sim, int player, int target, IReadOnlyList<DiplomaticTradeItem> items)
     {
-        foreach (var item in items)
+        int openBorders = 0, defensivePact = 0;
+        for (int i = 0; i < items.Count; i++)
         {
+            var item = items[i];
             if (item.FromPlayer != player && item.FromPlayer != target) return "item giver is not a participant";
             if (!Enum.IsDefined(item.Kind) || item.Amount <= 0 || item.Amount > int.MaxValue) return "invalid trade item amount or kind";
             if (item.Kind != TradeItemKind.Embargo && item.Against != -1) return "only an embargo names a third party";
+            if (item.Kind == TradeItemKind.OpenBorders && ++openBorders > 1) return "duplicate agreement";
+            if (item.Kind == TradeItemKind.DefensivePact && ++defensivePact > 1) return "duplicate agreement";
             var itemError = ValidateItem(sim, item, item.FromPlayer == player ? target : player);
             if (itemError is not null) return itemError;
         }
-        foreach (var kind in new[] { TradeItemKind.OpenBorders, TradeItemKind.DefensivePact })
-            if (items.Count(i => i.Kind == kind) > 1) return "duplicate agreement";
         return null;
     }
     private static string? ValidateItem(Simulation sim, DiplomaticTradeItem item, int recipient)
@@ -105,8 +227,17 @@ internal sealed partial class DiplomacyService
         return TradeTech(sim, giver, sim.TeamOf(recipient).Id, t => t.GoldTrading, "embargoes");
     }
     /// <summary>A live deal has the first team embargo the second.</summary>
-    private static bool EmbargoBy(Simulation sim, int team, int target) => Read(sim).Deals.Any(d => Live(sim, d)
-        && d.Items.Any(i => i.Kind == TradeItemKind.Embargo && sim.TeamOf(i.FromPlayer).Id == team && sim.TeamOf(i.Against).Id == target));
+    private static bool EmbargoBy(Simulation sim, int team, int target)
+    {
+        foreach (var d in ActiveDealList(sim))
+        {
+            if (!Live(sim, d)) continue;
+            foreach (var i in d.Items)
+                if (i.Kind == TradeItemKind.Embargo && sim.TeamOf(i.FromPlayer).Id == team && sim.TeamOf(i.Against).Id == target)
+                    return true;
+        }
+        return false;
+    }
     public bool HasEmbargo(Simulation sim, int teamA, int teamB) => EmbargoBy(sim, teamA, teamB) || EmbargoBy(sim, teamB, teamA);
     /// <summary>The player's connected city groups, members in city id order, the capital's group last so exports drain
     /// the other groups first. Membership does not depend on the resource, so one layout answers several resources, and
@@ -172,9 +303,18 @@ internal sealed partial class DiplomacyService
         var root = Root(sim, player);
         return root is not null && (root.Id == city.Id || sim.Rules().CityConnections?.Connected(sim, root.Id, city.Id) == true);
     }
-    private static long Exports(Simulation sim, int player, string resource, int excludedDeal = 0) => Read(sim).Deals
-        .Where(d => d.Id != excludedDeal && Live(sim, d)).SelectMany(d => d.Items)
-        .Where(i => i.FromPlayer == player && i.Kind == TradeItemKind.Resource && i.ContentId == resource).Sum(i => i.Amount);
+    private static long Exports(Simulation sim, int player, string resource, int excludedDeal = 0)
+    {
+        long total = 0;
+        foreach (var d in ActiveDealList(sim))
+        {
+            if (d.Id == excludedDeal || !Live(sim, d)) continue;
+            foreach (var i in d.Items)
+                if (i.FromPlayer == player && i.Kind == TradeItemKind.Resource && i.ContentId == resource)
+                    total += i.Amount;
+        }
+        return total;
+    }
     private static string? ValidateAssets(Simulation sim, IReadOnlyList<DiplomaticTradeItem> items, int excludedDeal = 0)
     {
         foreach (var group in items.Where(i => i.Kind is TradeItemKind.Gold or TradeItemKind.GoldPerTurn).GroupBy(i => i.FromPlayer))
@@ -287,21 +427,29 @@ internal sealed partial class DiplomacyService
     }
     /// <summary>Resources in the player's active deals, whether or not a war suspends them: their counts need the full
     /// answer of <see cref="AvailableResourceCount"/>.</summary>
-    public IReadOnlyCollection<string> ExchangedResources(Simulation sim, int player) => Read(sim).Deals
-        .Where(d => d.Status == DiplomaticDealStatus.Active && (d.Proposer == player || d.Recipient == player))
-        .SelectMany(d => d.Items).Where(i => i.Kind == TradeItemKind.Resource).Select(i => i.ContentId).ToHashSet(StringComparer.Ordinal);
+    public IReadOnlyCollection<string> ExchangedResources(Simulation sim, int player)
+    {
+        HashSet<string>? result = null;
+        foreach (var d in ActiveDealList(sim))
+        {
+            if (d.Proposer != player && d.Recipient != player) continue;
+            foreach (var i in d.Items)
+                if (i.Kind == TradeItemKind.Resource) (result ??= new(StringComparer.Ordinal)).Add(i.ContentId);
+        }
+        return result ?? (IReadOnlyCollection<string>)Array.Empty<string>();
+    }
     /// <summary>Gold per turn the player's live deals promise; <see cref="SettleDeals"/> pays it after every player's
     /// Gold phase.</summary>
     public (long Income, long Expenses) GoldPerTurn(Simulation sim, int player)
     {
         long income = 0, expenses = 0;
-        foreach (var deal in Read(sim).Deals.OrderBy(d => d.Id))
+        foreach (var deal in ActiveDealList(sim))
         {
-            if (deal.Status != DiplomaticDealStatus.Active) continue;
             if (deal.Proposer != player && deal.Recipient != player) continue;
             if (sim.TeamOf(deal.Proposer).Wars.Contains(sim.TeamOf(deal.Recipient).Id)) continue;
-            foreach (var item in deal.Items.Where(i => i.Kind == TradeItemKind.GoldPerTurn))
+            foreach (var item in deal.Items)
             {
+                if (item.Kind != TradeItemKind.GoldPerTurn) continue;
                 if (item.FromPlayer == player) expenses += item.Amount;
                 else income += item.Amount;
             }
@@ -311,8 +459,13 @@ internal sealed partial class DiplomacyService
     public long ResourceBalance(Simulation sim, int player, string resource)
     {
         long balance = 0;
-        foreach (var d in Read(sim).Deals.Where(d => Live(sim, d) && (d.Proposer == player || d.Recipient == player)))
-            foreach (var i in d.Items.Where(i => i.Kind == TradeItemKind.Resource && i.ContentId == resource)) balance += i.FromPlayer == player ? -i.Amount : i.Amount;
+        foreach (var d in ActiveDealList(sim))
+        {
+            if ((d.Proposer != player && d.Recipient != player) || !Live(sim, d)) continue;
+            foreach (var i in d.Items)
+                if (i.Kind == TradeItemKind.Resource && i.ContentId == resource)
+                    balance += i.FromPlayer == player ? -i.Amount : i.Amount;
+        }
         return balance;
     }
     /// <summary>The city's own network copies, capped by what exports leave in its group, plus imports when the city is linked to the capital.</summary>
@@ -352,7 +505,7 @@ internal sealed partial class DiplomacyService
     private static (IReadOnlyDictionary<string, long> Exports, IReadOnlyDictionary<string, long> Imports) ResourceFlows(Simulation sim, int player)
     {
         Dictionary<string, long>? exports = null, imports = null;
-        foreach (var deal in Read(sim).Deals)
+        foreach (var deal in ActiveDealList(sim))
         {
             if (!Live(sim, deal)) continue;
             bool party = deal.Proposer == player || deal.Recipient == player;
@@ -386,21 +539,38 @@ internal sealed partial class DiplomacyService
     }
     private static bool CanSettle(Simulation sim, DiplomaticDeal deal)
     {
-        var resources = deal.Items.Where(i => i.Kind == TradeItemKind.Resource).ToArray();
-        if (ValidateAssets(sim, resources, deal.Id) is not null) return false;
-        var gold = deal.Items.Where(i => i.Kind == TradeItemKind.GoldPerTurn).ToArray();
-        // Both sides transfer together. Incoming gold can fund the other side of this deal.
-        foreach (int player in new[] { deal.Proposer, deal.Recipient })
+        bool hasResource = false;
+        long proposerNet = 0, recipientNet = 0;
+        for (int i = 0; i < deal.Items.Count; i++)
         {
-            long net = gold.Sum(i => i.FromPlayer == player ? -i.Amount : i.Amount);
-            if (sim.State.PlayerById(player).Treasury + net < 0) return false;
+            var item = deal.Items[i];
+            if (item.Kind == TradeItemKind.Resource) hasResource = true;
+            else if (item.Kind == TradeItemKind.GoldPerTurn)
+            {
+                if (item.FromPlayer == deal.Proposer) { proposerNet -= item.Amount; recipientNet += item.Amount; }
+                else { recipientNet -= item.Amount; proposerNet += item.Amount; }
+            }
         }
+        if (hasResource)
+        {
+            var resources = deal.Items.Where(i => i.Kind == TradeItemKind.Resource).ToArray();
+            if (ValidateAssets(sim, resources, deal.Id) is not null) return false;
+        }
+        // Both sides transfer together. Incoming gold can fund the other side of this deal.
+        if (proposerNet < 0 && sim.State.PlayerById(deal.Proposer).Treasury + proposerNet < 0) return false;
+        if (recipientNet < 0 && sim.State.PlayerById(deal.Recipient).Treasury + recipientNet < 0) return false;
         return true;
     }
+    private static bool IsExpiredFinished(DiplomaticDeal d, int turn) =>
+        d.Status is DiplomaticDealStatus.Completed or DiplomaticDealStatus.Cancelled
+        && turn - Math.Max(d.ProposedTurn, Math.Max(d.StartedTurn, d.LastSettledTurn)) > FinishedDealRetentionTurns;
+
     internal void SettleDeals(Simulation sim)
     {
-        foreach (var d in Read(sim).Deals.Where(d => d.Status == DiplomaticDealStatus.Active).OrderBy(d => d.Id))
+        var active = ActiveDealList(sim);
+        for (int i = 0; i < active.Length; i++)
         {
+            var d = active[i];
             if (d.LastSettledTurn == sim.State.Turn) continue;
             // Terms laid since the deal was signed (an embargo, a council's sanctions) end it like a war does.
             if (!Live(sim, d) || !CanSettle(sim, d)
@@ -411,6 +581,16 @@ internal sealed partial class DiplomacyService
             }
             TransferGold(sim, d, TradeItemKind.GoldPerTurn);
             d.LastSettledTurn = sim.State.Turn;
+        }
+        var deals = Read(sim).Deals;
+        int turn = sim.State.Turn;
+        for (int i = 0; i < deals.Count; i++)
+        {
+            if (IsExpiredFinished(deals[i], turn))
+            {
+                Edit(sim).Deals.RemoveAll(d => IsExpiredFinished(d, turn));
+                break;
+            }
         }
     }
 }

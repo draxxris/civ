@@ -271,6 +271,8 @@ public sealed class AiContext
     public T Derived<T>(string key, Func<T> compute) where T : class =>
         // A valuer asks for its value once per subject: look it up before building a factory for a miss.
         (T)(_segment.Derived.TryGetValue(key, out var held) ? held : _segment.Derived.GetOrAdd(key, _ => new Lazy<object>(compute))).Value;
+    /// <summary>Copies of every resource on the trade network at the capital, imports included.</summary>
+    internal IReadOnlyDictionary<string, long> HeldResources => _segment.HeldResources.Value;
     internal CityView ViewOf(City city) => _segment.Views.GetOrAdd(city.Id,
         _ => new Lazy<CityView>(() => CityView.Build(this, city))).Value;
     /// <summary>The city's <see cref="CityView.HappyMargin"/>: from its view when this segment has built one, else from

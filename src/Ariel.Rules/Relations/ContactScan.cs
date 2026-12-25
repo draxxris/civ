@@ -38,6 +38,9 @@ internal sealed class ContactScan
     private Dictionary<int, (int Tile, int Team)> _units = new(), _unitsNow = new();
     // Unmet pairs, by team pair, at the last scan and now.
     private bool[] _unmetPairs = [], _unmetPairsNow = [];
+    // Met pairs stamped per FindUnmet call to avoid string key allocations.
+    private int[] _metMark = [];
+    private int _metRound;
     // Per team: unmet, occupying or observing the tile visited, present, and present and negotiating (FindUnmet).
     private bool[] _unmet = [], _occupant = [], _observer = [], _present = [], _negotiates = [];
     private bool _meets;
@@ -52,7 +55,12 @@ internal sealed class ContactScan
         var state = sim.State;
         var grid = state.Grid;
         bool compare = Prepare(sim);
-        if (!FindUnmet(sim, relations)) { _compared = false; return; }
+        if (!FindUnmet(sim, relations))
+        {
+            (_unmetPairs, _unmetPairsNow) = (_unmetPairsNow, _unmetPairs);
+            _compared = true;
+            return;
+        }
         compare &= Subset(_unmetPairsNow, _unmetPairs);
         (_unmetPairs, _unmetPairsNow) = (_unmetPairsNow, _unmetPairs);
         _compared = true;
@@ -142,6 +150,7 @@ internal sealed class ContactScan
             _unmet = new bool[span]; _occupant = new bool[span]; _observer = new bool[span]; _present = new bool[span];
             _negotiates = new bool[span];
             _unmetPairs = new bool[span * span]; _unmetPairsNow = new bool[span * span];
+            _metMark = new int[span * span]; _metRound = 0;
         }
         _units.Clear();
         (_plots, _span, _blocks) = (plots, span, blocks);
@@ -170,17 +179,22 @@ internal sealed class ContactScan
         Array.Clear(_unmetPairsNow);
         _unmetTeams.Clear();
         foreach (var team in teams) _negotiates[team.Id] = _present[team.Id] && PlayerRules.TeamNegotiates(sim, team.Id);
+        if (++_metRound == int.MaxValue) { Array.Clear(_metMark); _metRound = 1; }
+        foreach (var r in RelationsService.Read(sim).Relations.Values)
+            if (r.First < _span && r.Second < _span)
+                _metMark[r.First * _span + r.Second] = _metMark[r.Second * _span + r.First] = _metRound;
         bool any = false;
         for (int i = 0; i < teams.Count; i++)
         {
             int a = teams[i].Id;
             if (!_negotiates[a]) continue;
+            int row = a * _span;
             for (int j = i + 1; j < teams.Count; j++)
             {
                 int b = teams[j].Id;
-                if (a == b || !_negotiates[b] || relations.HasMet(sim, a, b)) continue;
+                if (a == b || !_negotiates[b] || _metMark[row + b] == _metRound) continue;
                 _unmet[a] = _unmet[b] = true;
-                _unmetPairsNow[a * _span + b] = _unmetPairsNow[b * _span + a] = true;
+                _unmetPairsNow[row + b] = _unmetPairsNow[b * _span + a] = true;
                 any = true;
             }
         }
