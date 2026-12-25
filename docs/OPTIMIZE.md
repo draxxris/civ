@@ -366,6 +366,10 @@ ______________________________________________________________________
        │
        ▼
 [Pass 56: Dec 25, 2026] Late-Game Turns: Deal Indexing & Pruning, Attitude Tier Fast Path, Strategic Resources, Contact Scan, and Air Interception
+                        (Commit: ddabdba3)
+       │
+       ▼
+[Pass 57: Dec 25, 2026] SightLedger Dirty-Team Bitmasks & Visibility Bit-Scans
 ```
 
 ______________________________________________________________________
@@ -10956,6 +10960,8 @@ passes:
 |                                         |                      | Same                                                       | `ai:diplomacy` / `ai:strategic_resources` | 60,020 / 6,800 ms | 1,963 / 76 ms | **-96.7% (30.6×) / -98.9% (89×)** |
 |                                         |                      | Same                                                       | `relations:discover_contacts` / `air_combat:planner` | 1,022 / 1,185 ms | 505 / 1,187 ms (alloc 157→19 / 309→241 MiB) | **-50.6% / -22.0% alloc** |
 |                                         |                      | Same                                                       | Save size / Stored deals (turn 1110) | 14 MB / 21,848 | 6.4 MB / 1,268 | **-54% / -94.2%** |
+| **Pass 57: `SightLedger` Dirty-Team Bitmasks & Bit-Scans** | — | Same (`s3-t1100.json`, turns 1101–1110, `--waves 1`) | `world:sight_recompute` (3,000 calls) | 2,284 ms | 1,926 ms | **-15.7%** |
+|                                         |                      | Same                                                       | Wall time (10 turns) / Turn 1110 | 25.4 s / 1,606 ms | 24.5 s / 1,514 ms | **-3.5% / -5.7%** |
 
 ## Minimap on a late Gigantic map (2026-12-24)
 
