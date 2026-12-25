@@ -175,6 +175,8 @@ def patch(ship, cell, f, u0, u1, v0, v1, nu=2, nv=2, hint=None, nf=None, seam=SE
 # the tone at a plate's edge, lighter than the mech's because plates here lie edge to edge, so two borders meet; the
 # owner colour is dark, and takes a lighter one still
 PLATE_EDGE = {"blue": .36}
+# the paints a hull is made of: the rest (glass, gun metal, tyres, glows) is never plated
+PLATE_CELLS = ("white", "cream", "grey", "blue", "yellow", "orange", "shade")
 
 
 def plate_up(ship, look):
@@ -221,7 +223,7 @@ def cuts(line, a, b, size, least=1):
     return [a] + [float(np.interp(walked[-1] * k / n, walked, ts)) for k in range(1, n)] + [b]
 
 
-def armour(ship, cell, f, u, v, hint, shade=1.0, studs=True):
+def armour(ship, cell, f, u, v, hint, shade=1.0, studs=True, most=4, round_=0.0):
     """One shared panel of the surface f(u, v) over u=(u0, u1), v=(v0, v1), a stud at each corner."""
     skin = ship.look.skin
     (u0, u1), (v0, v1) = u, v
@@ -237,8 +239,10 @@ def armour(ship, cell, f, u, v, hint, shade=1.0, studs=True):
     narrow = min(np.linalg.norm(corner[0][0] - corner[0][1]), np.linalg.norm(corner[1][0] - corner[1][1]),
                  np.linalg.norm(corner[0][0] - corner[1][0]), np.linalg.norm(corner[0][1] - corner[1][1]))
     # enough points to follow the curve, and no more
-    step = ship.look.panel / 4
-    nu, nv = (min(max(int(math.ceil(l / step)), 2), 5) + 1 for l in (lu, lv))
+    step = ship.look.panel / 3
+    nu, nv = (min(max(int(math.ceil(l / step)), 2), most) + 1 for l in (lu, lv))
+    if round_:  # a turned part's sides, round_ radians of them, keep the roundness the game's lighting shows
+        nv = max(nv, int(math.ceil(round_ / (math.pi / 12))) - 1)
     size = .27  # the part of its cell one of the mech's panels is painted from
     panel_plates.curved(ship, cell, f, u, v, hint=hint, nu=nu, nv=nv, width=skin["width"], seam=skin["seam"],
                         lift=skin["lift"], edge=PLATE_EDGE.get(cell, skin["edge"]), rivet=skin["rivet"],
@@ -265,6 +269,8 @@ def oriented(ship, cell, pts, out, shade=1.0, uvs=None):
 
 def face(ship, cell, pts, out, w=W * 1.4, seam=SEAM, shade=1.0, rivets=False):
     """A flat convex panel whose colour darkens toward every edge."""
+    if plated(ship) and cell in PLATE_CELLS and _flat_plate(ship, cell, pts, out, shade):
+        return
     seam = seam_for(cell, seam)
     pts = [np.asarray(p, float) for p in pts]
     pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-6]
@@ -299,6 +305,34 @@ def face(ship, cell, pts, out, w=W * 1.4, seam=SEAM, shade=1.0, rivets=False):
     if rivets:
         for p in inner:
             bolt(ship, p + unit(mid - p) * w * 1.2, n, w * .55)
+
+
+def _flat_plate(ship, cell, pts, out, shade):
+    """face() as a shared plate, cut to the mech's panel length; False for a fitting too small to be plating."""
+    look = ship.look
+    pts = [np.asarray(p, float) for p in pts]
+    pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-5]
+    if len(pts) < 3:
+        return True
+    edges = [np.linalg.norm(pts[i] - pts[i - 1]) for i in range(len(pts))]
+    area = np.linalg.norm(sum(np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts)))) / 2
+    # too small, or a strip too thin to show a face between its seams
+    if area < (.035 * look.k) ** 2 or 2 * area / max(edges) < .022 * look.k:
+        return False
+    # an aircraft's facets are narrower than a hull's plates: one wide enough for two studs abreast takes the riveted
+    # plate, the rest a plain bevel
+    wide = 2 * area / max(edges) > .04 * look.k
+    style = dict(look.skin if wide else look.block, edge=PLATE_EDGE.get(cell, look.skin["edge"]))
+
+    def draw(ship, cell, pts, out, shade=1.0):
+        panel_plates.face(ship, cell, pts, out, small_area=(.004 if wide else 1) * look.k ** 2, bevel=look.bevel,
+                          shade=shade, grain=look.grain, **style)
+
+    if len(pts) == 4 and max(edges) > look.panel * 1.4:
+        panel_plates.tiled(ship, cell, pts, out, look.panel, face=draw, shade=shade)
+    else:
+        draw(ship, cell, pts, out, shade)
+    return True
 
 
 def plate(ship, cell, top, thick, under=None, side=None, w=W * 1.4, rivets=False, shade=1.0):
@@ -366,12 +400,12 @@ class Body:
         pick = cells if callable(cells) else (lambda i, z, a: cells)
         if plated(ship):
             self._plates(ship, zs, pick, arcs, shade_below)
-        for i in range(0 if plated(ship) else len(zs) - 1):
+        for i in range(len(zs) - 1):
             z0, z1 = zs[i], zs[i + 1]
             for a0, a1 in zip(arcs[:-1], arcs[1:]):
                 am = (a0 + a1) / 2
                 cell = pick(i, (z0 + z1) / 2, am % TAU)
-                if cell is None:
+                if cell is None or plated(ship) and cell in PLATE_CELLS:  # already plated
                     continue
                 hint = lambda p: V(p[0] - self.x, p[1] - self.centre(p[2]), 0)
                 shade = shade_below if math.sin(am) < -.5 else 1.0
@@ -386,7 +420,8 @@ class Body:
         """The skin as shared armour panels: the builder's bands and arcs only say which colour goes where, and each
         stretch of one colour is cut into panels of the mech's size."""
         size = ship.look.panel
-        keys = [tuple(pick(i, (zs[i] + zs[i + 1]) / 2, (a0 + a1) / 2 % TAU) for a0, a1 in zip(arcs[:-1], arcs[1:]))
+        paint = lambda cell: cell if cell in PLATE_CELLS else None  # glass and the rest stay the builder's
+        keys = [tuple(paint(pick(i, (zs[i] + zs[i + 1]) / 2, (a0 + a1) / 2 % TAU)) for a0, a1 in zip(arcs[:-1], arcs[1:]))
                 for i in range(len(zs) - 1)]
         for first, past, column in runs(keys):
             z_cuts = cuts(lambda z: self.point(z, math.pi / 2), zs[first], zs[past], size)
@@ -454,9 +489,11 @@ class Wing:
             # the underside is hardly seen from the game's camera: two panels are enough for it
             below = (chords[0], .35, chords[-1]) if len(chords) > 3 else chords
             for side, breaks in ((1, chords), (-1, below)):
-                for j in range(0 if plated(ship) else len(breaks) - 1):
+                for j in range(len(breaks) - 1):
                     c0, c1 = breaks[j], breaks[j + 1]
                     name = pick(i, j, side) if side > 0 or under is None else under
+                    if plated(ship) and name in PLATE_CELLS:  # already plated, below
+                        continue
                     # u = sqrt of the chord, so that the rounded leading edge gets its points
                     patch(ship, name, lambda s, u, side=side: self.point(s, u * u, side), spans[i], spans[i + 1],
                           math.sqrt(c0), math.sqrt(c1), nu=nu, nv=nv, hint=lambda p, side=side: self.N * side, seam=seam,
@@ -479,7 +516,8 @@ class Wing:
         size = ship.look.panel
         for side in (1, -1):
             breaks = chords if side > 0 or len(chords) <= 3 else (chords[0], .35, chords[-1])
-            keys = [tuple(pick(i, j, side) if side > 0 or under is None else under for j in range(len(breaks) - 1))
+            paint = lambda cell: cell if cell in PLATE_CELLS else None
+            keys = [tuple(paint(pick(i, j, side) if side > 0 or under is None else under) for j in range(len(breaks) - 1))
                     for i in range(len(spans) - 1)]
             point = lambda s, c, side=side: self.point(s, c, side)
             for first, past, row in runs(keys):
@@ -543,9 +581,10 @@ def revolve(ship, at, axis, profile, sides=24, panels=4, seam=SEAM, w=W, shade=1
 
     bands = [side_normal(i) for i in range(len(pts) - 1)]
     seg = max(sides // panels, 1)
+    done = _revolve_plates(ship, at, d, a, b, profile, bands, squash, shade) if plated(ship) else ()
     for i in range(len(pts) - 1):
         cell = profile[i][2]
-        if cell is None:
+        if cell is None or i in done:
             continue
         ends = []
         for k, j in ((i, i - 1), (i + 1, i + 1)):
@@ -575,6 +614,46 @@ def revolve(ship, at, axis, profile, sides=24, panels=4, seam=SEAM, w=W, shade=1
 
             patch(ship, cell, f, 0, 1, v0, v1, nu=1, nv=seg, nf=nf, seam=seam, w=w, shade=shade,
                   rim=(not thin and breaks(i - 1), not thin and breaks(i + 1), panels > 1, panels > 1))
+
+
+def _revolve_plates(ship, at, d, a, b, profile, bands, squash, shade):
+    """The shared armour panels over a turned part: each smooth run of one paint that is big enough to be plating.
+    Returns the bands it drew."""
+    size, k = ship.look.panel, ship.look.k
+    groups = []
+    for i in range(len(profile) - 1):
+        cell = profile[i][2]
+        if min(profile[i][1], profile[i + 1][1]) < .02 * k:  # the tip of a cone is no plate
+            cell = None
+        if groups and groups[-1][0] == cell and groups[-1][1][-1] == i - 1 and np.dot(bands[i - 1], bands[i]) > 0.72:
+            groups[-1][1].append(i)
+        else:
+            groups.append((cell, [i]))
+    done = set()
+    for cell, group in groups:
+        if cell not in PLATE_CELLS:
+            continue
+        line_ = [profile[i][:2] for i in range(group[0], group[-1] + 2)]
+        walked = np.concatenate([[0], np.cumsum([math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(line_, line_[1:])])])
+        along, radii = [p[0] for p in line_], [p[1] for p in line_]
+        widest = max(radii)
+        if walked[-1] < .035 * k or widest < .028 * k:
+            continue
+
+        def f(u, v, walked=walked, along=along, radii=radii):
+            t, r = float(np.interp(u, walked, along)), float(np.interp(u, walked, radii))
+            return at + d * t + (a * math.cos(v) + b * math.sin(v) * squash) * r
+
+        around = max(int(TAU * widest / size + .5), 3)  # curved() needs each within a third of the way round
+        u_cuts = cuts(lambda u: at + d * float(np.interp(u, walked, along)) + a * float(np.interp(u, walked, radii)),
+                      0, walked[-1], size)
+        for u0, u1 in zip(u_cuts[:-1], u_cuts[1:]):
+            for n in range(around):
+                v0, v1 = -math.pi / 2 + TAU * n / around, -math.pi / 2 + TAU * (n + 1) / around
+                vm = (v0 + v1) / 2
+                armour(ship, cell, f, (u0, u1), (v0, v1), a * math.cos(vm) + b * math.sin(vm), shade, most=6, round_=v1 - v0)
+        done.update(group)
+    return done
 
 
 def unit2(a):

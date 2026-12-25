@@ -7,9 +7,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_air import *  # noqa: E402,F403
+from panel_plates import matched  # noqa: E402
 
 ship = Ship()
 ship.part("airframe")
+plate_up(ship, matched("f117", (0.92, 0.39, 1.1)))  # the built model's extents
 Y = .09
 # (z, half width, half top width, top, shoulder, bottom)
 SECTIONS = [(.59, .026, .010, .000, -.006, -.022), (.46, .070, .022, .036, .020, -.040), (.30, .118, .042, .070, .040, -.055),

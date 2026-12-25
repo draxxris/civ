@@ -4,13 +4,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import kit_air
 from kit_air import *  # noqa: E402,F403
-
-kit_air.LIGHT_SEAM = .66
+from panel_plates import matched  # noqa: E402
 
 ship = Ship()
 ship.part("airframe")
+plate_up(ship, matched("jet_fighter", (0.94, 0.41, 1.1)))  # the built model's extents
 Y = .12
 body = Body([(-.43, .052), (-.34, .062), (-.15, .068), (.05, .070), (.20, .068), (.32, .058), (.42, .038), (.54, .004)],
             centre=[(-.43, Y + .008), (.20, Y), (.42, Y - .012), (.54, Y - .022)])
