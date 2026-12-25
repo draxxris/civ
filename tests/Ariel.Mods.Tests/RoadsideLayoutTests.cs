@@ -137,6 +137,60 @@ public sealed class RoadsideLayoutTests
 
     [Theory]
     [MemberData(nameof(Connections))]
+    public void Bending_rows_keep_off_the_roads_and_meet_at_every_joint(int connections)
+    {
+        var rows = Trellis with { Bends = true };
+        foreach (var (name, plan) in All(connections))
+        {
+            var ground = Ground(plan);
+            var cells = ContourRows.Cells(ground, plan, rows, 5);
+            int straight = RoadsideRows.Cells(ground, rows, 5).Count;
+            Assert.True(cells.Count >= 0.85f * straight, $"{name}: {cells.Count} cells where straight rows hold {straight}");
+            float half = rows.Step / 2;
+            AssertClear(name, plan, cells.SelectMany(c => new[] { c.Centre, c.Centre - c.Along * half, c.Centre + c.Along * half }));
+            for (int i = 1; i < cells.Count; i++)
+            {
+                if (cells[i - 1].Closes) continue;
+                var (a, b) = (cells[i - 1], cells[i]);
+                Assert.True(Vector2.Distance(a.Centre + a.Along * half, b.Centre - b.Along * half) < 0.002f
+                    || Vector2.Distance(a.Centre - a.Along * half, b.Centre + b.Along * half) < 0.002f, $"{name}: a row is broken");
+                Assert.True(Vector2.Dot(a.Along, b.Along) >= MathF.Cos(ContourRows.MostBend) - 0.001f, $"{name}: a row turns sharply");
+            }
+            Assert.Equal(cells, ContourRows.Cells(ground, plan, rows, 5));
+            // Fruit never hangs on the far side, and no two rows meet at a post.
+            Assert.All(cells, c => Assert.True(c.Across.Y > -0.26f, $"{name}: faces away, {c.Along}"));
+            var ends = new List<(int Row, Vector2 At)>();
+            for (int i = 0, row = 0; i < cells.Count; i++)
+            {
+                ends.Add((row, cells[i].Centre - cells[i].Along * half));
+                ends.Add((row, cells[i].Centre + cells[i].Along * half));
+                if (cells[i].Closes) row++;
+            }
+            Assert.All(ends, e => Assert.All(ends.Where(o => o.Row != e.Row),
+                o => Assert.True(Vector2.Distance(e.At, o.At) > 0.05f, $"{name}: rows meet at {e.At - Centre}")));
+        }
+    }
+
+    [Fact]
+    public void Rows_round_a_bend_in_the_road_bend_with_it()
+    {
+        var plan = Roads(RouteLook.Road, 0.4f, 0, 2);
+        var cells = ContourRows.Cells(Ground(plan), plan, Trellis with { Bends = true }, 5);
+        Assert.Contains(Enumerable.Range(1, cells.Count - 1),
+            i => !cells[i - 1].Closes && Vector2.Dot(cells[i - 1].Along, cells[i].Along) < MathF.Cos(0.1f));
+    }
+
+    [Fact]
+    public void No_more_cells_are_planted_than_the_crop_wants()
+    {
+        var plan = Roads(RouteLook.Road, 0.4f, 0, 2);
+        var cells = ContourRows.Cells(Ground(plan), plan, Trellis with { Bends = true, Most = 9 }, 5);
+        Assert.Equal(9, cells.Count);
+        Assert.True(cells[^1].Closes);
+    }
+
+    [Theory]
+    [MemberData(nameof(Connections))]
     public void Fields_lie_whole_between_the_roads(int connections)
     {
         foreach (var (name, plan) in All(connections))

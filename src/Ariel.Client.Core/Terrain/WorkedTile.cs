@@ -118,7 +118,8 @@ internal sealed class WorkedTile
         if (ground != null)
         {
             ground.Clear(built);
-            return RoadsideRows.Cells(ground, rows, Site.Seed);
+            return rows is { Bends: true, Joined: true } ? ContourRows.Cells(ground, Road!, rows, Site.Seed)
+                : RoadsideRows.Cells(ground, rows, Site.Seed);
         }
         var taken = GroundTaken(field);
         return CropPlan.Cells(_middle, Site.Along, rows, Site.Seed, p => taken(p) || built(p));
