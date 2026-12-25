@@ -10,9 +10,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_tanks import (Ship, V, across, barrel, lathe, plate, round_bar, shell, split, bolt, bolts, box, cyl, flat, gun, loft, mirrored, panel, ring_at, track, unit,  # noqa: E402
                        wheel, write)
 from kit_tanks import soften  # noqa: E402
+from panel_plates import hold  # noqa: E402
 
 soften(edge=.40, near=.70, foot=.60)
 
+hold("tank", (.810, .669, 1.287))  # the built model's extents: the mech's rivets
 ship = Ship()
 ship.part("hull")
 
@@ -41,9 +43,19 @@ for side in (1, -1):
         cyl(ship, "yellow", (side * .13, .125, .545), (side * .17, .125, .545), .010, 6)
         cyl(ship, "yellow", (side * .13, .125, .545), (side * .13, .155, .515), .009, 6)
         cyl(ship, "yellow", (side * .17, .125, .545), (side * .17, .155, .515), .009, 6)
-box(ship, "light", (0, .185, .520), (.36, .030, .022), pitch=-.55)
-bolts(ship, (-.17, .188, .533), (.17, .188, .533), 9, (0, .5, .85), .0055)
-bolts(ship, (-.19, .236, .482), (.19, .236, .482), 8, (0, .8, .6), .0055)
+
+
+def panels(cell, x0, x1, near, far, count, out):
+    """Riveted plates side by side from x0 to x1, between the (y, z) edges near and far."""
+    for k in range(count):
+        a, b = x0 + (x1 - x0) * k / count, x0 + (x1 - x0) * (k + 1) / count
+        plate(ship, cell, [V(a, *near), V(b, *near), V(b, *far), V(a, *far)], out, width=.012, lift=.006, rivets=1)
+
+
+# the nose: two plates on the upper slope, two under it, and a row across the deck ahead of the casemate
+panels("paint", -.212, .212, (.170, .530), (.262, .450), 2, V(0, .8, .8))
+panels("paint", -.212, .212, (.080, .400), (.170, .530), 2, V(0, -.8, .6))
+panels("paint", -.212, .212, (.262, .450), (.262, .350), 2, V(0, 1, 0))
 
 # fenders with their flaps
 for side in (1, -1):
@@ -51,9 +63,10 @@ for side in (1, -1):
     across(ship, "paint", [(-.48, .258), (.44, .258), (.44, .278), (-.48, .278)], x0, x1)
     across(ship, "paint", [(.44, .258), (.565, .212), (.572, .228), (.44, .278)], x0, x1)
     across(ship, "paint", [(-.565, .205), (-.48, .258), (-.48, .278), (-.572, .222)], x0, x1)
-    bolts(ship, (side * .298, .278, -.46), (side * .298, .278, .43), 20, (0, 1, 0))
-    for z in (.46, .50, .54):
-        bolt(ship, (side * .292, .278 - (z - .44) * .40, z), (0, 1, .4))
+    # the fender's top in four plates, and one down its front slope
+    for za, zb in zip((-.48, -.25, -.02, .21), (-.25, -.02, .21, .44)):
+        panels("paint", x0, x1, (.278, zb), (.278, za), 1, V(0, 1, 0))
+    panels("paint", x0, x1, (.228, .572), (.278, .440), 1, V(0, 1, .4))
     cyl(ship, "yellow", (side * .302, .295, -.36), (side * .302, .295, .30), .008, 6)
     for z in (-.34, -.05, .26):
         box(ship, "gun", (side * .302, .286, z), (.012, .016, .012))

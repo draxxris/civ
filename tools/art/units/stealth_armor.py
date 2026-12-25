@@ -9,8 +9,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_tanks import (Ship, V, across, across_p, barrel, block, bolt, box, curved, cyl, flat, loft, plate,  # noqa: E402
                        round_bar, track, unit, wheel, write)
+from panel_plates import hold  # noqa: E402
 
 TAU = math.tau
+hold("stealth_armor", (1.035, .539, 1.681), seams=True)  # the built model's extents: the mech's rivets and no heavier seams
 ship = Ship()
 
 A, B = .400, .625  # the shell's half width and half length

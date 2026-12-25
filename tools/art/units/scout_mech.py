@@ -10,10 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_mechs import (Ship, V, X, Y, Z, barrel, chunk, decal, disc, flat, joint, lathe, piston, plate,  # noqa: E402
                        rod, shift, skin, slab, shipkit, torus, unit, v3, write)
 from kit_tanks import curved  # noqa: E402
+from panel_plates import hold  # noqa: E402
 
 TAU = math.tau
 shipkit.CELLS["paint"] = (*shipkit.CELLS["paint"][:2], (232, 232, 224), "metal")
 shipkit.CELLS["light"] = (*shipkit.CELLS["light"][:2], (194, 198, 196), "metal")
+hold("scout_mech", (.979, 1.052, .723))  # the built model's extents: the mech's rivets
 ship = Ship()
 
 

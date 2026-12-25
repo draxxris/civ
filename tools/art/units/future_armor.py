@@ -10,11 +10,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_tanks import (Ship, V, barrel, block, bolt, box, curved, cyl, flat, lathe, loft, mirrored, plate, ring_at,  # noqa: E402
                        round_bar, shell, torus, unit, write)
 from kit_tanks import soften  # noqa: E402
+from panel_plates import hold  # noqa: E402
 
 # many small plates: lighter seams, and (below) a lighter skin under the plates where it shows through them
 soften(edge=.55, near=.80, foot=.70)
 
 TAU = math.tau
+hold("future_armor", (.963, .605, 1.086))  # the built model's extents: the mech's rivets
 ship = Ship()
 
 # ---------------------------------------------------------------------- the four fans
@@ -44,8 +46,9 @@ for n, px, pz in PODS:
             r = R * 1.0 + (R * .95 - R) * max(v - .050, 0) / .028 + .003
             return V(px + r * math.cos(u), v + LOW, pz + r * math.sin(u))
 
+        # no rivets round the fans' cylindrical edges
         curved(ship, "paint", casing, (t, t + TAU / 6), (.031, .076), V(px, .05 + LOW, pz), nu=3, nv=2,
-               width=.011, seam=.004, lift=.002, rivets=.13, rivet=.0055)
+               width=.011, seam=.004, lift=.002)
         a = TAU * (k + .06) / 6
         box(ship, "yellow", (px + math.cos(a) * R * .93, .090 + LOW, pz + math.sin(a) * R * .93), (.026, .012, .018),
             yaw=-a)

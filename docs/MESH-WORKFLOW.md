@@ -240,7 +240,9 @@ Paths are under `src/Ariel.Godot/`. The ship node names and attack styles are li
 
 Metal units share one panel system, `tools/art/units/panel_plates.py`, whose look is the assault mech's: geometry plates
 with dark, bevelled edges and domed rivets, never a painted texture. A unit of another size takes
-`panel_plates.matched(name, extents)`, which keeps seams, rivets and panel lengths the same on the screen. The ACV
+`panel_plates.matched(name, extents)`, which keeps seams, rivets and panel lengths the same on the screen. A builder that keeps its own panel
+sizes calls `panel_plates.hold(name, extents)` for the mech's rivets (`seams=True` also holds its seams to the weight of
+abutting plates). The ACV
 (`Vehicle.plated`), the cruiser and the fighter (`kit_air.plate_up`) show the three kinds of surface. What is painted or
 set onto a plated face goes out by the look's `lift`. Compare units with
 `mise run art:unit-render -- MODEL.glb OUT.png --ppu 700`, which draws them at one scale.

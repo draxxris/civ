@@ -9,10 +9,11 @@ with darkened feet (`FOOT`).
     chunk()   a chamfered block from a to b        slab()   a turned box
     tiled()   a wall quad cut into panels          curved() a panel of a smooth surface
     stud()    one rivet dome                       soften() lighter seams and rivets for this process
+                                                  hold()   the mech's rivets and seam weight over a builder's own sizes
 
 The defaults (SKIN for hull plating, BLOCK for blocks) are the assault mech's, in its model units. A unit drawn at another
 scale takes matched(), which keeps the same sizes on the screen. kit_tanks and kit_mechs wrap these with the defaults their
-builders were made with.
+builders were made with; those builders call hold() where their sizes differ from the mech's on the screen.
 """
 from __future__ import annotations
 
@@ -58,6 +59,34 @@ def soften(edge, near, foot):
     a grid of black lines at game size. It lasts for the process, which builds one model."""
     global EDGE, NEAR, FOOT
     EDGE, NEAR, FOOT = edge, near, foot
+
+
+# What hold() sets for this process: the rivet head every panel takes, and the limits its border keeps within
+HEAD: float | None = None
+BORDER: tuple[float, float, float] | None = None  # widest width, widest seam, darkest edge
+# of the mech's: plates set edge to edge lay two borders side by side, which together must not outweigh the mech's
+ABUTTING = dict(width=.5, seam=.5, edge=.26)
+
+
+def hold(name, extents, seams=False):
+    """For unit `name`'s builder, which chooses its own panel sizes: every panel rivet after this call is the
+    mech's steel dome at the mech's size on the screen, at the corners only, whatever the caller asked for. seams also narrows and lightens any border
+    heavier than that of plates which abut."""
+    global HEAD, BORDER
+    k = matched(name, extents).k
+    HEAD = RIVET * k
+    if seams:
+        BORDER = (SKIN["width"] * ABUTTING["width"] * k, SKIN["seam"] * ABUTTING["seam"] * k, ABUTTING["edge"])
+
+
+def _held(width, seam, edge, rivets, rivet, rivet_cell):
+    if HEAD is not None:
+        rivet, rivet_cell = HEAD, SKIN["rivet_cell"]
+        # the mech sets one at each corner: rows of heads that size read as noise
+        rivets = rivets and CORNERS * HEAD / RIVET
+    if BORDER is not None:
+        width, seam, edge = min(width, BORDER[0]), min(seam, BORDER[1]), max(edge, BORDER[2])
+    return width, seam, edge, rivets, rivet, rivet_cell
 
 
 # ---------------------------------------------------------------------- the same size on the screen
@@ -187,7 +216,8 @@ def plate(ship, cell, pts, out, width=SKIN["width"], lift=SKIN["lift"], seam=SKI
     pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-5]
     if len(pts) < 3:
         return
-    edge = EDGE if edge is None else edge
+    width, seam, edge, rivets, rivet, rivet_cell = _held(width, seam, EDGE if edge is None else edge, rivets, rivet,
+                                                      rivet_cell)
     normal = unit(sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3)))
     if np.dot(normal, out) < 0:
         pts, normal = pts[::-1], -normal
@@ -368,7 +398,8 @@ def curved(ship, cell, f, u, v, centre=None, nu=8, nv=8, width=SKIN["width"], se
     at each corner instead. bevelled tilts the normals of the raised rim as plate()'s bevel is tilted; uv is the part of
     the cell the panel is painted from."""
     centre = None if centre is None else np.asarray(centre, float)
-    edge = EDGE if edge is None else edge
+    width, seam, edge, rivets, rivet, rivet_cell = _held(width, seam, EDGE if edge is None else edge, rivets, rivet,
+                                                      rivet_cell)
     (u0, u1), (v0, v1) = u, v
 
     def length(a, b):
