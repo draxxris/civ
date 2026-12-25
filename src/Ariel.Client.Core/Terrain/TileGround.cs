@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Ariel.Client.Terrain;
 
@@ -70,10 +71,11 @@ public sealed class TileGround
     }
 
     /// <summary>The piece of ground a point lies on, or -1 where it is not free or outside the tile.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int PieceAt(Vector2 p)
     {
         int x = (int)MathF.Round((p.X - Centre.X) / Step) + Half, y = (int)MathF.Round((p.Y - Centre.Y) / Step) + Half;
-        return x is >= 0 and < Side && y is >= 0 and < Side ? _piece[y * Side + x] : -1;
+        return (uint)x < Side && (uint)y < Side ? _piece[y * Side + x] : -1;
     }
 
     /// <summary>The places of the raster, <paramref name="every"/>th in each direction, that lie on free ground.</summary>

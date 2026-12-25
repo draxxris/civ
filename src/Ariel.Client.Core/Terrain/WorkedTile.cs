@@ -112,13 +112,13 @@ internal sealed class WorkedTile
     }
 
     /// <summary>The rows of the crop, on the ground between the roads (null for an open tile). They keep to their own tile.</summary>
-    public IReadOnlyList<CropCell> Cells(TileGround? ground, CropRows rows, TerrainField field)
+    public IReadOnlyList<CropCell> Cells(TileGround? ground, CropRows rows, TerrainField field, ContourRows bent)
     {
         var built = YardsTaken(rows.Hides, ground);
         if (ground != null)
         {
             ground.Clear(built);
-            return rows is { Bends: true, Joined: true } ? ContourRows.Cells(ground, Road!, rows, Site.Seed)
+            return rows.Bends ? bent.Cells(ground, Road!, rows, Site.Seed)
                 : RoadsideRows.Cells(ground, rows, Site.Seed);
         }
         var taken = GroundTaken(field);

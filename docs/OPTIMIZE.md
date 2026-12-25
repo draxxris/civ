@@ -10964,3 +10964,29 @@ cities and 4,012 units. Median of fifteen; the minimap collects and paints after
 Markers were first drawn as Godot canvas commands, one or two per marker, repeated for each wrapped copy. With 4,000
 synthetic units and 212 cities that took 170–177 ms per change in the engine. They are now stamped into the picture from
 pre-smoothed sprites, and the engine draws one texture.
+
+## Crop rows that bend with roads (2026-12-25)
+
+`ContourRows`, which lays out a crop on one tile with a road. Averages over 384 road layouts, Debug build, planner reused.
+There is no benchmark task for it: the figures come from a temporary test, and two runs on a shared desktop differed by up
+to 2.7 times, so read the times as rough.
+
+Reusing the planner's storage, skipping squares a contour does not cross and taking fewer roots (layouts unchanged, checked
+cell by cell on vine-sized and ridge-sized rows):
+
+| Joined rows | Before | After |
+|---|---|---|
+| Time per tile | 5.3 ms | 3.5 ms |
+| Allocated per tile | 1,196 KB | 5 KB |
+
+Bent against straight (`RoadsideRows`), which is what these crops used before:
+
+| Crop size | Straight | Bent | Bent allocations |
+|---|---|---|---|
+| Vine | 0.4–1.2 ms | 3.5–4.4 ms | 5 KB |
+| Wheat | 0.4–1.0 ms | 4.2–11.3 ms | 6 KB |
+| Bush | 0.5–1.7 ms | 3.6–6.4 ms | 9 KB |
+| Tree | 0.4–0.5 ms | 2.6–3.0 ms | 3 KB |
+
+Still open: the straight planner runs on every call, as the fallback to compare against. A layout is planned only when
+something about the tile changes, never per frame.
