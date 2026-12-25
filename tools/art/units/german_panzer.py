@@ -9,8 +9,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_tanks import (Ship, V, across, across_p, barrel, block, bolt, bolts, box, cyl, lathe, plate, round_bar, shell, split, stud, octagon, flat, gun, loft, mirrored, panel, ring_at, track, unit,  # noqa: E402
                        wheel, write)
+from panel_plates import hold  # noqa: E402
 
 TAU = math.tau
+hold("german_panzer", (.707, .609, 1.694), seams=True)  # the built model's extents: the mech's rivets and no heavier seams
 ship = Ship()
 ship.part("hull")
 

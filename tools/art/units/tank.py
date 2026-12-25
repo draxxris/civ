@@ -10,9 +10,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_tanks import (Ship, V, across, barrel, lathe, plate, round_bar, shell, split, bolt, bolts, box, cyl, flat, gun, loft, mirrored, panel, ring_at, track, unit,  # noqa: E402
                        wheel, write)
 from kit_tanks import soften  # noqa: E402
+from panel_plates import hold  # noqa: E402
 
 soften(edge=.40, near=.70, foot=.60)
 
+hold("tank", (.810, .669, 1.287))  # the built model's extents: the mech's rivets
 ship = Ship()
 ship.part("hull")
 

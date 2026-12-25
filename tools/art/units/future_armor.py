@@ -10,11 +10,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_tanks import (Ship, V, barrel, block, bolt, box, curved, cyl, flat, lathe, loft, mirrored, plate, ring_at,  # noqa: E402
                        round_bar, shell, torus, unit, write)
 from kit_tanks import soften  # noqa: E402
+from panel_plates import hold  # noqa: E402
 
 # many small plates: lighter seams, and (below) a lighter skin under the plates where it shows through them
 soften(edge=.55, near=.80, foot=.70)
 
 TAU = math.tau
+hold("future_armor", (.963, .605, 1.086))  # the built model's extents: the mech's rivets
 ship = Ship()
 
 # ---------------------------------------------------------------------- the four fans

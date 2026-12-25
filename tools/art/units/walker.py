@@ -7,7 +7,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_mechs import (Ship, V, X, Y, Z, barrel, chunk, decal, disc, drum, flat, piston, plate, rod, skin,  # noqa: E402
                        slab, shift, shipkit, unit, v3, vent, write)
+from panel_plates import hold  # noqa: E402
 
+hold("walker", (.762, .989, .990))  # the built model's extents: the mech's rivets
 ship = Ship()
 shipkit.CELLS["paint"] = (*shipkit.CELLS["paint"][:2], (210, 205, 188), "metal")
 ship.part("torso", pivot=(0, .40, -.06))

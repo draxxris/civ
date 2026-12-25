@@ -11,11 +11,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_tanks import (Ship, V, across, bolt, bolts, box, cyl, flat, gun, loft, mirrored, panel, ring_at, track,  # noqa: E402
                        unit, wheel, write)
 from kit_tanks import plate, soften, split  # noqa: E402
+from panel_plates import hold  # noqa: E402
 
 # a few large plates: seams dark enough to give depth, not so dark that they draw black lines
 soften(edge=.32, near=.65, foot=.55)
 
 TAU = math.tau
+hold("modern_armor", (.746, .610, 1.595))  # the built model's extents: the mech's rivets
 ship = Ship()
 ship.part("hull")
 

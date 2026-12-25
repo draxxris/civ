@@ -9,10 +9,12 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_mechs import (Ship, V, X, Y, Z, barrel, chunk, decal, disc, drum, flat, hose, lathe, piston,  # noqa: E402
                        plate, rod, skin, slab, shipkit, studs, torus, unit, v3, write)
+from panel_plates import hold  # noqa: E402
 
 TAU = math.tau
 shipkit.CELLS["paint"] = (*shipkit.CELLS["paint"][:2], (238, 236, 226), "metal")
 shipkit.CELLS["light"] = (*shipkit.CELLS["light"][:2], (204, 206, 200), "metal")
+hold("assault_droid", (1.071, .865, .678))  # the built model's extents: the mech's rivets
 ship = Ship()
 R, W = .200, .185
 AXLE = V(0, R, 0)

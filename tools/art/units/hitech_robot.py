@@ -10,11 +10,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_mechs import (Ship, V, X, Y, Z, barrel, chunk, decal, disc, drum, flat, lathe, plate, rod, skin,  # noqa: E402
                        slab, shipkit, studs, torus, unit, v3, write)
 from kit_tanks import curved  # noqa: E402
+from panel_plates import hold  # noqa: E402
 
 TAU = math.tau
 shipkit.CELLS["paint"] = (*shipkit.CELLS["paint"][:2], (244, 242, 232), "metal")
 shipkit.CELLS["light"] = (*shipkit.CELLS["light"][:2], (214, 216, 212), "metal")
 shipkit.CELLS["glow"] = (*shipkit.CELLS["glow"][:2], (150, 232, 255), "glow")
+hold("hitech_robot", (.996, .712, .658))  # the built model's extents: the mech's rivets
 ship = Ship()
 
 # (height, half width, half depth, forward shift)
