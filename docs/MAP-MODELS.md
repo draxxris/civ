@@ -86,7 +86,7 @@ The developer turned down new concepts for these and approved the model they had
 | Improvement | Id | Group | Finished | Size check | Status |
 | --- | --- | --- | --- | --- | --- |
 | Command Center | `improvement_improvement_future_bunker` | `command_center` | 2026-12-23 | accepted, too tall and too wide: 0.47 high, 0.84 wide | Done |
-| Fort | `improvement_improvement_fort` | `military` | 2026-12-23 | OK: 0.35 high, 0.70 wide | Done |
+| Fort | `improvement_improvement_fort` | `military` | 2026-12-23 | OK: 0.36 high, 0.71 wide | Done |
 
 ## Improvements not finished
 
