@@ -39,6 +39,10 @@ Use existing render paths instead of inventing new ones:
 
 Parts named `ground*`, `cover*`, `contour*`, or `nodecal*` opt out of automatic decals and must provide their own. Before presenting a model, verify its base in-game (`mise run shot`) on both flat grass and a slope, close up and at gameplay zoom.
 
+## Building Heights on Tiles
+
+Buildings on tiles should strive for these heights above ground, in model units: **0.47 for a single-story building** and **0.94 for a two-story building**, measured to the highest point, chimney or spire included.
+
 ## Temporary Files
 
 Put all temporary files in `/var/tmp/ariel`. Never use `/tmp` (RAM-backed tmpfs; large saves or profiles can trigger OOM).

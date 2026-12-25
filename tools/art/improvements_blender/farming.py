@@ -357,10 +357,10 @@ def plantation():
 
 # Winery: a limestone press house and barrels; the trellised rows are the crop's own (CropPlan).
 
-def winery_house(name, x, z, yaw):
+def winery_house(name, x, z, yaw, scale):
     """A limestone press house under a clay tile roof: a big arched oak door into the cellar in a ring of voussoirs,
     small green-shuttered windows, a stone chimney on the gable."""
-    p = Part(name, x, z, yaw)
+    p = Part(name, x, z, yaw, scale)
     W, D, H = 0.21, 0.15, 0.11
     p.box(-W / 2 - 0.006, W / 2 + 0.006, FOOT, 0.014, -D / 2 - 0.006, D / 2 + 0.006, FIELDSTONE_DARK, bevel=0.003)
     p.walls(W, D, 0.014, H, LIMESTONE)
@@ -389,10 +389,10 @@ def winery_house(name, x, z, yaw):
 
 def winery():
     """The press house at the back left, with barrels at its side."""
-    yard = Part("barrels", 0.0, -0.5, -0.2)
+    yard = Part("barrels", 0.08, -0.5, -0.2, 1.55)
     for bx, bz in ((0.0, 0.0), (0.052, 0.004), (0.024, 0.044)):
         barrel(yard, bx, bz, r=0.025, h=0.06)
-    return [winery_house("winery", -0.3, -0.42, 0.3), yard]
+    return [winery_house("winery", -0.26, -0.39, 0.3, 1.55), yard]
 
 
 # The farm's fields are laid out by the renderer over its tile (ImprovementRenderer.Fields.cs), cut from this cover texture.
