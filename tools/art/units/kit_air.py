@@ -169,6 +169,8 @@ def patch(ship, cell, f, u0, u1, v0, v1, nu=2, nv=2, hint=None, nf=None, seam=SE
         return
     uu = np.tile((us - u0) / (u1 - u0), rows)
     vv = np.repeat((vs - v0) / (v1 - v0), cols)
+    if panel_plates.used and cell in PLATE_CELLS:  # the sheen at the scale the plates take it, not the whole cell
+        uu, vv = .5 + (uu - .5) * .3, .5 + (vv - .5) * .3
     ship._emit(cell, flat_p, flat_n, shipkit.uv_of(cell, uu, vv), sh.reshape(-1), tris)
 
 
@@ -223,7 +225,7 @@ def cuts(line, a, b, size, least=1):
     return [a] + [float(np.interp(walked[-1] * k / n, walked, ts)) for k in range(1, n)] + [b]
 
 
-def armour(ship, cell, f, u, v, hint, shade=1.0, studs=True, most=4, round_=0.0):
+def armour(ship, cell, f, u, v, hint, shade=1.0, studs=True, most=4, round_=0.0, count_v=None):
     """One shared panel of the surface f(u, v) over u=(u0, u1), v=(v0, v1), a stud at each corner."""
     skin = ship.look.skin
     (u0, u1), (v0, v1) = u, v
@@ -243,6 +245,8 @@ def armour(ship, cell, f, u, v, hint, shade=1.0, studs=True, most=4, round_=0.0)
     nu, nv = (min(max(int(math.ceil(l / step)), 2), most) + 1 for l in (lu, lv))
     if round_:  # a turned part's sides, round_ radians of them, keep the roundness the game's lighting shows
         nv = max(nv, int(math.ceil(round_ / (math.pi / 12))) - 1)
+    if count_v:
+        nv = count_v
     size = .27  # the part of its cell one of the mech's panels is painted from
     panel_plates.curved(ship, cell, f, u, v, hint=hint, nu=nu, nv=nv, width=skin["width"], seam=skin["seam"],
                         lift=skin["lift"], edge=PLATE_EDGE.get(cell, skin["edge"]), rivet=skin["rivet"],
@@ -321,7 +325,7 @@ def _flat_plate(ship, cell, pts, out, shade):
         return False
     # an aircraft's facets are narrower than a hull's plates: one wide enough for two studs abreast takes the riveted
     # plate, the rest a plain bevel
-    wide = 2 * area / max(edges) > .04 * look.k
+    wide = 2 * area / max(edges) > .055 * look.k
     style = dict(look.skin if wide else look.block, edge=PLATE_EDGE.get(cell, look.skin["edge"]))
 
     def draw(ship, cell, pts, out, shade=1.0):
@@ -425,22 +429,34 @@ class Body:
                 for i in range(len(zs) - 1)]
         for first, past, column in runs(keys):
             z_cuts = cuts(lambda z: self.point(z, math.pi / 2), zs[first], zs[past], size)
-            for z0, z1 in zip(z_cuts[:-1], z_cuts[1:]):
-                around = [[arcs[a], arcs[b], cell] for a, b, cell in runs(column)]
-                full = abs(arcs[-1] - arcs[0] - TAU) < 1e-6
-                if full and len(around) > 1 and around[0][2] == around[-1][2]:
-                    last = around.pop()
-                    around[0][0] = last[0] - TAU
-                for a0, a1, cell in around:
-                    if cell is None:
-                        continue
-                    zm = (z0 + z1) / 2
-                    for b0, b1 in zip(*(lambda c: (c[:-1], c[1:]))(
-                            cuts(lambda a: self.point(zm, a), a0, a1, size, math.ceil((a1 - a0) / (TAU / 3) - 1e-6)))):
-                        am = (b0 + b1) / 2
-                        out = V(math.cos(am), math.sin(am), 0)
-                        armour(ship, cell, self.point, (z0, z1), (b0, b1), out,
-                               shade_below if math.sin(am) < -.5 else 1.0)
+            around = [[arcs[a], arcs[b], cell] for a, b, cell in runs(column)]
+            full = abs(arcs[-1] - arcs[0] - TAU) < 1e-6
+            if full and len(around) > 1 and around[0][2] == around[-1][2]:
+                last = around.pop()
+                around[0][0] = last[0] - TAU
+            # the run's widest section sets the seams round it, so that they run on from panel to panel and the
+            # neighbouring edges meet
+            wide = max(z_cuts, key=lambda z: self.width(z) + self.top(z))
+            for a0, a1, cell in around:
+                if cell is None:
+                    continue
+                split = cuts(lambda a: self.point(wide, a), a0, a1, size, math.ceil((a1 - a0) / (TAU / 3) - 1e-6))
+                for b0, b1 in zip(split[:-1], split[1:]):
+                    # v runs by length round the section, or a squared one is cut across its corners
+                    angles = np.linspace(b0, b1, 65)
+                    pts = np.array([self.point(wide, a) for a in angles])
+                    walked = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+                    walked /= max(walked[-1], 1e-9)
+
+                    def f(z, v, angles=angles, walked=walked):
+                        return self.point(z, float(np.interp(v, walked, angles)) if 0 <= v <= 1
+                                          else angles[0] + (angles[-1] - angles[0]) * v)
+
+                    am = (b0 + b1) / 2
+                    low = math.sin(am) < -.5  # hardly seen from the game's camera: fewer points and no studs
+                    for z0, z1 in zip(z_cuts[:-1], z_cuts[1:]):
+                        armour(ship, cell, f, (z0, z1), (0.0, 1.0), V(math.cos(am), math.sin(am), 0),
+                               shade_below if low else 1.0, studs=not low, count_v=4 if low else 6)
 
     def seam_ring(self, ship, z, r=0.006, cell="yellow", a0=0.0, a1=TAU, n=32, out=0.001):
         """A raised band round the body."""
@@ -568,6 +584,10 @@ def revolve(ship, at, axis, profile, sides=24, panels=4, seam=SEAM, w=W, shade=1
     """profile: (distance along axis, radius, cell of the band that starts here). Smooth round, smooth along unless the
     profile turns sharply. A band whose cell is None is left out. squash scales the second cross axis."""
     at, d = np.asarray(at, float), unit(np.asarray(axis, float))
+    along = [p[0] for p in profile]
+    if plated(ship) and max(along) - min(along) < .012:  # a ring or a marking laid on a hull: stand it on the plates
+        at = at + d * ship.lift
+        profile = [(t, r + ship.lift if r > .002 else r, c) for t, r, c in profile]
     ref = V(0, 1, 0) if abs(d[1]) < .95 else V(0, 0, 1)
     a = unit(np.cross(ref, d))
     b = np.cross(d, a)

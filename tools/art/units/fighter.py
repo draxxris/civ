@@ -8,6 +8,8 @@ import kit_air
 from kit_air import *  # noqa: E402,F403
 from panel_plates import matched  # noqa: E402
 
+kit_air.LIGHT_SEAM = .66
+
 ship = Ship()
 ship.part("airframe")
 LOOK = matched("fighter", (1.11, .46, 1.005))  # the built model's extents
