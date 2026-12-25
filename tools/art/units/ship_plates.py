@@ -40,6 +40,13 @@ class Plating:
             # its flat faces carry paint and fittings a hair above them, so plates there stand lower than that
             self.look.skin["lift"] = self.look.block["lift"] = FLAT
 
+    def flatten(self, rivet):
+        """For a kit that lays windows and fittings a hair above its walls: plates stand lower, with rivets of `rivet`."""
+        self.rivet = self.look.skin["rivet_cell"] = rivet
+        self.look.skin["lift"] = self.look.block["lift"] = FLAT
+        # the owner's colour is planks on a wooden ship and plating on a steel one
+        shipkit.CELLS["blue"] = (*shipkit.CELLS["blue"][:3], "metal")
+
     def takes(self, cell):
         return shipkit.CELLS[cell][3] not in PLAIN and cell not in ("glass", "dark", "glow", "drive")
 

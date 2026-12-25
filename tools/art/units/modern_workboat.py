@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_sail import *  # noqa: E402,F403
+from ship_plates import plate_ship  # noqa: E402
 
 repaint("paint", (206, 208, 208), "metal")    # white steel
 repaint("cream", (224, 226, 226), "metal")
@@ -18,6 +19,7 @@ repaint("sailred", (232, 102, 34), "metal")   # buoys (the cell is cloth-backed 
 repaint("blade", (184, 92, 42))               # crates
 
 ship = Ship()
+plate_ship(ship, "modern_workboat", (0.44, 0.845, 0.96)).flatten("iron")
 hull = Hull(
     stern=-0.48, bow=0.46,
     half=[(-0.48, .140), (-0.38, .188), (-0.10, .208), (0.16, .204), (0.32, .168), (0.41, .108), (0.46, .030)],
@@ -75,8 +77,8 @@ for i in range(8):
     if np.dot(normal, out) < 0:
         face = face[::-1]
         normal = -normal
-    ship.poly("paint", face)
-    normal = unit(normal) * .002
+    ship.plating.quad("paint", face, normal) or ship.poly("paint", face)
+    normal = unit(normal) * .0025
     for f0, f1 in ([(.10, .46), (.54, .90)] if np.linalg.norm(face[1] - face[0]) > .07 else [(.14, .86)]):
         q = [face[0] + (face[1] - face[0]) * f + (face[3] - face[0]) * h + normal
              for f, h in ((f0, .42), (f1, .42), (f1, .82), (f0, .82))]

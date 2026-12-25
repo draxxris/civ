@@ -242,7 +242,8 @@ Metal units share one panel system, `tools/art/units/panel_plates.py`, whose loo
 with dark, bevelled edges and domed rivets, never a painted texture. A unit of another size takes
 `panel_plates.matched(name, extents)`, which keeps seams, rivets and panel lengths the same on the screen. The ACV
 (`Vehicle.plated`), the cruiser and the fighter (`kit_air.plate_up`) show the three kinds of surface. What is painted or
-set onto a plated face goes out by the look's `lift`. Compare units with
+set onto a plated face goes out by the look's `lift`. A steel ship takes them with one line, `ship_plates.plate_ship(ship, unit, extents)`,
+which plates its hull, decks, deckhouses and turrets; planking stays painted. Compare units with
 `mise run art:unit-render -- MODEL.glb OUT.png --ppu 700`, which draws them at one scale.
 
 ### Parts in the builder

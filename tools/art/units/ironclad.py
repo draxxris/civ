@@ -10,6 +10,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shipkit  # noqa: E402
 from kit_sail import *  # noqa: E402,F403
+from ship_plates import plate_ship  # noqa: E402
 
 repaint("paint", (184, 130, 94), "metal")    # weathered armour plate
 repaint("cream", (150, 92, 62), "metal")      # its darker plate, ribs and rivets
@@ -54,6 +55,8 @@ clean = shipkit.atlas
 shipkit.atlas = lambda: weathered(clean())
 
 ship = Ship()
+plate_ship(ship, "ironclad", (0.478, 0.556, 1.038)).flatten("cream")
+ship.plating.look.skin["rivets"] = .034  # rows of heads along every seam, as an ironclad is put together
 hull = Hull(
     stern=-0.50, bow=0.50,
     half=[(-0.50, .130), (-0.34, .168), (0.00, .178), (0.22, .166), (0.36, .112), (0.50, .010)],
@@ -80,7 +83,7 @@ for side in (1, -1):
         axes = [out, V(0, 1, 0), unit(np.cross(out, V(0, 1, 0)))]
         ship.box("blade", p + out * .004, (.008, .030, .048), axes=axes)
         ship.box("dark", p + out * .009, (.004, .014, .030), axes=axes)
-    for z in np.linspace(-.47, .40, 24):
+    for z in [] if ship.plating else np.linspace(-.47, .40, 24):
         ship.box("cream", hull.point(z, .86, side, .002), (.006, .008, .008), skip={(0, -side)})
 
 # the casemate: an eight-sided plan, its walls leaning in to a narrow roof
@@ -97,16 +100,16 @@ for i in range(8):
     normal = np.cross(face[1] - face[0], face[2] - face[0])
     if np.dot(normal, (face[0] + face[1]) / 2 * V(1, 0, 1)) < 0:
         face = face[::-1]
-    ship.poly("paint" if i % 2 else "paint", face)
+    ship.plating.quad("paint", face, np.mean(face, 0) * V(1, 0, 1)) or ship.poly("paint", face)
     for a, b, n in ((low[i], high[i], 6), (low[i], low[j], 9), (high[i], high[j], 7)):
-        for f in np.linspace(.08, .92, n):
+        for f in [] if ship.plating else np.linspace(.08, .92, n):  # the plates bring their own rivets
             ship.box("cream", a + (b - a) * f + V(0, .003, 0), (.007, .007, .007), skip={(1, -1)})
     ship.tube("cream", [low[i], high[i]], .0055, 4)
     ship.tube("cream", [high[i], high[j]], .0055, 4)
     ship.tube("gold", [low[i] + V(0, .006, 0), low[j] + V(0, .006, 0)], .0068, 4, (True, True))
 roof = high
 normal = sum(np.cross(roof[i], roof[(i + 1) % 8]) for i in range(8))
-ship.poly("deck", roof if normal[1] > 0 else roof[::-1])
+ship.plating.face("deck", roof, V(0, 1, 0))
 
 # three guns a side in the sloped walls
 for side in (1, -1):
