@@ -281,7 +281,8 @@ class Ship:
 
     def cut_deck(self, x0, x1, z0, z1, deck, floor, wall="dark", bottom="iron", edge="steel", well=True):
         """Cuts a deck elevator out of the hull: the deck (and what is painted on it) within the rectangle goes to the
-        current elevator part, with a well under it down to `floor` (none for a deck-edge elevator, `well=False`). Nothing
+        current elevator part, with a well under it down to `floor` (a deck-edge elevator,
+        `well=False`, gets neither well nor edges). Nothing
         looks different until it moves."""
         lift = self.current
         wall, bottom, edge = self._cells(wall, bottom, edge)
@@ -309,14 +310,14 @@ class Ship:
             self.parts["hull"][material] = _store(kept, self)
             if moved:
                 self.parts[lift][material] = _merge(self.parts[lift].get(material), _store(moved, self))
+        if not well:  # the caller builds the platform's own sides
+            return
         # the platform's edges, and the well it goes down into
         for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))):
             q = [V(a[0], deck - .009, a[1]), V(b[0], deck - .009, b[1]), V(b[0], deck - .0006, b[1]),
                  V(a[0], deck - .0006, a[1])]
             self.poly(edge, q)
             self.poly(edge, q[::-1])
-        if not well:
-            return
         self.part("hull")
         for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))):
             q = [V(a[0], floor, a[1]), V(b[0], floor, b[1]), V(b[0], deck - .001, b[1]), V(a[0], deck - .001, a[1])]
