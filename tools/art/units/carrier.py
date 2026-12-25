@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, dome, lid, octagon, output, oval, panes, patch, porthole, prism, propeller,  # noqa: E402
                         radar, raft, rail, rect, ring, rod, funnel, stripe, unit)
-from ship_plates import plate_ship  # noqa: E402
+from ship_plates import close_stem, plate_ship  # noqa: E402
 
 ship = Ship()
 plate_ship(ship, "carrier", (0.295, 0.5, 1.01))
@@ -25,6 +25,8 @@ hull.band(ship, "orange", 0.0, 0.26, n=34, steps=2)
 hull.band(ship, "paint", 0.26, 1.0, n=34, steps=4)
 hull.close_end(ship, "orange", hull.stern, [0, .14, .26], -1)
 hull.close_end(ship, "paint", hull.stern, [.26, .62, 1.0], -1)
+# the stem, closed: the two sides stop short of each other
+close_stem(ship, hull, ("orange", 0, 0.26), ("paint", 0.26, 1))
 hull.strip(ship, "orange", .28, .003, n=34)
 hull.strip(ship, "yellow", .99, .003, n=34)
 

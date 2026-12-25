@@ -140,7 +140,8 @@ GZ = .285
 ship.part("turret_1", pivot=(0, gy, GZ))
 ship.tube("gold", [V(0, gy - .004, GZ), V(0, gy + .014, GZ)], .038, 14, (False, True))
 ship.tube("iron", [V(0, gy + .014, GZ), V(0, gy + .03, GZ)], .022, 10, (False, True))
-k.slab(ship, "gold", 0, gy + .024, GZ - .004, .056, .048, .060, .84)
+with ship.plating.turret():
+    k.slab(ship, "gold", 0, gy + .024, GZ - .004, .056, .048, .060, .84)
 for s in (1, -1):
     ship.tube("iron", [V(s * .026, gy + .048, GZ - .004), V(s * .038, gy + .048, GZ - .004)], .012, 10, (True, True))
 with ship.elevating((0, gy + .052, GZ + .026)):

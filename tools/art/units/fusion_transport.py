@@ -90,14 +90,15 @@ def pod(x, z):
             k.face(ship, cells, [a[i], a[j], b[j], b[i]], inside)
 
     shell("paint", -.052, .052, 1.0, 1.0)
-    for d in (1, -1):
-        shell("gold", d * .052, d * .068, 1.10, 1.10)
-        shell("red", d * .068, d * .083, 1.0, .82)
-        for zz, ff in ((d * .052, 1.10), (d * .068, 1.10)):
-            k.face(ship, "gold", loop(zz, ff), (x, y0 + h / 2, z + zz - d * .004 * (1 if zz == d * .068 else -1)))
-        k.face(ship, "red", loop(d * .083, .82), (x, y0 + h / 2, z))
-        ship.box("gold", (x, y0 + h / 2, z + d * .084), (.012, h * .80, .006))
-        ship.box("iron", (x, y0 + h * .62, z + d * .086), (.030, .010, .006))
+    with ship.plating.bare():
+        for d in (1, -1):
+            shell("gold", d * .052, d * .068, 1.10, 1.10)
+            shell("red", d * .068, d * .083, 1.0, .82)
+            for zz, ff in ((d * .052, 1.10), (d * .068, 1.10)):
+                k.face(ship, "gold", loop(zz, ff), (x, y0 + h / 2, z + zz - d * .004 * (1 if zz == d * .068 else -1)))
+            k.face(ship, "red", loop(d * .083, .82), (x, y0 + h / 2, z))
+            ship.box("gold", (x, y0 + h / 2, z + d * .084), (.012, h * .80, .006))
+            ship.box("iron", (x, y0 + h * .62, z + d * .086), (.030, .010, .006))
     k.hatch(ship, x, y0 + h - .003, z, .038, .052, "wood", "paint", .007)
     for s in (1, -1):
         ship.box("mast", (x + s * w * .505, y0 + h * .42, z), (.006, .020, .060))
@@ -131,11 +132,12 @@ for s in (1, -1):
     k.grille(ship, "glow", (s * .064, base + .026, HZ + .096), V(.040, 0, 0), V(0, .026, 0), (0, 0, 1), 3, "iron") if s > 0 else None
     k.grille(ship, "mast", (s * .164, base + .024, HZ), V(0, 0, .045), V(0, .018, 0), (s, 0, 0), 4, "deck")
     k.rail(ship, [(s * .192, TOP, HZ - .10), (s * .200, TOP, HZ + .075)], .042, "gold", .045, .0028)
-o3 = k.octagon(0, HZ - .008, .100, .095, .30)
-k.prism(ship, "paint", o3, base + .128, k.shrink(o3, .85), base + .150, top="wood")
-t = base + .150
-for x, z, w, l in ((-.022, HZ + .018, .030, .022), (.024, HZ - .020, .022, .028), (.022, HZ + .020, .020, .018)):
-    k.slab(ship, "mast", x, t, z, w, .012, l, .8)
+with ship.plating.bare():
+    o3 = k.octagon(0, HZ - .008, .100, .095, .30)
+    k.prism(ship, "paint", o3, base + .128, k.shrink(o3, .85), base + .150, top="wood")
+    t = base + .150
+    for x, z, w, l in ((-.022, HZ + .018, .030, .022), (.024, HZ - .020, .022, .028), (.022, HZ + .020, .020, .018)):
+        k.slab(ship, "mast", x, t, z, w, .012, l, .8)
 ship.part("radar_1", pivot=(0, t, HZ - .012))
 ship.tube("mast", [V(0, t, HZ - .012), V(0, t + .022, HZ - .012)], .012, 10, (False, True))
 ship.tube("blade", [V(0, t + v, HZ - .012) for v in (.020, .032, .044, .052, .055)], [.022, .027, .021, .011, .002], 14, (True, False))

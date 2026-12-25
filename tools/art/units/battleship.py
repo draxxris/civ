@@ -8,7 +8,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, aa_mount, boat, disc, lattice, lid, octagon, output, oval, panes, patch,  # noqa: E402
                         porthole, prism, propeller, radar, rail, rect, rod, side_rail, turret)
-from ship_plates import plate_ship  # noqa: E402
+from ship_plates import close_stem, plate_ship  # noqa: E402
 
 ship = Ship()
 plate_ship(ship, "battleship", (0.212, 0.506, 1.222))
@@ -24,6 +24,8 @@ hull.band(ship, "wood", 0.0, 0.34, n=40, steps=3)
 hull.band(ship, "paint", 0.34, 1.0, n=40, steps=4)
 hull.close_end(ship, "wood", hull.stern, [0, .14, .34], -1)
 hull.close_end(ship, "paint", hull.stern, [.34, .62, 1.0], -1)
+# the stem, closed: the two sides stop short of each other
+close_stem(ship, hull, ("wood", 0, 0.34), ("paint", 0.34, 1))
 
 
 def lens(cell, t0, t1, z0, z1, out):

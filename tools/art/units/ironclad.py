@@ -5,54 +5,19 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import shipkit  # noqa: E402
 from kit_sail import *  # noqa: E402,F403
-from ship_plates import plate_ship  # noqa: E402
+from ship_plates import close_stem, plate_ship  # noqa: E402
 
-repaint("paint", (184, 130, 94), "metal")    # weathered armour plate
-repaint("cream", (150, 92, 62), "metal")      # its darker plate, ribs and rivets
-repaint("deck", (166, 118, 88), "metal")
+repaint("paint", (206, 208, 206), "metal")   # white armour plate, as the other ships'
+repaint("cream", (168, 174, 178), "metal")    # its ribs and rivets
+repaint("deck", (170, 174, 176), "metal")
 repaint("iron", (92, 88, 92))
 repaint("dark", (46, 36, 34))
 repaint("gold", (228, 168, 44))
 repaint("blade", (226, 104, 30), "metal")     # orange fittings
 
-
-def weathered(page):
-    """Rust over the plating: brown scale in blotches, paler patches, dull steel showing through and orange runs falling
-    from the seams. The owner-colour cells are left as they are."""
-    pixels = np.asarray(page, np.float32).copy()
-    rng = np.random.default_rng(1862)
-    size = shipkit.CELL
-
-    def noise(across, down):
-        small = Image.fromarray(rng.random((down, across)).astype(np.float32))
-        return np.asarray(small.resize((size, size), Image.BICUBIC))
-
-    def mix(area, colour, amount):
-        area += (np.array(colour, np.float32) - area) * np.clip(amount, 0, 1)[..., None]
-
-    fall = np.linspace(0, 1, size, dtype=np.float32)[:, None]
-    for name, strength in (("paint", 1.0), ("cream", .8), ("deck", .7), ("iron", .25), ("gold", .3)):
-        cx, cy = shipkit.CELLS[name][:2]
-        area = pixels[cy * size:(cy + 1) * size, cx * size:(cx + 1) * size]
-        mix(area, (112, 62, 40), np.clip((noise(9, 9) - .50) * 2.6, 0, 1) * .85 * strength)
-        mix(area, (210, 172, 136), np.clip((noise(6, 6) - .58) * 2.8, 0, 1) * .65 * strength)
-        if name in ("paint", "cream", "deck"):    # dull steel still showing through says iron, not timber
-            mix(area, (156, 154, 158), np.clip((noise(5, 5) - .50) * 3.2, 0, 1) * .85)
-        # streaks: narrow across, long down, starting at three seams
-        for top in (.04, .36, .68):
-            run = np.clip((fall - top) / .04, 0, 1) * np.clip(1 - (fall - top) / .30, 0, 1)
-            mix(area, (216, 100, 32), np.clip((noise(34, 3) - .52) * 3.2, 0, 1) * run * strength)
-        mix(area, (92, 48, 32), np.clip((noise(48, 48) - .72) * 4, 0, 1) * .8 * strength)
-    return Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8))
-
-
-clean = shipkit.atlas
-shipkit.atlas = lambda: weathered(clean())
 
 ship = Ship()
 plate_ship(ship, "ironclad", (0.478, 0.556, 1.038)).flatten("cream")
@@ -68,6 +33,8 @@ ship.part("hull")
 hull.band(ship, "dark", 0, .24, steps=2)
 hull.band(ship, "paint", .24, 1.0, steps=3, shade=1.0)
 transom(ship, hull, [(0, .24, "dark"), (.24, 1.0, "paint")])
+# the stem, closed: the two sides stop short of each other
+close_stem(ship, hull, ("dark", 0, 0.24), ("paint", 0.24, 1))
 for t, r in ((.24, .0048), (1.0, .0042)):
     hull.strip(ship, "gold", t, r, n=18)
 hull.strip(ship, "cream", .66, .0042, n=18)

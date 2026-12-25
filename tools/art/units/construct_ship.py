@@ -13,6 +13,7 @@ from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
 plate_ship(ship, "construct_ship", (0.763, 0.627, 1.001))
+ship.plating.sheet = (.32, 1)  # the decks are laid in big sheets
 PX = .235  # pontoon centres
 pontoons = []
 for side in (1, -1):
@@ -69,9 +70,14 @@ def plate(x, z, w, l, cell="paint", y=.168, h=.006):
 ship.part("hull")
 prism(ship, "light", rect(0, -.10, .40, .50), .092, .162, bottom=True)
 prism(ship, "steel", rect(0, .165, .38, .030), .105, .150, bottom=True)
-for x in (-.135, -.045, .045, .135):
+for x in () if ship.plating else (-.135, -.045, .045, .135):
     for z in (-.29, -.19, -.08, .03, .11):
         plate(x, z, .084, .094, "paint" if (int(round(x * 100)) + int(round(z * 100))) % 2 else "light", .1665)
+if ship.plating:
+    for x in (-.0875, .0875):
+        for z in (-.2625, -.09, .0825):
+            ship.plating.face("paint", [V(x + a, .1665, z + b) for a, b in
+                                        ((-.085, -.084), (-.085, .084), (.085, .084), (.085, -.084))], V(0, 1, 0))
 for x, z, w, l in [(.11, -.25, .05, .07), (-.12, -.30, .07, .04), (.14, .07, .03, .09), (-.14, -.03, .035, .08)]:
     plate(x, z, w, l, "orange", .170)
 for x in (-.08, .08):

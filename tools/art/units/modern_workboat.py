@@ -8,7 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_sail import *  # noqa: E402,F403
-from ship_plates import plate_ship  # noqa: E402
+from ship_plates import close_stem, plate_ship  # noqa: E402
 
 repaint("paint", (206, 208, 208), "metal")    # white steel
 repaint("cream", (224, 226, 226), "metal")
@@ -33,6 +33,8 @@ hull.band(ship, "dark", 0, .20, steps=2)
 for z0, z1, cell, n in ((-.48, -.11, "paint", 12), (-.11, .17, "blue", 9), (.17, .46, "paint", 13)):
     hull.band(ship, cell, .20, 1.0, z0=z0, z1=z1, n=n, steps=5, shade=None if cell != "blue" else 1.0)
 transom(ship, hull, [(0, .20, "dark"), (.20, 1.0, "paint")])
+# the stem, closed: the two sides stop short of each other
+close_stem(ship, hull, ("dark", 0, 0.2), ("paint", 0.2, 1))
 hull.strip(ship, "paint", .62, .0075, z0=-.48, z1=-.11, n=10)
 hull.strip(ship, "blue", .62, .0075, z0=-.11, z1=.17, n=8)
 hull.strip(ship, "paint", .62, .0075, z0=.17, z1=.458, n=11)
@@ -42,6 +44,10 @@ ship.tube("gold", [hull.point(-.48, 1.0, 1) + V(0, .008, 0), hull.point(-.48, 1.
           (True, True))
 hull.deck(ship, "deck", .16, inset=.006)
 bulwark(ship, hull, "paint", .16)
+a, b = hull.point(hull.bow, .84, 1), hull.point(hull.bow, 1.0, 1)
+ship.poly("paint", [V(a[0] - .008, a[1], a[2]), V(.008 - a[0], a[1], a[2]), V(.008 - b[0], b[1], b[2]),
+                    V(b[0] - .008, b[1], b[2])][::-1])
+ship.tube("gold", [hull.point(hull.bow, 1.0, side) + V(0, .008, 0) for side in (1, -1)], .0125, 4, (True, True))
 
 
 def dy(z):

@@ -6,6 +6,7 @@ their faces raised off it, so portholes, strips and fittings stay where they wer
 """
 from __future__ import annotations
 
+import contextlib
 import math
 import sys
 
@@ -19,12 +20,15 @@ PLAIN = ("planks", "deck")  # patterns of wood, which takes no armour
 WALL = .012  # a wall or roof narrower than this stays a plain face
 RIVETED = 5.8  # rivet radii a plate must be across to take rivets
 FLAT = .0008  # how proud a plate stands on a faceted ship
+ROOF = .042  # a turret's face this wide that looks up is its top panel
 SIDES = 10  # a prism with more sides is round: a funnel, a ring, a drum
 
 
 class Plating:
     def __init__(self, ship, unit, extents):
         self.ship, self.sides = ship, SIDES
+        self.studs = "all"  # or "roof" (a gun turret) or "none"
+        self.sheet = None  # (length, strips across) of a deck's plates, for a deck laid in bigger sheets
         self.look = panel_plates.matched(unit, extents).abutting()
         self.lift = self.look.lift
         for name, (cx, cy, colour, pattern) in list(shipkit.CELLS.items()):
@@ -40,11 +44,30 @@ class Plating:
             # its flat faces carry paint and fittings a hair above them, so plates there stand lower than that
             self.look.skin["lift"] = self.look.block["lift"] = FLAT
 
+    @contextlib.contextmanager
+    def studding(self, which):
+        was, self.studs = self.studs, which
+        try:
+            yield
+        finally:
+            self.studs = was
+
+    def turret(self):
+        """A gun turret takes rivets on its top panel only."""
+        return self.studding("roof")
+
+    def bare(self):
+        """Plates with seams and no rivets."""
+        return self.studding("none")
+
     def flatten(self, rivet):
         """For a kit that lays windows and fittings a hair above its walls: plates stand lower, with rivets of `rivet`."""
         self.rivet = self.look.skin["rivet_cell"] = rivet
         self.look.skin["lift"] = self.look.block["lift"] = FLAT
-        # the owner's colour is planks on a wooden ship and plating on a steel one
+        self.owner_metal()
+
+    def owner_metal(self):
+        """The owner's colour is planks on a wooden ship and plating on a steel one."""
         shipkit.CELLS["blue"] = (*shipkit.CELLS["blue"][:3], "metal")
 
     def takes(self, cell):
@@ -64,7 +87,7 @@ class Plating:
         mid = (v[0] + v[1]) / 2, (u[0] + u[1]) / 2
         across = np.linalg.norm(f(mid[1], v[1]) - f(mid[1], v[0]))
         along = np.linalg.norm(f(u[1], mid[0]) - f(u[0], mid[0]))
-        riveted = min(across, along) >= RIVETED * look.skin["rivet"]
+        riveted = self.studs == "all" and min(across, along) >= RIVETED * look.skin["rivet"]
         panel_plates.curved(self.ship, cell, f, u, v, hint=hint, nu=nu, nv=nv, width=look.skin["width"],
                             seam=look.skin["seam"], lift=lift, sink=lift if sink is None else sink,
                             edge=look.skin["edge"], rivet=look.skin["rivet"], corners=riveted, bevelled=True,
@@ -82,10 +105,12 @@ class Plating:
             self.patch(cell, at, (i / count, (i + 1) / count), (0, 1), V(side, 0, 0), lift=rise, sink=rise)
 
     def deck(self, cell, point, z0, z1):
-        """A steel deck, point(z, x) with x -1..1 across it, as two rows of plates."""
-        cuts = self.columns(z0, z1)
+        """A steel deck, point(z, x) with x -1..1 across it, as two rows of plates (or as `sheet` says)."""
+        length, strips = self.sheet or (None, 2)
+        cuts = self.columns(z0, z1, length)
+        edges = np.linspace(-1, 1, strips + 1)
         for a, b in zip(cuts[:-1], cuts[1:]):
-            for x0, x1 in ((-1, 0), (0, 1)):
+            for x0, x1 in zip(edges[:-1], edges[1:]):
                 self.patch(cell, point, (a, b), (x0, x1), V(0, 1, 0))
 
     def face(self, cell, pts, out, shade=1.0):
@@ -104,9 +129,33 @@ class Plating:
         # a small disc's many short sides would crowd it with heads
         edge = min(np.linalg.norm(b - a) for a, b in zip(pts, pts[1:] + pts[:1]))
         studded = short >= RIVETED * rivet and edge >= 4 * rivet
-        style = look.skin if studded else look.block | {"rivets": 0}
+        top = False
+        if self.studs == "roof":
+            normal = sum((np.cross(a, b) for a, b in zip(pts, pts[1:] + pts[:1])), np.zeros(3))
+            top = abs(normal[1]) > .9 * np.linalg.norm(normal) and out[1] > 0 and short >= ROOF
+            style = look.skin | {"rivets": 0}
+        elif studded and self.studs == "all":
+            style = look.skin
+        else:
+            style = look.block | {"rivets": 0}
         panel_plates.plate(self.ship, cell, pts, out, shade=shade, grain=look.grain, **style)
+        if top:
+            self.corner_studs(pts, style)
         return True
+
+    def corner_studs(self, pts, style=None):
+        """One rivet at each corner of a turret's roof, and one for two corners that nearly meet."""
+        style = style or self.look.skin
+        normal = sum((np.cross(a, b) for a, b in zip(pts, pts[1:] + pts[:1])), np.zeros(3))
+        normal = normal / np.linalg.norm(normal)
+        if normal[1] < 0:
+            pts, normal = pts[::-1], -normal
+        rivet, placed = style["rivet"], []
+        for p in panel_plates.inset(pts, normal, style["width"] + rivet * .6):
+            at = p + normal * style["lift"]
+            if all(np.linalg.norm(at - q) > 5 * rivet for q in placed):
+                placed.append(at)
+                panel_plates.stud(self.ship, at, normal, rivet, self.rivet)
 
     def quad(self, cell, quad, out, shade=1.0):
         """A wall or deck quad cut into plates; False as face()."""
@@ -117,16 +166,13 @@ class Plating:
                            face=lambda ship, *args, **kw: self.face(*args, **kw), shade=shade)
         return True
 
-    def rivet_ring(self, outline, y, count=None, proud=.0006):
-        """Rivet heads round a drum of the closed (x, z) outline at height y."""
-        pts = [np.array(p, float) for p in outline]
-        mid = sum(pts) / len(pts)
-        for p in pts[::max(len(pts) // (count or len(pts)), 1)]:
-            n = (p - mid) / np.linalg.norm(p - mid)
-            normal = V(n[0], 0, n[1])
-            panel_plates.stud(self.ship, V(p[0], y, p[1]) + normal * proud, normal, self.look.skin["rivet"], self.rivet)
-
 
 def plate_ship(ship, unit, extents):
     ship.plating = Plating(ship, unit, extents)
     return ship.plating
+
+
+def close_stem(ship, hull, *bands):
+    """Closes the bow of a hull whose two sides stop short of each other; bands are (cell, t0, t1) from the keel up."""
+    for cell, t0, t1 in bands:
+        hull.close_end(ship, cell, hull.bow, [t0, *[t for t, _ in hull.section if t0 < t < t1], t1], 1)

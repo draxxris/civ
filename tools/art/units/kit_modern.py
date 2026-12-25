@@ -5,6 +5,7 @@ painted as plating instead of planks.
 """
 from __future__ import annotations
 
+import contextlib
 import math
 
 import numpy as np
@@ -234,6 +235,11 @@ def dome(ship, cell, centre, r, rows=8, cols=14, lat0=-1.2):
     ship.grid(cell, pts, uvs, flip=True)
 
 
+def turreted(ship):
+    """A context for a gun turret's pieces: on a plated ship only its top panel takes rivets."""
+    return ship.plating.turret() if ship.plating else contextlib.nullcontext()
+
+
 def turret(ship, name, at, facing, s=1.0, barrels=2, ring_cell="yellow", cell="paint", length=0.11, roof_mark=True,
            elevate=0.08, look=None):
     """A gun house on a ring, pivoting on its axis. facing +1 points to the bow, -1 aft."""
@@ -248,8 +254,9 @@ def turret(ship, name, at, facing, s=1.0, barrels=2, ring_cell="yellow", cell="p
 
     body = [(-.034, -.042), (-.044, -.012), (-.036, .022), (-.022, .038), (.022, .038), (.036, .022), (.044, -.012),
             (.034, -.042)]
-    prism(ship, cell, o(body), y + .018 * s, y + .034 * s, look=look)
-    prism(ship, cell, o(body), y + .034 * s, y + .054 * s, inset=.012 * s, shift=(0, -.004 * s * facing), look=look)
+    with turreted(ship):
+        prism(ship, cell, o(body), y + .018 * s, y + .034 * s, look=look)
+        prism(ship, cell, o(body), y + .034 * s, y + .054 * s, inset=.012 * s, shift=(0, -.004 * s * facing), look=look)
     top = y + .054 * s
     if roof_mark:
         disc(ship, "steel", x, top, z - .012 * s * facing, .011 * s, .006 * s, 8)
@@ -279,10 +286,6 @@ def funnel(ship, x, z, y0, y1, rx, rz, rake=0.0, band="yellow", body="paint", li
         prism(ship, cell, outline, y0 + h * f0, y0 + h * f1, shift=(0, -rake * (f1 - f0)))
 
     seg(body, 0, .68)
-    if ship.plating:
-        for f in (.16, .60):
-            at = z - rake * f
-            ship.plating.rivet_ring(oval(x, at, rx, rz, 14), y0 + h * f, 7)
     seg("steel", .0, .08, 1.14)
     seg(band, .68, .83, 1.04)
     seg(lip, .83, 1.0, 1.06)
@@ -397,8 +400,9 @@ def lattice(ship, x, z, y0, y1, w0, w1, bays=4, r=0.0042, cell="steel"):
 
 def aa_mount(ship, x, y, z, facing, s=1.0):
     """A small fixed twin gun in an open tub."""
-    disc(ship, "steel", x, y, z, .018 * s, .008 * s, 10)
-    disc(ship, "paint", x, y + .008 * s, z, .013 * s, .012 * s, 8)
-    for dx in (-.005, .005):
-        a = V(x + dx * s, y + .017 * s, z + .006 * s * facing)
-        rod(ship, "iron", a, a + V(0, .006 * s, .030 * s * facing), .0028 * s, 5)
+    with turreted(ship):
+        disc(ship, "steel", x, y, z, .018 * s, .008 * s, 10)
+        disc(ship, "paint", x, y + .008 * s, z, .013 * s, .012 * s, 8)
+        for dx in (-.005, .005):
+            a = V(x + dx * s, y + .017 * s, z + .006 * s * facing)
+            rod(ship, "iron", a, a + V(0, .006 * s, .030 * s * facing), .0028 * s, 5)

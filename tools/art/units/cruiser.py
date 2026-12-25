@@ -8,7 +8,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, boat, disc, flag, funnel, lid, octagon, output, oval, panes, patch,  # noqa: E402
                         pole_mast, porthole, prism, propeller, rail, rect, rod, side_rail, turret)
-from ship_plates import plate_ship  # noqa: E402
+from ship_plates import close_stem, plate_ship  # noqa: E402
 
 ship = Ship()
 plate_ship(ship, "cruiser", (.233, .462, 1.009))  # the built model's extents
@@ -26,6 +26,8 @@ hull.band(ship, "paint", 0.52, 1.0, n=40, steps=4)
 hull.close_end(ship, "wood", hull.stern, [0, .14, .30], -1)
 hull.close_end(ship, "iron", hull.stern, [.30, .52], -1)
 hull.close_end(ship, "paint", hull.stern, [.52, .75, 1.0], -1)
+# the stem, closed: the two sides stop short of each other
+close_stem(ship, hull, ("wood", 0, 0.3), ("iron", 0.3, 0.52), ("paint", 0.52, 1))
 patch(ship, hull, "blue", .53, .98, (-0.17, -0.09), (0.10, 0.17))
 hull.strip(ship, "orange", .52, .0032, n=36)
 hull.strip(ship, "orange", 1.0, .0058, n=36, lift=.002)
