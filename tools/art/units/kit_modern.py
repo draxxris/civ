@@ -5,6 +5,7 @@ painted as plating instead of planks.
 """
 from __future__ import annotations
 
+import contextlib
 import math
 
 import numpy as np
@@ -51,6 +52,15 @@ class OffsetHull(Hull):
 def lid(ship, hull, cell, drop=0.0, n=26, z0=None, z1=None, inset=0.0, camber=0.0):
     """A deck across a hull that may stand off the centre line."""
     zs = hull.stations(n, z0, z1)
+    plating = ship.plating
+    if plating and plating.takes(cell):
+        def at(z, x):
+            a, b = hull.point(z, 1 - drop, 1), hull.point(z, 1 - drop, -1)
+            mid, half = (a + b) / 2, max((a[0] - b[0]) / 2 - inset, 0)
+            return mid + V(x * half, camber * (1 - x * x), 0)
+
+        plating.deck(cell, at, zs[0], zs[-1])
+        return
     pts, uvs, sh = [], [], []
     for x in np.linspace(1, -1, 5):
         row = []
@@ -66,6 +76,19 @@ def lid(ship, hull, cell, drop=0.0, n=26, z0=None, z1=None, inset=0.0, camber=0.
 
 def patch(ship, hull, cell, t0, t1, za, zb, out=0.0025, n=14, steps=3, sides=(1, -1)):
     """A painted area on a hull side whose ends may slant: za, zb are (z at t0, z at t1)."""
+    plating = ship.plating
+    if plating and plating.takes(cell):
+        def at(u, f, side):
+            low, high = za[0] + (za[1] - za[0]) * f, zb[0] + (zb[1] - zb[0]) * f
+            return hull.point(low + (high - low) * u, t0 + (t1 - t0) * f, side, out)
+
+        length = abs(zb[0] + zb[1] - za[0] - za[1]) / 2
+        count = max(round(length / (plating.look.panel * 1.15)), 1)
+        for side in sides:
+            for i in range(count):
+                plating.patch(cell, lambda u, f: at(u, f, side), (i / count, (i + 1) / count), (0, 1), V(side, 0, 0),
+                              shade=lambda u, f: 0.68 + 0.32 * min((t0 + (t1 - t0) * f) / 0.55, 1))
+        return
     ts = np.linspace(t0, t1, steps + 1)
     for side in sides:
         pts, uvs, sh = [], [], []
@@ -78,8 +101,10 @@ def patch(ship, hull, cell, t0, t1, za, zb, out=0.0025, n=14, steps=3, sides=(1,
         ship.grid(cell, pts, uvs, sh, flip=side > 0)
 
 
-def prism(ship, cell, outline, y0, y1, top=None, inset=0.0, shift=(0, 0), shade=1.0, bottom=False, lid_cell=None):
-    """A convex (x, z) outline raised from y0 to y1, its top optionally shrunk. Returns the side quads."""
+def prism(ship, cell, outline, y0, y1, top=None, inset=0.0, shift=(0, 0), shade=1.0, bottom=False, lid_cell=None,
+          look=None):
+    """A convex (x, z) outline raised from y0 to y1, its top optionally shrunk. Returns the side quads. With a
+    panel_plates.Look, or on a plated ship, its walls and roof are armour panels."""
     pts = [np.array(p, float) for p in outline]
     area = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
     if area > 0:
@@ -91,12 +116,22 @@ def prism(ship, cell, outline, y0, y1, top=None, inset=0.0, shift=(0, 0), shade=
     high = [V(mid[0] + (p[0] - mid[0]) * scale[0] + shift[0], y1, mid[1] + (p[1] - mid[1]) * scale[1] + shift[1])
             for p in pts]
     quads = []
+    plating = ship.plating
     for i in range(len(pts)):
         j = (i + 1) % len(pts)
         q = [low[i], low[j], high[j], high[i]]
-        ship.poly(cell, q, shade=[shade * .82, shade * .82, shade, shade])
+        out = (low[i] + low[j]) / 2 - V(mid[0], y0, mid[1])
+        if look:
+            look.tiled(ship, cell, q, out, shade)
+        elif not (plating and len(pts) <= plating.sides and plating.takes(cell) and plating.quad(cell, q, out, shade)):
+            ship.poly(cell, q, shade=[shade * .82, shade * .82, shade, shade])
         quads.append(q)
-    ship.poly(lid_cell or top or cell, high, shade=shade)
+    roof = lid_cell or top or cell
+    if look and roof != "deck":
+        look.face(ship, roof, high, V(0, 1, 0), shade)
+    elif not (plating and len(pts) <= plating.sides and plating.takes(roof)
+              and plating.face(roof, high, V(0, 1, 0), shade)):
+        ship.poly(roof, high, shade=shade)
     if bottom:
         ship.poly(cell, low[::-1], shade=shade * .7)
     return quads
@@ -116,8 +151,10 @@ def oval(x, z, rx, rz, n=12):
     return [(x + rx * math.cos(-math.tau * k / n), z + rz * math.sin(-math.tau * k / n)) for k in range(n)]
 
 
-def panes(ship, quads, cell="glass", v0=0.3, v1=0.75, width=0.022, gap=0.006, frame=None):
-    """Windows along each wall of a prism."""
+def panes(ship, quads, cell="glass", v0=0.3, v1=0.75, width=0.022, gap=0.006, frame=None, lift=0.0):
+    """Windows along each wall of a prism; lift is how proud the wall's panels stand."""
+    if ship.plating:
+        lift = lift or ship.plating.lift
     for q in quads:
         a, b, c, d = q
         length = np.linalg.norm(b - a)
@@ -133,7 +170,7 @@ def panes(ship, quads, cell="glass", v0=0.3, v1=0.75, width=0.022, gap=0.006, fr
 
         for i in range(count):
             u0, u1 = (start + i * (width + gap)) / length, (start + i * (width + gap) + width) / length
-            ship.poly(cell, [at(u0, v0, .0018), at(u1, v0, .0018), at(u1, v1, .0018), at(u0, v1, .0018)])
+            ship.poly(cell, [at(u0, v0, .0018 + lift), at(u1, v0, .0018 + lift), at(u1, v1, .0018 + lift), at(u0, v1, .0018 + lift)])
         if frame:
             u0, u1 = start / length, 1 - start / length
             ship.poly(frame, [at(u0, v1, .0022), at(u1, v1, .0022), at(u1, v1 + .1, .0022), at(u0, v1 + .1, .0022)])
@@ -198,8 +235,13 @@ def dome(ship, cell, centre, r, rows=8, cols=14, lat0=-1.2):
     ship.grid(cell, pts, uvs, flip=True)
 
 
+def turreted(ship):
+    """A context for a gun turret's pieces: on a plated ship only its top panel takes rivets."""
+    return ship.plating.turret() if ship.plating else contextlib.nullcontext()
+
+
 def turret(ship, name, at, facing, s=1.0, barrels=2, ring_cell="yellow", cell="paint", length=0.11, roof_mark=True,
-           elevate=0.08):
+           elevate=0.08, look=None):
     """A gun house on a ring, pivoting on its axis. facing +1 points to the bow, -1 aft."""
     x, y, z = at
     ship.part("hull")
@@ -212,8 +254,9 @@ def turret(ship, name, at, facing, s=1.0, barrels=2, ring_cell="yellow", cell="p
 
     body = [(-.034, -.042), (-.044, -.012), (-.036, .022), (-.022, .038), (.022, .038), (.036, .022), (.044, -.012),
             (.034, -.042)]
-    prism(ship, cell, o(body), y + .018 * s, y + .034 * s)
-    prism(ship, cell, o(body), y + .034 * s, y + .054 * s, inset=.012 * s, shift=(0, -.004 * s * facing))
+    with turreted(ship):
+        prism(ship, cell, o(body), y + .018 * s, y + .034 * s, look=look)
+        prism(ship, cell, o(body), y + .034 * s, y + .054 * s, inset=.012 * s, shift=(0, -.004 * s * facing), look=look)
     top = y + .054 * s
     if roof_mark:
         disc(ship, "steel", x, top, z - .012 * s * facing, .011 * s, .006 * s, 8)
@@ -328,9 +371,9 @@ def pole_mast(ship, x, z, y0, y1, r=0.006, yard=0.06, cell="steel", stays=()):
         ship.rope(V(x, y1, z), np.asarray(p, float), .0012)
 
 
-def porthole(ship, hull, z, t, size=0.009):
+def porthole(ship, hull, z, t, size=0.009, lift=0.0):
     for side in (1, -1):
-        p = hull.point(z, t, side, .0015)
+        p = hull.point(z, t, side, .0015 + lift)
         u = unit(hull.point(z + .01, t, side) - hull.point(z - .01, t, side))
         v = unit(hull.point(z, t + .08, side) - hull.point(z, t - .08, side))
         q = [p + (u * math.cos(a) + v * math.sin(a)) * size / 2 for a in (math.tau * k / 6 for k in range(6))]
@@ -357,8 +400,9 @@ def lattice(ship, x, z, y0, y1, w0, w1, bays=4, r=0.0042, cell="steel"):
 
 def aa_mount(ship, x, y, z, facing, s=1.0):
     """A small fixed twin gun in an open tub."""
-    disc(ship, "steel", x, y, z, .018 * s, .008 * s, 10)
-    disc(ship, "paint", x, y + .008 * s, z, .013 * s, .012 * s, 8)
-    for dx in (-.005, .005):
-        a = V(x + dx * s, y + .017 * s, z + .006 * s * facing)
-        rod(ship, "iron", a, a + V(0, .006 * s, .030 * s * facing), .0028 * s, 5)
+    with turreted(ship):
+        disc(ship, "steel", x, y, z, .018 * s, .008 * s, 10)
+        disc(ship, "paint", x, y + .008 * s, z, .013 * s, .012 * s, 8)
+        for dx in (-.005, .005):
+            a = V(x + dx * s, y + .017 * s, z + .006 * s * facing)
+            rod(ship, "iron", a, a + V(0, .006 * s, .030 * s * facing), .0028 * s, 5)

@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from kit_air import *  # noqa: F401,F403
-from kit_air import TAU, V, bolt, face, line, oriented, plate, revolve, rod, unit
+from kit_air import TAU, V, _unplated, bolt, face, line, oriented, plate, plated, revolve, rod, unit
 
 
 def loft(ship, stations, cells, axis_y, w=.005, sides=(1, -1), rivets=False, caps=(None, None), x0=0.0, shade=1.0):
@@ -99,8 +99,9 @@ def barrel(ship, a, b, r, cell="iron", sides=12, collar=True):
                              (tip, r * .7, "dark"), (tip - r, .0005, None)], sides, 1)
 
 
+@_unplated
 def rotor_blade(ship, hub, d, across, r0, r1, chord, cell="iron", tip=None, edge=None, droop=0.0, pitch=.14,
-                thick=.004, plain=False):
+                thick=.004):
     """A flat blade running along d from the hub, chord along across, its end cut off at a slant."""
     hub, d, across = np.asarray(hub, float), unit(np.asarray(d, float)), unit(np.asarray(across, float))
     up = unit(np.cross(across, d))
@@ -117,17 +118,15 @@ def rotor_blade(ship, hub, d, across, r0, r1, chord, cell="iron", tip=None, edge
         t = up * (thick * (1.0 if k == 0 else .15) * side + (k * h * pitch))
         return hub + d * r + c + t + y
 
-    for n in range(len(rows) - 1):
-        a, b = rows[n][0], rows[n + 1][0]
-        name = tip if tip and n >= 3 else cell
+    # each face one solid sheet, smooth from root to end, changing paint only where the tip does
+    whole = [(cell, rows[:4]), (tip, rows[3:])] if tip else [(cell, rows)]
+    for name, part in whole:
         for side in (1, -1):
-            for k0, k1 in ((-1, 0), (0, 1)):
-                q = [pt(a, k0, side), pt(b, k0, side), pt(b, k1, side), pt(a, k1, side)]
-                if side > 0 and not plain:
-                    face(ship, name, q, up, w=.0028)
-                else:  # the underside is hardly seen: plain, darker at the rim
-                    oriented(ship, name, q, up * side, shade=[.8 if k0 else .95, .8 if k0 else .95,
-                                                             .8 if k1 else .95, .8 if k1 else .95])
+            sheet = np.array([[pt(r, k, side) for k in (-1, 0, 1)] for r, _ in part])
+            uvs = np.array([[(.35 + .3 * (r - r0) / L, .5 + .1 * k) for k in (-1, 0, 1)] for r, _ in part])
+            front = np.cross(sheet[1, 2] - sheet[1, 0], sheet[2, 1] - sheet[0, 1])
+            ship.grid(name, sheet, uvs, np.full(sheet.shape[:2], 1.0 if side > 0 else .85),
+                      flip=bool(np.dot(front, up) * side < 0))
     for k in (-1, 1):
         for n in range(len(rows) - 1):
             a, b = rows[n][0], rows[n + 1][0]

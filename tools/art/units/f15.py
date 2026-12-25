@@ -8,11 +8,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_air
 from kit_air import *  # noqa: E402,F403
+from panel_plates import matched  # noqa: E402
 
 kit_air.LIGHT_SEAM = .66
 
 ship = Ship()
 ship.part("airframe")
+plate_up(ship, matched("f15", (0.95, 0.51, 1.16)))  # the built model's extents
 Y = .16
 body = Body([(-.45, .070), (-.32, .098), (-.12, .108), (.05, .100), (.17, .072), (.28, .056), (.40, .038), (.50, .028), (.62, .004)],
             top=[(-.45, .058), (-.30, .064), (-.10, .062), (.10, .060), (.28, .052), (.40, .038), (.50, .028), (.62, .004)],

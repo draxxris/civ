@@ -13,9 +13,9 @@ PALE = ("white", "cream")
 def gentle(floor=0.66):
     emit = Ship._emit
 
-    def softened(self, cell, p, n, uv, shade, tris):
+    def softened(self, cell, p, n, uv, shade, tris, sway=None):
         if cell in PALE:
             shade = np.maximum(shade, floor)
-        emit(self, cell, p, n, uv, shade, tris)
+        emit(self, cell, p, n, uv, shade, tris, sway)
 
     Ship._emit = softened

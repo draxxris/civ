@@ -10,8 +10,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, disc, lid, octagon, output, panes, prism,  # noqa: E402
                         radar, raft, rail, ring, rod, turret)
 import side_plates  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "littoral_combat_ship", (0.338, 0.478, 1.015))
 
 
 class Chined(Hull):

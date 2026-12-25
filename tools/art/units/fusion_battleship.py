@@ -8,8 +8,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shipkit import Ship, V, output, unit  # noqa: E402
 import kit_future as k  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "fusion_battleship", (0.488, 0.374, 1.561))
 
 
 # the hull is two thirds as long again, so each turret has its own stretch of deck and no gun reaches the next one; the
@@ -117,20 +119,21 @@ def turret(name, on, z, raise_, facing):
         return (x, z + f * dz)
 
     ship.tube("deck", [V(0, b, z), V(0, b + .012, z)], .072, 18, (True, True))
-    low = [at(-.070, -.064), at(.070, -.064), at(.096, -.020), at(.086, .050), at(.050, .068), at(-.050, .068),
-           at(-.086, .050), at(-.096, -.020)]
-    k.prism(ship, "paint", low, b + .010, k.shrink(low, .97), b + .036)
-    k.prism(ship, "paint", k.shrink(low, .97), b + .036, k.shrink(low, .70, -f * .006), b + .066, top="blade")
-    k.hatch(ship, -.030 * f, b + .065, z - f * .020, .032, .040, "wood", "paint", .008)
-    k.grille(ship, "mast", (.028 * f, b + .069, z - f * .018), V(.028, 0, 0), V(0, 0, .040), (0, 1, 0), 4)
-    for s in (1, -1):
-        ship.box("gold", (s * .090, b + .036, z - f * .005), (.012, .026, .030))
-        ship.box("iron", (s * .097, b + .036, z - f * .005), (.004, .014, .018))
-        # the gun: mantlet and one barrel on each side of the face
-        k.slab(ship, "paint", s * .040, b + .018, z + f * .068, .042, .040, .040, .8)
-        with ship.elevating((0, b + .039, z + f * .082)):
-            k.barrel(ship, (s * .040, b + .039, z + f * .082), (0, .055, f), .175, .0115, "gold", 10)
-        k.rivets(ship, [V(s * .060, b + .052, z + f * d) for d in (-.035, .000, .035)], .006, "iron")
+    with ship.plating.turret():
+        low = [at(-.070, -.064), at(.070, -.064), at(.096, -.020), at(.086, .050), at(.050, .068), at(-.050, .068),
+               at(-.086, .050), at(-.096, -.020)]
+        k.prism(ship, "paint", low, b + .010, k.shrink(low, .97), b + .036)
+        k.prism(ship, "paint", k.shrink(low, .97), b + .036, k.shrink(low, .70, -f * .006), b + .066, top="blade")
+        k.hatch(ship, -.030 * f, b + .065, z - f * .020, .032, .040, "wood", "paint", .008)
+        k.grille(ship, "mast", (.028 * f, b + .069, z - f * .018), V(.028, 0, 0), V(0, 0, .040), (0, 1, 0), 4)
+        for s in (1, -1):
+            ship.box("gold", (s * .090, b + .036, z - f * .005), (.012, .026, .030))
+            ship.box("iron", (s * .097, b + .036, z - f * .005), (.004, .014, .018))
+            # the gun: mantlet and one barrel on each side of the face
+            k.slab(ship, "paint", s * .040, b + .018, z + f * .068, .042, .040, .040, .8)
+            with ship.elevating((0, b + .039, z + f * .082)):
+                k.barrel(ship, (s * .040, b + .039, z + f * .082), (0, .055, f), .175, .0115, "gold", 10)
+            k.rivets(ship, [V(s * .060, b + .052, z + f * d) for d in (-.035, .000, .035)], .006, "iron")
     ship.part("hull")
 
 

@@ -13,10 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shipkit  # noqa: E402
 from kit_tanks import (Ship, V, across, across_p, barrel, block, bolt, box, cyl, flat, lathe, loft, mirrored,  # noqa: E402
                        output, plate, ring_at, round_bar, shell, torus, track, unit, wheel, write)
+from panel_plates import hold  # noqa: E402
 
 TAU = math.tau
 # this gun's glow is plasma blue, not lantern orange (in this process only)
 shipkit.CELLS["glow"] = (*shipkit.CELLS["glow"][:2], (84, 214, 255), "glow")
+hold("plasma_armor", (.776, .702, 1.245), seams=True)  # the built model's extents: the mech's rivets and no heavier seams
 ship = Ship()
 ship.part("hull")
 

@@ -10,8 +10,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, disc, dome, flag, lid, octagon, output, panes, patch, porthole, prism,  # noqa: E402
                         propeller, radar, raft, rail, rect, ring, rod, side_rail, turret, unit)
 import side_plates  # noqa: E402
+from ship_plates import close_stem, plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "destroyer", (0.229, 0.505, 1.004))
 hull = Hull(
     stern=-0.49, bow=0.50,
     half=[(-0.49, .092), (-0.30, .100), (-0.05, .102), (0.18, .092), (0.34, .060), (0.50, .004)],
@@ -24,6 +26,8 @@ hull.band(ship, "iron", 0.0, 0.28, n=34, steps=3)
 hull.band(ship, "paint", 0.28, 1.0, n=34, steps=4)
 hull.close_end(ship, "iron", hull.stern, [0, .16, .28], -1)
 hull.close_end(ship, "paint", hull.stern, [.28, .68, 1.0], -1)
+# the stem, closed: the two sides stop short of each other
+close_stem(ship, hull, ("iron", 0, 0.28), ("paint", 0.28, 1))
 # slanted owner plates down each flank, above the water, with ribs between them and rivet rows above and below
 KNOTS = [p[0] for p in hull.section]
 for z0, z1 in ((-.225, -.105), (-.085, .045), (.065, .185), (.205, .325)):

@@ -7,9 +7,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_air import *  # noqa: E402,F403
+from panel_plates import matched  # noqa: E402
 
 ship = Ship()
 ship.part("airframe")
+plate_up(ship, matched("atomic", (1.7, 0.64, 1.29)))  # the built model's extents
 Y = .27
 body = Body([(-.66, .008), (-.55, .030), (-.40, .058), (-.20, .080), (.05, .088), (.30, .090), (.42, .086), (.50, .070),
              (.55, .048), (.58, .010)], centre=[(-.66, Y + .045), (-.40, Y + .020), (-.20, Y), (.42, Y), (.58, Y - .014)])
@@ -73,16 +75,22 @@ for z in (.11, .23):
     rod(ship, (0, Y - .06, z), (0, BY + .07, z), .012, "iron", 8)
     for x in (-.04, .04):
         rod(ship, (x, Y - .07, z), (x * .5, BY + .07, z), .005, "steel", 6)
-revolve(ship, (0, BY, BZ - .165), (0, 0, 1),
+def aft(p):
+    """Turned end for end about the bomb's middle: the nose forward, the fins to the tail."""
+    return V(-p[0], p[1], 2 * BZ - p[2])
+
+
+revolve(ship, (0, BY, BZ + .165), (0, 0, -1),
         [(0, .001, "yellow"), (.012, .050, "yellow"), (.045, .083, "yellow"), (.095, .098, "iron"), (.115, .099, "yellow"),
          (.21, .098, "iron"), (.23, .094, "yellow"), (.275, .072, "yellow"), (.305, .040, "iron"), (.33, .032, None)], 20, 2)
 for k in range(4):
     a = TAU * k / 4 + TAU / 8
     d, n = V(math.cos(a), math.sin(a), 0), V(-math.sin(a), math.cos(a), 0)
     o = V(0, BY, BZ)
-    plate(ship, "cream", [o + d * .02 + V(0, 0, .15) + n * .004, o + d * .085 + V(0, 0, .17) + n * .004,
-                          o + d * .085 + V(0, 0, .23) + n * .004, o + d * .02 + V(0, 0, .22) + n * .004], n * .008, w=.004)
-revolve(ship, (0, BY, BZ + .165), (0, 0, 1), [(0, .030, "orange"), (.05, .034, "orange"), (.052, .001, None)], 12, 1)
+    fin = [o + d * .02 + V(0, 0, .15) + n * .004, o + d * .085 + V(0, 0, .17) + n * .004,
+           o + d * .085 + V(0, 0, .23) + n * .004, o + d * .02 + V(0, 0, .22) + n * .004]
+    plate(ship, "cream", [aft(p) for p in fin], V(-n[0], n[1], -n[2]) * .008, w=.004)
+revolve(ship, (0, BY, BZ - .165), (0, 0, -1), [(0, .030, "orange"), (.05, .034, "orange"), (.052, .001, None)], 12, 1)
 
 # wings
 WY = Y - .005

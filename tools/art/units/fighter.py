@@ -6,11 +6,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_air
 from kit_air import *  # noqa: E402,F403
+from panel_plates import matched  # noqa: E402
 
 kit_air.LIGHT_SEAM = .66
 
 ship = Ship()
 ship.part("airframe")
+LOOK = matched("fighter", (1.11, .46, 1.005))  # the built model's extents
+plate_up(ship, LOOK, own_panels=True)
 Y = .20
 body = Body([(-.47, .010), (-.36, .030), (-.22, .050), (-.06, .074), (.10, .080), (.24, .072), (.34, .062), (.40, .052)],
             top=[(-.47, .014), (-.36, .034), (-.22, .056), (-.06, .082), (.10, .084), (.24, .072), (.34, .062), (.40, .052)],
@@ -78,7 +81,7 @@ for side, t in zip((1, -1), pair([(.012, -.325, -.445, 0, .009), (.10, -.345, -.
 fin = Wing([(.0, -.275, -.485, 0, .009), (.05, -.335, -.495, 0, .008), (.14, -.385, -.495, 0, .006),
             (.19, -.412, -.488, 0, .005), (.215, -.440, -.474, 0, .003)], origin=(0, Y + .045, 0), span=(0, 1, 0), up=(1, 0, 0))
 fin.skin(ship, spans=[0, .05, .14, .175, .19, .215], chords=(0, .55, .70, 1),
-         cells=lambda i, j, s: "yellow" if i >= 2 + 1 else ("blue" if j == 1 else "cream"), nu=2, nv=2, caps=(False, False))
+         cells=lambda i, j, s: "yellow" if i >= 3 else ("blue" if j == 1 else "cream"), nu=2, nv=2, caps=(False, False))
 # aerial
 mast = V(0, Y + .082, -.085)
 rod(ship, mast - V(0, .01, 0), mast + V(0, .085, 0), .004, "steel", 6, .002)
@@ -97,5 +100,6 @@ for side, wing in zip((1, -1), wings):
 rod(ship, V(0, Y - .0, -.385), V(0, .105, -.41), .007, "steel", 8)
 wheel(ship, (0, .100, -.412), .026, .018, sides=14)
 
+plate_up(ship, None)  # the blades are thin and smooth
 propeller(ship, "propeller_1", (0, Y, .405), .185, 3, "iron", "yellow", "yellow", spin_r=.053, spin_len=.105, width=.050, phase=.45)
 write(ship, "fighter")

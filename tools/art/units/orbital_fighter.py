@@ -9,11 +9,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_air
 from kit_air import *  # noqa: E402,F403
 from kit_orbital import canopy, endplate_wing, engine, fairing  # noqa: E402
+from panel_plates import matched  # noqa: E402
 
 kit_air.LIGHT_SEAM = .66
 
 ship = Ship()
 ship.part("airframe")
+plate_up(ship, matched("orbital_fighter", (0.75, 0.22, 1.22)))  # the built model's extents
 Y = .14
 body = Body([(-.37, .092), (-.26, .116), (-.12, .108), (.03, .082), (.20, .058), (.40, .043), (.58, .032), (.68, .020), (.72, .004)],
             top=[(-.37, .092), (-.26, .098), (-.12, .086), (.03, .070), (.20, .052), (.40, .041), (.58, .031), (.68, .019), (.72, .004)],

@@ -5,14 +5,13 @@ Space is shipkit's: +Y up, +Z front, +X the vehicle's left.
 """
 from __future__ import annotations
 
-import json
 import math
-import struct
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+import panel_plates
 import shipkit
 from shipkit import Ship, V, output, unit  # noqa: F401
 
@@ -42,7 +41,10 @@ def _atlas() -> Image.Image:
     page = np.zeros((CELL * 4, CELL * 4, 3), np.float32)
     y, x = np.mgrid[0:CELL, 0:CELL].astype(np.float32)
     for name, (cx, cy, colour, pattern) in shipkit.CELLS.items():
-        tone = 1 + noise(6) * 0.035 + noise(32) * 0.025
+        coarse, fine = noise(6), noise(32)
+        tone = 1 + coarse * 0.035 + fine * 0.025
+        if panel_plates.used and pattern == "metal":
+            tone = panel_plates.sheen(coarse, fine, x, y)
         if pattern == "grain":
             streak = Image.fromarray(rng.random((48, 6)).astype(np.float32)).resize((CELL, CELL), Image.BILINEAR)
             tone *= 1 + (np.asarray(streak) - 0.5) * 0.22
@@ -80,10 +82,13 @@ class Vehicle(Ship):
         super().__init__()
         self.parents: dict[str, str] = {}
         self.panels: dict | None = None  # set by panelled(); builders that never call it are unaffected
+        self.look: panel_plates.Look | None = None  # set by plated()
+        self.lift = 0.0  # how far a panel's face stands proud: what is laid on a plated face goes this much further out
+        self.sink = 0.0  # how far plated(flush=True) sets each plate in
         self._whole = False  # painted areas are cut straight across, not along their slanting edges
 
     # ------------------------------------------------------------------ panels that read apart
-    def panelled(self, cells=("white", "cream", "grey", "blue", "yellow"), size=.42, seam=.007, width=.024,
+    def panelled(self, cells=panel_plates.PAINTS, size=.42, seam=.007, width=.024,
                  rivet=.011, spacing=.24, least=.035, lean=False):
         """From here on (cells=() stops it): every large enough face of these colours is cut into panels no longer than
         `size`, each dark at its seam and lightening inward, with rivets along its border; round parts shade smooth."""
@@ -91,9 +96,21 @@ class Vehicle(Ship):
                            least=least, lean=lean)
         return self
 
+    def plated(self, look, cells=panel_plates.PAINTS, flush=False):
+        """panelled() with the units' shared panels (panel_plates) at `look`'s sizes. flush sinks each plate so that its
+        face is where the flat face was: what a builder lays just off a face (windows, stripes, trim) still shows. Without
+        it the plate stands proud, and the builder adds `lift` to what it lays on one."""
+        self.panelled(cells, size=look.panel, rivet=0)
+        self.look, self.lift = look.abutting(), look.lift
+        self.sink = look.lift if flush else 0.0
+        return self
+
     def _panelise(self, cell, pts, normal, shade, whole=False):
         """Cut a face into plates; False if it is too small to take a seam."""
         style = self.panels
+        if self.look:
+            return cell in style["cells"] and panel_plates.cover(
+                self, cell, pts, normal, float(np.mean(shade)), self.look, self.sink, whole or self._whole)
         count = len(pts)
         mid = sum(pts) / count
         lengths = [np.linalg.norm(pts[(i + 1) % count] - pts[i]) for i in range(count)]
@@ -316,6 +333,7 @@ class Vehicle(Ship):
     # ------------------------------------------------------------------ paint on flat panels
     def paint_side(self, cell, zy, xfun, breaks, off=0.002, sides=(1, -1)):
         """A (z, y) polygon laid on a side whose half width is xfun(y), straight between the `breaks`."""
+        off += self.lift
         for lo, hi in zip(breaks[:-1], breaks[1:]):
             for part in self._slices(clip(list(zy), 1, lo, hi), 0):
                 for s in sides:
@@ -324,6 +342,7 @@ class Vehicle(Ship):
 
     def paint_top(self, cell, xz, yfun, breaks, off=0.002):
         """An (x, z) polygon laid on a top whose height is yfun(z), straight between the `breaks`."""
+        off += self.lift
         for lo, hi in zip(breaks[:-1], breaks[1:]):
             for part in self._slices(clip(list(xz), 1, lo, hi), 1):
                 self.face(cell, [V(x, yfun(z) + off, z) for x, z in part], Y)
@@ -451,31 +470,11 @@ class Vehicle(Ship):
         self.pivots = {k: v - shift for k, v in self.pivots.items()}
         self.markers = {k: [(n, at - shift) for n, at in v] for k, v in self.markers.items()}
         low = every[:, 1].min()
-        count = super().write(path)
-        _reparent(path, self.parents)
+        count = super().write(path)  # which also hangs self.parents' children under them
         hi, lo = every.max(0) - shift, every.min(0) - shift
         print(f"size {np.round(hi - lo, 3)}; markers " + ", ".join(
             f"{n}@{np.round(at - [0, low, 0], 3).tolist()}" for v in self.markers.values() for n, at in v))
         return count
-
-
-def _reparent(path: Path, parents: dict[str, str]):
-    """Hang child nodes (a barrel on its turret) under their parents in a written GLB."""
-    if not parents:
-        return
-    data = Path(path).read_bytes()
-    size = struct.unpack_from("<I", data, 12)[0]
-    doc = json.loads(data[20:20 + size])
-    index = {n["name"]: i for i, n in enumerate(doc["nodes"])}
-    where = {n["name"]: np.array(n.get("translation", [0, 0, 0]), float) for n in doc["nodes"]}
-    for child, parent in parents.items():
-        doc["nodes"][index[child]]["translation"] = [float(v) for v in where[child] - where[parent]]
-        doc["nodes"][index[parent]].setdefault("children", []).append(index[child])
-        doc["scenes"][0]["nodes"].remove(index[child])
-    body = json.dumps(doc, separators=(",", ":")).encode()
-    body += b" " * (-len(body) % 4)
-    rest = data[20 + size:]
-    Path(path).write_bytes(struct.pack("<4sIIII", b"glTF", 2, 20 + len(body) + len(rest), len(body), 0x4E4F534A) + body + rest)
 
 
 def recolour(name, colour, pattern="metal"):

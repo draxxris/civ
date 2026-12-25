@@ -9,12 +9,15 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_air
 from kit_air import *  # noqa: E402,F403
+from panel_plates import matched  # noqa: E402
+from kit_air import armour, cuts, plated, runs  # noqa: E402
 
 kit_air.LIGHT = ("white", "cream", "grey")
 kit_air.LIGHT_SEAM = .68
 
 ship = Ship()
 ship.part("airframe")
+plate_up(ship, matched("sr71", (0.78, 0.25, 1.22)))  # the built model's extents
 Y = .10
 EDGE = .0045  # half the thickness of the chine's edge
 NX, NR = .215, .063  # nacelle centre line and radius
@@ -58,6 +61,32 @@ def outer(z):
 
 ZS = [-.50, -.41, -.33, -.22, -.11, .02, .14, .20, .27, .36, .46, .55, .66]
 UP = lambda p: V(0, 1, 0)
+
+
+NOSE = .27
+
+
+def back_plates():
+    """The back as shared panels: each stretch of one paint down a column, cut at the mech's panel length."""
+    paints = [(lambda zm: "blue" if .02 <= zm <= .27 else "grey" if zm < .02 else "white", lambda z: 0.0, inner),
+              (lambda zm: "blue" if -.33 <= zm <= .14 else "white", inner, outer),
+              (lambda zm: "white", outer, width)]
+    for paint, a, b in paints:
+        for first, past, cell in runs([paint((z0 + z1) / 2) for z0, z1 in zip(ZS[:-1], ZS[1:]) if z1 <= NOSE]):
+            z_cuts = cuts(lambda z: top(z, 0), ZS[first], ZS[past], ship.look.panel)
+            for z0, z1 in zip(z_cuts[:-1], z_cuts[1:]):
+                for s in (1, -1):
+                    armour(ship, cell, lambda z, t, a=a, b=b, s=s: top(z, s * (a(z) + (b(z) - a(z)) * t)), (z0, z1),
+                           (0.0, 1.0), V(0, 1, 0))
+
+
+    # ahead of the blue the columns are slivers of one paint: one panel across the chine
+    for z0, z1 in zip(*(lambda c: (c[:-1], c[1:]))(cuts(lambda z: top(z, 0), NOSE, ZS[-1], ship.look.panel))):
+        armour(ship, "white", lambda z, t: top(z, width(z) * t), (z0, z1), (-1.0, 1.0), V(0, 1, 0))
+
+
+if plated(ship):
+    back_plates()
 for z0, z1 in zip(ZS[:-1], ZS[1:]):
     zm = (z0 + z1) / 2
     side_blue = -.33 <= zm <= .14
@@ -66,7 +95,7 @@ for z0, z1 in zip(ZS[:-1], ZS[1:]):
         cols = [(lambda z: 0.0, inner, "blue" if front_blue else "grey" if zm < .02 else "white", 4),
                 (inner, outer, "blue" if side_blue else "white", 3),
                 (outer, width, "white", 2)]
-        for a, b, cell, nv in cols:
+        for a, b, cell, nv in [] if plated(ship) else cols:
             patch(ship, cell, lambda z, t, a=a, b=b, s=s: top(z, s * (a(z) + (b(z) - a(z)) * t)), z0, z1, 0, 1,
                   nu=3, nv=nv, hint=UP, w=.003)
         patch(ship, "grey", lambda z, t, s=s: under(z, s * width(z) * t), z0, z1, 0, 1, nu=2, nv=5,

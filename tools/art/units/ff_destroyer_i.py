@@ -10,6 +10,7 @@ from shipkit import Ship, V, output, unit  # noqa: E402
 import kit_future as k  # noqa: E402
 import shipkit  # noqa: E402
 from PIL import Image  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 _kit_atlas = shipkit.atlas
 
@@ -49,6 +50,7 @@ def _drive_atlas():
 
 shipkit.atlas = _drive_atlas
 ship = Ship()
+plate_ship(ship, "ff_destroyer_i", (0.379, 0.291, 1.032))
 
 
 def section(w, keel, sheer):
@@ -196,20 +198,22 @@ ship.part("turret_1", pivot=(0, ty, TZ))
 k.prism(ship, "dark", oval(.090, .161), ty + .014, oval(.090, .161), ty + .022, top="dark")
 low, mid, top = oval(.085, .156), oval(.083, .154), oval(.058, .120)
 sides = ["paint", "gold", "gold", "gold", "blade", "blue", "blade", "gold", "gold", "gold", "paint", "paint"]
-k.prism(ship, "gold", low, ty + .020, mid, ty + .044)
-k.prism(ship, "gold", mid, ty + .044, top, ty + .080, top="blue", side_cells=sides)
-for a, b in zip(top, top[1:] + top[:1]):
-    ship.tube("rope", [V(a[0], ty + .0805, a[1]), V(b[0], ty + .0805, b[1])], .0024, 3)
-for a, b in zip(mid, top):
-    ship.tube("rope", [V(a[0], ty + .0445, a[1]), V(b[0], ty + .080, b[1])], .0018, 3)
-k.grille(ship, "mast", (-.008, ty + .084, TZ - .065), V(.050, 0, 0), V(0, 0, .046), (0, 1, 0), 4)
-k.slab(ship, "blade", 0, ty + .056, TZ + .106, .056, .040, .060, .7)
-ship.tube("iron", [V(-.034, ty + .080, TZ + .128), V(.034, ty + .080, TZ + .128)], .010, 10, (True, True))
-with ship.elevating((0, ty + .082, TZ + .142)):
-    k.barrel(ship, (0, ty + .082, TZ + .142), (0, .035, 1), .36, .0115, "blade", 10)
-for s in (1, -1):
-    ship.box("iron", (s * .018, ty + .076, TZ + .157), (.009, .012, .055))
-    k.rivets(ship, [V(s * .080, ty + .052, TZ + d) for d in (-.040, -.004, .030)], .006, "iron")
+with ship.plating.turret():
+    k.prism(ship, "gold", low, ty + .020, mid, ty + .044)
+    k.prism(ship, "gold", mid, ty + .044, top, ty + .080, top="blue", side_cells=sides)
+    ship.plating.corner_studs([V(x, ty + .080, z) for x, z in top])  # the roof is painted, and riveted like the others
+    for a, b in zip(top, top[1:] + top[:1]):
+        ship.tube("rope", [V(a[0], ty + .0805, a[1]), V(b[0], ty + .0805, b[1])], .0024, 3)
+    for a, b in zip(mid, top):
+        ship.tube("rope", [V(a[0], ty + .0445, a[1]), V(b[0], ty + .080, b[1])], .0018, 3)
+    k.grille(ship, "mast", (-.008, ty + .084, TZ - .065), V(.050, 0, 0), V(0, 0, .046), (0, 1, 0), 4)
+    k.slab(ship, "blade", 0, ty + .056, TZ + .106, .056, .040, .060, .7)
+    ship.tube("iron", [V(-.034, ty + .080, TZ + .128), V(.034, ty + .080, TZ + .128)], .010, 10, (True, True))
+    with ship.elevating((0, ty + .082, TZ + .142)):
+        k.barrel(ship, (0, ty + .082, TZ + .142), (0, .035, 1), .36, .0115, "blade", 10)
+    for s in (1, -1):
+        ship.box("iron", (s * .018, ty + .076, TZ + .157), (.009, .012, .055))
+        k.rivets(ship, [V(s * .080, ty + .052, TZ + d) for d in (-.040, -.004, .030)], .006, "iron")
 ship.tube("mast", [V(.040, ty + .078, TZ - .040), V(.040, ty + .132, TZ - .040)], .0045, 6)
 k.slab(ship, "mast", .040, ty + .127, TZ - .036, .022, .016, .028, .8)
 

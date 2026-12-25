@@ -9,8 +9,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shipkit import Ship, V, output, unit  # noqa: E402
 import kit_future as k  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "fusion_carrier", (0.462, 0.536, 1.51))
 
 
 # a long deck: the hull is stretched and the island keeps its plan
@@ -95,16 +97,16 @@ def mark(cell, x, z, w, l, y=TOP + .0016, angle=0.0):
     c, s = math.cos(angle), math.sin(angle)
     pts = [V(x + dx * c + dz * s, y, z - dx * s + dz * c) for dx, dz in
            ((-w / 2, -l / 2), (w / 2, -l / 2), (w / 2, l / 2), (-w / 2, l / 2))]
-    k.face(ship, cell, pts, (x, y - 1, z))
+    k.face(ship, cell, pts, (x, y - 1, z), plain=True)
 
 
 # the launch strip: white border, yellow chevrons, ladder ticks
 strip = [(-.062, -.055), (-.022, -.090), (.020, -.055), (.020, .325), (-.062, .325)]
-k.face(ship, "blade", [V(x, TOP + .001, z) for x, z in strip], (0, 0, .1))
+k.face(ship, "blade", [V(x, TOP + .001, z) for x, z in strip], (0, 0, .1), plain=True)
 for z in np.linspace(-.030, .275, 8):
     pts = [(-.047, z - .012), (-.021, z + .004), (.005, z - .012), (.005, z + .008), (-.021, z + .026), (-.047, z + .008)]
     for quad in ((0, 1, 4, 5), (1, 2, 3, 4)):
-        k.face(ship, "gold", [V(pts[i][0], TOP + .0024, pts[i][1]) for i in quad], (-.02, 0, z))
+        k.face(ship, "gold", [V(pts[i][0], TOP + .0024, pts[i][1]) for i in quad], (-.02, 0, z), plain=True)
 mark("gold", -.021, .345, .040, .030, TOP + .0024)
 for z in np.linspace(-.04, .33, 20):
     mark("blade", -.082, z, .022, .0055)

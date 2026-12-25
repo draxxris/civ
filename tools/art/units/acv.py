@@ -4,10 +4,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_vehicles import V, Vehicle, output  # noqa: E402
+from panel_plates import matched  # noqa: E402
 
 v = Vehicle()
 v.part("hull")
-v.panelled()
+LOOK = matched("acv", (1.07, 1.122, 2.952), rivet_cell="grey")  # the built model's extents
+v.plated(LOOK)
+L = LOOK.lift
 
 W = 0.45  # half width of the sides
 ROOF = 0.87
@@ -44,7 +47,7 @@ for s in (1, -1):
     for quad in ([(1.66, .47, .28), (1.66, .35, .275), (1.45, .29, .39), (1.45, .52, .41)],
                  [(1.45, .52, .41), (1.45, .29, .39), (1.19, .30, .45), (1.19, .50, .45)],
                  [(1.19, .50, .45), (1.19, .30, .45), (.92, .40, .45), (.99, .48, .45)]):
-        v.face("yellow", [V(s * (x + .006), y, z) for z, y, x in quad], V(s, 0, 0))
+        v.face("yellow", [V(s * (x + .006 + L), y, z) for z, y, x in quad], V(s, 0, 0))
     # the sill rail under the band
     v.block("yellow", s * .44, s * .475, .40, .455, -.08, .66)
     # dark arches behind the wheels and the drive line
@@ -58,11 +61,11 @@ v.block("yellow", -.29, .29, .345, .455, 1.62, 1.69)
 slope = lambda z: .82 + (z - 1.19) / (1.45 - 1.19) * (.63 - .82)
 for s in (1, -1):
     pane = [(s * .02, 1.215), (s * .245, 1.215), (s * .235, 1.42), (s * .02, 1.42)]
-    v.face("iron", [V(x * 1.08 - s * .004, slope(z) + .004, z + (.0 if z < 1.3 else .015) - (.015 if z < 1.3 else 0))
+    v.face("iron", [V(x * 1.08 - s * .004, slope(z) + .004 + L, z + (.0 if z < 1.3 else .015) - (.015 if z < 1.3 else 0))
                     for x, z in pane], V(0, 1, .7))
-    v.face("glass", [V(x, slope(z) + .008, z) for x, z in pane], V(0, 1, .7))
-    v.face("glass", [V(s * .28, slope(1.24) + .004, 1.24), V(s * .355, .755, 1.22), V(s * .37, .655, 1.37),
-                     V(s * .27, slope(1.41) + .004, 1.41)], V(s, 1.4, 1))
+    v.face("glass", [V(x, slope(z) + .008 + L, z) for x, z in pane], V(0, 1, .7))
+    v.face("glass", [V(s * .28, slope(1.24) + .004 + L, 1.24), V(s * (.355 + L), .755, 1.22), V(s * (.37 + L), .655, 1.37),
+                     V(s * .27, slope(1.41) + .004 + L, 1.41)], V(s, 1.4, 1))
     # lamps on stalks at the front shoulders, orange grab handles and tow eyes
     v.block("white", s * .38, s * .49, .80, .90, 1.10, 1.21)
     v.block("orange", s * .40, s * .47, .82, .875, 1.21, 1.235)

@@ -8,8 +8,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, aa_mount, boat, disc, lattice, lid, octagon, output, oval, panes, patch,  # noqa: E402
                         porthole, prism, propeller, radar, rail, rect, rod, side_rail, turret)
+from ship_plates import close_stem, plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "battleship", (0.212, 0.506, 1.222))
 hull = Hull(
     stern=-0.58, bow=0.62,
     half=[(-0.58, .044), (-0.47, .078), (-0.22, .096), (0.14, .097), (0.36, .086), (0.50, .060), (0.62, .004)],
@@ -22,6 +24,8 @@ hull.band(ship, "wood", 0.0, 0.34, n=40, steps=3)
 hull.band(ship, "paint", 0.34, 1.0, n=40, steps=4)
 hull.close_end(ship, "wood", hull.stern, [0, .14, .34], -1)
 hull.close_end(ship, "paint", hull.stern, [.34, .62, 1.0], -1)
+# the stem, closed: the two sides stop short of each other
+close_stem(ship, hull, ("wood", 0, 0.34), ("paint", 0.34, 1))
 
 
 def lens(cell, t0, t1, z0, z1, out):
@@ -84,19 +88,20 @@ for side in (1, -1):
     boat(ship, side * .088, y + .008, -.095, .080, .026)
 
 # the fire-control mast
-top = y + .135
-lattice(ship, 0, .028, top, top + .105, .028, .013, bays=4)
-rod(ship, "paint", (0, top, .028), (0, top + .115, .028), .010, 8)
-prism(ship, "paint", octagon(0, .028, .070, .058, .3), top + .058, top + .072, bottom=True)
-rail(ship, [V(x, top + .072, z) for x, z in octagon(0, .028, .068, .056, .3)], .012, closed=True, mid=False)
-head = prism(ship, "light", octagon(0, .028, .050, .048, .3), top + .105, top + .138, bottom=True)
-panes(ship, head, "dark", .45, .8, .010, .004)
-disc(ship, "paint", 0, top + .138, .028, .018, .016, 10)
-for dy, w in ((.088, .075), (.125, .055)):
-    rod(ship, "steel", (-w, top + dy, .028), (w, top + dy, .028), .0028, 5, (True, True))
-radar(ship, "radar_1", (0, top + .170, .028), .072, .024)
-rod(ship, "iron", (0, top + .154, .016), (0, top + .235, .016), .002, 4)
-disc(ship, "orange", 0, top + .235, .016, .006, .012, 8)
+with ship.plating.bare():  # no rivets anywhere on the tower
+    top = y + .135
+    lattice(ship, 0, .028, top, top + .105, .028, .013, bays=4)
+    rod(ship, "paint", (0, top, .028), (0, top + .115, .028), .010, 8)
+    prism(ship, "paint", octagon(0, .028, .070, .058, .3), top + .058, top + .072, bottom=True)
+    rail(ship, [V(x, top + .072, z) for x, z in octagon(0, .028, .068, .056, .3)], .012, closed=True, mid=False)
+    head = prism(ship, "light", octagon(0, .028, .050, .048, .3), top + .105, top + .138, bottom=True)
+    panes(ship, head, "dark", .45, .8, .010, .004)
+    disc(ship, "paint", 0, top + .138, .028, .018, .016, 10)
+    for dy, w in ((.088, .075), (.125, .055)):
+        rod(ship, "steel", (-w, top + dy, .028), (w, top + dy, .028), .0028, 5, (True, True))
+    radar(ship, "radar_1", (0, top + .170, .028), .072, .024)
+    rod(ship, "iron", (0, top + .154, .016), (0, top + .235, .016), .002, 4)
+    disc(ship, "orange", 0, top + .235, .016, .006, .012, 8)
 
 # deck fittings
 for x, z, w, l in [(.012, .550, .012, .022), (-.014, .545, .014, .014), (0, .580, .010, .024), (.052, -.53, .016, .016),

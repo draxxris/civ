@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from panel_plates import matched  # noqa: E402
 from kit_guns import Gun, V, fit, frame, panel_box, panels, plate, stud, unit  # noqa: E402
 
 
@@ -24,7 +25,7 @@ def seen(q, cam):
 cam, q = fit(seen, {"tx": .55, "yr": .15, "za": -.8, "zb": .8, "ys": .2, "zs": -1.1, "yf": .25, "zf": 1.1, "wr": .35,
                     "yt": 1.0, "zr": -1.0, "zm": 0.0, "zm2": .1}, yaw=38, pitch=38)
 
-gun = Gun()
+gun = Gun().plated(matched("mobile_artillery", (1.065, 1.198, 2.865), "grey"))  # the built model's extents
 tx, yr, za, zb = q["tx"], q["yr"], q["za"], q["zb"]
 wr, yt, zr, zm = q["wr"], q["yt"], q["zr"], q["zm"]
 TW = cam.px((-tx, yr, 0), 44)  # track width
@@ -82,22 +83,48 @@ chin = zy(744, 394)
 deck = (tail_top[1] + step_top[1]) / 2
 outline = [(tail_bottom[0], low_y), (tail_top[0], deck), (step_top[0], deck), (step_top[0] + .08, deck + .015),
            (nose[0], nose[1]), (chin[0] + .02, chin[1] - .02), (q["zf"] - .12, low_y)]
-gun.side_plate("white", outline, -shoulder, shoulder)
+# The front edge has depth: the middle third runs out to the nose, and from halfway down the glacis the outer thirds
+# turn down to a lower one.
+middle = (shoulder - .006) / 3
+hinge = ((outline[3][0] + nose[0]) / 2, (outline[3][1] + nose[1]) / 2)
+drop = (nose[0], chin[1] + .012)  # the outer nose
+cheek = outline[:4] + [hinge, drop] + outline[5:]
+gun.side_plate("white", outline, -middle, middle)
+for s in (-1, 1):
+    gun.side_plate("white", cheek, s * middle, s * shoulder)
+    plate(gun, "white", [V(s * x, y + .001, z) for x, z, y in
+                         ((middle, hinge[0], hinge[1]), (shoulder - .004, hinge[0], hinge[1]),
+                          (shoulder - .004, drop[0], drop[1]), (middle, drop[0], drop[1]))], (0, 1, .5))
+
+
+def cheek_y(z):
+    """The height of the outer glacis's front slope at z."""
+    return hinge[1] + (drop[1] - hinge[1]) * (z - hinge[0]) / (drop[0] - hinge[0])
+
+
+# two yellow rectangles on the turned-down corners
+slant = unit(V(0, drop[1] - hinge[1], drop[0] - hinge[0]))
+rise = np.cross(slant, V(1, 0, 0))
+rise = rise if rise[1] > 0 else -rise
+for s in (-1, 1):
+    z = hinge[0] + (drop[0] - hinge[0]) * .45
+    gun.slab("yellow", V(s * .31, cheek_y(z), z) + rise * .018, (.13, .012, .085), (V(1, 0, 0), rise, slant))
 gun.side_plate("cream", [(za - .12, yr * .55), (tail_bottom[0], low_y + .01), (q["zf"] - .1, low_y + .01),
                          (zb + .05, yr * .55)], -(tx - TW * 1.06), tx - TW * 1.06)
 rear_z = tail_bottom[0]
 for s in (-1, 1):
-    # fenders that drop over the track ends
+    # the rear fenders that drop over the track ends (the outer glacis covers the front ones)
     lip = (s * (tx - TW * .45), max(q["ys"], yr) + RR * .9, q["zs"] - RR * .55)
     gun.beam("white", (s * (tx - TW * .45), deck - .02, tail_top[0] + .02), lip, TW * 1.08, .024)
-    gun.beam("white", (s * (tx - TW * .45), nose[1], nose[0] - .04), (s * (tx - TW * .45), nose[1] - .09, nose[0] + .07),
-             TW * 1.08, .028)
     # side skirt panels and their yellow dashes
     # the sponson side as a row of separate plates, a lower and an upper course
     x = s * (shoulder + .002)
     edges = np.linspace(tail_bottom[0] + .05, q["zf"] - .14, 6)
     for z0, z1 in zip(edges[:-1], edges[1:]):
-        top0, top1 = (deck - .004 if z < step_top[0] else deck - .02 for z in (z0, z1))
+        # the upper course stays under the outer glacis where that slopes away
+        top0, top1 = (deck - .004 if z < step_top[0] else
+                      min(deck - .02, float(np.interp(z, (outline[3][0], hinge[0]), (outline[3][1], hinge[1]))) - .008)
+                      for z in (z0, z1))
         mid_y = low_y + (deck - low_y) * .52
         plate(gun, "white", [V(x, low_y + .006, z0), V(x, low_y + .006, z1), V(x, mid_y, z1), V(x, mid_y, z0)], (s, 0, 0), stud_step=2)
         plate(gun, "white", [V(x, mid_y, z0), V(x, mid_y, z1), V(x, top1, z1), V(x, top0, z0)], (s, 0, 0), stud_step=2)
@@ -109,9 +136,8 @@ for s in (-1, 1):
     # lamps and tow hooks
     gun.slab("orange", (s * (tx - TW * .9), deck - .07, rear_z - .0), (.07, .045, .05), bevel=.008)
     gun.loop("iron", (s * tx * .45, low_y - .05, rear_z - .03), (1, 0, 0), .035, .012, 8)
-    gun.slab("iron", (s * (tx - TW * .45), nose[1] + .035, nose[0] - .1), (.10, .06, .045), bevel=.008)
-    gun.slab("orange", (s * (tx - TW * .45), nose[1] + .05, nose[0] - .26), (.04, .02, .13), bevel=.004)
-    gun.loop("grey", (s * (tx - TW * .45), nose[1] + .085, nose[0] - .1), (0, 0, 1), .032, .007, 8)
+    gun.slab("iron", (s * (tx - TW * .45), cheek_y(nose[0] - .1) + .02, nose[0] - .1), (.10, .06, .045), bevel=.008)
+    gun.loop("grey", (s * (tx - TW * .45), cheek_y(nose[0] - .1) + .065, nose[0] - .1), (0, 0, 1), .032, .007, 8)
 gun.slab("orange", (-tx * .2, deck - .08, rear_z + .0), (.16, .025, .04), bevel=.004)
 gun.slab("grey", (0, low_y + .04, rear_z - .0), (tx * .8, .12, .06), bevel=.012)
 # stowage boxes on the rear deck corners and the doors on the tail plate
@@ -142,8 +168,8 @@ run = np.linalg.norm(slope)
 nose_w = shoulder - .006
 glacis = [V(-nose_w, deck, step_top[0]) + up * .002, V(nose_w, deck, step_top[0]) + up * .002,
           V(nose_w, nose[1], nose[0]) + up * .002, V(-nose_w, nose[1], nose[0]) + up * .002]
-panels(gun, "white", glacis, up, 3, 2, width=.024)
-for x, t, w, l in [(-.22, .3, .2, .17), (.17, .72, .24, .15)]:
+panels(gun, "white", [V(math.copysign(middle, p[0]), p[1], p[2]) for p in glacis], up, 1, 2, width=.024)
+for x, t, w, l in [(-.22, .3, .2, .17), (0, .72, .24, .15)]:
     c = V(x, deck, step_top[0]) + along * run * t + up * .022
     panel_box(gun, "cream", c, (w, .024, l), (V(1, 0, 0), up, along), faces=("x", "-x", "y", "z", "-z"), width=.014)
     gun.slab("iron", c + up * .022, (w * .4, .012, .022), (V(1, 0, 0), up, along), bevel=.003)

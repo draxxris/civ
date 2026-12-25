@@ -6,14 +6,17 @@ Importing this takes kit_modern's steel colours and swaps the three timber cells
 """
 from __future__ import annotations
 
+import functools
 import math
 from pathlib import Path
 
 import numpy as np
 
 import kit_modern  # noqa: F401  (swaps the atlas colours)
+import panel_plates
 import shipkit
 from kit_modern import octagon, oval, prism, rect  # noqa: F401
+from panel_plates import soften, stud  # noqa: F401
 from shipkit import Ship, V, nest, output, unit  # noqa: F401
 
 for _old, _new, _colour in (("wood", "gun", (96, 101, 110)), ("deck", "cream", (232, 222, 192)),
@@ -304,96 +307,9 @@ def write(ship: Ship, name: str, parents: dict[str, str] | None = None) -> int:
 
 
 # ---------------------------------------------------------------------- panels that read apart
-# Vertex shade is linear light, so a seam has to go far down to look dark: these are the tones from the edge inward.
-EDGE, NEAR = .10, .42
-FOOT = .38  # the foot of a rivet head
-
-
-def soften(edge, near, foot):
-    """Lighter seams and rivets for every panel drawn after this call: for a model whose many small plates would read as
-    a grid of black lines at game size. It lasts for the process, which builds one model."""
-    global EDGE, NEAR, FOOT
-    EDGE, NEAR, FOOT = edge, near, foot
-
-
-def _inset(pts, normal, d):
-    """A convex polygon shrunk by d along its own plane."""
-    n = len(pts)
-    edges = []
-    for i in range(n):
-        a, b = pts[i], pts[(i + 1) % n]
-        e = unit(b - a)
-        edges.append((e, unit(np.cross(normal, e))))  # inward for counter-clockwise
-    out = []
-    for i in range(n):
-        e0, n0 = edges[i - 1]
-        e1, n1 = edges[i]
-        move = (n0 + n1) / max(1 + float(np.dot(n0, n1)), .35) * d
-        out.append(pts[i] + move)
-    return out
-
-
-def plate(ship, cell, pts, out, width=.016, lift=.004, seam=.0045, rivets=0.0, rivet=.0062, edge=None, shade=1.0,
-          rivet_cell=None):
-    """One armour panel over a convex outline: dark at its edge, lightening inward, its face a little proud so the edge
-    catches the light. rivets is their spacing along the border (0 for none). out is a rough outward direction."""
-    pts = [np.asarray(p, float) for p in pts]
-    # drop repeated corners
-    pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-5]
-    if len(pts) < 3:
-        return
-    edge = EDGE if edge is None else edge
-    normal = unit(sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3)))
-    if np.dot(normal, out) < 0:
-        pts, normal = pts[::-1], -normal
-    mid = sum(pts) / len(pts)
-    reach = min(np.linalg.norm(np.cross(pts[(i + 1) % len(pts)] - pts[i], mid - pts[i]))
-                / max(np.linalg.norm(pts[(i + 1) % len(pts)] - pts[i]), 1e-9) for i in range(len(pts)))
-    k = min(1.0, reach * .7 / width)
-    across_u = unit(pts[1] - pts[0])
-    across_v = np.cross(normal, across_u)
-
-    def paint(corners, tones_):
-        # one mapping for the whole plate, or each triangle would sample its own patch of paint
-        uvs = [(.5 + np.dot(p - mid, across_u) * 1.6, .5 + np.dot(p - mid, across_v) * 1.6) for p in corners]
-        ship.poly(cell, corners, uvs=uvs, shade=tones_)
-
-    rings = [pts,
-             [p + normal * lift * .75 for p in _inset(pts, normal, seam * k)],
-             [p + normal * lift for p in _inset(pts, normal, width * k)]]
-    tones = [edge * shade, NEAR * shade, shade]
-    for r in range(2):
-        for i in range(len(pts)):
-            j = (i + 1) % len(pts)
-            q = [rings[r][i], rings[r][j], rings[r + 1][j], rings[r + 1][i]]
-            s = [tones[r], tones[r], tones[r + 1], tones[r + 1]]
-            for tri in ((0, 1, 2), (0, 2, 3)):
-                paint([q[t] for t in tri], [s[t] for t in tri])
-    for i in range(1, len(pts) - 1):
-        paint([rings[2][0], rings[2][i], rings[2][i + 1]], shade)
-    if rivets:
-        line = [p + normal * lift for p in _inset(pts, normal, (width + rivet * .6) * k)]
-        for i in range(len(line)):
-            a, b = line[i], line[(i + 1) % len(line)]
-            count = max(int(np.linalg.norm(b - a) / rivets), 1)
-            for c in range(count):
-                stud(ship, a + (b - a) * (c / count), normal, rivet, rivet_cell or cell)
-
-
-def stud(ship, at, normal, r=.0062, cell="paint"):
-    """A round rivet head: six faces shaded as a dome, its foot darkened so it stands out from the plate."""
-    at, n = np.asarray(at, float), unit(np.asarray(normal, float))
-    a = unit(np.cross(n, V(0, 0, 1) if abs(n[2]) < .9 else V(1, 0, 0)))
-    b = np.cross(n, a)
-    ring = [a * math.cos(TAU * k / 6) + b * math.sin(TAU * k / 6) for k in range(6)]
-    pts, ns, sh = [at + n * r * .6], [n], [1.0]
-    for d in ring:
-        pts.append(at + d * r)
-        ns.append(unit(d + n * .55))
-        sh.append(FOOT)
-    tris = [(0, 1 + k, 1 + (k + 1) % 6) for k in range(6)]
-    uvs = np.full((7, 2), .5)
-    ship._emit(cell, np.array(pts), np.array(ns), shipkit.uv_of(cell, uvs[:, 0], uvs[:, 1]), np.array(sh), tris)
+# The panels are panel_plates'; these are the sizes the armoured vehicles and walkers were built with.
+PLATE = dict(width=.016, lift=.004, seam=.0045, rivets=0.0, rivet=.0062, edge=None, rivet_cell=None)
+plate = functools.partial(panel_plates.plate, **PLATE)
 
 
 def split(quad, u0, u1, v0, v1):
@@ -425,84 +341,7 @@ def shell(ship, cell, rings, top=True, cells=None, top_cell=None, centre=None, *
         plate(ship, top_cell or cell, list(rings[-1]), V(0, 1, 0), **kw)
 
 
-def curved(ship, cell, f, u, v, centre, nu=8, nv=8, width=.015, seam=.0045, lift=.0, edge=None, edges=(1, 1, 1, 1),
-           rivets=0.0, rivet=.0062):
-    """A smooth curved panel of the surface f(u, v) over u=(u0, u1), v=(v0, v1), darkening toward its four edges and
-    shaded with the surface's own normals. centre is a point inside, to tell outward. edges turns the seam on or off along
-    u0, u1, v0, v1; rivets is their spacing along the seamed edges."""
-    centre = np.asarray(centre, float)
-    edge = EDGE if edge is None else edge
-    (u0, u1), (v0, v1) = u, v
-
-    def length(a, b):
-        return sum(np.linalg.norm(f(*a(t + .125)) - f(*a(t))) for t in np.linspace(0, .875, 8))
-
-    lu = max(length(lambda t: (u0 + (u1 - u0) * t, (v0 + v1) / 2), None), 1e-6)
-    lv = max(length(lambda t: ((u0 + u1) / 2, v0 + (v1 - v0) * t), None), 1e-6)
-
-    def samples(l, n, low, high):
-        s, w = min(seam / l, .15), min(width / l, .35)
-        inner = list(np.linspace(w, 1 - w, max(n - 1, 2)))
-        tones = [edge, NEAR] if low else [1.0, 1.0]
-        tones_ = [NEAR, edge] if high else [1.0, 1.0]
-        return np.array([0, s] + inner + [1 - s, 1]), np.array(tones + [1.0] * len(inner) + tones_)
-
-    us, su = samples(lu, nu, edges[0], edges[1])
-    vs, sv = samples(lv, nv, edges[2], edges[3])
-    eps = 1e-4
-
-    def normal(a, b):
-        du = f(a + eps, b) - f(a - eps, b)
-        dv = f(a, b + eps) - f(a, b - eps)
-        n = unit(np.cross(du, dv))
-        if np.dot(n, f(a, b) - centre) < 0:
-            n = -n
-        return n
-
-    pts, ns, sh, uvs = [], [], [], []
-    for j, (tv, b) in enumerate(zip(vs, sv)):
-        for i, (tu, a) in enumerate(zip(us, su)):
-            x, y = u0 + (u1 - u0) * tu, v0 + (v1 - v0) * tv
-            # a little inside the range for the normal, so a pole or a crease does not spoil it
-            n = normal(u0 + (u1 - u0) * min(max(tu, .01), .99), v0 + (v1 - v0) * min(max(tv, .01), .99))
-            proud = 0 if i in (0, len(us) - 1) or j in (0, len(vs) - 1) else lift
-            pts.append(f(x, y) + n * proud)
-            ns.append(n)
-            sh.append(min(a, b))
-            uvs.append((tu, tv))
-    pts, ns, sh, uvs = map(np.array, (pts, ns, sh, uvs))
-    cols = len(us)
-    tris = []
-    for j in range(len(vs) - 1):
-        for i in range(cols - 1):
-            a = j * cols + i
-            for t in ((a, a + 1, a + cols + 1), (a, a + cols + 1, a + cols)):
-                q = pts[list(t)]
-                face = np.cross(q[1] - q[0], q[2] - q[0])
-                if np.linalg.norm(face) < 1e-9:
-                    continue
-                tris.append(t if np.dot(face, ns[list(t)].sum(0)) > 0 else t[::-1])
-    if tris:
-        ship._emit(cell, pts, ns, shipkit.uv_of(cell, uvs[:, 0], uvs[:, 1]), sh, tris)
-    if not rivets:
-        return
-    iu, iv = min((width + rivet) / lu, .4), min((width + rivet) / lv, .4)
-    lines = []
-    if edges[0]:
-        lines.append(([(iu, t) for t in np.linspace(iv, 1 - iv, 24)], lv))
-    if edges[1]:
-        lines.append(([(1 - iu, t) for t in np.linspace(iv, 1 - iv, 24)], lv))
-    if edges[2]:
-        lines.append(([(t, iv) for t in np.linspace(iu, 1 - iu, 24)], lu))
-    if edges[3]:
-        lines.append(([(t, 1 - iv) for t in np.linspace(iu, 1 - iu, 24)], lu))
-    for line, length_ in lines:
-        count = max(int(length_ / rivets), 1)
-        for c in range(count):
-            tu, tv = line[int((c + .5) / count * (len(line) - 1))]
-            a, b = u0 + (u1 - u0) * tu, v0 + (v1 - v0) * tv
-            n = normal(a, b)
-            stud(ship, f(a, b) + n * (lift - .001), n, rivet, cell)
+curved = functools.partial(panel_plates.curved, width=.015, seam=.0045, edge=None)
 
 
 def block(ship, cell, centre, size, yaw=0.0, pitch=0.0, rivets=0.0, width=.010, lift=.003, bottom=False, top=None):

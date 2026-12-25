@@ -9,12 +9,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shipkit import Ship, V, output, unit  # noqa: E402
 import kit_future as k  # noqa: E402
 import side_plates  # noqa: E402
+from panel_plates import stud  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "fusion_cruiser", (0.449, 0.435, 0.978))
 
 
 k.cool_drives()
 k.soften_seams()
+ship.plating.seams.add("wood")  # its deck and flank seams are drawn in the grey
 
 
 def section(w, keel, sheer):
@@ -34,6 +38,11 @@ for z0, z1 in ((-.19, -.072), (-.060, .060), (.072, .19)):
     for s in (1, -1):
         k.rivets(ship, [hull.at(z, 2.66, s, .0105) for z in np.linspace(z0 + .018, z1 - .018, 4)], .0045, "wood")
         k.rivets(ship, [hull.at(z, 3.78, s, .0105) for z in np.linspace(z0 + .018, z1 - .018, 4)], .0045, "wood")
+        # domed heads along the panel's head and foot, on its own raised face
+        for t in (2.62, 3.78):
+            for z in np.linspace(z0 + .018, z1 - .018, 4):
+                at = hull.at(z, t, s, .0100)
+                stud(ship, at, hull.at(z, t, s, 1.0) - hull.at(z, t, s, 0.0), ship.plating.look.skin["rivet"], "mast")
 hull.line(ship, "gold", 1.0, .0075, out=.003)
 hull.line(ship, "wood", 2.0, .0016, out=.001)
 hull.line(ship, "blade", 4.0, .0040, lift=.002)
@@ -153,13 +162,14 @@ ship.tube("red", [V(0, ty - .004, TZ), V(0, ty + .012, TZ)], .068, 18, (False, T
 ship.tube("paint", [V(0, ty + .012, TZ), V(0, ty + .022, TZ)], .062, 18, (False, True))
 ship.part("turret_1", pivot=(0, ty, TZ))
 ship.tube("iron", [V(0, ty + .022, TZ), V(0, ty + .032, TZ)], .046, 16, (False, True))
-k.slab(ship, "gold", 0, ty + .030, TZ - .008, .086, .042, .085, .75, top="paint")
-k.slab(ship, "mast", 0, ty + .064, TZ - .028, .044, .020, .040, .7, top="wood")
-for s in (1, -1):
-    k.slab(ship, "wood", s * .048, ty + .034, TZ, .020, .030, .056, .8, top="iron")
-    with ship.elevating((0, ty + .060, TZ + .024)):
-        k.barrel(ship, (s * .022, ty + .060, TZ + .024), (0, .17, 1), .205, .0078, "mast")
-    ship.tube("iron", [V(s * .022, ty + .050, TZ - .030), V(s * .022, ty + .062, TZ + .030)], .011, 8, (True, True))
+with ship.plating.turret():
+    k.slab(ship, "gold", 0, ty + .030, TZ - .008, .086, .042, .085, .75, top="paint")
+    k.slab(ship, "mast", 0, ty + .064, TZ - .028, .044, .020, .040, .7, top="wood")
+    for s in (1, -1):
+        k.slab(ship, "wood", s * .048, ty + .034, TZ, .020, .030, .056, .8, top="iron")
+        with ship.elevating((0, ty + .060, TZ + .024)):
+            k.barrel(ship, (s * .022, ty + .060, TZ + .024), (0, .17, 1), .205, .0078, "mast")
+        ship.tube("iron", [V(s * .022, ty + .050, TZ - .030), V(s * .022, ty + .062, TZ + .030)], .011, 8, (True, True))
 
 k.centre(ship)
 ship.write(output("fusion_cruiser"))

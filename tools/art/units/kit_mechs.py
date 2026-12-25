@@ -11,9 +11,11 @@ import struct
 import numpy as np
 
 import kit_tanks
+import panel_plates
 import shipkit
 from kit_tanks import (Ship, V, barrel, block, bolt, box, curved, flat, lathe, plate, round_bar, stud, torus,  # noqa: F401
                        unit)
+from panel_plates import basis, rot, section  # noqa: F401
 
 for _old, _new, _colour in (("rope", "brown", (156, 100, 56)), ("bluecloth", "tan", (182, 164, 150))):
     _cx, _cy = shipkit.CELLS.pop(_old)[:2]
@@ -28,49 +30,9 @@ def v3(p):
     return np.asarray(p, float)
 
 
-def basis(d, side=(1, 0, 0)):
-    """(u, w) square to d, u as close to side as it can be."""
-    d = unit(v3(d))
-    s = v3(side)
-    s = s - d * np.dot(s, d)
-    if np.linalg.norm(s) < 1e-4:
-        s = Z - d * d[2]
-    u = unit(s)
-    return u, np.cross(d, u)
-
-
-def section(c, u, w, hu, hw, ch=.3):
-    """A rectangle 2hu by 2hw about c with its corners cut."""
-    k = min(hu, hw) * ch
-    pts = [(-hu + k, -hw), (hu - k, -hw), (hu, -hw + k), (hu, hw - k), (hu - k, hw), (-hu + k, hw), (-hu, hw - k),
-           (-hu, -hw + k)]
-    return [c + u * a + w * b for a, b in pts]
-
-
 def face(ship, cell, pts, out, **kw):
-    """plate(), or for a small face a single bevel of the same darkening at little over half the triangles."""
-    pts = [v3(p) for p in pts]
-    pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-5]
-    if len(pts) < 3:
-        return
-    normal = sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3))
-    area = float(np.linalg.norm(normal)) / 2
-    if area > .016:
-        plate(ship, cell, pts, out, **kw)
-        return
-    if area < 1e-7:
-        return
-    normal = unit(normal)
-    if np.dot(normal, out) < 0:
-        pts, normal = pts[::-1], -normal
-    mid = sum(pts) / len(pts)
-    edge = kw.get("edge", kit_tanks.EDGE) * 1.6
-    inner = [p + (mid - p) * min(.006 / max(np.linalg.norm(mid - p), 1e-6), .45) + normal * kw.get("lift", .003)
-             for p in pts]
-    for i in range(len(pts)):
-        j = (i + 1) % len(pts)
-        ship.poly(cell, [pts[i], pts[j], inner[j], inner[i]], shade=[edge, edge, 1, 1])
-    ship.poly(cell, inner)
+    """panel_plates.face() over kit_tanks' plate."""
+    panel_plates.face(ship, cell, pts, out, plate=plate, **kw)
 
 
 FULL_FACE = face
@@ -98,69 +60,16 @@ def small_faces(limit=.004, edge=.30):
 
 
 def skin(ship, cell, rings, ends=(True, True), cells=None, **kw):
-    """Plates on every face between successive rings, and on both ends. cells maps (band, side) to another cell."""
-    rings = [[v3(p) for p in r] for r in rings]
-    n = len(rings[0])
-    cells = cells or {}
-    for k in range(len(rings) - 1):
-        a, b = rings[k], rings[k + 1]
-        mid = (sum(a) + sum(b)) / (2 * n)
-        for i in range(n):
-            j = (i + 1) % n
-            name = cells.get((k, i), cell)
-            if name is None:
-                continue
-            q = [a[i], a[j], b[j], b[i]]
-            face(ship, name, q, sum(q) / 4 - mid, **kw)
-    axis = np.mean(rings[-1], 0) - np.mean(rings[0], 0)
-    if ends[0]:
-        face(ship, cell, rings[0], -axis, **kw)
-    if ends[1]:
-        face(ship, cell, rings[-1], axis, **kw)
+    """panel_plates.skin() through this module's face(), which small_faces() may replace."""
+    panel_plates.skin(ship, cell, rings, ends, cells, face=face, **kw)
 
 
 def chunk(ship, cell, a, b, size, size_b=None, side=(1, 0, 0), ch=.3, bevel=False, taper=.16, **kw):
-    """A limb block from a to b: size is (half across, half deep). bevel draws its two ends in (and costs three times the
-    triangles); a thin block is square in section."""
-    a, b = v3(a), v3(b)
-    d = b - a
-    u, w = basis(d, side)
-    size_b = size if size_b is None else size_b
-    kw.setdefault("width", .008)
-    kw.setdefault("lift", .003)
-    kw.setdefault("seam", .0032)
-    thin = min(*size, *size_b) < .022 or ch <= 0
-
-    def ring(at, hu, hw):
-        if thin:
-            return [at - u * hu - w * hw, at + u * hu - w * hw, at + u * hu + w * hw, at - u * hu + w * hw]
-        return section(at, u, w, hu, hw, ch)
-
-    if bevel:
-        rings = [ring(a, size[0] * (1 - taper), size[1] * (1 - taper)), ring(a + d * .14, *size),
-                 ring(a + d * .86, *size_b), ring(b, size_b[0] * (1 - taper), size_b[1] * (1 - taper))]
-    else:
-        rings = [ring(a, *size), ring(b, *size_b)]
-    skin(ship, cell, rings, **kw)
+    panel_plates.chunk(ship, cell, a, b, size, size_b, side, ch, bevel, taper, skin=skin, **kw)
 
 
 def slab(ship, cell, centre, size, yaw=0.0, pitch=0.0, roll=0.0, ch=.25, **kw):
-    """A chamfered panelled block, size (x, y, z), turned."""
-    r = rot(yaw, pitch, roll)
-    c = v3(centre)
-    d = r @ Z * size[2] / 2
-    chunk(ship, cell, c - d, c + d, (size[0] / 2, size[1] / 2), side=r @ X, ch=ch, **kw)
-
-
-def rot(yaw=0.0, pitch=0.0, roll=0.0):
-    """Turns about y (yaw), after about x (pitch, positive lifts +Z), after about z (roll)."""
-    cy, sy = math.cos(yaw), math.sin(yaw)
-    cp, sp = math.cos(pitch), math.sin(pitch)
-    cr, sr = math.cos(roll), math.sin(roll)
-    my = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
-    mp = np.array([[1, 0, 0], [0, cp, sp], [0, -sp, cp]])
-    mr = np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]])
-    return my @ mp @ mr
+    panel_plates.slab(ship, cell, centre, size, yaw, pitch, roll, ch, chunk=chunk, **kw)
 
 
 def drum(ship, centre, axis, r, half, body="gun", rim="yellow", hub="steel", sides=12, faces=(1, -1), pin=True):

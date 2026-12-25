@@ -7,8 +7,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import Ship, V, disc, octagon, output, prism, rail, rect, rod, unit  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "stiletto_boat", (0.587, 0.243, 0.992))
 
 
 def face(cell, pts, out, shade=1.0):
@@ -27,8 +29,9 @@ def loft(sections, cells, ends=(True, True), edge=None):
             j = (i + 1) % len(a)
             q = [a[i], a[j], b[j], b[i]]
             out = sum(q) / 4 - mid
-            face(cells[i], [q[0], q[1], q[2]], out)
-            face(cells[i], [q[0], q[2], q[3]], out)
+            if not (ship.plating.takes(cells[i]) and ship.plating.quad(cells[i], q, out)):
+                face(cells[i], [q[0], q[1], q[2]], out)
+                face(cells[i], [q[0], q[2], q[3]], out)
     for flag_, ring, other in ((ends[0], rings[0], rings[1]), (ends[1], rings[-1], rings[-2])):
         if flag_:
             face(edge or cells[0], ring, sum(ring) / len(ring) - sum(other) / len(other))
@@ -148,7 +151,7 @@ ship.part("hull")
 
 def bolts(a, b, count, r=.0036):
     a, b = np.asarray(a, float), np.asarray(b, float)
-    for i in range(count):
+    for i in range(0 if ship.plating else count):  # the plates bring their own rivets
         p = a + (b - a) * ((i + .5) / count)
         rod(ship, "steel", p - V(0, .003, 0), p + V(0, .0022, 0), r, 8, (False, True))
 

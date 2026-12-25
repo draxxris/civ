@@ -101,10 +101,16 @@ def block(ship, cell, z0, z1, half0, half1, y0, y1, top=None, flare=0.0, shade=1
     """A tapered house from z0 (aft, half width half0) to z1; `top` is the cell of its roof."""
     lo = [V(half0, y0, z0), V(half1, y0, z1), V(-half1, y0, z1), V(-half0, y0, z0)]
     hi = [V(half0 + flare, y1, z0), V(half1 + flare, y1, z1), V(-half1 - flare, y1, z1), V(-half0 - flare, y1, z0)]
+    plating = ship.plating
     for i in range(4):
         j = (i + 1) % 4
-        ship.poly(cell, [lo[j], lo[i], hi[i], hi[j]], shade=shade)
-    ship.poly(top or cell, hi, shade=1.0)
+        q = [lo[j], lo[i], hi[i], hi[j]]
+        if not (plating and plating.takes(cell)
+                and plating.quad(cell, q, (lo[i] + lo[j]) / 2 - V(0, y0, (z0 + z1) / 2), shade)):
+            ship.poly(cell, q, shade=shade)
+    roof = top or cell
+    if not (plating and plating.takes(roof) and plating.face(roof, hi, V(0, 1, 0))):
+        ship.poly(roof, hi, shade=1.0)
 
 
 def window(ship, at, facing, w=.018, h=.024, frame="gold", pane="glow"):
