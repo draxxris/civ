@@ -370,6 +370,10 @@ ______________________________________________________________________
        │
        ▼
 [Pass 57: Dec 25, 2026] SightLedger Dirty-Team Bitmasks & Visibility Bit-Scans
+                        (Commit: 3acf824e)
+       │
+       ▼
+[Pass 58: Dec 25, 2026] Air Interception Distance Guard, Strike Target Reuse, and Military Promotion Short-Circuit
 ```
 
 ______________________________________________________________________
@@ -10962,6 +10966,9 @@ passes:
 |                                         |                      | Same                                                       | Save size / Stored deals (turn 1110) | 14 MB / 21,848 | 6.4 MB / 1,268 | **-54% / -94.2%** |
 | **Pass 57: `SightLedger` Dirty-Team Bitmasks & Bit-Scans** | — | Same (`s3-t1100.json`, turns 1101–1110, `--waves 1`) | `world:sight_recompute` (3,000 calls) | 2,284 ms | 1,926 ms | **-15.7%** |
 |                                         |                      | Same                                                       | Wall time (10 turns) / Turn 1110 | 25.4 s / 1,606 ms | 24.5 s / 1,514 ms | **-3.5% / -5.7%** |
+| **Pass 58: Air Interception, Strike Target Reuse & Promotion Skip** | — | Same (`s3-t1100.json`, turns 1101–1110, `--waves 1`, pinned JIT) | `AirMissionCommand` / `air_combat:planner` alloc | 177.8 / 242.0 MiB | 89.5 / 147.7 MiB | **-49.7% / -39.0%** |
+|                                         |                      | Same                                                       | `modifiers:collect` calls / alloc | 186,807 / 1,072 MiB | 172,379 / 965 MiB | **-7.7% / -10.0%** |
+|                                         |                      | Same                                                       | Wall time (10 turns) / Turn 1110 (pinned JIT) | — | 18.3 s / 1,295 ms | — |
 
 ## Minimap on a late Gigantic map (2026-12-24)
 

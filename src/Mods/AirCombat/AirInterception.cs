@@ -48,17 +48,32 @@ internal sealed partial class AirMissionService
         {
             if (state.TransportId is not null) return false;
             if (def.InterceptionPercent <= 0 && !HasInterceptPromotion(sim, candidate)) return false;
-            if (sim.Rules().EmbarkRules.Count > 0 && sim.Rules().Units.Carriage(sim, candidate.Id) == UnitCarriage.Embarked) return false;
         }
+        // Check distance before evaluating Carriage/InterceptionProbability (which collect unit modifiers).
+        int baseRange = AirRules(sim.Content, candidate.Type).AirRange;
+        bool hasRangePromo = HasAirRangePromotion(sim, candidate);
+        int dist = sim.State.Grid.Distance(candidate.Position, target);
+        if (!hasRangePromo && dist > baseRange) return false;
+        if (def.Domain != AirDomain
+            && sim.Rules().EmbarkRules.Count > 0 && sim.Rules().Units.Carriage(sim, candidate.Id) == UnitCarriage.Embarked)
+            return false;
         prob = InterceptionProbability(sim, candidate.Id);
         if (prob <= 0) return false;
-        return sim.State.Grid.Distance(candidate.Position, target) <= AirRange(sim, candidate.Id);
+        return !hasRangePromo || dist <= AirRange(sim, candidate.Id);
     }
 
     private static bool HasInterceptPromotion(Simulation sim, Unit unit)
     {
         foreach (var id in unit.Promotions)
             if (sim.Content.TryGet<Ariel.Content.Schema.PromotionDef>(id, out var p) && p.InterceptChange > 0)
+                return true;
+        return false;
+    }
+
+    private static bool HasAirRangePromotion(Simulation sim, Unit unit)
+    {
+        foreach (var id in unit.Promotions)
+            if (sim.Content.TryGet<Ariel.Content.Schema.PromotionDef>(id, out var p) && p.AirRangeChange != 0)
                 return true;
         return false;
     }

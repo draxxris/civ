@@ -44,7 +44,14 @@ internal sealed class AirPlanner(AiContext ctx, IAirMissionService air)
 
     private void Strike(Unit unit)
     {
-        foreach (var stack in ctx.Enemies.Where(ctx.Alive).GroupBy(e => e.Position)
+        if (ctx.Def(unit).AirCombat <= 0) return;
+        int range = air.AirRange(ctx.Sim, unit.Id);
+        var plots = ctx.Sim.State.Plots;
+        int team = ctx.Team.Id;
+        foreach (var stack in ctx.Enemies
+            .Where(e => ctx.Alive(e) && ctx.Grid.Distance(unit.Position, e.Position) is >= 1 and var d && d <= range
+                && plots[ctx.Tile(e.Position).Value].Visible.Contains(team))
+            .GroupBy(e => e.Position)
             .OrderByDescending(g => NextToOurCity(g.Key))
             .ThenByDescending(g => g.Max(e => ctx.Def(e).Strength * e.Health)).ThenBy(g => ctx.Tile(g.Key).Value))
             if (Mission(unit, AirMissionKind.AirStrike, stack.Key)) return;
