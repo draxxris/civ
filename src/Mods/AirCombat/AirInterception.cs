@@ -15,24 +15,67 @@ internal sealed partial class AirMissionService
         return ResolveInterception(sim, unit, interceptor, target, report);
     }
 
-    private Unit? BestInterceptor(Simulation sim, Unit unit, Hex target) => sim.State.Units
-        .Where(u => CanIntercept(sim, unit, u, target))
-        .OrderByDescending(u => InterceptionProbability(sim, u.Id)).ThenBy(u => u.Id).FirstOrDefault();
-
-    private bool CanIntercept(Simulation sim, Unit attacker, Unit candidate, Hex target)
+    private Unit? BestInterceptor(Simulation sim, Unit unit, Hex target)
     {
+        Unit? best = null;
+        int bestProb = 0;
+        var units = sim.State.Units;
+        for (int i = 0; i < units.Count; i++)
+        {
+            var candidate = units[i];
+            if (!TryInterceptChance(sim, unit, candidate, target, out int prob)) continue;
+            if (best is null || prob > bestProb || (prob == bestProb && candidate.Id < best.Id))
+            {
+                best = candidate;
+                bestProb = prob;
+            }
+        }
+        return best;
+    }
+
+    private bool TryInterceptChance(Simulation sim, Unit attacker, Unit candidate, Hex target, out int prob)
+    {
+        prob = 0;
         if (candidate.Health <= 0 || !Enemy(sim, attacker.Owner, candidate.Owner)) return false;
-        if (InterceptionProbability(sim, candidate.Id) <= 0) return false;
         var state = Read(sim, candidate);
         if (state.InterceptedThisTurn) return false;
-        if (Definition(sim, candidate).Domain == AirDomain)
+        var def = Definition(sim, candidate);
+        if (def.Domain == AirDomain)
         {
             if (state.Moved || state.Activity != UnitActivity.Intercept) return false;
         }
-        // Ground interceptors fire only from where they stand at home: not as cargo, and not afloat on their own.
-        else if (state.TransportId is not null
-            || sim.Rules().EmbarkRules.Count > 0 && sim.Rules().Units.Carriage(sim, candidate.Id) == UnitCarriage.Embarked) return false;
-        return sim.State.Grid.Distance(candidate.Position, target) <= AirRange(sim, candidate.Id);
+        else
+        {
+            if (state.TransportId is not null) return false;
+            if (def.InterceptionPercent <= 0 && !HasInterceptPromotion(sim, candidate)) return false;
+        }
+        // Check distance before evaluating Carriage/InterceptionProbability (which collect unit modifiers).
+        int baseRange = AirRules(sim.Content, candidate.Type).AirRange;
+        bool hasRangePromo = HasAirRangePromotion(sim, candidate);
+        int dist = sim.State.Grid.Distance(candidate.Position, target);
+        if (!hasRangePromo && dist > baseRange) return false;
+        if (def.Domain != AirDomain
+            && sim.Rules().EmbarkRules.Count > 0 && sim.Rules().Units.Carriage(sim, candidate.Id) == UnitCarriage.Embarked)
+            return false;
+        prob = InterceptionProbability(sim, candidate.Id);
+        if (prob <= 0) return false;
+        return !hasRangePromo || dist <= AirRange(sim, candidate.Id);
+    }
+
+    private static bool HasInterceptPromotion(Simulation sim, Unit unit)
+    {
+        foreach (var id in unit.Promotions)
+            if (sim.Content.TryGet<Ariel.Content.Schema.PromotionDef>(id, out var p) && p.InterceptChange > 0)
+                return true;
+        return false;
+    }
+
+    private static bool HasAirRangePromotion(Simulation sim, Unit unit)
+    {
+        foreach (var id in unit.Promotions)
+            if (sim.Content.TryGet<Ariel.Content.Schema.PromotionDef>(id, out var p) && p.AirRangeChange != 0)
+                return true;
+        return false;
     }
 
     // Five-round interception uses probability-based damage. Ground interceptors take no return fire.

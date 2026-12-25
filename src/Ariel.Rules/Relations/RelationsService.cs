@@ -17,8 +17,22 @@ internal sealed class RelationsService : IRelationsService
     private static IEnumerable<int> Members(Simulation sim, int team) =>
         sim.State.Players.Where(p => p.TeamId == team).OrderBy(p => p.Id).Select(p => p.Id);
 
+    private static readonly ReadEpochMemo<int, HashSet<long>> MetPairs = new();
+    private static long TeamPairKey(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+    private static HashSet<long> BuildMetPairs(Simulation sim)
+    {
+        var pairs = new HashSet<long>();
+        foreach (var r in Read(sim).Relations.Values) pairs.Add(TeamPairKey(r.First, r.Second));
+        return pairs;
+    }
+
     public TeamRelation? Relation(Simulation sim, int teamA, int teamB) => Read(sim).GetRelation(teamA, teamB);
-    public bool HasMet(Simulation sim, int teamA, int teamB) => teamA == teamB || Relation(sim, teamA, teamB) is not null;
+    public bool HasMet(Simulation sim, int teamA, int teamB)
+    {
+        if (teamA == teamB) return true;
+        if (sim.ReadEpoch == 0) return Relation(sim, teamA, teamB) is not null;
+        return MetPairs.GetOrAdd(sim, 0, 0, static (s, _, _) => BuildMetPairs(s)).Contains(TeamPairKey(teamA, teamB));
+    }
 
     public void EstablishContact(Simulation sim, int teamA, int teamB)
     {
@@ -121,7 +135,7 @@ internal sealed class RelationsService : IRelationsService
     }
 
     public Disposition DispositionToward(Simulation sim, int fromPlayer, int towardPlayer) =>
-        sim.Rules().Diplomacy.GetAttitude(sim, fromPlayer, towardPlayer).Tier;
+        sim.Rules().Diplomacy.GetAttitudeTier(sim, fromPlayer, towardPlayer);
 
     /// <summary>Players outside both teams who have met the aggressor and are at least Pleased with someone on the
     /// defending team.</summary>

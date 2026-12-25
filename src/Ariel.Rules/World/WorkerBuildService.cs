@@ -111,7 +111,22 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         sim.Content.Get<S.RuleConstantsDef>().All.Single().Int(key, fallback);
     public void Run(Simulation sim, int player)
     {
-        foreach (var unit in sim.State.Units.Where(u => u.Owner == player).OrderBy(u => u.Id).ToArray()) Work(sim, unit);
+        List<Unit>? workers = null;
+        bool sorted = true;
+        int prevId = int.MinValue;
+        var units = sim.State.Units;
+        for (int i = 0; i < units.Count; i++)
+        {
+            var u = units[i];
+            if (u.Owner != player) continue;
+            if (u.Extensions.TryGet<WorkerOrder>(sim.Content)?.Build is null) continue;
+            if (u.Id < prevId) sorted = false;
+            prevId = u.Id;
+            (workers ??= []).Add(u);
+        }
+        if (workers is null) return;
+        if (!sorted) workers.Sort(static (a, b) => a.Id.CompareTo(b.Id));
+        for (int i = 0; i < workers.Count; i++) Work(sim, workers[i]);
     }
     private void Work(Simulation sim, Unit unit)
     {
