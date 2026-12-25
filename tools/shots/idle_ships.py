@@ -136,10 +136,13 @@ def play(ship, gesture, random):
         bearing = 0.7 + random.sample() * 0.9
         return max(bearing / 8, 0.25) + 1.2 + 0.5 + bearing / 8
     if gesture == "ballista":
-        random.next(BALLISTAS[ship])
-        random.next(2)
-        random.sample()
-        return 4.4 + random.span(1.2, 3)
+        ends = []
+        for _ in range(BALLISTAS[ship]):
+            delay = random.span(0, 1.5)
+            random.sample()
+            random.next(2)
+            ends.append(delay + 4.4 + random.span(0.8, 3))
+        return max(ends)
     if gesture == "lamp":
         return LAMP_UNITS[random.next(3)] * 0.13
     return 1.6 * (2 + random.next(2) + 0 * random.next(3))

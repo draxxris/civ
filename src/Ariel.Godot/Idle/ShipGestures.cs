@@ -6,7 +6,7 @@ namespace Ariel.Client;
 /// What a standing ship may do besides working its guns, each from the parts its model names: open a missile hatch
 /// (<c>hatch_N</c>, its <c>swing</c> child the axis), settle and raise a periscope (<c>periscope_N</c>, its <c>travel</c>
 /// child how far), ride a carrier's elevator down and up (<c>elevator_N</c>), swing a close-in gun round and spin it
-/// (<c>ciws_N</c> and its <c>gatling_N</c>), blink a signal lamp (<c>lamp_N</c>) train a bolt thrower round (<c>ballista_N</c>) and dip its oars.
+/// (<c>ciws_N</c> and its <c>gatling_N</c>), blink a signal lamp (<c>lamp_N</c>) train its bolt throwers round (<c>ballista_N</c>) and dip its oars.
 /// </summary>
 internal static class ShipGestures
 {
@@ -109,27 +109,72 @@ internal static class ShipGestures
         }
     }
 
-    /// <summary>One bolt thrower is trained slowly round, held a while and brought back.</summary>
-    private sealed class BallistaGesture(Node3D[] ballistas) : PoseGesture(2.2f, 2.2f)
+    /// <summary>Every bolt thrower trains slowly round, holds and comes back, each to its own bearing and in its own
+    /// time.</summary>
+    private sealed class BallistaGesture : IdleGesture
     {
         /// <summary>The least and most it turns either way: beyond this a bow thrower's arms would meet the forestays.</summary>
-        private const float Least = 0.3f, Most = 0.6f;
-        private int _which;
-        private float _bearing;
+        private const float Least = 0.35f, Most = 0.6f;
+        private const float TurnSeconds = 2.2f, LatestStart = 1.5f, SettleSpeed = 0.6f;
+        private readonly Node3D[] _ballistas;
+        private readonly float[] _bearing, _delay, _hold;
+        private float _time;
 
-        public override float Weight => 0.8f;
-        protected override float SettleRate => 1f;
-
-        protected override float Choose(Random random)
+        public BallistaGesture(Node3D[] ballistas)
         {
-            ballistas[_which].Rotation = Vector3.Zero;
-            _which = random.Next(ballistas.Length);
-            _bearing = Either(random, Range(random, Least, Most));
-            return Range(random, 1.2f, 3f);
+            _ballistas = ballistas;
+            _bearing = new float[ballistas.Length];
+            _delay = new float[ballistas.Length];
+            _hold = new float[ballistas.Length];
         }
 
-        protected override void Pose(float share, float arc) =>
-            ballistas[_which].Rotation = new Vector3(0, _bearing * share, 0);
+        public override float Weight => 0.8f;
+
+        public override void Start(Random random)
+        {
+            _time = 0;
+            for (int i = 0; i < _ballistas.Length; i++)
+            {
+                _delay[i] = Range(random, 0, LatestStart);
+                float amount = Range(random, Least, Most);
+                _bearing[i] = random.Next(2) == 0 ? amount : -amount;
+                _hold[i] = Range(random, 0.8f, 3f);
+            }
+        }
+
+        public override bool Advance(float delta)
+        {
+            _time += delta;
+            bool over = true;
+            for (int i = 0; i < _ballistas.Length; i++)
+            {
+                float since = _time - _delay[i], back = since - TurnSeconds - _hold[i];
+                float share = Mathf.SmoothStep(0, 1, since / TurnSeconds) * (1 - Mathf.SmoothStep(0, 1, back / TurnSeconds));
+                Turn(i, _bearing[i] * share);
+                over &= back >= TurnSeconds;
+            }
+            return over;
+        }
+
+        public override bool Settle(float delta)
+        {
+            bool rest = true;
+            for (int i = 0; i < _ballistas.Length; i++)
+            {
+                Turn(i, Mathf.MoveToward(_ballistas[i].Rotation.Y, 0, SettleSpeed * delta));
+                rest &= _ballistas[i].Rotation.Y == 0;
+            }
+            return rest;
+        }
+
+        public override void Drop()
+        {
+            for (int i = 0; i < _ballistas.Length; i++) Turn(i, 0);
+        }
+
+        private void Turn(int i, float yaw) => _ballistas[i].Rotation = new Vector3(0, yaw, 0);
+
+        private static float Range(Random random, float from, float to) => from + (to - from) * random.NextSingle();
     }
 
     private sealed class ElevatorGesture(Node3D elevator) : PoseGesture(1.8f, 1.8f)

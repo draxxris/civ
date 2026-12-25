@@ -71,7 +71,7 @@ moving, turning, fighting or dying cancels it and its parts ease back. A unit of
 | Lean, gun lift or foot shift (or several) | legged, with `modelIdle` | `WalkRig.Idle.cs` |
 | Front wheels steered and straightened | a `puff_*` marker and wheels | `Idle/SteerGesture.cs` |
 | Ship's turrets train about, raise their barrels, or all train to one side | ships with `turret_*` nodes | `Idle/ShipGunGesture.cs` |
-| Missile hatches open; a periscope rises as the boat settles; a carrier's elevator rides down; the close-in guns swing and spin; a signal lamp blinks; a bolt thrower trains round; oars take a stroke or two | ships with `hatch_*`, `periscope_*`, `elevator_*`, `ciws_*`, `lamp_*`, `ballista_*` or `oar_*` nodes | `Idle/ShipGestures.cs` |
+| Missile hatches open; a periscope rises as the boat settles; a carrier's elevator rides down; the close-in guns swing and spin; a signal lamp blinks; bolt throwers train round, each its own way; oars take a stroke or two | ships with `hatch_*`, `periscope_*`, `elevator_*`, `ciws_*`, `lamp_*`, `ballista_*` or `oar_*` nodes | `Idle/ShipGestures.cs` |
 
 A ship's turrets keep inside arcs measured from its model (`Ships/ShipTurretArcs.cs`): the barrels (`barrel_N`, a child
 of `turret_N`) are raised and swung out until they would meet the hull, its fittings or another gun house. Rigging too
