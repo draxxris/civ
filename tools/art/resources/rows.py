@@ -50,10 +50,18 @@ class Crop:
     hides: float = 0.0
     # Stands in water, so the game draws no worked earth round it.
     wet: bool = False
+    # Its rows follow the curves of a road beside it.
+    bends: bool = True
+    # The most cells of a bending crop one tile takes, 0 for as many as fit.
+    most: int = 0
 
     def extras(self) -> dict:
         found = {"improvement": self.improvement, "gap": self.gap * GROWN, "step": self.step * GROWN, "joined": self.joined,
                  "hides": self.hides * GROWN}
+        if self.bends:
+            found["bends"] = True
+        if self.most:
+            found["most"] = self.most
         return found | {"wet": True} if self.wet else found
 
     def parts(self) -> list[Part]:

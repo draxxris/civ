@@ -31,6 +31,8 @@ public sealed class WorkedGround(IWorkedModels models)
     }
 
     private readonly Dictionary<TileId, Entry> _entries = new();
+    /// <summary>The planner of bending rows, which keeps its working storage between tiles.</summary>
+    private readonly ContourRows _bent = new();
     /// <summary>The entries of the current refresh, in the order the sites came: roadside fields keep off those laid
     /// before them.</summary>
     private readonly List<Entry> _order = new();
@@ -143,7 +145,7 @@ public sealed class WorkedGround(IWorkedModels models)
             tile.Farmed[i] = farmed;
         }
         if (changed)
-            Lay(entry, crop ? tile.Cells(tile.Road == null ? null : GroundOf(entry, field), models.RowsOf(tile.Site.Crop!), field) : [],
+            Lay(entry, crop ? tile.Cells(tile.Road == null ? null : GroundOf(entry, field), models.RowsOf(tile.Site.Crop!), field, _bent) : [],
                 crop ? [] : tile.Patchwork(field));
         entry.Laid = true;
     }
