@@ -139,11 +139,12 @@ public sealed class RoadsideLayoutTests
     [MemberData(nameof(Connections))]
     public void Bending_rows_keep_off_the_roads_and_meet_at_every_joint(int connections)
     {
-        var rows = Trellis with { Bends = true };
         foreach (var (name, plan) in All(connections))
+        foreach (var crop in new[] { Trellis, Ridges })
         {
+            var rows = crop with { Bends = true };
             var ground = Ground(plan);
-            var cells = ContourRows.Cells(ground, plan, rows, 5);
+            var cells = new ContourRows().Cells(ground, plan, rows, 5);
             int straight = RoadsideRows.Cells(ground, rows, 5).Count;
             Assert.True(cells.Count >= 0.85f * straight, $"{name}: {cells.Count} cells where straight rows hold {straight}");
             float half = rows.Step / 2;
@@ -156,7 +157,7 @@ public sealed class RoadsideLayoutTests
                     || Vector2.Distance(a.Centre - a.Along * half, b.Centre + b.Along * half) < 0.002f, $"{name}: a row is broken");
                 Assert.True(Vector2.Dot(a.Along, b.Along) >= MathF.Cos(ContourRows.MostBend) - 0.001f, $"{name}: a row turns sharply");
             }
-            Assert.Equal(cells, ContourRows.Cells(ground, plan, rows, 5));
+            Assert.Equal(cells, new ContourRows().Cells(ground, plan, rows, 5));
             // Fruit never hangs on the far side, and no two rows meet at a post.
             Assert.All(cells, c => Assert.True(c.Across.Y > -0.26f, $"{name}: faces away, {c.Along}"));
             var ends = new List<(int Row, Vector2 At)>();
@@ -171,20 +172,62 @@ public sealed class RoadsideLayoutTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Connections))]
+    public void Plants_along_bending_rows_keep_off_the_roads_and_each_other(int connections)
+    {
+        foreach (var (name, plan) in All(connections))
+            foreach (var crop in new[] { Bushes, Trees })
+            {
+                var rows = crop with { Bends = true };
+                var ground = Ground(plan);
+                var cells = new ContourRows().Cells(ground, plan, rows, 5);
+                int straight = RoadsideRows.Cells(ground, rows, 5).Count;
+                Assert.True(cells.Count >= 0.85f * straight, $"{name}: {cells.Count} plants where straight rows hold {straight}");
+                AssertClear(name, plan, cells.Select(c => c.Centre));
+                for (int i = 0; i < cells.Count; i++)
+                {
+                    Assert.True(cells[i].Closes && cells[i].Across.Y > -0.01f, name);
+                    Assert.All(cells.Skip(i + 1),
+                        other => Assert.True(Vector2.Distance(cells[i].Centre, other.Centre) > rows.Step * 0.6f, $"{name}: crowded"));
+                }
+            }
+    }
+
+    [Fact]
+    public void A_planner_used_again_lays_out_what_a_new_one_would()
+    {
+        var planner = new ContourRows();
+        foreach (var (name, plan) in All(3))
+        {
+            var ground = Ground(plan);
+            foreach (var crop in new[] { Trellis, Bushes })
+                Assert.Equal(new ContourRows().Cells(ground, plan, crop, 5), planner.Cells(ground, plan, crop, 5));
+        }
+    }
+
     [Fact]
     public void Rows_round_a_bend_in_the_road_bend_with_it()
     {
         var plan = Roads(RouteLook.Road, 0.4f, 0, 2);
-        var cells = ContourRows.Cells(Ground(plan), plan, Trellis with { Bends = true }, 5);
+        var cells = new ContourRows().Cells(Ground(plan), plan, Trellis with { Bends = true }, 5);
         Assert.Contains(Enumerable.Range(1, cells.Count - 1),
             i => !cells[i - 1].Closes && Vector2.Dot(cells[i - 1].Along, cells[i].Along) < MathF.Cos(0.1f));
+    }
+
+    [Fact]
+    public void Plants_round_a_bend_in_the_road_follow_it()
+    {
+        var plan = Roads(RouteLook.Road, 0.4f, 0, 2);
+        var cells = new ContourRows().Cells(Ground(plan), plan, Bushes with { Bends = true }, 5);
+        Assert.True(cells.Select(c => MathF.Round(MathF.Atan2(c.Along.Y, c.Along.X), 1)).Distinct().Count() > 3);
     }
 
     [Fact]
     public void No_more_cells_are_planted_than_the_crop_wants()
     {
         var plan = Roads(RouteLook.Road, 0.4f, 0, 2);
-        var cells = ContourRows.Cells(Ground(plan), plan, Trellis with { Bends = true, Most = 9 }, 5);
+        var cells = new ContourRows().Cells(Ground(plan), plan, Trellis with { Bends = true, Most = 9 }, 5);
         Assert.Equal(9, cells.Count);
         Assert.True(cells[^1].Closes);
     }

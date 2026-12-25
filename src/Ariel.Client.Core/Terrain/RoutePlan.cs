@@ -305,15 +305,20 @@ public static class RouteJunction
     }
 
     /// <summary>Distance from a point to a polyline.</summary>
-    public static float Distance(Vector2[] line, Vector2 p)
+    public static float Distance(Vector2[] line, Vector2 p) =>
+        line.Length > 1 ? MathF.Sqrt(DistanceSquared(line, p)) : float.MaxValue;
+
+    /// <summary>The square of <see cref="Distance(Vector2[], Vector2)"/>, for a caller that takes the root once over several lines.</summary>
+    public static float DistanceSquared(Vector2[] line, Vector2 p)
     {
         float best = float.MaxValue;
         for (int i = 1; i < line.Length; i++)
         {
             var (a, b) = (line[i - 1], line[i]);
             var ab = b - a;
-            float t = ab.LengthSquared() > 0 ? Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1) : 0;
-            best = MathF.Min(best, Vector2.Distance(p, a + ab * t));
+            float length = ab.LengthSquared();
+            float t = length > 0 ? Math.Clamp(Vector2.Dot(p - a, ab) / length, 0, 1) : 0;
+            best = MathF.Min(best, Vector2.DistanceSquared(p, a + ab * t));
         }
         return best;
     }

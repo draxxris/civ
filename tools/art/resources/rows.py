@@ -50,9 +50,9 @@ class Crop:
     hides: float = 0.0
     # Stands in water, so the game draws no worked earth round it.
     wet: bool = False
-    # A joined crop whose rows follow the curves of a road beside it.
-    bends: bool = False
-    # The most lengths of a bending row one tile takes, 0 for as many as fit.
+    # Its rows follow the curves of a road beside it.
+    bends: bool = True
+    # The most cells of a bending crop one tile takes, 0 for as many as fit.
     most: int = 0
 
     def extras(self) -> dict:
@@ -396,7 +396,7 @@ CROPS = {
     "potato": Crop(FARM, 0.27, 0.25, potatoes),
     "wheat": Crop(FARM, 0.22, GRAIN_STEP, wheat, joined=True),
     "rice": Crop(FARM, 0.24, GRAIN_STEP, rice, joined=True, wet=True),
-    "wine": Crop(WINERY, 0.3, VINE_STEP, trellis, joined=True, hides=0.15, bends=True),
+    "wine": Crop(WINERY, 0.3, VINE_STEP, trellis, joined=True, hides=0.15),
     "apple": Crop(ORCHARD, 0.5, 0.5, shrunk(plants.apple, 1.2, 0.6, count=3, load=fruit.apple), hides=0.25),
     "lemon": Crop(ORCHARD, 0.5, 0.5, shrunk(plants.lemon, 1.2, 0.6, count=3, load=fruit.lemon), hides=0.25),
     "olives": Crop(ORCHARD, 0.48, 0.5, shrunk(plants.olives, 1.2, 0.6, count=3, load=_olive), hides=0.2),

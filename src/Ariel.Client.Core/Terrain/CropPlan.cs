@@ -4,7 +4,7 @@ namespace Ariel.Client.Terrain;
 
 /// <summary>How a crop is set out: the distance between two rows and between two plants of a row, and whether the cells
 /// of a row join into one piece (a ridge, a trellis) rather than being plants that stand by themselves. Hides is how far
-/// behind it, away from the camera, a plant hides the ground: tall crops keep that far off the front of a building. A joined crop that bends follows
+/// behind it, away from the camera, a plant hides the ground: tall crops keep that far off the front of a building. A crop that bends follows
 /// the curves of a road beside it (<see cref="ContourRows"/>); Most is the most cells a tile takes of it there, 0 for as
 /// many as fit.</summary>
 public readonly record struct CropRows(float Gap, float Step, bool Joined, float Hides = 0, bool Bends = false, int Most = 0);
