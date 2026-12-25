@@ -4,6 +4,8 @@ config_version=5
 [application]
 
 config/name="Ariel"
+; Exported builds are the shipped game, under its shipped name (window title and user data folder).
+config/name.template="Testamenta"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 
@@ -15,6 +17,9 @@ window/size/viewport_height=720
 [dotnet]
 
 project/assembly_name="Ariel.Godot"
+; Only the export needs a solution. It is kept out of the project folder, where `dotnet build src/Ariel.Godot` would
+; find two project files.
+project/solution_directory="res://../../tools/release"
 
 [rendering]
 

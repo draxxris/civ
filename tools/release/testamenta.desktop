@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Testamenta
+Comment=Turn-based strategy game
+Exec=Testamenta.x86_64
+Icon=testamenta
+Categories=Game;StrategyGame;
+Terminal=false

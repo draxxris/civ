@@ -21,11 +21,12 @@
     <_ArielModOutput Condition="'$(ArielBuildFolder)' == ''">bin/$(Configuration)/net10.0/</_ArielModOutput>
   </PropertyGroup>
 
-  <!-- Build-order references only: a host never compiles against a mod. -->
+  <!-- Build-order references only: a host never compiles against a mod. Private=false keeps a mod's mod.json and data
+       from also flowing into the host's flat output, where every mod's files collide when the game is published. -->
   <ItemGroup>
     <_ArielStagedMod Include="$(ArielMainMods);$(_ArielOptionalStaged)" />
     <ProjectReference Include="@(_ArielStagedMod->'$(_ArielModsSource)/%(Identity)/Ariel.Mods.%(Identity).csproj')"
-                      ReferenceOutputAssembly="false" />
+                      ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <Target Name="CopyModPayloads" AfterTargets="Build">

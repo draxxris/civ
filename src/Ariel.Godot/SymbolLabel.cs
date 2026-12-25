@@ -12,7 +12,7 @@ internal static class SymbolIcons
     public static Texture2D? Of(string key)
     {
         if (Textures.TryGetValue(key, out var texture)) return texture;
-        string path = $"res://Symbols/{key}.png";
+        string path = ClientFiles.Path($"Symbols/{key}.png");
         return Textures[key] = Godot.FileAccess.FileExists(path) ? PlainTexture.Load(path, $"Symbol {key}") : null;
     }
 }

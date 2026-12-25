@@ -83,7 +83,7 @@ internal static class BrassSkin
     }
 
     /// <summary>Noto Serif as a variable font. See src/Ariel.Godot/Fonts/README.md.</summary>
-    private const string FontPath = "res://Fonts/NotoSerif-VariableFont.ttf";
+    private static string FontPath => ClientFiles.Path("Fonts/NotoSerif-VariableFont.ttf");
 
     private static Font? _font;
 

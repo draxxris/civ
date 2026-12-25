@@ -71,6 +71,7 @@ internal sealed partial class SetupScreen : Control
         ShowMapSettings();
         FitWorldSizes();
         BuildLayout();
+        ShowReleaseVersion();
         _search.TextChanged += _ => FillLeaders();
         _leaders.ItemSelected += OnLeaderSelected;
         _seed.TextChanged += _ => PreviewChanged(immediate: false);
@@ -84,6 +85,16 @@ internal sealed partial class SetupScreen : Control
         };
         FillLeaders();
         StartPreview();
+    }
+
+    private void ShowReleaseVersion()
+    {
+        if (ClientFiles.ReleaseVersion is not { } version) return;
+        var label = Ui.Text("v" + version, 12, Ui.Dim, wrap: false);
+        label.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, LayoutPresetMode.Minsize, 8);
+        label.GrowHorizontal = GrowDirection.Begin;
+        label.GrowVertical = GrowDirection.Begin;
+        AddChild(label);
     }
 
     /// <summary>Offer only the world sizes the chosen map fits (<see cref="GameCatalog.Fits"/>), moving off a size too

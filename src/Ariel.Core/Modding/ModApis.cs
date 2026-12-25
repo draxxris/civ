@@ -130,7 +130,7 @@ public static class ModApis
                 string candidate = Path.Combine(folder, name.Name + ".dll");
                 if (File.Exists(candidate) && Resolve(name, candidate) is { } api) return api;
             }
-            return null;
+            return ModLoader.HostCopy(name);
         }
     }
 }

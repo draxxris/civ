@@ -110,15 +110,16 @@ public partial class Main : Node3D
     }
 
     /// <summary>The client's own sounds and music (docs/AUDIO.md): plain files the engine does not import.</summary>
-    private static string ClientSoundRoot => ProjectSettings.GlobalizePath("res://Sound");
+    private static string ClientSoundRoot => ClientFiles.Path("Sound");
 
-    /// <summary>Stable bundled candidate order. User installations and ARIEL_MODS take priority per ID.</summary>
-    private static IEnumerable<string> BundledRoots() => new[]
-    {
+    /// <summary>Stable bundled candidate order. User installations and ARIEL_MODS take priority per ID. An exported build
+    /// has one place: its assemblies' folder also holds published manifests and data, but no art.</summary>
+    private static IEnumerable<string> BundledRoots() => ClientFiles.Exported ? [ClientFiles.Root] :
+    [
         System.IO.Path.GetDirectoryName(typeof(Main).Assembly.Location) ?? "",
         AppContext.BaseDirectory,
-        ProjectSettings.GlobalizePath("res://"),
-    };
+        ClientFiles.Root,
+    ];
 
     private static IEnumerable<string> BundledModsRoots() =>
         BundledRoots().Select(root => System.IO.Path.Combine(root, Ariel.Composition.GameContent.ModsFolder));
@@ -174,7 +175,12 @@ public partial class Main : Node3D
     {
         if (_loading is not { IsCompleted: true } task) return;
         _loading = null;
-        if (task.IsFaulted) { ModLoadFailed("Could not load mods:\n" + task.Exception?.GetBaseException().Message); return; }
+        if (task.IsFaulted)
+        {
+            GD.PrintErr(task.Exception?.ToString()); // the trace, for a bug report; the screen shows the message
+            ModLoadFailed("Could not load mods:\n" + task.Exception?.GetBaseException().Message);
+            return;
+        }
         _catalog = task.Result;
         if (SetupError(_catalog) is { } error) { ModLoadFailed(error); return; }
         GD.Print($"Loaded {_catalog.Mods.Count} mods; content frozen.");

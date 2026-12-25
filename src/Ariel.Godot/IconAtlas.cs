@@ -36,7 +36,7 @@ internal sealed class IconAtlas
     /// key has no art.</summary>
     public Rect2? UvOfSymbol(string key, bool grey) => Pack($"symbol:{key}:{(grey ? "grey" : "colour")}", () =>
     {
-        string path = $"res://Symbols/{key}.png";
+        string path = ClientFiles.Path($"Symbols/{key}.png");
         if (!Godot.FileAccess.FileExists(path)) return null;
         var image = Image.LoadFromFile(path);
         image.Convert(Image.Format.Rgba8);

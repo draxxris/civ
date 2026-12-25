@@ -47,6 +47,19 @@ public static class ModLoader
         return ModApis.Find(name);
     }
 
+    /// <summary>The host's copy of a library that a mod or mod API references and does not carry, such as
+    /// System.Text.Json. An exported Godot build loads the host and its libraries into a context of its own, while the
+    /// default context loads second copies of the framework's: a type from one is not the type from the other, so a mod
+    /// bound to the default copy cannot use a host member that names it. Null leaves the name to the default context,
+    /// which is where the host itself is everywhere else.</summary>
+    internal static Assembly? HostCopy(AssemblyName name)
+    {
+        var host = AssemblyLoadContext.GetLoadContext(typeof(ModLoader).Assembly);
+        if (host is null || host == AssemblyLoadContext.Default) return null;
+        try { return host.LoadFromAssemblyName(name); }
+        catch (FileNotFoundException) { return null; }
+    }
+
     /// <summary>Load a mod folder: <c>mod.json</c> + the DLL it names + optional sidecar data.</summary>
     public static ModSource FromDirectory(string dir) => FromDirectory(dir, ReadManifest(dir));
 
@@ -152,7 +165,7 @@ foreach (var dependency in mod.Manifest.Dependencies.Concat(mod.Manifest.Referen
         {
             if (ResolveShared(name) is { } shared) return shared;
             var p = _resolver.ResolveAssemblyToPath(name);
-            if (p == null) return null;
+            if (p == null) return HostCopy(name);
             return ModApis.Resolve(name, p) ?? LoadFromAssemblyPath(p);
         }
     }

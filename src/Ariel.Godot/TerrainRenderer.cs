@@ -385,7 +385,7 @@ internal sealed partial class TerrainRenderer : Node3D
 
     /// <summary>The river surface's normal map (see Water/README.md), mipmapped. It is read as a plain file, so the project
     /// needs no import step for it; without it the water is flat.</summary>
-    private static Texture2D? WaterNormal() => PlainTexture.Load("res://Water/water_normal.png", "Water normal map");
+    private static Texture2D? WaterNormal() => PlainTexture.Load(ClientFiles.Path("Water/water_normal.png"), "Water normal map");
 
     /// <summary>Slimy water terrains tint the water surface green; other layers leave it alone.</summary>
     private static Rgb? WaterTintOf(string layerId) =>

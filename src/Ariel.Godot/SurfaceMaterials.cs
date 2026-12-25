@@ -31,7 +31,7 @@ internal static class SurfaceMaterials
         foreach (var uniform in material.Shader.GetShaderUniformList()) uniforms.Add(uniform.AsGodotDictionary()["name"].AsString());
         foreach (var (name, folder) in Textures)
             if (uniforms.Contains($"{name}_texture")
-                && PlainTexture.Load($"res://{folder}/{name}.png", $"{folder} {name} texture") is { } texture)
+                && PlainTexture.Load(ClientFiles.Path($"{folder}/{name}.png"), $"{folder} {name} texture") is { } texture)
                 material.SetShaderParameter($"{name}_texture", texture);
     }
 }

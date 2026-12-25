@@ -14,6 +14,11 @@
     <!-- XML docs are not fully authored; silence missing-comment noise (and its I/O) in Release. -->
     <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
+  <!-- Godot exports the release build as ExportRelease. Its own SDK optimizes the game project, but the libraries and
+       mods it references know only Debug and Release, and would ship unoptimized. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease'">
+    <Optimize>true</Optimize>
+  </PropertyGroup>
   <!-- The optimized client: `mise run build:game` sets ArielOptimized=true, and the property reaches every project the
        game references, mods included. The JIT then optimizes the code: the first map refresh of a tiny world took 13%
        less time (docs/OPTIMIZE.md, Pass S12). MSBuild's up-to-date check ignores Optimize, so the variant builds

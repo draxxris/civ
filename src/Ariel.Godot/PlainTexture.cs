@@ -2,7 +2,7 @@ using Godot;
 
 namespace Ariel.Client;
 
-/// <summary>Textures read straight from a PNG in the project (res://Water, res://Walls), so the project needs no import
+/// <summary>Textures read straight from a PNG file (see <see cref="ClientFiles"/>), so the project needs no import
 /// step for them. Each is converted to RGBA8 and mipmapped.</summary>
 internal static class PlainTexture
 {

@@ -62,6 +62,19 @@ description = "Open the reference sheet's widgets at full size (skin scale 3) to
 depends = ["build:game"]
 run = "godot-mono --path src/Ariel.Godot --resolution 1672x1000 res://UiGallery.tscn -- --replica"
 
+[tasks."release:templates"]
+description = "Install the Godot export templates a release build needs (1.2 GB download, once)"
+run = "tools/release/templates.sh"
+
+[tasks."release:package"]
+description = "Export the game for Linux and Windows as runnable folders: mise run release:package -- VERSION [OUT] (default /var/tmp/ariel/release)"
+depends = ["assets", "cool", "release:templates"]
+run = "tools/release/package.sh"
+
+[tasks."release:appimage"]
+description = "Wrap the Linux export of release:package in an AppImage: mise run release:appimage -- VERSION [OUT]. The Windows installer is tools/release/installer.iss, compiled on Windows by .github/workflows/release.yml"
+run = "tools/release/appimage.sh"
+
 [tasks.assets]
 description = "Fill in the git-lfs art (models, terrain textures) when the checkout holds only pointer files, as a fresh worktree does"
 hide = true

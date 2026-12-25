@@ -120,7 +120,7 @@ internal sealed partial class ImprovementRenderer
     {
         if (_fieldMaterials.TryGetValue(texture, out var material)) return material;
         material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/field_plot.gdshader"), RenderPriority = DrawOrder.GroundCover };
-        if (PlainTexture.Load($"res://Improvements/{texture}.png", $"Improvement fields {texture} texture") is { } image)
+        if (PlainTexture.Load(ClientFiles.Path($"Improvements/{texture}.png"), $"Improvement fields {texture} texture") is { } image)
             material.SetShaderParameter("cover_texture", image);
         return _fieldMaterials[texture] = material;
     }
