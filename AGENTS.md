@@ -41,7 +41,14 @@ Parts named `ground*`, `cover*`, `contour*`, or `nodecal*` opt out of automatic 
 
 ## Building Heights on Tiles
 
-Buildings on tiles should strive for these heights above ground, in model units: **0.47 for a single-story building** and **0.94 for a two-story building**, measured to the highest point, chimney or spire included.
+Buildings on tiles should strive for these heights above ground, in model units, measured to the highest point, chimney or spire included. The town is the reference.
+
+| Building | Height |
+| --- | --- |
+| One-story residence | 0.33 (the town's small houses) |
+| One-story commercial or working building | 0.36 (a little bigger than a residence) |
+| Two-story residence | 0.47 (the town's large house) |
+| Chapel or church | 0.94 (the town's church) |
 
 ## Temporary Files
 

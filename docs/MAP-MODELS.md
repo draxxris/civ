@@ -75,7 +75,7 @@ nearest edge is 0.87 from its middle, and a soldier is 0.94 tall.
 | Windfarm | `improvement_improvement_desertwindmill` | [concepts](resource-concepts/improvement_improvement_desertwindmill) | `industry` | 2026-12-23 | OK: tower 0.88 high, 0.53 wide | Done |
 | Windmill | `improvement_improvement_windmill` | [concepts](resource-concepts/improvement_improvement_windmill) | `industry` | 2026-12-23 | OK: tower 0.88 high, 0.43 wide | Done |
 | Windtrap | `improvement_improvement_windtrap` | [concepts](resource-concepts/improvement_improvement_windtrap) | `industry` | 2026-12-23 | OK: tower 0.92 high, 0.68 wide | Done |
-| Winery | `improvement_improvement_winery` | [concepts](resource-concepts/improvement_improvement_winery) | `farming` | 2026-12-22 | OK: 0.40 high, 0.77 wide | Done |
+| Winery | `improvement_improvement_winery` | [concepts](resource-concepts/improvement_improvement_winery) | `farming` | 2026-12-22 | OK: 0.31 high, 0.79 wide | Done |
 | Woodcutter | `improvement_improvement_woodcutter` | [concepts](resource-concepts/improvement_improvement_woodcutter) | `forestry` | 2026-12-23 | OK: 0.35 high, 0.37 wide | Done |
 | Workshop | `improvement_improvement_workshop` | [concepts](resource-concepts/improvement_improvement_workshop) | `industry` | 2026-12-23 | OK: 0.38 high, 0.45 wide | Done |
 

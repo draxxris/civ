@@ -389,10 +389,10 @@ def winery_house(name, x, z, yaw, scale):
 
 def winery():
     """The press house at the back left, with barrels at its side."""
-    yard = Part("barrels", 0.08, -0.5, -0.2, 1.55)
+    yard = Part("barrels", 0.0, -0.5, -0.2, 1.19)
     for bx, bz in ((0.0, 0.0), (0.052, 0.004), (0.024, 0.044)):
         barrel(yard, bx, bz, r=0.025, h=0.06)
-    return [winery_house("winery", -0.26, -0.39, 0.3, 1.55), yard]
+    return [winery_house("winery", -0.3, -0.42, 0.3, 1.19), yard]
 
 
 # The farm's fields are laid out by the renderer over its tile (ImprovementRenderer.Fields.cs), cut from this cover texture.
