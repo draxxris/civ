@@ -374,6 +374,10 @@ ______________________________________________________________________
        │
        ▼
 [Pass 58: Dec 25, 2026] Air Interception Distance Guard, Strike Target Reuse, and Military Promotion Short-Circuit
+                        (Commit: f87f30f1)
+       │
+       ▼
+[Pass 59: Dec 25, 2026] Per-Player Turn Systems: Zero-City Short-Circuit & Allocation-Free Owner Loops
 ```
 
 ______________________________________________________________________
@@ -10969,6 +10973,8 @@ passes:
 | **Pass 58: Air Interception, Strike Target Reuse & Promotion Skip** | — | Same (`s3-t1100.json`, turns 1101–1110, `--waves 1`, pinned JIT) | `AirMissionCommand` / `air_combat:planner` alloc | 177.8 / 242.0 MiB | 89.5 / 147.7 MiB | **-49.7% / -39.0%** |
 |                                         |                      | Same                                                       | `modifiers:collect` calls / alloc | 186,807 / 1,072 MiB | 172,379 / 965 MiB | **-7.7% / -10.0%** |
 |                                         |                      | Same                                                       | Wall time (10 turns) / Turn 1110 (pinned JIT) | — | 18.3 s / 1,295 ms | — |
+| **Pass 59: Per-Player Turn Systems & Owner Loops** | — | Same (`s3-t1100.json`, turns 1101–1110, `--waves 1`, pinned JIT) | Wall time (10 turns) / Turn 1110 | 18.3 s / 1,295 ms | 17.8 s / 1,262 ms | **-2.7% / -2.5%** |
+|                                         |                      | Same                                                       | Turn 1110 systems / `research:progress` | 398 / 595 ms | 370 / 563 ms | **-7.0% / -5.4%** |
 
 ## Minimap on a late Gigantic map (2026-12-24)
 
