@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import panel_plates
 import shipkit
 from shipkit import Ship, V, output, unit  # noqa: F401
 
@@ -78,6 +79,8 @@ class Vehicle(Ship):
         super().__init__()
         self.parents: dict[str, str] = {}
         self.panels: dict | None = None  # set by panelled(); builders that never call it are unaffected
+        self.look: panel_plates.Look | None = None  # set by plated()
+        self.lift = 0.0  # how far a panel's face stands proud: what is laid on a plated face goes this much further out
         self._whole = False  # painted areas are cut straight across, not along their slanting edges
 
     # ------------------------------------------------------------------ panels that read apart
@@ -87,6 +90,12 @@ class Vehicle(Ship):
         `size`, each dark at its seam and lightening inward, with rivets along its border; round parts shade smooth."""
         self.panels = dict(cells=set(cells), size=size, seam=seam, width=width, rivet=rivet, spacing=spacing,
                            least=least, lean=lean)
+        return self
+
+    def plated(self, look, cells=("white", "cream", "grey", "blue", "yellow")):
+        """panelled() with the units' shared panels (panel_plates) at `look`'s sizes."""
+        self.panelled(cells, size=look.panel, least=.013 * look.k, rivet=0)
+        self.look, self.lift = look, look.lift
         return self
 
     def _panelise(self, cell, pts, normal, shade, whole=False):
@@ -119,6 +128,10 @@ class Vehicle(Ship):
 
     def plate(self, cell, pts, shade=1.0):
         """One flat panel (corners counter-clockwise from the front): seam, gradient, face and rivets."""
+        if self.look:
+            normal = sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3))
+            self.look.face(self, cell, pts, normal, shade)
+            return
         style = self.panels
         pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-5]
         count = len(pts)
@@ -314,6 +327,7 @@ class Vehicle(Ship):
     # ------------------------------------------------------------------ paint on flat panels
     def paint_side(self, cell, zy, xfun, breaks, off=0.002, sides=(1, -1)):
         """A (z, y) polygon laid on a side whose half width is xfun(y), straight between the `breaks`."""
+        off += self.lift
         for lo, hi in zip(breaks[:-1], breaks[1:]):
             for part in self._slices(clip(list(zy), 1, lo, hi), 0):
                 for s in sides:
@@ -322,6 +336,7 @@ class Vehicle(Ship):
 
     def paint_top(self, cell, xz, yfun, breaks, off=0.002):
         """An (x, z) polygon laid on a top whose height is yfun(z), straight between the `breaks`."""
+        off += self.lift
         for lo, hi in zip(breaks[:-1], breaks[1:]):
             for part in self._slices(clip(list(xz), 1, lo, hi), 1):
                 self.face(cell, [V(x, yfun(z) + off, z) for x, z in part], Y)

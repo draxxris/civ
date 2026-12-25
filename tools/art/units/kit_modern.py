@@ -78,8 +78,10 @@ def patch(ship, hull, cell, t0, t1, za, zb, out=0.0025, n=14, steps=3, sides=(1,
         ship.grid(cell, pts, uvs, sh, flip=side > 0)
 
 
-def prism(ship, cell, outline, y0, y1, top=None, inset=0.0, shift=(0, 0), shade=1.0, bottom=False, lid_cell=None):
-    """A convex (x, z) outline raised from y0 to y1, its top optionally shrunk. Returns the side quads."""
+def prism(ship, cell, outline, y0, y1, top=None, inset=0.0, shift=(0, 0), shade=1.0, bottom=False, lid_cell=None,
+          look=None):
+    """A convex (x, z) outline raised from y0 to y1, its top optionally shrunk. Returns the side quads. With a
+    panel_plates.Look its walls and roof are armour panels."""
     pts = [np.array(p, float) for p in outline]
     area = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
     if area > 0:
@@ -94,9 +96,16 @@ def prism(ship, cell, outline, y0, y1, top=None, inset=0.0, shift=(0, 0), shade=
     for i in range(len(pts)):
         j = (i + 1) % len(pts)
         q = [low[i], low[j], high[j], high[i]]
-        ship.poly(cell, q, shade=[shade * .82, shade * .82, shade, shade])
+        if look:
+            look.tiled(ship, cell, q, (low[i] + low[j]) / 2 - V(mid[0], y0, mid[1]), shade)
+        else:
+            ship.poly(cell, q, shade=[shade * .82, shade * .82, shade, shade])
         quads.append(q)
-    ship.poly(lid_cell or top or cell, high, shade=shade)
+    roof = lid_cell or top or cell
+    if look and roof != "deck":
+        look.face(ship, roof, high, V(0, 1, 0), shade)
+    else:
+        ship.poly(roof, high, shade=shade)
     if bottom:
         ship.poly(cell, low[::-1], shade=shade * .7)
     return quads
@@ -116,8 +125,8 @@ def oval(x, z, rx, rz, n=12):
     return [(x + rx * math.cos(-math.tau * k / n), z + rz * math.sin(-math.tau * k / n)) for k in range(n)]
 
 
-def panes(ship, quads, cell="glass", v0=0.3, v1=0.75, width=0.022, gap=0.006, frame=None):
-    """Windows along each wall of a prism."""
+def panes(ship, quads, cell="glass", v0=0.3, v1=0.75, width=0.022, gap=0.006, frame=None, lift=0.0):
+    """Windows along each wall of a prism; lift is how proud the wall's panels stand."""
     for q in quads:
         a, b, c, d = q
         length = np.linalg.norm(b - a)
@@ -133,7 +142,7 @@ def panes(ship, quads, cell="glass", v0=0.3, v1=0.75, width=0.022, gap=0.006, fr
 
         for i in range(count):
             u0, u1 = (start + i * (width + gap)) / length, (start + i * (width + gap) + width) / length
-            ship.poly(cell, [at(u0, v0, .0018), at(u1, v0, .0018), at(u1, v1, .0018), at(u0, v1, .0018)])
+            ship.poly(cell, [at(u0, v0, .0018 + lift), at(u1, v0, .0018 + lift), at(u1, v1, .0018 + lift), at(u0, v1, .0018 + lift)])
         if frame:
             u0, u1 = start / length, 1 - start / length
             ship.poly(frame, [at(u0, v1, .0022), at(u1, v1, .0022), at(u1, v1 + .1, .0022), at(u0, v1 + .1, .0022)])
@@ -199,7 +208,7 @@ def dome(ship, cell, centre, r, rows=8, cols=14, lat0=-1.2):
 
 
 def turret(ship, name, at, facing, s=1.0, barrels=2, ring_cell="yellow", cell="paint", length=0.11, roof_mark=True,
-           elevate=0.08):
+           elevate=0.08, look=None):
     """A gun house on a ring, pivoting on its axis. facing +1 points to the bow, -1 aft."""
     x, y, z = at
     ship.part("hull")
@@ -212,8 +221,8 @@ def turret(ship, name, at, facing, s=1.0, barrels=2, ring_cell="yellow", cell="p
 
     body = [(-.034, -.042), (-.044, -.012), (-.036, .022), (-.022, .038), (.022, .038), (.036, .022), (.044, -.012),
             (.034, -.042)]
-    prism(ship, cell, o(body), y + .018 * s, y + .034 * s)
-    prism(ship, cell, o(body), y + .034 * s, y + .054 * s, inset=.012 * s, shift=(0, -.004 * s * facing))
+    prism(ship, cell, o(body), y + .018 * s, y + .034 * s, look=look)
+    prism(ship, cell, o(body), y + .034 * s, y + .054 * s, inset=.012 * s, shift=(0, -.004 * s * facing), look=look)
     top = y + .054 * s
     if roof_mark:
         disc(ship, "steel", x, top, z - .012 * s * facing, .011 * s, .006 * s, 8)
@@ -328,9 +337,9 @@ def pole_mast(ship, x, z, y0, y1, r=0.006, yard=0.06, cell="steel", stays=()):
         ship.rope(V(x, y1, z), np.asarray(p, float), .0012)
 
 
-def porthole(ship, hull, z, t, size=0.009):
+def porthole(ship, hull, z, t, size=0.009, lift=0.0):
     for side in (1, -1):
-        p = hull.point(z, t, side, .0015)
+        p = hull.point(z, t, side, .0015 + lift)
         u = unit(hull.point(z + .01, t, side) - hull.point(z - .01, t, side))
         v = unit(hull.point(z, t + .08, side) - hull.point(z, t - .08, side))
         q = [p + (u * math.cos(a) + v * math.sin(a)) * size / 2 for a in (math.tau * k / 6 for k in range(6))]

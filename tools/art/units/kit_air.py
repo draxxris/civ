@@ -11,6 +11,7 @@ import math
 import numpy as np
 from PIL import Image
 
+import panel_plates
 import shipkit
 from shipkit import Hull, Ship, V, output, unit  # noqa: F401
 
@@ -167,6 +168,32 @@ def patch(ship, cell, f, u0, u1, v0, v1, nu=2, nv=2, hint=None, nf=None, seam=SE
     ship._emit(cell, flat_p, flat_n, shipkit.uv_of(cell, uu, vv), sh.reshape(-1), tris)
 
 
+def plate_up(ship, look):
+    """From here on (None stops it) the panels of Body.skin and Wing.skin are the units' shared armour panels
+    (panel_plates) at `look`'s sizes, and what is painted on them goes out by their height."""
+    ship.look = look
+    if look:
+        ship.lift = look.lift
+
+
+def lift_of(ship):
+    return getattr(ship, "lift", 0.0)
+
+
+def armour(ship, cell, f, u0, u1, v0, v1, hint, nu, nv, shade):
+    """One shared panel of the surface f(u, v), a stud at each corner."""
+    skin = ship.look.skin
+    # a panel too narrow at either end for two studs abreast takes none: at a tip they would heap up
+    corner = [[f(u, v) for u in (u0, u1)] for v in (v0, v1)]
+    narrow = min(np.linalg.norm(corner[0][0] - corner[0][1]), np.linalg.norm(corner[1][0] - corner[1][1]),
+                 np.linalg.norm(corner[0][0] - corner[1][0]), np.linalg.norm(corner[0][1] - corner[1][1]))
+    # the middle of the cell, clear of the rivets and the falloff painted round it
+    panel_plates.curved(ship, cell, f, (u0, u1), (v0, v1), hint=hint(f((u0 + u1) / 2, (v0 + v1) / 2)), nu=nu, nv=nv,
+                        width=skin["width"], seam=skin["seam"], lift=skin["lift"], edge=skin["edge"],
+                        rivet=skin["rivet"], rivet_cell=skin["rivet_cell"], corners=narrow > 2 * (skin["width"] + 2 * skin["rivet"]), bevelled=True, uv=(.36, .64),
+                        shade=shade)
+
+
 def oriented(ship, cell, pts, out, shade=1.0, uvs=None):
     """A flat convex polygon facing along out."""
     pts = [np.asarray(p, float) for p in pts]
@@ -291,9 +318,13 @@ class Body:
                 cell = pick(i, (z0 + z1) / 2, am % TAU)
                 if cell is None:
                     continue
+                hint = lambda p: V(p[0] - self.x, p[1] - self.centre(p[2]), 0)
+                shade = shade_below if math.sin(am) < -.5 else 1.0
+                if getattr(ship, "look", None):
+                    armour(ship, cell, lambda z, a: self.point(z, a), z0, z1, a0, a1, hint, nz + 2, seg + 2, shade)
+                    continue
                 patch(ship, cell, lambda z, a: self.point(z, a), z0, z1, a0, a1, nu=nz, nv=seg, seam=seam, w=w,
-                      hint=lambda p: V(p[0] - self.x, p[1] - self.centre(p[2]), 0),
-                      shade=shade_below if math.sin(am) < -.5 else 1.0, domain=(zs[0], zs[-1], -10, 10))
+                      hint=hint, shade=shade, domain=(zs[0], zs[-1], -10, 10))
         for end, z, facing in ((caps[0], zs[0], -1), (caps[1], zs[-1], 1)):
             if end and self.width(z) > .004:
                 ring = [self.point(z, TAU * k / 24) for k in range(24)]
@@ -301,17 +332,17 @@ class Body:
 
     def seam_ring(self, ship, z, r=0.006, cell="yellow", a0=0.0, a1=TAU, n=32, out=0.001):
         """A raised band round the body."""
-        line(ship, [self.point(z, a0 + (a1 - a0) * k / n, out) for k in range(n + 1)], r, cell, 4)
+        line(ship, [self.point(z, a0 + (a1 - a0) * k / n, out + lift_of(ship)) for k in range(n + 1)], r, cell, 4)
 
     def stripe(self, ship, z0, z1, a, width, cell="yellow", out=0.0025, n=14):
         """A painted strip along the body, width in radians."""
-        patch(ship, cell, lambda z, t: self.point(z, t, out), z0, z1, a - width / 2, a + width / 2, nu=n, nv=1,
+        patch(ship, cell, lambda z, t: self.point(z, t, out + lift_of(ship)), z0, z1, a - width / 2, a + width / 2, nu=n, nv=1,
               hint=lambda p: V(p[0] - self.x, p[1] - self.centre(p[2]), 0), w=.002, seam=.6)
 
     def hatch(self, ship, z, a, dz, da, cell="grey", out=0.004):
         """A small raised hatch on the skin."""
         hint = lambda p: V(p[0] - self.x, p[1] - self.centre(p[2]), 0)
-        patch(ship, cell, lambda u, v: self.point(u, v, out), z - dz / 2, z + dz / 2, a - da / 2, a + da / 2, nu=2,
+        patch(ship, cell, lambda u, v: self.point(u, v, out + lift_of(ship)), z - dz / 2, z + dz / 2, a - da / 2, a + da / 2, nu=2,
               nv=2, hint=hint, w=.004)
 
 
@@ -349,6 +380,10 @@ class Wing:
                 for j in range(len(cuts) - 1):
                     c0, c1 = cuts[j], cuts[j + 1]
                     name = pick(i, j, side) if side > 0 or under is None else under
+                    if getattr(ship, "look", None):  # by the chord itself, so the seam keeps one width
+                        armour(ship, name, lambda s, c, side=side: self.point(s, c, side), spans[i], spans[i + 1], c0, c1,
+                               lambda p, side=side: self.N * side, nu + 2, nv + 3, 1.0 if side > 0 else .85)
+                        continue
                     # u = sqrt of the chord, so that the rounded leading edge gets its points
                     patch(ship, name, lambda s, u, side=side: self.point(s, u * u, side), spans[i], spans[i + 1],
                           math.sqrt(c0), math.sqrt(c1), nu=nu, nv=nv, hint=lambda p, side=side: self.N * side, seam=seam,
@@ -363,14 +398,14 @@ class Wing:
 
     def edge(self, ship, c, s0, s1, r=0.004, cell="yellow", side=1, out=0.0, n=14):
         """A bead along the span at chord fraction c."""
-        line(ship, [self.point(s, c, side, out) for s in np.linspace(s0, s1, n + 1)], r, cell)
+        line(ship, [self.point(s, c, side, out + lift_of(ship)) for s in np.linspace(s0, s1, n + 1)], r, cell)
 
     def rib(self, ship, s, c0=0.0, c1=1.0, r=0.0035, cell="yellow", side=1, out=0.001, n=10):
-        line(ship, [self.point(s, c0 + (c1 - c0) * (k / n) ** 1.5, side, out) for k in range(n + 1)], r, cell)
+        line(ship, [self.point(s, c0 + (c1 - c0) * (k / n) ** 1.5, side, out + lift_of(ship)) for k in range(n + 1)], r, cell)
 
     def band(self, ship, s0, s1, c0=0.0, c1=1.0, cell="yellow", side=1, out=0.003, n=5):
         """A painted patch lying on the surface."""
-        patch(ship, cell, lambda s, u: self.point(s, u * u, side, out), s0, s1, math.sqrt(c0), math.sqrt(c1), nu=2,
+        patch(ship, cell, lambda s, u: self.point(s, u * u, side, out + lift_of(ship)), s0, s1, math.sqrt(c0), math.sqrt(c1), nu=2,
               nv=n, hint=lambda p: self.N * side, w=.002, seam=.6, domain=(s0, s1, 0, 1))
 
 

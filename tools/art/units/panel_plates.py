@@ -384,6 +384,7 @@ def curved(ship, cell, f, u, v, centre=None, nu=8, nv=8, width=SKIN["width"], se
     elif tris:
         ship._emit(cell, pts, ns, shipkit.uv_of(cell, uvs[:, 0], uvs[:, 1]), sh, tris)
     iu, iv = min((width + rivet) / lu, .4), min((width + rivet) / lv, .4)
+    cu, cv = min((width + rivet * .6) / lu, .4), min((width + rivet * .6) / lv, .4)  # as plate() sets them in
 
     def rivet_at(tu, tv):
         a, b = u0 + (u1 - u0) * tu, v0 + (v1 - v0) * tv
@@ -391,7 +392,7 @@ def curved(ship, cell, f, u, v, centre=None, nu=8, nv=8, width=SKIN["width"], se
         stud(ship, f(a, b) + n * (lift - .001 if not bevelled else lift), n, rivet, rivet_cell or cell)
 
     if corners:
-        for tu, tv in ((iu, iv), (1 - iu, iv), (1 - iu, 1 - iv), (iu, 1 - iv)):
+        for tu, tv in ((cu, cv), (1 - cu, cv), (1 - cu, 1 - cv), (cu, 1 - cv)):
             rivet_at(tu, tv)
     if not rivets:
         return
