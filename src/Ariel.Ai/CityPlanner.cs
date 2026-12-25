@@ -102,6 +102,7 @@ internal sealed class CityPlanner(AiContext ctx, SitePlanner sites, ArmyPlan arm
     }
 
     private bool ReadyToColonize(CityView view, ProductionOrder head) => ctx.Cities.Count < 3 && CanExpand(view)
+        && head.Kind == "cities:building"
         && !CityBuildingRules.IsWonder(ctx.Sim.Content.Get<BuildingDef>(head.ContentId))
         && head.Progress * 2 < ctx.Sim.Content.Get<BuildingDef>(head.ContentId).Cost;
 

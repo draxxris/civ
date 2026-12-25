@@ -16,8 +16,12 @@ internal sealed class CityHurry : ICityHurryService, IModifierSource
         var production = sim.Rules().CityProduction.Calculate(sim, cityId, order.Kind, order.ContentId);
         var def = sim.Content.Get<HurryDef>(hurry);
         long left = Math.Max(0, production.Cost - order.Progress);
-        int itemModifier = order.Kind == "cities:unit" ? sim.Content.Get<UnitDef>(order.ContentId).HurryCostModifier
-            : sim.Content.Get<BuildingDef>(order.ContentId).HurryCostModifier;
+        int itemModifier = order.Kind switch
+        {
+            "cities:unit" => sim.Content.Get<UnitDef>(order.ContentId).HurryCostModifier,
+            "cities:building" => sim.Content.Get<BuildingDef>(order.ContentId).HurryCostModifier,
+            _ => 0, // projects have no surcharge of their own
+        };
         long modifier = Math.Max(0, 100 + itemModifier);
         if (order.Progress == 0) modifier = modifier * Math.Max(0, 100 + EconomyData.Rules(sim).Values.NewHurryCostPercent) / 100;
         modifier = modifier * Math.Max(0, 100 + EconomyData.Effects(sim, city.Owner).Ledger.Total("economy:hurry_percent")) / 100;
