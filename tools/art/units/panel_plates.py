@@ -176,10 +176,10 @@ def stud(ship, at, normal, r=RIVET, cell="paint"):
 
 
 def plate(ship, cell, pts, out, width=SKIN["width"], lift=SKIN["lift"], seam=SKIN["seam"], rivets=SKIN["rivets"],
-          rivet=SKIN["rivet"], edge=SKIN["edge"], shade=1.0, rivet_cell=SKIN["rivet_cell"], grain=GRAIN):
+          rivet=SKIN["rivet"], edge=SKIN["edge"], shade=1.0, rivet_cell=SKIN["rivet_cell"], grain=GRAIN, tris=None):
     """One armour panel over a convex outline: dark at its edge, lightening inward, its face a little proud so the edge
     catches the light. rivets is their spacing along the border (0 for none); edge None is EDGE. out is a rough outward
-    direction."""
+    direction. A concave outline needs tris, the triangles (indices into pts) that fill it."""
     global used
     used = True
     pts = [np.asarray(p, float) for p in pts]
@@ -194,7 +194,7 @@ def plate(ship, cell, pts, out, width=SKIN["width"], lift=SKIN["lift"], seam=SKI
     mid = sum(pts) / len(pts)
     reach = min(np.linalg.norm(np.cross(pts[(i + 1) % len(pts)] - pts[i], mid - pts[i]))
                 / max(np.linalg.norm(pts[(i + 1) % len(pts)] - pts[i]), 1e-9) for i in range(len(pts)))
-    k = min(1.0, reach * .7 / width)
+    k = 1.0 if tris else min(1.0, reach * .7 / width)
     across_u = unit(pts[1] - pts[0])
     across_v = np.cross(normal, across_u)
 
@@ -214,8 +214,8 @@ def plate(ship, cell, pts, out, width=SKIN["width"], lift=SKIN["lift"], seam=SKI
             s = [tones[r], tones[r], tones[r + 1], tones[r + 1]]
             for tri in ((0, 1, 2), (0, 2, 3)):
                 paint([q[t] for t in tri], [s[t] for t in tri])
-    for i in range(1, len(pts) - 1):
-        paint([rings[2][0], rings[2][i], rings[2][i + 1]], shade)
+    for tri in tris or [(0, i, i + 1) for i in range(1, len(pts) - 1)]:
+        paint([rings[2][i] for i in tri], shade)
     if rivets:
         line = [p + normal * lift for p in inset(pts, normal, (width + rivet * .6) * k)]
         for i in range(len(line)):

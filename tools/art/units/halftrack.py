@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from panel_plates import matched  # noqa: E402
+from panel_plates import curved, matched  # noqa: E402
 from kit_vehicles import V, Vehicle, output, recolour, unit  # noqa: E402
 import kit_vehicles_ww2 as ww2  # noqa: E402
 
@@ -15,7 +15,8 @@ recolour("white", (208, 206, 194))
 
 v = Vehicle()
 v.part("hull")
-v.plated(matched("halftrack", (1.359, 1.975, 3.438), "grey"), flush=True)  # the built model's extents
+LOOK = matched("halftrack", (1.359, 1.975, 3.438), "grey")
+v.plated(LOOK, flush=True)  # the built model's extents
 ww2.chassis(v, -1.05, (ww2.FRONT_Z,))
 ww2.nose(v, "white", "blue", "yellow", "yellow", "yellow", "cream")
 
@@ -102,14 +103,21 @@ for s in (1, -1):
            [V(s * .12, 1.36, -.24), V(s * .17, 1.36, -.24), V(s * .17, 1.36, -.06), V(s * .12, 1.36, -.06)])
     # curved shield in three facets, rimmed in yellow
     cols = [(.20, -.06), (.31, -.02), (.43, -.03), (.53, -.09)]
+    xs, zs = zip(*cols)
+
+    def shield(x, t, off):
+        """The shield's surface: x across, t up, `off` forward of its back."""
+        y = .98 + (np.interp(x, xs, (1.76, 1.72, 1.72, 1.72)) - .98) * t
+        return V(s * x, y, np.interp(x, xs, zs) - .03 * t + off)
+
+    for off, forward in ((.022 - LOOK.lift, 1), (LOOK.lift, -1)):  # one panel a face, with no seam at the bends
+        curved(v, "white", lambda x, t: shield(x, t, off), (xs[0], xs[-1]), (0, 1), hint=V(0, 0, forward), nu=12, nv=4,
+               width=LOOK.skin["width"], seam=LOOK.skin["seam"], edge=LOOK.skin["edge"], lift=LOOK.lift, bevelled=True,
+               rivets=.22, rivet=LOOK.skin["rivet"], rivet_cell="grey")
     for (x0, z0), (x1, z1) in zip(cols[:-1], cols[1:]):
-        v.slab("white", [V(s * x0, .98, z0), V(s * x1, .98, z1), V(s * x1, 1.72, z1 - .03), V(s * x0, 1.76, z0 - .03)],
-               V(0, 0, .022))
         v.beam("yellow", V(s * x0, 1.76 if x0 < .25 else 1.73, z0 - .02), V(s * x1, 1.72, z1 - .02), .04, .035)
     for x, z in (cols[0], cols[-1]):
         v.beam("yellow", V(s * x, .98, z + .01), V(s * x, 1.75, z - .02), .032, .032, up=(0, 0, 1))
-        for y in (1.10, 1.30, 1.50, 1.66):
-            v.box("steel", V(s * (x + (.03 if x < .3 else -.03)), y, z + .02), (.022, .022, .022))
     v.rod("steel", V(s * .36, 1.36, .0), V(s * .36, 1.36, .05), .02, 6)
     v.lathe(V(s * .19, 1.17, -.12), (s, 0, 0), [(0, .09, None), (.04, .085, "yellow"), (.045, .04, "orange"), (.05, 0, "iron")], 10)
 v.block("iron", .16, .30, .95, 1.18, -.52, -.36)

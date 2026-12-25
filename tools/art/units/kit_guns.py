@@ -250,8 +250,9 @@ class Gun(Ship):
             return
         self.poly(cell, pts, shade=shade)
 
-    def extrude(self, cell, outline, vector, cap=None, side=None):
-        """A flat outline (may be concave) swept by `vector` into a closed solid."""
+    def extrude(self, cell, outline, vector, cap=None, side=None, one=False):
+        """A flat outline (may be concave) swept by `vector` into a closed solid. one: when plated, each cap is a single
+        panel over the whole outline, however it is shaped."""
         a = np.asarray(outline, float)
         vector = np.asarray(vector, float)
         normal = unit(sum((np.cross(a[i], a[(i + 1) % len(a)]) for i in range(len(a))), np.zeros(3)))
@@ -263,9 +264,18 @@ class Gun(Ship):
         e2 = np.cross(normal, e1)
         flat = [(p @ e1, p @ e2) for p in a]
         triangles = _ears(flat)
-        for t in _convex(flat, triangles) if self.look else triangles:
-            self.face(cap or cell, [b[i] for i in t], normal)
-            self.face(cap or cell, [a[i] for i in t], -normal)
+        if one and self.look:
+            ccw = [t if (flat[t[1]][0] - flat[t[0]][0]) * (flat[t[2]][1] - flat[t[0]][1])
+                   > (flat[t[1]][1] - flat[t[0]][1]) * (flat[t[2]][0] - flat[t[0]][0]) else t[::-1] for t in triangles]
+            for ring, out in ((b, normal), (a, -normal)):
+                sunk = [p - out * self.look.lift for p in ring]
+                # plate() reverses a cap seen from behind, and its triangles with it
+                order = ccw if out @ normal > 0 else [tuple(len(a) - 1 - i for i in t[::-1]) for t in ccw]
+                panel_plates.plate(self, cap or cell, sunk, out, tris=order, grain=self.look.grain, **self.look.skin)
+        else:
+            for t in _convex(flat, triangles) if self.look else triangles:
+                self.face(cap or cell, [b[i] for i in t], normal)
+                self.face(cap or cell, [a[i] for i in t], -normal)
         for i in range(len(a)):
             j = (i + 1) % len(a)
             out = np.cross(a[j] - a[i], normal)

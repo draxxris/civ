@@ -8,7 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_guns  # noqa: E402
-from panel_plates import matched  # noqa: E402
+from panel_plates import matched, plate  # noqa: E402
 from kit_guns import Gun, V, fit, frame, truck_cab, unit  # noqa: E402
 
 kit_guns.THIN = .051
@@ -77,6 +77,10 @@ def fender(z0, z1, y, s, lip):
     for (a, b), (c, d) in zip(pts[:-1], pts[1:]):
         gun.beam("cream", (x, b, a), (x, d, c), ww * 1.2, .028)
         gun.beam(lip, (s * (hx + ww * .06), b - .012, a), (s * (hx + ww * .06), d - .012, c), .022, .028)
+    # one riveted panel along the flat top of the wheel well
+    half, top, low, high = ww * .6 - .008, y + .0145, z0 + .05, z1 - .05
+    plate(gun, "cream", [V(x - half, top, low), V(x + half, top, low), V(x + half, top, high), V(x - half, top, high)],
+          (0, 1, 0), grain=gun.look.grain, **gun.look.skin)
 
 
 for s in (-1, 1):

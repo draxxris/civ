@@ -140,14 +140,11 @@ low = min(max(low, R - 10 * u1), sy - 100 * u1)
 notch = 42 * u1
 floor = max(at((sz - knob[2]) / axis[2])[1] + 34 * u1, low + 30 * u1)
 # the barrel runs through the plate under an unbroken top edge
-# in four flat pieces, so that the plating's seams run upright: a cheek and a half of the middle on each side
-step = 52 * u1
-crown = sy - 6 * u1 + 14 * u1 * (step - notch) / (sw - notch)  # the top edge above the step
-for s in (-1, 1):
-    cheek = [(step, low), (sw * .88, low), (sw, low + 40 * u1), (sw, sy + 8 * u1), (step, crown)]
-    middle = [(0, low + 24 * u1), (step, low + 24 * u1), (step, crown), (notch, sy - 6 * u1), (0, sy - 16 * u1)]
-    for piece in (cheek, middle):
-        gun.extrude("blue", [V(s * x, y, sz) for x, y in piece], V(0, 0, 9 * u1))
+outline = [V(sw * .88, low, sz), V(sw, low + 40 * u1, sz), V(sw, sy + 8 * u1, sz), V(notch, sy - 6 * u1, sz),
+           V(0, sy - 16 * u1, sz), V(-notch, sy - 6 * u1, sz), V(-sw, sy + 8 * u1, sz), V(-sw, low + 40 * u1, sz),
+           V(-sw * .88, low, sz), V(-52 * u1, low, sz), V(-52 * u1, low + 24 * u1, sz), V(52 * u1, low + 24 * u1, sz),
+           V(52 * u1, low, sz)]
+gun.extrude("blue", outline, V(0, 0, 9 * u1), one=True)
 for s in (-1, 1):
     gun.slab("cream", (s * (sw + 2 * u1), (low + sy) / 2 + 20 * u1, sz + 4 * u1), (8 * u1, sy - low - 40 * u1, 13 * u1),
              bevel=.002)
