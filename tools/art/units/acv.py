@@ -9,7 +9,6 @@ from panel_plates import matched  # noqa: E402
 v = Vehicle()
 v.part("hull")
 LOOK = matched("acv", (1.07, 1.122, 2.952), rivet_cell="grey")  # the built model's extents
-LOOK.small_area *= .6  # the long hull sides are narrow, and are riveted plating all the same
 v.plated(LOOK)
 L = LOOK.lift
 

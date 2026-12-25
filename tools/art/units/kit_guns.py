@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+import panel_plates
 import shipkit
 from shipkit import Ship, V, output, unit  # noqa: F401
 
@@ -35,7 +36,21 @@ _painted_atlas = shipkit.atlas
 def _calm_atlas():
     """shipkit's atlas with most of the mottling taken out of the paints: it reads as dirt on a vehicle's broad plates."""
     page = np.asarray(_painted_atlas(), np.float32).copy()
-    for name in ("blue", "cream", "white", "grey"):
+    plated = panel_plates.used
+    if plated:  # shared plates take their paint with them: the mech's sheen on every metal
+        rng = np.random.default_rng(11)
+
+        def noise(n):
+            small = shipkit.Image.fromarray(rng.random((n, n)).astype(np.float32))
+            return np.asarray(small.resize((shipkit.CELL, shipkit.CELL), shipkit.Image.BICUBIC)) - 0.5
+
+        y, x = np.mgrid[0:shipkit.CELL, 0:shipkit.CELL].astype(np.float32)
+        for name, (cx, cy, colour, pattern) in shipkit.CELLS.items():
+            if pattern == "metal" and name != "glass":
+                tone = panel_plates.sheen(noise(6), noise(32), x, y)
+                page[cy * shipkit.CELL:(cy + 1) * shipkit.CELL, cx * shipkit.CELL:(cx + 1) * shipkit.CELL] = (
+                    np.array(colour, np.float32) * tone[..., None])
+    for name in () if plated else ("blue", "cream", "white", "grey"):
         cx, cy, colour, _ = shipkit.CELLS[name]
         cell = page[cy * shipkit.CELL:(cy + 1) * shipkit.CELL, cx * shipkit.CELL:(cx + 1) * shipkit.CELL]
         cell[...] = np.array(colour, np.float32) + (cell - np.array(colour, np.float32)) * 0.35
@@ -184,15 +199,60 @@ def _ears(pts):
     return tris
 
 
+def _convex(flat, triangles):
+    """Triangles of a polygon (2D points `flat`) joined along shared edges for as long as each piece stays convex."""
+    def turns(ring):
+        return all((flat[b][0] - flat[a][0]) * (flat[c][1] - flat[a][1])
+                   - (flat[b][1] - flat[a][1]) * (flat[c][0] - flat[a][0]) > -1e-9
+                   for a, b, c in zip(ring[-2:] + ring[:-2], ring[-1:] + ring[:-1], ring))
+
+    def joined(p, q):
+        for i in range(len(p)):
+            a, b = p[i], p[(i + 1) % len(p)]
+            for j in range(len(q)):
+                if q[j] == b and q[(j + 1) % len(q)] == a:
+                    return p[i + 1:] + p[:i + 1] + [q[(j + 2 + k) % len(q)] for k in range(len(q) - 2)]
+
+    pieces = [list(t) for t in triangles]
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(pieces)):
+            for j in range(i + 1, len(pieces)):
+                ring = joined(pieces[i], pieces[j])
+                if ring and turns(ring):
+                    pieces[i] = ring
+                    del pieces[j]
+                    merged = True
+                    break
+            if merged:
+                break
+    return pieces
+
+
 class Gun(Ship):
+    look: panel_plates.Look | None = None  # set by plated()
+
+    def plated(self, look):
+        """From here on every large enough painted face is the units' shared plating (panel_plates) at `look`'s sizes,
+        sunk to where the flat face was so that what is laid on it still shows; plate() draws the same panels."""
+        self.look = look.abutting()
+        return self
+
     def face(self, cell, pts, out, shade=1.0):
         """A flat convex polygon turned to face `out`."""
         pts = [np.asarray(p, float) for p in pts]
         n = sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3))
-        self.poly(cell, pts if np.dot(n, out) > 0 else pts[::-1], shade=shade)
+        if np.dot(n, out) <= 0:
+            pts, n = pts[::-1], -n
+        if self.look and cell in panel_plates.PAINTS and panel_plates.cover(self, cell, pts, unit(n), shade, self.look,
+                                                                            self.look.lift):
+            return
+        self.poly(cell, pts, shade=shade)
 
-    def extrude(self, cell, outline, vector, cap=None, side=None):
-        """A flat outline (may be concave) swept by `vector` into a closed solid."""
+    def extrude(self, cell, outline, vector, cap=None, side=None, one=False):
+        """A flat outline (may be concave) swept by `vector` into a closed solid. one: when plated, each cap is a single
+        panel over the whole outline, however it is shaped."""
         a = np.asarray(outline, float)
         vector = np.asarray(vector, float)
         normal = unit(sum((np.cross(a[i], a[(i + 1) % len(a)]) for i in range(len(a))), np.zeros(3)))
@@ -203,9 +263,19 @@ class Gun(Ship):
         e1 = unit(a[1] - a[0])
         e2 = np.cross(normal, e1)
         flat = [(p @ e1, p @ e2) for p in a]
-        for t in _ears(flat):
-            self.face(cap or cell, [b[i] for i in t], normal)
-            self.face(cap or cell, [a[i] for i in t], -normal)
+        triangles = _ears(flat)
+        if one and self.look:
+            ccw = [t if (flat[t[1]][0] - flat[t[0]][0]) * (flat[t[2]][1] - flat[t[0]][1])
+                   > (flat[t[1]][1] - flat[t[0]][1]) * (flat[t[2]][0] - flat[t[0]][0]) else t[::-1] for t in triangles]
+            for ring, out in ((b, normal), (a, -normal)):
+                sunk = [p - out * self.look.lift for p in ring]
+                # plate() reverses a cap seen from behind, and its triangles with it
+                order = ccw if out @ normal > 0 else [tuple(len(a) - 1 - i for i in t[::-1]) for t in ccw]
+                panel_plates.plate(self, cap or cell, sunk, out, tris=order, grain=self.look.grain, **self.look.skin)
+        else:
+            for t in _convex(flat, triangles) if self.look else triangles:
+                self.face(cap or cell, [b[i] for i in t], normal)
+                self.face(cap or cell, [a[i] for i in t], -normal)
         for i in range(len(a)):
             j = (i + 1) % len(a)
             out = np.cross(a[j] - a[i], normal)
@@ -339,6 +409,9 @@ class Gun(Ship):
         side, top, n = frame(normal)
         for p in points:
             p = np.asarray(p, float)
+            if self.look:  # the units' one rivet head
+                panel_plates.stud(self, p, n, radius, cell)
+                continue
             base = [p + (side * a + top * b) * radius for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1))]
             tip = p + n * radius * .8
             for i in range(4):
@@ -607,6 +680,10 @@ def plate(gun, cell, pts, out, width=0.022, lift=0.006, seam=0.007, studs=True, 
     normal = unit(sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3)))
     if normal @ np.asarray(out, float) < 0:
         pts, normal = pts[::-1], -normal
+    if gun.look:  # already proud of what it lies on, so not sunk; the shared rivets replace these arguments
+        if not panel_plates.cover(gun, cell, pts, normal, 1.0, gun.look, whole=True):
+            gun.poly(cell, pts)
+        return
     mid = sum(pts) / len(pts)
     reach = min(np.linalg.norm(np.cross(pts[(i + 1) % len(pts)] - pts[i], mid - pts[i]))
                 / max(np.linalg.norm(pts[(i + 1) % len(pts)] - pts[i]), 1e-9) for i in range(len(pts)))

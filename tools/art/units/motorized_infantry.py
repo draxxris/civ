@@ -6,15 +6,17 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from panel_plates import matched  # noqa: E402
 from kit_vehicles import V, Vehicle, output, recolour  # noqa: E402
 import kit_vehicles_ww2 as ww2  # noqa: E402
 
-recolour("sky", (192, 160, 114), "metal")  # canvas
+recolour("sky", (192, 160, 114), "cloth")  # canvas: no metal sheen
 recolour("white", (206, 205, 190))
 recolour("wood", (196, 122, 44), "grain")
 
 v = Vehicle()
 v.part("hull")
+v.plated(matched("motorized_infantry", (1.359, 1.991, 3.785), "grey"), flush=True)  # the built model's extents
 REAR = (-.42, -1.09)
 ww2.chassis(v, -1.56, (ww2.FRONT_Z,) + REAR)
 ww2.nose(v, "white", "white", "white", "orange", "iron", "iron", grille="white")

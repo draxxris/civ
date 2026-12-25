@@ -4,11 +4,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from panel_plates import matched  # noqa: E402
 from kit_vehicles import V, Vehicle, output  # noqa: E402
 
 v = Vehicle()
 v.part("hull")
-v.panelled(lean=True, size=.56, spacing=.42, least=.05)
+v.plated(matched("acvsam", (1.15, 1.735, 3.064), "grey"), flush=True)  # the built model's extents
 W, DECK, ROOF, BED = 0.45, 0.98, 1.04, 0.80
 
 

@@ -4,10 +4,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from panel_plates import matched  # noqa: E402
 from kit_vehicles import V, Vehicle, output, unit  # noqa: E402
 
 v = Vehicle()
 v.part("hull")
+v.plated(matched("rover", (1.657, 2.072, 2.463), "grey"), flush=True)  # the built model's extents
 WR, WW, TRACK = 0.265, 0.26, 0.67
 AXLES = (0.83, 0.28, -0.27, -0.82)
 

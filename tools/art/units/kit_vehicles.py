@@ -84,10 +84,11 @@ class Vehicle(Ship):
         self.panels: dict | None = None  # set by panelled(); builders that never call it are unaffected
         self.look: panel_plates.Look | None = None  # set by plated()
         self.lift = 0.0  # how far a panel's face stands proud: what is laid on a plated face goes this much further out
+        self.sink = 0.0  # how far plated(flush=True) sets each plate in
         self._whole = False  # painted areas are cut straight across, not along their slanting edges
 
     # ------------------------------------------------------------------ panels that read apart
-    def panelled(self, cells=("white", "cream", "grey", "blue", "yellow"), size=.42, seam=.007, width=.024,
+    def panelled(self, cells=panel_plates.PAINTS, size=.42, seam=.007, width=.024,
                  rivet=.011, spacing=.24, least=.035, lean=False):
         """From here on (cells=() stops it): every large enough face of these colours is cut into panels no longer than
         `size`, each dark at its seam and lightening inward, with rivets along its border; round parts shade smooth."""
@@ -95,21 +96,21 @@ class Vehicle(Ship):
                            least=least, lean=lean)
         return self
 
-    def plated(self, look, cells=("white", "cream", "grey", "blue", "yellow")):
-        """panelled() with the units' shared panels (panel_plates) at `look`'s sizes."""
-        self.panelled(cells, size=look.panel, least=.013 * look.k, rivet=0)
-        # a vehicle's flat hull sets plates edge to edge, so two borders lie side by side: each is half a seam wide,
-        # and a little lighter than the mech's, or the pair reads as one heavy black line
-        for style in (look.skin, look.block):
-            style["width"] *= .5
-            style["seam"] *= .5
-            style["edge"] = .26
-        self.look, self.lift = look, look.lift
+    def plated(self, look, cells=panel_plates.PAINTS, flush=False):
+        """panelled() with the units' shared panels (panel_plates) at `look`'s sizes. flush sinks each plate so that its
+        face is where the flat face was: what a builder lays just off a face (windows, stripes, trim) still shows. Without
+        it the plate stands proud, and the builder adds `lift` to what it lays on one."""
+        self.panelled(cells, size=look.panel, rivet=0)
+        self.look, self.lift = look.abutting(), look.lift
+        self.sink = look.lift if flush else 0.0
         return self
 
     def _panelise(self, cell, pts, normal, shade, whole=False):
         """Cut a face into plates; False if it is too small to take a seam."""
         style = self.panels
+        if self.look:
+            return cell in style["cells"] and panel_plates.cover(
+                self, cell, pts, normal, float(np.mean(shade)), self.look, self.sink, whole or self._whole)
         count = len(pts)
         mid = sum(pts) / count
         lengths = [np.linalg.norm(pts[(i + 1) % count] - pts[i]) for i in range(count)]
@@ -137,10 +138,6 @@ class Vehicle(Ship):
 
     def plate(self, cell, pts, shade=1.0):
         """One flat panel (corners counter-clockwise from the front): seam, gradient, face and rivets."""
-        if self.look:
-            normal = sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3))
-            self.look.face(self, cell, pts, normal, shade)
-            return
         style = self.panels
         pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-5]
         count = len(pts)

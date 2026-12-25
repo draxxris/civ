@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_guns  # noqa: E402
+from panel_plates import matched  # noqa: E402
 from kit_guns import Gun, V, fit, frame, panel_box, plate, stud, unit  # noqa: E402
 from shipkit import nest, output  # noqa: E402
 
@@ -32,7 +33,7 @@ def seen(q, cam):
 
 cam, q = fit(seen, {"t0": .45, "t1": .5, "t2": .6, "t3": .6, "rk": .9, "hk": .5, "ra": 1.0, "ha": .15, "rh": .45, "hh": .35}, yaw=38, pitch=34)
 
-gun = Gun()
+gun = Gun().plated(matched("nlos_cannon", (2.065, 1.489, 1.799), "grey"))  # the built model's extents
 rk, hk, ra, ha, rh, hh = (q[k] for k in ("rk", "hk", "ra", "ha", "rh", "hh"))
 turns = [q[f"t{i}"] for i in range(4)]
 turn = sum(turns) / 4  # the hull's corners

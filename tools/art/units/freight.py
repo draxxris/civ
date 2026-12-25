@@ -5,10 +5,12 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from panel_plates import matched  # noqa: E402
 from kit_vehicles import V, Vehicle, output  # noqa: E402
 
 v = Vehicle()
 v.part("hull")
+v.plated(matched("freight", (1.368, 1.629, 3.93), "grey"), flush=True)  # the built model's extents
 WR, WZ = 0.31, (1.10, -0.40, -0.98)
 
 # chassis rails, cross members, axles and the fuel tank

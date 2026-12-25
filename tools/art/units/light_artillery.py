@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shipkit  # noqa: E402
+from panel_plates import matched  # noqa: E402
 from kit_guns import Gun, V, circle_box, fit, frame, unit  # noqa: E402
 
 shipkit.CELLS["wood"] = (*shipkit.CELLS["wood"][:2], (200, 116, 36), "grain")
@@ -27,7 +28,7 @@ def seen(q, cam):
 cam, q = fit(seen, {"face": .55, "cap": .1, "r": .4, "fx": .5, "fz": -1.2, "sw": .45, "sy": .95, "sz": .15, "my": 1.2,
                     "mz": 1.4, "ky": .6, "kz": -.4}, yaw=40, pitch=33)
 
-gun = Gun()
+gun = Gun().plated(matched("light_artillery", (1.471, 1.038, 3.154), "grey"))  # the built model's extents
 R, face = q["r"], q["face"]
 width = R * .17
 wx = face - width / 2
@@ -143,12 +144,8 @@ outline = [V(sw * .88, low, sz), V(sw, low + 40 * u1, sz), V(sw, sy + 8 * u1, sz
            V(0, sy - 16 * u1, sz), V(-notch, sy - 6 * u1, sz), V(-sw, sy + 8 * u1, sz), V(-sw, low + 40 * u1, sz),
            V(-sw * .88, low, sz), V(-52 * u1, low, sz), V(-52 * u1, low + 24 * u1, sz), V(52 * u1, low + 24 * u1, sz),
            V(52 * u1, low, sz)]
-gun.extrude("blue", outline, V(0, 0, 9 * u1))
+gun.extrude("blue", outline, V(0, 0, 9 * u1), one=True)
 for s in (-1, 1):
-    gun.rivets("grey", [V(s * x, sy + (8 - 16 * (sw - x) / (sw - notch)) * u1 - 9 * u1, sz - .001) for x in
-                        np.linspace(notch + 10 * u1, sw - 10 * u1, 7)], (0, 0, -1), 3.5 * u1)
-    gun.rivets("grey", [V(s * (sw - 9 * u1), y, sz - .001) for y in np.linspace(low + 45 * u1, sy - 8 * u1, 5)], (0, 0, -1),
-               3.5 * u1)
     gun.slab("cream", (s * (sw + 2 * u1), (low + sy) / 2 + 20 * u1, sz + 4 * u1), (8 * u1, sy - low - 40 * u1, 13 * u1),
              bevel=.002)
     gun.slab("wood", (s * (notch + 28 * u1), floor + 22 * u1, sz - 4 * u1), (26 * u1, 56 * u1, 7 * u1), bevel=.002)

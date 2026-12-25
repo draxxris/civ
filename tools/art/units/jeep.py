@@ -4,10 +4,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from panel_plates import matched  # noqa: E402
 from kit_vehicles import V, Vehicle, output, unit  # noqa: E402
 
 v = Vehicle()
 v.part("hull")
+v.plated(matched("jeep", (1.568, 1.537, 3.646), "grey"), flush=True)  # the built model's extents
 W = 0.50  # half width of the body sides
 
 # frame, floor and drive line
