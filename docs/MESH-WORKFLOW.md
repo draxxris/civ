@@ -244,7 +244,10 @@ with dark, bevelled edges and domed rivets, never a painted texture. A unit of a
 (`Vehicle.plated`), the cruiser and the fighter (`kit_air.plate_up`) show the three kinds of surface. What is painted or
 set onto a plated face goes out by the look's `lift`.
 Aircraft, rotorcraft and missiles only call `plate_up`: the builder's bands and arcs then say which colour goes where,
-each stretch of one paint is cut into panels of the mech's length, and the builder's small rivets give way to the plates'. Compare units with
+each stretch of one paint is cut into panels of the mech's length, and the builder's small rivets give way to the plates'. Where the
+model was drawn with a particular number of panels, `own_panels=True` keeps the builder's layout instead, and
+`spine=True` puts a seam along the top of a body. Rotor blades and propellers are never plated. Glass laid over a plated
+skin goes out by `lift_of(ship)` and needs enough steps not to cut into the curve. Compare units with
 `mise run art:unit-render -- MODEL.glb OUT.png --ppu 700`, which draws them at one scale.
 
 ### Parts in the builder

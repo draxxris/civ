@@ -270,6 +270,6 @@ revolve(ship, hub2, (-1, 0, 0), [(-.008, .018, "iron"), (.012, .018, "steel"), (
 for k in range(4):
     a = math.radians(25 + 90 * k)
     d = V(0, math.cos(a), math.sin(a))
-    rotor_blade(ship, hub2, d, np.cross(V(1, 0, 0), d), .016, .128, .030, "iron", tip=None, edge="steel", thick=.0025, plain=True)
+    rotor_blade(ship, hub2, d, np.cross(V(1, 0, 0), d), .016, .128, .030, "iron", tip=None, edge="steel", thick=.0025)
 
 write(ship, "ah64_gunship")

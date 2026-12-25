@@ -138,7 +138,7 @@ for n, s in enumerate((1, -1)):
         d, c = V(math.sin(a), 0, math.cos(a)), V(math.cos(a), 0, -math.sin(a))
         rod(ship, hub + d * .030, hub + d * .085, .012, "iron", 8)
         rotor_blade(ship, hub, d, c, .070, .275, .058, "dark", tip=None, edge="iron", thick=.004)
-        rotor_blade(ship, hub + V(0, .0008, 0), d, c, .245, .282, .054, "yellow", edge="yellow", thick=.0048, plain=False,
+        rotor_blade(ship, hub + V(0, .0008, 0), d, c, .245, .282, .054, "yellow", edge="yellow", thick=.0048,
                     pitch=.14)
     ship.part("airframe")
 

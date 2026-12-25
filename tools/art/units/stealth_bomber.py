@@ -11,7 +11,7 @@ from panel_plates import matched  # noqa: E402
 
 ship = Ship()
 ship.part("airframe")
-plate_up(ship, matched("stealth_bomber", (1.28, 0.24, 0.81)))  # the built model's extents
+plate_up(ship, matched("stealth_bomber", (1.28, 0.24, 0.81)), own_panels=True)  # the built model's extents
 Y = .07
 # stations across the span: (x, leading z, ridge z, trailing z, ridge height, underside depth)
 ST = [(0, .44, .14, -.30, .085, .050), (.075, .40, .11, -.29, .082, .046), (.17, .285, .05, -.27, .058, .034),
