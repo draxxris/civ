@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shipkit  # noqa: E402
+from panel_plates import matched  # noqa: E402
 from kit_guns import Gun, V, circle_box, fit, frame, unit  # noqa: E402
 
 shipkit.CELLS["wood"] = (*shipkit.CELLS["wood"][:2], (158, 86, 40), "grain")
@@ -26,7 +27,7 @@ def seen(q, cam):
 cam, q = fit(seen, {"face": .5, "cap": .1, "r": .45, "fx": .12, "fy": .08, "fz": -1.4, "by": .9, "bz": 1.0, "ky": .65,
                     "kz": -.55}, yaw=40, pitch=33)
 
-gun = Gun()
+gun = Gun().plated(matched("gatling_gun", (1.381, 1.066, 3.036), "grey"))  # the built model's extents
 R, face = q["r"], q["face"]
 width = R * .17
 wx = face - width / 2

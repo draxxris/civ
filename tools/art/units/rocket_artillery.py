@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_guns  # noqa: E402
+from panel_plates import matched  # noqa: E402
 from kit_guns import Gun, V, fit, frame, truck_cab, unit  # noqa: E402
 
 kit_guns.THIN = .051
@@ -36,7 +37,7 @@ def seen(q, cam):
 cam, q = fit(seen, {"hx": .45, "r": .2, "zf": .8, "zm": -.3, "zr": -.75, "cw": .4, "ch": .85, "c1": 1.0, "c0": .55,
                     "elev": .25, "fy": 1.35, "fz": .1, "sw": .35, "sh": .13, "len": 1.2}, yaw=216, pitch=37)
 
-gun = Gun()
+gun = Gun().plated(matched("rocket_artillery", (0.956, 1.461, 2.376), "grey"))  # the built model's extents
 hx, r, cw, ch = q["hx"], q["r"], q["cw"], q["ch"]
 zf, zm, zr = q["zf"], q["zm"], q["zr"]
 ww = r * .72

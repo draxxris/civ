@@ -113,6 +113,29 @@ class Look:
         tiled(ship, cell, quad, out, size or self.panel, face=self.face, shade=shade)
 
 
+PAINTS = ("white", "cream", "grey", "blue", "yellow")  # the cells a hull's plating takes
+
+
+def cover(ship, cell, pts, normal, shade, look, sink=0.0, whole=False):
+    """Plate a flat face at `look`'s sizes, a long quad as several panels unless `whole`; False, drawing nothing, when it
+    is too narrow to take a seam or faces the ground. sink sets the plate that far into the face."""
+    pts = [np.asarray(p, float) for p in pts]
+    n = len(pts)
+    mid = sum(pts) / n
+    lengths = [np.linalg.norm(pts[(i + 1) % n] - pts[i]) for i in range(n)]
+    reach = min((np.linalg.norm(np.cross(pts[(i + 1) % n] - pts[i], mid - pts[i])) / lengths[i]
+                 for i in range(n) if lengths[i] > 1e-5), default=0.0)
+    if reach < .013 * look.k or normal[1] < -.5:
+        return False
+    if sink:
+        pts = [p - unit(normal) * sink for p in pts]
+    if n == 4 and not whole:
+        look.tiled(ship, cell, pts, normal, shade)
+    else:
+        look.face(ship, cell, pts, normal, shade)
+    return True
+
+
 def matched(name, extents, rivet_cell="steel"):
     """The Look of unit `name`, whose built model measures extents (across, tall, long) in its own units."""
     return Look(ASSAULT_MECH / world_per_unit(model_size(name), extents), rivet_cell)

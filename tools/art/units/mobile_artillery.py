@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from panel_plates import matched  # noqa: E402
 from kit_guns import Gun, V, fit, frame, panel_box, panels, plate, stud, unit  # noqa: E402
 
 
@@ -24,7 +25,7 @@ def seen(q, cam):
 cam, q = fit(seen, {"tx": .55, "yr": .15, "za": -.8, "zb": .8, "ys": .2, "zs": -1.1, "yf": .25, "zf": 1.1, "wr": .35,
                     "yt": 1.0, "zr": -1.0, "zm": 0.0, "zm2": .1}, yaw=38, pitch=38)
 
-gun = Gun()
+gun = Gun().plated(matched("mobile_artillery", (1.065, 1.198, 2.865), "grey"))  # the built model's extents
 tx, yr, za, zb = q["tx"], q["yr"], q["za"], q["zb"]
 wr, yt, zr, zm = q["wr"], q["yt"], q["zr"], q["zm"]
 TW = cam.px((-tx, yr, 0), 44)  # track width
