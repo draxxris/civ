@@ -50,6 +50,7 @@ MATERIAL_OF = {"blue": "owner", "bluecloth": "owner", "glow": "lantern", "sail":
 
 
 def atlas() -> Image.Image:
+    import panel_plates  # here, since panel_plates builds on this module
     rng = np.random.default_rng(7)
 
     def noise(n):
@@ -59,7 +60,8 @@ def atlas() -> Image.Image:
     page = np.zeros((CELL * 4, CELL * 4, 3), np.float32)
     y, x = np.mgrid[0:CELL, 0:CELL].astype(np.float32)
     for name, (cx, cy, colour, pattern) in CELLS.items():
-        tone = 1 + noise(6) * 0.14 + noise(24) * 0.07
+        coarse, fine = noise(6), noise(24)
+        tone = 1 + coarse * 0.14 + fine * 0.07
         if pattern in ("planks", "deck"):
             count = 12 if pattern == "deck" else 8
             wide = CELL / count
@@ -80,7 +82,7 @@ def atlas() -> Image.Image:
         elif pattern == "grain":
             tone *= 1 + (np.asarray(Image.fromarray(rng.random((8, 64)).astype(np.float32)).resize((CELL, CELL))) - 0.5) * 0.25
         elif pattern == "metal":
-            tone *= 1 + 0.10 * np.sin((x + y) / 37)
+            tone = panel_plates.sheen(coarse, fine, x, y)
         elif pattern == "glow":
             r = np.hypot(x - CELL / 2, y - CELL / 2) / CELL
             tone = 1.12 - r * 0.55

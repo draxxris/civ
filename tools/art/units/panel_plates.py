@@ -43,6 +43,16 @@ GRAIN = 1.6  # how much of a cell a model unit of panel covers
 LENGTHS = ("width", "lift", "seam", "rivets", "rivet")
 
 
+# set by the first plate a build draws, so that a kit with its own calmer paint knows to give its metal the sheen
+used = False
+
+
+def sheen(coarse, fine, x, y):
+    """The plates' paint: soft light and dark patches that read as light glancing off metal, as a factor on a colour.
+    coarse and fine are noise fields in -.5..5, x and y the pixel grid of a paint cell."""
+    return (1 + coarse * 0.14 + fine * 0.07) * (1 + 0.10 * np.sin((x + y) / 37))
+
+
 def soften(edge, near, foot):
     """Lighter seams and rivets for every panel drawn after this call: for a model whose many small plates would read as
     a grid of black lines at game size. It lasts for the process, which builds one model."""
@@ -136,6 +146,8 @@ def plate(ship, cell, pts, out, width=SKIN["width"], lift=SKIN["lift"], seam=SKI
     """One armour panel over a convex outline: dark at its edge, lightening inward, its face a little proud so the edge
     catches the light. rivets is their spacing along the border (0 for none); edge None is EDGE. out is a rough outward
     direction."""
+    global used
+    used = True
     pts = [np.asarray(p, float) for p in pts]
     # drop repeated corners
     pts = [p for i, p in enumerate(pts) if np.linalg.norm(p - pts[i - 1]) > 1e-5]

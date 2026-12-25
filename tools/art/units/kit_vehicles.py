@@ -41,7 +41,10 @@ def _atlas() -> Image.Image:
     page = np.zeros((CELL * 4, CELL * 4, 3), np.float32)
     y, x = np.mgrid[0:CELL, 0:CELL].astype(np.float32)
     for name, (cx, cy, colour, pattern) in shipkit.CELLS.items():
-        tone = 1 + noise(6) * 0.035 + noise(32) * 0.025
+        coarse, fine = noise(6), noise(32)
+        tone = 1 + coarse * 0.035 + fine * 0.025
+        if panel_plates.used and pattern == "metal":
+            tone = panel_plates.sheen(coarse, fine, x, y)
         if pattern == "grain":
             streak = Image.fromarray(rng.random((48, 6)).astype(np.float32)).resize((CELL, CELL), Image.BILINEAR)
             tone *= 1 + (np.asarray(streak) - 0.5) * 0.22
@@ -95,6 +98,12 @@ class Vehicle(Ship):
     def plated(self, look, cells=("white", "cream", "grey", "blue", "yellow")):
         """panelled() with the units' shared panels (panel_plates) at `look`'s sizes."""
         self.panelled(cells, size=look.panel, least=.013 * look.k, rivet=0)
+        # a vehicle's flat hull sets plates edge to edge, so two borders lie side by side: each is half a seam wide,
+        # and a little lighter than the mech's, or the pair reads as one heavy black line
+        for style in (look.skin, look.block):
+            style["width"] *= .5
+            style["seam"] *= .5
+            style["edge"] = .26
         self.look, self.lift = look, look.lift
         return self
 
