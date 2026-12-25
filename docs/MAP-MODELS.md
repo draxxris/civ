@@ -95,7 +95,6 @@ concepts and date.
 
 | Improvement | Id | Group | Size check | Status |
 | --- | --- | --- | --- | --- |
-| Machu Picchu | `machu_picchu` | `landmarks` | OK: 0.16 high, 0.69 wide | Not started |
 
 ## Resources built from a concept
 

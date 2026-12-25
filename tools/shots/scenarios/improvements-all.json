@@ -281,15 +281,6 @@
    "improvement": "world:improvement_improvement_workshop"
   },
   {
-   "at": [
-    8,
-    10
-   ],
-   "terrain": "world:peak",
-   "improvement": "world:machu_picchu",
-   "kind": "Peak"
-  },
-  {
    "rect": [
     0,
     12,

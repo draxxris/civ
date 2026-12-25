@@ -330,13 +330,6 @@
   },
   {
     "airBombDefense": -1,
-    "id": "air_combat:machu_picchu",
-    "name": "",
-    "requirements": null,
-    "target": "world:machu_picchu"
-  },
-  {
-    "airBombDefense": -1,
     "id": "air_combat:water_worked",
     "name": "",
     "requirements": null,

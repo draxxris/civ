@@ -8,7 +8,7 @@ Generated from the data in `src/Ariel.Rules` and `src/Mods` with every mod loade
 |---|---|---|---|---|---|
 | Ancient | 31 | 37 | 4 (+3 religion) | 9 (+2 religion) | 13 combat |
 | Classical | 30 | 36 | 6 | 14 (+5 religion) | 14 combat |
-| Medieval | 30 | 24 | 4 | 12 (+8 religion) | 16 combat |
+| Medieval | 30 | 24 | 4 | 11 (+8 religion) | 16 combat |
 | Renaissance | 31 | 33 | 10 | 13 (+2 religion) | 13 combat |
 | Industrial | 31 | 35 | 19 | 14 | 34 combat |
 | Modern | 31 | 34 | 9 | 14 | 37 combat |
@@ -116,7 +116,7 @@ Generated from the data in `src/Ariel.Rules` and `src/Mods` with every mod loade
 | Cartography | 1100 | firstFreeUnit=great_spy |
 | Banking | 1100 | buildings: Bank; wonders: Mercers Master Guild, National Mint; civics: bourgeois |
 | Education | 1100 | buildings: University; wonders: Brihadeeswarar Temple, Dosan Seowon, Oxford University; founds religion: islam |
-| Mountaineering | 1100 | wonders: Machu Picchu; canPassPeaks |
+| Mountaineering | 1100 | canPassPeaks |
 | Clockworks | 1100 | buildings: Townclock; wonders: Goldsmiths Master Guild; firstFreeUnit=engineer |
 | Chivalry | 1100 | units: Knight, Noble Knight; buildings: Holy Order; wonders: Equestrians Master Guild, Himeji Castle, Royal Tournament |
 | Algebra | 1200 | wonders: Great Mosque of Djenné |
@@ -495,7 +495,7 @@ Generated from the data in `src/Ariel.Rules` and `src/Mods` with every mod loade
 
 **National wonders (4)**: National Mint, Oxford University, Paper Mill, Royal Tournament
 
-**World wonders (20)**: Alhambra (religion), Angkor Wat, Apostolic Palace (religion), Brihadeeswarar Temple (religion), Dosan Seowon (religion), Great Mosque of Djenné (religion), Hagia Sophia, Hanseatic League, Himeji Castle, Itsukushima Shrine (religion), King Richard's Crusade (religion), Leaning Tower, Machu Picchu, Marco Polo's Embassy, Notre Dame, Piazza San Marco, Spiral Minaret, Temple of Heaven (religion), University of Sankore, Venetian Arsenal
+**World wonders (19)**: Alhambra (religion), Angkor Wat, Apostolic Palace (religion), Brihadeeswarar Temple (religion), Dosan Seowon (religion), Great Mosque of Djenné (religion), Hagia Sophia, Hanseatic League, Himeji Castle, Itsukushima Shrine (religion), King Richard's Crusade (religion), Leaning Tower, Marco Polo's Embassy, Notre Dame, Piazza San Marco, Spiral Minaret, Temple of Heaven (religion), University of Sankore, Venetian Arsenal
 
 **Civ uniques**: Broch (replaces Castle), Caer (replaces Castle), Citadel (replaces Castle), Piliakalnis (replaces Castle), Ringfort (replaces Castle), Royal Exchange (replaces Bank), Seowon (replaces University), Stockfish (replaces Grocer), Vegvar (replaces Castle), Zoll (replaces Bank)
 

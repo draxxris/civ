@@ -3105,15 +3105,6 @@
       "source_batch": "cities-003"
     },
     {
-      "catalog_id": "cities:machu_picchu",
-      "path": "src/Ariel.Rules/Cities/art/icons/machu_picchu.png",
-      "label": "Machu Picchu",
-      "original_subject": "Machu Picchu's terraced stone citadel clings to a green Andean ridge above misty mountain peaks",
-      "subject": "Machu Picchu's terraced stone citadel clings to a green Andean ridge above misty mountain peaks",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
       "catalog_id": "cities:madison_avenue",
       "path": "src/Ariel.Rules/Cities/art/icons/madison_avenue.png",
       "label": "Madison Avenue",
