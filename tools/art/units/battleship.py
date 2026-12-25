@@ -88,19 +88,20 @@ for side in (1, -1):
     boat(ship, side * .088, y + .008, -.095, .080, .026)
 
 # the fire-control mast
-top = y + .135
-lattice(ship, 0, .028, top, top + .105, .028, .013, bays=4)
-rod(ship, "paint", (0, top, .028), (0, top + .115, .028), .010, 8)
-prism(ship, "paint", octagon(0, .028, .070, .058, .3), top + .058, top + .072, bottom=True)
-rail(ship, [V(x, top + .072, z) for x, z in octagon(0, .028, .068, .056, .3)], .012, closed=True, mid=False)
-head = prism(ship, "light", octagon(0, .028, .050, .048, .3), top + .105, top + .138, bottom=True)
-panes(ship, head, "dark", .45, .8, .010, .004)
-disc(ship, "paint", 0, top + .138, .028, .018, .016, 10)
-for dy, w in ((.088, .075), (.125, .055)):
-    rod(ship, "steel", (-w, top + dy, .028), (w, top + dy, .028), .0028, 5, (True, True))
-radar(ship, "radar_1", (0, top + .170, .028), .072, .024)
-rod(ship, "iron", (0, top + .154, .016), (0, top + .235, .016), .002, 4)
-disc(ship, "orange", 0, top + .235, .016, .006, .012, 8)
+with ship.plating.bare():  # no rivets anywhere on the tower
+    top = y + .135
+    lattice(ship, 0, .028, top, top + .105, .028, .013, bays=4)
+    rod(ship, "paint", (0, top, .028), (0, top + .115, .028), .010, 8)
+    prism(ship, "paint", octagon(0, .028, .070, .058, .3), top + .058, top + .072, bottom=True)
+    rail(ship, [V(x, top + .072, z) for x, z in octagon(0, .028, .068, .056, .3)], .012, closed=True, mid=False)
+    head = prism(ship, "light", octagon(0, .028, .050, .048, .3), top + .105, top + .138, bottom=True)
+    panes(ship, head, "dark", .45, .8, .010, .004)
+    disc(ship, "paint", 0, top + .138, .028, .018, .016, 10)
+    for dy, w in ((.088, .075), (.125, .055)):
+        rod(ship, "steel", (-w, top + dy, .028), (w, top + dy, .028), .0028, 5, (True, True))
+    radar(ship, "radar_1", (0, top + .170, .028), .072, .024)
+    rod(ship, "iron", (0, top + .154, .016), (0, top + .235, .016), .002, 4)
+    disc(ship, "orange", 0, top + .235, .016, .006, .012, 8)
 
 # deck fittings
 for x, z, w, l in [(.012, .550, .012, .022), (-.014, .545, .014, .014), (0, .580, .010, .024), (.052, -.53, .016, .016),
