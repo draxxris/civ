@@ -292,7 +292,7 @@ def armour(ship, cell, f, u, v, hint, shade=1.0, studs=True, most=4, round_=0.0,
                         lift=skin["lift"], edge=PLATE_EDGE.get(cell, skin["edge"]), rivet=skin["rivet"],
                         rivet_cell=skin["rivet_cell"],
                         corners=studs and narrow > (.06 * ship.look.k if ship.own_panels else 2 * (skin["width"] + 2 * skin["rivet"])),
-                        bevelled=True,
+                        bevelled=True, shared=True,
                         uv=(.5 - size / 2, .5 + size / 2), shade=shade)
 
 

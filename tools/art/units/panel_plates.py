@@ -392,7 +392,7 @@ def slab(ship, cell, centre, size, yaw=0.0, pitch=0.0, roll=0.0, ch=.25, chunk=c
 # ---------------------------------------------------------------------- curved panels
 def curved(ship, cell, f, u, v, centre=None, nu=8, nv=8, width=SKIN["width"], seam=SKIN["seam"], lift=.0,
            edge=SKIN["edge"], edges=(1, 1, 1, 1), rivets=0.0, rivet=RIVET, hint=None, corners=False, bevelled=False,
-           uv=(0.0, 1.0), rivet_cell=None, shade=1.0, sink=0.0):
+           uv=(0.0, 1.0), rivet_cell=None, shade=1.0, sink=0.0, shared=False):
     """A smooth curved panel of the surface f(u, v) over u=(u0, u1), v=(v0, v1), darkening toward its four edges and
     shaded with the surface's own normals. centre is a point inside, to tell outward, or hint a rough outward direction.
     edges turns the seam on or off along u0, u1, v0, v1; rivets is their spacing along the seamed edges, corners puts one
@@ -459,7 +459,8 @@ def curved(ship, cell, f, u, v, centre=None, nu=8, nv=8, width=SKIN["width"], se
                 tris.append(t if np.dot(face, ns[list(t)].sum(0)) > 0 else t[::-1])
                 quads.append((i, j))
     if tris and bevelled:
-        _emit_bevelled(ship, cell, pts, ns, uvs, sh, tris, quads, cols, len(vs), lift, seam, width)
+        emit = _emit_shared if shared else _emit_bevelled
+        emit(ship, cell, pts, ns, uvs, sh, tris, quads, cols, len(vs), lift, seam, width)
     elif tris:
         ship._emit(cell, pts, ns, shipkit.uv_of(cell, uvs[:, 0], uvs[:, 1]), sh, tris)
     iu, iv = min((width + rivet) / lu, .4), min((width + rivet) / lv, .4)
@@ -491,8 +492,37 @@ def curved(ship, cell, f, u, v, centre=None, nu=8, nv=8, width=SKIN["width"], se
 
 
 def _emit_bevelled(ship, cell, pts, ns, uvs, sh, tris, quads, cols, rows, lift, seam, width):
-    """A curved panel whose rim bands lean toward their edge as a plate's do: a corner is shared by the triangles that
-    lean it the same way, and doubled only where two bands meet."""
+    """Each triangle of a curved panel on its own corners, so that a rim band leans toward its edge as a plate's does."""
+    steep, gentle = lift * .75 / max(seam, 1e-9), lift * .25 / max(width - seam, 1e-9)
+
+    def lean(k, last):
+        """(slope, sign) of band k of last bands: sign points out of the panel along the parameter."""
+        if k in (0, last - 1):
+            return steep, -1 if k == 0 else 1
+        if k in (1, last - 2):
+            return gentle, -1 if k == 1 else 1
+        return 0.0, 0
+
+    out_p, out_n, out_uv, out_sh, out_t = [], [], [], [], []
+    for t, (i, j) in zip(tris, quads):
+        a = j * cols + i
+        along_u, along_v = unit(pts[a + 1] - pts[a]), unit(pts[a + cols] - pts[a])
+        (su, du), (sv, dv) = lean(i, cols - 1), lean(j, rows - 1)
+        out_t.append(tuple(range(len(out_p), len(out_p) + 3)))
+        for k in t:
+            out_p.append(pts[k])
+            out_n.append(unit(ns[k] + along_u * su * du + along_v * sv * dv))
+            out_uv.append(uvs[k])
+            out_sh.append(sh[k])
+    out_uv = np.array(out_uv)
+    ship._emit(cell, np.array(out_p), np.array(out_n), shipkit.uv_of(cell, out_uv[:, 0], out_uv[:, 1]), np.array(out_sh),
+               out_t)
+
+
+def _emit_shared(ship, cell, pts, ns, uvs, sh, tris, quads, cols, rows, lift, seam, width):
+    """_emit_bevelled with shared corners, for aircraft, whose thousands of curved panels would otherwise more than
+    double the file: a corner is shared by the triangles that lean it the same way, and doubled only where two bands
+    meet."""
     steep, gentle = lift * .75 / max(seam, 1e-9), lift * .25 / max(width - seam, 1e-9)
 
     def lean(k, last):
