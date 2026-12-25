@@ -10,14 +10,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_air  # noqa: E402
 import shipkit  # noqa: E402
 from kit_flight import *  # noqa: E402,F403
-from soft_panels import gentle  # noqa: E402
+from kit_air import plate_up  # noqa: E402
+from panel_plates import matched  # noqa: E402
 
-gentle()
+kit_air.LIGHT_SEAM = .66
 # the concept's glass is a dark slate blue: lighter on the roof panes, nearly navy on the flanks
 kit_air._CELLS["glass"] = (3, 2, (66, 96, 120), "glass")
 kit_air._CELLS["sky"] = shipkit.CELLS["sky"] = (0, 3, (40, 60, 80), "glass")
 
 ship = Ship()
+plate_up(ship, matched("ah64_gunship", (1.26, 0.59, 1.5)))  # the built model's extents
 ship.part("airframe")
 
 
@@ -268,6 +270,6 @@ revolve(ship, hub2, (-1, 0, 0), [(-.008, .018, "iron"), (.012, .018, "steel"), (
 for k in range(4):
     a = math.radians(25 + 90 * k)
     d = V(0, math.cos(a), math.sin(a))
-    rotor_blade(ship, hub2, d, np.cross(V(1, 0, 0), d), .016, .128, .030, "iron", tip=None, edge="steel", thick=.0025, plain=True)
+    rotor_blade(ship, hub2, d, np.cross(V(1, 0, 0), d), .016, .128, .030, "iron", tip=None, edge="steel", thick=.0025)
 
 write(ship, "ah64_gunship")

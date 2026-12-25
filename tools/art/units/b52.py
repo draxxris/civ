@@ -8,11 +8,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_air
 from kit_air import *  # noqa: E402,F403
+from panel_plates import matched  # noqa: E402
 
 kit_air.LIGHT_SEAM = .66
 
 ship = Ship()
 ship.part("airframe")
+plate_up(ship, matched("b52", (1.55, 0.5, 1.51)), spine=True)  # the built model's extents
 Y = .17
 body = Body([(-.74, .012), (-.62, .030), (-.45, .052), (-.25, .068), (.35, .074), (.55, .070), (.64, .055), (.69, .035),
              (.71, .006)], top=[(-.74, .012), (-.62, .032), (-.45, .056), (-.25, .070), (.35, .074), (.55, .076), (.62, .066),
@@ -26,13 +28,14 @@ for a in (-.38, math.pi + .38):
     body.stripe(ship, .55, .68, a, .34, "orange", out=.0025, n=4)
 for z in (-.33, .23, .50):
     body.seam_ring(ship, z, .0065, "yellow", n=16)
-# cockpit glazing: two rows of panes and the yellow chin
+# cockpit glazing: two rows of panes and the yellow chin, clear of the plates and fine enough not to cut into the nose
+L = lift_of(ship)
 for a0, a1 in ((.45, 1.02), (1.06, 1.54), (1.60, 2.08), (2.12, 2.69)):
     for z0, z1 in ((.575, .615), (.622, .660)):
-        patch(ship, "glass", lambda z, a: body.point(z, a, .0035), z0, z1, a0, a1, nu=1, nv=2,
+        patch(ship, "glass", lambda z, a: body.point(z, a, .0035 + L), z0, z1, a0, a1, nu=4, nv=4,
               hint=lambda p: V(p[0], p[1] - Y, .02), seam=1.0)
-    line(ship, [body.point(z, a0, .005) for z in (.570, .618, .664)], .0032, "steel", 3)
-line(ship, [body.point(.618, a, .005) for a in np.linspace(.45, 2.69, 6)], .0032, "steel", 3)
+    line(ship, [body.point(z, a0, .005 + L) for z in (.570, .618, .664)], .0032, "steel", 3)
+line(ship, [body.point(.618, a, .005 + L) for a in np.linspace(.45, 2.69, 6)], .0032, "steel", 3)
 body.stripe(ship, .66, .705, -math.pi / 2, 1.8, "yellow", out=.003, n=3)
 for s in (1, -1):
     a = lambda v: v if s > 0 else math.pi - v

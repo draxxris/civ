@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from kit_air import *  # noqa: F401,F403
-from kit_air import TAU, V, bolt, face, line, plate, revolve, unit
+from kit_air import TAU, V, bolt, face, lift_of, line, plate, plated, revolve, unit
 
 Z = (0.0, 0.0, 1.0)
 
@@ -36,6 +36,7 @@ def curved(ship, profile, cell, panels=4, sides=24, axis=Z):
 def collar(ship, z, width, r, lift=.006, cell="yellow", sides=24, axis=Z, bolts=0, panels=1):
     """A raised band, chamfered at both edges."""
     h, c = width / 2, min(width * .2, lift)
+    r = r + lift_of(ship)  # a band stands on the plates
     revolve(ship, (0, 0, 0), axis, [(z - h, r - .002, cell), (z - h + c, r + lift, cell), (z + h - c, r + lift, cell),
                                      (z + h, r - .002, None)], sides, panels, seam=.75, w=.0025)
     for k in range(bolts):
@@ -50,6 +51,8 @@ def rivets(ship, z, r, n=16, size=.0042, axis=Z, phase=0.0):
 
 
 def seam_along(ship, z0, z1, r, angle, axis=Z, size=.0017, cell="iron"):
+    if plated(ship):  # the plates have their own seams
+        return
     d = radial(angle, axis) * (r + .0006)
     a = unit(np.asarray(axis, float))
     line(ship, [a * z0 + d, a * z1 + d], size, cell, 3)

@@ -8,9 +8,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_air import *  # noqa: E402,F403
+from panel_plates import matched  # noqa: E402
 
 ship = Ship()
 ship.part("airframe")
+plate_up(ship, matched("scramjet", (0.9, 0.16, 1.09)))  # the built model's extents
 Y = .05
 # rows from nose to tail: (centre z, centre height, edge x, edge z, edge height)
 ROWS = [(.62, .006, .004, .62, .004), (.36, .048, .108, .335, .014), (.12, .074, .210, .095, .018),

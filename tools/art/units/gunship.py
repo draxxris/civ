@@ -9,10 +9,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit_air
 from kit_flight import *  # noqa: E402,F403
+from kit_air import plate_up  # noqa: E402
+from panel_plates import matched  # noqa: E402
 
 kit_air.LIGHT_SEAM = .66
 
 ship = Ship()
+plate_up(ship, matched("gunship", (1.31, 0.69, 1.57)))  # the built model's extents
 ship.part("airframe")
 Y = .265
 

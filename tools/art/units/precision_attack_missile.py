@@ -5,8 +5,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_cruise import *  # noqa: E402,F403
+from kit_air import plate_up  # noqa: E402
+from panel_plates import matched  # noqa: E402
 
 ship = Ship()
+plate_up(ship, matched("precision_attack_missile", (1.05, 0.4, 1.65)))  # the built model's extents
 airframe(ship)
 # the seeker: a smoked dome, open ribs over a sensor head inside it showing through as facets
 collar(ship, .645, .030, R * .98, .009, bolts=10)

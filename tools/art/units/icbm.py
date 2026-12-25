@@ -8,8 +8,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_missiles import *  # noqa: E402,F403
 from kit_air import patch, oriented, rod  # noqa: E402
 from kit_flight import block, knob  # noqa: E402
+from kit_air import plate_up  # noqa: E402
+from panel_plates import matched  # noqa: E402
 
 ship = Ship()
+plate_up(ship, matched("icbm", (0.53, 1.71, 0.53)))  # the built model's extents
 ship.part("airframe")
 UP = (0, 1, 0)
 R = .170
