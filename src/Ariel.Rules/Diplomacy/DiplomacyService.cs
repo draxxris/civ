@@ -11,6 +11,8 @@ internal sealed partial class DiplomacyService : IDiplomacyService
     {
         var state = sim.State.Extensions.Get<DiplomacyState>(sim.Content);
         if (state is not null) return state;
+        // Creating the diplomacy:state component writes the whole extension object, not only Deals/NextDealId.
+        sim.WidenWriteWindow();
         state = new(); sim.State.Extensions.Set(sim.Content, state); return state;
     }
     private static TeamPair Pair(int a, int b) => TeamPair.Of(a, b);

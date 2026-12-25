@@ -378,6 +378,10 @@ ______________________________________________________________________
        │
        ▼
 [Pass 59: Dec 25, 2026] Per-Player Turn Systems: Zero-City Short-Circuit & Allocation-Free Owner Loops
+                        (Commit: 13ab0fef)
+       │
+       ▼
+[Pass 60: Dec 25, 2026] Diplomacy Proposals Private State Domain (`diplomacy:proposals`)
 ```
 
 ______________________________________________________________________
@@ -10975,6 +10979,9 @@ passes:
 |                                         |                      | Same                                                       | Wall time (10 turns) / Turn 1110 (pinned JIT) | — | 18.3 s / 1,295 ms | — |
 | **Pass 59: Per-Player Turn Systems & Owner Loops** | — | Same (`s3-t1100.json`, turns 1101–1110, `--waves 1`, pinned JIT) | Wall time (10 turns) / Turn 1110 | 18.3 s / 1,295 ms | 17.8 s / 1,262 ms | **-2.7% / -2.5%** |
 |                                         |                      | Same                                                       | Turn 1110 systems / `research:progress` | 398 / 595 ms | 370 / 563 ms | **-7.0% / -5.4%** |
+| **Pass 60: `diplomacy:proposals` Private State Domain** | — | Same (`s3-t1100.json`, turns 1101–1110, `--waves 1`, pinned JIT) | `ai:citizens` / alloc | 925 ms / 146.2 MiB | 757 ms / 93.9 MiB | **-18.2% / -35.8%** |
+|                                         |                      | Same                                                       | `modifiers:collect` / total alloc | 965.5 / 3,514 MiB | 904.9 / 3,441 MiB | **-6.3% / -2.1%** |
+|                                         |                      | Same                                                       | Turn 1110 wall / AI | 1,262 / 841 ms | 1,227 / 780 ms | **-2.8% / -7.2%** |
 
 ## Minimap on a late Gigantic map (2026-12-24)
 

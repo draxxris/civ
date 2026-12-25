@@ -387,10 +387,23 @@ internal sealed partial class DiplomacyService
     public void CancelDeal(Simulation sim, int player, int deal)
     {
         var d = Deal(sim, deal)!;
-        if (d.Status == DiplomaticDealStatus.Active) RememberStoppedTrading(sim, d, player);
-        else if (player == d.Recipient) RememberRefusal(sim, d);
+        if (d.Status == DiplomaticDealStatus.Active)
+        {
+            // Ending an active deal changes live resource/gold flows and writes a relation memory.
+            sim.WidenWriteWindow();
+            RememberStoppedTrading(sim, d, player);
+        }
+        else if (player == d.Recipient && WouldRememberRefusal(d))
+        {
+            sim.WidenWriteWindow();
+            RememberRefusal(sim, d);
+        }
         d.Status = DiplomaticDealStatus.Cancelled;
     }
+
+    private static bool WouldRememberRefusal(DiplomaticDeal deal) =>
+        deal.Intent is DealIntent.Demand or DealIntent.Request
+        || deal.Items.Any(i => i.Kind == TradeItemKind.Embargo && i.FromPlayer == deal.Recipient);
     /// <summary>The giver's team stops trading with the target's: every deal between them, running or proposed, ends,
     /// and the target remembers both who stopped and who asked for it.</summary>
     private static void LayEmbargo(Simulation sim, DiplomaticDeal deal, DiplomaticTradeItem item)

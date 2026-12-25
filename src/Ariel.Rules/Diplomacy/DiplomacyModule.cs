@@ -24,6 +24,7 @@ public sealed class DiplomacyModule : IPreparableMod
         context.RegisterService<Ariel.Presentation.IGameScreen>("screen", new DiplomacyScreen());
         context.RegisterService<ILedgerSourceLabel>("attitude_labels", new AttitudeLabels());
         context.RegisterStateComponent<DiplomacyState>("state");
+        context.RegisterPrivateStateDomain("proposals", "Extensions/diplomacy:state/Deals", "Extensions/diplomacy:state/NextDealId");
         context.RegisterCommand<SignOpenBordersCommand>("open_borders");
         context.RegisterCommand<SignDefensivePactCommand>("defensive_pact");
         context.RegisterCommand<CancelAgreementCommand>("cancel_agreement");

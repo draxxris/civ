@@ -164,6 +164,12 @@ public sealed class CancelAgreementCommand : GameCommand
     public override string? Validate(Simulation sim) => sim.Rules().Diplomacy.ValidateCancelAgreement(sim, Player, Target, Agreement);
     public override void Apply(Simulation sim) => sim.Rules().Diplomacy.CancelAgreement(sim, Player, Target, Agreement);
 }
+public static class DiplomacyStateDomains
+{
+    public const string Proposals = "diplomacy:proposals";
+    public static readonly IReadOnlyList<string> ProposalsOnly = [Proposals];
+}
+
 public sealed class ProposeDealCommand : GameCommand
 {
     public int Target { get; init; }
@@ -171,6 +177,7 @@ public sealed class ProposeDealCommand : GameCommand
     public DealIntent Intent { get; init; }
     /// <summary>The proposal to the proposer that this one answers with other terms; null for a fresh proposal.</summary>
     public int? CounterTo { get; init; }
+    public override IReadOnlyList<string>? WriteDomains => DiplomacyStateDomains.ProposalsOnly;
     public override string? Validate(Simulation sim) => sim.Rules().Diplomacy.ValidateProposal(sim, Player, Target, Items, Intent, CounterTo);
     public override void Apply(Simulation sim) => sim.Rules().Diplomacy.ProposeDeal(sim, Player, Target, Items, Intent, CounterTo);
 }
@@ -184,6 +191,7 @@ public sealed class ExecuteDealCommand : GameCommand
 public sealed class CancelDealCommand : GameCommand
 {
     public int Deal { get; init; }
+    public override IReadOnlyList<string>? WriteDomains => DiplomacyStateDomains.ProposalsOnly;
     public override string? Validate(Simulation sim) => sim.Rules().Diplomacy.ValidateCancellation(sim, Player, Deal);
     public override void Apply(Simulation sim) => sim.Rules().Diplomacy.CancelDeal(sim, Player, Deal);
 }
