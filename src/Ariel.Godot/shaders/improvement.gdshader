@@ -6,6 +6,7 @@
 //    1 rubble stone           5 thatch        9 brick          13 logs
 //    2 ashlar                 6 plaster      10 ribbed metal   14 foliage
 //    3 slate                  7 clay tile    11 glass          15 panels
+// and 16 (alpha 0) the owner's paint, its rgb the share of owner_colour that shows.
 // Kinds 1 to 7 lay a texture over the colour: the city wall textures (src/Ariel.Godot/Walls) and the improvement
 // textures (src/Ariel.Godot/Improvements), colour in rgb and height in alpha. Each is darkened in its joints by the
 // height and divided by its mean (surface_means.gdshaderinc, which the Blender export reads too), so a textured face
@@ -56,6 +57,8 @@ uniform float upright_occlusion = 0.6;
 uniform float underside_occlusion = 0.3;
 uniform float glow_strength = 2.2;
 uniform bool contoured = false;
+// What the owner's paint (kind 16) is tinted with; grey on a tile nobody owns.
+uniform vec3 owner_colour : source_color = vec3(0.6, 0.63, 0.68);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -202,6 +205,9 @@ void fragment() {
 		float seam = band(sx, 0.03, 1.0) * band(plane.y / 0.04, 0.04, 1.0);
 		colour *= mix(1.0, mix(0.75, 1.03, seam), resolved(sx));
 		rough = 0.5;
+	} else if (kind == 16) {
+		colour *= owner_colour;
+		rough = 0.65;
 	} else if (kind == 8) {
 		emission = colour * glow_strength;
 		occlusion = 1.0;

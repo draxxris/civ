@@ -26,8 +26,8 @@ void vertex() {
 	} else if (kind == 5) {
 		level = light_level(kind, -shift, TIME) * 0.4;
 	} else if (kind >= 1 && kind <= 4) {
-		// In step with the faces it rings, which take their phase from the same place.
-		level = light_level(kind, shift + motion_hash(floor(MODEL_MATRIX[3].xyz * 9.0 + 0.5)), TIME);
+		// In step with the faces it rings, which take their phase from the same place; beacons keep their own.
+		level = light_level(kind, kind == 3 ? shift : shift + motion_hash(floor(MODEL_MATRIX[3].xyz * 9.0 + 0.5)), TIME);
 		if (kind == 1 || kind == 2) radius *= 0.8 + 0.12 * level;
 		level *= kind == 3 ? 0.33 : 0.6;
 	}

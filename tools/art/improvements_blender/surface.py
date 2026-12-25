@@ -40,6 +40,7 @@ MEANS_INCLUDE = REPO_ROOT / "src" / "Ariel.Godot" / "shaders" / "surface_means.g
 # Surface kinds: the shader's numbering.
 PLAIN, RUBBLE, ASHLAR, SLATE, WOOD, THATCH, PLASTER, TILE, GLOW, BRICK, RIBBED, GLASS, METAL, LOGS, FOLIAGE, PANELS = range(16)
 KINDS = 16
+OWNER = KINDS  # paint in the owner's colour (alpha 0), for a model with the scene extra "ownerColour"
 
 # The textured kinds and their textures (res://<folder>/<name>.png), as the renderer binds them.
 TEXTURES = {

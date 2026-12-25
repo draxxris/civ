@@ -14,7 +14,8 @@ namespace Ariel.Client;
 /// with <c>"loose": false</c>, the single vertices inside.</item>
 /// <item><c>move</c>: <c>spin</c> and <c>gust</c> (turning about <c>axis</c> at <c>speed</c> turns a second), <c>sway</c>
 /// (to and fro by <c>amp</c> radians), <c>turn</c> (now and then to somewhere within <c>amp</c> radians either side, and
-/// stays there; <c>speed</c> moves a second) and <c>aim</c> (the same, one side only: a barrel lifting), <c>flick</c> (a quick twitch now and then), <c>bob</c> (along <c>axis</c> by
+/// stays there; <c>speed</c> moves a second) and <c>aim</c> (the same between <c>low</c> and <c>amp</c>, <c>low</c> at most
+/// 0.4 either way and 0 unless given: a barrel lifting), <c>flick</c> (a quick twitch now and then), <c>bob</c> (along <c>axis</c> by
 /// <c>amp</c>), <c>wave</c> and <c>billow</c> (cloth), <c>float</c> (<c>axis</c> = heave, tilt and yaw). <c>pivot</c> is a
 /// point, or <c>"self"</c> (each piece's own middle) or <c>"base"</c> (the middle of its foot). <c>ramp</c>
 /// ([dx, dy, dz, from, to]) lets the movement grow from nothing to full along a direction. A vertex takes at most two
@@ -36,7 +37,7 @@ internal sealed partial class ImprovementRenderer
     private const int MoveCode = 10, LightCode = 100;
 
     private sealed record Rule(string Part, int Move, int Light, Vector3 Axis, float Amp, float Speed, Vector3? Pivot, string PivotOf,
-        int[] Kinds, string? Material, float[]? Rgb, float[]? Box, float[]? Cyl, bool Loose, float[]? Ramp, int Colour, float Phase, float Halo);
+        int[] Kinds, string? Material, float[]? Rgb, float[]? Box, float[]? Cyl, bool Loose, float[]? Ramp, int Colour, float Phase, float Halo, float Low);
 
     /// <summary>The data one vertex takes to the shaders.</summary>
     private struct VertexMotion
@@ -73,7 +74,7 @@ internal sealed partial class ImprovementRenderer
                 axis, Number("amp", 0), Number("speed", 1), pivot, pivotOf,
                 Numbers("kind")?.Select(k => (int)k).ToArray() ?? [], rule.ContainsKey("material") ? Text("material", "") : null,
                 Numbers("rgb"), Numbers("box"), Numbers("cyl"), !rule.TryGetValue("loose", out var loose) || loose.AsBool(),
-                Numbers("ramp"), Code(LightColours, "color", Text("color", "own")), Number("phase", 0), Number("halo", 0)));
+                Numbers("ramp"), Code(LightColours, "color", Text("color", "own")), Number("phase", 0), Number("halo", 0), Number("low", 0)));
         }
         return rules;
     }
@@ -143,7 +144,8 @@ internal sealed partial class ImprovementRenderer
                         if (rule.Ramp != null && vertex.Pivot1.W == 0) vertex.Extra.X = weight;
                     }
                     if (rule.Move == 0) continue;
-                    var moved = new Vector4(local.X, local.Y, local.Z, rule.Move);
+                    // An aim's low end rides on its code, which is read to the nearest whole number.
+                    var moved = new Vector4(local.X, local.Y, local.Z, rule.Move + (rule.Move == MoveCode + 10 ? rule.Low : 0));
                     var by = new Vector4(axis.X, axis.Y, axis.Z, rule.Speed);
                     if (vertex.Pivot1.W == 0)
                     {

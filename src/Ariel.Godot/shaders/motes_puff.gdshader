@@ -1,7 +1,7 @@
 // Soft puffs that rise from a mouth, swell and thin out (ImprovementRenderer.Effects.cs: smoke, dust, mist, exhaust, a
 // geyser's burst and drifting dust). Each is a quad with its corners all at the origin; UV is the corner (-1..1), UV2 =
 // (phase, random), COLOR four random numbers. The instance scales a unit column: 1 high and 1 across the mouth.
-// INSTANCE_CUSTOM = (fog brightness, seed, 0, 0). All from TIME.
+// INSTANCE_CUSTOM = (fog brightness, seed, share of the alpha taken away, 0). All from TIME.
 shader_type spatial;
 render_mode skip_vertex_transform, unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 
@@ -35,7 +35,7 @@ void vertex() {
 	float size = radius * mix(size_from, size_to, sqrt(life)) * (0.75 + 0.5 * COLOR.a) * on;
 	corner = UV;
 	shade = (0.86 + 0.28 * COLOR.b) * INSTANCE_CUSTOM.r;
-	alpha = colour.a * smoothstep(0.0, 0.1, life) * (1.0 - smoothstep(0.45, 1.0, life));
+	alpha = colour.a * (1.0 - INSTANCE_CUSTOM.b) * smoothstep(0.0, 0.1, life) * (1.0 - smoothstep(0.45, 1.0, life));
 	VERTEX = (VIEW_MATRIX * vec4(place, 1.0)).xyz + vec3(UV, 0.0) * size;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }

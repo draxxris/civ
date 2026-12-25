@@ -1,7 +1,7 @@
 // Steam rising from a map resource (ImprovementRenderer.Effects), raymarched in a box like a volcano's smoke
 // (plume_volume.gdshader) but white, small and lit from below only at its very root. The mesh is a unit box (x and z
 // from -0.5 to 0.5, y from 0 to 1) that each instance scales, so the box corners come from its transform. The steam rises
-// from the middle of the box's floor. INSTANCE_CUSTOM = (fog brightness, seed, 0, 0).
+// from the middle of the box's floor. INSTANCE_CUSTOM = (fog brightness, seed, share of the density taken away, 0).
 shader_type spatial;
 render_mode blend_mix, unshaded, cull_back, depth_draw_never, shadows_disabled;
 
@@ -16,6 +16,7 @@ uniform int max_steps = 36;
 
 varying float fog;
 varying float seed;
+varying float thin;
 
 void vertex() {
 	local_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -23,6 +24,7 @@ void vertex() {
 	box_hi = (MODEL_MATRIX * vec4(0.5, 1.0, 0.5, 1.0)).xyz;
 	fog = INSTANCE_CUSTOM.r;
 	seed = INSTANCE_CUSTOM.g;
+	thin = INSTANCE_CUSTOM.b;
 }
 
 // Extinction at p and the share of the column's height there (0 at the vent, 1 at the top).
@@ -36,7 +38,7 @@ float steam_density(vec3 p, vec3 vent, vec2 size, float time, out float h) {
 	vec2 n = cloud_noise_at(q, 0.95 / size.x, vec3(seed, seed * 1.7 - time * 0.3, seed * 2.3));
 	float billow = clamp(n.x * 2.8 - 1.0 + (1.0 - h) * 0.35 - (1.0 - n.y) * 0.45, 0.0, 1.0);
 	float ends = smoothstep(0.0, 0.05, h) * (1.0 - smoothstep(0.45, 1.0, h));
-	return exp(-2.4 * r * r) * billow * ends * thickness / (0.4 * size.x);
+	return exp(-2.4 * r * r) * billow * ends * thickness * (1.0 - thin) / (0.4 * size.x);
 }
 
 void fragment() {

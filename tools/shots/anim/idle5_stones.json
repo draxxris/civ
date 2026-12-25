@@ -1,0 +1,75 @@
+{
+ "fill": {
+  "terrain": "world:grass",
+  "kind": "Flat",
+  "owner": null
+ },
+ "clearUnits": true,
+ "revealResources": true,
+ "tiles": [
+  {
+   "at": [
+    4,
+    4
+   ],
+   "bonus": "marble"
+  },
+  {
+   "at": [
+    5,
+    4
+   ],
+   "bonus": "gems"
+  },
+  {
+   "at": [
+    6,
+    4
+   ],
+   "bonus": "gold"
+  },
+  {
+   "at": [
+    4,
+    5
+   ],
+   "bonus": "salt",
+   "terrain": "world:desert"
+  },
+  {
+   "at": [
+    5,
+    5
+   ],
+   "bonus": "fossils",
+   "terrain": "world:desert"
+  },
+  {
+   "at": [
+    6,
+    5
+   ],
+   "bonus": "thermal_vent"
+  }
+ ],
+ "focus": [
+  5,
+  5
+ ],
+ "views": {
+  "close": {
+   "pitch": 42,
+   "yaw": 0,
+   "distance": 5.6
+  },
+  "game": {
+   "pitch": 62,
+   "yaw": 0,
+   "distance": 10
+  }
+ },
+ "anim": {
+  "seconds": 8,
+  "events": []
+ }
+}

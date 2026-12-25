@@ -9,7 +9,7 @@ Coordinates here are the game's (+Y up, +Z toward the default camera, the model'
 A part's geometry is built in three meshes: the solid body, which the cutters are subtracted from (inset doors, windows,
 louvres: their reveals take the cutter's surface), and the detail added after the cut (sills, frames, pipes, props).
 Every face carries this kit's surface kind and an sRGB colour in its corners' colour attribute: rgb is the colour,
-alpha is 1 - kind / 8, kinds paint (plaster, concrete, painted steel), rubble stone, ashlar, roof slate, timber boards,
+alpha is 1 - kind / KIND_STEPS, kinds paint (plaster, concrete, painted steel), rubble stone, ashlar, roof slate, timber boards,
 brick, ribbed sheet metal, glass and glow (lamps, flames, energy). The export rewrites them into the shared contract
 (surface.py, through SURFACES below) and bakes the ambient occlusion into the colour (OCCLUSION below), so recesses,
 the undersides of eaves and the feet of walls are darker than open faces.
@@ -27,6 +27,9 @@ from . import surface
 
 # This kit's surface kinds (SURFACES maps them onto the shared table).
 PAINT, RUBBLE, ASHLAR, SLATE, WOOD, BRICK, METAL, GLASS, GLOW = range(9)
+OWNER = 9  # paint the game colours by who owns the tile; its rgb is how much of that colour shows
+# A corner's alpha is 1 - kind / KIND_STEPS, which must stay in 0..1: the colour layer clamps it.
+KIND_STEPS = 16
 
 FOOT = -0.06  # foundations reach this far below the seat point, so nothing floats on a slope
 DEEP = -0.16  # for models valid on hills
@@ -83,7 +86,7 @@ class Builder:
         return faces
 
     def paint(self, faces, kind, rgb):
-        value = (*rgb, 1.0 - kind / 8)
+        value = (*rgb, 1.0 - kind / KIND_STEPS)
         for face in faces:
             for loop in face.loops:
                 loop[self.colour] = value
@@ -468,10 +471,13 @@ def face_box(builder, face, at, u0, u1, y0, y1, d0, d1, kind, rgb, **kw):
 
 class Part:
     """One top-level node of a model: placed at (x, z) on the tile with a turn about the up axis (glTF yaw), and built
-    scale times the size its coordinates give."""
+    scale times the size its coordinates give. With a parent (the name of another part) it is that part's child node, its
+    origin at (x, lift, z) in the parent's frame: a piece that turns about a point above the ground, such as a gun's barrels
+    about their trunnion. The game draws a child as part of its parent."""
 
-    def __init__(self, name: str, x=0.0, z=0.0, yaw=0.0, seed=1, scale=1.0):
+    def __init__(self, name: str, x=0.0, z=0.0, yaw=0.0, seed=1, scale=1.0, parent: str | None = None, lift=0.0):
         self.name, self.offset, self.yaw = name, (x, z), yaw
+        self.parent, self.lift = parent, lift
         self.xf = Matrix.Scale(scale, 4)
         self.bevels = []
         self.random = random.Random(seed)
@@ -516,7 +522,7 @@ class Part:
             lift = fill + (1 - fill) * max(0.0, min(1.0, (face.normal.z - 0.25) / 0.6))
             for loop in face.loops:
                 *rgb, a = loop[builder.colour]
-                if round((1 - a) * 8) == GLOW:
+                if round((1 - a) * KIND_STEPS) == GLOW:
                     continue
                 co = loop.vert.co
                 near = noise.noise(co / size + Vector((self.random_offset, 0, 0)))
@@ -595,7 +601,7 @@ class Part:
         mesh = bpy.data.meshes.new(self.name)
         result.bm.to_mesh(mesh)
         ob = bpy.data.objects.new(self.name, mesh)
-        ob.location = P(self.offset[0], 0, self.offset[1])
+        ob.location = P(self.offset[0], self.lift, self.offset[1])
         ob.rotation_euler = (0, 0, self.yaw)
         bpy.context.scene.collection.objects.link(ob)
         return ob
@@ -621,10 +627,9 @@ _TEXTURED = {
     SLATE: (surface.SLATE, (0.7432, 0.7547, 0.7720)),
     WOOD: (surface.WOOD, (0.7963, 0.7558, 0.7270)),
 }
-KIND_STEPS = 8
 SURFACES = {
     PAINT: (surface.PLAIN, 0.97), **_TEXTURED, BRICK: (surface.BRICK, 1.0), METAL: (surface.RIBBED, 1.0),
-    GLASS: (surface.GLASS, 1.0), GLOW: surface.glow(2.2),
+    GLASS: (surface.GLASS, 1.0), GLOW: surface.glow(2.2), OWNER: (surface.OWNER, 1.0),
 }
 OCCLUSION = {"rays": 28, "reach": 0.22, "strength": 0.75, "floor": 0.35, "inset": 0.2, "buried": False}
 
@@ -633,4 +638,9 @@ def model(build, thin=0.0) -> list:
     """The model's parts as finished objects in the (empty) scene. Round bars and rings under the radius thin are built
     of fewer pieces."""
     Builder.thin = thin
-    return [p.finish() for p in build()]
+    parts = build()
+    objects = {p.name: p.finish() for p in parts}
+    for p in parts:
+        if p.parent is not None:
+            objects[p.name].parent = objects[p.parent]
+    return list(objects.values())

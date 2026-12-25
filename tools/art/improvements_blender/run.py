@@ -41,7 +41,7 @@ from content_roots import module_dir  # noqa: E402
 from improvements_blender import idle, surface  # noqa: E402
 from improvements_blender.rockpack import Missing  # noqa: E402
 
-GROUPS = ["farming", "forestry", "settlements", "extraction", "military", "landmarks", "industry", "water"]
+GROUPS = ["farming", "forestry", "settlements", "extraction", "military", "command_center", "landmarks", "industry", "water"]
 
 
 def models(groups) -> dict:

@@ -420,9 +420,9 @@ EFFECTS = {
             {"kind": "slick", "at": [0, 0.005, 0], "radius": 0.56, "height": 1, "where": "sea"},
             {"kind": "tar", "at": [0, 0.005, 0], "radius": 0.24, "height": 0.24, "where": "sea"}],
     "methane": [{"kind": "bubbles", "at": [0.02, 0, 0.02], "radius": 0.27, "height": 0.3}],
-    "thermal_vent": [{"kind": "steam", "at": [0, 0.06, 0], "radius": 0.24, "height": 0.8},
-                     {"kind": "steam", "at": [0.24, 0.03, 0.1], "radius": 0.12, "height": 0.4},
-                     {"kind": "steam", "at": [-0.22, 0.03, 0.14], "radius": 0.1, "height": 0.32}],
+    "thermal_vent": [{"kind": "steam", "at": [0, 0.06, 0], "radius": 0.17, "height": 0.6, "thin": 0.93},
+                     {"kind": "steam", "at": [0.24, 0.03, 0.1], "radius": 0.09, "height": 0.34, "thin": 0.92},
+                     {"kind": "steam", "at": [-0.22, 0.03, 0.14], "radius": 0.08, "height": 0.28, "thin": 0.92}],
 }
 
 MODELS = {

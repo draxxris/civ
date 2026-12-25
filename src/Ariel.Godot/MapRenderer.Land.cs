@@ -54,6 +54,7 @@ internal sealed partial class MapRenderer
                 {
                     Crop = crop,
                     Resource = known,
+                    Owner = plot.Owner is { } owner ? OwnerColor(owner) : null,
                     Decayed = (plot.Disrepair & PlotDisrepair.Improvement) != 0,
                 });
             }
@@ -74,7 +75,7 @@ internal sealed partial class MapRenderer
     /// <summary>Where an improvement model stands and how it turns. A model that faces the river (scene extras
     /// <c>"faceRiver": true</c>) stands on the near bank of the drawn river curve closest to the tile centre: its origin on
     /// the waterline and its +X side straight across the water, so its Z axis runs along the river there. The rest stand
-    /// on the tile centre with a hashed turn, or, when the model asks for it (<c>"faceDownhill": true</c>) and the tile slopes,
+    /// on the tile centre with a hashed turn (none for one laid out along the hex grid, <c>"gridAligned": true</c>), or, when the model asks for it (<c>"faceDownhill": true</c>) and the tile slopes,
     /// with its front down the slope, laid out left for right when the resource stands on the right of the tile. One dug into the
     /// hill (<c>dugIn</c>) also stands a little way down it.</summary>
     private ImprovementSite PlaceImprovement(string improvement, Vector3 centre, int tile, byte riverEdges, float fog)
@@ -83,7 +84,7 @@ internal sealed partial class MapRenderer
             // Basis(Up, yaw) turns +X to (cos yaw, 0, -sin yaw).
             return new ImprovementSite(improvement, new Vector3((float)bank.X, centre.Y, (float)bank.Z),
                 (float)Math.Atan2(-bank.AcrossZ, bank.AcrossX), fog);
-        float turn = Signed(Hash(tile, 7)) * ImprovementTurn;
+        float turn = _improvements.IsGridAligned(improvement) ? 0 : Signed(Hash(tile, 7)) * ImprovementTurn;
         if (!_improvements.FacesDownhill(improvement)) return new ImprovementSite(improvement, centre, turn, fog);
         // It lies on the right of its tile, beside the resource; with the resource on the right it is laid out the other way.
         var places = _terrain.BonusPlaces;

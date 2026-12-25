@@ -36,7 +36,8 @@ void motion_step(vec4 pivot, vec4 by, float weight, float phase, float time, ino
 			float from = motion_hash(vec3(floor(t) - 1.0, phase * 91.0, 5.0));
 			float to = motion_hash(vec3(floor(t), phase * 91.0, 5.0));
 			float at = mix(from, to, smoothstep(0.0, 0.3, fract(t)));
-			angle = reach * weight * (kind == 9 ? at * 2.0 - 1.0 : at);
+			// An aim's code carries its low end as a fraction, 0 for none.
+			angle = weight * (kind == 9 ? reach * (at * 2.0 - 1.0) : mix(pivot.w - 20.0, reach, at));
 		}
 		else {
 			// A quick twitch, twice over, once in a period.
@@ -55,14 +56,14 @@ void motion_step(vec4 pivot, vec4 by, float weight, float phase, float time, ino
 	} else {
 		// Afloat: axis = heave, tilt and yaw.
 		vec3 q = p - pivot.xyz;
-		float roll = axis.y * sin(wave * 0.83 + 1.7);
-		float pitch = axis.y * 0.7 * sin(wave * 1.13 + 4.1);
-		float yaw = axis.z * sin(wave * 0.47 + 0.6);
+		float roll = weight * axis.y * sin(wave * 0.83 + 1.7);
+		float pitch = weight * axis.y * 0.7 * sin(wave * 1.13 + 4.1);
+		float yaw = weight * axis.z * sin(wave * 0.47 + 0.6);
 		q = turned(q, vec3(1.0, 0.0, 0.0), roll);
 		q = turned(q, vec3(0.0, 0.0, 1.0), pitch);
 		q = turned(q, vec3(0.0, 1.0, 0.0), yaw);
 		n = turned(turned(turned(n, vec3(1.0, 0.0, 0.0), roll), vec3(0.0, 0.0, 1.0), pitch), vec3(0.0, 1.0, 0.0), yaw);
-		p = q + pivot.xyz + vec3(0.0, axis.x * sin(wave), 0.0);
+		p = q + pivot.xyz + vec3(0.0, weight * axis.x * sin(wave), 0.0);
 	}
 }
 
@@ -80,15 +81,22 @@ float motion(mat4 model, vec4 c0, vec4 c1, vec4 c2, vec4 c3, vec2 extra, float t
 
 // How brightly a light of a kind shines now, shift setting it apart from others.
 float light_level(int kind, float shift, float time) {
-	if (kind == 1 || kind == 2) {
-		// A flame behind the pane: a restless waver, with a dip now and then; a fire is quicker.
-		float t = time * (kind == 1 ? 1.0 : 1.9) + shift * 40.0;
-		float waver = 0.5 + 0.22 * sin(t * 7.3) + 0.18 * sin(t * 13.1 + 2.0) + 0.1 * sin(t * 23.7 + 5.0);
-		float dip = step(0.82, motion_hash(vec3(floor(t * 2.3), shift * 91.0, 3.0)));
-		return max(waver * 2.6 - 0.25 - dip * 0.9, 0.05);
+	if (kind == 1) {
+		// A lamp behind the pane: steady, but once in forty seconds it sinks a little over a few seconds and comes back.
+		float sink = fract(time / 40.0 + shift);
+		return 1.2 - 0.12 * smoothstep(0.0, 0.05, sink) * (1.0 - smoothstep(0.08, 0.16, sink));
 	}
-	if (kind == 3) return fract(time * 0.7 + shift) < 0.28 ? 4.0 : 0.02;
-	if (kind == 4) return 0.15 + 1.7 * pow(0.5 + 0.5 * sin(6.2832 * (time * 0.42 + shift)), 2.0);
+	if (kind == 2) {
+		// An open fire breathes slowly.
+		float t = time + shift * 40.0;
+		return 1.15 + 0.3 * sin(t * 1.5) + 0.16 * sin(t * 2.6 + 2.0);
+	}
+	if (kind == 3) {
+		// A beacon: one soft flash in seven seconds.
+		float t = fract(time / 7.0 + shift);
+		return 0.03 + 4.0 * smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.12, 0.19, t));
+	}
+	if (kind == 4) return 0.15 + 1.7 * pow(0.5 + 0.5 * sin(6.2832 * (time * 0.2 + shift)), 2.0);
 	if (kind == 5) {
 		// In turn: each phase has its own third of the round.
 		float t = fract(time * 0.6 + shift);
@@ -112,7 +120,8 @@ vec3 light_of(float code, float weight, float phase, float time, vec3 own) {
 	else if (tone == 4) colour = vec3(0.1, 0.8, 1.0);
 	else if (tone == 5) colour = vec3(0.9, 0.95, 1.0);
 	else if (tone == 6) colour = vec3(0.6, 0.12, 1.0);
-	float level = light_level(kind, shift, time);
+	// Beacons keep only the phase their rule gives, so those of one platform flash together rather than by turns.
+	float level = light_level(kind, kind == 3 ? code - whole : shift, time);
 	if (kind == 5) level = light_level(kind, -(code - whole), time);
 	else if (kind == 6) {
 		// A bright line that climbs from the foot (weight 0) to the top (1), then waits.

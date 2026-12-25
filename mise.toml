@@ -173,6 +173,11 @@ description = "Record the unit animation clips (tools/shots/anim/*.json: scripte
 depends = ["build:game"]
 run = "python3 tools/shots/anim.py"
 
+[tasks."shot:idle-assets"]
+description = "Record one idle-animation clip per improvement and resource, each alone in its frame, close and at gameplay zoom: mise run shot:idle-assets -- [KEY ...] [--view close|game] [--out DIR] (default /var/tmp/ariel/shots/tile-idle-assets)"
+depends = ["build:game"]
+run = "python3 tools/shots/idle_assets.py"
+
 [tasks."shot:sheet"]
 description = "Tile PNG screenshots into a contact sheet: mise run shot:sheet -- --out SHEET.png [--cols N] [--width PX] [--label] img1.png ..."
 run = "uv run --no-project --with Pillow==12.3.0 python3 tools/shots/sheet.py"
@@ -311,6 +316,11 @@ blender -b --factory-startup --python-exit-code 1 -P tools/art/rockgen/preview.p
 description = "Model the terrain improvements in Blender (tools/art/improvements_blender, one module per group) and write each GLB into its module's art/models: mise run art:improvements-blender -- [--group NAME ...] [--only NAME ...] [--preview DIR] [--no-write]"
 depends = ["assets"]
 run = "OPENBLAS_NUM_THREADS=1 tools/art/blender.sh -P tools/art/improvements_blender/run.py --"
+
+[tasks."art:improvement-render"]
+description = "Render a built improvement model lit and matte, as the unit renders are, with its tile's hexagon (front, top, three-quarter): mise run art:improvement-render -- NAME [--out DIR] [--owner RRGGBB]"
+depends = ["assets"]
+run = "tools/art/blender.sh -P tools/art/render_improvement.py --"
 
 [tasks."art:models-remaining"]
 description = "List the improvements and resources whose map model is in work or not yet rebuilt (the Status column of docs/MAP-MODELS.md)"

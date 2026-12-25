@@ -17,7 +17,7 @@ import math
 
 from mathutils import Vector
 
-from .kit_works import GLASS, GLOW, PAINT, P, Part, mix, shade, tone
+from .kit_works import GLASS, GLOW, KIND_STEPS, PAINT, P, Part, mix, shade, tone
 from .wind_power import BLUE, BLUE_EDGE, CONCRETE, PANES, SHADED, STEEL, TRIM, TRIM_EDGE, WHITE, beside, finished
 
 DEEP = -0.3    # the footings reach this far down; it stands on flat land only
@@ -69,7 +69,7 @@ def fade(p, points, colours, out, kind=GLOW):
     places = [(p.xf @ P(*q), colour) for q, colour in zip(points, colours)]
     for loop in face.loops:
         colour = min(places, key=lambda c: (c[0] - loop.vert.co).length)[1]
-        loop[p.d.colour] = (*colour, 1.0 - kind / 8)
+        loop[p.d.colour] = (*colour, 1.0 - kind / KIND_STEPS)
     return face
 
 

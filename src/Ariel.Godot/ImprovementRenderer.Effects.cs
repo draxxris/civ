@@ -14,8 +14,12 @@ namespace Ariel.Client;
 /// <c>slick</c> (oil spread over the sea, oil_slick.gdshader), <c>bubbles</c> (gas rising through the sea from <c>height</c>
 /// below its surface, rising_bubbles.gdshader) and <c>stain</c> (oil soaked into the ground, oil_stain.gdshader);</item>
 /// <item><c>smoke</c>, <c>dust</c>, <c>mist</c>, <c>exhaust</c>, <c>geyser</c> and <c>drift</c> (puffs, motes_puff.gdshader),
-/// rising <c>height</c> from a mouth <c>radius</c> wide;</item>
-/// <item><c>sparks</c>, <c>sawdust</c>, <c>splash</c>, <c>drip</c> and <c>pebble</c> (thrown bits, motes_spark.gdshader);</item>
+/// rising <c>height</c> from a mouth <c>radius</c> wide (these and steam are more see-through with <c>"thin"</c>, the share
+/// of their thickness taken away);</item>
+/// <item><c>sparks</c> (short bursts of hot streaks from an electrical fault, motes_arc.gdshader);</item>
+/// <item><c>sawdust</c>, <c>splash</c> and <c>pebble</c> (thrown bits, motes_spark.gdshader);</item>
+/// <item><c>drip</c> (a thick drop that swells, hangs and creeps down <c>height</c>, motes_drip.gdshader; <c>phase</c> sets
+/// the taps of one part apart);</item>
 /// <item><c>halo</c> (a soft glow of <c>radius</c>, with a light's <c>pattern</c>, <c>color</c> and <c>phase</c>) and
 /// <c>glint</c> (a sparkle now and then; <c>"on": "part"</c> with <c>count</c> scatters them over a part's upper faces),
 /// halo.gdshader;</item>
@@ -38,10 +42,15 @@ internal sealed partial class ImprovementRenderer
     {
         /// <summary>The part it stands with, or -1 for the site's layout.</summary>
         public int Piece { get; init; } = -1;
-        /// <summary>For a halo or a glint: its colour (an index of the light colours), the light's pattern and its phase.</summary>
+        /// <summary>For a halo or a glint: its colour (an index of the light colours), the light's pattern and its phase. A
+        /// drip takes the phase too.</summary>
         public int Colour { get; init; }
         public int Pattern { get; init; }
         public float Phase { get; init; }
+        /// <summary>For thrown bits: the size of one in world units, 0 for its kind's own.</summary>
+        public float Size { get; init; }
+        /// <summary>For steam and puffs: the share of their thickness taken away, 0 for their kind's own.</summary>
+        public float Thin { get; init; }
     }
 
     /// <summary>How a kind of effect is drawn: its shader, how many motes it takes, and the shader's settings.</summary>
@@ -58,11 +67,12 @@ internal sealed partial class ImprovementRenderer
         [EffectKind.Exhaust] = Puffs(8, new Color(0.4f, 0.4f, 0.42f, 0.85f), period: 1.4f, from: 0.6f, to: 1.9f, wind: 0.35f, every: 1.6f, share: 0.55f),
         [EffectKind.Geyser] = Puffs(30, new Color(0.96f, 0.97f, 0.98f, 0.9f), period: 1.5f, from: 0.55f, to: 2.0f, wind: 0.25f, every: 7.0f, share: 0.28f),
         [EffectKind.Drift] = Puffs(14, new Color(0.9f, 0.8f, 0.58f, 0.62f), period: 3.4f, from: 0.6f, to: 1.5f, wind: 3.0f, spread: 1.6f),
-        [EffectKind.Sparks] = Bits(14, new Color(1f, 0.75f, 0.25f), period: 0.8f, gravity: 2.2f, size: 0.014f, outward: 1.0f, every: 2.3f, share: 0.3f, glow: 3.0f),
+        [EffectKind.Sparks] = new("motes_arc", 22, DrawOrder.Mist),
         [EffectKind.Sawdust] = Bits(22, new Color(0.93f, 0.74f, 0.44f), period: 0.85f, gravity: 1.6f, size: 0.015f, outward: 1.0f, every: 2.6f, share: 0.45f),
         [EffectKind.Splash] = Bits(30, new Color(0.93f, 0.97f, 1.0f), period: 0.75f, gravity: 1.8f, size: 0.014f, outward: 1.0f),
-        [EffectKind.Drip] = Bits(1, new Color(0.96f, 0.95f, 0.9f), period: 1.5f, gravity: 0.5f, size: 0.016f, outward: 0f, drop: true),
-        [EffectKind.Pebble] = Bits(1, new Color(0.22f, 0.2f, 0.19f), period: 4.5f, gravity: 1.2f, size: 0.036f, outward: 1.0f, every: 4.5f, share: 0.1f, drop: true, roll: true),
+        [EffectKind.Drip] = new("motes_drip", 1, DrawOrder.Mist, ("colour", new Color(0.9f, 0.83f, 0.66f)), ("period", 32.0f),
+            ("bit_size", 0.016f)),
+        [EffectKind.Pebble] = Bits(1, new Color(0.45f, 0.42f, 0.4f), period: 4.5f, gravity: 1.2f, size: 0.045f, outward: 1.0f, drop: true, roll: true),
         [EffectKind.Halo] = new("halo", 1, DrawOrder.Mist),
         [EffectKind.Glint] = new("halo", 1, DrawOrder.Mist, ("sparkle", true)),
         [EffectKind.Ripple] = new("ripple", 1, DrawOrder.Falls),
@@ -110,6 +120,8 @@ internal sealed partial class ImprovementRenderer
                 Colour = effect.TryGetValue("color", out var colour) ? Math.Max(0, Array.IndexOf(LightColours, colour.AsString())) : 0,
                 Pattern = effect.TryGetValue("pattern", out var pattern) ? Math.Max(0, Array.IndexOf(Lights, pattern.AsString()) + 1) : 0,
                 Phase = Number("phase"),
+                Size = Number("size"),
+                Thin = Number("thin"),
             };
             string? part = effect.TryGetValue("on", out var on) ? on.AsString() : effect.TryGetValue("part", out var named) ? named.AsString() : null;
             if (part == null)
@@ -177,7 +189,12 @@ internal sealed partial class ImprovementRenderer
             }
             var colour = HaloColours[effect.Colour];
             colour.A = effect.Pattern + Mathf.PosMod(effect.Phase, 0.999f);
-            list.Add((new Transform3D(basis, at), new Color(fog, seed, fall.X, fall.Y), colour));
+            // Only a stain spreads down a slope; in that place steam and puffs take their thinning, thrown bits their size.
+            bool airy = effect.Kind is EffectKind.Steam or EffectKind.Smoke or EffectKind.Dust or EffectKind.Mist
+                or EffectKind.Exhaust or EffectKind.Geyser or EffectKind.Drift;
+            var custom = effect.Kind == EffectKind.Stain ? new Color(fog, seed, fall.X, fall.Y)
+                : new Color(fog, seed, airy ? effect.Thin : effect.Size, effect.Kind == EffectKind.Drip ? effect.Phase : 0);
+            list.Add((new Transform3D(basis, at), custom, colour));
         }
 
         foreach (var site in sites)
@@ -206,7 +223,9 @@ internal sealed partial class ImprovementRenderer
                 if (effect.Piece != placement.Piece || (effect.AtSea is { } sea && sea != ground(seat.Origin.X, seat.Origin.Z) <= SeaLevel)
                     || placement.Without?.Contains(effect.Kind.ToString()) == true) continue;
                 var at = seat * (piece.Basis.Inverse() * (effect.At - piece.Offset));
-                Add(effect, at, scale, placement.Fog, Seed(at, i) % 1000 / 1000f);
+                // The drips of one part share its seed, so that their phases keep them taking turns.
+                uint seed = effect.Kind == EffectKind.Drip ? Seed(seat.Origin, 0) : Seed(at, i);
+                Add(effect, at, scale, placement.Fog, seed % 1000 / 1000f);
             }
         }
         foreach (var (kind, list) in batches)

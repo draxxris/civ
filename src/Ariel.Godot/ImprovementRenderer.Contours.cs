@@ -113,7 +113,9 @@ internal sealed partial class ImprovementRenderer
             if (ground(placement.At.X, placement.At.Z) <= SeaLevel) continue;
             // Only a bank, which has a patch: it stands among the model's rigid parts and must be shaded as they are.
             var model = _models[placement.Id]!;
-            var shaded = model.Shader is { } shader && model.Pieces[placement.Piece].Footprint != null ? ShaderMaterialOf(shader, contoured: true) : null;
+            bool patched = model.Shader != null && model.Pieces[placement.Piece].Footprint != null;
+            // What moves needs the model's shader too, patch or none: its glTF material would leave it still.
+            var shaded = model.Shader is { } shader && (patched || surfaces.Any(s => s.Motion != null)) ? ShaderMaterialOf(shader, contoured: true) : null;
             float foot = drawnGround(placement.At.X, placement.At.Z);
             var dug = model.Dug[placement.Piece];
             double hill = dug == null ? 0 : DugIn.Hill(Ground, placement.At.X, placement.At.Z, Ahead(placement));
@@ -137,13 +139,13 @@ internal sealed partial class ImprovementRenderer
                     var at = placement.At + new Vector3(local.X, 0, local.Z);
                     var normal = (placement.Basis * surface.Normals[i]).Normalized();
                     var carried = at;
-                    if (shaded != null && surface.Uvs.Length > 0)
+                    if (patched && surface.Uvs.Length > 0)
                         carried = placement.At + placement.Basis * new Vector3(surface.Uvs[i].X, 0, surface.Uvs[i].Y);
                     bool loose = new Vector2(carried.X - at.X, carried.Z - at.Z).LengthSquared() > 1e-8f;
                     var slope = stood?.Up ?? NormalAt(carried.X, carried.Z);
                     // On the terrain as drawn, so it neither floats over its facets on a brow nor lets them show through in a hollow.
                     float land = drawnGround(carried.X, carried.Z);
-                    if (shaded != null) land = Math.Min(land, foot + BankClimb);
+                    if (patched) land = Math.Min(land, foot + BankClimb);
                     if (surface.Body) land = Math.Min(land, Math.Min(drawnGround(at.X, at.Z), foot + BodyClimb));
                     // A small stone must stand out of the earth patch, which lies a little over the ground.
                     if (loose) land = Math.Max(land, Math.Min(ground(carried.X, carried.Z), foot + BankClimb)) + Lift + SlopeLift * (1 - slope.Y);
