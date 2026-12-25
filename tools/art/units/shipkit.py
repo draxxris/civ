@@ -419,6 +419,8 @@ class Ship:
 
     def tube(self, cell, path, radii, sides=6, caps=(False, False), shade=1.0, turn=0.0, sway=None):
         """A swept polygon along path, flat faced. `sway` gives each path point's billow, for an edge of a sail."""
+        if self.plating and cell in self.plating.seams and np.max(radii) <= .0025:
+            return
         path = np.asarray(path, float)
         radii = np.broadcast_to(radii, len(path))
         rings = []

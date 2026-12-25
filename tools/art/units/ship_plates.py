@@ -18,6 +18,7 @@ from shipkit import V
 PLAIN = ("planks", "deck")  # patterns of wood, which takes no armour
 WALL = .012  # a wall or roof narrower than this stays a plain face
 RIVETED = 5.8  # rivet radii a plate must be across to take rivets
+FLAT = .0008  # how proud a plate stands on a faceted ship
 SIDES = 10  # a prism with more sides is round: a funnel, a ring, a drum
 
 
@@ -29,9 +30,15 @@ class Plating:
         for name, (cx, cy, colour, pattern) in list(shipkit.CELLS.items()):
             if pattern in ("plate", "flat") and name not in ("glass", "dark"):
                 shipkit.CELLS[name] = (cx, cy, colour, "metal")
+        self.rivet = "steel" if "steel" in shipkit.CELLS else "mast"
+        self.look.skin["rivet_cell"] = self.rivet
+        self.seams = set()  # cells whose hair-thin tubes stand for seams, which the plates draw themselves
         future = sys.modules.get("kit_future")
         if future:
-            future.soften_seams(0, 0)  # the geometry carries the seams: none are painted as well
+            self.seams.add("rope")  # kit_future's seam grey
+            future.PLATED = True  # the geometry carries the seams: none are painted as well
+            # its flat faces carry paint and fittings a hair above them, so plates there stand lower than that
+            self.look.skin["lift"] = self.look.block["lift"] = FLAT
 
     def takes(self, cell):
         return shipkit.CELLS[cell][3] not in PLAIN and cell not in ("glass", "dark", "glow", "drive")
@@ -54,7 +61,7 @@ class Plating:
         panel_plates.curved(self.ship, cell, f, u, v, hint=hint, nu=nu, nv=nv, width=look.skin["width"],
                             seam=look.skin["seam"], lift=lift, sink=lift if sink is None else sink,
                             edge=look.skin["edge"], rivet=look.skin["rivet"], corners=riveted, bevelled=True,
-                            rivet_cell="steel" if "steel" in shipkit.CELLS else cell, uv=(.3, .7), shade=shade)
+                            rivet_cell=self.rivet, uv=(.3, .7), shade=shade)
 
     def raised(self, cell, point, z0, z1, t0, t1, slant, lift, side):
         """Plates standing `lift` off a hull given as point(z, t, side, out), over z0..z1 and profile height t0..t1, the
@@ -110,7 +117,7 @@ class Plating:
         for p in pts[::max(len(pts) // (count or len(pts)), 1)]:
             n = (p - mid) / np.linalg.norm(p - mid)
             normal = V(n[0], 0, n[1])
-            panel_plates.stud(self.ship, V(p[0], y, p[1]) + normal * proud, normal, self.look.skin["rivet"], "steel")
+            panel_plates.stud(self.ship, V(p[0], y, p[1]) + normal * proud, normal, self.look.skin["rivet"], self.rivet)
 
 
 def plate_ship(ship, unit, extents):

@@ -8,8 +8,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shipkit import Ship, V, output, unit  # noqa: E402
 import kit_future as k  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "fusion_battleship", (0.488, 0.374, 1.561))
 
 
 # the hull is two thirds as long again, so each turret has its own stretch of deck and no gun reaches the next one; the

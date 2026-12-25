@@ -9,12 +9,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shipkit import Ship, V, output, unit  # noqa: E402
 import kit_future as k  # noqa: E402
 import side_plates  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "fusion_cruiser", (0.449, 0.435, 0.978))
 
 
 k.cool_drives()
 k.soften_seams()
+ship.plating.seams.add("wood")  # its deck and flank seams are drawn in the grey
 
 
 def section(w, keel, sheer):

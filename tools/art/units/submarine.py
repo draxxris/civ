@@ -8,8 +8,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shipkit import Ship, V, output  # noqa: E402
 import kit_future as k  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "submarine", (0.308, 0.428, 1.345))
 R = [(-.47, .024), (-.40, .046), (-.30, .074), (-.15, .089), (.10, .092), (.30, .087), (.40, .074), (.46, .050),
      (.49, .024), (.50, .004)]
 CY = .10

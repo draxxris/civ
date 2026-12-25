@@ -22,6 +22,7 @@ for _name, _colour, _pattern in (
 _plain_atlas = shipkit.atlas
 # how strongly the atlas's panel seams and their rivets are drawn, 0 to 255
 SEAM, SEAM_RIVET = 80, 95
+PLATED = False  # set by ship_plates, whose geometry plates replace the painted seams
 
 
 def soften_seams(seam=28, rivet=40):
@@ -32,6 +33,8 @@ def soften_seams(seam=28, rivet=40):
 
 def _panelled_atlas() -> Image.Image:
     page = _plain_atlas()
+    if PLATED:
+        return page
     for name in ("paint", "cream", "wood", "deck", "blue", "blade"):
         cx, cy = CELLS[name][:2]
         box = (cx * CELL, cy * CELL, (cx + 1) * CELL, (cy + 1) * CELL)
@@ -63,8 +66,9 @@ def cool_drives():
     shipkit.MATERIAL_OF["drive"] = "drive"
 
 
-def face(ship: Ship, cell, pts, inside, shade=1.0):
-    """A flat polygon turned to face away from the point `inside`."""
+def face(ship: Ship, cell, pts, inside, shade=1.0, plain=False):
+    """A flat polygon turned to face away from the point `inside`. On a plated ship it is an armour plate, unless it is
+    `plain` paint such as a marking."""
     pts = np.asarray(pts, float)
     keep = [pts[0]]
     for p in pts[1:]:
@@ -78,7 +82,18 @@ def face(ship: Ship, cell, pts, inside, shade=1.0):
     normal = sum((np.cross(pts[i], pts[(i + 1) % len(pts)]) for i in range(len(pts))), np.zeros(3))
     if np.dot(normal, pts.mean(0) - np.asarray(inside, float)) < 0:
         pts = pts[::-1]
+    plating = ship.plating
+    if plating and not plain and plating.takes(cell) and plating.face(cell, pts, pts.mean(0) - np.asarray(inside, float), shade):
+        return
     ship.poly(cell, pts, shade=shade)
+
+
+def _wall(ship, cell, quad, inside, shade, sides):
+    """A side of a prism as plates, unless the prism is round."""
+    plating = ship.plating
+    # a turret's twelve facets are still flat walls; only rounder drums are left smooth
+    return bool(plating and sides <= 12 and plating.takes(cell)
+                and plating.quad(cell, quad, np.mean(quad, 0) - inside, shade))
 
 
 def ring_of(outline, y):
@@ -93,8 +108,11 @@ def prism(ship, cell, low, y0, high, y1, top=None, bottom=None, side_cells=None,
     for i in range(n):
         j = (i + 1) % n
         c = side_cells[i] if side_cells else cell
-        face(ship, c, [a[i], a[j], b[j]], inside, shade * .93)
-        face(ship, c, [a[i], b[j], b[i]], inside, shade * .93)
+        if _wall(ship, c, [a[i], a[j], b[j], b[i]], inside, shade * .93, n):
+            continue
+        # a wall too narrow to plate stays whole: plated, its two triangles would draw a seam across it
+        face(ship, c, [a[i], a[j], b[j]], inside, shade * .93, plain=True)
+        face(ship, c, [a[i], b[j], b[i]], inside, shade * .93, plain=True)
     face(ship, top or cell, b, inside, shade)
     if bottom:
         face(ship, bottom, a, inside, shade * .7)
@@ -126,7 +144,8 @@ def slab(ship, cell, x, y, z, w, h, l, taper=0.82, top=None, c=0.18):
     inside = V(x, y + h / 2, z)
     for i in range(8):
         j = (i + 1) % 8
-        face(ship, cell, [a[i], a[j], m[j], m[i]], inside, .9)
+        if not _wall(ship, cell, [a[i], a[j], m[j], m[i]], inside, .9, 8):
+            face(ship, cell, [a[i], a[j], m[j], m[i]], inside, .9)
     prism(ship, cell, o, mid, shrink(o, taper), y + h, top=top)
 
 
@@ -175,7 +194,7 @@ def rail(ship, path, height=0.022, cell="mast", gap=0.04, r=0.0022):
 
 
 def rivets(ship, points, size=0.006, cell="iron"):
-    for p in points:
+    for p in [] if ship.plating else points:  # a plated ship's plates bring their own
         ship.box(cell, p, (size, size, size), skip={(1, -1)})
 
 
@@ -217,6 +236,9 @@ class Loft:
     def skin(self, ship, cells, deck="deck", ends="paint"):
         """cells: one per profile segment."""
         top = self.n - 1
+        if ship.plating:
+            self._plated_skin(ship, cells, deck, ends)
+            return
         for a, b in zip(self.z[:-1], self.z[1:]):
             mid = self.centre((a + b) / 2)
             for side in (1, -1):
@@ -234,10 +256,47 @@ class Loft:
                 face(ship, ends, [self.at(z, j, 1), self.at(z, j, -1), self.at(z, j + 1, -1), self.at(z, j + 1, 1)],
                      V(self.x0, self.centre(z)[1], z + inward), .85)
 
+    def _plated_skin(self, ship, cells, deck, ends):
+        plating, top = ship.plating, self.n - 1
+        cuts = plating.columns(self.z[0], self.z[-1])
+        for a, b in zip(cuts[:-1], cuts[1:]):
+            for side in (1, -1):
+                for j in range(top):
+                    out = V(side, 0, 0) + V(0, -1, 0) * (j == 0)
+                    shade = .72 + .28 * min((j + .5) / max(top - .5, 1), 1)
+                    plating.patch(cells[j], lambda z, t: self.at(z, t, side), (a, b), (j, j + 1), out, shade=shade,
+                                  nu=5)
+        def across(z, x):
+            return self.at(z, top, -1) + (self.at(z, top, 1) - self.at(z, top, -1)) * (x + 1) / 2
+
+        plating.deck(deck, across, self.z[0], self.z[-1])
+        for a, b in zip(self.z[:-1], self.z[1:]):
+            face(ship, cells[0], [self.at(a, 0, 1), self.at(b, 0, 1), self.at(b, 0, -1), self.at(a, 0, -1)],
+                 self.centre((a + b) / 2) + V(0, 1, 0), .6, plain=True)
+        for z, inward in ((self.z[0], 1), (self.z[-1], -1)):
+            for j in range(top):
+                face(ship, ends, [self.at(z, j, 1), self.at(z, j, -1), self.at(z, j + 1, -1), self.at(z, j + 1, 1)],
+                     V(self.x0, self.centre(z)[1], z + inward), .85)
+
     def panel(self, ship, cell, z0, z1, lo, hi, out=0.0025, sides=(1, -1)):
         """A patch of paint on the side between profile heights lo(z) and hi(z) (numbers or functions)."""
         flo = lo if callable(lo) else (lambda z, v=lo: v)
         fhi = hi if callable(hi) else (lambda z, v=hi: v)
+        plating = ship.plating
+        if plating and plating.takes(cell):
+            cuts = plating.columns(z0, z1)
+            for j in range(self.n - 1):
+                def band(z, v, side, j=j):
+                    low = float(np.clip(flo(z), j, j + 1))
+                    high = float(np.clip(max(fhi(z), flo(z)), j, j + 1))
+                    return self.at(z, min(low + (high - low) * v, j + .9999), side, out)
+
+                for a, b in zip(cuts[:-1], cuts[1:]):
+                    for side in sides:
+                        tall = max(np.linalg.norm(band(z, 1, side) - band(z, 0, side)) for z in np.linspace(a, b, 5))
+                        if tall > .004:
+                            plating.patch(cell, lambda z, v: band(z, v, side), (a, b), (0, 1), V(side, 0, 0), nu=6)
+            return
         cuts = sorted({z0, z1, *[z for z in self.z if z0 < z < z1], *np.linspace(z0, z1, 7)})
         for a, b in zip(cuts[:-1], cuts[1:]):
             for side in sides:
@@ -303,6 +362,10 @@ class Round:
 
     def sheet(self, cell, z0, z1, a0=-180, a1=180, out=0.0, na=8, shade=None, lo=None, hi=None):
         """A patch of the skin between angles a0..a1 (or lo(z)..hi(z))."""
+        plating = self.ship.plating
+        if plating and plating.takes(cell):
+            self._plated(plating, cell, z0, z1, a0, a1, out, shade, lo, hi)
+            return
         zs = sorted({*np.linspace(z0, z1, 6), *[p[0] for p in self.profile if z0 < p[0] < z1],
                      *[c for c in self.cuts if z0 < c < z1]})
         pts, uvs, shades = [], [], []
@@ -319,6 +382,25 @@ class Round:
             uvs.append(uv)
             shades.append(sh)
         self.ship.grid(cell, pts, uvs, shades)
+
+    def _plated(self, plating, cell, z0, z1, a0, a1, out, shade, lo, hi):
+        def angle(z, v):
+            s0 = a0 if lo is None else lo(z)
+            s1 = a1 if hi is None else hi(z)
+            return s0 + (s1 - s0) * v
+
+        mid = (z0 + z1) / 2
+        arc = math.radians(abs(angle(mid, 1) - angle(mid, 0))) * self.radius(mid)
+        rows = max(math.ceil(arc / (plating.look.panel * 1.1)), 1)
+        tone = shade
+        if shade is None:
+            tone = lambda z, v: .68 + .32 * (math.cos(math.radians(angle(z, v))) + 1) / 2
+        cuts = plating.columns(z0, z1)
+        for a, b in zip(cuts[:-1], cuts[1:]):
+            for i in range(rows):
+                half = math.radians(angle((a + b) / 2, (i + .5) / rows))
+                plating.patch(cell, lambda z, v: self.at(z, angle(z, v), out), (a, b), (i / rows, (i + 1) / rows),
+                              V(math.sin(half), math.cos(half), 0), shade=tone, nu=4, nv=5)
 
     def seam(self, cell, z, r, a0=-180, a1=180, out=.0005):
         self.ship.tube(cell, [self.at(z, a, out) for a in np.linspace(a0, a1, int((a1 - a0) / 18) + 1)], r, 3)

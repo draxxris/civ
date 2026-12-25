@@ -10,6 +10,7 @@ from shipkit import Ship, V, output, unit  # noqa: E402
 import kit_future as k  # noqa: E402
 import shipkit  # noqa: E402
 from PIL import Image  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 _kit_atlas = shipkit.atlas
 
@@ -49,6 +50,7 @@ def _drive_atlas():
 
 shipkit.atlas = _drive_atlas
 ship = Ship()
+plate_ship(ship, "ff_destroyer_i", (0.379, 0.291, 1.032))
 
 
 def section(w, keel, sheer):
