@@ -56,6 +56,24 @@ class Plating:
                             edge=look.skin["edge"], rivet=look.skin["rivet"], corners=riveted, bevelled=True,
                             rivet_cell="steel" if "steel" in shipkit.CELLS else cell, uv=(.3, .7), shade=shade)
 
+    def raised(self, cell, point, z0, z1, t0, t1, slant, lift, side):
+        """Plates standing `lift` off a hull given as point(z, t, side, out), over z0..z1 and profile height t0..t1, the
+        ends leaning so that the top edge stands `slant` further along z. Their rims lie on the hull."""
+        def at(u, f):
+            return point(z0 + slant * f + (z1 - z0) * u, t0 + (t1 - t0) * f, side, lift)
+
+        rise = max(lift - .0006, 0)
+        count = max(round((z1 - z0) / (self.look.panel * 1.15)), 1)
+        for i in range(count):
+            self.patch(cell, at, (i / count, (i + 1) / count), (0, 1), V(side, 0, 0), lift=rise, sink=rise)
+
+    def deck(self, cell, point, z0, z1):
+        """A steel deck, point(z, x) with x -1..1 across it, as two rows of plates."""
+        cuts = self.columns(z0, z1)
+        for a, b in zip(cuts[:-1], cuts[1:]):
+            for x0, x1 in ((-1, 0), (0, 1)):
+                self.patch(cell, point, (a, b), (x0, x1), V(0, 1, 0))
+
     def face(self, cell, pts, out, shade=1.0):
         """A flat polygon as one plate, riveted if it is wide enough; False if it is too narrow for a seam."""
         pts = [np.asarray(p, float) for p in pts]

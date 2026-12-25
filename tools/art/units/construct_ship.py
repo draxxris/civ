@@ -9,8 +9,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (OffsetHull, Ship, V, disc, lid, octagon, output, panes, patch, prism, rail, rect, rod,  # noqa: E402
                         unit)
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "construct_ship", (0.763, 0.627, 1.001))
 PX = .235  # pontoon centres
 pontoons = []
 for side in (1, -1):

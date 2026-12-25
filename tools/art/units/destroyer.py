@@ -10,8 +10,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, disc, dome, flag, lid, octagon, output, panes, patch, porthole, prism,  # noqa: E402
                         propeller, radar, raft, rail, rect, ring, rod, side_rail, turret, unit)
 import side_plates  # noqa: E402
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "destroyer", (0.229, 0.505, 1.004))
 hull = Hull(
     stern=-0.49, bow=0.50,
     half=[(-0.49, .092), (-0.30, .100), (-0.05, .102), (0.18, .092), (0.34, .060), (0.50, .004)],

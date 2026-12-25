@@ -9,8 +9,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, dome, lid, octagon, output, oval, panes, patch, porthole, prism, propeller,  # noqa: E402
                         radar, raft, rail, rect, ring, rod, funnel, stripe, unit)
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "carrier", (0.295, 0.5, 1.01))
 hull = Hull(
     stern=-0.48, bow=0.50,
     half=[(-0.48, .070), (-0.38, .098), (-0.15, .112), (0.15, .110), (0.32, .090), (0.43, .052), (0.50, .004)],
@@ -49,6 +51,10 @@ def side_panel(cell, z0, z1, slant, t0=.36, t1=.93, out=.0048):
     def edges(rows):
         return [rows[0], [row[-1] for row in rows], rows[-1][::-1], [row[0] for row in rows][::-1]]
 
+    if ship.plating:
+        for side in (1, -1):
+            ship.plating.raised(cell, hull.point, z0 - slant, z1 - slant, t0, t1, slant, out, side)
+        return
     for side in (1, -1):
         face, foot = ring(.007, .045, out, side), ring(0, 0, .0008, side)
         grid(face, side)
@@ -69,7 +75,7 @@ for side in (1, -1):
         ship.tube("yellow", [hull.point(z + .036 * ((t - .36) / .57 - 1), t, side, .003) for t in (.36, .63, .93)],
                   .0032, 4, (True, True))
     for z0, z1, t in ((-.42, .39, .955), (-.42, .37, .325)):
-        for z in np.linspace(z0, z1, 34):
+        for z in [] if ship.plating else np.linspace(z0, z1, 34):  # the plates bring their own rivets
             ship.box("iron", hull.point(z, t, side, .0035), (.0042, .0042, .0042))
     # round ports, standing on the plates
     for z in (-.358, -.330, .162, .190, .218, -.205, -.180, -.005, .020):

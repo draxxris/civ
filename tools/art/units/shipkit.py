@@ -727,6 +727,14 @@ class Hull:
 
     def deck(self, ship, cell, drop, z0=None, z1=None, n=26, inset=0.008):
         zs = self.stations(n, z0, z1)
+        plating = ship.plating
+        if plating and plating.takes(cell):
+            def at(z, x):
+                p = self.point(z, 1 - drop, 1)
+                return V(x * max(p[0] - inset, 0), p[1], z)
+
+            plating.deck(cell, at, zs[0], zs[-1])
+            return
         xs = np.linspace(1, -1, 5)
         pts = [[V(x * max(self.point(z, 1 - drop, 1)[0] - inset, 0), self.point(z, 1 - drop, 1)[1], z) for z in zs]
                for x in xs]

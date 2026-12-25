@@ -51,6 +51,15 @@ class OffsetHull(Hull):
 def lid(ship, hull, cell, drop=0.0, n=26, z0=None, z1=None, inset=0.0, camber=0.0):
     """A deck across a hull that may stand off the centre line."""
     zs = hull.stations(n, z0, z1)
+    plating = ship.plating
+    if plating and plating.takes(cell):
+        def at(z, x):
+            a, b = hull.point(z, 1 - drop, 1), hull.point(z, 1 - drop, -1)
+            mid, half = (a + b) / 2, max((a[0] - b[0]) / 2 - inset, 0)
+            return mid + V(x * half, camber * (1 - x * x), 0)
+
+        plating.deck(cell, at, zs[0], zs[-1])
+        return
     pts, uvs, sh = [], [], []
     for x in np.linspace(1, -1, 5):
         row = []

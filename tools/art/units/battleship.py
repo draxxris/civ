@@ -8,8 +8,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_modern import (Hull, Ship, V, aa_mount, boat, disc, lattice, lid, octagon, output, oval, panes, patch,  # noqa: E402
                         porthole, prism, propeller, radar, rail, rect, rod, side_rail, turret)
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "battleship", (0.212, 0.506, 1.222))
 hull = Hull(
     stern=-0.58, bow=0.62,
     half=[(-0.58, .044), (-0.47, .078), (-0.22, .096), (0.14, .097), (0.36, .086), (0.50, .060), (0.62, .004)],
