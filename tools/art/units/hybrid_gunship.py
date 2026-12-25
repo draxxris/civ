@@ -8,8 +8,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_flight import *  # noqa: E402,F403
+from kit_air import plate_up  # noqa: E402
+from panel_plates import matched  # noqa: E402
 
 ship = Ship()
+plate_up(ship, matched("hybrid_gunship", (1.27, 0.45, 1.18)))  # the built model's extents
 ship.part("airframe")
 
 hull = [

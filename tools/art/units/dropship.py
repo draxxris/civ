@@ -7,12 +7,15 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kit_air
 from kit_flight import *  # noqa: E402,F403
-from soft_panels import gentle  # noqa: E402
+from kit_air import plate_up  # noqa: E402
+from panel_plates import matched  # noqa: E402
 
-gentle()
+kit_air.LIGHT_SEAM = .66
 
 ship = Ship()
+plate_up(ship, matched("dropship", (1.37, 0.42, 1.01)))  # the built model's extents
 ship.part("airframe")
 
 

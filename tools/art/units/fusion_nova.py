@@ -9,11 +9,14 @@ from kit_flight import block, knob  # noqa: E402
 from kit_missiles import *  # noqa: E402,F403
 from kit_air import ball  # noqa: E402
 import kit_air  # noqa: E402
+from kit_air import plate_up  # noqa: E402
+from panel_plates import matched  # noqa: E402
 
 # a blue-white orb, paler than the kit's cyan lamp
 kit_air._CELLS["glow"] = (2, 3, (128, 184, 255), "glow")
 
 ship = Ship()
+plate_up(ship, matched("fusion_nova", (0.58, 0.58, 1.65)))  # the built model's extents
 ship.part("airframe")
 R = .132
 body = Body(R)

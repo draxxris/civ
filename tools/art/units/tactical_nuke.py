@@ -7,8 +7,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit_flight import block  # noqa: E402
 from kit_missiles import *  # noqa: E402,F403
+from kit_air import plate_up  # noqa: E402
+from panel_plates import matched  # noqa: E402
 
 ship = Ship()
+plate_up(ship, matched("tactical_nuke", (0.5, 0.5, 1.72)))  # the built model's extents
 ship.part("airframe")
 R = .144
 body = Body(R)

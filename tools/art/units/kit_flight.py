@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from kit_air import *  # noqa: F401,F403
-from kit_air import TAU, V, bolt, face, line, oriented, plate, revolve, rod, unit
+from kit_air import TAU, V, _unplated, bolt, face, line, oriented, plate, plated, revolve, rod, unit
 
 
 def loft(ship, stations, cells, axis_y, w=.005, sides=(1, -1), rivets=False, caps=(None, None), x0=0.0, shade=1.0):
@@ -99,6 +99,7 @@ def barrel(ship, a, b, r, cell="iron", sides=12, collar=True):
                              (tip, r * .7, "dark"), (tip - r, .0005, None)], sides, 1)
 
 
+@_unplated
 def rotor_blade(ship, hub, d, across, r0, r1, chord, cell="iron", tip=None, edge=None, droop=0.0, pitch=.14,
                 thick=.004, plain=False):
     """A flat blade running along d from the hub, chord along across, its end cut off at a slant."""

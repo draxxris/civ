@@ -6,6 +6,7 @@ left, +Y up. Panel seams are vertex shade, so they keep one width whatever a pan
 """
 from __future__ import annotations
 
+import contextlib
 import math
 
 import numpy as np
@@ -199,6 +200,25 @@ def plated(ship):
     return getattr(ship, "look", None)
 
 
+@contextlib.contextmanager
+def bare(ship):
+    """Draw without plating: blades are thin and smooth."""
+    look = plated(ship)
+    ship.look = None
+    try:
+        yield
+    finally:
+        ship.look = look
+
+
+def _unplated(draw):
+    def drawn(ship, *args, **kw):
+        with bare(ship):
+            return draw(ship, *args, **kw)
+
+    return drawn
+
+
 def lift_of(ship):
     return getattr(ship, "lift", 0.0)
 
@@ -354,6 +374,8 @@ def plate(ship, cell, top, thick, under=None, side=None, w=W * 1.4, rivets=False
 
 
 def bolt(ship, at, normal, r=0.004, cell="steel"):
+    if plated(ship) and r < .0065:  # a rivet: the plates carry their own
+        return
     at, n = np.asarray(at, float), unit(np.asarray(normal, float))
     a = unit(np.cross(n, V(0, 0, 1) if abs(n[2]) < .9 else V(1, 0, 0)))
     b = np.cross(n, a)
@@ -585,9 +607,11 @@ def revolve(ship, at, axis, profile, sides=24, panels=4, seam=SEAM, w=W, shade=1
     profile turns sharply. A band whose cell is None is left out. squash scales the second cross axis."""
     at, d = np.asarray(at, float), unit(np.asarray(axis, float))
     along = [p[0] for p in profile]
-    if plated(ship) and max(along) - min(along) < .012:  # a ring or a marking laid on a hull: stand it on the plates
+    if plated(ship) and max(along) - min(along) < .016:  # a ring or a marking laid on a hull: stand it on the plates
         at = at + d * ship.lift
-        profile = [(t, r + ship.lift if r > .002 else r, c) for t, r, c in profile]
+        radii = [p[1] for p in profile]
+        if max(radii) - min(radii) < .004:  # a ring; a disc keeps its size
+            profile = [(t, r + ship.lift, c) for t, r, c in profile]
     ref = V(0, 1, 0) if abs(d[1]) < .95 else V(0, 0, 1)
     a = unit(np.cross(ref, d))
     b = np.cross(d, a)
@@ -720,6 +744,7 @@ def nozzle(ship, at, r, length=0.06, glow=False, sides=24, cell="iron", petals=1
 
 
 # ---------------------------------------------------------------------- fittings
+@_unplated
 def propeller(ship, name, hub, radius, blades=3, blade="iron", tip="yellow", spinner="steel", spin_r=None,
               spin_len=None, width=None, phase=0.0, tip_frac=.12):
     """A propeller on its own node, turning about +z through hub."""
@@ -794,6 +819,7 @@ def write(ship, name):
     return ship.write(output(name))
 
 
+@_unplated
 def airscrew(ship, name, hub, radius, blades=4, blade="iron", spinner="steel", spin_r=.03, spin_len=.055, width=.035,
              phase=0.0, sides=14):
     """A light propeller for many-engined craft: blades as pitched plates with a midrib, on their own node."""
