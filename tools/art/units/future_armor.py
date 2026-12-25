@@ -46,8 +46,9 @@ for n, px, pz in PODS:
             r = R * 1.0 + (R * .95 - R) * max(v - .050, 0) / .028 + .003
             return V(px + r * math.cos(u), v + LOW, pz + r * math.sin(u))
 
+        # no rivets round the fans' cylindrical edges
         curved(ship, "paint", casing, (t, t + TAU / 6), (.031, .076), V(px, .05 + LOW, pz), nu=3, nv=2,
-               width=.011, seam=.004, lift=.002, rivets=.13, rivet=.0055)
+               width=.011, seam=.004, lift=.002)
         a = TAU * (k + .06) / 6
         box(ship, "yellow", (px + math.cos(a) * R * .93, .090 + LOW, pz + math.sin(a) * R * .93), (.026, .012, .018),
             yaw=-a)

@@ -19,18 +19,22 @@ ship.part("hull")
 TX = .255
 for side, name in ((1, "track_left"), (-1, "track_right")):
     x = side * TX
-    track(ship, name, x, .11, [(-.485, .125, .070), (-.34, .093, .093), (.34, .093, .093), (.485, .140, .070)],
+    # the front sprocket is smaller and sits low, so the belt passes under the sloped nose and its flap
+    track(ship, name, x, .11, [(-.485, .125, .070), (-.34, .093, .093), (.34, .093, .093), (.482, .116, .056)],
           thick=.017, step=.034)
     base = 0 if side > 0 else 7
     xw = x + side * .030
     wheel(ship, f"wheel_{base + 1}", xw, .125, -.485, .068, .085, side, teeth=14, face="steel", hub="yellow")
     for k, z in enumerate((-.34, -.17, 0.0, .17, .34)):
         wheel(ship, f"wheel_{base + 2 + k}", xw, .093, z, .090, .085, side, face="paint", hub="yellow", lugs=6)
-    wheel(ship, f"wheel_{base + 7}", xw, .140, .485, .068, .085, side, teeth=14, face="steel", hub="yellow")
+    wheel(ship, f"wheel_{base + 7}", xw, .116, .482, .055, .085, side, teeth=14, face="steel", hub="yellow")
     box(ship, "gun", (side * .19, .13, 0), (.03, .07, .86))
 
 # belly and nose
 across(ship, "paint", [(-.47, .15), (-.42, .07), (.42, .07), (.52, .17), (.45, .22), (-.47, .22)], -.195, .195)
+# the plate under the nose, between the belts
+plate(ship, "paint", [V(-.19, .07, .42), V(.19, .07, .42), V(.19, .17, .52), V(-.19, .17, .52)], V(0, -1, 1), width=.012,
+      rivets=1)
 
 # upper hull: a deck with flanks sloping down over the tracks
 DECK = .318
@@ -47,10 +51,10 @@ HULL = [(-.34, .318, .225, .205, DECK), (.20, .318, .225, .205, DECK), (.38, .31
 loft(ship, "paint", [section(*s) for s in HULL], top=True, bottom=True, shade=.4)
 # deck plates and flank plates, each on its own
 for (za, la, ha, ya, da), (zb, lb, hb, yb, db) in zip(HULL, HULL[1:]):
-    plate(ship, "paint", [V(-ha, da, za), V(ha, da, za), V(hb, db, zb), V(-hb, db, zb)], V(0, 1, 0), width=.014)
+    plate(ship, "paint", [V(-ha, da, za), V(ha, da, za), V(hb, db, zb), V(-hb, db, zb)], V(0, 1, 0), width=.014, rivets=1)
     for side in (1, -1):
         plate(ship, "paint", [V(side * la, ya, za), V(side * lb, yb, zb), V(side * hb, db, zb), V(side * ha, da, za)],
-              V(side, 1, 0), width=.012)
+              V(side, 1, 0), width=.012, rivets=1)
 
 
 def flank(side, z, v, out=.004):
@@ -128,9 +132,11 @@ centre = V(0, DECK + .08, CZ)
 for i in range(n):
     j = (i + 1) % n
     q = [rings[0][i], rings[0][j], rings[1][j], rings[1][i]]
-    plate(ship, "paint", q, sum(q) / 4 - centre, width=.014, lift=.003)
     mid_point = (q[0] + q[1]) / 2
-    if abs(mid_point[0]) > .12:
+    cheek = abs(mid_point[0]) > .12
+    # the plain front and back faces are riveted; a cheek's rivets are on its colour plate
+    plate(ship, "paint", q, sum(q) / 4 - centre, width=.014, lift=.003, rivets=0 if cheek else 1)
+    if cheek:
         out = unit(np.cross(q[1] - q[0], q[3] - q[0]))
         if np.dot(out, sum(q) / 4 - centre) < 0:
             out = -out
