@@ -100,6 +100,15 @@ for s in (-1, 1):
 def cheek_y(z):
     """The height of the outer glacis's front slope at z."""
     return hinge[1] + (drop[1] - hinge[1]) * (z - hinge[0]) / (drop[0] - hinge[0])
+
+
+# two yellow rectangles on the turned-down corners
+slant = unit(V(0, drop[1] - hinge[1], drop[0] - hinge[0]))
+rise = np.cross(slant, V(1, 0, 0))
+rise = rise if rise[1] > 0 else -rise
+for s in (-1, 1):
+    z = hinge[0] + (drop[0] - hinge[0]) * .45
+    gun.slab("yellow", V(s * .31, cheek_y(z), z) + rise * .018, (.13, .012, .085), (V(1, 0, 0), rise, slant))
 gun.side_plate("cream", [(za - .12, yr * .55), (tail_bottom[0], low_y + .01), (q["zf"] - .1, low_y + .01),
                          (zb + .05, yr * .55)], -(tx - TW * 1.06), tx - TW * 1.06)
 rear_z = tail_bottom[0]
@@ -112,7 +121,10 @@ for s in (-1, 1):
     x = s * (shoulder + .002)
     edges = np.linspace(tail_bottom[0] + .05, q["zf"] - .14, 6)
     for z0, z1 in zip(edges[:-1], edges[1:]):
-        top0, top1 = (deck - .004 if z < step_top[0] else deck - .02 for z in (z0, z1))
+        # the upper course stays under the outer glacis where that slopes away
+        top0, top1 = (deck - .004 if z < step_top[0] else
+                      min(deck - .02, float(np.interp(z, (outline[3][0], hinge[0]), (outline[3][1], hinge[1]))) - .008)
+                      for z in (z0, z1))
         mid_y = low_y + (deck - low_y) * .52
         plate(gun, "white", [V(x, low_y + .006, z0), V(x, low_y + .006, z1), V(x, mid_y, z1), V(x, mid_y, z0)], (s, 0, 0), stud_step=2)
         plate(gun, "white", [V(x, mid_y, z0), V(x, mid_y, z1), V(x, top1, z1), V(x, top0, z0)], (s, 0, 0), stud_step=2)
