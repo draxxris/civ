@@ -66,6 +66,19 @@ def lid(ship, hull, cell, drop=0.0, n=26, z0=None, z1=None, inset=0.0, camber=0.
 
 def patch(ship, hull, cell, t0, t1, za, zb, out=0.0025, n=14, steps=3, sides=(1, -1)):
     """A painted area on a hull side whose ends may slant: za, zb are (z at t0, z at t1)."""
+    plating = ship.plating
+    if plating and plating.takes(cell):
+        def at(u, f, side):
+            low, high = za[0] + (za[1] - za[0]) * f, zb[0] + (zb[1] - zb[0]) * f
+            return hull.point(low + (high - low) * u, t0 + (t1 - t0) * f, side, out)
+
+        length = abs(zb[0] + zb[1] - za[0] - za[1]) / 2
+        count = max(round(length / (plating.look.panel * 1.15)), 1)
+        for side in sides:
+            for i in range(count):
+                plating.patch(cell, lambda u, f: at(u, f, side), (i / count, (i + 1) / count), (0, 1), V(side, 0, 0),
+                              shade=lambda u, f: 0.68 + 0.32 * min((t0 + (t1 - t0) * f) / 0.55, 1))
+        return
     ts = np.linspace(t0, t1, steps + 1)
     for side in sides:
         pts, uvs, sh = [], [], []
@@ -81,7 +94,7 @@ def patch(ship, hull, cell, t0, t1, za, zb, out=0.0025, n=14, steps=3, sides=(1,
 def prism(ship, cell, outline, y0, y1, top=None, inset=0.0, shift=(0, 0), shade=1.0, bottom=False, lid_cell=None,
           look=None):
     """A convex (x, z) outline raised from y0 to y1, its top optionally shrunk. Returns the side quads. With a
-    panel_plates.Look its walls and roof are armour panels."""
+    panel_plates.Look, or on a plated ship, its walls and roof are armour panels."""
     pts = [np.array(p, float) for p in outline]
     area = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts)))
     if area > 0:
@@ -93,18 +106,21 @@ def prism(ship, cell, outline, y0, y1, top=None, inset=0.0, shift=(0, 0), shade=
     high = [V(mid[0] + (p[0] - mid[0]) * scale[0] + shift[0], y1, mid[1] + (p[1] - mid[1]) * scale[1] + shift[1])
             for p in pts]
     quads = []
+    plating = ship.plating
     for i in range(len(pts)):
         j = (i + 1) % len(pts)
         q = [low[i], low[j], high[j], high[i]]
+        out = (low[i] + low[j]) / 2 - V(mid[0], y0, mid[1])
         if look:
-            look.tiled(ship, cell, q, (low[i] + low[j]) / 2 - V(mid[0], y0, mid[1]), shade)
-        else:
+            look.tiled(ship, cell, q, out, shade)
+        elif not (plating and len(pts) <= plating.sides and plating.takes(cell) and plating.quad(cell, q, out, shade)):
             ship.poly(cell, q, shade=[shade * .82, shade * .82, shade, shade])
         quads.append(q)
     roof = lid_cell or top or cell
     if look and roof != "deck":
         look.face(ship, roof, high, V(0, 1, 0), shade)
-    else:
+    elif not (plating and len(pts) <= plating.sides and plating.takes(roof)
+              and plating.face(roof, high, V(0, 1, 0), shade)):
         ship.poly(roof, high, shade=shade)
     if bottom:
         ship.poly(cell, low[::-1], shade=shade * .7)
@@ -127,6 +143,8 @@ def oval(x, z, rx, rz, n=12):
 
 def panes(ship, quads, cell="glass", v0=0.3, v1=0.75, width=0.022, gap=0.006, frame=None, lift=0.0):
     """Windows along each wall of a prism; lift is how proud the wall's panels stand."""
+    if ship.plating:
+        lift = lift or ship.plating.lift
     for q in quads:
         a, b, c, d = q
         length = np.linalg.norm(b - a)
@@ -252,6 +270,10 @@ def funnel(ship, x, z, y0, y1, rx, rz, rake=0.0, band="yellow", body="paint", li
         prism(ship, cell, outline, y0 + h * f0, y0 + h * f1, shift=(0, -rake * (f1 - f0)))
 
     seg(body, 0, .68)
+    if ship.plating:
+        for f in (.16, .60):
+            at = z - rake * f
+            ship.plating.rivet_ring(oval(x, at, rx, rz, 14), y0 + h * f, 7)
     seg("steel", .0, .08, 1.14)
     seg(band, .68, .83, 1.04)
     seg(lip, .83, 1.0, 1.06)

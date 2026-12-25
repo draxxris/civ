@@ -98,13 +98,7 @@ class Vehicle(Ship):
     def plated(self, look, cells=("white", "cream", "grey", "blue", "yellow")):
         """panelled() with the units' shared panels (panel_plates) at `look`'s sizes."""
         self.panelled(cells, size=look.panel, least=.013 * look.k, rivet=0)
-        # a vehicle's flat hull sets plates edge to edge, so two borders lie side by side: each is half a seam wide,
-        # and a little lighter than the mech's, or the pair reads as one heavy black line
-        for style in (look.skin, look.block):
-            style["width"] *= .5
-            style["seam"] *= .5
-            style["edge"] = .26
-        self.look, self.lift = look, look.lift
+        self.look, self.lift = look.abutting(), look.lift
         return self
 
     def _panelise(self, cell, pts, normal, shade, whole=False):

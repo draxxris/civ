@@ -6,16 +6,12 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import shipkit  # noqa: E402
-from kit_modern import (Hull, Ship, V, boat, disc, flag, funnel, lid, octagon, output, oval, panes,  # noqa: E402
+from kit_modern import (Hull, Ship, V, boat, disc, flag, funnel, lid, octagon, output, oval, panes, patch,  # noqa: E402
                         pole_mast, porthole, prism, propeller, rail, rect, rod, side_rail, turret)
-from panel_plates import face, matched, plate  # noqa: E402
-
-LOOK = matched("cruiser", (.233, .462, 1.009))  # the built model's extents
-L = LOOK.lift
-shipkit.CELLS["wood"] = (*shipkit.CELLS["wood"][:3], "metal")  # the bottom is red-painted steel, not planking
+from ship_plates import plate_ship  # noqa: E402
 
 ship = Ship()
+plate_ship(ship, "cruiser", (.233, .462, 1.009))  # the built model's extents
 hull = Hull(
     stern=-0.50, bow=0.50,
     half=[(-0.50, .060), (-0.40, .092), (-0.15, .108), (0.12, .105), (0.30, .082), (0.42, .046), (0.50, .004)],
@@ -24,45 +20,19 @@ hull = Hull(
     section=[(0, .14), (.14, .70), (.34, .92), (.62, .99), (1.0, 1.0)])
 
 ship.part("hull")
-
-
-def columns(*breaks):
-    """Plate boundaries along the hull as (z at the foot, z at the top), each stretch between `breaks` cut into panels."""
-    out = [breaks[0]]
-    for a, b in zip(breaks[:-1], breaks[1:]):
-        n = max(int((b[0] + b[1] - a[0] - a[1]) / 2 / LOOK.panel + .75), 1)
-        out += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(1, n + 1)]
-    return out
-
-
-def strake(cell, t0, t1, cols, style, owner=()):
-    """A row of plates on both sides; owner is the slanting stretch painted in the player's colour."""
-    shade = 0.62 + 0.38 * min((t0 + t1) / 2 / .55, 1)
-    for side in (1, -1):
-        for a, b in zip(cols[:-1], cols[1:]):
-            mid = (a[0] + b[0]) / 2
-            name = "blue" if owner and owner[0][0] < mid < owner[1][0] else cell
-            plate(ship, name, [hull.point(a[0], t0, side), hull.point(b[0], t0, side), hull.point(b[1], t1, side),
-                               hull.point(a[1], t1, side)], V(side, 0, 0), shade=shade, grain=LOOK.grain, **style)
-
-
-ends = [(hull.stern, hull.stern), (hull.bow, hull.bow)]
-owner = [(-0.17, -0.09), (0.10, 0.17)]
-strake("paint", .52, 1.0, columns(ends[0], *owner, ends[1]), LOOK.skin, owner)
-# below the belt the plates are narrow: seams without rivets
-for cell, t0, t1 in (("wood", 0.0, .14), ("wood", .14, .30), ("iron", .30, .52)):
-    strake(cell, t0, t1, columns(*ends), {**LOOK.block, "rivets": 0, "edge": None})
-for cell, a, b in (("wood", 0, .14), ("wood", .14, .30), ("iron", .30, .52), ("paint", .52, 1.0)):
-    # flat: a raised transom would show edge-on past the ends of the side plates
-    face(ship, cell, [hull.point(hull.stern, a, 1), hull.point(hull.stern, a, -1), hull.point(hull.stern, b, -1),
-                      hull.point(hull.stern, b, 1)], V(0, 0, -1), small_area=LOOK.small_area, bevel=LOOK.bevel, lift=0.0,
-         shade=0.62 + 0.38 * min(a / .55, 1))
+hull.band(ship, "wood", 0.0, 0.30, n=40, steps=2)
+hull.band(ship, "iron", 0.30, 0.52, n=40, steps=1)
+hull.band(ship, "paint", 0.52, 1.0, n=40, steps=4)
+hull.close_end(ship, "wood", hull.stern, [0, .14, .30], -1)
+hull.close_end(ship, "iron", hull.stern, [.30, .52], -1)
+hull.close_end(ship, "paint", hull.stern, [.52, .75, 1.0], -1)
+patch(ship, hull, "blue", .53, .98, (-0.17, -0.09), (0.10, 0.17))
 hull.strip(ship, "orange", .52, .0032, n=36)
 hull.strip(ship, "orange", 1.0, .0058, n=36, lift=.002)
 rod(ship, "orange", (-.06, .136, -.502), (.06, .136, -.502), .005)
 lid(ship, hull, "deck", n=40, inset=.002)
 for z in np.linspace(-.42, .36, 22):
-    porthole(ship, hull, z, .74, .0075, lift=L)
+    porthole(ship, hull, z, .74, .0075)
 side_rail(ship, hull, -.49, .47, n=22, height=.018, spacing=.036, cell="yellow")
 
 
@@ -70,16 +40,15 @@ def deck(z):
     return hull.sheer(z)
 
 
-turret(ship, "turret_1", (0, deck(-.34), -.34), -1, s=1.15, length=.095, look=LOOK)
-turret(ship, "turret_2", (0, deck(.265), .265), 1, s=1.10, length=.085, look=LOOK)
+turret(ship, "turret_1", (0, deck(-.34), -.34), -1, s=1.15, length=.095)
+turret(ship, "turret_2", (0, deck(.265), .265), 1, s=1.10, length=.085)
 
 # midships house with blue walls
 y = .130
-house = prism(ship, "paint", octagon(0, -.045, .150, .235, .12), y, y + .052, lid_cell="deck",
-              look=LOOK)
-panes(ship, house, "dark", .35, .75, .012, .016, lift=L)
+house = prism(ship, "paint", octagon(0, -.045, .150, .235, .12), y, y + .052, lid_cell="deck")
+panes(ship, house, "dark", .35, .75, .012, .016)
 for side in (1, -1):
-    prism(ship, "blue", rect(side * (.0757 + L), -.02, .004, .15), y, y + .052, look=LOOK)
+    prism(ship, "blue", rect(side * .0757, -.02, .004, .15), y, y + .052)
     rail(ship, [V(side * .068, y + .052, -.14), V(side * .068, y + .052, .05)], .016, cell="yellow")
     prism(ship, "steel", rect(side * .056, -.06, .012, .11), y + .052, y + .060)
 
@@ -92,15 +61,15 @@ for z in (-.105, -.005):
         ship.box("steel", (side * .037, y + .13, z), (.006, .09, .008))
 
 # bridge tower
-base = prism(ship, "blue", octagon(0, .095, .130, .095, .22), y, y + .060, lid_cell="deck", look=LOOK)
-panes(ship, base, "dark", .35, .72, .012, .014, lift=L)
+base = prism(ship, "blue", octagon(0, .095, .130, .095, .22), y, y + .060, lid_cell="deck")
+panes(ship, base, "dark", .35, .72, .012, .014)
 rail(ship, [V(x, y + .060, z) for x, z in octagon(0, .095, .128, .093, .22)], .015, closed=True, cell="yellow")
-mid = prism(ship, "paint", octagon(0, .095, .098, .072, .25), y + .060, y + .100, look=LOOK)
-panes(ship, mid, "glass", .35, .8, .014, lift=L)
+mid = prism(ship, "paint", octagon(0, .095, .098, .072, .25), y + .060, y + .100)
+panes(ship, mid, "glass", .35, .8, .014)
 prism(ship, "deck", octagon(0, .095, .112, .086, .25), y + .100, y + .106)
 rail(ship, [V(x, y + .106, z) for x, z in octagon(0, .095, .108, .082, .25)], .014, closed=True, cell="yellow")
-top = prism(ship, "steel", octagon(0, .11, .056, .044, .25), y + .106, y + .136, inset=.004, look=LOOK)
-panes(ship, top, "dark", .45, .8, .010, lift=L)
+top = prism(ship, "steel", octagon(0, .11, .056, .044, .25), y + .106, y + .136, inset=.004)
+panes(ship, top, "dark", .45, .8, .010)
 disc(ship, "paint", 0, y + .136, .11, .018, .012, 10)
 rod(ship, "iron", (-.038, y + .146, .11), (.038, y + .146, .11), .006, 7, (True, True))
 
