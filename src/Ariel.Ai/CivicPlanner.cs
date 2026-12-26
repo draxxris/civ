@@ -55,11 +55,11 @@ internal sealed class CivicPlanner(AiContext ctx)
     internal const int BundleThreshold = 15;
 
     /// <summary>Civics of one option that are forecast, the best by <see cref="Score"/> first. An empire losing money
-    /// forecasts every civic, since the cheaper cabinet it needs may score poorly.</summary>
-    private const int CandidatesPerOption = 2;
+    /// forecasts more of them, since the cheaper cabinet it needs may score poorly.</summary>
+    private const int CandidatesPerOption = 2, CandidatesWhenLosing = 4;
 
-    /// <summary>A forecast copies the game, so after a player's first review it is given one only on its own turn in this
-    /// many, staggered. A multiple of <see cref="AiIntent.MaximumAge"/>, so a scheduled review falls on it.</summary>
+    /// <summary>A forecast copies the game, so after its first review a player that is not losing money gets one only on
+    /// its own turn in this many, staggered. A multiple of <see cref="AiIntent.MaximumAge"/>, so a scheduled review falls on it.</summary>
     private const int ForecastInterval = 2 * AiIntent.MaximumAge;
 
     /// <summary>Picks a cabinet by forecasting it with the game's real rules. <see cref="Score"/> only ranks the
@@ -91,9 +91,9 @@ internal sealed class CivicPlanner(AiContext ctx)
             // Highest gain first, ties by ordinal id.
             ranked.Sort(static (a, b) => a.Gain != b.Gain ? b.Gain.CompareTo(a.Gain) : StringComparer.Ordinal.Compare(a.Civic.Id, b.Civic.Id));
             promising |= ranked[0].Gain >= GainThreshold;
-            options.Add((ranked[0].Gain, ranked.Take(losing ? ranked.Count : CandidatesPerOption).Select(r => r.Civic).ToList()));
+            options.Add((ranked[0].Gain, ranked.Take(losing ? CandidatesWhenLosing : CandidatesPerOption).Select(r => r.Civic).ToList()));
         }
-        if (!promising && !losing || !first && (ctx.Turn + ctx.PlayerId) % ForecastInterval != 0) return ([], false);
+        if (!promising && !losing || !first && !losing && (ctx.Turn + ctx.PlayerId) % ForecastInterval != 0) return ([], false);
         return Choose(government, options.OrderByDescending(o => o.Promise)
             .ThenBy(o => o.Civics[0].Id, StringComparer.Ordinal).Select(o => o.Civics));
     }

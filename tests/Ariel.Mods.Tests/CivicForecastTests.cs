@@ -58,6 +58,20 @@ public sealed class CivicForecastTests(LoadedMods mods) : IClassFixture<LoadedMo
     }
 
     [Fact]
+    public void A_plain_forecast_has_the_same_figures_as_a_detailed_one()
+    {
+        var sim = Game(mods.Content);
+        var forecaster = sim.Rules().Government.Forecaster(sim, 0);
+        var plain = forecaster.Forecast([Republic], detail: false).After;
+        var detailed = forecaster.Forecast([Republic]).After;
+        Assert.Empty(plain.Budget.Lines);
+        Assert.Equal(detailed.Cities.ToArray(), plain.Cities.ToArray());
+        Assert.Equal(detailed.CommerceHundredths, plain.CommerceHundredths);
+        Assert.Equal((detailed.Income, detailed.Expenses, detailed.NetGold, detailed.NetGoldAtFullRate),
+            (plain.Income, plain.Expenses, plain.NetGold, plain.NetGoldAtFullRate));
+    }
+
+    [Fact]
     public void Proposing_nothing_changes_nothing_and_matches_the_live_figures()
     {
         var sim = Game(mods.Content);
@@ -65,6 +79,20 @@ public sealed class CivicForecastTests(LoadedMods mods) : IClassFixture<LoadedMo
         AssertSame(forecast.Before, forecast.After);
         Assert.Null(forecast.Anarchy);
         Assert.Equal(sim.Rules().Economy.Calculate(sim, 0).NetGold, forecast.Before.NetGold);
+    }
+
+    [Fact]
+    public void Forecasting_and_the_review_that_uses_it_pass_the_kernels_checks()
+    {
+        var sim = Game(mods.Content);
+        sim.State.Turn = 30;
+        sim.VerifyReadEpochs = sim.VerifyWrites = true;
+        // Every nation has ended its turn in a new game without a person; reopen one so that it may review.
+        const int player = 0;
+        sim.State.PlayerById(player).EndedTurn = false;
+        var forecast = sim.Rules().Government.Forecaster(sim, player).Forecast([Republic]);
+        Assert.NotEmpty(forecast.After.Cities);
+        Assert.True(sim.TryApply(new Ariel.Ai.ReviewCivicGoalCommand { Player = player }, out var error), error);
     }
 
     [Fact]
