@@ -598,4 +598,48 @@ public sealed class RevolutionRulesTests(P7ModFixture mods) : IClassFixture<P7Mo
         Assert.Equal(TurnPhase.PlayerEnd + 1, revOrder);
         Assert.True(govOrder < revOrder);
     }
+
+    [Fact]
+    public void Suppressing_below_mutiny_clears_revolt_turns_and_incite_never_leaves_stable_status()
+    {
+        var sim = P7ModFixture.Scenario(mods.Revolution);
+        var city = Province(sim, 800);
+        var state = city.Extensions.Get<RevolutionCityState>(sim.Content)!;
+        Rebellions(sim); Rebellions(sim);
+        Assert.Equal(2, state.RevoltTurns);
+
+        // Active suppression bringing instability into the Warning band (800 -> 400) clears RevoltTurns.
+        sim.State.PlayerById(0).Treasury = 1000;
+        Assert.True(sim.TryApply(new SuppressRebellionCommand { Player = 0, CityId = city.Id }, out var error), error);
+        Assert.Equal(400, state.InstabilityIndex);
+        Assert.Equal(0, state.RevoltTurns);
+
+        // Inciting a calm city (InstabilityIndex 0 -> 300 + UnrestTimer) never reports Stable while unrest is active.
+        state.InstabilityIndex = 0;
+        Assert.True(Service(sim).Incite(sim, city.Id));
+        var desc = Service(sim).DescribeCityStability(sim, city.Id);
+        Assert.True(desc.UnrestTurns > 0);
+        Assert.NotEqual(CityStabilityStatus.Stable, desc.Status);
+    }
+
+    [Fact]
+    public void Non_capture_ownership_transfer_resets_instability_revolt_turns_and_timers()
+    {
+        var sim = P7ModFixture.Scenario(mods.Revolution);
+        var city = Province(sim, 800);
+        var state = city.Extensions.Get<RevolutionCityState>(sim.Content)!;
+        Update(sim);
+        Rebellions(sim);
+        Assert.True(state.RevoltTurns > 0);
+
+        // Simulate a city ownership transfer outside CityCaptured/CitySeceded.
+        int idx = sim.State.Cities.FindIndex(c => c.Id == city.Id);
+        var transferred = new City { Id = city.Id, Owner = 1, Position = city.Position, Population = city.Population, Extensions = city.Extensions };
+        sim.State.Cities[idx] = transferred;
+        sim.State.RebuildIndexes();
+        Rebellions(sim);
+        Assert.Equal(0, state.InstabilityIndex);
+        Assert.Equal(0, state.RevoltTurns);
+        Assert.Equal(1, state.TrackedOwner);
+    }
 }

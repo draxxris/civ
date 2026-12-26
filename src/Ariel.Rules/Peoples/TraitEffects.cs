@@ -64,7 +64,7 @@ internal sealed class PeoplesService : IPeoplesService
         if (spec.Techs is not null) team.Techs.UnionWith(spec.Techs.Order(StringComparer.Ordinal));
         foreach (var other in sim.State.Teams.Where(t => t.Id != teamId).OrderBy(t => t.Id).ToArray())
             if (PlayerRules.TeamAlwaysAtWar(sim, teamId) || PlayerRules.TeamAlwaysAtWar(sim, other.Id))
-                sim.State.SetWar(teamId, other.Id, true);
+                sim.Rules().Relations.StartAlwaysWar(sim, teamId, other.Id);
         sim.Events.Publish(new PlayerJoined(playerId, teamId));
         return playerId;
     }

@@ -35,13 +35,14 @@ internal sealed class RevolutionService : IRevolutionService, IModifierSource
         var state = Read(sim, city);
         var rules = Rules(sim);
         var ledger = InstabilityLedger(sim, city, rules);
-        var status = Status(state.InstabilityIndex, rules);
-        if (status == CityStabilityStatus.Rebellion && CooldownTimer(sim, city) is not null)
-            status = CityStabilityStatus.Mutiny;
+        var cooldown = CooldownTimer(sim, city);
+        var unrest = UnrestTimer(sim, city);
+        var status = state.StabilityStatus(rules.WarningThreshold, rules.MutinyThreshold, rules.RebellionThreshold,
+            hasCooldown: cooldown is not null, hasUnrest: unrest is not null);
         return new(cityId, state.InstabilityIndex, status,
             checked((int)ledger.Total("revolution:change")),
-            CooldownTimer(sim, city)?.TurnsRemaining(sim.State.Turn) ?? 0,
-            UnrestTimer(sim, city)?.TurnsRemaining(sim.State.Turn) ?? 0, SuppressionGold(sim, state.InstabilityIndex), ledger)
+            cooldown?.TurnsRemaining(sim.State.Turn) ?? 0,
+            unrest?.TurnsRemaining(sim.State.Turn) ?? 0, SuppressionGold(sim, state.InstabilityIndex), ledger)
             { SecessionTurns = RevoltSecession.TurnsLeft(sim, city, state, rules) };
     }
 
@@ -50,6 +51,24 @@ internal sealed class RevolutionService : IRevolutionService, IModifierSource
         if (index >= rules.RebellionThreshold) return CityStabilityStatus.Rebellion;
         if (index >= rules.MutinyThreshold) return CityStabilityStatus.Mutiny;
         return index >= rules.WarningThreshold ? CityStabilityStatus.Warning : CityStabilityStatus.Stable;
+    }
+
+    internal void ResetForNewOwner(Simulation sim, City city)
+    {
+        var state = Edit(sim, city);
+        state.ResetForNewOwner(city.Owner);
+        var holder = TimerHolder.OfCity(city.Id);
+        var timers = sim.Rules().Timers;
+        if (timers.Find(sim, CooldownKind, holder) is { } cooldown) timers.Cancel(sim, cooldown.Id);
+        if (timers.Find(sim, UnrestKind, holder) is { } unrest) timers.Cancel(sim, unrest.Id);
+    }
+
+    private void SyncOwner(Simulation sim, City city, RevolutionCityState state)
+    {
+        if (state.TrackedOwner is { } previous && previous != city.Owner)
+            ResetForNewOwner(sim, city);
+        else if (state.TrackedOwner is null)
+            state.TrackedOwner = city.Owner;
     }
 
     /// <summary>Each term is scaled to the game speed's pace and rounded once, to the nearest point away from zero,
@@ -116,6 +135,7 @@ internal sealed class RevolutionService : IRevolutionService, IModifierSource
     internal void Update(Simulation sim, City city)
     {
         var state = Edit(sim, city);
+        SyncOwner(sim, city, state);
         if (state.LastUpdatedTurn == sim.State.Turn) return;
         long change = DescribeCityStability(sim, city.Id).ChangePerTurn;
         // The instability step declares only Revolution's private city state, which modifier sources see only through
@@ -159,12 +179,14 @@ internal sealed class RevolutionService : IRevolutionService, IModifierSource
     {
         if (ValidateSuppression(sim, player, cityId, garrison) is { } error) throw new InvalidOperationException(error);
         var rules = Rules(sim);
-        var state = Edit(sim, sim.State.CityById(cityId));
+        var city = sim.State.CityById(cityId);
+        var state = Edit(sim, city);
+        SyncOwner(sim, city, state);
         long gold = garrison is null ? SuppressionGold(sim, state.InstabilityIndex) : 0;
         sim.State.PlayerById(player).Treasury -= gold;
         if (garrison is { } unit) sim.State.UnitById(unit).MovesLeft = 0;
         int reduction = Math.Min(state.InstabilityIndex, rules.SuppressionReduction);
-        state.Suppress(reduction);
+        state.ApplySuppression(reduction, rules.MutinyThreshold);
         sim.Events.Publish(new CityRebellionSuppressed(cityId, player, garrison, gold, reduction));
     }
 
@@ -176,6 +198,7 @@ internal sealed class RevolutionService : IRevolutionService, IModifierSource
         if (city is null || GovernmentStatus.IsDisorder(sim, city)) return false;
         var rules = Rules(sim);
         var state = Edit(sim, city);
+        SyncOwner(sim, city, state);
         state.Incite(rules.InciteInstability);
         StartUnrest(sim, city, rules);
         return true;
@@ -225,9 +248,32 @@ internal sealed class RevolutionService : IRevolutionService, IModifierSource
     {
         if (!PlayerRules.IsNation(sim, city.Owner)) return;
         var state = Read(sim, city);
+        if (state.TrackedOwner is { } previous && previous != city.Owner)
+        {
+            ResetForNewOwner(sim, city);
+            return;
+        }
         var rules = Rules(sim);
         if (state.InstabilityIndex < rules.RebellionThreshold || CooldownTimer(sim, city) is not null) return;
         RebellionSpawns.Trigger(sim, city, rules);
+    }
+
+    internal static int ApplyRebellionTransition(Simulation sim, City city, RevolutionRulesDef rules, bool spawnedUnits)
+    {
+        var state = Edit(sim, city);
+        state.TrackedOwner = city.Owner;
+        int before = state.InstabilityIndex;
+        if (spawnedUnits)
+        {
+            state.TriggerRebellion(rules.RebellionThreshold, rules.RebellionRelease);
+            StartCooldown(sim, city, rules);
+            StartUnrest(sim, city, rules);
+            return before - state.InstabilityIndex;
+        }
+        int released = Math.Min(state.InstabilityIndex, rules.RebellionRelease);
+        state.Suppress(released);
+        StartCooldown(sim, city, rules);
+        return released;
     }
 
     /// <summary>Mutiny's unhappiness follows the city's instability, a private domain it reads only through the mutiny

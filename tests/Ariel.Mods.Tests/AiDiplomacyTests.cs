@@ -117,7 +117,8 @@ public sealed class AiDiplomacyTests(ITestOutputHelper output)
         var sim = Scenario();
         foreach (var team in sim.State.Teams)
             foreach (var tech in sim.Content.Get<TechDef>().All.Where(t => t.DefensivePactTrading)) team.Techs.Add(tech.Id);
-        Assert.True(sim.TryApply(new SignDefensivePactCommand { Player = 0, Target = 1 }, out var error), error);
+        Assert.True(sim.TryApply(new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.DefensivePact)] }, out var error), error);
+        Assert.True(sim.TryApply(new ExecuteDealCommand { Player = 1, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id }, out error), error);
         var ctx = NewAi(sim, "AiContext", sim, 0);
         var war = NewAi(sim, "WarPlanner", ctx, NewAi(sim, "ArmyPlan", ctx));
         Assert.Null(Call(war, "AttitudeNeed", 1));

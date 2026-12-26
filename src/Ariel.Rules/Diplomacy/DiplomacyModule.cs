@@ -26,8 +26,6 @@ public sealed class DiplomacyModule : IPreparableMod
         context.RegisterStateComponent<DiplomacyState>("state");
         context.RegisterService<IStateComponentValidator>("state_validator", new DiplomacyStateValidator());
         context.RegisterPrivateStateDomain("proposals", "Extensions/diplomacy:state/Deals", "Extensions/diplomacy:state/NextDealId");
-        context.RegisterCommand<SignOpenBordersCommand>("open_borders");
-        context.RegisterCommand<SignDefensivePactCommand>("defensive_pact");
         context.RegisterCommand<CancelAgreementCommand>("cancel_agreement");
         context.RegisterCommand<ProposeDealCommand>("propose_deal");
         context.RegisterCommand<ExecuteDealCommand>("execute_deal");

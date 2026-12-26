@@ -22,7 +22,7 @@ internal sealed class CouncilPlanner : IAiPlanner
             if (votes.Council(ctx.Sim, source) is not { Session: { } session } council
                 || session.Ballots.ContainsKey(ctx.PlayerId) || !votes.IsVotingMember(ctx.Sim, ctx.PlayerId, source)) continue;
             var ballot = CouncilJudgement.Decide(ctx, votes, source, council, session.Resolution, projecting: false);
-            ctx.Issue(new CastVoteCommand { Player = ctx.PlayerId, Source = source, Choice = ballot.Choice, Candidate = ballot.Candidate });
+            ctx.Issue(new CastVoteCommand { Player = ctx.PlayerId, Source = source, SessionId = session.Id, Choice = ballot.Choice, Candidate = ballot.Candidate });
         }
     }
 

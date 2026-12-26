@@ -13,15 +13,14 @@ internal static class RevoltSecession
         var read = RevolutionService.Read(sim, city);
         // A city that may not secede (a capital, a last city) does not count, so it never breaks away the moment
         // that changes with no warning on its screen.
-        if (sim.Rules().CityCapture.ValidateSecession(sim, city.Id) is not null)
-        {
-            if (read.RevoltTurns > 0) RevolutionService.Edit(sim, city).RevoltTurns = 0;
-            return;
-        }
+        bool canSecede = sim.Rules().CityCapture.ValidateSecession(sim, city.Id) is null;
         bool unrest = RevolutionService.UnrestTimer(sim, city) is not null;
-        if (read.InstabilityIndex >= rules.MutinyThreshold || unrest) RevolutionService.Edit(sim, city).RevoltTurns++;
-        else if (read.InstabilityIndex < rules.WarningThreshold && read.RevoltTurns > 0) RevolutionService.Edit(sim, city).RevoltTurns = 0;
-        if (TurnsLeft(sim, city, RevolutionService.Read(sim, city), rules) != 0) return;
+        bool needsWrite = (!canSecede && read.RevoltTurns > 0)
+            || (canSecede && (read.InstabilityIndex >= rules.MutinyThreshold || unrest
+                || (read.InstabilityIndex < rules.WarningThreshold && read.RevoltTurns > 0)));
+        if (needsWrite)
+            RevolutionService.Edit(sim, city).AdvanceRevolt(rules.WarningThreshold, rules.MutinyThreshold, unrest, canSecede);
+        if (!canSecede || TurnsLeft(sim, city, RevolutionService.Read(sim, city), rules) != 0) return;
         // The Revolution state is reset by the secession itself: the new nation's capital starts calm.
         sim.Rules().CityCapture.Secede(sim, city.Id, new SecessionTerms(rules.SecessionWar, rules.SecessionGarrison));
     }

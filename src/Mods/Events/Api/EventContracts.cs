@@ -4,7 +4,7 @@ using Ariel.Game;
 namespace Ariel.Mods.Events;
 
 /// <summary>Strongly-typed allocation-free key for event trigger cooldowns.</summary>
-public readonly record struct EventCooldownKey : IComparable<EventCooldownKey>
+public readonly record struct EventCooldownKey : ICanonicalStringKey<EventCooldownKey>
 {
     public int Player { get; }
     public string Trigger { get; }
@@ -81,8 +81,9 @@ public sealed class EventState
 {
     public int NextEventId { get; set; } = 1;
     public List<PendingEvent> Pending { get; set; } = [];
-    /// <summary>Last turn an event happened, keyed "player:trigger".</summary>
-    public SortedDictionary<string, int> LastFired { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Last turn an event happened, keyed by <see cref="EventCooldownKey"/>.</summary>
+    [JsonConverter(typeof(CanonicalKeyMapConverterFactory))]
+    public SortedDictionary<EventCooldownKey, int> LastFired { get; set; } = new();
 
     [JsonIgnore]
     public bool HasPending => Pending.Count > 0;
@@ -116,7 +117,7 @@ public sealed class EventState
 
     /// <summary>Records the turn an event trigger fired for a player using a typed cooldown key.</summary>
     public void RecordFired(EventCooldownKey key, int turn) =>
-        LastFired[key.Key] = turn;
+        LastFired[key] = turn;
 
     /// <summary>Records the turn an event trigger fired for a player.</summary>
     public void RecordFired(int player, string trigger, int turn) =>
@@ -124,7 +125,7 @@ public sealed class EventState
 
     /// <summary>Returns the last turn an event trigger fired for a player, or null if it has never fired.</summary>
     public int? GetLastFired(EventCooldownKey key) =>
-        LastFired.TryGetValue(key.Key, out int turn) ? turn : null;
+        LastFired.TryGetValue(key, out int turn) ? turn : null;
 
     /// <summary>Returns the last turn an event trigger fired for a player, or null if it has never fired.</summary>
     public int? GetLastFired(int player, string trigger) =>

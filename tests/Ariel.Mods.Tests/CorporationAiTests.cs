@@ -35,7 +35,8 @@ public sealed class CorporationAiTests(ITestOutputHelper output)
         if (openBorders)
         {
             foreach (var tech in sim.Content.Get<TechDef>().All.Where(t => t.OpenBordersTrading)) sim.TeamOf(0).Techs.Add(tech.Id);
-            P6RulesScenario.Apply(sim, new SignOpenBordersCommand { Player = 0, Target = 1 });
+            P6RulesScenario.Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.OpenBorders)] });
+            P6RulesScenario.Apply(sim, new ExecuteDealCommand { Player = 1, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id });
         }
         return (sim, hq, own, foreign);
     }
@@ -190,7 +191,8 @@ public sealed class CorporationAiTests(ITestOutputHelper output)
         // spreading leaves, so the founder is also given the savings a corporation's owner would have put by.
         sim.State.PlayerById(0).Treasury += 2000;
         foreach (var other in sim.State.Players.Where(p => p.Id != 0 && PlayerRules.IsNation(sim, p.Id)))
-            sim.TryApply(new SignOpenBordersCommand { Player = 0, Target = other.Id }, out _);
+            if (sim.TryApply(new ProposeDealCommand { Player = 0, Target = other.Id, Items = [new(0, TradeItemKind.OpenBorders)] }, out _))
+                sim.TryApply(new ExecuteDealCommand { Player = other.Id, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id }, out _);
     }
 
     [Fact]

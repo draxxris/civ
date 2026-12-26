@@ -18,11 +18,16 @@ public sealed record Resolution(string Vote, int Target = -1);
 /// by then abstains.</summary>
 public sealed class VoteSession
 {
+    /// <summary>Monotonic per-council session identifier used to bind ballots and domain events to this session.</summary>
+    public int Id { get; set; }
     public Resolution Resolution { get; set; } = new("");
     public int OpenedTurn { get; set; }
     /// <summary>Ballots cast, by player id.</summary>
     public SortedDictionary<int, Ballot> Ballots { get; set; } = [];
 }
+
+/// <summary>Explicit parliamentary lifecycle phase of a founded council.</summary>
+public enum CouncilPhase { Idle, AwaitingProposal, Voting }
 
 /// <summary>One council's saved state, from the turn it was founded.</summary>
 public sealed class CouncilState
@@ -37,6 +42,8 @@ public sealed class CouncilState
     public int SecretaryTimer { get; set; }
     /// <summary>The elected secretary's team, or null.</summary>
     public int? Secretary { get; set; }
+    /// <summary>Next monotonic session identifier to assign when opening a vote session.</summary>
+    public int NextSessionId { get; set; } = 1;
     /// <summary>The turn the secretary was asked to put a resolution, while it has not; null otherwise.</summary>
     public int? AwaitingProposal { get; set; }
     public VoteSession? Session { get; set; }
@@ -46,6 +53,42 @@ public sealed class CouncilState
     public SortedSet<int> Defiant { get; set; } = [];
     /// <summary>Teams under the council's sanctions: voting members do not trade with them.</summary>
     public SortedSet<int> Sanctioned { get; set; } = [];
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public CouncilPhase Phase => Session is not null
+        ? CouncilPhase.Voting
+        : AwaitingProposal is not null ? CouncilPhase.AwaitingProposal : CouncilPhase.Idle;
+
+    public void RequestProposal(int turn)
+    {
+        Session = null;
+        AwaitingProposal = turn;
+    }
+
+    public void ClearProposal() => AwaitingProposal = null;
+
+    public VoteSession OpenSession(Resolution resolution, int turn)
+    {
+        AwaitingProposal = null;
+        int id = Math.Max(1, NextSessionId);
+        NextSessionId = id + 1;
+        Session = new VoteSession { Id = id, Resolution = resolution, OpenedTurn = turn };
+        return Session;
+    }
+
+    public VoteSession? CloseSession()
+    {
+        var session = Session;
+        Session = null;
+        return session;
+    }
+
+    public void VacateSecretary()
+    {
+        Secretary = null;
+        SecretaryTimer = 0;
+        AwaitingProposal = null;
+    }
 }
 
 /// <summary>Saved councils, by <see cref="VoteSourceDef"/> id. A council is here from its founding on.</summary>
@@ -83,7 +126,7 @@ public interface IVotesService
     IReadOnlyList<Resolution> Proposals(Simulation sim, string source);
     string? ValidateProposal(Simulation sim, int player, string source, Resolution resolution);
     void Propose(Simulation sim, int player, string source, Resolution resolution);
-    string? ValidateBallot(Simulation sim, int player, string source, Ballot ballot);
+    string? ValidateBallot(Simulation sim, int player, string source, int sessionId, Ballot ballot);
     void Cast(Simulation sim, int player, string source, Ballot ballot);
     /// <summary>Whether the member may defy this resolution (it would be bound by it, and is not the secretary).</summary>
     bool MayDefy(Simulation sim, int player, string source, Resolution resolution);
@@ -110,15 +153,16 @@ public sealed class ProposeResolutionCommand : GameCommand
 public sealed class CastVoteCommand : GameCommand
 {
     public string Source { get; init; } = "";
+    public int SessionId { get; init; }
     public VoteChoice Choice { get; init; }
     public int Candidate { get; init; } = -1;
-    public override string? Validate(Simulation sim) => Councils.Service(sim).ValidateBallot(sim, Player, Source, new(Choice, Candidate));
+    public override string? Validate(Simulation sim) => Councils.Service(sim).ValidateBallot(sim, Player, Source, SessionId, new(Choice, Candidate));
     public override void Apply(Simulation sim) => Councils.Service(sim).Cast(sim, Player, Source, new(Choice, Candidate));
 }
 
 /// <summary>A council sat for the first time.</summary>
 public sealed record CouncilFounded(string Source, int Player) : DomainEvent;
 /// <summary>A council opened a vote.</summary>
-public sealed record SessionOpened(string Source, Resolution Resolution) : DomainEvent;
+public sealed record SessionOpened(string Source, Resolution Resolution, int SessionId) : DomainEvent;
 /// <summary>A council's vote ended. <paramref name="Winner"/> is the elected team, or -1.</summary>
-public sealed record ResolutionDecided(string Source, Resolution Resolution, bool Passed, int Winner) : DomainEvent;
+public sealed record ResolutionDecided(string Source, Resolution Resolution, bool Passed, int Winner, int SessionId) : DomainEvent;

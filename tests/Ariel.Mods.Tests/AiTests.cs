@@ -460,14 +460,17 @@ public sealed class AiTests(LoadedMods mods, ITestOutputHelper output) : IClassF
         Assert.True(sim.TryApply(codec.Decode(codec.Encode(war)), out var error), error);
         Assert.Contains(1, sim.TeamOf(0).Wars); Assert.Contains(0, sim.TeamOf(1).Wars);
         var loaded = SaveGame.Load(mods.Content, SaveGame.Save(sim));
-        var peace = codec.Decode("{\"type\":\"relations:make_peace\",\"data\":{\"player\":0,\"target\":1}}");
+        var proposePeace = codec.Decode(codec.Encode(new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.PeaceTreaty)] }));
         ulong before = sim.ComputeHash();
-        Assert.False(sim.TryApply(peace, out _));
+        Assert.False(sim.TryApply(proposePeace, out _));
         Assert.Equal(before, sim.ComputeHash());
         Assert.Equal(before, loaded.ComputeHash());
         sim.State.Turn += 12; loaded.State.Turn += 12;
-        Assert.True(sim.TryApply(peace, out error), error);
-        Assert.True(loaded.TryApply(peace, out error), error);
+        Assert.True(sim.TryApply(proposePeace, out error), error);
+        Assert.True(loaded.TryApply(proposePeace, out error), error);
+        var acceptPeace = codec.Decode(codec.Encode(new ExecuteDealCommand { Player = 1, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id }));
+        Assert.True(sim.TryApply(acceptPeace, out error), error);
+        Assert.True(loaded.TryApply(acceptPeace, out error), error);
         Assert.Empty(sim.TeamOf(0).Wars); Assert.Empty(sim.TeamOf(1).Wars);
         Assert.Equal(sim.ComputeHash(), loaded.ComputeHash());
     }
@@ -479,10 +482,10 @@ public sealed class AiTests(LoadedMods mods, ITestOutputHelper output) : IClassF
         sim.Rules().Relations.EstablishContact(sim, 0, 1); // A war needs contact.
         var codec = new CommandCodec(mods.Content);
         var war = codec.Decode("{\"type\":\"relations:declare_war\",\"data\":{\"player\":0,\"target\":1}}");
-        var peace = codec.Decode("{\"type\":\"relations:make_peace\",\"data\":{\"player\":0,\"target\":1}}");
         Assert.True(sim.TryApply(war, out var error), error);
         sim.State.Turn += 12; // Minimum war duration before a treaty.
-        Assert.True(sim.TryApply(peace, out error), error);
+        Assert.True(sim.TryApply(new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.PeaceTreaty)] }, out error), error);
+        Assert.True(sim.TryApply(new ExecuteDealCommand { Player = 1, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id }, out error), error);
         var loaded = SaveGame.Load(mods.Content, SaveGame.Save(sim));
         ulong before = sim.ComputeHash();
         Assert.False(sim.TryApply(war, out error)); Assert.Contains("peace treaty", error);

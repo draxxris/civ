@@ -43,6 +43,11 @@ public sealed class DiplomacyRulesTests
         Assert.False(sim.TryApply(command, out var error)); Assert.Contains(reason, error!); Assert.Equal(before, sim.ComputeHash());
     }
     private static void Meet(Simulation sim, int a = 0, int b = 1) => sim.Rules().Relations.EstablishContact(sim, sim.TeamOf(a).Id, sim.TeamOf(b).Id);
+    private static void Agree(Simulation sim, int proposer, int recipient, TradeItemKind treaty)
+    {
+        Apply(sim, new ProposeDealCommand { Player = proposer, Target = recipient, Items = [new(proposer, treaty)] });
+        Apply(sim, new ExecuteDealCommand { Player = recipient, Deal = Service(sim).Deals(sim).Last().Id });
+    }
     private static City City(Simulation sim, int owner, int tile)
     {
         var city = new City { Id = sim.State.NextCityId++, Owner = owner, Position = sim.State.Grid.HexOf(new(tile)), Population = 5 };
@@ -139,7 +144,7 @@ public sealed class DiplomacyRulesTests
         Apply(sim, new DeclareWarCommand { Player = 1, Target = 0 });
         var war = Service(sim).GetAttitude(sim, 0, 1); Assert.Contains(war.Ledger.Lines, l => l.Source == "diplomacy:war_history" && l.Amount == -3);
         Assert.Contains(war.Ledger.Lines, l => l.Source == "diplomacy:war" && l.Amount == -3);
-        sim.State.Turn += 12; Apply(sim, new MakePeaceCommand { Player = 0, Target = 1 });
+        sim.State.Turn += 12; Agree(sim, 0, 1, TradeItemKind.PeaceTreaty);
         sim.State.Turn += 10; Assert.Contains(Service(sim).GetAttitude(sim, 0, 1).Ledger.Lines, l => l.Source == "diplomacy:years_of_peace" && l.Amount == 2);
     }
     [Fact]
@@ -154,7 +159,7 @@ public sealed class DiplomacyRulesTests
         sim.State.AddUnit(unit); sim.Rules().Units.Initialize(sim, unit.Id);
         var movement = sim.Rules().Movement;
         Assert.Equal("Closed borders", movement.CanEnter(sim, unit.Id, new(40), new(41)));
-        Apply(sim, new SignOpenBordersCommand { Player = 0, Target = 1 });
+        Agree(sim, 0, 1, TradeItemKind.OpenBorders);
         Assert.Null(movement.CanEnter(sim, unit.Id, new(40), new(41))); Assert.Equal(foreign.Id, Assert.Single(trade.Calculate(sim, home.Id).Routes).PartnerCity);
         var mercantilism = sim.Content.Get<CivicTradeDef>().All.First(c => c.NoForeignTrade);
         sim.State.PlayerById(1).Civics["economy"] = mercantilism.Target;
@@ -165,8 +170,8 @@ public sealed class DiplomacyRulesTests
     public void Techless_teams_cannot_bypass_content_unlocks()
     {
         var sim = Scenario(false); Meet(sim);
-        Reject(sim, new SignOpenBordersCommand { Player = 0, Target = 1 }, "no team has researched the technology enabling open borders");
-        Reject(sim, new SignDefensivePactCommand { Player = 0, Target = 1 }, "no team has researched the technology enabling defensive pacts");
+        Reject(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.OpenBorders)] }, "no team has researched the technology enabling open borders");
+        Reject(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.DefensivePact)] }, "no team has researched the technology enabling defensive pacts");
         Reject(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.Gold)] },
             "no team has researched the technology enabling dinar trading");
     }
@@ -178,7 +183,7 @@ public sealed class DiplomacyRulesTests
     {
         var sim = Scenario(false); Meet(sim);
         sim.TeamOf(0).Techs.Add("research:woodworking");
-        var borders = new SignOpenBordersCommand { Player = 0, Target = 1 };
+        var borders = new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.OpenBorders)] };
         var proposal = new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.Technology, "research:woodworking")] };
         Reject(sim, borders, "open borders");
         Reject(sim, proposal, "technology trading");
@@ -190,8 +195,9 @@ public sealed class DiplomacyRulesTests
             return;
         }
         Apply(sim, borders);
+        Apply(sim, new ExecuteDealCommand { Player = 1, Deal = Service(sim).Deals(sim).Last().Id });
         Apply(sim, proposal);
-        Apply(sim, new ExecuteDealCommand { Player = 1, Deal = Service(sim).Deals(sim).Single().Id });
+        Apply(sim, new ExecuteDealCommand { Player = 1, Deal = Service(sim).Deals(sim).Last().Id });
         Assert.True(sim.KnowsTech(1, "research:woodworking"));
     }
     [Theory]
@@ -255,15 +261,15 @@ public sealed class DiplomacyRulesTests
         var content = ModLoader.Build(mods.Sources.Append(custom));
         var sim = GameFactory.Scenario(content);
         Meet(sim);
-        Apply(sim, new SignOpenBordersCommand { Player = 0, Target = 1 });
-        Apply(sim, new SignDefensivePactCommand { Player = 0, Target = 1 });
+        Agree(sim, 0, 1, TradeItemKind.OpenBorders);
+        Agree(sim, 0, 1, TradeItemKind.DefensivePact);
         sim.TeamOf(0).Techs.Add("research:mysticism");
         var proposal = new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.Technology, "research:mysticism")] };
         if (disabled) Reject(sim, proposal, "technology trading is disabled");
         else
         {
             Apply(sim, proposal);
-            Apply(sim, new ExecuteDealCommand { Player = 1, Deal = Service(sim).Deals(sim).Single().Id });
+            Apply(sim, new ExecuteDealCommand { Player = 1, Deal = Service(sim).Deals(sim).Last().Id });
             Assert.True(sim.KnowsTech(1, "research:mysticism"));
         }
     }
@@ -271,12 +277,12 @@ public sealed class DiplomacyRulesTests
     public void Defensive_partners_join_against_aggressors_and_offensive_wars_cancel_the_aggressors_pacts()
     {
         var sim = Scenario(); Meet(sim, 0, 1); Meet(sim, 1, 2); Meet(sim, 0, 3);
-        Apply(sim, new SignDefensivePactCommand { Player = 1, Target = 2 }); Apply(sim, new SignDefensivePactCommand { Player = 0, Target = 3 });
+        Agree(sim, 1, 2, TradeItemKind.DefensivePact); Agree(sim, 0, 3, TradeItemKind.DefensivePact);
         Apply(sim, new DeclareWarCommand { Player = 0, Target = 1 });
         Assert.Contains(0, sim.TeamOf(2).Wars); Assert.Contains(2, sim.TeamOf(0).Wars); Assert.DoesNotContain(1, sim.TeamOf(3).Wars);
         Assert.False(Service(sim).HasDefensivePact(sim, 0, 3));
-        Reject(sim, new MakePeaceCommand { Player = 0, Target = 1 }, "recent");
-        sim.State.Turn += 12; Apply(sim, new MakePeaceCommand { Player = 0, Target = 1 });
+        Reject(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.PeaceTreaty)] }, "recent");
+        sim.State.Turn += 12; Agree(sim, 0, 1, TradeItemKind.PeaceTreaty);
         Reject(sim, new DeclareWarCommand { Player = 0, Target = 1 }, "recent");
         sim.State.Turn += 10; Apply(sim, new DeclareWarCommand { Player = 0, Target = 1 });
     }
@@ -303,7 +309,7 @@ public sealed class DiplomacyRulesTests
     public void War_cancels_binding_deals_and_save_load_resumes_contracts_and_turns_with_equal_hashes()
     {
         var sim = Scenario(); Meet(sim);
-        Apply(sim, new SignOpenBordersCommand { Player = 0, Target = 1 });
+        Agree(sim, 0, 1, TradeItemKind.OpenBorders);
         Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.GoldPerTurn, Amount: 2)] });
         int deal = Service(sim).Deals(sim).Last().Id; Apply(sim, new ExecuteDealCommand { Player = 1, Deal = deal });
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim)); Assert.Equal(sim.ComputeHash(), loaded.ComputeHash());
@@ -474,18 +480,93 @@ public sealed class DiplomacyRulesTests
     public void Declaring_war_consumes_the_victims_defensive_pacts()
     {
         var sim = Scenario(); Meet(sim, 0, 1); Meet(sim, 1, 2);
-        Apply(sim, new SignDefensivePactCommand { Player = 1, Target = 2 });
+        Agree(sim, 1, 2, TradeItemKind.DefensivePact);
         Apply(sim, new DeclareWarCommand { Player = 0, Target = 1 });
         Assert.Contains(0, sim.TeamOf(2).Wars);
         Assert.False(Service(sim).HasDefensivePact(sim, 1, 2));
     }
 
     [Fact]
+    public void Call_to_arms_also_dissolves_allies_third_party_defensive_pacts()
+    {
+        var sim = Scenario();
+        Meet(sim, 0, 1); Meet(sim, 1, 2); Meet(sim, 2, 3);
+        Agree(sim, 1, 2, TradeItemKind.DefensivePact);
+        Agree(sim, 2, 3, TradeItemKind.DefensivePact);
+
+        // 0 attacks 1 -> 2 is called to arms against 0 -> 2's defensive pact with 3 must also be dissolved.
+        Apply(sim, new DeclareWarCommand { Player = 0, Target = 1 });
+        Assert.Contains(0, sim.TeamOf(2).Wars);
+        Assert.False(Service(sim).HasDefensivePact(sim, 1, 2));
+        Assert.False(Service(sim).HasDefensivePact(sim, 2, 3));
+    }
+
+    [Fact]
+    public void Bilateral_treaties_cannot_be_forced_unilaterally_without_recipient_consent()
+    {
+        var sim = Scenario();
+        Meet(sim, 0, 1);
+        var codec = new CommandCodec(sim.Content);
+
+        // Unilateral bilateral treaty commands are not registered.
+        Assert.Throws<KeyNotFoundException>(() => codec.Decode("{\"type\":\"relations:make_peace\",\"data\":{\"player\":0,\"target\":1}}"));
+        Assert.Throws<KeyNotFoundException>(() => codec.Decode("{\"type\":\"diplomacy:open_borders\",\"data\":{\"player\":0,\"target\":1}}"));
+        Assert.Throws<KeyNotFoundException>(() => codec.Decode("{\"type\":\"diplomacy:defensive_pact\",\"data\":{\"player\":0,\"target\":1}}"));
+
+        // Proposing open borders or defensive pact does not activate them until recipient accepts.
+        Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.OpenBorders), new(0, TradeItemKind.DefensivePact)] });
+        int dealId = Service(sim).Deals(sim).Last().Id;
+        Assert.False(Service(sim).HasOpenBorders(sim, 0, 1));
+        Assert.False(Service(sim).HasDefensivePact(sim, 0, 1));
+        Reject(sim, new ExecuteDealCommand { Player = 0, Deal = dealId }, "only the recipient");
+        Assert.False(Service(sim).HasOpenBorders(sim, 0, 1));
+        Apply(sim, new ExecuteDealCommand { Player = 1, Deal = dealId });
+        Assert.True(Service(sim).HasOpenBorders(sim, 0, 1));
+        Assert.True(Service(sim).HasDefensivePact(sim, 0, 1));
+
+        // Same for peace after war.
+        Apply(sim, new DeclareWarCommand { Player = 0, Target = 1 });
+        sim.State.Turn += RelationRules.MinimumWarTurns;
+        Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.PeaceTreaty)] });
+        int peaceId = Service(sim).Deals(sim).Last().Id;
+        Assert.Contains(1, sim.TeamOf(0).Wars);
+        Reject(sim, new ExecuteDealCommand { Player = 0, Deal = peaceId }, "only the recipient");
+        Assert.Contains(1, sim.TeamOf(0).Wars);
+        Apply(sim, new ExecuteDealCommand { Player = 1, Deal = peaceId });
+        Assert.DoesNotContain(1, sim.TeamOf(0).Wars);
+    }
+
+    [Fact]
+    public void ProposeDeal_always_assigns_fresh_unique_item_ids_even_when_caller_supplies_duplicates()
+    {
+        var sim = Scenario(); Meet(sim);
+        sim.TeamOf(0).Techs.Add("research:currency");
+        Apply(sim, new ProposeDealCommand
+        {
+            Player = 0,
+            Target = 1,
+            Items =
+            [
+                new(0, TradeItemKind.GoldPerTurn, Amount: 2, Id: 7),
+                new(1, TradeItemKind.GoldPerTurn, Amount: 3, Id: 7),
+            ]
+        });
+        var deal = Service(sim).Deals(sim).Last();
+        Assert.Equal([1, 2], deal.Items.Select(i => i.Id).ToArray());
+        Apply(sim, new ExecuteDealCommand { Player = 1, Deal = deal.Id });
+        sim.State.Turn += 10;
+        Apply(sim, new CancelTradeItemCommand { Player = 0, Deal = deal.Id, ItemId = 1 });
+        var remaining = Service(sim).Deals(sim).Single(d => d.Id == deal.Id);
+        Assert.Single(remaining.Items);
+        Assert.Equal(2, remaining.Items[0].Id);
+    }
+
+    [Fact]
     public void Agreements_can_be_cancelled_after_ten_turns_but_are_binding_before()
     {
         var sim = Scenario(); Meet(sim, 0, 1);
-        Apply(sim, new SignOpenBordersCommand { Player = 0, Target = 1 });
-        Apply(sim, new SignDefensivePactCommand { Player = 0, Target = 1 });
+        Agree(sim, 0, 1, TradeItemKind.OpenBorders);
+        Agree(sim, 0, 1, TradeItemKind.DefensivePact);
         Assert.True(Service(sim).HasOpenBorders(sim, 0, 1));
         Assert.True(Service(sim).HasDefensivePact(sim, 0, 1));
 
@@ -508,8 +589,8 @@ public sealed class DiplomacyRulesTests
     public void War_dissolves_pacts_and_pacts_cannot_be_signed_while_at_war()
     {
         var sim = Scenario(); Meet(sim, 0, 1);
-        Apply(sim, new SignOpenBordersCommand { Player = 0, Target = 1 });
-        Apply(sim, new SignDefensivePactCommand { Player = 0, Target = 1 });
+        Agree(sim, 0, 1, TradeItemKind.OpenBorders);
+        Agree(sim, 0, 1, TradeItemKind.DefensivePact);
         Assert.True(Service(sim).HasOpenBorders(sim, 0, 1));
         Assert.True(Service(sim).HasDefensivePact(sim, 0, 1));
 
@@ -519,8 +600,8 @@ public sealed class DiplomacyRulesTests
         Assert.False(Service(sim).HasDefensivePact(sim, 0, 1));
 
         // Pacts cannot be signed while at war
-        Reject(sim, new SignOpenBordersCommand { Player = 0, Target = 1 }, "at war");
-        Reject(sim, new SignDefensivePactCommand { Player = 0, Target = 1 }, "at war");
+        Reject(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.OpenBorders)] }, "at war");
+        Reject(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.DefensivePact)] }, "at war");
     }
 
     [Fact]

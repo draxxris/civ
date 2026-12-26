@@ -540,8 +540,11 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
         enemy.Health = 100;
         Call(ctx, "Refresh");
         Check();
-        var peace = new MakePeaceCommand { Player = 0, Target = 1 };
-        Assert.True(issue(peace));
+        var proposePeace = new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.PeaceTreaty)] };
+        Assert.True(issue(proposePeace));
+        var acceptPeace = new ExecuteDealCommand { Player = 1, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id };
+        Assert.True(sim.TryApply(acceptPeace, out var peaceError), peaceError);
+        Call(ctx, "Refresh");
         Check();
     }
 

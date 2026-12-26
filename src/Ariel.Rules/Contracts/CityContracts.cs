@@ -92,7 +92,7 @@ public interface ICityRequirementService
     bool Passes(Requirement.Leaf leaf, RequirementContext context);
 }
 /// <summary>Strongly-typed allocation-free key for paused city production progress.</summary>
-public readonly record struct ProductionKey : IComparable<ProductionKey>
+public readonly record struct ProductionKey : ICanonicalStringKey<ProductionKey>
 {
     public string Kind { get; }
     public string ContentId { get; }
@@ -199,16 +199,17 @@ public sealed class CityRuleState
     public SortedDictionary<int, long> CultureHundredths { get; set; } = new();
     public long GreatPeopleProgress { get; set; }
     public SortedDictionary<string, long> GreatPeopleWeights { get; set; } = new(StringComparer.Ordinal);
-    public SortedDictionary<string, long> PausedProduction { get; set; } = new(StringComparer.Ordinal);
+    [JsonConverter(typeof(CanonicalKeyMapConverterFactory))]
+    public SortedDictionary<ProductionKey, long> PausedProduction { get; set; } = new();
 
     public long GetPausedProgress(ProductionKey key) =>
-        PausedProduction.GetValueOrDefault(key.Key);
+        PausedProduction.GetValueOrDefault(key);
 
     public void SetPausedProgress(ProductionKey key, long progress) =>
-        PausedProduction[key.Key] = progress;
+        PausedProduction[key] = progress;
 
     public bool RemovePausedProgress(ProductionKey key) =>
-        PausedProduction.Remove(key.Key);
+        PausedProduction.Remove(key);
 
     /// <summary>Transient two-phase commit payload set at CityProduction and consumed at CityCompletion; never serialized.</summary>
     [JsonIgnore] public CompletedOrderBatch? PendingCommit { get; set; }

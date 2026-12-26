@@ -331,7 +331,7 @@ internal sealed partial class DiplomacyService
         var state = Edit(sim);
         int id = state.NextDealId++;
         int nextItemId = 1;
-        var canonicalItems = items.Select(i => i.Id > 0 ? i : i with { Id = nextItemId++ }).ToList();
+        var canonicalItems = items.Select(i => i with { Id = nextItemId++ }).ToList();
         if (counterTo is { } answered) Deal(sim, answered)!.Status = DiplomaticDealStatus.Cancelled;
         state.Deals.Add(new()
         {
