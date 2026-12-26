@@ -22,9 +22,16 @@ public sealed class EraDef : GameContentDef
     public int SimulatedStartCities { get; init; } = 0;
     /// <summary>City defenders given to each of those cities.</summary>
     public int SimulatedStartDefenders { get; init; } = 0;
-    /// <summary>Size of each of those cities but the capital; zero leaves them as founded.</summary>
+    /// <summary>Whether a simulated start in this era improves the land round its cities with what the nation knows how
+    /// to build.</summary>
+    public bool SimulatedStartImprovesLand { get; init; } = false;
+    /// <summary>How many upgrades a settlement improvement laid by a simulated start has already been through, as far as
+    /// its line goes and the nation knows: with a cottage line, 1 is a hamlet and 3 a town.</summary>
+    public int SimulatedStartSettlementGrowth { get; init; } = 0;
+    /// <summary>Largest size of each of those cities but the capital; zero means the founded size. A city starts at the
+    /// largest size up to this that its land holds.</summary>
     public int SimulatedStartPopulation { get; init; } = 0;
-    /// <summary>Size of the capital; zero leaves it as founded.</summary>
+    /// <summary>Largest size of the capital; zero means the founded size.</summary>
     public int SimulatedStartCapitalPopulation { get; init; } = 0;
     /// <summary>The general production building this era introduces. A simulated start in a later era gives each city
     /// the one of the latest earlier era that names any.</summary>

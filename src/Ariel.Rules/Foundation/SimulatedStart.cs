@@ -7,7 +7,8 @@ namespace Ariel.Rules.Foundation;
 
 /// <summary>The simulated start: every nation begins with its era's number of cities, joined by roads. Capitals are
 /// founded first and then one city per nation per round, so no nation takes all the good land by going first. A nation
-/// gets as many cities as fit on the land it can walk from its start.</summary>
+/// gets as many cities as fit on the land it can walk from its start. The land round them is then improved and each
+/// city sized to what it can hold.</summary>
 internal static class SimulatedStart
 {
     internal const string Option = "foundation:gameoption_simulated_start";
@@ -49,9 +50,10 @@ internal static class SimulatedStart
         foreach (var city in founded)
             commands.Establish(sim, city, capitals.Contains(city.Position)
                 ? era.SimulatedStartCapitalPopulation : era.SimulatedStartPopulation, building);
-        // Later cities and their borders change what an earlier one can work, and each has grown since it was founded.
-        foreach (var city in founded) sim.Rules().CityWork.Assign(sim, city.Id);
+        // Roads first: what an improvement gives can depend on the road through it.
         foreach (int player in players) LandLinks.Join(sim, player, cities[player]);
+        if (era.SimulatedStartImprovesLand) SimulatedStartLand.Improve(sim, era, founded);
+        SimulatedStartSizes.Fit(sim, founded, capitals);
         return cities;
     }
 

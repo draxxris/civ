@@ -19,7 +19,7 @@ internal sealed class BuildEligibility(IWaterService water)
         if (unit is null || unit.Owner != player) return "Worker is not owned by this player";
         if (tile.Value < 0 || tile.Value >= sim.State.Plots.Length) return "Off map";
         if (!sim.Content.TryGet<S.BuildDef>(buildId, out var build)) return "Unknown build";
-        return Worker(sim, unit, build, continuing) ?? Prerequisites(sim, unit, tile, build)
+        return Worker(sim, unit, build, continuing) ?? Prerequisites(sim, unit.Owner, unit, tile, build)
             ?? Location(sim, player, tile, build);
     }
     /// <summary>The checks of <see cref="ValidateAt"/> that <see cref="ValidatePlot"/> leaves out: the worker's own and the
@@ -30,7 +30,14 @@ internal sealed class BuildEligibility(IWaterService water)
         if (unit is null || unit.Owner != player) return "Worker is not owned by this player";
         if (tile.Value < 0 || tile.Value >= sim.State.Plots.Length) return "Off map";
         if (!sim.Content.TryGet<S.BuildDef>(buildId, out var build)) return "Unknown build";
-        return Worker(sim, unit, build, false) ?? Prerequisites(sim, unit, tile, build);
+        return Worker(sim, unit, build, false) ?? Prerequisites(sim, unit.Owner, unit, tile, build);
+    }
+    /// <summary>The checks of <see cref="ValidateAt"/> that hold without a worker.</summary>
+    internal string? ValidateUnmanned(Simulation sim, int player, TileId tile, string buildId)
+    {
+        if (tile.Value < 0 || tile.Value >= sim.State.Plots.Length) return "Off map";
+        if (!sim.Content.TryGet<S.BuildDef>(buildId, out var build)) return "Unknown build";
+        return Prerequisites(sim, player, null, tile, build) ?? Location(sim, player, tile, build);
     }
     /// <summary>The checks of <see cref="ValidateAt"/> that depend on the plot and the player alone, not the worker.</summary>
     internal string? ValidatePlot(Simulation sim, int player, TileId tile, string buildId)
@@ -50,11 +57,11 @@ internal sealed class BuildEligibility(IWaterService water)
         var definition = sim.Content.Get<S.UnitDef>(unit.Type);
         return definition.WorkRate <= 0 || !definition.Builds.GetValueOrDefault(build.Id) ? "Unit cannot perform this build" : null;
     }
-    private static string? Prerequisites(Simulation sim, Unit unit, TileId tile, S.BuildDef build)
+    private static string? Prerequisites(Simulation sim, int player, Unit? unit, TileId tile, S.BuildDef build)
     {
-        var context = new Ariel.Content.RequirementContext(sim, unit.Owner, Plot: tile, Unit: unit);
+        var context = new Ariel.Content.RequirementContext(sim, player, Plot: tile, Unit: unit);
         if (!sim.Content.Requirements.Passes(build.Requirements, context)) return "Build requirements are not satisfied";
-        if (build.ObsoleteTech is { } obsolete && sim.KnowsTech(unit.Owner, obsolete)) return "Build is obsolete";
+        if (build.ObsoleteTech is { } obsolete && sim.KnowsTech(player, obsolete)) return "Build is obsolete";
         var plot = sim.State.Plots[tile.Value];
         if (plot.Feature is not { } f || !build.FeatureEffects.TryGetValue(f, out var effect)) return null;
         return effect.AllowRemovalWithoutProduction || sim.Content.Requirements.Passes(effect.Requirements, context)

@@ -32,6 +32,15 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         _eligibility.ValidatePlot(sim, player, tile, build);
     public string? ValidateWorker(Simulation sim, int player, int unit, TileId tile, string build) =>
         _eligibility.ValidateWorker(sim, player, unit, tile, build);
+    public string? ValidateUnmanned(Simulation sim, int player, TileId tile, string build) =>
+        _eligibility.ValidateUnmanned(sim, player, tile, build);
+    public void Lay(Simulation sim, TileId tile, string build)
+    {
+        var made = Projected(sim, tile, build);
+        var plot = sim.State.Plots[tile.Value];
+        (plot.Feature, plot.Improvement, plot.Route, plot.Disrepair) = (made.Feature, made.Improvement, made.Route, made.Disrepair);
+        plot.ImprovementTurns = 0;
+    }
     public WorkerBuildPreview Preview(Simulation sim, int player, int unit, TileId tile, string build)
     {
         var error = _eligibility.ValidateAt(sim, player, unit, tile, build);

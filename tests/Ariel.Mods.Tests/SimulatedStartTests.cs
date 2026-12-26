@@ -80,15 +80,19 @@ public sealed class SimulatedStartTests(LoadedMods mods) : IClassFixture<LoadedM
     [InlineData("modern", "cities:factory")]
     [InlineData("transhuman", "cities:manufacturing_plant")]
     [InlineData("future", "cities:nanofactory")]
-    public void Cities_start_at_their_era_size_with_the_earlier_production_building(string era, string? building)
+    public void Cities_are_sized_to_their_land_and_get_the_earlier_production_building(string era, string? building)
     {
         var sim = Create(mods.Content, era: "foundation:era_" + era);
         var numbers = mods.Content.Get<EraDef>("foundation:era_" + era);
         Assert.True(numbers.SimulatedStartCapitalPopulation > numbers.SimulatedStartPopulation);
+        var capitals = sim.State.Cities.Where(c => c.Buildings.Any(b => sim.Content.Get<BuildingDef>(b).Capital))
+            .ToDictionary(c => c.Owner);
         foreach (var city in sim.State.Cities)
         {
-            bool capital = city.Buildings.Any(b => sim.Content.Get<BuildingDef>(b).Capital);
-            Assert.Equal(capital ? numbers.SimulatedStartCapitalPopulation : numbers.SimulatedStartPopulation, city.Population);
+            bool capital = capitals[city.Owner] == city;
+            Assert.InRange(city.Population, 1, capital ? numbers.SimulatedStartCapitalPopulation : numbers.SimulatedStartPopulation);
+            if (!capital) Assert.True(city.Population < capitals[city.Owner].Population || city.Population == 1, city.Name);
+            Assert.Equal(0, sim.Rules().CityWellbeing.Calculate(sim, city.Id).Angry);
             if (building is null) continue;
             var civilization = sim.Content.Get<CivilizationDef>(sim.State.PlayerById(city.Owner).Civilization);
             var definition = sim.Content.Get<BuildingDef>(building);
@@ -195,6 +199,75 @@ public sealed class SimulatedStartTests(LoadedMods mods) : IClassFixture<LoadedM
         foreach (var player in sim.State.Players)
             Assert.Equal(player.Id != city.Owner, sim.State.Units.Any(u => u.Owner == player.Id && Founds(sim, u)));
     }
+
+    /// <summary>Improved land is what lets cities grow, and it survives a save with the same food in every city.</summary>
+    [Fact]
+    public void Improved_land_holds_larger_cities_and_reloads_the_same()
+    {
+        var sim = Create(mods.Content, era: Industrial);
+        var bare = With(context => context.Content<EraDef>().Override(
+            Copy(mods.Content.Get<EraDef>(Industrial), nameof(EraDef.SimulatedStartImprovesLand), false)));
+        Assert.True(sim.State.Cities.Sum(c => c.Population) > Create(bare, era: Industrial).State.Cities.Sum(c => c.Population));
+        foreach (var plot in sim.State.Plots.Where(p => p.Improvement is not null && p.Owner is not null))
+            Assert.Null(sim.State.CityAt(sim.State.Grid.HexOf(new TileId(Array.IndexOf(sim.State.Plots, plot)))));
+        var loaded = SaveGame.Load(mods.Content, SaveGame.Save(sim));
+        foreach (var city in sim.State.Cities)
+            Assert.Equal(sim.Rules().CityGrowth.Calculate(sim, city.Id).Difference,
+                loaded.Rules().CityGrowth.Calculate(loaded, city.Id).Difference);
+    }
+
+    /// <summary>Nothing names an improvement: a mod's better food improvement and its own settlement line are chosen by
+    /// what they give, and the line grows as far as it goes.</summary>
+    [Fact]
+    public void A_mods_own_improvements_are_used_without_being_named()
+    {
+        var content = WithImprovements(context =>
+        {
+            var farm = mods.Content.Get<ImprovementDef>("world:improvement_improvement_farm");
+            var cottage = mods.Content.Get<ImprovementDef>("world:improvement_improvement_cottage");
+            var paddy = Copy(Copy(Copy(farm, nameof(ContentDef.Id), "probe:paddy"), nameof(ImprovementDef.ImprovementUpgrade), null!),
+                nameof(ImprovementDef.IrrigatedYieldChange), new YieldVector(5, 0, 0));
+            var borough = Copy(Copy(cottage, nameof(ContentDef.Id), "probe:borough"), nameof(ImprovementDef.ImprovementUpgrade), null!);
+            var outpost = Copy(Copy(Copy(cottage, nameof(ContentDef.Id), "probe:outpost"), nameof(ImprovementDef.ImprovementUpgrade), "probe:borough"),
+                nameof(ImprovementDef.YieldChanges), new YieldVector(0, 0, 9));
+            foreach (var improvement in new[] { paddy, borough, outpost }) context.Content<ImprovementDef>().Register(improvement);
+            foreach (var (name, from, lays) in new[] { ("probe:build_paddy", "world:build_build_farm", "probe:paddy"),
+                         ("probe:build_outpost", "world:build_build_cottage", "probe:outpost") })
+                context.Content<BuildDef>().Register(Copy(Copy(mods.Content.Get<BuildDef>(from), nameof(ContentDef.Id), name),
+                    nameof(BuildDef.ImprovementType), lays));
+            // A mod brings its own worker for its builds: it cannot add to the list of another mod's unit.
+            var worker = mods.Content.Get<UnitDef>("military:worker");
+            context.Content<UnitDef>().Register(Copy(Copy(worker, nameof(ContentDef.Id), "probe:engineer"), nameof(UnitDef.Builds),
+                worker.Builds.SetItem("probe:build_paddy", true).SetItem("probe:build_outpost", true)));
+        });
+        var laid = Enumerable.Range(1, 3).SelectMany(seed => Create(content, era: Industrial, seed: (ulong)seed).State.Plots)
+            .Select(p => p.Improvement).ToHashSet();
+        Assert.Contains("probe:paddy", laid);
+        // Industrial grows a settlement twice; this line has one step.
+        Assert.Contains("probe:borough", laid);
+        Assert.DoesNotContain("probe:outpost", laid);
+    }
+
+    [Fact]
+    public void Content_with_nothing_to_build_still_starts()
+    {
+        var content = WithImprovements(context =>
+        {
+            foreach (var unit in mods.Content.Get<UnitDef>().All.Where(u => u.WorkRate > 0))
+                context.Content<UnitDef>().Override(Copy(unit, nameof(UnitDef.Builds), unit.Builds.Clear()));
+        });
+        var sim = Create(content, era: Industrial);
+        Assert.NotEmpty(sim.State.Cities);
+        Assert.All(sim.State.Plots.Where(p => p.Owner is not null && p.Improvement is not null),
+            p => Assert.True(sim.Content.Get<ImprovementDef>(p.Improvement!).Goody));
+    }
+
+    /// <summary>The shipped game with a test mod that may refer to the world and military content.</summary>
+    private ContentDb WithImprovements(Action<IModContext> changes) => ModLoader.Build(mods.Sources.Append(new ModSource
+    {
+        Manifest = new() { Id = "probe", Version = "1", Dependencies = ["foundation", "world", "military"], References = ["foundation", "world", "military", "research", "peoples", "cities", "economy"] },
+        Root = mods.Root, Instance = new Changes(changes),
+    }));
 
     /// <summary>The shipped game with a test mod's changes on top.</summary>
     private ContentDb With(Action<IModContext> changes) => ModLoader.Build(mods.Sources.Append(new ModSource
