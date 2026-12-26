@@ -192,7 +192,6 @@ public sealed class AiContext
     public void MarkActed(Unit unit) => Done.Add(unit.Id);
     /// <summary>The treasury the economy planner keeps in hand for this empire; spend only what lies above it.</summary>
     public long GoldReserve => EconomyPlanner.Reserve(Cities.Count);
-    internal int IssuedCommands { get; private set; }
 
     // Work the built-in planners share within one turn, created on first use.
     private SitePlanner? _sites;
@@ -336,7 +335,6 @@ public sealed class AiContext
         bool ok = Sim.TryApply(command, out _);
         if (ok)
         {
-            IssuedCommands++;
             // Command application includes synchronous event callbacks (capture, culture, assignments, war).
             Refresh();
         }

@@ -9,14 +9,18 @@ namespace Ariel.Client;
 /// (setup for a player, the game or a capture's screen for a run that says what to start) and the game.</summary>
 public partial class Main : Node3D
 {
+    private enum AppScreen { None, ModManager, LoadingCatalog, Setup, MultiplayerLobby, StartingGame, InGame }
+
     private DebugOptions _debug = DebugOptions.Parse(OS.GetCmdlineUserArgs());
     /// <summary>How this launch reaches its first screen, decided in <see cref="_Ready"/> from the command line.</summary>
     private LaunchPlan _plan = null!;
+    private AppScreen _screen;
     private readonly Queue<string> _screenshotStages = new();
     private readonly Label _status = new() { Text = "Loading mods…" };
     private Task<GameCatalog>? _loading;
     private Task<GameSession>? _starting;
     private Task<MultiplayerGame>? _startingMultiplayer;
+    private Ariel.Net.ITransport? _startingTransport;
     private MultiplayerScreen? _multiplayerScreen;
     private MultiplayerGame? _multiplayer;
     private DebugMultiplayer? _debugMultiplayer;
@@ -146,7 +150,7 @@ public partial class Main : Node3D
             PollStarting();
             // While a world generates the main thread only waits, so it compiles the game view's shaders. Not during the
             // catalog load: the compile competes with the load's worker threads and delays it.
-            if (_starting is not null || _startingMultiplayer is not null) _shaderWarmup.Step();
+            if (_screen == AppScreen.StartingGame) _shaderWarmup.Step();
             if (_game is { } shown && !shown.CanShow(shown.Session.Sim)) RebuildGameView(shown);
             if (_debugMultiplayer != null && _multiplayer != null && _framesSinceReady < 0 && _debugMultiplayer.Drive(_multiplayer))
             {
@@ -261,9 +265,31 @@ public partial class Main : Node3D
         }).CallDeferred();
     }
 
+    /// <summary>Deterministically tears down the previous screen before entering <paramref name="next"/>.</summary>
+    private void TransitionTo(AppScreen next)
+    {
+        _modManager?.QueueFree();
+        _modManager = null;
+        _setup?.QueueFree();
+        _setup = null;
+        _multiplayerScreen?.QueueFree();
+        _multiplayerScreen = null;
+        if (_game is { } shown)
+        {
+            _game = null;
+            RemoveChild(shown);
+            shown.QueueFree();
+        }
+        _multiplayer?.Dispose();
+        _multiplayer = null;
+        _status.Visible = next is AppScreen.LoadingCatalog or AppScreen.StartingGame;
+        _screen = next;
+    }
+
     private void ShowSetup()
     {
         using var trace = Ariel.Modding.StartupTrace.Phase("setup screen");
+        TransitionTo(AppScreen.Setup);
         _setup = new SetupScreen(_catalog!, Settings);
         _setup.StartRequested += Start;
         _setup.ModsRequested += () => ShowModManager();
@@ -312,8 +338,9 @@ public partial class Main : Node3D
 
     private void Start(NewGameOptions options)
     {
+        if (_screen == AppScreen.StartingGame) return;
+        TransitionTo(AppScreen.StartingGame);
         _status.Text = "Generating world…";
-        _status.Visible = true;
         var catalog = _catalog!;
         int waveLimit = Preferences.AiWaveLimit;
         PrepareViewAssets();
@@ -337,20 +364,27 @@ public partial class Main : Node3D
     public override void _ExitTree()
     {
         _multiplayer?.Dispose();
+        _multiplayer = null;
+        if (_startingMultiplayer is { } starting)
+        {
+            _startingMultiplayer = null;
+            var transport = _startingTransport;
+            _startingTransport = null;
+            transport?.Dispose();
+            _ = starting.ContinueWith(static t =>
+            {
+                if (t.IsCompletedSuccessfully) t.Result.Dispose();
+            }, TaskScheduler.Default);
+        }
         WorkerPoolDrain.Wait();
     }
 
     /// <summary>Leave setup for the multiplayer screen; Back returns to setup.</summary>
     private void ShowMultiplayer()
     {
-        if (_setup != null) _setup.Visible = false;
+        TransitionTo(AppScreen.MultiplayerLobby);
         _multiplayerScreen = new MultiplayerScreen(_catalog!, Settings.MapSetup);
-        _multiplayerScreen.Back += () =>
-        {
-            _multiplayerScreen?.QueueFree();
-            _multiplayerScreen = null;
-            if (_setup != null) _setup.Visible = true;
-        };
+        _multiplayerScreen.Back += ShowSetup;
         _multiplayerScreen.Starting += StartMultiplayer;
         AddChild(_multiplayerScreen);
     }
@@ -358,16 +392,24 @@ public partial class Main : Node3D
     /// <summary>The lobby agreed on a game: build the same world as every other peer, off the game thread.</summary>
     private void StartMultiplayer(Lobby lobby)
     {
+        if (_screen == AppScreen.StartingGame) { lobby.Dispose(); return; }
+        TransitionTo(AppScreen.StartingGame);
         _status.Text = "Generating world…";
-        _status.Visible = true;
-        _multiplayerScreen?.QueueFree();
-        _multiplayerScreen = null;
         var catalog = _catalog!;
         var start = lobby.Starting!;
         var transport = lobby.Release();
+        _startingTransport = transport;
         int waveLimit = Preferences.AiWaveLimit;
         PrepareViewAssets();
-        _startingMultiplayer = Task.Run(() => MultiplayerGame.Create(catalog, transport, start, lobby.Chat, waveLimit));
+        _startingMultiplayer = Task.Run(() =>
+        {
+            try { return MultiplayerGame.Create(catalog, transport, start, lobby.Chat, waveLimit); }
+            catch
+            {
+                transport.Dispose();
+                throw;
+            }
+        });
     }
 
     /// <summary>The content's view assets, started on worker threads by the first game to start so they overlap its
@@ -380,16 +422,15 @@ public partial class Main : Node3D
         if (_startingMultiplayer is { IsCompleted: true } multiplayer)
         {
             _startingMultiplayer = null;
+            _startingTransport = null;
             if (multiplayer.IsFaulted)
             {
                 StartFailed(multiplayer.Exception);
-                if (_setup != null) _setup.Visible = true;
                 return;
             }
-            _multiplayer = multiplayer.Result;
-            _multiplayer.DesyncDirectory = ProjectSettings.GlobalizePath("user://desync");
-            _status.Visible = false;
-            Launch(_multiplayer.Session, _multiplayer);
+            var game = multiplayer.Result;
+            game.DesyncDirectory = ProjectSettings.GlobalizePath("user://desync");
+            Launch(game.Session, game);
             return;
         }
         if (_starting is not { IsCompleted: true } task) return;
@@ -397,10 +438,8 @@ public partial class Main : Node3D
         if (task.IsFaulted)
         {
             StartFailed(task.Exception);
-            _setup?.Reset();
             return;
         }
-        _status.Visible = false;
         Launch(task.Result, null);
     }
 
@@ -408,9 +447,17 @@ public partial class Main : Node3D
     /// tell and would wait forever on the message, so it fails.</summary>
     private void StartFailed(AggregateException? error)
     {
-        _status.Text = "Could not start the game:\n" + error?.GetBaseException().Message;
-        if (_plan.HasSetupScreen) return;
-        GD.PrintErr(error?.ToString() ?? _status.Text);
+        string message = "Could not start the game:\n" + error?.GetBaseException().Message;
+        if (_plan.HasSetupScreen)
+        {
+            ShowSetup();
+            _status.Text = message;
+            _status.Visible = true;
+            return;
+        }
+        _status.Text = message;
+        _status.Visible = true;
+        GD.PrintErr(error?.ToString() ?? message);
         GetTree().Quit(1);
     }
 
@@ -437,19 +484,14 @@ public partial class Main : Node3D
     /// session is dropped with any background turn it was running, which works on a copy of its own.</summary>
     private void ExitToSetup()
     {
-        if (_game is not { } shown) return;
-        _game = null;
-        RemoveChild(shown);
-        shown.QueueFree();
-        _multiplayer?.Dispose();
-        _multiplayer = null;
+        if (_screen != AppScreen.InGame) return;
         ShowSetup();
     }
 
     private void Launch(GameSession session, MultiplayerGame? multiplayer)
     {
-        _setup?.QueueFree();
-        _setup = null;
+        TransitionTo(AppScreen.InGame);
+        _multiplayer = multiplayer;
         using (Ariel.Modding.StartupTrace.Phase("debug stage"))
             if (multiplayer == null) PrepareDebugStage(session); // debug stages edit the state directly, which would desync
         MapRenderer.LogTimings = _debug.Unattended || OS.GetCmdlineUserArgs().Contains("--trace-performance");
@@ -716,10 +758,7 @@ public partial class Main : Node3D
     private bool AdvanceStageTour()
     {
         if (_screenshotStages.Count == 0) return false;
-        _game?.QueueFree();
-        _setup?.QueueFree();
-        _game = null;
-        _setup = null;
+        TransitionTo(AppScreen.None);
         _debug = _debug.ForScreenshot(_screenshotStages.Dequeue());
         _plan = PlanLaunch();
         Enter();

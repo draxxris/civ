@@ -7,7 +7,6 @@ namespace Ariel.Client;
 /// <summary>Chunk-local prop batches. Wrap copies share instance transforms and colours in one MultiMesh.</summary>
 internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copies) : Node3D
 {
-    private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     private readonly Dictionary<string, ArrayMesh?> _meshes = new(StringComparer.Ordinal);
     /// <summary>glTF scenes being parsed on a worker (<see cref="Prefetch"/>), one at a time in the order asked, by path.
     /// <see cref="Load"/> takes a model's scene from here when it is queued and extracts it on the main thread.</summary>
@@ -245,7 +244,7 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
     /// server, and such a call from a worker waits for the main thread, which would be waiting for it.</summary>
     public void Prefetch(IEnumerable<IReadOnlyList<ScatterInstance>> plans)
     {
-        _ = MeshConverter;
+        GltfMeshConverter.EnsureRegistered();
         foreach (var plan in plans)
             foreach (var instance in plan)
             {
@@ -268,6 +267,7 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
     /// <summary>A model's glTF document as a scene outside the tree.</summary>
     private static Node Parse(string path)
     {
+        GltfMeshConverter.EnsureRegistered();
         using var document = new GltfDocument();
         using var state = new GltfState();
         var error = document.AppendFromFile(path, state);
@@ -275,19 +275,12 @@ internal sealed partial class ScatterRenderer(GameCatalog catalog, float[] copie
         return document.GenerateScene(state);
     }
 
-    private static GltfDocumentExtensionConvertImporterMesh RegisterMeshConverter()
-    {
-        var converter = new GltfDocumentExtensionConvertImporterMesh();
-        GltfDocument.RegisterGltfDocumentExtension(converter);
-        return converter;
-    }
-
     private ArrayMesh? Load(string path, bool darkenBase)
     {
         Node? root = null;
         try
         {
-            _ = MeshConverter;
+            GltfMeshConverter.EnsureRegistered();
             if (_parsing.Remove(path, out var parsing)) root = parsing.GetAwaiter().GetResult();
             else root = Parse(path);
             var mesh = new ArrayMesh();

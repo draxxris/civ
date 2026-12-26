@@ -21,6 +21,7 @@ internal sealed partial class MultiplayerScreen : Control
     private readonly VBoxContainer _page = Ui.VBox(10);
     private Lobby? _lobby;
     private Task<TcpTransport>? _joining;
+    private CancellationTokenSource? _joinCancel;
     private int _shown = -1;
     private VBoxContainer? _seats, _setup;
     private Label? _lobbyMessage;
@@ -55,8 +56,10 @@ internal sealed partial class MultiplayerScreen : Control
         if (_joining is { IsCompleted: true } joining)
         {
             _joining = null;
+            _joinCancel?.Dispose();
+            _joinCancel = null;
             if (joining.IsCompletedSuccessfully) Enter(Lobby.Join(_catalog, joining.Result, PlayerName()));
-            else Ui.Set(_status, "Could not join: " + joining.Exception?.GetBaseException().Message);
+            else if (!joining.IsCanceled) Ui.Set(_status, "Could not join: " + joining.Exception?.GetBaseException().Message);
         }
         if (_lobby == null) return;
         _lobby.Poll();
@@ -82,6 +85,21 @@ internal sealed partial class MultiplayerScreen : Control
 
     public override void _ExitTree()
     {
+        if (_joinCancel is { } cancel)
+        {
+            _joinCancel = null;
+            cancel.Cancel();
+            cancel.Dispose();
+        }
+        if (_joining is { } joining)
+        {
+            _joining = null;
+            // Dispose any transport that finished connecting before cancellation took effect.
+            _ = joining.ContinueWith(static t =>
+            {
+                if (t.IsCompletedSuccessfully) t.Result.Dispose();
+            }, TaskScheduler.Default);
+        }
         _lobby?.Dispose();
         _lobby = null;
     }
@@ -149,7 +167,9 @@ internal sealed partial class MultiplayerScreen : Control
         Ui.Set(_status, "Connecting…");
         string address = _address.Text.Trim();
         int port = (int)_port.Value;
-        _joining = Task.Run(() => TcpTransport.JoinAsync(address, port));
+        _joinCancel?.Dispose();
+        var cancel = _joinCancel = new CancellationTokenSource();
+        _joining = Task.Run(() => TcpTransport.JoinAsync(address, port, cancel: cancel.Token));
     }
 
     // --- lobby page --------------------------------------------------------------------------

@@ -6,7 +6,7 @@ namespace Ariel.Client;
 
 /// <summary>
 /// The minimap with its view and layer controls: a small frame above the end-turn button, or a large one over the middle
-/// of the screen (M). It reads the session and moves the camera through <see cref="IMapCamera"/>; what it shows is
+/// of the screen (M). It reads the session and moves the camera through <see cref="CameraRig"/>; what it shows is
 /// remembered between launches.
 /// </summary>
 internal sealed partial class MinimapPanel : Control
@@ -38,7 +38,7 @@ internal sealed partial class MinimapPanel : Control
     private int _shownRevision = -1;
     private Vector2 _shownViewSize;
 
-    public MinimapPanel(GameSession session, IMapCamera camera, ClientSettings settings)
+    public MinimapPanel(GameSession session, CameraRig camera, ClientSettings settings)
     {
         _session = session;
         _settings = settings;

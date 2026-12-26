@@ -100,11 +100,11 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         var leader = catalog.Leaders.First(l => l.Traits.Count > 0);
         Assert.False(string.IsNullOrEmpty(leader.CivilizationName));
         var options = catalog.DefaultOptions() with { Leader = leader.Id, Opponents = 3, Seed = 9 };
-        var settings = catalog.SettingsFor(options);
+        var settings = options.ToSettings(catalog);
         Assert.Equal(4, settings.PlayerCount);
         Assert.Equal(leader.Id, settings.Leaders[0]);
         Assert.Equal(4, settings.Civilizations.Distinct().Count());
-        Assert.Equal(settings.Leaders, catalog.SettingsFor(options).Leaders);
+        Assert.Equal(settings.Leaders, options.ToSettings(catalog).Leaders);
     }
 
     [Fact]
@@ -791,12 +791,14 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         long progress = city.ProductionQueue[0].Progress;
         Assert.True(progress > 0);
         int settled = s.Revision;
-        Assert.True(s.MoveInQueue(city, 0, 1));
+        int firstId = city.ProductionQueue[0].Id;
+        int thirdId = city.ProductionQueue[2].Id;
+        Assert.True(s.MoveOrderTo(city, firstId, 1));
         Assert.Equal(progress, city.ProductionQueue[1].Progress);
         // A move is one command, so it bumps once: the old clear-and-re-enqueue loop bumped for every entry.
         Assert.Equal(settled + 1, s.Revision);
-        Assert.True(s.MoveInQueue(city, 1, -1));
-        Assert.True(s.MoveInQueue(city, 2, -1));
+        Assert.True(s.MoveOrderTo(city, firstId, 0));
+        Assert.True(s.MoveOrderTo(city, thirdId, 1));
         Assert.Equal([first.Id, third.Id, second.Id], city.ProductionQueue.Select(o => o.ContentId));
         Assert.True(s.RemoveFromQueue(city, 0));
         Assert.Equal([third.Id, second.Id], city.ProductionQueue.Select(o => o.ContentId));

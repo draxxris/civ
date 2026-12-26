@@ -56,21 +56,12 @@ public partial class Main
 
     private void ShowModManager(string? failure = null)
     {
-        _setup?.Hide();
-        _status.Visible = false;
-        _modManager?.QueueFree();
+        TransitionTo(AppScreen.ModManager);
         _modManager = new ModManagerScreen(_discovery, _enabledMods, _loadAttempted, _profileError,
-            _setup == null ? null : CloseModManager);
+            _catalog == null ? null : ShowSetup);
         _modManager.ApplyRequested += ApplyModSelection;
         AddChild(_modManager);
         if (failure != null) _modManager.ShowError(failure);
-    }
-
-    private void CloseModManager()
-    {
-        _modManager?.QueueFree();
-        _modManager = null;
-        _setup?.Show();
     }
 
     private void ApplyModSelection(IReadOnlyList<string> enabled)
@@ -84,15 +75,14 @@ public partial class Main
         _profileError = null;
         _enabledMods = enabled;
         if (_loadAttempted) { GetTree().Quit(); return; }
-        CloseModManager();
         BeginCatalogLoad();
     }
 
     private void BeginCatalogLoad()
     {
         _loadAttempted = true;
+        TransitionTo(AppScreen.LoadingCatalog);
         _status.Text = "Loading selected mods…";
-        _status.Visible = true;
         var enabled = _enabledMods.ToArray();
         string rules = RulesRoot();
         _loading = Task.Run(() => GameCatalog.Load(rules, _discovery.Mods, enabled));

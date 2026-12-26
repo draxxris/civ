@@ -87,7 +87,6 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     Func<float, float, float> drawnGround, Texture3D cloudNoise) : Node3D, IWorkedModels
 {
     private const float NormalStep = 0.04f;
-    private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     /// <summary>One part of a model: its mesh, its place in the model, whether it tilts with the ground, its ground
     /// patch footprint in part space (null when it has none), the ground it covers in part space whether or not it has a
     /// patch (null when it does not touch the ground), its cover when the part is one (drawn draped, not
@@ -353,19 +352,12 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         return _models[id] = catalog.ModelPath(id) is { } path ? Load(path) : null;
     }
 
-    private static GltfDocumentExtensionConvertImporterMesh RegisterMeshConverter()
-    {
-        var converter = new GltfDocumentExtensionConvertImporterMesh();
-        GltfDocument.RegisterGltfDocumentExtension(converter);
-        return converter;
-    }
-
     private Model? Load(string path)
     {
         Node? root = null;
         try
         {
-            _ = MeshConverter;
+            GltfMeshConverter.EnsureRegistered();
             using var document = new GltfDocument();
             using var state = new GltfState();
             var error = document.AppendFromFile(path, state);

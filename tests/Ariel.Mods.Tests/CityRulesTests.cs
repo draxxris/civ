@@ -375,7 +375,7 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal(-1, city.IndexOfOrder(9999));
 
         // Reordering by OrderId and TargetOrderId
-        Assert.True(session.MoveOrderInQueue(city, id3, -1)); // Swap id3 with id2
+        Assert.True(session.MoveOrderTo(city, id3, 1)); // Swap id3 with id2
         Assert.Equal(id3, city.ProductionQueue[1].Id);
         Assert.Equal(id2, city.ProductionQueue[2].Id);
 
