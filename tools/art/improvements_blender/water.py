@@ -340,10 +340,9 @@ def fisher():
 
 
 def fisher_wash():
-    """The foam round the boat, close to its side and in a few strokes further out."""
+    """The thin foam where the hull meets the sea. It lies still."""
     p = Part("wash", *FISHER_AT, FISHER_YAW, seed=6, scale=FISHER_SCALE)
     foam(p, FISHER.waterline(), gap=0.0, width=0.056, rgb=FOAM_SOFT, arcs=((0.0, 0.16), (0.17, 0.32), (0.33, 0.49), (0.51, 0.67), (0.68, 0.84), (0.85, 1.0)))
-    foam(p, FISHER.waterline(), gap=0.066, width=0.022, rgb=FOAM_SOFT, arcs=((0.06, 0.17), (0.27, 0.37), (0.4, 0.49), (0.51, 0.6), (0.72, 0.84), (0.9, 0.97)))
     return p
 
 
@@ -386,7 +385,15 @@ def towline():
 def net():
     """The net the boat has shot round the catch: a wide band of mesh lying on the sea, hung from a line of white floats
     along its outer edge, tied to the boat's bow at one end (towline) and to an orange marker buoy at the other."""
-    p = Part("net", 0.0, 0.0, seed=9, scale=NET_SCALE)
+    # The part takes the hull's turn and its geometry is turned back, so the net stays where it is drawn but rolls and
+    # pitches about the same axes as the boat (idle.py).
+    p = Part("net", 0.0, 0.0, FISHER_YAW, seed=9, scale=NET_SCALE)
+    with p.at(yaw=-FISHER_YAW):
+        _draw_net(p)
+    return p.weather(vary=0.12, size=0.12, fill=2.2)
+
+
+def _draw_net(p):
     rng = p.random
     columns, rows = 34, 3
 
@@ -415,13 +422,19 @@ def net():
                 lambda i, k: (PAINT, BUOY_WHITE if k in (2, 3) else BUOY_ORANGE), smooth=True)
     p.d.tube((x, 0.07, z), (x, 0.235, z), 0.0065, PAINT, BOAT_POST, n=8)
     p.d.plate([(x + 0.004, 0.232), (x + 0.004, 0.16), (x + 0.05, 0.178), (x + 0.092, 0.196)], z - 0.004, z + 0.004, PAINT, BUOY_ORANGE, bevel=0.0015)
+
+
+def net_wash():
+    """The thin foam round the marker buoy. It stays on the sea, following the buoy sideways as the net stretches."""
+    p = Part("net_wash", 0.0, 0.0, seed=11, scale=NET_SCALE)
+    x, _, z = net_point(1, 1)
     foam(p, circle(x, z, 0.056, 14), gap=0.006, width=0.018, rgb=FOAM_SOFT)
-    return p.weather(vary=0.12, size=0.12, fill=2.2)
+    return p
 
 
 def fishing_boats():
     """One large boat along the back of the tile and its net round the front, with the catch, the tile's resource, between."""
-    return [fisher(), fisher_wash(), net(), towline()]
+    return [fisher(), fisher_wash(), net(), net_wash(), towline()]
 
 
 # --- whaling -------------------------------------------------------------------------------------------------------
