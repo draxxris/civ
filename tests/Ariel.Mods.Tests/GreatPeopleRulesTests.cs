@@ -321,8 +321,9 @@ public sealed class GreatPeopleRulesTests : IClassFixture<LoadedMods>
         var merchant = Unit(sim, "military:merchant"); Service<IUnitService>(sim).Initialize(sim, merchant.Id);
         var soldier = Unit(sim, "military:warrior"); Service<IUnitService>(sim).Initialize(sim, soldier.Id);
         Assert.False(sim.Rules().Diplomacy.HasOpenBorders(sim, 0, 1)); // No open borders: ordinary units still need border permission.
-        var move = new MoveUnitPathCommand { Player = 0, Unit = merchant.Id, Path = [foreign.Position] };
-        Assert.False(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = soldier.Id, Path = [foreign.Position] }, out _));
+        var foreignTile = sim.State.Grid.TileAt(foreign.Position);
+        var move = new MoveUnitPathCommand { Player = 0, Unit = merchant.Id, Path = [foreignTile] };
+        Assert.False(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = soldier.Id, Path = [foreignTile] }, out _));
         Apply(sim, move);
         var action = Assert.Single(Service<IGreatPeopleService>(sim).AvailableActions(sim, 0, merchant.Id), a => a.Mission == GreatPersonMissions.Trade);
         Assert.True(action.Amount > sim.Content.Get<S.UnitDef>(merchant.Type).BaseTrade);

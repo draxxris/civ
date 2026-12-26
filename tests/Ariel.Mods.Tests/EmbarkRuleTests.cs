@@ -96,7 +96,7 @@ public sealed class EmbarkRuleTests : IClassFixture<LoadedMods>, IClassFixture<E
     }
     private static bool Step(Simulation sim, Unit unit, int col, out string? error) => Step(sim, unit, At(sim, col), out error);
     private static bool Step(Simulation sim, Unit unit, TileId to, out string? error) => sim.TryApply(
-        new MoveUnitPathCommand { Player = unit.Owner, Unit = unit.Id, Path = [sim.State.Grid.HexOf(to)] }, out error);
+        new MoveUnitPathCommand { Player = unit.Owner, Unit = unit.Id, Path = [to] }, out error);
     private static void Load(Simulation sim, Unit cargo, Unit ship) =>
         Assert.True(sim.TryApply(new LoadUnitCommand { Player = cargo.Owner, Unit = cargo.Id, Transport = ship.Id }, out var error), error);
     private static int? TransportOf(Simulation sim, Unit unit) => unit.Extensions.Get<MilitaryUnitState>(sim.Content)!.TransportId;
@@ -244,7 +244,7 @@ public sealed class EmbarkRuleTests : IClassFixture<LoadedMods>, IClassFixture<E
             var error = sim.Rules().Units.ValidateUnload(sim, 0, cargo.Id, water);
             if (!withRule) { Assert.Equal("Wrong domain", error); continue; }
             Assert.Null(error);
-            Assert.True(sim.TryApply(new UnloadUnitCommand { Player = 0, Unit = cargo.Id, Destination = water }, out error), error);
+            Assert.True(sim.TryApply(new UnloadUnitCommand { Player = 0, Unit = cargo.Id, Destination = At(sim, 5) }, out error), error);
             Assert.Equal(water, cargo.Position);
             Assert.Null(TransportOf(sim, cargo));
             Assert.Equal(UnitCarriage.Embarked, Carriage(sim, cargo));

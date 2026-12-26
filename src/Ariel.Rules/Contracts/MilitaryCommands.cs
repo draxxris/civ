@@ -3,9 +3,9 @@ namespace Ariel.Game;
 public sealed class MoveUnitPathCommand : GameCommand
 {
     public int Unit { get; init; }
-    public Hex[] Path { get; init; } = [];
+    public TileId[] Path { get; init; } = [];
     /// <summary>A plain move writes only units, sight and worker orders (<see cref="UnitStateDomains.MoveWrites"/>);
-    /// the movement rules widen the window before anything more (<see cref="IMovementService.Move"/>).</summary>
+    /// the movement rules widen the window before anything more (<see cref="IMovementService.Move(Simulation, int, IReadOnlyList{TileId})"/>).</summary>
     public override IReadOnlyList<string>? WriteDomains => UnitStateDomains.MoveWrites;
     public override string? Validate(Simulation sim) => sim.Rules().Movement.ValidatePath(sim, Player, Unit, Path);
     public override void Apply(Simulation sim) => sim.Rules().Movement.Move(sim, Unit, Path);
@@ -20,9 +20,14 @@ public sealed class LoadUnitCommand : GameCommand
 public sealed class UnloadUnitCommand : GameCommand
 {
     public int Unit { get; init; }
-    public Hex? Destination { get; init; }
-    public override string? Validate(Simulation sim) => sim.Rules().Units.ValidateUnload(sim, Player, Unit, Destination);
-    public override void Apply(Simulation sim) => sim.Rules().Units.Unload(sim, Unit, Destination);
+    public TileId? Destination { get; init; }
+    public override string? Validate(Simulation sim)
+    {
+        if (Destination is { } to && (to.Value < 0 || to.Value >= sim.State.Grid.Count)) return "Off map";
+        return sim.Rules().Units.ValidateUnload(sim, Player, Unit, Destination is { } tile ? sim.State.Grid.HexOf(tile) : null);
+    }
+    public override void Apply(Simulation sim) =>
+        sim.Rules().Units.Unload(sim, Unit, Destination is { } tile ? sim.State.Grid.HexOf(tile) : null);
 }
 /// <summary>Shared command transport for independent unit actions.</summary>
 public abstract class MilitaryUnitCommand : GameCommand
@@ -45,9 +50,9 @@ public sealed class PromoteMilitaryUnitCommand : MilitaryUnitCommand
 public sealed class SetUnitActivityCommand : MilitaryUnitCommand
 {
     public UnitActivity Activity { get; init; }
-    /// <summary>An activity is Military unit state. Starting or ending a blockade widens first (the blockade contract on
-    /// <see cref="UnitStateDomains.Units"/>).</summary>
-    public override IReadOnlyList<string>? WriteDomains => UnitStateDomains.UnitsOnly;
+    /// <summary>An activity is Military unit state and clears any active worker order. Starting or ending a blockade
+    /// widens first (the blockade contract on <see cref="UnitStateDomains.Units"/>).</summary>
+    public override IReadOnlyList<string>? WriteDomains => UnitStateDomains.UnitsAndWorkerOrders;
     protected override UnitAction Action => UnitAction.Activity;
     protected override string Argument => Activity.ToString();
 }

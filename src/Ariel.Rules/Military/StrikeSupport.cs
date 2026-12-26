@@ -38,12 +38,13 @@ internal sealed partial class CombatService
         var unit = sim.State.UnitById(attacker);
         var hit = defender is { } id ? sim.State.UnitById(id) : null;
         bool died = hit?.Health <= 0;
+        var history = HistoryState(sim);
         var report = new CombatReport(sim.State.Turn, unit.Id, hit?.Id ?? -1,
             died ? CombatOutcome.AttackerWon : CombatOutcome.LimitedDamage,
             hit is null ? [] : [new(1, unit.Health, hit.Health, false)], collateral,
-            unit.Type, unit.Owner, unit.Position, hit?.Type ?? "", hit?.Owner ?? -1, target, died);
+            unit.Type, unit.Owner, unit.Position, hit?.Type ?? "", hit?.Owner ?? -1, target, died, Id: history.NextCombatId++);
         if (died) MilitaryData.RemoveUnit(sim, hit!.Id);
-        HistoryState(sim).Combats.Add(report);
+        history.Combats.Add(report);
         // City-only fire has no defeated unit and must not trigger unit-victory rewards.
         if (hit is not null) sim.Events.Publish(new CombatResolved(unit.Id, hit.Id, unit.Id, hit.Owner, report));
         MilitaryData.Sight(sim);

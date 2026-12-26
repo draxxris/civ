@@ -184,7 +184,7 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(720, query(worker, target, false)!.Cost);
         foreach (int step in new[] { 1, 2 })
         {
-            Assert.True(issue(new MoveUnitPathCommand { Player = 0, Unit = 1, Path = [new(step, 0)] }));
+            Assert.True(issue(new MoveUnitPathCommand { Player = 0, Unit = 1, Path = [sim.State.Grid.TileAt(new(step, 0))] }));
             var path = query(worker, target, false);
             Assert.NotNull(path);
             Assert.Equal(Enumerable.Range(step + 1, 6 - step).Select(t => new Hex(t, 0)), path.Steps);
@@ -523,9 +523,9 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             Assert.Equal(isolatedRng, isolated.Rng.State);
         }
         Check();
-        Assert.True(issue(new MoveUnitPathCommand { Player = 1, Unit = 2, Path = [HexGrid.FromOffset(12, 3)] }));
+        Assert.True(issue(new MoveUnitPathCommand { Player = 1, Unit = 2, Path = [sim.State.Grid.TileAt(HexGrid.FromOffset(12, 3))] }));
         Check();
-        Assert.True(issue(new MoveUnitPathCommand { Player = 0, Unit = 1, Path = [HexGrid.FromOffset(1, 3)] }));
+        Assert.True(issue(new MoveUnitPathCommand { Player = 0, Unit = 1, Path = [sim.State.Grid.TileAt(HexGrid.FromOffset(1, 3))] }));
         Assert.DoesNotContain(sim.State.Units, u => u.Id == 3 && u.Owner == 1);
         Check();
         Assert.True(issue(new DisbandUnitCommand { Player = 1, Unit = 2 }));
@@ -812,7 +812,7 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
     private sealed class PlannerLog(int? transferCity = null) : ICommandObserver
     {
         public List<string> Commands { get; } = [];
-        public void Before(Simulation sim, GameCommand command) => Record(command, "");
+        public void Before(Simulation sim, GameCommand command) => Record(sim, command, "");
         public void After(Simulation sim, GameCommand command)
         {
             if (command is not SetCityProductionCommand || transferCity is not { } city) return;
@@ -823,15 +823,15 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             sim.State.PlotAt(old.Position).Owner = 1;
             transferCity = null;
         }
-        public void Rejected(Simulation sim, GameCommand command) => Record(command, "rejected:");
-        private void Record(GameCommand command, string prefix)
+        public void Rejected(Simulation sim, GameCommand command) => Record(sim, command, "rejected:");
+        private void Record(Simulation sim, GameCommand command, string prefix)
         {
             string? description = command switch
             {
                 SetCityProductionCommand p => $"produce:{p.CityId}:{p.Kind}/{p.ContentId}",
                 StartBuildCommand b => $"build:{b.Unit}:{b.Build}",
                 SetUnitActivityCommand a => $"activity:{a.Unit}:{a.Activity}",
-                MoveUnitPathCommand m => $"move:{m.Unit}:{string.Join(";", m.Path.Select(h => $"{h.Q},{h.R}"))}",
+                MoveUnitPathCommand m => $"move:{m.Unit}:{string.Join(";", m.Path.Select(t => { var h = sim.State.Grid.HexOf(t); return $"{h.Q},{h.R}"; }))}",
                 _ => null,
             };
             if (description is not null) Commands.Add(prefix + description);

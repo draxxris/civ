@@ -26,6 +26,14 @@ internal sealed partial class UnitService
     {
         if (transport is null || transport.Health <= 0) return "Transport does not exist";
         if (unit.Health <= 0 || unit.MovesLeft <= 0) return "Unit cannot load";
+        return LoadInvariantError(sim, unit, transport, destination);
+    }
+    /// <summary>Structural boarding invariants independent of remaining moves (used by <see cref="Load"/>, including
+    /// auto-boarding after a step that spent the unit's last move).</summary>
+    internal static string? LoadInvariantError(Simulation sim, Unit unit, Unit? transport, Hex destination)
+    {
+        if (transport is null || transport.Health <= 0) return "Transport does not exist";
+        if (unit.Health <= 0) return "Unit cannot load";
         if (unit.Id == transport.Id) return "Unit cannot carry itself";
         if (!MilitaryData.Friendly(sim, unit.Owner, transport.Owner)) return "Transport is not on your team";
         if (transport.Position != destination) return "Transport is on another plot";
@@ -61,7 +69,7 @@ internal sealed partial class UnitService
     }
     /// <summary>Why a transport of type <paramref name="def"/> cannot carry a unit of type <paramref name="cargo"/> at all:
     /// another domain or none of its categories; null when it can.</summary>
-    private static string? CargoKindError(S.UnitDef def, S.UnitDef cargo)
+    internal static string? CargoKindError(S.UnitDef def, S.UnitDef cargo)
     {
         if (def.CargoDomain is { } domain && domain != cargo.Domain) return "Transport cannot carry this domain";
         if (!def.CargoCategories.IsEmpty && !cargo.Categories.Intersect(def.CargoCategories, StringComparer.Ordinal).Any()) return "Transport cannot carry this category";
@@ -78,8 +86,12 @@ internal sealed partial class UnitService
     }
     public void Load(Simulation sim, int unit, int transport)
     {
-        var state = MilitaryData.Edit(sim, sim.State.UnitById(unit));
-        state.TransportId = transport; state.Activity = UnitActivity.Sleep;
+        var cargo = sim.State.UnitById(unit);
+        var carrier = sim.State.FindUnit(transport);
+        if (LoadInvariantError(sim, cargo, carrier, cargo.Position) is { } error)
+            throw new InvalidOperationException(error);
+        sim.Rules().WorkerBuilds?.Cancel(sim, cargo.Owner, cargo.Id);
+        MilitaryData.Edit(sim, cargo).Board(transport);
         MilitaryData.Sight(sim);
     }
     public string? ValidateUnload(Simulation sim, int player, int unitId, Hex? destination = null)
@@ -115,8 +127,60 @@ internal sealed partial class UnitService
     {
         var aircraft = sim.State.UnitById(unit);
         var carrier = AirBaseError(sim, aircraft, target) is null ? null : CarrierAt(sim, aircraft, target);
-        MilitaryData.Edit(sim, aircraft).TransportId = carrier?.Id;
+        sim.Rules().WorkerBuilds?.Cancel(sim, aircraft.Owner, aircraft.Id);
+        var state = MilitaryData.Edit(sim, aircraft);
+        if (carrier is not null) state.Board(carrier.Id);
+        else state.Disembark();
         MilitaryData.MoveUnit(sim, unit, target);
+    }
+
+    public void Extract(Simulation sim, int unitId, Hex destination)
+    {
+        var unit = sim.State.UnitById(unitId);
+        sim.Rules().WorkerBuilds?.Cancel(sim, unit.Owner, unit.Id);
+        var state = MilitaryData.Edit(sim, unit);
+        state.Disembark();
+        state.Moved = true;
+        MilitaryData.MoveUnit(sim, unitId, destination);
+        unit.MovesLeft = 0;
+    }
+
+    public IReadOnlyList<string> ValidateCargoInvariants(Simulation sim)
+    {
+        var violations = new List<string>();
+        var grid = sim.State.Grid;
+        var counts = new Dictionary<int, int>();
+        foreach (var unit in sim.State.Units)
+        {
+            if (MilitaryData.Read(sim, unit).TransportId is not { } transportId) continue;
+            if (transportId == unit.Id)
+            {
+                violations.Add($"Unit {unit.Id} references itself as transport");
+                continue;
+            }
+            var transport = sim.State.FindUnit(transportId);
+            if (transport is null || transport.Health <= 0)
+            {
+                violations.Add($"Unit {unit.Id} references missing or dead transport {transportId}");
+                continue;
+            }
+            if (MilitaryData.Read(sim, transport).TransportId is not null)
+                violations.Add($"Unit {unit.Id} is nested cargo aboard transport {transportId}");
+            if (grid.TileAt(unit.Position) != grid.TileAt(transport.Position))
+                violations.Add($"Cargo unit {unit.Id} is not co-located with transport {transportId}");
+            if (!MilitaryData.Friendly(sim, unit.Owner, transport.Owner))
+                violations.Add($"Cargo unit {unit.Id} is aboard non-friendly transport {transportId}");
+            if (CargoKindError(MilitaryData.Definition(sim, transport), MilitaryData.Definition(sim, unit)) is { } kindError)
+                violations.Add($"Cargo unit {unit.Id} incompatible with transport {transportId}: {kindError}");
+            counts[transportId] = counts.GetValueOrDefault(transportId) + 1;
+        }
+        foreach (var (transportId, count) in counts)
+        {
+            int capacity = CargoCapacity(sim, transportId);
+            if (count > capacity)
+                violations.Add($"Transport {transportId} carries {count} units exceeding capacity {capacity}");
+        }
+        return violations;
     }
 
     private static Unit? CarrierAt(Simulation sim, Unit unit, Hex target) => FirstBoardable(sim, unit, sim.State.UnitsAt(target).OrderBy(u => u.Id), target);
@@ -179,8 +243,9 @@ internal sealed partial class UnitService
     {
         var unit = sim.State.UnitById(unitId);
         var target = sim.State.Grid.Normalize(destination ?? unit.Position);
+        sim.Rules().WorkerBuilds?.Cancel(sim, unit.Owner, unit.Id);
         var state = MilitaryData.Edit(sim, unit);
-        state.TransportId = null; state.BreakActivity();
+        state.Disembark();
         if (target != unit.Position)
         {
             sim.State.MoveUnit(unit.Id, target); unit.MovesLeft = 0; state.Moved = true;

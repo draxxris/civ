@@ -451,7 +451,7 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         var city = AddCity(sim, 40, kind == AirMissionKind.Rebase ? 0 : 1); city.Buildings.Add("cities:walls");
         if (kind != AirMissionKind.Rebase) { Add(sim, "military:warrior", 40, 1); sim.State.SetWar(0, 1, true); }
         var session = new GameSession(sim); session.SelectUnit(plane.Id);
-        var action = session.DescribeUnit(plane)!.Actions.Single(a => a.Command is AirMissionCommand c && c.Kind == kind && c.Target == city.Position);
+        var action = session.DescribeUnit(plane)!.Actions.Single(a => a.Command is AirMissionCommand c && c.Kind == kind && c.Target == sim.State.Grid.TileAt(city.Position));
         session.RunAction(action.Id); Assert.Equal("", session.Message); Assert.Equal(0, plane.MovesLeft);
         Assert.Contains(sim.Events.Published.OfType<AirMissionResolved>(), e => e.Report.Kind == kind);
     }

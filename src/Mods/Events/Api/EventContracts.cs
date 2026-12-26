@@ -39,8 +39,8 @@ public readonly record struct EventCooldownKey : IComparable<EventCooldownKey>
     public static implicit operator string(EventCooldownKey key) => key.Key;
 }
 
-/// <summary>An event waiting for a player choice. City and Plot are -1 when the event has no such subject.</summary>
-public sealed record PendingEvent(int Id, int Player, string Trigger, int City, int Plot, int Turn);
+/// <summary>An event waiting for a player choice. City is -1 and Plot is null when the event has no such subject.</summary>
+public sealed record PendingEvent(int Id, int Player, string Trigger, int City, TileId? Plot, int Turn);
 /// <summary>An event was started for a player.</summary>
 public sealed record EventTriggered(int Player, int EventId, string Trigger, int City) : DomainEvent;
 /// <summary>A player or the automatic fallback resolved an event.</summary>

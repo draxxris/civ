@@ -406,7 +406,7 @@ public sealed class AiContext
         if (unit.MovesLeft <= 0 || unit.Position == target) return false;
         var path = FindPath(unit, target, false);
         if (path is null || path.Steps.Count == 0) return false;
-        return Issue(new MoveUnitPathCommand { Player = PlayerId, Unit = unit.Id, Path = path.Steps.ToArray() });
+        return Issue(new MoveUnitPathCommand { Player = PlayerId, Unit = unit.Id, Path = path.Steps.Select(Tile).ToArray() });
     }
 
     /// <summary>Hostile strength (sum of unit strengths) within a radius of a position.</summary>

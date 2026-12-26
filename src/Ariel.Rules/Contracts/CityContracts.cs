@@ -313,22 +313,11 @@ public sealed class SetCityAssignmentsCommand : GameCommand
     public override IReadOnlyList<string>? WriteDomains => CityStateDomains.WorkOnly;
     public int CityId { get; init; }
     public TileId[] Tiles { get; init; } = [];
-    public Hex[]? Hexes { get; init; }
     public SortedDictionary<string, int> Specialists { get; init; } = new(StringComparer.Ordinal);
     public bool Automatic { get; init; }
     public bool AvoidGrowth { get; init; }
 
-    public IReadOnlyList<TileId> ResolvedTiles(Simulation sim)
-    {
-        if (Hexes is { Length: > 0 })
-        {
-            var list = new List<TileId>(Hexes.Length);
-            foreach (var h in Hexes)
-                if (sim.State.Grid.TryTile(h, out var t)) list.Add(t);
-            return list;
-        }
-        return Tiles;
-    }
+    public IReadOnlyList<TileId> ResolvedTiles(Simulation sim) => Tiles;
 
     public override string? Validate(Simulation sim)
     {
@@ -336,16 +325,6 @@ public sealed class SetCityAssignmentsCommand : GameCommand
         if (city is null || city.Owner != Player) return "Not your city";
         if (city.Extensions.TryGet<CityRuleState>(sim.Content)?.IsPuppet == true) return "Puppet cities manage their own citizens";
         if (Automatic) return null;
-        if (Hexes is { Length: > 0 })
-        {
-            var list = new List<TileId>(Hexes.Length);
-            foreach (var h in Hexes)
-            {
-                if (!sim.State.Grid.TryTile(h, out var t)) return "Work plot is outside the map";
-                list.Add(t);
-            }
-            return sim.Rules().CityWork.Validate(sim, CityId, list, Specialists);
-        }
         return sim.Rules().CityWork.Validate(sim, CityId, Tiles, Specialists);
     }
     public override void Apply(Simulation sim)
@@ -354,8 +333,7 @@ public sealed class SetCityAssignmentsCommand : GameCommand
         var state = city.Extensions.Get<CityRuleState>(sim.Content) ?? new();
         city.Extensions.Set(sim.Content, state);
         state.ManualWork = !Automatic; state.AvoidGrowth = AvoidGrowth;
-        var resolved = ResolvedTiles(sim);
-        city.Worked = resolved.Distinct().OrderBy(t => t.Value).ToList();
+        city.Worked = Tiles.Distinct().OrderBy(t => t.Value).ToList();
         city.Specialists = new(Specialists, StringComparer.Ordinal);
         sim.Rules().CityWork.Assign(sim, CityId);
     }

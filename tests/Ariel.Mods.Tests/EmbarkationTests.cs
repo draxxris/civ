@@ -52,7 +52,7 @@ public sealed class EmbarkationTests(LoadedMods mods, EmbarkationMods embarkatio
         return unit;
     }
     private static bool Step(Simulation sim, Unit unit, int col, out string? error) => sim.TryApply(
-        new MoveUnitPathCommand { Player = unit.Owner, Unit = unit.Id, Path = [sim.State.Grid.HexOf(At(sim, col))] }, out error);
+        new MoveUnitPathCommand { Player = unit.Owner, Unit = unit.Id, Path = [At(sim, col)] }, out error);
     private static void Walk(Simulation sim, Unit unit, int col)
     {
         unit.MovesLeft = Full(sim, unit);

@@ -208,7 +208,7 @@ public sealed class NetworkTransitTests
         {
             case "peace": sim.State.SetWar(0, 1, false); break;
             case "sleep": Apply(sim, Activity(blocker, UnitActivity.Sleep)); break;
-            case "move": Apply(sim, new MoveUnitPathCommand { Player = 1, Unit = blocker.Id, Path = [sim.State.Grid.HexOf(new(43))] }); break;
+            case "move": Apply(sim, new MoveUnitPathCommand { Player = 1, Unit = blocker.Id, Path = [new(43)] }); break;
             case "load":
                 var carrier = Ship(sim, 42, type: "network_probe:carrier");
                 Apply(sim, new LoadUnitCommand { Player = 1, Unit = blocker.Id, Transport = carrier.Id }); break;

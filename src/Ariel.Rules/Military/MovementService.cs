@@ -276,7 +276,7 @@ internal sealed class MovementService : IMovementService
     }
     private static bool ValidRoute(MovementQuery q, Plot plot) => plot.ActiveRoute is not null
         && (plot.Owner is null || !MilitaryData.Enemy(q.Sim, q.Unit.Owner, plot.Owner.Value) || q.EnemyRoute);
-    public string? ValidatePath(Simulation sim, int player, int unitId, IReadOnlyList<Hex> path)
+    public string? ValidatePath(Simulation sim, int player, int unitId, IReadOnlyList<TileId> path)
     {
         var unit = sim.State.FindUnit(unitId);
         if (unit is null || unit.Owner != player) return "Not your unit";
@@ -287,6 +287,24 @@ internal sealed class MovementService : IMovementService
         var query = Query(sim, unitId);
         for (int i = 0; i < path.Count; i++)
         {
+            var to = path[i];
+            if (!ValidTile(sim, to)) return "Off map";
+            var error = query.CanEnter(from, to, i == path.Count - 1);
+            if (error is not null) return error;
+            from = to;
+        }
+        return null;
+    }
+    public string? ValidatePath(Simulation sim, int player, int unitId, IReadOnlyList<Hex> path)
+    {
+        var unit = sim.State.FindUnit(unitId);
+        if (unit is null || unit.Owner != player) return "Not your unit";
+        if (unit.MovesLeft <= 0) return "No moves left";
+        if (path.Count == 0) return "Empty path";
+        var from = sim.State.Grid.TileAt(unit.Position);
+        var query = Query(sim, unitId);
+        for (int i = 0; i < path.Count; i++)
+        {
             if (!sim.State.Grid.TryTile(path[i], out var to)) return "Off map";
             var error = query.CanEnter(from, to, i == path.Count - 1);
             if (error is not null) return error;
@@ -294,11 +312,22 @@ internal sealed class MovementService : IMovementService
         }
         return null;
     }
-    public void Move(Simulation sim, int unitId, IReadOnlyList<Hex> path)
+    public void Move(Simulation sim, int unitId, IReadOnlyList<TileId> path)
     {
         var unit = sim.State.UnitById(unitId);
         // A step that walks onto its plot ends by renewing sight and contacts. Nothing runs between that and the end
         // of the path, so renewing them again then would find exactly what that step found.
+        bool sighted = false;
+        foreach (var step in path)
+        {
+            if (unit.MovesLeft <= 0) break;
+            if (MoveStep(sim, unit, step, out sighted)) break;
+        }
+        if (!sighted) MilitaryData.Sight(sim);
+    }
+    public void Move(Simulation sim, int unitId, IReadOnlyList<Hex> path)
+    {
+        var unit = sim.State.UnitById(unitId);
         bool sighted = false;
         foreach (var step in path)
         {
@@ -385,10 +414,10 @@ internal sealed class MovementService : IMovementService
         }
         if (sim.Content.Get<S.TerrainDef>(sim.State.Plots[to.Value].Terrain).IsWater)
         {
-            if (OffDomain(sim, unit, def, to)) state.TransportId = null;
+            if (OffDomain(sim, unit, def, to)) state.Disembark();
             return;
         }
-        state.TransportId = null;
+        state.Disembark();
         if (sim.Content.Get<S.TerrainDef>(sim.State.Plots[from.Value].Terrain).IsWater
             && MilitaryData.Effect(MilitaryData.Effects(sim, unit), "amphibious") == 0) unit.MovesLeft = 0;
     }
