@@ -1,13 +1,10 @@
-// The foam round a standing ship (Ships/ShipLapping): the coast's own surf (surf.gdshaderinc), lit like the water it lies
-// on. `field` holds how far each point lies from the hull's waterline, 0 at it and 1 out of reach.
+// The foam round a standing ship (Ships/ShipLapping): the coast's own surf (lapping.gdshaderinc), lit like the water it
+// lies on.
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_never, diffuse_lambert, specular_disabled;
 
-#include "res://shaders/hash.gdshaderinc"
-#include "res://shaders/surf_common.gdshaderinc"
-#include "res://shaders/surf.gdshaderinc"
+#include "res://shaders/lapping.gdshaderinc"
 
-uniform sampler2D field : filter_linear, repeat_disable;
 // White water against the hull and the lines running out from it: stronger lines than a cliff's, to read from the
 // gameplay camera round something this small.
 uniform float hull_churn = 1.0;
@@ -23,8 +20,7 @@ void vertex() {
 }
 
 void fragment() {
-	float share = pow(max(1.0 - texture(field, UV).r, 0.0), hull_spread);
-	float foam = cliff_surf(world, share, TIME, hull_churn, hull_streaks) * strength;
+	float foam = lapping(UV, world, TIME, hull_churn, hull_streaks, hull_spread, 0.0) * strength;
 	if (foam <= 0.0) discard;
 	ALBEDO = decode_colour(WATER_FOAM, !OUTPUT_IS_SRGB);
 	ALPHA = foam;
