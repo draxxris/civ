@@ -635,7 +635,7 @@ public partial class Main : Node3D
                 session.Sim.Rules().Relations.EstablishContact(session.Sim, session.Me.TeamId, rival.TeamId);
         if (_debug.Stage is "city" or "map-city" or "conquest") FoundScreenshotCity(session);
         if (_debug.Stage == "conquest" && session.Sim.State.Cities.FirstOrDefault() is { } captured)
-            captured.Extensions.Set(session.Sim.Content, new CityRuleState { PendingConquestChoice = true });
+            captured.Extensions.Set(session.Sim.Content, new CityRuleState { Governance = CityGovernance.PendingConquest });
         for (int i = 0; i < _debug.Turns; i++)
         {
             session.EndTurn();

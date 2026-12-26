@@ -58,19 +58,15 @@ internal sealed class DiplomacyStateValidator : IStateComponentValidator
     {
         var state = sim.State.Extensions.Get<DiplomacyState>(sim.Content);
         if (state is null) return;
-        foreach (var key in state.Agreements.Keys)
+        foreach (var pair in state.Agreements.Keys)
         {
-            if (!TeamPair.TryParse(key, out var pair))
-                throw new InvalidDataException($"Malformed diplomacy agreement key '{key}'");
             if (sim.State.FindTeam(pair.First) is null || sim.State.FindTeam(pair.Second) is null)
-                throw new InvalidDataException($"Diplomacy agreement '{key}' references a nonexistent team");
+                throw new InvalidDataException($"Diplomacy agreement '{pair}' references a nonexistent team");
         }
-        foreach (var key in state.Histories.Keys)
+        foreach (var dir in state.Histories.Keys)
         {
-            if (!PlayerDirection.TryParse(key, out var dir))
-                throw new InvalidDataException($"Malformed diplomacy history key '{key}'");
             if (sim.State.FindPlayer(dir.FromPlayer) is null || sim.State.FindPlayer(dir.TowardPlayer) is null)
-                throw new InvalidDataException($"Diplomacy history '{key}' references a nonexistent player");
+                throw new InvalidDataException($"Diplomacy history '{dir}' references a nonexistent player");
         }
         if (state.NextDealId < 1) state.NextDealId = 1;
         var seen = new HashSet<int>();

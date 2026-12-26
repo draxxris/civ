@@ -45,16 +45,16 @@ public sealed class SaveValidationInvariantsTests(LoadedMods mods) : IClassFixtu
     [Fact]
     public void SaveGame_Load_validates_and_reconciles_diplomacy_timer_and_event_state()
     {
-        // DiplomacyState: malformed key rejected, stale NextDealId reconciled
+        // DiplomacyState: nonexistent team rejected, stale NextDealId reconciled
         var badAgreement = BaseScenario();
         var dipBad = new DiplomacyState();
-        dipBad.Agreements["not_a_pair"] = new TeamAgreement { OpenBordersStarted = 1 };
+        dipBad.Agreements[new TeamPair(0, 999)] = new TeamAgreement { OpenBordersStarted = 1 };
         badAgreement.State.Extensions.Set(badAgreement.Content, dipBad);
         Assert.Throws<InvalidDataException>(() => SaveGame.Load(badAgreement.Content, SaveGame.Save(badAgreement), force: true));
 
         var badHistory = BaseScenario();
         var dipBadHist = new DiplomacyState();
-        dipBadHist.Histories["0/999"] = new AttitudeHistory { FavoriteCivicTurns = 3 };
+        dipBadHist.Histories[new PlayerDirection(0, 999)] = new AttitudeHistory { FavoriteCivicTurns = 3 };
         badHistory.State.Extensions.Set(badHistory.Content, dipBadHist);
         Assert.Throws<InvalidDataException>(() => SaveGame.Load(badHistory.Content, SaveGame.Save(badHistory), force: true));
 
@@ -74,7 +74,7 @@ public sealed class SaveValidationInvariantsTests(LoadedMods mods) : IClassFixtu
         var events = new EventState
         {
             NextEventId = -1,
-            Pending = [new PendingEvent(9, 0, "events:test", -1, -1, 1)],
+            Pending = [new PendingEvent(9, 0, "events:test", -1, null, 1)],
         };
         staleWatermarks.State.Extensions.Set(staleWatermarks.Content, events);
 
