@@ -1,3 +1,4 @@
+using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Game;
 using Ariel.Rules.World;
@@ -23,7 +24,8 @@ internal static class SimulatedStart
     {
         var survey = sim.Rules().CitySites!;
         var commands = sim.Rules().CityCommands;
-        int wanted = sim.Content.Get<EraDef>(sim.Settings.StartingEra).SimulatedStartCities;
+        var era = sim.Content.Get<EraDef>(sim.Settings.StartingEra);
+        int wanted = era.SimulatedStartCities;
         var players = sim.State.Players.OrderBy(p => p.Id).Select(p => p.Id).ToArray();
         var regions = players.ToDictionary(p => p, p => LandLinks.Region(sim, starts[p]));
         var cities = players.ToDictionary(p => p, _ => new List<TileId>());
@@ -42,9 +44,19 @@ internal static class SimulatedStart
                 founded.Add(commands.FoundAt(sim, player, tile));
                 cities[player].Add(tile);
             }
-        // Later cities and their borders change what an earlier one can work.
+        var building = ProductionBuilding(sim.Content, era.Id);
+        var capitals = cities.Values.Where(own => own.Count > 0).Select(own => sim.State.Grid.HexOf(own[0])).ToHashSet();
+        foreach (var city in founded)
+            commands.Establish(sim, city, capitals.Contains(city.Position)
+                ? era.SimulatedStartCapitalPopulation : era.SimulatedStartPopulation, building);
+        // Later cities and their borders change what an earlier one can work, and each has grown since it was founded.
         foreach (var city in founded) sim.Rules().CityWork.Assign(sim, city.Id);
         foreach (int player in players) LandLinks.Join(sim, player, cities[player]);
         return cities;
     }
+
+    /// <summary>The production building of the latest era before the starting one that introduces any, or null.</summary>
+    private static string? ProductionBuilding(ContentDb content, string startingEra) =>
+        content.Get<EraDef>().All.OrderBy(e => e.StartPercent).ThenBy(e => e.Id, StringComparer.Ordinal)
+            .TakeWhile(e => e.Id != startingEra).LastOrDefault(e => e.ProductionBuilding is not null)?.ProductionBuilding;
 }

@@ -56,6 +56,19 @@ internal sealed class CityCommands(ICityProductionService production, ICityWorkS
         sim.Events.Publish(new CityFounded(city.Id, player, city.Position));
         return city;
     }
+    public void Establish(Simulation sim, City city, int population, string? building)
+    {
+        if (population > 0)
+        {
+            city.Population = population;
+            CityData.Edit(sim, city).HighestPopulation = population;
+        }
+        if (building is null) return;
+        var civilization = sim.Content.Get<S.CivilizationDef>(sim.State.PlayerById(city.Owner).Civilization);
+        var definition = sim.Content.Get<S.BuildingDef>(building);
+        var own = civilization.BuildingOverrides.GetValueOrDefault(definition.DefaultBuilding, definition.Id);
+        if (own is not null && !city.Buildings.Contains(own)) city.Buildings.Add(own);
+    }
     private static string Name(Simulation sim, S.CivilizationDef civilization)
     {
         var used = sim.State.Cities.Select(c => c.Name).ToHashSet(StringComparer.Ordinal);

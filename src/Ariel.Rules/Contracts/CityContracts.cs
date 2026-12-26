@@ -136,6 +136,9 @@ public interface ICityCommandService
     string? ValidateSite(Simulation sim, int player, TileId tile);
     /// <summary>Found the player's city on a valid site, with no settler.</summary>
     City FoundAt(Simulation sim, int player, TileId tile);
+    /// <summary>Setup only: make a new city an established one, of the given size (zero keeps it) and holding the
+    /// building, or what its owner's civilization has in its place.</summary>
+    void Establish(Simulation sim, City city, int population, string? building);
     string? ValidateConquestChoice(Simulation sim, int player, int city, CityConquestOption option);
     void ResolveConquestChoice(Simulation sim, int player, int city, CityConquestOption option);
     string? ValidateQueue(Simulation sim, int player, int city, string kind, string content, bool append, int? remove, int? removeOrderId = null);

@@ -37,6 +37,7 @@ internal sealed class NewGameSetup
         if (team is null) { team = new() { Id = teamId }; sim.State.Teams.Add(team); }
         team.Members.Add(id);
         AddTechs(team, civ.StartingTechs);
+        Peoples.PlayerRoster.AddEarlierTechs(sim.Content, team, settings.StartingEra);
         var handicap = sim.Content.Get<HandicapDef>(settings.Handicap);
         AddTechs(team, handicap.StartingTechs);
         string? ai = id < settings.PlayerAis.Length ? settings.PlayerAis[id] : null;

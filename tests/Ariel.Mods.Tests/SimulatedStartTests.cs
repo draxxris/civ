@@ -70,6 +70,82 @@ public sealed class SimulatedStartTests(LoadedMods mods) : IClassFixture<LoadedM
         }
     }
 
+    /// <summary>Each row is an era and the production building a simulated start there gives, from the eras before it.</summary>
+    [Theory]
+    [InlineData("ancient", null)]
+    [InlineData("classical", null)]
+    [InlineData("medieval", "cities:forge")]
+    [InlineData("renaissance", "cities:forge")]
+    [InlineData("industrial", "cities:foundry")]
+    [InlineData("modern", "cities:factory")]
+    [InlineData("transhuman", "cities:manufacturing_plant")]
+    [InlineData("future", "cities:nanofactory")]
+    public void Cities_start_at_their_era_size_with_the_earlier_production_building(string era, string? building)
+    {
+        var sim = Create(mods.Content, era: "foundation:era_" + era);
+        var numbers = mods.Content.Get<EraDef>("foundation:era_" + era);
+        Assert.True(numbers.SimulatedStartCapitalPopulation > numbers.SimulatedStartPopulation);
+        foreach (var city in sim.State.Cities)
+        {
+            bool capital = city.Buildings.Any(b => sim.Content.Get<BuildingDef>(b).Capital);
+            Assert.Equal(capital ? numbers.SimulatedStartCapitalPopulation : numbers.SimulatedStartPopulation, city.Population);
+            if (building is null) continue;
+            var civilization = sim.Content.Get<CivilizationDef>(sim.State.PlayerById(city.Owner).Civilization);
+            var definition = sim.Content.Get<BuildingDef>(building);
+            Assert.Contains(civilization.BuildingOverrides.GetValueOrDefault(definition.DefaultBuilding, definition.Id)!, city.Buildings);
+        }
+        if (building is null)
+            Assert.All(sim.State.Cities, c => Assert.DoesNotContain("cities:forge", c.Buildings));
+    }
+
+    /// <summary>A civilization's own building stands in for the general one.</summary>
+    [Fact]
+    public void A_civilization_gets_its_own_version_of_the_production_building()
+    {
+        var sim = Create(mods.Content, era: "foundation:era_modern");
+        int germany = sim.State.Players.Single(p => p.Leader == "peoples:leader_bismarck").Id;
+        Assert.All(sim.State.Cities.Where(c => c.Owner == germany), c =>
+        {
+            Assert.Contains("cities:german_assembly_plant", c.Buildings);
+            Assert.DoesNotContain("cities:factory", c.Buildings);
+        });
+    }
+
+    [Fact]
+    public void Later_eras_never_start_with_smaller_cities()
+    {
+        var eras = mods.Content.Get<EraDef>().All.OrderBy(e => e.StartPercent).ToArray();
+        foreach (var (earlier, later) in eras.Zip(eras.Skip(1)))
+        {
+            Assert.True(later.SimulatedStartPopulation >= earlier.SimulatedStartPopulation, later.Id);
+            Assert.True(later.SimulatedStartCapitalPopulation >= earlier.SimulatedStartCapitalPopulation, later.Id);
+        }
+    }
+
+    /// <summary>A late start knows everything from before it, with or without cities, and so does a nation that joins
+    /// later; an ancient start is taught nothing extra.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_late_start_knows_every_earlier_technology(bool simulated)
+    {
+        var sim = Create(mods.Content, simulated, Industrial);
+        var eras = mods.Content.Get<EraDef>().All.OrderBy(e => e.StartPercent).Select(e => e.Id).ToList();
+        var techs = mods.Content.Get<TechDef>().All.Where(t => t.Era is not null).ToArray();
+        var earlier = techs.Where(t => !t.Disable && !t.Repeat && eras.IndexOf(t.Era!) < eras.IndexOf(Industrial)).Select(t => t.Id).ToArray();
+        Assert.NotEmpty(earlier);
+        var joiner = sim.Rules().Peoples.AddPlayer(sim, new("peoples:rome", "peoples:leader_augustus"));
+        foreach (var player in sim.State.Players)
+        {
+            var known = sim.State.TeamById(player.TeamId).Techs;
+            Assert.Subset(known.ToHashSet(), earlier.ToHashSet());
+            Assert.DoesNotContain(techs, t => (t.Disable || t.Repeat) && known.Contains(t.Id));
+        }
+        Assert.Contains(sim.State.Players, p => p.Id == joiner);
+        var ancient = Create(mods.Content, simulated, Ancient);
+        Assert.All(ancient.State.Teams, team => Assert.True(team.Techs.Count < 12));
+    }
+
     [Fact]
     public void The_same_settings_give_the_same_game()
     {

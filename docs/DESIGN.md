@@ -739,6 +739,21 @@ or resource plots. Impossible spacing produces a setup error, not overlapping st
 The harness `tests/Ariel.Mods.Tests/GameFactory.cs` creates full headless games through
 this API.
 
+### Late starts
+
+A game that starts after the ancient era teaches every team all technologies of the
+earlier eras (`PlayerRoster.AddEarlierTechs`, eras ordered by `StartPercent`), with or
+without a simulated start, and so does a nation that joins later. Disabled and repeatable
+technologies are left out. No discovery is announced, so nothing counts as first
+discovered and no discovery reward is paid. Civics open up but nations still begin on
+their starting civics. Barbarians, where they appear, copy what most teams know, so
+these come to them too. Ancient starts are unaffected.
+
+The computer player does not yet cope with this. In 60-turn industrial and modern games
+some AI nations run out of gold and lose their army, and they found fewer cities than
+without the grant, with or without a simulated start. Its early switch to every civic
+is part of the cause; stopping the switch did not remove all of it.
+
 ### Simulated start
 
 The game option `foundation:gameoption_simulated_start` (off by default; a mod turns it
@@ -768,8 +783,24 @@ settings, after start selection and normalization, which it does not change.
   nations kept adding cities and far more cities broke away. Some nations still run out
   of gold in ancient-era games.
 
-Not done: extra population, buildings or improvements, resource hookup, and workers
-beyond what the era and handicap already grant (none in the ancient era).
+Once all cities exist, `ICityCommandService.Establish` sets them up from era data:
+
+- **Size**: `SimulatedStartCapitalPopulation` for the capital and
+  `SimulatedStartPopulation` for the rest (zero keeps the founding size). Without farms
+  a larger city starves or is unhappy, so the shipped values grow little with the era:
+  2/3 (city/capital) in the ancient and classical eras, 2/4 medieval, 3/4 afterwards.
+  In late eras this is below the size a settler founds at (`1 + FreePopulation`).
+- **Production building**: `EraDef.ProductionBuilding` names the general production
+  building an era introduces; a simulated start gives every city the one from the latest
+  earlier era that names one, or the civilization's own version of it. Shipped: forge,
+  foundry, factory, manufacturing plant and nanofactory.
+
+The factory's unhealthiness makes modern-era starts shrink: many cities lose a citizen
+in the first turns at any starting size. The extra citizens also bring more breakaways
+in ancient-era games.
+
+Not done: other buildings, improvements, resource hookup, and workers beyond what the era
+and handicap already grant (none in the ancient era).
 
 ## World services
 

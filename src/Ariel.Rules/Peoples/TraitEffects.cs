@@ -60,7 +60,11 @@ internal sealed class PeoplesService : IPeoplesService
         if (nation) PlayerRoster.StartingCivics(sim.Content, civilization, player.Civics);
         sim.State.AddPlayer(player);
         var team = sim.State.TeamById(teamId);
-        if (nation) PlayerRoster.AddTechs(team, civilization.StartingTechs);
+        if (nation)
+        {
+            PlayerRoster.AddTechs(team, civilization.StartingTechs);
+            PlayerRoster.AddEarlierTechs(sim.Content, team, sim.Settings.StartingEra);
+        }
         if (spec.Techs is not null) team.Techs.UnionWith(spec.Techs.Order(StringComparer.Ordinal));
         foreach (var other in sim.State.Teams.Where(t => t.Id != teamId).OrderBy(t => t.Id).ToArray())
             if (PlayerRules.TeamAlwaysAtWar(sim, teamId) || PlayerRules.TeamAlwaysAtWar(sim, other.Id))

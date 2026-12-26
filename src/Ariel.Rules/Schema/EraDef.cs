@@ -22,6 +22,14 @@ public sealed class EraDef : GameContentDef
     public int SimulatedStartCities { get; init; } = 0;
     /// <summary>City defenders given to each of those cities.</summary>
     public int SimulatedStartDefenders { get; init; } = 0;
+    /// <summary>Size of each of those cities but the capital; zero leaves them as founded.</summary>
+    public int SimulatedStartPopulation { get; init; } = 0;
+    /// <summary>Size of the capital; zero leaves it as founded.</summary>
+    public int SimulatedStartCapitalPopulation { get; init; } = 0;
+    /// <summary>The general production building this era introduces. A simulated start in a later era gives each city
+    /// the one of the latest earlier era that names any.</summary>
+    [ContentReference(typeof(BuildingDef), ReferencePart.Values)]
+    public string? ProductionBuilding { get; init; } = null;
     public int StartPercent { get; init; } = 0;
     public int StartingDefenseUnits { get; init; } = 0;
     public int StartingExploreUnits { get; init; } = 0;
