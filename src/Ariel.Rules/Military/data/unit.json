@@ -39528,7 +39528,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
-    "modelDraft": 8,
+    "modelDraft": 6,
     "moves": 2,
     "name": "Trireme",
     "noBadGoodies": false,
@@ -39551,7 +39551,7 @@
     },
     "rivalTerritory": false,
     "shipAnimation": {
-      "attack": "model",
+      "attack": "arrows",
       "sinking": "capsize",
       "heel": 20
     },
