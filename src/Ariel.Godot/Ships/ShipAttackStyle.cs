@@ -119,7 +119,7 @@ internal abstract class ShipAttackStyle
             var toTarget = target - ship.Position;
             float side = ship.SideOf(toTarget);
             var level = new Vector3(toTarget.X, 0, toTarget.Z).Normalized();
-            int fired = 0;
+            int fired = 0, offTurret = 0;
             foreach (var muzzle in ship.Muzzles)
             {
                 if (muzzle.Turret is { } turret)
@@ -127,16 +127,17 @@ internal abstract class ShipAttackStyle
                     if (turret.Bears) Shoot(muzzle.Node.GlobalPosition, turret.Barrel(), target, airborne, turret.Index * 0.07f, effects);
                     else continue;
                 }
-                else if (!ShootFixed(ship, muzzle, level, side, target, airborne, fired, effects)) continue;
+                else if (ShootFixed(ship, muzzle, level, side, target, airborne, fired, offTurret, effects)) offTurret++;
+                else continue;
                 fired++;
             }
             ship.Recoil(side, 0.75f, 0.035f);
         }
 
-        /// <summary>Fire a muzzle that rides no turret, the <paramref name="fired"/>th to go off; false when it does not
-        /// bear on the target.</summary>
+        /// <summary>Fire a muzzle that rides no turret, the <paramref name="fired"/>th muzzle to go off and the
+        /// <paramref name="offTurret"/>th of those that ride none; false when it does not bear on the target.</summary>
         protected virtual bool ShootFixed(ShipRig ship, in ShipMuzzle muzzle, Vector3 level, float side, Vector3 target,
-            bool airborne, int fired, SeaEffects effects)
+            bool airborne, int fired, int offTurret, SeaEffects effects)
         {
             // Guns in the bows are aimed by the ship, so all of them bear.
             if (ship.Beam > 0 && muzzle.Side * side < 0) return false;
@@ -175,12 +176,11 @@ internal abstract class ShipAttackStyle
         public override float HitAt => First + Climb;
 
         protected override bool ShootFixed(ShipRig ship, in ShipMuzzle muzzle, Vector3 level, float side, Vector3 target,
-            bool airborne, int fired, SeaEffects effects)
+            bool airborne, int fired, int offTurret, SeaEffects effects)
         {
             var at = muzzle.Node.GlobalPosition;
             var along = muzzle.Node.GlobalBasis.Z.Normalized();
-            // Counted past the gun's shot, so that the first launcher leaves at once after it.
-            float delay = First + Mathf.Max(fired - 1, 0) * Interval;
+            float delay = First + offTurret * Interval;
             effects.Flash(at + along * 0.03f, along, 0.17f, delay);
             for (int i = 0; i < 4; i++)
                 effects.Puff(at + effects.Disc(0.02f), -along * effects.Range(0.15f, 0.5f) + effects.Disc(0.12f), 0.03f,

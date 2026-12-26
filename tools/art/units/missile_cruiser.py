@@ -38,8 +38,8 @@ hull.close_end(ship, "wood", hull.stern, [0, .16, .40, WATER], -1)
 hull.close_end(ship, "paint", hull.stern, [WATER, .66, 1.0], -1)
 close_stem(ship, hull, ("wood", 0, WATER), ("paint", WATER, 1))
 hull.strip(ship, "steel", .70, .0022, n=36)
-hull.strip(ship, "yellow", .985, .0048, n=40, lift=.001)
-rod(ship, "yellow", hull.point(-.50, .985, 1, .001), hull.point(-.50, .985, -1, .001), .0048)
+hull.strip(ship, "yellow", .985, .0039, n=40, lift=.001)
+rod(ship, "yellow", hull.point(-.50, .985, 1, .001), hull.point(-.50, .985, -1, .001), .0039)
 lid(ship, hull, "deck", n=40, inset=.002)
 for z in (.17, .20, .23, .29, .34):
     porthole(ship, hull, z, .84, .009)
@@ -54,6 +54,20 @@ for side in (1, -1):
     ship.box("wood", (side * .042, .020, -.474), (.005, .034, .022))
 side_rail(ship, hull, -.495, .47, n=24, height=.017, spacing=.033, inset=.008)
 rail(ship, [hull.point(-.494, 1, 1, -.008), hull.point(-.494, 1, -1, -.008)], .017)
+
+
+def slab(cell, centre, size, axes=None):
+    """A box whose faces are armour plates, where wide enough for a seam."""
+    centre = np.asarray(centre, float)
+    axes = np.eye(3) if axes is None else np.asarray(axes, float)
+    half = [axes[i] * size[i] / 2 for i in range(3)]
+    for i in range(3):
+        j, k = (i + 1) % 3, (i + 2) % 3
+        for s in (1, -1):
+            c = centre + half[i] * s
+            q = [c - half[j] - half[k], c + half[j] - half[k], c + half[j] + half[k], c - half[j] + half[k]][::s]
+            if not ship.plating.quad(cell, q, axes[i] * s):
+                ship.poly(cell, q)
 
 
 def deck(z):
@@ -160,7 +174,7 @@ for x in (-.018, .018):
     ship.box("light", (x, PY + .022, RZ), (.008, .022, .012))
     disc(ship, "steel", x * 1.30, PY + .020, RZ, .005, .006, 8)
 CY = PY + .050
-ship.box("paint", (0, CY, RZ + .004), (.124, .046, .018))
+slab("paint", (0, CY, RZ + .004), (.124, .046, .018))
 for dy in (-.0235, .0235):
     ship.box("light", (0, CY + dy, RZ + .005), (.128, .005, .023))
 for x in (-.063, .063):
@@ -196,8 +210,8 @@ for i, x in enumerate((-.054, 0, .054)):
     def on(along, up, across=0.0):
         return mid + ALONG * along + UP * up + V(across, 0, 0)
 
-    ship.box("steel", mid, (WIDE, TALL, LENGTH), axes=AXES)
-    ship.box("paint", on(.004, TALL / 2 + .002), (WIDE * .90, .004, LENGTH - .016), axes=AXES)
+    slab("steel", mid, (WIDE, TALL, LENGTH), AXES)
+    slab("paint", on(.004, TALL / 2 + .002), (WIDE * .90, .004, LENGTH - .016), AXES)
     ship.box("dark", on(-LENGTH * .38, TALL / 2 + .0045), (WIDE * .60, .0012, .020), axes=AXES)
     ship.box("steel", on(-LENGTH * .38, TALL / 2 + .0052), (WIDE * .10, .0014, .018), axes=AXES)
     # the vent panel by the mouth
