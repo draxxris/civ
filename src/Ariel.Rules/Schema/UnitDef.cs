@@ -182,6 +182,9 @@ public sealed record ShipAnimation
     /// <summary>The roll into a turn of two hex sides or more, in degrees; a gentler turn rolls less. Smaller craft heel
     /// further than big ships.</summary>
     public int Heel { get; init; } = 15;
+    /// <summary>How far the ship pitches, rolls and heaves as it floats, in percent of a small craft's sway. Big ships sway
+    /// less.</summary>
+    public int Sway { get; init; } = 100;
 }
 
 /// <summary>The motion of a flying or hovering unit's model (<see cref="UnitDef.ModelMotion"/>). Presentation only: no rule

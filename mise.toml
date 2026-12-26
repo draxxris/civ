@@ -187,7 +187,7 @@ depends = ["build:game"]
 run = "python3 tools/shots/anim.py"
 
 [tasks."shot:idle-ships"]
-description = "Record one idle-animation clip per ship, each alone on open water, close and at gameplay zoom: mise run shot:idle-ships -- [SHIP ...] [--view close|game] [--out DIR] (default /var/tmp/ariel/shots/ship-idle-assets)"
+description = "Record one idle-animation clip per ship, each alone on open water, close and at gameplay zoom: mise run shot:idle-ships -- [SHIP ...] [--view close|game] [--out DIR] [--seconds N] [--distance D] [--yaw DEG] (default /var/tmp/ariel/shots/ship-idle-assets; the last three give ships one framing to compare them)"
 depends = ["build:game"]
 run = "python3 tools/shots/idle_ships.py"
 

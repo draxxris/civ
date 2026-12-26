@@ -206,10 +206,10 @@ def distance_for(ship, view):
     return round(max(least, reach * size / 170), 2)
 
 
-def record(ship, view, out):
+def record(ship, view, out, seconds=None, distance=None, yaw=None):
     size, pitch, _, crop = VIEWS[view]
     raw = out / "raw"
-    seconds = seconds_for(ship)
+    seconds = seconds or seconds_for(ship)
     spec = {"fill": {"terrain": "world:coast", "kind": "Flat", "owner": None}, "clearUnits": True,
             "units": [{"at": [2 + i % 20, 3 + i // 20], "type": "military:workboat", "owner": 0}
                       for i in range(unit_id(ship) - FIRST_ID)]
@@ -222,8 +222,9 @@ def record(ship, view, out):
     env = os.environ | {"ARIEL_MOVIE": str(movie), "ARIEL_FIXED_FPS": str(FPS), "MISE_ORIGINAL_CWD": str(ROOT)}
     command = [str(ROOT / "tools/shots/shot.sh"), "--stage", "map", "--world", "standard", "--opponents", "0",
                "--scenario", str(path), "--anim", str(path), "--reveal", "--size", size,
-               "--focus-tile", ",".join(map(str, TILE)), "--pitch", str(pitch), "--yaw", str(GESTURES[ship][0]),
-               "--distance", str(distance_for(ship, view))]
+               "--focus-tile", ",".join(map(str, TILE)), "--pitch", str(pitch),
+               "--yaw", str(GESTURES[ship][0] if yaw is None else yaw),
+               "--distance", str(distance or distance_for(ship, view))]
     run = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=1800)
     log = run.stdout + run.stderr
     (raw / f"ship_{ship}-{view}.log").write_text(log)
@@ -248,13 +249,17 @@ def main() -> None:
     parser.add_argument("ships", nargs="*", help="unit ids without the module, e.g. galley (default: all)")
     parser.add_argument("--view", choices=VIEWS, action="append")
     parser.add_argument("--out", type=Path, default=Path("/var/tmp/ariel/shots/ship-idle-assets"))
+    # To compare ships with one another, give them all the same framing and length.
+    parser.add_argument("--seconds", type=int, help="length of every clip (default: until each gesture has played)")
+    parser.add_argument("--distance", type=float, help="camera distance, in both views (default: by view and ship)")
+    parser.add_argument("--yaw", type=int, help="camera yaw (default: by ship)")
     args = parser.parse_args()
     out = args.out.resolve()
     (out / "raw").mkdir(parents=True, exist_ok=True)
     if unknown := set(args.ships) - set(GESTURES):
         sys.exit(f"shot:idle-ships: unknown {', '.join(sorted(unknown))}")
     failed = [f"{ship} ({view})" for ship in args.ships or GESTURES for view in args.view or VIEWS
-              if not record(ship, view, out)]
+              if not record(ship, view, out, args.seconds, args.distance, args.yaw)]
     if failed:
         sys.exit(f"shot:idle-ships: failed: {', '.join(failed)}")
 

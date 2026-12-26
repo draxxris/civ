@@ -86,6 +86,24 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }).Select(u => u.Id));
     }
 
+    /// <summary>Big ships sway half as far as small craft; everything else that floats as a ship sways in full. The trireme
+    /// and missile cruiser are the known exceptions without ship motion: only their models' own clips move them, so the
+    /// sway is not guaranteed for them.</summary>
+    [Fact]
+    public void Big_ships_sway_half_as_far_as_the_rest()
+    {
+        var units = mods.Content.Get<S.UnitDef>().All;
+        Assert.Equal(
+            ["military:battleship", "military:carrier", "military:cruiser", "military:fusion_battleship",
+                "military:fusion_carrier", "military:fusion_cruiser", "military:fusion_transport", "military:nuclear_carrier",
+                "military:ship_of_the_line", "military:transport", "military:ww2_battleship"],
+            units.Where(u => u.ShipAnimation is { Sway: 50 }).Select(u => u.Id).Order(StringComparer.Ordinal));
+        Assert.Empty(units.Where(u => u.ShipAnimation is { Sway: not (50 or 100) }).Select(u => u.Id));
+        Assert.Equal(["military:missile_cruiser", "military:trireme"],
+            units.Where(u => u.Domain == "military:domain_sea" && u.ShipAnimation == null).Select(u => u.Id)
+                .Order(StringComparer.Ordinal));
+    }
+
     private string?[] Models(Func<JsonElement, bool> fault) => Models((model, _) => fault(model));
 
     private string?[] Models(Func<JsonElement, byte[], bool> fault)

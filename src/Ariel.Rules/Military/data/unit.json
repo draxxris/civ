@@ -4539,7 +4539,8 @@
     "shipAnimation": {
       "attack": "guns",
       "sinking": "founder",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": "{color:unit_text}Battleships{/color} are the most powerful warships afloat. They can sink most other vessels they meet (though they are vulnerable to submarine and air attack). Further, when attacking, {color:unit_text}Battleships{/color} cause collateral damage to other enemy naval units sharing the target's space. They can also bombard enemy city defenses.",
     "strength": 180,
@@ -8968,7 +8969,8 @@
     "shipAnimation": {
       "attack": "guns",
       "sinking": "founder",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": "{color:unit_text}Carriers{/color} are moderately-powerful naval units in themselves, but their primary ability is to carry up to three {color:unit_text}Fighters{/color}. These fighters can defend the stack against enemy aircraft, they can scout terrain, and they can attack enemy units and cities. ",
     "strength": 60,
@@ -11592,7 +11594,8 @@
     "shipAnimation": {
       "attack": "guns",
       "sinking": "founder",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": "Cruiser is good warship against wooden and steam ships. It can bombard city defenses, perform ranged attacks, intercept aircraft and carry Seaplanes.",
     "strength": 80,
@@ -16757,7 +16760,8 @@
     "shipAnimation": {
       "attack": "railgun",
       "sinking": "founder",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": "Fusion Battleships are the most powerful warships afloat. They can sink most other vessels they meet (though they are vulnerable to submarine and air attack). Further, when attacking Fusion Battleships cause collateral damage to all units in the same space and they can also bombard city defenses.",
     "strength": 350,
@@ -16918,7 +16922,8 @@
     "shipAnimation": {
       "attack": "railgun",
       "sinking": "founder",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": "Fusion Carriers are powerful stealth naval units themselves, but their primary ability is to carry up to 10 fighters.",
     "strength": 160,
@@ -17073,7 +17078,8 @@
     "shipAnimation": {
       "attack": "railgun",
       "sinking": "founder",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": "Fusion Cruiser can carry up to 6 missiles, can sink warships, sees submarines, performs ranged attacks and can bombard city defenses.",
     "strength": 300,
@@ -17560,7 +17566,8 @@
     "shipAnimation": {
       "attack": "none",
       "sinking": "founder",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": "The Fusion Transport is a cargo ship. It can carry up to 6 units and advanced technologies makes it invisible to most units which gives it more protection against modern warships than any other transport ship has.",
     "strength": 120,
@@ -30714,7 +30721,8 @@
     "shipAnimation": {
       "attack": "guns",
       "sinking": "founder",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": "{color:unit_text}Carriers{/color} are moderately-powerful naval units in themselves, but their primary ability is to carry up to three {color:unit_text}Fighters{/color}. These fighters can defend the stack against enemy aircraft, they can scout terrain, and they can attack enemy units and cities. ",
     "strength": 100,
@@ -35536,7 +35544,8 @@
     "shipAnimation": {
       "attack": "broadside",
       "sinking": "capsize",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": "This is the ultimate wooden ship. While not as fast as the {color:unit_text}Frigate{/color}, the {color:unit_text}Ship of the Line{/color} receives a significant bonus against its quicker rival, making it the top of the naval pecking order.",
     "strength": 20,
@@ -39114,7 +39123,8 @@
     "shipAnimation": {
       "attack": "none",
       "sinking": "founder",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": "The {color:unit_text}Transport{/color} is a cargo ship. It can carry up to 4 units and can enter ocean spaces but is extremely vulnerable to planes and modern warships.",
     "strength": 50,
@@ -42069,7 +42079,8 @@
     "shipAnimation": {
       "attack": "guns",
       "sinking": "founder",
-      "heel": 11
+      "heel": 11,
+      "sway": 50
     },
     "strategy": ".",
     "strength": 96,
