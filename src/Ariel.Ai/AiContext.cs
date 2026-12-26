@@ -192,6 +192,19 @@ public sealed class AiContext
     public void MarkActed(Unit unit) => Done.Add(unit.Id);
     /// <summary>The treasury the economy planner keeps in hand for this empire; spend only what lies above it.</summary>
     public long GoldReserve => EconomyPlanner.Reserve(Cities.Count);
+
+    /// <summary>The treasury less what the rest of an anarchy will cost: income stops then but upkeep does not, so gold
+    /// spent on anything else leaves units unpaid and disbanding.</summary>
+    public long UncommittedGold
+    {
+        get
+        {
+            int turns = Self.Extensions.Get<GovernmentPlayerState>(Sim.Content)?.AnarchyTurns ?? 0;
+            if (turns <= 0) return Self.Treasury;
+            long net = Service<IPlayerEconomyService>().Calculate(Sim, PlayerId).NetGold;
+            return Self.Treasury - turns * Math.Max(0, -net);
+        }
+    }
     internal int IssuedCommands { get; private set; }
 
     // Work the built-in planners share within one turn, created on first use.

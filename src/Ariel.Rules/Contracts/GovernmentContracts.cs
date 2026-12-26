@@ -93,8 +93,9 @@ public sealed record CivicForecast(CivicSwitchResult Switch, CivicSnapshot Befor
 public interface ICivicForecaster
 {
     /// <summary>What changing to these civics would do; an option left out keeps its civic. The change need not be legal
-    /// now. Ask without <paramref name="anarchy"/> to skip working out the turns of anarchy.</summary>
-    CivicForecast Forecast(IReadOnlyList<string> civics, bool anarchy = true);
+    /// now. Ask without <paramref name="anarchy"/> to skip working out the turns of anarchy, and without
+    /// <paramref name="detail"/> to leave the snapshots' ledgers empty, which costs much less.</summary>
+    CivicForecast Forecast(IReadOnlyList<string> civics, bool anarchy = true, bool detail = true);
 }
 
 public interface IGovernmentService

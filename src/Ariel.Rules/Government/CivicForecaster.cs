@@ -21,28 +21,30 @@ internal sealed class CivicForecaster(IGovernmentService government, Simulation 
         && c.Extensions.TryGet<CityRuleState>(source.Content)?.ManualWork == true);
     private Simulation? _fork;
     private CivicSnapshot? _before;
+    private bool _detailed;
 
-    public CivicForecast Forecast(IReadOnlyList<string> civics, bool anarchy = true)
+    public CivicForecast Forecast(IReadOnlyList<string> civics, bool anarchy = true, bool detail = true)
     {
         var proposed = new SortedDictionary<string, string>(_held, StringComparer.Ordinal);
         foreach (var id in civics) proposed[source.Content.Get<CivicDef>(id).Option!] = id;
         var cost = government.Calculate(source, player, civics);
-        var before = _before ??= Evaluate(_held, _anarchy);
-        var during = anarchy && cost.AnarchyTurns > 0 ? Evaluate(proposed, cost.AnarchyTurns) : null;
-        return new(cost, before, during, Evaluate(proposed, 0));
+        // The present cabinet is measured once; asked for in detail after a plain answer, it is measured again.
+        if (_before is null || detail && !_detailed) (_before, _detailed) = (Evaluate(_held, _anarchy, detail), detail);
+        var during = anarchy && cost.AnarchyTurns > 0 ? Evaluate(proposed, cost.AnarchyTurns, detail) : null;
+        return new(cost, _before, during, Evaluate(proposed, 0, detail));
     }
 
-    private CivicSnapshot Evaluate(SortedDictionary<string, string> cabinet, int anarchyTurns)
+    private CivicSnapshot Evaluate(SortedDictionary<string, string> cabinet, int anarchyTurns, bool detail)
     {
         if (_fork is null || !_reuse) _fork = source.ForkPreview();
         // Through a command, so the copy drops whatever it had worked out under the civics asked about before.
         if (!_fork.TryApply(new PreviewCivicsCommand { Player = player, Cabinet = cabinet, AnarchyTurns = anarchyTurns },
                 out var error))
             throw new InvalidOperationException(error);
-        return Measure(_fork);
+        return Measure(_fork, detail);
     }
 
-    private CivicSnapshot Measure(Simulation sim)
+    private CivicSnapshot Measure(Simulation sim, bool detail)
     {
         using var span = sim.OpenReadSpan();
         var rules = sim.Rules();
@@ -51,7 +53,7 @@ internal sealed class CivicForecaster(IGovernmentService government, Simulation 
         var owned = sim.State.Cities.Where(c => c.Owner == player).OrderBy(c => c.Id).ToArray();
         var budget = new SortedDictionary<string, long>(StringComparer.Ordinal);
         void Add(SortedDictionary<string, long> into, string key, long amount) => into[key] = into.GetValueOrDefault(key) + amount;
-        foreach (var line in result.Ledger.Lines)
+        foreach (var line in detail ? result.Ledger.Lines : [])
             if (line.Key.StartsWith("economy:", StringComparison.Ordinal)
                     ? !line.Key.EndsWith("_percent", StringComparison.Ordinal) || line.Source == "economy:rules"
                     : true)
@@ -62,22 +64,25 @@ internal sealed class CivicForecaster(IGovernmentService government, Simulation 
         {
             // Where the income comes from: the sliders' share of the city's commerce, or what buildings and specialists
             // give of their own.
-            foreach (var line in economy.CalculateCity(sim, city.Id).Ledger.Lines)
+            if (detail) foreach (var line in economy.CalculateCity(sim, city.Id).Ledger.Lines)
                 if (line.Source is "economy:slider" or "economy:direct" or "economy:process") Add(budget, line.Key, line.Amount);
             var yields = rules.CityYields.Calculate(sim, city.Id).Yields;
             var mood = rules.CityWellbeing.Calculate(sim, city.Id);
             cities.Add(new(city.Id, yields.Food, rules.CityGrowth.Calculate(sim, city.Id).Difference, yields.Production,
                 yields.Commerce, mood.Happy, mood.Unhappy, mood.Angry, mood.Healthy, mood.Unhealthy));
-            foreach (var (key, amount) in CityData.Effects(sim, city).Ledger.Totals) Add(modifiers, key, amount);
+            if (detail) foreach (var (key, amount) in CityData.Effects(sim, city).Ledger.Totals) Add(modifiers, key, amount);
         }
         var effects = modifiers.Select(p => new LedgerLine("city", p.Key, p.Value))
-            .Concat(ModifierSink.Collect(new(sim, ModifierScope.Player, player)).Ledger.Totals
-                .OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new LedgerLine("player", p.Key, p.Value)));
+            .Concat(detail ? PlayerEffects(sim) : []);
         var hurries = sim.State.PlayerById(player).Civics.Values.SelectMany(id => sim.Content.Get<CivicDef>(id).Hurrys)
             .Where(h => h.Value).Select(h => h.Key).Distinct().Order(StringComparer.Ordinal).ToImmutableArray();
         return new(result.CommerceHundredths, result.Income, result.Expenses, result.NetGold, FullRate(sim, economy),
             new(budget.Select(p => new LedgerLine("economy", p.Key, p.Value))), new(effects), cities.ToImmutable(), hurries);
     }
+
+    private IEnumerable<LedgerLine> PlayerEffects(Simulation sim) =>
+        ModifierSink.Collect(new(sim, ModifierScope.Player, player)).Ledger.Totals
+            .OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new LedgerLine("player", p.Key, p.Value));
 
     private long FullRate(Simulation sim, IPlayerEconomyService economy)
     {
