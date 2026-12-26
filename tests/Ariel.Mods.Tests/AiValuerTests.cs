@@ -5,7 +5,6 @@ using Ariel.Content.Schema;
 using Ariel.Game;
 using Ariel.Modding;
 using Xunit;
-using static Ariel.Mods.Tests.AiBindings;
 
 using UnitDef = Ariel.Content.Schema.UnitDef;
 
@@ -62,7 +61,7 @@ public sealed class AiValuerTests
     public void Without_valuers_every_adjustment_is_zero()
     {
         var sim = Grassland(Plain.Value);
-        var ctx = (AiContext)NewAi(sim, "AiContext", sim, 0);
+        var ctx = new AiContext(sim, 0);
         Assert.DoesNotContain(sim.Content.Services.Get<IAiValuer<ResourceSubject>>(), v => v.Id != "ai:strategic_resources");
         // The bundled mods price their own civic attachments, and the computer player prices diplomacy's; nothing else
         // adjusts.
@@ -81,7 +80,7 @@ public sealed class AiValuerTests
             Valuer<TechSubject>(_ => AiValuation.Limit, "second_probe:valuer", "second_probe"),
             Valuer<TechSubject>(t => t.Tech.Id.Length, "third_probe:valuer", "third_probe"));
         var sim = Grassland(content);
-        var ctx = (AiContext)NewAi(sim, "AiContext", sim, 0);
+        var ctx = new AiContext(sim, 0);
         var tech = sim.Content.Get<TechDef>().All.First();
         Assert.Equal(AiValuation.Limit, ctx.Adjustment(new TechSubject(tech)));
         Assert.Equal(0, ctx.Adjustment(new CivicSubject(sim.Content.Get<CivicDef>().All.First(c => c.Id.StartsWith("government:", StringComparison.Ordinal)))));
@@ -118,8 +117,8 @@ public sealed class AiValuerTests
         TileId Choice(ContentDb content)
         {
             var sim = Pastures(content, out var worker);
-            var ctx = NewAi(sim, "AiContext", sim, 0);
-            var missions = (SortedDictionary<int, UnitMission>)Call(NewAi(sim, "WorkerPlanner", ctx), "EvaluateMissions")!;
+            var ctx = new AiContext(sim, 0);
+            var missions = new WorkerPlanner(ctx).EvaluateMissions();
             return missions[worker].Target;
         }
         var probe = Pastures(Plain.Value, out _);
@@ -135,9 +134,8 @@ public sealed class AiValuerTests
         int PlotValue(ContentDb content, int column)
         {
             var sim = Pastures(content, out _);
-            var ctx = NewAi(sim, "AiContext", sim, 0);
-            var values = AiType(sim, "SitePlanner").GetMethod("BuildTileValues", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
-            return ((int[])values.Invoke(null, [ctx])!)[Tile(sim, column, 3).Value];
+            var ctx = new AiContext(sim, 0);
+            return SitePlanner.BuildTileValues(ctx)[Tile(sim, column, 3).Value];
         }
         // Site scoring weighs plots on half the resource scale: the cow gains half the variety points, while the
         // second pig loses as much, which leaves it worth nothing.
@@ -152,11 +150,8 @@ public sealed class AiValuerTests
         long Worth(ContentDb content, long held)
         {
             var sim = Grassland(content);
-            var ctx = NewAi(sim, "AiContext", sim, 0);
-            var type = typeof(Ariel.Ai.IAiPlanner).Assembly.GetType("Ariel.Ai.DiplomacyPlanner", throwOnError: true)!;
-            var planner = Activator.CreateInstance(type, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
-                | System.Reflection.BindingFlags.Public, binder: null, [ctx], culture: null)!;
-            return (long)Call(planner, "ResourceWorth", Pig, held)!;
+            var ctx = new AiContext(sim, 0);
+            return new DiplomacyPlanner(ctx).ResourceWorth(Pig, held);
         }
         var plain = ModLoader.Build(GameContent.Staged(Host));
         var varied = ModLoader.Build(GameContent.Staged(Host).Append(Variety.Value));
@@ -175,7 +170,7 @@ public sealed class AiValuerTests
             var sim = Grassland(content);
             selectable = sim.Content.Get<TechDef>().All.Where(t => !t.Disable && sim.Rules().Research.ValidateSelection(sim, 0, t.Id).Success)
                 .Select(t => t.Id).Order(StringComparer.Ordinal).ToArray();
-            Call(NewAi(sim, "ResearchPlanner", NewAi(sim, "AiContext", sim, 0)), "Plan");
+            new ResearchPlanner(new AiContext(sim, 0)).Plan();
             return sim.TeamOf(0).Researching!;
         }
         string chosen = Researching(Plain.Value, out var selectable);
@@ -197,8 +192,8 @@ public sealed class AiValuerTests
             AddCity(sim, 0, 4, 4).Population = 4;
             sim.State.Turn = 40;
             sim.TeamOf(0).Techs.UnionWith(["research:code_of_laws", "research:monarchy"]);
-            var review = Call(NewAi(sim, "CivicPlanner", NewAi(sim, "AiContext", sim, 0)), "Evaluate")!;
-            return Property<List<string>>(review, "Adopt");
+            var review = new CivicPlanner(new AiContext(sim, 0)).Evaluate();
+            return review.Adopt;
         }
         Assert.DoesNotContain(tribunes, Adopted(ModLoader.Build(Shipped.Value.Append(extension))));
         var levy = Valuer<CivicSubject>(c => (int)c.Civic.Effects.Total(ModifierScope.Player, "civic_extension:levy") * 100);
@@ -263,8 +258,8 @@ public sealed class AiValuerTests
 
     private static void CityPlan(Simulation sim)
     {
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        Call(NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), NewAi(sim, "ArmyPlan", ctx)), "Plan");
+        var ctx = new AiContext(sim, 0);
+        new CityPlanner(ctx, new SitePlanner(ctx), new ArmyPlan(ctx)).Plan();
     }
 
     /// <summary>Open grassland, every plot revealed and owned by player 0, with one city of three at (4, 4).</summary>

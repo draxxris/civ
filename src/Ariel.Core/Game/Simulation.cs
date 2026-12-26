@@ -118,6 +118,13 @@ public sealed partial class Simulation
             throw new InvalidDataException("Player phase systems must implement IPlayerTurnSystem");
         Events = new(this);
     }
+    /// <summary>Run ruleset content validation and all registered extension-state validators on a loaded or authored simulation.</summary>
+    internal void ValidateLoaded()
+    {
+        Content.Ruleset.Validate(this);
+        foreach (var validator in Content.Services.Get<IStateComponentValidator>())
+            validator.Validate(this);
+    }
     private void InitializePlayers()
     {
         if (Settings.PlayerCount <= 0) throw new ArgumentOutOfRangeException(nameof(Settings.PlayerCount));
@@ -151,7 +158,7 @@ public sealed partial class Simulation
     }
     /// <summary>Let the given AI players act and end their turns, with the same result as running them one by one in
     /// the given order.</summary>
-    private void RunAi(int[] players)
+    private void RunAi(int[] players, CancellationToken cancellationToken = default)
     {
         if (players.Length == 0) return;
         // AI commands are the players' own top-level commands, even when an end-turn command advanced the turn.
@@ -160,42 +167,47 @@ public sealed partial class Simulation
         using var suspended = SuspendWriteWindows();
         try
         {
-            using (Profiler.Measure(ProfileKind.Kernel, SimulationProfiler.AiWaves)) AiTurnSpeculator.Run(this, players);
+            using (Profiler.Measure(ProfileKind.Kernel, SimulationProfiler.AiWaves)) AiTurnSpeculator.Run(this, players, cancellationToken);
         }
         finally { _commandDepth = depth; }
     }
     /// <summary>Plan the new turn's segments and start the first.</summary>
-    private void BeginTurnOrder()
+    private void BeginTurnOrder(CancellationToken cancellationToken = default)
     {
         using (OpenWriteWindow(KernelStateDomains.TurnProgressOnly, "kernel:turn_order"))
             State.TurnOrder = new TurnOrder { Segments = TurnOrder.Plan(State, Settings.TurnMode) };
-        Proceed(mayAdvance: false, defer: false);
+        Proceed(mayAdvance: false, defer: false, cancellationToken: cancellationToken);
     }
     /// <summary>A player ended its turn or passed to the AI: move the turn on, or, with <see cref="DeferTurnWork"/>,
     /// leave the AI moves and the turn rollover for <see cref="RunPendingTurnWork"/> or a <see cref="TurnWork"/>.</summary>
-    internal void ContinueTurn() => Proceed(mayAdvance: true, defer: DeferTurnWork);
+    internal void ContinueTurn() => Proceed(mayAdvance: true, defer: ShouldDeferTurnWork);
     /// <summary>Move the turn on as far as it can go without a human: run the AI of the active segment, pass every
     /// segment whose players have all ended, and, once none is left, advance the turn when allowed. A run of segments
     /// with only AI players plans as one ordered batch, which gives the same result as one segment after another.
     /// The turn never advances from its own start, so an all-AI game does not recurse. Deferring stops before the
     /// first AI move or rollover; passing segments is cheap and still happens at once.</summary>
-    private void Proceed(bool mayAdvance, bool defer)
+    private void Proceed(bool mayAdvance, bool defer, CancellationToken cancellationToken = default)
     {
         var order = State.TurnOrder;
         while (!order.Finished)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var ai = AiDue(out int last);
             if (ai.Length > 0)
             {
                 if (defer) return;
-                RunAi(ai);
+                RunAi(ai, cancellationToken);
             }
             if (SegmentEnded(order))
                 using (OpenWriteWindow(KernelStateDomains.TurnProgressOnly, "kernel:turn_order"))
                     while (SegmentEnded(order)) order.Active++;
             if (!order.Finished && order.Active <= last) return; // Humans of this segment still have to move.
         }
-        if (mayAdvance && !defer && State.Players.All(p => p.EndedTurn)) AdvanceTurn();
+        if (mayAdvance && !defer && State.Players.All(p => p.EndedTurn))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            AdvanceTurn(cancellationToken);
+        }
     }
     /// <summary>The AI players that move next, in order: those of the active segment and of every AI-only segment
     /// that follows it up to the next one with a human, which is <paramref name="last"/>.</summary>
@@ -268,8 +280,6 @@ public sealed partial class Simulation
     /// small; it is more than two only where there are cores to spare for the forks.</summary>
     public static int AiWaveLimitFor(bool parallelPlanning, int processors) =>
         parallelPlanning ? Math.Clamp(processors / 4, 2, 4) : SequentialAiWaveLimit;
-    /// <summary>Optional diagnostic sink for AI wave decisions.</summary>
-    internal Action<SpeculationEvent>? SpeculationObserver { get; set; }
     /// <summary>Apply a command a player issued, from a front end or the network: it must also be that player's move.
     /// Commands the rules issue themselves (turn systems, AI, effects) use <see cref="TryApply"/>.</summary>
     public bool TrySubmit(GameCommand cmd, out string? error)
@@ -286,7 +296,7 @@ public sealed partial class Simulation
         // A command may write, so it ends any read epoch before it validates.
         EndReadEpoch();
         // A command applies after the turn work its predecessors left, exactly as if that work had not been deferred.
-        if (top && DeferTurnWork && HasPendingTurnWork) RunPendingTurnWork();
+        if (top && ShouldDeferTurnWork && HasPendingTurnWork) RunPendingTurnWork();
         var observer = top ? CommandObserver : null;
         var preRng = Rng.State;
         // A reader may reopen its epoch after a rejection, so verification also holds rejections to their contract.
@@ -308,28 +318,40 @@ public sealed partial class Simulation
             else cmd.Apply(this);
         }
         finally { _commandDepth--; }
-        if (top) { _recordedCommands?.Add((cmd, preRng, Rng.State)); _version++; }
+        if (top) { _recordedCommands?.Add((cmd, preRng, Rng.State)); _activeTurnWork = null; _version++; }
         observer?.After(this, cmd);
         return true;
     }
     /// <summary>Run ordered rules, end the old turn, clear presentation events, start the new turn, and run AI.</summary>
-    public void AdvanceTurn()
+    public void AdvanceTurn() => AdvanceTurn(CancellationToken.None);
+
+    internal void AdvanceTurn(CancellationToken cancellationToken)
     {
         EndReadEpoch();
         using var kernel = EnterKernel();
         // Inside an end-turn command, the rollover's systems open their own windows.
         using var suspended = SuspendWriteWindows();
         foreach (var system in _systems.Where(s => s.Order < TurnPhase.PlayerBegin))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             using (Profiler.Measure(ProfileKind.TurnSystem, system))
             using (OpenWriteWindow(system.WriteDomains, system.Id)) system.Run(this);
+        }
         var playerSystems = _systems.Where(s => s.Order >= TurnPhase.PlayerBegin && s.Order < TurnPhase.Map).ToArray();
         foreach (var player in State.Players.OrderBy(p => p.Id))
             foreach (var system in playerSystems.Cast<IPlayerTurnSystem>())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 using (Profiler.Measure(ProfileKind.TurnSystem, system))
                 using (OpenWriteWindow(system.WriteDomains, system.Id)) system.Run(this, player.Id);
+            }
         foreach (var system in _systems.Where(s => s.Order >= TurnPhase.Map))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             using (Profiler.Measure(ProfileKind.TurnSystem, system))
             using (OpenWriteWindow(system.WriteDomains, system.Id)) system.Run(this);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
         using (OpenWriteWindow(null, "kernel:rollover"))
         {
             Events.Publish(new TurnEnded(State.Turn));
@@ -338,7 +360,7 @@ public sealed partial class Simulation
             Events.BeginTurn();
             Events.Publish(new TurnStarted(State.Turn));
         }
-        BeginTurnOrder();
+        BeginTurnOrder(cancellationToken);
     }
     /// <summary>Hash all authoritative fields and RNG state; presentation events and caches are excluded.</summary>
     public ulong ComputeHash() => StateHasher.Hash(State, Rng);

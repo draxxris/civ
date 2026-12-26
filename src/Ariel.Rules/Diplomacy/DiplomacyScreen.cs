@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Ariel.Content.Schema;
 using Ariel.Game;
 using Ariel.Presentation;
@@ -65,13 +66,17 @@ internal sealed class DiplomacyScreen : IGameScreen
         foreach (var reason in attitude.Ledger.Lines.Where(l => l.Amount != 0))
             items.Add(new Paragraph($"reason:{line++}", $"    {Labels.Source(sim, reason.Source)}: {reason.Amount:+#;-#;0}", Tone.Dim, TextSize.Small));
         ActionButton Act(string id, string label, GameCommand command, string? blocked) => new(id, label, new SubmitCommand(command), blocked);
+        ActionButton ProposeTreaty(string id, string label, TradeItemKind kind)
+        {
+            List<DiplomaticTradeItem> treaty = [new(me, kind)];
+            return Act(id, label, new ProposeDealCommand { Player = me, Target = p.Id, Items = treaty },
+                service.ValidateProposal(sim, me, p.Id, treaty));
+        }
         items.Add(new Row("actions", [
             Act("declare_war", "Declare war", new DeclareWarCommand { Player = me, Target = p.Id }, relations.ValidateWar(sim, me, p.Id)),
-            Act("make_peace", "Make peace", new MakePeaceCommand { Player = me, Target = p.Id }, relations.ValidatePeace(sim, me, p.Id)),
-            Act("open_borders", "Open borders", new SignOpenBordersCommand { Player = me, Target = p.Id },
-                service.ValidateAgreement(sim, me, p.Id, DiplomaticAgreement.OpenBorders)),
-            Act("defensive_pact", "Defensive pact", new SignDefensivePactCommand { Player = me, Target = p.Id },
-                service.ValidateAgreement(sim, me, p.Id, DiplomaticAgreement.DefensivePact)),
+            ProposeTreaty("make_peace", "Offer peace", TradeItemKind.PeaceTreaty),
+            ProposeTreaty("open_borders", "Offer open borders", TradeItemKind.OpenBorders),
+            ProposeTreaty("defensive_pact", "Offer defensive pact", TradeItemKind.DefensivePact),
         ]));
         return new($"rival:{p.Id}", null, items);
     }
@@ -147,14 +152,15 @@ internal sealed class DiplomacyScreen : IGameScreen
     private static Section Side(ScreenContext context, DealDraft draft, string key, string title, int from, int to)
     {
         var sim = context.Sim;
+        var entries = draft.Entries(key);
         var mine = draft.Side(key);
-        var on = mine.Select((item, i) => (ViewElement)new ActionButton($"{key}:remove:{i}", "✕ " + DealDraft.Describe(sim, item),
-            new ChangeState(draft.Without(context.Local, key, i)), Tooltip: "Take it off the deal")).ToList();
+        var on = entries.Select(entry => (ViewElement)new ActionButton($"{key}:remove:{entry.DraftId}", "✕ " + DealDraft.Describe(sim, entry.Item),
+            new ChangeState(draft.Without(context.Local, key, entry.DraftId)), Tooltip: "Take it off the deal")).ToList();
         if (on.Count == 0) on.Add(new Paragraph("empty", "Nothing yet.", Tone.Dim, TextSize.Small));
         var add = new List<ViewElement>();
         foreach (var item in DealDraft.Candidates(sim, from, to, treaties: key == DealDraft.Give)
             .Where(c => !mine.Any(m => m.Kind == c.Kind && m.ContentId == c.ContentId && m.Against == c.Against)))
-            add.Add(new ActionButton($"{key}:add:{DealDraft.Encode(item)}", "+ " + DealDraft.Describe(sim, item),
+            add.Add(new ActionButton($"{key}:add:{DealDraft.ButtonKey(item)}", "+ " + DealDraft.Describe(sim, item),
                 new ChangeState(draft.With(context.Local, key, item))));
         foreach (var (kind, step, label) in new[] { (TradeItemKind.Gold, 10L, Currency.Plural), (TradeItemKind.GoldPerTurn, 1L, $"{Currency.Plural} per turn") })
         {
@@ -190,56 +196,87 @@ internal sealed class DiplomacyScreen : IGameScreen
     }
 }
 
+/// <summary>A draft item with a stable monotonic key within its side of the composer.</summary>
+internal sealed record DraftEntry(int DraftId, DiplomaticTradeItem Item);
+
 /// <summary>
-/// The deal being composed, kept in the screen's local state as two lists, one per side: items separated by
-/// <c>|</c>, each <c>kind:content:amount</c>. Item ids are left to the rules, which number a proposal's items.
+/// The deal being composed, kept in the screen's local state as structured JSON per side with stable per-item draft
+/// keys so removal never relies on positional indices and content ids containing delimiters never corrupt state.
 /// </summary>
-internal sealed record DealDraft(IReadOnlyList<DiplomaticTradeItem> Giving, IReadOnlyList<DiplomaticTradeItem> Getting)
+internal sealed record DealDraft(IReadOnlyList<DraftEntry> GivingEntries, IReadOnlyList<DraftEntry> GettingEntries)
 {
     public const string Give = "give", Get = "get";
 
+    private sealed record SerializedEntry(int DraftId, TradeItemKind Kind, string ContentId, long Amount, int Against);
+    private sealed record SerializedSide(int NextId, List<SerializedEntry> Entries);
+
+    public IReadOnlyList<DiplomaticTradeItem> Giving => GivingEntries.Select(e => e.Item).ToList();
+    public IReadOnlyList<DiplomaticTradeItem> Getting => GettingEntries.Select(e => e.Item).ToList();
     public IReadOnlyList<DiplomaticTradeItem> Items => [.. Giving, .. Getting];
 
+    public IReadOnlyList<DraftEntry> Entries(string key) => key == Give ? GivingEntries : GettingEntries;
     public IReadOnlyList<DiplomaticTradeItem> Side(string key) => key == Give ? Giving : Getting;
 
-    public static DealDraft Read(ScreenState state, int me, int partner) => new(Parse(state.Get(Give), me), Parse(state.Get(Get), partner));
+    public static DealDraft Read(ScreenState state, int me, int partner) =>
+        new(ReadSide(state.Get(Give), me), ReadSide(state.Get(Get), partner));
 
-    public ScreenState With(ScreenState state, string key, DiplomaticTradeItem item) => Write(state, key, [.. Side(key), item]);
+    public ScreenState With(ScreenState state, string key, DiplomaticTradeItem item)
+    {
+        var current = Entries(key);
+        int nextId = current.Count == 0 ? 1 : current.Max(e => e.DraftId) + 1;
+        return WriteSide(state, key, [.. current, new DraftEntry(nextId, item)]);
+    }
 
-    public ScreenState Without(ScreenState state, string key, int index) => Write(state, key, Side(key).Where((_, i) => i != index).ToList());
+    public ScreenState Without(ScreenState state, string key, int draftId) =>
+        WriteSide(state, key, Entries(key).Where(e => e.DraftId != draftId).ToList());
 
     /// <summary>Sets the side's amount of gold or gold per turn; zero or less takes it off.</summary>
     public ScreenState WithAmount(ScreenState state, string key, int from, TradeItemKind kind, long amount)
     {
-        var items = Side(key).Where(i => i.Kind != kind).ToList();
-        if (amount > 0) items.Add(new(from, kind, "", amount));
-        return Write(state, key, items);
-    }
-
-    private static ScreenState Write(ScreenState state, string key, IReadOnlyList<DiplomaticTradeItem> items) =>
-        state.With(key, items.Count == 0 ? null : string.Join("|", items.Select(Encode)));
-
-    /// <summary>An embargo keeps the player it is laid against where other kinds keep their content id.</summary>
-    public static string Encode(DiplomaticTradeItem item) =>
-        $"{item.Kind}:{(item.Kind == TradeItemKind.Embargo ? item.Against.ToString(CultureInfo.InvariantCulture) : item.ContentId)}:{item.Amount.ToString(CultureInfo.InvariantCulture)}";
-
-    private static List<DiplomaticTradeItem> Parse(string? text, int from)
-    {
-        var items = new List<DiplomaticTradeItem>();
-        if (string.IsNullOrEmpty(text)) return items;
-        foreach (var part in text.Split('|'))
+        var current = Entries(key);
+        var existing = current.FirstOrDefault(e => e.Item.Kind == kind);
+        var remaining = current.Where(e => e.Item.Kind != kind).ToList();
+        if (amount > 0)
         {
-            // Content ids carry a colon of their own, so the kind is the first field and the amount the last.
-            int first = part.IndexOf(':'), last = part.LastIndexOf(':');
-            if (first < 0 || last <= first || !Enum.TryParse<TradeItemKind>(part[..first], out var kind)
-                || !long.TryParse(part[(last + 1)..], NumberStyles.Integer, CultureInfo.InvariantCulture, out long amount)) continue;
-            string content = part[(first + 1)..last];
-            if (kind != TradeItemKind.Embargo) items.Add(new(from, kind, content, amount));
-            else if (int.TryParse(content, NumberStyles.Integer, CultureInfo.InvariantCulture, out int against))
-                items.Add(new(from, kind, Amount: amount, Against: against));
+            int draftId = existing?.DraftId ?? (current.Count == 0 ? 1 : current.Max(e => e.DraftId) + 1);
+            remaining.Add(new DraftEntry(draftId, new(from, kind, "", amount)));
         }
-        return items;
+        return WriteSide(state, key, remaining);
     }
+
+    private static ScreenState WriteSide(ScreenState state, string key, IReadOnlyList<DraftEntry> entries)
+    {
+        if (entries.Count == 0) return state.With(key, (string?)null);
+        int nextId = entries.Max(e => e.DraftId) + 1;
+        var payload = new SerializedSide(nextId, entries.Select(e =>
+            new SerializedEntry(e.DraftId, e.Item.Kind, e.Item.ContentId, e.Item.Amount, e.Item.Against)).ToList());
+        return state.With(key, JsonSerializer.Serialize(payload));
+    }
+
+    private static List<DraftEntry> ReadSide(string? text, int from)
+    {
+        if (string.IsNullOrEmpty(text)) return [];
+        try
+        {
+            var payload = JsonSerializer.Deserialize<SerializedSide>(text);
+            if (payload?.Entries is null) return [];
+            var result = new List<DraftEntry>(payload.Entries.Count);
+            foreach (var e in payload.Entries)
+            {
+                if (!Enum.IsDefined(e.Kind) || e.Amount <= 0) continue;
+                result.Add(new DraftEntry(e.DraftId, new(from, e.Kind, e.ContentId ?? "", e.Amount, Against: e.Against)));
+            }
+            return result;
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Stable UI button identifier suffix for a candidate item.</summary>
+    public static string ButtonKey(DiplomaticTradeItem item) =>
+        $"{item.Kind}:{(item.Kind == TradeItemKind.Embargo ? item.Against.ToString(CultureInfo.InvariantCulture) : item.ContentId)}:{item.Amount.ToString(CultureInfo.InvariantCulture)}";
 
     /// <summary>What one side could put on the table: resources it holds, technologies the other side lacks, an embargo
     /// on any third civilization it has met, and, with <paramref name="treaties"/>, the treaties the two could sign (a

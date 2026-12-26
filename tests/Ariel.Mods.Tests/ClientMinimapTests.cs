@@ -293,5 +293,15 @@ public sealed class ClientMinimapTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal([Home], tiles);
         var city = Assert.Single(model.Cities);
         Assert.True(city.Capital);
+
+        // Notifications carry strictly increasing SequenceId and re-collecting emits no duplicates.
+        Assert.True(session.Notifications.Count > 0);
+        for (int i = 1; i < session.Notifications.Count; i++)
+            Assert.True(session.Notifications[i].SequenceId > session.Notifications[i - 1].SequenceId);
+        Assert.True(session.Notifications[0].SequenceId > 0);
+
+        tiles.Clear();
+        pings.Collect(session, model, tiles);
+        Assert.Empty(tiles);
     }
 }

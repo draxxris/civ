@@ -105,7 +105,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         if (pick.Unit is null) return false;
         ctx.Done.Add(pick.Unit.Id);
         // No mutation separates reachability, cost selection and this command: carry the selected route too.
-        ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = pick.Unit.Id, Path = pick.Path!.Steps.ToArray() });
+        ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = pick.Unit.Id, Path = pick.Path!.Steps.Select(ctx.Tile).ToArray() });
         return true;
     }
 
@@ -432,7 +432,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         }
         var path = ctx.FindPath(unit, target.Position, attack: true);
         if (path is null || path.Steps.Count == 0 || path.Cost > unit.MovesLeft) return false;
-        if (!ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = path.Steps.ToArray() }))
+        if (!ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = path.Steps.Select(ctx.Tile).ToArray() }))
             return false;
         claimed.Add(target.Position);
         return true;

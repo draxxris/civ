@@ -5,9 +5,10 @@ namespace Ariel.Client;
 /// <summary>Who plays a seat.</summary>
 public enum SeatKind { Human, Ai }
 
-/// <summary>One player slot. A human seat is open until a peer takes it. An empty <see cref="Leader"/> means a random
-/// leader; a negative <see cref="Team"/> means the seat's own team.</summary>
-public sealed record LobbySeat(SeatKind Kind, int? Peer = null, string Leader = "", string Civilization = "", int Team = -1);
+/// <summary>One player slot, identified by a monotonic <see cref="Id"/> that never shifts when other seats are removed.
+/// A human seat is open until a peer takes it. An empty <see cref="Leader"/> means a random leader; a negative
+/// <see cref="Team"/> means the seat's own team.</summary>
+public sealed record LobbySeat(int Id, SeatKind Kind, int? Peer = null, string Leader = "", string Civilization = "", int Team = -1);
 
 /// <summary>A connected peer. One whose content differs from the host's cannot take a seat.</summary>
 public sealed record LobbyPeer(int Peer, string Name, bool ContentMatches);
@@ -34,18 +35,24 @@ public sealed record LobbySetup(
 
 /// <summary>Everything every peer sees in the lobby. The host owns it and sends the whole state after each change.
 /// <see cref="SavedTurn"/> is set when the host loaded a saved game: then the seats are that game's players.</summary>
-public sealed record LobbyState(int Revision, LobbySetup Setup, IReadOnlyList<LobbySeat> Seats, IReadOnlyList<LobbyPeer> Peers, int? SavedTurn = null)
+public sealed record LobbyState(int Revision, LobbySetup Setup, IReadOnlyList<LobbySeat> Seats, IReadOnlyList<LobbyPeer> Peers, int? SavedTurn = null, int NextSeatId = 0)
 {
     /// <summary>Peers holding human seats, ascending: the lockstep peers of the game.</summary>
     public int[] SeatedPeers() => Seats.Where(s => s.Kind == SeatKind.Human && s.Peer != null).Select(s => s.Peer!.Value).Distinct().Order().ToArray();
 
-    /// <summary>The seat a peer holds, or null.</summary>
+    /// <summary>The simulation player index (0..Seats.Count-1) a peer holds, or null.</summary>
     public int? SeatOf(int peer)
     {
         for (int i = 0; i < Seats.Count; i++)
             if (Seats[i].Kind == SeatKind.Human && Seats[i].Peer == peer) return i;
         return null;
     }
+
+    /// <summary>The canonical <see cref="LobbySeat.Id"/> a peer holds, or null.</summary>
+    public int? SeatIdOf(int peer) => Seats.FirstOrDefault(s => s.Kind == SeatKind.Human && s.Peer == peer)?.Id;
+
+    /// <summary>Look up a seat by its canonical <see cref="LobbySeat.Id"/>, or null.</summary>
+    public LobbySeat? FindSeat(int seatId) => Seats.FirstOrDefault(s => s.Id == seatId);
 
     public string NameOf(int peer) => Peers.FirstOrDefault(p => p.Peer == peer)?.Name ?? $"Player {peer}";
 

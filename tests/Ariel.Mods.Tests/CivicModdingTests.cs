@@ -6,7 +6,7 @@ using Ariel.Game;
 using Ariel.Modding;
 using Ariel.Mods.Trade;
 using Xunit;
-using static Ariel.Mods.Tests.AiBindings;
+using Ariel.Ai;
 using S = Ariel.Content.Schema;
 
 namespace Ariel.Mods.Tests;
@@ -120,9 +120,9 @@ public sealed class CivicModdingTests(LoadedMods mods) : IClassFixture<LoadedMod
         AddCity(sim).Population = 4;
         sim.State.Turn = 40;
         sim.TeamOf(0).Techs.UnionWith(["research:code_of_laws", "research:monarchy"]);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var review = Call(NewAi(sim, "CivicPlanner", ctx), "Evaluate")!;
-        Assert.NotNull(Property<object?>(review, "Goal"));
+        var ctx = new AiContext(sim, 0);
+        var review = new CivicPlanner(ctx).Evaluate();
+        Assert.NotNull(review.Goal);
 
         var game = GameFactory.CreateAi(Everything.Value, seed: 5, players: 2);
         for (int turn = 0; turn < 30; turn++) game.AdvanceTurn();

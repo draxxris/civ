@@ -59,6 +59,53 @@ public sealed class TurnOrder
 
     internal TurnOrder Clone() => new() { Segments = Segments.ConvertAll(s => s.ToArray()), Active = Active };
 
+    /// <summary>Place a player that joined mid-turn (e.g. via city secession) into the current turn's segment plan so
+    /// it obeys segment ordering instead of bypassing it. Players that have already ended their turn are skipped.</summary>
+    public void AddLatePlayer(int player, GameState state, TurnMode mode)
+    {
+        if (Segments.Count == 0) return;
+        if (state.PlayerById(player).EndedTurn) return;
+        foreach (var segment in Segments)
+            if (Array.IndexOf(segment, player) >= 0) return;
+        if (mode == TurnMode.Simultaneous && !Finished)
+        {
+            var current = Segments[Active];
+            var updated = new int[current.Length + 1];
+            Array.Copy(current, updated, current.Length);
+            updated[^1] = player;
+            Segments[Active] = updated;
+            return;
+        }
+        if (mode == TurnMode.Dynamic)
+        {
+            int team = state.PlayerById(player).TeamId;
+            var wars = state.TeamById(team).Wars;
+            for (int i = Math.Max(0, Active); i < Segments.Count; i++)
+            {
+                bool conflict = false;
+                foreach (int member in Segments[i])
+                {
+                    int otherTeam = state.PlayerById(member).TeamId;
+                    if (wars.Contains(otherTeam) || state.TeamById(otherTeam).Wars.Contains(team))
+                    {
+                        conflict = true;
+                        break;
+                    }
+                }
+                if (!conflict)
+                {
+                    var seg = Segments[i];
+                    var updated = new int[seg.Length + 1];
+                    Array.Copy(seg, updated, seg.Length);
+                    updated[^1] = player;
+                    Segments[i] = updated;
+                    return;
+                }
+            }
+        }
+        Segments.Add([player]);
+    }
+
     /// <summary>Split the players who still have a move to make into segments for <paramref name="mode"/>. Players
     /// that ended their turn before it began (barbarians, rebels) take no part. Teammates always move together, and
     /// ties break by ascending id, so every peer plans the same order.</summary>

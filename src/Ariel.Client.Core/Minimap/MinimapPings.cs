@@ -7,18 +7,19 @@ namespace Ariel.Client;
 public sealed class MinimapPings
 {
     private Simulation? _sim;
-    private TurnNotification? _last;
+    private long _lastSeenSequence;
 
     /// <summary>Adds the tile of each new event to <paramref name="into"/>. The first look at a game adds nothing.</summary>
     public void Collect(GameSession session, MinimapModel model, List<int> into)
     {
         var notes = session.Notifications;
         bool first = !ReferenceEquals(session.Sim, _sim);
-        var last = _last;
+        long lastSeen = _lastSeenSequence;
         _sim = session.Sim;
-        _last = notes.Count > 0 ? notes[^1] : null;
+        if (notes.Count > 0) _lastSeenSequence = notes[^1].SequenceId;
+        else if (first) _lastSeenSequence = 0;
         if (first) return;
-        for (int i = notes.Count - 1; i >= 0 && !ReferenceEquals(notes[i], last); i--)
+        for (int i = notes.Count - 1; i >= 0 && notes[i].SequenceId > lastSeen; i--)
         {
             var note = notes[i];
             if (note.Kind is not ("combat" or "city")) continue;

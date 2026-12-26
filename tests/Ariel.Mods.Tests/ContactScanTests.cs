@@ -67,7 +67,7 @@ public sealed class ContactScanTests(LoadedMods mods) : IClassFixture<LoadedMods
                 // Reconnaissance shows team 0 the tile of team 1's unit, far from its own.
                 var military = sim.State.Extensions.Get<MilitaryGameState>(sim.Content) ?? new MilitaryGameState();
                 sim.State.Extensions.Set(sim.Content, military);
-                military.ReconSights.Add(new ReconSight(sim.TeamOf(0).Id, grid.HexOf(new(19)), 1));
+                military.AddReconSight(new ReconSight(sim.TeamOf(0).Id, new(19), 1));
                 break;
         }
         Scan(sim);

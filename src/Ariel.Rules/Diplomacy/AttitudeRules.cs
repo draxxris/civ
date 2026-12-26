@@ -10,15 +10,13 @@ internal sealed partial class DiplomacyService
     private static int Growth(int turns, int divisor, int limit) => AttitudeGrowth.Of(turns, divisor, limit);
     private static bool FavoriteCivic(Simulation sim, int from, int toward, S.LeaderDef leader) => leader.FavoriteCivic is { } civic &&
         sim.State.PlayerById(from).Civics.Values.Contains(civic) && sim.State.PlayerById(toward).Civics.Values.Contains(civic);
-    private static readonly ReadEpochMemo<int, HashSet<long>> CloseBorderPairs = new();
+    private static readonly ReadEpochMemo<int, HashSet<TeamPair>> CloseBorderPairs = new();
     private static readonly ReadEpochMemo<(int From, int Toward), AttitudeResult> Attitudes = new();
     private static readonly ReadEpochMemo<(int From, int Toward), Disposition> AttitudeTiers = new();
 
-    private static long TeamPairKey(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
-
-    private static HashSet<long> BuildCloseBorderPairs(Simulation sim)
+    private static HashSet<TeamPair> BuildCloseBorderPairs(Simulation sim)
     {
-        var pairs = new HashSet<long>();
+        var pairs = new HashSet<TeamPair>();
         var plots = sim.State.Plots;
         var grid = sim.State.Grid;
         for (int i = 0; i < plots.Length; i++)
@@ -29,7 +27,7 @@ internal sealed partial class DiplomacyService
             {
                 if (plots[n.Value].Owner is not { } other) continue;
                 int teamB = sim.TeamOf(other).Id;
-                if (teamA != teamB) pairs.Add(TeamPairKey(teamA, teamB));
+                if (teamA != teamB) pairs.Add(TeamPair.Of(teamA, teamB));
             }
         }
         return pairs;
@@ -39,7 +37,7 @@ internal sealed partial class DiplomacyService
     {
         if (teamA == teamB) return false;
         return CloseBorderPairs.GetOrAdd(sim, 0, 0, static (s, _, _) => BuildCloseBorderPairs(s))
-            .Contains(TeamPairKey(teamA, teamB));
+            .Contains(TeamPair.Of(teamA, teamB));
     }
 
     public AttitudeResult GetAttitude(Simulation sim, int fromPlayer, int towardPlayer) =>

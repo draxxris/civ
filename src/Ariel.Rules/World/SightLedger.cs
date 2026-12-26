@@ -236,7 +236,7 @@ internal sealed class SightLedger
         foreach (var city in state.Cities)
             Note(new(sim.TeamOf(city.Owner).Id, grid.TileAt(city.Position).Value, citySight, false));
         if (state.Extensions.Get<MilitaryGameState>(sim.Content) is { } military)
-            foreach (var sight in military.ReconSights) Note(new(sight.Team, grid.TileAt(sight.Center).Value, sight.Radius, true));
+            foreach (var (key, radius) in military.ReconSights) Note(new(key.Team, key.Center.Value, radius, true));
 
         // Leave first, then look again from where the terrain or water sight changed, then arrive: each step moves only
         // the counts the observer itself holds.
@@ -404,7 +404,7 @@ internal sealed class SightLedger
         }
         foreach (var city in state.Cities) See(sim.TeamOf(city.Owner).Id, city.Position, tuning.CitySight, false);
         if (state.Extensions.Get<MilitaryGameState>(sim.Content) is { } military)
-            foreach (var sight in military.ReconSights) See(sight.Team, sight.Center, sight.Radius, true);
+            foreach (var (key, radius) in military.ReconSights) See(key.Team, grid.HexOf(key.Center), radius, true);
         for (int i = 0; i < plots.Length; i++)
         {
             var visible = plots[i].Visible;

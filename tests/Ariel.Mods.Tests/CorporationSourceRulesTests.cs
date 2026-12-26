@@ -303,7 +303,7 @@ public sealed class CorporationSourceRulesTests
         Assert.Equal(1, copies);
         Assert.Equal(new YieldVector(), wonka.YieldChanges); Assert.True(wonka.CommerceChanges.IsZero);
         var valuer = sim.Content.Services.Get<Ariel.Ai.IAiValuer<Ariel.Ai.CivicSubject>>().Single(v => v.Id == "corporations:civic_valuer");
-        int adjust = valuer.Adjust((Ariel.Ai.AiContext)AiBindings.NewAi(sim, "AiContext", sim, 0),
+        int adjust = valuer.Adjust(new Ariel.Ai.AiContext(sim, 0),
             new Ariel.Ai.CivicSubject(sim.Content.Get<Ariel.Content.Schema.CivicDef>("government:planned")));
         long maintenance = Corps(sim).MaintenanceHundredths(sim, city.Id);
         var produced = wonka.CommerceProducedHundredths * copies; var yields = wonka.YieldProducedHundredths * copies;
@@ -317,7 +317,7 @@ public sealed class CorporationSourceRulesTests
     {
         var sim = P6RulesScenario.Create(); var city = sim.State.Cities[0];
         var valuer = sim.Content.Services.Get<Ariel.Ai.IAiValuer<Ariel.Ai.BuildingSubject>>().Single(v => v.Id == "corporations:headquarters_valuer");
-        int Value(string building) => valuer.Adjust((Ariel.Ai.AiContext)AiBindings.NewAi(sim, "AiContext", sim, 0),
+        int Value(string building) => valuer.Adjust(new Ariel.Ai.AiContext(sim, 0),
             new Ariel.Ai.BuildingSubject(sim.Content.Get<Ariel.Content.Schema.BuildingDef>(building), city));
         // The Master Guild founds the Masons: the founding value (80) and up to as much again for the guild's worth.
         Assert.InRange(Value(GameFactory.Headquarters(sim, Masons)), 80, 160);

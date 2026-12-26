@@ -6,7 +6,7 @@ namespace Ariel.Client;
 /// notification feed.</summary>
 internal sealed partial class GameUi
 {
-    private enum Modal { None, Conquest, Pedia, TechTree, Load, Screen, Menu, Settings }
+    private enum Modal { None, Research, Government, Conquest, Pedia, TechTree, Load, Screen, Menu, Settings }
     internal const string SaveDirectory = "user://saves";
     private const string QuickSave = SaveDirectory + "/quicksave.json";
 
@@ -48,10 +48,10 @@ internal sealed partial class GameUi
 
     private void OpenModal(Modal kind)
     {
-        _researchOpen = false;
-        if (_governmentOpen) ToggleGovernment();
         if (_modalKind == Modal.Screen) _session.Screens.Close();
+        if (_modalKind == Modal.Government) _proposedCivics.Clear();
         _modalKind = _modalKind == kind ? Modal.None : kind;
+        if (_modalKind != Modal.None && _session.City != null) _session.ClearSelection();
         _modalRevision++;
         if (_modalKind == Modal.Pedia) ResetPediaKeys();
     }
@@ -60,9 +60,9 @@ internal sealed partial class GameUi
     public void ToggleScreen(string id)
     {
         if (_modalKind == Modal.Screen && _session.Screens.OpenId == id) { CloseModal(); return; }
-        _researchOpen = false;
-        if (_governmentOpen) ToggleGovernment();
+        if (_modalKind == Modal.Government) _proposedCivics.Clear();
         if (!_session.Screens.Open(id)) return;
+        if (_session.City != null) _session.ClearSelection();
         _modalKind = Modal.Screen;
         _modalRevision++;
     }
@@ -79,6 +79,7 @@ internal sealed partial class GameUi
     private void CloseModal()
     {
         if (_modalKind == Modal.Screen) _session.Screens.Close();
+        if (_modalKind == Modal.Government) _proposedCivics.Clear();
         _modalKind = Modal.None;
         _modalRevision++;
     }
@@ -133,7 +134,7 @@ internal sealed partial class GameUi
     /// </summary>
     private void BuildModal()
     {
-        _modal.Visible = _modalKind != Modal.None && _session.City == null;
+        _modal.Visible = _modalKind is not (Modal.None or Modal.Research or Modal.Government) && _session.City == null;
         if (!_modal.Visible)
         {
             // The tree is kept for the next showing, but it no longer stands for the selected kind: the city screen can

@@ -225,7 +225,7 @@ public sealed partial class WorldRulesTests
         if (!center) city.Worked.Add(tile);
         plot.Improvement = Evolution + (mechanic == "discovery" ? "prospect" : "upgrading");
         plot.ImprovementTurns = 100;
-        city.Extensions.Set(sim.Content, new CityRuleState { Disorder = !anarchy });
+        city.Extensions.Set(sim.Content, new CityRuleState { DisorderSources = anarchy ? [] : ["test"] });
         sim.State.PlayerById(0).Extensions.Set(sim.Content, new GovernmentPlayerState { AnarchyTurns = anarchy ? 2 : 0 });
         Assert.True(GovernmentStatus.IsDisorder(sim, city));
         var rng = sim.Rng.State;
@@ -276,7 +276,7 @@ public sealed partial class WorldRulesTests
         string source = Evolution + (outsideBorders ? "outside_upgrade" : "inside_upgrade");
         plot.Improvement = source;
         plot.ImprovementTurns = initialTurns;
-        city.Extensions.Set(sim.Content, new CityRuleState { Disorder = !anarchy });
+        city.Extensions.Set(sim.Content, new CityRuleState { DisorderSources = anarchy ? [] : ["test"] });
         sim.State.PlayerById(0).Extensions.Set(sim.Content, new GovernmentPlayerState { AnarchyTurns = anarchy ? 2 : 0 });
         Assert.True(GovernmentStatus.IsDisorder(sim, city));
         var rng = sim.Rng.State;
@@ -326,7 +326,7 @@ public sealed partial class WorldRulesTests
         sim.State.Plots[tile.Value].Improvement = Evolution + "prospect";
         var disordered = AddCity(sim, sim.State.Grid.TileAt(5, 3));
         disordered.Worked.Add(tile);
-        disordered.Extensions.Set(sim.Content, new CityRuleState { Disorder = true });
+        disordered.Extensions.Set(sim.Content, new CityRuleState { DisorderSources = ["test"] });
         var center = sim.State.Plots[sim.State.Grid.TileAt(disordered.Position).Value];
         center.Owner = 0;
         center.Improvement = Evolution + "prospect";

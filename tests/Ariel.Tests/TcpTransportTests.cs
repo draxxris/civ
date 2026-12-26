@@ -269,6 +269,92 @@ public sealed class TcpTransportTests
         Assert.True(GC.GetTotalAllocatedBytes(true) - before < 128L * 1024 * 1024);
     }
 
+    [Theory]
+    [InlineData("negative-length")]
+    [InlineData("oversized-length")]
+    [InlineData("corrupt-json")]
+    [InlineData("null-json")]
+    public void Malformed_frames_disconnect_only_the_offending_peer_and_keep_honest_peers_working(string kind)
+    {
+        using var host = TcpTransport.Host(0);
+        var left = new List<int>();
+        host.PeerLeft += left.Add;
+        using var honest = Join(host);
+        var atHost = Inbox(host);
+        var atHonest = Inbox(honest);
+
+        using (var bad = new TcpClient())
+        {
+            bad.Connect("localhost", host.Port);
+            var stream = bad.GetStream();
+            byte[] payload = kind switch
+            {
+                "negative-length" => [0xFF, 0xFF, 0xFF, 0xFF],
+                "oversized-length" => MakeHeader(TcpTransport.MaxFrameBytes + 1),
+                "corrupt-json" => MakeFrame("{not json"),
+                "null-json" => MakeFrame("null"),
+                _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+            };
+            stream.Write(payload);
+            stream.Flush();
+            Until(() => left.Contains(2), host, honest);
+        }
+
+        Assert.DoesNotContain(honest.LocalPeer, left);
+        honest.Broadcast(NetMessage.OfText(NetMessageKind.Chat, honest.LocalPeer, "from honest"));
+        host.Broadcast(NetMessage.OfText(NetMessageKind.Chat, 0, "from host"));
+        Until(() => atHost.Any(m => m.Text == "from honest") && atHonest.Any(m => m.Text == "from host"), host, honest);
+    }
+
+    [Fact]
+    public void Stalled_non_reading_peer_is_dropped_by_MaxQueuedBytes_backpressure_while_honest_peer_survives()
+    {
+        using var host = TcpTransport.Host(0);
+        var left = new List<int>();
+        host.PeerLeft += left.Add;
+        using var honest = Join(host);
+        var atHonest = Inbox(honest);
+
+        using var stalled = new TcpClient();
+        stalled.ReceiveBufferSize = 4096;
+        stalled.Connect("localhost", host.Port);
+        // Wait for host to accept the stalled peer as peer 2.
+        var joined = new List<int>();
+        host.PeerJoined += joined.Add;
+        Until(() => joined.Contains(2), host);
+
+        // Send 2 MB messages directly to the stalled peer until its outbox exceeds MaxQueuedBytes (64 MB).
+        string chunk = new('a', 2 * 1024 * 1024);
+        var msg = NetMessage.OfText(NetMessageKind.Snapshot, 0, chunk);
+        for (int i = 0; i < 40 && !left.Contains(2); i++)
+        {
+            host.SendTo(2, msg);
+            host.Poll();
+        }
+
+        Until(() => left.Contains(2), host, honest);
+        Assert.DoesNotContain(honest.LocalPeer, left);
+
+        host.SendTo(honest.LocalPeer, NetMessage.OfText(NetMessageKind.Chat, 0, "still alive"));
+        Until(() => atHonest.Any(m => m.Text == "still alive"), host, honest);
+    }
+
+    private static byte[] MakeHeader(int length)
+    {
+        var header = new byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(header, length);
+        return header;
+    }
+
+    private static byte[] MakeFrame(string bodyText)
+    {
+        var body = System.Text.Encoding.UTF8.GetBytes(bodyText);
+        var frame = new byte[4 + body.Length];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(frame, body.Length);
+        body.CopyTo(frame, 4);
+        return frame;
+    }
+
     [Fact]
     public void A_lockstep_game_over_tcp_stays_in_sync()
     {

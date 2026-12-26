@@ -190,7 +190,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         // Walking the first step reveals the defender, and the scout cannot fight: only defensive, strength 1.
         sim.State.PlotAt(unseen).Visible.Clear();
         int step = Service<IMovementService>(sim).StepCost(sim, scout.Id, sim.State.Grid.TileAt(start), sim.State.Grid.TileAt(middle));
-        var command = new MoveUnitPathCommand { Player = 0, Unit = scout.Id, Path = [middle, unseen] };
+        var command = new MoveUnitPathCommand { Player = 0, Unit = scout.Id, Path = [sim.State.Grid.TileAt(middle), sim.State.Grid.TileAt(unseen)] };
 
         Assert.True(sim.TryApply(command, out var error), error);
 
@@ -215,7 +215,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(200, preview.AttackStrength.Maximum);
         Assert.Equal(hash, sim.ComputeHash());
         var loaded = SaveGame.Load(mods.Content, SaveGame.Save(sim));
-        var command = new MoveUnitPathCommand { Player = 0, Unit = a.Id, Path = [d.Position] };
+        var command = new MoveUnitPathCommand { Player = 0, Unit = a.Id, Path = [sim.State.Grid.TileAt(d.Position)] };
         Assert.True(sim.TryApply(command, out var error), error);
         Assert.True(loaded.TryApply(command, out error), error);
         Assert.Equal(sim.ComputeHash(), loaded.ComputeHash());
@@ -237,7 +237,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(240, movement.StepCost(sim, unit.Id, new(39), new(40)));
         sim.State.Plots[40].Owner = 1;
         var hash = sim.ComputeHash();
-        Assert.False(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = unit.Id, Path = [sim.State.Grid.HexOf(new(40))] }, out _));
+        Assert.False(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = unit.Id, Path = [new(40)] }, out _));
         Assert.Equal(hash, sim.ComputeHash());
         sim.State.Plots[40].Owner = 0;
         Assert.NotNull(Service<IPathfindingService>(sim).FindPath(sim, unit.Id, sim.State.Grid.HexOf(new(42))));
@@ -481,7 +481,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         sim.State.AddCity(new City { Id = sim.State.NextCityId++, Owner = 1, Name = "Target", Position = position, Population = 3,
             ProductionQueue = [new("cities:unit", "military:warrior", 4)] });
         sim.State.SetWar(0, 1, true);
-        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = a.Id, Path = [position] }, out var error), error);
+        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = a.Id, Path = [sim.State.Grid.TileAt(position)] }, out var error), error);
         var city = sim.State.CityById(1);
         Assert.Equal(0, city.Owner); Assert.Equal(2, city.Population); Assert.Empty(city.ProductionQueue);
         Assert.Equal(0, sim.State.PlotAt(position).Owner);
@@ -506,7 +506,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         sim.State.AddCity(remaining); sim.State.SetWar(0, 1, true); sim.State.Turn = 50;
         long treasury = sim.State.PlayerById(0).Treasury;
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
-        var command = new MoveUnitPathCommand { Player = 0, Unit = attacker.Id, Path = [city.Position] };
+        var command = new MoveUnitPathCommand { Player = 0, Unit = attacker.Id, Path = [sim.State.Grid.TileAt(city.Position)] };
         Assert.True(sim.TryApply(command, out var error), error);
         Assert.True(loaded.TryApply(command, out error), error);
         var message = Assert.Single(sim.Events.Published.OfType<CityCaptured>());
@@ -545,7 +545,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         var attacker = Add(sim, 0, 39);
         var city = new City { Id = sim.State.NextCityId++, Owner = 1, Position = sim.State.Grid.HexOf(new(40)), Population = 3 };
         sim.State.AddCity(city); sim.State.SetWar(0, 1, true);
-        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = attacker.Id, Path = [city.Position] }, out var error), error);
+        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = attacker.Id, Path = [sim.State.Grid.TileAt(city.Position)] }, out var error), error);
         var captured = sim.State.CityById(city.Id);
         var state = captured.Extensions.Get<CityRuleState>(sim.Content)!;
         Assert.False(state.PendingConquestChoice); Assert.False(state.IsPuppet);
@@ -622,7 +622,8 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.True(sim.TryApply(new PromoteMilitaryUnitCommand { Player = 0, Unit = unit.Id, Promotion = "military:combat1" }, out var error), error);
         Assert.Equal(70, unit.Health);
         Assert.Equal(5, Service<IUnitService>(sim).ExperienceNeeded(sim, unit.Id));
-        Assert.False(sim.TryApply(new PromoteMilitaryUnitCommand { Player = 0, Unit = unit.Id, Promotion = "military:combat1" }, out _));
+        Assert.False(sim.TryApply(new PromoteMilitaryUnitCommand { Player = 0, Unit = unit.Id, Promotion = "military:combat1" }, out var duplicateError));
+        Assert.Contains("Promotion already held", duplicateError, StringComparison.OrdinalIgnoreCase);
     }
     [Fact]
     public void First_strikes_cancel_so_equal_first_strikes_do_not_burn_dummy_rounds()
@@ -646,7 +647,8 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         sim.State.SetWar(0, 1, true);
         d.Health = 100 - MilitaryDataLimit(sim, a);
         sim.State.PlotAt(d.Position).Owner = 1;
-        sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = a.Id, Path = [d.Position] }, out _);
+        Assert.False(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = a.Id, Path = [sim.State.Grid.TileAt(d.Position)] }, out var limitError));
+        Assert.Contains("combat limit", limitError, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(1, sim.State.CityAt(d.Position)!.Owner);
         Assert.NotNull(sim.State.FindUnit(d.Id));
         Assert.NotEqual(d.Position, sim.State.UnitById(a.Id).Position);
@@ -667,7 +669,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
             if (Enumerable.Range(0, 8).All(_ => probe.Next(preview.DieSides) >= preview.DefenderRoundOdds)) break;
             sim.Rng.NextUInt64();
         }
-        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = a.Id, Path = [target] }, out var error), error);
+        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = a.Id, Path = [sim.State.Grid.TileAt(target)] }, out var error), error);
         var report = Assert.Single(Service<ICombatService>(sim).History(sim));
         Assert.Equal(CombatOutcome.DefenderWithdrawn, report.Outcome);
         Assert.Equal(1, d.Health); Assert.NotEqual(target, d.Position); Assert.Equal(target, a.Position);
@@ -743,17 +745,17 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         var hash = sim.ComputeHash();
         Assert.Null(Service<IMovementService>(sim).CanEnter(sim, cargo.Id, new(39), new(40)));
         Assert.Equal(hash, sim.ComputeHash());
-        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = cargo.Id, Path = [ship.Position] }, out var error), error);
+        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = cargo.Id, Path = [sim.State.Grid.TileAt(ship.Position)] }, out var error), error);
         Assert.Equal(ship.Id, cargo.Extensions.Get<MilitaryUnitState>(sim.Content)!.TransportId);
         Assert.Equal(0, cargo.MovesLeft);
         Assert.False(Service<IVisibilityService>(sim).IsUnitVisible(sim, cargo.Id, 1));
         Assert.True(Service<IVisibilityService>(sim).IsUnitVisible(sim, cargo.Id, 0));
-        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = ship.Id, Path = [sim.State.Grid.HexOf(new(41))] }, out error), error);
+        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = ship.Id, Path = [new(41)] }, out error), error);
         Assert.Equal(ship.Position, cargo.Position);
         cargo.MovesLeft = units.MaximumMoves(sim, cargo.Id);
         Assert.NotNull(units.ValidateUnload(sim, 0, cargo.Id));
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
-        var unload = new UnloadUnitCommand { Player = 0, Unit = cargo.Id, Destination = sim.State.Grid.HexOf(new(42)) };
+        var unload = new UnloadUnitCommand { Player = 0, Unit = cargo.Id, Destination = new(42) };
         Assert.True(sim.TryApply(unload, out error), error);
         Assert.True(loaded.TryApply(unload, out error), error);
         Assert.Null(cargo.Extensions.Get<MilitaryUnitState>(sim.Content)!.TransportId);
@@ -776,7 +778,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
             var attacker = Add(sim, 1, 39, "military:battleship");
             sim.State.SetWar(0, 1, true); ship.Health = 1;
             Assert.Equal(ship.Id, Service<ICombatService>(sim).BestDefender(sim, attacker.Id, ship.Position));
-            Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 1, Unit = attacker.Id, Path = [ship.Position] }, out error), error);
+            Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 1, Unit = attacker.Id, Path = [sim.State.Grid.TileAt(ship.Position)] }, out error), error);
         }
         else Assert.True(sim.TryApply(new DisbandUnitCommand { Player = 0, Unit = ship.Id }, out error), error);
         Assert.Null(sim.State.FindUnit(ship.Id)); Assert.Null(sim.State.FindUnit(cargo.Id));
@@ -792,7 +794,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         var ship = Add(sim, 0, 40, "military:cog"); var cargo = Add(sim, 0, 40, "military:worker");
         if (amphibious) cargo.Promotions.Add("military:amphibious");
         Assert.True(sim.TryApply(new LoadUnitCommand { Player = 0, Unit = cargo.Id, Transport = ship.Id }, out var error), error);
-        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = cargo.Id, Path = [sim.State.Grid.HexOf(new(41))] }, out error), error);
+        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = cargo.Id, Path = [new(41)] }, out error), error);
         Assert.Null(cargo.Extensions.Get<MilitaryUnitState>(sim.Content)!.TransportId);
         Assert.Equal(amphibious, cargo.MovesLeft > 0);
     }
@@ -809,7 +811,8 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
             Assert.True(sim.TryApply(new LoadUnitCommand { Player = 0, Unit = passenger.Id, Transport = ship.Id }, out var error), error);
         }
         var extra = Add(sim, 0, 40); var load = new LoadUnitCommand { Player = 0, Unit = extra.Id, Transport = ship.Id };
-        Assert.False(sim.TryApply(load, out _));
+        Assert.False(sim.TryApply(load, out var fullError));
+        Assert.Contains("Transport is full", fullError, StringComparison.OrdinalIgnoreCase);
         ship.Promotions.Add("military:transport1");
         Assert.Equal(capacity + 1, units.CargoCapacity(sim, ship.Id));
         Assert.True(sim.TryApply(load, out var loadError), loadError); Assert.Equal(capacity + 1, units.CargoUnits(sim, ship.Id).Count);
@@ -852,7 +855,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         {
             Assert.Equal(boards, Expected());
             var mover = Add(sim, 0, 39);
-            Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = mover.Id, Path = [sim.State.Grid.HexOf(new(40))] }, out var error), error);
+            Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = mover.Id, Path = [new(40)] }, out var error), error);
             Assert.Equal(boards, mover.Extensions.Get<MilitaryUnitState>(sim.Content)!.TransportId);
         }
     }
@@ -866,7 +869,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
             .First(h => sim.State.Grid.Distance(plane.Position, h) == 5);
         var sight = Service<IVisibilityService>(sim);
         Assert.DoesNotContain(0, sim.State.PlotAt(target).Visible);
-        var command = new AirMissionCommand { Player = 0, Unit = plane.Id, Kind = AirMissionKind.Recon, Target = target };
+        var command = new AirMissionCommand { Player = 0, Unit = plane.Id, Kind = AirMissionKind.Recon, Target = sim.State.Grid.TileAt(target) };
         var hash = sim.ComputeHash();
         Assert.Null(command.Validate(sim)); Assert.Equal(hash, sim.ComputeHash());
         Assert.True(sim.TryApply(command, out var error), error);
@@ -891,8 +894,9 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
             .First(h => sim.State.Grid.Distance(plane1.Position, h) == 5);
         var airService = Service<IAirMissionService>(sim);
 
-        var cmd1 = new AirMissionCommand { Player = 0, Unit = plane1.Id, Kind = AirMissionKind.Recon, Target = target };
-        var cmd2 = new AirMissionCommand { Player = 0, Unit = plane2.Id, Kind = AirMissionKind.Recon, Target = target };
+        var targetTile = sim.State.Grid.TileAt(target);
+        var cmd1 = new AirMissionCommand { Player = 0, Unit = plane1.Id, Kind = AirMissionKind.Recon, Target = targetTile };
+        var cmd2 = new AirMissionCommand { Player = 0, Unit = plane2.Id, Kind = AirMissionKind.Recon, Target = targetTile };
 
         Assert.True(sim.TryApply(cmd1, out _));
         Assert.Single(airService.ActiveRecon(sim));
@@ -905,15 +909,15 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(0, plane2.MovesLeft);
         var sights = airService.ActiveRecon(sim);
         Assert.Single(sights);
-        Assert.Equal(target, sights[0].Center);
+        Assert.Equal(targetTile, sights[0].Center);
 
         // Verify radius upgrade behavior on MilitaryGameState
         var military = sim.State.Extensions.Get<MilitaryGameState>(sim.Content)!;
-        Assert.False(military.AddReconSight(0, target, sights[0].Radius - 1)); // smaller radius ignored
+        Assert.False(military.AddReconSight(0, targetTile, sights[0].Radius - 1)); // smaller radius ignored
         Assert.Single(military.ReconSights);
-        Assert.True(military.AddReconSight(0, target, sights[0].Radius + 2)); // larger radius upgrades
+        Assert.True(military.AddReconSight(0, targetTile, sights[0].Radius + 2)); // larger radius upgrades
         Assert.Single(military.ReconSights);
-        Assert.Equal(sights[0].Radius + 2, military.ReconSights[0].Radius);
+        Assert.Equal(sights[0].Radius + 2, military.ReconSights[new ReconKey(0, targetTile)]);
     }
 
     [Fact]
@@ -924,7 +928,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         var target = sim.State.Grid.HexOf(new(41));
         sim.State.AddCity(new City { Id = sim.State.NextCityId++, Owner = 0, Position = target, Population = 3 });
         var residents = Enumerable.Range(0, 8).Select(_ => Add(sim, 0, 41, "military:fighter")).ToArray();
-        var command = new AirMissionCommand { Player = 0, Unit = plane.Id, Kind = AirMissionKind.Rebase, Target = target };
+        var command = new AirMissionCommand { Player = 0, Unit = plane.Id, Kind = AirMissionKind.Rebase, Target = new(41) };
         var hash = sim.ComputeHash();
         Assert.NotNull(command.Validate(sim)); Assert.Equal(hash, sim.ComputeHash());
         sim.State.RemoveUnit(residents[0].Id);
@@ -936,7 +940,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         sim.State.Plots[42].Terrain = "world:coast"; sim.State.Plots[42].Height = Levels.ShallowWater;
         var carrier = Add(sim, 0, 42, "military:carrier");
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
-        command = new AirMissionCommand { Player = 0, Unit = plane.Id, Kind = AirMissionKind.Rebase, Target = carrier.Position };
+        command = new AirMissionCommand { Player = 0, Unit = plane.Id, Kind = AirMissionKind.Rebase, Target = sim.State.Grid.TileAt(carrier.Position) };
         Assert.True(sim.TryApply(command, out error), error);
         Assert.True(loaded.TryApply(command, out error), error);
         Assert.Equal(carrier.Id, plane.Extensions.Get<MilitaryUnitState>(sim.Content)!.TransportId);
@@ -949,8 +953,9 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
             Assert.True(sim.TryApply(new LoadUnitCommand { Player = 0, Unit = resident.Id, Transport = carrier.Id }, out error), error);
         }
         var extra = Add(sim, 0, 41, "military:fighter");
-        var full = new AirMissionCommand { Player = 0, Unit = extra.Id, Kind = AirMissionKind.Rebase, Target = carrier.Position };
-        ulong before = sim.ComputeHash(); Assert.False(sim.TryApply(full, out _)); Assert.Equal(before, sim.ComputeHash());
+        var full = new AirMissionCommand { Player = 0, Unit = extra.Id, Kind = AirMissionKind.Rebase, Target = sim.State.Grid.TileAt(carrier.Position) };
+        ulong before = sim.ComputeHash(); Assert.False(sim.TryApply(full, out var carrierFullError)); Assert.Equal(before, sim.ComputeHash());
+        Assert.Contains("friendly base", carrierFullError, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -965,9 +970,10 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         var boundary = sim.State.Grid.Tiles.Select(sim.State.Grid.HexOf).First(h => sim.State.Grid.Distance(aircraft.Position, h) == range * 2);
         var tooFar = sim.State.Grid.Tiles.Select(sim.State.Grid.HexOf).First(h => sim.State.Grid.Distance(aircraft.Position, h) == range * 2 + 1);
         foreach (var hex in new[] { boundary, tooFar }) sim.State.AddCity(new City { Id = sim.State.NextCityId++, Owner = 0, Position = hex });
-        var rejected = new AirMissionCommand { Player = 0, Unit = aircraft.Id, Kind = AirMissionKind.Rebase, Target = tooFar };
-        ulong hash = sim.ComputeHash(); Assert.False(sim.TryApply(rejected, out _)); Assert.Equal(hash, sim.ComputeHash());
-        Assert.True(sim.TryApply(new AirMissionCommand { Player = 0, Unit = aircraft.Id, Kind = AirMissionKind.Rebase, Target = boundary }, out var error), error);
+        var rejected = new AirMissionCommand { Player = 0, Unit = aircraft.Id, Kind = AirMissionKind.Rebase, Target = sim.State.Grid.TileAt(tooFar) };
+        ulong hash = sim.ComputeHash(); Assert.False(sim.TryApply(rejected, out var rangeError)); Assert.Equal(hash, sim.ComputeHash());
+        Assert.Contains("air mission range", rangeError, StringComparison.OrdinalIgnoreCase);
+        Assert.True(sim.TryApply(new AirMissionCommand { Player = 0, Unit = aircraft.Id, Kind = AirMissionKind.Rebase, Target = sim.State.Grid.TileAt(boundary) }, out var error), error);
         Assert.Equal(boundary, aircraft.Position);
     }
 
@@ -978,7 +984,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         var bomber = Add(sim, 0, 39, "military:bomber");
         var defender = Add(sim, 1, 40); defender.Health = 51;
         sim.State.SetWar(0, 1, true);
-        var command = new AirMissionCommand { Player = 0, Unit = bomber.Id, Kind = AirMissionKind.AirStrike, Target = defender.Position };
+        var command = new AirMissionCommand { Player = 0, Unit = bomber.Id, Kind = AirMissionKind.AirStrike, Target = sim.State.Grid.TileAt(defender.Position) };
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
         Assert.True(sim.TryApply(command, out var error), error);
         Assert.True(loaded.TryApply(command, out error), error);
@@ -1003,7 +1009,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         if (cityTarget) { city.Buildings.Add("cities:walls"); sim.State.AddCity(city); }
         else plot.Improvement = "world:improvement_improvement_woodcutter";
         sim.State.SetWar(0, 1, true);
-        var command = new AirMissionCommand { Player = 0, Unit = bomber.Id, Kind = AirMissionKind.AirBomb, Target = target };
+        var command = new AirMissionCommand { Player = 0, Unit = bomber.Id, Kind = AirMissionKind.AirBomb, Target = new(40) };
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
         Assert.True(sim.TryApply(command, out var error), error);
         Assert.True(loaded.TryApply(command, out error), error);
@@ -1053,7 +1059,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
             sim.Rng.NextUInt64();
         }
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
-        var command = new AirMissionCommand { Player = 0, Unit = bomber.Id, Kind = airBomb ? AirMissionKind.AirBomb : AirMissionKind.AirStrike, Target = defender.Position };
+        var command = new AirMissionCommand { Player = 0, Unit = bomber.Id, Kind = airBomb ? AirMissionKind.AirBomb : AirMissionKind.AirStrike, Target = sim.State.Grid.TileAt(defender.Position) };
         Assert.True(sim.TryApply(command, out var error), error);
         Assert.True(loaded.TryApply(command, out error), error);
         var report = Assert.Single(sim.Events.Published.OfType<AirMissionResolved>()).Report;
@@ -1074,8 +1080,8 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         var defender = Add(sim, 1, 40);
         Add(sim, 1, 40, "military:sam_infantry");
         sim.State.SetWar(0, 1, true);
-        var command = new AirMissionCommand { Player = 0, Unit = missile.Id, Kind = AirMissionKind.AirStrike, Target = defender.Position };
-        Assert.NotNull(new AirMissionCommand { Player = 0, Unit = missile.Id, Kind = AirMissionKind.Recon, Target = defender.Position }.Validate(sim));
+        var command = new AirMissionCommand { Player = 0, Unit = missile.Id, Kind = AirMissionKind.AirStrike, Target = sim.State.Grid.TileAt(defender.Position) };
+        Assert.NotNull(new AirMissionCommand { Player = 0, Unit = missile.Id, Kind = AirMissionKind.Recon, Target = sim.State.Grid.TileAt(defender.Position) }.Validate(sim));
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
         Assert.True(sim.TryApply(command, out var error), error);
         Assert.True(loaded.TryApply(command, out error), error);
@@ -1110,7 +1116,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         sim.AdvanceTurn(); Assert.Equal(UnitActivity.Awake, hunter.Extensions.Get<MilitaryUnitState>(sim.Content)!.Activity);
         sim.State.RemoveUnit(detector.Id); sight.Recompute(sim);
         var target = submarine.Position;
-        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = hunter.Id, Path = [target] }, out error), error);
+        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = hunter.Id, Path = [sim.State.Grid.TileAt(target)] }, out error), error);
         Assert.Equal(target, hunter.Position); Assert.NotNull(sim.State.FindUnit(submarine.Id)); Assert.Empty(combat.History(sim));
     }
 
@@ -1196,7 +1202,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
             sim.Rng.NextUInt64();
         }
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
-        var command = new AirMissionCommand { Player = 0, Unit = missile.Id, Kind = AirMissionKind.AirStrike, Target = defender.Position };
+        var command = new AirMissionCommand { Player = 0, Unit = missile.Id, Kind = AirMissionKind.AirStrike, Target = sim.State.Grid.TileAt(defender.Position) };
         Assert.True(sim.TryApply(command, out var error), error); Assert.True(loaded.TryApply(command, out error), error);
         var report = Assert.Single(sim.Events.Published.OfType<AirMissionResolved>()).Report;
         Assert.Equal(interceptor.Id, report.Interceptor); Assert.Equal(0, report.TargetDamage);
@@ -1222,7 +1228,7 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         protectedSim.State.CityById(city.Id).Buildings.Add(building);
         if (nearCollateralLimit) protectedSim.State.UnitById(secondary.Id).Health = 51;
         var replay = SaveGame.Load(sim.Content, SaveGame.Save(protectedSim));
-        var command = new AirMissionCommand { Player = 0, Unit = bomber.Id, Kind = AirMissionKind.AirStrike, Target = defender.Position };
+        var command = new AirMissionCommand { Player = 0, Unit = bomber.Id, Kind = AirMissionKind.AirStrike, Target = sim.State.Grid.TileAt(defender.Position) };
         Assert.True(sim.TryApply(command, out var error), error);
         Assert.True(protectedSim.TryApply(command, out error), error); Assert.True(replay.TryApply(command, out error), error);
         int direct = 100 - defender.Health, collateral = 100 - secondary.Health;
@@ -1388,5 +1394,120 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(ship.Position, upgraded.Position);
         Assert.Equal(0, upgraded.MovesLeft);
         Assert.True(sim.State.PlayerById(0).Treasury < treasury);
+    }
+
+    [Fact]
+    public void Combat_reports_assign_monotonic_ids_across_turns_and_saves()
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        var a1 = Add(sim, 0, 39); var d1 = Add(sim, 1, 40);
+        sim.State.SetWar(0, 1, true);
+        var combat = Service<ICombatService>(sim);
+        var first = combat.Resolve(sim, a1.Id, d1.Id);
+        Assert.Equal(1, first.Id);
+
+        var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
+        sim.AdvanceTurn();
+        loaded.AdvanceTurn();
+        Assert.Empty(combat.History(sim));
+
+        var a2 = Add(sim, 0, 39); var d2 = Add(sim, 1, 40);
+        var second = combat.Resolve(sim, a2.Id, d2.Id);
+        Assert.Equal(2, second.Id);
+        Assert.Equal(3, sim.State.Extensions.Get<MilitaryGameState>(sim.Content)!.NextCombatId);
+    }
+
+    [Fact]
+    public void Spatial_commands_reject_out_of_range_tile_ids()
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        var warrior = Add(sim, 0, 39);
+        var plane = Add(sim, 0, 39, "military:bomber");
+        var offMap = new TileId(sim.State.Grid.Count + 5);
+        var negative = new TileId(-1);
+
+        Assert.Equal("Off map", new MoveUnitPathCommand { Player = 0, Unit = warrior.Id, Path = [offMap] }.Validate(sim));
+        Assert.Equal("Off map", new MoveUnitPathCommand { Player = 0, Unit = warrior.Id, Path = [negative] }.Validate(sim));
+        Assert.Equal("Off map", new UnloadUnitCommand { Player = 0, Unit = warrior.Id, Destination = offMap }.Validate(sim));
+        Assert.Equal("Target is outside the map", new AirMissionCommand { Player = 0, Unit = plane.Id, Kind = AirMissionKind.Recon, Target = offMap }.Validate(sim));
+        Assert.Equal("Target is outside the map", new AirMissionCommand { Player = 0, Unit = plane.Id, Kind = AirMissionKind.Recon, Target = negative }.Validate(sim));
+    }
+
+    [Fact]
+    public void UnitService_load_guards_invalid_pairings_and_validates_cargo_invariants()
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        sim.State.Plots[40].Terrain = "world:coast";
+        var ship = Add(sim, 0, 40, "military:cog");
+        var enemyShip = Add(sim, 1, 40, "military:cog");
+        var cargo = Add(sim, 0, 39);
+        var units = Service<IUnitService>(sim);
+
+        Assert.Throws<InvalidOperationException>(() => units.Load(sim, cargo.Id, cargo.Id));
+        Assert.Throws<InvalidOperationException>(() => units.Load(sim, cargo.Id, ship.Id)); // off-plot
+        Assert.Throws<InvalidOperationException>(() => units.Load(sim, cargo.Id, enemyShip.Id));
+        Assert.Empty(units.ValidateCargoInvariants(sim));
+
+        // Corrupt state: dangling transport, self-reference, and position mismatch are all reported.
+        var state = cargo.Extensions.Get<MilitaryUnitState>(sim.Content)!;
+        state.TransportId = 99999;
+        Assert.Contains(units.ValidateCargoInvariants(sim), v => v.Contains("missing or dead transport"));
+
+        state.TransportId = cargo.Id;
+        Assert.Contains(units.ValidateCargoInvariants(sim), v => v.Contains("references itself"));
+
+        state.TransportId = ship.Id;
+        Assert.Contains(units.ValidateCargoInvariants(sim), v => v.Contains("not co-located"));
+    }
+
+    [Fact]
+    public void Worker_order_is_cleared_on_activity_change_and_boarding_and_rebase_syncs_posture()
+    {
+        var sim = GameFactory.Scenario(mods.Content);
+        sim.State.Plots[39].Owner = 0;
+        sim.State.Plots[40].Terrain = "world:coast";
+        sim.State.Plots[40].Height = Levels.ShallowWater;
+        sim.State.PlayerById(0).Treasury = 1000;
+        foreach (var tech in mods.Content.Get<Ariel.Content.Schema.TechDef>().All) sim.TeamOf(0).Techs.Add(tech.Id);
+        var worker = Add(sim, 0, 39, "military:worker");
+        var builds = Service<IWorkerBuildService>(sim);
+        var build = mods.Content.Get<Ariel.Content.Schema.BuildDef>().All
+            .First(b => builds.Validate(sim, 0, worker.Id, b.Id) is null);
+
+        Assert.True(sim.TryApply(new StartBuildCommand { Player = 0, Unit = worker.Id, Build = build.Id }, out var error), error);
+        Assert.True(builds.IsWorking(sim, worker.Id));
+
+        Assert.True(sim.TryApply(new SetUnitActivityCommand { Player = 0, Unit = worker.Id, Activity = UnitActivity.Sleep }, out error), error);
+        Assert.False(builds.IsWorking(sim, worker.Id));
+        Assert.Null(worker.Extensions.Get<Ariel.Rules.World.WorkerOrder>(sim.Content)?.Build);
+
+        // Rebase onto a carrier puts aircraft to Sleep with TransportId; rebase to land wakes it with null TransportId.
+        var plane = Add(sim, 0, 39, "military:fighter");
+        var carrier = Add(sim, 0, 40, "military:carrier");
+        sim.State.AddCity(new City { Id = sim.State.NextCityId++, Owner = 0, Position = sim.State.Grid.HexOf(new(39)), Population = 3 });
+        Assert.True(sim.TryApply(new AirMissionCommand { Player = 0, Unit = plane.Id, Kind = AirMissionKind.Rebase, Target = new(40) }, out error), error);
+        var planeState = plane.Extensions.Get<MilitaryUnitState>(sim.Content)!;
+        Assert.Equal(carrier.Id, planeState.TransportId);
+        Assert.Equal(UnitActivity.Sleep, planeState.Activity);
+
+        sim.AdvanceTurn();
+        Assert.True(sim.TryApply(new AirMissionCommand { Player = 0, Unit = plane.Id, Kind = AirMissionKind.Rebase, Target = new(39) }, out error), error);
+        Assert.Null(planeState.TransportId);
+        Assert.Equal(UnitActivity.Awake, planeState.Activity);
+    }
+
+    [Fact]
+    public void MilitaryUnitState_json_deserialization_is_property_order_independent()
+    {
+        var a = System.Text.Json.JsonSerializer.Deserialize<MilitaryUnitState>("{\"Activity\":0,\"FortifyTurns\":3}")!;
+        var b = System.Text.Json.JsonSerializer.Deserialize<MilitaryUnitState>("{\"FortifyTurns\":3,\"Activity\":0}")!;
+        Assert.Equal(a.Activity, b.Activity);
+        Assert.Equal(a.FortifyTurns, b.FortifyTurns);
+        Assert.Equal(UnitActivity.Awake, a.Activity);
+        Assert.Equal(3, a.FortifyTurns);
+
+        a.EnterPosture(UnitActivity.Sleep);
+        Assert.Equal(UnitActivity.Sleep, a.Activity);
+        Assert.Equal(0, a.FortifyTurns);
     }
 }

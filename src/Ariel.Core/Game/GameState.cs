@@ -58,43 +58,41 @@ public sealed class City
     /// <summary>Ordered production queue.</summary>
     public List<ProductionOrder> ProductionQueue { get; set; } = new();
 
-    /// <summary>Finds an active production order by its canonical identifier, or null if not present.</summary>
-    public ProductionOrder? FindOrder(int orderId)
-    {
-        NormalizeOrderIds();
-        return ProductionQueue.FirstOrDefault(o => o.Id == orderId);
-    }
+    /// <summary>Finds an active production order by its canonical identifier, or null if not present. Pure read.</summary>
+    public ProductionOrder? FindOrder(int orderId) => ProductionQueue.FirstOrDefault(o => o.Id == orderId);
 
-    /// <summary>Returns the index of an order by its canonical identifier, or -1 if not present.</summary>
-    public int IndexOfOrder(int orderId)
-    {
-        NormalizeOrderIds();
-        return ProductionQueue.FindIndex(o => o.Id == orderId);
-    }
+    /// <summary>Returns the index of an order by its canonical identifier, or -1 if not present. Pure read.</summary>
+    public int IndexOfOrder(int orderId) => ProductionQueue.FindIndex(o => o.Id == orderId);
 
     /// <summary>Appends a production order to the queue, assigning an order ID if none is set.</summary>
     public ProductionOrder EnqueueOrder(string kind, string contentId, long progress = 0, int id = 0)
     {
+        if (NextOrderId < 1) NextOrderId = 1;
         int orderId = id > 0 ? id : NextOrderId++;
-        if (orderId >= NextOrderId) NextOrderId = orderId + 1;
+        if (orderId >= NextOrderId) NextOrderId = checked(orderId + 1);
         var order = new ProductionOrder(orderId, kind, contentId, progress);
         ProductionQueue.Add(order);
         return order;
     }
 
-    /// <summary>Ensures all orders in the queue have unique, positive IDs.</summary>
+    /// <summary>Ensures all orders in the queue have unique, positive IDs and advances <see cref="NextOrderId"/>
+    /// monotonically past all existing order IDs.</summary>
     public void NormalizeOrderIds()
     {
+        if (NextOrderId < 1) NextOrderId = 1;
+        HashSet<int>? seen = ProductionQueue.Count > 1 ? new HashSet<int>() : null;
+        for (int i = 0; i < ProductionQueue.Count; i++)
+        {
+            int id = ProductionQueue[i].Id;
+            if (id <= 0) continue;
+            if (seen is not null && !seen.Add(id))
+                throw new InvalidDataException($"Duplicate production order id {id} in city {Id}");
+            if (id >= NextOrderId) NextOrderId = checked(id + 1);
+        }
         for (int i = 0; i < ProductionQueue.Count; i++)
         {
             if (ProductionQueue[i].Id <= 0)
-            {
                 ProductionQueue[i] = ProductionQueue[i] with { Id = NextOrderId++ };
-            }
-            else if (ProductionQueue[i].Id >= NextOrderId)
-            {
-                NextOrderId = ProductionQueue[i].Id + 1;
-            }
         }
     }
     /// <summary>Citizen count.</summary>
@@ -252,16 +250,25 @@ public sealed class GameState
     public IEnumerable<Unit> UnitsAt(Hex pos) => Grid.TryTile(pos, out var t) && _unitPlots.TryGetValue(t, out var units) ? units.Values : [];
     /// <summary>Mutable plot at a valid axial coordinate.</summary>
     public Plot PlotAt(Hex pos) => Plots[Grid.TileAt(pos).Value];
-    /// <summary>Add a team to the state and update indexes. Duplicate ids throw before any state changes.</summary>
+    /// <summary>Upper bound on team and player ids to keep dense bitsets and sight tables bounded.</summary>
+    public const int MaxTeamId = 1024;
+    /// <summary>Upper bound on player ids to keep dense sight tables bounded.</summary>
+    public const int MaxPlayerId = 1024;
+
+    /// <summary>Add a team to the state and update indexes. Duplicate or out-of-range ids throw before any state changes.</summary>
     public void AddTeam(Team team)
     {
+        if (team.Id < 0 || team.Id > MaxTeamId)
+            throw new ArgumentOutOfRangeException(nameof(team), $"Team id {team.Id} must be in [0, {MaxTeamId}]");
         if (_teams.ContainsKey(team.Id)) throw new ArgumentException($"Team id {team.Id} is already in use", nameof(team));
         _teams.Add(team.Id, team);
         Teams.Add(team);
     }
-    /// <summary>Add a player and register them with their team. Missing teams or duplicate ids throw before state changes.</summary>
+    /// <summary>Add a player and register them with their team. Missing teams, out-of-range, or duplicate ids throw before state changes.</summary>
     public void AddPlayer(Player player)
     {
+        if (player.Id < 0 || player.Id > MaxPlayerId)
+            throw new ArgumentOutOfRangeException(nameof(player), $"Player id {player.Id} must be in [0, {MaxPlayerId}]");
         if (_players.ContainsKey(player.Id)) throw new ArgumentException($"Player id {player.Id} is already in use", nameof(player));
         if (!_teams.TryGetValue(player.TeamId, out var team))
             throw new ArgumentException($"Team id {player.TeamId} does not exist", nameof(player));
@@ -282,22 +289,24 @@ public sealed class GameState
         player.TeamId = newTeamId;
         newTeam.Members.Add(playerId);
     }
-    /// <summary>Add a city and update its indexes. Duplicate ids or plots throw before any state changes.
+    /// <summary>Add a city and update its indexes. Duplicate ids, unknown owners, or occupied plots throw before any state changes.
     /// Unassigned ids (&lt;= 0) are allocated from NextCityId; explicit ids advance NextCityId monotonically.</summary>
     public void AddCity(City city)
     {
+        if (!_players.ContainsKey(city.Owner))
+            throw new ArgumentException($"City owner {city.Owner} does not exist", nameof(city));
         var position = Grid.Normalize(city.Position);
         var tile = Grid.TileAt(position);
+        if (city.Id > 0 && _cities.ContainsKey(city.Id))
+            throw new ArgumentException($"City id {city.Id} is already in use", nameof(city));
+        if (_cityPlots.ContainsKey(tile))
+            throw new ArgumentException($"Plot {tile.Value} already has a city", nameof(city));
+        city.NormalizeOrderIds();
+        if (NextCityId < 1) NextCityId = 1;
         if (city.Id <= 0)
-        {
             city.Id = NextCityId++;
-        }
-        else
-        {
-            if (_cities.ContainsKey(city.Id)) throw new ArgumentException($"City id {city.Id} is already in use", nameof(city));
-            if (city.Id >= NextCityId) NextCityId = checked(city.Id + 1);
-        }
-        if (_cityPlots.ContainsKey(tile)) throw new ArgumentException($"Plot {tile.Value} already has a city", nameof(city));
+        else if (city.Id >= NextCityId)
+            NextCityId = checked(city.Id + 1);
         city.SetPosition(position);
         IndexCity(city);
         Cities.Add(city);
@@ -305,20 +314,20 @@ public sealed class GameState
     private void IndexCity(City city) { _cities.Add(city.Id, city); _cityPlots.Add(Grid.TileAt(city.Position), city); }
     /// <summary>Remove a city and its indexes.</summary>
     public void RemoveCity(int id) { var c = _cities[id]; _cities.Remove(id); _cityPlots.Remove(Grid.TileAt(c.Position)); Cities.Remove(c); }
-    /// <summary>Add a unit at a canonicalized position. Duplicate ids throw before any state changes.
+    /// <summary>Add a unit at a canonicalized position. Duplicate ids or unknown owners throw before any state changes.
     /// Unassigned ids (&lt;= 0) are allocated from NextUnitId; explicit ids advance NextUnitId monotonically.</summary>
     public void AddUnit(Unit unit)
     {
+        if (!_players.ContainsKey(unit.Owner))
+            throw new ArgumentException($"Unit owner {unit.Owner} does not exist", nameof(unit));
         var position = Grid.Normalize(unit.Position);
+        if (unit.Id > 0 && _units.ContainsKey(unit.Id))
+            throw new ArgumentException($"Unit id {unit.Id} is already in use", nameof(unit));
+        if (NextUnitId < 1) NextUnitId = 1;
         if (unit.Id <= 0)
-        {
             unit.Id = NextUnitId++;
-        }
-        else
-        {
-            if (_units.ContainsKey(unit.Id)) throw new ArgumentException($"Unit id {unit.Id} is already in use", nameof(unit));
-            if (unit.Id >= NextUnitId) NextUnitId = checked(unit.Id + 1);
-        }
+        else if (unit.Id >= NextUnitId)
+            NextUnitId = checked(unit.Id + 1);
         unit.SetPosition(position);
         IndexUnit(unit);
         Units.Add(unit);
@@ -363,11 +372,11 @@ public sealed class GameState
     /// <summary>Set a river bit and its opposite on the neighboring plot. Off-map edges have no neighbor, so they never carry a river.</summary>
     public void SetRiver(TileId tile, int direction, bool present)
     {
-        if (direction < 0 || direction >= 6) throw new ArgumentOutOfRangeException(nameof(direction));
+        int mirror = HexGrid.OppositeDirection(direction);
         void Set(TileId t, int d, bool on) { var p = Plots[t.Value]; p.RiverEdges = (byte)(on ? p.RiverEdges | (1 << d) : p.RiverEdges & ~(1 << d)); }
         if (Grid.Neighbor(tile, direction) is not { } neighbor) { Set(tile, direction, false); return; } // clears any stale off-map bit
         Set(tile, direction, present);
-        Set(neighbor, (direction + 3) % 6, present);
+        Set(neighbor, mirror, present);
     }
     /// <summary>Set a cliff on one edge and its mirror on the neighboring plot, raising the named plot to stand one tier
     /// above the other. A height is only ever raised and never lowered by a cliff, so a peak stays at the top tier and
@@ -375,7 +384,7 @@ public sealed class GameState
     /// never carry a cliff, and water never stands on the high side, which is a world rule callers keep.</summary>
     public void SetCliff(TileId high, int direction, bool present)
     {
-        if (direction < 0 || direction >= 6) throw new ArgumentOutOfRangeException(nameof(direction));
+        int mirror = HexGrid.OppositeDirection(direction);
         void Bit(TileId t, int d, bool on)
         {
             var p = Plots[t.Value];
@@ -386,7 +395,6 @@ public sealed class GameState
             Bit(high, direction, false);
             return;
         }
-        int mirror = (direction + 3) % 6;
         Bit(high, direction, present);
         Bit(low, mirror, present);
         if (!present) return;
@@ -414,32 +422,22 @@ public sealed class GameState
         if (direction < 0 || direction >= 6) return false;
         if ((Plots[tile.Value].RiverEdges & (1 << direction)) != 0) return true;
         if (Grid.Neighbor(tile, direction) is { } next)
-            return (Plots[next.Value].RiverEdges & (1 << ((direction + 3) % 6))) != 0;
+            return (Plots[next.Value].RiverEdges & (1 << HexGrid.OppositeDirection(direction))) != 0;
         return false;
     }
     /// <summary>Whether a river runs along the shared edge between two tiles.</summary>
-    public bool HasRiver(TileId a, TileId b)
-    {
-        for (int d = 0; d < 6; d++)
-            if (Grid.Neighbor(a, d) == b) return HasRiver(a, d);
-        return false;
-    }
+    public bool HasRiver(TileId a, TileId b) => Grid.DirectionTo(a, b) is { } d && HasRiver(a, d);
     /// <summary>Whether an impassable cliff stands on the specified edge direction of a tile.</summary>
     public bool HasCliff(TileId tile, int direction)
     {
         if (direction < 0 || direction >= 6) return false;
         if ((Plots[tile.Value].CliffEdges & (1 << direction)) != 0) return true;
         if (Grid.Neighbor(tile, direction) is { } next)
-            return (Plots[next.Value].CliffEdges & (1 << ((direction + 3) % 6))) != 0;
+            return (Plots[next.Value].CliffEdges & (1 << HexGrid.OppositeDirection(direction))) != 0;
         return false;
     }
     /// <summary>Whether an impassable cliff stands on the shared edge between two tiles.</summary>
-    public bool HasCliff(TileId a, TileId b)
-    {
-        for (int d = 0; d < 6; d++)
-            if (Grid.Neighbor(a, d) == b) return HasCliff(a, d);
-        return false;
-    }
+    public bool HasCliff(TileId a, TileId b) => Grid.DirectionTo(a, b) is { } d && HasCliff(a, d);
     /// <summary>Independent in-memory copy of all authoritative state with rebuilt lookup indexes. It hashes like the
     /// source; immutable data (map geometry, revealed plot memories, production orders) is shared, everything else is copied.</summary>
     public GameState Clone()
@@ -479,26 +477,43 @@ public sealed class GameState
         foreach (var u in Units) IndexUnit(u);
     }
     internal static ExtensionState CloneExtensions(ExtensionState state) => state.Values.Count == 0 ? new() : state.Clone();
-    /// <summary>Rebuild caches after deserialization or setup. Restores ordinal collection comparers.</summary>
+    /// <summary>Rebuild caches after deserialization or setup. Restores ordinal collection comparers and validates
+    /// structural, relational, and spatial invariants.</summary>
     public void RebuildIndexes()
     {
         _grid = new HexGrid(Map);
         if (Plots.Length != Grid.Count) throw new InvalidDataException("Plot count does not match map dimensions");
         _players.Clear(); _teams.Clear(); _units.Clear(); _cities.Clear(); _cityPlots.Clear(); _unitPlots.Clear();
-        foreach (var plot in Plots) { plot.BuildProgress = new(plot.BuildProgress, StringComparer.Ordinal); plot.Culture = new(plot.Culture); }
         foreach (var t in Teams)
         {
+            if (t.Id < 0 || t.Id > MaxTeamId)
+                throw new InvalidDataException($"Team id {t.Id} is out of valid range [0, {MaxTeamId}]");
             t.Techs = new(t.Techs, StringComparer.Ordinal);
             t.Research = new(t.Research, StringComparer.Ordinal);
             t.Wars = new(t.Wars);
             t.Members = new(t.Members);
             if (!_teams.TryAdd(t.Id, t)) throw new InvalidDataException($"Duplicate team id {t.Id}");
         }
+        foreach (var t in Teams)
+        {
+            foreach (int enemy in t.Wars)
+            {
+                if (enemy == t.Id) throw new InvalidDataException($"Team {t.Id} cannot be at war with itself");
+                if (!_teams.TryGetValue(enemy, out var other))
+                    throw new InvalidDataException($"Team {t.Id} is at war with nonexistent team {enemy}");
+                if (!other.Wars.Contains(t.Id))
+                    throw new InvalidDataException($"Asymmetric war between team {t.Id} and team {enemy}");
+            }
+        }
         foreach (var p in Players)
         {
+            if (p.Id < 0 || p.Id > MaxPlayerId)
+                throw new InvalidDataException($"Player id {p.Id} is out of valid range [0, {MaxPlayerId}]");
             p.Civics = new(p.Civics, StringComparer.Ordinal);
             if (!_teams.TryGetValue(p.TeamId, out var team))
                 throw new InvalidDataException($"Player {p.Id} references nonexistent team {p.TeamId}");
+            if (p.StartingPlot is { } start && (start.Value < 0 || start.Value >= Grid.Count))
+                throw new InvalidDataException($"Player {p.Id} has out-of-range starting plot {start.Value}");
             if (!_players.TryAdd(p.Id, p)) throw new InvalidDataException($"Duplicate player id {p.Id}");
             team.Members.Add(p.Id);
         }
@@ -507,22 +522,114 @@ public sealed class GameState
             t.Members.RemoveWhere(id => !_players.TryGetValue(id, out var p) || p.TeamId != t.Id);
         }
         (TurnOrder ?? throw new InvalidDataException("Missing turn order")).Validate(_players.ContainsKey);
+        for (int i = 0; i < Plots.Length; i++)
+        {
+            var plot = Plots[i];
+            if (plot.HasBuildProgress) plot.BuildProgress = new(plot.BuildProgress, StringComparer.Ordinal);
+            if (plot.Owner is { } owner && !_players.ContainsKey(owner))
+                throw new InvalidDataException($"Plot {i} references nonexistent owner {owner}");
+            if (plot.HasCulture)
+            {
+                plot.Culture = new(plot.Culture);
+                foreach (int playerId in plot.Culture.Keys)
+                    if (!_players.ContainsKey(playerId))
+                        throw new InvalidDataException($"Plot {i} culture references nonexistent player {playerId}");
+            }
+            if (!plot.Visible.IsEmpty)
+                foreach (int teamId in plot.Visible)
+                    if (!_teams.ContainsKey(teamId))
+                        throw new InvalidDataException($"Plot {i} visible mask references nonexistent team {teamId}");
+            if (!plot.Revealed.IsEmpty)
+                foreach (int teamId in plot.Revealed)
+                    if (!_teams.ContainsKey(teamId))
+                        throw new InvalidDataException($"Plot {i} revealed mask references nonexistent team {teamId}");
+            if (plot.HasRevealedSnapshots)
+                foreach (int teamId in plot.RevealedSnapshots.Keys)
+                    if (!_teams.ContainsKey(teamId))
+                        throw new InvalidDataException($"Plot {i} revealed snapshot references nonexistent team {teamId}");
+            if (plot.RiverEdges != 0 || plot.CliffEdges != 0)
+            {
+                var tile = new TileId(i);
+                for (int d = 0; d < 6; d++)
+                {
+                    int bit = 1 << d;
+                    if ((plot.RiverEdges & bit) != 0)
+                    {
+                        if (Grid.Neighbor(tile, d) is not { } next)
+                            throw new InvalidDataException($"Plot {i} has a river on off-map edge {d}");
+                        if ((Plots[next.Value].RiverEdges & (1 << HexGrid.OppositeDirection(d))) == 0)
+                            throw new InvalidDataException($"Plot {i} river on edge {d} is not mirrored on plot {next.Value}");
+                    }
+                    if ((plot.CliffEdges & bit) != 0)
+                    {
+                        if (Grid.Neighbor(tile, d) is not { } next)
+                            throw new InvalidDataException($"Plot {i} has a cliff on off-map edge {d}");
+                        if ((Plots[next.Value].CliffEdges & (1 << HexGrid.OppositeDirection(d))) == 0)
+                            throw new InvalidDataException($"Plot {i} cliff on edge {d} is not mirrored on plot {next.Value}");
+                    }
+                }
+            }
+        }
+        if (NextCityId < 1) NextCityId = 1;
+        foreach (var c in Cities)
+            if (c.Id > 0 && c.Id >= NextCityId) NextCityId = checked(c.Id + 1);
         foreach (var c in Cities)
         {
+            if (!_players.ContainsKey(c.Owner))
+                throw new InvalidDataException($"City {c.Id} references nonexistent owner {c.Owner}");
             c.Specialists = new(c.Specialists, StringComparer.Ordinal);
+            c.NormalizeOrderIds();
             if (c.Id <= 0) c.Id = NextCityId++;
-            else if (c.Id >= NextCityId) NextCityId = checked(c.Id + 1);
             if (!_cities.TryAdd(c.Id, c)) throw new ArgumentException($"Duplicate city id {c.Id}");
             var tile = Grid.TileAt(c.Position);
+            c.SetPosition(Grid.HexOf(tile));
             if (!_cityPlots.TryAdd(tile, c)) throw new ArgumentException($"Plot {tile.Value} already has a city");
         }
+        if (NextUnitId < 1) NextUnitId = 1;
+        foreach (var u in Units)
+            if (u.Id > 0 && u.Id >= NextUnitId) NextUnitId = checked(u.Id + 1);
         foreach (var u in Units)
         {
+            if (!_players.ContainsKey(u.Owner))
+                throw new InvalidDataException($"Unit {u.Id} references nonexistent owner {u.Owner}");
             u.Promotions = new(u.Promotions, StringComparer.Ordinal);
             if (u.Id <= 0) u.Id = NextUnitId++;
-            else if (u.Id >= NextUnitId) NextUnitId = checked(u.Id + 1);
             if (!_units.TryAdd(u.Id, u)) throw new ArgumentException($"Duplicate unit id {u.Id}");
-            AddUnitPlot(Grid.TileAt(u.Position), u);
+            var tile = Grid.TileAt(u.Position);
+            u.SetPosition(Grid.HexOf(tile));
+            AddUnitPlot(tile, u);
+        }
+        ValidateCityWork();
+    }
+
+    private void ValidateCityWork()
+    {
+        if (Cities.Count == 0) return;
+        var workedTiles = new HashSet<TileId>();
+        foreach (var c in Cities)
+        {
+            if (c.Population < 1)
+                throw new InvalidDataException($"City {c.Id} has invalid population {c.Population}");
+            long specialists = 0;
+            foreach (var (kind, count) in c.Specialists)
+            {
+                if (count < 0)
+                    throw new InvalidDataException($"City {c.Id} has negative specialist count {count} for {kind}");
+                specialists += count;
+            }
+            if (c.Worked.Count + specialists > c.Population)
+                throw new InvalidDataException($"City {c.Id} assigns {c.Worked.Count + specialists} citizens exceeding population {c.Population}");
+            foreach (var tile in c.Worked)
+            {
+                if (tile.Value < 0 || tile.Value >= Plots.Length)
+                    throw new InvalidDataException($"City {c.Id} works out-of-range plot {tile.Value}");
+                if (_cityPlots.ContainsKey(tile))
+                    throw new InvalidDataException($"City {c.Id} works city plot {tile.Value}");
+                if (Plots[tile.Value].Owner != c.Owner)
+                    throw new InvalidDataException($"City {c.Id} works plot {tile.Value} not owned by player {c.Owner}");
+                if (!workedTiles.Add(tile))
+                    throw new InvalidDataException($"Plot {tile.Value} is worked more than once");
+            }
         }
     }
 }

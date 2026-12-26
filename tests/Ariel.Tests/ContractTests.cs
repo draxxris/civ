@@ -241,6 +241,8 @@ public class ContractTests
     public void MonotonicEntityIdentifiersAdvancePastExplicitIdsAndAutoAllocateWhenUnassigned()
     {
         var state = new GameState { Map = new(6, 6, false), Plots = Enumerable.Range(0, 36).Select(_ => new Plot()).ToArray() };
+        state.AddTeam(new Team { Id = 0 });
+        state.AddPlayer(new Player { Id = 0, TeamId = 0 });
         Assert.Equal(1, state.NextCityId);
         Assert.Equal(1, state.NextUnitId);
 
@@ -290,6 +292,8 @@ public class ContractTests
         {
             Map = new(6, 6, false),
             Plots = Enumerable.Range(0, 36).Select(_ => new Plot()).ToArray(),
+            Teams = [new Team { Id = 0 }],
+            Players = [new Player { Id = 0, TeamId = 0 }],
             Cities = [new City { Id = 10, Position = new Hex(0, 0) }, new City { Id = 10, Position = new Hex(1, 0) }],
         };
         Assert.Throws<ArgumentException>(() => badDuplicateCity.RebuildIndexes());
@@ -298,6 +302,8 @@ public class ContractTests
         {
             Map = new(6, 6, false),
             Plots = Enumerable.Range(0, 36).Select(_ => new Plot()).ToArray(),
+            Teams = [new Team { Id = 0 }],
+            Players = [new Player { Id = 0, TeamId = 0 }],
             Units = [new Unit { Id = 20, Position = new Hex(0, 0) }, new Unit { Id = 20, Position = new Hex(1, 0) }],
         };
         Assert.Throws<ArgumentException>(() => badDuplicateUnit.RebuildIndexes());
@@ -307,6 +313,7 @@ public class ContractTests
     public void PlotVisibilitySupportsMoreThan64TeamsAndHasHistoryIndependentEncoding()
     {
         var sim = TestGame.Sim();
+        foreach (int team in new[] { 63, 64, 127 }) sim.State.AddTeam(new Team { Id = team });
         var plot = sim.State.Plots[0];
         ulong initial = sim.ComputeHash();
         foreach (int team in new[] { 127, 0, 63, 64 }) Assert.True(plot.Revealed.Add(team));
@@ -642,6 +649,8 @@ public class ContractTests
     public void RejectedCityAndUnitInsertsAndMovesLeaveAllIndexesUnchanged()
     {
         var state = new GameState { Map = new(4, 3) };
+        state.AddTeam(new Team { Id = 0 });
+        state.AddPlayer(new Player { Id = 0, TeamId = 0 });
         state.AddCity(new City { Id = 1, Owner = 0, Position = new Hex(0, 0) });
         state.AddUnit(new Unit { Id = 1, Owner = 0, Type = "base:warrior", Position = new Hex(1, 0) });
         Assert.Throws<ArgumentException>(() => state.AddCity(new City { Id = 2, Owner = 0, Position = new Hex(0, 0) })); // plot taken

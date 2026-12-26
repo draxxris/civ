@@ -24,9 +24,8 @@ public sealed class DiplomacyModule : IPreparableMod
         context.RegisterService<Ariel.Presentation.IGameScreen>("screen", new DiplomacyScreen());
         context.RegisterService<ILedgerSourceLabel>("attitude_labels", new AttitudeLabels());
         context.RegisterStateComponent<DiplomacyState>("state");
+        context.RegisterService<IStateComponentValidator>("state_validator", new DiplomacyStateValidator());
         context.RegisterPrivateStateDomain("proposals", "Extensions/diplomacy:state/Deals", "Extensions/diplomacy:state/NextDealId");
-        context.RegisterCommand<SignOpenBordersCommand>("open_borders");
-        context.RegisterCommand<SignDefensivePactCommand>("defensive_pact");
         context.RegisterCommand<CancelAgreementCommand>("cancel_agreement");
         context.RegisterCommand<ProposeDealCommand>("propose_deal");
         context.RegisterCommand<ExecuteDealCommand>("execute_deal");
@@ -51,4 +50,31 @@ internal sealed class DiplomacyHistory(DiplomacyService service) : ITurnSystem
     public string Id => "diplomacy:history";
     public int Order => TurnPhase.GameEnd;
     public void Run(Simulation sim) => service.UpdateHistory(sim);
+}
+
+internal sealed class DiplomacyStateValidator : IStateComponentValidator
+{
+    public void Validate(Simulation sim)
+    {
+        var state = sim.State.Extensions.Get<DiplomacyState>(sim.Content);
+        if (state is null) return;
+        foreach (var pair in state.Agreements.Keys)
+        {
+            if (sim.State.FindTeam(pair.First) is null || sim.State.FindTeam(pair.Second) is null)
+                throw new InvalidDataException($"Diplomacy agreement '{pair}' references a nonexistent team");
+        }
+        foreach (var dir in state.Histories.Keys)
+        {
+            if (sim.State.FindPlayer(dir.FromPlayer) is null || sim.State.FindPlayer(dir.TowardPlayer) is null)
+                throw new InvalidDataException($"Diplomacy history '{dir}' references a nonexistent player");
+        }
+        if (state.NextDealId < 1) state.NextDealId = 1;
+        var seen = new HashSet<int>();
+        foreach (var deal in state.Deals)
+        {
+            if (deal.Id <= 0) throw new InvalidDataException($"Invalid diplomacy deal id {deal.Id}");
+            if (!seen.Add(deal.Id)) throw new InvalidDataException($"Duplicate diplomacy deal id {deal.Id}");
+            if (deal.Id >= state.NextDealId) state.NextDealId = checked(deal.Id + 1);
+        }
+    }
 }

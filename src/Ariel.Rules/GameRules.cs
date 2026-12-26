@@ -255,7 +255,31 @@ public sealed class GameRules : IRuleset
             if (plot.Improvement is { } improvement) _ = content.Get<ImprovementDef>(improvement);
             if (plot.Route is { } route) _ = content.Get<RouteDef>(route);
         }
-        foreach (var unit in sim.State.Units) _ = content.Get<UnitDef>(unit.Type);
+        foreach (var player in sim.State.Players)
+        {
+            if (player.Civilization.Length > 0) _ = content.Get<CivilizationDef>(player.Civilization);
+            if (player.Leader.Length > 0) _ = content.Get<LeaderDef>(player.Leader);
+            foreach (var (category, civic) in player.Civics)
+            {
+                _ = content.Get<CivicOptionDef>(category);
+                _ = content.Get<CivicDef>(civic);
+            }
+        }
+        foreach (var team in sim.State.Teams)
+        {
+            foreach (var tech in team.Techs) _ = content.Get<TechDef>(tech);
+            if (team.Researching is { } researching) _ = content.Get<TechDef>(researching);
+        }
+        foreach (var city in sim.State.Cities)
+        {
+            foreach (var building in city.Buildings) _ = content.Get<BuildingDef>(building);
+            foreach (var specialist in city.Specialists.Keys) _ = content.Get<SpecialistDef>(specialist);
+        }
+        foreach (var unit in sim.State.Units)
+        {
+            _ = content.Get<UnitDef>(unit.Type);
+            foreach (var promotion in unit.Promotions) _ = content.Get<PromotionDef>(promotion);
+        }
     }
 
     /// <inheritdoc/>

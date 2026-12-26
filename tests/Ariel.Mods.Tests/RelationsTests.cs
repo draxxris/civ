@@ -62,13 +62,18 @@ public sealed class RelationsTests
         Assert.Empty(relations.Memories(sim, 0, 1));
         Assert.Equal(1, relations.Relation(sim, a, b)!.OffensiveWarsBy(a));
 
-        Reject(sim, new MakePeaceCommand { Player = 1, Target = 0 }, "war is too recent");
+        Reject(sim, new ProposeDealCommand { Player = 1, Target = 0, Items = [new(1, TradeItemKind.PeaceTreaty)] }, "war is too recent");
         sim.State.Turn += RelationRules.MinimumWarTurns;
-        Apply(sim, new MakePeaceCommand { Player = 1, Target = 0 });
+        Apply(sim, new ProposeDealCommand { Player = 1, Target = 0, Items = [new(1, TradeItemKind.PeaceTreaty)] });
+        Apply(sim, new ExecuteDealCommand { Player = 0, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id });
         Assert.Empty(sim.TeamOf(0).Wars);
+        Assert.Equal(RelationPhase.BindingPeace, relations.Phase(sim, a, b));
         Reject(sim, new DeclareWarCommand { Player = 0, Target = 1 }, "peace treaty is too recent");
         sim.State.Turn += RelationRules.PeaceCooldownTurns;
+        Assert.Equal(RelationPhase.Peace, relations.Phase(sim, a, b));
         Apply(sim, new DeclareWarCommand { Player = 0, Target = 1 });
+        Assert.Equal(RelationPhase.War, relations.Phase(sim, a, b));
+        Assert.Null(relations.Relation(sim, a, b)!.TreatyStarted);
 
         var restored = SaveGame.Load(sim.Content, SaveGame.Save(sim));
         Assert.Equal(sim.ComputeHash(), restored.ComputeHash());
@@ -76,16 +81,45 @@ public sealed class RelationsTests
     }
 
     [Fact]
-    public void There_is_exactly_one_way_to_declare_war_and_make_peace()
+    public void There_is_exactly_one_way_to_declare_war_and_no_unilateral_make_peace_command()
     {
         var content = BaseWithProbe.Value;
-        var wars = content.CommandTypes.All.Where(c => c.Type == typeof(DeclareWarCommand) || c.Type == typeof(MakePeaceCommand)
+        var wars = content.CommandTypes.All.Where(c => c.Type == typeof(DeclareWarCommand)
             || c.Id.EndsWith(":declare_war", StringComparison.Ordinal) || c.Id.EndsWith(":make_peace", StringComparison.Ordinal))
             .Select(c => c.Id).Order(StringComparer.Ordinal);
-        Assert.Equal(["relations:declare_war", "relations:make_peace"], wars);
+        Assert.Equal(["relations:declare_war"], wars);
         var sim = GameFactory.Scenario(content);
         Assert.Throws<KeyNotFoundException>(() => Command(sim, "ai:declare_war", 0, 1));
         Assert.Throws<KeyNotFoundException>(() => Command(sim, "diplomacy:declare_war", 0, 1));
+        Assert.Throws<KeyNotFoundException>(() => Command(sim, "relations:make_peace", 0, 1));
+    }
+
+    [Fact]
+    public void Always_at_war_faction_syncs_team_wars_and_team_relation_without_marking_met()
+    {
+        var sim = GameFactory.Scenario(new LoadedMods().Content);
+        var relations = sim.Rules().Relations;
+        int barb = GameFactory.EnsureBarbarian(sim);
+        int barbTeam = sim.TeamOf(barb).Id, team0 = sim.TeamOf(0).Id;
+        Assert.Contains(team0, sim.TeamOf(barb).Wars);
+        Assert.True(relations.Relation(sim, team0, barbTeam)?.AtWar);
+        Assert.Equal(RelationPhase.War, relations.Phase(sim, team0, barbTeam));
+        Assert.False(relations.HasMet(sim, team0, barbTeam));
+    }
+
+    [Fact]
+    public void Strongly_typed_relational_maps_sort_numerically_and_roundtrip_canonical_json()
+    {
+        var state = new RelationsState();
+        state.Relations[TeamPair.Of(10, 2)] = new() { First = 2, Second = 10 };
+        state.Relations[TeamPair.Of(2, 3)] = new() { First = 2, Second = 3 };
+        state.Relations[TeamPair.Of(1, 20)] = new() { First = 1, Second = 20 };
+        Assert.Equal([TeamPair.Of(1, 20), TeamPair.Of(2, 3), TeamPair.Of(2, 10)], state.Relations.Keys.ToArray());
+
+        var json = CanonicalJson.Serialize(state);
+        var loaded = System.Text.Json.JsonSerializer.Deserialize<RelationsState>(json)!;
+        Assert.Equal(state.Relations.Keys.ToArray(), loaded.Relations.Keys.ToArray());
+        Assert.Equal(json, CanonicalJson.Serialize(loaded));
     }
 
     [Fact]

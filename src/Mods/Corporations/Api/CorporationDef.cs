@@ -12,7 +12,6 @@ namespace Ariel.Mods.Corporations;
 /// own, so the base game names no corporation.</para>
 /// <para>The corporation is founded by completing this mod's building whose <c>Founds</c> names it: that building's
 /// own requirements (its technology, and for a guild the buildings of its trade) say when it can be founded.</para></summary>
-[ContentLeafKind("corporation")]
 public sealed class CorporationDef : GameContentDef, Ariel.Game.IDescribedContent
 {
     /// <summary>What this corporation's founding building is called as a kind of building, wherever the player reads

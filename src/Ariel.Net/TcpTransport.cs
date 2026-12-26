@@ -36,6 +36,8 @@ public sealed class TcpTransport : ITransport
     private readonly TimeSpan _silenceTimeout;
     private readonly TimeSpan _heartbeat;
     private readonly TcpListener? _listener;
+    private Task? _acceptTask;
+    private Task? _watchdogTask;
     private int _nextPeer = 1;
     private int _disposed;
 
@@ -71,8 +73,8 @@ public sealed class TcpTransport : ITransport
         listener.Start();
         var transport = new TcpTransport(listener, ((IPEndPoint)listener.LocalEndpoint).Port, silenceTimeout ?? DefaultSilenceTimeout);
         // Off the caller's context: a game thread's resumes continuations only between frames.
-        _ = Task.Run(transport.AcceptLoop);
-        _ = Task.Run(transport.Watchdog);
+        transport._acceptTask = Task.Run(transport.AcceptLoop);
+        transport._watchdogTask = Task.Run(transport.Watchdog);
         return transport;
     }
 
@@ -97,7 +99,7 @@ public sealed class TcpTransport : ITransport
             if (welcome.Type != WireType.Welcome) throw new InvalidDataException($"Expected a welcome, got {welcome.Type}");
             var transport = new TcpTransport(null, port, silenceTimeout ?? DefaultSilenceTimeout) { LocalPeer = welcome.Peer };
             transport.Open(0, client);
-            _ = Task.Run(transport.Watchdog);
+            transport._watchdogTask = Task.Run(transport.Watchdog);
             return transport;
         }
         catch
@@ -126,11 +128,20 @@ public sealed class TcpTransport : ITransport
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         _listener?.Stop();
-        var finishing = _links.Values.Select(link => link.Finish()).ToArray();
+        var links = _links.Values.ToArray();
+        var finishing = links.Select(link => link.Finish()).ToArray();
         Task.WaitAll(finishing, CloseTimeout);
         _stop.Cancel();
-        foreach (var link in _links.Values) link.Close();
+        var allLinks = links.Concat(_links.Values).Distinct().ToArray();
+        foreach (var link in allLinks) link.Close();
         _links.Clear();
+        var teardown = new List<Task>(allLinks.Length + 2);
+        if (_acceptTask is { } accept) teardown.Add(accept);
+        if (_watchdogTask is { } watchdog) teardown.Add(watchdog);
+        foreach (var link in allLinks) teardown.Add(link.LoopsDone);
+        var allDone = Task.WhenAll(teardown);
+        if (allDone.Wait(CloseTimeout)) _stop.Dispose();
+        else _ = allDone.ContinueWith(_ => _stop.Dispose(), TaskScheduler.Default);
     }
 
     // --- routing ------------------------------------------------------------------------------
@@ -301,10 +312,12 @@ public sealed class TcpTransport : ITransport
         private readonly Channel<byte[]> _outbox = Channel.CreateUnbounded<byte[]>(new() { SingleReader = true });
         private readonly CancellationTokenSource _closed = CancellationTokenSource.CreateLinkedTokenSource(owner._stop.Token);
         private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _closing, _finishing;
+        private readonly TaskCompletionSource _loopsDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _closing, _finishing, _loopsRemaining = 2;
         private long _queued;
 
         public int Peer => peer;
+        public Task LoopsDone => _loopsDone.Task;
         public long LastReceived = Environment.TickCount64;
         public long LastSent = Environment.TickCount64;
 
@@ -312,6 +325,15 @@ public sealed class TcpTransport : ITransport
         {
             _ = Task.Run(ReadLoop);
             _ = Task.Run(WriteLoop);
+        }
+
+        private void OnLoopExited()
+        {
+            if (Interlocked.Decrement(ref _loopsRemaining) == 0)
+            {
+                _closed.Dispose();
+                _loopsDone.TrySetResult();
+            }
         }
 
         public void Send(Wire wire)
@@ -357,11 +379,16 @@ public sealed class TcpTransport : ITransport
             }
             catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException
                 or InvalidDataException or JsonException) { }
-            finally { Close(); }
+            finally
+            {
+                Close();
+                OnLoopExited();
+            }
         }
 
         private async Task WriteLoop()
         {
+            bool gracefulShutdown = false;
             try
             {
                 var stream = client.GetStream();
@@ -377,11 +404,15 @@ public sealed class TcpTransport : ITransport
                 if (_finishing != 0 && _closing == 0)
                 {
                     client.Client.Shutdown(SocketShutdown.Send);
-                    return;
+                    gracefulShutdown = true;
                 }
             }
             catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
-            Close();
+            finally
+            {
+                if (!gracefulShutdown) Close();
+                OnLoopExited();
+            }
         }
     }
 }

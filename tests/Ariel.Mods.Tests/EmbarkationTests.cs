@@ -52,7 +52,7 @@ public sealed class EmbarkationTests(LoadedMods mods, EmbarkationMods embarkatio
         return unit;
     }
     private static bool Step(Simulation sim, Unit unit, int col, out string? error) => sim.TryApply(
-        new MoveUnitPathCommand { Player = unit.Owner, Unit = unit.Id, Path = [sim.State.Grid.HexOf(At(sim, col))] }, out error);
+        new MoveUnitPathCommand { Player = unit.Owner, Unit = unit.Id, Path = [At(sim, col)] }, out error);
     private static void Walk(Simulation sim, Unit unit, int col)
     {
         unit.MovesLeft = Full(sim, unit);
@@ -300,12 +300,11 @@ public sealed class EmbarkationTests(LoadedMods mods, EmbarkationMods embarkatio
         var afloat = Add(sim, 5, owner: 1);
         var ashore = Add(sim, 7, owner: 1);
         War(sim);
-        var ctx = (Ariel.Ai.AiContext)AiBindings.NewAi(sim, "AiContext", sim, 0);
+        var ctx = new Ariel.Ai.AiContext(sim, 0);
         Assert.True(ctx.Defenceless(afloat));
         Assert.False(ctx.Defenceless(ashore));
-        var threat = AiBindings.Method<Func<Hex, int, int>>(ctx, "ThreatAround");
-        Assert.Equal(0, threat(afloat.Position, 0));
-        Assert.True(threat(ashore.Position, 0) > 0);
+        Assert.Equal(0, ctx.ThreatAround(afloat.Position, 0));
+        Assert.True(ctx.ThreatAround(ashore.Position, 0) > 0);
     }
 
     [Fact]

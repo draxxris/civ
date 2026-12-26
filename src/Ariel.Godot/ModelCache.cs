@@ -9,7 +9,6 @@ internal sealed class ModelCache(GameCatalog catalog)
     private const float TargetSize = 0.935f;
     /// <summary>A tile's width in world units: a hex of circumradius 1 (<see cref="UnitDef.ModelShift"/> is a percentage of it).</summary>
     private static readonly float TileWidth = MathF.Sqrt(3);
-    private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     private readonly Dictionary<string, (PackedScene? Scene, Footing Footing)> _templates = new();
 
     private readonly OwnerTint _tint = new();
@@ -97,14 +96,6 @@ internal sealed class ModelCache(GameCatalog catalog)
     private float DraftOf(string type) =>
         TileWidth * (catalog.Content.TryGet<UnitDef>(type, out var unit) ? unit.ModelDraft : 0) / 100f;
 
-    private static GltfDocumentExtensionConvertImporterMesh RegisterMeshConverter()
-    {
-        // Runtime glTF import otherwise leaves non-rendering ImporterMeshInstance3D nodes.
-        var converter = new GltfDocumentExtensionConvertImporterMesh();
-        GltfDocument.RegisterGltfDocumentExtension(converter);
-        return converter;
-    }
-
     private static (PackedScene?, Footing) Load(string? path, float size, float shift, float draft, UnitFooting stands,
         float altitude, float lean)
     {
@@ -112,8 +103,7 @@ internal sealed class ModelCache(GameCatalog catalog)
         Node3D? root = null;
         try
         {
-            // Keep the registered extension alive before creating the document.
-            _ = MeshConverter;
+            GltfMeshConverter.EnsureRegistered();
             using var document = new GltfDocument();
             using var state = new GltfState();
             var error = document.AppendFromFile(path, state);

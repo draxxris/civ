@@ -265,6 +265,4 @@ public sealed class GameCatalog
         var lod = Path.Combine(dir, "lod", Path.GetFileName(path));
         return File.Exists(lod) ? lod : null;
     });
-
-    public SimulationSettings SettingsFor(NewGameOptions options) => options.ToSettings(this);
 }

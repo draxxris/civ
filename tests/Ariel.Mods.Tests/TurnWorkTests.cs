@@ -119,6 +119,29 @@ public sealed class TurnWorkTests(LoadedMods mods) : IClassFixture<LoadedMods>
     }
 
     [Fact]
+    public void Turn_execution_state_tracks_lifecycle_preserves_defer_flag_and_supports_cooperative_cancellation()
+    {
+        var sim = Game(TurnMode.Simultaneous, defer: true);
+        Assert.Equal(TurnExecutionState.Idle, sim.TurnExecutionState);
+
+        End(sim);
+        Assert.Equal(TurnExecutionState.PendingWork, sim.TurnExecutionState);
+        Assert.True(sim.DeferTurnWork);
+
+        var work = sim.BeginTurnWork();
+        Assert.Equal(TurnExecutionState.RunningBackground, sim.TurnExecutionState);
+
+        sim.AbandonTurnWork(work);
+        Assert.True(work.IsCancellationRequested);
+        Assert.Equal(TurnExecutionState.PendingWork, sim.TurnExecutionState);
+        Assert.Throws<OperationCanceledException>(work.Run);
+
+        sim.RunPendingTurnWork();
+        Assert.True(sim.DeferTurnWork);
+        Assert.Equal(TurnExecutionState.Idle, sim.TurnExecutionState);
+    }
+
+    [Fact]
     public void A_walk_replays_each_step_from_where_the_unit_stood()
     {
         var session = new GameSession(Game(TurnMode.Simultaneous));

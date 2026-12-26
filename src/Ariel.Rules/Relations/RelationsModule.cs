@@ -22,7 +22,6 @@ public sealed class RelationsModule : IPreparableMod
         context.RegisterStateComponent<RelationsState>("state");
         context.RegisterService<IModifierSource>("war_attrition", new WarAttrition());
         context.RegisterCommand<DeclareWarCommand>("declare_war");
-        context.RegisterCommand<MakePeaceCommand>("make_peace");
         context.Subscribe<TurnStarted>("contact_turn", (sim, _) => service.DiscoverContacts(sim));
         context.Subscribe<CityFounded>("contact_city", (sim, _) => service.DiscoverContacts(sim));
         context.Subscribe<CityRazed>("memory_raze", RelationsService.RememberRaze);

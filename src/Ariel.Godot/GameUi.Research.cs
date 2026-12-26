@@ -44,7 +44,7 @@ internal sealed partial class GameUi
         var head = Ui.HBox();
         head.AddChild(_researchTitle);
         head.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        head.AddChild(Ui.Button("Close", () => _researchOpen = false));
+        head.AddChild(Ui.Button("Close", CloseModal));
         box.AddChild(head);
         _researchBrowse = Ui.Button("Browse tech tree", () => OpenModal(Modal.TechTree));
         _researchBrowse.Visible = false;
@@ -129,7 +129,7 @@ internal sealed partial class GameUi
 
     private void ChooseResearch(string id, bool free = false)
     {
-        if (_session.Research(id, free)) _researchOpen = false;
+        if (_session.Research(id, free)) CloseModal();
     }
 
     internal void DebugShowResearchTooltip()

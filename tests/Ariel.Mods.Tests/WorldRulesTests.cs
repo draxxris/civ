@@ -477,7 +477,8 @@ public sealed partial class WorldRulesTests(LoadedMods mods) : IClassFixture<Loa
         sim.State.Plots[tile.Value].Feature = "world:forest";
         var worker = AddWorker(sim, tile);
         sim.TeamOf(0).Techs.Add("research:agriculture");
-        Assert.False(sim.TryApply(new StartBuildCommand { Player = 0, Unit = worker.Id, Build = "world:remove_forest" }, out _));
+        Assert.False(sim.TryApply(new StartBuildCommand { Player = 0, Unit = worker.Id, Build = "world:remove_forest" }, out var chopError));
+        Assert.Contains("Build requirements are not satisfied", chopError, StringComparison.OrdinalIgnoreCase);
         Assert.True(sim.TryApply(new StartBuildCommand { Player = 0, Unit = worker.Id, Build = "world:build_build_farm" }, out var error), error);
         var grants = new List<FeatureProduction>();
         for (int i = 0; i < 13; i++) { sim.AdvanceTurn(); grants.AddRange(sim.Events.PreviousTurn.OfType<FeatureProduction>()); }

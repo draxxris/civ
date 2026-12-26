@@ -46,9 +46,10 @@ internal sealed partial class CombatService : ICombatService
             && sim.State.CityAt(defenderHex) is null ? Flanking(sim, a, d, defenderHex, preview) : [];
         Finish(sim, a, d, defenderHex, preview, outcome);
         bool loserDied = outcome is CombatOutcome.AttackerWon or CombatOutcome.DefenderWon;
+        var history = HistoryState(sim);
         var report = new CombatReport(sim.State.Turn, a.Id, d.Id, outcome, rounds, collateral,
-            attackerType, attackerOwner, attackerHex, defenderType, defenderOwner, defenderHex, loserDied, flanking);
-        HistoryState(sim).Combats.Add(report);
+            attackerType, attackerOwner, attackerHex, defenderType, defenderOwner, defenderHex, loserDied, flanking, history.NextCombatId++);
+        history.Combats.Add(report);
         int winner = outcome == CombatOutcome.DefenderWon ? d.Id : a.Id;
         sim.Events.Publish(new CombatResolved(a.Id, d.Id, winner, outcome == CombatOutcome.DefenderWon ? a.Owner : d.Owner, report));
         MilitaryData.Sight(sim);
@@ -105,6 +106,7 @@ internal sealed partial class CombatService : ICombatService
     {
         var state = MilitaryData.Edit(sim, a);
         state.Attacked = true; state.Moved = true; state.BreakActivity();
+        sim.Rules().WorkerBuilds?.Cancel(sim, a.Owner, a.Id);
         int cost = sim.Rules().Movement.StepCost(sim, a.Id, sim.State.Grid.TileAt(a.Position), sim.State.Grid.TileAt(combatPlot));
         a.MovesLeft = Math.Max(0, a.MovesLeft - Math.Max(cost, MilitaryData.Constants(sim).MoveDenominator));
         if (outcome == CombatOutcome.DefenderWithdrawn)
@@ -148,6 +150,7 @@ internal sealed partial class CombatService : ICombatService
         MilitaryData.MoveUnit(sim, d.Id, retreat);
         var state = MilitaryData.Edit(sim, d);
         state.Moved = true; state.BreakActivity();
+        sim.Rules().WorkerBuilds?.Cancel(sim, d.Owner, d.Id);
         return true;
     }
     private static Hex? FindSafeRetreatHex(Simulation sim, Unit defender, Unit attacker)

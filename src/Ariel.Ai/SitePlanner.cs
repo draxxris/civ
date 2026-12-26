@@ -294,7 +294,7 @@ internal sealed class SitePlanner
         return distance;
     }
 
-    private static int[] BuildTileValues(AiContext ctx) =>
+    internal static int[] BuildTileValues(AiContext ctx) =>
         ParallelScoring.For(ctx.Sim, ctx.Sim.State.Plots.Length, ParallelPlots, tile => PlotValue(ctx, new TileId(tile)));
 
     /// <summary>A plot's worth as part of a city site. A resource adds its own worth and half what resource valuers

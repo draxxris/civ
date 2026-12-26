@@ -22,6 +22,7 @@ internal sealed class CityCapture : ICityCaptureService
             Population = Math.Max(1, city.Population - 1), FoodStored = 0, Culture = culture / 100, Extensions = city.Extensions };
         sim.State.RemoveCity(cityId); sim.State.AddCity(transferred);
         sim.State.PlotAt(city.Position).Owner = player;
+        CityWork.ReleaseForeignWorker(sim, CityData.Tile(sim, transferred), player);
         state.TurnAcquired = sim.State.Turn;
         state.HighestPopulation = Math.Max(state.HighestPopulation, city.Population);
         if (!autoRaze) PrepareConquest(sim, city, transferred, state);
@@ -58,14 +59,13 @@ internal sealed class CityCapture : ICityCaptureService
         state.CultureRemainder = state.CultureHundredths.GetValueOrDefault(player) % 100;
         state.LastCultureRateHundredths = 0;
         state.Overflow = 0; state.FeatureProduction = 0; state.PendingCommit = null;
-        state.PausedProduction.Clear(); state.ManualWork = false; state.Disorder = false;
-        state.OccupationTurns = 0; state.Governance = CityGovernance.Integrated;
+        state.PausedProduction.Clear(); state.ManualWork = false; state.ClearDisorder();
+        state.OccupationTurns = 0; state.Annex();
     }
     private static void PrepareConquest(Simulation sim, City source, City target, CityRuleState state)
     {
         CityConquestBuildings.Transfer(sim, source, target);
-        state.OccupationTurns = CalculateOccupationTurns(sim, target);
-        state.Governance = CityGovernance.PendingConquest;
+        state.EnterConquest(CalculateOccupationTurns(sim, target));
         sim.Rules().CityWork.Assign(sim, target.Id);
     }
     private static int CalculateOccupationTurns(Simulation sim, City city)
@@ -98,7 +98,9 @@ internal sealed class CityCapture : ICityCaptureService
     private static CityConquestOption AiConquestOption(Simulation sim, City city, int cityCount, bool wasCapital, bool hadWorldWonder)
     {
         if (ShouldRaze(sim, city, cityCount, wasCapital, hadWorldWonder)) return CityConquestOption.Raze;
-        int targetCities = Math.Max(1, sim.Content.Get<S.WorldSizeDef>(sim.Settings.WorldSize!).TargetNumCities);
+        var worldSize = sim.Content.TryGet<S.WorldSizeDef>(sim.Settings.WorldSize ?? "", out var chosen) ? chosen
+            : sim.Content.Get<S.WorldSizeDef>().All.FirstOrDefault();
+        int targetCities = Math.Max(1, worldSize?.TargetNumCities ?? 6);
         return cityCount > targetCities ? CityConquestOption.Puppet : CityConquestOption.Annex;
     }
 
