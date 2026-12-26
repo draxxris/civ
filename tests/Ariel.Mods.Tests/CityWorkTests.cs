@@ -46,6 +46,44 @@ public sealed class CityWorkTests(LoadedMods mods) : IClassFixture<LoadedMods>
     }
 
     [Fact]
+    public void Governor_leaves_a_tile_another_nations_city_still_works()
+    {
+        var sim = GameFactory.Create(mods.Content, seed: 5);
+        GameFactory.NeutralPolitics(sim);
+        var grid = sim.State.Grid;
+        var pair = grid.Tiles.Select(grid.HexOf)
+            .SelectMany(a => grid.Ring(a, 2).Select(b => (A: a, B: b)))
+            .First(p => grid.Distance(p.A, p.B) == 2
+                && Land(sim, p.A) && Land(sim, p.B)
+                && grid.Range(p.A, 1).Any(h => grid.Distance(h, p.B) == 1 && Land(sim, h)));
+        var contested = grid.Range(pair.A, 1).First(h => grid.Distance(h, pair.B) == 1 && Land(sim, h));
+        var contestedTile = grid.TileAt(contested);
+        var a = AddCity(sim, pair.A);
+        var b = AddCity(sim, pair.B, owner: 1);
+        b.Extensions.Set(sim.Content, new CityRuleState { ManualWork = false });
+        // Large enough to keep contented citizens without any garrison or buildings.
+        b.Population = 30;
+        // The only plot the second nation owns, so its city has no other tile to choose.
+        var plot = sim.State.PlotAt(contested);
+        plot.Owner = 1;
+        plot.Terrain = "world:grass";
+        plot.Kind = PlotKind.Flat;
+        plot.Feature = null;
+        var work = Service<ICityWorkService>(sim);
+
+        // Nobody works it: the plot's new owner takes it.
+        work.Assign(sim, b.Id);
+        Assert.Contains(contestedTile, b.Worked);
+
+        // The plot changed hands while the other nation's city was still working it.
+        b.Worked.Clear();
+        a.Worked.Add(contestedTile);
+        work.Assign(sim, b.Id);
+        Assert.DoesNotContain(contestedTile, b.Worked);
+        Assert.Equal("Work plot is unavailable", work.Validate(sim, b.Id, [contestedTile], new Dictionary<string, int>()));
+    }
+
+    [Fact]
     public void City_worked_plots_are_canonical_tile_ids_and_queryable_via_gamestate()
     {
         var sim = GameFactory.Create(mods.Content, seed: 7);
@@ -149,9 +187,9 @@ public sealed class CityWorkTests(LoadedMods mods) : IClassFixture<LoadedMods>
         return !terrain.IsWater && !terrain.Impassable;
     }
 
-    private static City AddCity(Simulation sim, Hex position)
+    private static City AddCity(Simulation sim, Hex position, int owner = 0)
     {
-        var city = new City { Id = sim.State.NextCityId++, Owner = 0, Position = position, Population = 3 };
+        var city = new City { Id = sim.State.NextCityId++, Owner = owner, Position = position, Population = 3 };
         sim.State.AddCity(city);
         city.Extensions.Set(sim.Content, new CityRuleState { ManualWork = true });
         return city;
