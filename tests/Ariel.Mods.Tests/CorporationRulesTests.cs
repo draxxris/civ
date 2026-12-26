@@ -734,7 +734,7 @@ public sealed class CorporationRulesTests
     public void Maintenance_is_settled_once_with_economy_rounding_and_founding_records_survive_save_load()
     {
         var sim = P6RulesScenario.Create(); var hq = sim.State.Cities[0]; Found(sim, hq);
-        sim.State.PlayerById(0).Civics["test"] = "government:corporatist";
+        sim.State.PlayerById(0).Civics["government:civicoption_economy"] = "government:corporatist";
         foreach (var city in sim.State.Cities) city.Extensions.Set(sim.Content, new CityRuleState { ManualWork = true });
         Assert.Equal(375, Corps(sim).MaintenanceHundredths(sim, hq.Id)); // (400 + 100) * 75/100: Corporatist's -25%.
         long net = P6RulesScenario.Service<IPlayerEconomyService>(sim).Calculate(sim, 0).NetGold;

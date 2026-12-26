@@ -171,7 +171,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                 {
                     if ((LiftMask(sim, high) & (1 << direction)) == 0 || Water(sim, grid.Neighbor(high, direction)!.Value)) continue;
                     var (from, to) = corners.Ends(high, direction);
-                    foreach (int corner in new[] { from, to })
+                    foreach (var corner in new[] { from, to })
                     {
                         int count = corners.Edges(corner, edges);
                         var rivers = new List<CornerEdge>();
@@ -180,7 +180,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                         var only = rivers[0];
                         var across = grid.Neighbor(only.Tile, only.Direction);
                         bool face = only.Tile == high && only.Direction == direction
-                            || across == high && (only.Direction + 3) % 6 == direction;
+                            || across == high && HexGrid.OppositeDirection(only.Direction) == direction;
                         Assert.False(!face && (only.Tile == high || across == high),
                             $"{generator} seed {seed}: a river ends on the brink of the cliff on tile {high.Value} edge {direction}");
                     }
@@ -210,7 +210,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                 {
                     if ((LiftMask(sim, high) & (1 << direction)) == 0 || Water(sim, grid.Neighbor(high, direction)!.Value)) continue;
                     var (from, to) = corners.Ends(high, direction);
-                    foreach (int corner in new[] { from, to })
+                    foreach (var corner in new[] { from, to })
                     {
                         int count = corners.Edges(corner, edges), cliffs = 0;
                         bool river = false;
@@ -261,7 +261,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                     if (Level(high, direction) is not { } level) continue;
                     var (from, to) = corners.Ends(high, direction);
                     bool lowerAtBoth = true;
-                    foreach (int corner in new[] { from, to })
+                    foreach (var corner in new[] { from, to })
                     {
                         int count = corners.Edges(corner, edges);
                         bool lower = false;
@@ -340,11 +340,11 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                     for (int d = 0; d < 6; d++)
                         if ((LiftMask(sim, tile) & (1 << d)) != 0 && Water(sim, grid.Neighbor(tile, d)!.Value) == sea)
                             edges.Add((tile, d));
-                var at = new Dictionary<int, List<int>>();
+                var at = new Dictionary<CornerId, List<int>>();
                 for (int i = 0; i < edges.Count; i++)
                 {
                     var (from, to) = corners.Ends(edges[i].High, edges[i].Direction);
-                    foreach (int corner in new[] { from, to })
+                    foreach (var corner in new[] { from, to })
                         (at.TryGetValue(corner, out var list) ? list : at[corner] = []).Add(i);
                 }
                 var seen = new bool[edges.Count];
@@ -358,7 +358,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                     {
                         high.Add(edges[i].High.Value);
                         var (from, to) = corners.Ends(edges[i].High, edges[i].Direction);
-                        foreach (int corner in new[] { from, to })
+                        foreach (var corner in new[] { from, to })
                             foreach (int j in at[corner])
                                 if (!seen[j]) { seen[j] = true; stack.Push(j); }
                     }

@@ -118,6 +118,13 @@ public sealed partial class Simulation
             throw new InvalidDataException("Player phase systems must implement IPlayerTurnSystem");
         Events = new(this);
     }
+    /// <summary>Run ruleset content validation and all registered extension-state validators on a loaded or authored simulation.</summary>
+    internal void ValidateLoaded()
+    {
+        Content.Ruleset.Validate(this);
+        foreach (var validator in Content.Services.Get<IStateComponentValidator>())
+            validator.Validate(this);
+    }
     private void InitializePlayers()
     {
         if (Settings.PlayerCount <= 0) throw new ArgumentOutOfRangeException(nameof(Settings.PlayerCount));

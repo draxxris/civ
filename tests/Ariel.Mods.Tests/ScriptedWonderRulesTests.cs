@@ -71,6 +71,7 @@ public sealed class ScriptedWonderTests(P7ModFixture mods) : IClassFixture<P7Mod
         // Settings are immutable; create a normal game at the selected speed, then reuse the controlled map.
         var sim = new Simulation(mods.Wonders, settings);
         sim.State.Map = original.State.Map; sim.State.Plots = original.State.Plots;
+        foreach (var player in sim.State.Players) player.StartingPlot = null;
         sim.State.Units.Clear(); sim.State.RebuildIndexes();
         var city = P7ModFixture.City(sim);
         Complete(sim, city, "religion:crusade");

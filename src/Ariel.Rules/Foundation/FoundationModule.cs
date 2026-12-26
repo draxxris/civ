@@ -62,6 +62,7 @@ public sealed class FoundationModule : IPreparableMod
         var timers = new Timers();
         context.RegisterService<Ariel.Game.ITimers>("timers", timers);
         context.RegisterStateComponent<Ariel.Game.TimerState>("timers");
+        context.RegisterService<IStateComponentValidator>("timer_state_validator", new TimerStateValidator());
         context.TurnSystems.Register(new TimersTurnStart(timers));
         context.TurnSystems.Register(new TimersTurnEnd(timers));
         // A timer held by a city follows its kind's rule when the city changes hands, and ends when it is destroyed.
@@ -80,5 +81,22 @@ public sealed class FoundationModule : IPreparableMod
         // condition no loaded module registers is not on, so its buildings stay unavailable.
         ContentRegistration.Evaluator<VictoryIdentityDef>(context, "victory", (leaf, subject) =>
             subject.Sim.Rules().Victory.IsEnabled(subject.Sim, leaf.Id));
+    }
+}
+
+internal sealed class TimerStateValidator : IStateComponentValidator
+{
+    public void Validate(Simulation sim)
+    {
+        var state = sim.State.Extensions.Get<TimerState>(sim.Content);
+        if (state is null) return;
+        if (state.NextId < 1) state.NextId = 1;
+        var seen = new HashSet<int>();
+        foreach (var timer in state.Timers)
+        {
+            if (timer.Id <= 0) throw new InvalidDataException($"Invalid timer id {timer.Id}");
+            if (!seen.Add(timer.Id)) throw new InvalidDataException($"Duplicate timer id {timer.Id}");
+            if (timer.Id >= state.NextId) state.NextId = checked(timer.Id + 1);
+        }
     }
 }

@@ -16,6 +16,19 @@ public readonly record struct TeamPair : IComparable<TeamPair>
 
     public static TeamPair Of(int a, int b) => new(a, b);
 
+    public static bool TryParse(string key, out TeamPair pair)
+    {
+        pair = default;
+        int slash = key.IndexOf('/');
+        if (slash <= 0 || slash == key.Length - 1 || key.IndexOf('/', slash + 1) >= 0) return false;
+        if (!int.TryParse(key.AsSpan(0, slash), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int a)
+            || !int.TryParse(key.AsSpan(slash + 1), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int b))
+            return false;
+        if (a > b) return false;
+        pair = new TeamPair(a, b);
+        return true;
+    }
+
     [JsonIgnore]
     public string Key => $"{First}/{Second}";
 
@@ -41,6 +54,18 @@ public readonly record struct PlayerDirection : IComparable<PlayerDirection>
     }
 
     public static PlayerDirection Of(int from, int toward) => new(from, toward);
+
+    public static bool TryParse(string key, out PlayerDirection direction)
+    {
+        direction = default;
+        int slash = key.IndexOf('/');
+        if (slash <= 0 || slash == key.Length - 1 || key.IndexOf('/', slash + 1) >= 0) return false;
+        if (!int.TryParse(key.AsSpan(0, slash), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int from)
+            || !int.TryParse(key.AsSpan(slash + 1), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int toward))
+            return false;
+        direction = new PlayerDirection(from, toward);
+        return true;
+    }
 
     [JsonIgnore]
     public string Key => $"{FromPlayer}/{TowardPlayer}";

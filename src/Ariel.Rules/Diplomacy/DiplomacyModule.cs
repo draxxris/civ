@@ -24,6 +24,7 @@ public sealed class DiplomacyModule : IPreparableMod
         context.RegisterService<Ariel.Presentation.IGameScreen>("screen", new DiplomacyScreen());
         context.RegisterService<ILedgerSourceLabel>("attitude_labels", new AttitudeLabels());
         context.RegisterStateComponent<DiplomacyState>("state");
+        context.RegisterService<IStateComponentValidator>("state_validator", new DiplomacyStateValidator());
         context.RegisterPrivateStateDomain("proposals", "Extensions/diplomacy:state/Deals", "Extensions/diplomacy:state/NextDealId");
         context.RegisterCommand<SignOpenBordersCommand>("open_borders");
         context.RegisterCommand<SignDefensivePactCommand>("defensive_pact");
@@ -51,4 +52,35 @@ internal sealed class DiplomacyHistory(DiplomacyService service) : ITurnSystem
     public string Id => "diplomacy:history";
     public int Order => TurnPhase.GameEnd;
     public void Run(Simulation sim) => service.UpdateHistory(sim);
+}
+
+internal sealed class DiplomacyStateValidator : IStateComponentValidator
+{
+    public void Validate(Simulation sim)
+    {
+        var state = sim.State.Extensions.Get<DiplomacyState>(sim.Content);
+        if (state is null) return;
+        foreach (var key in state.Agreements.Keys)
+        {
+            if (!TeamPair.TryParse(key, out var pair))
+                throw new InvalidDataException($"Malformed diplomacy agreement key '{key}'");
+            if (sim.State.FindTeam(pair.First) is null || sim.State.FindTeam(pair.Second) is null)
+                throw new InvalidDataException($"Diplomacy agreement '{key}' references a nonexistent team");
+        }
+        foreach (var key in state.Histories.Keys)
+        {
+            if (!PlayerDirection.TryParse(key, out var dir))
+                throw new InvalidDataException($"Malformed diplomacy history key '{key}'");
+            if (sim.State.FindPlayer(dir.FromPlayer) is null || sim.State.FindPlayer(dir.TowardPlayer) is null)
+                throw new InvalidDataException($"Diplomacy history '{key}' references a nonexistent player");
+        }
+        if (state.NextDealId < 1) state.NextDealId = 1;
+        var seen = new HashSet<int>();
+        foreach (var deal in state.Deals)
+        {
+            if (deal.Id <= 0) throw new InvalidDataException($"Invalid diplomacy deal id {deal.Id}");
+            if (!seen.Add(deal.Id)) throw new InvalidDataException($"Duplicate diplomacy deal id {deal.Id}");
+            if (deal.Id >= state.NextDealId) state.NextDealId = checked(deal.Id + 1);
+        }
+    }
 }

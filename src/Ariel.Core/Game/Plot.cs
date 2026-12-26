@@ -139,6 +139,7 @@ public sealed class Plot
         get => _culture ??= new();
         set => _culture = value;
     }
+    internal bool HasCulture => _culture is { Count: > 0 };
     /// <summary>Compact team-id bitset for explored plots.</summary>
     public TeamMask Revealed { get; set; }
     /// <summary>Compact team-id bitset for current sight.</summary>
@@ -150,6 +151,7 @@ public sealed class Plot
         get => _revealedSnapshots ??= new();
         set => _revealedSnapshots = value;
     }
+    internal bool HasRevealedSnapshots => _revealedSnapshots is { Count: > 0 };
     /// <summary>Connected land or water area id, assigned by the world rules: the smallest TileId in the area, so a
     /// change to one area never renumbers another. An area is all land or all water.</summary>
     public int AreaId

@@ -9,6 +9,18 @@ public readonly record struct TileId(int Value) : IComparable<TileId>
     public override string ToString() => Value.ToString();
 }
 
+/// <summary>Canonical undirected hex edge between two adjacent on-map tiles, always represented from the lower
+/// <see cref="TileId"/> side in <see cref="Hex.Directions"/> order.</summary>
+public readonly record struct HexEdgeId(TileId Tile, byte Direction) : IComparable<HexEdgeId>
+{
+    public int CompareTo(HexEdgeId other)
+    {
+        int cmp = Tile.CompareTo(other.Tile);
+        return cmp != 0 ? cmp : Direction.CompareTo(other.Direction);
+    }
+    public override string ToString() => $"{Tile.Value}:{Direction}";
+}
+
 /// <summary>Rectangular pointy-top odd-row map; only east–west wrapping is supported. <see cref="NorthLatitude"/> and
 /// <see cref="SouthLatitude"/> are the signed latitudes, in degrees, of the first and last rows' centres: a whole globe
 /// runs from 90 to -90, and a regional map, such as one continent, spans only its own band.</summary>
@@ -77,8 +89,40 @@ public sealed class HexGrid
     public bool Contains(Hex hex) => TryTile(hex, out var tile) && HexOf(tile) == hex;
     /// <summary>Canonicalize a valid coordinate.</summary>
     public Hex Normalize(Hex hex) => HexOf(TileAt(hex));
+    /// <summary>The opposite direction on a shared hex edge (in <see cref="Hex.Directions"/> order).</summary>
+    public static int OppositeDirection(int direction) =>
+        (uint)direction < 6 ? (direction + 3) % 6 : throw new ArgumentOutOfRangeException(nameof(direction));
     /// <summary>Neighbor in one direction, or null at a bounded edge.</summary>
     public TileId? Neighbor(TileId tile, int direction) => TryTile(HexOf(tile).Neighbor(direction), out var n) ? n : null;
+    /// <summary>Direction from <paramref name="from"/> to adjacent tile <paramref name="to"/>, or null when they do not share an edge.</summary>
+    public int? DirectionTo(TileId from, TileId to)
+    {
+        for (int d = 0; d < 6; d++)
+            if (Neighbor(from, d) == to) return d;
+        return null;
+    }
+    /// <summary>Canonical undirected edge id for a tile and direction, or null when the edge is off-map.
+    /// Always stores the lower <see cref="TileId"/> side (or lower direction on a 1-column self-wrapping edge).</summary>
+    public HexEdgeId? CanonicalEdge(TileId tile, int direction)
+    {
+        int mirror = OppositeDirection(direction);
+        if (Neighbor(tile, direction) is not { } neighbor) return null;
+        if (neighbor.Value < tile.Value) return new HexEdgeId(neighbor, (byte)mirror);
+        if (neighbor.Value == tile.Value) return new HexEdgeId(tile, (byte)Math.Min(direction, mirror));
+        return new HexEdgeId(tile, (byte)direction);
+    }
+    /// <summary>Resolve the canonical undirected edge shared by two adjacent tiles.</summary>
+    public bool TryEdge(TileId a, TileId b, out HexEdgeId edge)
+    {
+        if (a.Value > b.Value) (a, b) = (b, a);
+        if (DirectionTo(a, b) is { } d && CanonicalEdge(a, d) is { } canonical)
+        {
+            edge = canonical;
+            return true;
+        }
+        edge = default;
+        return false;
+    }
     /// <summary>Distinct neighbors, excluding self on narrow wrapped maps. A <c>foreach</c> over the result allocates
     /// nothing; LINQ over it boxes it once, as it did the iterator it replaces.</summary>
     public NeighborTiles Neighbors(TileId tile) => new(this, tile);

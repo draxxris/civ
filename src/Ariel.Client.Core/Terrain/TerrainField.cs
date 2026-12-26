@@ -1629,10 +1629,12 @@ public sealed partial class TerrainField
         var ridges = neighbours.Select(n =>
         {
             var (nx, nz) = SummitOffset(n.Tile);
-            int lo = Math.Min(tile, n.Tile), hi = Math.Max(tile, n.Tile);
-            double pair = TileHash(lo * 7919 + hi, 40);
+            int key = Snapshot.Grid.TryEdge(new TileId(tile), new TileId(n.Tile), out var edge)
+                ? edge.Tile.Value * 6 + edge.Direction
+                : Math.Min(tile, n.Tile) * 7919 + Math.Max(tile, n.Tile);
+            double pair = TileHash(key, 40);
             return new Ridge(ox, oz, n.X + nx, n.Z + nz, height, SummitHeight(n.Tile), t.PeakSaddle * (0.75 + 0.5 * pair),
-                3 + (int)(TileHash(lo * 7919 + hi, 41) * 3), TileHash(lo * 7919 + hi, 42));
+                3 + (int)(TileHash(key, 41) * 3), TileHash(key, 42));
         }).ToArray();
         return new(ox, oz, Math.Cos(axis), Math.Sin(axis), 1 / (stretch * radius), 1 / radius, height, FacesOf(tile, 20),
             spires, ridges);

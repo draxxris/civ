@@ -440,8 +440,9 @@ var sim = new Simulation(content ?? WarmingContentDb.Value, new SimulationSettin
         });
         GameFactory.NeutralPolitics(sim);
         sim.State.Units.Clear();
-sim.State.Map = new(width, height, false);
+        sim.State.Map = new(width, height, false);
         sim.State.Plots = Enumerable.Range(0, width * height).Select(_ => new Plot { Terrain = "world:grass", Owner = 0 }).ToArray();
+        foreach (var player in sim.State.Players) player.StartingPlot = null;
         sim.State.RebuildIndexes();
         // Only the last tile is not a city. Damage selection remains a real system boundary, not an injected predicate.
         foreach (var tile in sim.State.Grid.Tiles.Take(width * height - 1)) AddCity(sim, tile);

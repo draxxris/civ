@@ -1691,7 +1691,7 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var (sim, city) = ConquestScenario(); var captured = Capture(sim, city);
         captured.Population = 3;
         var state = captured.Extensions.Get<CityRuleState>(sim.Content)!;
-        if (invalidQueue) captured.ProductionQueue.Add(new("cities:building", "conquest:never", 10));
+        if (invalidQueue) captured.EnqueueOrder("cities:building", "conquest:never", 10);
         AssertPuppetCommandDenials(sim, captured);
         state.ManualWork = true; captured.Worked.Clear();
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
