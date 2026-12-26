@@ -261,7 +261,7 @@ public sealed class CorporationRulesTests
     {
         var sim = P6RulesScenario.Create(); var hq = sim.State.Cities[0];
         var valuer = sim.Content.Services.Get<Ariel.Ai.IAiValuer<Ariel.Ai.CivicSubject>>().Single(v => v.Id == "corporations:civic_valuer");
-        int Adjust(string civic) => valuer.Adjust((Ariel.Ai.AiContext)AiBindings.NewAi(sim, "AiContext", sim, 0),
+        int Adjust(string civic) => valuer.Adjust(new Ariel.Ai.AiContext(sim, 0),
             new Ariel.Ai.CivicSubject(sim.Content.Get<Ariel.Content.Schema.CivicDef>(civic)));
         // Before any corporation operates in its cities, corporation rules mean nothing to the player.
         Assert.Equal(0, Adjust("government:planned"));

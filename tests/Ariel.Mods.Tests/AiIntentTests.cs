@@ -3,7 +3,7 @@ using Ariel.Content;
 using Ariel.Game;
 using Ariel.Modding;
 using Xunit;
-using static Ariel.Mods.Tests.AiBindings;
+using Ariel.Ai;
 
 namespace Ariel.Mods.Tests;
 
@@ -540,13 +540,13 @@ public sealed class AiIntentTests(LoadedMods mods) : IClassFixture<LoadedMods>
         enemy.Health = 10;
         sim.State.PlotAt(enemy.Position).Owner = 0;
         sim.State.PlotAt(enemy.Position).Visible.Add(0);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var army = NewAi(sim, "ArmyPlan", ctx);
-        var cities = NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), army);
-        Call(cities, "Plan");
-        var attack = NewAi(sim, "AttackPlanner", ctx, NewAi(sim, "UnitOrders", ctx));
-        var military = NewAi(sim, "MilitaryPlanner", ctx, army, cities, attack);
-        Call(military, "Plan");
+        var ctx = new AiContext(sim, 0);
+        var army = new ArmyPlan(ctx);
+        var cities = new CityPlanner(ctx, new SitePlanner(ctx), army);
+        cities.Plan();
+        var attack = new AttackPlanner(ctx, new UnitOrders(ctx));
+        var military = new MilitaryPlanner(ctx, army, cities, attack);
+        military.Plan();
         Assert.Contains(sim.Rules().Combat.History(sim), r => r.Attacker == attacker.Id);
         if (destroyTargets) Assert.Equal(JsonValueKind.Null, Campaign(sim).GetProperty("City").ValueKind);
         else Assert.Equal(retained, Campaign(sim).GetProperty("City").GetInt32());
@@ -650,19 +650,28 @@ public sealed class AiIntentTests(LoadedMods mods) : IClassFixture<LoadedMods>
     /// member here, so a renamed member cannot silently run the command over its default.</summary>
     private static void Apply(Simulation sim, string name, int player = 0, string? member = null, object? value = null)
     {
-        var command = (GameCommand)NewAi(sim, name);
-        Set(command, "Player", player);
-        if (member is not null) Set(command, member, value);
+        GameCommand command = name switch
+        {
+            "ReviewCivicGoalCommand" => new ReviewCivicGoalCommand { Player = player },
+            "ReviewCampaignGoalsCommand" => new ReviewCampaignGoalsCommand { Player = player, Areas = (int[]?)value ?? [] },
+            "PrepareWorkerMissionsCommand" => new PrepareWorkerMissionsCommand { Player = player },
+            "PrepareSettlerMissionsCommand" => new PrepareSettlerMissionsCommand { Player = player },
+            "PruneAiIntentCommand" => new PruneAiIntentCommand { Player = player },
+            "ForgetUnitMissionCommand" => new ForgetUnitMissionCommand { Player = player, Unit = (int)value! },
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown AI intent command"),
+        };
         Assert.True(sim.TryApply(command, out var error), error);
     }
 
     private static void Plan(Simulation sim, string planner, int player = 0)
     {
-        var ctx = NewAi(sim, "AiContext", sim, player);
-        object target = planner == "SettlerPlanner"
-            ? NewAi(sim, planner, ctx, NewAi(sim, "SitePlanner", ctx))
-            : NewAi(sim, planner, ctx);
-        Call(target, "Plan");
+        var ctx = new AiContext(sim, player);
+        switch (planner)
+        {
+            case "SettlerPlanner": new SettlerPlanner(ctx, new SitePlanner(ctx)).Plan(); break;
+            case "WorkerPlanner": new WorkerPlanner(ctx).Plan(); break;
+            default: throw new ArgumentOutOfRangeException(nameof(planner), planner, "Unknown AI planner");
+        }
     }
     private static TileId Tile(Simulation sim, int column, int row) => sim.State.Grid.TileAt(HexGrid.FromOffset(column, row));
     private static JsonElement? Intent(Simulation sim, int player = 0) =>

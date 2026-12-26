@@ -98,7 +98,7 @@ public sealed class TradeRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
     {
         var sim = Scenario();
         var valuer = sim.Content.Services.Get<Ariel.Ai.IAiValuer<Ariel.Ai.CivicSubject>>().Single(v => v.Id == "trade:civic_valuer");
-        int Adjust(string civic) => valuer.Adjust((Ariel.Ai.AiContext)AiBindings.NewAi(sim, "AiContext", sim, 0),
+        int Adjust(string civic) => valuer.Adjust(new Ariel.Ai.AiContext(sim, 0),
             new Ariel.Ai.CivicSubject(sim.Content.Get<S.CivicDef>(civic)));
         long Points() => sim.State.Cities.Where(c => c.Owner == 0)
             .Sum(c => Service(sim).Calculate(sim, c.Id).Routes.Sum(r => Ariel.Ai.PlannerPoints.Yields(r.YieldsHundredths)));

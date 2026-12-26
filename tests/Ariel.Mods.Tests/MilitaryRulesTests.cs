@@ -622,7 +622,8 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.True(sim.TryApply(new PromoteMilitaryUnitCommand { Player = 0, Unit = unit.Id, Promotion = "military:combat1" }, out var error), error);
         Assert.Equal(70, unit.Health);
         Assert.Equal(5, Service<IUnitService>(sim).ExperienceNeeded(sim, unit.Id));
-        Assert.False(sim.TryApply(new PromoteMilitaryUnitCommand { Player = 0, Unit = unit.Id, Promotion = "military:combat1" }, out _));
+        Assert.False(sim.TryApply(new PromoteMilitaryUnitCommand { Player = 0, Unit = unit.Id, Promotion = "military:combat1" }, out var duplicateError));
+        Assert.Contains("Promotion already held", duplicateError, StringComparison.OrdinalIgnoreCase);
     }
     [Fact]
     public void First_strikes_cancel_so_equal_first_strikes_do_not_burn_dummy_rounds()
@@ -646,7 +647,8 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         sim.State.SetWar(0, 1, true);
         d.Health = 100 - MilitaryDataLimit(sim, a);
         sim.State.PlotAt(d.Position).Owner = 1;
-        sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = a.Id, Path = [sim.State.Grid.TileAt(d.Position)] }, out _);
+        Assert.False(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = a.Id, Path = [sim.State.Grid.TileAt(d.Position)] }, out var limitError));
+        Assert.Contains("combat limit", limitError, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(1, sim.State.CityAt(d.Position)!.Owner);
         Assert.NotNull(sim.State.FindUnit(d.Id));
         Assert.NotEqual(d.Position, sim.State.UnitById(a.Id).Position);
@@ -809,7 +811,8 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
             Assert.True(sim.TryApply(new LoadUnitCommand { Player = 0, Unit = passenger.Id, Transport = ship.Id }, out var error), error);
         }
         var extra = Add(sim, 0, 40); var load = new LoadUnitCommand { Player = 0, Unit = extra.Id, Transport = ship.Id };
-        Assert.False(sim.TryApply(load, out _));
+        Assert.False(sim.TryApply(load, out var fullError));
+        Assert.Contains("Transport is full", fullError, StringComparison.OrdinalIgnoreCase);
         ship.Promotions.Add("military:transport1");
         Assert.Equal(capacity + 1, units.CargoCapacity(sim, ship.Id));
         Assert.True(sim.TryApply(load, out var loadError), loadError); Assert.Equal(capacity + 1, units.CargoUnits(sim, ship.Id).Count);
@@ -951,7 +954,8 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         }
         var extra = Add(sim, 0, 41, "military:fighter");
         var full = new AirMissionCommand { Player = 0, Unit = extra.Id, Kind = AirMissionKind.Rebase, Target = sim.State.Grid.TileAt(carrier.Position) };
-        ulong before = sim.ComputeHash(); Assert.False(sim.TryApply(full, out _)); Assert.Equal(before, sim.ComputeHash());
+        ulong before = sim.ComputeHash(); Assert.False(sim.TryApply(full, out var carrierFullError)); Assert.Equal(before, sim.ComputeHash());
+        Assert.Contains("friendly base", carrierFullError, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -967,7 +971,8 @@ public sealed class MilitaryRulesTests(LoadedMods mods) : IClassFixture<LoadedMo
         var tooFar = sim.State.Grid.Tiles.Select(sim.State.Grid.HexOf).First(h => sim.State.Grid.Distance(aircraft.Position, h) == range * 2 + 1);
         foreach (var hex in new[] { boundary, tooFar }) sim.State.AddCity(new City { Id = sim.State.NextCityId++, Owner = 0, Position = hex });
         var rejected = new AirMissionCommand { Player = 0, Unit = aircraft.Id, Kind = AirMissionKind.Rebase, Target = sim.State.Grid.TileAt(tooFar) };
-        ulong hash = sim.ComputeHash(); Assert.False(sim.TryApply(rejected, out _)); Assert.Equal(hash, sim.ComputeHash());
+        ulong hash = sim.ComputeHash(); Assert.False(sim.TryApply(rejected, out var rangeError)); Assert.Equal(hash, sim.ComputeHash());
+        Assert.Contains("air mission range", rangeError, StringComparison.OrdinalIgnoreCase);
         Assert.True(sim.TryApply(new AirMissionCommand { Player = 0, Unit = aircraft.Id, Kind = AirMissionKind.Rebase, Target = sim.State.Grid.TileAt(boundary) }, out var error), error);
         Assert.Equal(boundary, aircraft.Position);
     }

@@ -44,14 +44,17 @@ public sealed class CardResearchTests
         {
             Assert.Equal(hand, Hand(sim));
             Assert.NotNull(new GameSession(sim).DescribeTechTree());
-            Assert.False(sim.TryApply(new SetTeamResearchCommand { Player = 0, Tech = outside }, out _));
-            Assert.False(sim.TryApply(new SetTeamResearchCommand { Player = 0, Queue = hand[..2] }, out _));
+            Assert.False(sim.TryApply(new SetTeamResearchCommand { Player = 0, Tech = outside }, out var handError));
+            Assert.Contains("offered hand", handError, StringComparison.OrdinalIgnoreCase);
+            Assert.False(sim.TryApply(new SetTeamResearchCommand { Player = 0, Queue = hand[..2] }, out var queueError));
+            Assert.Contains("not a queue", queueError, StringComparison.OrdinalIgnoreCase);
         }
         Assert.Equal(before, SaveGame.Save(sim));
         Apply(sim, new SetTeamResearchCommand { Player = 1, Tech = hand[0] });
         sim.TeamOf(0).Extensions.Get<ResearchTeamState>(sim.Content)!.FreeTechs = 1;
         before = SaveGame.Save(sim);
-        Assert.False(sim.TryApply(new SetTeamResearchCommand { Player = 0, Tech = outside, FreeTech = true }, out _));
+        Assert.False(sim.TryApply(new SetTeamResearchCommand { Player = 0, Tech = outside, FreeTech = true }, out var freeError));
+        Assert.Contains("offered hand", freeError, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(before, SaveGame.Save(sim));
         Research(sim).Contribute(sim, 1, 1);
         Apply(sim, new SetTeamResearchCommand { Player = 0, Tech = hand[1] });

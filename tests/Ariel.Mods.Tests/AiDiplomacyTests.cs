@@ -3,7 +3,7 @@ using Ariel.Game;
 using Ariel.Modding;
 using Xunit;
 using Xunit.Abstractions;
-using static Ariel.Mods.Tests.AiBindings;
+using Ariel.Ai;
 using TechDef = Ariel.Content.Schema.TechDef;
 using BonusDef = Ariel.Content.Schema.BonusDef;
 using BuildingDef = Ariel.Content.Schema.BuildingDef;
@@ -31,8 +31,8 @@ public sealed class AiDiplomacyTests(ITestOutputHelper output)
         Assert.True(sim.TryApply(new ProposeDealCommand { Player = 1, Target = 0, Items = [new(1, TradeItemKind.Gold, Amount: 50)] }, out var error), error);
         Assert.True(sim.TryApply(new ProposeDealCommand { Player = 2, Target = 0, Items = [new(0, TradeItemKind.Gold, Amount: 80)] }, out error), error);
 
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        Call(NewDiplomacyPlanner(sim, ctx), "Plan");
+        var ctx = new AiContext(sim, 0);
+        new DiplomacyPlanner(ctx).Plan();
 
         var deals = diplomacy.Deals(sim).OrderBy(d => d.Id).ToArray();
         Assert.Equal(DiplomaticDealStatus.Completed, deals[0].Status);
@@ -44,8 +44,8 @@ public sealed class AiDiplomacyTests(ITestOutputHelper output)
     public void Deal_value_counts_received_items_against_given_ones()
     {
         var sim = Scenario();
-        var planner = NewDiplomacyPlanner(sim, NewAi(sim, "AiContext", sim, 0));
-        long Value(params DiplomaticTradeItem[] items) => (long)Call(planner, "Value", items.ToList(), 1)!;
+        var planner = new DiplomacyPlanner(new AiContext(sim, 0));
+        long Value(params DiplomaticTradeItem[] items) => planner.Value(items.ToList(), 1);
         Assert.Equal(40, Value(new DiplomaticTradeItem(1, TradeItemKind.Gold, Amount: 40)));
         Assert.Equal(-40, Value(new DiplomaticTradeItem(0, TradeItemKind.Gold, Amount: 40)));
         Assert.Equal(30, Value(new DiplomaticTradeItem(1, TradeItemKind.GoldPerTurn, Amount: 3)));
@@ -59,7 +59,7 @@ public sealed class AiDiplomacyTests(ITestOutputHelper output)
         const string tech = "research:bronze_working";
         sim.TeamOf(0).Techs.Add(tech);
         long Value(params DiplomaticTradeItem[] items) =>
-            (long)Call(NewDiplomacyPlanner(sim, NewAi(sim, "AiContext", sim, 0)), "Value", items.ToList(), 1)!;
+            new DiplomacyPlanner(new AiContext(sim, 0)).Value(items.ToList(), 1);
 
         long monopolyCost = -Value(new DiplomaticTradeItem(0, TradeItemKind.Technology, tech));
         sim.TeamOf(1).Techs.Add(tech);
@@ -74,9 +74,7 @@ public sealed class AiDiplomacyTests(ITestOutputHelper output)
     [Fact]
     public void Friendlier_leaders_accept_thinner_deals()
     {
-        var sim = Scenario();
-        var margin = DiplomacyPlannerType(sim).GetMethod("Margin")!;
-        long Margin(Disposition tier) => (long)margin.Invoke(null, [tier])!;
+        long Margin(Disposition tier) => DiplomacyPlanner.Margin(tier);
         Assert.True(Margin(Disposition.Annoyed) > Margin(Disposition.Cautious));
         Assert.True(Margin(Disposition.Cautious) > Margin(Disposition.Pleased));
         Assert.True(Margin(Disposition.Pleased) > Margin(Disposition.Friendly));
@@ -87,15 +85,16 @@ public sealed class AiDiplomacyTests(ITestOutputHelper output)
     public void Espionage_focuses_on_an_enemy_before_a_nearer_rival()
     {
         var sim = Scenario();
-        var ctx = NewAi(sim, "AiContext", sim, 0);
+        var ctx = new AiContext(sim, 0);
         // The Espionage mod contributes its planner to the AI; it lives beside the service it plays.
         var type = sim.Service<IEspionageService>()!.GetType().Assembly.GetType("Ariel.Mods.Espionage.EspionagePlanner")!;
         var espionage = Activator.CreateInstance(type, [ctx])!;
+        var focusTeam = type.GetMethod("FocusTeam")!;
         // Player 1's city is nearer than player 2's.
-        Assert.Equal(sim.TeamOf(1).Id, (int?)Call(espionage, "FocusTeam"));
+        Assert.Equal(sim.TeamOf(1).Id, (int?)focusTeam.Invoke(espionage, null));
         sim.State.SetWar(sim.TeamOf(0).Id, sim.TeamOf(2).Id, true);
-        Call(ctx, "Refresh");
-        Assert.Equal(sim.TeamOf(2).Id, (int?)Call(espionage, "FocusTeam"));
+        ctx.Refresh();
+        Assert.Equal(sim.TeamOf(2).Id, (int?)focusTeam.Invoke(espionage, null));
     }
 
     [Fact]
@@ -119,10 +118,10 @@ public sealed class AiDiplomacyTests(ITestOutputHelper output)
             foreach (var tech in sim.Content.Get<TechDef>().All.Where(t => t.DefensivePactTrading)) team.Techs.Add(tech.Id);
         Assert.True(sim.TryApply(new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.DefensivePact)] }, out var error), error);
         Assert.True(sim.TryApply(new ExecuteDealCommand { Player = 1, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id }, out error), error);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var war = NewAi(sim, "WarPlanner", ctx, NewAi(sim, "ArmyPlan", ctx));
-        Assert.Null(Call(war, "AttitudeNeed", 1));
-        Assert.NotNull(Call(war, "AttitudeNeed", 2));
+        var ctx = new AiContext(sim, 0);
+        var war = new WarPlanner(ctx, new ArmyPlan(ctx));
+        Assert.Null(war.AttitudeNeed(1));
+        Assert.NotNull(war.AttitudeNeed(2));
     }
 
     [Fact]
@@ -154,14 +153,6 @@ public sealed class AiDiplomacyTests(ITestOutputHelper output)
     }
 
     private static IDiplomacyService Diplomacy(Simulation sim) => sim.Rules().Diplomacy;
-
-    /// <summary>The computer player's own diplomacy planner (<c>ai:diplomacy</c>).</summary>
-    private static Type DiplomacyPlannerType(Simulation sim) =>
-        typeof(Ariel.Ai.IAiPlanner).Assembly.GetType("Ariel.Ai.DiplomacyPlanner", throwOnError: true)!;
-
-    private static object NewDiplomacyPlanner(Simulation sim, object ctx) => Activator.CreateInstance(DiplomacyPlannerType(sim),
-        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic,
-        binder: null, [ctx], culture: null)!;
 
     [Fact]
     public void A_computer_player_builds_a_corporation_headquarters_and_founds_it()
@@ -205,8 +196,8 @@ public sealed class AiDiplomacyTests(ITestOutputHelper output)
         for (int round = 0; round < 40; round++)
         {
             city.ProductionQueue.Clear();
-            var ctx = NewAi(sim, "AiContext", sim, 0);
-            Call(NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), NewAi(sim, "ArmyPlan", ctx)), "Plan");
+            var ctx = new AiContext(sim, 0);
+            new CityPlanner(ctx, new SitePlanner(ctx), new ArmyPlan(ctx)).Plan();
             var head = city.ProductionQueue[0];
             chosen.Add(head.ContentId);
             if (head.ContentId == headquarters) break;

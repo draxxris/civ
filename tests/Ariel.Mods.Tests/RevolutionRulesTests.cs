@@ -266,22 +266,26 @@ public sealed class RevolutionRulesTests(P7ModFixture mods) : IClassFixture<P7Mo
         var decoded = codec.Decode(codec.Encode(gold));
         Assert.IsType<SuppressRebellionCommand>(decoded);
         var before = sim.ComputeHash();
-        Assert.False(sim.TryApply(decoded, out _)); Assert.Equal(before, sim.ComputeHash());
+        Assert.False(sim.TryApply(decoded, out var goldError)); Assert.Equal(before, sim.ComputeHash());
+        Assert.Contains("Insufficient", goldError, StringComparison.OrdinalIgnoreCase);
         sim.State.PlayerById(0).Treasury = 150;
         Assert.True(sim.TryApply(decoded, out var error), error);
         Assert.Equal(50, sim.State.PlayerById(0).Treasury); Assert.Equal(700, state.InstabilityIndex);
         Rebellions(sim); Assert.Empty(sim.Events.Published.OfType<CityRebellionTriggered>());
         var civilian = P7ModFixture.Unit(sim, city, "military:settler");
         var invalid = new SuppressRebellionCommand { Player = 0, CityId = city.Id, Garrison = civilian.Id };
-        before = sim.ComputeHash(); Assert.False(sim.TryApply(invalid, out _)); Assert.Equal(before, sim.ComputeHash());
+        before = sim.ComputeHash(); Assert.False(sim.TryApply(invalid, out var garrisonError)); Assert.Equal(before, sim.ComputeHash());
+        Assert.Contains("military garrison", garrisonError, StringComparison.OrdinalIgnoreCase);
         var garrison = P7ModFixture.Unit(sim, city);
         var action = new SuppressRebellionCommand { Player = 0, CityId = city.Id, Garrison = garrison.Id };
         Assert.True(sim.TryApply(action, out error), error);
         Assert.Equal(0, garrison.MovesLeft); Assert.Equal(300, state.InstabilityIndex);
         Assert.Equal(50, sim.State.PlayerById(0).Treasury);
-        before = sim.ComputeHash(); Assert.False(sim.TryApply(action, out _)); Assert.Equal(before, sim.ComputeHash());
+        before = sim.ComputeHash(); Assert.False(sim.TryApply(action, out var movesError)); Assert.Equal(before, sim.ComputeHash());
+        Assert.Contains("no moves left", movesError, StringComparison.OrdinalIgnoreCase);
         before = sim.ComputeHash();
-        Assert.False(sim.TryApply(new SuppressRebellionCommand { Player = 1, CityId = city.Id }, out _));
+        Assert.False(sim.TryApply(new SuppressRebellionCommand { Player = 1, CityId = city.Id }, out var ownerError));
+        Assert.Contains("Not your city", ownerError, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(before, sim.ComputeHash());
     }
 

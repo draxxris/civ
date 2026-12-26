@@ -323,7 +323,8 @@ public sealed class GreatPeopleRulesTests : IClassFixture<LoadedMods>
         Assert.False(sim.Rules().Diplomacy.HasOpenBorders(sim, 0, 1)); // No open borders: ordinary units still need border permission.
         var foreignTile = sim.State.Grid.TileAt(foreign.Position);
         var move = new MoveUnitPathCommand { Player = 0, Unit = merchant.Id, Path = [foreignTile] };
-        Assert.False(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = soldier.Id, Path = [foreignTile] }, out _));
+        Assert.False(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = soldier.Id, Path = [foreignTile] }, out var borderError));
+        Assert.Contains("Closed borders", borderError, StringComparison.OrdinalIgnoreCase);
         Apply(sim, move);
         var action = Assert.Single(Service<IGreatPeopleService>(sim).AvailableActions(sim, 0, merchant.Id), a => a.Mission == GreatPersonMissions.Trade);
         Assert.True(action.Amount > sim.Content.Get<S.UnitDef>(merchant.Type).BaseTrade);

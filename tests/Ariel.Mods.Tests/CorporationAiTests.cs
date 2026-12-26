@@ -6,7 +6,6 @@ using Ariel.Content;
 using Ariel.Modding;
 using Xunit;
 using Xunit.Abstractions;
-using static Ariel.Mods.Tests.AiBindings;
 
 namespace Ariel.Mods.Tests;
 
@@ -42,7 +41,7 @@ public sealed class CorporationAiTests(ITestOutputHelper output)
     }
 
     private static long NetGold(Simulation sim) => sim.Rules().Economy.Calculate(sim, 0).NetGold;
-    private static AiContext Ai(Simulation sim) => (AiContext)NewAi(sim, "AiContext", sim, 0);
+    private static AiContext Ai(Simulation sim) => new(sim, 0);
     private static IProductionWishes Wishes(Simulation sim) =>
         sim.Content.Services.Get<IProductionWishes>().Single(w => w.Id == "corporations:executives");
     private static IAiPlanner Planner(Simulation sim) => sim.Content.Services.Get<IAiPlanner>().Single(p => p.Id == "corporations:planner");
@@ -73,7 +72,7 @@ public sealed class CorporationAiTests(ITestOutputHelper output)
         {
             foreach (var city in sim.State.Cities.Where(c => c.Owner == 0)) city.ProductionQueue.Clear();
             var ctx = Ai(sim);
-            Call(NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), NewAi(sim, "ArmyPlan", ctx)), "Plan");
+            new CityPlanner(ctx, new SitePlanner(ctx), new ArmyPlan(ctx)).Plan();
             Assert.DoesNotContain(own.ProductionQueue, o => o.ContentId == Executive);
             var head = hq.ProductionQueue[0];
             chosen.Add(head.ContentId);

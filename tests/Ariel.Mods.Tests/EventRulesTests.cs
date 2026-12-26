@@ -106,7 +106,8 @@ public sealed class EventRulesTests
         sim.State.Players[0].Treasury = 10;
         var e = Wait(sim, "events:herbalists");
         Assert.DoesNotContain("events:herbalists_fund", Events(sim).Options(sim, e.Id));
-        Assert.False(sim.TryApply(new ChooseEventOptionCommand { Player = 0, EventId = e.Id, Option = "events:herbalists_fund" }, out _));
+        Assert.False(sim.TryApply(new ChooseEventOptionCommand { Player = 0, EventId = e.Id, Option = "events:herbalists_fund" }, out var error));
+        Assert.Contains("Option is not available", error, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

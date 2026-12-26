@@ -79,7 +79,7 @@ public sealed class DiplomacyRulesTests
     {
         var sim = Scenario();
         var valuer = sim.Content.Services.Get<Ariel.Ai.IAiValuer<Ariel.Ai.CivicSubject>>().Single(v => v.Id == "ai:diplomacy_civic_valuer");
-        int Adjust(string civic) => valuer.Adjust((Ariel.Ai.AiContext)AiBindings.NewAi(sim, "AiContext", sim, 0),
+        int Adjust(string civic) => valuer.Adjust(new Ariel.Ai.AiContext(sim, 0),
             new Ariel.Ai.CivicSubject(sim.Content.Get<S.CivicDef>(civic)));
         const string military = "government:civicoption_military", pacifism = "government:pacifism";
         City(sim, 0, 0);
@@ -838,24 +838,34 @@ public sealed class DiplomacyRulesTests
     /// defaulting as asked.</summary>
     private sealed class CustomTradingContent(ContentDb baseContent, bool disabled) : IMod
     {
-        private static readonly string[] Unlocks = [nameof(S.TechDef.GoldTrading), nameof(S.TechDef.TechTrading),
-            nameof(S.TechDef.OpenBordersTrading), nameof(S.TechDef.DefensivePactTrading)];
-
         public void Register(IModContext context)
         {
             foreach (var tech in baseContent.Get<S.TechDef>().All.Where(t => t.GoldTrading || t.TechTrading || t.OpenBordersTrading || t.DefensivePactTrading))
-                context.Content<S.TechDef>().Override(With(tech, Unlocks.Select(name => (name, (object)false)).ToArray()));
+                context.Content<S.TechDef>().Override(new()
+                {
+                    Id = tech.Id, Name = tech.Name, Requirements = tech.Requirements, Era = tech.Era,
+                    Cost = tech.Cost, GridX = tech.GridX, GridY = tech.GridY,
+                    DomainExtraMoves = tech.DomainExtraMoves, FirstFreeUnit = tech.FirstFreeUnit,
+                    Flavors = tech.Flavors, TradeTerrains = tech.TradeTerrains,
+                    UnitClassStrengthChanges = tech.UnitClassStrengthChanges,
+                    BridgeBuilding = tech.BridgeBuilding, CanPassPeaks = tech.CanPassPeaks,
+                    Disable = tech.Disable, ExtraWaterSeeFrom = tech.ExtraWaterSeeFrom,
+                    GoodyTech = tech.GoodyTech, IgnoreIrrigation = tech.IgnoreIrrigation,
+                    Irrigation = tech.Irrigation, Repeat = tech.Repeat, RiverTrade = tech.RiverTrade,
+                    Trade = tech.Trade, WaterWork = tech.WaterWork, AiWeight = tech.AiWeight,
+                    AdvancedStartCost = tech.AdvancedStartCost,
+                    AdvancedStartCostIncrease = tech.AdvancedStartCostIncrease,
+                    FeatureProductionModifier = tech.FeatureProductionModifier,
+                    FirstFreeTechs = tech.FirstFreeTechs, Happiness = tech.Happiness,
+                    Health = tech.Health, WorkerSpeedModifier = tech.WorkerSpeedModifier,
+                    GoldTrading = false, TechTrading = false,
+                    OpenBordersTrading = false, DefensivePactTrading = false,
+                });
             var option = baseContent.Get<S.GameOptionDef>("foundation:gameoption_no_tech_trading");
-            context.Content<S.GameOptionDef>().Override(With(option, (nameof(S.GameOptionDef.Default), disabled)));
-        }
-
-        /// <summary>A copy of a frozen definition with some init-only properties replaced.</summary>
-        private static T With<T>(T definition, params (string Name, object Value)[] changes) where T : ContentDef
-        {
-            var copy = (T)typeof(object).GetMethod("MemberwiseClone", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .Invoke(definition, null)!;
-            foreach (var (name, value) in changes) typeof(T).GetProperty(name)!.SetValue(copy, value);
-            return copy;
+            context.Content<S.GameOptionDef>().Override(new()
+            {
+                Id = option.Id, Name = option.Name, Visible = option.Visible, Default = disabled,
+            });
         }
     }
     private sealed class Probe(S.CivicDef civic, S.RuleConstantsDef constants) : IMod

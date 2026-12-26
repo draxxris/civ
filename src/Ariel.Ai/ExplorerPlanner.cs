@@ -32,7 +32,7 @@ internal sealed class ExplorerPlanner(AiContext ctx)
     /// <summary>A revealed plot beside the unknown, or a goody hut, that the unit could reach: on its own landmass (or
     /// body of water, for a ship), or when it can embark, on any land. Open water is no target for a unit that only
     /// crosses it, even while it stands afloat.</summary>
-    private bool Interesting(TileId tile, UnitReach reach)
+    internal bool Interesting(TileId tile, UnitReach reach)
     {
         var plot = ctx.Sim.State.Plots[tile.Value];
         if (!plot.Revealed.Contains(ctx.Team.Id)) return false;
