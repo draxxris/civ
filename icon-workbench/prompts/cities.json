@@ -223,31 +223,11 @@
       "source_batch": "cities-001"
     },
     {
-      "catalog_id": "cities:automated_defenses",
-      "path": "src/Ariel.Rules/Cities/art/icons/automated_defenses.png",
-      "label": "Automated Defenses",
-      "original_subject": "Fortified control bunker with compact defense turrets and a robotic sentry at the sealed entrance",
-      "subject": "Modern automated defense system: angular armored sensor tower and unmanned gun turret on a concrete base. No ancient stone fortress.",
-      "rejection_reasons": [
-        "icon looks like its from the ancient era, not modern at all."
-      ],
-      "source_batch": "cities-001"
-    },
-    {
       "catalog_id": "cities:maya_ball_court",
       "path": "src/Ariel.Rules/Cities/art/icons/maya_ball_court.png",
       "label": "Ball Court",
       "original_subject": "Mesoamerican ball court with sloped stone walls, carved rings, and a bright rubber ball in play",
       "subject": "Mesoamerican ball court with sloped stone walls, carved rings, and a bright rubber ball in play",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:siege_towers",
-      "path": "src/Ariel.Rules/Cities/art/icons/siege_towers.png",
-      "label": "Ballista Turret",
-      "original_subject": "Compact stone turret with a mounted wooden ballista aimed through crenellated battlements",
-      "subject": "Compact stone turret with a mounted wooden ballista aimed through crenellated battlements",
       "rejection_reasons": [],
       "source_batch": "cities-001"
     },
@@ -302,15 +282,6 @@
       "label": "Bomb Shelters",
       "original_subject": "Reinforced underground shelter entrance with thick concrete doors, earth-covered roof, and ventilation pipes",
       "subject": "Reinforced underground shelter entrance with thick concrete doors, earth-covered roof, and ventilation pipes",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:boulevard_circle",
-      "path": "src/Ariel.Rules/Cities/art/icons/boulevard_circle.png",
-      "label": "Boulevard Circle",
-      "original_subject": "Circular fortified boulevard with concentric stone walls, watchtowers, and a guarded central gate",
-      "subject": "Circular fortified boulevard with concentric stone walls, watchtowers, and a guarded central gate",
       "rejection_reasons": [],
       "source_batch": "cities-001"
     },
@@ -371,15 +342,6 @@
       "rejection_reasons": [
         "cannot see enough of the building, description is asking for too much detail for such a small image. original image is just a close-up of a neon sign that says BROADWAY"
       ],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:scottish_broch",
-      "path": "src/Ariel.Rules/Cities/art/icons/scottish_broch.png",
-      "label": "Broch",
-      "original_subject": "Scottish broch, a round dry-stone tower with thick hollow walls, a narrow doorway, and surrounding turf",
-      "subject": "Scottish broch, a round dry-stone tower with thick hollow walls, a narrow doorway, and surrounding turf",
-      "rejection_reasons": [],
       "source_batch": "cities-001"
     },
     {
@@ -445,15 +407,6 @@
       "source_batch": "cities-001"
     },
     {
-      "catalog_id": "cities:welsh_caer",
-      "path": "src/Ariel.Rules/Cities/art/icons/welsh_caer.png",
-      "label": "Caer",
-      "original_subject": "Welsh hilltop royal residence enclosed by rough stone ramparts, with a timber hall and watchtower",
-      "subject": "Welsh hilltop royal residence enclosed by rough stone ramparts, with a timber hall and watchtower",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
       "catalog_id": "cities:mesoamerican_monastery",
       "path": "src/Ariel.Rules/Cities/art/icons/mesoamerican_monastery.png",
       "label": "Calmacec",
@@ -468,15 +421,6 @@
       "label": "Candlemaker",
       "original_subject": "Candle workshop with rows of beeswax tapers, a melting pot, cotton wicks, and brass dipping frame",
       "subject": "Candle workshop with rows of beeswax tapers, a melting pot, cotton wicks, and brass dipping frame",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:cannon_turret",
-      "path": "src/Ariel.Rules/Cities/art/icons/cannon_turret.png",
-      "label": "Cannon Turret",
-      "original_subject": "Stone fortress turret with a bronze cannon protruding through a crenellated embrasure above the ramparts",
-      "subject": "Stone fortress turret with a bronze cannon protruding through a crenellated embrasure above the ramparts",
       "rejection_reasons": [],
       "source_batch": "cities-001"
     },
@@ -573,32 +517,12 @@
       "badge": "christian"
     },
     {
-      "catalog_id": "cities:spanish_citadel",
-      "path": "src/Ariel.Rules/Cities/art/icons/spanish_citadel.png",
-      "label": "Citadel",
-      "original_subject": "Spanish stone citadel with angular bastions, a central keep, and thick ramparts overlooking a fortified town",
-      "subject": "Spanish stone citadel with angular bastions, a central keep, and thick ramparts overlooking a fortified town",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
       "catalog_id": "cities:city_council",
       "path": "src/Ariel.Rules/Cities/art/icons/city_council.png",
       "label": "City Council",
       "original_subject": "Compact city council hall with columned entrance, civic tower, and semicircular council chamber visible inside",
       "subject": "Compact city council hall with columned entrance, civic tower, and semicircular council chamber visible inside",
       "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:ebgatehouse",
-      "path": "src/Ariel.Rules/Cities/art/icons/ebgatehouse.png",
-      "label": "City Gatehouse",
-      "original_subject": "Medieval gatehouse with twin square towers, a raised portcullis, and a stone bridge over the moat",
-      "subject": "Twin-tower medieval stone gatehouse with a clearly visible broad BLUE WATER MOAT across the foreground and a raised drawbridge.",
-      "rejection_reasons": [
-        "there is no moat visible in the icon"
-      ],
       "source_batch": "cities-001"
     },
     {
@@ -886,15 +810,6 @@
       "label": "Drydock",
       "original_subject": "Ship drydock with a massive hull resting in a drained stone basin beside repair cranes and scaffolding",
       "subject": "Ship drydock with a massive hull resting in a drained stone basin beside repair cranes and scaffolding",
-      "rejection_reasons": [],
-      "source_batch": "cities-001"
-    },
-    {
-      "catalog_id": "cities:celtic_dun",
-      "path": "src/Ariel.Rules/Cities/art/icons/celtic_dun.png",
-      "label": "Dun",
-      "original_subject": "Celtic hillfort with a circular stone rampart, timber palisade, and a small roundhouse on its summit",
-      "subject": "Celtic hillfort with a circular stone rampart, timber palisade, and a small roundhouse on its summit",
       "rejection_reasons": [],
       "source_batch": "cities-001"
     },
@@ -1401,24 +1316,6 @@
       "label": "Cannon Forge",
       "original_subject": "Cannon foundry with a glowing crucible, heavy bronze barrel mold, tongs, and stone casting floor",
       "subject": "Cannon foundry with a glowing crucible, heavy bronze barrel mold, tongs, and stone casting floor",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
-      "catalog_id": "cities:castle",
-      "path": "src/Ariel.Rules/Cities/art/icons/castle.png",
-      "label": "Castle",
-      "original_subject": "Medieval stone castle with round corner towers, crenellated walls, raised drawbridge, and a steep rocky mound",
-      "subject": "Medieval stone castle with round corner towers, crenellated walls, raised drawbridge, and a steep rocky mound",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
-      "catalog_id": "cities:castle_garden",
-      "path": "src/Ariel.Rules/Cities/art/icons/castle_garden.png",
-      "label": "Castle Garden",
-      "original_subject": "Walled castle garden with clipped hedges, flowering beds, stone fountain, and a small summer pavilion",
-      "subject": "Walled castle garden with clipped hedges, flowering beds, stone fountain, and a small summer pavilion",
       "rejection_reasons": [],
       "source_batch": "cities-002"
     },
@@ -2443,15 +2340,6 @@
       "source_batch": "cities-002"
     },
     {
-      "catalog_id": "cities:heavy_gates",
-      "path": "src/Ariel.Rules/Cities/art/icons/heavy_gates.png",
-      "label": "Castle Gatehouse",
-      "original_subject": "Fortified castle gatehouse with twin stone towers, raised portcullis, iron-bound doors, and a bridge",
-      "subject": "Fortified castle gatehouse with twin stone towers, raised portcullis, iron-bound doors, and a bridge",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
       "catalog_id": "cities:hellenic_cathedral",
       "path": "src/Ariel.Rules/Cities/art/icons/hellenic_cathedral.png",
       "label": "Hellenic Pantheon",
@@ -2475,15 +2363,6 @@
       "label": "Hellenic Temple",
       "original_subject": "Greek temple with fluted columns, painted pediment, stone altar, and a sheltered statue of a deity",
       "subject": "Greek temple with fluted columns, painted pediment, stone altar, and a sheltered statue of a deity",
-      "rejection_reasons": [],
-      "source_batch": "cities-002"
-    },
-    {
-      "catalog_id": "cities:herbalist",
-      "path": "src/Ariel.Rules/Cities/art/icons/herbalist.png",
-      "label": "Herbalist",
-      "original_subject": "Herbalist's shop with dried leaves, ceramic jars, bundles of roots, and a mortar beside the counter",
-      "subject": "Herbalist's shop with dried leaves, ceramic jars, bundles of roots, and a mortar beside the counter",
       "rejection_reasons": [],
       "source_batch": "cities-002"
     },
@@ -2655,15 +2534,6 @@
       "source_batch": "cities-003"
     },
     {
-      "catalog_id": "cities:hung_vegvar",
-      "path": "src/Ariel.Rules/Cities/art/icons/hung_vegvar.png",
-      "label": "Vegvar",
-      "original_subject": "Hungarian hillfort with timber palisade, square lookout tower, steep earthen rampart, and a narrow gate",
-      "subject": "Hungarian hillfort with timber palisade, square lookout tower, steep earthen rampart, and a narrow gate",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
       "catalog_id": "cities:hydro_plant",
       "path": "src/Ariel.Rules/Cities/art/icons/hydro_plant.png",
       "label": "Hydro Plant",
@@ -2795,15 +2665,6 @@
       "label": "International Port",
       "original_subject": "International port with container ships, gantry cranes, customs sheds, and a crowded network of cargo docks",
       "subject": "International port with container ships, gantry cranes, customs sheds, and a crowded network of cargo docks",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:irish_ringfort",
-      "path": "src/Ariel.Rules/Cities/art/icons/irish_ringfort.png",
-      "label": "Ringfort",
-      "original_subject": "Irish ringfort with circular earthen banks, timber palisade, central thatched house, and a grassy enclosure",
-      "subject": "Irish ringfort with circular earthen banks, timber palisade, central thatched house, and a grassy enclosure",
       "rejection_reasons": [],
       "source_batch": "cities-003"
     },
@@ -2970,15 +2831,6 @@
       "badge": "jewish"
     },
     {
-      "catalog_id": "cities:keep",
-      "path": "src/Ariel.Rules/Cities/art/icons/keep.png",
-      "label": "Castle Keep",
-      "original_subject": "Compact castle keep with a square stone tower, crenellated roof, narrow slit windows, and guarded doorway",
-      "subject": "Compact castle keep with a square stone tower, crenellated roof, narrow slit windows, and guarded doorway",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
       "catalog_id": "cities:knight_stable",
       "path": "src/Ariel.Rules/Cities/art/icons/knight_stable.png",
       "label": "Knight's Stable",
@@ -3087,15 +2939,6 @@
       "source_batch": "cities-003"
     },
     {
-      "catalog_id": "cities:lithuanian_piliakalnis",
-      "path": "src/Ariel.Rules/Cities/art/icons/lithuanian_piliakalnis.png",
-      "label": "Piliakalnis",
-      "original_subject": "Lithuanian hillfort with a steep grassy mound, timber palisade, watch platform, and surrounding woodland",
-      "subject": "Lithuanian hillfort with a steep grassy mound, timber palisade, watch platform, and surrounding woodland",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
       "catalog_id": "cities:louvre",
       "path": "src/Ariel.Rules/Cities/art/icons/louvre.png",
       "label": "Louvre",
@@ -3146,15 +2989,6 @@
       "label": "Manufacturing Plant",
       "original_subject": "Manufacturing plant with assembly conveyors, steel rafters, loading doors, and a bank of factory windows",
       "subject": "Manufacturing plant with assembly conveyors, steel rafters, loading doors, and a bank of factory windows",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:marching_pavilion",
-      "path": "src/Ariel.Rules/Cities/art/icons/marching_pavilion.png",
-      "label": "Parade Grounds",
-      "original_subject": "Military parade pavilion beside a geometric drill field, reviewing stand, lined ranks, and tall plain banners",
-      "subject": "Military parade pavilion beside a geometric drill field, reviewing stand, lined ranks, and tall plain banners",
       "rejection_reasons": [],
       "source_batch": "cities-003"
     },
@@ -3356,15 +3190,6 @@
       "label": "Moai Statues",
       "original_subject": "Row of monumental moai heads with long carved faces, grassy island slope, and blue ocean beyond",
       "subject": "Row of monumental moai heads with long carved faces, grassy island slope, and blue ocean beyond",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
-      "catalog_id": "cities:moat",
-      "path": "src/Ariel.Rules/Cities/art/icons/moat.png",
-      "label": "Moat",
-      "original_subject": "Broad castle moat encircles a stone wall, with calm water, a drawbridge, reeds, and square guard towers",
-      "subject": "Broad castle moat encircles a stone wall, with calm water, a drawbridge, reeds, and square guard towers",
       "rejection_reasons": [],
       "source_batch": "cities-003"
     },
@@ -3706,15 +3531,6 @@
       "source_batch": "cities-003"
     },
     {
-      "catalog_id": "cities:palisade",
-      "path": "src/Ariel.Rules/Cities/art/icons/palisade.png",
-      "label": "Palisade",
-      "original_subject": "Wooden palisade of sharpened logs surrounds a compact settlement, with a watch platform and heavy timber gate",
-      "subject": "Wooden palisade of sharpened logs surrounds a compact settlement, with a watch platform and heavy timber gate",
-      "rejection_reasons": [],
-      "source_batch": "cities-003"
-    },
-    {
       "catalog_id": "cities:papermill",
       "path": "src/Ariel.Rules/Cities/art/icons/papermill.png",
       "label": "Paper Mill",
@@ -3912,17 +3728,6 @@
       "original_subject": "Railway station with a glass-roofed platform, waiting train, iron clock, and broad stone entrance",
       "subject": "Railway station with a glass-roofed platform, waiting train, iron clock, and broad stone entrance",
       "rejection_reasons": [],
-      "source_batch": "cities-004"
-    },
-    {
-      "catalog_id": "cities:railgun_turret",
-      "path": "src/Ariel.Rules/Cities/art/icons/railgun_turret.png",
-      "label": "Railgun Turret",
-      "original_subject": "Fixed railgun turret with twin conductive rails, heavy armored housing, capacitor coils, and concrete emplacement",
-      "subject": "Modern armored railgun turret with a distinctly rectangular box-shaped housing and a long straight barrel. No round turret or curved housing.",
-      "rejection_reasons": [
-        "gun turret and gun barrel should both be square/rectangular"
-      ],
       "source_batch": "cities-004"
     },
     {

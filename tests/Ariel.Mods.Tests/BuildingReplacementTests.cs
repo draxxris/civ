@@ -16,8 +16,10 @@ public sealed class BuildingReplacementTests
     [Theory]
     [InlineData("cities:forge", "cities:factory")]
     [InlineData("cities:walls", "cities:high_walls")]
+    [InlineData("cities:walls", "cities:bunker")]
+    [InlineData("cities:high_walls", "cities:star_fort")]
+    [InlineData("cities:bunker", "cities:advanced_shielding")]
     [InlineData("cities:airport", "cities:spaceport")]
-    [InlineData("cities:palisade", "cities:walls")]
     [InlineData("cities:firepit", "religion:buddhist_temple")]
     [InlineData("religion:buddhist_monastery", "cities:public_school")]
     public void The_upgrade_replaces_the_building_it_supersedes(string earlier, string upgrade)
@@ -62,6 +64,34 @@ public sealed class BuildingReplacementTests
         var pairs = all.SelectMany(a => all.Where(b => CityBuildingRules.Replaces(a, b) && CityBuildingRules.Replaces(b, a))
             .Select(b => a.Id + " <-> " + b.Id)).ToArray();
         Assert.Empty(pairs);
+    }
+
+    [Theory]
+    [InlineData(30, "cities:walls")]
+    [InlineData(50, "cities:walls", "cities:high_walls")]
+    [InlineData(75, "cities:walls", "cities:high_walls", "cities:star_fort")]
+    // The Star Fort has to replace the Walls itself: a replaced High Walls no longer replaces anything.
+    [InlineData(75, "cities:walls", "cities:star_fort")]
+    [InlineData(100, "cities:high_walls", "cities:bunker", "cities:advanced_shielding")]
+    public void Only_the_highest_wall_defends_the_city(int defense, params string[] walls)
+    {
+        var sim = P7ModFixture.Scenario(Content.Value);
+        var city = P7ModFixture.City(sim, 39);
+        city.Buildings.AddRange(walls);
+        Assert.Equal(defense, sim.Content.Services.Get<ICombatService>().Single().CityDefense(sim, city.Id));
+    }
+
+    [Fact]
+    public void A_granted_upgrade_defends_the_city_and_replaces_its_walls()
+    {
+        var sim = P7ModFixture.Scenario(Content.Value);
+        var shield = P7ModFixture.City(sim, 39);
+        var walled = P7ModFixture.City(sim, 44);
+        walled.Buildings.Add("cities:bunker");
+        var combat = sim.Content.Services.Get<ICombatService>().Single();
+        Assert.Equal(75, combat.CityDefense(sim, walled.Id));
+        shield.Buildings.Add("cities:national_shield");
+        Assert.Equal(100, combat.CityDefense(sim, walled.Id));
     }
 
     private const string Replaced = "Replaced by an upgraded building";

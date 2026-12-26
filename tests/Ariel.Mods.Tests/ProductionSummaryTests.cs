@@ -53,7 +53,6 @@ public sealed class ProductionSummaryTests(LoadedMods mods) : IClassFixture<Load
 
     [Theory]
     [InlineData("economy:process", "economy:process_idle")]
-    [InlineData("cities:building", "cities:railgun_turret")]
     public void An_item_with_nothing_to_say_has_an_empty_summary(string kind, string id) =>
         Assert.Equal("", Summary(kind, id));
 

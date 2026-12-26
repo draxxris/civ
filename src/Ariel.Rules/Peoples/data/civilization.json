@@ -628,7 +628,6 @@
       "cities:aluminum_factory": null,
       "cities:android_factory": null,
       "cities:angkor_wat": null,
-      "cities:anti_missile_batteries": null,
       "cities:apothecary": null,
       "cities:arcology": null,
       "cities:art_of_war": null,
@@ -1355,9 +1354,7 @@
   },
   {
     "aiPlayable": true,
-    "buildingOverrides": {
-      "cities:walls": "cities:celtic_dun"
-    },
+    "buildingOverrides": {},
     "cityNames": [
       "Bibracte",
       "Vienne",
@@ -2658,9 +2655,7 @@
   },
   {
     "aiPlayable": true,
-    "buildingOverrides": {
-      "cities:castle": "cities:hung_vegvar"
-    },
+    "buildingOverrides": {},
     "cityNames": [
       "Budapest",
       "Debrecen",
@@ -3037,9 +3032,7 @@
   },
   {
     "aiPlayable": true,
-    "buildingOverrides": {
-      "cities:castle": "cities:irish_ringfort"
-    },
+    "buildingOverrides": {},
     "cityNames": [
       "Dublin",
       "Corcaigh",
@@ -3512,9 +3505,7 @@
   },
   {
     "aiPlayable": true,
-    "buildingOverrides": {
-      "cities:walls": "cities:boulevard_circle"
-    },
+    "buildingOverrides": {},
     "cityNames": [
       "Riga",
       "Jelgava",
@@ -3618,9 +3609,7 @@
   },
   {
     "aiPlayable": true,
-    "buildingOverrides": {
-      "cities:castle": "cities:lithuanian_piliakalnis"
-    },
+    "buildingOverrides": {},
     "cityNames": [
       "Vilnius",
       "Klaipeda",
@@ -5098,9 +5087,7 @@
   },
   {
     "aiPlayable": true,
-    "buildingOverrides": {
-      "cities:castle": "cities:scottish_broch"
-    },
+    "buildingOverrides": {},
     "cityNames": [
       "Edinburgh",
       "Glasgow",
@@ -5266,9 +5253,7 @@
   },
   {
     "aiPlayable": true,
-    "buildingOverrides": {
-      "cities:castle": "cities:spanish_citadel"
-    },
+    "buildingOverrides": {},
     "cityNames": [
       "Madrid",
       "Barcelona",
@@ -5790,9 +5775,7 @@
   },
   {
     "aiPlayable": true,
-    "buildingOverrides": {
-      "cities:castle": "cities:welsh_caer"
-    },
+    "buildingOverrides": {},
     "cityNames": [
       "Caerdydd",
       "Bangor",

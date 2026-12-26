@@ -41,7 +41,9 @@ public sealed class LeaderBriefingTests(LoadedMods mods) : IClassFixture<LoadedM
             var civ = content.Get<S.CivilizationDef>(leader.CivilizationId);
             var uniqueUnits = Assert.Single(sections, section => section.Heading == "Unique unit").Groups.Single().Lines;
             AssertReplaces<S.UnitDef>(content, civ.UnitOverrides, uniqueUnits);
-            var uniqueBuildings = Assert.Single(sections, section => section.Heading == "Unique building").Groups.Single().Lines;
+            // Not every civilization has a unique building; one without has no section for it.
+            var uniqueBuildings = sections.Where(section => section.Heading == "Unique building")
+                .SelectMany(section => section.Groups).SelectMany(group => group.Lines).ToList();
             AssertReplaces<S.BuildingDef>(content, civ.BuildingOverrides, uniqueBuildings);
 
             var techs = Assert.Single(Assert.Single(sections, section => section.Heading == "Starting technologies").Groups.Single().Lines);

@@ -9,13 +9,13 @@ cuts; it is not kept in step with the data.
 
 | Age         | Techs | Buildings | National wonders | World wonders    | Units     |
 | ----------- | ----- | --------- | ---------------- | ---------------- | --------- |
-| Ancient     | 31    | 37        | 4 (+3 religion)  | 9 (+2 religion)  | 13 combat |
-| Classical   | 30    | 36        | 6                | 14 (+5 religion) | 14 combat |
-| Medieval    | 30    | 24        | 4                | 11 (+8 religion) | 16 combat |
-| Renaissance | 31    | 33        | 10               | 13 (+2 religion) | 13 combat |
+| Ancient     | 31    | 36        | 4 (+3 religion)  | 9 (+2 religion)  | 13 combat |
+| Classical   | 30    | 35        | 6                | 14 (+5 religion) | 14 combat |
+| Medieval    | 30    | 17        | 4                | 11 (+8 religion) | 16 combat |
+| Renaissance | 31    | 31        | 10               | 13 (+2 religion) | 13 combat |
 | Industrial  | 31    | 35        | 19               | 14               | 34 combat |
-| Modern      | 31    | 34        | 9                | 14               | 37 combat |
-| Transhuman  | 31    | 37        | 10               | 9                | 36 combat |
+| Modern      | 31    | 33        | 9                | 14               | 37 combat |
+| Transhuman  | 31    | 35        | 10               | 9                | 36 combat |
 | Future      | 2     | 0         | 0                | 0                | 0 combat  |
 
 ## Part 1: Techs
@@ -33,7 +33,7 @@ cuts; it is not kept in step with the data.
 | Stargazing       | 50   | buildings: Myth of the Sky, Standing Stone; wonders: Stonehenge                                                                                                                |
 | Weaving          | 50   | buildings: Tailor, Weaver; reveals: cotton, dye, sheep, silk                                                                                                                   |
 | Pottery          | 50   | buildings: Granary; wonders: Potter, Terracotta Army; 1 worker actions; 1 trades                                                                                               |
-| Community        | 50   | buildings: Menagerie, Palisade, Village Hall                                                                                                                                   |
+| Community        | 50   | buildings: Menagerie, Village Hall                                                                                                                                             |
 | Tradition        | 50   | buildings: Shrine; wonders: Hill of Tara; civics: prophets; reveals: cannabis, incense, tobacco                                                                                |
 | Crafting         | 50   | units: Javelineer; buildings: Funeral Pyre; 1 worker actions                                                                                                                   |
 | Animal Husbandry | 50   | buildings: Butchery, Tannery; wonders: Labyrinth of Knossos; 1 worker actions; reveals: horse; 4 trades                                                                        |
@@ -88,43 +88,43 @@ cuts; it is not kept in step with the data.
 | Mechanics        | 500  | units: Catapult; buildings: Siege Weapons Workshop; wonders: Masada; 1 promotions; unitClassStrengthChanges={archer: 1}                                |
 | Sanitation       | 600  | buildings: Bath House, Sewer System                                                                                                                    |
 | Music            | 600  | wonders: The Sagas; process: process culture; firstFreeUnit=artist                                                                                     |
-| Vassalage        | 600  | units: Pikeman; buildings: City Gatehouse, High Walls                                                                                                  |
+| Vassalage        | 600  | units: Pikeman; buildings: High Walls                                                                                                                  |
 | Smithing         | 600  | units: Swordsman; buildings: Armourer; 1 worker actions                                                                                                |
 
 ### Medieval (30)
 
-| Tech           | Cost | Unlocks                                                                                                                            |
-| -------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Theology       | 700  | units: Inquisitor; buildings: Seminary; wonders: Angkor Wat, Hagia Sophia; founds religion: christianity                           |
-| Civil Service  | 700  | buildings: Prefecture; wonders: Clerks Master Guild; civics: bureaucracy                                                           |
-| Feudalism      | 700  | units: Longbowman; buildings: Estate, Manor; civics: aristocracy, feudal                                                           |
-| Machinery      | 700  | units: Maceman; buildings: Mill; 3 worker actions; 1 improvements                                                                  |
-| Alchemy        | 800  | buildings: Alchemist's Lab; wonders: Apothecaries Master Guild; reveals: rubber                                                    |
-| Holy War       | 800  | units: Crusader; wonders: King Richard's Crusade; civics: intolerant; 2 promotions; firstFreeUnit=prophet                          |
-| Charters       | 800  | wonders: Hanseatic League; 1 worker actions; 1 improvements                                                                        |
-| Crop Rotation  | 800  | units: Caravan; buildings: Grocer; wonders: Bakers Master Guild, Butchers Master Guild; better improvement yields                  |
-| Heraldry       | 800  | units: Man-at-Arms, Rider; wonders: Drapers Master Guild; civics: fuedalism; 1 promotions                                          |
-| Rudder         | 800  | units: Cog, Galleass; wonders: Fishmongers Master Guild, Hanseatic League; founds religion: asatru                                 |
-| Usury          | 900  | buildings: Foundation, Gambling Hall, Toll House; wonders: Grocers Master Guild; civics: private                                   |
-| Papacy         | 900  | wonders: Apostolic Palace; civics: state church                                                                                    |
-| Guilds         | 900  | buildings: Guild Hall; wonders: Piazza San Marco; civics: guilds                                                                   |
-| Engineering    | 900  | units: Crossbowman; buildings: Ballista Turret, Castle, Herbalist, Moat; wonders: Carpenters Master Guild                          |
-| Optics         | 1000 | wonders: Glassblowers Master Guild, Marco Polo's Embassy; 1 worker actions; 1 promotions; extraWaterSeeFrom                        |
-| Paper          | 1000 | units: Envoy; wonders: Paper Mill, University of Sankore; 1 trades; process: process espionage                                     |
-| Patronage      | 1000 | buildings: Artist Guild; wonders: Artists Master Guild, Itsukushima Shrine, Leaning Tower                                          |
-| Invention      | 1000 | buildings: Artesian Well; wonders: Venetian Arsenal; better improvement yields                                                     |
-| Architecture   | 1000 | buildings: Castle Garden, Stonemason; wonders: Alhambra, Leaning Tower, Masons Master Guild, Notre Dame; better improvement yields |
-| Siegecraft     | 1000 | units: Trebuchet; buildings: Castle Gatehouse, Castle Keep; unitClassStrengthChanges={war_elephant: 3}                             |
-| Armor Crafting | 1000 | units: Heavy Pikeman, Heavy Swordsman; wonders: Blacksmiths Master Guild                                                           |
-| Cartography    | 1100 | firstFreeUnit=great_spy                                                                                                            |
-| Banking        | 1100 | buildings: Bank; wonders: Mercers Master Guild, National Mint; civics: bourgeois                                                   |
-| Education      | 1100 | buildings: University; wonders: Brihadeeswarar Temple, Dosan Seowon, Oxford University; founds religion: islam                     |
-| Mountaineering | 1100 | canPassPeaks                                                                                                                       |
-| Clockworks     | 1100 | buildings: Townclock; wonders: Goldsmiths Master Guild; firstFreeUnit=engineer                                                     |
-| Chivalry       | 1100 | units: Knight, Noble Knight; buildings: Holy Order; wonders: Equestrians Master Guild, Himeji Castle, Royal Tournament             |
-| Algebra        | 1200 | wonders: Great Mosque of Djenné                                                                                                    |
-| Compass        | 1200 | units: Adventurer, Caravel; buildings: Seaport; better improvement yields                                                          |
-| Divine Right   | 1200 | buildings: Watchtower; wonders: Spiral Minaret, Temple of Heaven; founds religion: shinto                                          |
+| Tech           | Cost | Unlocks                                                                                                                |
+| -------------- | ---- | ---------------------------------------------------------------------------------------------------------------------- |
+| Theology       | 700  | units: Inquisitor; buildings: Seminary; wonders: Angkor Wat, Hagia Sophia; founds religion: christianity               |
+| Civil Service  | 700  | buildings: Prefecture; wonders: Clerks Master Guild; civics: bureaucracy                                               |
+| Feudalism      | 700  | units: Longbowman; buildings: Estate, Manor; civics: aristocracy, feudal                                               |
+| Machinery      | 700  | units: Maceman; buildings: Mill; 3 worker actions; 1 improvements                                                      |
+| Alchemy        | 800  | buildings: Alchemist's Lab; wonders: Apothecaries Master Guild; reveals: rubber                                        |
+| Holy War       | 800  | units: Crusader; wonders: King Richard's Crusade; civics: intolerant; 2 promotions; firstFreeUnit=prophet              |
+| Charters       | 800  | wonders: Hanseatic League; 1 worker actions; 1 improvements                                                            |
+| Crop Rotation  | 800  | units: Caravan; buildings: Grocer; wonders: Bakers Master Guild, Butchers Master Guild; better improvement yields      |
+| Heraldry       | 800  | units: Man-at-Arms, Rider; wonders: Drapers Master Guild; civics: fuedalism; 1 promotions                              |
+| Rudder         | 800  | units: Cog, Galleass; wonders: Fishmongers Master Guild, Hanseatic League; founds religion: asatru                     |
+| Usury          | 900  | buildings: Foundation, Gambling Hall, Toll House; wonders: Grocers Master Guild; civics: private                       |
+| Papacy         | 900  | wonders: Apostolic Palace; civics: state church                                                                        |
+| Guilds         | 900  | buildings: Guild Hall; wonders: Piazza San Marco; civics: guilds                                                       |
+| Engineering    | 900  | units: Crossbowman; wonders: Carpenters Master Guild                                                                   |
+| Optics         | 1000 | wonders: Glassblowers Master Guild, Marco Polo's Embassy; 1 worker actions; 1 promotions; extraWaterSeeFrom            |
+| Paper          | 1000 | units: Envoy; wonders: Paper Mill, University of Sankore; 1 trades; process: process espionage                         |
+| Patronage      | 1000 | buildings: Artist Guild; wonders: Artists Master Guild, Itsukushima Shrine, Leaning Tower                              |
+| Invention      | 1000 | buildings: Artesian Well; wonders: Venetian Arsenal; better improvement yields                                         |
+| Architecture   | 1000 | buildings: Stonemason; wonders: Alhambra, Leaning Tower, Masons Master Guild, Notre Dame; better improvement yields    |
+| Siegecraft     | 1000 | units: Trebuchet; unitClassStrengthChanges={war_elephant: 3}                                                           |
+| Armor Crafting | 1000 | units: Heavy Pikeman, Heavy Swordsman; wonders: Blacksmiths Master Guild                                               |
+| Cartography    | 1100 | firstFreeUnit=great_spy                                                                                                |
+| Banking        | 1100 | buildings: Bank; wonders: Mercers Master Guild, National Mint; civics: bourgeois                                       |
+| Education      | 1100 | buildings: University; wonders: Brihadeeswarar Temple, Dosan Seowon, Oxford University; founds religion: islam         |
+| Mountaineering | 1100 | canPassPeaks                                                                                                           |
+| Clockworks     | 1100 | buildings: Townclock; wonders: Goldsmiths Master Guild; firstFreeUnit=engineer                                         |
+| Chivalry       | 1100 | units: Knight, Noble Knight; buildings: Holy Order; wonders: Equestrians Master Guild, Himeji Castle, Royal Tournament |
+| Algebra        | 1200 | wonders: Great Mosque of Djenné                                                                                        |
+| Compass        | 1200 | units: Adventurer, Caravel; buildings: Seaport; better improvement yields                                              |
+| Divine Right   | 1200 | buildings: Watchtower; wonders: Spiral Minaret, Temple of Heaven; founds religion: shinto                              |
 
 ### Renaissance (31)
 
@@ -132,12 +132,12 @@ cuts; it is not kept in step with the data.
 | -------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Printing Press       | 1400 | buildings: Printer; wonders: Gutenberg Bible; better improvement yields                                                                                                                                                                                            |
 | Humanism             | 1400 | buildings: Buddhist Monastery, Calmacec, Christian Monastery, Confucian Monastery, Hellenic Gymnasia, Hindu Monastery, Islamic Monastery, Jewish Monastery, Monument, Shinto Monastery, Taoist Monastery, Temple of Chons, Zoroastrian Shrine; civics: free church |
-| Gunpowder            | 1400 | units: Bombard, Elephant Bombardier; buildings: Cannon Forge, Cannon Turret                                                                                                                                                                                        |
+| Gunpowder            | 1400 | units: Bombard, Elephant Bombardier; buildings: Cannon Forge                                                                                                                                                                                                       |
 | Astronomy            | 1400 | units: Cog, Galleass, Galley, Trireme, War Galley, Work Boat; buildings: Observatory; wonders: Copernicus' Observatory; reveals: ancienttemple                                                                                                                     |
 | Free Artistry        | 1600 | buildings: Art Gallery, Painter's Studio, Sculptor's Workshop; wonders: Globe Theatre, Leonardo's Workshop, Sistine Chapel                                                                                                                                         |
 | Anatomy              | 1600 | units: Medicus; buildings: Doctor's Office; wonders: School of Medicine; 1 promotions                                                                                                                                                                              |
 | Political Philosophy | 1600 | defensivePactTrading; firstFreeUnit=great_diplomat                                                                                                                                                                                                                 |
-| Leadership           | 1600 | buildings: Garrison, Parade Grounds; civics: standing army; firstFreeUnit=great_general                                                                                                                                                                            |
+| Leadership           | 1600 | buildings: Garrison; civics: standing army; firstFreeUnit=great_general                                                                                                                                                                                            |
 | Metallurgy           | 1600 | buildings: Foundry, Star Fort; 1 worker actions; 1 improvements                                                                                                                                                                                                    |
 | Matchlock            | 1600 | units: Arquebusier, Dragoon; 1 promotions; better improvement yields                                                                                                                                                                                               |
 | Navigation           | 1600 | wonders: Magellan's Voyage; 1 promotions; better improvement yields; tradeTerrains={world:ocean: True}                                                                                                                                                             |
@@ -230,7 +230,7 @@ cuts; it is not kept in step with the data.
 | Knowledge Management | 7000 | buildings: Data Center, Think Tank; civics: digital, technocracy; 1 promotions                                                                                                                                                                                                    |
 | Genetics             | 7000 | buildings: Genetics Laboratory; projects: ss stasis chamber; better improvement yields; health=1                                                                                                                                                                                  |
 | Particle Physics     | 7250 | wonders: Supercollider                                                                                                                                                                                                                                                            |
-| Machine Learning     | 7250 | units: Drone Bombers, Littoral Combat Ship; buildings: Anti-Missile Batteries; civics: unmanned warfare; 1 promotions                                                                                                                                                             |
+| Machine Learning     | 7250 | units: Drone Bombers, Littoral Combat Ship; civics: unmanned warfare; 1 promotions                                                                                                                                                                                                |
 | Cyberwarfare         | 7250 | units: Hacker; wonders: Great Firewall; firstFreeUnit=great_spy                                                                                                                                                                                                                   |
 | Genetic Engineering  | 7250 | buildings: Organ Bank; wonders: Biofuel Refinery; 1 worker actions                                                                                                                                                                                                                |
 
@@ -241,7 +241,7 @@ cuts; it is not kept in step with the data.
 | Micromechanics         | 7400 | units: NLOS Cannon; wonders: Nano Research Department, Replicator Plant; 2 trades; 1 promotions                                                                          |
 | Metamaterials          | 7400 | units: Aurora Scramjet, Fusion Destroyer; buildings: Arthub, Naval Yard; 1 worker actions; 3 promotions; firstFreeUnit=great_spy                                         |
 | Automated Vehicles     | 7400 | units: Constructor Ship, Power Armored Infantry, Rover, Walker Droid; buildings: Mech Assembly Plant                                                                     |
-| Advanced Computers     | 7500 | units: ACV, ACV SAM, Assault Droid; buildings: Automated Defenses, Infomatrix, Network Node, Voting Link; civics: virtual; 2 promotions; firstFreeTechs=1                |
+| Advanced Computers     | 7500 | units: ACV, ACV SAM, Assault Droid; buildings: Infomatrix, Network Node, Voting Link; civics: virtual; 2 promotions; firstFreeTechs=1                                    |
 | Cloning                | 7500 | units: Clones, Genetic Soldier; buildings: Cloning Tanks; wonders: Pleistocene Park; civics: superhuman                                                                  |
 | Skyroads               | 7500 | units: Dropship, Hover Tank, Hybrid Gunship                                                                                                                              |
 | Ecological Engineering | 7400 | buildings: Farmscraper, Fish Farm, Tidal Power Plant; wonders: Pleistocene Park; civics: paradise; 3 worker actions; 1 trades; 3 improvements; better improvement yields |
@@ -250,7 +250,7 @@ cuts; it is not kept in step with the data.
 | Wireless Electricity   | 7500 | units: EMP Infantry; buildings: Holographic Combat Simulator, Holotheatre, Power Receiver; better improvement yields; firstFreeUnit=artist                               |
 | Orbital Flight         | 7600 | units: Orbital Bomber, Orbital Fighter; buildings: Aerospace Complex, Spaceport; wonders: Orbital Hotel; 1 worker actions                                                |
 | Megacorporations       | 7600 | buildings: Corporate Enclave, Hypermarket; wonders: Global Stock Exchange; civics: corporations; firstFreeUnit=merchant                                                  |
-| Railgun                | 7500 | units: Bolter Infantry, Plasma Armor; buildings: Railgun Turret; 2 promotions; firstFreeUnit=scientist                                                                   |
+| Railgun                | 7500 | units: Bolter Infantry, Plasma Armor; 2 promotions; firstFreeUnit=scientist                                                                                              |
 | Androids               | 7600 | units: Android, Cyborg, Smart Missile; buildings: Android Factory, Augmentation Center; civics: post scarcity; 1 promotions; better improvement yields                   |
 | Quantum Computing      | 7600 | buildings: Quantum Lab, Security Center; wonders: Computer Center; 1 promotions                                                                                          |
 | Superstrong Alloys     | 7600 | units: Fusion Carrier, Siege Droid; buildings: Arcology; wonders: Durasteel Plant, Space Elevator; 1 worker actions; 2 trades; 1 improvements; firstFreeUnit=engineer    |
@@ -279,7 +279,7 @@ cuts; it is not kept in step with the data.
 
 ## Part 2: Buildings by age and theme
 
-### Ancient (37 buildings)
+### Ancient (36 buildings)
 
 **Production (1)**
 
@@ -326,9 +326,8 @@ cuts; it is not kept in step with the data.
 - Healer's Hut (40): +1 health, +10% heal
 - Plague Hospital (65): +1 health, resource happy/health
 
-**Defense (2)**
+**Defense (1)**
 
-- Palisade (20): +20% defence, +10% vs bombard
 - Walls (50): +30% defence, +20% vs bombard
 
 **Military training & unit building (5)**
@@ -358,14 +357,13 @@ cuts; it is not kept in step with the data.
 Gardens, Hill of Tara, Labyrinth of Knossos, Lascaux Caves, Petra, Pyramids, Sphinx,
 Stonehenge, Temple of Artemis
 
-**Civ uniques**: Boulevard Circle (replaces Walls), Cattle Herd (replaces Butchery),
-Crannog (replaces Harbor), Dun (replaces Walls), Ekal Masharti (replaces Barracks),
-Folwark (replaces Granary), Ger (replaces Stable), Ikhanda (replaces Barracks),
-Mausoleum (replaces Graveyard), Moot Hill (replaces Courthouse), Obelisk (replaces
-Standing Stone), Stele (replaces Standing Stone), Terrace (replaces Granary), Totem Pole
-(replaces Standing Stone), Trading Post (replaces Lighthouse)
+**Civ uniques**: Cattle Herd (replaces Butchery), Crannog (replaces Harbor), Ekal
+Masharti (replaces Barracks), Folwark (replaces Granary), Ger (replaces Stable), Ikhanda
+(replaces Barracks), Mausoleum (replaces Graveyard), Moot Hill (replaces Courthouse),
+Obelisk (replaces Standing Stone), Stele (replaces Standing Stone), Terrace (replaces
+Granary), Totem Pole (replaces Standing Stone), Trading Post (replaces Lighthouse)
 
-### Classical (36 buildings)
+### Classical (35 buildings)
 
 **Production (1)**
 
@@ -407,11 +405,10 @@ Standing Stone), Stele (replaces Standing Stone), Terrace (replaces Granary), To
 - Aqueduct (100): +1 health
 - Sewer System (165): +2 health, +10% maintenance
 
-**Defense (3)**
+**Defense (2)**
 
 - Watchtower (30): +5% maintenance, +5% defence
 - High Walls (100): +50% defence, +40% vs bombard
-- City Gatehouse (150): +25% defence, +10% vs bombard
 
 **Military training & unit building (4)**
 
@@ -460,7 +457,7 @@ of the Magician (religion), Silk Road, Terracotta Army, The Oracle, The Sagas (r
 (replaces Theatre), Pavilion (replaces Theatre), Rathaus (replaces Courthouse), Satrap
 (replaces Courthouse), Vandal Shipyard (replaces Shipyard)
 
-### Medieval (24 buildings)
+### Medieval (17 buildings)
 
 **Production (4)**
 
@@ -491,22 +488,9 @@ of the Magician (religion), Silk Road, Terracotta Army, The Oracle, The Sagas (r
 
 - Artist Guild (180): +3 culture, slots: 1 artist
 
-**Happiness (1)**
-
-- Castle Garden (60): +2 culture, +1 health, slots: 1 noble
-
 **Health (1)**
 
 - Foundation (110): +1 culture, +1 research, +1 health
-
-**Defense (6)**
-
-- Herbalist (50): castle add-on
-- Castle Gatehouse (75): castle add-on
-- Moat (75): -2 health, castle add-on
-- Ballista Turret (100): castle add-on
-- Castle (125): +50% defence, +20% vs bombard, +3 capital commerce, slots: 1 lawyer
-- Castle Keep (270): +4 culture, +50% defence, castle add-on
 
 **Coast, river & sea (1)**
 
@@ -525,12 +509,10 @@ Brihadeeswarar Temple (religion), Dosan Seowon (religion), Great Mosque of Djenn
 Notre Dame, Piazza San Marco, Spiral Minaret, Temple of Heaven (religion), University of
 Sankore, Venetian Arsenal
 
-**Civ uniques**: Broch (replaces Castle), Caer (replaces Castle), Citadel (replaces
-Castle), Piliakalnis (replaces Castle), Ringfort (replaces Castle), Royal Exchange
-(replaces Bank), Seowon (replaces University), Stockfish (replaces Grocer), Vegvar
-(replaces Castle), Zoll (replaces Bank)
+**Civ uniques**: Royal Exchange (replaces Bank), Seowon (replaces University), Stockfish
+(replaces Grocer), Zoll (replaces Bank)
 
-### Renaissance (33 buildings)
+### Renaissance (31 buildings)
 
 **Production (3)**
 
@@ -572,15 +554,13 @@ Castle), Piliakalnis (replaces Castle), Ringfort (replaces Castle), Royal Exchan
 
 - Doctor's Office (165): +2 health, +20% heal
 
-**Defense (2)**
+**Defense (1)**
 
-- Cannon Turret (200): special rule only
 - Star Fort (225): +75% defence, +50% vs bombard
 
-**Military training & unit building (4)**
+**Military training & unit building (3)**
 
 - Cannon Forge (140): -1 health, +20% land, +100% bombard/cannon, slots: 1 engineer
-- Parade Grounds (150): +1 happy, +1 XP
 - Draft Office (180): +25% military build, +25% growth
 - Garrison (180): +20% heal, +2 XP gun/recon/siege
 
@@ -712,7 +692,7 @@ Pentagon, Reichstag, Statue of Liberty, Universal Suffrage
 **Civ uniques**: Assembly Plant (replaces Factory), Dike (replaces Levee), Shale Plant
 (replaces Coal Plant), Vysilac (replaces Broadcast Tower)
 
-### Modern (34 buildings)
+### Modern (33 buildings)
 
 **Production (4)**
 
@@ -759,11 +739,6 @@ Pentagon, Reichstag, Statue of Liberty, Universal Suffrage
 - Recycling Center (420): +1 happy, +3 health, +15% maintenance
 - Organ Bank (600): +2 health, +10% heal
 
-**Defense (1)**
-
-- Anti-Missile Batteries (800): +25% defence, +25% vs bombard, -25% air damage, -25%
-  nuke damage
-
 **Military training & unit building (6)**
 
 - Think Tank (280): +10% military build
@@ -799,7 +774,7 @@ Mission, United Nations, Woodstock, World News Network, World Trade Center
 **Civ uniques**: Mall (replaces Shopping District), Research Institute (replaces
 Research Laboratory)
 
-### Transhuman (37 buildings)
+### Transhuman (35 buildings)
 
 **Production (3)**
 
@@ -852,10 +827,8 @@ Research Laboratory)
 - Transporter (1600): +20% production, +2 happy, +5 health, +3 capital commerce, slots:
   1 merchant
 
-**Defense (3)**
+**Defense (1)**
 
-- Railgun Turret (500): special rule only
-- Automated Defenses (575): +50% defence, -25% air damage
 - Arcology Shield (600): +5 commerce, +5 production, +4 health, +100% defence, +50% vs
   bombard, -50% air damage, -50% nuke damage, +1 free specialist, slots: 1 engineer, 1
   lawyer

@@ -3152,7 +3152,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Community{/color} allows you to build {color:building_text}Palisades{/color} and {color:building_text}Menageries{/color}.",
+    "strategy": "{color:tech_text}Community{/color} allows you to build {color:building_text}Menageries{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -4561,7 +4561,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Engineering{/color} allows production of the {color:unit_text}Crossbowman{/color} and allows construction of {color:building_text}Castles{/color}.",
+    "strategy": "{color:tech_text}Engineering{/color} allows production of the {color:unit_text}Crossbowman{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -5217,7 +5217,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Free Artistry{/color} allows building the {color:building_text}Artist Guild{/color}, the {color:building_text}Globe Theatre{/color}, and {color:building_text}J. S. Bach\u0027s Cathedral{/color}. {color:tech_text}Free Artistry{/color} allows you to build the {color:building_text}Sistine Chapel{/color} and the {color:building_text}Castle Garden{/color}.",
+    "strategy": "{color:tech_text}Free Artistry{/color} allows building the {color:building_text}Artist Guild{/color}, the {color:building_text}Globe Theatre{/color}, and {color:building_text}J. S. Bach\u0027s Cathedral{/color}. {color:tech_text}Free Artistry{/color} allows you to build the {color:building_text}Sistine Chapel{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -12198,7 +12198,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Siege Warfare{/color} allows you to train {color:unit_text}Pikemen{/color} and {color:unit_text}Catapults{/color} and increases the strength of {color:unit_text}War Elephants{/color}. It also allows you to build {color:building_text}High Walls{/color} and {color:building_text}City Gatehouse{/color}.",
+    "strategy": "{color:tech_text}Siege Warfare{/color} allows you to train {color:unit_text}Pikemen{/color} and {color:unit_text}Catapults{/color} and increases the strength of {color:unit_text}War Elephants{/color}. It also allows you to build {color:building_text}High Walls{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -12259,7 +12259,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Siegecraft{/color} allows you to train {color:unit_text}Trebuchets{/color} and build {color:building_text}Castle Gatehouses{/color} and {color:building_text}Castle Keeps{/color}.",
+    "strategy": "{color:tech_text}Siegecraft{/color} allows you to train {color:unit_text}Trebuchets{/color}.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
@@ -14211,7 +14211,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Woodworking{/color} increases your production through the {color:highlight_text}Woodcutter{/color} improvement. It also allows you to build {color:unit_text}Rams{/color} for early attacking and {color:building_text}Palisades{/color} for early defense.",
+    "strategy": "{color:tech_text}Woodworking{/color} increases your production through the {color:highlight_text}Woodcutter{/color} improvement. It also allows you to build {color:unit_text}Rams{/color} for early attacking.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},
