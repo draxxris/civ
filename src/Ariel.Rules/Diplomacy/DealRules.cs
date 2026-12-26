@@ -247,7 +247,7 @@ internal sealed partial class DiplomacyService
         private readonly Simulation _sim;
         private readonly int _player;
         private readonly IResourceNetwork? _network;
-        private readonly Dictionary<int, IReadOnlyDictionary<string, int>> _counts = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<int, IReadOnlyDictionary<string, int>> _counts = new();
         private readonly List<List<City>> _groups = [];
 
         /// <param name="sim">The simulation.</param>
@@ -282,8 +282,9 @@ internal sealed partial class DiplomacyService
         }
     }
     /// <summary>The player's layout, kept for the rest of a read epoch or span: every city's resource query with exports
-    /// asks it, and building it floods once per group. Outside one it is built afresh. A layout is used by one thread
-    /// only (the memo's tables are per thread), so its lazily gathered member counts need no lock.</summary>
+    /// asks it, and building it floods once per group. Outside one it is built afresh. Threads that join one read span,
+    /// as the parallel city reads of one player do, share a layout, so its lazily gathered member counts are kept in a
+    /// concurrent map.</summary>
     private static CityGroups Layout(Simulation sim, int player, (int City, IReadOnlyDictionary<string, int> Counts)? known = null) =>
         Layouts.GetOrAdd(sim, player, known, static (sim, player, known) => new CityGroups(sim, player, known));
     private static readonly ReadEpochMemo<int, CityGroups> Layouts = new();
