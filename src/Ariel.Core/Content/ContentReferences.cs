@@ -25,34 +25,6 @@ public sealed class ContentReferenceAttribute(Type definitionType, ReferencePart
     public ReferencePart Part { get; } = part;
 }
 
-/// <summary>The requirement leaf kind whose ids name definitions of the attributed type: <c>tech</c> on the technology
-/// definition, <c>corporation</c> on a mod's corporation definition. The type that a mod publishes declares its own
-/// kinds, so tooling that validates content without running any mod (the importer) learns every kind from the schema
-/// assemblies it reads (<see cref="ContentLeafKinds.In"/>). At run time the evaluator a mod registers for the kind
-/// (<see cref="IContentRequirementEvaluator.DefinitionType"/>) is what resolves its leaves.</summary>
-[AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
-public sealed class ContentLeafKindAttribute(string kind) : Attribute
-{
-    /// <summary>The leaf kind, compared ordinally.</summary>
-    public string Kind { get; } = kind;
-}
-
-/// <summary>Leaf kinds declared by definition types (<see cref="ContentLeafKindAttribute"/>).</summary>
-public static class ContentLeafKinds
-{
-    /// <summary>Every leaf kind the definition types of these assemblies declare, with the type it names. A kind declared
-    /// twice is a schema error.</summary>
-    public static IReadOnlyDictionary<string, Type> In(IEnumerable<Assembly> assemblies)
-    {
-        var kinds = new SortedDictionary<string, Type>(StringComparer.Ordinal);
-        foreach (var type in assemblies.Distinct().SelectMany(a => a.GetExportedTypes()).OrderBy(t => t.FullName, StringComparer.Ordinal))
-            foreach (var attribute in type.GetCustomAttributes<ContentLeafKindAttribute>(false))
-                if (!kinds.TryAdd(attribute.Kind, type))
-                    throw new InvalidDataException($"Leaf kind '{attribute.Kind}' is declared by both {kinds[attribute.Kind].Name} and {type.Name}");
-        return kinds;
-    }
-}
-
 /// <summary>A reference by requirement leaf kind and id, such as what a building founds (<c>{"kind": "&lt;kind&gt;", "id":
 /// "&lt;mod&gt;:&lt;name&gt;"}</c>): the kind says which definition type the id names, as it does for a leaf, so a field can
 /// name content of a mod the declaring schema does not know. It resolves like a leaf, through the evaluator registered
@@ -68,7 +40,11 @@ public interface IContentRequirementEvaluator : IRequirementEvaluator
 }
 
 /// <summary>A reference discovered in a definition, with its diagnostic property path.</summary>
-public sealed record ContentRef(string Id, Type DefinitionType, string Path);
+public sealed record ContentRef(string Id, Type DefinitionType, string Path)
+{
+    /// <summary>A <c>{link:id}</c> in prose, not a field that names a row.</summary>
+    public bool Prose { get; init; }
+}
 
 /// <summary>Discovers annotated identities and typed requirement leaves, including nested maps and records.</summary>
 public static class ContentReferences
@@ -104,7 +80,7 @@ public static class ContentReferences
         {
             if (!text.Contains("{link:", StringComparison.Ordinal)) yield break;
             foreach (Match match in Regex.Matches(text, @"\{link:([^}]+)\}", RegexOptions.CultureInvariant))
-                yield return new(match.Groups[1].Value, typeof(ContentDef), path);
+                yield return new(match.Groups[1].Value, typeof(ContentDef), path) { Prose = true };
             yield break;
         }
         if (value is null || value.GetType().IsPrimitive || value.GetType().IsEnum || !seen.Add(value)) yield break;

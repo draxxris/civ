@@ -41,23 +41,31 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         AskForEmbargo(diplomacy);
     }
 
-    private IEnumerable<Player> Rivals() => ctx.Sim.State.Players
-        .Where(p => p.Id != ctx.PlayerId && p.TeamId != ctx.Self.TeamId && PlayerRules.Negotiates(ctx.Sim, p.Id)
-            && ctx.Sim.State.Cities.Any(c => c.Owner == p.Id) && ctx.Sim.Rules().Relations.HasMet(ctx.Sim, ctx.Self.TeamId, p.TeamId))
-        .OrderBy(p => p.Id);
+    private Player[] Rivals() => ctx.Derived("ai:diplomacy:rivals", () =>
+    {
+        var hasCity = new HashSet<int>();
+        foreach (var c in ctx.Sim.State.Cities) hasCity.Add(c.Owner);
+        var relations = ctx.Sim.Rules().Relations;
+        return ctx.Sim.State.Players
+            .Where(p => p.Id != ctx.PlayerId && p.TeamId != ctx.Self.TeamId && hasCity.Contains(p.Id)
+                && PlayerRules.Negotiates(ctx.Sim, p.Id) && relations.HasMet(ctx.Sim, ctx.Self.TeamId, p.TeamId))
+            .OrderBy(p => p.Id).ToArray();
+    });
 
     /// <summary>Met rivals at peace with this player and free to trade with it.</summary>
-    private IEnumerable<Player> Partners(IDiplomacyService diplomacy) => Rivals()
-        .Where(p => ctx.Sim.Rules().Relations.MayTrade(ctx.Sim, ctx.Self.TeamId, p.TeamId));
+    private Player[] Partners(IDiplomacyService diplomacy) => ctx.Derived("ai:diplomacy:partners", () =>
+    {
+        var relations = ctx.Sim.Rules().Relations;
+        return Rivals().Where(p => relations.MayTrade(ctx.Sim, ctx.Self.TeamId, p.TeamId)).ToArray();
+    });
 
-    private Disposition Attitude(int toward) => Diplomacy.GetAttitude(ctx.Sim, ctx.PlayerId, toward).Tier;
+    private Disposition Attitude(int toward) => Diplomacy.GetAttitudeTier(ctx.Sim, ctx.PlayerId, toward);
 
     // ---- Answering ----
 
     private void Answer(IDiplomacyService diplomacy)
     {
-        foreach (var deal in diplomacy.Deals(ctx.Sim).Where(d => d.Status == DiplomaticDealStatus.Proposed && d.Recipient == ctx.PlayerId)
-            .OrderBy(d => d.Id).ToList())
+        foreach (var deal in diplomacy.ProposedDeals(ctx.Sim, ctx.PlayerId))
         {
             if (Accepts(diplomacy, deal)) ctx.Issue(new ExecuteDealCommand { Player = ctx.PlayerId, Deal = deal.Id });
             else if (!Counter(diplomacy, deal)) ctx.Issue(new CancelDealCommand { Player = ctx.PlayerId, Deal = deal.Id });
@@ -70,7 +78,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     /// leader refuses everything but a peace it needs.</summary>
     public bool Accepts(IDiplomacyService diplomacy, DiplomaticDeal deal)
     {
-        var tier = diplomacy.GetAttitude(ctx.Sim, ctx.PlayerId, deal.Proposer).Tier;
+        var tier = diplomacy.GetAttitudeTier(ctx.Sim, ctx.PlayerId, deal.Proposer);
         if (Refusal(deal.Items, tier) is not null) return false;
         return deal.Intent switch
         {
@@ -148,7 +156,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     private bool Counter(IDiplomacyService diplomacy, DiplomaticDeal deal)
     {
         if (deal.Intent != DealIntent.Trade || deal.CounterTo is not null) return false;
-        var tier = diplomacy.GetAttitude(ctx.Sim, ctx.PlayerId, deal.Proposer).Tier;
+        var tier = diplomacy.GetAttitudeTier(ctx.Sim, ctx.PlayerId, deal.Proposer);
         if (tier == Disposition.Furious || Refusal(deal.Items, tier) is not null) return false;
         long margin = Margin(tier);
         foreach (var items in CounterTerms(deal, margin))
@@ -242,8 +250,8 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     }
 
     /// <summary>The worth, over the binding turns, of what this player's live deals bring it from a team.</summary>
-    private long TradeWith(int team) => Diplomacy.Deals(ctx.Sim)
-        .Where(d => d.Status == DiplomaticDealStatus.Active && (d.Proposer == ctx.PlayerId || d.Recipient == ctx.PlayerId))
+    private long TradeWith(int team) => Diplomacy.ActiveDeals(ctx.Sim)
+        .Where(d => d.Proposer == ctx.PlayerId || d.Recipient == ctx.PlayerId)
         .Where(d => ctx.Sim.TeamOf(d.Proposer == ctx.PlayerId ? d.Recipient : d.Proposer).Id == team)
         .SelectMany(d => d.Items).Where(i => i.FromPlayer != ctx.PlayerId && !i.Mutual && i.Kind != TradeItemKind.Embargo)
         .Sum(ReceiveValue);
@@ -291,10 +299,11 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     }
 
     /// <summary>Copies the empire holds for trade at its capital, imports included.</summary>
-    private long Held(string bonus) => Held(ctx.PlayerId, bonus);
+    private long Held(string bonus) => ctx.HeldResources.GetValueOrDefault(bonus);
 
-    private long Held(int player, string bonus) => Capital(player) is { } city
-        ? ResourceAccess.TradeCount(ctx.Sim, player, city.Id, bonus) : 0;
+    private long Held(int player, string bonus) => player == ctx.PlayerId
+        ? ctx.HeldResources.GetValueOrDefault(bonus)
+        : (Capital(player) is { } city ? ResourceAccess.TradeCount(ctx.Sim, player, city.Id, bonus) : 0);
 
     private City? Capital(int player) => ctx.Sim.State.Cities.Where(c => c.Owner == player)
         .OrderByDescending(c => c.Buildings.Any(b => ctx.Sim.Content.Get<BuildingDef>(b).Capital)).ThenBy(c => c.Id).FirstOrDefault();
@@ -315,9 +324,18 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     }
 
     /// <summary>Whether this player has a proposal to <paramref name="partner"/> waiting, or proposed one like it lately.</summary>
-    private bool Pending(IDiplomacyService diplomacy, int partner, Func<DiplomaticDeal, bool>? like = null) => diplomacy.Deals(ctx.Sim)
-        .Any(d => d.Proposer == ctx.PlayerId && d.Recipient == partner
-            && (d.Status == DiplomaticDealStatus.Proposed || like is not null && like(d) && ctx.Turn - d.ProposedTurn < RepeatTurns));
+    private bool Pending(IDiplomacyService diplomacy, int partner, Func<DiplomaticDeal, bool>? like = null)
+    {
+        var recent = ctx.Derived("ai:diplomacy:recent_deals", () => diplomacy.RecentDeals(ctx.Sim, ctx.PlayerId, RepeatTurns));
+        for (int i = 0; i < recent.Count; i++)
+        {
+            var d = recent[i];
+            if (d.Recipient == partner
+                && (d.Status == DiplomaticDealStatus.Proposed || like is not null && like(d) && ctx.Turn - d.ProposedTurn < RepeatTurns))
+                return true;
+        }
+        return false;
+    }
 
     private bool IsTradableBonus(BonusDef b) =>
         (b.RevealTech is null || ctx.Team.Techs.Contains(b.RevealTech))
@@ -337,15 +355,20 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         var spare = bonuses.Where(b => Held(b.Id) >= 2).ToArray();
         var wanted = bonuses.Where(b => Held(b.Id) == 0).OrderByDescending(b => ResourceWorth(b.Id, held: 0)).ToArray();
         if (spare.Length == 0 && wanted.Length == 0) return;
+        var queryIds = spare.Concat(wanted).Select(b => b.Id).Distinct(StringComparer.Ordinal).ToArray();
         int? warTarget = ctx.Strategy?.TargetPlayer;
         foreach (var partner in Partners(diplomacy))
         {
             if (!CanPropose) return;
             var attitude = Attitude(partner.Id);
             if (Pending(diplomacy, partner.Id) || attitude == Disposition.Furious) continue;
-            var get = wanted.FirstOrDefault(b => Held(partner.Id, b.Id) >= 2);
+            var partnerCap = Capital(partner.Id);
+            var partnerHeld = partnerCap is not null
+                ? ResourceAccess.TradeCounts(ctx.Sim, partner.Id, partnerCap.Id, queryIds)
+                : null;
+            var get = partnerHeld is not null ? wanted.FirstOrDefault(b => partnerHeld.GetValueOrDefault(b.Id) >= 2) : null;
             bool avoidArming = partner.Id == warTarget || attitude <= Disposition.Annoyed;
-            var give = spare.FirstOrDefault(b => Held(partner.Id, b.Id) == 0 && (!avoidArming || !IsStrategicMilitary(b)));
+            var give = spare.FirstOrDefault(b => (partnerHeld?.GetValueOrDefault(b.Id) ?? 0) == 0 && (!avoidArming || !IsStrategicMilitary(b)));
             if (give is not null)
             {
                 // A swap when both sides have something to spare; otherwise sell the spare copy for gold per turn.
@@ -380,8 +403,10 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     private void ProposeTechBrokering(IDiplomacyService diplomacy)
     {
         int? warTarget = ctx.Strategy?.TargetPlayer;
+        var cityCounts = new Dictionary<int, int>();
+        foreach (var c in ctx.Sim.State.Cities) cityCounts[c.Owner] = cityCounts.GetValueOrDefault(c.Owner) + 1;
         int? leadingRival = Rivals()
-            .OrderByDescending(p => ctx.Sim.State.Cities.Count(c => c.Owner == p.Id) * 3 + ctx.Sim.TeamOf(p.Id).Techs.Count)
+            .OrderByDescending(p => cityCounts.GetValueOrDefault(p.Id) * 3 + ctx.Sim.TeamOf(p.Id).Techs.Count)
             .ThenBy(p => p.Id)
             .Select(p => (int?)p.Id)
             .FirstOrDefault();
@@ -391,7 +416,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
             if (!CanPropose) return;
             if (partner.Id == warTarget || Pending(diplomacy, partner.Id) || Attitude(partner.Id) == Disposition.Furious) continue;
             // Don't feed techs to the #1 rival when they are already ahead of or close to us.
-            int partnerScore = ctx.Sim.State.Cities.Count(c => c.Owner == partner.Id) * 3 + ctx.Sim.TeamOf(partner.Id).Techs.Count;
+            int partnerScore = cityCounts.GetValueOrDefault(partner.Id) * 3 + ctx.Sim.TeamOf(partner.Id).Techs.Count;
             bool skipGivingTech = partner.Id == leadingRival && partnerScore >= ourScore - 3;
             var partnerTechs = ctx.Sim.TeamOf(partner.Id).Techs;
             var wanted = partnerTechs.Where(t => !ctx.Team.Techs.Contains(t))
@@ -439,7 +464,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
             if (!CanPropose || wanted.Length == 0) continue;
             long surplus = ctx.Self.Treasury - EconomyPlanner.Reserve(ctx.Cities.Count);
             if (surplus < 30) continue;
-            var theirAttitude = diplomacy.GetAttitude(ctx.Sim, partner.Id, ctx.PlayerId).Tier;
+            var theirAttitude = diplomacy.GetAttitudeTier(ctx.Sim, partner.Id, ctx.PlayerId);
             long theirMargin = Math.Max(0, Margin(theirAttitude));
             if (theirMargin >= 1000) continue;
             foreach (var buyTech in wanted)
@@ -459,32 +484,19 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         }
     }
 
-    private bool Signable(IDiplomacyService diplomacy, int partner, DiplomaticAgreement agreement) =>
-        diplomacy.ValidateAgreement(ctx.Sim, ctx.PlayerId, partner, agreement) is null;
-
-    /// <summary>Open borders at Pleased, a defensive pact at Friendly, unless the leader's thresholds refuse them. With
-    /// a computer player whose own attitude agrees they are signed at once; a human is asked through a deal.</summary>
+    /// <summary>Open borders at Pleased, a defensive pact at Friendly, unless the leader's thresholds refuse them.
+    /// Every bilateral agreement is proposed as a deal so the partner must consent.</summary>
     private void Agreements(IDiplomacyService diplomacy)
     {
         foreach (var partner in Partners(diplomacy))
         {
+            if (!CanPropose) return;
             var mine = Attitude(partner.Id);
             bool border = mine >= Disposition.Pleased && !AtOrBelow(mine, ctx.Leader?.OpenBordersRefuseAttitudeThreshold)
                 && !diplomacy.HasOpenBorders(ctx.Sim, ctx.Self.TeamId, partner.TeamId);
             bool pact = mine >= Disposition.Friendly && !AtOrBelow(mine, ctx.Leader?.DefensivePactRefuseAttitudeThreshold)
                 && !diplomacy.HasDefensivePact(ctx.Sim, ctx.Self.TeamId, partner.TeamId);
             if (!border && !pact) continue;
-            if (partner.Ai is not null)
-            {
-                var mutual = (Disposition)Math.Min((int)mine, (int)diplomacy.GetAttitude(ctx.Sim, partner.Id, ctx.PlayerId).Tier);
-                // An agreement the rules refuse, most often for want of the technology that enables it, is not signed:
-                // asking the command's own validation here keeps the read epoch a refused command would end.
-                if (border && mutual >= Disposition.Pleased && Signable(diplomacy, partner.Id, DiplomaticAgreement.OpenBorders))
-                    ctx.Issue(new SignOpenBordersCommand { Player = ctx.PlayerId, Target = partner.Id });
-                if (pact && mutual >= Disposition.Friendly && Signable(diplomacy, partner.Id, DiplomaticAgreement.DefensivePact))
-                    ctx.Issue(new SignDefensivePactCommand { Player = ctx.PlayerId, Target = partner.Id });
-                continue;
-            }
             if (Pending(diplomacy, partner.Id, d => d.Items.Any(i => i.Kind is TradeItemKind.OpenBorders or TradeItemKind.DefensivePact))) continue;
             var items = new List<DiplomaticTradeItem>();
             if (border) items.Add(new(ctx.PlayerId, TradeItemKind.OpenBorders));
@@ -535,8 +547,8 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
     {
         int chance = ctx.Leader?.DemandRebukedWarProbability ?? 0;
         if (chance <= 0 || ctx.Team.Wars.Count > 0) return;
-        var refused = diplomacy.Deals(ctx.Sim).Where(d => d.Proposer == ctx.PlayerId && d.Intent == DealIntent.Demand
-            && d.Status == DiplomaticDealStatus.Cancelled && ctx.Turn - d.ProposedTurn <= ReviewInterval).OrderBy(d => d.Id).FirstOrDefault();
+        var refused = diplomacy.RecentDeals(ctx.Sim, ctx.PlayerId, ReviewInterval).Where(d => d.Intent == DealIntent.Demand
+            && d.Status == DiplomaticDealStatus.Cancelled && ctx.Turn - d.ProposedTurn <= ReviewInterval).FirstOrDefault();
         if (refused is null || ctx.Sim.Rng.Next(100) >= chance) return;
         ctx.Issue(new PrepareWarCommand { Player = ctx.PlayerId, Target = refused.Recipient });
     }
@@ -550,7 +562,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         foreach (var friend in Partners(diplomacy))
         {
             if (!CanPropose) return;
-            if (diplomacy.GetAttitude(ctx.Sim, friend.Id, ctx.PlayerId).Tier < Disposition.Pleased) continue;
+            if (diplomacy.GetAttitudeTier(ctx.Sim, friend.Id, ctx.PlayerId) < Disposition.Pleased) continue;
             if (ctx.Sim.Rules().Relations.Memories(ctx.Sim, ctx.PlayerId, friend.Id).GetValueOrDefault(DiplomacyMemories.RefusedHelp) > 0) continue;
             if (Pending(diplomacy, friend.Id, d => d.Intent == DealIntent.Request)) continue;
             foreach (var help in Tribute(friend, friend.Treasury / 5))
@@ -569,7 +581,7 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         foreach (var friend in Partners(diplomacy))
         {
             if (!CanPropose) return;
-            if (diplomacy.GetAttitude(ctx.Sim, friend.Id, ctx.PlayerId).Tier < Disposition.Pleased) continue;
+            if (diplomacy.GetAttitudeTier(ctx.Sim, friend.Id, ctx.PlayerId) < Disposition.Pleased) continue;
             if (Pending(diplomacy, friend.Id, d => d.Items.Any(i => i.Kind == TradeItemKind.Embargo))) continue;
             List<DiplomaticTradeItem> items = [new(friend.Id, TradeItemKind.Embargo, Against: enemy.Id)];
             if (diplomacy.ValidateProposal(ctx.Sim, ctx.PlayerId, friend.Id, items) is null && Propose(friend.Id, items)) return;
@@ -597,7 +609,7 @@ internal sealed class DealAppraiser : IDealAppraiser
         var diplomacy = sim.Rules().Diplomacy;
         var planner = new DiplomacyPlanner(AiContext.Observe(sim, leader));
         var deal = new DiplomaticDeal { Proposer = proposer, Recipient = leader, Items = items.ToList(), Intent = intent };
-        var tier = diplomacy.GetAttitude(sim, leader, proposer).Tier;
+        var tier = diplomacy.GetAttitudeTier(sim, leader, proposer);
         return new(planner.Value(items, proposer), DiplomacyPlanner.Margin(tier), planner.Accepts(diplomacy, deal), planner.Refusal(items, tier));
     }
 }

@@ -24,6 +24,8 @@ public sealed partial class GameSession
         return new(state?.AnarchyTurns ?? 0, state?.RevolutionTimer ?? 0, groups);
     }
 
+    public string CivicOptionOf(string civic) => Sim.Content.Get<Schema.CivicDef>(civic).Option!;
+
     private IReadOnlyList<CivicChoice> CivicChoices(string option, IReadOnlyDictionary<string, string> cabinet)
     {
         return Sim.Content.Get<Schema.CivicDef>().All.Where(c => c.Option == option).OrderBy(c => c.Name, StringComparer.Ordinal)

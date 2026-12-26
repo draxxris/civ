@@ -100,11 +100,11 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         var leader = catalog.Leaders.First(l => l.Traits.Count > 0);
         Assert.False(string.IsNullOrEmpty(leader.CivilizationName));
         var options = catalog.DefaultOptions() with { Leader = leader.Id, Opponents = 3, Seed = 9 };
-        var settings = catalog.SettingsFor(options);
+        var settings = options.ToSettings(catalog);
         Assert.Equal(4, settings.PlayerCount);
         Assert.Equal(leader.Id, settings.Leaders[0]);
         Assert.Equal(4, settings.Civilizations.Distinct().Count());
-        Assert.Equal(settings.Leaders, catalog.SettingsFor(options).Leaders);
+        Assert.Equal(settings.Leaders, options.ToSettings(catalog).Leaders);
     }
 
     [Fact]
@@ -451,7 +451,7 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         var city = AddCity(sim, 40, kind == AirMissionKind.Rebase ? 0 : 1); city.Buildings.Add("cities:walls");
         if (kind != AirMissionKind.Rebase) { Add(sim, "military:warrior", 40, 1); sim.State.SetWar(0, 1, true); }
         var session = new GameSession(sim); session.SelectUnit(plane.Id);
-        var action = session.DescribeUnit(plane)!.Actions.Single(a => a.Command is AirMissionCommand c && c.Kind == kind && c.Target == city.Position);
+        var action = session.DescribeUnit(plane)!.Actions.Single(a => a.Command is AirMissionCommand c && c.Kind == kind && c.Target == sim.State.Grid.TileAt(city.Position));
         session.RunAction(action.Id); Assert.Equal("", session.Message); Assert.Equal(0, plane.MovesLeft);
         Assert.Contains(sim.Events.Published.OfType<AirMissionResolved>(), e => e.Report.Kind == kind);
     }
@@ -498,6 +498,18 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         var preview = s.PreviewCivics(["government:despotism"]);
         Assert.Null(preview.Blocked);
         Assert.True(preview.AnarchyTurns > 0);
+        // The effects shown beside it: the budget now and after, the anarchy, and the rules gained.
+        Assert.Null(s.Outlook([]));
+        var outlook = s.Outlook(["government:despotism"])!;
+        Assert.Contains("anarchy", outlook.Anarchy);
+        Assert.Equal("Gold per turn", outlook.Budget[0].Label);
+        Assert.All(outlook.Budget.Concat(outlook.Cities), row =>
+        {
+            long change = long.Parse(row.After) - long.Parse(row.Before);
+            Assert.Equal(change == 0 ? "" : change.ToString("+0;-0"), row.Change);
+            Assert.Equal(change == 0, row.Tone == 0);
+        });
+        Assert.NotEmpty(outlook.Gained);
         Assert.Equal(before, s.Sim.ComputeHash());
         Assert.True(s.AdoptCivics(["government:despotism"]));
         Assert.Equal("government:despotism", s.Government().Groups.Single(g => g.Id == government.Id).Selected);
@@ -570,7 +582,7 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.False(ordinary.PendingConquestChoice);
         Assert.False(ordinary.CanAnnex);
 
-        rules.IsPuppet = true;
+        rules.SettleAsPuppet();
         rules.OccupationTurns = 3;
         var puppet = s.DescribeCity(city)!;
         Assert.True(puppet.IsPuppet);
@@ -578,8 +590,7 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.False(puppet.PendingConquestChoice);
         Assert.True(puppet.CanAnnex);
 
-        rules.IsPuppet = false;
-        rules.PendingConquestChoice = true;
+        rules.EnterConquest(0);
         Assert.True(s.DescribeCity(city)!.CanAnnex);
     }
 
@@ -589,7 +600,9 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         var s = CitySession();
         var ordinary = Found(s);
         var foreign = AddCity(s.Sim, 80, owner: 1);
-        foreign.Extensions.Set(s.Sim.Content, new CityRuleState { IsPuppet = true, PendingConquestChoice = true });
+        var foreignRules = new CityRuleState();
+        foreignRules.EnterConquest(0);
+        foreign.Extensions.Set(s.Sim.Content, foreignRules);
         var city = CaptureForHuman(s);
 
         var conquest = Assert.Single(s.DescribePendingConquests());
@@ -622,7 +635,7 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         var s = CitySession();
         var city = existingPuppet ? Found(s) : CaptureForHuman(s);
         var rules = city.Extensions.Get<CityRuleState>(s.Sim.Content)!;
-        if (existingPuppet) rules.IsPuppet = true;
+        if (existingPuppet) rules.SettleAsPuppet();
 
         // The existing-puppet row goes through AnnexCity, the entry point the city screen's Annex button uses.
         Assert.True(existingPuppet ? s.AnnexCity(city) : s.ResolveCityConquest(city.Id, option), s.Message);
@@ -790,12 +803,14 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         long progress = city.ProductionQueue[0].Progress;
         Assert.True(progress > 0);
         int settled = s.Revision;
-        Assert.True(s.MoveInQueue(city, 0, 1));
+        int firstId = city.ProductionQueue[0].Id;
+        int thirdId = city.ProductionQueue[2].Id;
+        Assert.True(s.MoveOrderTo(city, firstId, 1));
         Assert.Equal(progress, city.ProductionQueue[1].Progress);
         // A move is one command, so it bumps once: the old clear-and-re-enqueue loop bumped for every entry.
         Assert.Equal(settled + 1, s.Revision);
-        Assert.True(s.MoveInQueue(city, 1, -1));
-        Assert.True(s.MoveInQueue(city, 2, -1));
+        Assert.True(s.MoveOrderTo(city, firstId, 0));
+        Assert.True(s.MoveOrderTo(city, thirdId, 1));
         Assert.Equal([first.Id, third.Id, second.Id], city.ProductionQueue.Select(o => o.ContentId));
         Assert.True(s.RemoveFromQueue(city, 0));
         Assert.Equal([third.Id, second.Id], city.ProductionQueue.Select(o => o.ContentId));

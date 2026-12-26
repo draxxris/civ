@@ -8,10 +8,13 @@ extend both through one registration API.
 
 1. **The base game is linked in; features are mods.** `Ariel.Rules` holds the rules
    modules: Foundation, World, Research, Economy, Cities, Military, Government, Peoples,
-   Relations, Diplomacy and Victory. `Ariel.Ai` holds the computer player, the base module `ai`. Their
-   content references each other, so none of them can be removed, and no mod can replace
-   one. Everything a game can run without is a mod: the main mods (Great People, Trade,
-   RangedCombat, AirCombat, Barbarians, Religion and GlobalWarming) that ship loaded, and the optional feature mods. A test builds and plays the base modules with no mod installed.
+   Relations, Diplomacy and Victory. `Ariel.Ai` holds the computer player, the base
+   module `ai`. Their content references each other, so none of them can be removed, and
+   no mod can replace their code. A mod may replace their content catalogs (see
+   Replacing content catalogs). Everything a game can run without is a mod: the main
+   mods (Great People, Trade, RangedCombat, AirCombat, Barbarians, Religion and
+   GlobalWarming) that ship loaded, and the optional feature mods. A test builds and
+   plays the base modules with no mod installed.
 2. **One registration API.** A base module registers terrain, techs, buildings, units,
    civics, map generators, commands, turn systems and state through the same
    `IModContext` a mod uses, and keeps its own content namespace (`cities:`,
@@ -37,27 +40,28 @@ extend both through one registration API.
   defaults, scouting).
 - `Ariel.Rules`: the rules modules, one folder each with its code, `mod.json` manifest,
   `data/` sidecars and `art/`. `BaseRules` lists them. The build stages manifests and
-  data to `rules/<Module>/` beside every host and symlinks `art/` there. `Contracts/` holds the
-  service interfaces, state components, commands and domain events of the base game
-  and of the seams mods fill; `Schema/` holds the content definitions
-  (`Ariel.Content.Schema`). `GameRules` implements `IRuleset` and is the typed root
-  of the base services. It references no mod assembly and not `Ariel.Ai`.
+  data to `rules/<Module>/` beside every host and symlinks `art/` there. `Contracts/`
+  holds the service interfaces, state components, commands and domain events of the base
+  game and of the seams mods fill; `Schema/` holds the content definitions
+  (`Ariel.Content.Schema`). `GameRules` implements `IRuleset` and is the typed root of
+  the base services. It references no mod assembly and not `Ariel.Ai`.
 - `Ariel.Ai`: the computer player (see Computer players below), one base module with id
   `ai` whose manifest is staged to `rules/Ai/`. It references `Ariel.Core` and
   `Ariel.Rules` only, never a mod or a mod's API. It owns the seams through which mods
   teach the AI their features: planners (`IAiPlanner`), production wishes
   (`IProductionWishes`) and valuers (`IAiValuer<TSubject>`).
-- `Ariel.Composition`: the composition root. `BaseGame` lists the base modules (the rules
-  modules and `ai`) and hands mods the host's copies of `Ariel.Rules` and `Ariel.Ai`
-  (`ModLoader.Share`); `GameContent` is the one place a host composes the base game
-  with mods. Every host (the client, tools, tests) composes through it, so none has to
-  remember a base module. No mod references it.
+- `Ariel.Composition`: the composition root. `BaseGame` lists the base modules (the
+  rules modules and `ai`) and hands mods the host's copies of `Ariel.Rules` and
+  `Ariel.Ai` (`ModLoader.Share`); `GameContent` is the one place a host composes the
+  base game with mods. Every host (the client, tools, tests) composes through it, so
+  none has to remember a base module. No mod references it.
 - `src/Mods/*`: mods, each its own DLL referencing `Ariel.Core` and `Ariel.Rules`, and
   `Ariel.Ai` when it contributes an AI planner, all with `Private="false"` because the
-  host supplies them. The loader hands a mod the host's copies, so types are shared. A mod may also
-  publish an API assembly in its `Api/` folder (see Mod APIs below); AirCombat,
-  Barbarians, Corporations, Espionage, Events, GlobalWarming, GreatPeople, ProjectsVictory,
-  RangedCombat, Religion, Revolution, ScriptedWonders, Trade and Votes do.
+  host supplies them. The loader hands a mod the host's copies, so types are shared. A
+  mod may also publish an API assembly in its `Api/` folder (see Mod APIs below);
+  AirCombat, Barbarians, Corporations, Espionage, Events, GlobalWarming, GreatPeople,
+  ProjectsVictory, RangedCombat, Religion, Revolution, ScriptedWonders, Trade and Votes
+  do.
 - `Ariel.Net`: lockstep sessions and reliable ordered transport. `InProcessHub` connects
   local peers.
 - `tests/Ariel.Tests/TestRuleset`: a small test-only game with its own content
@@ -67,9 +71,9 @@ extend both through one registration API.
 - `Ariel.Godot`: Godot view. Build separately with `mise run build:game`.
 - `Ariel.Tests`: contract, rule, client, save/replay and lockstep tests.
 
-The client uses the query contracts in `Ariel.Rules`, and shows what a mod adds through the
-screen contract (see Mod screens below). It references no mod, neither a mod's API nor its
-implementation, nor a test-ruleset assembly.
+The client uses the query contracts in `Ariel.Rules`, and shows what a mod adds through
+the screen contract (see Mod screens below). It references no mod, neither a mod's API
+nor its implementation, nor a test-ruleset assembly.
 
 The shipped mods are listed once, in `build/Mods.props`: `ArielMainMods`, and
 `ArielOptionalMods` (the optional feature mods, `ArielOptionalFeatureMods`, plus the
@@ -79,12 +83,11 @@ which makes each listed mod a build-order project reference
 (`ReferenceOutputAssembly="false"`), copies the main mods to `mods/` and, for a host
 that sets `StageOptionalMods`, the optional mods to `optional-mods/`, removes any other
 folder from those two, and links the base modules' `art/` under `rules/`. The client
-discovers both folders: main mods load by default, and optional mods are installed
-but off until the player enables them in the mod manager
-(`InstalledMod.EnabledByDefault`, which stays off when a user or `ARIEL_MODS` copy of
-a shipped optional mod wins). A saved profile always decides on its own. The sync
-check plays every optional feature mod by default; the build writes that list into its
-assembly.
+discovers both folders: main mods load by default, and optional mods are installed but
+off until the player enables them in the mod manager (`InstalledMod.EnabledByDefault`,
+which stays off when a user or `ARIEL_MODS` copy of a shipped optional mod wins). A
+saved profile always decides on its own. The sync check plays every optional feature mod
+by default; the build writes that list into its assembly.
 
 ## Determinism
 
@@ -203,8 +206,8 @@ acceptance checks.
   naval AI selects ports and landing edges with beach access. `VisibilityService` reads
   `Height` for sight: water and flat add 0, hills and raised flats add +1, peaks add +2.
   A terrain change after map creation (`ITerrainChanges`, used by the GlobalWarming mod)
-  clears the cliffs on a tile that becomes water and settles the tile and its
-  neighbours back to the height their ground implies.
+  clears the cliffs on a tile that becomes water and settles the tile and its neighbours
+  back to the height their ground implies.
 - Look. `TerrainSnapshot` carries `Heights`, `Cliffs` and `CliffLifts`. `TerrainField`
   raises the lifted side by up to `CliffRise` (0.22) over its whole tile and eases bare
   neighbouring ground up to it over `CliffRamp` (1.6), but a ramp never crosses a cliff:
@@ -228,8 +231,8 @@ acceptance checks.
   0.064 world units wide; pulling vertices onto the cliff line would flip triangles that
   cross it. `DrawPoint` finds the cliff line, and the rock wall stands against it. At a
   corner where two cliff edges meet, the intended look is a slight smoothing, not a
-  razor arris and not a broad rounded cove; `FilletAt` adds that fillet. A cliff with a bit but no
-  height step draws no wall, and `mise run validate` reports it.
+  razor arris and not a broad rounded cove; `FilletAt` adds that fillet. A cliff with a
+  bit but no height step draws no wall, and `mise run validate` reports it.
 - Rock scatter. Every known cliff whose lifted side is known carries a wall from the
   lifted side. A coastal cliff (`EdgeRocks`) draws 22 columns per edge on the waterline,
   with sea stacks and surf only where the lower side is water. A land/land cliff
@@ -269,12 +272,12 @@ and `MoveUnit`. After bulk data edits, `RebuildIndexes` restores the caches.
 
 ## Mod registration
 
-Each mod folder contains `mod.json`, the mod's DLL, the API assemblies it publishes
-or compiles against (see Mod APIs) and optional JSON sidecars. Dependencies
-determine load order. Ordinal mod ids break ties. Ids use `modid:name`. Registration
-requires the owning namespace. `references` names the mods whose content a mod's rows
-name, and `optionalReferences` the mods it names content of only when they are loaded: the
-mod registers those files after `IModContext.IsLoaded(modId)`, and the loader neither
+Each mod folder contains `mod.json`, the mod's DLL, the API assemblies it publishes or
+compiles against (see Mod APIs) and optional JSON sidecars. Dependencies determine load
+order. Ordinal mod ids break ties. Ids use `modid:name`. Registration requires the
+owning namespace. `references` names the mods whose content a mod's rows name, and
+`optionalReferences` the mods it names content of only when they are loaded: the mod
+registers those files after `IModContext.IsLoaded(modId)`, and the loader neither
 requires nor orders by them. Overrides can replace earlier content.
 
 - `ctx.Content<T>()` returns `ModRegistry<T>` for any `ContentDef` subtype.
@@ -285,31 +288,32 @@ requires nor orders by them. Overrides can replace earlier content.
 - `ContentDb.Services.Get<T>()` returns implementations in mod-load and registration
   order. A contract that is itself `IHasId` (planners, production wishes, valuers,
   production kinds) is found by the implementation's own id, so a second implementation
-  of it with an id already taken fails registration, during content load. Use it for seams with many implementations (`IModifierSource`,
-  `IRequirementEvaluator`, `IProductionKind`) and for a mod's own service. The two
-  many-implementation seams that clients and planners read, unit orders and support
-  fire, are also bound as lists on `GameRules` (below).
+  of it with an id already taken fails registration, during content load. Use it for
+  seams with many implementations (`IModifierSource`, `IRequirementEvaluator`,
+  `IProductionKind`) and for a mod's own service. The two many-implementation seams that
+  clients and planners read, unit orders and support fire, are also bound as lists on
+  `GameRules` (below).
 - `sim.Service<T>()` (or `content.Services.Find<T>()`) returns the one service
   registered under `T`, or null when no loaded mod registered one, and throws when
-  several did. It is the lookup for a contract one mod provides, above all an
-  interface of a mod's published API. The answer is cached per contract type once
-  content freezes (an array slot per type, no registry search), so planners and rule
-  code may call it on hot paths and from parallel AI scoring.
+  several did. It is the lookup for a contract one mod provides, above all an interface
+  of a mod's published API. The answer is cached per contract type once content freezes
+  (an array slot per type, no registry search), so planners and rule code may call it on
+  hot paths and from parallel AI scoring.
 - `sim.Rules()` (or `content.Rules()`) returns `GameRules`: one property per base
-  service (`Units`, `Combat`, `CityYields`, `Visibility`, `Relations`, ...), a
-  nullable property per base-owned seam one mod answers, and a list per seam many may
-  answer (see "The base game's seams" under Mod APIs). It has no property typed by a
-  mod's own service; a mod's service is found with `sim.Service<T>()`. `GameRules.Bind` fills them
+  service (`Units`, `Combat`, `CityYields`, `Visibility`, `Relations`, ...), a nullable
+  property per base-owned seam one mod answers, and a list per seam many may answer (see
+  "The base game's seams" under Mod APIs). It has no property typed by a mod's own
+  service; a mod's service is found with `sim.Service<T>()`. `GameRules.Bind` fills them
   from the registry once, when content freezes, so rule code reads a field instead of
-  searching the registry on every call. A base module still registers each service,
-  so service identity stays in the content hash.
+  searching the registry on every call. A base module still registers each service, so
+  service identity stays in the content hash.
 - A feature that gives units an order registers an `IUnitActionSource`, which offers
   ready-made `(id, label, command)` candidates for a unit. The client validates and
   lists every source's offers (`GameRules.UnitActions`) without naming the commands, so
   a mod adds an order without a client change. Artillery (the RangedCombat mod) and air
-  missions (the AirCombat mod) use it, and so does the base game's mission support, which
-  offers religion, corporation, spy and great person missions; cargo and promotions are still listed by the client
-  itself and should move to sources.
+  missions (the AirCombat mod) use it, and so does the base game's mission support,
+  which offers religion, corporation, spy and great person missions; cargo and
+  promotions are still listed by the client itself and should move to sources.
 - A feature that lets a unit hurt a tile without entering it registers an
   `ISupportFire`. AI assaults ask every kind in registration order
   (`GameRules.SupportFire`) for the command that fires a unit at the target, instead of
@@ -318,18 +322,18 @@ requires nor orders by them. Overrides can replace earlier content.
   owns the bombard and ranged-strike commands, their rules, its unit orders and its
   support fire. Military keeps what such fire acts on and offers it as entry points:
   `ICombatService.CityDefense`, `BombardResistance`, `DamageCityDefense`, `Collateral`
-  and `RecordStrike`, and `IUnitService.Effect` and `SpendAttack`. The unit and
-  building fields that describe the weapons and that the base game also reads
-  (`BombardRate` and `BombRange`, which the computer player's siege and naval planning
-  weigh, and `BombardDefense`, which city defence sums) stay in the base schema; the
-  strike accuracy only this mod reads is its own `UnitRangedCombatDef` row
+  and `RecordStrike`, and `IUnitService.Effect` and `SpendAttack`. The unit and building
+  fields that describe the weapons and that the base game also reads (`BombardRate` and
+  `BombRange`, which the computer player's siege and naval planning weigh, and
+  `BombardDefense`, which city defence sums) stay in the base schema; the strike
+  accuracy only this mod reads is its own `UnitRangedCombatDef` row
   (`BombAccuracyPercent`). Without the mod no fire is offered and siege units fight only
   in melee.
 - The AirCombat mod follows the same model for aircraft (see Air combat under the
-  military rules). It owns the air-mission command, rebasing, reconnaissance, air strikes,
-  bombing and interception, the unit panel's mission orders, and the computer player's
-  air planner and aircraft production. Military keeps where an aircraft may stand and
-  offers `IUnitService.ValidateRebase`, `Rebase` and `Destroy`, and
+  military rules). It owns the air-mission command, rebasing, reconnaissance, air
+  strikes, bombing and interception, the unit panel's mission orders, and the computer
+  player's air planner and aircraft production. Military keeps where an aircraft may
+  stand and offers `IUnitService.ValidateRebase`, `Rebase` and `Destroy`, and
   `ICombatService.CanDefend`, `AirStrikeModifier` and `AwardExperience`, beside the
   entry points ranged fire uses.
 - A mission is something a unit does where it stands, usually to the city it stands in.
@@ -343,17 +347,49 @@ requires nor orders by them. Overrides can replace earlier content.
   unit stands in or null, and `MissionResolved.City` is then -1; `MissionOrder.City` is
   the checked city of a mission that needs one. One command, `PerformMissionCommand`,
   carries them all. Religion (`religion:spread`, `religion:inquisition`,
-  `religion:shrine`), the Corporations mod (`corporations:spread`),
-  the Espionage mod (one `espionage:*` kind per spy mission) and the GreatPeople mod (one
-  `great_people:*` kind per great person action) are built on it. A mission collects its
-  own price and publishes its own event for what it changed. Planners still choose
-  missions per feature: the contract says what is possible and on what terms, not what
-  it is worth.
+  `religion:shrine`), the Corporations mod (`corporations:spread`), the Espionage mod
+  (one `espionage:*` kind per spy mission) and the GreatPeople mod (one `great_people:*`
+  kind per great person action) are built on it. A mission collects its own price and
+  publishes its own event for what it changed. Planners still choose missions per
+  feature: the contract says what is possible and on what terms, not what it is worth.
 - `ITurnSystem` retains explicit `(Order, Id)` execution order.
 
 Registries freeze after load. Definitions and their nested collections must not change
 after that point. The content hash includes canonical definitions, loaded mod
 ids/versions, command identities, service order and state-component identities.
+
+### Replacing content catalogs
+
+A mod that brings its own setting, such as a period game, names the catalogs it replaces
+in `mod.json`: `"replaces": ["research:TechDef", "military:UnitDef"]`, the owning mod
+and the row type. It works on a base module's catalogs and on another mod's.
+
+- A replaced catalog's rows are not read or registered. The replacing mod depends on the
+  owner and registers its own rows in its own namespace.
+- Attachments to a replaced row are dropped, and a `{link:id}` in prose to one is left
+  as text. Any other row that still names one fails the load, so the mod either
+  overrides that row or replaces its catalog too. An overridden row's references to
+  other rows may name what the overriding mod declares; its modifier keys and commerce
+  types are still checked as the owning module's, so a mod adds those by amendment.
+  Catalogs are closely linked: replacing the techs means replacing or overriding nearly
+  everything that requires one.
+- Two mods cannot replace one catalog.
+- `"excludes"` names mods that cannot share a game with this one. The mod manager leaves
+  them out while this mod is enabled, so choosing the setting is one choice.
+- Setup defaults that name a replaced row fall back to a loaded one. A mod can register
+  its own `ISetupPolicy`; the last policy with an answer wins.
+- Eras: a `hidden` era is never the default start, for one that only supplies the
+  technology and buildings a later start begins with. The client's set-up offers no
+  choice of era. `calendarPercent` places the date apart from `startPercent`, which
+  orders the eras.
+- A game speed's turn increments are all in months (`months`) or all in days (`days`,
+  with `months` 0), counted from 1 January of the rule constants' start year.
+- Code that looks content up by id, such as city and route appearance, has no entry for
+  new ids; the mod registers its own service for them.
+
+`tests/Ariel.Mods.Tests/CatalogReplacementTests.cs` is a working example: its stand-in
+conversion replaces every base catalog listed in its `Catalogs` table and is played by
+the computer.
 
 ### Mod APIs
 
@@ -361,9 +397,9 @@ A mod publishes its own API so that other mods, the client and tests can build o
 without the base game naming it. The API is a separate assembly, by convention
 `src/Mods/<Mod>/Api/Ariel.Mods.<Mod>.Api.csproj` (the mods' `Directory.Build.props`
 keeps `Api/` out of the mod project). It holds the mod's service interfaces, commands,
-domain events, saved state and content definitions, in the namespace
-`Ariel.Mods.<Mod>`, references only `Ariel.Core`, `Ariel.Rules` and other mods' APIs,
-and is marked `[assembly: ModApi("<mod id>")]`. The mod's manifest names it:
+domain events, saved state and content definitions, in the namespace `Ariel.Mods.<Mod>`,
+references only `Ariel.Core`, `Ariel.Rules` and other mods' APIs, and is marked
+`[assembly: ModApi("<mod id>")]`. The mod's manifest names it:
 `"api": "Ariel.Mods.<Mod>.Api.dll"`. The mod implements the API and registers its
 services under the API's interfaces.
 
@@ -373,88 +409,91 @@ the client and the tests:
 
 1. A copy already shared wins.
 2. Otherwise the host's copy: if the context that loaded `Ariel.Core` (the default
-   context, or Godot's own) resolves the name, because the host was compiled against
-   the API, that copy is shared.
+   context, or Godot's own) resolves the name, because the host was compiled against the
+   API, that copy is shared.
 3. Otherwise the copy in a mod folder is loaded once into a shared API context.
-   `ModLoader.FromDirectories` publishes the API every provider's manifest names
-   before any mod code runs, so the provider's copy wins over its consumers' copies.
+   `ModLoader.FromDirectories` publishes the API every provider's manifest names before
+   any mod code runs, so the provider's copy wins over its consumers' copies.
 
 A mod's load context sends every reference that is an API (a file marked `ModApi`) to
 that one copy; anything else a mod carries stays private to it. A consumer's build
-copies the APIs it compiles against into its own folder (a normal project reference),
-so it still loads when the provider is absent or disabled: the API types resolve and
+copies the APIs it compiles against into its own folder (a normal project reference), so
+it still loads when the provider is absent or disabled: the API types resolve and
 `sim.Service<T>()` returns null. The client and tools reference the APIs they present,
-so their output has the host copy. Copies in several mod folders are therefore
-expected and harmless. An API built against a different version than the shared copy
-binds to the shared copy anyway; change the API compatibly or bump the provider's
-manifest version.
+so their output has the host copy. Copies in several mod folders are therefore expected
+and harmless. An API built against a different version than the shared copy binds to the
+shared copy anyway; change the API compatibly or bump the provider's manifest version.
 
 Manifest fields and API use:
 
 - Compiling against another mod's API needs no manifest entry. Treat the provider as
   optional: check `sim.Service<T>()` for null and degrade. The client reads both
   published APIs this way.
-- List the provider in `dependencies` when the consumer cannot work without it, or
-  must register after it (to override its content, for example). Loading then
-  requires the provider, and it registers first. Services are looked up only after
-  content freezes, so using a service alone never needs registration order.
-- List the provider in `references` when the consumer's content refers to the
-  provider's content ids. That too requires the provider, without ordering.
+- List the provider in `dependencies` when the consumer cannot work without it, or must
+  register after it (to override its content, for example). Loading then requires the
+  provider, and it registers first. Services are looked up only after content freezes,
+  so using a service alone never needs registration order.
+- List the provider in `references` when the consumer's content refers to the provider's
+  content ids. That too requires the provider, without ordering.
 - Never make the base game reference a mod API. When base rules need an answer from a
   mod, the base game owns a small seam, named after the question it asks, and the mod
   implements it (below). Without the mod the base game applies its default. Base content
   names victories only by `VictoryIdentityDef`, which therefore stays in Foundation. No
   base row names a religion or a corporation, so neither has a base identity:
-  `ReligionDef` is the Religion API's and `CorporationDef` the Corporations API's, and each
-  type declares its leaf kind itself with `[ContentLeafKind]` (`religion`, `corporation`;
-  Religion's `ReligionConditionDef` adds `religion-condition`, see content-schema.md); `ProjectDef` belongs to the ProjectsVictory API,
-  while `VictoryDef` is the Victory module's, so a mod adds a victory as base content. The computer player follows the same rule: it knows no feature
-  mod, and a feature mod contributes the planner that plays it (`IAiPlanner`), the
-  production it wants (`IProductionWishes`) and what its content is worth to the AI
-  (`IAiValuer<TSubject>`, all below).
-- A mod's API interface may extend the seam it answers (`ITradeRouteService :
-  ICityTradeLinks`, `IRevolutionService : ICityUnrest`), and the mod registers its
-  service under both. A seam answered by a helper (a capital weight, a free-building
-  grant) is registered on its own.
+  `ReligionDef` is the Religion API's and `CorporationDef` the Corporations API's, and
+  each type declares its leaf kind itself with `[ContentLeafKind]` (`religion`,
+  `corporation`; Religion's `ReligionConditionDef` adds `religion-condition`, see
+  content-schema.md); `ProjectDef` belongs to the ProjectsVictory API, while
+  `VictoryDef` is the Victory module's, so a mod adds a victory as base content. The
+  computer player follows the same rule: it knows no feature mod, and a feature mod
+  contributes the planner that plays it (`IAiPlanner`), the production it wants
+  (`IProductionWishes`) and what its content is worth to the AI (`IAiValuer<TSubject>`,
+  all below).
+- A mod's API interface may extend the seam it answers
+  (`ITradeRouteService : ICityTradeLinks`, `IRevolutionService : ICityUnrest`), and the
+  mod registers its service under both. A seam answered by a helper (a capital weight, a
+  free-building grant) is registered on its own.
 
 #### The base game's seams
 
 Each seam lives in `Ariel.Rules/Contracts` beside the rules that ask it. A nullable
 `GameRules` property means one mod answers; a list means every registered answer counts.
 
-| Seam | `GameRules` | Asked by | Answered by | Without an answer |
-| --- | --- | --- | --- | --- |
-| `IUnitTrainingRule` | `TrainingRules` (list) | production eligibility, for why a city may not train a unit beyond its requirements | Corporations (executives with Realistic Guilds/Corporations, and an executive the training civilization's `CivilizationCorporationsDef` replaces or removes) | no unit is refused |
-| `IAirOperations` | `AirOperations` | production eligibility (aircraft), the intercept activity | AirCombat | aircraft are refused with "Air operations are unavailable"; no unit can stand on intercept |
-| `IBuildingRule` | `BuildingRules` (list) | production eligibility, for why a city may not build a building beyond its requirements; also the unit side through `IUnitTrainingRule` | Religion (a faith's buildings need it present or as the state religion; inquisitors need a state religion that allows them) | no building is refused |
-| `IRazeProtection` | `RazeProtections` (list) | conquest, before the raze roll of a city the computer player takes, beside its own reasons (a former capital, a world wonder, a strategic resource) | Religion (a holy city) | only the base reasons keep a city |
-| `IAttitudeSource` | `AttitudeSources` (list) | Diplomacy's attitude, for every pair; `AttitudeGrowth.Of` grows a counter towards a limit as the base reasons do | Religion (`religion:same_religion`, `religion:different_religion`, from its own counters) | personality, borders, wars, agreements, deals, civics and memories alone |
-| `IDealAppraiser` | `DealAppraiser` | the Diplomacy screen, to predict a computer leader's answer to a deal | the computer player (`ai`) | no prediction is shown |
-| `ICapitalWeight` | `CapitalWeights` (list) | Cities, when a lost capital moves | Religion (one per faith), Corporations (one per branch), GreatPeople (two per settled great person) | size, yields, level and culture alone |
-| `IFreeBuildingGrants` | `FreeBuildingGrants` (list) | Cities, for empire-wide free buildings | ScriptedWonders | only constructed buildings grant |
-| `ICityUnrest` | `CityUnrest` | Religion (inquisition compensation calms the city) and its planner, the great people planner | Revolution (the instability index) | no unrest; compensation is paid in gold |
-| `ICityTradeLinks` | `TradeLinks` | Religion, for natural spread | Trade | spread follows city connections only |
-| `ITradeTerms` | `TradeTerms` (list) | Relations (`MayTrade`, `FreeTrade`), so deals and trade routes | Diplomacy (embargoes in deals), Votes (sanctions, free trade) | teams at peace trade as their borders allow |
-| `ICivicRestrictions` | `CivicRestrictions` (list) | Government, when a player changes civics | Votes (forced civics) | only requirements, anarchy and the cooldown limit a change |
-| `ICombatLeaders` | `CombatLeaders` | Military, right after combat earns general points | GreatPeople (Great General births) | general points accumulate |
-| `IMovementBarrier` | `MovementBarriers` (list) | Military movement, before any unit moves without attacking | ScriptedWonders (border wonders, which bar only barbarians) | nothing bars a move |
-| `IEmbarkRule` | `EmbarkRules` (list) | Military movement, for a land or sea unit entering a plot its domain forbids (the cheapest `EntryCost` prices it, kept in the query's per-plot cost; routes do not count), for landing (`LandingEndsMoves`), for attacks from or onto such a plot (every `MayAttack` must allow), for whether an embarked unit has combat strength (`Defenceless` from any rule: it never defends, and an enemy entering its plot destroys it without a fight or capture) and, through `CanEmbark`, the pathfinder's guard against searching across water; also unloading and disbanding, which may leave cargo afloat | Embarkation (land units onto water once their team knows a technology) | no unit embarks: such plots are "Wrong domain" and land units only cross water as cargo |
-| `IRecurringCost` | `RecurringCosts` (list) | Economy's recurring costs, beside city maintenance, civics, units and supply; its total is added before inflation, so settlement, the forecast, AI affordability and the client total include it (ledger line `economy:feature_costs`) | Infrastructure (route and fort upkeep) | Economy's own costs only |
-| `IDeficitRelief` | `DeficitReliefs` (list) | Economy's gold reconcile, every turn a nation ends in debt, before it disbands units; units are disbanded only while net gold stays negative after a source shed something | Infrastructure (puts routes and forts in disrepair) | units are disbanded from the second turn in debt |
-| `IBuildUpkeep` | `BuildUpkeep` (list, summed; hundredths of gold) | the client's worker build tooltip ("+0.10 gold per turn"); the AI worker planner subtracts it from a job's value (gold counted as commerce) and takes no priced job while net gold is negative | Infrastructure (the upkeep a build adds or removes) | builds show no price |
-| `IBuildingFounder` | `Founders` (list) | Cities: production eligibility for a building that names something to found (`BuildingDef.Founds`, a `LeafReference` such as `{"kind": "religion", "id": "religion:buddhism"}`), and every `BuildingCompleted` | Religion (founding wonders, kind `religion`), Corporations (its own headquarters and Master Guilds, kind `corporation`) | such a building is refused with "Nothing founds what this building would found"; great people never construct one either way |
-| `IContentCheck` | (list, run once by `GameRules.Bind`) | the load, once content freezes, for invariants that read other mods' rows | Corporations (one founding building per corporation, no building or unit naming an undefined corporation, every executive trainable) | nothing is checked |
-| `ICityResourceSupply` | (list, read by `ResourceAccess.Supplied`) | `ResourceAccess.Counts` and Cities' city bonus set, for every city use of a resource (never for trade: `ResourceAccess.TradeCounts`) | Corporations (a branch's produced resource) | a city has only its network and deal copies |
-| `IProductionCompletion` | (registry) | Cities, for a finished order of a kind it does not own | ProjectsVictory (projects) | nothing |
-| `IVictoryCondition` | `VictoryConditions` (list) | the victory check, for each enabled `VictoryDef` by the condition its `Rule` names | Victory (conquest, domination, cultural, time), ProjectsVictory (the space race), Votes (the diplomatic victory) | a victory naming an unregistered condition fails the load, so the victory is simply absent |
-| `ITimerKind` | (registry, read by `ITimers`) | the Foundation timer store (Timers), for each timer by the kind it names | Events, Espionage, Revolution | starting a timer of an unregistered kind throws |
-| `IUnitActionSource`, `ISupportFire`, `IMission` | `UnitActions`, `SupportFire`, `MissionKinds` | the client, AI assaults, missions | base modules and mods | see above |
+| Seam                                            | `GameRules`                                      | Asked by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Answered by                                                                                                                                                  | Without an answer                                                                                                            |
+| ----------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `IUnitTrainingRule`                             | `TrainingRules` (list)                           | production eligibility, for why a city may not train a unit beyond its requirements                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Corporations (executives with Realistic Guilds/Corporations, and an executive the training civilization's `CivilizationCorporationsDef` replaces or removes) | no unit is refused                                                                                                           |
+| `IAirOperations`                                | `AirOperations`                                  | production eligibility (aircraft), the intercept activity                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | AirCombat                                                                                                                                                    | aircraft are refused with "Air operations are unavailable"; no unit can stand on intercept                                   |
+| `IBuildingRule`                                 | `BuildingRules` (list)                           | production eligibility, for why a city may not build a building beyond its requirements; also the unit side through `IUnitTrainingRule`                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Religion (a faith's buildings need it present or as the state religion; inquisitors need a state religion that allows them)                                  | no building is refused                                                                                                       |
+| `IRazeProtection`                               | `RazeProtections` (list)                         | conquest, before the raze roll of a city the computer player takes, beside its own reasons (a former capital, a world wonder, a strategic resource)                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Religion (a holy city)                                                                                                                                       | only the base reasons keep a city                                                                                            |
+| `ICitySiteSurvey`                               | `CitySites`                                      | the simulated start, for each nation's capital and further cities                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | the computer player (`ai`), with its `SitePlanner`                                                                                                           | the option does nothing: nations start with settlers                                                                         |
+| `IAttitudeSource`                               | `AttitudeSources` (list)                         | Diplomacy's attitude, for every pair; `AttitudeGrowth.Of` grows a counter towards a limit as the base reasons do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Religion (`religion:same_religion`, `religion:different_religion`, from its own counters)                                                                    | personality, borders, wars, agreements, deals, civics and memories alone                                                     |
+| `IDealAppraiser`                                | `DealAppraiser`                                  | the Diplomacy screen, to predict a computer leader's answer to a deal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | the computer player (`ai`)                                                                                                                                   | no prediction is shown                                                                                                       |
+| `ICapitalWeight`                                | `CapitalWeights` (list)                          | Cities, when a lost capital moves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Religion (one per faith), Corporations (one per branch), GreatPeople (two per settled great person)                                                          | size, yields, level and culture alone                                                                                        |
+| `IFreeBuildingGrants`                           | `FreeBuildingGrants` (list)                      | Cities, for empire-wide free buildings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | ScriptedWonders                                                                                                                                              | only constructed buildings grant                                                                                             |
+| `ICityUnrest`                                   | `CityUnrest`                                     | Religion (inquisition compensation calms the city) and its planner, the great people planner                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Revolution (the instability index)                                                                                                                           | no unrest; compensation is paid in gold                                                                                      |
+| `ICityTradeLinks`                               | `TradeLinks`                                     | Religion, for natural spread                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Trade                                                                                                                                                        | spread follows city connections only                                                                                         |
+| `ITradeTerms`                                   | `TradeTerms` (list)                              | Relations (`MayTrade`, `FreeTrade`), so deals and trade routes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Diplomacy (embargoes in deals), Votes (sanctions, free trade)                                                                                                | teams at peace trade as their borders allow                                                                                  |
+| `ICivicRestrictions`                            | `CivicRestrictions` (list)                       | Government, when a player changes civics                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Votes (forced civics)                                                                                                                                        | only requirements, anarchy and the cooldown limit a change                                                                   |
+| `ICombatLeaders`                                | `CombatLeaders`                                  | Military, right after combat earns general points                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | GreatPeople (Great General births)                                                                                                                           | general points accumulate                                                                                                    |
+| `IMovementBarrier`                              | `MovementBarriers` (list)                        | Military movement, before any unit moves without attacking                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | ScriptedWonders (border wonders, which bar only barbarians)                                                                                                  | nothing bars a move                                                                                                          |
+| `IEmbarkRule`                                   | `EmbarkRules` (list)                             | Military movement, for a land or sea unit entering a plot its domain forbids (the cheapest `EntryCost` prices it, kept in the query's per-plot cost; routes do not count), for landing (`LandingEndsMoves`), for attacks from or onto such a plot (every `MayAttack` must allow), for whether an embarked unit has combat strength (`Defenceless` from any rule: it never defends, and an enemy entering its plot destroys it without a fight or capture) and, through `CanEmbark`, the pathfinder's guard against searching across water; also unloading and disbanding, which may leave cargo afloat | Embarkation (land units onto water once their team knows a technology)                                                                                       | no unit embarks: such plots are "Wrong domain" and land units only cross water as cargo                                      |
+| `IRecurringCost`                                | `RecurringCosts` (list)                          | Economy's recurring costs, beside city maintenance, civics, units and supply; its total is added before inflation, so settlement, the forecast, AI affordability and the client total include it (ledger line `economy:feature_costs`)                                                                                                                                                                                                                                                                                                                                                                 | Infrastructure (route and fort upkeep)                                                                                                                       | Economy's own costs only                                                                                                     |
+| `IDeficitRelief`                                | `DeficitReliefs` (list)                          | Economy's gold reconcile, every turn a nation ends in debt, before it disbands units; units are disbanded only while net gold stays negative after a source shed something                                                                                                                                                                                                                                                                                                                                                                                                                             | Infrastructure (puts routes and forts in disrepair)                                                                                                          | units are disbanded from the second turn in debt                                                                             |
+| `IBuildUpkeep`                                  | `BuildUpkeep` (list, summed; hundredths of gold) | the client's worker build tooltip ("+0.10 gold per turn"); the AI worker planner subtracts it from a job's value (gold counted as commerce) and takes no priced job while net gold is negative                                                                                                                                                                                                                                                                                                                                                                                                         | Infrastructure (the upkeep a build adds or removes)                                                                                                          | builds show no price                                                                                                         |
+| `IBuildingFounder`                              | `Founders` (list)                                | Cities: production eligibility for a building that names something to found (`BuildingDef.Founds`, a `LeafReference` such as `{"kind": "religion", "id": "religion:buddhism"}`), and every `BuildingCompleted`                                                                                                                                                                                                                                                                                                                                                                                         | Religion (founding wonders, kind `religion`), Corporations (its own headquarters and Master Guilds, kind `corporation`)                                      | such a building is refused with "Nothing founds what this building would found"; great people never construct one either way |
+| `IContentCheck`                                 | (list, run once by `GameRules.Bind`)             | the load, once content freezes, for invariants that read other mods' rows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Corporations (one founding building per corporation, no building or unit naming an undefined corporation, every executive trainable)                         | nothing is checked                                                                                                           |
+| `ICityResourceSupply`                           | (list, read by `ResourceAccess.Supplied`)        | `ResourceAccess.Counts` and Cities' city bonus set, for every city use of a resource (never for trade: `ResourceAccess.TradeCounts`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Corporations (a branch's produced resource)                                                                                                                  | a city has only its network and deal copies                                                                                  |
+| `IProductionCompletion`                         | (registry)                                       | Cities, for a finished order of a kind it does not own                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | ProjectsVictory (projects)                                                                                                                                   | nothing                                                                                                                      |
+| `IVictoryCondition`                             | `VictoryConditions` (list)                       | the victory check, for each enabled `VictoryDef` by the condition its `Rule` names                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Victory (conquest, domination, cultural, time), ProjectsVictory (the space race), Votes (the diplomatic victory)                                             | a victory naming an unregistered condition fails the load, so the victory is simply absent                                   |
+| `ITimerKind`                                    | (registry, read by `ITimers`)                    | the Foundation timer store (Timers), for each timer by the kind it names                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Events, Espionage, Revolution                                                                                                                                | starting a timer of an unregistered kind throws                                                                              |
+| `IUnitActionSource`, `ISupportFire`, `IMission` | `UnitActions`, `SupportFire`, `MissionKinds`     | the client, AI assaults, missions                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | base modules and mods                                                                                                                                        | see above                                                                                                                    |
 
 Mods also consume each other's APIs directly, always as optional: Espionage asks the
 Revolution API to incite a revolt, Revolution asks the GreatPeople API whether a golden
 age calms a city, GreatPeople prices a trade mission from the Trade API, and Revolution
-(religious tension) and GreatPeople (prophets' shrines) read the Religion API. Each references the provider's `Api` project and treats a null
-`sim.Service<T>()` as "absent".
+(religious tension) and GreatPeople (prophets' shrines) read the Religion API. Each
+references the provider's `Api` project and treats a null `sim.Service<T>()` as
+"absent".
 
 #### Content attachments
 
@@ -463,83 +502,95 @@ to it instead of asking for a field on the other module's schema. The row type d
 from `ContentAttachment<TTarget>` in the mod's API and is an ordinary `ContentDef` in
 the attaching mod's namespace, with a `Target` naming the definition it is about. Trade
 attaches `CivicTradeDef` to civics (`trade:mercantilism` about
-`government:mercantilism`), Corporations `CivicCorporationsDef`, Religion `CivicReligionDef` (state religion, inquisitions, spread
-and the state-religion bonuses), Revolution `CivicRevolutionDef` and ProjectsVictory
-`CivicProjectsDef`.
+`government:mercantilism`), Corporations `CivicCorporationsDef`, Religion
+`CivicReligionDef` (state religion, inquisitions, spread and the state-religion
+bonuses), Revolution `CivicRevolutionDef` and ProjectsVictory `CivicProjectsDef`.
 
-The base schema keeps only the fields the base game reads, except fields kept for planned
-work: the advanced start costs and points (`AdvancedStart*`) and the nuclear fields
-(`AllowsNukes`, `AllowsNuclearStrikes`, `NukeImmune`, `NukeRange`, `NukeModifier`,
-`NukeExplosionRand`), which wait for the roadmap's advanced start and nuclear weapons. An
-attachment that keeps unread fields for rules its mod does not run yet says so on its
-type (`CivicDiplomacyDef`, `CivicTradeDef`, `CivicRevolutionDef`, `CivicProjectsDef`). A
-field that only a mod reads is
-that mod's attachment, one type per (mod, target type) named `<Target><Mod>Def`. A rule
-constant only a mod reads is a row about the base game's single `RuleConstantsDef`
-(`trade:rule_constants` about `foundation:rule_constants`, type `RuleConstantsTradeDef`),
-and a setting that varies by game speed, handicap, era or world size is a row about that
-speed, handicap, era or world size, so a mod's numbers sit beside the row they vary with. A
-mod reads a definition with no row as its type's `None`, whose values are the type
-defaults the base field had, so a missing row changes nothing. A field two mods read stays
-with the mod that owns the concept, and the other reads it through that mod's API, unless
-that would make one mod's rules depend on the other being loaded: `InterceptionPercent`
-(AirCombat interception and Espionage's spy interception) and `ConstructibleBuildings`
-(great people's buildings and Religion's shrines, whose prophets also come from
-technologies) stay in base. The mods' rows:
+The base schema keeps only the fields the base game reads, except fields kept for
+planned work: the advanced start costs and points (`AdvancedStart*`) and the nuclear
+fields (`AllowsNukes`, `AllowsNuclearStrikes`, `NukeImmune`, `NukeRange`,
+`NukeModifier`, `NukeExplosionRand`), which wait for the roadmap's advanced start and
+nuclear weapons. An attachment that keeps unread fields for rules its mod does not run
+yet says so on its type (`CivicDiplomacyDef`, `CivicTradeDef`, `CivicRevolutionDef`,
+`CivicProjectsDef`). A field that only a mod reads is that mod's attachment, one type
+per (mod, target type) named `<Target><Mod>Def`. A rule constant only a mod reads is a
+row about the base game's single `RuleConstantsDef` (`trade:rule_constants` about
+`foundation:rule_constants`, type `RuleConstantsTradeDef`), and a setting that varies by
+game speed, handicap, era or world size is a row about that speed, handicap, era or
+world size, so a mod's numbers sit beside the row they vary with. A mod reads a
+definition with no row as its type's `None`, whose values are the type defaults the base
+field had, so a missing row changes nothing. A field two mods read stays with the mod
+that owns the concept, and the other reads it through that mod's API, unless that would
+make one mod's rules depend on the other being loaded: `InterceptionPercent` (AirCombat
+interception and Espionage's spy interception) and `ConstructibleBuildings` (great
+people's buildings and Religion's shrines, whose prophets also come from technologies)
+stay in base. The mods' rows:
 
 - Trade: route slots and profit (`BuildingTradeDef`, `TechTradeDef`, `YieldTradeDef`,
   `WorldSizeTradeDef`, `RuleConstantsTradeDef`).
+
 - GreatPeople: which person a building or specialist produces, what a great person can
   do, golden age yields and length, and the per-speed and per-era great people percents
   (`BuildingGreatPeopleDef`, `UnitGreatPeopleDef`, `SpecialistGreatPeopleDef`,
   `YieldGreatPeopleDef`, `TechGreatPeopleDef`, `GameSpeedGreatPeopleDef`,
   `EraGreatPeopleDef`, `RuleConstantsGreatPeopleDef`).
+
 - Religion: a building's faith and its need for a religion or a state religion, faith
   spread, state religion yields and shrines (`BuildingReligionDef`), missionaries'
   spreads and the inquisitor (`UnitReligionDef`), a trait's non-state religion commerce
-  (`TraitReligionDef`), a leader's regard for shared and other faiths (`LeaderReligionDef`)
-  and the spread, decay, inquisition and conversion constants (`RuleConstantsReligionDef`).
-  What it adds to base rows amends them: the Shaolin Temple's promotion and the throne
-  room's palace alternatives (`BuildingGrantsReligionDef`), the great prophet's shrines
-  and the crusader's and Shaolin monk's promotions (`UnitGrantsReligionDef`), each
-  civilization's religious buildings and units and its starting Folklore
-  (`CivilizationReligionDef`) and the leaders' memory weights for accepted and refused
-  faiths and their favourite civics among Religion's (`LeaderReligionDef`). The amending fields of buildings and
-  units live in their own `Grants` types because Espionage amends `BuildingReligionDef`
-  rows, and an amended row may not amend. GreatPeople, which skips shrines when a great
-  person builds, reads `BuildingReligionDef` through the Religion API it already
-  references.
+  (`TraitReligionDef`), a leader's regard for shared and other faiths
+  (`LeaderReligionDef`) and the spread, decay, inquisition and conversion constants
+  (`RuleConstantsReligionDef`). What it adds to base rows amends them: the Shaolin
+  Temple's promotion and the throne room's palace alternatives
+  (`BuildingGrantsReligionDef`), the great prophet's shrines and the crusader's and
+  Shaolin monk's promotions (`UnitGrantsReligionDef`), each civilization's religious
+  buildings and units and its starting Folklore (`CivilizationReligionDef`) and the
+  leaders' memory weights for accepted and refused faiths and their favourite civics
+  among Religion's (`LeaderReligionDef`). The amending fields of buildings and units
+  live in their own `Grants` types because Espionage amends `BuildingReligionDef` rows,
+  and an amended row may not amend. GreatPeople, which skips shrines when a great person
+  builds, reads `BuildingReligionDef` through the Religion API it already references.
+
 - Corporations: executives' spreads, the per-handicap and per-world-size maintenance
   percents, and a civilization's overrides of the mod's own executives
   (`UnitCorporationsDef`, `HandicapCorporationsDef`, `WorldSizeCorporationsDef`,
-  `CivilizationCorporationsDef`). It also registers `BuildingGreatPeopleDef` rows, the Great
-  People mod's type, about its own founding buildings.
-- Espionage: spies and counter-spies (`UnitEspionageDef`), and what it adds to base rows,
-  which amend their targets (see "Content amendments"): espionage amounts, spy slots and
-  free spies on buildings (`BuildingEspionageDef`), civics' espionage and spy specialist
-  effects (`CivicEspionageDef`), traits' and specialists' espionage (`TraitEspionageDef`,
-  `SpecialistEspionageDef`), a civilization's versions of the mod's spy units
-  (`CivilizationEspionageDef`) and each leader's attitude to a caught spy
-  (`LeaderEspionageDef`).
+  `CivilizationCorporationsDef`). It also registers `BuildingGreatPeopleDef` rows, the
+  Great People mod's type, about its own founding buildings.
+
+- Espionage: spies and counter-spies (`UnitEspionageDef`), and what it adds to base
+  rows, which amend their targets (see "Content amendments"): espionage amounts, spy
+  slots and free spies on buildings (`BuildingEspionageDef`), civics' espionage and spy
+  specialist effects (`CivicEspionageDef`), traits' and specialists' espionage
+  (`TraitEspionageDef`, `SpecialistEspionageDef`), a civilization's versions of the
+  mod's spy units (`CivilizationEspionageDef`) and each leader's attitude to a caught
+  spy (`LeaderEspionageDef`).
+
 - Votes: a seat building's forced candidacy, in the `BuildingVotesDef` row that already
   names its council.
+
 - AirCombat: mission range, strike limit, bombing, evasion and strike damage
   (`UnitAirCombatDef`, `ImprovementAirCombatDef`, `RuleConstantsAirCombatDef`).
+
 - RangedCombat: strike accuracy (`UnitRangedCombatDef`).
-- Barbarians: when barbarians first appear and how much unclaimed land or water feeds one
-  (`HandicapBarbariansDef`, `GameSpeedBarbariansDef`, `EraBarbariansDef`).
+
+- Barbarians: when barbarians first appear and how much unclaimed land or water feeds
+  one (`HandicapBarbariansDef`, `GameSpeedBarbariansDef`, `EraBarbariansDef`).
+
 - GlobalWarming: a feature's defence against warming (`FeatureGlobalWarmingDef`).
 
 - Loading validates an attachment like any definition: `ModLoader.Json` rejects an
-  unknown property, `Target` is a content reference to `TTarget` (a missing id or one
-  of another kind fails), and the target's mod must be in the attaching mod's
-  `references` or `dependencies`.
+  unknown property, `Target` is a content reference to `TTarget` (a missing id or one of
+  another kind fails), and the target's mod must be in the attaching mod's `references`
+  or `dependencies`.
+
 - When content freezes, `ContentDb` indexes one row per (attachment type, target). Two
   rows of one type about one definition fail the load, because the type's owner could
   not know which to read; another mod that wants to change an attached row overrides it
   by id, like any definition.
+
 - Attachments are definitions, so they are in the content hash: changing attached data
   changes the hash that saves and multiplayer sessions compare.
+
 - The owner reads its row with `content.Attachment<T>(target)`, which is null when no
   row exists (the row's defaults then apply). Presentation reads every row with
   `content.AttachmentsOf(target)`; a row that implements `IDescribedContent` describes
@@ -550,18 +601,18 @@ civics) the same way: it came from a mod, and an attachment keeps its rows in it
 namespace and file, so any mod can still attach a row to its own civics.
 
 Attachments replace typed fields where the reading module is a mod or, like Diplomacy,
-attaches its rows to another module's definitions. A rule the base
-game applies to any calculation is an open effect instead (Modifiers and ledgers).
+attaches its rows to another module's definitions. A rule the base game applies to any
+calculation is an open effect instead (Modifiers and ledgers).
 
 #### Content amendments
 
 An attachment is read by its own mod. When a mod's content belongs in a field every
 reader of the target already reads (the espionage a building gives is one more amount in
-its `CommerceChanges`, read by the city yield code, the pedia and the AI), the attachment
-amends its target instead: a property marked `[AmendsTarget]` adds into the target's
-property of the same name and type when content freezes, after the commerce types are
-indexed and before attachments are indexed and content is hashed. The base row names
-nothing of the mod, and without the mod nothing is added.
+its `CommerceChanges`, read by the city yield code, the pedia and the AI), the
+attachment amends its target instead: a property marked `[AmendsTarget]` adds into the
+target's property of the same name and type when content freezes, after the commerce
+types are indexed and before attachments are indexed and content is hashed. The base row
+names nothing of the mod, and without the mod nothing is added.
 
 - A commerce vector is summed (over `CommerceTypes.Zero`, so the result carries every
   loaded type); an immutable array is appended to; an immutable dictionary is merged,
@@ -570,14 +621,14 @@ nothing of the mod, and without the mod nothing is added.
   is empty (null), such as the promotion a base building grants when that promotion is a
   mod's; amending a set value is a load error, so an amendment only adds and never
   overrides: replacing a value is an override by id.
-- Requirements take alternatives only. Every attachment has its own `Requirements`, so the
-  amending field names its target field (`[AmendsTarget(nameof(Requirements))]`) and is a
-  map from the id of a leaf that is already an alternative of one `any` group of the
-  target's requirements to the requirements that join that group after its own. A key that
-  names no such group, or several, is a load error; nothing is removed or tightened.
-  Religion's `BuildingGrantsReligionDef` adds the Apadana Palace and the Alhambra beside
-  the palace in the throne room's palace group, so without the mod the base row accepts
-  the palace, the Great Palace and Versailles only.
+- Requirements take alternatives only. Every attachment has its own `Requirements`, so
+  the amending field names its target field (`[AmendsTarget(nameof(Requirements))]`) and
+  is a map from the id of a leaf that is already an alternative of one `any` group of
+  the target's requirements to the requirements that join that group after its own. A
+  key that names no such group, or several, is a load error; nothing is removed or
+  tightened. Religion's `BuildingGrantsReligionDef` adds the Apadana Palace and the
+  Alhambra beside the palace in the throne room's palace group, so without the mod the
+  base row accepts the palace, the Great Palace and Versailles only.
 - Rows apply in ordinal id order, so the result does not depend on mod load order. The
   amended definition keeps its id and owner; the target's reference attributes apply to
   the amending field, checked against the amending row's mod, which must declare every
@@ -588,11 +639,12 @@ nothing of the mod, and without the mod nothing is added.
   mod must be referenced. Two mods that amend one definition use their own types. A row
   that amends another amending row is an error.
 - A mod amends a definition of a mod it does not need by listing that mod in
-  `optionalReferences` and registering the file only when `IModContext.IsLoaded` says the
-  mod is there (Espionage amends the Religion mod's Alhambra and the Corporations mod's
-  Mapster headquarters this way).
+  `optionalReferences` and registering the file only when `IModContext.IsLoaded` says
+  the mod is there (Espionage amends the Religion mod's Alhambra and the Corporations
+  mod's Mapster headquarters this way).
 - The amended values are in the content hash. The merge runs once per content load, over
-  only the amending rows (the amending properties of each type are found once and cached).
+  only the amending rows (the amending properties of each type are found once and
+  cached).
 
 ## Setup and presentation services
 
@@ -605,16 +657,18 @@ Mods register these contracts through `ctx.RegisterService<T>()`:
   Display-order ties use ordinal ids.
 - `ISetupPolicy.GameOptions(ContentDb)` supplies optional setup game options.
   `GameCatalog.GameOptions` aggregates these options for the setup screen.
-  `SimulationSettings.GameOptions` records enabled option choices.
-  `Simulation.IsOptionEnabled(string id)` checks option state during play. The setup
-  screen displays checkboxes for implemented simulation options. Remaining option
-  definitions in `src/Ariel.Rules/Foundation/data/game-option.json` remain deferred as a future
-  pending item.
+  `SimulationSettings.GameOptions` records enabled option choices. The single-player
+  setup screen starts its checkboxes from the player's last choices
+  (`MapSetupPreferences.GameOptions`, which keeps only those that differ from the
+  option's default). `Simulation.IsOptionEnabled(string id)` checks option state during
+  play. The setup screen displays checkboxes for implemented simulation options.
+  Remaining option definitions in `src/Ariel.Rules/Foundation/data/game-option.json`
+  remain deferred as a future pending item.
 - Settings that only change how fast this computer runs a game are not game options.
-  `ClientPreferences` (`user://preferences.json`) keeps them outside saves, the state hash
-  and lobbies, and the setup screen shows them under "This computer". The only one is the
-  experimental "Parallel AI planning" (see the AI waves section); each peer of a networked
-  game chooses it independently, since it cannot change a result.
+  `ClientPreferences` (`user://preferences.json`) keeps them outside saves, the state
+  hash and lobbies, and the setup screen shows them under "This computer". The only one
+  is the experimental "Parallel AI planning" (see the AI waves section); each peer of a
+  networked game chooses it independently, since it cannot change a result.
 - `IProductionKind` supplies a queue-kind id, tab label, continuous-production flag,
   content candidates, and definition lookup. It also supplies base costs, eligibility
   visibility, validation, and production calculations. The client builds tabs and
@@ -657,31 +711,31 @@ orders can use the gaps between slots.
 Orders from `PlayerBegin` through `Map - 1` require
 `IPlayerTurnSystem.Run(Simulation, int player)`. The scheduler completes this interval
 for one player before the next player, in ascending player-id order. Other orders use
-`ITurnSystem.Run(Simulation)` once per boundary. The test ruleset's orders lie
-outside the player interval.
+`ITurnSystem.Run(Simulation)` once per boundary. The test ruleset's orders lie outside
+the player interval.
 
-| Constant             | Order | Work                            |
-| -------------------- | ----: | ------------------------------- |
-| `GameBegin`          |     0 | Global begin hooks              |
-| `PlayerBegin`        |  1000 | Player timers and caches        |
-| `AssignWork`         |  1100 | City work assignments           |
-| `Gold`               |  2000 | Treasury settlement             |
-| `Research`           |  2100 | Research and discoveries        |
-| `CommerceSpending`   |  2200 | Commerce a feature spends       |
-| `Economy`            |  2300 | Taxes, consumption, inflation   |
-| `CityGrowth`         |  4000 | Food, growth, starvation        |
-| `CityCulture`        |  4100 | City culture                    |
-| `CityPlotCulture`    |  4200 | Plot culture and borders        |
-| `CityProduction`     |  5000 | Production eligibility and work |
-| `CityCompletion`     |  5100 | Completion effects              |
-| `CityPostProduction` |  6000 | Decay and later city rules      |
-| `PlayerEnd`          |  7000 | Remaining player maintenance    |
-| `Units`              |  8000 | Units and worker progress       |
-| `Map`                |  9000 | Improvements and map updates    |
-| `Spawns`             |  9100 | Spawns (Barbarians at 9101)     |
+| Constant             | Order | Work                                                |
+| -------------------- | ----: | --------------------------------------------------- |
+| `GameBegin`          |     0 | Global begin hooks                                  |
+| `PlayerBegin`        |  1000 | Player timers and caches                            |
+| `AssignWork`         |  1100 | City work assignments                               |
+| `Gold`               |  2000 | Treasury settlement                                 |
+| `Research`           |  2100 | Research and discoveries                            |
+| `CommerceSpending`   |  2200 | Commerce a feature spends                           |
+| `Economy`            |  2300 | Taxes, consumption, inflation                       |
+| `CityGrowth`         |  4000 | Food, growth, starvation                            |
+| `CityCulture`        |  4100 | City culture                                        |
+| `CityPlotCulture`    |  4200 | Plot culture and borders                            |
+| `CityProduction`     |  5000 | Production eligibility and work                     |
+| `CityCompletion`     |  5100 | Completion effects                                  |
+| `CityPostProduction` |  6000 | Decay and later city rules                          |
+| `PlayerEnd`          |  7000 | Remaining player maintenance                        |
+| `Units`              |  8000 | Units and worker progress                           |
+| `Map`                |  9000 | Improvements and map updates                        |
+| `Spawns`             |  9100 | Spawns (Barbarians at 9101)                         |
 | `Environment`        |  9200 | Global warming (GlobalWarming mod), global founding |
-| `Visibility`         |  9500 | Team sight                      |
-| `GameEnd`            |  9900 | Pre-end hooks                   |
+| `Visibility`         |  9500 | Team sight                                          |
+| `GameEnd`            |  9900 | Pre-end hooks                                       |
 
 These slots follow `CvPlayer::doTurn` and the city pipeline: gold precedes research, and
 growth and culture precede production. Cities processes all owned cities at each city
@@ -701,24 +755,24 @@ presentation semantics.
 
 ## Feature ruleset setup
 
-The kernel requires exactly one registered `IRuleset`; `ContentDb.Ruleset` resolves it at
-freeze. The base game's is `GameRules`, registered by Foundation. It requires
+The kernel requires exactly one registered `IRuleset`; `ContentDb.Ruleset` resolves it
+at freeze. The base game's is `GameRules`, registered by Foundation. It requires
 `SimulationSettings.WorldSize` and fails with a clear error without one. Settings
-include `WorldSize`, `GameSpeed`,
-`Handicap`, `StartingEra`, and one entry in `Leaders` per player. Empty speed, handicap,
-era, and generator ids resolve through mod-registered `ISetupPolicy` services before
-generation. Explicit ids remain unchanged. `Simulation.Settings` stores the resolved
-ids, and saves retain them. World supplies its generator default. Foundation supplies
-the speed, handicap, era, and setup-screen world-size defaults. The test ruleset
-supplies its own generator default. Without a generator policy, Core selects the first
-loaded generator in ordinal id order. Core never selects a world size implicitly. An optional `Civilizations` entry resolves a
+include `WorldSize`, `GameSpeed`, `Handicap`, `StartingEra`, and one entry in `Leaders`
+per player. Empty speed, handicap, era, and generator ids resolve through mod-registered
+`ISetupPolicy` services before generation. Explicit ids remain unchanged.
+`Simulation.Settings` stores the resolved ids, and saves retain them. World supplies its
+generator default. Foundation supplies the speed, handicap, era, and setup-screen
+world-size defaults. The test ruleset supplies its own generator default. Without a
+generator policy, Core selects the first loaded generator in ordinal id order. Core
+never selects a world size implicitly. An optional `Civilizations` entry resolves a
 leader shared by multiple civilizations. An incompatible selection fails before
 generation.
 
 Foundation resolves dimensions from `WorldSizeDef.GridWidth/GridHeight` times the source
 landscape-cell scale of four. Standard therefore contains 84 × 52 = 4368 plots, with
-east–west wrap. `State.Map` holds the effective map. `Settings.Map` is the literal map
-a ruleset without world sizes uses, as the test ruleset does.
+east–west wrap. `State.Map` holds the effective map. `Settings.Map` is the literal map a
+ruleset without world sizes uses, as the test ruleset does.
 
 Foundation creates teams and grants civilization and handicap starting technologies.
 Civilization free-unit classes resolve through `UnitOverrides`, including explicit
@@ -734,6 +788,99 @@ starts with grass and forest near the center. Normalization never changes water,
 or resource plots. Impossible spacing produces a setup error, not overlapping starts.
 The harness `tests/Ariel.Mods.Tests/GameFactory.cs` creates full headless games through
 this API.
+
+### Late starts
+
+A game that starts after the ancient era teaches every team all technologies of the
+earlier eras (`PlayerRoster.AddEarlierTechs`, eras ordered by `StartPercent`), with or
+without a simulated start, and so does a nation that joins later. Disabled and
+repeatable technologies are left out. No discovery is announced, so nothing counts as
+first discovered and no discovery reward is paid. Civics open up but nations still begin
+on their starting civics. Barbarians, where they appear, copy what most teams know, so
+these come to them too. Ancient starts are unaffected.
+
+The computer player does not yet cope with this. In 60-turn industrial and modern games
+some AI nations run out of gold and lose their army, and they found fewer cities than
+without the grant, with or without a simulated start. Its early switch to every civic is
+part of the cause; stopping the switch did not remove all of it.
+
+### Simulated start
+
+The game option `foundation:gameoption_simulated_start` (off by default; a mod turns it
+on by overriding its `default`) starts every nation established. The starting era sets
+the size: `EraDef.SimulatedStartCities` (capital included; zero switches it off for that
+era) and `SimulatedStartDefenders` (city defenders per city).
+`Foundation/SimulatedStart` runs inside `GameRules.Complete`, so every host builds the
+same world from the same settings, after start selection and normalization, which it
+does not change.
+
+- Capitals are founded first, then one city per nation per round, in player order, so
+  moving first does not win all the good land.
+- A capital takes the best site within 2 tiles of the start position. Later cities go
+  where the computer player would put them (`ICitySiteSurvey`, answered by `SitePlanner`
+  with the whole map known). Every site passes `ICityCommandService.ValidateSite`, the
+  rules a settler is held to, and lies on land the nation can walk from its start: no
+  water crossing, so no overseas colonies, and every city can be joined by road.
+- A nation gets as many cities as fit and there is no second attempt: a cramped nation
+  has fewer. One with none keeps its settlers and starts as usual. Otherwise its
+  settlers (every unit that can found) are not granted; its other starting units stand
+  in the capital, which becomes `Player.StartingPlot`.
+- Each nation's cities are joined along the shortest walks from the capital with the
+  best route it knows, or before it knows any, the least route there is. The nation's
+  team is shown those tiles, since trade only crosses land it has revealed.
+- `GameRules.StartsWithCities` tells the computer player that the opening is over, so it
+  holds settlers to the economy gates from the first turn. Without this, ancient-era
+  nations kept adding cities and far more cities broke away. Some nations still run out
+  of gold in ancient-era games.
+
+Once all cities exist, their borders widen (`SimulatedStartCultureLevels`: 1 culture
+level up to medieval, 2 from renaissance to modern, 3 after) and the nation is shown the
+land they claim, since a border gives no sight. Then roads are laid, buildings given,
+land improved and sizes set:
+
+- **Buildings**: from eras before the starting one, so an ancient start has none. They
+  are chosen by what they would change in the city, never by id: up to
+  `SimulatedStartHappinessBuildings`, then `SimulatedStartHealthBuildings`, then
+  `SimulatedStartCommerceBuildings` (at most 3, 3 and 2). Only ordinary buildings the
+  city could produce count: no wonder or other limited building, seat of government or
+  founder. None may cost the city food, and a commerce building none of its happiness or
+  health. A nation's cities are ranked by one trial, and each city checks again before
+  it is given one.
+- **Improvements** (`SimulatedStartImprovesLand`): no improvement is named in code or
+  era data. Among all builds that lay an improvement and that some worker unit performs,
+  those the nation could make on the tile (`IWorkerBuildService.ValidateUnmanned`) are
+  sorted by what they give: more food, more production at no loss of food, or a
+  settlement line. A settlement line starts at an improvement that nothing upgrades
+  into, that upgrades, and that gives commerce only (the cottage).
+  `SimulatedStartSettlementGrowth` steps it up `ImprovementUpgrade` while the nation
+  knows each stage (0 ancient and classical, 1 medieval and renaissance, 2 industrial, 3
+  later). Improved tiles are left alone, a resource tile takes only an improvement that
+  works it and also stands on open ground or hills, ground that needs no clearing comes
+  first, and no gold or chop production changes hands. A kind the content lacks is
+  skipped. A build counts when any worker unit in the content performs it, whether or
+  not the nation has that unit. Overriding a base worker unit from a test mod to add a
+  build failed reference validation, so a mod's own builds were given to a worker unit
+  of its own.
+- **Size**: `SimulatedStartPopulation` and `SimulatedStartCapitalPopulation` are
+  ceilings (2 to 9 for cities and 3 more for capitals, ancient to future). Each city
+  grows one size at a time, laying food until the size holds, and stays at the largest
+  that held: no food deficit, no angry citizen, and either spare happiness or a
+  citizen's food to spare, so one more unhappiness does not starve it. Other cities stay
+  below their capital unless the capital holds only one. Shipped starts average from 2.0
+  (ancient) to 8.9 (future) for cities and from 4.2 to 11.9 for capitals. Each city
+  starts with half its growth threshold of food in store, so a passing shortfall (a tile
+  changing hands as neighbours are founded) does not shrink it.
+- **Production building**: `EraDef.ProductionBuilding` names the general production
+  building an era introduces; a simulated start gives every city the one from the latest
+  earlier era that names one, or the civilization's own version of it. Shipped: forge,
+  foundry, factory, manufacturing plant and nanofactory. A city that building would
+  leave unfed gets the one before it.
+
+`SimulatedStartFoodTests` (E2E) plays these starts and fails on a first-turn food
+deficit or angry citizen, or a city starving below its starting size in 30 turns.
+
+Not done: resource hookup, and workers beyond what the era and handicap already grant
+(none in the ancient era).
 
 ## World services
 
@@ -767,20 +914,19 @@ Clients and mods reach these contracts through `sim.Rules()`:
   says whether a feature may stand on a plot as it is. `Begin(Simulation)` opens an
   `ITerrainChangePass`; its `Change(TileId, string terrain, string? feature)` sets both,
   settles heights and cliffs (`CliffRules.AfterTerrainChange`), drops a feature that no
-  longer fits and then publishes `TerrainChanged`, and disposing the pass rebuilds
-  areas and lake flags once if any change turned land to water or back. World refreshes
-  sight on `TerrainChanged`, and Military moves the units a flood strands to an adjacent
-  plot the whole stack can stand on, or loses them. The caller clears whatever else the
-  change means, such as the plot's improvement. Worker terrain changes do not go
-  through it yet.
+  longer fits and then publishes `TerrainChanged`, and disposing the pass rebuilds areas
+  and lake flags once if any change turned land to water or back. World refreshes sight
+  on `TerrainChanged`, and Military moves the units a flood strands to an adjacent plot
+  the whole stack can stand on, or loses them. The caller clears whatever else the
+  change means, such as the plot's improvement. Worker terrain changes do not go through
+  it yet.
 - `IPlotClearance` (`GameRules.PlotClearance`) is World's one rule for taking a
   `PlotPart` (route or improvement) off a plot, shared by pillage, air bombing and the
-  dismantle builds.
-  `Refusal(Simulation, TileId, PlotPart)` explains why it cannot (nothing there, a city
-  plot, a goody hut or permanent improvement). `Remove` drops the plot's build progress
-  and takes the route entirely or steps the improvement down to its
-  `ImprovementPillage` replacement, returning a `PlotRemoval`. It publishes nothing and
-  leaves sight to the caller when the improvement counted as a city.
+  dismantle builds. `Refusal(Simulation, TileId, PlotPart)` explains why it cannot
+  (nothing there, a city plot, a goody hut or permanent improvement). `Remove` drops the
+  plot's build progress and takes the route entirely or steps the improvement down to
+  its `ImprovementPillage` replacement, returning a `PlotRemoval`. It publishes nothing
+  and leaves sight to the caller when the improvement counted as a city.
 - `IStartingPositionService.Select(Simulation, int count)` selects locations without
   mutation.
 - `IStartingPositionService.Normalize(Simulation, IReadOnlyList<TileId>)` applies
@@ -840,13 +986,14 @@ steps down as pillage would), pay nothing and publish `PlotDismantled`; they wor
 where `IPlotClearance.Refusal` allows and never in foreign territory.
 `world:repair_route` and `world:repair_improvement` are legal only while that part is in
 `Plot.Disrepair`, clear its bit and publish `PlotRepaired`. Previews project both. The
-client labels them with the part's name ("Dismantle: Road"). The AI worker planner
-plans repairs, ranking a plot in disrepair above new work (a decayed road on its planned
-network counts as road work), and never dismantles. `FeatureProduction` names the nearest owned city and the
-production grant. Cities must subscribe to apply overflow. Improvement upgrades require
-worked turns or an outside-borders target, plus the target's technology. City disorder
-or empire anarchy suspends discovery, mine exhaustion, and normal upgrades. Genuinely
-unworked tiles retain the existing outside-borders upgrade exception.
+client labels them with the part's name ("Dismantle: Road"). The AI worker planner plans
+repairs, ranking a plot in disrepair above new work (a decayed road on its planned
+network counts as road work), and never dismantles. `FeatureProduction` names the
+nearest owned city and the production grant. Cities must subscribe to apply overflow.
+Improvement upgrades require worked turns or an outside-borders target, plus the
+target's technology. City disorder or empire anarchy suspends discovery, mine
+exhaustion, and normal upgrades. Genuinely unworked tiles retain the existing
+outside-borders upgrade exception.
 
 At `TurnPhase.Map`, `ImprovementTurnSystem` processes feature evolution and resource
 discovery. Feature disappearance rolls (`FeatureDef.Disappearance`) can remove temporary
@@ -858,20 +1005,22 @@ resource discovery. Resources never run out: no mine or deposit is ever used up.
 Global warming is the GlobalWarming mod (`src/Mods/GlobalWarming`, id `global_warming`,
 a main mod); without it the world never warms. Its turn system
 (`global_warming:warming`) runs at `TurnPhase.Environment`. The mod keeps each feature's
-warming defence in its own `FeatureGlobalWarmingDef` rows (`data/feature-global-warming.json`,
-in its API `Ariel.Mods.GlobalWarming.Api`); the base game keeps the rest of what it reads:
-the `GLOBAL_WARMING_*` rule constants and `ICityWellbeingService.EnvironmentalUnhealth`.
-Global warming defense sums map features (`FeatureGlobalWarmingDef.WarmingDefense`), doubled for players with active health civics
-(`TREEHUGGER_DEFENSE_BONUS`), scaled by `GLOBAL_WARMING_FOREST` per land plot. City
-pollution sums building unhealthiness (`GLOBAL_WARMING_UNHEALTH_WEIGHT`), bonus
+warming defence in its own `FeatureGlobalWarmingDef` rows
+(`data/feature-global-warming.json`, in its API `Ariel.Mods.GlobalWarming.Api`); the
+base game keeps the rest of what it reads: the `GLOBAL_WARMING_*` rule constants and
+`ICityWellbeingService.EnvironmentalUnhealth`. Global warming defense sums map features
+(`FeatureGlobalWarmingDef.WarmingDefense`), doubled for players with active health
+civics (`TREEHUGGER_DEFENSE_BONUS`), scaled by `GLOBAL_WARMING_FOREST` per land plot.
+City pollution sums building unhealthiness (`GLOBAL_WARMING_UNHEALTH_WEIGHT`), bonus
 unhealthiness (`GLOBAL_WARMING_BONUS_WEIGHT`), and dirty power
 (`GLOBAL_WARMING_POWER_WEIGHT`). City wellbeing queries derive pollution from active
 building and resource rules because city power outage state is absent. Warming rolls
 consume probabilities and degrade random non-city plots. Degradation steps follow snow
 to tundra or marsh, grass, plains, desert, and coast. Tile degradation clears
-improvements (and a flooded plot's route) and changes the plot through `ITerrainChanges`,
-one pass per turn, which publishes `TerrainChanged`. Deterministic port RNG selection uses an
-ordinal non-city candidate array instead of native random map coordinate retries.
+improvements (and a flooded plot's route) and changes the plot through
+`ITerrainChanges`, one pass per turn, which publishes `TerrainChanged`. Deterministic
+port RNG selection uses an ordinal non-city candidate array instead of native random map
+coordinate retries.
 
 Visibility runs at `TurnPhase.Visibility`, after founding, and after unit movement.
 Line-of-sight elevation and feature occlusion (`TerrainDef.SeeFrom`,
@@ -884,21 +1033,21 @@ Missing fog memory hides tiles until real observation or explicit map reveal, pr
 live state leaks. The client reads perceived snapshots for fogged tiles to hide unseen
 mutations.
 
-The optional **Infrastructure** mod (`src/Mods/Infrastructure`) charges upkeep for routes
-and defensive works on a player's own plots, so paving every tile has a price:
+The optional **Infrastructure** mod (`src/Mods/Infrastructure`) charges upkeep for
+routes and defensive works on a player's own plots, so paving every tile has a price:
 
-- Prices are its own rows attached to the base content, in hundredths of a gold per
-  plot per turn: `RouteInfrastructureDef` (cart path 5, road 10, paved 15, railroad and
+- Prices are its own rows attached to the base content, in hundredths of a gold per plot
+  per turn: `RouteInfrastructureDef` (cart path 5, road 10, paved 15, railroad and
   highway 20, electric railroad 25, maglev 35, jumplane 40, tunnel 50) and
   `ImprovementInfrastructureDef` (fort 50, sea fort 75, bunker 75, command center 100).
   Content without a row costs nothing.
 - The charge (`IRecurringCost`) sums the sound parts on the player's plots, city plots
   aside, scales the sum by the game speed's `GoldModifier` and the
-  `infrastructure:upkeep_percent` modifier key, and rounds down to whole gold once for the
-  empire. Ledger source `infrastructure:upkeep` ("Infrastructure upkeep").
+  `infrastructure:upkeep_percent` modifier key, and rounds down to whole gold once for
+  the empire. Ledger source `infrastructure:upkeep` ("Infrastructure upkeep").
 - `IBuildUpkeep` prices a build as the difference between the plot now and World's
-  projection of it (`IWorkerBuildService.Projected`): a repair adds the part's price back,
-  a dismantle or an upgrade's difference may be negative.
+  projection of it (`IWorkerBuildService.Projected`): a repair adds the part's price
+  back, a dismantle or an upgrade's difference may be negative.
 - Decay (`IDeficitRelief`) acts on every turn the player ends in debt, before units are
   disbanded, and puts parts in `Plot.Disrepair` until net gold is no longer negative. It
   builds one breadth-first tree per group of connected cities (from the lowest-id city,
@@ -912,20 +1061,21 @@ and defensive works on a player's own plots, so paving every tile has a price:
 `IPlotClearance.Refusal`, what may come off the plot. On the unit owner's own plot it is
 a dismantling: it works at peace on an improvement or a route, pays no gold and
 publishes `PlotDismantled` instead of `PlotPillaged`. Military's `IUnitActionSource`
-offers it as "Pillage", or "Dismantle: <name>" on an own plot. Wartime enemy pillaging awards gold from
-`ImprovementDef.PillageGold` scaled by `pillage_percent` and steps improvements down
-along `ImprovementDef.ImprovementPillage`. Pillaging routes removes the route and emits
-`PlotPillaged`. `WorkerPlanner` prioritizes repairing ruins, improvements with negative yields, and severed
-routes, and replacing pillaged improvements to reconnect revealed resources.
+offers it as "Pillage", or "Dismantle: <name>" on an own plot. Wartime enemy pillaging
+awards gold from `ImprovementDef.PillageGold` scaled by `pillage_percent` and steps
+improvements down along `ImprovementDef.ImprovementPillage`. Pillaging routes removes
+the route and emits `PlotPillaged`. `WorkerPlanner` prioritizes repairing ruins,
+improvements with negative yields, and severed routes, and replacing pillaged
+improvements to reconnect revealed resources.
 
-`Plot.Kind`, `Plot.Height`, `Plot.CliffEdges`, `IsLake`,
-`ImprovementTurns`, `BuildProgress`, `RevealedSnapshots`, player leader/start ids, and
-worker components enter saves and state hashes. Heights are authoritative and live-state
-cliff lifts are derived, so the map never stores a lift that disagrees with its heights;
-fog snapshots carry the lift they derived when captured. The save schema is `4`; schema
-`3` and older are rejected by the version check. Changed mod versions reject old content
-identities unless the caller explicitly forces loading. Hand-authored geometry tuning
-lives in `src/Ariel.Rules/Foundation/data/hex-overrides.json` and enters the content hash. The
+`Plot.Kind`, `Plot.Height`, `Plot.CliffEdges`, `IsLake`, `ImprovementTurns`,
+`BuildProgress`, `RevealedSnapshots`, player leader/start ids, and worker components
+enter saves and state hashes. Heights are authoritative and live-state cliff lifts are
+derived, so the map never stores a lift that disagrees with its heights; fog snapshots
+carry the lift they derived when captured. The save schema is `4`; schema `3` and older
+are rejected by the version check. Changed mod versions reject old content identities
+unless the caller explicitly forces loading. Hand-authored geometry tuning lives in
+`src/Ariel.Rules/Foundation/data/hex-overrides.json` and enters the content hash. The
 importer writes only its declared definition families and rejects that reserved
 filename. The committed `data/` sidecars are hand-maintained; the importer is disabled.
 
@@ -984,14 +1134,14 @@ Free buildings calculate dynamically from team `FreeBuilding` sources and comple
 original civilization under assimilation. Grants appear in `CityData.EffectiveBuildings`
 and `ActiveBuildings` without mutating `city.Buildings`. Building replacement is
 non-destructive. Constructed buildings remain in city storage when replaced. A building
-lists its replacers in `ReplacedBy`, by id or by class (the Forge names the Factory, so a
-civilization's unique Factory replaces it too), as the source's `ReplaceBuildings` lists
-them; the native rules read that list as "replaced by". A mod's building names the base
-buildings it replaces in its own `ReplaceBuildings` instead (a religion's temple and the
-Fire Pit), because a base row may not name it. An active replacer suppresses the
-building in `CityBuildingRules.Active`. Suppressed buildings reactivate automatically if the
-replacer becomes obsolete or is removed. `ProductionEligibility` blocks construction of
-replaced buildings and checks `ExtendsBuildingClass` prerequisites.
+lists its replacers in `ReplacedBy`, by id or by class (the Forge names the Factory, so
+a civilization's unique Factory replaces it too), as the source's `ReplaceBuildings`
+lists them; the native rules read that list as "replaced by". A mod's building names the
+base buildings it replaces in its own `ReplaceBuildings` instead (a religion's temple
+and the Fire Pit), because a base row may not name it. An active replacer suppresses the
+building in `CityBuildingRules.Active`. Suppressed buildings reactivate automatically if
+the replacer becomes obsolete or is removed. `ProductionEligibility` blocks construction
+of replaced buildings and checks `ExtendsBuildingClass` prerequisites.
 
 `ICityCaptureService` executes city conquest during wartime. Captures calculate capture
 gold from population and random rolls, scaled by elapsed ownership turns. Building
@@ -1002,10 +1152,11 @@ relocates the victim capital automatically via `CityCapital.RelocateIfNeeded`. S
 cities that never grew auto-raze upon capture. Captures with less than 75% team culture
 suffer civil disorder during `OccupationTurns`.
 
-A razed city leaves ruins on its tile: the improvement `EraDef.CityRuins` of its nation's era,
-stone (`world:city_ruins`) up to the industrial era and towers (`world:city_ruins_arcology`)
-from the modern era on. The nation is the loser in the turn the city fell, and its owner
-afterwards. Workers may build over ruins, and founding a city clears them.
+A razed city leaves ruins on its tile: the improvement `EraDef.CityRuins` of its
+nation's era, stone (`world:city_ruins`) up to the industrial era and towers
+(`world:city_ruins_arcology`) from the modern era on. The nation is the loser in the
+turn the city fell, and its owner afterwards. Workers may build over ruins, and founding
+a city clears them.
 
 Human conquests set `PendingConquestChoice` and default to `Puppet` until resolved.
 Players resolve conquests with `CityConquestOption.Annex`, `Puppet`, or `Raze`. Puppet
@@ -1076,8 +1227,8 @@ queues, and team contributions. `research:set_research` uses `SetTeamResearchCom
 It accepts a target and optional queue, or one free-tech selection. `ResearchTeamState`
 saves normalized overflow, repeat counts, free-tech credits and queues; the diffusion
 bonus asks the Relations module which teams have met. Discoveries publish
-`TechDiscovered`. Cities updates the current era through this event. Overflow applies on the next contribution. Optional diffusion and timeline
-policies remain deferred.
+`TechDiscovered`. Cities updates the current era through this event. Overflow applies on
+the next contribution. Optional diffusion and timeline policies remain deferred.
 
 Research also registers the browsable tech tree, `ITechTreePresentation`, and the setup
 option that turns it on (`research:tech_tree`, off by default). The tree describes every
@@ -1114,19 +1265,19 @@ elapsed turn boundaries based on game speed and civic `HurryInflationModifier`.
 `CorporationService.MaintenanceHundredths` calculates city corporate branch expenses:
 base headquarter commerce (100 per unit of every commerce type it gives), resource
 consumption scaled by world size (`WorldSizeCorporationsDef`), population scaling
-`(population + 17) / 18`, handicap scaling (`HandicapCorporationsDef`), player civic modifier (`corporations:maintenance_percent`, from the civic's
-`CivicCorporationsDef`, selecting `RealisticMaintenancePercent` when Realistic
-Guilds/Corporations is on), inflation
-pre-division `* 100 / (100 + inflation)` to balance subsequent economy inflation, and
-realistic handicap scaling. `CityMaintenanceResult.CorporateHundredths` exposes the
-uninflated base corporate cost, while `RecurringCosts` records
+`(population + 17) / 18`, handicap scaling (`HandicapCorporationsDef`), player civic
+modifier (`corporations:maintenance_percent`, from the civic's `CivicCorporationsDef`,
+selecting `RealisticMaintenancePercent` when Realistic Guilds/Corporations is on),
+inflation pre-division `* 100 / (100 + inflation)` to balance subsequent economy
+inflation, and realistic handicap scaling. `CityMaintenanceResult.CorporateHundredths`
+exposes the uninflated base corporate cost, while `RecurringCosts` records
 `economy:corporate_maintenance_hundredths` per city and `economy:corporate_maintenance`
 in empire expenses.
 
 Gold per turn that players exchange (the Diplomacy module's `TradeItemKind.GoldPerTurn`
-deal items, through `IDiplomacyService.GoldPerTurn`) integrates into `PlayerEconomy.Calculate`,
-contributing to `Income` (`economy:deal_income`), `Expenses` (`economy:deal_expenses`),
-and `NetGold`. In `PlayerEconomy.Settle` (`TurnPhase.Gold`),
+deal items, through `IDiplomacyService.GoldPerTurn`) integrates into
+`PlayerEconomy.Calculate`, contributing to `Income` (`economy:deal_income`), `Expenses`
+(`economy:deal_expenses`), and `NetGold`. In `PlayerEconomy.Settle` (`TurnPhase.Gold`),
 sliders automatically step down flexible allocations to keep `Treasury + NetGold >= 0`.
 Domestic income and expenses apply immediately, while domestic deficit is held in
 `EconomyPlayerState.UnpaidGold`. At `TurnPhase.Map + 1`, `DiplomacyDeals` executes
@@ -1144,44 +1295,45 @@ level, city defense, extra cost, territory ownership (own territory score is div
 military happiness are exempt. Disbanding halts early once `NetGold` reaches
 non-negative equilibrium.
 
-`IPlayerEconomyService.CommerceHundredths(sim, player, type)` is a player's output of one
-commerce type this turn, in hundredths, summed over its cities' splits. The economy banks
-and spends only the types it knows (gold pays the treasury, research feeds Research,
-culture feeds city culture). A type a feature mod registers is the mod's to read and spend:
-the Espionage mod reads its type there in the `CommerceSpending` phase and keeps the points
-in its own state, so the economy names no espionage and has no espionage phase or ledger.
+`IPlayerEconomyService.CommerceHundredths(sim, player, type)` is a player's output of
+one commerce type this turn, in hundredths, summed over its cities' splits. The economy
+banks and spends only the types it knows (gold pays the treasury, research feeds
+Research, culture feeds city culture). A type a feature mod registers is the mod's to
+read and spend: the Espionage mod reads its type there in the `CommerceSpending` phase
+and keeps the points in its own state, so the economy names no espionage and has no
+espionage phase or ledger.
 
 Player modifier keys include `economy:max_rate:<type>`, `economy:upkeep_percent`,
 `economy:inflation_percent`, and `economy:hurry_percent`. Team key
 `research:cost_percent` changes research costs after the normal scaling steps.
 `EconomyPlayerState` saves sliders, settlement snapshots, unpaid gold, strike turns,
-hurried count and the inflation
-accumulator. `EconomyCityState` saves hurry anger. The imported profile disables
-inflation. Enabled profiles use the source binomial formula and momentum update after
-research.
+hurried count and the inflation accumulator. `EconomyCityState` saves hurry anger. The
+imported profile disables inflation. Enabled profiles use the source binomial formula
+and momentum update after research.
 
 ## Military services
 
 Military registers `IMovementService`, `IPathfindingService`, `ICombatService`,
-`IUnitService` and `IUnitSupportService` through Core, and
-interacts with World's `IVisibilityService`. Movement paths exclude the starting plot.
-Commands traverse until movement expires or combat interrupts the path. A costly
-destination can consume the remaining sub-moves. A\* minimizes total edge cost, not the
-number of turns. Route movement and combat share the hex river-edge policy. Military
-recomputes World visibility after movement and unit removal.
+`IUnitService` and `IUnitSupportService` through Core, and interacts with World's
+`IVisibilityService`. Movement paths exclude the starting plot. Commands traverse until
+movement expires or combat interrupts the path. A costly destination can consume the
+remaining sub-moves. A\* minimizes total edge cost, not the number of turns. Route
+movement and combat share the hex river-edge policy. Military recomputes World
+visibility after movement and unit removal.
 
 `IUnitService.Create(sim, owner, type, position, prepare)` is the one way rules and mods
 bring a unit into play: city production and drafts, goody huts, captured civilians, free
-units from technologies, religions and wonders, great people and generals, barbarians and
-rebels. It allocates the id, adds the unit, initialises it (`Initialize`: free promotions,
-initial experience, the creation turn and full movement), runs the caller's `prepare`
-for what only the caller knows, recomputes team sight and discovers contacts, and last
-publishes `UnitCreated`, so every subscriber sees a finished unit. Cities adds the city's
-local experience in `prepare` and a draft halves it and spends the unit's moves there; a
-captured civilian also arrives spent. `UnitCreated` is only an announcement: nothing
-initialises a unit or refreshes sight from it. New-game setup and debug scenes place
-units directly, as a save does, and Military initialises every unit when a turn starts.
-`DogfoodTests` fails if rules, AI or mod code allocates a unit id itself.
+units from technologies, religions and wonders, great people and generals, barbarians
+and rebels. It allocates the id, adds the unit, initialises it (`Initialize`: free
+promotions, initial experience, the creation turn and full movement), runs the caller's
+`prepare` for what only the caller knows, recomputes team sight and discovers contacts,
+and last publishes `UnitCreated`, so every subscriber sees a finished unit. Cities adds
+the city's local experience in `prepare` and a draft halves it and spends the unit's
+moves there; a captured civilian also arrives spent. `UnitCreated` is only an
+announcement: nothing initialises a unit or refreshes sight from it. New-game setup and
+debug scenes place units directly, as a save does, and Military initialises every unit
+when a turn starts. `DogfoodTests` fails if rules, AI or mod code allocates a unit id
+itself.
 
 Command identities include:
 
@@ -1211,7 +1363,8 @@ Command identities include:
 Domain events include:
 
 - `PlotPillaged(int Unit, int Player, TileId Plot, string? Improvement, string? ReplacementImprovement, string? Route, int Gold)`:
-  Published when an improvement or route is pillaged off a plot not the unit owner's own.
+  Published when an improvement or route is pillaged off a plot not the unit owner's
+  own.
 - `PlotDismantled(int Unit, int Player, TileId Plot, string? Improvement, string? ReplacementImprovement, string? Route)`:
   Published when a player takes a route or improvement off their own plot, by a worker's
   dismantle build or a unit's pillage.
@@ -1242,92 +1395,102 @@ Combat and system mechanics:
   The defender strength includes relative attack modifiers, including the reciprocal
   formula for negative totals. Combat is atomic. Saves between commands retain health,
   moves, experience fractions, activity, RNG, and current-turn combat reports.
+
 - **Combat Great General emergence**: Military victories award combat experience to
   `playerState.GeneralPoints`. Reaching `GeneralThreshold(sim, player)` (scaled by game
   speed, era, and inflation modifiers) spawns a Great General in the player's best
   domestic city, increments `GreatGeneralsCreated`, and escalates both personal and team
   thresholds.
-- **Warlord attachments & leader promotions**: Great Generals attaching via
-  the `great_people:lead_unit` mission grant `military:leader`, record `AttachedLeaderUnitType`, and
-  distribute bonus experience across the plot stack. Units with an attached leader
-  qualify for exclusive `PromotionDef.Leader` promotions (e.g. Morale).
+
+- **Warlord attachments & leader promotions**: Great Generals attaching via the
+  `great_people:lead_unit` mission grant `military:leader`, record
+  `AttachedLeaderUnitType`, and distribute bonus experience across the plot stack. Units
+  with an attached leader qualify for exclusive `PromotionDef.Leader` promotions (e.g.
+  Morale).
+
 - **City defense damage & recovery**: City fortifications provide defensive percentage
   modifiers that are scaled down by accumulated `DefenseDamage` up to
   `MaximumCityDefenseDamage` (default 100). Cities that avoid enemy bombardment across a
   full turn cycle heal `CityDefenseDamageHealRate` defense damage during
   `TurnPhase.PlayerBegin`.
+
 - **Cargo transports & amphibious warfare**: Transports expose `CargoCapacity` computed
   from unit definitions plus `cargo` promotion modifiers. Moving a transport
   simultaneously moves all carried units. If a transport is sunk, its cargo is lost; a
   disbanded transport puts its cargo on a plot beside it or its own, losing only cargo
-  that finds none. Land units aboard naval transports may
-  assault adjacent hostile coastal land directly; amphibious attacks suffer
-  `-AmphibAttackModifier` unless the attacking unit holds the `military:amphibious`
-  promotion.
-- **Embarking (`IEmbarkRule`, `UnitCarriage`)**: With an embark rule registered, a land or
-  sea unit may step alone onto a plot its domain forbids, such as a land unit onto water.
-  `IUnitService.Carriage` says how a unit stands: `Native`, `Cargo` (it has a
-  `TransportId`) or `Embarked` (off its domain with none). It is derived from the plot and
-  the transport, never saved, so an embarking move writes only what any move declares
-  (`UnitStateDomains.MoveWrites`). A transport on the plot always wins: a unit on its own
-  boards it, and cargo stepping off its transport onto water boards another one there
-  rather than embark. Embarking from land costs the rule's entry price like any step, so
-  with a price of the full allowance it spends what is left of the turn. Cargo that steps
-  or is unloaded onto water stands embarked, and a disbanded transport puts its cargo on a
-  plot its domain allows before leaving it afloat; a flooded or expelled stack likewise
-  prefers such a plot, and a flooded unit that may embark stays where it is. Stepping from an embarked plot onto
-  one the domain allows lands the unit, ending its moves when any rule says so; the
-  pathfinder counts that in its turn numbers. Embarked units cannot fortify (a flood that
-  leaves a fortified unit afloat ends its fortification), defend their plot themselves
-  unless a rule leaves them defenceless (`IEmbarkRule.Defenceless`), are visible as any
-  unit, and may upgrade beside a city as cargo does. `MilitaryData.HasCombatStrength`
-  (a type with strength that no rule leaves defenceless) is the one check for who
-  defends (`CombatService.EligibleDefender`, so also collateral, flanking, ranged and air
+  that finds none. Land units aboard naval transports may assault adjacent hostile
+  coastal land directly; amphibious attacks suffer `-AmphibAttackModifier` unless the
+  attacking unit holds the `military:amphibious` promotion.
+
+- **Embarking (`IEmbarkRule`, `UnitCarriage`)**: With an embark rule registered, a land
+  or sea unit may step alone onto a plot its domain forbids, such as a land unit onto
+  water. `IUnitService.Carriage` says how a unit stands: `Native`, `Cargo` (it has a
+  `TransportId`) or `Embarked` (off its domain with none). It is derived from the plot
+  and the transport, never saved, so an embarking move writes only what any move
+  declares (`UnitStateDomains.MoveWrites`). A transport on the plot always wins: a unit
+  on its own boards it, and cargo stepping off its transport onto water boards another
+  one there rather than embark. Embarking from land costs the rule's entry price like
+  any step, so with a price of the full allowance it spends what is left of the turn.
+  Cargo that steps or is unloaded onto water stands embarked, and a disbanded transport
+  puts its cargo on a plot its domain allows before leaving it afloat; a flooded or
+  expelled stack likewise prefers such a plot, and a flooded unit that may embark stays
+  where it is. Stepping from an embarked plot onto one the domain allows lands the unit,
+  ending its moves when any rule says so; the pathfinder counts that in its turn
+  numbers. Embarked units cannot fortify (a flood that leaves a fortified unit afloat
+  ends its fortification), defend their plot themselves unless a rule leaves them
+  defenceless (`IEmbarkRule.Defenceless`), are visible as any unit, and may upgrade
+  beside a city as cargo does. `MilitaryData.HasCombatStrength` (a type with strength
+  that no rule leaves defenceless) is the one check for who defends
+  (`CombatService.EligibleDefender`, so also collateral, flanking, ranged and air
   targets), which hostile plots are walls, the combat-limit check on entry, and capture:
   an enemy that enters a plot of defenceless embarked units destroys them all without a
   combat report and never creates their capture unit afloat. The AI counts such units in
-  neither its threat nor its pressure (`AiContext.Defenceless`).
-  The optional **Embarkation** mod (`src/Mods/Embarkation`) is the shipped rule. Its one
-  row, `data/embarkation.json` (`EmbarkationRulesDef`, id `embarkation:rules`), names the
+  neither its threat nor its pressure (`AiContext.Defenceless`). The optional
+  **Embarkation** mod (`src/Mods/Embarkation`) is the shipped rule. Its one row,
+  `data/embarkation.json` (`EmbarkationRulesDef`, id `embarkation:rules`), names the
   technology a team must know (`tech`, Ship Building), the unit categories admitted
   (`categories`, empty for all) and excluded (`excludedCategories`), whether animals may
-  embark (`animals`), whether a unit afloat is defenceless (`defenceless`, on by default)
-  and the unit whose art draws an embarked unit (`boatArt`, the galley). Land units that
-  cannot already move on all terrain embark onto any water plot for their full allowance,
-  one plot a turn; landing ends their moves unless they have the amphibious effect; land
-  units never attack from water or onto it. Afloat a land unit has no combat strength, as
-  a civilian has none: a warship that enters its plot sinks it. An `IUnitAppearanceService`
-  draws the unit as the boat while it stands embarked. Transports are unchanged and stay
-  the better crossing: a unit boards one on the plot before it would embark.
+  embark (`animals`), whether a unit afloat is defenceless (`defenceless`, on by
+  default) and the unit whose art draws an embarked unit (`boatArt`, the galley). Land
+  units that cannot already move on all terrain embark onto any water plot for their
+  full allowance, one plot a turn; landing ends their moves unless they have the
+  amphibious effect; land units never attack from water or onto it. Afloat a land unit
+  has no combat strength, as a civilian has none: a warship that enters its plot sinks
+  it. An `IUnitAppearanceService` draws the unit as the boat while it stands embarked.
+  Transports are unchanged and stay the better crossing: a unit boards one on the plot
+  before it would embark.
+
 - **Stealth & invisibility detection**: Units with `Invisibility` (e.g. Submarines,
   Spies) remain invisible to enemy teams unless an enemy unit possessing a matching
   `VisibleInvisibilityTypes` category is stationed within detection range. Invisible
   units do not wake sentry units and do not obstruct peaceful unit movement through
   their tile.
+
 - **Flanking strikes & defender withdrawal**: Mounted units with flanking capabilities
   inflict collateral damage on siege weapons defending in the same tile when the
   attacker wins or withdraws, provided combat occurs outside a city. Defending units
   with withdrawal capabilities can trigger `CombatOutcome.DefenderWithdrawn` when
   surviving lethal combat, retreating to an adjacent safe tile.
+
 - **Air missions & interception** (the AirCombat mod, below): Aircraft operate from
-  friendly cities and carriers within `AirUnitCapacity` (default 8 per city). Missions include `Rebase` (up to
-  `2 * AirRange`), `Recon` (revealing fog of war across the target area until next
-  turn), `AirStrike` (bombarding units up to `AirCombatLimit` with collateral damage),
-  and `AirBomb` (reducing city defenses by `BombardRate` or pillaging worked
-  improvements). Defending interceptors on CAP or anti-air ground units roll
-  interception chances; upon interception, 5 rounds of air-to-air combat occur,
+  friendly cities and carriers within `AirUnitCapacity` (default 8 per city). Missions
+  include `Rebase` (up to `2 * AirRange`), `Recon` (revealing fog of war across the
+  target area until next turn), `AirStrike` (bombarding units up to `AirCombatLimit`
+  with collateral damage), and `AirBomb` (reducing city defenses by `BombardRate` or
+  pillaging worked improvements). Defending interceptors on CAP or anti-air ground units
+  roll interception chances; upon interception, 5 rounds of air-to-air combat occur,
   factoring in attacker evasion. Suicide aircraft are consumed after an uninterrupted
   attack. An intercepted aircraft survives an aborted mission unless interception damage
   kills it. Active city buildings scale direct and collateral air-strike damage through
   their combined `AirModifier`, before damage limits apply.
 
 - **Barbarian spawns & naval piracy** (the Barbarians mod, below): Land spawns run just
-  after `TurnPhase.Spawns`. `BarbarianSpawns.SpawnArea` also evaluates water areas, applying handicap setting
-  `UnownedWaterTilesPerBarbarianUnit` against unowned coastal water plots. Spawning
-  enforces bounds on the ratio of barbarian to civilized naval units, excludes
-  freshwater lakes and tiles visible to players, and spawns adjacent to land. Barbarian
-  naval raiders hunt visible fishing improvements and vulnerable merchant/transport
-  shipping.
+  after `TurnPhase.Spawns`. `BarbarianSpawns.SpawnArea` also evaluates water areas,
+  applying handicap setting `UnownedWaterTilesPerBarbarianUnit` against unowned coastal
+  water plots. Spawning enforces bounds on the ratio of barbarian to civilized naval
+  units, excludes freshwater lakes and tiles visible to players, and spawns adjacent to
+  land. Barbarian naval raiders hunt visible fishing improvements and vulnerable
+  merchant/transport shipping.
 
 Training modifiers use `military:initial_experience` and `military:free_promotion:<id>`.
 Promotion modifiers use Unit scope. Government and Peoples must avoid duplicate military
@@ -1352,127 +1515,133 @@ The mission numbers only this mod reads are its own rows: a unit's `AirRange`,
 (`RuleConstantsAirCombatDef`).
 
 What stays in the base game: the unit, promotion and building fields that describe
-aircraft and that the base game or another mod reads (`AirCombat`, `InterceptionPercent`,
-`AirUnitCap`, `AirModifier`, `AirUnitCapacity`); where an aircraft may
-stand, with carriers and landing when a carrier sinks; the intercept activity and
-`InterceptedThisTurn` with its per-turn reset; and `MilitaryGameState.ReconSights`, which
-visibility reveals and the turn clears. The `IAirOperations` seam
-(`GameRules.AirOperations`) answers interception odds; without the mod aircraft cannot
-be trained and no unit can stand on intercept. The client draws no air range on the map.
+aircraft and that the base game or another mod reads (`AirCombat`,
+`InterceptionPercent`, `AirUnitCap`, `AirModifier`, `AirUnitCapacity`); where an
+aircraft may stand, with carriers and landing when a carrier sinks; the intercept
+activity and `InterceptedThisTurn` with its per-turn reset; and
+`MilitaryGameState.ReconSights`, which visibility reveals and the turn clears. The
+`IAirOperations` seam (`GameRules.AirOperations`) answers interception odds; without the
+mod aircraft cannot be trained and no unit can stand on intercept. The client draws no
+air range on the map.
 
 ### Factions
 
 A faction is a player the game runs that is not a nation. It is data: a `FactionDef`
-(`Ariel.Rules/Schema`) is a content attachment to the `CivilizationDef` the faction plays
-as, so a player is a faction's exactly when its civilization carries a row
-(`content.Attachment<FactionDef>(civilization)`). No saved state says who a faction is, and
-any number of factions can be loaded. Peoples owns the row type; a mod adds a faction by
-registering a row, and its own rules decide when the faction's units appear and how they
-move.
+(`Ariel.Rules/Schema`) is a content attachment to the `CivilizationDef` the faction
+plays as, so a player is a faction's exactly when its civilization carries a row
+(`content.Attachment<FactionDef>(civilization)`). No saved state says who a faction is,
+and any number of factions can be loaded. Peoples owns the row type; a mod adds a
+faction by registering a row, and its own rules decide when the faction's units appear
+and how they move.
 
 The base rules never ask which faction a player is. They ask `PlayerRules` for the
-restriction they care about, each one dictionary lookup on frozen content (no allocation,
-safe from parallel AI scoring):
+restriction they care about, each one dictionary lookup on frozen content (no
+allocation, safe from parallel AI scoring):
 
-| Row field | Query | What the base rules do with it |
-| --- | --- | --- |
-| (the row exists) | `IsNation` is false | no economy settlement, score, victory, diffusion, espionage, religion founding or council seat; the player's turn is ended before it begins; rivals' planners do not count it as a rival |
-| `Negotiates` | `Negotiates`, `TeamNegotiates` | false: never met, no deals, embargoes or leader memory, and absent from the diplomacy screen |
-| `AlwaysAtWar` | `AlwaysAtWar`, `TeamAlwaysAtWar` | war with every other team when its player appears; neither side can make peace |
-| `ResearchCostPercent`, `ResearchCostPercentWithOption` | `Faction(...)` | the research cost scale, and the scale that replaces it while a listed game option is on |
-| `HandicapFoe` | `IsHandicapFoe` | the difficulty level's combat bonus and free early wins, the experience cap, and no general points |
-| `Uprisings` | `UprisingFaction` | hostile villagers from goody huts and Revolution's rebels join this faction |
-| `BreakawayTurns` | `Faction(...)` | a city the faction has held this many turns (scaled by game speed) breaks away as a new nation; zero means never |
-| `BreakawayGarrison` | `Faction(...)` | how many free defenders a nation born from one of the faction's cities starts with |
-| `Leader` | | the leader the faction's player is created with |
+| Row field                                              | Query                            | What the base rules do with it                                                                                                                                                           |
+| ------------------------------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (the row exists)                                       | `IsNation` is false              | no economy settlement, score, victory, diffusion, espionage, religion founding or council seat; the player's turn is ended before it begins; rivals' planners do not count it as a rival |
+| `Negotiates`                                           | `Negotiates`, `TeamNegotiates`   | false: never met, no deals, embargoes or leader memory, and absent from the diplomacy screen                                                                                             |
+| `AlwaysAtWar`                                          | `AlwaysAtWar`, `TeamAlwaysAtWar` | war with every other team when its player appears; neither side can make peace                                                                                                           |
+| `ResearchCostPercent`, `ResearchCostPercentWithOption` | `Faction(...)`                   | the research cost scale, and the scale that replaces it while a listed game option is on                                                                                                 |
+| `HandicapFoe`                                          | `IsHandicapFoe`                  | the difficulty level's combat bonus and free early wins, the experience cap, and no general points                                                                                       |
+| `Uprisings`                                            | `UprisingFaction`                | hostile villagers from goody huts and Revolution's rebels join this faction                                                                                                              |
+| `BreakawayTurns`                                       | `Faction(...)`                   | a city the faction has held this many turns (scaled by game speed) breaks away as a new nation; zero means never                                                                         |
+| `BreakawayGarrison`                                    | `Faction(...)`                   | how many free defenders a nation born from one of the faction's cities starts with                                                                                                       |
+| `Leader`                                               |                                  | the leader the faction's player is created with                                                                                                                                          |
 
-`IPeoplesService.EnsureFaction(sim, faction)` creates the faction's player on first use (its
-own team, the row's civilization and leader, named by the civilization's short
+`IPeoplesService.EnsureFaction(sim, faction)` creates the faction's player on first use
+(its own team, the row's civilization and leader, named by the civilization's short
 description) and returns the same player for the rest of the game.
 `PlayerRules.FactionPlayer` finds it without creating it.
 
 ### Players that join a running game
 
 `IPeoplesService.AddPlayer(sim, NewPlayer)` adds a player mid-game and is the only way
-rules do so; `EnsureFaction` goes through it. The player takes the next free id and a team
-of its own unless `NewPlayer.Team` names one. A nation gets what a seat gets at setup, from
-the same code (`PlayerRoster`): the default civic of every option, its civilization's
-starting civics and starting technologies, plus any `NewPlayer.Techs`. A faction's player
-gets neither and never takes a turn. The always-at-war restriction is applied in both
-directions, so a faction is at war with teams that appear after it. `PlayerJoined(Player,
-Team)` is published. The player's other state (economy, research, government, military) is
-created lazily by its modules like any player's. Call it from a global turn step or an
-event handler: a player added inside another player's turn steps, or while computer players
-decide, would get a partial turn. A joined player has an id at or above
-`SimulationSettings.PlayerCount`, so it is never a multiplayer seat. Without a faction that fields
-uprisings, goody huts never release hostile villagers and a Revolution rebellion releases
-pressure without fielding rebels.
+rules do so; `EnsureFaction` goes through it. The player takes the next free id and a
+team of its own unless `NewPlayer.Team` names one. A nation gets what a seat gets at
+setup, from the same code (`PlayerRoster`): the default civic of every option, its
+civilization's starting civics and starting technologies, plus any `NewPlayer.Techs`. A
+faction's player gets neither and never takes a turn. The always-at-war restriction is
+applied in both directions, so a faction is at war with teams that appear after it.
+`PlayerJoined(Player, Team)` is published. The player's other state (economy, research,
+government, military) is created lazily by its modules like any player's. Call it from a
+global turn step or an event handler: a player added inside another player's turn steps,
+or while computer players decide, would get a partial turn. A joined player has an id at
+or above `SimulationSettings.PlayerCount`, so it is never a multiplayer seat. Without a
+faction that fields uprisings, goody huts never release hostile villagers and a
+Revolution rebellion releases pressure without fielding rebels.
 
 ### Cities that break away
 
-`ICityCaptureService.Secede(sim, city, SecessionTerms)` turns a city into the capital of a new
-nation and returns the new player. Nothing is fought over, so it is not a capture:
+`ICityCaptureService.Secede(sim, city, SecessionTerms)` turns a city into the capital of
+a new nation and returns the new player. Nothing is fought over, so it is not a capture:
 
-- The nation is `IPeoplesService.DrawNation`'s choice: the civilization the city remembers
-  (`CityRuleState.OriginalCivilization`) if it is free, else the former owner's
-  `DerivativeCivilization`, else a free playable civilization drawn at random, with one of
-  its unused leaders. It joins through `AddPlayer` knowing what the former owner's team
-  knew, led by the former owner's computer player (or, for a human, the lowest-numbered
-  player's).
+- The nation is `IPeoplesService.DrawNation`'s choice: the civilization the city
+  remembers (`CityRuleState.OriginalCivilization`) if it is free, else the former
+  owner's `DerivativeCivilization`, else a free playable civilization drawn at random,
+  with one of its unused leaders. It joins through `AddPlayer` knowing what the former
+  owner's team knew, led by the former owner's computer player (or, for a human, the
+  lowest-numbered player's).
 - The city keeps its people, food, buildings, work assignments and culture; it loses the
-  former capital building and its production queue, and is settled, not occupied. It takes
-  its own plot and every plot in its cultural reach that the former owner held and that is
-  nearer to it than to any city the former owner keeps, with the former owner's culture.
-- A faction's units in the city go over to the nation (`IUnitService.Transfer`); a nation's
-  are put out to an adjacent plot as one stack and lost if there is none
-  (`IUnitService.Expel`, the rule flooding uses). `SecessionTerms` may give the nation free
-  defenders (`Garrison`) and may start it at war with the former owner; otherwise they
-  start at peace. The defenders are the best city defender the new civilization can train
-  with the technologies it starts with (its former owner's team's), chosen by the same rule
-  that picks new-game setup's starting defenders (`RoleUnits.Best`); no defender qualifies,
-  no units are created.
+  former capital building and its production queue, and is settled, not occupied. It
+  takes its own plot and every plot in its cultural reach that the former owner held and
+  that is nearer to it than to any city the former owner keeps, with the former owner's
+  culture.
+- A faction's units in the city go over to the nation (`IUnitService.Transfer`); a
+  nation's are put out to an adjacent plot as one stack and lost if there is none
+  (`IUnitService.Expel`, the rule flooding uses). `SecessionTerms` may give the nation
+  free defenders (`Garrison`) and may start it at war with the former owner; otherwise
+  they start at peace. The defenders are the best city defender the new civilization can
+  train with the technologies it starts with (its former owner's team's), chosen by the
+  same rule that picks new-game setup's starting defenders (`RoleUnits.Best`); no
+  defender qualifies, no units are created.
 - `ValidateSecession` refuses a nation's capital and last city, a game with no free
   civilization, and a game with no computer player to lead the nation.
-- `CitySeceded(City, PreviousOwner, Player)` is published, never `CityCaptured`: no capture
-  gold, razing or war score follows. Timers, the victory check, and the Espionage
-  and Revolution city state react to it as they do to a capture.
+- `CitySeceded(City, PreviousOwner, Player)` is published, never `CityCaptured`: no
+  capture gold, razing or war score follows. Timers, the victory check, and the
+  Espionage and Revolution city state react to it as they do to a capture.
 
 The base rule that uses it is `cities:faction_breakaway`, a global step at
 `TurnPhase.GameEnd`: a city a faction has held for the faction's `BreakawayTurns` breaks
-away with `BreakawayGarrison` free defenders (barbarians: 2) and no war of its own (an always-at-war faction is at war with it
-regardless). The barbarians' row sets 20 turns. The barbarian player has no computer
-player, so a city it holds does nothing until it breaks away.
+away with `BreakawayGarrison` free defenders (barbarians: 2) and no war of its own (an
+always-at-war faction is at war with it regardless). The barbarians' row sets 20 turns.
+The barbarian player has no computer player, so a city it holds does nothing until it
+breaks away.
 
-The Revolution mod uses it too: a nation's city left in revolt breaks away, at war with the
-nation it left (see `docs/REVOLUTION.md`).
+The Revolution mod uses it too: a nation's city left in revolt breaks away, at war with
+the nation it left (see `docs/REVOLUTION.md`).
 
 ### Barbarians
 
-The barbarians are a main mod, `src/Mods/Barbarians` (`barbarians`), shipped and loaded by
-default. Its `data/faction.json` attaches the faction row `barbarians:barbarian` to the base
-`peoples:barbarian` civilization: never met, always at war, research at 300% (1200% with
-the raging options), the difficulty level's combat rules, and the faction that fields
-uprisings. It runs two turn systems: `barbarians:behavior` at `TurnPhase.GameBegin` (every
-barbarian unit attacks a neighbour it likely beats or marches on the nearest enemy city;
-ships hunt ships and raid fishing boats) and `barbarians:spawns` at `TurnPhase.Spawns + 1`,
-just after the phase's random events. Each spawn turn the barbarians also learn every
-technology more than half the other teams know. Its API (`Ariel.Mods.Barbarians.Api`)
-holds only its rows about the base handicaps, game speeds and eras
-(`HandicapBarbariansDef`, `GameSpeedBarbariansDef`, `EraBarbariansDef`), which tune
-spawning; its hand-authored `BarbarianRulesDef` scales the handicaps' unowned land tiles
-per unit for the hex map as the mod loads them.
+The barbarians are a main mod, `src/Mods/Barbarians` (`barbarians`), shipped and loaded
+by default. Its `data/faction.json` attaches the faction row `barbarians:barbarian` to
+the base `peoples:barbarian` civilization: never met, always at war, research at 300%
+(1200% with the raging options), the difficulty level's combat rules, and the faction
+that fields uprisings. It runs two turn systems: `barbarians:behavior` at
+`TurnPhase.GameBegin` (every barbarian unit attacks a neighbour it likely beats or
+marches on the nearest enemy city; ships hunt ships and raid fishing boats) and
+`barbarians:spawns` at `TurnPhase.Spawns + 1`, just after the phase's random events.
+Each spawn turn the barbarians also learn every technology more than half the other
+teams know. Its API (`Ariel.Mods.Barbarians.Api`) holds only its rows about the base
+handicaps, game speeds and eras (`HandicapBarbariansDef`, `GameSpeedBarbariansDef`,
+`EraBarbariansDef`), which tune spawning; its hand-authored `BarbarianRulesDef` scales
+the handicaps' unowned land tiles per unit for the hex map as the mod loads them.
 
 What stays in the base game is the `peoples:barbarian` civilization and leader and the
 faction rules above, which serve any faction. Without the mod no faction is loaded.
-Movement asks every
-`IMovementBarrier` in `GameRules.MovementBarriers` before any unit's non-attack move,
-without asking whose unit it is; ScriptedWonders' border wonders answer it and bar only
-faction land units.
+Movement asks every `IMovementBarrier` in `GameRules.MovementBarriers` before any unit's
+non-attack move, without asking whose unit it is; ScriptedWonders' border wonders answer
+it and bar only faction land units.
 
 ## Government and Peoples services
 
 `IGovernmentService` validates, previews (`CivicSwitchResult`) and adopts civic changes.
-`SetCivicsCommand` calls it. Anarchy and cooldown timers live in
+Its `Forecaster` says what a change would do to the budget, output and mood: it changes
+the civics of a public copy of the game (`Simulation.ForkPreview`), reassigns the
+citizens and asks the real rules, so mod civics need no code of their own. The civics
+screen shows the result before the player confirms, and the computer player chooses by
+it. `SetCivicsCommand` calls the service. Anarchy and cooldown timers live in
 `GovernmentPlayerState`. `GovernmentStatus.IsAnarchy` and `IsDisorder` give other mods
 one query. `IPeoplesService` exposes leader, civilization and trait data. Both mods
 contribute through `IModifierSource`. Civic and trait keys use the owning consumer's
@@ -1485,10 +1654,10 @@ and Government's `CivicEffects` adds each one to every calculation of its scope 
 player who runs the civic, with the civic id as the ledger source. A civic therefore
 gives any declared key, including one a mod defines and reads, without a schema or
 Government change. The typed `CivicDef` fields that remain are rules that read more than
-the calculation's subject: the capital, buildings, improvements, unit support, upkeep and
-anarchy. Feature mods say what a civic means to them through attachments (Mod APIs). A mod's
-new civic option is a `CivicOptionDef`; new players start on its `DefaultCivic`, or else
-on its first civic without requirements.
+the calculation's subject: the capital, buildings, improvements, unit support, upkeep
+and anarchy. Feature mods say what a civic means to them through attachments (Mod APIs).
+A mod's new civic option is a `CivicOptionDef`; new players start on its `DefaultCivic`,
+or else on its first civic without requirements.
 
 Civics supply draft permissions and quotas under `cities:max_conscript` at Player scope,
 with base quotas scaled by the active world size modifier (`getWorldSizeMaxConscript`)
@@ -1501,63 +1670,66 @@ immediately upon founding.
 
 Religion is a main mod, `src/Mods/Religion`, shipped and loaded by default. It owns
 religion definitions, founding, city presence, state choice, spread, decay, inquisitions
-and shrine construction. Its API (`Ariel.Mods.Religion.Api`) publishes `IReligionService`
-(presence, holy cities, adoption choices, odds and conversion costs), `ReligionDef`, the
-state components, events, `SetStateReligionCommand`, `ReligionMissions`,
-`ReligionMemories`, `CivicReligionDef` and its rows about buildings (`BuildingReligionDef`:
-spread influence, state religion yields and the shrine's faith), units (`UnitReligionDef`:
-missionary spread chances and the inquisitor), traits (`TraitReligionDef`), leaders
-(`LeaderReligionDef`) and the rule constants (`RuleConstantsReligionDef`: conversion anarchy,
-spread, decay and inquisition numbers). Other mods read it through
-`sim.Service<IReligionService>()`, null when the mod is not loaded.
+and shrine construction. Its API (`Ariel.Mods.Religion.Api`) publishes
+`IReligionService` (presence, holy cities, adoption choices, odds and conversion costs),
+`ReligionDef`, the state components, events, `SetStateReligionCommand`,
+`ReligionMissions`, `ReligionMemories`, `CivicReligionDef` and its rows about buildings
+(`BuildingReligionDef`: spread influence, state religion yields and the shrine's faith),
+units (`UnitReligionDef`: missionary spread chances and the inquisitor), traits
+(`TraitReligionDef`), leaders (`LeaderReligionDef`) and the rule constants
+(`RuleConstantsReligionDef`: conversion anarchy, spread, decay and inquisition numbers).
+Other mods read it through `sim.Service<IReligionService>()`, null when the mod is not
+loaded.
 
 Nothing about religion stays in the base game: removing the mod removes every faith,
-religious building, unit, promotion, civic, condition, option, constant and attitude, and
-a game without it saves no religion string.
+religious building, unit, promotion, civic, condition, option, constant and attitude,
+and a game without it saves no religion string.
 
-- **The mod's own content.** Its faiths (`religion:buddhism`, ...) are `ReligionDef` rows,
-  which declare the `religion` leaf kind (presence; parameter 1 the player's state
-  religion; 2 the holy city), and `ReligionConditionDef` rows declare `religion-condition`
-  (`religion:state_religion`, `religion:any_religion`). `ReligionRequirements` registers
-  both evaluators. The temples, monasteries, cathedrals, shrines, religious wonders and
-  founding wonders, the missionaries, the inquisitor and the faiths' promotions are the
-  mod's own `BuildingDef`, `UnitDef` and `PromotionDef` rows (`religion:*`; the crusader
-  promotion is `religion:crusader`, and the crusader unit stays Military's
-  `military:crusader`). So are its game options (`religion:gameoption_religion_decay`,
-  `religion:gameoption_no_inquisitions`, `religion:gameoption_limited_religions`,
-  `religion:gameoption_pick_religion`; `religion:gameoption_multiple_religion_spread` and
+- **The mod's own content.** Its faiths (`religion:buddhism`, ...) are `ReligionDef`
+  rows, which declare the `religion` leaf kind (presence; parameter 1 the player's state
+  religion; 2 the holy city), and `ReligionConditionDef` rows declare
+  `religion-condition` (`religion:state_religion`, `religion:any_religion`).
+  `ReligionRequirements` registers both evaluators. The temples, monasteries,
+  cathedrals, shrines, religious wonders and founding wonders, the missionaries, the
+  inquisitor and the faiths' promotions are the mod's own `BuildingDef`, `UnitDef` and
+  `PromotionDef` rows (`religion:*`; the crusader promotion is `religion:crusader`, and
+  the crusader unit stays Military's `military:crusader`). So are its game options
+  (`religion:gameoption_religion_decay`, `religion:gameoption_no_inquisitions`,
+  `religion:gameoption_limited_religions`, `religion:gameoption_pick_religion`;
+  `religion:gameoption_multiple_religion_spread` and
   `religion:gameoption_no_natural_spread` are offered by its setup policy alone), the
-  deferred victory `religion:victory_religious`. The source's placeholder technology for religions
-  (`TECH_RELIGION`: no prerequisites, no tree position, no effect) is not shipped, and the importer drops it.
-  Its civic category `religion:civicoption_religion` (shown as "Religion") and its nine
-  civics, `religion:folklore` (the default) to `religion:free_church` (Reformation), are
-  its own `CivicOptionDef` and `CivicDef` rows, registered like any mod's civics; so are
-  the four buildings that need one of them (`religion:community_center`, `idol_shrine`,
-  `propaganda_office`, `universal_church`). A category a mod adds sorts by its id, so the
-  government screen and the civic planner take Religion after the Government module's
-  categories. Base civics that forbade one of them (Liberalism forbade Intolerant,
-  Theocracy forbade Secular, Personality Cult and Atheist) no longer can; the government
-  checks every civic of a proposed cabinet, so Religion's civic forbids the base civic
-  instead, which is the same rule, and the government screen shows such a refusal on
-  either civic.
-- **Its rows about base content**, listed under "Content attachments": the religion fields
-  of buildings, units, traits, leaders and the rule constants, and the amendments that put
-  its promotions, shrines, the throne room's palace alternatives, civilization overrides and
-  starting civics (Folklore), and leader memory weights and favourite civics into base
-  rows.
+  deferred victory `religion:victory_religious`. The source's placeholder technology for
+  religions (`TECH_RELIGION`: no prerequisites, no tree position, no effect) is not
+  shipped, and the importer drops it. Its civic category `religion:civicoption_religion`
+  (shown as "Religion") and its nine civics, `religion:folklore` (the default) to
+  `religion:free_church` (Reformation), are its own `CivicOptionDef` and `CivicDef`
+  rows, registered like any mod's civics; so are the four buildings that need one of
+  them (`religion:community_center`, `idol_shrine`, `propaganda_office`,
+  `universal_church`). A category a mod adds sorts by its id, so the government screen
+  and the civic planner take Religion after the Government module's categories. Base
+  civics that forbade one of them (Liberalism forbade Intolerant, Theocracy forbade
+  Secular, Personality Cult and Atheist) no longer can; the government checks every
+  civic of a proposed cabinet, so Religion's civic forbids the base civic instead, which
+  is the same rule, and the government screen shows such a refusal on either civic.
+- **Its rows about base content**, listed under "Content attachments": the religion
+  fields of buildings, units, traits, leaders and the rule constants, and the amendments
+  that put its promotions, shrines, the throne room's palace alternatives, civilization
+  overrides and starting civics (Folklore), and leader memory weights and favourite
+  civics into base rows.
 - **Generic seams it answers**: `IBuildingRule` and `IUnitTrainingRule` (a faith's
   buildings and the inquisitor), `IRazeProtection` (holy cities), `IAttitudeSource`
   (shared and other faiths, from its `religion:attitudes` counters), `IBuildingFounder`
   (founding wonders), `ICapitalWeight` (one per faith), `IAiBuildingExclusion` (the city
-  planner leaves a faith's buildings to the religion planner), `IDescribedContent` on its
-  trait rows (the leader briefing) and the generic `cities:unit_production_percent` and
-  `cities:building_production_percent` production keys. Its planner runs at
+  planner leaves a faith's buildings to the religion planner), `IDescribedContent` on
+  its trait rows (the leader briefing) and the generic `cities:unit_production_percent`
+  and `cities:building_production_percent` production keys. Its planner runs at
   `AiPlannerOrder.Missions`.
 - **Other mods** reach it only optionally. GreatPeople, Revolution and Votes ask
   `sim.Service<IReligionService>()` (null without the mod) or read its attachments, and
-  Espionage, Votes and ScriptedWonders keep their rows about religious buildings and civics
-  (Espionage's Propaganda Office and Personality Cult, Votes' resolution forcing Secular)
-  under `data/religion/`, registered only when `IModContext.IsLoaded("religion")`.
+  Espionage, Votes and ScriptedWonders keep their rows about religious buildings and
+  civics (Espionage's Propaganda Office and Personality Cult, Votes' resolution forcing
+  Secular) under `data/religion/`, registered only when
+  `IModContext.IsLoaded("religion")`.
 
 What the base game keeps that mentions religion:
 
@@ -1570,14 +1742,14 @@ What the base game keeps that mentions religion:
 - `VictoryIdentityDef` rows stay in Foundation for the victories other mods implement;
   the religious one, implemented by no mod, is Religion's own row.
 
-The mod registers its rules, a `CityRazed` handler that
-records `religion:razed_holy_city`, the AI's religion planner (`religion:planner` at
+The mod registers its rules, a `CityRazed` handler that records
+`religion:razed_holy_city`, the AI's religion planner (`religion:planner` at
 `AiPlannerOrder.Missions`), inquisitor production wishes, a founding-wonder valuer and a
-civic valuer that rules out a state-religion civic for an empire without a faith, a setup
-policy for its game options (religion decay, no inquisitions, multiple religion spread),
-and its presentation: the Religion screen (`religion:screen`), the faiths in the city
-screen's status block, a city-list tag (`ICityTag`), notices and the Religions pedia
-category.
+civic valuer that rules out a state-religion civic for an empire without a faith, a
+setup policy for its game options (religion decay, no inquisitions, multiple religion
+spread), and its presentation: the Religion screen (`religion:screen`), the faiths in
+the city screen's status block, a city-list tag (`ICityTag`), notices and the Religions
+pedia category.
 
 The mod's command is `religion:set_state_religion`. Missionaries, inquisitors and
 prophets act through missions (`religion:spread`, `religion:inquisition`,
@@ -1591,52 +1763,51 @@ Domain events include:
   religion is purged or decays.
 
 City presence, last state choice, conversion cooldown, holy cities, and founding turns
-use saved extension components. Secular civics suppress the last choice
-without deleting it. Conversion adds source-scaled anarchy to `GovernmentPlayerState`.
-Natural spread runs immediately before the city post-production phase. All random draws
-use the simulation RNG.
+use saved extension components. Secular civics suppress the last choice without deleting
+it. Conversion adds source-scaled anarchy to `GovernmentPlayerState`. Natural spread
+runs immediately before the city post-production phase. All random draws use the
+simulation RNG.
 
 World supplies `ICityConnectionService` for physical routes, river trade, and unlocked
-water trade. Its `Groups` splits cities into connected groups, each city joining the first
-group whose first member reaches it; the default asks `Connected` pair by pair, and the
-network answers with one flood per group. Deal resource accounting groups a player's
-cities this way. Natural spread reads neither distance nor a faith's age; decay counts a
-faith's age in elapsed turns since its founding.
+water trade. Its `Groups` splits cities into connected groups, each city joining the
+first group whose first member reaches it; the default asks `Connected` pair by pair,
+and the network answers with one flood per group. Deal resource accounting groups a
+player's cities this way. Natural spread reads neither distance nor a faith's age; decay
+counts a faith's age in elapsed turns since its founding.
 
 Religion mechanics:
 
-- **Founding**: Each religion has one world wonder, named after it, in the Religion mod's
-  hand-written `data/founding-wonders.json`. The wonder requires the religion's founding
-  technology. Completing it founds the religion: the completing city becomes the holy
-  city, and its owner gets the religion's free missionaries. Discovering the technology
-  founds nothing by itself. Once the religion is founded, no one can build its wonder,
-  and barbarians never can. A founding wonder's `BuildingDef.Founds` names the religion
-  (`{"kind": "religion", "id": "religion:buddhism"}`). The mod
-  is the wonder's `IBuildingFounder` (`ReligionFounder`): Cities refuses barbarians and
-  asks it whether the religion is founded already, and hands it the completed wonder.
+- **Founding**: Each religion has one world wonder, named after it, in the Religion
+  mod's hand-written `data/founding-wonders.json`. The wonder requires the religion's
+  founding technology. Completing it founds the religion: the completing city becomes
+  the holy city, and its owner gets the religion's free missionaries. Discovering the
+  technology founds nothing by itself. Once the religion is founded, no one can build
+  its wonder, and barbarians never can. A founding wonder's `BuildingDef.Founds` names
+  the religion (`{"kind": "religion", "id": "religion:buddhism"}`). The mod is the
+  wonder's `IBuildingFounder` (`ReligionFounder`): Cities refuses barbarians and asks it
+  whether the religion is founded already, and hands it the completed wonder.
 - **Natural spread**: A city and a founded faith form an eligible pair when natural
   spread is on (the setup-only `religion:gameoption_no_natural_spread` is off), the city
   lacks the faith, its owner's civics let the faith in (`NoNonStateReligionSpread` bars
   every faith but the state religion), it holds no faith at all unless
-  `religion:gameoption_multiple_religion_spread` is on (it is on by default), and a city that had the faith
-  when the owner's pass began is trade-connected to it: same team or met and at peace,
-  and joined by the city connection network or a trade route, foreign routes across open
-  borders included. Each turn each eligible pair spreads when a draw in
-  [0, `NaturalSpreadMeanTurns` (30) x growth percent) falls below 100 plus the owner's
-  civic `ReligionSpreadRate` sum (Prophets +50%), clamped at zero: a geometric wait of
-  33 turns at normal speed (110%), 22 under Prophets. Distance, the number and buildings
-  of sources, the faith's spread factor and its age play no part. Cities are taken in id
-  order and faiths in id order; a faith that arrives is checked against the next, so
-  with multiple spread on a city may gain two in a turn, and a city that gains a faith
-  passes it on from the next turn. `IReligionService.NaturalSpreadOdds` returns that
-  draw without rolling it. `NaturalSpreadMeanTurns` is a Religion rule
-  constant (`data/rule-constants-religion.json`, at least 1, checked when the game
-  starts); the source's distance, count, threshold and young-faith spread constants are
-  not imported.
-- **Religion decay & attrition**: When `religion:gameoption_religion_decay` is
-  enabled, cities with non-state minority religions lacking religious buildings roll for
-  decay based on elapsed city turns and foreign pressure. Holy cities and the player's
-  active state religion are immune. When decay triggers, minority religions and their
+  `religion:gameoption_multiple_religion_spread` is on (it is on by default), and a city
+  that had the faith when the owner's pass began is trade-connected to it: same team or
+  met and at peace, and joined by the city connection network or a trade route, foreign
+  routes across open borders included. Each turn each eligible pair spreads when a draw
+  in \[0, `NaturalSpreadMeanTurns` (30) x growth percent) falls below 100 plus the
+  owner's civic `ReligionSpreadRate` sum (Prophets +50%), clamped at zero: a geometric
+  wait of 33 turns at normal speed (110%), 22 under Prophets. Distance, the number and
+  buildings of sources, the faith's spread factor and its age play no part. Cities are
+  taken in id order and faiths in id order; a faith that arrives is checked against the
+  next, so with multiple spread on a city may gain two in a turn, and a city that gains
+  a faith passes it on from the next turn. `IReligionService.NaturalSpreadOdds` returns
+  that draw without rolling it. `NaturalSpreadMeanTurns` is a Religion rule constant
+  (`data/rule-constants-religion.json`, at least 1, checked when the game starts); the
+  source's distance, count, threshold and young-faith spread constants are not imported.
+- **Religion decay & attrition**: When `religion:gameoption_religion_decay` is enabled,
+  cities with non-state minority religions lacking religious buildings roll for decay
+  based on elapsed city turns and foreign pressure. Holy cities and the player's active
+  state religion are immune. When decay triggers, minority religions and their
   associated buildings are purged, emitting `ReligionRemoved`.
 - **Civic-gated Inquisitions**: Inquisitions are enabled when player civics grant
   `AllowInquisitions` (e.g., State Church) and blocked when any civic has
@@ -1660,24 +1831,25 @@ RNG or change state.
 
 `src/Mods/GreatPeople` owns city GP progress, historical class weights, births,
 settlement, unit actions, Golden Age timers and Great General births. Its API
-(`Ariel.Mods.GreatPeople.Api`) holds `IGreatPeopleService`, which supplies
-read-only progress, rate ledgers, thresholds, settled specialists, timers, and available
-actions, `ICityGreatPeopleService` (the city screen's view of the same calculation), the
-mission ids (`GreatPersonMissions`), state and events. Cities no longer runs a birth system. The mod answers two
-base seams: `ICombatLeaders` (combat adds general points to `MilitaryPlayerState`, and the
-mod spends them on Great Generals at once, inside the fight) and `ICapitalWeight`
-(settled great people weigh toward a new capital). Threshold increases include both the personal
-increase and the team increase for the creator, as in the source. Births use one
-simulation RNG draw, resolve civilization replacements, and publish `UnitCreated` and
-`GreatPersonBorn`.
+(`Ariel.Mods.GreatPeople.Api`) holds `IGreatPeopleService`, which supplies read-only
+progress, rate ledgers, thresholds, settled specialists, timers, and available actions,
+`ICityGreatPeopleService` (the city screen's view of the same calculation), the mission
+ids (`GreatPersonMissions`), state and events. Cities no longer runs a birth system. The
+mod answers two base seams: `ICombatLeaders` (combat adds general points to
+`MilitaryPlayerState`, and the mod spends them on Great Generals at once, inside the
+fight) and `ICapitalWeight` (settled great people weigh toward a new capital). Threshold
+increases include both the personal increase and the team increase for the creator, as
+in the source. Births use one simulation RNG draw, resolve civilization replacements,
+and publish `UnitCreated` and `GreatPersonBorn`.
 
 Great person actions are missions (`IMission`, see Mod registration), performed with
 `PerformMissionCommand` and offered in the unit panel by the base mission support; the
-mod registers no command of its own. Every one uses up the person (`MissionUnitFate.Spent`)
-and needs moves left, its tooltip is the amount it yields, and `GreatPersonUsed` reports
-what was done. `GreatPersonMissions` in the API names them. Each kind validates, prices
-and resolves from `IGreatPeopleService.AvailableActions`, the same calculation the
-planner previews at a destination, so an offer and its result always agree.
+mod registers no command of its own. Every one uses up the person
+(`MissionUnitFate.Spent`) and needs moves left, its tooltip is the amount it yields, and
+`GreatPersonUsed` reports what was done. `GreatPersonMissions` in the API names them.
+Each kind validates, prices and resolves from `IGreatPeopleService.AvailableActions`,
+the same calculation the planner previews at a destination, so an offer and its result
+always agree.
 
 - `great_people:join_city` (subject: the specialist), `hurry_production` (the building)
   and `culture_bomb` act on an own city that is not in disorder.
@@ -1689,8 +1861,8 @@ planner previews at a destination, so an offer and its result always agree.
 - Needing no city: `great_people:discover_tech` (the technology), `golden_age` (empty,
   or the participants' unit ids separated by commas) and `lead_unit` (the id of a
   friendly combat unit on the same plot): Attaches a Great General, granting
-  `military:leader`, setting `AttachedLeaderUnitType`, and distributing experience across
-  the stack. Unlocks `PromotionDef.Leader` promotions (e.g. Morale).
+  `military:leader`, setting `AttachedLeaderUnitType`, and distributing experience
+  across the stack. Unlocks `PromotionDef.Leader` promotions (e.g. Morale).
 
 Great People mechanics:
 
@@ -1718,30 +1890,31 @@ Great People mechanics:
   completion phase. Culture works use `ICityCultureService` to update city history,
   surrounding plots, and ownership immediately. Golden Ages consume distinct unit
   classes. The golden age mission's subject may list all participants, including the
-  initiating unit. An empty subject selects nearest eligible units, then unit ids. Wonder completion
-  also starts a Golden Age without increasing unit requirements. Golden Ages add
-  threshold-based plot production and commerce through `IPlotYieldFinalizer`, and
-  additive GP rate modifiers. Wonder-triggered timers retain their full duration until
-  the next player turn. Unit-triggered timers include the current turn.
+  initiating unit. An empty subject selects nearest eligible units, then unit ids.
+  Wonder completion also starts a Golden Age without increasing unit requirements.
+  Golden Ages add threshold-based plot production and commerce through
+  `IPlotYieldFinalizer`, and additive GP rate modifiers. Wonder-triggered timers retain
+  their full duration until the next player turn. Unit-triggered timers include the
+  current turn.
 
 `src/Mods/Trade` derives active partners through `ICityConnectionService` and exposes
 `ITradeRouteService` in its API (`Ariel.Mods.Trade.Api`); the service answers the base
-seam `ICityTradeLinks`, along which religion spreads. Capacity includes initial, technology, civic, local-building,
-coastal-building, global-building, and external modifier contributions. Routes use
-partner population, wrapped hex distance, world-size scaling, capital connection,
-overseas, building, civic, and foreign modifiers. Profit and route yields retain
-hundredths. City aggregation truncates once per yield before the ordinary city modifiers
-and Economy sliders. Routes select highest profit, then same-team partners, then city
-ids. Each city uses a partner at most once. Physical resource networks and city
-connections transit revealed peaceful foreign territory without Open Borders treaties
-(`CvPlot::isTradeNetwork`). International city trade routes require an Open Borders
-agreement (the Diplomacy module). Player naval blockades by enemy warships within
-`SHIP_BLOCKADE_RANGE` (default 3) on non-lake water sever water trade networks.
-Blockades also prevent coastal cities from working water tiles and cancel trade routes.
-Autonomous AI naval blockade planning remains absent. Connectedness economics and
-forced-trade diplomacy remain deferred. The imported profile sets `INITIAL_TRADE_ROUTES`
-and `MAX_TRADE_ROUTES` to zero. Trade remains disabled unless a profile overrides these
-values. External keys are `trade:slots`, `trade:profit_percent`,
+seam `ICityTradeLinks`, along which religion spreads. Capacity includes initial,
+technology, civic, local-building, coastal-building, global-building, and external
+modifier contributions. Routes use partner population, wrapped hex distance, world-size
+scaling, capital connection, overseas, building, civic, and foreign modifiers. Profit
+and route yields retain hundredths. City aggregation truncates once per yield before the
+ordinary city modifiers and Economy sliders. Routes select highest profit, then
+same-team partners, then city ids. Each city uses a partner at most once. Physical
+resource networks and city connections transit revealed peaceful foreign territory
+without Open Borders treaties (`CvPlot::isTradeNetwork`). International city trade
+routes require an Open Borders agreement (the Diplomacy module). Player naval blockades
+by enemy warships within `SHIP_BLOCKADE_RANGE` (default 3) on non-lake water sever water
+trade networks. Blockades also prevent coastal cities from working water tiles and
+cancel trade routes. Autonomous AI naval blockade planning remains absent. Connectedness
+economics and forced-trade diplomacy remain deferred. The imported profile sets
+`INITIAL_TRADE_ROUTES` and `MAX_TRADE_ROUTES` to zero. Trade remains disabled unless a
+profile overrides these values. External keys are `trade:slots`, `trade:profit_percent`,
 `trade:foreign_profit_percent`, and `trade:yield_percent:<yield>`. GP accepts both the
 existing `cities:great_people_percent` and `cities:great_people_rate_percent` in city
 and player scopes. Mod versions change the content identity. Older city GP state needs a
@@ -1749,17 +1922,19 @@ migration before it can continue under the new owner.
 
 ## Score and victory
 
-The Victory module (`victory`, `src/Ariel.Rules/Victory`) keeps score and ends games, so a
-game with no mod at all can be won. Its contracts are in `Contracts/VictoryContracts.cs`.
+The Victory module (`victory`, `src/Ariel.Rules/Victory`) keeps score and ends games, so
+a game with no mod at all can be won. Its contracts are in
+`Contracts/VictoryContracts.cs`.
 
 - Score (`IPlayerScores`, `GameRules.Scores`): a player's population, owned plots,
   technologies and world wonders, weighed by the first `victory:time`-ruled `VictoryDef`
   by id (2, 1, 4 and 5 points in the shipped data). Research diffusion's welfare factor
   and the victory screen read it.
-- Outcome (`IVictoryService`, `GameRules.Victory`, saved as `VictoryGameState`): the first
-  win stands, and play continues after it. `IsEnabled(identity)` answers the Foundation
-  `victory` requirement leaf, so content gated on a victory (the council buildings, the
-  space elevator) exists only while an enabled `VictoryDef` has that identity.
+- Outcome (`IVictoryService`, `GameRules.Victory`, saved as `VictoryGameState`): the
+  first win stands, and play continues after it. `IsEnabled(identity)` answers the
+  Foundation `victory` requirement leaf, so content gated on a victory (the council
+  buildings, the space elevator) exists only while an enabled `VictoryDef` has that
+  identity.
 - The check: at `TurnPhase.GameEnd` (`victory:check`), and after a city is captured or
   razed, every enabled `VictoryDef` in priority order asks the `IVictoryCondition` its
   `Rule` names for a winner. The conditions share one `IVictoryStandings` per check: the
@@ -1770,18 +1945,18 @@ game with no mod at all can be won. Its contracts are in `Contracts/VictoryContr
   (shares of population and land), cultural (cities at a culture level, counting the
   level a city is eligible for) and time (the speed-scaled turn limit, decided only by
   the end-of-turn check). A mod adds another by registering an `IVictoryCondition` and
-  shipping the `VictoryDef` that names it; a feature that decides a win itself (a council
-  vote) records it with `IVictoryService.Award(condition, player)`. A `VictoryDef` whose
-  `Rule` names no registered condition fails the load.
+  shipping the `VictoryDef` that names it; a feature that decides a win itself (a
+  council vote) records it with `IVictoryService.Award(condition, player)`. A
+  `VictoryDef` whose `Rule` names no registered condition fails the load.
 
 ## Modular feature services
 
 Modular feature services include ProjectsVictory, Corporations, Espionage, Events,
 ScriptedWonders, Revolution, Embarkation and Infrastructure (which, like CardResearch,
-publish no API). Each mod registers its contracts, commands, and saved
-extension state, and publishes its contracts and content definitions in its own API
-assembly (`src/Mods/<Mod>/Api`). `Ariel.Rules/Contracts` holds only the base game's
-contracts and the seams mods answer.
+publish no API). Each mod registers its contracts, commands, and saved extension state,
+and publishes its contracts and content definitions in its own API assembly
+(`src/Mods/<Mod>/Api`). `Ariel.Rules/Contracts` holds only the base game's contracts and
+the seams mods answer.
 
 Diplomacy is a base module (`diplomacy`, `src/Ariel.Rules/Diplomacy`), not a mod, and
 not part of Relations. It elaborates the base game's relations (see Relations):
@@ -1793,11 +1968,11 @@ Peoples (leader attitudes), which Relations, read by every module, should not. I
 contracts are in `Contracts/DiplomacyContracts.cs`: `IDiplomacyService`
 (`GameRules.Diplomacy`), the deal and agreement types and their commands, which validate
 treaty changes, deal proposals, execution and cancellation. Deal assets include
-resources, gold, gold per turn, technology, an embargo on a third team, a peace treaty and
-the two agreements; a treaty or agreement in a deal binds both sides. Between teams at war
-a deal must carry a peace treaty and may carry no agreement. A deal is a trade, a demand
-or a request for help (everything from the other side), and an answer may counter a
-proposal with other terms. While an embargo deal lives the two teams neither deal nor
+resources, gold, gold per turn, technology, an embargo on a third team, a peace treaty
+and the two agreements; a treaty or agreement in a deal binds both sides. Between teams
+at war a deal must carry a peace treaty and may carry no agreement. A deal is a trade, a
+demand or a request for help (everything from the other side), and an answer may counter
+a proposal with other terms. While an embargo deal lives the two teams neither deal nor
 run trade routes (`Relations.MayTrade` asks `HasEmbargo`, then every mod's
 `ITradeTerms`), and live deals between teams that may no longer trade are cancelled at
 settlement. Team ids identify agreements; player ids identify deal participants.
@@ -1805,15 +1980,16 @@ Relations asks the service which agreements bind teams (open borders lets units 
 defensive pact calls the partner into a war against it and is never attacked by the AI,
 and an offensive declaration dissolves the aggressor's pacts, `CallToArms`) and how
 players regard each other (the attitude tier); Cities and Economy ask it what deals
-exchange (`ResourceAccess`, deal gold per turn). A war ends the two teams' agreements and
-deals (`WarDeclared`). Attitude adds personality, every `IAttitudeSource` (Religion's
-shared and other faiths, when it is loaded), favourite civic, borders, war and peace, war history, agreements, trade and civics, and every
-remembered count weighed by the leader's `MemoryAttitudePercents` or else the memory
-kind's `AttitudePercent`. Its own memory kinds are a technology received in a deal, a
-gift (`give_help`, limit 3), a stopped active trade, embargoes (hired, accepted or
-refused), demands (made, accepted or rejected) and refused help. The computer player's
-diplomacy (the `ai:diplomacy` planner, the civic valuer and the deal appraiser the screen
-asks) lives in `Ariel.Ai`, since the rules may not reference it.
+exchange (`ResourceAccess`, deal gold per turn). A war ends the two teams' agreements
+and deals (`WarDeclared`). Attitude adds personality, every `IAttitudeSource`
+(Religion's shared and other faiths, when it is loaded), favourite civic, borders, war
+and peace, war history, agreements, trade and civics, and every remembered count weighed
+by the leader's `MemoryAttitudePercents` or else the memory kind's `AttitudePercent`.
+Its own memory kinds are a technology received in a deal, a gift (`give_help`, limit 3),
+a stopped active trade, embargoes (hired, accepted or refused), demands (made, accepted
+or rejected) and refused help. The computer player's diplomacy (the `ai:diplomacy`
+planner, the civic valuer and the deal appraiser the screen asks) lives in `Ariel.Ai`,
+since the rules may not reference it.
 
 ProjectsVictory owns team and world projects: eligibility and completion, team project
 counts (`TeamProjectState`) and `ProjectDef` in its API (`IProjectService`). Project
@@ -1827,121 +2003,125 @@ completed project asks the victory check again.
 
 Votes runs the world councils (`Ariel.Mods.Votes.Api`: `VoteSourceDef`, `VoteDef`, the
 `BuildingVotesDef` attachment and `IVotesService`). A building that names a council (the
-United Nations, a UN mission, the Apostolic Palace) founds it, and its owner's team always
-stands for election when its row says `ForceTeamVoteEligible`; one that requires a state
-religion binds the council to its builder's faith, and then only that faith's cities
-vote. Votes are citizens (or cities, or one per civilization, as the vote says), with a
-bonus for members of the council's state religion. A voting member has votes; a full
-member also keeps the council's religion and civic and has not defied it. Every interval
-(scaled like training) the members meet, and either the secretary's term ends and an
-election opens or the secretary puts one resolution: forced civics and free trade, which
-stand while the council sits (`ICivicRestrictions`, `ITradeTerms`); open borders or
-defensive pacts among all members (through the Diplomacy module); peace with, sanctions on
-or war against one player; or the game's winner. The diplomatic victory is the mod's own: its
-`votes:diplomatic` `VictoryDef` names the condition `votes:council`, which the victory check
-never finds won; a passed victory vote records it through `IVictoryService.Award`. With the
-victory off (or the game already won) the vote is never put.
-Sanctions forbid trade between the members and the named team until it is a full member
-again. A member may defy a resolution that binds it: the resolution fails and the defier
-stops being a full member until it backs one that passes. A session opens at the end of a
-turn and closes at the end of the next, so every member has a turn to vote and the silent
-abstain. The computer player votes and proposes through `votes:planner`. Not run: the
-nuclear ban (the game has no nuclear weapons), handing over cities, the councils' free
-specialists and religion yields, and the unhappiness defiance causes.
+United Nations, a UN mission, the Apostolic Palace) founds it, and its owner's team
+always stands for election when its row says `ForceTeamVoteEligible`; one that requires
+a state religion binds the council to its builder's faith, and then only that faith's
+cities vote. Votes are citizens (or cities, or one per civilization, as the vote says),
+with a bonus for members of the council's state religion. A voting member has votes; a
+full member also keeps the council's religion and civic and has not defied it. Every
+interval (scaled like training) the members meet, and either the secretary's term ends
+and an election opens or the secretary puts one resolution: forced civics and free
+trade, which stand while the council sits (`ICivicRestrictions`, `ITradeTerms`); open
+borders or defensive pacts among all members (through the Diplomacy module); peace with,
+sanctions on or war against one player; or the game's winner. The diplomatic victory is
+the mod's own: its `votes:diplomatic` `VictoryDef` names the condition `votes:council`,
+which the victory check never finds won; a passed victory vote records it through
+`IVictoryService.Award`. With the victory off (or the game already won) the vote is
+never put. Sanctions forbid trade between the members and the named team until it is a
+full member again. A member may defy a resolution that binds it: the resolution fails
+and the defier stops being a full member until it backs one that passes. A session opens
+at the end of a turn and closes at the end of the next, so every member has a turn to
+vote and the silent abstain. The computer player votes and proposes through
+`votes:planner`. Not run: the nuclear ban (the game has no nuclear weapons), handing
+over cities, the councils' free specialists and religion yields, and the unhappiness
+defiance causes.
 
 The Corporations mod runs the source's 36 corporation records: 21 corporations (the
-seven classic ones and 14 later ones such as MallWart and MoonBean Coffee) and 15 guilds,
-the medieval corporations of one trade each. The importer emits their rules as
+seven classic ones and 14 later ones such as MallWart and MoonBean Coffee) and 15
+guilds, the medieval corporations of one trade each. The importer emits their rules as
 `CorporationDef` rows (`data/corporation.json`, `corporations:1`,
 `corporations:masonguild`): the one id of each, which saves, the mod's rules and every
 row that names a corporation use alike. The importer gives the source's corporation
-class to the mod, so there is no Foundation identity. A guild differs only in data. Before the import
-only seven hand-written rows existed, so the other 29 identities' headquarters,
-executives and follow-up buildings were inert.
+class to the mod, so there is no Foundation identity. A guild differs only in data.
+Before the import only seven hand-written rows existed, so the other 29 identities'
+headquarters, executives and follow-up buildings were inert.
 
 The mod owns the 36 founding buildings (21 headquarters and 15 Master Guilds), the 20
 stores a branch lets a city build (franchises, restaurants, the Cereal Mills factory and
-the like; `data/building.json`), their three building kinds (`data/building-category.json`:
-`corporations:specialbuilding_corporation_hq`, `..._guild_hq`, `..._corporate_store`) and
-the 36 executives (`data/unit.json`) outright, with the ids `corporations:<source name>`:
-`corporations:corporation_1`, `corporations:corporation_masonguild`,
-`corporations:corporation_mallwart_store`, `corporations:cereal_mills_factory`,
-`corporations:executive_1`, `corporations:moonbean_executive`. Their icons and models
-are in the mod's own `art/` folder. The mod registers the `corporation` requirement leaf
-(a branch in the city, or with parameter 2 the city being the corporation's headquarters,
-where executives are trained, named as "the headquarters of Cereal Mills" or "the Masons
-Master Guild") and offers the Realistic Guilds/Corporations option at setup through its own
-`ISetupPolicy`. Without the mod the base game has no building that founds a corporation
-or needs one, no unit that spreads one and no `corporation` leaf, and setup offers no such
-option. Its `GameOptionDef` row (`foundation:gameoption_realistic_corporations`, default
-on) stays in Foundation's data, as Religion's option rows do: an id takes the registering
-mod's namespace and `GameRules.OptionDefault` reads the row, so moving it needs a
-namespace for mod-owned option rows. Base rows cannot name these records, because a base module cannot
-depend on a feature mod. So the source's great merchants, scientists, engineers, artists
-and generals no longer list the headquarters among their `ConstructibleBuildings` (they
-never built them anyway). A store replaces sixteen base buildings in the source (the Red
-Curtains Theater the theatre, the MallWart store the grocer), which the source lists on
-the base rows: the store's own row names them in `BuildingDef.ReplaceBuildings`, which the
-city rules read exactly as the base row's `ReplacedBy`, so the replacement holds without
-the base row knowing the store. The rows other vocabularies keep about the mod's records are
-the mod's own. `data/building-great-people.json` holds the great person each founding
-building's points count towards. It is the Great People mod's attachment type, which this
-mod carries a copy of. So it loads with or without that mod, and without it the rows are
-registered but nothing reads them. `data/unit-corporations.json`
-holds the executives' spreads, and `data/civilization-corporations.json` holds the
-barbarians' class overrides of seven executives (`CivilizationCorporationsDef`). The
-mod's `RefuseUnit` applies those overrides with the city's training civilization
-(`CityTraining.Civilization`), as Cities applies a civilization's own overrides. 
+the like; `data/building.json`), their three building kinds
+(`data/building-category.json`: `corporations:specialbuilding_corporation_hq`,
+`..._guild_hq`, `..._corporate_store`) and the 36 executives (`data/unit.json`)
+outright, with the ids `corporations:<source name>`: `corporations:corporation_1`,
+`corporations:corporation_masonguild`, `corporations:corporation_mallwart_store`,
+`corporations:cereal_mills_factory`, `corporations:executive_1`,
+`corporations:moonbean_executive`. Their icons and models are in the mod's own `art/`
+folder. The mod registers the `corporation` requirement leaf (a branch in the city, or
+with parameter 2 the city being the corporation's headquarters, where executives are
+trained, named as "the headquarters of Cereal Mills" or "the Masons Master Guild") and
+offers the Realistic Guilds/Corporations option at setup through its own `ISetupPolicy`.
+Without the mod the base game has no building that founds a corporation or needs one, no
+unit that spreads one and no `corporation` leaf, and setup offers no such option. Its
+`GameOptionDef` row (`foundation:gameoption_realistic_corporations`, default on) stays
+in Foundation's data, as Religion's option rows do: an id takes the registering mod's
+namespace and `GameRules.OptionDefault` reads the row, so moving it needs a namespace
+for mod-owned option rows. Base rows cannot name these records, because a base module
+cannot depend on a feature mod. So the source's great merchants, scientists, engineers,
+artists and generals no longer list the headquarters among their
+`ConstructibleBuildings` (they never built them anyway). A store replaces sixteen base
+buildings in the source (the Red Curtains Theater the theatre, the MallWart store the
+grocer), which the source lists on the base rows: the store's own row names them in
+`BuildingDef.ReplaceBuildings`, which the city rules read exactly as the base row's
+`ReplacedBy`, so the replacement holds without the base row knowing the store. The rows
+other vocabularies keep about the mod's records are the mod's own.
+`data/building-great-people.json` holds the great person each founding building's points
+count towards. It is the Great People mod's attachment type, which this mod carries a
+copy of. So it loads with or without that mod, and without it the rows are registered
+but nothing reads them. `data/unit-corporations.json` holds the executives' spreads, and
+`data/civilization-corporations.json` holds the barbarians' class overrides of seven
+executives (`CivilizationCorporationsDef`). The mod's `RefuseUnit` applies those
+overrides with the city's training civilization (`CityTraining.Civilization`), as Cities
+applies a civilization's own overrides.
 
 Guilds and corporations work in one of two modes, chosen by the game option
 `foundation:gameoption_realistic_corporations`, shown as "Realistic Guilds/Corporations"
-and on by default (`CorporationMode.Realistic`). With it on (the realistic mode) they are
-founded, spread and closed by the game itself; with it off (the manual mode) players found
-them by building and spread them with executives and gold. The paragraphs below describe
-the manual mode first, then the realistic mode. A guild is a corporation of an older
-era and follows exactly the same rules; only its founding building's name differs.
+and on by default (`CorporationMode.Realistic`). With it on (the realistic mode) they
+are founded, spread and closed by the game itself; with it off (the manual mode) players
+found them by building and spread them with executives and gold. The paragraphs below
+describe the manual mode first, then the realistic mode. A guild is a corporation of an
+older era and follows exactly the same rules; only its founding building's name differs.
 
 In the manual mode a corporation is founded in two steps. Its founding building becomes
-available, and completing it in a city founds the corporation there. The founding building is the
-mod's building whose `BuildingDef.Founds` names the corporation (`{"kind": "corporation",
-"id": "corporations:1"}`): a
-headquarters for a corporation, the Master Guild for a guild. "Guild Hall" stays the name
-of the common building that the Guilds civic allows, which has nothing to do with them. What a
-corporation calls its founding building is data: `CorporationDef.Seat`, "headquarters" or
-"Master Guild", which the importer sets from the source's special building type and the
-corporations screen, city panel, notices and encyclopedia read. Its own requirements say
-when: a technology, and for a guild also a number of buildings of its trade across the
-empire. Its world limit is one. The source's Master Guilds cost 300; the source left the 21 headquarters to a great person (cost -1), so the importer
-prices them at the median national wonder of their era, 700 industrial and 1300 modern. Ariel takes 70% of each: a
-Master Guild costs 210, an industrial headquarters 490 and a modern one 910.
-The mod is their `IBuildingFounder` (`CorporationFounder`): beyond the building's
-requirements, the city needs a connected prerequisite resource when the corporation
-consumes any, civics that allow corporations and no competing headquarters, and nobody
-can build it once the corporation is founded. Great people do not construct a founding
-building: founding is production only, as with a religion's founding wonder. An executive's training
+available, and completing it in a city founds the corporation there. The founding
+building is the mod's building whose `BuildingDef.Founds` names the corporation
+(`{"kind": "corporation", "id": "corporations:1"}`): a headquarters for a corporation,
+the Master Guild for a guild. "Guild Hall" stays the name of the common building that
+the Guilds civic allows, which has nothing to do with them. What a corporation calls its
+founding building is data: `CorporationDef.Seat`, "headquarters" or "Master Guild",
+which the importer sets from the source's special building type and the corporations
+screen, city panel, notices and encyclopedia read. Its own requirements say when: a
+technology, and for a guild also a number of buildings of its trade across the empire.
+Its world limit is one. The source's Master Guilds cost 300; the source left the 21
+headquarters to a great person (cost -1), so the importer prices them at the median
+national wonder of their era, 700 industrial and 1300 modern. Ariel takes 70% of each: a
+Master Guild costs 210, an industrial headquarters 490 and a modern one 910. The mod is
+their `IBuildingFounder` (`CorporationFounder`): beyond the building's requirements, the
+city needs a connected prerequisite resource when the corporation consumes any, civics
+that allow corporations and no competing headquarters, and nobody can build it once the
+corporation is founded. Great people do not construct a founding building: founding is
+production only, as with a religion's founding wonder. An executive's training
 requirement names its corporation's headquarters (the `corporation` leaf with parameter
 2), the city that completed the founding building, so executives are trained there; each
-guild has its own executive, trained in its Master Guild. Load checks (`IContentCheck`) refuse
-a corporation without exactly one buildable, technology-gated founding building, a
-building or unit row that names a corporation the mod does not define (frozen reference
-validation resolves `Founds`, the leaves and the spreads through the mod's leaf kind), and
-an executive no city could ever train.
+guild has its own executive, trained in its Master Guild. Load checks (`IContentCheck`)
+refuse a corporation without exactly one buildable, technology-gated founding building,
+a building or unit row that names a corporation the mod does not define (frozen
+reference validation resolves `Founds`, the leaves and the spreads through the mod's
+leaf kind), and an executive no city could ever train.
 
 Spreading into a foreign city uses an executive's `corporations:spread` mission; an own
 city can also be paid for without one. The computer player trains one executive at a
 time in a headquarters it holds and spends it abroad (see the AI planner order below);
 its own cities it pays for. An active branch adds the corporation's output per consumed
-resource copy (in hundredths, summed and truncated per city), its flat yield and commerce
-changes (which are the whole output of the four guilds that consume no resource), the
-headquarters commerce per branch, and resource-based maintenance. It also gives its city
-the corporation's `Happiness` and `Health` (`cities:happiness`, the general
-`cities:health`) and its `MilitaryProductionPercent` (`cities:military_production_percent`,
-Ultimate Soldiers' +15%). Civics can prohibit local or foreign corporations. A branch
-requires an active branch owned by the spreading player. In either mode a branch whose
-city can use no copy of the resources its corporation consumes does nothing: no output,
-no headquarters income and no maintenance (`ICorporationService.IsActive`). In the manual
-mode it stays, and works again when the resource returns; a headquarters survives the
-loss of its resource and its capture.
+resource copy (in hundredths, summed and truncated per city), its flat yield and
+commerce changes (which are the whole output of the four guilds that consume no
+resource), the headquarters commerce per branch, and resource-based maintenance. It also
+gives its city the corporation's `Happiness` and `Health` (`cities:happiness`, the
+general `cities:health`) and its `MilitaryProductionPercent`
+(`cities:military_production_percent`, Ultimate Soldiers' +15%). Civics can prohibit
+local or foreign corporations. A branch requires an active branch owned by the spreading
+player. In either mode a branch whose city can use no copy of the resources its
+corporation consumes does nothing: no output, no headquarters income and no maintenance
+(`ICorporationService.IsActive`). In the manual mode it stays, and works again when the
+resource returns; a headquarters survives the loss of its resource and its capture.
 
 Two corporations compete when either names the other in `CompetingCorporations` (the
 guilds of one trade group) or they consume a common resource
@@ -1953,37 +2133,38 @@ Victuallers) in the city owner's empire, spread guilds with three guild masters 
 group, trained at that hall) and forbade the halls with the realistic option; the owner
 decided guilds are plain corporations of older eras, so the three halls, the three
 masters and the hall prerequisite are not in Ariel (`PrereqBuildingClasses` is left
-unread). A corporation is obsolete for a team that knows its
-`ObsoleteTech` (Corporation, for every guild): its branches there stop working at once,
-and the team can neither found it nor spread it nor receive it. When the team learns the
-technology its branches close (`CorporationObsolete`), and a headquarters in the team
-loses its founding building and dissolves the corporation as a razed one does. The source
-instead keeps other teams' branches working without a headquarters and never allows
-re-founding; Ariel's branches need a live headquarters, so the corporation dissolves and
-a team without the technology may found it again.
+unread). A corporation is obsolete for a team that knows its `ObsoleteTech`
+(Corporation, for every guild): its branches there stop working at once, and the team
+can neither found it nor spread it nor receive it. When the team learns the technology
+its branches close (`CorporationObsolete`), and a headquarters in the team loses its
+founding building and dissolves the corporation as a razed one does. The source instead
+keeps other teams' branches working without a headquarters and never allows re-founding;
+Ariel's branches need a live headquarters, so the corporation dissolves and a team
+without the technology may found it again.
 
 A spread costs `ICorporationService.SpreadCost`: the base `SpreadCost` with inflation,
-times `CORPORATION_FOREIGN_SPREAD_COST_PERCENT` (200) in another team's city, times
-(100 + `SpreadFactorPercent`)% for each active competitor there (200 for every source
-corporation, so a takeover costs three times as much). An executive's spread is a gamble,
-as in the source: its chance is the unit's `CorporationSpreads` value, halved in another
-team's city, plus the share of corporations the city lacks of what remains to 100; the
-mission terms show it, the mission service rolls it once on the simulation RNG, and the
-gold and the executive are spent either way. A paid spread in an own city does not roll.
+times `CORPORATION_FOREIGN_SPREAD_COST_PERCENT` (200) in another team's city, times (100
+\+ `SpreadFactorPercent`)% for each active competitor there (200 for every source
+corporation, so a takeover costs three times as much). An executive's spread is a
+gamble, as in the source: its chance is the unit's `CorporationSpreads` value, halved in
+another team's city, plus the share of corporations the city lacks of what remains to
+100; the mission terms show it, the mission service rolls it once on the simulation RNG,
+and the gold and the executive are spent either way. A paid spread in an own city does
+not roll.
 
 A corporation with `BonusProduced` (Diesel, Aluminum, Hemp, Marble, Horse, Glass) gives
 the city of each active branch one copy of that resource per consumed copy (one when it
 consumes none), once the team knows the resource's trade technology and while it is not
-obsolete. It does so through the base seam `ICityResourceSupply`: `ResourceAccess.Counts`
-adds supplied copies for every city use (happiness, health, building and unit
-prerequisites, other corporations, so the Equestrians' horse feeds Adventure Tours), and
-`ResourceAccess.TradeCounts` leaves them out for trade, since they are not on the network.
-Production of an executive is refused through the base seam
+obsolete. It does so through the base seam `ICityResourceSupply`:
+`ResourceAccess.Counts` adds supplied copies for every city use (happiness, health,
+building and unit prerequisites, other corporations, so the Equestrians' horse feeds
+Adventure Tours), and `ResourceAccess.TradeCounts` leaves them out for trade, since they
+are not on the network. Production of an executive is refused through the base seam
 `IUnitTrainingRule` in the realistic mode.
 
-**The realistic mode** (`NaturalCorporations`, the `corporations:natural` turn system in the
-Environment phase) replaces founding buildings, executives and paid spreads
-with three steps each turn, in a fixed order, drawing from the simulation RNG in a stable
+**The realistic mode** (`NaturalCorporations`, the `corporations:natural` turn system in
+the Environment phase) replaces founding buildings, executives and paid spreads with
+three steps each turn, in a fixed order, drawing from the simulation RNG in a stable
 order (corporations by id, players and cities by id):
 
 1. Decay. A branch outside the headquarters whose city can use no copy of the
@@ -1992,71 +2173,74 @@ order (corporations by id, players and cities by id):
    (`CorporationWithdrawn`). A headquarters whose nation has no city that can use a copy
    starts a `corporations:headquarters_decay` timer of `HeadquartersDecayTurns`; when it
    runs out and the nation still has none, the corporation dissolves (its founding
-   building is removed with its branches, `CorporationDissolved`), and that nation may not
-   found it again for `FoundingCooldownTurns` (`corporations:founding_cooldown`, so a
-   resource that comes and goes does not found and dissolve it over and over). Access that
-   comes back cancels a running timer. Every turn count scales with the game pace.
+   building is removed with its branches, `CorporationDissolved`), and that nation may
+   not found it again for `FoundingCooldownTurns` (`corporations:founding_cooldown`, so
+   a resource that comes and goes does not found and dissolve it over and over). Access
+   that comes back cancels a running timer. Every turn count scales with the game pace.
 2. Founding. A nation can found an unfounded corporation
    (`ICorporationService.NaturalFoundingCity`) when it knows the technologies of the
    founding building, the corporation is not obsolete for it, its civics allow
    corporations, it waits out no cooldown, and one of its cities can use a copy of a
-   resource the corporation consumes and is no competitor's headquarters. Each such nation
-   founds it with chance 1/M a turn, M being `FoundingMeanTurns` (30) scaled to the pace:
-   the wait is geometric with mean M. Nations are tried in player order and the first
-   success founds it, so it has one founder. The headquarters is the nation's city that
-   can use the most copies of its resources, then the most populous, then the lowest id;
-   it gets the founding building (`CorporationFounded`, no `BuildingCompleted`, nothing to
-   pay), and earns the headquarters income as in the manual mode.
-3. Spread (`ICorporationService.NaturalSpreadOdds`). A city of a nation can take a branch
-   when it has none, the corporation is founded and not obsolete for the owner, the
-   owner's civics do not ban it (all corporations, or foreign ones when the headquarters
-   is another team's), the city can use a copy of a resource it consumes and it is no
-   competitor's headquarters. Each city holding an active branch reaches it with the
-   source's influence (100, plus each usable copy, plus `CORPORATION_RESOURCE_BASE_INFLUENCE`
-   (25) divided among the consumed resources, for each consumed resource it has; divided
-   by `CompetitorInfluenceDivisor` (10) per active competitor there, zero in a
-   competitor's headquarters) times the corporation's `NaturalSpreadPercent`, plus
-   `FREE_TRADE_CORPORATION_SPREAD_MOD` (25%) across a free-trade border, divided by
-   max(1, `CORPORATION_SPREAD_DISTANCE_DIVISOR` (100) x distance / the map's longest
-   distance - `SpreadDistanceFloor` (5)); the strongest reach counts. That is raised by
-   `SupplyPercentPerCopy` (50%) per copy the city can use, up to `SupplyCopiesCap` (10)
-   copies, and divided by 1 + corporations already in the city / `CrowdingDivisor` (2).
-   The branch opens when a draw in [0, `CORPORATION_SPREAD_RAND` (2500) x pace percent /
-   100) falls below that. A city takes at most one branch a turn. For example, a Cereal
-   Mills (`NaturalSpreadPercent` 60) headquarters with one corn has influence 107 and
-   reach 64; a city with one corn a tenth of the map's longest distance away (divisor 5)
-   gets 64 / 5 x 150% = 18 in 2500, about 0.7% a turn at normal pace, and one within six
-   hundredths of it (divisor 1) 96, about 3.8%.
+   resource the corporation consumes and is no competitor's headquarters. Each such
+   nation founds it with chance 1/M a turn, M being `FoundingMeanTurns` (30) scaled to
+   the pace: the wait is geometric with mean M. Nations are tried in player order and
+   the first success founds it, so it has one founder. The headquarters is the nation's
+   city that can use the most copies of its resources, then the most populous, then the
+   lowest id; it gets the founding building (`CorporationFounded`, no
+   `BuildingCompleted`, nothing to pay), and earns the headquarters income as in the
+   manual mode.
+3. Spread (`ICorporationService.NaturalSpreadOdds`). A city of a nation can take a
+   branch when it has none, the corporation is founded and not obsolete for the owner,
+   the owner's civics do not ban it (all corporations, or foreign ones when the
+   headquarters is another team's), the city can use a copy of a resource it consumes
+   and it is no competitor's headquarters. Each city holding an active branch reaches it
+   with the source's influence (100, plus each usable copy, plus
+   `CORPORATION_RESOURCE_BASE_INFLUENCE` (25) divided among the consumed resources, for
+   each consumed resource it has; divided by `CompetitorInfluenceDivisor` (10) per
+   active competitor there, zero in a competitor's headquarters) times the corporation's
+   `NaturalSpreadPercent`, plus `FREE_TRADE_CORPORATION_SPREAD_MOD` (25%) across a
+   free-trade border, divided by max(1, `CORPORATION_SPREAD_DISTANCE_DIVISOR` (100) x
+   distance / the map's longest distance - `SpreadDistanceFloor` (5)); the strongest
+   reach counts. That is raised by `SupplyPercentPerCopy` (50%) per copy the city can
+   use, up to `SupplyCopiesCap` (10) copies, and divided by 1 + corporations already in
+   the city / `CrowdingDivisor` (2). The branch opens when a draw in \[0,
+   `CORPORATION_SPREAD_RAND` (2500) x pace percent / 100) falls below that. A city takes
+   at most one branch a turn. For example, a Cereal Mills (`NaturalSpreadPercent` 60)
+   headquarters with one corn has influence 107 and reach 64; a city with one corn a
+   tenth of the map's longest distance away (divisor 5) gets 64 / 5 x 150% = 18 in 2500,
+   about 0.7% a turn at normal pace, and one within six hundredths of it (divisor 1) 96,
+   about 3.8%.
 
 The three steps read one turn's memo (`NaturalCorporations.Pass`): each city's usable
 copies of every consumed resource, gathered when the city is first asked about and kept
-for the rest of the pass, each player's cities and the holders as spread began. Decay and
-founding share it, and spread shares it too unless something was founded that turn: decay
-only starts and ends timers, which no resource count reads, while a founding adds a
-building and a branch, so spread then gathers its own. Each step reads in read spans
+for the rest of the pass, each player's cities and the holders as spread began. Decay
+and founding share it, and spread shares it too unless something was founded that turn:
+decay only starts and ends timers, which no resource count reads, while a founding adds
+a building and a branch, so spread then gathers its own. Each step reads in read spans
 (`Simulation.OpenReadSpan`) that close before every write (holding the timers, a
-founding, a new branch), so the cities' resource queries share their owners' connectivity
-floods and city group layouts.
+founding, a new branch), so the cities' resource queries share their owners'
+connectivity floods and city group layouts.
 
 A guild that consumes no resource (Apothecaries', Artists', Carpenters' and Clerks')
-cannot be gated by a resource, so its `FoundingBuildingClasses` names the buildings of its
-trade its Master Guild asks for (four apothecaries, theatres, siege workshops or
+cannot be gated by a resource, so its `FoundingBuildingClasses` names the buildings of
+its trade its Master Guild asks for (four apothecaries, theatres, siege workshops or
 libraries, counted across the empire as that requirement counts them): a nation with the
-technology and those buildings may found it, and lose it when it no longer holds them. Its branches spread to every city of a nation whose civics allow it.
+technology and those buildings may found it, and lose it when it no longer holds them.
+Its branches spread to every city of a nation whose civics allow it.
 
-No founding building can be built in this mode, and production says why
-("Founded automatically with Realistic Guilds/Corporations: a nation with Organic
-Chemistry and Wheat or Corn or Rice or Potatoes connected"). A paid spread and an
-executive's mission are refused with "Guilds and corporations spread on their own with
-Realistic Guilds/Corporations". Maintenance reads `RealisticMaintenancePercent` as before.
+No founding building can be built in this mode, and production says why ("Founded
+automatically with Realistic Guilds/Corporations: a nation with Organic Chemistry and
+Wheat or Corn or Rice or Potatoes connected"). A paid spread and an executive's mission
+are refused with "Guilds and corporations spread on their own with Realistic
+Guilds/Corporations". Maintenance reads `RealisticMaintenancePercent` as before.
 
 The mode follows the source's realistic corporations (`CvGame::doFoundCorporation`,
 `CvCity::doCorporation`) where the owner's design allows, and differs where it decides:
 
 - The source checks every third turn (scaled to the pace) whether more than two teams
-  know the technology and founds in the world's best city by influence and a random term. Ariel tries each nation
-  with a mean wait instead, so one nation can found alone and founding is not a race of
-  the whole world's cities.
+  know the technology and founds in the world's best city by influence and a random
+  term. Ariel tries each nation with a mean wait instead, so one nation can found alone
+  and founding is not a race of the whole world's cities.
 - The source spreads from every city connected to the corporation; Ariel from each city
   holding an active branch, with no trade-network requirement, and multiplies by the
   nation's supply of the resource where the source multiplies by the player's corporate
@@ -2065,98 +2249,101 @@ The mode follows the source's realistic corporations (`CvGame::doFoundCorporatio
   Ariel closes branches and headquarters for lost resources, after a grace, instead.
 - The source gives Mapster no `iSpread`, so it could never spread on its own; Ariel
   gives it 50, the value of Red Curtains, which consumes the same resources.
-- The source gives a guild that consumes no resource full influence in every city, so
-  it may be founded anywhere once enough teams know the technology (the founder need not
+- The source gives a guild that consumes no resource full influence in every city, so it
+  may be founded anywhere once enough teams know the technology (the founder need not
   know it) and spreads everywhere. Ariel asks the founding nation for the technology and
   for the trade buildings its Master Guild names.
 
 The source constants the mode reads are checked at load (`SourceConstantCheck`); the
-numbers it adds are `data/corporation-rules.json` (`CorporationRulesDef`), validated when
-the mod loads.
+numbers it adds are `data/corporation-rules.json` (`CorporationRulesDef`), validated
+when the mod loads.
 
 Espionage allocates whole points from saved commerce output across met rival teams by
 player-set weights. An unset weight is zero, and unspent points stay held and visible.
 Passive thresholds unlock demographics, city visibility, research inspection, and city
-investigation. The mod registers its own commerce type, and its allocation system reads the
-player's output of it (`EspionageCommerce.Hundredths`) in the `CommerceSpending` phase. Spy missions spend points and use a calculated success chance; running a
-mission lowers the attacker's own investment, so later missions cost more. Counter-
-espionage raises both cost and risk for a fixed number of turns. Fomented unhappiness is
-a timer on the city (Timers). All numbers come from
-`data/espionage-rules.json`. Saved team, player, and city state tracks points, weights,
-remainders, and timers.
+investigation. The mod registers its own commerce type, and its allocation system reads
+the player's output of it (`EspionageCommerce.Hundredths`) in the `CommerceSpending`
+phase. Spy missions spend points and use a calculated success chance; running a mission
+lowers the attacker's own investment, so later missions cost more. Counter- espionage
+raises both cost and risk for a fixed number of turns. Fomented unhappiness is a timer
+on the city (Timers). All numbers come from `data/espionage-rules.json`. Saved team,
+player, and city state tracks points, weights, remainders, and timers.
 
 Events roll eligible triggers per turn with the simulation RNG. Trigger definitions set
 eligibility, chance, repeat policy, and cooldown. Pending events hold a player choice.
 Options can change treasury, research, city stores, happiness, health, and plot yields.
-The lasting changes are timers (Timers) whose key is the option and whose
-holder is the event's player, city and plot. A timed option counts its duration from the
-turn it is answered and still applies on its expiry turn. Unresolved events use a default
-option. AI players resolve events automatically. An option's `Outcome` text tells the player
-what the choice did: once an option is pressed, the events screen shows a result page built
-from this turn's `EventResolved` events for the local player, and the resolution notice ends
-with the same text. Neither waits for the player, so unattended and AI turns never stop on
-it, and another player's or an AI's choice is never shown.
+The lasting changes are timers (Timers) whose key is the option and whose holder is the
+event's player, city and plot. A timed option counts its duration from the turn it is
+answered and still applies on its expiry turn. Unresolved events use a default option.
+AI players resolve events automatically. An option's `Outcome` text tells the player
+what the choice did: once an option is pressed, the events screen shows a result page
+built from this turn's `EventResolved` events for the local player, and the resolution
+notice ends with the same text. Neither waits for the player, so unattended and AI turns
+never stop on it, and another player's or an AI's choice is never shown.
 
 ScriptedWonders adds completion, periodic, combat, and modifier effects to selected
 buildings, and answers the base game's empire free buildings (`IFreeBuildingGrants`) and
-the base game's movement barriers with its wonders that keep barbarians out (`IMovementBarrier`). City-local timers survive saves and capture. Inactive wonders pause their
-timers, while completed effects do not repeat. Revolution tracks city instability from
-wellbeing, distance, religion, civics, anarchy, garrisons, Golden Ages, and natural
-recovery. Thresholds can trigger mutiny or rebellion; a rebellion and an incited revolt leave
-unrest, a timer on the city. Mutiny adds unhappiness; Warning
-is a display-only alert. Players can suppress instability with gold, priced by the
-reduction, or with a military garrison. A city with no legal rebel tile does not rebel.
-A city left in revolt for `SecessionTurns` breaks away as a new nation through the base
-game's secession.
-A spy-incited revolt adds instability through the Revolution service. The service answers
-the base seam `ICityUnrest` with the instability index, so inquisition compensation calms
-a city, and the Religion mod's planner and the great people planner read it.
+the base game's movement barriers with its wonders that keep barbarians out
+(`IMovementBarrier`). City-local timers survive saves and capture. Inactive wonders
+pause their timers, while completed effects do not repeat. Revolution tracks city
+instability from wellbeing, distance, religion, civics, anarchy, garrisons, Golden Ages,
+and natural recovery. Thresholds can trigger mutiny or rebellion; a rebellion and an
+incited revolt leave unrest, a timer on the city. Mutiny adds unhappiness; Warning is a
+display-only alert. Players can suppress instability with gold, priced by the reduction,
+or with a military garrison. A city with no legal rebel tile does not rebel. A city left
+in revolt for `SecessionTurns` breaks away as a new nation through the base game's
+secession. A spy-incited revolt adds instability through the Revolution service. The
+service answers the base seam `ICityUnrest` with the instability index, so inquisition
+compensation calms a city, and the Religion mod's planner and the great people planner
+read it.
 
 ## Client presentation
 
-`Ariel.Client.Core` supplies the base game's screen models and validated commands: units,
-cities (commerce, wellbeing and ledgers), the encyclopedia, saves and notifications.
-Unit actions come from every `IUnitActionSource`, so corporation and spy missions appear on their units without the client knowing them. Everything else a mod
+`Ariel.Client.Core` supplies the base game's screen models and validated commands:
+units, cities (commerce, wellbeing and ledgers), the encyclopedia, saves and
+notifications. Unit actions come from every `IUnitActionSource`, so corporation and spy
+missions appear on their units without the client knowing them. Everything else a mod
 shows, it describes itself through the screen contract below.
 
 ## Mod screens
 
 A mod adds interface the way it adds rules: it registers services that describe what to
 show, and the client draws them; a base module may too (Diplomacy's screen). The
-contract lives in `Ariel.Rules`, namespace
-`Ariel.Presentation` (`src/Ariel.Rules/Presentation/`), and names no UI toolkit. Mods
-reference nothing new for it.
+contract lives in `Ariel.Rules`, namespace `Ariel.Presentation`
+(`src/Ariel.Rules/Presentation/`), and names no UI toolkit. Mods reference nothing new
+for it.
 
-| Contract | What it adds | Where the client shows it |
-| --- | --- | --- |
-| `IGameScreen` | a whole screen: `Button(ctx)` (null hides it), `Describe(ctx)` returning a `ScreenView`, `Order` for the top bar | a top-bar button and a modal |
-| `ICityPanel` | rows for a city's screen, in a `CityPanelSlot`: `Stats` (the figures grid), `Status` or `Details` | the city screen |
-| `IPlayerSummaryItem` | one element for the top bar's player summary, or null | the top bar |
-| `IPediaSource` | a category of encyclopedia pages (`PediaItem`: a definition, cost, notes, the technology that unlocks it) | the encyclopedia, and the tech tree's unlocks when `ListsUnlocks` |
-| `INotificationSource` | a `Notice` for a domain event, with a city or tile to go to and a tone | the turn feed |
-| `ICityTag` | a short tag after a city's name, or null | the city list |
+| Contract              | What it adds                                                                                                     | Where the client shows it                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `IGameScreen`         | a whole screen: `Button(ctx)` (null hides it), `Describe(ctx)` returning a `ScreenView`, `Order` for the top bar | a top-bar button and a modal                                      |
+| `ICityPanel`          | rows for a city's screen, in a `CityPanelSlot`: `Stats` (the figures grid), `Status` or `Details`                | the city screen                                                   |
+| `IPlayerSummaryItem`  | one element for the top bar's player summary, or null                                                            | the top bar                                                       |
+| `IPediaSource`        | a category of encyclopedia pages (`PediaItem`: a definition, cost, notes, the technology that unlocks it)        | the encyclopedia, and the tech tree's unlocks when `ListsUnlocks` |
+| `INotificationSource` | a `Notice` for a domain event, with a city or tile to go to and a tone                                           | the turn feed                                                     |
+| `ICityTag`            | a short tag after a city's name, or null                                                                         | the city list                                                     |
 
 Every contract is `IHasId`, so a duplicate registration fails at load. The base game
 describes the event first; a mod's source is asked only for events it does not.
 
 **Vocabulary.** A view is a tree of `ViewElement` records, each with an id unique among
 its siblings: `Heading`, `Paragraph` (text with a `Tone`, a `TextSize`, an optional icon
-and tooltip), `ListItem` (an icon slot beside a title and a dim detail line),
-`StatLine` (label and value), `ActionButton`, `Picker` of
-`PickerOption`s, `Table` of `TableRow`s (a row may be selectable), and the containers
-`Row` (flows left to right), `Section` (optional title) and `Columns` (weighted, each
-scrolls). Tones are semantic (`Dim`, `Accent`, `Good`, `Bad`, `Warn`); the renderer picks
-the colours. Text is plain; `Labels` (`Name`, `Player`, `Team`, `Source`, `Plain`,
-`Humanize`, `Signed`) gives every mod the same readable names.
+and tooltip), `ListItem` (an icon slot beside a title and a dim detail line), `StatLine`
+(label and value), `ActionButton`, `Picker` of `PickerOption`s, `Table` of `TableRow`s
+(a row may be selectable), and the containers `Row` (flows left to right), `Section`
+(optional title) and `Columns` (weighted, each scrolls). Tones are semantic (`Dim`,
+`Accent`, `Good`, `Bad`, `Warn`); the renderer picks the colours. Text is plain;
+`Labels` (`Name`, `Player`, `Team`, `Source`, `Plain`, `Humanize`, `Signed`) gives every
+mod the same readable names.
 
-**Layout.** A `ScreenView` has a title, a width and a body, which scrolls when it is taller
-than the screen (a body of `Columns` scrolls per column instead). Its optional `Header` and
-`Footer` stay pinned above and below the body, for what must always be in view: the
-Religion screen pins its summary line above the faiths and its "No state religion" button
-below them. `ScreenView.Elements` lists header, body and footer in document order, and the
-`ViewWalk` overloads that take a `ScreenView` (`All`, `Find`, `ActionOf`, `Text`) walk the
-whole screen, so a host, a capture's `--press` or a test finds a pinned control like any
-other. The Godot client draws each region with its own renderer and hides an empty one.
+**Layout.** A `ScreenView` has a title, a width and a body, which scrolls when it is
+taller than the screen (a body of `Columns` scrolls per column instead). Its optional
+`Header` and `Footer` stay pinned above and below the body, for what must always be in
+view: the Religion screen pins its summary line above the faiths and its "No state
+religion" button below them. `ScreenView.Elements` lists header, body and footer in
+document order, and the `ViewWalk` overloads that take a `ScreenView` (`All`, `Find`,
+`ActionOf`, `Text`) walk the whole screen, so a host, a capture's `--press` or a test
+finds a pinned control like any other. The Godot client draws each region with its own
+renderer and hides an empty one.
 
 **Interaction.** A control carries a `ScreenAction`, one of two:
 
@@ -2168,8 +2355,8 @@ other. The Godot client draws each region with its own renderer and hides an emp
 - `ChangeState(next)` replaces the screen's local state, a small immutable string map
   (`ScreenState`: `Get`, `Int`, `With`, `Without`). It is the player's alone, never
   enters the simulation or its hash, survives closing and reopening the screen, and is
-  forgotten when another game loads. A describe reads it as `ctx.Local`. Selection,
-  tabs and a draft (the diplomacy deal being composed) live here.
+  forgotten when another game loads. A describe reads it as `ctx.Local`. Selection, tabs
+  and a draft (the diplomacy deal being composed) live here.
 
 `ScreenContext` gives a describe the simulation, the local player, the selected unit and
 city, and the local state. Describing must not change the game or draw on its random
@@ -2196,10 +2383,11 @@ id, or a mod id with one screen) and meets every rival first; `--press <id>[,<id
 then presses controls by id. An unknown screen prints the registered ids.
 
 The shipped feature mods describe all of their interface this way, and so do the
-Diplomacy base module (screen with the deal composer, attitude labels) and the Victory base
-module (the victory screen with the score table, the victory pedia and the victory notice): Corporations
-(screen, city panel, pedia, notices), Espionage (screen, notices), ProjectsVictory (project pedia, notices),
-Events (screen while an event waits, with the result of this turn's choices, pedia, notices), Revolution (stability panel with
+Diplomacy base module (screen with the deal composer, attitude labels) and the Victory
+base module (the victory screen with the score table, the victory pedia and the victory
+notice): Corporations (screen, city panel, pedia, notices), Espionage (screen, notices),
+ProjectsVictory (project pedia, notices), Events (screen while an event waits, with the
+result of this turn's choices, pedia, notices), Revolution (stability panel with
 suppression, unrest summary, notices), GreatPeople (city figures, settled great people,
 golden age summary), Trade (routes panel) and ScriptedWonders (wonder panel, notices).
 The test mod `tests/TestMods/Bulletin` adds one of each contract and nothing else.
@@ -2213,39 +2401,40 @@ register a different computer player under `IPlayerAI`.
 
 ### Planners and the planner seam
 
-A turn of the standard AI is a list of planners. Each one is an `IAiPlanner`
-(`Id`, `Order`, `Plan(AiContext)`) registered as a service:
+A turn of the standard AI is a list of planners. Each one is an `IAiPlanner` (`Id`,
+`Order`, `Plan(AiContext)`) registered as a service:
 `context.RegisterService<IAiPlanner>("planner", new MyPlanner())`. `StandardAi.Decide`
-runs every registered planner in ascending `Order`, then ordinal `Id`; the sorted list is
-computed once per content set (`AiCatalog.Planners`), and two planners with one id fail the
-content load. The AI's own
-planners register the same way, at the slots `AiPlannerOrder` publishes, a hundred apart:
+runs every registered planner in ascending `Order`, then ordinal `Id`; the sorted list
+is computed once per content set (`AiCatalog.Planners`), and two planners with one id
+fail the content load. The AI's own planners register the same way, at the slots
+`AiPlannerOrder` publishes, a hundred apart:
 
-| Order | Planner | Order | Planner |
-| ---: | --- | ---: | --- |
-| 50 | `ai:strategy` (war and peace, then the posture) | 1000 | `ai:cities` (renews cached views first) |
-| 100 | `ai:research` | 1100 | `ai:workers` |
-| 300 | `ai:civics` | 1200 | (`air_combat:planner`) |
-| 400 | `ai:diplomacy` | 1300 | `ai:military` |
-| 500 | `ai:settlers` | 1500 | (`revolution:planner`) |
-| 600 | `ai:citizens` (renews cached views first) | 1600 | `ai:economy` |
-| 700 | (`religion:planner`) | 1700 | `ai:hurry` |
+| Order | Planner                                         | Order | Planner                                 |
+| ----: | ----------------------------------------------- | ----: | --------------------------------------- |
+|    50 | `ai:strategy` (war and peace, then the posture) |  1000 | `ai:cities` (renews cached views first) |
+|   100 | `ai:research`                                   |  1100 | `ai:workers`                            |
+|   300 | `ai:civics`                                     |  1200 | (`air_combat:planner`)                  |
+|   400 | `ai:diplomacy`                                  |  1300 | `ai:military`                           |
+|   500 | `ai:settlers`                                   |  1500 | (`revolution:planner`)                  |
+|   600 | `ai:citizens` (renews cached views first)       |  1600 | `ai:economy`                            |
+|   700 | (`religion:planner`)                            |  1700 | `ai:hurry`                              |
 
-Feature mods fill the gaps, and three mods fill slots the AI keeps for them: the Votes mod
-runs `votes:planner` at `Diplomacy + 50` (after `ai:diplomacy`), the Religion mod the
-700 slot (state religion, missionaries and inquisitors) with `religion:planner`, and the
-Revolution mod the 1500 slot (suppressing unrest with a garrison or gold) with
+Feature mods fill the gaps, and three mods fill slots the AI keeps for them: the Votes
+mod runs `votes:planner` at `Diplomacy + 50` (after `ai:diplomacy`), the Religion mod
+the 700 slot (state religion, missionaries and inquisitors) with `religion:planner`, and
+the Revolution mod the 1500 slot (suppressing unrest with a garrison or gold) with
 `revolution:planner`. The Corporations mod runs `corporations:planner` at
 `Religion + 100` (walks executives to foreign cities, as the religion planner walks
-missionaries once its own cities have the faith, and pays for branches in its own cities,
-one branch a turn either way and none while income is negative; in the realistic mode it
-does nothing, as there are no executives or paid spreads) and the GreatPeople mod runs
-`great_people:planner` at `Religion + 200`, so corporations spread before
-the great people planner looks at the empire's units, and both act before cities choose
-production (where a headquarters, which founds a corporation, competes). The Espionage mod
-runs `espionage:planner` (spending weights, spy moves and missions) at `Military + 100`, so
-spies move after the army has chosen its targets. That ordering lives in those numbers; a mod that must run
-before or after another contributed planner says so in its own value.
+missionaries once its own cities have the faith, and pays for branches in its own
+cities, one branch a turn either way and none while income is negative; in the realistic
+mode it does nothing, as there are no executives or paid spreads) and the GreatPeople
+mod runs `great_people:planner` at `Religion + 200`, so corporations spread before the
+great people planner looks at the empire's units, and both act before cities choose
+production (where a headquarters, which founds a corporation, competes). The Espionage
+mod runs `espionage:planner` (spending weights, spy moves and missions) at
+`Military + 100`, so spies move after the army has chosen its targets. That ordering
+lives in those numbers; a mod that must run before or after another contributed planner
+says so in its own value.
 
 How a mod adds AI behaviour:
 
@@ -2261,87 +2450,86 @@ How a mod adds AI behaviour:
    state and `sim.Rng` only, and break ties by ordinal id.
 4. Register it in the mod's `Register`. Without the mod the planner is simply absent.
 
-`AiContext` is public on purpose and small: the player and its team
-(`Sim`, `PlayerId`, `Self`, `Team`, `Turn`, `Grid`, `Leader`), cached `Cities` and `Units`,
-`CampaignCities` (rival cities the army can reach), `Def`, `Alive`, `Tile`,
-`Reach` (a `UnitReach`: the unit's landmass, or anywhere when an `IEmbarkRule` lets it
-embark; a cheap filter before `FindPath`, never a promise of a path), `CanEmbark`,
-`Embarked` (afloat on its own, where a soldier does not fortify), `Defenceless` (embarked
-with no combat strength: no threat),
-`Service<T>`, `Issue`, `MoveToward`, `Refresh` (after a mutation outside `Issue`),
-`Derived` (a value a valuer gathers once and keeps until the next command or `Refresh`,
-for one weighing many subjects against the same state), the
-acted-unit ledger, `GoldReserve`, how a war is going (`WarScore`, `WantsPeace`),
-`Strength` (military power to compare players by), `CivicValue` (a civic on the civic
-planner's scale) (the treasury the economy
-planner keeps in hand). `PlannerPoints` gives the points per yield and commerce the city
-planner ranks content in, so a contributed planner values things on the same scale.
-Everything else (roles, threat maps, city views, campaign targets, the shared site, army
-and production plans) stays internal to the built-in planners.
+`AiContext` is public on purpose and small: the player and its team (`Sim`, `PlayerId`,
+`Self`, `Team`, `Turn`, `Grid`, `Leader`), cached `Cities` and `Units`, `CampaignCities`
+(rival cities the army can reach), `Def`, `Alive`, `Tile`, `Reach` (a `UnitReach`: the
+unit's landmass, or anywhere when an `IEmbarkRule` lets it embark; a cheap filter before
+`FindPath`, never a promise of a path), `CanEmbark`, `Embarked` (afloat on its own,
+where a soldier does not fortify), `Defenceless` (embarked with no combat strength: no
+threat), `Service<T>`, `Issue`, `MoveToward`, `Refresh` (after a mutation outside
+`Issue`), `Derived` (a value a valuer gathers once and keeps until the next command or
+`Refresh`, for one weighing many subjects against the same state), the acted-unit
+ledger, `GoldReserve`, how a war is going (`WarScore`, `WantsPeace`), `Strength`
+(military power to compare players by), `CivicValue` (a civic on the civic planner's
+scale) (the treasury the economy planner keeps in hand). `PlannerPoints` gives the
+points per yield and commerce the city planner ranks content in, so a contributed
+planner values things on the same scale. Everything else (roles, threat maps, city
+views, campaign targets, the shared site, army and production plans) stays internal to
+the built-in planners.
 
-Planners still choose what a feature's actions are worth themselves. War and peace are the AI's own, decided inside `ai:strategy` after the strategic advice and before
-the posture, so every later planner reads a posture that already reflects this turn's preparation,
-declaration or peace (slot 200 is left to contributed planners): the war planner issues the
-base commands and weighs targets by `Relations.DispositionToward` and `Allied`, which the
-Diplomacy module answers. It picks the rival whose nearby cities are worth most
-(`CitySubject`) among those it is strong enough to beat, saves the choice as a war
-preparation (`prepare_war`), gathers the army at its border city and declares once enough
-soldiers stand there. A team's war score (`ai:team_state`) counts the cost of units each
-side destroyed and the cities it took; peace comes when the war is lost in power or
-score, or when a long war has stopped paying. The AI's own diplomacy planner
+Planners still choose what a feature's actions are worth themselves. War and peace are
+the AI's own, decided inside `ai:strategy` after the strategic advice and before the
+posture, so every later planner reads a posture that already reflects this turn's
+preparation, declaration or peace (slot 200 is left to contributed planners): the war
+planner issues the base commands and weighs targets by `Relations.DispositionToward` and
+`Allied`, which the Diplomacy module answers. It picks the rival whose nearby cities are
+worth most (`CitySubject`) among those it is strong enough to beat, saves the choice as
+a war preparation (`prepare_war`), gathers the army at its border city and declares once
+enough soldiers stand there. A team's war score (`ai:team_state`) counts the cost of
+units each side destroyed and the cities it took; peace comes when the war is lost in
+power or score, or when a long war has stopped paying. The AI's own diplomacy planner
 (`ai:diplomacy`) answers, counters and proposes deals (swaps, tribute, help, embargoes,
 peace for tribute) and signs agreements; it also answers `IDealAppraiser`, so the
 screen's prediction of a computer leader's answer is the rule the planner applies.
 
 ### Production wishes
 
-A planner acts with units it already has; what cities build is the city planner's choice.
-A mod that needs its own units or buildings tells the city planner through a second seam,
-`IProductionWishes` (`Id`, `Wishes(AiContext, City)`), registered like a planner:
-`context.RegisterService<IProductionWishes>("wishes", new MyWishes())`. Each
-`ProductionWish(Kind, ContentId, Score)` names a production kind, what to produce and its
-rank. The city planner asks every source, by ordinal id (two with one id fail the content
-load), each time it
-scores a city's options, so a source sees what earlier choices this turn already queued.
-It keeps a wish only when the player could plausibly build it (the technology,
-civilization and obsolescence prefilters of its own options) and the city can produce it,
-then ranks it with its own scored options, highest score first, ties by ordinal id.
-Emergency defenders, settlers, workers and explorers still come first, and processes
-last.
+A planner acts with units it already has; what cities build is the city planner's
+choice. A mod that needs its own units or buildings tells the city planner through a
+second seam, `IProductionWishes` (`Id`, `Wishes(AiContext, City)`), registered like a
+planner: `context.RegisterService<IProductionWishes>("wishes", new MyWishes())`. Each
+`ProductionWish(Kind, ContentId, Score)` names a production kind, what to produce and
+its rank. The city planner asks every source, by ordinal id (two with one id fail the
+content load), each time it scores a city's options, so a source sees what earlier
+choices this turn already queued. It keeps a wish only when the player could plausibly
+build it (the technology, civilization and obsolescence prefilters of its own options)
+and the city can produce it, then ranks it with its own scored options, highest score
+first, ties by ordinal id. Emergency defenders, settlers, workers and explorers still
+come first, and processes last.
 
 The score is on the city planner's ranking scale, not raw `PlannerPoints`: a building
 scores its value in planner points times 1000 over its cost plus 60; an attacker for a
-short army 80 to about 300; naval and siege units in a war 170 to 390; the AirCombat mod's
-aircraft in a war 360; an inquisitor
-500 plus 1000 over its cost. The Espionage mod's `espionage:spies` wishes for spies at 150
-plus 1000 over their cost, one per six cities once a rival is known. The Corporations
-mod's `corporations:executives` asks a headquarters the player holds for one executive at
-a time, rated like a building whose yield is one more branch's headquarters income (about
-125), and only while the player can afford a branch and a foreign city it may enter, on
-the same landmass within ten tiles, could take one; in the realistic mode it wishes for
-none, and a founding building is worth nothing to the city planner. A wish source keeps
-no mutable fields, never issues a command and never draws from the RNG.
+short army 80 to about 300; naval and siege units in a war 170 to 390; the AirCombat
+mod's aircraft in a war 360; an inquisitor 500 plus 1000 over its cost. The Espionage
+mod's `espionage:spies` wishes for spies at 150 plus 1000 over their cost, one per six
+cities once a rival is known. The Corporations mod's `corporations:executives` asks a
+headquarters the player holds for one executive at a time, rated like a building whose
+yield is one more branch's headquarters income (about 125), and only while the player
+can afford a branch and a foreign city it may enter, on the same landmass within ten
+tiles, could take one; in the realistic mode it wishes for none, and a founding building
+is worth nothing to the city planner. A wish source keeps no mutable fields, never
+issues a command and never draws from the RNG.
 
 ### Valuers
 
 A wish adds an option the city planner would never consider; a valuer changes how much
-the AI wants something it already considers. A mod implements
-`IAiValuer<TSubject>` (`Id`, `int Adjust(AiContext, in TSubject)`) for one subject and
-registers it under the closed interface:
+the AI wants something it already considers. A mod implements `IAiValuer<TSubject>`
+(`Id`, `int Adjust(AiContext, in TSubject)`) for one subject and registers it under the
+closed interface:
 `context.RegisterService<IAiValuer<TechSubject>>("tech_valuer", new MyValuer())`. The
 planner that owns the choice adds what every valuer of that subject returns to its own
 score for the candidate, before it thresholds, ranks or divides by cost. A planner a mod
 contributes asks the same way, through `AiContext.Adjustment(in subject)`, so one
 registration answers every planner that values that subject.
 
-| Subject | Asked by | Scale of an adjustment |
-| --- | --- | --- |
-| `ResourceSubject(Resource, Held, Plot)` | city site scoring (`SitePlanner`), the worker's choice of plot and of build (`WorkerPlanner`), deals (`ai:diplomacy`) | `PlannerPoints` of a source gained, given `Held` usable copies without it; the AI's own worth is about 30 plus 8 per happiness and 6 per health. Site scoring and the worker's plot order weigh plots on half this scale and add half; the worker's build value adds it in full; deals add it as gold |
-| `BuildingSubject(Building, City)` | the city planner, in parallel for every building it rates | `PlannerPoints`, added to the building's value in that city before its specialisation percent and its cost |
-| `UnitSubject(Unit, City)` | the city planner's pick of one unit per role (`AiOptions.Best`): defenders, attackers, siege, ships, aircraft, settlers, workers, explorers | the role's rating: quality (strength squared × 100 / cost, about 5 to 150) for soldiers, minus cost for civilians, plus personality |
-| `TechSubject(Tech)` | the research planner, in parallel for every selectable technology and for every step of a goal route | value points before the remaining cost divides them: 40, three times the flavors, up to 400 for unlocks, plus resources and abilities |
-| `CitySubject(City)` | the war planner, for each rival city it weighs as a target | target points: 10 per citizen, 25 per wonder, 8 per revealed resource in reach; 40 is worth about four citizens |
-| `CivicSubject(Civic)` | the civic planner, for every civic, the held one included | the civic score: about 8 per happiness, 6 per health, 3 to 5 per percent of commerce or yield, each times half the cities; a change needs 15 over the held civic, a revolution 45 plus 60 per anarchy turn |
+| Subject                                 | Asked by                                                                                                                                    | Scale of an adjustment                                                                                                                                                                                                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ResourceSubject(Resource, Held, Plot)` | city site scoring (`SitePlanner`), the worker's choice of plot and of build (`WorkerPlanner`), deals (`ai:diplomacy`)                       | `PlannerPoints` of a source gained, given `Held` usable copies without it; the AI's own worth is about 30 plus 8 per happiness and 6 per health. Site scoring and the worker's plot order weigh plots on half this scale and add half; the worker's build value adds it in full; deals add it as gold |
+| `BuildingSubject(Building, City)`       | the city planner, in parallel for every building it rates                                                                                   | `PlannerPoints`, added to the building's value in that city before its specialisation percent and its cost                                                                                                                                                                                            |
+| `UnitSubject(Unit, City)`               | the city planner's pick of one unit per role (`AiOptions.Best`): defenders, attackers, siege, ships, aircraft, settlers, workers, explorers | the role's rating: quality (strength squared × 100 / cost, about 5 to 150) for soldiers, minus cost for civilians, plus personality                                                                                                                                                                   |
+| `TechSubject(Tech)`                     | the research planner, in parallel for every selectable technology and for every step of a goal route                                        | value points before the remaining cost divides them: 40, three times the flavors, up to 400 for unlocks, plus resources and abilities                                                                                                                                                                 |
+| `CitySubject(City)`                     | the war planner, for each rival city it weighs as a target                                                                                  | target points: 10 per citizen, 25 per wonder, 8 per revealed resource in reach; 40 is worth about four citizens                                                                                                                                                                                       |
+| `CivicSubject(Civic)`                   | the civic planner, for every civic, the held one included                                                                                   | the civic score (about 8 per happiness): it ranks candidates and is added to their forecast value, where `Measured` asks only for what a forecast misses; 45 plus 60 per anarchy turn adopts                                                                                                          |
 
 Adjustments are additive points rather than multipliers. A sum does not depend on the
 order valuers run in, two mods' adjustments combine predictably, and a mod can make a
@@ -2353,15 +2541,15 @@ Rules:
 - A valuer keeps no mutable fields, decides from the simulation and the subject, never
   issues a command and never draws from the RNG. The resource, building and technology
   valuers run from parallel scoring threads; the AI calls every valuer as if they might.
-- The result is an integer. The AI asks a subject's valuers by ordinal id, sums them in a
-  `long` and clamps the sum to ±`AiValuation.Limit` (1,000,000), so no sum can overflow a
-  planner's score.
+- The result is an integer. The AI asks a subject's valuers by ordinal id, sums them in
+  a `long` and clamps the sum to ±`AiValuation.Limit` (1,000,000), so no sum can
+  overflow a planner's score.
 - Two valuers of one subject with one id fail the content load. Valuers of different
   subjects are different seams; one id may serve both.
 - `AiCatalog` caches each subject's valuers, ordered, once per content set. With none
   registered, `AiContext.Adjustment` returns 0 after one array-length test and builds
-  nothing; a resource adjustment counts what the player holds only when a resource valuer
-  exists.
+  nothing; a resource adjustment counts what the player holds only when a resource
+  valuer exists.
 - A civic's score enters the review the AI keeps until its next review turn or until its
   civics, techs, wars, cities or era change (`CivicPlanner.Dependencies`), so a civic
   valuer that reads other state is heard at the next review.
@@ -2374,15 +2562,15 @@ Rules:
 The base game registers no valuer. The Corporations mod values its own civic data
 (`corporations:civic_valuer`): a civic that bans corporations or foreign corporations
 costs what the affected branches in the player's cities produce, and a change to
-`corporations:maintenance_percent` (from the `CivicCorporationsDef` attachment or a civic
-effect) gains or costs that share of their maintenance. A ban also costs the corporations
-the player could still get, in either mode: for each corporation not obsolete for it and
-not already in all its cities, half (`ProspectPercent`) of what a branch is worth
-(`CorporationPlanner.Worth`) in each of its cities that could hold one (one that can use
-a copy of its resources; every city for a guild that consumes none). An unfounded
-corporation counts when the player could found it: in the realistic mode when it could be
-founded there apart from its civics (`NaturalFoundingCity`'s test), in the manual mode
-when the player knows the founding technologies, or at half that again
+`corporations:maintenance_percent` (from the `CivicCorporationsDef` attachment or a
+civic effect) gains or costs that share of their maintenance. A ban also costs the
+corporations the player could still get, in either mode: for each corporation not
+obsolete for it and not already in all its cities, half (`ProspectPercent`) of what a
+branch is worth (`CorporationPlanner.Worth`) in each of its cities that could hold one
+(one that can use a copy of its resources; every city for a guild that consumes none).
+An unfounded corporation counts when the player could found it: in the realistic mode
+when it could be founded there apart from its civics (`NaturalFoundingCity`'s test), in
+the manual mode when the player knows the founding technologies, or at half that again
 (`ResearchablePercent`) when it can research them now. A foreign ban costs only the
 prospects headquartered in another team. All of it is gathered once per AI segment
 (`AiContext.Derived`), the same for every civic weighed.
@@ -2391,21 +2579,21 @@ The Trade mod (`trade:civic_valuer`) runs the real route selection for each of t
 player's cities twice: with the civic in its option, and with that option empty. It adds
 the difference in route yields. A ban on foreign trade therefore costs what domestic
 routes cannot make up, nothing while another held civic already bans it, and the same
-whether the player runs it or not. The computer player (`ai:diplomacy_civic_valuer`) prices
-how other leaders regard a player running the civic: 5 points per point of attitude from
-each computer leader the team has met that holds a city, through those leaders' civics'
-`attitudeChanges`. How the player's own leader regards others (the civic's own
-`attitudeChanges` and `globalRelationsChange`) is not priced; it steers that leader's
-diplomacy but gains its empire nothing. Revolution and ProjectsVictory register no civic
-valuer, since no rule reads their civic rows.
+whether the player runs it or not. The computer player (`ai:diplomacy_civic_valuer`)
+prices how other leaders regard a player running the civic: 5 points per point of
+attitude from each computer leader the team has met that holds a city, through those
+leaders' civics' `attitudeChanges`. How the player's own leader regards others (the
+civic's own `attitudeChanges` and `globalRelationsChange`) is not priced; it steers that
+leader's diplomacy but gains its empire nothing. Revolution and ProjectsVictory register
+no civic valuer, since no rule reads their civic rows.
 
 How a mod adjusts the AI:
 
 1. Reference `Ariel.Ai` (with `Private="false"`).
 2. Implement `IAiValuer<TSubject>` for the subject, with an id in the mod's namespace,
    returning points on the subject's scale (0 for anything the mod has no view on).
-3. Register it in the mod's `Register`. The test mod `tests/TestMods/ResourceVariety`
-   is a complete example: one resource valuer, +200 for a resource the player lacks and
+3. Register it in the mod's `Register`. The test mod `tests/TestMods/ResourceVariety` is
+   a complete example: one resource valuer, +200 for a resource the player lacks and
    −200 for one it holds, makes the AI settle, improve and trade for variety.
 
 ### What the built-in planners do
@@ -2429,26 +2617,27 @@ Specialized planners handle empire governance and military campaigns:
   melee/siege troops up to `CargoCapacity`, sailing to enemy beachheads on foreign
   landmasses, and disembarking or attacking from sea. Warships escort transports, patrol
   coastal waters, and bombard coastal cities.
-- **Air warfare management (`AirPlanner`, contributed by the AirCombat mod)**: Dynamically rebases bombers and fighters
-  forward to theater cities within range of target objectives. Flies aerial
-  reconnaissance (`AirRecon`) to expose enemy stacks and fogged frontier plots. Conducts
-  `AirBomb` missions against city defenses and strategic tile improvements, executes
-  `AirStrike` missions against clustered enemy defenders, and maintains Combat Air
-  Patrol (`UnitActivity.Intercept`) to intercept incoming enemy airstrikes.
+- **Air warfare management (`AirPlanner`, contributed by the AirCombat mod)**:
+  Dynamically rebases bombers and fighters forward to theater cities within range of
+  target objectives. Flies aerial reconnaissance (`AirRecon`) to expose enemy stacks and
+  fogged frontier plots. Conducts `AirBomb` missions against city defenses and strategic
+  tile improvements, executes `AirStrike` missions against clustered enemy defenders,
+  and maintains Combat Air Patrol (`UnitActivity.Intercept`) to intercept incoming enemy
+  airstrikes.
 - **Religion (`ReligionPlanner`, contributed by the Religion mod)**: Adopts the state
-  religion worth the most, dispatches missionaries to unconverted domestic cities and then
-  nearby friendly foreign ones, and sends inquisitors (asked for through the mod's
+  religion worth the most, dispatches missionaries to unconverted domestic cities and
+  then nearby friendly foreign ones, and sends inquisitors (asked for through the mod's
   production wishes) to purge minority religions from unstable cities under state church
   civics.
 - **Great people (`GreatPersonPlanner`, contributed by the GreatPeople mod)**:
   Dynamically scores Great Person actions: evaluates empire-wide value of Golden Ages
-  (scaled by population and revolution instability) versus immediate technology
-  bulbing, special building construction, or trade missions. It asks each own city only
-  for its city actions, each soldier's tile only for leading, and its own tile for
-  the rest, from the same pieces as `GreatPersonActions.Available`. A trade mission
-  weighs a route to every foreign city, and scores at most 6,600, so trade missions are
-  weighed only when no choice scoring above that could be taken; a choice that could
-  not be taken changed nothing, so the order is the one the whole list sorts to.
+  (scaled by population and revolution instability) versus immediate technology bulbing,
+  special building construction, or trade missions. It asks each own city only for its
+  city actions, each soldier's tile only for leading, and its own tile for the rest,
+  from the same pieces as `GreatPersonActions.Available`. A trade mission weighs a route
+  to every foreign city, and scores at most 6,600, so trade missions are weighed only
+  when no choice scoring above that could be taken; a choice that could not be taken
+  changed nothing, so the order is the one the whole list sorts to.
 - **Corporations (`CorporationPlanner`, contributed by the Corporations mod)**: Spreads
   founded corporations and guilds to the empire's own cities while income allows.
   Founding goes through the city planner: the mod's `HeadquartersValuer` rates a
@@ -2460,8 +2649,8 @@ Specialized planners handle empire governance and military campaigns:
   `SpreadCost`, and an obsolete corporation is not spread. `CorporationCivicValuer`
   weighs a ban by the same terms.
 - **Espionage (`EspionagePlanner`, contributed by the Espionage mod)**: Points the
-  espionage weights at an enemy, else the nearest known rival, walks spies to its
-  cities and runs the best affordable mission; `SpyWishes` asks cities for spies.
+  espionage weights at an enemy, else the nearest known rival, walks spies to its cities
+  and runs the best affordable mission; `SpyWishes` asks cities for spies.
 - **Stability (`StabilityPlanner`, contributed by the Revolution mod)**: Every third
   turn suppresses unrest at the warning tier or worse, with a free garrison when one
   qualifies, otherwise with gold.
@@ -2496,11 +2685,11 @@ Candidate evaluation within single-player planners parallelizes read-only scorin
 - `AttackPlanner`: reachability of candidate assault and staging hexes.
 
 Evaluation callbacks must not issue commands, mutate simulation state, or draw from
-`Simulation.Rng`; the valuers they ask (see Valuers) follow the same rules. Results populate preallocated arrays matching input indices,
-preserving identical candidate evaluation results regardless of thread scheduling.
-Candidates are sorted deterministically using descending integer scores with
-ordinal/entity ID tie-breaking (e.g. `StringComparer.Ordinal` on content IDs, or
-ascending `Tile.Value` / `Unit.Id`).
+`Simulation.Rng`; the valuers they ask (see Valuers) follow the same rules. Results
+populate preallocated arrays matching input indices, preserving identical candidate
+evaluation results regardless of thread scheduling. Candidates are sorted
+deterministically using descending integer scores with ordinal/entity ID tie-breaking
+(e.g. `StringComparer.Ordinal` on content IDs, or ascending `Tile.Value` / `Unit.Id`).
 
 To prevent thread-pool oversubscription when multiple players plan concurrently,
 `ParallelScoring.Select` checks `Simulation.IsParallelAiTurn`. When true (during
@@ -2532,34 +2721,34 @@ Several query paths avoid redundant traversal:
   epoch, and bypassed outside an epoch. `ModifierSink.Collect` keeps the sums of the
   open epoch in one by `ModifierContext` (value equality, entities by reference) and
   hands out copies, which callers may add to; modifier sources only read the state, so
-  the same context sums the same. `ResourceNetwork.ConnectedCounts` keeps each
-  (player, city) flood's counts in one, which every city view and every exporter's city
-  group asks again. Diplomacy keeps each player's city group layout (the groups, the
-  capital's last, and their members' counts), which every resource query of a city whose
-  owner exports a wanted resource asks, so the groups are flooded once per epoch or span
-  instead of once per query. Military keeps `CombatCalculator.TotalCityDefense` per (city,
-  buildings ignored) and `MilitaryData.Buildings` (a city's working buildings, in
+  the same context sums the same. `ResourceNetwork.ConnectedCounts` keeps each (player,
+  city) flood's counts in one, which every city view and every exporter's city group
+  asks again. Diplomacy keeps each player's city group layout (the groups, the capital's
+  last, and their members' counts), which every resource query of a city whose owner
+  exports a wanted resource asks, so the groups are flooded once per epoch or span
+  instead of once per query. Military keeps `CombatCalculator.TotalCityDefense` per
+  (city, buildings ignored) and `MilitaryData.Buildings` (a city's working buildings, in
   ordinal order) per city in one each, because every combat preview against a unit in a
-  city asks both. `Simulation.VerifyReadEpochs` hashes the state at an
-  epoch's start and end and throws on a difference, and also throws when a rejected
-  command changed the state or the RNG; `hash-trace --verify-read-epochs` turns it on
-  for a whole game.
-- Read spans (`Simulation.OpenReadSpan`): the same promise for one bracketed query on one
-  thread. While a span is open, `ReadEpoch` reports it on the thread that opened it only,
-  so the epoch memos above serve that query; other threads see nothing. A span opens only
-  when neither an epoch nor a span is open, may open inside a command because its opener
-  disposes it before returning, and is ended by every kernel write like an epoch. The
-  outermost `CityReadScope` query opens one, and so do `ICityProductionService.Calculate`
-  and `IPlayerEconomyService.Calculate`, so a turn system's or a command's city
-  calculation gathers each modifier sum and connected resource count once. Read-only
-  passes over many cities open one span around the whole pass: global warming weighing
-  every city's environmental unhealth (which itself runs in one `CityReadScope`), and an
-  AI planning command's evaluation in `Validate`. Verification
-  hashes spans like epochs (about 100 s per turn at turn 451, so verify short runs).
-- Kept modifier contributions: across writes, inside kernel work, each modifier
-  source's lines are kept until a write it may read, from writers' and readers' state
-  domain declarations (Modifiers and ledgers, "Kept contributions, state domains and
-  write windows").
+  city asks both. `Simulation.VerifyReadEpochs` hashes the state at an epoch's start and
+  end and throws on a difference, and also throws when a rejected command changed the
+  state or the RNG; `hash-trace --verify-read-epochs` turns it on for a whole game.
+- Read spans (`Simulation.OpenReadSpan`): the same promise for one bracketed query on
+  one thread. While a span is open, `ReadEpoch` reports it on the thread that opened it
+  only, so the epoch memos above serve that query; other threads see nothing. A span
+  opens only when neither an epoch nor a span is open, may open inside a command because
+  its opener disposes it before returning, and is ended by every kernel write like an
+  epoch. The outermost `CityReadScope` query opens one, and so do
+  `ICityProductionService.Calculate` and `IPlayerEconomyService.Calculate`, so a turn
+  system's or a command's city calculation gathers each modifier sum and connected
+  resource count once. Read-only passes over many cities open one span around the whole
+  pass: global warming weighing every city's environmental unhealth (which itself runs
+  in one `CityReadScope`), and an AI planning command's evaluation in `Validate`.
+  Verification hashes spans like epochs (about 100 s per turn at turn 451, so verify
+  short runs).
+- Kept modifier contributions: across writes, inside kernel work, each modifier source's
+  lines are kept until a write it may read, from writers' and readers' state domain
+  declarations (Modifiers and ledgers, "Kept contributions, state domains and write
+  windows").
 - Resource network symmetry: an edge between two plots answers the same from either
   side. Route and water modes, city nodes, access and blockades are properties of a
   single plot. The river test reads the shared edge from the plot it floods from and the
@@ -2598,18 +2787,17 @@ opt-in: `Simulation.AiWaveLimit` caps a wave's width and defaults to 1, which ru
 AI player in turn on the authoritative simulation, each planner scoring its candidates
 in parallel (`ParallelScoring`). The width is a per-process setting, not state: it is
 not saved, not hashed and not synchronised, so each peer of a networked game may choose
-its own. The game client offers it as the experimental "Parallel AI planning"
-preference (`ClientPreferences`, `user://preferences.json`, shown on the setup screen
-under "This computer", off by default). `GameSession` and `MultiplayerGame.Create` apply
-it to every simulation they run, including a loaded save, and
-`Simulation.AiWaveLimitFor` maps it to a width: a quarter of the processors, from two to
-four. `hash-trace --waves N|max` (so `mise run ai:play -- --waves N`) sets it in the
-tools. Wider waves were slower on every game measured in
-Pass 15 of `docs/OPTIMIZE.md`, from a 2-player 100-turn game to a 14-player turn-552
-save: most later plans conflicted and were discarded, and forks score serially. A wave
-equals sequential play by specification, so the width changes wall time only.
-`mise run check:sync` keeps one run at unlimited width (`hash-trace --waves max`) to
-hold the speculator to that. When waves are enabled:
+its own. The game client offers it as the experimental "Parallel AI planning" preference
+(`ClientPreferences`, `user://preferences.json`, shown on the setup screen under "This
+computer", off by default). `GameSession` and `MultiplayerGame.Create` apply it to every
+simulation they run, including a loaded save, and `Simulation.AiWaveLimitFor` maps it to
+a width: a quarter of the processors, from two to four. `hash-trace --waves N|max` (so
+`mise run ai:play -- --waves N`) sets it in the tools. Wider waves were slower on every
+game measured in Pass 15 of `docs/OPTIMIZE.md`, from a 2-player 100-turn game to a
+14-player turn-552 save: most later plans conflicted and were discarded, and forks score
+serially. A wave equals sequential play by specification, so the width changes wall time
+only. `mise run check:sync` keeps one run at unlimited width (`hash-trace --waves max`)
+to hold the speculator to that. When waves are enabled:
 
 - **Speculative waves**: uncommitted AI players are partitioned into waves. Players on
   the same team or at war with earlier players in the wave are excluded from the same
@@ -2664,15 +2852,15 @@ is reduced across eight optimization areas:
   parent and stamp arrays, the open queue, and the movement query's plot facts
   (`PlotFactTable`). An entry counts only when its stamp is the current search's, so
   nothing is cleared or allocated between searches; a search opened inside another on
-  the same thread gets its own set. One `MovementService.MovementQuery` serves a
-  whole search (and `ValidatePath` a whole path): it keeps each plot's entry error,
+  the same thread gets its own set. One `MovementService.MovementQuery` serves a whole
+  search (and `ValidatePath` a whole path): it keeps each plot's entry error,
   zone-of-control facts and regular step cost, so a plot reached from six neighbours is
   judged once; `CanStep` is the search's only movement call. The plot checks skip empty
-  plots without enumerating their units (`GameState.HasUnitsAt`). An exhausted non-attack
-  search can hand back the tiles it reached (`IPathfindingService.FindPath` with an
-  `out` reach); the segment keeps that set per unit and answers a later non-attack
-  query for a goal outside it with no path, without searching. Attack searches never
-  record a reach, since an attack may end on a tile a move cannot enter.
+  plots without enumerating their units (`GameState.HasUnitsAt`). An exhausted
+  non-attack search can hand back the tiles it reached (`IPathfindingService.FindPath`
+  with an `out` reach); the segment keeps that set per unit and answers a later
+  non-attack query for a goal outside it with no path, without searching. Attack
+  searches never record a reach, since an attack may end on a tile a move cannot enter.
 - **First reachable tile in order (`AttackPlanner.FirstReachable`)**: Campaign staging
   and target tiles are tried in their ranked order, and the first tile every unit of the
   force reaches wins, instead of searching every tile and then picking the first.
@@ -2682,17 +2870,17 @@ is reduced across eight optimization areas:
   the review stored for the first theater instead of computing it again: the review
   writes only the private `ai:intent` domain, which the digest does not read. Sealift
   asks only whether a theater has a target (`CampaignTargets.HasPrimaryTarget`): the
-  held goal's city and a fresh choice are looked up first, and the dependencies (a
-  whole player economy) are digested only when exactly one of them exists.
+  held goal's city and a fresh choice are looked up first, and the dependencies (a whole
+  player economy) are digested only when exactly one of them exists.
 - **Candidate pruning and allocation reduction**: Cheap legality and budget checks
   precede expensive evaluations. In `CityPlanner`, unaffordable wonder candidates are
   rejected before evaluating production eligibility or building values. In
   `WorkerPlanner`, tile candidates skip improvement previews if the tile already has an
-  identical improvement, obsolete build, or equal/better route. In
-  `AiOptions.Best`, the top legal choice is selected directly via score comparisons and
-  ordinal content-ID ties without allocating a sorted ranking buffer. Garrison selection
-  sorts city priority once for both defensive passes and materializes only requested
-  defenders before commands.
+  identical improvement, obsolete build, or equal/better route. In `AiOptions.Best`, the
+  top legal choice is selected directly via score comparisons and ordinal content-ID
+  ties without allocating a sorted ranking buffer. Garrison selection sorts city
+  priority once for both defensive passes and materializes only requested defenders
+  before commands.
 - **Kept sight (`SightLedger`, `VisibilityService.Recompute`)**: each simulation keeps
   its sight between recomputes: the distinct observers (team, tile, radius, air or
   ground) among units, cities and reconnaissance, the plots each sees, and for every
@@ -2706,10 +2894,10 @@ is reduced across eight optimization areas:
     visible teams and the team ids with what it last left, and starts over from the
     state on any difference (a host edit, a load, a fork, a new team). A plot some team
     sees but has not revealed is revealed again, as a recompute from scratch would.
-  - Plot memories of plots a team saw before are captured again only when a
-    `StateWatch` over what memories record (plot fields, cities, eras, techs) says
-    something may have been written since the last recompute; plain moves, citizen,
-    queue and treasury changes leave them alone.
+  - Plot memories of plots a team saw before are captured again only when a `StateWatch`
+    over what memories record (plot fields, cities, eras, techs) says something may have
+    been written since the last recompute; plain moves, citizen, queue and treasury
+    changes leave them alone.
   - Under `Simulation.VerifyWrites` every recompute is compared with sight computed from
     the state itself, and every memory left alone with a fresh capture.
   - A unit's sight change sums only the promotions that change sight.
@@ -2746,10 +2934,10 @@ All caching mechanisms adhere to strict lifetime and isolation boundaries:
   cached routes at $\\min(256, \\max(1, \\text{units}) \\times 8)$ per unchanged
   segment. Subsequent queries fall back deterministically to uncached A\* search.
 - **Call-local visibility memoization**: The lazy level arrays, the team capability
-  dictionary, the observer table and the seen-before flags in `VisibilityService.Recompute`
-  belong entirely to that single invocation.
-  They are discarded before `Recompute` returns and are never stored on the service, in
-  state, or across threads.
+  dictionary, the observer table and the seen-before flags in
+  `VisibilityService.Recompute` belong entirely to that single invocation. They are
+  discarded before `Recompute` returns and are never stored on the service, in state, or
+  across threads.
 - **Mid-turn entity refresh and stale-cache bug fixes**:
   - *Zero-health enemy filtering*: `AiContext.Enemies` explicitly filters
     `u.Health > 0`. Because `CombatService.Collateral` can leave zero-health units in
@@ -2873,43 +3061,44 @@ categories:
 
 ### Do computer players found corporations and guilds?
 
-`mise run ai:corporations -- [--seed N] [--players N] [--turns N] [--era ID] [--game-option ID=BOOL]
-[--load SAVE [--force]] [--save PATH]` plays an all-AI game (or continues a save) and reports each
-founding with its turn and founder, then for every AI player the civics that ban corporations and,
-for each founding building whose technology the player knows, in how many of its cities production
-can build it, why it cannot in the others, and in how many it is queued. `--force` loads a save made
-by other content.
+`mise run ai:corporations -- [--seed N] [--players N] [--turns N] [--era ID] [--game-option ID=BOOL] [--load SAVE [--force]] [--save PATH]`
+plays an all-AI game (or continues a save) and reports each founding with its turn and
+founder, then for every AI player the civics that ban corporations and, for each
+founding building whose technology the player knows, in how many of its cities
+production can build it, why it cannot in the others, and in how many it is queued.
+`--force` loads a save made by other content.
 
-Findings with both modes (5 players, small world, seeds 1 to 4, industrial and modern starts, 150
-turns, then seeds 1 industrial and 2 modern continued 100 turns; no AI knows a corporation or guild
-technology at turn 1). "Before" is the tree without the realistic mode, guild simplification and
-prospect valuation; "players" counts AI players with cities, minors included:
+Findings with both modes (5 players, small world, seeds 1 to 4, industrial and modern
+starts, 150 turns, then seeds 1 industrial and 2 modern continued 100 turns; no AI knows
+a corporation or guild technology at turn 1). "Before" is the tree without the realistic
+mode, guild simplification and prospect valuation; "players" counts AI players with
+cities, minors included:
 
-| Run | Founded in 8 games, before | Founded in 8 games, after | Banning all corporations at turn 151, before / after |
-| --- | --- | --- | --- |
-| Realistic (default) | 5 corporations, no guild (turns 142 to 150) | 80: 66 guilds, 14 corporations (first at turns 60 to 84), 13 to 30 branches (headquarters included) a game | 3 of 71 / 1 of 71 |
-| Manual | 4 corporations, no guild (turns 139 to 150) | 7: 4 guilds, 3 corporations (turns 106 to 149) | 4 of 71 / 0 of 64 |
+| Run                 | Founded in 8 games, before                  | Founded in 8 games, after                                                                                  | Banning all corporations at turn 151, before / after |
+| ------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Realistic (default) | 5 corporations, no guild (turns 142 to 150) | 80: 66 guilds, 14 corporations (first at turns 60 to 84), 13 to 30 branches (headquarters included) a game | 3 of 71 / 1 of 71                                    |
+| Manual              | 4 corporations, no guild (turns 139 to 150) | 7: 4 guilds, 3 corporations (turns 106 to 149)                                                             | 4 of 71 / 0 of 64                                    |
 
-At turn 251 the realistic continuations hold 21 (7 guilds, 14 corporations; 46 branches) and 18
-corporations (the guilds are obsolete there; 51 branches), against 2 and 0 before; 1 of 8 and 5 of
-9 players ban all corporations, against 5 of 11 and 7 of 9. The manual continuations found 5 and
-6 corporations (before 1 and 0), with 2 of 11 and 4 of 11 players banning, against 6 of 11 and 9
-of 10.
+At turn 251 the realistic continuations hold 21 (7 guilds, 14 corporations; 46 branches)
+and 18 corporations (the guilds are obsolete there; 51 branches), against 2 and 0
+before; 1 of 8 and 5 of 9 players ban all corporations, against 5 of 11 and 7 of 9. The
+manual continuations found 5 and 6 corporations (before 1 and 0), with 2 of 11 and 4 of
+11 players banning, against 6 of 11 and 9 of 10.
 
 - In the realistic mode guilds appear about ten turns after the first AI learns their
-  technology (Masons and Carpenters around turn 61), corporations as their technologies come.
-  Spread is slow, as the source's: a game holds one to three branches per founded corporation
-  after 150 turns, two to three after 250.
-- In the manual mode guilds need no Guild Hall any more, and the AIs built four Master Guilds
-  in eight games; the wonder gate (population 4 and production x 40 at least the cost) and the
-  trade buildings still keep founding late.
+  technology (Masons and Carpenters around turn 61), corporations as their technologies
+  come. Spread is slow, as the source's: a game holds one to three branches per founded
+  corporation after 150 turns, two to three after 250.
+- In the manual mode guilds need no Guild Hall any more, and the AIs built four Master
+  Guilds in eight games; the wonder gate (population 4 and production x 40 at least the
+  cost) and the trade buildings still keep founding late.
 - A ban now costs the corporations a player could still found or receive
-  (`CorporationCivicValuer`, half a branch's worth per city that could hold one), so the drift to
-  Hive, Planned and Marxist civics is weaker: no 150-turn game lost its corporations to it, but
-  in the modern continuation 5 of 9 players still ban by turn 251, where those civics are worth
-  more to them.
-- The saved late games (`ai450.json`, turn 451, and `p14/t550.json`, turn 552) predate this work
-  and show nothing founded.
+  (`CorporationCivicValuer`, half a branch's worth per city that could hold one), so the
+  drift to Hive, Planned and Marxist civics is weaker: no 150-turn game lost its
+  corporations to it, but in the modern continuation 5 of 9 players still ban by turn
+  251, where those civics are worth more to them.
+- The saved late games (`ai450.json`, turn 451, and `p14/t550.json`, turn 552) predate
+  this work and show nothing founded.
 
 ## Relations
 
@@ -2917,33 +3106,32 @@ Contact, war and peace between teams, and what players remember of each other, a
 base game's: the Relations module (`relations`, `src/Ariel.Rules/Relations`) owns them,
 because every other module reads them and none of them is their natural owner. What
 players negotiate on top of that (agreements, attitudes and deals) is the Diplomacy
-module's (see Modular feature services), which Relations asks. Its
-contracts are in `Contracts/RelationContracts.cs`; `GameRules.Relations` is
-`IRelationsService`.
+module's (see Modular feature services), which Relations asks. Its contracts are in
+`Contracts/RelationContracts.cs`; `GameRules.Relations` is `IRelationsService`.
 
 - Contact. `HasMet`, `EstablishContact` and `DiscoverContacts` (current sight, not
   revealed history: a team meets the teams whose units or borders it sees or touches).
-  Barbarians meet no one. Contact is discovered when a unit is created, a city is founded,
-  a turn starts, sight is renewed (`MilitaryData.Sight`), and by the `relations:turn`
-  system at `TurnPhase.Visibility + 1`, after team sight and before the end-of-turn hooks,
-  so a mod's own end-of-turn bookkeeping already sees this turn's contacts. First contact
-  creates the pair's `TeamRelation` in `RelationsState` and publishes `TeamsMet`; it
-  widens the open write window first, since a move declares only units and sight.
-  `DiscoverContacts` scans in tile order and offers each occupant to each observer in
-  ascending team order. It considers only teams that take part in the scan (owning a
-  unit or a plot, or seeing a plot) and have yet to meet another such team they could
-  meet. With no such team, it returns at once.
+  Barbarians meet no one. Contact is discovered when a unit is created, a city is
+  founded, a turn starts, sight is renewed (`MilitaryData.Sight`), and by the
+  `relations:turn` system at `TurnPhase.Visibility + 1`, after team sight and before the
+  end-of-turn hooks, so a mod's own end-of-turn bookkeeping already sees this turn's
+  contacts. First contact creates the pair's `TeamRelation` in `RelationsState` and
+  publishes `TeamsMet`; it widens the open write window first, since a move declares
+  only units and sight. `DiscoverContacts` scans in tile order and offers each occupant
+  to each observer in ascending team order. It considers only teams that take part in
+  the scan (owning a unit or a plot, or seeing a plot) and have yet to meet another such
+  team they could meet. With no such team, it returns at once.
 - War and peace. `DeclareWarCommand` (`relations:declare_war`) and `MakePeaceCommand`
   (`relations:make_peace`) are the only way a war starts or ends; the client and the AI
   both issue them, and nothing else calls `GameState.SetWar` during play. A war needs
   contact and no peace treaty younger than `RelationRules.PeaceCooldownTurns` (10);
-  peace needs a war at least `MinimumWarTurns` (12) old. `TeamRelation` keeps the contact
-  turn, the start of the current war or peace, the last treaty and each side's offensive
-  wars. A declaration reads the defender's friends first, then asks the Diplomacy module
-  which teams it calls to arms (`IDiplomacyService.CallToArms`, which also settles the
-  agreements it breaks), starts the war, records the memories, and starts each obliged
-  ally's war (not offensive, no memories). Every war publishes `WarDeclared` and every
-  treaty `PeaceSigned`.
+  peace needs a war at least `MinimumWarTurns` (12) old. `TeamRelation` keeps the
+  contact turn, the start of the current war or peace, the last treaty and each side's
+  offensive wars. A declaration reads the defender's friends first, then asks the
+  Diplomacy module which teams it calls to arms (`IDiplomacyService.CallToArms`, which
+  also settles the agreements it breaks), starts the war, records the memories, and
+  starts each obliged ally's war (not offensive, no memories). Every war publishes
+  `WarDeclared` and every treaty `PeaceSigned`.
 - Border passage. `MayEnter(team, owner)` is true for a team's own territory and, at
   peace, with an Open Borders agreement (`IDiplomacyService.HasOpenBorders`). Movement,
   research diffusion and the Trade mod's foreign routes ask it; foreign territory is
@@ -2956,8 +3144,8 @@ contracts are in `Contracts/RelationContracts.cs`; `GameRules.Relations` is
   between players add: the copies of a resource a city can use (`ResourceAccess`,
   `BuildingEffects`; trade questions use `ResourceAccess.TradeCounts`, which leaves out
   copies a city supplies itself) and the gold per turn the economy books as
-  `economy:deal_income` and `economy:deal_expenses`. Without a deal a city uses its connected copies and no gold
-  changes hands.
+  `economy:deal_income` and `economy:deal_expenses`. Without a deal a city uses its
+  connected copies and no gold changes hands.
 
 ### Memory
 
@@ -2982,13 +3170,13 @@ with `MemoryKinds.Load`, which checks them: Relations registers `declared_war` (
 member of the defending team), `declared_war_on_friend` (by third parties at least
 Pleased with a defender who have met the aggressor), `razed_city` (by the player it was
 captured from); Religion registers `inquisition` and `razed_holy_city` (by followers of
-the razed holy city's religion, from its own `CityRazed` handler); Espionage `spy_caught` (by the owner of the city where a spy
-was caught); the Diplomacy module `traded_tech_to_us`, `give_help` (limit 3) and
-`stopped_trading`.
-A mod adds a kind the same way and records it with `sim.Rules().Relations.Remember`; it
-needs no reference to the Diplomacy module. `tests/TestMods/MemoryKind` is a complete
-example. Whoever forms an opinion reads the ledger: the Diplomacy module turns each count
-into attitude by the leader's weight for the kind or else the kind's own.
+the razed holy city's religion, from its own `CityRazed` handler); Espionage
+`spy_caught` (by the owner of the city where a spy was caught); the Diplomacy module
+`traded_tech_to_us`, `give_help` (limit 3) and `stopped_trading`. A mod adds a kind the
+same way and records it with `sim.Rules().Relations.Remember`; it needs no reference to
+the Diplomacy module. `tests/TestMods/MemoryKind` is a complete example. Whoever forms
+an opinion reads the ledger: the Diplomacy module turns each count into attitude by the
+leader's weight for the kind or else the kind's own.
 
 ## Requirements
 
@@ -3019,13 +3207,13 @@ checks (`RequirementService.Passes`, `PassesKind` and `Refuses`), which the AI a
 every candidate it weighs, ask `Passes`; the explained ones (`Evaluate`, `EvaluateKind`)
 ask `Evaluate`. `Passes` defaults to asking `Evaluate`, so an evaluator whose
 explanation costs anything (a content name looked up, a string built) overrides it with
-the bare test. An evaluator that also implements
-`IDescribedRequirementEvaluator` says what a leaf asks for from content alone, as a
-phrase completing "Requires ...", which its parameter may choose: the corporation leaf
-reads "a branch of Cereal Mills" or, with parameter 2, the corporation's seat ("the
-headquarters of Cereal Mills", "the Masons Master Guild"). A failed leaf is then explained as "Requires" and that phrase, and the pedia
-lists the phrase among the prerequisites; other kinds keep the generic
-"Required kind: id" reason.
+the bare test. An evaluator that also implements `IDescribedRequirementEvaluator` says
+what a leaf asks for from content alone, as a phrase completing "Requires ...", which
+its parameter may choose: the corporation leaf reads "a branch of Cereal Mills" or, with
+parameter 2, the corporation's seat ("the headquarters of Cereal Mills", "the Masons
+Master Guild"). A failed leaf is then explained as "Requires" and that phrase, and the
+pedia lists the phrase among the prerequisites; other kinds keep the generic "Required
+kind: id" reason.
 
 ## Modifiers and ledgers
 
@@ -3034,70 +3222,75 @@ player, team or unit calculation. The calculating mod calls `ModifierSink.Collec
 applies its own formula.
 
 `YieldVector` holds food, production and commerce. `CommerceVector` holds an amount per
-commerce type (see Commerce types below). Sources contribute flat vectors, percent vectors and
-namespaced integer effects such as `military:combat_percent`. Percentages add before
-integer multiplication and division. Division truncates toward zero.
+commerce type (see Commerce types below). Sources contribute flat vectors, percent
+vectors and namespaced integer effects such as `military:combat_percent`. Percentages
+add before integer multiplication and division. Division truncates toward zero.
 
 ### Commerce types
 
-Commerce types are a registered set, not a fixed four. A content row whose type implements
-`ICommerceType` (the economy's `CommerceDef`) is a commerce type; any mod registers its own
-in its namespace. The foundation registers gold, research and culture
-(`data/commerce.json`); the Espionage mod registers espionage (`espionage:commerce_espionage`). Each type has a short `Key` (`gold`), unique among the loaded types
-and separate from its id, so a row can move to another mod without changing a vector, a
-ledger key or the saved state, and an `Order`, the order the slider, the city screen and the
-ledgers list the types in. When references are validated, `ContentDb.Commerce` indexes the
-loaded types in that order (`CommerceTypes`); each type's position is its slot.
+Commerce types are a registered set, not a fixed four. A content row whose type
+implements `ICommerceType` (the economy's `CommerceDef`) is a commerce type; any mod
+registers its own in its namespace. The foundation registers gold, research and culture
+(`data/commerce.json`); the Espionage mod registers espionage
+(`espionage:commerce_espionage`). Each type has a short `Key` (`gold`), unique among the
+loaded types and separate from its id, so a row can move to another mod without changing
+a vector, a ledger key or the saved state, and an `Order`, the order the slider, the
+city screen and the ledgers list the types in. When references are validated,
+`ContentDb.Commerce` indexes the loaded types in that order (`CommerceTypes`); each
+type's position is its slot.
 
-`CommerceVector` is a fixed-capacity value (at most eight types, an inline array of longs,
-never allocating) that carries its own keys as an interned `CommerceLayout`. Vectors with
-one layout combine slot by slot; vectors of two layouts combine through a merge each layout
-keeps per pair, and a key a vector does not carry reads as zero, so `{gold: 5}` equals
-`{gold: 5, research: 0}`. Carrying its keys lets a vector read and write JSON without the
-database: content sidecars, saves, state clones, hashes and commands all use the static
-serializer options. A vector writes every key it carries, zeros included, named as the
-original four properties were (`Gold`, or `gold` under a camel case policy), so state that
-starts from `CommerceTypes.Zero` keeps the saved shape and the state hash of the four-slot
-struct. Loading rejects a vector in content that names a type no loaded mod registers, or
-a type from a mod its definition's mod does not reference; the typed modifier keys are
-`commerce.flat.<key>` and `commerce.percent.<key>` for every loaded type.
+`CommerceVector` is a fixed-capacity value (at most eight types, an inline array of
+longs, never allocating) that carries its own keys as an interned `CommerceLayout`.
+Vectors with one layout combine slot by slot; vectors of two layouts combine through a
+merge each layout keeps per pair, and a key a vector does not carry reads as zero, so
+`{gold: 5}` equals `{gold: 5, research: 0}`. Carrying its keys lets a vector read and
+write JSON without the database: content sidecars, saves, state clones, hashes and
+commands all use the static serializer options. A vector writes every key it carries,
+zeros included, named as the original four properties were (`Gold`, or `gold` under a
+camel case policy), so state that starts from `CommerceTypes.Zero` keeps the saved shape
+and the state hash of the four-slot struct. Loading rejects a vector in content that
+names a type no loaded mod registers, or a type from a mod its definition's mod does not
+reference; the typed modifier keys are `commerce.flat.<key>` and
+`commerce.percent.<key>` for every loaded type.
 
 `CommerceDef` carries what was positional: `InitialPercent` (the initial percents sum to
 100), `TakesRemainder` (exactly one type, gold, gets the unallocated hundredths of the
 slider split and every deficit cut), `FloorAtZero` (research and culture never go below
-zero in a city), `DeficitCut` (the order settlement cuts a type's rate into the remainder
-type when the treasury runs short; null never cuts) and `AiPoints` (the computer player's
-points for one unit). The economy reads them through `GameRules.Commerce`, a
-`CommerceRoster` built and checked when content freezes, and loops over the types: the city
-split, the per-type ledgers (`economy:<key>_split_hundredths`, `cities:direct_<key>_hundredths`,
+zero in a city), `DeficitCut` (the order settlement cuts a type's rate into the
+remainder type when the treasury runs short; null never cuts) and `AiPoints` (the
+computer player's points for one unit). The economy reads them through
+`GameRules.Commerce`, a `CommerceRoster` built and checked when content freezes, and
+loops over the types: the city split, the per-type ledgers
+(`economy:<key>_split_hundredths`, `cities:direct_<key>_hundredths`,
 `cities:specialist_<key>_hundredths:all`, ...), rate validation with its
-`economy:max_rate:<key>` maximum, and settlement. Modules read the foundation's types by role
-through `FoundationCommerce` (`vector.Gold`, `vector.Research`, ...): gold pays the treasury,
-research feeds Research and culture feeds city culture; the Espionage mod reads its own
-type through `EspionageCommerce` (`vector.Espionage`). The
-slider command and the player state carry the open vector; `SetRates` stores it over
-`CommerceTypes.Zero`, so the state names every loaded type even when a command leaves one
-out. The client draws one rate box per type except the remainder type and one city stat
-row per type besides gold and research. The AI economy planner funds only gold, research and
-culture and values flat commerce of every type by its points.
+`economy:max_rate:<key>` maximum, and settlement. Modules read the foundation's types by
+role through `FoundationCommerce` (`vector.Gold`, `vector.Research`, ...): gold pays the
+treasury, research feeds Research and culture feeds city culture; the Espionage mod
+reads its own type through `EspionageCommerce` (`vector.Espionage`). The slider command
+and the player state carry the open vector; `SetRates` stores it over
+`CommerceTypes.Zero`, so the state names every loaded type even when a command leaves
+one out. The client draws one rate box per type except the remainder type and one city
+stat row per type besides gold and research. The AI economy planner funds only gold,
+research and culture and values flat commerce of every type by its points.
 
 The sink produces a `Ledger` with ordered `(Source, Key, Amount)` lines and totals by
 key. Typed keys separate flat and percent units. Each calculating mod owns effect-key
 meanings, final formulas and rounding boundaries. Test-ruleset civilization and civic
 bonuses are modifier sources, not special cases in the turn systems.
 
-Content can carry modifiers as data. A `ModifierEffect` is `{scope, key, target,
-amount}`; `ModifierSink.Apply` routes the typed vector keys (the six yield keys and two
-per loaded commerce type: `yield.flat.food`, `commerce.percent.research`, ...) to the typed vectors and every
-other key to a ledger line, keyed `key:target` when the effect has a target. A
-non-typed key must be declared by a `ModifierKeyDef` from the module that reads it
-(`data/modifier-key.json`). The declaration gives the unit (`flat`, `percent`, `flag`,
-`hundredths`), whether the key needs a target, and the label the client shows, in which
-`{target}` stands for the target's name. Reference validation rejects an undeclared key,
-a target on an untargeted key or a typed key, a missing target on a targeted key, and a
-key whose provider the content's mod does not reference. Effects are part of their
-definition, so they are in the content hash. A key nobody reads is legal and inert; the
-computer player values only the keys it knows (Computer players).
+Content can carry modifiers as data. A `ModifierEffect` is
+`{scope, key, target, amount}`; `ModifierSink.Apply` routes the typed vector keys (the
+six yield keys and two per loaded commerce type: `yield.flat.food`,
+`commerce.percent.research`, ...) to the typed vectors and every other key to a ledger
+line, keyed `key:target` when the effect has a target. A non-typed key must be declared
+by a `ModifierKeyDef` from the module that reads it (`data/modifier-key.json`). The
+declaration gives the unit (`flat`, `percent`, `flag`, `hundredths`), whether the key
+needs a target, and the label the client shows, in which `{target}` stands for the
+target's name. Reference validation rejects an undeclared key, a target on an untargeted
+key or a typed key, a missing target on a targeted key, and a key whose provider the
+content's mod does not reference. Effects are part of their definition, so they are in
+the content hash. A key nobody reads is legal and inert; the computer player values only
+the keys it knows (Computer players).
 
 ### Kept contributions, state domains and write windows
 
@@ -3121,64 +3314,72 @@ declare both sides.
   passes and an added or removed element still fails. No field path may hold an ordered
   list or its elements' ids. It is private because no kept reader depends on the unit
   order: each one that walks the units counts them, sums integers over them, tests
-  whether any matches or collects them into a set. A **private** domain (`RegisterPrivateStateDomain`) holds fields that no
-  modifier source or kept query reads, nor anything either asks: turn systems, commands,
-  their validation, unit calculations (which are never kept) and planners may read them,
-  in any module. Every reader therefore counts it as unread
-  without naming it. Examples are the AI's saved intent (`ai:intent`), research progress
-  (`research:progress`), the government timers (`government:timers`), revolution
-  instability (`revolution:instability`) and great-people points
-  (`great_people:progress`). One exception is allowed: a source may see a private
-  domain through a derived threshold whose writers widen before it changes (see
-  "Thresholds that readers see" below), as revolution's source sees the mutiny tier.
+  whether any matches or collects them into a set. A **private** domain
+  (`RegisterPrivateStateDomain`) holds fields that no modifier source or kept query
+  reads, nor anything either asks: turn systems, commands, their validation, unit
+  calculations (which are never kept) and planners may read them, in any module. Every
+  reader therefore counts it as unread without naming it. Examples are the AI's saved
+  intent (`ai:intent`), research progress (`research:progress`), the government timers
+  (`government:timers`), revolution instability (`revolution:instability`) and
+  great-people points (`great_people:progress`). One exception is allowed: a source may
+  see a private domain through a derived threshold whose writers widen before it changes
+  (see "Thresholds that readers see" below), as revolution's source sees the mutiny
+  tier.
+
 - **Writers declare what they write.** `GameCommand.WriteDomains` and
   `ITurnSystem.WriteDomains` name the domains a command's `Apply` or a system's `Run`
   writes. Null, the default, means anything.
-- **Readers declare what they never read.** `IStateReader.UnreadDomains(ContentDb)`, which
-  `IModifierSource` extends, names the domains a source never reads, directly or through
-  any rule it calls, in the calculations the kernel keeps (city, player and team ones).
-  What a source reads for a unit or plot calculation, such as the unit itself, does not
-  count, because those are never kept. Null, the default, declares nothing. A source that calls other
-  modules' providers may declare only what every provider declares too
-  (`StateDomainRegistry.UnreadByAll`). The seams it calls bound what their
-  implementations read: `ICityResourceSupply` and `IFreeBuildingGrants` default to never reading
-  `CityStateDomains.NeverReadByBuildings`: the tallies (`CityStateDomains.Tallies`: work,
-  queue, growth, culture, plot culture, production, conscript anger, hurry anger and the
-  treasury) and what a plain unit move writes (`UnitStateDomains.MoveWrites`: units,
-  sight and worker orders). `CityStateDomains.UnreadThroughBuildings`
-  intersects a source's own list with those providers' lists. An id no loaded module registered
-  declares nothing. That is why the Cities module's building effects can name the AI's
-  domain, and the Cities and ScriptedWonders sources can name Cities domains, without
-  depending on those modules being loaded.
+
+- **Readers declare what they never read.** `IStateReader.UnreadDomains(ContentDb)`,
+  which `IModifierSource` extends, names the domains a source never reads, directly or
+  through any rule it calls, in the calculations the kernel keeps (city, player and team
+  ones). What a source reads for a unit or plot calculation, such as the unit itself,
+  does not count, because those are never kept. Null, the default, declares nothing. A
+  source that calls other modules' providers may declare only what every provider
+  declares too (`StateDomainRegistry.UnreadByAll`). The seams it calls bound what their
+  implementations read: `ICityResourceSupply` and `IFreeBuildingGrants` default to never
+  reading `CityStateDomains.NeverReadByBuildings`: the tallies
+  (`CityStateDomains.Tallies`: work, queue, growth, culture, plot culture, production,
+  conscript anger, hurry anger and the treasury) and what a plain unit move writes
+  (`UnitStateDomains.MoveWrites`: units, sight and worker orders).
+  `CityStateDomains.UnreadThroughBuildings` intersects a source's own list with those
+  providers' lists. An id no loaded module registered declares nothing. That is why the
+  Cities module's building effects can name the AI's domain, and the Cities and
+  ScriptedWonders sources can name Cities domains, without depending on those modules
+  being loaded.
+
 - **Scopes a source contributes to.** `IModifierSource.ContributesTo(scope)`, true by
   default, says whether a source may add anything to a calculation of that scope.
-  `ModifierSink.Collect` asks a source only for its scopes, and under verification asks a
-  skipped one anyway and throws if it adds a line. Trade, revolution, conscription, great
-  people and hurry anger add only to city calculations; promotions and building
+  `ModifierSink.Collect` asks a source only for its scopes, and under verification asks
+  a skipped one anyway and throws if it adds a line. Trade, revolution, conscription,
+  great people and hurry anger add only to city calculations; promotions and building
   promotions only to unit ones. A reader that collects a nested calculation, as
   Corporations' maintenance collects the owner's player ledger, may declare only what
   every other source of that scope declares:
-  `ModifierSources.UnreadThroughCalculation(own, content, scope, self)`. The reader's own
-  contribution is left out, since its declaration already covers it. Two sources that
-  each collect the other's scope this way would recurse, so neither may. A source that
-  reads the rest of its own calculation, as trade routes read the city's trade
+  `ModifierSources.UnreadThroughCalculation(own, content, scope, self)`. The reader's
+  own contribution is left out, since its declaration already covers it. Two sources
+  that each collect the other's scope this way would recurse, so neither may. A source
+  that reads the rest of its own calculation, as trade routes read the city's trade
   modifiers, sums it with `ModifierSink.Collect(context, except: itself)`: the same kept
   contributions and verification, without asking itself, and never kept by the open
   epoch as the whole calculation. A calculation that builds its own sink around the
-  sources, as a plot's yields do, asks them with `ModifierSink.AddSources(context)`: only
-  the sources of the context's scope, with the same check of the skipped ones.
+  sources, as a plot's yields do, asks them with `ModifierSink.AddSources(context)`:
+  only the sources of the context's scope, with the same check of the skipped ones.
+
 - **Plot declarations.** A plot calculation is never collected or kept as contributions,
-  so `IStateReader` does not cover it, and a plot path reads less than a city one (civics
-  weigh units and city sizes for a city, not for a plot). `IPlotStateReader.UnreadForPlots`
-  says what a part of the plot yield calculation never reads there: a source that
-  contributes to plots, a finalizer (`IPlotYieldFinalizer`) or irrigation
-  (`IWaterService`). World keeps a player's yields of a plot (`PlotYieldService.Calculate`)
-  in a kept query whose reader declares `WorldStateDomains.NeverReadByPlotYields` (the
-  tallies, units, sight, worker orders and reveals) as far as every part declares it
-  (`StateDomainRegistry.UnreadByAll` with a declaration selector). A part that declares
-  nothing leaves only the private domains. Timers, civics, traits, the golden age
-  finalizer and irrigation declare it; buildings, religion and the scripted wonders add
-  nothing to plots and say so through `ContributesTo`.
+  so `IStateReader` does not cover it, and a plot path reads less than a city one
+  (civics weigh units and city sizes for a city, not for a plot).
+  `IPlotStateReader.UnreadForPlots` says what a part of the plot yield calculation never
+  reads there: a source that contributes to plots, a finalizer (`IPlotYieldFinalizer`)
+  or irrigation (`IWaterService`). World keeps a player's yields of a plot
+  (`PlotYieldService.Calculate`) in a kept query whose reader declares
+  `WorldStateDomains.NeverReadByPlotYields` (the tallies, units, sight, worker orders
+  and reveals) as far as every part declares it (`StateDomainRegistry.UnreadByAll` with
+  a declaration selector). A part that declares nothing leaves only the private domains.
+  Timers, civics, traits, the golden age finalizer and irrigation declare it; buildings,
+  religion and the scripted wonders add nothing to plots and say so through
+  `ContributesTo`.
+
 - **Kept queries.** A rule's own derived answer can be kept across writes the same way:
   `KeptQuery<TKey, TValue>` keeps an answer per key with the write stamp it was computed
   at, under a reader's declaration (`IStateReader`), the same windows, kernel spans and
@@ -3188,33 +3389,35 @@ declare both sides.
   team's area has clean power, and whether a city powers itself and how cleanly
   (`CityData.IsAreaCleanPower`, `IsPowered`, `IsDirtyPower`). The reader declares what
   building effects declare: those answers follow running buildings, grants and
-  resources. The same declaration (`CityData.BuildingsReader`) keeps a city's
-  effective and running buildings (`CityData.EffectiveBuildings`, `CityData.Active`),
-  its resource set (`BuildingEffects.Available`), vicinity resource answers
-  (`CityRequirements`) and single resource counts (`ResourceAccess.Count`). World keeps
-  the resource network's flood per player and city (`ResourceNetwork.ConnectedCounts`
-  and `ConnectedTiles`, which also answers whether two cities connect) under
-  `CityStateDomains.NeverReadByBuildings`, and production
-  eligibility keeps one world-wide table of building class owners for wonder and class
-  limits. A collection answer passes a content comparer (`KeptAnswerEquality`), since
-  verification compares a reused answer with a fresh one. These answers matter most to
-  AI scoring threads: each thread's own read scope is cold after every command, while a
-  kept answer is shared by every thread and survives the planner's production choices,
-  citizen reassignments and plain moves.
-- **Watched state.** A rule that keeps derived data in the state itself and brings it
-  up to date, rather than an answer per key, asks a `StateWatch` over its reader's
+  resources. The same declaration (`CityData.BuildingsReader`) keeps a city's effective
+  and running buildings (`CityData.EffectiveBuildings`, `CityData.Active`), its resource
+  set (`BuildingEffects.Available`), vicinity resource answers (`CityRequirements`) and
+  single resource counts (`ResourceAccess.Count`). World keeps the resource network's
+  flood per player and city (`ResourceNetwork.ConnectedCounts` and `ConnectedTiles`,
+  which also answers whether two cities connect) under
+  `CityStateDomains.NeverReadByBuildings`, and production eligibility keeps one
+  world-wide table of building class owners for wonder and class limits. A collection
+  answer passes a content comparer (`KeptAnswerEquality`), since verification compares a
+  reused answer with a fresh one. These answers matter most to AI scoring threads: each
+  thread's own read scope is cold after every command, while a kept answer is shared by
+  every thread and survives the planner's production choices, citizen reassignments and
+  plain moves.
+
+- **Watched state.** A rule that keeps derived data in the state itself and brings it up
+  to date, rather than an answer per key, asks a `StateWatch` over its reader's
   declaration: `Mark` takes the write stamp when the data is current, and `Unchanged`
   later says whether nothing the reader reads was written since, inside the same kernel
   work, with no open window writing it. Sight uses it to leave plot memories alone
   between plain moves; under `VerifyWrites` it captures them again and throws on any
   difference.
+
 - **Shared worker previews.** A legal build's preview (resulting yields and work) and a
   plot's present yields depend on the player, tile and build, not on the worker, so
   `PrepareWorkerMissionsCommand`'s evaluation shares them between its workers. The
   contract exposes the legality parts separately for this:
   `IWorkerBuildService.ValidateAt` (the worker's legality) and `ValidatePlot` (the
-  player, tile and build alone, which `ValidateAt` always includes).
-  resources. Corporations keeps each city's active branches and their resource counts
+  player, tile and build alone, which `ValidateAt` always includes). resources.
+  Corporations keeps each city's active branches and their resource counts
   (`CorporationService.ActiveIn`, `corporations:active_branches`) under the same
   declaration, since they follow branches, foundings, civics, techs and resources but
   never population or the treasury, which only the branches' maintenance reads; a city's
@@ -3224,14 +3427,15 @@ declare both sides.
   Religion keeps each player's state-religion building commerce
   (`religion:state_religion_commerce`), which every city with a state-religion building
   adds, under `ReligionEffects`' own declaration.
+
 - **A step that usually writes nothing** declares an empty list and widens before the
   write it sometimes makes: global warming weighs every city and rolls, and widens only
   before it degrades a plot; the timer expiry steps widen only when a timer ends; the
   golden-age step only when a golden age counts down; the hurry and conscription anger
   decays widen by their anger domain only before they lower a city's turns. Its own
-  reads, and every reader
-  after it, then keep their answers on the turns it writes nothing. Rolls draw on the
-  random stream, which is not state any reader sees.
+  reads, and every reader after it, then keep their answers on the turns it writes
+  nothing. Rolls draw on the random stream, which is not state any reader sees.
+
 - **Widening before a rare broad write.** A declared writer whose usual work stays in
   its domains, but which now and then writes more, calls `Simulation.WidenWriteWindow()`
   just before the broad write. From then on the window counts as writing everything,
@@ -3243,10 +3447,12 @@ declare both sides.
   by `world:revealed`, which the resource network reads, and readers that never read it
   keep their answers. Pass the same list instance each time; an unregistered id widens
   to everything.
+
 - **Thresholds that readers see.** A source may read a domain only through a value
   derived from it and still count the domain unread, if every declared writer of that
   domain widens before the derived value changes. Each such contract is written on the
   domain's constant in `CityStateDomains` or on the writer:
+
   - `cities:culture`: readers see the culture level (the work-area radius, culture-level
     requirements). `CityCulture.Accumulate` widens when the level index changes.
   - `cities:plot_culture`: readers see the plot owner. `CityCulture.Resolve` widens
@@ -3254,52 +3460,58 @@ declare both sides.
   - `revolution:instability`: readers see the mutiny tier. `RevolutionService.Update`
     widens when the tier flips.
   - `military:units`: readers of kept calculations see units only through naval
-    blockades (`INavalBlockadeService`, which the resource network asks, reads only units
-    whose activity is `Blockade`: their type (a ship that may pillage), position,
-    activity, transport, owner and whether their health is above zero). A declared writer
-    widens before it changes what a blockade reads of such a unit: moving one ends its
-    blockade, a unit that falls to zero health stops blockading, setting an activity
-    widens when a blockade starts or ends, and upgrading a blockader changes its type. The
-    domain holds types, positions, moves left, hit points, experience, promotions and the
-    Military unit state. A reader that counts units in a city, as `CivicEffects` does
-    for military happiness, reads the domain.
+    blockades (`INavalBlockadeService`, which the resource network asks, reads only
+    units whose activity is `Blockade`: their type (a ship that may pillage), position,
+    activity, transport, owner and whether their health is above zero). A declared
+    writer widens before it changes what a blockade reads of such a unit: moving one
+    ends its blockade, a unit that falls to zero health stops blockading, setting an
+    activity widens when a blockade starts or ends, and upgrading a blockader changes
+    its type. The domain holds types, positions, moves left, hit points, experience,
+    promotions and the Military unit state. A reader that counts units in a city, as
+    `CivicEffects` does for military happiness, reads the domain.
   - `government:timers`: readers see whether anarchy lasts, and the timer system widens
     on its last turn. `cities:occupation`: readers see whether the city is in occupation
     or disorder, and `SettleConquest` widens when that ends.
-- **Write windows.** The kernel opens a window around each command's `Apply`, each
-  turn system's `Run`, and its own bookkeeping: start, turn order and rollover. Closing a
-  window stamps the domains it declared, or the remainder if it declared nothing, with
-  a new write stamp. While a window is open, a source that reads what the window
-  declares is computed fresh and not kept. An event that any subscriber handles widens
-  the open window to everything, because a subscriber may write anything. An event
-  published outside any window dispatches inside an undeclared window of its own.
-  The kernel's own bookkeeping declares too: marking a player's turn ended
-  (`Simulation.MarkTurnEnded`), planning the turn order and passing a segment write only
-  `kernel:turn_progress` (`KernelStateDomains`: `Players/*/EndedTurn` and `TurnOrder`), a
-  private domain every registry holds before any module registers. The rollover's own
-  window (turn ended and started, the turn number) and wholesale state replacement
-  (`CompleteTurnWork`, a speculative restore) count as writing everything. A nested window adds what it wrote
+
+- **Write windows.** The kernel opens a window around each command's `Apply`, each turn
+  system's `Run`, and its own bookkeeping: start, turn order and rollover. Closing a
+  window stamps the domains it declared, or the remainder if it declared nothing, with a
+  new write stamp. While a window is open, a source that reads what the window declares
+  is computed fresh and not kept. An event that any subscriber handles widens the open
+  window to everything, because a subscriber may write anything. An event published
+  outside any window dispatches inside an undeclared window of its own. The kernel's own
+  bookkeeping declares too: marking a player's turn ended (`Simulation.MarkTurnEnded`),
+  planning the turn order and passing a segment write only `kernel:turn_progress`
+  (`KernelStateDomains`: `Players/*/EndedTurn` and `TurnOrder`), a private domain every
+  registry holds before any module registers. The rollover's own window (turn ended and
+  started, the turn number) and wholesale state replacement (`CompleteTurnWork`, a
+  speculative restore) count as writing everything. A nested window adds what it wrote
   to the outer window. `AdvanceTurn` or `RunAi` inside a command sets the open windows
   aside and counts as writing everything on both sides.
+
 - **Kernel spans.** Contributions are kept only inside kernel work: `TryApply`,
   `AdvanceTurn`, `RunAi`, `RunAiPlayer`, `StartGame` and pending turn work. A host may
   edit the state directly between calls, so entering and leaving the outermost span
   counts as writing everything, and leaving it empties the cache. Keeping answers across
   that boundary was designed, built and measured in docs/OPTIMIZE.md, Pass 45, and not
   committed:
-  - **The design.** An opt-in host promise (`KeepAnswersBetweenCalls`, not saved, off for
-    tests, tools and the kernel's forks) that the host never writes the state between
-    calls. Its rare direct edits go through one API, a kernel span around an undeclared
-    window (`EditDirectly`). Under `VerifyWrites` or `VerifyReadEpochs`, leaving the
-    outermost span hashes the state and the next entry compares, which catches any
-    broken promise.
+
+  - **The design.** An opt-in host promise (`KeepAnswersBetweenCalls`, not saved, off
+    for tests, tools and the kernel's forks) that the host never writes the state
+    between calls. Its rare direct edits go through one API, a kernel span around an
+    undeclared window (`EditDirectly`). Under `VerifyWrites` or `VerifyReadEpochs`,
+    leaving the outermost span hashes the state and the next entry compares, which
+    catches any broken promise.
+
   - **The direct-edit paths.** The headless runner only hashes, saves and profiles
     between turns. The client changes its simulation only through its command channel,
     apart from the capture and debug paths: `Main.PrepareDebugStage`,
     `RevealEverything`, `DebugScenario.Apply` and `TerrainShowcase.Prepare`. Tests edit
     freely.
+
   - **Why it keeps nothing.** The ledgers the AI turns leave are almost all renewed
     before the next chain asks for them:
+
     - by the last AI players' broad commands (deals, ranged strikes, missions, peace,
       conquest, moves that fight);
     - or by earlier players' chain steps that widen: completions, faith spreads,
@@ -3307,46 +3519,51 @@ declare both sides.
 
     At turn 401 with eight players, and at turn 551 with four, every ledger that was
     cold at the chain start became a stale miss instead, one for one.
+
   - **Forks.** The client plays AI turns as background turn work on a fork, so it would
     gain only between its human's commands. A fork cannot take over the cache either,
     because `ModifierContext` holds the simulation and city objects.
-- **The cache.** `Simulation.ModifierCache` maps (source index, `ModifierContext`) to the
-  source's lines and the write stamp they were made at. An entry is used while no domain
-  the source may read, and not the remainder, was stamped later. Reused lines rebuild
-  the typed vectors exactly. Only city, player and team calculations without a
-  `ProposedPlot` are kept. Entries are per context, so a reader that asks about a city as
-  a whole names it with `ModifierContext.ForCity` (owner's view, the city's plot, the
+
+- **The cache.** `Simulation.ModifierCache` maps (source index, `ModifierContext`) to
+  the source's lines and the write stamp they were made at. An entry is used while no
+  domain the source may read, and not the remainder, was stamped later. Reused lines
+  rebuild the typed vectors exactly. Only city, player and team calculations without a
+  `ProposedPlot` are kept. Entries are per context, so a reader that asks about a city
+  as a whole names it with `ModifierContext.ForCity` (owner's view, the city's plot, the
   player's team) and shares the entries every other such reader made; a context that
-  left out the plot or the team would be its own entry that every source computes again. Unit and plot calculations come from combat and placement
-  previews, often of a probe unit asked about once, so they are summed directly. An
-  undeclared source is still kept, but any write outside the private domains
-  invalidates it. Memory is bounded at 32,768 entries: a full table is emptied and
-  refills. It is also emptied on state replacement and at the end of the outermost
-  kernel span.
+  left out the plot or the team would be its own entry that every source computes again.
+  Unit and plot calculations come from combat and placement previews, often of a probe
+  unit asked about once, so they are summed directly. An undeclared source is still
+  kept, but any write outside the private domains invalidates it. Memory is bounded at
+  32,768 entries: a full table is emptied and refills. It is also emptied on state
+  replacement and at the end of the outermost kernel span.
+
 - **Stamps are global, not per owner.** A write by one player invalidates every player's
   kept entries that read its domains, even when the entries never read that player's
   state. Write stamps per owner (team) were designed and measured in docs/OPTIMIZE.md,
   Passes 28 and 41, and not built:
+
   - Almost no stale miss follows other players' writes alone. Pass 41 measured 5 of
     4,023 stale misses a turn in an 8-player game at turn 401, and none of 3,367 in a
     4-player game at turn 551. A declared foreign write almost never touches what a kept
     reader reads. The foreign writes that do invalidate entries are fights, strikes,
     deals and peace. They write the remainder, and with it shared state (the combat
-    history, plot owners, the deal list, relations) or a second team, so an honest
-    stamp for them is global anyway.
+    history, plot owners, the deal list, relations) or a second team, so an honest stamp
+    for them is global anyway.
   - In the 4-player game, no kept contribution of one team is read while another team
     acts. Each owner's contexts are read in its own AI turn and chain step, with the
     rollover or its own writes in between.
   - The costly sources read other players' state: civic anger reads every nation's
-    civics and city count, available resources read other teams' wars through the
-    deal list, and shrines and headquarters walk every city.
+    civics and city count, available resources read other teams' wars through the deal
+    list, and shrines and headquarters walk every city.
   - Proving a reader's owner set would need a read recorder in every mutable entity
     getter, owner masks on every memo, and per-owner entity indexes.
 
   A reader that reads another player's state therefore needs no declaration today. Any
   per-owner design must start with that recorder.
-- **Stamps are not per city either.** A completion, a faith spread or a worker's build in
-  one city widens its player's whole chain step, and every city's entries go stale.
+
+- **Stamps are not per city either.** A completion, a faith spread or a worker's build
+  in one city widens its player's whole chain step, and every city's entries go stale.
   Per-city stamps were measured in docs/OPTIMIZE.md, Pass 29, and not built: with every
   such widening treated as city-local they would keep about 2.5% of the stale misses,
   because the same entries are nearly always invalidated by a discovery, the rollover or
@@ -3356,16 +3573,17 @@ declare both sides.
   definition fields, and per-city window verification. Pass 43 measured them again at
   eight players, for the declared tally writers (work assignments, growth, culture,
   production and anger): about 14% of the stale misses a turn, but under 3% of their
-  time, since nearly all fall on sources that cost almost nothing to recompute. Once
-  the simple city sources declared what they read and the anger decays stopped
-  stamping calm turns, per-city stamps would keep 2 to 3% of the misses and under 1%
-  of the time.
+  time, since nearly all fall on sources that cost almost nothing to recompute. Once the
+  simple city sources declared what they read and the anger decays stopped stamping calm
+  turns, per-city stamps would keep 2 to 3% of the misses and under 1% of the time.
+
 - **Thread model.** Writes, windows and stamps happen only on the thread that runs the
-  kernel. AI scoring threads (`ParallelScoring`) read one simulation inside a read epoch,
-  when no window opens or closes. They share the cache, which is a
+  kernel. AI scoring threads (`ParallelScoring`) read one simulation inside a read
+  epoch, when no window opens or closes. They share the cache, which is a
   `ConcurrentDictionary` of immutable entries published whole, so a reader sees an entry
   or nothing. Two threads that compute the same entry store equal lines. Speculative
   forks have caches of their own.
+
 - **Verification.** `Simulation.VerifyWrites` (`hash-trace --verify-modifier-cache`,
   `mise run ai:play -- --verify-modifier-cache`) computes every reused contribution
   again where it is used and throws on any difference. It also checks every declared
@@ -3374,7 +3592,9 @@ declare both sides.
   exercises it. Every declared window serializes the state twice, so the cost grows with
   the number of declared windows: a 451 + 4 run takes about a minute, and new8 (150
   turns) over 20 minutes.
+
 - **Declared today.**
+
   - Writers (commands): `SetCityAssignmentsCommand` (`cities:work`),
     `SetCityProductionCommand` and `MoveCityQueueCommand` (`cities:queue`), and the AI's
     planning, forget, prune and war-preparation commands (`ai:intent`). The commands the
@@ -3394,24 +3614,24 @@ declare both sides.
     - `StartBuildCommand` writes `economy:treasury` and `world:worker_orders`.
     - `SetEspionageWeightCommand` writes `espionage:points`.
   - Unit moves: `MoveUnitPathCommand` writes `UnitStateDomains.MoveWrites`:
-    `military:units` (positions, moves left, health, promotions, the Military unit state), `world:sight`
-    (visible teams and plot memories) and `world:worker_orders`. `MovementService.MoveStep`
-    widens to everything before it moves a blockading unit, fights, or captures a city or
-    civilians. A goody hut and a first contact widen before they write. A first reveal
-    widens by `world:revealed` (`Plots/*/Revealed`).
+    `military:units` (positions, moves left, health, promotions, the Military unit
+    state), `world:sight` (visible teams and plot memories) and `world:worker_orders`.
+    `MovementService.MoveStep` widens to everything before it moves a blockading unit,
+    fights, or captures a city or civilians. A goody hut and a first contact widen
+    before they write. A first reveal widens by `world:revealed` (`Plots/*/Revealed`).
   - Writers (the per-player turn chain): every step declares.
     - `cities:puppet_work` writes `cities:work`, `cities:reset_drafts` the private
       `cities:drafts` (whether each city drafted, the player's draft count) and
-      `cities:defense_recovery` the private `cities:defense` (defense damage, bombarded this
-      turn). Only draft validation and combat, a unit calculation, read those.
+      `cities:defense_recovery` the private `cities:defense` (defense damage, bombarded
+      this turn). Only draft validation and combat, a unit calculation, read those.
     - `world:workers` writes the private `world:plot_work` (build progress and
       improvement upgrade turns), `military:units` (the workers' moves) and
       `world:worker_orders`. A build that completes widens first.
     - `foundation:timers_turn_end` and `great_people:golden_age_timers` write nothing
       unless a timer ends or a golden age counts down, and widen then.
     - `military:units` (the unit refresh) writes `military:units`: moves, healing and
-      the Military unit state. It moves no unit, heals but never kills, and changes only a
-      sentry's or a fortified unit's activity, so a blockade sees nothing of it.
+      the Military unit state. It moves no unit, heals but never kills, and changes only
+      a sentry's or a fortified unit's activity, so a blockade sees nothing of it.
       Initializing a unit that has no Military state yet (free promotions, initial
       experience) widens to everything.
     - `cities:assign_work` writes `cities:work`, and `cities:growth` writes
@@ -3424,10 +3644,10 @@ declare both sides.
     - `economy:gold` and `economy:inflation` write `economy:treasury`.
     - `cities:conscript_anger` and `economy:anger` declare nothing, and widen by
       `cities:conscript_anger` or `economy:hurry_anger` just before lowering a city's
-      anger turns. A city without the Cities city state widens the conscription decay
-      to everything before one is added.
-    - The `research:progress` and `government:timers` systems write the private
-      domains of the same names.
+      anger turns. A city without the Cities city state widens the conscription decay to
+      everything before one is added.
+    - The `research:progress` and `government:timers` systems write the private domains
+      of the same names.
     - Each mod's turn system writes its own private domain: `corporations:maintenance`
       (with `economy:treasury`), `espionage:allocation`, `great_people:births`,
       `revolution:instability`, Religion's city turns and `scripted_wonders:city_turns`.
@@ -3438,37 +3658,37 @@ declare both sides.
     - `CityHurry` reads only the hurry anger among them.
     - `CivicEffects` reads population and the units in a city, so it leaves out growth,
       both anger domains and the move's domains.
-    - `TimerModifiers` never reads `CityStateDomains.NeverReadByBuildings`: it follows the
-      stored timers, the turn and city owners.
+    - `TimerModifiers` never reads `CityStateDomains.NeverReadByBuildings`: it follows
+      the stored timers, the turn and city owners.
     - `CityStateDomains.AllPublic` names every public domain the base rules register
       (the tallies, the move's domains and the revealed plots). `CityConscript` declares
-      it without `cities:conscript_anger`. `GreatPeopleEffects` (settled great people and
-      golden age turns, both in the remainder) and `RevolutionService` (instability, a
-      private domain, through the mutiny tier) declare all of it.
+      it without `cities:conscript_anger`. `GreatPeopleEffects` (settled great people
+      and golden age turns, both in the remainder) and `RevolutionService` (instability,
+      a private domain, through the mutiny tier) declare all of it.
     - Trade's `TradeEffects` reads city sizes, and declares the rest of
       `NeverReadByBuildings` as far as the building seams and every other source of the
       city, player and team calculations whose trade lines it weighs declare it too:
       `ModifierSources.UnreadThroughCalculation` over the three scopes. With today's
-      sources that is work, queue, culture, plot culture and production. It reaches
-      the other sources through `ModifierSink.Collect(context, except: itself)`, so it
+      sources that is work, queue, culture, plot culture and production. It reaches the
+      other sources through `ModifierSink.Collect(context, except: itself)`, so it
       shares their kept contributions.
-    - The Corporations mod's `CorporationEffects` declares `NeverReadByBuildings` without
-      growth (maintenance reads population) and the treasury (inflation is in the
-      economy's player state), through the building seams and the player ledger's other
-      sources. With today's sources that is work, queue, culture, plot culture and
+    - The Corporations mod's `CorporationEffects` declares `NeverReadByBuildings`
+      without growth (maintenance reads population) and the treasury (inflation is in
+      the economy's player state), through the building seams and the player ledger's
+      other sources. With today's sources that is work, queue, culture, plot culture and
       production. Inflation and player timers with effects rest on inspection;
       `--verify-modifier-cache` covers them where a run exercises them.
   - Writers (the map phase): `global_warming:warming` and `foundation:timers` write
     nothing unless a plot degrades or a timer ends. `world:improvements` writes
-    `world:plot_work`, and widens before a feature grows or disappears, a resource is found
-    or exhausted, or an upgrade completes.
+    `world:plot_work`, and widens before a feature grows or disappears, a resource is
+    found or exhausted, or an upgrade completes.
   - Undeclared:
     - Readers: the unit-only sources that declare only their scopes (promotions and
       building promotions); unit calculations are never kept. Every source of a city
       calculation declares something.
     - Writers: the other global systems, and every command not listed. Three kinds of
-      write keep them undeclared, and each needs more than a declaration (docs/OPTIMIZE.md,
-      Pass 27):
+      write keep them undeclared, and each needs more than a declaration
+      (docs/OPTIMIZE.md, Pass 27):
       - Entity membership: creating or removing a unit (training, disbanding, combat
         deaths, great person births, units a mission or wonder creates) changes which
         units the list holds, and `NextUnitId`. The order domain does not cover that:
@@ -3477,8 +3697,8 @@ declare both sides.
       - Broad writes by nature: deals, peace, great person missions and ranged attacks
         write what kept readers read (trades, wars, buildings, techs, units).
       - The once-a-turn map systems (barbarians, corporations, councils, events,
-        diplomacy, relations, religious attitudes, victory and others): several write only
-        their own state or nothing, but declaring them keeps no answer, because the
+        diplomacy, relations, religious attitudes, victory and others): several write
+        only their own state or nothing, but declaring them keeps no answer, because the
         rollover window follows them and the chain's completions, faith spreads and
         discoveries have already widened before them.
       - The rollover window: the turn ends and starts and the turn number changes, which
@@ -3487,8 +3707,8 @@ declare both sides.
     writes. The Corporations resource supplier (`CorporationResourceSupply`) declares
     nothing itself, but the `ICityResourceSupply` seam's default binds it. It meets that
     by inspection, and `--verify-modifier-cache` passes on a fresh corporation-heavy
-    game. If a supplier ever needs those fields, it must override the default with
-    null; building effects then fall back to recomputing after every such write.
+    game. If a supplier ever needs those fields, it must override the default with null;
+    building effects then fall back to recomputing after every such write.
   - A new source or writer needs no declaration to be correct; a declaration only lets
     its answers survive more writes.
 
@@ -3497,48 +3717,48 @@ declare both sides.
 Everything that "lasts N turns" is a timer in the base game's one store, `ITimers`
 (`GameRules.Timers`, a Foundation service; contracts in `Contracts/TimerContracts.cs`),
 not a feature's own "until turn N" field, modifier source and pruning. It lives in
-Foundation because nothing about it is specific to cities: Foundation is what every other
-module already references, and Cities (the modifier source) and the mods read it from
-there. A `GameTimer` has:
+Foundation because nothing about it is specific to cities: Foundation is what every
+other module already references, and Cities (the modifier source) and the mods read it
+from there. A `GameTimer` has:
 
 - a `Kind`, the id of a registered `ITimerKind`, and an optional `Key` that tells apart
-  timers of one kind and holder (an event option's id); the ledger source of its modifier
-  lines is the key, or else the kind;
-- a `TimerHolder`: any of `Player`, `City`, `Plot`, `Unit`, and `Team` with `Rival` for a
-  pair (something one team has against another); unused parts are null;
+  timers of one kind and holder (an event option's id); the ledger source of its
+  modifier lines is the key, or else the kind;
+- a `TimerHolder`: any of `Player`, `City`, `Plot`, `Unit`, and `Team` with `Rival` for
+  a pair (something one team has against another); unused parts are null;
 - an `ExpiresTurn`, the first turn it no longer applies (0: never), a `Value` (a number
   the kind keeps with it, such as a cost percentage) and optional `Effects`, modifiers.
 
 A timer is active while `Turn < ExpiresTurn`. `Find(sim, kind, holder, key)`, `IsActive`
 and `Active` answer "is it on", and `GameTimer.TurnsRemaining(turn)` "how long is left";
-`ITimers.Expiry(sim, turns, lead)` is the standard expiry, `Turn + lead +
-GamePace.Scale(turns)`. Queries are a pass over the live timers, which are few. The store
-is saved as `TimerState` (`foundation:timers`) in start order.
+`ITimers.Expiry(sim, turns, lead)` is the standard expiry,
+`Turn + lead + GamePace.Scale(turns)`. Queries are a pass over the live timers, which
+are few. The store is saved as `TimerState` (`foundation:timers`) in start order.
 
 **A kind is registered like a victory condition or a mission**: a service implementing
 `ITimerKind : IHasId` (`ctx.RegisterService<ITimerKind>("name", kind)`); two kinds with
 one id fail at load, and starting a timer of an unregistered kind throws. `TimerKind` is
 the ready-made base. The kind declares the rules, so no caller re-implements them:
 
-| Declared on the kind | Choices |
-| --- | --- |
-| `Stacking`: what starting a timer does when one of its kind, key and holder is stored | `Replace` (the new one wins and counts as started again), `Prolong` (like Replace, but a running timer is never shortened: the later expiry wins), `Stack` (both are kept) |
-| `OnOwnerChange`: a city-held timer when the city is captured or breaks away | `End` (the default: a conquest must not hand the loser's penalties to the winner), `Keep`, `Transfer` (held by the new owner). A destroyed city always ends its timers |
-| `Expiry`: when a timer that ran out is dropped | `TurnStart` (`foundation:timers`, `TurnPhase.GameBegin`), or `OwnerTurnEnd` (`foundation:timers_turn_end`, `TimerSystems.TurnEndOrder`, the end of the last turn it applies, in its holder's owner's turn) for a timer whose end a rule of the owner's own turn depends on |
+| Declared on the kind                                                                  | Choices                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Stacking`: what starting a timer does when one of its kind, key and holder is stored | `Replace` (the new one wins and counts as started again), `Prolong` (like Replace, but a running timer is never shortened: the later expiry wins), `Stack` (both are kept)                                                                                                 |
+| `OnOwnerChange`: a city-held timer when the city is captured or breaks away           | `End` (the default: a conquest must not hand the loser's penalties to the winner), `Keep`, `Transfer` (held by the new owner). A destroyed city always ends its timers                                                                                                     |
+| `Expiry`: when a timer that ran out is dropped                                        | `TurnStart` (`foundation:timers`, `TurnPhase.GameBegin`), or `OwnerTurnEnd` (`foundation:timers_turn_end`, `TimerSystems.TurnEndOrder`, the end of the last turn it applies, in its holder's owner's turn) for a timer whose end a rule of the owner's own turn depends on |
 
 **Hooks** are overridable on the kind (`Started`, `Changed` when a timer replaced or
-prolonged another, `Ended` with a `TimerEnd` reason: `Expired`, `Cancelled`, `HolderLost`),
-and the same moments are published as `TimerStarted`, `TimerChanged` and `TimerEnded`
-events, so a mod can react to a kind it does not own. Hooks run after the store is
-updated, so they may start or cancel timers.
+prolonged another, `Ended` with a `TimerEnd` reason: `Expired`, `Cancelled`,
+`HolderLost`), and the same moments are published as `TimerStarted`, `TimerChanged` and
+`TimerEnded` events, so a mod can react to a kind it does not own. Hooks run after the
+store is updated, so they may start or cancel timers.
 
-**Lifecycle**: every pass runs in start order (timer ids rise with each start), so expiry
-and hook order are deterministic and use no RNG. Passes allocate nothing when nothing
-ends. A city or unit that no longer exists ends its timers at the next turn start with
-`HolderLost`; a city that is captured, seceded or razed does so at once through
-`CityCaptured`, `CitySeceded` and `CityRazed`. Nothing publishes a unit's removal or a
-player's elimination, so the turn-start pass catches the unit, and a player's timers
-simply run out.
+**Lifecycle**: every pass runs in start order (timer ids rise with each start), so
+expiry and hook order are deterministic and use no RNG. Passes allocate nothing when
+nothing ends. A city or unit that no longer exists ends its timers at the next turn
+start with `HolderLost`; a city that is captured, seceded or razed does so at once
+through `CityCaptured`, `CitySeceded` and `CityRazed`. Nothing publishes a unit's
+removal or a player's elimination, so the turn-start pass catches the unit, and a
+player's timers simply run out.
 
 **Modifiers**: one `IModifierSource` (`cities:timer_modifiers`) adds each active timer's
 `Effects` to the calculations of the effect's own scope that the holder takes part in. A
@@ -3565,40 +3785,43 @@ var left = timers.Find(sim, "mymod:blessing", TimerHolder.OfCity(city.Id))?.Turn
 ```
 
 A timer with no `Effects` only limits an action (a cooldown). To react to a start or an
-end, subclass `TimerKind` and override `Started` / `Ended`, or subscribe to `TimerEnded`.
+end, subclass `TimerKind` and override `Started` / `Ended`, or subscribe to
+`TimerEnded`.
 
 On the store: an event option's lasting happiness, health and plot yields (Events,
 `events:option_effect`, `Stack`), a spy's fomented unhappiness (Espionage,
 `espionage:foment_unhappiness`, `Replace`), the unrest a rebellion or an incited revolt
 leaves (Revolution, `revolution:unrest`, `Prolong`), the cooldown before a city may
-rebel again (Revolution, `revolution:rebellion_cooldown`, `Replace`, no modifiers), a team's
-counter-espionage against a rival (Espionage, `espionage:counter_espionage`, `Replace`,
-held by the pair of teams, the cost percentage in `Value`) and the disorder a spy incites
-(Espionage, `espionage:revolt`, `Replace`, `OwnerTurnEnd`: its hooks set and clear the city's
-disorder flag, which stays a flag because `GovernmentStatus.IsDisorder` is hot).
+rebel again (Revolution, `revolution:rebellion_cooldown`, `Replace`, no modifiers), a
+team's counter-espionage against a rival (Espionage, `espionage:counter_espionage`,
+`Replace`, held by the pair of teams, the cost percentage in `Value`) and the disorder a
+spy incites (Espionage, `espionage:revolt`, `Replace`, `OwnerTurnEnd`: its hooks set and
+clear the city's disorder flag, which stays a flag because `GovernmentStatus.IsDisorder`
+is hot).
 
 Not on it, because each is a counter that runs down or accumulates, or a record of when
 something began, rather than a plain "ends on turn N" timer:
+
 - Hurry and conscription anger (`HurryAngerTurns`, `ConscriptAngerTurns`) are pooled
   counters. Each use adds turns, the anger grows in steps with the turns left, and hurry
   anger rescales when an anger-modifying building completes.
-- Occupation (`OccupationTurns`) counts down in the city's own turn-end step, is shown as
-  "N turns remaining" by the city screen and the conquest panel, and is read as a plain
-  integer by the AI planners.
+- Occupation (`OccupationTurns`) counts down in the city's own turn-end step, is shown
+  as "N turns remaining" by the city screen and the conquest panel, and is read as a
+  plain integer by the AI planners.
 - A golden age (`GoldenAgeTurns`) is a countdown ticked at the owner's turn end, which
   stacks by adding length and can start a turn late (`FirstGoldenAgeTurn`). It also sets
   the base golden-age flag, and the same counter drives a modifier source and a yield
-  finalizer. Turned into an expiry turn, the remaining count shown while it has not started
-  and the moment it stops applying would differ by a turn, so it stays.
+  finalizer. Turned into an expiry turn, the remaining count shown while it has not
+  started and the moment it stops applying would differ by a turn, so it stays.
 - Anarchy, the civic change cooldown (`AnarchyTurns`, `RevolutionTimer`), religion's
   `ConversionTimer` and the councils' `Timer` and `SecretaryTimer` are counters that
   decrement each turn and whose invariants tie them together (the cooldown never drops
   below the anarchy left).
 - Counters that accumulate while a condition holds (`RevoltTurns`, `StrikeTurns`, the
-  attitude histories) and "since turn" records (the last peace treaty and `HasBindingPeace`,
-  a deal's `StartedTurn` and its ten binding turns, an event's last firing and the
-  once-only rule, `TurnAcquired` and the faction breakaway) are state other rules also
-  read as history, not an expiry.
+  attitude histories) and "since turn" records (the last peace treaty and
+  `HasBindingPeace`, a deal's `StartedTurn` and its ten binding turns, an event's last
+  firing and the once-only rule, `TurnAcquired` and the faction breakaway) are state
+  other rules also read as history, not an expiry.
 
 ## Events and extension state
 
@@ -3625,8 +3848,9 @@ mutable. Saves and hashes include their canonical JSON data.
 Registered state components across mods include:
 
 - Game: `ReligionGameState` (founded holy cities), `EspionageGameState` (global
-  espionage points), `MilitaryGameState` (temporary recon sights), `VictoryGameState` (`victory:game_state`, the recorded win) and
-  `TimerState` (`foundation:timers`, every timer).
+  espionage points), `MilitaryGameState` (temporary recon sights), `VictoryGameState`
+  (`victory:game_state`, the recorded win) and `TimerState` (`foundation:timers`, every
+  timer).
 - Player: `EconomyPlayerState` (sliders, inflation, settlement), `GovernmentPlayerState`
   (anarchy, cooldowns), `ReligionPlayerState` (state religion, cooldown),
   `GreatPeoplePlayerState` (Golden Age timers), `MilitaryPlayerState` (combat general
@@ -3659,26 +3883,27 @@ Runtime environment variables use the `ARIEL_` prefix:
 
 - `ARIEL_MODS`: optional additional mod search root.
 - `ARIEL_TRACE_STARTUP`: enables startup phase timings.
-- `ARIEL_CONTENT_SOURCE`: specifies the root of the
-  source extraction for extractor test suites.
+- `ARIEL_CONTENT_SOURCE`: specifies the root of the source extraction for extractor test
+  suites.
 
 `StateHasher` hashes canonical state JSON and RNG words with FNV-1a. Canonical JSON
 sorts object properties ordinally, preserves array order and rejects non-integer
 numbers. Content identity uses SHA-256 over canonical content data.
 
-Commands travel as registered JSON type/data envelopes. AI runs on every peer and submits
-ordinary validated commands locally.
+Commands travel as registered JSON type/data envelopes. AI runs on every peer and
+submits ordinary validated commands locally.
 
 `SimulationSettings.TurnMode` decides how players share a turn. `Simultaneous` (the
-default) moves everyone at once. `Sequential` moves one player at a time. `Dynamic` moves
-players at peace together and separates teams at war, as a greedy grouping of teams in id
-order. At each turn start `TurnOrder.Plan` splits the players who still have to move
-into segments. Players already ended, such as barbarians and rebels, are left out. The
-plan is saved in `GameState.TurnOrder` and kept until the turn ends, so a war declared
-mid-turn changes the next turn's plan. When a segment starts, its AI players move. A run
-of segments with only AI players plans as one ordered speculative batch, which gives the
-same result as running the segments one after another. The next segment starts once
-every player of the active one has ended, and the turn advances after the last.
+default) moves everyone at once. `Sequential` moves one player at a time. `Dynamic`
+moves players at peace together and separates teams at war, as a greedy grouping of
+teams in id order. At each turn start `TurnOrder.Plan` splits the players who still have
+to move into segments. Players already ended, such as barbarians and rebels, are left
+out. The plan is saved in `GameState.TurnOrder` and kept until the turn ends, so a war
+declared mid-turn changes the next turn's plan. When a segment starts, its AI players
+move. A run of segments with only AI players plans as one ordered speculative batch,
+which gives the same result as running the segments one after another. The next segment
+starts once every player of the active one has ended, and the turn advances after the
+last.
 
 `Simulation.TrySubmit` applies a command a player issued, from a front end or the
 network, and rejects it unless it is that player's move: a human moves only in its own
@@ -3733,22 +3958,22 @@ Lockstep membership changes at ticks the host chooses, which no peer can have ru
   `mise run check:desync-diff -- A.json B.json` prints where two such saves differ.
 
 An optional turn timer runs on the host's clock. When it runs out, the host submits
-`EndTurnCommand`s for the humans still moving, so the result stays deterministic.
-A command applies some ticks after it is issued, so every `EndTurnCommand` the client
+`EndTurnCommand`s for the humans still moving, so the result stays deterministic. A
+command applies some ticks after it is issued, so every `EndTurnCommand` the client
 sends names its `Turn`. A copy that arrives after the turn rolled over, such as a second
-press, is refused instead of ending the next turn.
-`mise run check:sync` checks determinism across processes, thread counts,
-save/reload, background turns and speculative AI waves. `mise run check:multiplayer` plays a host and a guest
-client against each other over localhost. Each side reports its hash in chat when it
-reaches the target turn and leaves only after the other side has reported.
+press, is refused instead of ending the next turn. `mise run check:sync` checks
+determinism across processes, thread counts, save/reload, background turns and
+speculative AI waves. `mise run check:multiplayer` plays a host and a guest client
+against each other over localhost. Each side reports its hash in chat when it reaches
+the target turn and leaves only after the other side has reported.
 
 ### Background turns and replayed moves
 
-AI moves and the turn rollover run off the game thread, in single player and
-multiplayer alike. With `Simulation.DeferTurnWork` set, the command that ends a turn or
-hands a player to the AI only passes finished segments. AI moves and the rollover
-remain, and `HasPendingTurnWork` reports them, derived from the turn order and who has
-ended. The game thread runs nothing else in the meantime:
+AI moves and the turn rollover run off the game thread, in single player and multiplayer
+alike. With `Simulation.DeferTurnWork` set, the command that ends a turn or hands a
+player to the AI only passes finished segments. AI moves and the rollover remain, and
+`HasPendingTurnWork` reports them, derived from the turn order and who has ended. The
+game thread runs nothing else in the meantime:
 
 - `GameSession` (built with `backgroundTurns`) calls `BeginTurnWork`, which copies the
   state, RNG and this turn's events. It runs `TurnWork.Run` on a pool thread and takes
@@ -3778,25 +4003,25 @@ time, even when the desktop throttles the window.
 ## Feature content mods
 
 `src/Ariel.Rules/` contains the rules modules Foundation, World, Research, Economy,
-Cities, Military, Government, Peoples, Relations and Diplomacy, and `src/Ariel.Ai/` the base module
-`ai`. `src/Mods/` contains the main mods GreatPeople, Trade, RangedCombat, AirCombat, Barbarians, Religion and GlobalWarming,
-and the optional mods Votes, ProjectsVictory, Corporations, Espionage, Events, ScriptedWonders,
-Revolution and CardResearch (see `build/Mods.props`). Each manifest declares content providers in
+Cities, Military, Government, Peoples, Relations and Diplomacy, and `src/Ariel.Ai/` the
+base module `ai`. `src/Mods/` contains the main mods GreatPeople, Trade, RangedCombat,
+AirCombat, Barbarians, Religion and GlobalWarming, and the optional mods Votes,
+ProjectsVictory, Corporations, Espionage, Events, ScriptedWonders, Revolution and
+CardResearch (see `build/Mods.props`). Each manifest declares content providers in
 `references` and load-order needs in `dependencies`; a base module's manifest names no
-assembly. Base module ids always satisfy a mod's requirement and never appear in the
-mod manager. ModLoader checks
-provider presence before registration and typed references after all mods register. The
-post-registration pass runs before freeze and content hashing. Unknown sidecar
-properties fail load.
+assembly. Base module ids always satisfy a mod's requirement and never appear in the mod
+manager. ModLoader checks provider presence before registration and typed references
+after all mods register. The post-registration pass runs before freeze and content
+hashing. Unknown sidecar properties fail load.
 
 `Ariel.Content.Schema` holds immutable definitions. The schema includes costs, grouped
 requirements, vectors, indexed effects, class limits, civilization overrides, and AI
 weights. Definitions retain English text, eras, icon references, and unsupported-field
 paths. Religion and victory identities have executable definitions in Foundation; the
-Religion mod owns the playable religion definitions. Corporations and guilds have no base
-identity: the Corporations mod's definitions are their only records. The schema lives in `src/Ariel.Rules/Schema`. See
-[content-schema.md](content-schema.md) for definition types, units, scopes, and importer
-decisions.
+Religion mod owns the playable religion definitions. Corporations and guilds have no
+base identity: the Corporations mod's definitions are their only records. The schema
+lives in `src/Ariel.Rules/Schema`. See [content-schema.md](content-schema.md) for
+definition types, units, scopes, and importer decisions.
 
 ## 3D terrain rendering
 
@@ -3895,8 +4120,8 @@ Terrain math is fully decoupled from Godot and deterministically unit-tested in
   alternating row offsets, about 81 vertices per hex), and at $k = 27$ around peaks and
   cliffs. Because lattice vertices are globally indexed and divide chunk bounds exactly,
   chunk borders and the cylindrical wrap seam share identical vertex positions and
-  normals without cracks. Vertices never leave the lattice; a cliff drop falls within one
-  $k = 27$ step, so the face is a steep slope that wide.
+  normals without cracks. Vertices never leave the lattice; a cliff drop falls within
+  one $k = 27$ step, so the face is a steep slope that wide.
 - `TerrainRay`: Slope ray marching (step 0.05) with 8 rounds of bisection against
   `HeightAt` or `SurfaceHeightAt`. Accurately picks the visible 3D slope under the
   cursor rather than intersecting a flat $y = 0$ plane.

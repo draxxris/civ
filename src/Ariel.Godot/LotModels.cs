@@ -48,22 +48,15 @@ internal sealed class LotModels
         Node? root = null;
         try
         {
+            GltfMeshConverter.EnsureRegistered();
             using var document = new GltfDocument();
             using var state = new GltfState();
             var error = document.AppendFromFile(path, state);
             if (error != Error.Ok) throw new InvalidOperationException($"glTF import failed: {error}");
             root = document.GenerateScene(state);
             foreach (var child in root.GetChildren())
-            {
-                // Another renderer may have registered the importer-mesh converter, which turns these into MeshInstance3D.
-                ArrayMesh? mesh = child switch
-                {
-                    MeshInstance3D { Mesh: ArrayMesh m } => m,
-                    ImporterMeshInstance3D { Mesh: { } importer } => importer.GetMesh(),
-                    _ => null,
-                };
-                if (mesh != null) models._meshes[child.Name.ToString()] = mesh;
-            }
+                if (child is MeshInstance3D { Mesh: ArrayMesh mesh })
+                    models._meshes[child.Name.ToString()] = mesh;
         }
         catch (Exception e) { GD.PushWarning($"Could not load city lot models {path}: {e.Message}"); }
         finally { root?.Free(); }

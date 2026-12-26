@@ -10,13 +10,10 @@ internal static class RebellionSpawns
     {
         var candidates = sim.State.Grid.Neighbors(sim.State.Grid.TileAt(city.Position)).Distinct().OrderBy(t => t.Value)
             .Where(t => Walkable(sim, city, t)).ToArray();
-        var state = RevolutionService.Edit(sim, city);
         // Rebels belong to the hostile faction; without one (no Barbarians mod) a rebellion only releases pressure.
         if (candidates.Length == 0 || PlayerRules.UprisingFaction(sim) is not { } faction)
         {
-            int released = Math.Min(state.InstabilityIndex, rules.RebellionRelease);
-            state.Suppress(released);
-            RevolutionService.StartCooldown(sim, city, rules);
+            int released = RevolutionService.ApplyRebellionTransition(sim, city, rules, spawnedUnits: false);
             sim.Events.Publish(new CityRebellionTriggered(city.Id, city.Owner, -1, [], released));
             return;
         }
@@ -26,11 +23,7 @@ internal static class RebellionSpawns
         var units = new List<int>();
         foreach (var tile in tiles) units.Add(sim.Rules().Units.Create(sim, rebel, rules.RebelUnit, sim.State.Grid.HexOf(tile)).Id);
         // Pressure above the threshold is discarded, so a rebellion always leaves the city below it.
-        int before = state.InstabilityIndex;
-        state.TriggerRebellion(rules.RebellionThreshold, rules.RebellionRelease);
-        RevolutionService.StartCooldown(sim, city, rules);
-        RevolutionService.StartUnrest(sim, city, rules);
-        int releasedUnits = before - state.InstabilityIndex;
+        int releasedUnits = RevolutionService.ApplyRebellionTransition(sim, city, rules, spawnedUnits: true);
         sim.Events.Publish(new CityRebellionTriggered(city.Id, city.Owner, rebel, units.AsReadOnly(), releasedUnits));
     }
 

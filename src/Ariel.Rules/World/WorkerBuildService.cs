@@ -13,6 +13,7 @@ public sealed class WorkerOrder
 internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildService, IPlayerTurnSystem
 {
     private readonly BuildEligibility _eligibility = new(water);
+    private readonly PlotYieldService _yields = new(water);
     public string Id => "world:workers";
     public int Order => TurnPhase.Units;
     /// <summary>A worker's turn adds build progress, spends the worker's moves and drops an order it can no longer
@@ -32,6 +33,15 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         _eligibility.ValidatePlot(sim, player, tile, build);
     public string? ValidateWorker(Simulation sim, int player, int unit, TileId tile, string build) =>
         _eligibility.ValidateWorker(sim, player, unit, tile, build);
+    public string? ValidateUnmanned(Simulation sim, int player, TileId tile, string build) =>
+        _eligibility.ValidateUnmanned(sim, player, tile, build);
+    public void Lay(Simulation sim, TileId tile, string build)
+    {
+        var made = Projected(sim, tile, build);
+        var plot = sim.State.Plots[tile.Value];
+        (plot.Feature, plot.Improvement, plot.Route, plot.Disrepair) = (made.Feature, made.Improvement, made.Route, made.Disrepair);
+        plot.ImprovementTurns = 0;
+    }
     public WorkerBuildPreview Preview(Simulation sim, int player, int unit, TileId tile, string build)
     {
         var error = _eligibility.ValidateAt(sim, player, unit, tile, build);
@@ -40,8 +50,16 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
     public WorkerBuildPreview PreviewAllowed(Simulation sim, int player, TileId tile, string build)
     {
         var proposed = Projected(sim, tile, build);
-        var yields = new PlotYieldService(water).CalculatePlot(sim, player, tile, proposed).Yields;
+        var yields = _yields.CalculatePlot(sim, player, tile, proposed).Yields;
         return new(null, yields, RequiredWork(sim, tile, build));
+    }
+    /// <summary>Projected yields and whether the build clears the plot's feature, without computing work time.</summary>
+    internal YieldVector PreviewYields(Simulation sim, int player, TileId tile, string build, out bool clearsFeature)
+    {
+        var plot = sim.State.Plots[tile.Value];
+        var proposed = Projected(sim, tile, build);
+        clearsFeature = plot.Feature is not null && proposed.Feature is null;
+        return _yields.CalculatePlot(sim, player, tile, proposed).Yields;
     }
     public Plot Projected(Simulation sim, TileId tile, string buildId)
     {
@@ -78,6 +96,11 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         var unit = sim.State.UnitById(unitId);
         var build = sim.Content.Get<S.BuildDef>(buildId);
         sim.State.PlayerById(player).Treasury -= build.Cost;
+        if (unit.Extensions.TryGet<MilitaryUnitState>(sim.Content) is { Activity: not UnitActivity.Awake } state)
+        {
+            sim.WidenWriteWindow();
+            state.BreakActivity();
+        }
         unit.Extensions.Set(sim.Content, new WorkerOrder { Build = buildId, Tile = sim.State.Grid.TileAt(unit.Position) });
     }
     public void Cancel(Simulation sim, int player, int unitId)
@@ -85,7 +108,7 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         var unit = sim.State.FindUnit(unitId);
         if (unit is null || unit.Owner != player) return;
         var order = unit.Extensions.TryGet<WorkerOrder>(sim.Content);
-        if (order is not null) order.Build = null;
+        if (order is { Build: not null }) order.Build = null;
     }
     public int RequiredWork(Simulation sim, TileId tile, string buildId)
     {
@@ -111,7 +134,22 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         sim.Content.Get<S.RuleConstantsDef>().All.Single().Int(key, fallback);
     public void Run(Simulation sim, int player)
     {
-        foreach (var unit in sim.State.Units.Where(u => u.Owner == player).OrderBy(u => u.Id).ToArray()) Work(sim, unit);
+        List<Unit>? workers = null;
+        bool sorted = true;
+        int prevId = int.MinValue;
+        var units = sim.State.Units;
+        for (int i = 0; i < units.Count; i++)
+        {
+            var u = units[i];
+            if (u.Owner != player) continue;
+            if (u.Extensions.TryGet<WorkerOrder>(sim.Content)?.Build is null) continue;
+            if (u.Id < prevId) sorted = false;
+            prevId = u.Id;
+            (workers ??= []).Add(u);
+        }
+        if (workers is null) return;
+        if (!sorted) workers.Sort(static (a, b) => a.Id.CompareTo(b.Id));
+        for (int i = 0; i < workers.Count; i++) Work(sim, workers[i]);
     }
     private void Work(Simulation sim, Unit unit)
     {

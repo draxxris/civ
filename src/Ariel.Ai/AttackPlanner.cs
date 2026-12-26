@@ -189,7 +189,7 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
         var direct = ctx.FindPath(unit, goal, false);
         if (direct is null || direct.Steps.Count == 0) return false;
         if (TileDefense(ctx.Tile(direct.Steps[0])) >= 25)
-            return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = direct.Steps.ToArray() });
+            return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = direct.Steps.Select(ctx.Tile).ToArray() });
 
         var fromTile = ctx.Tile(unit.Position);
         int area = _targets.Area(unit.Position);
@@ -216,8 +216,8 @@ internal sealed class AttackPlanner(AiContext ctx, UnitOrders orders)
             }
         }
         if (cover is { } chosen)
-            return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = [ctx.Grid.HexOf(chosen)] });
-        return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = direct.Steps.ToArray() });
+            return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = [chosen] });
+        return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = direct.Steps.Select(ctx.Tile).ToArray() });
     }
 
     private int Defenders(City target) => ctx.Sim.State.UnitsAt(target.Position).Count(u => ctx.IsEnemy(u.Owner) && u.Health > 0);

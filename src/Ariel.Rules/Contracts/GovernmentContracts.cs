@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using Ariel.Content;
 using Ariel.Content.Schema;
@@ -45,6 +46,62 @@ public sealed class GovernmentPlayerState
 }
 
 public sealed record CivicSwitchResult(int AnarchyTurns, int CooldownTurns, Ledger Ledger);
+
+/// <summary>One city's output and mood.</summary>
+public sealed record CivicCityState(int City, long Food, long FoodSurplus, long Production, long Commerce, int Happy,
+    int Unhappy, int Angry, int Healthy, int Unhealthy)
+{
+    public bool Sick => Unhealthy > Healthy;
+}
+
+/// <summary>The budget's recurring costs, and the units each turn's upkeep leaves free.</summary>
+public sealed record CivicCosts(long Maintenance, long CivicUpkeep, long UnitUpkeep, long Inflation, long FreeUnits,
+    long FreeMilitaryUnits);
+
+/// <summary>A player's budget, output and mood under one set of civics, as the rules compute them.</summary>
+/// <param name="CommerceHundredths">The empire's output of each commerce type at the current rates.</param>
+/// <param name="NetGoldAtFullRate">Net gold per turn with the gold rate as high as the civics allow: what the empire
+/// can afford, where <see cref="NetGold"/> depends on where the sliders happen to stand.</param>
+/// <param name="Budget">Economy's own ledger summed by key: income, and every expense line a source reports.</param>
+/// <param name="Modifiers">Every player and city modifier total, whatever its key, so an effect no base code names is
+/// still seen. Source is "player" or "city" (the latter summed over the cities).</param>
+/// <param name="Hurries">The ways of hurrying production these civics allow.</param>
+public sealed record CivicSnapshot(CommerceVector CommerceHundredths, long Income, long Expenses, long NetGold,
+    long NetGoldAtFullRate, Ledger Budget, Ledger Modifiers, ImmutableArray<CivicCityState> Cities,
+    ImmutableArray<string> Hurries, CivicCosts Costs)
+{
+    public long Food => Cities.Sum(c => c.Food);
+    public long FoodSurplus => Cities.Sum(c => c.FoodSurplus);
+    public long Production => Cities.Sum(c => c.Production);
+    public long Commerce => Cities.Sum(c => c.Commerce);
+    public int Happy => Cities.Sum(c => c.Happy);
+    public int Unhappy => Cities.Sum(c => c.Unhappy);
+    public int Healthy => Cities.Sum(c => c.Healthy);
+    public int Unhealthy => Cities.Sum(c => c.Unhealthy);
+    public int AngryCitizens => Cities.Sum(c => c.Angry);
+    public int AngryCities => Cities.Count(c => c.Angry > 0);
+    public int SickCities => Cities.Count(c => c.Sick);
+    public int StarvingCities => Cities.Count(c => c.FoodSurplus < 0);
+}
+
+/// <summary>What changing civics would do, with the cities as they are and their citizens reassigned as a turn would.
+/// </summary>
+/// <param name="Before">The civics held now.</param>
+/// <param name="Anarchy">The turns of anarchy the change starts, or null when it starts none or was not asked.</param>
+/// <param name="After">The proposed civics once any anarchy is over.</param>
+public sealed record CivicForecast(CivicSwitchResult Switch, CivicSnapshot Before, CivicSnapshot? Anarchy, CivicSnapshot After);
+
+/// <summary>Answers what civic changes would do for one player at one moment (<see cref="IGovernmentService.Forecaster"/>).
+/// It works on its own copy of the game, so asking changes nothing and draws no random numbers. Valid until the game
+/// changes. Not for use from several threads at once.</summary>
+public interface ICivicForecaster
+{
+    /// <summary>What changing to these civics would do; an option left out keeps its civic. The change need not be legal
+    /// now. Ask without <paramref name="anarchy"/> to skip working out the turns of anarchy, and without
+    /// <paramref name="detail"/> to leave the snapshots' ledgers empty, which costs much less.</summary>
+    CivicForecast Forecast(IReadOnlyList<string> civics, bool anarchy = true, bool detail = true);
+}
+
 public interface IGovernmentService
 {
     /// <summary>Why the player may not change to these civics now, or null. Asks every <see cref="ICivicRestrictions"/>
@@ -57,6 +114,9 @@ public interface IGovernmentService
     /// revolution), or null. <see cref="Validate"/> refuses every change with this reason first.</summary>
     string? ValidateRevolution(Simulation sim, int player);
     CivicSwitchResult Calculate(Simulation sim, int player, IReadOnlyList<string> civics);
+    /// <summary>A forecaster for the player's civic changes as the game stands now. Ask one forecaster about several
+    /// sets rather than making one for each.</summary>
+    ICivicForecaster Forecaster(Simulation sim, int player);
     void Adopt(Simulation sim, int player, IReadOnlyList<string> civics);
     /// <summary>Put the player on these civics at once, without anarchy, a cooldown or any requirement: what a rule
     /// that forces a civic does (a council's resolution). The player's timers are left as they are.</summary>

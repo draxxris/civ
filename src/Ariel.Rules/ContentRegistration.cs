@@ -10,6 +10,7 @@ public static class ContentRegistration
     public static void Load<T>(IModContext context, ModJsonFile<T[]> file) where T : ContentDef
     {
         var registry = context.Content<T>();
+        if (registry.Replaced) return;
         foreach (var definition in file.Read(context.Data)) registry.Register(definition);
     }
 

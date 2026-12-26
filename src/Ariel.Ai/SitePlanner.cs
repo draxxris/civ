@@ -13,6 +13,9 @@ internal sealed class SitePlanner
     private readonly AiContext ctx;
     private readonly object _gate = new();
     private Segment? _segment;
+    /// <summary>Whether the whole map is known, as to a survey before a game, rather than only what the player's team has
+    /// revealed. A survey also keeps to the land around the player's cities.</summary>
+    private readonly bool _surveying;
 
     /// <summary>Each plot's distance to the player's nearest city and to the nearest rival city its team has seen: only
     /// scoring a candidate reads them, so a segment without candidates never floods the map for them.</summary>
@@ -34,7 +37,7 @@ internal sealed class SitePlanner
         {
             Revision = planner.ctx.Revision;
             OwnAreas = planner.ctx.Cities.Select(c => planner.ctx.Sim.State.PlotAt(c.Position).AreaId).ToHashSet();
-            TileValue = new(() => BuildTileValues(planner.ctx));
+            TileValue = new(() => planner._surveying ? FilledUncomputed(planner.ctx.Sim.State.Plots.Length) : BuildTileValues(planner.ctx));
             Claimed = new(() => BuildClaimed(planner.ctx));
             Excluded = new(planner.BuildExcluded);
             Distances = new(planner.BuildDistances);
@@ -43,7 +46,25 @@ internal sealed class SitePlanner
         }
     }
 
-    public SitePlanner(AiContext context) => ctx = context;
+    public SitePlanner(AiContext context) : this(context, surveying: false) { }
+
+    public SitePlanner(AiContext context, bool surveying)
+    {
+        ctx = context;
+        _surveying = surveying;
+    }
+
+    private bool Known(TileId tile) => _surveying || ctx.Sim.State.Plots[tile.Value].Revealed.Contains(ctx.Team.Id);
+
+    /// <summary>The highest-scoring of the candidates, whatever its score; ties go to the lower tile.</summary>
+    public Site? Best(IEnumerable<TileId> candidates)
+    {
+        var list = candidates as IReadOnlyList<TileId> ?? candidates.ToArray();
+        if (list.Count == 0) return null;
+        var segment = Current;
+        if (_surveying) PopulateTileValues(segment.TileValue.Value, list);
+        return list.Select(t => Score(t, segment)).OrderByDescending(s => s.Score).ThenBy(s => s.Tile.Value).FirstOrDefault();
+    }
 
     private Segment Current
     {
@@ -89,10 +110,12 @@ internal sealed class SitePlanner
     }
 
     // The economy gates expansion only after the opening: the treasury must hold the reserve and the balance must not
-    // be negative.
-    private bool TreasuryAllowsExpansion() => ctx.Turn <= 30 || ctx.Self.Treasury >= EconomyPlanner.Reserve(ctx.Cities.Count);
+    // be negative. A game that starts with cities has no opening.
+    private bool Opening => ctx.Turn <= 30 && !ctx.Sim.Rules().StartsWithCities(ctx.Sim);
 
-    private bool EconomyAllowsExpansion() => ctx.Turn <= 30
+    private bool TreasuryAllowsExpansion() => Opening || ctx.Self.Treasury >= EconomyPlanner.Reserve(ctx.Cities.Count);
+
+    private bool EconomyAllowsExpansion() => Opening
         || ctx.Service<IPlayerEconomyService>().Calculate(ctx.Sim, ctx.PlayerId).NetGold >= 0;
 
     public Site? FirstSite(Unit settler)
@@ -174,7 +197,8 @@ internal sealed class SitePlanner
         var candidates = CandidateTiles(segment.Excluded.Value, segment.OwnAreas).ToArray();
         if (candidates.Length == 0) return [];
         // Build the shared tables once before scoring threads read them.
-        _ = segment.TileValue.Value;
+        var tileValues = segment.TileValue.Value;
+        if (_surveying) PopulateTileValues(tileValues, candidates);
         _ = segment.Claimed.Value;
         _ = segment.Distances.Value;
         return ParallelScoring.Select(ctx.Sim, candidates, ParallelSites, tile => Score(tile, segment)).Where(s => s.Score >= MinSiteScore)
@@ -188,7 +212,7 @@ internal sealed class SitePlanner
         foreach (var anchor in anchors)
             foreach (var tile in ctx.Grid.Range(ctx.Grid.TileAt(anchor), SearchRadius))
                 if (seen.Add(tile) && Eligible(tile, excluded)) yield return tile;
-        if (!CanColonizeOverseas()) yield break;
+        if (_surveying || !CanColonizeOverseas()) yield break;
         foreach (var tile in ctx.Grid.Tiles)
         {
             if (seen.Contains(tile) || !Eligible(tile, excluded)) continue;
@@ -204,7 +228,7 @@ internal sealed class SitePlanner
         .Any(t => ctx.Targets.Land(t) && ctx.Sim.State.Plots[t.Value].AreaId == area && ctx.Targets.BeachWater(t).Any());
 
     private bool Eligible(TileId tile, bool[] excluded) => !excluded[tile.Value]
-        && ctx.Sim.State.Plots[tile.Value].Revealed.Contains(ctx.Team.Id) && CanFound(tile);
+        && Known(tile) && CanFound(tile);
 
     private Site Score(TileId tile, Segment segment)
     {
@@ -258,10 +282,11 @@ internal sealed class SitePlanner
 
     private Distances BuildDistances()
     {
-        var rivals = ctx.Sim.State.Cities.Where(c => c.Owner != ctx.PlayerId
-            && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id)).ToList();
-        var rivalDistance = rivals.Count == 0 ? FilledDistances(int.MaxValue) : NearestCityDistances(rivals);
-        return new(NearestCityDistances(ctx.Cities), rivalDistance);
+        var rivals = ctx.Sim.State.Cities.Where(c => c.Owner != ctx.PlayerId && Known(ctx.Tile(c.Position))).ToList();
+        var rivalDistance = rivals.Count == 0 ? FilledDistances(int.MaxValue) : NearestCityDistances(rivals, ContestedRange + 1);
+        // A survey scores only sites within reach of a city. Play also scores far and overseas sites, which need the
+        // true distance.
+        return new(NearestCityDistances(ctx.Cities, _surveying ? SearchRadius : int.MaxValue), rivalDistance);
     }
 
     private int[] FilledDistances(int value)
@@ -271,7 +296,7 @@ internal sealed class SitePlanner
         return distance;
     }
 
-    private int[] NearestCityDistances(IReadOnlyList<City> cities)
+    private int[] NearestCityDistances(IReadOnlyList<City> cities, int maxDistance)
     {
         var distance = new int[ctx.Grid.Count];
         if (cities.Count == 0) return distance;
@@ -285,16 +310,34 @@ internal sealed class SitePlanner
         }
         // Multi-source unit-cost search uses the same clipped, wrapped hex geometry as distance queries.
         while (frontier.TryDequeue(out var tile))
+        {
+            int nextDist = distance[tile.Value] + 1;
+            if (nextDist > maxDistance) continue;
             foreach (var next in ctx.Grid.Neighbors(tile))
             {
-                if (distance[next.Value] <= distance[tile.Value] + 1) continue;
-                distance[next.Value] = distance[tile.Value] + 1;
-                frontier.Enqueue(next);
+                if (distance[next.Value] <= nextDist) continue;
+                distance[next.Value] = nextDist;
+                if (nextDist < maxDistance) frontier.Enqueue(next);
             }
+        }
         return distance;
     }
 
-    private static int[] BuildTileValues(AiContext ctx) =>
+    private static int[] FilledUncomputed(int count)
+    {
+        var values = new int[count];
+        Array.Fill(values, -1);
+        return values;
+    }
+
+    private void PopulateTileValues(int[] values, IReadOnlyList<TileId> candidates)
+    {
+        for (int i = 0; i < candidates.Count; i++)
+            foreach (var t in ctx.Grid.Range(candidates[i], 3))
+                if (values[t.Value] < 0) values[t.Value] = PlotValue(ctx, t);
+    }
+
+    internal static int[] BuildTileValues(AiContext ctx) =>
         ParallelScoring.For(ctx.Sim, ctx.Sim.State.Plots.Length, ParallelPlots, tile => PlotValue(ctx, new TileId(tile)));
 
     /// <summary>A plot's worth as part of a city site. A resource adds its own worth and half what resource valuers

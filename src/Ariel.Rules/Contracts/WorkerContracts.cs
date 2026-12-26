@@ -27,6 +27,13 @@ public interface IWorkerBuildService
     /// is null exactly when this and <see cref="ValidatePlot"/> both are, so a planner that holds the plot's answer asks
     /// only this of each worker.</summary>
     string? ValidateWorker(Simulation sim, int player, int unit, TileId tile, string build);
+    /// <summary>Why the player could not make the build at the tile with a worker standing there, or null: everything
+    /// <see cref="ValidateAt"/> asks except the worker itself, for work that happens without one (a simulated start).</summary>
+    string? ValidateUnmanned(Simulation sim, int player, TileId tile, string build);
+    /// <summary>Make a build <see cref="ValidateUnmanned"/> allows at once, with no worker: the plot is left as
+    /// <see cref="Projected"/> shows it. Nothing is charged, no production comes from clearing and no event is published.
+    /// Sight is not recomputed. Not for builds that change terrain.</summary>
+    void Lay(Simulation sim, TileId tile, string build);
     /// <summary>Whether a worker has a legal unfinished order on its current plot. Continuation needs no new payment.</summary>
     bool IsWorking(Simulation sim, int unit);
     /// <summary>Start a validated build and charge its initial gold cost.</summary>

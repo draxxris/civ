@@ -18,7 +18,8 @@ namespace Ariel.Client;
 ///                            (conquest|pedia|techtree|load|menu|settings), or a mod's screen (religion, diplomacy)
 /// --open-screen id           open a screen a mod registers, by id (espionage:screen) or by the id of a mod with one
 ///                            screen (espionage); rivals are met first so a screen about them has content
-/// --press id[,id...]         then press these controls of the open screen by element id, in order (rival:1)
+/// --press id[,id...]         then press these controls of the open screen by element id, in order (rival:1); with
+///                            --stage civics, propose these civics by id
 /// --overlays a[,b...]      turn on exactly these map overlays: yields, grid, borders (as the checkboxes under the map)
 /// --minimap a[,b...]        show exactly these: terrain|political|diplomacy, cities, military, civilian, borders,
 ///                            routes, resource=id

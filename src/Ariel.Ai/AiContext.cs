@@ -192,7 +192,19 @@ public sealed class AiContext
     public void MarkActed(Unit unit) => Done.Add(unit.Id);
     /// <summary>The treasury the economy planner keeps in hand for this empire; spend only what lies above it.</summary>
     public long GoldReserve => EconomyPlanner.Reserve(Cities.Count);
-    internal int IssuedCommands { get; private set; }
+
+    /// <summary>The treasury less what the rest of an anarchy will cost: income stops then but upkeep does not, so gold
+    /// spent on anything else leaves units unpaid and disbanding.</summary>
+    public long UncommittedGold
+    {
+        get
+        {
+            int turns = Self.Extensions.Get<GovernmentPlayerState>(Sim.Content)?.AnarchyTurns ?? 0;
+            if (turns <= 0) return Self.Treasury;
+            long net = Service<IPlayerEconomyService>().Calculate(Sim, PlayerId).NetGold;
+            return Self.Treasury - turns * Math.Max(0, -net);
+        }
+    }
 
     // Work the built-in planners share within one turn, created on first use.
     private SitePlanner? _sites;
@@ -271,6 +283,8 @@ public sealed class AiContext
     public T Derived<T>(string key, Func<T> compute) where T : class =>
         // A valuer asks for its value once per subject: look it up before building a factory for a miss.
         (T)(_segment.Derived.TryGetValue(key, out var held) ? held : _segment.Derived.GetOrAdd(key, _ => new Lazy<object>(compute))).Value;
+    /// <summary>Copies of every resource on the trade network at the capital, imports included.</summary>
+    internal IReadOnlyDictionary<string, long> HeldResources => _segment.HeldResources.Value;
     internal CityView ViewOf(City city) => _segment.Views.GetOrAdd(city.Id,
         _ => new Lazy<CityView>(() => CityView.Build(this, city))).Value;
     /// <summary>The city's <see cref="CityView.HappyMargin"/>: from its view when this segment has built one, else from
@@ -334,7 +348,6 @@ public sealed class AiContext
         bool ok = Sim.TryApply(command, out _);
         if (ok)
         {
-            IssuedCommands++;
             // Command application includes synchronous event callbacks (capture, culture, assignments, war).
             Refresh();
         }
@@ -404,7 +417,7 @@ public sealed class AiContext
         if (unit.MovesLeft <= 0 || unit.Position == target) return false;
         var path = FindPath(unit, target, false);
         if (path is null || path.Steps.Count == 0) return false;
-        return Issue(new MoveUnitPathCommand { Player = PlayerId, Unit = unit.Id, Path = path.Steps.ToArray() });
+        return Issue(new MoveUnitPathCommand { Player = PlayerId, Unit = unit.Id, Path = path.Steps.Select(Tile).ToArray() });
     }
 
     /// <summary>Hostile strength (sum of unit strengths) within a radius of a position.</summary>

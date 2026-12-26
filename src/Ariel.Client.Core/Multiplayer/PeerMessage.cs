@@ -27,6 +27,11 @@ internal sealed record PeerMessage(PeerMessageType Type)
 {
     public string? Name { get; init; }
     public string? ContentHash { get; init; }
+    /// <summary>Canonical <see cref="LobbySeat.Id"/> for lobby seat requests.</summary>
+    public int SeatId { get; init; }
+    /// <summary>Optional <see cref="LobbyState.Revision"/> guard for lobby seat requests.</summary>
+    public int? ExpectedRevision { get; init; }
+    /// <summary>Simulation player index for <see cref="PeerMessageType.Resume"/> and <see cref="PeerMessageType.Joined"/>.</summary>
     public int Seat { get; init; }
     public int Peer { get; init; }
     public int Tick { get; init; }

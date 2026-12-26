@@ -50,8 +50,6 @@ internal sealed partial class GameUi : CanvasLayer
     private int _shownWorldRevision = -1;
     private bool _shownCityOpen;
     private int? _shownCityId;
-    private bool _researchOpen;
-    private bool _shownResearchOpen;
     private int _shownCityState;
     private Simulation? _shownSim;
     private MapOverlays? _shownOverlays;
@@ -63,11 +61,16 @@ internal sealed partial class GameUi : CanvasLayer
 
     /// <summary>True when a dialog owns the keyboard. The map's shortcuts must not fire into a dialog the player is
     /// reading, and the city screen is not a dialog: it leaves the end-turn and camera keys alone.</summary>
-    public bool DialogsOpen => _researchOpen || _governmentOpen || _modalKind != Modal.None;
+    public bool DialogsOpen => _modalKind != Modal.None && _session.City == null;
 
     /// <summary>True when the key closes a dialog the player already has open. The shortcut gate must let those through,
     /// or the hotkey that opened a dialog could not close it again.</summary>
-    public bool ClosesOpenDialog(Key key) => key switch { Key.R => _researchOpen, Key.C => _governmentOpen, _ => false };
+    public bool ClosesOpenDialog(Key key) => key switch
+    {
+        Key.R => _modalKind == Modal.Research,
+        Key.C => _modalKind == Modal.Government,
+        _ => false,
+    };
 
     /// <summary>
     /// Gives the keyboard back when a click lands anywhere but the text field that holds it. Buttons take no focus, so
@@ -132,7 +135,6 @@ internal sealed partial class GameUi : CanvasLayer
             ResetPediaKeys();
             _shownModalKind = Modal.None;
             _modalRevision++;
-            _governmentRevision++;
             // A loaded game may bring other screens; a screen open over the previous game closes. The first game a
             // front end shows keeps whatever was opened before its first refresh.
             if (_screenButtonsContent is not null && !ReferenceEquals(_screenButtonsContent, _session.Sim.Content))
@@ -152,8 +154,10 @@ internal sealed partial class GameUi : CanvasLayer
         bool cityIdentityChanged = _shownCityId != city?.Id;
         bool cityStateChanged = _shownCityState != _city.State;
         // Closing the screen resets its local choices, so the next city opens unfiltered; do it before the state snapshot
-        // is stored, or the reset alone would ask for one more pass.
+        // is stored, or the reset alone would ask for one more pass. Opening the city screen closes any active modal so
+        // DialogsOpen stays in sync with what is on screen.
         if (cityOpenChanged && !cityOpen) _city.Close();
+        else if (cityOpenChanged && cityOpen && _modalKind != Modal.None) CloseModal();
         _shownRevision = _session.Revision;
         _shownWorldRevision = _session.WorldRevision;
         _shownCityOpen = cityOpen;
@@ -199,11 +203,10 @@ internal sealed partial class GameUi : CanvasLayer
             _ => worldRevision,
         };
         double dialogStart = clock.Elapsed.TotalMilliseconds;
-        if (_shownResearchOpen != _researchOpen || ((worldRevision || cityOpenChanged) && _researchOpen)) BuildResearchDialog();
-        if (_shownGovernmentRevision != _governmentRevision || (worldRevision && _governmentOpen)) BuildGovernmentDialog();
-        if (_shownModalRevision != _modalRevision || ((modalSessionChanged || cityOpenChanged) && _modalKind != Modal.None)) BuildModal();
-        _shownResearchOpen = _researchOpen;
-        _shownGovernmentRevision = _governmentRevision;
+        bool modalChanged = _shownModalRevision != _modalRevision || cityOpenChanged;
+        if (modalChanged || (worldRevision && _modalKind == Modal.Research)) BuildResearchDialog();
+        if (modalChanged || (worldRevision && _modalKind == Modal.Government)) BuildGovernmentDialog();
+        if (modalChanged || (modalSessionChanged && _modalKind is not (Modal.None or Modal.Research or Modal.Government))) BuildModal();
         _shownModalRevision = _modalRevision;
         double dialogsMs = clock.Elapsed.TotalMilliseconds - dialogStart;
         if (worldRevision || cityOpenChanged) BuildFeed();
@@ -231,8 +234,8 @@ internal sealed partial class GameUi : CanvasLayer
         var city = _session.City;
         return !ReferenceEquals(_shownSim, _session.Sim)
             || _shownRevision != _session.Revision || _shownWorldRevision != _session.WorldRevision
-            || _shownResearchOpen != _researchOpen || _shownCityOpen != (city != null) || _shownCityId != city?.Id
-            || _shownCityState != _city.State || _shownGovernmentRevision != _governmentRevision
+            || _shownCityOpen != (city != null) || _shownCityId != city?.Id
+            || _shownCityState != _city.State
             || _shownModalRevision != _modalRevision || (_modalKind == Modal.Screen && _session.Screens.IsStale);
     }
 
@@ -435,20 +438,13 @@ internal sealed partial class GameUi : CanvasLayer
 
     // --- research dialog ------------------------------------------------------------------------
 
-    public void ToggleResearch()
-    {
-        if (_governmentOpen) ToggleGovernment();
-        if (_modalKind != Modal.None) CloseModal();
-        _researchOpen = !_researchOpen;
-    }
+    public void ToggleResearch() => OpenModal(Modal.Research);
 
     public bool CloseDialogs()
     {
-        bool wasOpen = _researchOpen || _governmentOpen || _modalKind != Modal.None;
-        if (_modalKind != Modal.None) CloseModal();
-        if (_governmentOpen) ToggleGovernment();
-        _researchOpen = false;
-        return wasOpen;
+        if (_modalKind == Modal.None) return false;
+        CloseModal();
+        return true;
     }
 
     /// <summary>
@@ -457,7 +453,7 @@ internal sealed partial class GameUi : CanvasLayer
     /// </summary>
     private void BuildResearchDialog()
     {
-        if (!_researchOpen || _session.City != null) { _researchDialog.Visible = false; return; }
+        if (_modalKind != Modal.Research || _session.City != null) { _researchDialog.Visible = false; return; }
         _researchDialog.Visible = true;
         var selection = _session.ResearchSelection();
         var choices = _session.ResearchChoices();

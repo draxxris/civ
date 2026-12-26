@@ -14,9 +14,9 @@ The project brings the full content of the source extraction onto a deterministi
 grid. Core simulation rules, modular systems, 3D presentation, and unit art (Phases
 P0–P9) are fully implemented.
 
-| Milestone | Focus                           | Status      | Deliverables                                                                                 |
-| :-------- | :------------------------------ | :---------- | :------------------------------------------------------------------------------------------- |
-| **P0–P9** | Core Port, Rules & Engine       | **Done**    | Complete rules simulation, deterministic AI, 3D terrain/art, and modular feature services.   |
+| Milestone | Focus                           | Status          | Deliverables                                                                                                                                          |
+| :-------- | :------------------------------ | :-------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **P0–P9** | Core Port, Rules & Engine       | **Done**        | Complete rules simulation, deterministic AI, 3D terrain/art, and modular feature services.                                                            |
 | **P10+**  | Polish, Multiplayer & Expansion | **In progress** | Multiplayer lobby and lockstep play (done), features split into mods (done), historical scenarios, diplomatic negotiations and world councils (done). |
 
 ______________________________________________________________________
@@ -37,8 +37,8 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
   (`SimulationSettings.GameOptions`, `Simulation.IsOptionEnabled`, Godot `SetupScreen`),
   world sizes (`WorldSizeDef`), speeds (`GameSpeedDef`), handicaps (`HandicapDef`), eras
   (`EraDef`), player teams, and initial gold.
-- **Hex tuning overrides**: `src/Ariel.Rules/Foundation/data/hex-overrides.json` controls
-  hex-specific balance, including `aiMinimumCityGarrison`; the Barbarians mod's
+- **Hex tuning overrides**: `src/Ariel.Rules/Foundation/data/hex-overrides.json`
+  controls hex-specific balance, including `aiMinimumCityGarrison`; the Barbarians mod's
   `data/barbarian-rules.json` holds its own, `unownedTilesMultiplier`.
 - **Base modules and mods**: The base game is linked in from `src/Ariel.Rules` and
   `src/Ariel.Ai`; optional features are standalone mods (`src/Mods/*`) on the same
@@ -82,9 +82,9 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
   route penalties.
 - **Resource discovery**: Per-turn resource discovery rolls on worked improved
   bonus-free tiles. Resources never run out.
-- **Global warming environmental changes** (the GlobalWarming mod): Global warming defense from map features and
-  health civics balances city pollution. Unchecked pollution drives stepped feature and
-  terrain degradation.
+- **Global warming environmental changes** (the GlobalWarming mod): Global warming
+  defense from map features and health civics balances city pollution. Unchecked
+  pollution drives stepped feature and terrain degradation.
 - **Line-of-sight occlusion & hidden-state fog snapshots**: Elevation and feature
   line-of-sight occlusion with high-ground vantage range and aerial bypass. Per-team
   fog-of-war plot snapshots preserve last-observed terrain, features, improvements, and
@@ -137,8 +137,8 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
   decay).
 - **Corporate maintenance integration**: Full branch maintenance equation factoring
   headquarter commerce, resources, world size, population, handicap, civic modifiers
-  (`CivicCorporationsDef.RealisticMaintenancePercent`), pre-inflation division, and realistic
-  corporation scaling.
+  (`CivicCorporationsDef.RealisticMaintenancePercent`), pre-inflation division, and
+  realistic corporation scaling.
 - **Bilateral deal gold & trade transfers**: Per-turn trade deal gold integrated into
   `PlayerEconomy.Calculate` (`dealIncome`, `dealExpenses`, `NetGold`) with automated
   slider adjustments to prevent bankruptcy and net-payment settlement checks.
@@ -270,35 +270,35 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
   Merchant trade missions to foreign cities for gold, settlement (free specialists),
   flavor-driven tech bulbing, building hurry, and Golden Ages.
 - **Trade**: Domestic and foreign trade routes, slot capacity, connectivity
-  verification, overseas profit bonuses, and shared civic bonuses. Naval blockades,
-  by players and by the computer player, sever water trade networks and coastal trade.
+  verification, overseas profit bonuses, and shared civic bonuses. Naval blockades, by
+  players and by the computer player, sever water trade networks and coastal trade.
 - **Relations (base)**: Bilateral team contact discovery, one war and peace path with
   peace treaties, and a memory ledger whose kinds any mod can register.
 - **Diplomacy (base)**: Attitude ledgers, open borders, defensive pacts, and multi-item
   trade deals (resources, gold, gold/turn, techs, peace treaties, embargoes on a third
-  team). A deal is a trade, a demand or a request for help, and an answer may counter it.
-  An embargo stops deals and trade routes between the two teams while it lasts.
+  team). A deal is a trade, a demand or a request for help, and an answer may counter
+  it. An embargo stops deals and trade routes between the two teams while it lasts.
 - **Projects & Victory Conditions**: Team/world projects; Conquest, Domination,
   Cultural, Space Race, Diplomatic (won in a council vote), and Time victories with
   victory resolution screens.
 - **Votes (world councils)**: The United Nations and the Apostolic Palace, founded by
   their buildings (the Palace bound to its builder's state religion). Secretary
   elections, standing resolutions (forced civics, free trade), open borders and
-  defensive pacts among members, forced peace, sanctions, forced war, and the
-  diplomatic victory vote; members may defy a resolution and lose full membership.
-  Free trade lets members trade without open borders; it carries no commerce bonus.
+  defensive pacts among members, forced peace, sanctions, forced war, and the diplomatic
+  victory vote; members may defy a resolution and lose full membership. Free trade lets
+  members trade without open borders; it carries no commerce bonus.
 - **Corporations**: all 36 source corporations (21 corporations and 15 guilds, a guild
   founded by its Master Guild), in two modes chosen by the Realistic Guilds/Corporations
   option (on by default): founding, spread and decay on their own (a mean-time founding
   per nation, the source's distance and influence spread raised by the nation's supply,
-  branches and headquarters closing after losing their resource), or founding by building
-  the imported headquarters or Master Guild and branch spread via gold or executives
-  (guilds are corporations of older eras, with the same rules). Headquarters protection,
-  branch revenue (per resource copy and flat), resource consumption, and maintenance.
-  Competing corporations, branch happiness, health and military production, produced
-  resources, guild obsolescence, and the source's spread cost
-  and executive spread chance also run. The headquarters, Master Guilds and executives
-  are the mod's own content, so the base game has none without it.
+  branches and headquarters closing after losing their resource), or founding by
+  building the imported headquarters or Master Guild and branch spread via gold or
+  executives (guilds are corporations of older eras, with the same rules). Headquarters
+  protection, branch revenue (per resource copy and flat), resource consumption, and
+  maintenance. Competing corporations, branch happiness, health and military production,
+  produced resources, guild obsolescence, and the source's spread cost and executive
+  spread chance also run. The headquarters, Master Guilds and executives are the mod's
+  own content, so the base game has none without it.
 - **Espionage & Intelligence**: Rival-team point allocation, bilateral spending ratios,
   passive visibility/investigation unlocks, full rival intelligence screen
   (demographics, city yields/buildings, production queues, treasury reserves) with
@@ -332,9 +332,9 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
 - **War and peace**: Targets chosen among rivals weak enough to attack by the value of
   their nearest cities (population, wonders, resources, and holy cities through the
   Religion mod's valuer); a lower bar against a rival already fighting an ally or a
-  friend; at least five turns of preparation with the army gathered at the border
-  city before declaring; a war score kept per war (units destroyed and cities taken);
-  and peace when outgunned, beaten on score, or when a long war stops paying.
+  friend; at least five turns of preparation with the army gathered at the border city
+  before declaring; a war score kept per war (units destroyed and cities taken); and
+  peace when outgunned, beaten on score, or when a long war stops paying.
 - **Diplomacy (`ai:diplomacy`)**: Answers every deal offered by its value in gold
   against an attitude margin, countering offers it would refuse; proposes resource
   swaps, sales and gifts; demands tribute from weaker players it dislikes, asks friends
@@ -344,8 +344,8 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
   civics against its own, backs peace, sanctions and war by attitude and strength,
   defies resolutions that bind it badly, and as secretary puts the resolution most
   likely to pass.
-- **Other feature mods**: Espionage spending and spies, corporation founding and
-  spread, and air missions each come from their mod's own planner.
+- **Other feature mods**: Espionage spending and spies, corporation founding and spread,
+  and air missions each come from their mod's own planner.
 - **Religious management**: Missionary spread, state religion adoption, and inquisition
   purging based on city instability and state church policies.
 
@@ -372,20 +372,20 @@ Status reflects executable simulation rules, loaded definitions, and engine-free
   once and updated in place instead of rebuilding the widget tree on every map click;
   see [docs/OPTIMIZE.md](OPTIMIZE.md#pass-7-hud-invalidation-on-clicks).
 - **3D resource models**: Every map resource has a procedural model
-  (`art/models/<id>.glb`, built by `mise run art:resources`) standing on a spot
-  off the tile centre that avoids rivers and the wrong side of the shore. Scatter props
-  keep the spot clear. Manufactured goods have no model. The model is the resource's
-  only mark on the map; the tile's hover tooltip names it and says why it does or does
-  not reach a city: connected (and to which cities), outside your borders, needs the
-  trade technology, needs a collecting improvement (named), improvement in disrepair, or
-  not linked to a city by road, river or coast.
+  (`art/models/<id>.glb`, built by `mise run art:resources`) standing on a spot off the
+  tile centre that avoids rivers and the wrong side of the shore. Scatter props keep the
+  spot clear. Manufactured goods have no model. The model is the resource's only mark on
+  the map; the tile's hover tooltip names it and says why it does or does not reach a
+  city: connected (and to which cities), outside your borders, needs the trade
+  technology, needs a collecting improvement (named), improvement in disrepair, or not
+  linked to a city by road, river or coast.
 - **City resources section**: The city screen's left column lists the resources the city
-  has, each with its icon and its net benefit (as the city's ledgers count it) drawn with
-  yield and wellbeing icons, toned by gain, loss or mix. The row's tooltip gives the
-  copies and where they come from (own tiles, trade, supply, free copies from buildings)
-  and what each source adds: the resource's own effect and each building or trait. A
-  building's resource yields, happiness and health are attributed to the resource in
-  the ledgers (`building:resource`), which also show as "Forge (Copper)".
+  has, each with its icon and its net benefit (as the city's ledgers count it) drawn
+  with yield and wellbeing icons, toned by gain, loss or mix. The row's tooltip gives
+  the copies and where they come from (own tiles, trade, supply, free copies from
+  buildings) and what each source adds: the resource's own effect and each building or
+  trait. A building's resource yields, happiness and health are attributed to the
+  resource in the ledgers (`building:resource`), which also show as "Forge (Copper)".
 - **Map overlays & local toggles**: Independent visual toggles for tile yields, hex grid
   lines, and cultural borders. Yields show as icon stacks, one food, production or
   commerce icon per point, each kind stacked down-right at 45 degrees, laid out as the
@@ -431,7 +431,14 @@ ______________________________________________________________________
 ### Foundation & Setup
 
 - [ ] **Advanced start mode**: Allow purchasing cities, units, buildings, and
-  technologies before turn 1.
+  technologies before turn 1. (The automatic "Simulated Start" option is built; see
+  DESIGN.md.)
+- [ ] **AI in late-era starts**: with every earlier technology known, some computer
+  players overspend and lose their army in industrial and modern games. Civic switching
+  is only part of it; find the rest.
+- [ ] **Simulated start follow-ups**: setup time on huge late-era maps, workers, a
+  multiplayer lobby switch (the lobby offers no game options), and computer players that
+  budget for the larger ancient-era empire.
 - [ ] **Era & handicap start scaling**: Implement `StartingUnitMultiplier`,
   `StartingDefenseUnits`, `StartingWorkerUnits`, and `StartingExploreUnits` for advanced
   era starts.
@@ -476,9 +483,10 @@ ______________________________________________________________________
   the city within the city view GUI.
 - [ ] **City stations take too much room**: The railway station (0.34 x 0.28) and the
   elevated maglev/jumplane station (0.34 x 0.21) clear a large share of a city's ground,
-  and every line into a city gets its own, so a through railroad builds two. Rework them:
-  at most one station of each kind per city, the railway station as a compact terminus
-  with its booking hall across the buffer-stop end (about 0.26 x 0.18, track centred),
-  and a shorter, narrower elevated station (lift folded into its end, no side pavilion).
-  The current look is not final (CityLayout.Props.cs, tools/art/city_buildings.py
-  `rail_station`, tools/art/city_towers.py `maglev_station`).
+  and every line into a city gets its own, so a through railroad builds two. Rework
+  them: at most one station of each kind per city, the railway station as a compact
+  terminus with its booking hall across the buffer-stop end (about 0.26 x 0.18, track
+  centred), and a shorter, narrower elevated station (lift folded into its end, no side
+  pavilion). The current look is not final (CityLayout.Props.cs,
+  tools/art/city_buildings.py `rail_station`, tools/art/city_towers.py
+  `maglev_station`).

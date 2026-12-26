@@ -1,10 +1,11 @@
 using Ariel.Content;
+using Ariel.Game;
 
 namespace Ariel.Client;
 
-/// <summary>The world generation choices the new-game screen last showed on this computer
-/// (<see cref="ClientPreferences.MapSetup"/>): the map generator, and every generator's option values, so switching
-/// layouts finds each one's own values again after a restart. Only setup defaults: nothing here reaches a game until
+/// <summary>The world setup choices the new-game screen last showed on this computer
+/// (<see cref="ClientPreferences.MapSetup"/>): the map generator, every generator's option values, so switching
+/// layouts finds each one's own values again after a restart, and the game options. Only setup defaults: nothing here reaches a game until
 /// the player starts one with them, and then through <see cref="NewGameOptions"/> like any choice.</summary>
 public sealed record MapSetupPreferences
 {
@@ -16,6 +17,23 @@ public sealed record MapSetupPreferences
 
     /// <summary>Option values by generator id, then option id, as text (a whole number or a choice id).</summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Options { get; init; } = NoValues;
+
+    /// <summary>Game options the player set away from their default, by option id. Only those are kept, so a mod that
+    /// changes a default reaches every player who never chose otherwise.</summary>
+    public IReadOnlyDictionary<string, bool> GameOptions { get; init; } = new Dictionary<string, bool>(StringComparer.Ordinal);
+
+    /// <summary>The remembered choice of a game option, or its default.</summary>
+    public bool GameOption(SetupGameOption option) => GameOptions.TryGetValue(option.Id, out var value) ? value : option.Default;
+
+    /// <summary>These choices with the option set, forgetting it when that is its default.</summary>
+    public MapSetupPreferences WithGameOption(SetupGameOption option, bool value)
+    {
+        var options = new SortedDictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var (id, chosen) in GameOptions) options[id] = chosen;
+        if (value == option.Default) options.Remove(option.Id);
+        else options[option.Id] = value;
+        return this with { GameOptions = options };
+    }
 
     /// <summary>The remembered generator when the catalog still has it, otherwise <paramref name="fallback"/>.</summary>
     public string GeneratorIn(GameCatalog catalog, string fallback) =>
@@ -59,7 +77,9 @@ public sealed record MapSetupPreferences
     public bool Equals(MapSetupPreferences? other) =>
         other is not null && Generator == other.Generator && Options.Count == other.Options.Count
         && Options.All(g => other.Options.TryGetValue(g.Key, out var values) && values.Count == g.Value.Count
-            && g.Value.All(v => values.TryGetValue(v.Key, out var value) && value == v.Value));
+            && g.Value.All(v => values.TryGetValue(v.Key, out var value) && value == v.Value))
+        && GameOptions.Count == other.GameOptions.Count
+        && GameOptions.All(o => other.GameOptions.TryGetValue(o.Key, out var chosen) && chosen == o.Value);
 
     public override int GetHashCode() => HashCode.Combine(Generator, Options.Count);
 }

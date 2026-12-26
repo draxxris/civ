@@ -159,7 +159,8 @@ internal sealed partial class SetupScreen : Control
         options.AddThemeConstantOverride("v_separation", 2);
         foreach (var option in _catalog.GameOptions)
         {
-            var check = new CheckBox { Text = option.Name, ButtonPressed = option.Default, TooltipText = option.Help };
+            var check = new CheckBox { Text = option.Name, ButtonPressed = _settings.MapSetup.GameOption(option), TooltipText = option.Help };
+            check.Toggled += on => _settings.RememberMapSetup(m => m.WithGameOption(option, on));
             _gameOptions.Add(option.Id, check);
             options.AddChild(check);
         }

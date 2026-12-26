@@ -65,7 +65,7 @@ public sealed class ResearchEconomyTests(LoadedMods mods) : IClassFixture<Loaded
         Assert.True(cities.Length >= 3, "The fixture needs a developed game");
         // A process, a city in disorder and an occupied city exercise every input the rates do not change.
         cities[0].ProductionQueue.Insert(0, new("economy:process", "economy:process_wealth"));
-        cities[1].Extensions.Set(sim.Content, new CityRuleState { Disorder = true });
+        cities[1].Extensions.Set(sim.Content, new CityRuleState { DisorderSources = ["test"] });
         cities[2].Extensions.Set(sim.Content, new CityRuleState { OccupationTurns = 2 });
         var economy = Service<IPlayerEconomyService>(sim);
         var random = new Random(17);
@@ -188,7 +188,7 @@ public sealed class ResearchEconomyTests(LoadedMods mods) : IClassFixture<Loaded
         sim.AdvanceTurn();
         Assert.Equal(4, sim.State.Cities[0].Culture); // (250 split + 100 direct) * 125% = 437 hundredths.
         Assert.Equal(37, sim.State.Cities[0].Extensions.Get<CityRuleState>(sim.Content)!.CultureRemainder);
-        sim.State.Cities[0].Extensions.Get<CityRuleState>(sim.Content)!.Disorder = true;
+        sim.State.Cities[0].Extensions.Get<CityRuleState>(sim.Content)!.AddDisorder("test");
         Assert.Equal(default, service.CalculateCity(sim, 1).Hundredths);
     }
     [Fact]
@@ -538,6 +538,58 @@ public sealed class ResearchEconomyTests(LoadedMods mods) : IClassFixture<Loaded
             context.RegisterService<IModifierSource>("effects", new Effects());
         }
     }
+    [Fact]
+    public void Parallel_player_economy_propagates_read_span_to_worker_threads_for_large_empires()
+    {
+        var seenEpochs = new System.Collections.Concurrent.ConcurrentBag<long>();
+        var probe = new EpochProbeMod(seenEpochs);
+        var content = ModLoader.Build(mods.Sources.Append(new ModSource
+        {
+            Manifest = new() { Id = "economy_epoch_probe", Dependencies = ["economy"] },
+            Instance = probe, Root = mods.Root,
+        }));
+        var sim = Simulation.CreateScenario(content, GameFactory.Settings(41) with { PlayerAis = [null, null] },
+            new(24, 12), Enumerable.Range(0, 288).Select(_ => new Plot { Terrain = "world:grass" }).ToArray(),
+            game =>
+            {
+                GameFactory.NeutralPolitics(game);
+                for (int i = 0; i < 12; i++)
+                {
+                    int col = (i % 6) * 4;
+                    int row = (i / 6) * 6;
+                    var city = new City { Id = game.State.NextCityId++, Owner = 0, Position = HexGrid.FromOffset(col, row), Population = 2 };
+                    game.State.AddCity(city);
+                    game.State.PlotAt(city.Position).Owner = 0;
+                    city.Extensions.Set(game.Content, new CityRuleState());
+                }
+            });
+        Assert.Equal(0, sim.ReadEpoch);
+
+        var economy = Service<IPlayerEconomyService>(sim);
+        _ = economy.Calculate(sim, 0);
+        Assert.NotEmpty(seenEpochs);
+        Assert.All(seenEpochs, epoch => Assert.NotEqual(0, epoch));
+        Assert.Single(seenEpochs.Distinct());
+        Assert.Equal(0, sim.ReadEpoch);
+
+        seenEpochs.Clear();
+        _ = economy.Forecast(sim, 0);
+        Assert.NotEmpty(seenEpochs);
+        Assert.All(seenEpochs, epoch => Assert.NotEqual(0, epoch));
+        Assert.Single(seenEpochs.Distinct());
+        Assert.Equal(0, sim.ReadEpoch);
+    }
+
+    private sealed class EpochProbeMod(System.Collections.Concurrent.ConcurrentBag<long> epochs) : IMod
+    {
+        public void Register(IModContext context) => context.RegisterService<IModifierSource>("epoch_probe", new Source(epochs));
+        private sealed class Source(System.Collections.Concurrent.ConcurrentBag<long> epochs) : IModifierSource
+        {
+            public bool ContributesTo(ModifierScope scope) => scope == ModifierScope.City;
+            public void Contribute(ModifierContext context, ModifierSink sink) => epochs.Add(context.Sim.ReadEpoch);
+        }
+    }
+
     private sealed class Effects : IModifierSource
     {
         public void Contribute(ModifierContext context, ModifierSink sink)

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Ariel.Content;
 using Ariel.Content.Schema;
@@ -15,6 +16,14 @@ internal sealed class StrategicResourceValuer : IAiValuer<ResourceSubject>
 
     public string Id => "ai:strategic_resources";
 
+    private sealed class SegmentState(HashSet<string> held, int bestCurrent, bool hasMounted)
+    {
+        public readonly HashSet<string> Held = held;
+        public readonly int BestCurrent = bestCurrent;
+        public readonly bool HasMounted = hasMounted;
+        public readonly ConcurrentDictionary<string, int> Scores = new(StringComparer.Ordinal);
+    }
+
     public int Adjust(AiContext ctx, in ResourceSubject subject)
     {
         if (subject.Held > 0) return 0;
@@ -25,8 +34,26 @@ internal sealed class StrategicResourceValuer : IAiValuer<ResourceSubject>
         var index = IndexCache.GetValue(ctx.Sim.Content, static db => new UnitBonusIndex(db));
         if (!index.ByBonus.TryGetValue(bonus.Id, out var candidates) || candidates.Length == 0) return 0;
 
+        var state = ctx.Derived("ai:strategic_resources:state", () => BuildState(ctx, index));
+        if (state.Scores.TryGetValue(bonus.Id, out int cached)) return cached;
+
+        int score = ScoreBonus(ctx, bonus.Id, candidates, state);
+        state.Scores.TryAdd(bonus.Id, score);
+        return score;
+    }
+
+    private static SegmentState BuildState(AiContext ctx, UnitBonusIndex index)
+    {
         var held = HeldBonuses(ctx);
         int bestCurrent = BestCurrentStrength(ctx, index, held, out bool hasMounted);
+        return new SegmentState(held, bestCurrent, hasMounted);
+    }
+
+    private static int ScoreBonus(AiContext ctx, string bonusId, UnitEntry[] candidates, SegmentState state)
+    {
+        var held = state.Held;
+        int bestCurrent = state.BestCurrent;
+        bool hasMounted = state.HasMounted;
 
         int bestScore = 0;
         int unlockedCount = 0;
@@ -35,7 +62,7 @@ internal sealed class StrategicResourceValuer : IAiValuer<ResourceSubject>
             if (entry.ForceObsoleteTech is { } obs && ctx.Team.Techs.Contains(obs)) continue;
             int techScale = TechReadinessPercent(ctx, entry.RequiredTechs);
             if (techScale == 0) continue;
-            if (!BonusUnlocksUnit(entry.BonusClauses, bonus.Id, held)) continue;
+            if (!BonusUnlocksUnit(entry.BonusClauses, bonusId, held)) continue;
 
             int gain = Math.Max(0, entry.Strength - bestCurrent);
             int score = gain * 22;
@@ -60,13 +87,8 @@ internal sealed class StrategicResourceValuer : IAiValuer<ResourceSubject>
     {
         var held = new HashSet<string>(StringComparer.Ordinal);
         if (ctx.Cities.Count == 0) return held;
-        var capital = ctx.Cities
-            .OrderByDescending(c => c.Buildings.Any(b => ctx.Sim.Content.Get<BuildingDef>(b).Capital))
-            .ThenBy(c => c.Id)
-            .First();
-        foreach (var bonus in ctx.Sim.Content.Get<BonusDef>().All)
-            if (ResourceAccess.TradeCount(ctx.Sim, ctx.PlayerId, capital.Id, bonus.Id) > 0)
-                held.Add(bonus.Id);
+        foreach (var (id, count) in ctx.HeldResources)
+            if (count > 0) held.Add(id);
         return held;
     }
 

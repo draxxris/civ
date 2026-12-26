@@ -31,6 +31,7 @@ internal static class CitySecession
         var nation = sim.Rules().Peoples.DrawNation(sim, [state.OriginalCivilization, formerCivilization.DerivativeCivilization])!.Value;
         int player = sim.Rules().Peoples.AddPlayer(sim, new(nation.Civilization, nation.Leader, Leader(sim, former),
             Techs: sim.TeamOf(former).Techs.ToArray()));
+        sim.State.TurnOrder.AddLatePlayer(player, sim.State, sim.Settings.TurnMode);
 
         var units = sim.Rules().Units;
         if (PlayerRules.IsNation(sim, former)) units.Expel(sim, city.Position, former);
@@ -67,8 +68,8 @@ internal static class CitySecession
         state.CapturedFrom = city.Owner;
         state.TurnAcquired = sim.State.Turn;
         state.Overflow = 0; state.FeatureProduction = 0; state.PendingCommit = null;
-        state.PausedProduction.Clear(); state.ManualWork = false; state.Disorder = false;
-        state.OccupationTurns = 0; state.Governance = CityGovernance.Integrated;
+        state.PausedProduction.Clear(); state.ManualWork = false; state.ClearDisorder();
+        state.OccupationTurns = 0; state.Annex();
         var handed = new City
         {
             Id = city.Id, Owner = player, Name = city.Name, Position = city.Position, Population = city.Population,
@@ -96,6 +97,7 @@ internal static class CitySecession
             if (plot.Culture.Remove(former, out long culture))
                 plot.Culture[player] = plot.Culture.GetValueOrDefault(player) + culture;
             plot.Owner = player;
+            CityWork.ReleaseForeignWorker(sim, tile, player);
         }
     }
 

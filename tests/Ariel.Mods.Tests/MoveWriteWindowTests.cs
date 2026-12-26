@@ -33,7 +33,7 @@ public sealed class MoveWriteWindowTests(LoadedMods mods) : IClassFixture<Loaded
     {
         stamp = sim.WriteStamp;
         unit.MovesLeft = 300;
-        return sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = unit.Id, Path = [sim.State.Grid.HexOf(new(tile))] }, out _);
+        return sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = unit.Id, Path = [new(tile)] }, out _);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class MoveWriteWindowTests(LoadedMods mods) : IClassFixture<Loaded
         var domains = sim.Content.StateDomains;
         ulong unitsAndSight = domains.Mask(UnitStateDomains.UnitsAndSight, out bool unknown);
         Assert.False(unknown);
-        ulong units = domains.Mask(UnitStateDomains.UnitsOnly, out _);
+        ulong unitsAndWorkerOrders = domains.Mask(UnitStateDomains.UnitsAndWorkerOrders, out _);
         int team = sim.TeamOf(0).Id;
         Assert.True(sim.TryApply(new Script(s =>
         {
@@ -92,7 +92,7 @@ public sealed class MoveWriteWindowTests(LoadedMods mods) : IClassFixture<Loaded
 
             stamp = s.WriteStamp;
             Assert.True(s.TryApply(new SetUnitActivityCommand { Player = 0, Unit = unit.Id, Activity = UnitActivity.Sleep }, out error), error);
-            Assert.False(s.WrittenSince(units, stamp));
+            Assert.False(s.WrittenSince(unitsAndWorkerOrders, stamp));
 
             // Ending a blockade changes what the resource network reads: everything counts as written.
             unit.Extensions.Get<MilitaryUnitState>(s.Content)!.Activity = UnitActivity.Blockade;

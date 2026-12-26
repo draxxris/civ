@@ -37,26 +37,38 @@ internal sealed class PlayerEconomy(CityCommerce commerce) : IPlayerEconomyServi
     // Stored with every loaded type, so the state names each one whatever the command left out.
     public void SetRates(Simulation sim, int player, CommerceVector rates) => EconomyData.Edit(sim, player).Rates = sim.Rules().Commerce.Zero + rates;
     public CityCommerceResult CalculateCity(Simulation sim, int city) => commerce.Calculate(sim, city, Rates(sim, sim.State.CityById(city).Owner));
-    public PlayerEconomyResult Calculate(Simulation sim, int player)
+    public PlayerEconomyResult Calculate(Simulation sim, int player) => CalculateWithForecast(sim, player).Result;
+
+    /// <summary>Computes both the player's current economy result and a rate-open forecast from one pass over the
+    /// player's cities, recurring costs and diplomacy deals.</summary>
+    internal (PlayerEconomyResult Result, IEconomyForecast Forecast) CalculateWithForecast(Simulation sim, int player)
     {
         // Only reads: every city's commerce shares one span's modifier sums and city scope.
         using var span = sim.OpenReadSpan();
         var lines = new List<LedgerLine>();
-        var commerce = sim.Rules().Commerce;
-        var keys = commerce.Names("economy:", "_hundredths");
-        var total = commerce.Zero;
+        var roster = sim.Rules().Commerce;
+        var keys = roster.Names("economy:", "_hundredths");
+        var total = roster.Zero;
+        var rates = Rates(sim, player);
         var owned = EconomyData.Cities(sim, player).ToArray();
-        var cityResults = new CityCommerceResult[owned.Length];
+        var inputs = new CityCommerce.Inputs[owned.Length];
         if (owned.Length >= 10 && !sim.IsParallelAiTurn)
-            Parallel.For(0, owned.Length, i => cityResults[i] = CalculateCity(sim, owned[i].Id));
+        {
+            var token = sim.CaptureReadSpan();
+            Parallel.For(0, owned.Length,
+                () => sim.JoinReadSpan(token),
+                (i, _, workerSpan) => { inputs[i] = commerce.Read(sim, owned[i].Id); return workerSpan; },
+                workerSpan => workerSpan.Dispose());
+        }
         else
-            for (int i = 0; i < owned.Length; i++) cityResults[i] = CalculateCity(sim, owned[i].Id);
+            for (int i = 0; i < owned.Length; i++) inputs[i] = commerce.Read(sim, owned[i].Id);
         for (int c = 0; c < owned.Length; c++)
         {
-            var result = cityResults[c];
-            total += result.Hundredths;
+            var (result, _, _) = CityCommerce.Split(inputs[c], rates);
+            var hundredths = roster.Vector(result);
+            total += hundredths;
             string source = "economy:city:" + owned[c].Id;
-            for (int i = 0; i < keys.Length; i++) lines.Add(new(source, keys[i], result.Hundredths[commerce.Types[i]]));
+            for (int i = 0; i < keys.Length; i++) lines.Add(new(source, keys[i], result[i]));
         }
         long expenses = RecurringCosts.Calculate(sim, player, lines);
         var (dealIncome, dealExpenses) = DealGold(sim, player);
@@ -67,7 +79,8 @@ internal sealed class PlayerEconomy(CityCommerce commerce) : IPlayerEconomyServi
         lines.Add(new("economy:total", "economy:income", income));
         lines.Add(new("economy:rules", "economy:expenses", expenses));
         lines.Add(new("economy:total", "economy:net_gold", income - expenses));
-        return new(total, income, expenses, income - expenses, new(lines));
+        return (new(total, income, expenses, income - expenses, new(lines)),
+            new Forecaster(roster, inputs, dealIncome, expenses));
     }
     public IEconomyForecast Forecast(Simulation sim, int player)
     {
@@ -75,21 +88,28 @@ internal sealed class PlayerEconomy(CityCommerce commerce) : IPlayerEconomyServi
         var owned = EconomyData.Cities(sim, player).ToArray();
         var cities = new CityCommerce.Inputs[owned.Length];
         if (owned.Length >= 10 && !sim.IsParallelAiTurn)
-            Parallel.For(0, owned.Length, i => cities[i] = commerce.Read(sim, owned[i].Id));
+        {
+            var token = sim.CaptureReadSpan();
+            Parallel.For(0, owned.Length,
+                () => sim.JoinReadSpan(token),
+                (i, _, workerSpan) => { cities[i] = commerce.Read(sim, owned[i].Id); return workerSpan; },
+                workerSpan => workerSpan.Dispose());
+        }
         else
             for (int i = 0; i < owned.Length; i++) cities[i] = commerce.Read(sim, owned[i].Id);
         long expenses = RecurringCosts.Calculate(sim, player, []);
         var (dealIncome, dealExpenses) = DealGold(sim, player);
-        return new Forecaster(cities, dealIncome, expenses + dealExpenses);
+        return new Forecaster(sim.Rules().Commerce, cities, dealIncome, expenses + dealExpenses);
     }
     /// <summary>Calculate's net gold, from the same per-city arithmetic (<see cref="CityCommerce.Split"/>) and the same
     /// rate-independent costs: income is the gold hundredths' whole part plus deal income, minus every expense.</summary>
-    private sealed class Forecaster(CityCommerce.Inputs[] cities, long dealIncome, long expenses) : IEconomyForecast
+    private sealed class Forecaster(CommerceRoster roster, CityCommerce.Inputs[] cities, long dealIncome, long expenses) : IEconomyForecast
     {
         public long NetGold(CommerceVector rates)
         {
+            var slider = roster.Parts(rates);
             long gold = 0;
-            foreach (var city in cities) gold += CityCommerce.Split(city, rates).Result[city.Commerce[FoundationCommerce.GoldKey].Index];
+            foreach (var city in cities) gold += CityCommerce.SplitGold(city, slider);
             return gold / 100 + dealIncome - expenses;
         }
     }

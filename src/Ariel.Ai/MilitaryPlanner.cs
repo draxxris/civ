@@ -38,15 +38,25 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         foreach (var scout in ctx.UnitsWithRole(UnitRole.Explorer).Where(u => !ctx.Done.Contains(u.Id)).ToList()) Scout(scout);
         Upgrades();
         // Fights this turn can earn another level: spend it now rather than leave it waiting a turn.
-        PromoteAll();
+        PromoteAll(onlyNewXp: true);
     }
+
+    private Dictionary<int, int>? _xpChecked;
 
     /// <summary>Promote every unit in play. The count of healers (<see cref="NeedsMedic"/>) is taken once per pass and
     /// kept up to date as promotions are bought, rather than recounted over every unit for every promotion.</summary>
-    private void PromoteAll()
+    private void PromoteAll(bool onlyNewXp = false)
     {
         _medics = null;
-        foreach (var unit in Promotable().ToList()) Promote(unit);
+        if (!onlyNewXp) _xpChecked = new Dictionary<int, int>();
+        foreach (var unit in Promotable().ToList())
+        {
+            if (unit.MovesLeft <= 0 || unit.Experience <= 0) continue;
+            if (onlyNewXp && _xpChecked is not null && _xpChecked.TryGetValue(unit.Id, out int prev) && unit.Experience <= prev)
+                continue;
+            Promote(unit);
+            if (!onlyNewXp && _xpChecked is not null) _xpChecked[unit.Id] = unit.Experience;
+        }
     }
 
     private int? _medics;
@@ -95,7 +105,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         if (pick.Unit is null) return false;
         ctx.Done.Add(pick.Unit.Id);
         // No mutation separates reachability, cost selection and this command: carry the selected route too.
-        ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = pick.Unit.Id, Path = pick.Path!.Steps.ToArray() });
+        ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = pick.Unit.Id, Path = pick.Path!.Steps.Select(ctx.Tile).ToArray() });
         return true;
     }
 
@@ -422,7 +432,7 @@ internal sealed class MilitaryPlanner(AiContext ctx, ArmyPlan army, CityPlanner 
         }
         var path = ctx.FindPath(unit, target.Position, attack: true);
         if (path is null || path.Steps.Count == 0 || path.Cost > unit.MovesLeft) return false;
-        if (!ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = path.Steps.ToArray() }))
+        if (!ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = path.Steps.Select(ctx.Tile).ToArray() }))
             return false;
         claimed.Add(target.Position);
         return true;

@@ -231,7 +231,7 @@ def basket(name, x, z, r, h, greens):
 
 
 def fire_ring(name, x, z):
-    """A ring of field stones round a fire of leaning logs."""
+    """A ring of field stones round a fire burnt down to smoking embers."""
     p = Wild(name, x, z, seed=2)
     p.turned(0, 0, [(0.075, DEEP * 0.5), (0.074, 0.004), (0.03, 0.01)], 14, [srgb(0x5B4A3C), srgb(0x544840), srgb(0x3A322D)])
     for k in range(10):
@@ -239,12 +239,12 @@ def fire_ring(name, x, z):
         p.stone(math.cos(a) * 0.079, 0.01, math.sin(a) * 0.079, p.random.uniform(0.021, 0.026), 0.8)
     for k in range(6):
         a = k * math.tau / 6 + 0.3
-        p.timber((math.cos(a) * 0.06, 0.008, math.sin(a) * 0.06), (math.cos(a + 0.4) * 0.008, 0.044, math.sin(a + 0.4) * 0.008), 0.013, 0.013, CHARRED)
-    for k, (h, r, colour) in enumerate(((0.086, 0.021, 0xF08018), (0.062, 0.017, 0xF6A428), (0.056, 0.016, 0xE0601A))):
-        a = k * 2.2
-        u, v = math.cos(a) * 0.012 * (k > 0), math.sin(a) * 0.012 * (k > 0)
-        c = shade(srgb(colour), 0.75)
-        p.turned(u, v, [(r * 0.7, 0.016), (r, 0.03), (r * 0.55, 0.016 + h * 0.55), (0.0015, 0.016 + h)], 6, [shade(srgb(0xFFD060), 0.8), c, c, shade(c, 0.8)], GLOW, phase=k)
+        p.timber((math.cos(a) * 0.06, 0.008, math.sin(a) * 0.06), (math.cos(a + 0.4) * 0.012, 0.018, math.sin(a + 0.4) * 0.012), 0.013, 0.013, CHARRED)
+    for k in range(26):  # lumps of char, a few of them still glowing
+        a, d = k * 2.39996, 0.046 * math.sqrt((k + 0.5) / 26)
+        glows = k % 4 == 1
+        p.rock(math.cos(a) * d, 0.012 + 0.008 * (1 - d / 0.05), math.sin(a) * d, p.random.uniform(0.008, 0.013), GLOW if glows else PLAIN,
+               shade(srgb(0xB8400F), 0.8) if glows else p.random.choice(CHARRED), 0.7, 0.2)
     return p
 
 
@@ -518,16 +518,16 @@ def laboratory(name, x, z, yaw):
     p.box(0.098, 0.112, top + 0.146, top + 0.16, -0.052, -0.038, GLOW, shade(ORANGE, 0.7))
     # The way through to the dome, off the left end.
     n, mid = 10, 0.058
-    for a, b, r, colour in ((hw - 0.01, hw + 0.085, 0.048, WHITE), (hw + 0.006, hw + 0.02, 0.055, ORANGE), (hw + 0.036, hw + 0.047, 0.054, GREY)):
+    for a, b, r, colour in ((hw - 0.01, hw + 0.085, 0.029, WHITE), (hw + 0.006, hw + 0.02, 0.036, ORANGE), (hw + 0.036, hw + 0.047, 0.035, GREY)):
         rows = [[(-u, mid + math.sin((i + 0.5) * math.tau / n) * r, math.cos((i + 0.5) * math.tau / n) * r) for i in range(n)] for u in (a, b)]
         p.rings(rows, [colour, colour])
     return p
 
 
 def hybrid_forest():
-    return [dome_frame("dome", -0.13, 0.07), dome_glass("nodecal_glass", -0.13, 0.07), laboratory("laboratory", 0.259, -0.023, 0.24)]
+    return [dome_frame("dome", -0.2, 0.07), dome_glass("nodecal_glass", -0.2, 0.07), laboratory("laboratory", 0.32, -0.038, 0.24)]
 
 
 # The ground each keeps clear of trees and rocks, as (x, z, radius) from the tile's centre: wider toward the front, where trees would stand
 # between it and the camera.
-CLEAR = {"jungle_camp": [0.04, 0.17, 0.57], "forest_preserve": [0.09, 0.2, 0.52], "hybrid_forest": [0.07, 0.15, 0.62]}
+CLEAR = {"jungle_camp": [0.04, 0.17, 0.57], "forest_preserve": [0.09, 0.2, 0.52], "hybrid_forest": [0.15, 0.1, 0.7]}

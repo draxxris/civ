@@ -130,7 +130,8 @@ public static class RoadsideRows
     {
         stretches.Clear();
         var across = new Vector2(-along.Y, along.X);
-        int steps = (int)MathF.Ceiling(1 / Look), from = 0, piece = -1;
+        // No further than the circle round the tile reaches on this line.
+        int steps = (int)MathF.Ceiling(MathF.Sqrt(MathF.Max(0, 1 - off * off)) / Look), from = 0, piece = -1;
         for (int i = -steps; i <= steps + 1; i++)
         {
             int here = PieceUnder(ground, ground.Centre + across * off + along * (i * Look), along, across, rows);

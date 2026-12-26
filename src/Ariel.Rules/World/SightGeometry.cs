@@ -29,7 +29,7 @@ internal static class SightGeometry
 
     /// <summary>One sight test's rule for a tile on the ray: terrain no higher than the observer's level passes, and
     /// a target one beyond range is seen only over lower ground or when it stands higher than the observer.</summary>
-    private readonly struct SightStep(Simulation sim, SightLevels? levels, int level, bool outer, TileId target, int team) : ISightStep
+    internal readonly struct SightStep(Simulation sim, SightLevels? levels, int level, bool outer, TileId target, int team)
     {
         public bool Passable(TileId tile, bool last)
         {

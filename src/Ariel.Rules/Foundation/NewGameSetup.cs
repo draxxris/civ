@@ -37,6 +37,7 @@ internal sealed class NewGameSetup
         if (team is null) { team = new() { Id = teamId }; sim.State.Teams.Add(team); }
         team.Members.Add(id);
         AddTechs(team, civ.StartingTechs);
+        Peoples.PlayerRoster.AddEarlierTechs(sim.Content, team, settings.StartingEra);
         var handicap = sim.Content.Get<HandicapDef>(settings.Handicap);
         AddTechs(team, handicap.StartingTechs);
         string? ai = id < settings.PlayerAis.Length ? settings.PlayerAis[id] : null;
@@ -66,14 +67,33 @@ internal sealed class NewGameSetup
         var starts = sim.Rules().StartingPositions;
         var positions = starts.Select(sim, sim.State.Players.Count);
         starts.Normalize(sim, positions);
-        foreach (var player in sim.State.Players.OrderBy(p => p.Id)) GrantUnits(sim, player, positions[player.Id]);
+        var cities = SimulatedStart.Wanted(sim) ? SimulatedStart.Found(sim, positions) : null;
+        foreach (var player in sim.State.Players.OrderBy(p => p.Id))
+        {
+            if (cities?[player.Id] is { Count: > 0 } own) StartInCities(sim, player, own);
+            else GrantUnits(sim, player, positions[player.Id], settlers: true);
+        }
         if (sim.Content.Get<EraDef>(sim.Settings.StartingEra).NoGoodies)
             foreach (var plot in sim.State.Plots)
                 if (plot.Improvement is { } id && sim.Content.Get<ImprovementDef>(id).Goody) plot.Improvement = null;
+        if (cities is not null) SimulatedStart.Show(sim);
         sim.Rules().Visibility.Recompute(sim);
     }
 
-    private static void GrantUnits(Simulation sim, Player player, TileId tile)
+    /// <summary>A nation given cities starts its units in its capital, without the settlers meant to found them, and has
+    /// its era's defenders in each city. Its ships start in its first city on the coast; with none, it has no ships.</summary>
+    private static void StartInCities(Simulation sim, Player player, IReadOnlyList<TileId> cities)
+    {
+        var port = cities.Where(c => Cities.CityData.Coastal(sim, c)).Select(c => (TileId?)c).FirstOrDefault();
+        GrantUnits(sim, player, cities[0], settlers: false, type => IsShip(sim, type) ? port : cities[0]);
+        int defenders = sim.Content.Get<EraDef>(sim.Settings.StartingEra).SimulatedStartDefenders;
+        foreach (var city in cities) GrantRole(sim, player, city, RoleUnits.CityDefense, defenders);
+    }
+
+    private static bool IsShip(Simulation sim, string unit) =>
+        sim.Content.Get<Ariel.Content.Schema.UnitDef>(unit).Domain == "military:domain_sea";
+
+    private static void GrantUnits(Simulation sim, Player player, TileId tile, bool settlers, Func<string, TileId?>? place = null)
     {
         player.StartingPlot = tile;
         var civ = sim.Content.Get<CivilizationDef>(player.Civilization);
@@ -83,7 +103,11 @@ internal sealed class NewGameSetup
         foreach (var grant in civ.StartingUnits.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             string? type = civ.UnitOverrides.GetValueOrDefault(grant.Key, grant.Key);
-            if (type is not null) AddUnits(sim, player.Id, tile, type, grant.Value * multiplier);
+            if (type is not null && (settlers || !sim.Content.Get<Ariel.Content.Schema.UnitDef>(type).CanFoundCity))
+            {
+                if (place is null) AddUnits(sim, player.Id, tile, type, grant.Value * multiplier);
+                else if (place(type) is { } at) AddUnits(sim, player.Id, at, type, grant.Value * multiplier);
+            }
         }
         GrantRole(sim, player, tile, RoleUnits.CityDefense, era.StartingDefenseUnits + handicap.StartingDefenseUnits + (player.Ai is null ? 0 : handicap.AiStartingDefenseUnits));
         GrantRole(sim, player, tile, "military:unitai_worker", era.StartingWorkerUnits + handicap.StartingWorkerUnits + (player.Ai is null ? 0 : handicap.AiStartingWorkerUnits));

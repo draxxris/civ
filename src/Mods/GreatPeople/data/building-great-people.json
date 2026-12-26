@@ -541,15 +541,6 @@
   },
   {
     "goldenAgeModifier": 0,
-    "greatPersonUnit": "military:engineer",
-    "id": "great_people:machu_picchu",
-    "name": "",
-    "requirements": null,
-    "target": "cities:machu_picchu",
-    "tradeMissionModifier": 0
-  },
-  {
-    "goldenAgeModifier": 0,
     "greatPersonUnit": "military:merchant",
     "id": "great_people:madison_avenue",
     "name": "",

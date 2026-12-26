@@ -17,6 +17,7 @@ internal sealed class TradeCivicValuer : IAiValuer<CivicSubject>
 
     public int Adjust(AiContext ctx, in CivicSubject subject)
     {
+        if (subject.Measured) return 0; // the planner's forecast already holds the routes' yields
         var sim = ctx.Sim;
         var civic = subject.Civic;
         if (sim.Content.Attachment<CivicTradeDef>(civic.Id) is not { } trade || !Priced(trade)) return 0;

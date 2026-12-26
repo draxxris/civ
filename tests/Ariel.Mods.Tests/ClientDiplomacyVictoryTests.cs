@@ -83,6 +83,10 @@ public sealed class ClientDiplomacyVictoryTests
         var session = Session();
         Meet(session);
         Assert.True(session.Screens.Press(ViewWalk.ActionOf(Rival(session, 1), "open_borders")));
+        // Open borders requires recipient consent: pressing the button proposes a deal rather than forcing it immediately.
+        Assert.DoesNotContain("open borders", ScreenProbe.Paragraph(Rival(session, 1), "attitude"));
+        int dealId = session.Sim.Rules().Diplomacy.Deals(session.Sim).Last().Id;
+        Assert.True(session.Sim.TryApply(new ExecuteDealCommand { Player = 1, Deal = dealId }, out var error), error);
         Assert.Contains("open borders", ScreenProbe.Paragraph(Rival(session, 1), "attitude"));
         Assert.True(session.Screens.Press(ViewWalk.ActionOf(Rival(session, 1), "declare_war")));
         var rival = Rival(session, 1);
@@ -194,14 +198,14 @@ public sealed class ClientDiplomacyVictoryTests
         sim.State.PlayerById(1).Ai = sim.Content.PlayerAIs.All.First().Id;
         ulong hash = sim.ComputeHash(); var rng = sim.Rng.State;
         composer = ScreenProbe.Section(ScreenProbe.Body(session, DiplomacyId), "propose");
-        Assert.Equal("✕ 20 dinars", ViewWalk.Find<ActionButton>(ScreenProbe.Section(composer, "give"), "give:remove:0")!.Label);
+        Assert.Equal("✕ 20 dinars", ViewWalk.Find<ActionButton>(ScreenProbe.Section(composer, "give"), "give:remove:1")!.Label);
         Assert.Equal("✕ " + sim.Content.Get<Ariel.Content.Schema.TechDef>(tech).Name,
-            ViewWalk.Find<ActionButton>(ScreenProbe.Section(composer, "get"), "get:remove:0")!.Label);
+            ViewWalk.Find<ActionButton>(ScreenProbe.Section(composer, "get"), "get:remove:1")!.Label);
         Assert.Matches(@" would (accept|refuse): worth -?\d+ dinars? to them; at \w+ they want at least -?\d+\.$", ScreenProbe.Paragraph(composer, "verdict"));
         // Asking the computer player for its answer changes nothing.
         Assert.Equal(hash, sim.ComputeHash()); Assert.Equal(rng, sim.Rng.State);
 
-        Assert.True(ScreenProbe.Press(session, DiplomacyId, "give:remove:0"));
+        Assert.True(ScreenProbe.Press(session, DiplomacyId, "give:remove:1"));
         Assert.True(ScreenProbe.Press(session, DiplomacyId, "give:Gold:more"));
         Assert.True(ScreenProbe.Press(session, DiplomacyId, "propose"));
         var service = sim.Rules().Diplomacy;
@@ -210,7 +214,7 @@ public sealed class ClientDiplomacyVictoryTests
             && d.Items.Any(i => i.FromPlayer == 1 && i.Kind == TradeItemKind.Technology && i.ContentId == tech));
         // Clearing empties the draft; the sent deal stays.
         Assert.True(ScreenProbe.Press(session, DiplomacyId, "clear"));
-        Assert.Null(ViewWalk.Find<ActionButton>(ScreenProbe.Body(session, DiplomacyId), "give:remove:0"));
+        Assert.Null(ViewWalk.Find<ActionButton>(ScreenProbe.Body(session, DiplomacyId), "give:remove:1"));
     }
 
     [Fact]

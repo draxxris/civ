@@ -19,7 +19,7 @@ CLAY = srgb(0x9C6A4C)
 SLAB = 0.02  # from one sawn slab of a stack to the next
 
 # Where the quarry stands on its tile and how it is turned; all of it is laid out from the middle of the foot of its face.
-PLACE = 0.37, 0.36, 0.1
+PLACE = 0.337, 0.31, 0.1
 # Raw rock about the face: (rock, right, front, size, turn).
 RAW = (("stump_5", 0.18, -0.045, 0.145, 0.6), ("stump_2", 0.165, -0.155, 0.15, 2.2), ("stump_3", 0.065, -0.24, 0.165, 0.9), ("stump_8", -0.075, -0.225, 0.14, 3.9),
        ("stump_2", -0.19, -0.03, 0.095, 5.2))
@@ -126,10 +126,10 @@ def quarry():
         """Set a rigid part down at (u, v) of the quarry's own ground (authoring units)."""
         return at(part, x + 2 * (u * c + v * s), z + 2 * (v * c - u * s), yaw + turn)
 
-    blocks, slabs = (0.15, 0.185), (0.04, 0.21)
+    blocks, slabs = (-0.325, -0.093), (-0.435, -0.068)
     stone = [at(part, x, z, yaw) for name, rock in STONES.values()
              for part in (face(name, rock), about("raw", name, RAW), about("lying", name, LYING), cut_stone(name, blocks, slabs))]
-    return [*stone, yard(stone_shed("shed"), 0.17, 0.065, -0.1), yard(pallet("pallet"), *blocks), yard(skids("skids"), *slabs)]
+    return [*stone, yard(stone_shed("shed"), 0.034, 0.053, -0.1), yard(pallet("pallet"), *blocks), yard(skids("skids"), *slabs)]
 
 
 def beside():

@@ -20,6 +20,8 @@ env:
   # The headless checks never load art; skip the git-lfs pull (about 900 MB) that would spend LFS bandwidth.
   ARIEL_ASSETS: skip
   MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+  # Tasks would otherwise install every tool in mise.toml, uncached; the job only needs the SDK.
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   DOTNET_NOLOGO: "1"
 

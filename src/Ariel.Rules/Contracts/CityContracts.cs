@@ -34,6 +34,8 @@ public interface ICityCultureSource
 public interface ICityCultureService
 {
     void AddCulture(Simulation sim, int city, long culture, int spreadTurns);
+    /// <summary>Raise the city by that many culture levels, as far as there are any, and spread its borders to match.</summary>
+    void Raise(Simulation sim, int city, int levels);
     int LevelIndex(Simulation sim, int city);
     Ariel.Content.Schema.CultureLevelDef Level(Simulation sim, int city);
     int OwnerCulturePercent(Simulation sim, int city);
@@ -46,6 +48,9 @@ public interface ICityWorkService
     IReadOnlyList<TileId> WorkArea(Simulation sim, int city);
     string? Validate(Simulation sim, int city, IReadOnlyList<TileId> tiles, IReadOnlyDictionary<string, int> specialists);
     void Assign(Simulation sim, int city);
+    /// <summary>Reassign every city of a player at once, as the turn does, so none keeps a shared tile merely for having
+    /// held it.</summary>
+    void AssignPlayer(Simulation sim, int player);
 }
 public sealed record CityMaintenanceResult(long DistanceHundredths, long CityCountHundredths, long TotalHundredths, Ledger Ledger, long CorporateHundredths = 0);
 public interface ICityMaintenanceService
@@ -92,7 +97,7 @@ public interface ICityRequirementService
     bool Passes(Requirement.Leaf leaf, RequirementContext context);
 }
 /// <summary>Strongly-typed allocation-free key for paused city production progress.</summary>
-public readonly record struct ProductionKey : IComparable<ProductionKey>
+public readonly record struct ProductionKey : ICanonicalStringKey<ProductionKey>
 {
     public string Kind { get; }
     public string ContentId { get; }
@@ -131,6 +136,19 @@ public interface ICityCommandService
 {
     string? ValidateFound(Simulation sim, int player, int settler);
     void Found(Simulation sim, int player, int settler);
+    /// <summary>Why the player may not found a city on the tile, or null: the site rules of <see cref="ValidateFound"/>,
+    /// apart from the settler's own.</summary>
+    string? ValidateSite(Simulation sim, int player, TileId tile);
+    /// <summary>Found the player's city on a valid site, with no settler.</summary>
+    City FoundAt(Simulation sim, int player, TileId tile);
+    /// <summary>Set the size of a city a game is being set up with; zero or less leaves it.</summary>
+    void Resize(Simulation sim, City city, int population);
+    /// <summary>Give a city a building at setup, as the civilization's own version of it, without the cost or founding
+    /// effects of production. Returns the building added, or null when the city already has it or its civilization has
+    /// none.</summary>
+    string? Grant(Simulation sim, City city, string building);
+    /// <summary>Take back a building <see cref="Grant"/> added.</summary>
+    void Revoke(Simulation sim, City city, string building);
     string? ValidateConquestChoice(Simulation sim, int player, int city, CityConquestOption option);
     void ResolveConquestChoice(Simulation sim, int player, int city, CityConquestOption option);
     string? ValidateQueue(Simulation sim, int player, int city, string kind, string content, bool append, int? remove, int? removeOrderId = null);
@@ -159,35 +177,34 @@ public sealed class CityRuleState
     public int HighestPopulation { get; set; } = 1;
     public int OccupationTurns { get; set; }
     public CityGovernance Governance { get; set; } = CityGovernance.Integrated;
-    [JsonIgnore]
-    public bool IsPuppet
+    [JsonIgnore] public bool IsPuppet => Governance is CityGovernance.Puppet or CityGovernance.PendingConquest;
+    [JsonIgnore] public bool PendingConquestChoice => Governance == CityGovernance.PendingConquest;
+
+    /// <summary>Transition a newly captured city into pending conquest with the given occupation duration.</summary>
+    public void EnterConquest(int occupationTurns)
     {
-        get => Governance is CityGovernance.Puppet or CityGovernance.PendingConquest;
-        set
-        {
-            if (value)
-            {
-                if (Governance != CityGovernance.PendingConquest) Governance = CityGovernance.Puppet;
-            }
-            else Governance = CityGovernance.Integrated;
-        }
+        OccupationTurns = Math.Max(0, occupationTurns);
+        Governance = CityGovernance.PendingConquest;
     }
-    [JsonIgnore]
-    public bool PendingConquestChoice
-    {
-        get => Governance == CityGovernance.PendingConquest;
-        set
-        {
-            if (value) Governance = CityGovernance.PendingConquest;
-            else if (Governance == CityGovernance.PendingConquest) Governance = CityGovernance.Integrated;
-        }
-    }
+
+    /// <summary>Settle the city as a semi-autonomous puppet.</summary>
+    public void SettleAsPuppet() => Governance = CityGovernance.Puppet;
+
+    /// <summary>Integrate or annex the city under direct owner control.</summary>
+    public void Annex() => Governance = CityGovernance.Integrated;
+
     public long FoodKept { get; set; }
     public long Overflow { get; set; }
     public long FeatureProduction { get; set; }
     public bool ManualWork { get; set; }
     public bool AvoidGrowth { get; set; }
-    public bool Disorder { get; set; }
+    /// <summary>Active disorder source keys (e.g. spy revolt timers). Multiple sources coexist without clobbering each other.</summary>
+    public SortedSet<string> DisorderSources { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Whether any active disorder source applies to this city.</summary>
+    [JsonIgnore] public bool Disorder => DisorderSources.Count > 0;
+    public void AddDisorder(string source) { ArgumentException.ThrowIfNullOrWhiteSpace(source); DisorderSources.Add(source); }
+    public void RemoveDisorder(string source) => DisorderSources.Remove(source);
+    public void ClearDisorder() => DisorderSources.Clear();
     public int DefenseDamage { get; set; }
     public bool BombardedThisTurn { get; set; }
     public int ConscriptAngerTurns { get; set; }
@@ -200,18 +217,20 @@ public sealed class CityRuleState
     public SortedDictionary<int, long> CultureHundredths { get; set; } = new();
     public long GreatPeopleProgress { get; set; }
     public SortedDictionary<string, long> GreatPeopleWeights { get; set; } = new(StringComparer.Ordinal);
-    public SortedDictionary<string, long> PausedProduction { get; set; } = new(StringComparer.Ordinal);
+    [JsonConverter(typeof(CanonicalKeyMapConverterFactory))]
+    public SortedDictionary<ProductionKey, long> PausedProduction { get; set; } = new();
 
     public long GetPausedProgress(ProductionKey key) =>
-        PausedProduction.GetValueOrDefault(key.Key);
+        PausedProduction.GetValueOrDefault(key);
 
     public void SetPausedProgress(ProductionKey key, long progress) =>
-        PausedProduction[key.Key] = progress;
+        PausedProduction[key] = progress;
 
     public bool RemovePausedProgress(ProductionKey key) =>
-        PausedProduction.Remove(key.Key);
+        PausedProduction.Remove(key);
 
-    public CompletedOrderBatch? PendingCommit { get; set; }
+    /// <summary>Transient two-phase commit payload set at CityProduction and consumed at CityCompletion; never serialized.</summary>
+    [JsonIgnore] public CompletedOrderBatch? PendingCommit { get; set; }
 }
 /// <summary>A player reached <paramref name="Era"/> in full (<see cref="EraStanding"/>).</summary>
 public sealed record EraEntered(int Player, string Era) : DomainEvent;
@@ -313,22 +332,11 @@ public sealed class SetCityAssignmentsCommand : GameCommand
     public override IReadOnlyList<string>? WriteDomains => CityStateDomains.WorkOnly;
     public int CityId { get; init; }
     public TileId[] Tiles { get; init; } = [];
-    public Hex[]? Hexes { get; init; }
     public SortedDictionary<string, int> Specialists { get; init; } = new(StringComparer.Ordinal);
     public bool Automatic { get; init; }
     public bool AvoidGrowth { get; init; }
 
-    public IReadOnlyList<TileId> ResolvedTiles(Simulation sim)
-    {
-        if (Hexes is { Length: > 0 })
-        {
-            var list = new List<TileId>(Hexes.Length);
-            foreach (var h in Hexes)
-                if (sim.State.Grid.TryTile(h, out var t)) list.Add(t);
-            return list;
-        }
-        return Tiles;
-    }
+    public IReadOnlyList<TileId> ResolvedTiles(Simulation sim) => Tiles;
 
     public override string? Validate(Simulation sim)
     {
@@ -336,16 +344,6 @@ public sealed class SetCityAssignmentsCommand : GameCommand
         if (city is null || city.Owner != Player) return "Not your city";
         if (city.Extensions.TryGet<CityRuleState>(sim.Content)?.IsPuppet == true) return "Puppet cities manage their own citizens";
         if (Automatic) return null;
-        if (Hexes is { Length: > 0 })
-        {
-            var list = new List<TileId>(Hexes.Length);
-            foreach (var h in Hexes)
-            {
-                if (!sim.State.Grid.TryTile(h, out var t)) return "Work plot is outside the map";
-                list.Add(t);
-            }
-            return sim.Rules().CityWork.Validate(sim, CityId, list, Specialists);
-        }
         return sim.Rules().CityWork.Validate(sim, CityId, Tiles, Specialists);
     }
     public override void Apply(Simulation sim)
@@ -354,8 +352,7 @@ public sealed class SetCityAssignmentsCommand : GameCommand
         var state = city.Extensions.Get<CityRuleState>(sim.Content) ?? new();
         city.Extensions.Set(sim.Content, state);
         state.ManualWork = !Automatic; state.AvoidGrowth = AvoidGrowth;
-        var resolved = ResolvedTiles(sim);
-        city.Worked = resolved.Distinct().OrderBy(t => t.Value).ToList();
+        city.Worked = Tiles.Distinct().OrderBy(t => t.Value).ToList();
         city.Specialists = new(Specialists, StringComparer.Ordinal);
         sim.Rules().CityWork.Assign(sim, CityId);
     }

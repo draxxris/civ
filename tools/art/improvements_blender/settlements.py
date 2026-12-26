@@ -371,11 +371,11 @@ def cottage():
     yaw = 0.5
     x, z = 0.24, -0.04
     c, s = math.cos(yaw), math.sin(yaw)
-    gx, gz = -0.465, 0.06  # the garden from the house, along its gable
+    gx, gz = -0.34, 0.011  # the garden from the house, along its gable
     return check_apart([
         built("house", 1, x, z, yaw, 0.235, 0.162, [0.1], 0.118, ["/DS\\"], back=["\\W./"], left=["/N\\"], right=["/W\\"], ends="WK",
               courses=8, across=12, stack=(-0.045, -0.026, 0.024, 0.028), shutters=GREEN, sag=0.008, over=0.013),
-        at(garden("bank_garden", 0.13, 0.16, 3, 3, open_side="right"), x + gx * c + gz * s, z - gx * s + gz * c, yaw),
+        at(garden("bank_garden", 0.13, 0.15, 3, 3, open_side="right"), x + gx * c + gz * s, z - gx * s + gz * c, yaw),
     ])
 
 

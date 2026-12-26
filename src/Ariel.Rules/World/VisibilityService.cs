@@ -29,19 +29,39 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
         else if (sim.VerifyWrites) CheckMemories(sim);
         ledger.Update(sim);
         var plots = sim.State.Plots;
+        bool startedOver = ledger.StartedOver;
+        int span = ledger.Span;
+        int blocks = ledger.Blocks;
         foreach (int i in ledger.Touched)
         {
             var plot = plots[i];
             var visible = plot.Visible;
-            if (ledger.StartedOver && !visible.IsEmpty)
-                foreach (int team in visible.ToArray())
-                    if (team >= ledger.Span) visible.Remove(team);
-            for (int team = 0; team < ledger.Span; team++)
+            if (startedOver)
             {
-                if (!ledger.Sees(team, i)) visible.Remove(team);
-                else if (visible.Add(team)) RevealPlot(sim, new TileId(i), team);
-                // The team saw the plot before this recompute, and its memory is already what it sees now.
-                else Reveal(sim, plot, team);
+                if (!visible.IsEmpty)
+                    foreach (int team in visible.ToArray())
+                        if (team >= span) visible.Remove(team);
+                for (int team = 0; team < span; team++)
+                {
+                    if (!ledger.Sees(team, i)) visible.Remove(team);
+                    else if (visible.Add(team)) RevealPlot(sim, new TileId(i), team);
+                    else Reveal(sim, plot, team);
+                }
+            }
+            else
+            {
+                for (int b = 0; b < blocks; b++)
+                {
+                    for (ulong bits = ledger.TouchedTeams(i, b); bits != 0; bits &= bits - 1)
+                    {
+                        int team = (b << 6) + System.Numerics.BitOperations.TrailingZeroCount(bits);
+                        if (team >= span) break;
+                        if (!ledger.Sees(team, i)) visible.Remove(team);
+                        else if (visible.Add(team)) RevealPlot(sim, new TileId(i), team);
+                        // The team saw the plot before this recompute, and its memory is already what it sees now.
+                        else Reveal(sim, plot, team);
+                    }
+                }
             }
         }
         ledger.Commit(sim);
@@ -54,15 +74,22 @@ internal sealed class VisibilityService : IVisibilityService, ITurnSystem
     private static void RememberVisible(Simulation sim)
     {
         var plots = sim.State.Plots;
-        var teams = sim.State.Teams;
         for (int i = 0; i < plots.Length; i++)
         {
             var plot = plots[i];
-            if (plot.Visible.IsEmpty) continue;
+            var visible = plot.Visible;
+            if (visible.IsEmpty) continue;
             var tile = new TileId(i);
             PlotLook? look = null;
-            foreach (var team in teams)
-                if (plot.Visible.Contains(team.Id)) Remember(sim, plot, look ??= PlotLook.Of(sim, tile), team.Id);
+            int blockCount = visible.BlockCount;
+            for (int b = 0; b < blockCount; b++)
+            {
+                for (ulong bits = visible.Block(b); bits != 0; bits &= bits - 1)
+                {
+                    int teamId = (b << 6) + System.Numerics.BitOperations.TrailingZeroCount(bits);
+                    Remember(sim, plot, look ??= PlotLook.Of(sim, tile), teamId);
+                }
+            }
         }
     }
 

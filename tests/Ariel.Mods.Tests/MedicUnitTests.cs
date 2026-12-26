@@ -116,7 +116,7 @@ public sealed class MedicUnitTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var medic = sim.Rules().Units.Create(sim, 0, "military:shaman", medicHex);
         var attacker = sim.Rules().Units.Create(sim, 1, "military:warrior", enemyHex);
 
-        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 1, Unit = attacker.Id, Path = [medicHex] }, out var error), error);
+        Assert.True(sim.TryApply(new MoveUnitPathCommand { Player = 1, Unit = attacker.Id, Path = [sim.State.Grid.TileAt(medicHex)] }, out var error), error);
         Assert.Null(sim.State.FindUnit(medic.Id));
         Assert.DoesNotContain(sim.State.Units, u => u.Owner == 1 && u.Type == "military:shaman");
     }

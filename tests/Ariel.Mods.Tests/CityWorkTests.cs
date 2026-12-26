@@ -149,6 +149,94 @@ public sealed class CityWorkTests(LoadedMods mods) : IClassFixture<LoadedMods>
         return !terrain.IsWater && !terrain.Impassable;
     }
 
+    [Fact]
+    public void Border_flip_immediately_strips_worked_tile_from_former_owner_so_gainer_can_work_it()
+    {
+        var sim = GameFactory.Create(mods.Content, seed: 19);
+        GameFactory.NeutralPolitics(sim);
+        var grid = sim.State.Grid;
+        var posA = new Hex(4, 4);
+        var posB = new Hex(6, 4);
+        var sharedPos = new Hex(5, 4);
+        var sharedTile = grid.TileAt(sharedPos);
+
+        foreach (var h in new[] { posA, posB, sharedPos })
+        {
+            var p = sim.State.PlotAt(h);
+            p.Terrain = "world:grass";
+            p.Kind = PlotKind.Flat;
+            p.Feature = null;
+        }
+        var cityA = AddCity(sim, posA);
+        cityA.Culture = 1_000_000;
+        sim.State.PlotAt(posA).Owner = 0;
+
+        var cityB = new City { Id = sim.State.NextCityId++, Owner = 1, Position = posB, Population = 3 };
+        sim.State.AddCity(cityB);
+        cityB.Extensions.Set(sim.Content, new CityRuleState { ManualWork = true });
+        sim.State.PlotAt(posB).Owner = 1;
+
+        var sharedPlot = sim.State.Plots[sharedTile.Value];
+        sharedPlot.Owner = 1;
+        sharedPlot.Culture[1] = 10;
+        cityB.Worked.Add(sharedTile);
+        Assert.Same(cityB, sim.State.WorkingCity(sharedTile));
+
+        // Player 0's borders spread and flip sharedTile to player 0.
+        sim.Content.TurnSystems.All.Single(s => s.Id == "cities:borders").Run(sim);
+
+        Assert.Equal(0, sharedPlot.Owner);
+        Assert.DoesNotContain(sharedTile, cityB.Worked);
+        Assert.Null(sim.State.WorkingCity(sharedTile));
+        var assign = new SetCityAssignmentsCommand { Player = 0, CityId = cityA.Id, Tiles = [sharedTile] };
+        Assert.Null(assign.Validate(sim));
+    }
+
+    [Theory]
+    [InlineData("population_zero")]
+    [InlineData("negative_specialist")]
+    [InlineData("exceeds_population")]
+    [InlineData("out_of_range")]
+    [InlineData("city_tile")]
+    [InlineData("foreign_tile")]
+    [InlineData("duplicate_tile")]
+    public void RebuildIndexes_rejects_invalid_city_work_and_population_bounds(string kind)
+    {
+        var sim = GameFactory.Create(mods.Content, seed: 23);
+        GameFactory.NeutralPolitics(sim);
+        var grid = sim.State.Grid;
+        var pos = new Hex(4, 4);
+        var cityTile = grid.TileAt(pos);
+        var neighbors = grid.Neighbors(cityTile).ToArray();
+        foreach (var n in neighbors) sim.State.Plots[n.Value].Owner = 0;
+        var city = AddCity(sim, pos);
+        city.Population = 2;
+
+        switch (kind)
+        {
+            case "population_zero": city.Population = 0; break;
+            case "negative_specialist": city.Specialists["cities:citizen"] = -1; break;
+            case "exceeds_population":
+                city.Worked.Add(neighbors[0]);
+                city.Worked.Add(neighbors[1]);
+                city.Specialists["cities:citizen"] = 1;
+                break;
+            case "out_of_range": city.Worked.Add(new TileId(sim.State.Plots.Length + 5)); break;
+            case "city_tile": city.Worked.Add(cityTile); break;
+            case "foreign_tile":
+                sim.State.Plots[neighbors[0].Value].Owner = 1;
+                city.Worked.Add(neighbors[0]);
+                break;
+            case "duplicate_tile":
+                var other = AddCity(sim, new Hex(7, 4));
+                city.Worked.Add(neighbors[0]);
+                other.Worked.Add(neighbors[0]);
+                break;
+        }
+
+        Assert.Throws<InvalidDataException>(() => sim.State.RebuildIndexes());
+    }
+
     private static City AddCity(Simulation sim, Hex position)
     {
         var city = new City { Id = sim.State.NextCityId++, Owner = 0, Position = position, Population = 3 };

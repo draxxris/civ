@@ -80,6 +80,42 @@ public sealed class ProjectsVictoryRulesTests
     }
 
     [Fact]
+    public void A_queued_project_can_be_hurried_with_gold()
+    {
+        var sim = Scenario(); var city = sim.State.Cities[0];
+        Learn(sim, 0, "research:fission");
+        var civic = sim.Content.Get<S.CivicDef>("government:guilds");
+        sim.State.PlayerById(0).Civics[civic.Option!] = civic.Id;
+        sim.State.PlayerById(0).Treasury = 1_000_000;
+        Assert.True(new GameSession(sim).Enqueue(city, "projects_victory:project", "projects_victory:manhattan_project", append: true));
+
+        Assert.True(sim.TryApply(new HurryCityCommand { Player = 0, CityId = city.Id, HurryId = "cities:hurry_gold" }, out var error), error);
+        Assert.True(city.ProductionQueue[0].Progress > 0);
+    }
+
+    [Fact]
+    public void The_ai_plans_a_small_empire_that_is_building_a_project()
+    {
+        var sim = Scenario(); var city = sim.State.Cities[0];
+        // Two cities on free, explored land with their garrisons: the planner still wants a third city, so it asks
+        // whether to swap the queued project for a settler.
+        foreach (var plot in sim.State.Plots) { plot.Owner = null; plot.Revealed.Add(sim.TeamOf(0).Id); }
+        Learn(sim, 0, "research:fission");
+        Assert.True(new GameSession(sim).Enqueue(city, "projects_victory:project", "projects_victory:manhattan_project", append: true));
+        foreach (var home in new[] { city, AddCity(sim, 0, 40) })
+        {
+            home.Population = 4;
+            for (int i = 0; i < 4; i++)
+            {
+                var unit = new Unit { Id = sim.State.NextUnitId++, Owner = 0, Type = "military:warrior", Position = home.Position };
+                sim.State.AddUnit(unit); Service<IUnitService>(sim).Initialize(sim, unit.Id);
+            }
+        }
+
+        sim.Content.PlayerAIs.Get("ai:standard").Decide(sim, 0).ToArray();
+    }
+
+    [Fact]
     public void Project_eligibility_follows_tech_prerequisites_and_team_and_world_limits()
     {
         var sim = Scenario(); var pv = Pv(sim);

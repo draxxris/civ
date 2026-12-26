@@ -31,6 +31,8 @@ public sealed class WorkedGround(IWorkedModels models)
     }
 
     private readonly Dictionary<TileId, Entry> _entries = new();
+    /// <summary>The planner of bending rows, which keeps its working storage between tiles.</summary>
+    private readonly ContourRows _bent = new();
     /// <summary>The entries of the current refresh, in the order the sites came: roadside fields keep off those laid
     /// before them.</summary>
     private readonly List<Entry> _order = new();
@@ -70,10 +72,10 @@ public sealed class WorkedGround(IWorkedModels models)
         foreach (var entry in _order)
             if (entry.Moved) Build(entry, field);
         foreach (var entry in _order)
-            if (entry.Tile.Site.Crop != null || entry.Tile.Road == null) Plant(entry, field);
+            if (entry.Tile.Site.Farmland && (entry.Tile.Site.Crop != null || entry.Tile.Road == null)) Plant(entry, field);
         // Fields along a road come last: they keep off the patchwork, which reaches in from the farms round it.
         foreach (var entry in _order)
-            if (entry.Tile.Site.Crop == null && entry.Tile.Road != null) PlantAlongRoads(entry, field);
+            if (entry.Tile.Site is { Farmland: true, Crop: null } && entry.Tile.Road != null) PlantAlongRoads(entry, field);
         // Rasters are only worth their memory while more than one stage may ask for them.
         foreach (var entry in _order) entry.Ground = null;
         _field = field;
@@ -123,7 +125,7 @@ public sealed class WorkedGround(IWorkedModels models)
         if (tile.Road != null)
         {
             entry.Ground = tile.Ground(field);
-            yard = tile.MovedYard(entry.Ground, models);
+            yard = tile.MovedYard(entry.Ground, field, models);
         }
         entry.Layout = entry.Layout with { Yard = yard };
         var buildings = tile.BuildingsOf(yard, models);
@@ -138,12 +140,12 @@ public sealed class WorkedGround(IWorkedModels models)
         bool changed = SeeBuildings(entry), crop = tile.Site.Crop != null;
         for (int i = 1; i < WorkedTile.Places && !crop; i++)
         {
-            bool farmed = Beside(tile, i) is { Tile.Site.Crop: null };
+            bool farmed = Beside(tile, i) is { Tile.Site: { Farmland: true, Crop: null } };
             changed |= farmed != tile.Farmed[i];
             tile.Farmed[i] = farmed;
         }
         if (changed)
-            Lay(entry, crop ? tile.Cells(tile.Road == null ? null : GroundOf(entry, field), models.RowsOf(tile.Site.Crop!), field) : [],
+            Lay(entry, crop ? tile.Cells(tile.Road == null ? null : GroundOf(entry, field), models.RowsOf(tile.Site.Crop!), field, _bent) : [],
                 crop ? [] : tile.Patchwork(field));
         entry.Laid = true;
     }

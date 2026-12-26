@@ -14,6 +14,7 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
         var target = sim.State.UnitById(unit);
         var state = MilitaryData.Edit(sim, target);
         state.Attacked = true; state.Moved = true; state.BreakActivity();
+        sim.Rules().WorkerBuilds?.Cancel(sim, target.Owner, target.Id);
         target.MovesLeft = Math.Max(0, target.MovesLeft - moves);
     }
 
@@ -131,7 +132,8 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
         var state = MilitaryData.Edit(sim, unit);
         // A blockade's start or end changes what kept readers see of units (UnitStateDomains.Units).
         if (activity == UnitActivity.Blockade || state.Activity == UnitActivity.Blockade) sim.WidenWriteWindow();
-        state.Activity = activity;
+        sim.Rules().WorkerBuilds?.Cancel(sim, unit.Owner, unit.Id);
+        state.EnterPosture(activity);
         if (activity == UnitActivity.Blockade) { unit.MovesLeft = 0; state.Moved = true; }
     }
     private static void Promote(Simulation sim, Unit unit, string id)
@@ -154,6 +156,7 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
         var removal = sim.Rules().PlotClearance.Remove(sim, tile, PillagedPart(plot));
         unit.MovesLeft = Math.Max(0, unit.MovesLeft - MilitaryData.Constants(sim).MoveDenominator);
         var state = MilitaryData.Edit(sim, unit); state.Moved = true; state.BreakActivity();
+        sim.Rules().WorkerBuilds?.Cancel(sim, unit.Owner, unit.Id);
         sim.Events.Publish(Dismantles(plot, unit)
             ? new PlotDismantled(unit.Id, unit.Owner, tile, removal.Improvement, removal.Replacement, removal.Route)
             : new PlotPillaged(unit.Id, unit.Owner, tile, removal.Improvement, removal.Replacement, removal.Route, gold));
@@ -196,10 +199,17 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
     }
     public UnitSupportCount Count(Simulation sim, int player)
     {
-        var units = sim.State.Units.Where(u => u.Owner == player).ToArray();
-        int military = units.Count(u => MilitaryData.Definition(sim, u).MilitarySupport);
-        int outside = units.Count(u => !MilitaryData.Friendly(sim, player, sim.State.PlotAt(u.Position).Owner));
-        return new(units.Length, military, outside);
+        int total = 0, military = 0, outside = 0;
+        var units = sim.State.Units;
+        for (int i = 0; i < units.Count; i++)
+        {
+            var u = units[i];
+            if (u.Owner != player) continue;
+            total++;
+            if (MilitaryData.Definition(sim, u).MilitarySupport) military++;
+            if (!MilitaryData.Friendly(sim, player, sim.State.PlotAt(u.Position).Owner)) outside++;
+        }
+        return new(total, military, outside);
     }
 }
 
@@ -214,7 +224,21 @@ internal sealed class UnitTurnSystem(IUnitService units) : IPlayerTurnSystem
     public IReadOnlyList<string>? WriteDomains => Writes;
     public void Run(Simulation sim, int player)
     {
-        foreach (var unit in sim.State.Units.Where(u => u.Owner == player).OrderBy(u => u.Id).ToArray()) Refresh(sim, unit);
+        List<Unit>? owned = null;
+        bool sorted = true;
+        int prevId = int.MinValue;
+        var all = sim.State.Units;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var u = all[i];
+            if (u.Owner != player) continue;
+            if (u.Id < prevId) sorted = false;
+            prevId = u.Id;
+            (owned ??= []).Add(u);
+        }
+        if (owned is null) return;
+        if (!sorted) owned.Sort(static (a, b) => a.Id.CompareTo(b.Id));
+        for (int i = 0; i < owned.Count; i++) Refresh(sim, owned[i]);
     }
     public void Run(Simulation sim)
     {
@@ -242,14 +266,14 @@ internal sealed class UnitTurnSystem(IUnitService units) : IPlayerTurnSystem
             }
             if (!active && state.Activity == UnitActivity.Fortify && CombatCalculator.FortifiesHere(sim, unit, MilitaryData.Definition(sim, unit)))
             {
-                int turns = Math.Min(MilitaryData.Raw(sim, "MAX_FORTIFY_TURNS", 5), state.FortifyTurns + 1);
-                wrote |= turns != state.FortifyTurns;
-                state.FortifyTurns = turns;
+                int before = state.FortifyTurns;
+                state.AdvanceFortify(MilitaryData.Raw(sim, "MAX_FORTIFY_TURNS", 5));
+                wrote |= state.FortifyTurns != before;
             }
         }
         wrote |= WakeSentry(sim, unit, state);
-        unit.MovesLeft = wrote ? units.MaximumMoves(sim, unit.Id) : maximum; state.Moved = false; state.Attacked = false;
-        state.InterceptedThisTurn = false;
+        unit.MovesLeft = wrote ? units.MaximumMoves(sim, unit.Id) : maximum;
+        state.ClearForNewTurn();
     }
     /// <summary>Wake a sentry that sees an enemy; whether it woke.</summary>
     private static bool WakeSentry(Simulation sim, Unit unit, MilitaryUnitState state)
@@ -258,7 +282,7 @@ internal sealed class UnitTurnSystem(IUnitService units) : IPlayerTurnSystem
         int team = sim.TeamOf(unit.Owner).Id;
         if (!sim.State.Units.Any(u => MilitaryData.Enemy(sim, unit.Owner, u.Owner)
             && sim.Rules().Visibility.IsUnitVisible(sim, u.Id, team))) return false;
-        state.Activity = UnitActivity.Awake;
+        state.EnterPosture(UnitActivity.Awake);
         return true;
     }
 }

@@ -46,6 +46,14 @@ public sealed class Registry<T> where T : class, IHasId
         _owners[item.Id] = modId;
     }
 
+    /// <summary>Drop an entry, as an attachment to a replaced row is.</summary>
+    internal void Remove(string id)
+    {
+        EnsureOpen();
+        _items.Remove(id);
+        _owners.Remove(id);
+    }
+
     /// <summary>Swap in an amended copy of an entry (<see cref="AmendsTargetAttribute"/>); the entry keeps its owner.</summary>
     internal void Replace(T item)
     {
@@ -78,10 +86,20 @@ public sealed class ModRegistry<T> where T : class, IHasId
 {
     private readonly Registry<T> _inner;
     private readonly string _modId;
-    internal ModRegistry(Registry<T> inner, string modId) { _inner = inner; _modId = modId; }
+    internal ModRegistry(Registry<T> inner, string modId, bool replaced = false)
+    {
+        _inner = inner; _modId = modId; Replaced = replaced;
+    }
+
+    /// <summary>Whether another mod replaces this mod's rows of this type (<c>replaces</c> in its manifest), so that
+    /// <see cref="Register"/> drops them and they need not be read.</summary>
+    public bool Replaced { get; }
 
     /// <summary>Add an entry in this mod's namespace. Duplicates are rejected.</summary>
-    public void Register(T item) => _inner.Register(item, _modId);
+    public void Register(T item)
+    {
+        if (!Replaced) _inner.Register(item, _modId);
+    }
     /// <summary>Replace a previously registered entry, including another mod's content.</summary>
     public void Override(T item) => _inner.Override(item, _modId);
     /// <summary>Resolve a previously registered entry.</summary>

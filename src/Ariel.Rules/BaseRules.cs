@@ -24,7 +24,8 @@ public static class BaseRules
         new("world", "World", () => new World.WorldModule()),
     ];
 
-    /// <summary>Module ids in ordinal order. A mod may depend on them; none can be disabled or replaced.</summary>
+    /// <summary>Module ids in ordinal order. A mod may depend on them; none can be disabled. A mod may replace a module's content catalogs
+    /// (<see cref="ModManifest.Replaces"/>), not its code.</summary>
     public static IReadOnlyList<string> Ids { get; } = Modules.Select(m => m.Id).ToArray();
 
     /// <summary>Whether an id names a base module.</summary>

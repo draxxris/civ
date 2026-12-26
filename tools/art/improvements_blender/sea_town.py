@@ -2,10 +2,12 @@
 left), changed at the developer's wish: closed domes of different sizes that do not show what is in them, joined by thick tubes, and a
 small dock of concrete slabs.
 
-It is laid out as a thin ring, for a ship 1.17 long lies in the middle of its tile, turned any way: nothing stands nearer to the
-middle than 0.58, and only foam reaches farther than REACH, just short of the tile's nearest edge. The largest ships are longer than
-the ring is wide: they lie over its tubes, which are low, and mostly between its domes, which are few. The ring is open between the
-dock and the front dome, the way in. Angles go round the tile from its right (+X) by its front (+Z).
+It is laid out as a thin ring, for a ship 1.17 long lies in the middle of its tile: the domes stand on the ring itself, in the
+six ways toward the tile's corners, where the hexagon has the most room, so nothing stands nearer to the middle than 0.58 and only
+foam reaches farther than REACH toward an edge, just short of the tile's nearest edge. For that the model stays unturned (scene extra
+gridAligned). The largest ships are longer than the ring is wide: they lie over its tubes, which are low, and mostly between its
+domes, which are few. The ring is open between the dock and the front dome, the way in. Angles go round the tile from its right (+X)
+by its front (+Z).
 """
 from __future__ import annotations
 
@@ -37,8 +39,11 @@ SHELL = [tone(c) for c in (0x2F7C8C, 0x3F93A1, 0x5FAFB9, 0x8CCBCF, 0xB4E0E0)]
 GLINT = tone(0xD6EEF0)
 
 
+DOME_SCALE = 1.33  # every dome is built this many times the size its numbers below give, about the waterline under its middle
+
+
 class Dome(NamedTuple):
-    """A dome on the ring: the angle it stands at, its radius with its white foot, and its panes round."""
+    """A dome on the ring: the angle it stands at, its radius with its white foot before DOME_SCALE, and its panes round."""
 
     name: str
     angle: float
@@ -46,18 +51,25 @@ class Dome(NamedTuple):
     panes: int
 
     @property
-    def out(self):
-        """How far its middle lies from the tile's."""
-        return REACH - self.radius - 0.004
+    def foot(self):
+        """The radius of its white foot as built."""
+        return self.radius * DOME_SCALE
+
+    @property
+    def farthest(self):
+        """The farthest from the tile's middle it can stand and keep within REACH toward the nearest edge."""
+        off = (self.angle + 30) % 60 - 30  # its angle from the way straight to that edge
+        return (REACH - self.foot - 0.004) / math.cos(math.radians(off))
 
 
-# Halfway between the six ways a ship turns to (every 60 degrees from the right), as far as the turn of the whole model allows.
+# Halfway between the six ways a ship turns to (every 60 degrees from the right).
 DOMES = [Dome("front", 151, 0.128, 9), Dome("great", 210, 0.138, 11), Dome("small", 328, 0.114, 8), Dome("middle", 30, 0.134, 10)]
 DOCK = 88
 GLASS_IN = 0.016  # the glass springs this far inside the foot's edge
 SPRING, RISE = 0.044, 1.16  # the height it springs from, and how much higher than wide it is
 RINGS = (0.0, 0.38, 0.76, 1.12, 1.4)  # the heights of its rings, as angles
-TUBE, TUBE_Y, TUBE_AT = 0.034, 0.02, 0.735  # low in the water: the largest ships are longer than the ring is wide, and lie over it
+TUBE, TUBE_Y = 0.034, 0.02  # low in the water: the largest ships are longer than the ring is wide, and lie over it
+TUBE_AT = min(dome.farthest for dome in DOMES)  # the ring's radius, the domes standing on it so each tube runs straight into them
 
 
 def spot(angle, r, y=0.0):
@@ -128,11 +140,11 @@ def panes(p, dome):
 
 
 def dome_town(dome):
-    at = spot(dome.angle, dome.out)
-    p = Part("dome_" + dome.name, at.x, at.z, seed=int(dome.angle))
+    at = spot(dome.angle, TUBE_AT)
+    p = Part("dome_" + dome.name, at.x, at.z, seed=int(dome.angle), scale=DOME_SCALE)
     panes(p, dome)
     frame(p, dome)
-    return p.weather(vary=0.05, size=0.08, foot=0.018, grime=WET, dirt=0.3, fill=2.3)
+    return p.weather(vary=0.05, size=0.08, foot=0.018 * DOME_SCALE, grime=WET, dirt=0.3, fill=2.3)
 
 
 # --- the tubes -------------------------------------------------------------------------------------------------------
@@ -161,11 +173,11 @@ def collar(p, angle):
 
 def edge_angle(dome, side):
     """The angle at which the ring of tubes meets a dome's edge, before (-1) or after (1) it."""
-    c = (TUBE_AT ** 2 + dome.out ** 2 - (dome.radius - 0.01) ** 2) / (2 * TUBE_AT * dome.out)
-    return dome.angle + side * math.degrees(math.acos(max(-1.0, min(1.0, c))))
+    inside = dome.foot - 0.01 * DOME_SCALE  # the tube ends under the foot, short of the glass
+    return dome.angle + side * math.degrees(2 * math.asin(inside / (2 * TUBE_AT)))
 
 
-DOCK_HALF = 10.5  # half the dock's width, as an angle
+DOCK_HALF = math.degrees(math.asin(0.134 / TUBE_AT))  # half the dock's width, as an angle
 front, great, small, middle = DOMES
 LINKS = [(edge_angle(front, 1), edge_angle(great, -1)), (edge_angle(great, 1), edge_angle(small, -1)), (edge_angle(small, 1), edge_angle(middle, -1) + 360),
          (edge_angle(middle, 1), DOCK - DOCK_HALF)]
@@ -185,7 +197,7 @@ def tubes():
 def dock():
     """A landing of big concrete slabs on square piers at the end of the tube, a shorter one off its outer side, steel bollards and
     low lamps on its corners. In the part's frame +Z is outward and +X runs along the ring to the tube."""
-    at = spot(DOCK, 0.735)
+    at = spot(DOCK, TUBE_AT)
     p = Part("dock", at.x, at.z, math.pi / 2 - math.radians(DOCK), seed=21)
     y, thick, gap = 0.046, 0.024, 0.0035
     half, inner, outer = 0.132, -0.078, 0.03

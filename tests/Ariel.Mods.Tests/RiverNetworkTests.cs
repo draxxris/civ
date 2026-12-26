@@ -426,7 +426,7 @@ public sealed class RiverNetworkTests(RiverNetworkTests.DirtyBaseline baseline) 
         foreach (var corner in corners)
         {
             Assert.False(field.Flooded(corner.X, corner.Z), $"the corner at ({corner.X:F2}, {corner.Z:F2}) is under the sea");
-            Assert.True(field.Rivers.BeyondWater(corner.X, corner.Z, 1) > 0, "the corner lies in the river's water");
+            Assert.True(field.Rivers.Wetted(corner.X, corner.Z, 1, 1.001) < 1, "the corner lies in the river's water");
             Assert.True(field.Flooded(corner.X - corner.UpX * 0.15, corner.Z - corner.UpZ * 0.15),
                 "the coast lies nowhere near the corner");
             // Its seam runs from the corner down the bank under the sea, toward the mouth.

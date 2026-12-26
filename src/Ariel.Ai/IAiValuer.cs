@@ -78,11 +78,14 @@ public readonly record struct TechSubject(TechDef Tech);
 /// <summary>A civic the player could run, the one it runs in that option included.
 /// <para>Scale: the civic planner's score. It sums the civic's flavors and AI weight with its open effects, about 8
 /// points per happiness or 6 per health and 3 to 5 per percent of commerce or yield, each times half the number of
-/// cities. The planner changes a civic only when the new one scores 15 more than the held one, and starts a revolution
-/// only when the changes together gain 45, plus 60 per turn of anarchy. A civic's score enters a review the AI keeps
-/// until its next review turn or until its civics, techs, wars, cities or era change, so a valuer that reads other
-/// state is heard at the next review.</para></summary>
-public readonly record struct CivicSubject(CivicDef Civic);
+/// cities. That score ranks the civics of each option: one must lead the held civic by 45 before the planner forecasts
+/// the best of them with the real rules, and it adopts them only if the forecast is affordable and pays for the
+/// anarchy.</para>
+/// <para><paramref name="Measured"/> is set when the value is added to a forecast, which already holds what the civic
+/// does to the budget, yields, commerce and mood: a valuer then prices only the rest, or it is counted twice. A civic's
+/// score enters a review the AI keeps until its next review turn or until its civics, techs, wars, cities or era
+/// change, so a valuer that reads other state is heard at the next review.</para></summary>
+public readonly record struct CivicSubject(CivicDef Civic, bool Measured = false);
 
 /// <summary>A rival's city the player could go to war to take.
 /// <para>Scale: the war planner's worth of a city as a prize: 10 per population, 25 per wonder and 8 per resource it

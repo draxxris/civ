@@ -301,7 +301,7 @@ internal sealed class WarPlanner(AiContext ctx, ArmyPlan army)
             if (!ctx.WantsPeace(teamId)) continue;
             int target = enemies[0];
             if (relations.ValidatePeace(ctx.Sim, ctx.PlayerId, target) is not null) continue;
-            if (diplomacy.Deals(ctx.Sim).Any(d => d.Proposer == ctx.PlayerId && d.Recipient == target
+            if (diplomacy.RecentDeals(ctx.Sim, ctx.PlayerId, 10).Any(d => d.Recipient == target
                 && d.Items.Any(i => i.Kind == TradeItemKind.PeaceTreaty)
                 && (d.Status == DiplomaticDealStatus.Proposed || ctx.Turn - d.ProposedTurn < 10))) continue;
             if (ctx.Issue(new ProposeDealCommand { Player = ctx.PlayerId, Target = target, Items = [new(ctx.PlayerId, TradeItemKind.PeaceTreaty)] }))

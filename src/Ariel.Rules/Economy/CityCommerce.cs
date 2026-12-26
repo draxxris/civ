@@ -43,6 +43,27 @@ internal sealed class CityCommerce : ICityCultureSource, ICityProcessService
         }
         return (result, split, percents);
     }
+    /// <summary>Gold hundredths from <see cref="Split"/> without allocating per-city result arrays.</summary>
+    internal static long SplitGold(Inputs inputs, long[] slider)
+    {
+        if (inputs.Disorder) return 0;
+        var commerce = inputs.Commerce;
+        int goldIdx = commerce[FoundationCommerce.GoldKey].Index;
+        long raw = inputs.Raw;
+        long splitGold = raw * slider[goldIdx] / 100;
+        if (goldIdx == commerce.Remainder.Index)
+        {
+            long allocated = 0;
+            for (int i = 0; i < slider.Length; i++) allocated += raw * slider[i] / 100;
+            splitGold += raw - allocated;
+        }
+        long baseRate = splitGold + inputs.Direct[goldIdx];
+        long percent = Math.Max(1, 100 + inputs.Modifier[goldIdx]);
+        long modified = baseRate > 0 ? baseRate * percent / 100 : baseRate * 100 / percent;
+        long final = modified + inputs.Process[goldIdx];
+        if (commerce.Def(commerce.Types[goldIdx]).FloorAtZero) final = Math.Max(0, final);
+        return final;
+    }
     internal CityCommerceResult Calculate(Simulation sim, int cityId, CommerceVector rates)
     {
         var inputs = Read(sim, cityId);

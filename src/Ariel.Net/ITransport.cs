@@ -4,7 +4,7 @@ namespace Ariel.Net;
 /// Reliable, ordered delivery between the peers of one game. Peer 0 is the host. Messages from one sender arrive in the
 /// order sent. Nothing is delivered behind the caller's back: received messages and peer changes queue until
 /// <see cref="Poll"/>, which raises the events on the calling thread, so game code needs no locks.
-/// Implementations: <see cref="InProcessHub"/> (tests, local), <see cref="TcpTransport"/> (LAN and direct IP).
+/// Implementations: <see cref="TcpTransport"/> (LAN and direct IP).
 /// </summary>
 public interface ITransport : IDisposable
 {

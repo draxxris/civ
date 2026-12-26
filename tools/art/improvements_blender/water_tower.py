@@ -11,6 +11,8 @@ import math
 
 from mathutils import Vector
 
+from . import resize
+
 from . import roofing
 from .kit_works import BRICK, PAINT, Part, mix, shade, tone
 from .smithy import worn_block
@@ -199,10 +201,13 @@ class Pipe(Part):
 def pipe():
     p = Pipe("bank_pipe", *HOUSE_AT, YAW, seed=5)
     b = p.d
-    y, turn = PIPE_Y, Vector((PIPE_X, PIPE_Y, PIPE_OUT))
+    # The pump house is grown to the developer's size after it is built, so the pipe starts from its grown front.
+    grown = resize.Size("improvement_improvement_groundwater_well", "pump_house").own
+    x, front = PIPE_X * grown, HALF_Z * grown
+    y, turn = PIPE_Y, Vector((x, PIPE_Y, PIPE_OUT + front - HALF_Z))
     end = Vector((TOWER[0], y, TOWER[1]))
     along = (end - turn).normalized()
-    start, bend = Vector((PIPE_X, y, HALF_Z - 0.004)), 0.062
+    start, bend = Vector((x, y, front - 0.004)), 0.062
     a, c = turn - Vector((0, 0, bend)), turn + along * bend
     curve = [a.lerp(turn, t).lerp(turn.lerp(c, t), t) for t in (0, 0.17, 0.34, 0.5, 0.66, 0.83, 1)]
     stops = [c.lerp(end, t) for t in (0.25, 0.5, 0.75, 1.0)]  # it may climb between them

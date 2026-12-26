@@ -39,9 +39,11 @@ internal sealed class CorporationCivicValuer(ICorporationService corporations, N
         long maintenancePercent = civic.Effects.Total(ModifierScope.Player, CorporationService.MaintenanceKey)
             + (rules is null ? 0 : realistic ? rules.RealisticMaintenancePercent : rules.MaintenancePercent);
         bool banned = rules?.NoCorporations == true, foreignBanned = rules?.NoForeignCorporations == true;
-        if (!banned && !foreignBanned && maintenancePercent == 0) return 0;
+        if (!banned && !foreignBanned && (maintenancePercent == 0 || subject.Measured)) return 0;
 
         long points = 0;
+        // A forecast already holds what today's branches produce and cost; only the prospects are left to price then.
+        if (!subject.Measured)
         foreach (var city in ctx.Derived("corporations:civic_valuer:branches", () => Branches(ctx)))
         {
             foreach (var (corporation, worth) in city.Outputs)

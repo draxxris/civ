@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Part linker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:flex;height:100vh;font:14px system-ui,sans-serif;background:#1d1f1b;color:#e9e8e0}
+aside{width:360px;flex:none;overflow-y:auto;padding:12px;border-right:1px solid #3a3d35}
+main{flex:1;position:relative;min-width:0}canvas{display:block;touch-action:none}
+select,button{font:inherit;background:#2b2e27;color:inherit;border:1px solid #4a4e43;border-radius:5px;padding:5px 9px}
+button{cursor:pointer}button:hover{border-color:#e8a534}button:disabled{opacity:.35;cursor:default}
+.row{display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.part{display:flex;gap:8px;align-items:center;padding:4px 6px;border-radius:5px;cursor:pointer}.part:hover{background:#2b2e27}
+.swatch{width:14px;height:14px;border-radius:3px;flex:none}
+.group{border:1px solid #e8a534;border-radius:6px;padding:6px 8px;margin:8px 0}
+.group header{display:flex;justify-content:space-between;align-items:center}
+h3{margin:12px 0 4px;font-size:14px}small{color:#a3a698}
+#error{position:absolute;inset:0 0 auto 0;background:#8b2318;color:#fff;padding:8px 12px;display:none;white-space:pre-wrap}
+@media(max-width:800px){body{flex-direction:column-reverse}aside{width:auto;height:50vh;border:0}main{height:50vh;flex:none}}
+</style></head><body>
+<aside>
+  <div class="row"><button id="prev" title="Previous">‹</button><select id="model" style="flex:1"></select><button id="next" title="Next">›</button></div>
+  <div class="row"><label><input type="checkbox" id="reviewed"> Reviewed</label><span id="status" style="margin-left:auto"><small>loading…</small></span></div>
+  <div class="row"><button id="nextOpen">Reviewed, next unreviewed →</button><small id="count"></small></div>
+  <h3>Parts</h3>
+  <small>Tick two or more, here or by clicking them on the model.</small>
+  <div id="parts"></div>
+  <div class="row"><button id="link" disabled>Mark as linked</button><button id="clear">Clear ticks</button></div>
+  <h3>Linked groups</h3>
+  <div id="groups"></div>
+  <p><small>Linked parts are never moved apart by a road. Ground patches are pale and follow the terrain. Drag to orbit, right-drag to pan, scroll to zoom.</small></p>
+</aside>
+<main><div id="error"></div></main>
+<script>
+const fail = (m) => { const e = document.getElementById('error'); e.style.display = 'block'; e.textContent += m + '\n'; };
+addEventListener('error', (e) => fail(e.message || 'A script did not load (the page needs cdn.jsdelivr.net).'), true);
+addEventListener('unhandledrejection', (e) => fail(String(e.reason)));
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const $ = (id) => document.getElementById(id);
+const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); };
+const [catalog, saved] = await Promise.all([get('/api/catalog'), get('/api/links')]);
+
+const main = document.querySelector('main');
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(devicePixelRatio);
+main.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9c4cc);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 60);
+const controls = new OrbitControls(camera, renderer.domElement);
+camera.position.set(0, 2.4, 3.4); controls.target.set(0, 0.15, 0); controls.update();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x55554f, 1.8));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-2.5, 4, 2); scene.add(sun);
+const paint = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.3, 6), paint(0x7d8a66)); ground.position.y = -0.1505; scene.add(ground);
+const PATCH = paint(0xc9c4ae), FADED = paint(0x8d8d88);
+
+// An item is what gets one colour and one tick: a group of the sizer's (catalog.group_of), such as a part with its stand-ins.
+// Parts without a slider follow the ground and are left out.
+const title = (item) => item.replace(/^bank_/, '').replace(/_/g, ' ');
+
+const loader = new GLTFLoader();
+let model, root = new THREE.Group(), items = [], colours = new Map(), hover = new Set(), loading = 0;
+const ticked = new Set();
+const state = () => (saved[model.key] ??= { reviewed: false, links: [] });
+const linkOf = (item) => saved[model.key]?.links.findIndex((g) => g.includes(item)) ?? -1;
+
+function paintParts() {
+  for (const object of root.children) {
+    const { item } = object.userData;
+    const lit = hover.size ? hover.has(item) : !ticked.size || ticked.has(item);
+    const material = item === null ? PATCH : lit ? colours.get(item) : FADED;
+    object.traverse((o) => { if (o.isMesh) o.material = material; });
+  }
+}
+
+let writes = Promise.resolve();
+function save() {
+  $('status').innerHTML = '<small>saving…</small>';
+  const body = JSON.stringify(saved);
+  writes = writes.then(async () => {
+    const r = await fetch('/api/links', { method: 'POST', body });
+    if (!r.ok) throw new Error('Not saved: ' + r.status);
+    $('status').innerHTML = '<small>saved</small>';
+  }).catch((e) => fail(e.message));
+}
+
+function row(item) {
+  const line = document.createElement('label'); line.className = 'part';
+  const box = document.createElement('input'); box.type = 'checkbox'; box.checked = ticked.has(item); box.dataset.item = item;
+  box.onchange = () => tick(item, box.checked);
+  const swatch = document.createElement('span'); swatch.className = 'swatch'; swatch.style.background = '#' + colours.get(item).color.getHexString();
+  const name = document.createElement('span'); name.textContent = title(item);
+  const linked = document.createElement('small'); if (linkOf(item) >= 0) linked.textContent = 'group ' + (linkOf(item) + 1);
+  line.append(box, swatch, name, linked);
+  line.onpointerenter = () => { hover = new Set([item]); paintParts(); };
+  line.onpointerleave = () => { hover.clear(); paintParts(); };
+  return line;
+}
+
+function panel() {
+  $('parts').replaceChildren(...items.map(row));
+  $('link').disabled = ticked.size < 2;
+  $('reviewed').checked = !!saved[model.key]?.reviewed;
+  const groups = saved[model.key]?.links ?? [];
+  $('groups').replaceChildren(...groups.map((group, i) => {
+    const card = document.createElement('div'); card.className = 'group';
+    const head = document.createElement('header');
+    const name = document.createElement('b'); name.textContent = 'Group ' + (i + 1);
+    const undo = document.createElement('button'); undo.textContent = 'Unlink';
+    undo.onclick = () => { groups.splice(i, 1); save(); panel(); };
+    head.append(name, undo); card.append(head);
+    for (const item of group) {
+      const line = document.createElement('div'); line.className = 'part';
+      const swatch = document.createElement('span'); swatch.className = 'swatch';
+      swatch.style.background = '#' + (colours.get(item)?.color.getHexString() ?? '000');
+      line.append(swatch, document.createTextNode(title(item))); card.append(line);
+    }
+    card.onpointerenter = () => { hover = new Set(group); paintParts(); };
+    card.onpointerleave = () => { hover.clear(); paintParts(); };
+    return card;
+  }));
+  if (!groups.length) $('groups').innerHTML = '<small>None: every part can be moved by itself.</small>';
+  const done = catalog.models.filter((m) => saved[m.key]?.reviewed).length;
+  $('count').textContent = `${done} of ${catalog.models.length} reviewed`;
+  paintParts();
+}
+
+function tick(item, on) { on ? ticked.add(item) : ticked.delete(item); panel(); }
+
+$('link').onclick = () => {
+  const links = state().links;
+  // Groups that share a part become one.
+  const joined = new Set(ticked);
+  const kept = links.filter((g) => !g.some((i) => ticked.has(i)) || (g.forEach((i) => joined.add(i)), false));
+  state().links = [...kept, items.filter((i) => joined.has(i))];
+  ticked.clear(); hover.clear(); save(); panel();
+};
+$('clear').onclick = () => { ticked.clear(); panel(); };
+$('reviewed').onchange = () => { state().reviewed = $('reviewed').checked; save(); panel(); };
+
+async function open(key) {
+  const mine = ++loading;
+  const entry = catalog.models.find((m) => m.key === key);
+  const gltf = await loader.loadAsync('/model/' + key);
+  if (mine !== loading) return;
+  model = entry; ticked.clear(); hover.clear();
+  const group = new THREE.Group();
+  for (const object of [...gltf.scene.children]) {
+    // GLTFLoader renames nodes that share a name, so take the file's own.
+    const index = gltf.parser.associations.get(object)?.nodes;
+    const name = index === undefined ? object.name : gltf.parser.json.nodes[index].name;
+    const part = entry.parts.find((p) => p.name === name);
+    if (!part) continue;
+    object.userData = { item: part.slider === null ? null : part.group };
+    object.visible = !part.hidden;
+    group.add(object);
+  }
+  items = [...new Set(group.children.filter((o) => o.visible && o.userData.item !== null).map((o) => o.userData.item))].sort();
+  // Hues stepped by the golden angle, so that neighbours in the list differ widely.
+  colours = new Map(items.map((item, i) => [item, paint(new THREE.Color().setHSL((i * 0.381966) % 1, 0.8, i % 2 ? 0.4 : 0.56))]));
+  scene.remove(root); root = group; scene.add(root);
+  ground.material.color.set(entry.water ? 0x3d6f94 : 0x7d8a66);
+  $('model').value = key; history.replaceState(null, '', '#' + key);
+  panel();
+  $('status').innerHTML = '<small>ready</small>';
+}
+
+for (const m of catalog.models) $('model').add(new Option(m.key.replace(/_/g, ' '), m.key));
+const step = (by) => open(catalog.models[(catalog.models.indexOf(model) + by + catalog.models.length) % catalog.models.length].key);
+$('model').onchange = () => open($('model').value);
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('nextOpen').onclick = () => {
+  state().reviewed = true; save();
+  const from = catalog.models.indexOf(model);
+  const next = catalog.models.map((_, i) => catalog.models[(from + 1 + i) % catalog.models.length]).find((m) => !saved[m.key]?.reviewed);
+  next ? open(next.key) : panel();
+};
+
+// A click that did not orbit ticks the part under it.
+const ray = new THREE.Raycaster();
+let down;
+renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (e.button !== 0 || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  let o = ray.intersectObjects(root.children.filter((c) => c.visible && c.userData.item !== null), true)[0]?.object;
+  while (o && o.userData.item === undefined) o = o.parent;
+  if (o) tick(o.userData.item, !ticked.has(o.userData.item));
+});
+
+new ResizeObserver(() => {
+  const { clientWidth: w, clientHeight: h } = main;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}).observe(main);
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+const first = location.hash.slice(1);
+await open(catalog.models.some((m) => m.key === first) ? first : 'groundwater_well');
+window.linker = { open, ready: true };
+</script></body></html>

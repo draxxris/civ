@@ -145,7 +145,7 @@ public sealed class ModManagerTests
         Assert.Equal(main.Mods.Concat(optional.Mods).Select(m => m.Manifest.Id).Order(), installed.Select(m => m.Manifest.Id).Order());
         var defaults = ModProfile.InitialSelection(installed, ModProfile.Load(Path.Combine(directory.Root, "missing.json")));
         Assert.Equal(main.Mods.Select(m => m.Manifest.Id).Order(), defaults.Order());
-        Assert.Equal(main.Mods.Count, ModDiscovery.LoadMods(Path.Combine(AppContext.BaseDirectory, "mods")).Count);
+        Assert.Equal(main.Mods.Count, ModDiscovery.LoadMods(main.Mods, main.Mods.Select(m => m.Manifest.Id)).Count);
 
         var catalog = GameCatalog.Load(Path.Combine(AppContext.BaseDirectory, "rules"), installed, ["card_research"]);
         Assert.Contains(catalog.Mods, m => m.Manifest.Id == "research");

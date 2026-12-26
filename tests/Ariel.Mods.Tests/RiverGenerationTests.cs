@@ -25,8 +25,8 @@ public sealed class RiverGenerationTests(LoadedMods mods) : IClassFixture<Loaded
             var grid = sim.State.Grid;
             var corners = new HexCorners(grid);
             bool Water(TileId tile) => sim.Content.Get<TerrainDef>(sim.State.Plots[tile.Value].Terrain).IsWater;
-            var degree = new Dictionary<int, int>();
-            var links = new Dictionary<int, List<int>>();
+            var degree = new Dictionary<CornerId, int>();
+            var links = new Dictionary<CornerId, List<CornerId>>();
             int edges = 0;
             foreach (var tile in grid.Tiles)
             {
@@ -51,7 +51,7 @@ public sealed class RiverGenerationTests(LoadedMods mods) : IClassFixture<Loaded
             }
             Assert.True(edges > 0, $"{generator} seed {seed} has no rivers");
 
-            bool Wet(int corner)
+            bool Wet(CornerId corner)
             {
                 Span<TileId> tiles = stackalloc TileId[3];
                 int count = corners.Tiles(corner, tiles);
@@ -61,31 +61,32 @@ public sealed class RiverGenerationTests(LoadedMods mods) : IClassFixture<Loaded
             // Each dry dead end is a source: its course runs at least MinEdges before it meets another river or water.
             foreach (var (source, _) in degree.Where(p => p.Value == 1 && !Wet(p.Key)))
             {
-                int length = 0, previous = -1, corner = source;
+                int length = 0;
+                CornerId previous = new(-1), corner = source;
                 do
                 {
-                    int next = links[corner].Single(c => c != previous);
+                    var next = links[corner].Single(c => c != previous);
                     (previous, corner) = (corner, next);
                     length++;
                 } while (degree[corner] == 2 && !Wet(corner));
                 Assert.True(length >= MinEdges, $"{generator} seed {seed}: a river of {length} edges");
             }
             // Every river reaches water.
-            var seen = new HashSet<int>();
-            foreach (int start in degree.Keys)
+            var seen = new HashSet<CornerId>();
+            foreach (var start in degree.Keys)
             {
                 if (!seen.Add(start)) continue;
-                var stack = new Stack<int>([start]);
+                var stack = new Stack<CornerId>([start]);
                 bool wet = false;
-                while (stack.TryPop(out int corner))
+                while (stack.TryPop(out var corner))
                 {
                     wet |= Wet(corner);
-                    foreach (int next in links[corner]) if (seen.Add(next)) stack.Push(next);
+                    foreach (var next in links[corner]) if (seen.Add(next)) stack.Push(next);
                 }
                 Assert.True(wet, $"{generator} seed {seed}: a river that reaches no water");
             }
 
-            void Link(int from, int to)
+            void Link(CornerId from, CornerId to)
             {
                 degree[from] = degree.GetValueOrDefault(from) + 1;
                 (links.TryGetValue(from, out var list) ? list : links[from] = []).Add(to);

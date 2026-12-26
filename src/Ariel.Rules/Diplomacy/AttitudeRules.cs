@@ -10,10 +10,117 @@ internal sealed partial class DiplomacyService
     private static int Growth(int turns, int divisor, int limit) => AttitudeGrowth.Of(turns, divisor, limit);
     private static bool FavoriteCivic(Simulation sim, int from, int toward, S.LeaderDef leader) => leader.FavoriteCivic is { } civic &&
         sim.State.PlayerById(from).Civics.Values.Contains(civic) && sim.State.PlayerById(toward).Civics.Values.Contains(civic);
-    private static bool CloseBorders(Simulation sim, int teamA, int teamB) => sim.State.Grid.Tiles.Any(tile =>
-        sim.State.Plots[tile.Value].Owner is { } owner && sim.TeamOf(owner).Id == teamA && sim.State.Grid.Neighbors(tile).Any(n =>
-            sim.State.Plots[n.Value].Owner is { } other && sim.TeamOf(other).Id == teamB));
-    public AttitudeResult GetAttitude(Simulation sim, int fromPlayer, int towardPlayer)
+    private static readonly ReadEpochMemo<int, HashSet<TeamPair>> CloseBorderPairs = new();
+    private static readonly ReadEpochMemo<(int From, int Toward), AttitudeResult> Attitudes = new();
+    private static readonly ReadEpochMemo<(int From, int Toward), Disposition> AttitudeTiers = new();
+
+    private static HashSet<TeamPair> BuildCloseBorderPairs(Simulation sim)
+    {
+        var pairs = new HashSet<TeamPair>();
+        var plots = sim.State.Plots;
+        var grid = sim.State.Grid;
+        for (int i = 0; i < plots.Length; i++)
+        {
+            if (plots[i].Owner is not { } owner) continue;
+            int teamA = sim.TeamOf(owner).Id;
+            foreach (var n in grid.Neighbors(new TileId(i)))
+            {
+                if (plots[n.Value].Owner is not { } other) continue;
+                int teamB = sim.TeamOf(other).Id;
+                if (teamA != teamB) pairs.Add(TeamPair.Of(teamA, teamB));
+            }
+        }
+        return pairs;
+    }
+
+    private static bool CloseBorders(Simulation sim, int teamA, int teamB)
+    {
+        if (teamA == teamB) return false;
+        return CloseBorderPairs.GetOrAdd(sim, 0, 0, static (s, _, _) => BuildCloseBorderPairs(s))
+            .Contains(TeamPair.Of(teamA, teamB));
+    }
+
+    public AttitudeResult GetAttitude(Simulation sim, int fromPlayer, int towardPlayer) =>
+        Attitudes.GetOrAdd(sim, (fromPlayer, towardPlayer), this, static (s, key, self) => self.ComputeAttitude(s, key.From, key.Toward));
+
+    public Disposition GetAttitudeTier(Simulation sim, int fromPlayer, int towardPlayer) =>
+        AttitudeTiers.GetOrAdd(sim, (fromPlayer, towardPlayer), this, static (s, key, self) => self.ComputeAttitudeTier(s, key.From, key.Toward));
+
+    private Disposition ComputeAttitudeTier(Simulation sim, int fromPlayer, int towardPlayer)
+    {
+        var leader = Leader(sim, fromPlayer);
+        if (leader is null) return Disposition.Cautious;
+        long total = leader.BaseAttitude;
+        if (Leader(sim, towardPlayer) is { } other)
+        {
+            total += 4 - Math.Abs(leader.BasePeaceWeight - other.BasePeaceWeight);
+            total += Math.Min(leader.WarmongerRespect, other.WarmongerRespect);
+        }
+        var sources = sim.Rules().AttitudeSources;
+        if (sources.Count > 0)
+        {
+            Action<string, long> add = (_, amount) => total += amount;
+            for (int i = 0; i < sources.Count; i++)
+                sources[i].Add(sim, fromPlayer, towardPlayer, leader, add);
+        }
+        int a = sim.TeamOf(fromPlayer).Id, b = sim.TeamOf(towardPlayer).Id;
+        var history = Read(sim).GetHistory(fromPlayer, towardPlayer);
+        if (FavoriteCivic(sim, fromPlayer, towardPlayer, leader))
+            total += leader.FavoriteCivicAttitudeChange + Growth(history?.FavoriteCivicTurns ?? 0, leader.FavoriteCivicAttitudeDivisor, leader.FavoriteCivicAttitudeChangeLimit);
+        if (a != b && CloseBorders(sim, a, b)) total += leader.CloseBordersAttitudeChange;
+        var relation = Relations(sim).Relation(sim, a, b);
+        if (relation is not null)
+        {
+            if (sim.State.TeamById(a).Wars.Contains(b))
+                total += -3 + Growth(sim.State.Turn - (relation.WarStarted ?? sim.State.Turn), leader.AtWarAttitudeDivisor, leader.AtWarAttitudeChangeLimit);
+            else
+                total += Growth(sim.State.Turn - relation.PeaceStarted, leader.AtPeaceAttitudeDivisor, leader.AtPeaceAttitudeChangeLimit);
+            total += -3L * relation.OffensiveWarsBy(b);
+            var agreement = Agreement(sim, a, b);
+            if (HasOpenBorders(sim, a, b)) total += Growth(sim.State.Turn - agreement!.OpenBordersStarted!.Value, leader.OpenBordersAttitudeDivisor, leader.OpenBordersAttitudeChangeLimit);
+            if (HasDefensivePact(sim, a, b)) total += Growth(sim.State.Turn - agreement!.DefensivePactStarted!.Value, leader.DefensivePactAttitudeDivisor, leader.DefensivePactAttitudeChangeLimit);
+        }
+        int tradeTurns = ActiveTradeTurns(sim, fromPlayer, towardPlayer);
+        total += Growth(tradeTurns, leader.BonusTradeAttitudeDivisor, leader.BonusTradeAttitudeChangeLimit);
+        total += CivicScore(sim, fromPlayer, towardPlayer);
+        foreach (var memory in Relations(sim).Memories(sim, fromPlayer, towardPlayer))
+            total += (long)memory.Value * MemoryPercent(sim, leader, memory.Key) / 100;
+        return Tier(checked((int)total));
+    }
+
+    private static int ActiveTradeTurns(Simulation sim, int fromPlayer, int towardPlayer)
+    {
+        int tradeTurns = 0;
+        bool hasTrade = false;
+        foreach (var d in ActiveDealList(sim))
+        {
+            if ((d.Proposer == fromPlayer && d.Recipient == towardPlayer || d.Proposer == towardPlayer && d.Recipient == fromPlayer)
+                && Live(sim, d))
+            {
+                int turns = sim.State.Turn - d.StartedTurn;
+                if (!hasTrade || turns > tradeTurns) { tradeTurns = turns; hasTrade = true; }
+            }
+        }
+        return tradeTurns;
+    }
+
+    private static long CivicScore(Simulation sim, int from, int toward)
+    {
+        long total = 0;
+        var theirs = sim.State.PlayerById(toward).Civics.Values;
+        foreach (var id in sim.State.PlayerById(from).Civics.Values)
+        {
+            if (sim.Content.Attachment<S.CivicDiplomacyDef>(id) is not { } civic) continue;
+            total += civic.GlobalRelationsChange;
+            if (civic.AttitudeChanges.Count == 0) continue;
+            foreach (var theirCivic in theirs)
+                if (civic.AttitudeChanges.TryGetValue(theirCivic, out var change))
+                    total += change.Change;
+        }
+        return total;
+    }
+
+    private AttitudeResult ComputeAttitude(Simulation sim, int fromPlayer, int towardPlayer)
     {
         var sink = new ModifierSink();
         var leader = Leader(sim, fromPlayer);
@@ -30,8 +137,7 @@ internal sealed partial class DiplomacyService
             Add("favorite_civic", leader.FavoriteCivicAttitudeChange + Growth(history.FavoriteCivicTurns, leader.FavoriteCivicAttitudeDivisor, leader.FavoriteCivicAttitudeChangeLimit));
         if (a != b && CloseBorders(sim, a, b)) Add("close_borders", leader.CloseBordersAttitudeChange);
         AddRelations(sim, a, b, leader, relation, Add);
-        int tradeTurns = Read(sim).Deals.Where(d => Live(sim, d) && (d.Proposer == fromPlayer && d.Recipient == towardPlayer || d.Proposer == towardPlayer && d.Recipient == fromPlayer))
-            .Select(d => sim.State.Turn - d.StartedTurn).DefaultIfEmpty().Max();
+        int tradeTurns = ActiveTradeTurns(sim, fromPlayer, towardPlayer);
         Add("active_deals", Growth(tradeTurns, leader.BonusTradeAttitudeDivisor, leader.BonusTradeAttitudeChangeLimit));
         AddCivics(sim, fromPlayer, towardPlayer, Add);
         foreach (var memory in Relations(sim).Memories(sim, fromPlayer, towardPlayer))

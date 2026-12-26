@@ -11,6 +11,8 @@ internal sealed partial class DiplomacyService : IDiplomacyService
     {
         var state = sim.State.Extensions.Get<DiplomacyState>(sim.Content);
         if (state is not null) return state;
+        // Creating the diplomacy:state component writes the whole extension object, not only Deals/NextDealId.
+        sim.WidenWriteWindow();
         state = new(); sim.State.Extensions.Set(sim.Content, state); return state;
     }
     private static TeamPair Pair(int a, int b) => TeamPair.Of(a, b);
@@ -50,10 +52,19 @@ internal sealed partial class DiplomacyService : IDiplomacyService
     /// <summary>Either participant can supply the unlock. Content without an enabling flag has no technology gate.</summary>
     internal static string? TradeTech(Simulation sim, int teamA, int teamB, Func<S.TechDef, bool> flag, string what)
     {
-        var techs = sim.Content.Get<S.TechDef>().All;
-        if (!techs.Any(flag)) return null;
-        bool enabled = new[] { teamA, teamB }.Any(t => sim.State.TeamById(t).Techs.Any(id => sim.Content.TryGet<S.TechDef>(id, out var def) && flag(def)));
-        return enabled ? null : $"no team has researched the technology enabling {what}";
+        bool anyGate = false;
+        foreach (var t in sim.Content.Get<S.TechDef>().All)
+            if (flag(t)) { anyGate = true; break; }
+        if (!anyGate) return null;
+        if (TeamHasTechFlag(sim, teamA, flag) || TeamHasTechFlag(sim, teamB, flag)) return null;
+        return $"no team has researched the technology enabling {what}";
+    }
+
+    private static bool TeamHasTechFlag(Simulation sim, int teamId, Func<S.TechDef, bool> flag)
+    {
+        foreach (var id in sim.State.TeamById(teamId).Techs)
+            if (sim.Content.TryGet<S.TechDef>(id, out var def) && flag(def)) return true;
+        return false;
     }
     public void SignAgreement(Simulation sim, int player, int target, DiplomaticAgreement agreement) => Sign(sim, player, target, agreement);
     private static void Sign(Simulation sim, int player, int target, DiplomaticAgreement agreement) =>
@@ -76,22 +87,16 @@ internal sealed partial class DiplomacyService : IDiplomacyService
     public IReadOnlyList<int> CallToArms(Simulation sim, int aggressor, int defender)
     {
         var state = Read(sim);
-        foreach (var (key, agreement) in state.Agreements)
-            if (Involves(key, aggressor)) agreement.Cancel(DiplomaticAgreement.DefensivePact);
-        var partners = state.Agreements.Where(p => Involves(p.Key, defender) && HasDefensivePact(sim, Other(p.Key, defender), defender))
-            .Select(p => Other(p.Key, defender)).Where(t => t != aggressor).Order().ToArray();
+        foreach (var (pair, agreement) in state.Agreements)
+            if (pair.Involves(aggressor)) agreement.Cancel(DiplomaticAgreement.DefensivePact);
+        var partners = state.Agreements.Where(p => p.Key.Involves(defender) && HasDefensivePact(sim, p.Key.Other(defender), defender))
+            .Select(p => p.Key.Other(defender)).Where(t => t != aggressor).Order().ToArray();
         foreach (int partner in partners) Agreement(sim, defender, partner)!.Cancel(DiplomaticAgreement.DefensivePact);
         return partners;
     }
-    private static bool Involves(string pairKey, int team) => Teams(pairKey) is var (a, b) && (a == team || b == team);
-    private static int Other(string pairKey, int team) => Teams(pairKey) is var (a, b) && a == team ? b : a;
-    private static (int, int) Teams(string pairKey)
-    {
-        int slash = pairKey.IndexOf('/');
-        return (int.Parse(pairKey.AsSpan(0, slash)), int.Parse(pairKey.AsSpan(slash + 1)));
-    }
 
-    /// <summary>A war ends the two teams' agreements and every deal between them, proposed or running.</summary>
+    /// <summary>A war ends the two teams' agreements, dissolves every defensive pact held by either belligerent
+    /// (including allies called to arms), and cancels every deal between them, proposed or running.</summary>
     internal static void EndAgreements(Simulation sim, WarDeclared war)
     {
         var state = Read(sim);
@@ -100,6 +105,9 @@ internal sealed partial class DiplomacyService : IDiplomacyService
             agreement.Cancel(DiplomaticAgreement.OpenBorders);
             agreement.Cancel(DiplomaticAgreement.DefensivePact);
         }
+        foreach (var (key, other) in state.Agreements)
+            if (key.Involves(war.AggressorTeam) || key.Involves(war.DefenderTeam))
+                other.Cancel(DiplomaticAgreement.DefensivePact);
         var pair = Pair(war.AggressorTeam, war.DefenderTeam);
         foreach (var deal in state.Deals.Where(d => d.Status is DiplomaticDealStatus.Active or DiplomaticDealStatus.Proposed))
             if (Pair(sim.TeamOf(deal.Proposer).Id, sim.TeamOf(deal.Recipient).Id) == pair) deal.Status = DiplomaticDealStatus.Cancelled;

@@ -27,7 +27,13 @@ public sealed record ClassLimits
 }
 
 /// <summary>Calendar steps retain source order. Months and turn counts are exact integers.</summary>
-public sealed record TurnIncrement(int Months, int Turns);
+/// <summary>A run of turns that each pass the same time: a number of months, or of days. One speed uses one of the two
+/// throughout.</summary>
+public sealed record TurnIncrement(int Months, int Turns)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Days { get; init; }
+}
 
 public sealed record ImprovementBonus
 {
@@ -53,5 +59,4 @@ public sealed record SpecialistSlotsChange
 }
 
 /// <summary>Non-content predicates, with kind-specific count/parameter units. Evaluators fail closed until supported.</summary>
-[ContentLeafKind("condition")]
 public sealed class ConditionDef : GameContentDef { }

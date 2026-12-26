@@ -31,12 +31,12 @@ internal sealed class UnitOrders(AiContext ctx)
         if (unit.MovesLeft <= 0) return false;
         var path = ctx.FindPath(unit, target, attack: true);
         if (path is null || path.Steps.Count <= 1) return false;
-        return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = path.Steps.SkipLast(1).ToArray() });
+        return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = unit.Id, Path = path.Steps.SkipLast(1).Select(ctx.Tile).ToArray() });
     }
 
     public bool Attack(Unit attacker, Hex target)
     {
         if (attacker.MovesLeft <= 0 || ctx.Grid.Distance(attacker.Position, target) > 1) return false;
-        return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = attacker.Id, Path = [target] });
+        return ctx.Issue(new MoveUnitPathCommand { Player = ctx.PlayerId, Unit = attacker.Id, Path = [ctx.Tile(target)] });
     }
 }

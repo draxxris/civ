@@ -1,3 +1,28 @@
-#!/bin/sh
+#!/usr/bin/env sh
+#
+# git post-checkout hook
+#
+# Arguments (from git):
+#   $1  previous HEAD
+#   $2  new HEAD
+#   $3  flag: 0 = file checkout, 1 = branch checkout
+#
+# This hook is intentionally generic and extensible: each integration lives in its
+# own guarded block. Add your own post-checkout commands at the bottom.
+#
+set -eu
+
+prev=$1
+
+# --- git-worktree-include -----------------------------------------------------
+# Re-materialize git-ignored artifacts (e.g. .venv, node_modules, caches) into a
+# freshly-added worktree. Runs only on a worktree/clone checkout, which git
+# signals by passing the null-ref (an all-zero hash of at least object-id
+# length) as $1. No-ops when run in the main repo.
+if [ -z "$(printf '%s' "$prev" | tr -d '0')" ] && [ "${#prev}" -ge 40 ]; then
+  git-worktree-include sync
+fi
+
+# --- add your own post-checkout commands below --------------------------------
 command -v git-lfs >/dev/null 2>&1 || { printf >&2 "\n%s\n\n" "This repository is configured for Git LFS but 'git-lfs' was not found on your path. If you no longer wish to use Git LFS, remove this hook by deleting the 'post-checkout' file in the hooks directory (set by 'core.hookspath'; usually '.git/hooks')."; exit 2; }
 git lfs post-checkout "$@"

@@ -363,7 +363,7 @@ def generator(name, seed=73):
 
 
 def modern_mine():
-    x, z, yaw = 0.17, 0.37, 0.08
+    x, z, yaw = 0.17, 0.25, 0.08
     loose = [(-0.17, 0.1, 0.02), (0.185, 0.085, 0.026), (0.155, 0.1, 0.013), (-0.135, 0.112, 0.012), (-0.215, 0.066, 0.018), (0.235, 0.055, 0.02)]
     chips = [(-0.18, 0.08, 0.05), (0.18, 0.085, 0.045), (0.25, 0.04, 0.04)]
     rock = ledges("bank")
@@ -376,7 +376,7 @@ def modern_mine():
         at(threshold("bank_sill", 0.068, 4), x, z, yaw),
         at(drive("drive"), x, z, yaw, seat=2 * PORTAL),
         at(floodlights("floodlights"), 0.63, 0.5, -0.25, seat=0.03),
-        at(shack("shack"), -0.28, 0.67, 0.3, seat=0.05),
-        at(generator("generator"), -0.49, 0.55, 0.3, seat=0.03),
+        at(shack("shack"), -0.33, 0.607, 0.3, seat=0.05),
+        at(generator("generator"), -0.715, 0.386, 0.3, seat=0.03),
         *carts.loaded(carts.steel_wagon(carts.CART), carts.WAGON, carts.MODERN, 0.4, 0.73, 0.4),
     ]

@@ -79,23 +79,6 @@ def barrel_lying(p: Part, x, y, z, r=0.02, length=0.05, along_x=True, wood=paint
         p.rod((c[0] - e[0], y, c[2] - e[2]), (c[0] + e[0], y, c[2] + e[2]), r + 0.0015, IRON, sides=10)
 
 
-def haystack(p: Part, x, z, r=0.045, h=0.09, seed=0):
-    """A beehive rick: a bulging drum of hay under a thatched cap."""
-    p.blob((x, h * 0.32, z), r, HAY_GOLD, seed=seed, squash=0.75, jitter=0.08)
-    p.cyl(x, z, r * 0.95, r * 0.95, FOOT * 0.3, h * 0.3, HAY_GOLD, sides=10)
-    p.cyl(x, z, r * 0.98, 0.0, h * 0.5, h, HAY_DARK, sides=10)
-
-
-def bale(p: Part, x, z, w=0.04, d=0.026, h=0.024, yaw=0.0, y=0.0):
-    c, s = math.cos(yaw), math.sin(yaw)
-    pts = []
-    for u in (-w / 2, w / 2):
-        for v in (-d / 2, d / 2):
-            for yy in (y, y + h):
-                pts.append((x + c * u + s * v, yy, z - s * u + c * v))
-    p.hull(pts, HAY_GOLD)
-
-
 def crate(p: Part, x, z, s=0.03, y=0.0, wood=PLANKS):
     p.box(x - s / 2, x + s / 2, y, y + s * 0.8, z - s / 2, z + s / 2, wood, bevel=0.002)
 

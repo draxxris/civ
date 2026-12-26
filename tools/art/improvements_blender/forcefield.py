@@ -22,7 +22,10 @@ from mathutils import Vector
 from .kit_works import GLOW, PAINT, Part, mix, shade, tone
 from .sea_town import fade, lamp
 
-MIDDLE = 0.72  # how far a float's middle lies from the tile's
+# The developer sized the fort down (sizes.json) but wants it to spread as wide as before: the floats and wings are laid
+# this much farther from the tile's middle.
+SPREAD = 0.085
+MIDDLE = 0.72 + SPREAD  # how far a float's middle lies from the tile's
 
 WHITE, WHITE_WORN, WHITE_SHADE = tone(0xDFE3E6), tone(0xF4F5F3), tone(0xB4BCC3)
 GREY, GREY_LIGHT, SEAM = tone(0xC3CAD0), tone(0xD9DEE1), tone(0x5A646D)
@@ -44,11 +47,11 @@ def beam_y(a):
 
 def beam_r(a):
     """The beam's middle leans in over the water, and its tips spread outward."""
-    return 0.672 + 0.16 * (a / TIP) ** 2
+    return 0.672 + SPREAD + 0.16 * (a / TIP) ** 2
 
 
 def foot_r(a):
-    return 0.727 + 0.105 * (a / TIP) ** 2
+    return 0.727 + SPREAD + 0.105 * (a / TIP) ** 2
 
 
 def at(a, y):

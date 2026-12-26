@@ -31,14 +31,27 @@ internal sealed class AirPlanner(AiContext ctx, IAirMissionService air)
     {
         foreach (var city in ctx.CampaignCities.OrderBy(c => ctx.Grid.Distance(unit.Position, c.Position)).ThenBy(c => c.Id))
             if (Mission(unit, AirMissionKind.AirBomb, city.Position)) return;
-        foreach (var tile in ctx.Grid.Range(ctx.Tile(unit.Position), air.AirRange(ctx.Sim, unit.Id))
-            .Where(t => ctx.Sim.State.Plots[t.Value].Bonus is not null && ctx.Sim.State.Plots[t.Value].Improvement is not null).OrderBy(t => t.Value))
+        var plots = ctx.Sim.State.Plots;
+        int team = ctx.Team.Id;
+        foreach (var tile in ctx.Grid.Range(ctx.Tile(unit.Position), air.AirRange(ctx.Sim, unit.Id)))
+        {
+            var plot = plots[tile.Value];
+            if (plot.Bonus is null || plot.Improvement is null) continue;
+            if (plot.Owner is not { } owner || !ctx.Team.Wars.Contains(ctx.Sim.TeamOf(owner).Id) || !plot.Visible.Contains(team)) continue;
             if (Mission(unit, AirMissionKind.AirBomb, ctx.Grid.HexOf(tile))) return;
+        }
     }
 
     private void Strike(Unit unit)
     {
-        foreach (var stack in ctx.Enemies.Where(ctx.Alive).GroupBy(e => e.Position)
+        if (ctx.Def(unit).AirCombat <= 0) return;
+        int range = air.AirRange(ctx.Sim, unit.Id);
+        var plots = ctx.Sim.State.Plots;
+        int team = ctx.Team.Id;
+        foreach (var stack in ctx.Enemies
+            .Where(e => ctx.Alive(e) && ctx.Grid.Distance(unit.Position, e.Position) is >= 1 and var d && d <= range
+                && plots[ctx.Tile(e.Position).Value].Visible.Contains(team))
+            .GroupBy(e => e.Position)
             .OrderByDescending(g => NextToOurCity(g.Key))
             .ThenByDescending(g => g.Max(e => ctx.Def(e).Strength * e.Health)).ThenBy(g => ctx.Tile(g.Key).Value))
             if (Mission(unit, AirMissionKind.AirStrike, stack.Key)) return;
@@ -48,7 +61,8 @@ internal sealed class AirPlanner(AiContext ctx, IAirMissionService air)
 
     private bool Mission(Unit unit, AirMissionKind kind, Hex target)
     {
-        if (!ctx.Issue(new AirMissionCommand { Player = ctx.PlayerId, Unit = unit.Id, Kind = kind, Target = target })) return false;
+        if (air.Validate(ctx.Sim, ctx.PlayerId, unit.Id, kind, target) is not null) return false;
+        if (!ctx.Issue(new AirMissionCommand { Player = ctx.PlayerId, Unit = unit.Id, Kind = kind, Target = ctx.Tile(target) })) return false;
         ctx.MarkActed(unit);
         return true;
     }

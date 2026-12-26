@@ -102,6 +102,10 @@ public sealed class GameRules : IRuleset
     // Seams one feature answers. Null when no loaded mod answers them; rules then apply the base game's default.
     /// <summary>How a computer leader would answer a deal, answered by the computer player, or null without one.</summary>
     public IDealAppraiser? DealAppraiser { get; private set; }
+    /// <summary>Where the computer player would put cities, or null without one: then no game starts with cities.</summary>
+    public ICitySiteSurvey? CitySites { get; private set; }
+    /// <summary>Whether this game's nations began with cities (a simulated start), so play starts past its opening.</summary>
+    public bool StartsWithCities(Simulation sim) => SimulatedStart.Wanted(sim);
     /// <summary>Interception by the feature that flies aircraft, or null without one: then no aircraft can be trained
     /// and no unit stands on intercept.</summary>
     public IAirOperations? AirOperations { get; private set; }
@@ -221,6 +225,7 @@ public sealed class GameRules : IRuleset
         Scores = services.Get<IPlayerScores>().Single();
         Victory = services.Get<IVictoryService>().Single();
         DealAppraiser = services.Get<IDealAppraiser>().SingleOrDefault();
+        CitySites = services.Get<ICitySiteSurvey>().SingleOrDefault();
         AirOperations = services.Get<IAirOperations>().SingleOrDefault();
         TradeLinks = services.Get<ICityTradeLinks>().SingleOrDefault();
         CityUnrest = services.Get<ICityUnrest>().SingleOrDefault();
@@ -255,7 +260,31 @@ public sealed class GameRules : IRuleset
             if (plot.Improvement is { } improvement) _ = content.Get<ImprovementDef>(improvement);
             if (plot.Route is { } route) _ = content.Get<RouteDef>(route);
         }
-        foreach (var unit in sim.State.Units) _ = content.Get<UnitDef>(unit.Type);
+        foreach (var player in sim.State.Players)
+        {
+            if (player.Civilization.Length > 0) _ = content.Get<CivilizationDef>(player.Civilization);
+            if (player.Leader.Length > 0) _ = content.Get<LeaderDef>(player.Leader);
+            foreach (var (category, civic) in player.Civics)
+            {
+                _ = content.Get<CivicOptionDef>(category);
+                _ = content.Get<CivicDef>(civic);
+            }
+        }
+        foreach (var team in sim.State.Teams)
+        {
+            foreach (var tech in team.Techs) _ = content.Get<TechDef>(tech);
+            if (team.Researching is { } researching) _ = content.Get<TechDef>(researching);
+        }
+        foreach (var city in sim.State.Cities)
+        {
+            foreach (var building in city.Buildings) _ = content.Get<BuildingDef>(building);
+            foreach (var specialist in city.Specialists.Keys) _ = content.Get<SpecialistDef>(specialist);
+        }
+        foreach (var unit in sim.State.Units)
+        {
+            _ = content.Get<UnitDef>(unit.Type);
+            foreach (var promotion in unit.Promotions) _ = content.Get<PromotionDef>(promotion);
+        }
     }
 
     /// <inheritdoc/>
