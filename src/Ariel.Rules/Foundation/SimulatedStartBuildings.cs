@@ -14,7 +14,8 @@ internal sealed class SimulatedStartBuildings
 
     private readonly Simulation _sim;
     private readonly EraDef _era;
-    private readonly string[] _candidates;
+    private readonly BuildingDef[] _candidates;
+    private readonly Dictionary<int, BuildingDef[]> _playerCandidates = new();
 
     internal SimulatedStartBuildings(Simulation sim, EraDef era)
     {
@@ -30,7 +31,7 @@ internal sealed class SimulatedStartBuildings
         _candidates = all.All.Where(b => b.Limits.World < 0 && b.Limits.Team < 0 && b.Limits.Player < 0 && !b.Capital
                 && !b.GovernmentCenter && b.Founds is null && !production.Contains(b.DefaultBuilding)
                 && (b.Era ?? all.Get(b.DefaultBuilding).Era) is { } of && earlier.Contains(of))
-            .Select(b => b.Id).Order(StringComparer.Ordinal).ToArray();
+            .OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
     }
 
     /// <summary>What each building would change in the first city of a nation that could produce it. Nations' cities are
@@ -66,12 +67,32 @@ internal sealed class SimulatedStartBuildings
     private void Give(City city, int count, IOrderedEnumerable<Change> ranked, Func<Change, bool> accept)
     {
         if (count <= 0) return;
+        (long Mood, long Health, long Food, long Commerce)? before = null;
         foreach (var change in ranked.ThenBy(c => c.Building, StringComparer.Ordinal).ToArray())
         {
             if (count == 0) return;
-            if (!Available(city, change.Building) || !accept(Measure(city, change.Building, Read(city)))) continue;
-            if (_sim.Rules().CityCommands.Grant(_sim, city, change.Building) is not null) count--;
+            if (!CityReadScope.Run(_sim, _ => Available(city, change.Building)) || !accept(Measure(city, change.Building, before ??= Read(city)))) continue;
+            if (_sim.Rules().CityCommands.Grant(_sim, city, change.Building) is not null)
+            {
+                count--;
+                before = null;
+            }
         }
+    }
+
+    private BuildingDef[] CandidatesFor(int player)
+    {
+        if (_playerCandidates.TryGetValue(player, out var list)) return list;
+        var civ = _sim.Content.Get<CivilizationDef>(_sim.State.PlayerById(player).Civilization);
+        var filtered = new List<BuildingDef>(_candidates.Length);
+        foreach (var b in _candidates)
+        {
+            string? resolved = civ.BuildingOverrides.GetValueOrDefault(b.DefaultBuilding, b.DefaultBuilding);
+            if (resolved != b.Id) continue;
+            if (b.ObsoleteTech is { } obs && _sim.KnowsTech(player, obs)) continue;
+            filtered.Add(b);
+        }
+        return _playerCandidates[player] = filtered.ToArray();
     }
 
     private Change[] Trial(City city)
@@ -79,8 +100,31 @@ internal sealed class SimulatedStartBuildings
         if (_era.SimulatedStartHappinessBuildings + _era.SimulatedStartHealthBuildings + _era.SimulatedStartCommerceBuildings <= 0)
             return [];
         if (!_open.TryGetValue(city.Id, out var open))
-            _open[city.Id] = open = CityReadScope.Run(_sim, _ => _candidates.Where(b => Available(city, b)).ToArray());
-        var changes = new List<Change>();
+        {
+            var candidates = CandidatesFor(city.Owner);
+            _open[city.Id] = open = CityReadScope.Run(_sim, _ =>
+            {
+                var production = _sim.Rules().CityProduction;
+                var can = new Dictionary<string, bool>(candidates.Length, StringComparer.Ordinal);
+                bool CanProduce(string id)
+                {
+                    if (!can.TryGetValue(id, out bool ok))
+                        can[id] = ok = production.CanProduce(_sim, city.Id, "cities:building", id);
+                    return ok;
+                }
+                var available = new List<string>();
+                foreach (var b in candidates)
+                {
+                    if (!CanProduce(b.Id)) continue;
+                    bool replaced = false;
+                    foreach (var r in b.ReplacedBy)
+                        if (CanProduce(r)) { replaced = true; break; }
+                    if (!replaced) available.Add(b.Id);
+                }
+                return available.ToArray();
+            });
+        }
+        var changes = new List<Change>(open.Length);
         (long, long, long, long)? before = null;
         foreach (var building in open)
         {

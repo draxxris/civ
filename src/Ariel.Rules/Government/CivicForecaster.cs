@@ -3,6 +3,7 @@ using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Game;
 using Ariel.Rules.Cities;
+using Ariel.Rules.Economy;
 using CivicDef = Ariel.Content.Schema.CivicDef;
 
 namespace Ariel.Rules.Government;
@@ -19,7 +20,10 @@ internal sealed class CivicForecaster(IGovernmentService government, Simulation 
     // time.
     private readonly bool _reuse = !source.State.Cities.Any(c => c.Owner == player
         && c.Extensions.TryGet<CityRuleState>(source.Content)?.ManualWork == true);
+    private readonly int _rateStep = Math.Max(1, int.TryParse(source.Content.Get<RuleConstantsDef>().All.Single().Raw
+        .GetValueOrDefault("COMMERCE_PERCENT_CHANGE_INCREMENTS", "5"), out int step) ? step : 5);
     private Simulation? _fork;
+    private string? _lastCabinet;
     private readonly Dictionary<string, CivicSnapshot> _answered = new(StringComparer.Ordinal);
     private CivicSnapshot? _before;
     private bool _detailed;
@@ -38,13 +42,17 @@ internal sealed class CivicForecaster(IGovernmentService government, Simulation 
     private CivicSnapshot Evaluate(SortedDictionary<string, string> cabinet, int anarchyTurns, bool detail)
     {
         // A caller that builds a cabinet up asks about the one it settled on again.
-        string asked = $"{anarchyTurns} {detail} {string.Join(' ', cabinet.Values)}";
+        string cabinetKey = string.Join(' ', cabinet.Values);
+        string asked = $"{anarchyTurns} {detail} {cabinetKey}";
         if (_answered.TryGetValue(asked, out var answer)) return answer;
-        if (_fork is null || !_reuse) _fork = source.ForkPreview();
+        bool fresh = _fork is null || !_reuse;
+        if (fresh) { _fork = source.ForkPlayerPreview(player); _lastCabinet = null; }
+        bool assignWork = fresh || _lastCabinet != cabinetKey;
         // Through a command, so the copy drops whatever it had worked out under the civics asked about before.
-        if (!_fork.TryApply(new PreviewCivicsCommand { Player = player, Cabinet = cabinet, AnarchyTurns = anarchyTurns },
+        if (!_fork!.TryApply(new PreviewCivicsCommand { Player = player, Cabinet = cabinet, AnarchyTurns = anarchyTurns, AssignWork = assignWork },
                 out var error))
             throw new InvalidOperationException(error);
+        _lastCabinet = cabinetKey;
         return _answered[asked] = Measure(_fork, detail);
     }
 
@@ -53,35 +61,40 @@ internal sealed class CivicForecaster(IGovernmentService government, Simulation 
         using var span = sim.OpenReadSpan();
         var rules = sim.Rules();
         var economy = rules.Economy;
-        var result = economy.Calculate(sim, player);
+        var (result, economyForecast) = economy is PlayerEconomy pe
+            ? pe.CalculateWithForecast(sim, player)
+            : (economy.Calculate(sim, player), economy.Forecast(sim, player));
         var owned = sim.State.Cities.Where(c => c.Owner == player).OrderBy(c => c.Id).ToArray();
-        var budget = new SortedDictionary<string, long>(StringComparer.Ordinal);
-        void Add(SortedDictionary<string, long> into, string key, long amount) => into[key] = into.GetValueOrDefault(key) + amount;
-        foreach (var line in detail ? result.Ledger.Lines : [])
-            if (line.Key.StartsWith("economy:", StringComparison.Ordinal)
-                    ? !line.Key.EndsWith("_percent", StringComparison.Ordinal) || line.Source == "economy:rules"
-                    : true)
-                Add(budget, line.Key, line.Amount);
+        SortedDictionary<string, long>? budget = detail ? new(StringComparer.Ordinal) : null;
+        static void Add(SortedDictionary<string, long> into, string key, long amount) => into[key] = into.GetValueOrDefault(key) + amount;
+        if (budget is not null)
+            foreach (var line in result.Ledger.Lines)
+                if (line.Key.StartsWith("economy:", StringComparison.Ordinal)
+                        ? !line.Key.EndsWith("_percent", StringComparison.Ordinal) || line.Source == "economy:rules"
+                        : true)
+                    Add(budget, line.Key, line.Amount);
         var cities = ImmutableArray.CreateBuilder<CivicCityState>(owned.Length);
-        var modifiers = new SortedDictionary<string, long>(StringComparer.Ordinal);
+        SortedDictionary<string, long>? modifiers = detail ? new(StringComparer.Ordinal) : null;
         foreach (var city in owned)
         {
             // Where the income comes from: the sliders' share of the city's commerce, or what buildings and specialists
             // give of their own.
-            if (detail) foreach (var line in economy.CalculateCity(sim, city.Id).Ledger.Lines)
+            if (budget is not null) foreach (var line in economy.CalculateCity(sim, city.Id).Ledger.Lines)
                 if (line.Source is "economy:slider" or "economy:direct" or "economy:process") Add(budget, line.Key, line.Amount);
             var yields = rules.CityYields.Calculate(sim, city.Id).Yields;
             var mood = rules.CityWellbeing.Calculate(sim, city.Id);
             cities.Add(new(city.Id, yields.Food, rules.CityGrowth.Calculate(sim, city.Id).Difference, yields.Production,
                 yields.Commerce, mood.Happy, mood.Unhappy, mood.Angry, mood.Healthy, mood.Unhealthy));
-            if (detail) foreach (var (key, amount) in CityData.Effects(sim, city).Ledger.Totals) Add(modifiers, key, amount);
+            if (modifiers is not null) foreach (var (key, amount) in CityData.Effects(sim, city).Ledger.Totals) Add(modifiers, key, amount);
         }
-        var effects = modifiers.Select(p => new LedgerLine("city", p.Key, p.Value))
-            .Concat(detail ? PlayerEffects(sim) : []);
+        Ledger budgetLedger = budget is not null ? new(budget.Select(p => new LedgerLine("economy", p.Key, p.Value))) : new([]);
+        Ledger effectsLedger = modifiers is not null
+            ? new(modifiers.Select(p => new LedgerLine("city", p.Key, p.Value)).Concat(PlayerEffects(sim)))
+            : new([]);
         var hurries = sim.State.PlayerById(player).Civics.Values.SelectMany(id => sim.Content.Get<CivicDef>(id).Hurrys)
             .Where(h => h.Value).Select(h => h.Key).Distinct().Order(StringComparer.Ordinal).ToImmutableArray();
-        return new(result.CommerceHundredths, result.Income, result.Expenses, result.NetGold, FullRate(sim, economy),
-            new(budget.Select(p => new LedgerLine("economy", p.Key, p.Value))), new(effects), cities.ToImmutable(), hurries,
+        return new(result.CommerceHundredths, result.Income, result.Expenses, result.NetGold, FullRate(sim, economy, economyForecast),
+            budgetLedger, effectsLedger, cities.ToImmutable(), hurries,
             Costs(result));
     }
 
@@ -96,13 +109,10 @@ internal sealed class CivicForecaster(IGovernmentService government, Simulation 
         ModifierSink.Collect(new(sim, ModifierScope.Player, player)).Ledger.Totals
             .OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new LedgerLine("player", p.Key, p.Value));
 
-    private long FullRate(Simulation sim, IPlayerEconomyService economy)
+    private long FullRate(Simulation sim, IPlayerEconomyService economy, IEconomyForecast forecast)
     {
-        var forecast = economy.Forecast(sim, player);
         var commerce = sim.Rules().Commerce;
-        int step = Math.Max(1, int.TryParse(sim.Content.Get<RuleConstantsDef>().All.Single().Raw
-            .GetValueOrDefault("COMMERCE_PERCENT_CHANGE_INCREMENTS", "5"), out int value) ? value : 5);
-        for (int gold = 100; gold > 0; gold -= step)
+        for (int gold = 100; gold > 0; gold -= _rateStep)
         {
             var rates = commerce.Zero.With(FoundationCommerce.GoldKey, gold).With(FoundationCommerce.ResearchKey, 100 - gold);
             if (economy.ValidateRates(sim, player, rates) is null) return forecast.NetGold(rates);
@@ -117,6 +127,7 @@ internal sealed class PreviewCivicsCommand : GameCommand
 {
     public required IReadOnlyDictionary<string, string> Cabinet { get; init; }
     public int AnarchyTurns { get; init; }
+    public bool AssignWork { get; init; } = true;
     public override string? Validate(Simulation sim) => null;
     public override void Apply(Simulation sim)
     {
@@ -125,6 +136,6 @@ internal sealed class PreviewCivicsCommand : GameCommand
         var state = owner.Extensions.Get<GovernmentPlayerState>(sim.Content) ?? new();
         state.StartRevolution(AnarchyTurns, AnarchyTurns);
         owner.Extensions.Set(sim.Content, state);
-        sim.Rules().CityWork.AssignPlayer(sim, Player);
+        if (AssignWork) sim.Rules().CityWork.AssignPlayer(sim, Player);
     }
 }

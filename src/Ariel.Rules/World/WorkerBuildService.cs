@@ -13,6 +13,7 @@ public sealed class WorkerOrder
 internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildService, IPlayerTurnSystem
 {
     private readonly BuildEligibility _eligibility = new(water);
+    private readonly PlotYieldService _yields = new(water);
     public string Id => "world:workers";
     public int Order => TurnPhase.Units;
     /// <summary>A worker's turn adds build progress, spends the worker's moves and drops an order it can no longer
@@ -49,8 +50,16 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
     public WorkerBuildPreview PreviewAllowed(Simulation sim, int player, TileId tile, string build)
     {
         var proposed = Projected(sim, tile, build);
-        var yields = new PlotYieldService(water).CalculatePlot(sim, player, tile, proposed).Yields;
+        var yields = _yields.CalculatePlot(sim, player, tile, proposed).Yields;
         return new(null, yields, RequiredWork(sim, tile, build));
+    }
+    /// <summary>Projected yields and whether the build clears the plot's feature, without computing work time.</summary>
+    internal YieldVector PreviewYields(Simulation sim, int player, TileId tile, string build, out bool clearsFeature)
+    {
+        var plot = sim.State.Plots[tile.Value];
+        var proposed = Projected(sim, tile, build);
+        clearsFeature = plot.Feature is not null && proposed.Feature is null;
+        return _yields.CalculatePlot(sim, player, tile, proposed).Yields;
     }
     public Plot Projected(Simulation sim, TileId tile, string buildId)
     {

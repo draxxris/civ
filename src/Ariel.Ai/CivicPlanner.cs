@@ -73,6 +73,7 @@ internal sealed class CivicPlanner(AiContext ctx)
         // In anarchy or the cooldown after a revolution the rules refuse every cabinet, so no option has a change.
         if (government.ValidateRevolution(ctx.Sim, ctx.PlayerId) is not null) return ([], false);
         bool losing = (AiIntent.EconomicStatus(ctx) & (AiIntent.UnpaidGold | AiIntent.InStrike | AiIntent.Deficit)) != 0;
+        if (!losing && !Due(first)) return ([], false);
         var options = new List<(int Promise, List<CivicDef> Civics)>();
         var ranked = new List<(CivicDef Civic, int Gain)>();
         bool promising = false;
@@ -94,7 +95,7 @@ internal sealed class CivicPlanner(AiContext ctx)
             promising |= ranked[0].Gain >= GainThreshold;
             options.Add((ranked[0].Gain, ranked.Take(losing ? CandidatesWhenLosing : CandidatesPerOption).Select(r => r.Civic).ToList()));
         }
-        if (!promising && !losing || !losing && !Due(first)) return ([], false);
+        if (!promising && !losing) return ([], false);
         return Choose(government, options.OrderByDescending(o => o.Promise)
             .ThenBy(o => o.Civics[0].Id, StringComparer.Ordinal).Select(o => o.Civics), losing);
     }
@@ -181,7 +182,7 @@ internal sealed class CivicPlanner(AiContext ctx)
     /// specialists), so it is not counted twice.</param>
     internal int Score(CivicDef c, bool measured = false)
     {
-        var (cities, scale, atWar) = _empire ??= new(ctx);
+        var (cities, scale, atWar, cityCount, totalPop) = _empire ??= new(ctx);
         int score = Math.Clamp(c.AiWeight, -100, 100) + ctx.FlavorScore(c.Flavors);
         if (ctx.Leader?.FavoriteCivic == c.Id) score += 120;
         int City(string key) => (int)c.Effects.Total(ModifierScope.City, key);
@@ -200,8 +201,6 @@ internal sealed class CivicPlanner(AiContext ctx)
         if (ctx.Strategy is { } strategy)
         {
             // Average population as a total over a count, so the weights below stay in whole numbers.
-            int cityCount = ctx.Cities.Count;
-            long totalPop = ctx.Cities.Sum(city => (long)city.Population);
             if (c.Hurrys.GetValueOrDefault("cities:hurry_population"))
             {
                 // Slavery shines early when cities are small and hammer-poor, then decays to 0 as cities mature.
@@ -228,10 +227,17 @@ internal sealed class CivicPlanner(AiContext ctx)
     /// <summary>What every civic's score reads of the empire, the same for each: its city count, the scale effects are
     /// weighed at, and whether it is at war with another civilization. Read on the first score of a planner, which
     /// lives for one review.</summary>
-    private readonly record struct Empire(int Cities, int Scale, bool AtWar)
+    private readonly record struct Empire(int Cities, int Scale, bool AtWar, int CityCount, long TotalPop)
     {
-        public Empire(AiContext ctx) : this(Math.Max(1, ctx.Cities.Count), ctx.AtWarWithPlayers) { }
-        private Empire(int cities, bool atWar) : this(cities, Math.Max(1, (cities + 1) / 2), atWar) { }
+        public Empire(AiContext ctx) : this(Math.Max(1, ctx.Cities.Count), ctx.AtWarWithPlayers, ctx.Cities.Count, SumPop(ctx.Cities)) { }
+        private Empire(int cities, bool atWar, int cityCount, long totalPop)
+            : this(cities, Math.Max(1, (cities + 1) / 2), atWar, cityCount, totalPop) { }
+        private static long SumPop(IReadOnlyList<City> cities)
+        {
+            long sum = 0;
+            for (int i = 0; i < cities.Count; i++) sum += cities[i].Population;
+            return sum;
+        }
     }
     private Empire? _empire;
 

@@ -37,7 +37,7 @@ internal sealed class SitePlanner
         {
             Revision = planner.ctx.Revision;
             OwnAreas = planner.ctx.Cities.Select(c => planner.ctx.Sim.State.PlotAt(c.Position).AreaId).ToHashSet();
-            TileValue = new(() => BuildTileValues(planner.ctx));
+            TileValue = new(() => planner._surveying ? FilledUncomputed(planner.ctx.Sim.State.Plots.Length) : BuildTileValues(planner.ctx));
             Claimed = new(() => BuildClaimed(planner.ctx));
             Excluded = new(planner.BuildExcluded);
             Distances = new(planner.BuildDistances);
@@ -59,8 +59,11 @@ internal sealed class SitePlanner
     /// <summary>The highest-scoring of the candidates, whatever its score; ties go to the lower tile.</summary>
     public Site? Best(IEnumerable<TileId> candidates)
     {
+        var list = candidates as IReadOnlyList<TileId> ?? candidates.ToArray();
+        if (list.Count == 0) return null;
         var segment = Current;
-        return candidates.Select(t => Score(t, segment)).OrderByDescending(s => s.Score).ThenBy(s => s.Tile.Value).FirstOrDefault();
+        if (_surveying) PopulateTileValues(segment.TileValue.Value, list);
+        return list.Select(t => Score(t, segment)).OrderByDescending(s => s.Score).ThenBy(s => s.Tile.Value).FirstOrDefault();
     }
 
     private Segment Current
@@ -194,7 +197,8 @@ internal sealed class SitePlanner
         var candidates = CandidateTiles(segment.Excluded.Value, segment.OwnAreas).ToArray();
         if (candidates.Length == 0) return [];
         // Build the shared tables once before scoring threads read them.
-        _ = segment.TileValue.Value;
+        var tileValues = segment.TileValue.Value;
+        if (_surveying) PopulateTileValues(tileValues, candidates);
         _ = segment.Claimed.Value;
         _ = segment.Distances.Value;
         return ParallelScoring.Select(ctx.Sim, candidates, ParallelSites, tile => Score(tile, segment)).Where(s => s.Score >= MinSiteScore)
@@ -279,8 +283,10 @@ internal sealed class SitePlanner
     private Distances BuildDistances()
     {
         var rivals = ctx.Sim.State.Cities.Where(c => c.Owner != ctx.PlayerId && Known(ctx.Tile(c.Position))).ToList();
-        var rivalDistance = rivals.Count == 0 ? FilledDistances(int.MaxValue) : NearestCityDistances(rivals);
-        return new(NearestCityDistances(ctx.Cities), rivalDistance);
+        var rivalDistance = rivals.Count == 0 ? FilledDistances(int.MaxValue) : NearestCityDistances(rivals, ContestedRange + 1);
+        // A survey scores only sites within reach of a city. Play also scores far and overseas sites, which need the
+        // true distance.
+        return new(NearestCityDistances(ctx.Cities, _surveying ? SearchRadius : int.MaxValue), rivalDistance);
     }
 
     private int[] FilledDistances(int value)
@@ -290,7 +296,7 @@ internal sealed class SitePlanner
         return distance;
     }
 
-    private int[] NearestCityDistances(IReadOnlyList<City> cities)
+    private int[] NearestCityDistances(IReadOnlyList<City> cities, int maxDistance)
     {
         var distance = new int[ctx.Grid.Count];
         if (cities.Count == 0) return distance;
@@ -304,13 +310,31 @@ internal sealed class SitePlanner
         }
         // Multi-source unit-cost search uses the same clipped, wrapped hex geometry as distance queries.
         while (frontier.TryDequeue(out var tile))
+        {
+            int nextDist = distance[tile.Value] + 1;
+            if (nextDist > maxDistance) continue;
             foreach (var next in ctx.Grid.Neighbors(tile))
             {
-                if (distance[next.Value] <= distance[tile.Value] + 1) continue;
-                distance[next.Value] = distance[tile.Value] + 1;
-                frontier.Enqueue(next);
+                if (distance[next.Value] <= nextDist) continue;
+                distance[next.Value] = nextDist;
+                if (nextDist < maxDistance) frontier.Enqueue(next);
             }
+        }
         return distance;
+    }
+
+    private static int[] FilledUncomputed(int count)
+    {
+        var values = new int[count];
+        Array.Fill(values, -1);
+        return values;
+    }
+
+    private void PopulateTileValues(int[] values, IReadOnlyList<TileId> candidates)
+    {
+        for (int i = 0; i < candidates.Count; i++)
+            foreach (var t in ctx.Grid.Range(candidates[i], 3))
+                if (values[t.Value] < 0) values[t.Value] = PlotValue(ctx, t);
     }
 
     private static int[] BuildTileValues(AiContext ctx) =>

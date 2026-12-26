@@ -13,15 +13,19 @@ internal static class SimulatedStartLand
 {
     private enum Kind { Food, Production, Settlement }
 
-    private readonly record struct Choice(TileId Tile, string Build, bool Clears, YieldVector After);
+    private readonly record struct Choice(TileId Tile, string Build, bool Clears, bool CarriesIrrigation, YieldVector After);
+
+    private readonly record struct BuildEntry(string Id, BuildDef Build, ImprovementDef Improvement, bool IsHead);
 
     /// <summary>How far one city has come: the size being provided for, the largest that has held, and what it has laid.</summary>
-    private sealed class Plan(City city)
+    private sealed class Plan(City city, IReadOnlyList<TileId> workArea)
     {
         internal City City { get; } = city;
+        internal IReadOnlyList<TileId> WorkArea { get; } = workArea;
+        internal Plan[] Overlapping { get; set; } = [];
         internal int Ceiling { get; } = city.Population;
         internal int Size = 1, Held, Production, Settlements;
-        internal bool Done;
+        internal bool Done, Dirty;
         internal int Laid;
     }
 
@@ -29,28 +33,70 @@ internal static class SimulatedStartLand
     /// out to one tile a citizen, then try the next. A city is left at the largest size that held.</summary>
     internal static void Improve(Simulation sim, EraDef era, IReadOnlyList<City> cities, IReadOnlyList<string> production)
     {
-        var builds = Builds(sim.Content);
-        var heads = SettlementHeads(sim.Content);
-        // What can be built on a tile changes only when it or a neighbour is built on.
+        var allBuilds = Builds(sim.Content, SettlementHeads(sim.Content));
+        var playerBuilds = new Dictionary<int, BuildEntry[]>();
+        // What can be built on a tile changes only when it or an irrigation-carrying neighbour is built on.
         var tiles = new Dictionary<int, Choice?[]>();
-        var plans = cities.Select(c => new Plan(c)).ToArray();
-        foreach (var city in cities) Resize(sim, city, 1);
+        var cityWork = sim.Rules().CityWork;
+        var plans = new Plan[cities.Count];
+        var plansByOwner = new Dictionary<int, List<Plan>>();
+        for (int i = 0; i < cities.Count; i++)
+        {
+            var city = cities[i];
+            var plan = new Plan(city, cityWork.WorkArea(sim, city.Id));
+            plans[i] = plan;
+            if (!plansByOwner.TryGetValue(city.Owner, out var own)) plansByOwner[city.Owner] = own = new();
+            own.Add(plan);
+            Resize(sim, city, 1);
+        }
+        foreach (var own in plansByOwner.Values)
+            for (int i = 0; i < own.Count; i++)
+            {
+                var tileA = sim.State.Grid.TileAt(own[i].City.Position);
+                var overlaps = new List<Plan>();
+                for (int j = 0; j < own.Count; j++)
+                    if (i != j && sim.State.Grid.Distance(tileA, sim.State.Grid.TileAt(own[j].City.Position)) <= 6)
+                        overlaps.Add(own[j]);
+                own[i].Overlapping = overlaps.ToArray();
+            }
         bool cleared = false;
         while (plans.Any(p => !p.Done))
             foreach (var plan in plans)
-                if (!plan.Done) cleared |= Step(sim, era, plan, builds, heads, tiles, production);
+                if (!plan.Done)
+                {
+                    if (!playerBuilds.TryGetValue(plan.City.Owner, out var builds))
+                        playerBuilds[plan.City.Owner] = builds = FilterBuilds(sim, plan.City.Owner, allBuilds);
+                    cleared |= Step(sim, era, plan, builds, tiles, production);
+                }
         if (cleared) sim.Rules().Visibility.Recompute(sim);
     }
 
+    private static BuildEntry[] FilterBuilds(Simulation sim, int player, BuildEntry[] all)
+    {
+        var filtered = new List<BuildEntry>(all.Length);
+        foreach (var entry in all)
+        {
+            if (entry.Build.ObsoleteTech is { } obs && sim.KnowsTech(player, obs)) continue;
+            if (entry.Improvement.PrereqTech is { } req && !sim.KnowsTech(player, req)) continue;
+            filtered.Add(entry);
+        }
+        return filtered.ToArray();
+    }
+
     /// <summary>Lay at most one improvement for the city, or finish it. Returns whether ground was cleared.</summary>
-    private static bool Step(Simulation sim, EraDef era, Plan plan, string[] builds, HashSet<string> heads,
+    private static bool Step(Simulation sim, EraDef era, Plan plan, BuildEntry[] builds,
         Dictionary<int, Choice?[]> tiles, IReadOnlyList<string> production)
     {
         var city = plan.City;
         while (true)
         {
-            Resize(sim, city, plan.Size);
-            bool holds = SimulatedStartSizes.Holds(sim, city);
+            if (plan.Dirty || city.Population != plan.Size)
+            {
+                Resize(sim, city, plan.Size);
+                foreach (var other in plan.Overlapping) other.Dirty = true;
+                plan.Dirty = false;
+            }
+            bool holds = SimulatedStartSizes.Holds(sim, city, out bool angry);
             if (holds && plan.Laid >= plan.Size)
             {
                 plan.Held = plan.Size;
@@ -60,25 +106,38 @@ internal static class SimulatedStartLand
             }
             // Anger is not cured by food. A settlement comes first, then production and settlements in turn.
             Kind[] wanted = !holds
-                ? sim.Rules().CityWellbeing.Calculate(sim, city.Id).Angry > 0 ? [] : [Kind.Food]
+                ? angry ? [] : [Kind.Food]
                 : plan.Settlements <= plan.Production
                     ? [Kind.Settlement, Kind.Production, Kind.Food] : [Kind.Production, Kind.Settlement, Kind.Food];
-            if (Pick(sim, city, builds, heads, tiles, wanted) is not var (kind, choice))
+            if (Pick(sim, plan, builds, tiles, wanted) is not var (kind, choice))
             {
-                if (!holds && plan.Held == 0 && SimulatedStartSizes.Fallback(sim, city, production)) continue;
+                if (!holds && plan.Held == 0 && SimulatedStartSizes.Fallback(sim, city, production))
+                {
+                    plan.Dirty = true;
+                    continue;
+                }
                 if (!holds) break;
                 plan.Laid = plan.Size;
                 continue;
             }
             sim.Rules().WorkerBuilds.Lay(sim, choice.Tile, choice.Build);
             tiles.Remove(choice.Tile.Value);
-            foreach (var next in sim.State.Grid.Range(choice.Tile, 1)) tiles.Remove(next.Value);
+            if (choice.CarriesIrrigation)
+                foreach (var next in sim.State.Grid.Range(choice.Tile, 1)) tiles.Remove(next.Value);
             if (kind == Kind.Settlement) { Grow(sim, city.Owner, choice.Tile, era.SimulatedStartSettlementGrowth); plan.Settlements++; }
             if (kind == Kind.Production) plan.Production++;
             plan.Laid++;
+            plan.Dirty = true;
+            foreach (var other in plan.Overlapping) other.Dirty = true;
             return choice.Clears;
         }
-        Resize(sim, city, Math.Max(1, plan.Held));
+        int finalSize = Math.Max(1, plan.Held);
+        if (plan.Dirty || city.Population != finalSize)
+        {
+            Resize(sim, city, finalSize);
+            foreach (var other in plan.Overlapping) other.Dirty = true;
+            plan.Dirty = false;
+        }
         plan.Done = true;
         return false;
     }
@@ -91,14 +150,20 @@ internal static class SimulatedStartLand
 
     /// <summary>Every build that lays an improvement and changes nothing else about the ground, and that some worker in
     /// the loaded content can perform.</summary>
-    private static string[] Builds(ContentDb content)
+    private static BuildEntry[] Builds(ContentDb content, HashSet<string> heads)
     {
         var performed = content.Get<UnitDef>().All.Where(u => u.WorkRate > 0)
             .SelectMany(u => u.Builds.Where(b => b.Value).Select(b => b.Key)).ToHashSet(StringComparer.Ordinal);
         return content.Get<BuildDef>().All
             .Where(b => b.ImprovementType is not null && b.TerrainChange is null && b.FeatureChange is null
                 && b.Dismantles is null && !b.Kill && performed.Contains(b.Id))
-            .Select(b => b.Id).Order(StringComparer.Ordinal).ToArray();
+            .OrderBy(b => b.Id, StringComparer.Ordinal)
+            .Select(b =>
+            {
+                var improvement = content.Get<ImprovementDef>(b.ImprovementType!);
+                return new BuildEntry(b.Id, b, improvement, heads.Contains(improvement.Id));
+            })
+            .ToArray();
     }
 
     /// <summary>The improvements that start a settlement line: nothing upgrades into them, they upgrade, and what they
@@ -114,47 +179,65 @@ internal static class SimulatedStartLand
     }
 
     /// <summary>The best build of the first wanted kind the city has room for. Improved tiles are left alone.</summary>
-    private static (Kind, Choice)? Pick(Simulation sim, City city, string[] builds, HashSet<string> heads,
+    private static (Kind, Choice)? Pick(Simulation sim, Plan plan, BuildEntry[] builds,
         Dictionary<int, Choice?[]> tiles, Kind[] wanted)
     {
         if (wanted.Length == 0) return null;
-        var best = new Choice?[3];
-        foreach (var tile in sim.Rules().CityWork.WorkArea(sim, city.Id))
+        var city = plan.City;
+        return CityReadScope.Run(sim, _ =>
         {
-            var plot = sim.State.Plots[tile.Value];
-            if (plot.Owner != city.Owner || plot.Improvement is not null
-                || sim.State.CityAt(sim.State.Grid.HexOf(tile)) is not null) continue;
-            if (!tiles.TryGetValue(tile.Value, out var here)) tiles[tile.Value] = here = CityReadScope.Run(sim, _ => On(sim, city.Owner, tile, builds, heads));
-            for (int k = 0; k < best.Length; k++)
-                if (here[k] is { } choice && (best[k] is not { } held || Better(choice, held))) best[k] = choice;
-        }
-        foreach (var kind in wanted)
-            if (best[(int)kind] is { } choice) return (kind, choice);
-        return null;
+            var best = new Choice?[3];
+            var area = plan.WorkArea;
+            for (int i = 0; i < area.Count; i++)
+            {
+                var tile = area[i];
+                var plot = sim.State.Plots[tile.Value];
+                if (plot.Owner != city.Owner || plot.Improvement is not null
+                    || sim.State.CityAtTile(tile) is not null) continue;
+                if (!tiles.TryGetValue(tile.Value, out var here))
+                    tiles[tile.Value] = here = On(sim, city.Owner, tile, builds);
+                for (int k = 0; k < best.Length; k++)
+                    if (here[k] is { } choice && (best[k] is not { } held || Better(choice, held))) best[k] = choice;
+            }
+            foreach (var kind in wanted)
+                if (best[(int)kind] is { } choice) return ((Kind, Choice)?)(kind, choice);
+            return null;
+        });
     }
 
     /// <summary>The tile's best build of each kind. Ground that need not be cleared comes first, then the richest result,
     /// and a resource takes only what <see cref="Works"/> allows.</summary>
-    private static Choice?[] On(Simulation sim, int player, TileId tile, string[] builds, HashSet<string> heads)
+    private static Choice?[] On(Simulation sim, int player, TileId tile, BuildEntry[] builds)
     {
         var worker = sim.Rules().WorkerBuilds;
+        var workerImpl = worker as WorkerBuildService;
         var plot = sim.State.Plots[tile.Value];
+        bool isWater = Geography.Water(sim.Content, plot);
         var best = new Choice?[3];
         string? resource = PlotYieldService.RevealedBonus(sim, player, plot)?.Id;
         YieldVector? before = null;
-        foreach (var build in builds)
+        for (int i = 0; i < builds.Length; i++)
         {
-            string improvement = sim.Content.Get<BuildDef>(build).ImprovementType!;
-            if (resource is not null && !Works(sim.Content.Get<ImprovementDef>(improvement), resource)) continue;
-            if (worker.ValidateUnmanned(sim, player, tile, build) is not null) continue;
-            var after = worker.PreviewAllowed(sim, player, tile, build).Yields;
+            var entry = builds[i];
+            if (entry.Improvement.IsWater != isWater) continue;
+            if (resource is not null && !Works(entry.Improvement, resource)) continue;
+            if (worker.ValidateUnmanned(sim, player, tile, entry.Id) is not null) continue;
+            YieldVector after;
+            bool clears;
+            if (workerImpl is not null)
+                after = workerImpl.PreviewYields(sim, player, tile, entry.Id, out clears);
+            else
+            {
+                after = worker.PreviewAllowed(sim, player, tile, entry.Id).Yields;
+                clears = plot.Feature is not null && worker.Projected(sim, tile, entry.Id).Feature is null;
+            }
             before ??= sim.Rules().PlotYields.Calculate(sim, player, tile).Yields;
             var gain = before.Value;
-            Kind? kind = heads.Contains(improvement) ? Kind.Settlement
+            Kind? kind = entry.IsHead ? Kind.Settlement
                 : after.Food > gain.Food ? Kind.Food
                 : after.Food == gain.Food && after.Production > gain.Production ? Kind.Production : null;
             if (kind is not { } k) continue;
-            var choice = new Choice(tile, build, plot.Feature is not null && worker.Projected(sim, tile, build).Feature is null, after);
+            var choice = new Choice(tile, entry.Id, clears, entry.Improvement.CarriesIrrigation, after);
             if (best[(int)k] is not { } held || Better(choice, held)) best[(int)k] = choice;
         }
         return best;

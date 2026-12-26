@@ -110,12 +110,16 @@ public sealed partial class Simulation
         Content.Ruleset.Complete(this);
         StartGame();
     }
-    internal Simulation(ContentDb content, SimulationSettings settings, GameState state, DeterministicRng rng)
+    internal Simulation(ContentDb content, SimulationSettings settings, GameState state, DeterministicRng rng, List<ITurnSystem>? systems = null)
     {
         Content = content; Settings = settings; State = state; Rng = rng;
-        _systems = content.TurnSystems.All.OrderBy(s => s.Order).ThenBy(s => s.Id, StringComparer.Ordinal).ToList();
-        if (_systems.Any(s => s.Order >= TurnPhase.PlayerBegin && s.Order < TurnPhase.Map && s is not IPlayerTurnSystem))
-            throw new InvalidDataException("Player phase systems must implement IPlayerTurnSystem");
+        if (systems is not null) _systems = systems;
+        else
+        {
+            _systems = content.TurnSystems.All.OrderBy(s => s.Order).ThenBy(s => s.Id, StringComparer.Ordinal).ToList();
+            if (_systems.Any(s => s.Order >= TurnPhase.PlayerBegin && s.Order < TurnPhase.Map && s is not IPlayerTurnSystem))
+                throw new InvalidDataException("Player phase systems must implement IPlayerTurnSystem");
+        }
         Events = new(this);
     }
     private void InitializePlayers()
@@ -245,10 +249,25 @@ public sealed partial class Simulation
         return fork;
     }
 
+    /// <summary>A preview copy that clones only the named player and its cities, sharing plots, units, teams, other
+    /// players and cities, and sight state. Use only when commands on the copy mutate nothing outside that player and
+    /// its cities (and never recompute sight).</summary>
+    public Simulation ForkPlayerPreview(int playerId)
+    {
+        var (a, b, c, d) = Rng.State;
+        return new Simulation(Content, Settings, State.CloneForPlayer(playerId), DeterministicRng.Restore(a, b, c, d), _systems)
+        {
+            Profiler = Profiler,
+            VerifyReadEpochs = VerifyReadEpochs,
+            VerifyWrites = VerifyWrites,
+            IsParallelAiTurn = true,
+        };
+    }
+
     private Simulation Fork(bool record)
     {
         var (a, b, c, d) = Rng.State;
-        var fork = new Simulation(Content, Settings, State.Clone(), DeterministicRng.Restore(a, b, c, d))
+        var fork = new Simulation(Content, Settings, State.Clone(), DeterministicRng.Restore(a, b, c, d), _systems)
         {
             _recordedCommands = record ? new() : null,
             Profiler = Profiler,

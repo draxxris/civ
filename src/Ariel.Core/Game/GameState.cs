@@ -191,11 +191,11 @@ public sealed class GameState
     public TurnOrder TurnOrder { get; set; } = new();
     private HexGrid? _grid;
     private readonly Dictionary<int, Player> _players = new();
-    private readonly Dictionary<int, Team> _teams = new();
-    private readonly Dictionary<int, Unit> _units = new();
+    private Dictionary<int, Team> _teams = new();
+    private Dictionary<int, Unit> _units = new();
     private readonly Dictionary<int, City> _cities = new();
     private readonly Dictionary<TileId, City> _cityPlots = new();
-    private readonly Dictionary<TileId, SortedDictionary<int, Unit>> _unitPlots = new();
+    private Dictionary<TileId, SortedDictionary<int, Unit>> _unitPlots = new();
     /// <summary>Geometry derived from the map specification.</summary>
     [JsonIgnore] public HexGrid Grid => _grid ??= new HexGrid(Map);
     private AreaSizes? _areaSizes;
@@ -457,6 +457,43 @@ public sealed class GameState
             _grid = Grid,
         };
         copy.IndexEntities();
+        return copy;
+    }
+    /// <summary>Shallow copy for single-player previews (such as policy forecasting) that only mutate the named player
+    /// and its cities; plots, teams, units, game-wide extensions, turn order, and every other player and city are
+    /// shared by reference. Do not mutate any shared entity or add/remove teams or units on the copy.</summary>
+    internal GameState CloneForPlayer(int playerId)
+    {
+        var players = new List<Player>(Players.Count);
+        for (int i = 0; i < Players.Count; i++)
+        {
+            var p = Players[i];
+            players.Add(p.Id == playerId ? p.Clone() : p);
+        }
+        var cities = new List<City>(Cities.Count);
+        for (int i = 0; i < Cities.Count; i++)
+        {
+            var c = Cities[i];
+            cities.Add(c.Owner == playerId ? c.Clone() : c);
+        }
+        var copy = new GameState
+        {
+            Turn = Turn, Map = Map, NextCityId = NextCityId, NextUnitId = NextUnitId,
+            Plots = Plots,
+            Players = players,
+            Teams = Teams,
+            Cities = cities,
+            Units = Units,
+            Extensions = Extensions,
+            TurnOrder = TurnOrder,
+            _grid = Grid,
+            _teams = _teams,
+            _units = _units,
+            _unitPlots = _unitPlots,
+            _areaSizes = _areaSizes,
+        };
+        foreach (var p in players) copy._players.Add(p.Id, p);
+        foreach (var c in cities) copy.IndexCity(c);
         return copy;
     }
     /// <summary>Take over the contents of an unshared copy made by <see cref="Clone"/>. Entity objects are replaced by

@@ -28,11 +28,27 @@ internal static class SimulatedStart
         var era = sim.Content.Get<EraDef>(sim.Settings.StartingEra);
         int wanted = era.SimulatedStartCities;
         var players = sim.State.Players.OrderBy(p => p.Id).Select(p => p.Id).ToArray();
-        var regions = players.ToDictionary(p => p, p => LandLinks.Region(sim, starts[p]));
+        var regions = new Dictionary<int, HashSet<TileId>>(players.Length);
+        using (Ariel.Modding.StartupTrace.Phase("simulated start regions"))
+        {
+            var seenRegions = new List<HashSet<TileId>>();
+            foreach (int p in players)
+            {
+                var start = starts[p];
+                var existing = seenRegions.FirstOrDefault(r => r.Contains(start));
+                if (existing is null)
+                {
+                    existing = LandLinks.Region(sim, start);
+                    seenRegions.Add(existing);
+                }
+                regions[p] = existing;
+            }
+        }
         var cities = players.ToDictionary(p => p, _ => new List<TileId>());
         var founded = new List<City>();
         var full = new HashSet<int>();
         bool Allowed(int player, TileId tile) => regions[player].Contains(tile) && commands.ValidateSite(sim, player, tile) is null;
+        using (Ariel.Modding.StartupTrace.Phase("simulated start founding"))
         for (int round = 0; round < wanted; round++)
             foreach (int player in players)
             {
@@ -54,15 +70,22 @@ internal static class SimulatedStart
             if (production.Count > 0) commands.Grant(sim, city, production[0]);
         }
         // Borders widen once every city stands, a level a round, so the sites are chosen as a new city's would be.
+        using (Ariel.Modding.StartupTrace.Phase("simulated start culture"))
         for (int level = 0; level < era.SimulatedStartCultureLevels; level++)
             foreach (var city in founded) sim.Rules().CityCulture.Raise(sim, city.Id, 1);
         // Roads first: what an improvement gives can depend on the road through it.
+        using (Ariel.Modding.StartupTrace.Phase("simulated start roads"))
         foreach (int player in players) LandLinks.Join(sim, player, cities[player]);
         var buildings = new SimulatedStartBuildings(sim, era);
+        using (Ariel.Modding.StartupTrace.Phase("simulated start welfare"))
         foreach (var city in founded) buildings.Welfare(city);
+        using (Ariel.Modding.StartupTrace.Phase("simulated start land"))
         if (era.SimulatedStartImprovesLand) SimulatedStartLand.Improve(sim, era, founded, production);
+        using (Ariel.Modding.StartupTrace.Phase("simulated start fit 1"))
         SimulatedStartSizes.Fit(sim, founded, capitals, production);
+        using (Ariel.Modding.StartupTrace.Phase("simulated start commerce"))
         foreach (var city in founded) buildings.Commerce(city);
+        using (Ariel.Modding.StartupTrace.Phase("simulated start fit 2"))
         SimulatedStartSizes.Fit(sim, founded, capitals, production);
         // Each city has food in store, as one that has been growing would: a passing shortfall does not shrink it.
         foreach (var city in founded) city.FoodStored = sim.Rules().CityGrowth.Calculate(sim, city.Id).Threshold / 2;

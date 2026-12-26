@@ -14,13 +14,16 @@ internal static class SimulatedStartSizes
         var work = sim.Rules().CityWork;
         foreach (var city in cities) work.Assign(sim, city.Id);
         var capital = cities.Where(c => capitals.Contains(c.Position)).ToDictionary(c => c.Owner);
-        // Sizes only fall, so this ends. A city that shrinks frees tiles, so every city is asked again until all hold.
-        bool shrank = true;
-        while (shrank)
+        var ordered = cities.OrderByDescending(c => capitals.Contains(c.Position)).ThenBy(c => c.Id).ToArray();
+        // Sizes only fall, so this ends. A city that shrinks frees tiles for its own nation only, so only nations that
+        // shrank are asked again until all hold.
+        var active = ordered.Select(c => c.Owner).ToHashSet();
+        while (active.Count > 0)
         {
-            shrank = false;
-            foreach (var city in cities.OrderByDescending(c => capitals.Contains(c.Position)).ThenBy(c => c.Id))
+            var shrankOwners = new HashSet<int>();
+            foreach (var city in ordered)
             {
+                if (!active.Contains(city.Owner)) continue;
                 work.Assign(sim, city.Id);
                 int limit = capital.TryGetValue(city.Owner, out var seat) && seat != city
                     ? Math.Max(1, seat.Population - 1) : int.MaxValue;
@@ -28,10 +31,11 @@ internal static class SimulatedStartSizes
                 {
                     sim.Rules().CityCommands.Resize(sim, city, city.Population - 1);
                     work.Assign(sim, city.Id);
-                    shrank = true;
+                    shrankOwners.Add(city.Owner);
                 }
                 if (city.Population == 1) while (Fallback(sim, city, production)) work.Assign(sim, city.Id);
             }
+            active = shrankOwners;
         }
     }
 
@@ -56,11 +60,20 @@ internal static class SimulatedStartSizes
     /// <summary>A size holds when the city has food to spare and no angry citizen: a point of surplus, so that one worked
     /// tile changing hands does not starve it, and either happiness to spare or a citizen's food, against one more
     /// unhappiness, as when the nation founds another city in the opening turns.</summary>
-    internal static bool Holds(Simulation sim, City city) => CityReadScope.Run(sim, _ =>
+    internal static bool Holds(Simulation sim, City city) => Holds(sim, city, out _);
+
+    internal static bool Holds(Simulation sim, City city, out bool angry)
     {
-        var mood = sim.Rules().CityWellbeing.Calculate(sim, city.Id);
-        long surplus = sim.Rules().CityGrowth.Calculate(sim, city.Id).Difference;
-        return mood.Angry == 0 && surplus >= 0
-            && (mood.Happy > mood.Unhappy || surplus >= sim.Content.Get<RuleConstantsDef>().All.Single().Values.FoodConsumptionPerPopulation);
-    });
+        bool isAngry = false;
+        bool holds = CityReadScope.Run(sim, _ =>
+        {
+            var mood = sim.Rules().CityWellbeing.Calculate(sim, city.Id);
+            isAngry = mood.Angry > 0;
+            long surplus = sim.Rules().CityGrowth.Calculate(sim, city.Id).Difference;
+            return mood.Angry == 0 && surplus >= 0
+                && (mood.Happy > mood.Unhappy || surplus >= sim.Content.Get<RuleConstantsDef>().All.Single().Values.FoodConsumptionPerPopulation);
+        });
+        angry = isAngry;
+        return holds;
+    }
 }

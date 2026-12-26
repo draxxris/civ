@@ -77,11 +77,10 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
             return order != 0 ? order : StringComparer.Ordinal.Compare(a.Specialist, b.Specialist);
         });
         int count = Math.Min(available, candidates.Count);
-        var chosen = candidates.GetRange(0, count);
-        var unchosen = candidates.GetRange(count, candidates.Count - count);
-        SupplyFood(chosen, unchosen, neededFood);
-        foreach (var choice in chosen)
+        SupplyFood(candidates, count, neededFood);
+        for (int i = 0; i < count; i++)
         {
+            var choice = candidates[i];
             if (choice.Specialist is { } specialist) city.Specialists[specialist] = city.Specialists.GetValueOrDefault(specialist) + 1;
             else city.Worked.Add(new(choice.Tile));
         }
@@ -100,13 +99,19 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
             sim.Content.Get<S.YieldDef>("foundation:yield_food").MinCity);
         long neededFood = Math.Max(0, (long)rules.FoodConsumptionPerPopulation * city.Population + wb.FoodPenalty - centerFood);
         int foodWeight = avoidGrowth ? 1 : tuning.GovernorFoodWeight;
-        var candidates = new List<WorkChoice>();
+        var otherWorked = OtherWorkedTiles(sim, city);
+        var candidates = new List<WorkChoice>(48);
         foreach (var t in sim.State.Grid.Range(area.Center, area.Radius))
-            if (CanWork(sim, city, area, t))
-            {
-                var y = yields.Calculate(sim, city.Owner, t).Yields;
-                candidates.Add(new(t.Value, null, Score(foodWeight, tuning, y), y.Food));
-            }
+        {
+            if (t == area.Center || sim.State.CityAtTile(t) is not null) continue;
+            var plot = sim.State.Plots[t.Value];
+            if (plot.Owner != city.Owner) continue;
+            // The set only spares the search of every city for the tiles no other city works.
+            if (otherWorked is not null && otherWorked.Contains(t) && sim.State.WorkingCity(t)!.Id != city.Id) continue;
+            if (BlockedPlot(sim, city, t, plot)) continue;
+            var y = yields.Calculate(sim, city.Owner, t).Yields;
+            candidates.Add(new(t.Value, null, Score(foodWeight, tuning, y), y.Food));
+        }
         foreach (var specialist in sim.Content.Get<S.SpecialistDef>().All)
         {
             int slots = Math.Min(available, Specialists.Slots(sim, city, specialist.Id, effects));
@@ -136,26 +141,41 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
         return yieldScore + commerceScore + s.GreatPeopleRateChange;
     }
 
-    private static void SupplyFood(List<WorkChoice> chosen, List<WorkChoice> unchosen, long neededFood)
+    private static HashSet<TileId>? OtherWorkedTiles(Simulation sim, City city)
     {
-        if (chosen.Count == 0 || unchosen.Count == 0) return;
-        long food = chosen.Sum(c => c.Food);
+        HashSet<TileId>? worked = null;
+        var cities = sim.State.Cities;
+        for (int i = 0; i < cities.Count; i++)
+        {
+            var other = cities[i];
+            if (other.Id == city.Id || other.Worked.Count == 0) continue;
+            worked ??= new();
+            for (int j = 0; j < other.Worked.Count; j++) worked.Add(other.Worked[j]);
+        }
+        return worked;
+    }
+
+    private static void SupplyFood(List<WorkChoice> candidates, int count, long neededFood)
+    {
+        if (count == 0 || count >= candidates.Count) return;
+        long food = 0;
+        for (int i = 0; i < count; i++) food += candidates[i].Food;
         while (food < neededFood)
         {
             int worstIdx = -1;
-            for (int i = 0; i < chosen.Count; i++)
-                if (worstIdx < 0 || chosen[i].Food < chosen[worstIdx].Food
-                    || (chosen[i].Food == chosen[worstIdx].Food && chosen[i].Score < chosen[worstIdx].Score))
+            for (int i = 0; i < count; i++)
+                if (worstIdx < 0 || candidates[i].Food < candidates[worstIdx].Food
+                    || (candidates[i].Food == candidates[worstIdx].Food && candidates[i].Score < candidates[worstIdx].Score))
                     worstIdx = i;
             int bestIdx = -1;
-            for (int i = 0; i < unchosen.Count; i++)
-                if (unchosen[i].Food > chosen[worstIdx].Food
-                    && (bestIdx < 0 || unchosen[i].Food > unchosen[bestIdx].Food
-                        || (unchosen[i].Food == unchosen[bestIdx].Food && unchosen[i].Score > unchosen[bestIdx].Score)))
+            for (int i = count; i < candidates.Count; i++)
+                if (candidates[i].Food > candidates[worstIdx].Food
+                    && (bestIdx < 0 || candidates[i].Food > candidates[bestIdx].Food
+                        || (candidates[i].Food == candidates[bestIdx].Food && candidates[i].Score > candidates[bestIdx].Score)))
                     bestIdx = i;
             if (bestIdx < 0) break;
-            food += unchosen[bestIdx].Food - chosen[worstIdx].Food;
-            (chosen[worstIdx], unchosen[bestIdx]) = (unchosen[bestIdx], chosen[worstIdx]);
+            food += candidates[bestIdx].Food - candidates[worstIdx].Food;
+            (candidates[worstIdx], candidates[bestIdx]) = (candidates[bestIdx], candidates[worstIdx]);
         }
     }
     private void Prune(Simulation sim, City city)
