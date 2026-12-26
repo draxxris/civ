@@ -11,7 +11,8 @@ namespace Ariel.Client;
 internal abstract class ShipAttackStyle
 {
     private static readonly ShipAttackStyle None = new UnarmedStyle(), Arrows = new ArrowStyle(),
-        Broadside = new BroadsideStyle(), Guns = new GunStyle(), Railgun = new RailgunStyle(), Torpedo = new TorpedoStyle();
+        Broadside = new BroadsideStyle(), Guns = new GunStyle(), Railgun = new RailgunStyle(), Torpedo = new TorpedoStyle(),
+        Missiles = new MissileStyle();
 
     /// <summary>The style of <paramref name="attack"/>, or null when the model strikes by itself
     /// (<see cref="ShipAttack.Model"/>).</summary>
@@ -23,6 +24,7 @@ internal abstract class ShipAttackStyle
         ShipAttack.Guns => Guns,
         ShipAttack.Railgun => Railgun,
         ShipAttack.Torpedo => Torpedo,
+        ShipAttack.Missiles => Missiles,
         _ => None,
     };
 
@@ -125,19 +127,28 @@ internal abstract class ShipAttackStyle
                     if (turret.Bears) Shoot(muzzle.Node.GlobalPosition, turret.Barrel(), target, airborne, turret.Index * 0.07f, effects);
                     else continue;
                 }
-                // Guns in the bows are aimed by the ship, so all of them bear.
-                else if (ship.Beam > 0 && muzzle.Side * side < 0) continue;
-                else Shoot(muzzle.Node.GlobalPosition, level, target, airborne, fired % 4 * 0.06f, effects);
+                else if (!ShootFixed(ship, muzzle, level, side, target, airborne, fired, effects)) continue;
                 fired++;
             }
             ship.Recoil(side, 0.75f, 0.035f);
+        }
+
+        /// <summary>Fire a muzzle that rides no turret, the <paramref name="fired"/>th to go off; false when it does not
+        /// bear on the target.</summary>
+        protected virtual bool ShootFixed(ShipRig ship, in ShipMuzzle muzzle, Vector3 level, float side, Vector3 target,
+            bool airborne, int fired, SeaEffects effects)
+        {
+            // Guns in the bows are aimed by the ship, so all of them bear.
+            if (ship.Beam > 0 && muzzle.Side * side < 0) return false;
+            Shoot(muzzle.Node.GlobalPosition, level, target, airborne, fired % 4 * 0.06f, effects);
+            return true;
         }
 
         protected abstract void Shoot(Vector3 at, Vector3 along, Vector3 target, bool airborne, float delay, SeaEffects effects);
     }
 
     /// <summary>A hard flash, a little smoke, and a shell that arcs onto the target.</summary>
-    private sealed class GunStyle : MountedStyle
+    private class GunStyle : MountedStyle
     {
         private const float Flight = 0.5f;
 
@@ -151,6 +162,34 @@ internal abstract class ShipAttackStyle
             var mark = target + effects.Disc(airborne ? 0.2f : 0.55f);
             effects.Shell(at, mark, Flight, delay);
             Arrive(effects, mark, 0.85f, delay + Flight, airborne);
+        }
+    }
+
+    /// <summary>The turrets fire as <see cref="GunStyle"/>'s; then the launchers let their missiles go one after another,
+    /// each in a blast of smoke, climbing and coming down on the target behind a smoke trail.</summary>
+    private sealed class MissileStyle : GunStyle
+    {
+        private const float First = 0.25f, Interval = 0.18f, Climb = 0.85f;
+
+        public override float Duration => First + 2 * Interval + Climb + 0.35f;
+        public override float HitAt => First + Climb;
+
+        protected override bool ShootFixed(ShipRig ship, in ShipMuzzle muzzle, Vector3 level, float side, Vector3 target,
+            bool airborne, int fired, SeaEffects effects)
+        {
+            var at = muzzle.Node.GlobalPosition;
+            var along = muzzle.Node.GlobalBasis.Z.Normalized();
+            // Counted past the gun's shot, so that the first launcher leaves at once after it.
+            float delay = First + Mathf.Max(fired - 1, 0) * Interval;
+            effects.Flash(at + along * 0.03f, along, 0.17f, delay);
+            for (int i = 0; i < 4; i++)
+                effects.Puff(at + effects.Disc(0.02f), -along * effects.Range(0.15f, 0.5f) + effects.Disc(0.12f), 0.03f,
+                    effects.Range(0.09f, 0.14f), effects.Range(0.7f, 1.1f), new Color(0.86f, 0.85f, 0.83f, 0.8f), delay);
+            var mark = target + effects.Disc(airborne ? 0.12f : 0.35f);
+            effects.Shell(at, mark, Climb, delay);
+            effects.Trail(at, mark, Climb, delay);
+            Arrive(effects, mark, 1.1f, delay + Climb, airborne);
+            return true;
         }
     }
 
