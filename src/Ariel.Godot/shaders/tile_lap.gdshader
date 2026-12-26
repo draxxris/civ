@@ -9,7 +9,7 @@ render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_lambert, specula
 uniform float lap_churn = 1.0;
 uniform float lap_streaks = 0.9;
 uniform float lap_spread = 0.35;
-uniform float lap_surge = 0.4;
+uniform float lap_surge = 0.7;
 
 varying vec2 world;
 varying float fog;

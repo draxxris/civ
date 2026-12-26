@@ -14,7 +14,7 @@ internal sealed partial class ImprovementRenderer
 {
     /// <summary>How far out from a waterline the foam reaches, and the texel its distances are baked at, both in the
     /// model's units: a thin collar, far narrower than a ship's (<see cref="ShipLapping"/>).</summary>
-    private const float LapReach = 0.06f, LapTexel = 0.006f;
+    private const float LapReach = 0.07f, LapTexel = 0.006f;
     /// <summary>The height of the waterline cut, and of the sheet, above the part's origin, which stands on the sea.</summary>
     private const float LapCut = 0.006f, LapLift = 0.009f;
     private const int LapCircleSides = 24;
