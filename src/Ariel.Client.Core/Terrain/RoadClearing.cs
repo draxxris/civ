@@ -31,6 +31,9 @@ public static class RoadClearing
     private static readonly Vector2[] Turned = Enumerable.Range(0, Turns)
         .Select(turn => new Vector2(MathF.Cos(AngleOf(turn)), MathF.Sin(AngleOf(turn)))).ToArray();
 
+    /// <summary>The spots one unit may try, kept from call to call: a new list each time would go to the large object heap.</summary>
+    [ThreadStatic] private static List<(float Cost, int Place, int Turn)>? _spots;
+
     /// <summary>The points of a rectangle's ground, for whoever has no better account of a part.</summary>
     public static IEnumerable<Vector2> PointsOf(GroundBox box)
     {
@@ -50,7 +53,7 @@ public static class RoadClearing
         var places = ground.Places(Every).ToArray();
         var now = units.Select(unit => unit.Ground.ToArray()).ToArray();
         var moved = new GroundBox?[units.Count];
-        var spots = new List<(float Cost, int Place, int Turn)>(places.Length * Turns);
+        var spots = _spots ??= [];
         var taken = new bool[Side * Side];
         foreach (int unit in blocked)
         {
