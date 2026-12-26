@@ -32,12 +32,12 @@ DARK = paint(0x1D1A18)
 DEEP = -0.24           # the tower's foot: it stands on hills, and is wide
 R0, R1 = 0.17, 0.097   # the tower's radius at the ground, but for its flare, and at its head
 FLARE, FLARED = 0.014, 0.16  # how much further its foot runs out, and from what height down
-HEAD = 0.495           # where the cap sits on it
-EAVE, APEX = 0.142, 0.695  # the cap's radius at its eaves, and its tip's height
+HEAD = 0.669           # where the cap sits on it
+EAVE, APEX = 0.142, 0.869  # the cap's radius at its eaves, and its tip's height
 SIDES = 28
 COURSE = 0.0262        # the height of one course of the tower's blocks, about
 BEHIND = 0.0045        # how far behind the blocks' faces the wall lies that their joints open on
-HUB = 0.53             # the height of the sails' axle
+HUB = 0.704            # the height of the sails' axle
 SAIL_Z = 0.205         # how far before the tower's middle the sails stand, clear of the eaves
 REACH = 0.41           # the length of a sail
 
@@ -86,7 +86,7 @@ def spot(a, y, r):
 
 # The openings, each (angle, sill, head, half its width).
 DOORWAY = (0.0, 0.0, 0.094, 0.026)
-WINDOWS = [(-0.12, 0.225, 0.264, 0.0145), (1.3, 0.37, 0.409, 0.0135), (-1.75, 0.22, 0.259, 0.0135), (3.05, 0.3, 0.339, 0.0135)]
+WINDOWS = [(-0.12, 0.304, 0.343, 0.0145), (1.3, 0.5, 0.539, 0.0135), (-1.75, 0.297, 0.336, 0.0135), (3.05, 0.406, 0.445, 0.0135)]
 
 
 def wall(p: Part):

@@ -1,0 +1,672 @@
+{
+ "models": {
+  "improvement_improvement_3factory": {
+   "hall": [
+    2.3,
+    -0.3561,
+    -0.7359
+   ],
+   "annex": [
+    -57.2,
+    0.1002,
+    -0.8427
+   ],
+   "chimneys": [
+    2.3,
+    -0.3565,
+    -0.7357
+   ],
+   "coal": [
+    0.0,
+    -1.089,
+    -0.113
+   ],
+   "barrow": [
+    2.3,
+    -0.3567,
+    -0.7357
+   ],
+   "crates_a": [
+    2.3,
+    -0.3569,
+    -0.7359
+   ],
+   "crates_b": [
+    -57.2,
+    0.0999,
+    -0.8431
+   ]
+  },
+  "improvement_improvement_5factory": {
+   "hall": [
+    0.0,
+    -0.247,
+    -0.745
+   ],
+   "silos": [
+    -67.0,
+    0.4995,
+    -1.0427
+   ],
+   "ground_truck": [
+    -142.9,
+    0.1595,
+    0.411
+   ],
+   "crates": [
+    0.0,
+    -0.411,
+    -0.934
+   ],
+   "duct": [
+    0.0,
+    -0.247,
+    -0.745
+   ]
+  },
+  "improvement_improvement_climate_farm": {
+   "tunnel": [
+    0.0,
+    -0.3,
+    -0.493
+   ],
+   "nodecal_glass": [
+    0.0,
+    -0.3,
+    -0.493
+   ],
+   "plant_room": [
+    0.0,
+    -0.782,
+    -0.181
+   ],
+   "tank": [
+    -50.5,
+    0.3396,
+    -1.0989
+   ]
+  },
+  "improvement_improvement_cottage": {
+   "house": [
+    24.8,
+    -0.4962,
+    -0.2145
+   ],
+   "bank_garden": [
+    24.8,
+    -0.496,
+    -0.2137
+   ]
+  },
+  "improvement_improvement_desertwindmill": {
+   "control_building": [
+    9.3,
+    -0.746,
+    -0.359
+   ],
+   "battery_0": [
+    9.3,
+    -0.7456,
+    -0.3592
+   ],
+   "battery_1": [
+    9.3,
+    -0.7453,
+    -0.3594
+   ],
+   "battery_2": [
+    9.3,
+    -0.7463,
+    -0.3598
+   ]
+  },
+  "improvement_improvement_forest_preserve": {
+   "tower": [
+    22.4,
+    -0.6802,
+    -0.3715
+   ],
+   "board": [
+    22.4,
+    -0.6795,
+    -0.3707
+   ],
+   "fence_a": [
+    22.4,
+    -0.6796,
+    -0.3714
+   ],
+   "fence_b": [
+    22.4,
+    -0.6796,
+    -0.3709
+   ]
+  },
+  "improvement_improvement_groundwater_well": {
+   "pump_house": [
+    0.0,
+    -0.373,
+    -0.353
+   ],
+   "tower": [
+    0.0,
+    -0.373,
+    -0.353
+   ],
+   "bank_pipe": [
+    0.0,
+    -0.373,
+    -0.353
+   ]
+  },
+  "improvement_improvement_hybrid_forest": {
+   "dome": [
+    -17.1,
+    -0.0953,
+    -0.4451
+   ],
+   "nodecal_glass": [
+    -17.1,
+    -0.0953,
+    -0.4451
+   ],
+   "laboratory": [
+    -17.1,
+    -0.0959,
+    -0.4441
+   ]
+  },
+  "improvement_improvement_jungle_camp": {
+   "hut": [
+    -61.3,
+    -0.4992,
+    -0.2597
+   ],
+   "basket": [
+    -36.7,
+    -0.2709,
+    0.1035
+   ],
+   "lidded_basket": [
+    -36.7,
+    -0.2711,
+    0.1038
+   ]
+  },
+  "improvement_improvement_lumbermill": {
+   "mill": [
+    12.9,
+    -0.3187,
+    -0.4355
+   ],
+   "logs": [
+    12.9,
+    -0.3188,
+    -0.4358
+   ],
+   "planks_a": [
+    12.9,
+    -0.3187,
+    -0.436
+   ],
+   "planks_b": [
+    12.9,
+    -0.3183,
+    -0.4368
+   ]
+  },
+  "improvement_improvement_mine": {
+   "bank": [
+    6.7,
+    -0.0023,
+    0.1321
+   ],
+   "bank_boulders": [
+    6.7,
+    -0.0022,
+    0.1323
+   ],
+   "bank_scree": [
+    6.7,
+    -0.0023,
+    0.132
+   ],
+   "bank_sill": [
+    6.7,
+    -0.0021,
+    0.1319
+   ],
+   "adit": [
+    6.7,
+    -0.0023,
+    0.132
+   ],
+   "bank_cart": [
+    -43.9,
+    0.0966,
+    0.1559
+   ],
+   "bank_load_rock": [
+    -43.9,
+    0.0966,
+    0.1559
+   ],
+   "bank_load_iron": [
+    -43.9,
+    0.0966,
+    0.1559
+   ],
+   "bank_load_lead": [
+    -43.9,
+    0.0966,
+    0.1559
+   ],
+   "bank_load_silver": [
+    -43.9,
+    0.0966,
+    0.1559
+   ],
+   "bank_load_copper": [
+    -43.9,
+    0.0966,
+    0.1559
+   ],
+   "bank_load_gold": [
+    -43.9,
+    0.0966,
+    0.1559
+   ],
+   "bank_load_coal": [
+    -43.9,
+    0.0966,
+    0.1559
+   ],
+   "bank_load_gems": [
+    -43.9,
+    0.0966,
+    0.1559
+   ]
+  },
+  "improvement_improvement_modern_mine": {
+   "bank": [
+    5.7,
+    0.088,
+    0.1044
+   ],
+   "bank_boulders": [
+    5.7,
+    0.0876,
+    0.1041
+   ],
+   "bank_sill": [
+    5.7,
+    0.0877,
+    0.1045
+   ],
+   "drive": [
+    5.7,
+    0.0876,
+    0.1044
+   ],
+   "floodlights": [
+    -42.9,
+    0.6155,
+    -0.2377
+   ],
+   "shack": [
+    0.0,
+    -0.107,
+    -0.03
+   ],
+   "generator": [
+    0.0,
+    0.026,
+    0.034
+   ],
+   "bank_cart": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_load_rock": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_load_iron": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_load_lead": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_load_silver": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_load_copper": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_load_gold": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_load_coal": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_load_gems": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_load_bauxite": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_load_uranium": [
+    -29.8,
+    0.0401,
+    -0.0161
+   ],
+   "bank_scree": [
+    5.7,
+    0.088,
+    0.1044
+   ]
+  },
+  "improvement_improvement_quarry": {
+   "bank_face_granite": [
+    27.9,
+    -0.1065,
+    0.3715
+   ],
+   "bank_face_marble": [
+    27.9,
+    -0.1065,
+    0.3715
+   ],
+   "bank_face_salt": [
+    27.9,
+    -0.1065,
+    0.3715
+   ],
+   "bank_face_obsidian": [
+    27.9,
+    -0.1065,
+    0.3715
+   ],
+   "bank_raw_granite": [
+    27.9,
+    -0.1061,
+    0.3714
+   ],
+   "bank_raw_marble": [
+    27.9,
+    -0.1061,
+    0.3714
+   ],
+   "bank_raw_salt": [
+    27.9,
+    -0.1061,
+    0.3714
+   ],
+   "bank_raw_obsidian": [
+    27.9,
+    -0.1061,
+    0.3714
+   ],
+   "bank_lying_granite": [
+    93.2,
+    -1.276,
+    0.0494
+   ],
+   "bank_lying_marble": [
+    93.2,
+    -1.276,
+    0.0494
+   ],
+   "bank_lying_salt": [
+    93.2,
+    -1.276,
+    0.0494
+   ],
+   "bank_lying_obsidian": [
+    93.2,
+    -1.276,
+    0.0494
+   ],
+   "bank_cut_granite": [
+    135.6,
+    -0.882,
+    0.4737
+   ],
+   "bank_cut_marble": [
+    135.6,
+    -0.882,
+    0.4737
+   ],
+   "bank_cut_salt": [
+    135.6,
+    -0.882,
+    0.4737
+   ],
+   "bank_cut_obsidian": [
+    135.6,
+    -0.882,
+    0.4737
+   ],
+   "shed": [
+    27.9,
+    -0.1062,
+    0.3721
+   ],
+   "pallet": [
+    135.6,
+    -0.8826,
+    0.4738
+   ],
+   "skids": [
+    135.6,
+    -0.8842,
+    0.4734
+   ]
+  },
+  "improvement_improvement_shaft_mine": {
+   "pithead": [
+    5.2,
+    -0.7357,
+    -0.781
+   ],
+   "bank_cart": [
+    151.4,
+    -0.227,
+    -0.2528
+   ],
+   "bank_load_rock": [
+    151.4,
+    -0.227,
+    -0.2528
+   ],
+   "bank_load_iron": [
+    151.4,
+    -0.227,
+    -0.2528
+   ],
+   "bank_load_lead": [
+    151.4,
+    -0.227,
+    -0.2528
+   ],
+   "bank_load_silver": [
+    151.4,
+    -0.227,
+    -0.2528
+   ],
+   "bank_load_copper": [
+    151.4,
+    -0.227,
+    -0.2528
+   ],
+   "bank_load_gold": [
+    151.4,
+    -0.227,
+    -0.2528
+   ],
+   "bank_load_coal": [
+    151.4,
+    -0.227,
+    -0.2528
+   ],
+   "bank_load_gems": [
+    151.4,
+    -0.227,
+    -0.2528
+   ],
+   "bank_load_bauxite": [
+    151.4,
+    -0.227,
+    -0.2528
+   ],
+   "bank_load_uranium": [
+    151.4,
+    -0.227,
+    -0.2528
+   ]
+  },
+  "improvement_improvement_village": {
+   "church": [
+    47.7,
+    0.1082,
+    -0.3148
+   ],
+   "house_a": [
+    81.8,
+    -0.7335,
+    -0.8082
+   ],
+   "house_b": [
+    -42.9,
+    0.286,
+    0.1519
+   ],
+   "house_c": [
+    0.0,
+    0.178,
+    -0.854
+   ],
+   "house_d": [
+    1.0,
+    -0.1553,
+    0.3112
+   ]
+  },
+  "improvement_improvement_well": {
+   "pumpjack": [
+    25.3,
+    -0.3528,
+    -0.3096
+   ],
+   "wellhead": [
+    25.3,
+    -0.353,
+    -0.31
+   ],
+   "nodecal_leak": [
+    25.3,
+    -0.3533,
+    -0.3103
+   ]
+  },
+  "improvement_improvement_windmill": {
+   "mill": [
+    17.4,
+    -0.477,
+    -0.5247
+   ]
+  },
+  "improvement_improvement_windtrap": {
+   "wind_sail": [
+    0.0,
+    -0.477,
+    -0.428
+   ],
+   "tank": [
+    0.0,
+    -0.144,
+    -0.496
+   ],
+   "bank_pipe": [
+    0.0,
+    -0.477,
+    -0.428
+   ],
+   "bank_pipe_tank": [
+    0.0,
+    -0.144,
+    -0.496
+   ]
+  },
+  "improvement_improvement_woodcutter": {
+   "shed": [
+    0.0,
+    -0.292,
+    -0.542
+   ],
+   "stack_left": [
+    0.0,
+    -0.292,
+    -0.542
+   ],
+   "stack_right": [
+    0.0,
+    -0.292,
+    -0.542
+   ],
+   "block": [
+    0.0,
+    -0.292,
+    -0.542
+   ],
+   "sawhorse": [
+    0.0,
+    -0.292,
+    -0.542
+   ]
+  },
+  "improvement_improvement_workshop": {
+   "smithy": [
+    11.1,
+    -0.447,
+    -0.4296
+   ],
+   "anvil": [
+    11.1,
+    -0.4468,
+    -0.4303
+   ],
+   "logs": [
+    11.1,
+    -0.4471,
+    -0.4294
+   ],
+   "trough": [
+    11.1,
+    -0.4474,
+    -0.4296
+   ]
+  }
+ },
+ "folded": [
+  "0290f4cb087fd54ceb39bd23038484e0cd9c2f1a4a7908ccfaae08365cccd2c0"
+ ]
+}

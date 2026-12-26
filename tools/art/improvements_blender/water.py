@@ -709,5 +709,5 @@ MODELS = {
     "improvement_improvement_offshore_platform": (offshore_platform.offshore_platform, "tile", PLATFORM),
     "improvement_improvement_extraction_facility": (extraction_ring.extraction_facility, "tile", EXTRACTION),
     "improvement_improvement_sea_fort": (forcefield.sea_fort, "tile", {**WATER, "lean": 0, "apart": {"field": False}, "centreRoom": 0.58, **forcefield.RUIN}),
-    "improvement_improvement_submerged_town": (sea_town.submerged_town, "tile", {**WATER, "lean": 0}),
+    "improvement_improvement_submerged_town": (sea_town.submerged_town, "tile", {**WATER, "lean": 0, "gridAligned": True}),
 }

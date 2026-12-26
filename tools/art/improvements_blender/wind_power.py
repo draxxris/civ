@@ -58,13 +58,13 @@ FACING = 0.72                 # the way the turbine and the building look: to th
 TURBINE = (0.09, -0.33)
 HALL = (0.23, 0.09)
 TOWER_R0, TOWER_R1 = 0.074, 0.049
-HUB = 0.565                   # the height of the rotor's axle
+HUB = 1.098                   # the height of the rotor's axle
 ROTOR_Z = 0.118               # how far before the tower's middle the blades turn
 BLADE = 0.365
 BLADE_PHASE = math.radians(58)
 HALL_W, HALL_D, HALL_H = 0.205, 0.134, 0.186  # half its width and depth, and its height
 BATTERY = (0.05, 0.062, 0.122)
-BATTERIES = [(-0.12, 0.262), (0.0, 0.262), (0.12, 0.262)]  # from the building's middle, in its own frame
+BATTERIES = [(-0.138, 0.362), (0.0, 0.362), (0.138, 0.362)]  # from the building's middle, in its own frame
 
 
 def turbine():
@@ -74,7 +74,7 @@ def turbine():
     girth = lambda y: TOWER_R0 + (TOWER_R1 - TOWER_R0) * y / HUB
     b.revolve(0, 0, [(TOWER_R0 + 0.022, DEEP), (TOWER_R0 + 0.022, 0.012), (TOWER_R0 + 0.016, 0.02), (TOWER_R0, 0.021)], n,
               lambda i, k: (PAINT, CONCRETE if k == 0 else shade(CONCRETE, 1.15)), smooth=True)
-    levels = [0.02, 0.05, 0.095, 0.17, 0.25, 0.252, 0.34, 0.425, 0.427, HUB - 0.03]
+    levels = [0.02, 0.05, 0.095, 0.261, 0.438, 0.443, 0.637, 0.825, 0.829, HUB - 0.03]
     shaft = b.revolve(0, 0, [(girth(y), y) for y in levels], n, lambda i, k: (
         PAINT, BLUE if k == 1 else SHADED if k in (4, 7) else WHITE[(k > 4) + (k > 7)]), smooth=True)
     b.stain(shaft, SHADED, (0.02, 0.16, 0.02), amount=0.45, level=0.0)
@@ -421,46 +421,29 @@ def tank():
     return finished(p)
 
 
-class SpanningPipe(Part):
-    """A pipe from the building at its own origin to another at the place to: each vertex is carried by the ground under the one, under
-    the other or at a place between (ImprovementRenderer.Contours.cs reads the place in the UVs), so on a slope it keeps to both."""
-
-    def __init__(self, name, x, z, yaw, seed, to, start, end):
-        super().__init__(name, x, z, yaw, seed)
-        self.to, self.start, self.end = Vector((to[0], 0, to[1])), start, end
-
-    def finish(self):
-        ob = super().finish()
-        layer = ob.data.uv_layers.new(name="Carried")
-        way = self.to.normalized()
-        for loop in ob.data.loops:
-            co = ob.data.vertices[loop.vertex_index].co
-            along = co.x * way.x - co.y * way.z
-            t = max(0.0, min(1.0, (along - self.start) / (self.end - self.start)))
-            layer.data[loop.index].uv = (t * self.to.x, 1 - t * self.to.z)  # glTF counts v the other way
-        return ob
-
-
-def pipe():
-    """The thick pipe from the foot's front round to the tank's side."""
-    c, s = math.cos(SAIL_YAW), math.sin(SAIL_YAW)
-    seen = lambda x, z: ((x - SAIL[0]) * c - (z - SAIL[1]) * s, (x - SAIL[0]) * s + (z - SAIL[1]) * c)  # from the sail
-    to = seen(*TANK)
-    p = SpanningPipe("bank_pipe", *SAIL, SAIL_YAW, 5, to, 0.17, math.hypot(*to) - 0.1)
-    y, r = 0.062, 0.029
-    start = Vector((0.04, y, 0.1))
-    mouth = seen(*beside(TANK, TANK_YAW, -TANK_R * 0.6, 0.045))
-    end = Vector((mouth[0], y, mouth[1]))
-    corner = Vector((start.x, y, end.z))
-    bend = 0.06
-    a, q = corner - Vector((0, 0, bend)), corner + (end - corner).normalized() * bend
+def ground_pipe(name, at, yaw, start, out, seed):
+    """A thick pipe that leaves a wall at start, going out (a level unit vector), and turns down into the ground."""
+    p = Part(name, *at, yaw, seed=seed)
+    start, out = Vector(start), Vector(out)
+    r, reach, bend = 0.029, 0.09, 0.055
+    corner = start + out * reach
+    a, q = corner - out * bend, corner - Vector((0, bend, 0))
     turn = [a.lerp(corner, t).lerp(corner.lerp(q, t), t) for t in (0, 0.17, 0.34, 0.5, 0.66, 0.83, 1)]
+    end = Vector((corner.x, DEEP, corner.z))
     p.d.sweep([start, *turn, end], r, PAINT, tone(0xDCE2E6), n=14, smooth=True, caps=False)
-    for at, way in ((start + Vector((0, 0, 0.055)), Vector((0, 0, 1))), (turn[0], Vector((0, 0, 1))), (turn[-1], end - corner), (end, end - corner)):
-        way = way.normalized() * 0.011
-        p.d.tube(at - way, at + way, r + 0.0125, PAINT, TRIM, n=14)
+    for at_, way, thick in ((start + out * 0.02, out, 0.011), (turn[0], out, 0.011), (turn[-1], Vector((0, 1, 0)), 0.011),
+                            (Vector((corner.x, 0.008, corner.z)), Vector((0, 1, 0)), 0.008)):
+        p.d.tube(at_ - way * thick, at_ + way * thick, r + 0.0125, PAINT, TRIM, n=14)
     return finished(p)
 
 
+def sail_pipe():
+    return ground_pipe("bank_pipe", SAIL, SAIL_YAW, (0.04, 0.062, 0.1), (0, 0, 1), 5)
+
+
+def tank_pipe():
+    return ground_pipe("bank_pipe_tank", TANK, TANK_YAW, (-TANK_R * 0.6, 0.062, 0.045), (-1, 0, 0), 6)
+
+
 def windtrap():
-    return [wind_sail(), tank(), pipe()]
+    return [wind_sail(), tank(), sail_pipe(), tank_pipe()]

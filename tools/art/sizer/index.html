@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model sizer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:flex;height:100vh;font:14px system-ui,sans-serif;background:#1d1f1b;color:#e9e8e0}
+aside{width:380px;flex:none;overflow-y:auto;padding:12px;border-right:1px solid #3a3d35}
+main{flex:1;position:relative;min-width:0}canvas{display:block;touch-action:none}
+select,button,input[type=number]{font:inherit;background:#2b2e27;color:inherit;border:1px solid #4a4e43;border-radius:5px;padding:4px 8px}
+textarea{font:inherit;background:#2b2e27;color:inherit;border:1px solid #4a4e43;border-radius:5px;padding:6px;resize:vertical}
+button{cursor:pointer}button:hover{border-color:#e8a534}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.slider{border:1px solid #3a3d35;border-radius:6px;padding:6px 8px;margin:8px 0}.slider.on{border-color:#e8a534}
+.slider input[type=range]{width:100%}.slider header{display:flex;justify-content:space-between;align-items:center}
+button:disabled{opacity:.35;cursor:default}button:disabled:hover{border-color:#4a4e43}.slider input[type=number]{width:76px}
+h3{margin:0;font-size:14px}small{color:#a3a698}
+#error{position:absolute;inset:0 0 auto 0;background:#8b2318;color:#fff;padding:8px 12px;display:none;white-space:pre-wrap;z-index:2}
+#box{position:absolute;border:1px dashed #1f6fd0;background:#1f6fd033;pointer-events:none;display:none}
+#views{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+@media(max-width:800px){body{flex-direction:column-reverse}aside{width:auto;height:45vh;border:0}main{height:55vh;flex:none}}
+</style></head><body>
+<aside>
+  <div class="row"><button id="prev" title="Previous">‹</button><select id="model" style="flex:1"></select><button id="next" title="Next">›</button></div>
+  <div class="row"><label><input type="checkbox" id="done"> Done</label><span id="status" style="margin-left:auto"><small>loading…</small></span></div>
+  <label for="layoutNote">Why I moved things</label>
+  <textarea id="layoutNote" rows="3" style="width:100%" placeholder="e.g. cart should look parked by the door"></textarea>
+  <div class="slider" id="selection">
+    <header><h3 id="selected">Nothing selected</h3><button id="resetSelected">↺ Put back</button></header>
+    <div class="row">Turn <button data-turn="15">⟲ 15°</button><button data-turn="-15">⟳ 15°</button>
+      <input type="number" id="turn" step="1" style="width:70px">°</div>
+    <div class="row">x <input type="number" id="x" step="0.01" style="width:80px"> y <input type="number" id="y" step="0.01" style="width:80px"></div>
+  </div>
+  <div class="row"><button id="undo">↶ Undo move</button><button id="resetMoves">Reset all positions</button></div>
+  <label for="note">Feedback on sizes</label>
+  <textarea id="note" rows="4" style="width:100%" placeholder="e.g. mill taller but not wider"></textarea>
+  <div id="sliders"></div>
+  <div class="row"><button id="reset">Reset all sizes</button></div>
+  <div class="row"><label><input type="checkbox" id="guides"> Height pole</label><label><input type="checkbox" id="measures"> Part heights</label><label><input type="checkbox" id="person" checked> Warrior</label><label><input type="checkbox" id="town"> Town beside it</label></div>
+  <div class="row"><button id="export">Export</button><button id="copy">Copy JSON</button></div>
+  <p><small>Drag a part to move it over the ground, or drag the blue ring to turn it. Drag a box over empty ground to pick several and move or turn them as one; Shift adds to the pick, and a Shift-drag draws a box even from on top of a part. Arrow keys nudge, Q and E turn, Ctrl+Z undoes. Middle-drag to orbit, right-drag to pan, scroll to zoom, double-click the ground to move the warrior. x runs right and y toward the back, seen from the Top view. Heights are in model units, to the highest point.</small></p>
+  <textarea id="json" hidden style="width:100%;height:160px"></textarea>
+</aside>
+<main><div id="error"></div><div id="box"></div><div id="views"><button data-pitch="15">15°</button><button data-pitch="40">40°</button><button data-pitch="89">Top</button></div></main>
+<script>
+const fail = (m) => { const e = document.getElementById('error'); e.style.display = 'block'; e.textContent += m + '\n'; };
+addEventListener('error', (e) => fail(e.message || 'A script did not load (the page needs cdn.jsdelivr.net).'), true);
+addEventListener('unhandledrejection', (e) => fail(String(e.reason)));
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clamp, factor, place, moved, move, middle, turned, baseHeight, exported } from './sizes.js';
+
+const $ = (id) => document.getElementById(id);
+const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); };
+const [catalog, saved] = await Promise.all([get('/api/catalog'), get('/api/sizes')]);
+const loader = new GLTFLoader();
+
+const main = document.querySelector('main');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio); renderer.shadowMap.enabled = true;
+main.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9c4cc);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 60);
+const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0, 0.25, 0);
+// The left button selects and moves; the middle one orbits, the right one pans and the wheel zooms.
+controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+// Or the browser starts scrolling on a middle press.
+renderer.domElement.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+scene.add(new THREE.HemisphereLight(0xffffff, 0x55554f, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(-2.5, 4, 2); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); sun.shadow.normalBias = 0.005;
+scene.add(sun);
+
+const paint = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
+const GREY = paint(0xb4b4b4), PICKED = paint(0xe8a534), PALE = paint(0xd9c596), UNIT = paint(0x7f8fa6), TOWN = paint(0x8f8f8f);
+// A tile is a hexagon of circumradius 1, deep enough to bury the footings the models carry below ground.
+function tile(color) {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.3, 6), paint(color));
+  mesh.position.y = -0.1505; mesh.receiveShadow = true;
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: 0x3f4434 })));
+  return mesh;
+}
+const ground = tile(0x7d8a66); scene.add(ground);
+
+function dress(object, material) {
+  object.traverse((o) => { if (o.isMesh) { o.material = material; o.castShadow = o.receiveShadow = true; } });
+  return object;
+}
+const units = {};
+for (const name of ['warrior', 'workboat']) units[name] = dress((await loader.loadAsync('/reference/' + name)).scene, UNIT);
+const unit = new THREE.Group(); scene.add(unit);
+const unitAt = new THREE.Vector3();
+
+// The height pole: a mark at each of the guideline heights.
+const pole = new THREE.Group(); scene.add(pole);
+function label(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 48;
+  const g = c.getContext('2d'); g.font = '30px system-ui'; g.fillStyle = '#111'; g.fillText(text, 4, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.center.set(0, 0.5); s.scale.set(0.42, 0.079, 1); return s;
+}
+const stick = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.94, 0.012), paint(0x222222)); stick.position.y = 0.47; pole.add(stick);
+for (const [h, text, x] of [[0.33, '0.33 home', 0], [0.36, '0.36 work', 0.22], [0.47, '0.47 two-storey', 0], [0.94, '0.94 church', 0]]) {
+  const tick = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.006, 0.012), stick.material); tick.position.set(0.05, h, 0); pole.add(tick);
+  const tag = label(text); tag.position.set(0.11 + x, h + (x ? 0.012 : -0.008), 0); pole.add(tag);
+}
+pole.position.set(-1.05, 0, 0.2);
+
+let model, root = new THREE.Group(), town, picked = null, loading = 0;
+const selected = new Set();  // groups
+const history_ = [];         // this model's moves before each change
+scene.add(root);
+const state = () => (saved[model.key] ??= { global: 1, sliders: {} });
+
+function nodes(gltf) {
+  // GLTFLoader renames nodes that share a name, so match each scene child to the file's node.
+  return gltf.scene.children.map((object) => {
+    const index = gltf.parser.associations.get(object)?.nodes;
+    return [index === undefined ? object.name : gltf.parser.json.nodes[index].name, object];
+  });
+}
+async function build(entry) {
+  const gltf = await loader.loadAsync('/model/' + entry.key);
+  const group = new THREE.Group();
+  for (const [name, object] of nodes(gltf)) {
+    const part = entry.parts.find((p) => p.name === name);
+    if (!part) continue;
+    object.userData = { part, origin: object.position.toArray(), scale: object.scale.clone(), turn: object.quaternion.clone() };
+    object.visible = !part.hidden;
+    group.add(dress(object, GREY));
+  }
+  return group;
+}
+const UP = new THREE.Vector3(0, 1, 0), spin = new THREE.Quaternion();
+function size(group, sizes) {
+  for (const object of group.children) {
+    if (!object.userData.part) continue;
+    const { part, origin, scale, turn } = object.userData;
+    const at = moved(part, origin, sizes);
+    object.position.fromArray(at.position); object.scale.copy(scale).multiplyScalar(at.scale);
+    object.quaternion.copy(turn).premultiply(spin.setFromAxisAngle(UP, THREE.MathUtils.degToRad(at.turn)));
+  }
+}
+// Beside each slider's tallest piece, a bar as tall as it is now, with its height.
+const measures = new THREE.Group(); scene.add(measures);
+const INK = new THREE.MeshBasicMaterial({ color: 0x14406b, depthTest: false });
+const HOT = new THREE.MeshBasicMaterial({ color: 0xa35200, depthTest: false });
+const BAR = new THREE.BoxGeometry(1, 1, 1);
+function tagTexture(text, color) {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 48;
+  const g = c.getContext('2d'); g.font = 'bold 30px system-ui'; g.lineWidth = 6; g.lineJoin = 'round';
+  g.strokeStyle = '#fff'; g.strokeText(text, 5, 34); g.fillStyle = color; g.fillText(text, 5, 34);
+  return new THREE.CanvasTexture(c);
+}
+function measure() {
+  for (const m of measures.children) m.userData.tag.material.map.dispose(), m.userData.tag.material.dispose();
+  measures.clear();
+  root.updateMatrixWorld(true);
+  const tallest = new Map();
+  for (const object of root.children) {
+    const { part } = object.userData;
+    if (!part.slider || part.hidden) continue;
+    const box = new THREE.Box3().setFromObject(object);
+    const best = tallest.get(part.slider);
+    if (part.assembly && best) best.union(box);
+    else if (!best || box.max.y > best.max.y + 1e-4) tallest.set(part.slider, box);
+  }
+  for (const [slider, box] of tallest) {
+    // The same arithmetic as the panel's height box, so the two never differ in the last digit.
+    const height = Math.max(baseHeight(model, slider) * factor(saved[model.key] ?? {}, slider), 0);
+    const color = slider === picked ? HOT : INK;
+    const bar = new THREE.Group();
+    for (const [y, w, h] of [[height / 2, 0.008, height], [height, 0.05, 0.005], [0.002, 0.05, 0.005]]) {
+      const piece = new THREE.Mesh(BAR, color); piece.position.y = y; piece.scale.set(w, h, 0.008); piece.renderOrder = 2;
+      bar.add(piece);
+    }
+    const name = slider.replace(/^bank_/, '').replace(/_/g, ' ');
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tagTexture(`${name} ${height.toFixed(2)}`, '#' + color.color.getHexString()), depthTest: false,
+    }));
+    tag.center.set(0, 0.5); tag.scale.set(0.46, 0.069, 1); tag.position.set(0.03, height, 0); tag.renderOrder = 3;
+    bar.add(tag);
+    bar.userData = { box, tag };
+    measures.add(bar);
+  }
+}
+// The bars stay on each piece's right as seen, however the view is turned.
+const rightward = new THREE.Vector3(), barAt = new THREE.Vector3(), extent = new THREE.Vector3();
+function followCamera() {
+  rightward.setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+  for (const bar of measures.children) {
+    bar.userData.box.getCenter(barAt); bar.userData.box.getSize(extent);
+    const out = (Math.abs(rightward.x) * extent.x + Math.abs(rightward.z) * extent.z) / 2 + 0.03;
+    bar.position.set(barAt.x + rightward.x * out, 0, barAt.z + rightward.z * out);
+    bar.rotation.y = Math.atan2(-rightward.z, rightward.x);
+  }
+}
+function sizeTown() {
+  size(town, saved.town ?? {});
+  for (const object of town.children) if (object.userData.part) dress(object, TOWN);
+}
+function highlight() {
+  for (const object of root.children) {
+    const { part } = object.userData;
+    dress(object, selected.has(part.group) ? PICKED : part.slider === picked && picked ? PALE : GREY);
+  }
+  for (const box of $('sliders').children) box.classList.toggle('on', box.dataset.slider === picked);
+  measure();
+}
+
+let timer;
+async function send(url, body) {
+  const r = await fetch(url, { method: 'POST', body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('Not saved: ' + r.status);
+  return r.json();
+}
+function changed() {
+  size(root, state());
+  measure();
+  panel();
+  if (town) sizeTown();
+  save();
+}
+function save() {
+  $('status').innerHTML = '<small>saving…</small>';
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    try { await send('/api/sizes', saved); $('status').innerHTML = '<small>saved</small>'; }
+    catch (e) { fail(e.message); }
+  }, 300);
+}
+
+// The ring round what is selected: drag it to turn.
+const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 8, 72), new THREE.MeshBasicMaterial({ color: 0x1f6fd0, depthTest: false }));
+ring.rotation.x = Math.PI / 2; ring.renderOrder = 4; ring.visible = false; scene.add(ring);
+// A fatter ring, never drawn, so that the thin one is easy to catch.
+const grab = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 48), new THREE.MeshBasicMaterial({ visible: false }));
+ring.add(grab);
+
+const members = () => root.children.filter((o) => o.visible && selected.has(o.userData.part.group));
+// Each selected group's middle as it now stands.
+function spots() {
+  const found = new Map();
+  for (const { userData: { part } } of members()) {
+    const [x, z] = middle(part, state()), by = move(state(), part.group);
+    found.set(part.group, [x + by.x, z + by.z]);
+  }
+  return found;
+}
+function centre() {
+  const all = [...spots().values()];
+  return [0, 1].map((k) => all.reduce((sum, p) => sum + p[k], 0) / all.length);
+}
+function panel() {
+  const names = [...selected];
+  $('selected').textContent = names.length ? names.map((n) => n.replace(/^bank_/, '').replace(/_/g, ' ')).join(', ') : 'Nothing selected';
+  for (const e of $('selection').querySelectorAll('input,button')) e.disabled = !names.length;
+  $('undo').disabled = !history_.length;
+  const one = names.length === 1 ? move(state(), names[0]) : null;
+  const [x, z] = names.length ? centre() : [0, 0];
+  if (document.activeElement !== $('turn')) $('turn').value = one ? one.turn.toFixed(0) : '';
+  if (document.activeElement !== $('x')) $('x').value = names.length ? x.toFixed(2) : '';
+  if (document.activeElement !== $('y')) $('y').value = names.length ? (-z).toFixed(2) : '';
+  ring.visible = names.length > 0;
+  if (!names.length) return;
+  const box = new THREE.Box3();
+  root.updateMatrixWorld(true);
+  for (const object of members()) box.expandByObject(object);
+  const reach = Math.max(...[box.min.x, box.max.x].flatMap((bx) => [box.min.z, box.max.z].map((bz) => Math.hypot(bx - x, bz - z))));
+  ring.position.set(x, 0.02, z); ring.scale.set(reach + 0.04, reach + 0.04, 1);
+}
+function select(group, add) {
+  if (!add) selected.clear();
+  if (group) add && selected.has(group) ? selected.delete(group) : selected.add(group);
+  picked = root.children.find((o) => selected.has(o.userData.part.group))?.userData.part.slider ?? null;
+  highlight(); panel();
+  $('sliders').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+}
+function remember() {
+  history_.push(JSON.stringify(state().moves ?? {}));
+  if (history_.length > 100) history_.shift();
+}
+function shift(dx, dz) {
+  const moves = (state().moves ??= {});
+  for (const group of spots().keys()) {
+    const by = move(state(), group);
+    moves[group] = { x: by.x + dx, z: by.z + dz, turn: by.turn };
+  }
+  changed();
+}
+// Turns the selection as one rigid thing about its common middle.
+function twist(degrees) {
+  const [cx, cz] = centre(), moves = (state().moves ??= {});
+  for (const [group, [x, z]] of spots()) {
+    const by = move(state(), group), [rx, rz] = turned(x - cx, z - cz, degrees);
+    let turn = ((by.turn + degrees + 180) % 360 + 360) % 360 - 180;
+    moves[group] = { x: by.x + cx + rx - x, z: by.z + cz + rz - z, turn };
+  }
+  changed();
+}
+function undo() {
+  if (!history_.length) return;
+  state().moves = JSON.parse(history_.pop());
+  changed();
+}
+const act = (how) => { if (!selected.size) return; remember(); how(); };
+for (const b of document.querySelectorAll('[data-turn]')) b.onclick = () => act(() => twist(+b.dataset.turn));
+$('turn').onchange = () => act(() => twist(+$('turn').value - (selected.size === 1 ? move(state(), [...selected][0]).turn : 0)));
+$('x').onchange = () => act(() => shift(+$('x').value - centre()[0], 0));
+$('y').onchange = () => act(() => shift(0, -$('y').value - centre()[1]));
+$('resetSelected').onclick = () => act(() => { for (const group of selected) delete state().moves?.[group]; changed(); });
+$('resetMoves').onclick = () => { remember(); state().moves = {}; changed(); };
+$('undo').onclick = undo;
+$('layoutNote').oninput = () => { state().layoutNote = $('layoutNote').value; save(); };
+addEventListener('keydown', (e) => {
+  if (e.target.closest('input,textarea,select')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); return; }
+  const step = e.shiftKey ? 0.05 : 0.01;
+  const nudge = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (nudge) { e.preventDefault(); act(() => shift(...nudge)); }
+  if (e.key === 'q' || e.key === 'Q') act(() => twist(5));
+  if (e.key === 'e' || e.key === 'E') act(() => twist(-5));
+  if (e.key === 'Escape') select(null);
+});
+
+function row(title, slider, base) {
+  const box = document.createElement('div'); box.className = 'slider'; box.dataset.slider = slider ?? '';
+  const read = () => slider === null ? state().global : state().sliders[slider] ?? 1;
+  box.innerHTML = `<header><h3></h3><button class="undo" title="Back to the original size">↺ Reset</button></header><input type="range" min="-2" max="2" step="0.01"><div class="row">× <input type="number" step="0.01" class="times">` +
+    (base ? ` height <input type="number" step="0.01" class="height"> <small></small>` : '') + `</div>`;
+  box.querySelector('h3').textContent = title;
+  const [range, times, height] = box.querySelectorAll('input');
+  const undo = box.querySelector('.undo');
+  const show = (from) => {
+    undo.disabled = Math.abs(read() - 1) < 0.001;
+    if (from !== range) range.value = Math.log2(read());
+    if (from !== times) times.value = read().toFixed(2);
+    if (height) {
+      if (from !== height) height.value = (base * factor(state(), slider)).toFixed(2);
+      box.querySelector('small').textContent = 'was ' + base.toFixed(2);
+    }
+  };
+  const write = (value, from) => {
+    if (!(value > 0)) return;
+    const v = clamp(value);
+    if (slider === null) state().global = v; else state().sliders[slider] = v;
+    changed();
+    for (const other of $('sliders').children) other.show(other === box ? from : undefined);
+  };
+  undo.onclick = () => {
+    if (slider === null) state().global = 1; else delete state().sliders[slider];
+    changed();
+    for (const other of $('sliders').children) other.show();
+  };
+  range.oninput = () => write(2 ** +range.value, range);
+  times.onchange = () => write(+times.value);
+  if (height) height.onchange = () => write(+height.value / base / state().global);
+  box.onpointerdown = () => { if (slider !== null) { picked = slider; highlight(); } };
+  box.show = show; $('sliders').append(box); show();
+}
+function sliders() {
+  $('sliders').textContent = '';
+  row('Whole tile', null);
+  const names = [...new Set(model.parts.filter((p) => p.slider && !p.hidden).map((p) => p.slider))];
+  names.sort((a, b) => baseHeight(model, b) - baseHeight(model, a));
+  for (const name of names) row(name.replace(/^bank_/, '').replace(/_/g, ' '), name, baseHeight(model, name));
+  $('done').checked = !!saved[model.key]?.done;
+  $('note').value = saved[model.key]?.note ?? '';
+  $('layoutNote').value = saved[model.key]?.layoutNote ?? '';
+}
+async function open(key) {
+  const mine = ++loading;
+  const entry = catalog.models.find((m) => m.key === key);
+  const built = await build(entry);
+  if (mine !== loading) return;
+  model = entry; picked = null; selected.clear(); history_.length = 0;
+  scene.remove(root); root = built; scene.add(root);
+  ground.material.color.set(model.water ? 0x3d6f94 : 0x7d8a66);
+  unit.clear(); unit.add(units[model.water ? 'workboat' : 'warrior']);
+  // The workboat floats below the surface by its draft, 3% of a tile's width.
+  unitAt.set(0, model.water ? -0.052 : 0, 0); unit.position.copy(unitAt);
+  $('model').value = key; history.replaceState(null, '', '#' + key);
+  sliders(); size(root, saved[key] ?? {}); highlight(); panel();
+  $('status').innerHTML = '<small>ready</small>';
+}
+
+for (const m of catalog.models) $('model').add(new Option(m.key.replace(/_/g, ' '), m.key));
+const step = (by) => { const i = catalog.models.indexOf(model); open(catalog.models[(i + by + catalog.models.length) % catalog.models.length].key); };
+$('model').onchange = () => open($('model').value);
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('done').onchange = () => { state().done = $('done').checked; changed(); };
+$('note').oninput = () => { state().note = $('note').value; save(); };
+// Reset puts the sizes back and keeps the written feedback.
+$('reset').onclick = () => { Object.assign(state(), { global: 1, sliders: {} }); changed(); sliders(); };
+$('guides').onchange = () => { pole.visible = $('guides').checked; };
+$('measures').onchange = () => { measures.visible = $('measures').checked; };
+$('person').onchange = () => { unit.visible = $('person').checked; };
+// The browser may restore ticks across a reload.
+for (const id of ['guides', 'measures', 'person']) $(id).onchange();
+$('town').onchange = async () => {
+  if ($('town').checked && !town) {
+    town = await build(catalog.models.find((m) => m.key === 'town'));
+    town.position.set(1.8, 0, 0); scene.add(town);
+    const under = tile(0x7d8a66); under.position.x = 0; town.userData.tile = under; town.add(under);
+  }
+  if (!town) return;
+  town.visible = $('town').checked;
+  sizeTown();
+  // Pull back to fit both tiles.
+  const shift = (town.visible ? 0.9 : 0) - controls.target.x;
+  controls.target.x += shift; camera.position.x += shift;
+  camera.zoom = town.visible ? 0.72 : 1; camera.updateProjectionMatrix();
+};
+$('export').onclick = async () => {
+  const done = await send('/api/export', exported(catalog, saved));
+  $('status').innerHTML = '<small>exported</small>'; alert('Exported to ' + done.saved);
+};
+$('copy').onclick = async () => {
+  const text = JSON.stringify(exported(catalog, saved), null, 1);
+  // The clipboard needs https, so over plain http the text is shown to copy by hand.
+  try { await navigator.clipboard.writeText(text); $('status').innerHTML = '<small>copied</small>'; }
+  catch { $('json').hidden = false; $('json').value = text; $('json').select(); }
+};
+
+function view(pitch) {
+  const p = THREE.MathUtils.degToRad(pitch), d = 4.6;
+  camera.position.set(controls.target.x, controls.target.y + d * Math.sin(p), d * Math.cos(p)); controls.update();
+}
+for (const b of document.querySelectorAll('[data-pitch]')) b.onclick = () => view(+b.dataset.pitch);
+
+const ray = new THREE.Raycaster();
+function hit(event, targets) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((event.clientX - r.left) / r.width) * 2 - 1, -((event.clientY - r.top) / r.height) * 2 + 1), camera);
+  return ray.intersectObjects(targets, true);
+}
+// Where the pointer's ray meets the level plane at height y.
+const level = new THREE.Plane(UP, 0), onLevel = new THREE.Vector3();
+function ground_(event, y) {
+  hit(event, []);
+  level.constant = -y;
+  return ray.ray.intersectPlane(level, onLevel);
+}
+function partAt(event) {
+  const found = hit(event, root.children.filter((c) => c.visible))[0];
+  let o = found?.object;
+  while (o && !o.userData.part) o = o.parent;
+  return o ? { group: o.userData.part.group, point: found.point } : null;
+}
+let down, drag = null;
+const onScreen = new THREE.Vector3(), around = new THREE.Box3();
+// The groups whose middle, as seen, lies inside the box drawn between two points of the page.
+function boxed(from, to) {
+  const r = renderer.domElement.getBoundingClientRect();
+  const boxes = new Map();
+  root.updateMatrixWorld(true);
+  for (const object of root.children) {
+    if (!object.visible) continue;
+    const { group } = object.userData.part;
+    boxes.set(group, (boxes.get(group) ?? new THREE.Box3()).union(around.setFromObject(object)));
+  }
+  const inside = (v, a, b) => v >= Math.min(a, b) && v <= Math.max(a, b);
+  return [...boxes].filter(([, box]) => {
+    box.getCenter(onScreen).project(camera);
+    return inside(r.left + ((onScreen.x + 1) / 2) * r.width, from[0], to[0]) &&
+      inside(r.top + ((1 - onScreen.y) / 2) * r.height, from[1], to[1]);
+  }).map(([group]) => group);
+}
+function outline(from, to) {
+  const r = main.getBoundingClientRect(), style = $('box').style;
+  style.display = from ? 'block' : 'none';
+  if (!from) return;
+  style.left = Math.min(from[0], to[0]) - r.left + 'px'; style.top = Math.min(from[1], to[1]) - r.top + 'px';
+  style.width = Math.abs(to[0] - from[0]) + 'px'; style.height = Math.abs(to[1] - from[1]) + 'px';
+}
+// Captured, so that it runs before the orbit controls see the press.
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  down = [e.clientX, e.clientY]; drag = null;
+  if (e.button !== 0) return;
+  const turning = ring.visible && !e.shiftKey && hit(e, [grab])[0];
+  const on = turning ? null : partAt(e);
+  renderer.domElement.setPointerCapture(e.pointerId);
+  if (turning) {
+    const [x, z] = centre();
+    drag = { turn: true, y: turning.point.y, angle: Math.atan2(-(turning.point.z - z), turning.point.x - x), at: [x, z] };
+  } else if (on && !e.shiftKey && (selected.has(on.group) || !on.group.startsWith('cover_'))) {
+    const fresh = !selected.has(on.group);
+    if (fresh) select(on.group);
+    drag = { y: on.point.y, x: on.point.x, z: on.point.z, group: on.group, fresh };
+  } else if (e.pointerType === 'mouse' || on) {
+    // Empty ground, a patch of earth not yet picked, or Shift: a box, or a pick if the pointer stays put.
+    drag = { box: true, group: on?.group ?? null };
+  }
+  // A finger on empty ground is left to the orbit controls.
+  controls.enabled = !drag;
+}, { capture: true });
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (!drag || !down) return;
+  if (!drag.started && Math.hypot(e.clientX - down[0], e.clientY - down[1]) <= 4) return;
+  if (drag.box) { drag.started = true; outline(down, [e.clientX, e.clientY]); return; }
+  const at = ground_(e, drag.y);
+  if (!at) return;
+  if (!drag.started) { drag.started = true; remember(); }
+  if (drag.turn) {
+    const angle = Math.atan2(-(at.z - drag.at[1]), at.x - drag.at[0]);
+    twist(THREE.MathUtils.radToDeg(Math.atan2(Math.sin(angle - drag.angle), Math.cos(angle - drag.angle))));
+    drag.angle = angle;
+  } else {
+    shift(at.x - drag.x, at.z - drag.z);
+    drag.x = at.x; drag.z = at.z;
+  }
+});
+function release(e) {
+  controls.enabled = true;
+  outline(null);
+  if (drag?.box && drag.started) {
+    if (!e.shiftKey) selected.clear();
+    for (const group of boxed(down, [e.clientX, e.clientY])) selected.add(group);
+    picked = root.children.find((o) => selected.has(o.userData.part.group))?.userData.part.slider ?? null;
+    highlight(); panel();
+  } else if (drag?.box) {
+    // A Shift-click adds or takes out one part; a plain click picks a patch of earth, or nothing.
+    if (drag.group || !e.shiftKey) select(drag.group, e.shiftKey);
+  } else if (drag && !drag.turn && !drag.fresh && !drag.started) {
+    select(drag.group);  // a click on one of several narrows the pick to it
+  }
+  drag = null; down = null;
+}
+renderer.domElement.addEventListener('pointerup', release);
+renderer.domElement.addEventListener('pointercancel', release);
+renderer.domElement.ondblclick = (e) => {
+  const on = hit(e, [ground])[0];
+  if (on) unit.position.set(on.point.x, unitAt.y, on.point.z);
+};
+
+new ResizeObserver(() => {
+  const { clientWidth: w, clientHeight: h } = main;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}).observe(main);
+view(20);
+renderer.setAnimationLoop(() => { followCamera(); renderer.render(scene, camera); });
+const first = location.hash.slice(1);
+await open(catalog.models.some((m) => m.key === first) ? first : 'quarry');
+window.sizer = { open, ready: true };
+</script></body></html>

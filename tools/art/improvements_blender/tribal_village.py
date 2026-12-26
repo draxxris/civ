@@ -200,28 +200,8 @@ def hut(name, x, z, toward, turn, r, wall, rise, over, seed, strands=40):
 
 # --- the fire and its seats ---------------------------------------------------------------------------------------------
 
-def flame(p: Camp, x, z, r, y0, tall, lean, turn, colours):
-    """A tongue of fire: a drop that swells, bends over and thins to a point, from colours[0] at its root to colours[-1] at its tip."""
-    stages = ((0.0, 0.72), (0.2, 1.0), (0.5, 0.72), (0.78, 0.34))
-    sides = 6
-    rows = []
-    for t, wide in stages:
-        off = lean * t * t
-        rows.append([p._v((x + math.cos(turn) * off + math.cos(turn + i * math.tau / sides + t) * r * wide, y0 + tall * t,
-                           z + math.sin(turn) * off + math.sin(turn + i * math.tau / sides + t) * r * wide)) for i in range(sides)])
-    tip = p._v((x + math.cos(turn) * lean, y0 + tall, z + math.sin(turn) * lean))
-    hue = {v: colours[min(k, len(colours) - 1)] for k, row in enumerate(rows) for v in row}
-    hue[tip] = colours[-1]
-    faces = [p.bm.faces.new((a[i], a[(i + 1) % sides], b[(i + 1) % sides], b[i])) for a, b in zip(rows, rows[1:]) for i in range(sides)]
-    faces += [p.bm.faces.new((rows[-1][i], rows[-1][(i + 1) % sides], tip)) for i in range(sides)]
-    faces.append(p.bm.faces.new(rows[0]))
-    for face in faces:
-        for loop in face.loops:
-            p.paint_corner(loop, GLOW, hue[loop.vert])
-
-
 def camp_fire(name, x, z, r=0.13):
-    """Crossed logs burning high in a ring of stones. It is a bank, so the ring lies along the ground; each stone, log and flame
+    """A fire burnt down to smoking embers in a ring of stones. It is a bank, so the ring lies along the ground; each stone and log
     keeps its shape. The stones and the ash stand high enough that the earth patches, which are drawn a little toward the camera,
     do not cover them from afar."""
     p = Camp(name, x, z, 0.0, seed=9)
@@ -238,15 +218,14 @@ def camp_fire(name, x, z, r=0.13):
         a, size = i * math.tau / count + rng.uniform(-0.06, 0.06), rng.uniform(0.034, 0.041)
         q = ring_point(r * rng.uniform(0.98, 1.05), size * 0.45, a)
         p.weather(p.rock(*q, size, PLAIN, STONES[0], squash=0.95, jitter=0.2), PLAIN, STONES[i % 4], 0.12, 0.16)
-    p.drum(0, 0, r * 0.42, r * 0.3, 0.03, 0.05, GLOW, srgb(0xC83A10), n=8)
-    for k in range(5):
+    for k in range(5):  # charred ends, lying in to the middle
         a = 0.4 + k * math.tau / 5
-        p.trunk(ring_point(r * 0.76, 0.044, a), ring_point(-0.012, 0.09, a), 0.0155, 7, 0.85)
-    root, body, tip = srgb(0xFFD75A), srgb(0xFF9A24), srgb(0xF0490E)
-    flame(p, 0.0, 0.0, 0.048, 0.05, 0.22, 0.024, 0.5, (root, root, body, tip))
-    for k, (size, tall) in enumerate(((0.031, 0.142), (0.028, 0.11), (0.033, 0.16), (0.027, 0.1), (0.028, 0.125))):
-        a = 0.2 + k * math.tau / 5
-        flame(p, math.cos(a) * 0.044, math.sin(a) * 0.044, size, 0.046, tall, 0.016 + 0.005 * (k % 3), a + 0.7, (root, body, body, tip))
+        p.trunk(ring_point(r * 0.72, 0.044, a), ring_point(r * 0.16, 0.047, a + 0.3), 0.012, 7, 0.85)
+    for k in range(34):  # lumps of char, a few of them still glowing
+        a, d = k * 2.39996, r * 0.6 * math.sqrt((k + 0.5) / 34)
+        glows = k % 4 == 1
+        p.rock(*ring_point(d, 0.043 + 0.012 * (1 - d / r), a), rng.uniform(0.011, 0.018), GLOW if glows else PLAIN,
+               srgb(0xB8400F) if glows else rng.choice(CHAR + [ASH]), squash=0.7, jitter=0.2)
     return p
 
 

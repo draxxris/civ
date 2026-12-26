@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from mathutils import Vector
 
+from . import layout, resize
 from .kit_works import BRICK, GLASS, METAL, PAINT, Part, face_point, mix, shade, tone
 from .smithy import arch, tiles, worn_block
 
@@ -539,10 +540,31 @@ def silo(p, x, z, r, low, high):
     return cone
 
 
+SILOS_AT, DUCT_AT = (0.2, 0.29), (-0.215, -0.02)  # the duct's is the hall's
+
+
+def _seen_from(name, at, other, there):
+    """Where the part other of the industrial complex ends up, sized (sizes.json) and arranged (layout.json), in the frame the part name
+    is built in, so that a pipe between them still meets it."""
+    model = "improvement_improvement_5factory"
+
+    def placed(part_name, u_v):
+        x, z = spot(COMPLEX_AT, *u_v)
+        x, _, z = resize.Size(model, part_name).point((x, 0.0, z))
+        x, _, z = layout.point(layout.of(model, part_name), (x, 0.0, z))
+        return x, z
+
+    size = resize.Size(model, name)
+    move = layout.of(model, name)
+    x, _, z = layout.back(move, (placed(other, there)[0], 0.0, placed(other, there)[1]))
+    x, z = (p + (v / size.all - p) / size.own for p, v in ((size.x, x), (size.z, z)))
+    ox, oz = spot(COMPLEX_AT, *at)
+    return layout.turned(x - ox, z - oz, -math.degrees(TURN))
+
+
 def silos():
-    """The two silos, the pipes between them, the great pipe to the hall on its trestle and the manifold below. One part, since
-    the pipes tie them together."""
-    p = part("silos", COMPLEX_AT, 0.2, 0.29, seed=43)
+    """The two silos and the pipes between them: one part, since the pipes tie them together."""
+    p = part("silos", COMPLEX_AT, *SILOS_AT, seed=43)
     b = p.d
     r, low, high = 0.102, 0.135, 0.4
     far = (0.232, -0.085)
@@ -555,25 +577,30 @@ def silos():
     for y in (0.12, 0.25, 0.355):
         b.tube((down[0], y - 0.006, down[1]), (down[0], y + 0.006, down[1]), 0.022, PAINT, YELLOW, n=10)
         b.bar((down[0], y, down[1]), (far[0] + 0.08, y, far[1] + 0.04), 0.007, PAINT, FRAME)
-    # The great pipe over its trestle, into the hall's wall.
-    wall_z = -0.31 + HALL_HALF
-    y, left = 0.218, -0.262
-    pipe(p, [(-r + 0.01, y, -0.02), (left, y, -0.02), (left, y, wall_z - 0.01)], 0.0265, 0.045, n=12, collars=((0, 0.12), (0, 0.6), (1, 0.62)))
-    for x in (-0.245, -0.125):
-        for z in (-0.056, 0.016):
-            b.bar((x, DEEP, z), (x, y - 0.034, z), 0.011, PAINT, FRAME)
-        b.bar((x, y - 0.036, -0.064), (x, y - 0.036, 0.024), 0.013, PAINT, FRAME)
-        b.bar((x, 0.03, -0.056), (x, y - 0.045, 0.016), 0.0055, PAINT, SILVER_DARK)
-    for z in (-0.056, 0.016):  # its blue girders
-        b.bar((-0.28, y - 0.027, z), (-0.095, y - 0.027, z), 0.013, PAINT, STEEL_BLUE, h=0.016)
-    # Down from it to the manifold: thick pipes with collars low on the ground.
-    pipe(p, [(-0.185, y, -0.02), (-0.185, y - 0.06, 0.04), (-0.185, 0.04, 0.075)], 0.0185, 0.04, collars=((1, 0.5),))
-    for z, yy, a, c, rr in ((0.075, 0.034, -0.285, -0.095, 0.021), (0.02, 0.03, -0.27, -0.11, 0.0165)):
-        pipe(p, [(a, yy, z), (c, yy, z)], rr, 0.01, collars=((0, 0.03), (0, 0.32), (0, 0.68), (0, 0.97)))
-    pipe(p, [(-0.235, 0.034, 0.075), (-0.235, 0.03, 0.02)], 0.014, 0.01, n=8)
-    pipe(p, [(-0.145, 0.034, 0.075), (-0.145, 0.03, 0.02)], 0.014, 0.01, n=8)
-    for x in (-0.26, -0.12):
-        b.box(x - 0.012, x + 0.012, DEEP, 0.02, 0.0, 0.094, PAINT, PLINTH)
+    return p.weather(vary=0.08, size=0.08, foot=0.03, grime=GRIME, dirt=0.25, fill=1.35)
+
+
+def duct():
+    """The great pipe from the silos to the hall on its trestle, and the manifold below. It is laid out from the hall, and
+    layout.json moves it as the hall: its far end is where the silos stand once both are arranged."""
+    p = part("duct", COMPLEX_AT, *DUCT_AT, seed=44)
+    b = p.d
+    y, run = 0.218, 0.07  # the pipe's height, and how far forward it meets the wall
+    silo_x, silo_z = _seen_from("duct", DUCT_AT, "silos", SILOS_AT)
+    pipe(p, [(silo_x, y, silo_z - 0.09), (silo_x, y, run), (HALL_X - 0.01, y, run)], 0.0265, 0.045, n=12, collars=((0, 0.2), (1, 0.55)))
+    x = 0.49
+    for dx in (-0.045, 0.03):
+        for dz in (-0.036, 0.036):
+            b.bar((x + dx, DEEP, run + dz), (x + dx, y - 0.034, run + dz), 0.011, PAINT, FRAME)
+        b.bar((x + dx, y - 0.036, run - 0.044), (x + dx, y - 0.036, run + 0.044), 0.013, PAINT, FRAME)
+    for dz in (-0.036, 0.036):  # its blue girders
+        b.bar((x - 0.075, y - 0.027, run + dz), (x + 0.06, y - 0.027, run + dz), 0.013, PAINT, STEEL_BLUE, h=0.016)
+    # Down from it to the manifold: a thick pipe with collars low on the ground.
+    pipe(p, [(x, y, run), (x, y - 0.06, run + 0.06), (x, 0.04, run + 0.095)], 0.0185, 0.04, collars=((1, 0.5),))
+    for z, yy, x0, x1, rr in ((run + 0.095, 0.034, -0.075, 0.075, 0.021), (run + 0.04, 0.03, -0.06, 0.06, 0.0165)):
+        pipe(p, [(x + x0, yy, z), (x + x1, yy, z)], rr, 0.01, collars=((0, 0.05), (0, 0.5), (0, 0.95)))
+    for dx in (-0.04, 0.04):
+        pipe(p, [(x + dx, 0.034, run + 0.095), (x + dx, 0.03, run + 0.04)], 0.014, 0.01, n=8)
     return p.weather(vary=0.08, size=0.08, foot=0.03, grime=GRIME, dirt=0.25, fill=1.35)
 
 
@@ -616,6 +643,7 @@ def industrial_complex():
     return [
         steel_hall(),
         silos(),
+        duct(),
         truck(),
         crates("crates", COMPLEX_AT, (-0.165, 0.45), ((-0.035, 0.0, 0.0, 0.031, 0.1), (0.034, 0.0, 0.006, 0.031, -0.12), (0.0, 0.062, 0.002, 0.029, 0.35)), STEEL_BLUE_DARK, mix(STEEL_BLUE, WHITE, 0.55), 9),
     ]

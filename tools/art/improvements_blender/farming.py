@@ -15,10 +15,11 @@ from mathutils import Vector
 
 from . import kit_farm as KIT  # noqa: F401 (run.py reads it)
 from . import roofing
+from .resize import Size
 from .kit_farm import (BOARDS, FOOT, GLASS, HAY, PLAIN, STONE, TILE, Part, faces_of, paint)
 from .farm_props import (CLAY_TILES, DOOR_OAK, FIELDSTONE, FIELDSTONE_DARK, LIMESTONE, PANE, PLANKS,
                          SHINGLES_DARK, SHUTTER_BROWN, SHUTTER_GREEN, THATCH_DARK, THATCH_GOLD, TIMBER,
-                         TIMBER_LIGHT, WEATHERED, WHITEWASH, bale, barrel, chimney, haystack, log_pile)
+                         TIMBER_LIGHT, WEATHERED, WHITEWASH, barrel, chimney, log_pile)
 
 CART_WOOD = paint(0x8E6A44, BOARDS)
 
@@ -105,17 +106,11 @@ def wheel(p, x, y, z, r, spokes=8):
 
 
 def farm():
-    """A worker's cottage at the back left of the tile, and by it a hay yard, or the harvest cart once the farm grows a
-    crop that is carted (CART_EXTRAS). Neither the crop's rows nor the patchwork of fields is part of the model: the game
-    lays them out over the tile (CropPlan, FieldPlan)."""
-    yard = Part("haystacks", 0.02, -0.47)
-    haystack(yard, 0.0, 0.0, seed=3)
-    haystack(yard, 0.1, -0.02, r=0.038, h=0.078, seed=4)
-    bale(yard, 0.03, 0.08, yaw=0.4)
-    bale(yard, 0.09, 0.07, yaw=-0.2)
+    """A worker's cottage at the back left of the tile, and by it the harvest cart once the farm grows a crop that is carted
+    (CART_EXTRAS). Neither the crop's rows nor the patchwork of fields is part of the model: the game lays them out over the
+    tile (CropPlan, FieldPlan)."""
     return [
         cottage("cottage", -0.3, -0.4, 0.3),
-        yard,
         produce_cart("ground_cart", 0.05, -0.45, -0.2),
     ]
 
@@ -130,13 +125,15 @@ ROOF_PLANKS = [paint(c, BOARDS) for c in (0x5E5147, 0x6B5D51, 0x524740, 0x655447
 STRAW = paint(0xB08A34, HAY)
 WATER = paint(0x3F8FC0, GLASS)
 SHELTER = (math.radians(-46), 0.125)  # where the shelter stands in the ring (angle from +X toward +Z), and half its front
+SHELTER_GAP = 0.28  # half the opening between the end posts, wide enough for the shelter at its built size
+SHELTER_WALL = 0.12  # half the way between the middles of the shelter's side walls
 
 
 def paddock():
     """The fence, open where the shelter stands: every post is a part of its own, upright on the ground it stands in with
     earth round its foot, and the rails are one contoured part, so each runs from post to post with the lie of the land."""
     at_angle = lambda a, r=RING: (math.cos(a) * r, math.sin(a) * r)
-    gap = 2 * math.asin(SHELTER[1] / (2 * RING)) * 2
+    gap = 2 * math.asin(SHELTER_GAP / (2 * RING)) * 2
     count = 13
     angles = [SHELTER[0] + gap / 2 + (math.tau - gap) * k / (count - 1) for k in range(count)]
     posts, height = [], 0.088
@@ -146,7 +143,10 @@ def paddock():
         post.box(-0.0115, 0.0115, FOOT * 0.6, height + 0.003 * (k % 3), -0.0115, 0.0115, FENCE_WOOD[k % 3], bevel=0.003)
         posts.append(post)
     rails = Part("contour_rails")
-    for k, (a, b) in enumerate(zip(angles, angles[1:])):
+    # Past each end post the rails run on to the middle of the shelter's side wall (as sizes.json grows it), with no post there.
+    reach = math.asin(SHELTER_WALL * Size("improvement_improvement_pasture", "shelter").factor / (RING - 0.006))
+    run = [SHELTER[0] + reach, *angles, SHELTER[0] + math.tau - reach]
+    for k, (a, b) in enumerate(zip(run, run[1:])):
         for level in range(3):
             y = 0.022 + 0.023 * level
             ends = [at_angle(t, RING - 0.006) for t in (a, b)]
@@ -284,8 +284,8 @@ def plantation_house(name, x, z, yaw, scale):
     over the middle ones and wide steps up to a double door. Columns, shutters and windows are larger than life, so the
     front reads from the strategy camera."""
     p = Part(name, x, z, yaw, scale)
-    W, D, floor, upper, H = 0.3, 0.14, 0.026, 0.108, 0.19
-    porch, front = 0.075, D / 2
+    W, D, floor, upper, H = 0.3, 0.095, 0.026, 0.108, 0.19
+    porch, front = 0.064, D / 2
     edge = front + porch
     # Footing under house and gallery, and the gallery's boards.
     p.box(-W / 2 - 0.008, W / 2 + 0.008, FOOT, floor - 0.004, -D / 2 - 0.008, edge + 0.006, BRICK, bevel=0.002)
@@ -299,7 +299,7 @@ def plantation_house(name, x, z, yaw, scale):
             p.opening(f["front"], u - 0.011, u + 0.011, y, y + 0.044, PANE, depth=0.008, frame_paint=PILLAR, bars=True)
             p.shutters(f["front"], u - 0.011, u + 0.011, y, y + 0.044, SHUTTER_DEEP)
     for side in ("left", "right", "back"):
-        for u in ((-0.035, 0.035) if side != "back" else (-0.1, -0.033, 0.033, 0.1)):
+        for u in ((0.0,) if side != "back" else (-0.1, -0.033, 0.033, 0.1)):
             for y in (floor + 0.014, upper + 0.012):
                 p.opening(f[side], u - 0.011, u + 0.011, y, y + 0.044, PANE, depth=0.008, frame_paint=PILLAR, bars=True)
                 p.shutters(f[side], u - 0.011, u + 0.011, y, y + 0.044, SHUTTER_DEEP)
@@ -343,8 +343,8 @@ def plantation_house(name, x, z, yaw, scale):
         shingles(p, [(s * (w + 0.013), y0 + 0.006, middle), (s * (w + 0.013), y0 + 0.006, zz + 0.009)],
                  [(0, y1 + 0.013, middle), (0, y1 + 0.013, zz + 0.009)], SLATES, 6, 0.024, seed=17 + s)
     for s in (-1, 1):
-        p.box(s * (W / 2 - 0.012) - 0.013, s * (W / 2 - 0.012) + 0.013, H, top + 0.03, -0.018, 0.018, BRICK, bevel=0.002)
-        p.box(s * (W / 2 - 0.012) - 0.017, s * (W / 2 - 0.012) + 0.017, top + 0.03, top + 0.038, -0.022, 0.022, FIELDSTONE_DARK, bevel=0.002)
+        p.box(s * (W / 2 - 0.012) - 0.008, s * (W / 2 - 0.012) + 0.008, H, top + 0.03, -0.01, 0.01, BRICK, bevel=0.002)
+        p.box(s * (W / 2 - 0.012) - 0.011, s * (W / 2 - 0.012) + 0.011, top + 0.03, top + 0.037, -0.013, 0.013, FIELDSTONE_DARK, bevel=0.002)
     for k in range(3):
         p.box(-0.05 - 0.006 * k, 0.05 + 0.006 * k, FOOT * 0.3, floor - 0.0075 * k - 0.002, edge + 0.008 + 0.012 * k, edge + 0.021 + 0.012 * k, PILLAR)
     return p
@@ -352,7 +352,7 @@ def plantation_house(name, x, z, yaw, scale):
 
 def plantation():
     """The planter's mansion at the back of the tile, its columns to the camera, and the harvest cart beside it."""
-    return [plantation_house("house", -0.16, -0.437, 0.08, 1.25), produce_cart("ground_cart", 0.24, -0.4, -0.25)]
+    return [plantation_house("house", 0.0, -0.416, 0.08, 1.25), produce_cart("ground_cart", 0.464, -0.16, -0.25)]
 
 
 # Winery: a limestone press house and barrels; the trellised rows are the crop's own (CropPlan).
@@ -389,10 +389,10 @@ def winery_house(name, x, z, yaw, scale):
 
 def winery():
     """The press house at the back left, with barrels at its side."""
-    yard = Part("barrels", 0.08, -0.5, -0.2, 1.55)
+    yard = Part("barrels", 0.0, -0.5, -0.2, 1.19)
     for bx, bz in ((0.0, 0.0), (0.052, 0.004), (0.024, 0.044)):
         barrel(yard, bx, bz, r=0.025, h=0.06)
-    return [winery_house("winery", -0.26, -0.39, 0.3, 1.55), yard]
+    return [winery_house("winery", -0.3, -0.42, 0.3, 1.19), yard]
 
 
 # The farm's fields are laid out by the renderer over its tile (ImprovementRenderer.Fields.cs), cut from this cover texture.
@@ -400,7 +400,7 @@ def winery():
 # parts of "idle" stand in its place.
 # The house a "yard" names keeps the ground beside and behind it: its crop grows only in front of it.
 CART_EXTRAS = {"cart": "ground_cart"}
-FARM_EXTRAS = {"fields": "fields", "idle": "haystacks", "yard": "cottage", **CART_EXTRAS}
+FARM_EXTRAS = {"fields": "fields", "yard": "cottage", **CART_EXTRAS}
 
 MODELS = {
     "improvement_improvement_pasture": (pasture, "tile", {"centreRoom": CENTRE_ROOM}),
