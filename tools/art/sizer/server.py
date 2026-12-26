@@ -3,6 +3,7 @@
 
 Run: mise run art:sizer -- [--port N] [--host ADDR] [--dir DIR]
 Sizes are saved to DIR/sizes.json as they change; the page's Export button writes DIR/export.json.
+The /links page marks parts that must never be moved apart, saved to DIR/links.json as they change.
 """
 import argparse
 import json
@@ -15,7 +16,8 @@ import catalog
 
 HERE = Path(__file__).resolve().parent
 REFERENCE = Path("/var/tmp/ariel/sizer")
-PAGES = {"/": ("index.html", "text/html"), "/sizes.js": ("sizes.js", "text/javascript")}
+PAGES = {"/": ("index.html", "text/html"), "/sizes.js": ("sizes.js", "text/javascript"),
+         "/links": ("links.html", "text/html")}
 
 
 def host():
@@ -50,8 +52,8 @@ class Handler(BaseHTTPRequestHandler):
     def json(self, value, status=200):
         self.send(json.dumps(value).encode(), "application/json", status)
 
-    def saved(self):
-        file = self.data / "sizes.json"
+    def saved(self, name="sizes.json"):
+        file = self.data / name
         return json.loads(file.read_text()) if file.exists() else {}
 
     def do_GET(self):
@@ -65,6 +67,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"commit": commit, "models": [catalog.model(k) for k in catalog.keys()]})
         if path == "/api/sizes":
             return self.json(self.saved())
+        if path == "/api/links":
+            return self.json(self.saved("links.json"))
         folder, _, name = path.lstrip("/").partition("/")
         if folder == "model" and name in catalog.keys():
             return self.send(catalog.path_of(name).read_bytes(), "model/gltf-binary")
@@ -73,7 +77,7 @@ class Handler(BaseHTTPRequestHandler):
         self.json({"error": "not found"}, 404)
 
     def do_POST(self):
-        name = {"/api/sizes": "sizes.json", "/api/export": "export.json"}.get(self.path)
+        name = {"/api/sizes": "sizes.json", "/api/export": "export.json", "/api/links": "links.json"}.get(self.path)
         length = int(self.headers.get("Content-Length", 0))
         if not name or not 0 < length < 1_000_000:
             return self.json({"error": "not found"}, 404)

@@ -39,7 +39,7 @@ sys.path.insert(0, str(HERE.parent))  # tools/art: this package and city_kit
 sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
 
 from content_roots import module_dir  # noqa: E402
-from improvements_blender import idle, layout, resize, surface  # noqa: E402
+from improvements_blender import idle, layout, links, resize, surface  # noqa: E402
 from improvements_blender.rockpack import Missing  # noqa: E402
 
 GROUPS = ["farming", "forestry", "settlements", "extraction", "military", "command_center", "landmarks", "industry", "water"]
@@ -99,7 +99,7 @@ def main():
             surface.drop_unseen(objects)
         out = module_dir(mod) / "art" / "models" / f"{name}.glb"
         if not args.no_write:
-            surface.export(out, clear, extras)
+            surface.export(out, clear, links.extras(name, extras, [ob.name for ob in objects]))
             for cover, draw in covers.items():
                 surface.save_picture(surface.REPO_ROOT / "src" / "Ariel.Godot" / "Improvements" / f"{cover}.png", draw())
         tris = sum(surface.triangles(o) for o in objects)
