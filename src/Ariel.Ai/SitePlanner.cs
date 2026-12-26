@@ -13,6 +13,9 @@ internal sealed class SitePlanner
     private readonly AiContext ctx;
     private readonly object _gate = new();
     private Segment? _segment;
+    /// <summary>Whether the whole map is known, as to a survey before a game, rather than only what the player's team has
+    /// revealed. A survey also keeps to the land around the player's cities.</summary>
+    private readonly bool _surveying;
 
     /// <summary>Each plot's distance to the player's nearest city and to the nearest rival city its team has seen: only
     /// scoring a candidate reads them, so a segment without candidates never floods the map for them.</summary>
@@ -43,7 +46,22 @@ internal sealed class SitePlanner
         }
     }
 
-    public SitePlanner(AiContext context) => ctx = context;
+    public SitePlanner(AiContext context) : this(context, surveying: false) { }
+
+    public SitePlanner(AiContext context, bool surveying)
+    {
+        ctx = context;
+        _surveying = surveying;
+    }
+
+    private bool Known(TileId tile) => _surveying || ctx.Sim.State.Plots[tile.Value].Revealed.Contains(ctx.Team.Id);
+
+    /// <summary>The highest-scoring of the candidates, whatever its score; ties go to the lower tile.</summary>
+    public Site? Best(IEnumerable<TileId> candidates)
+    {
+        var segment = Current;
+        return candidates.Select(t => Score(t, segment)).OrderByDescending(s => s.Score).ThenBy(s => s.Tile.Value).FirstOrDefault();
+    }
 
     private Segment Current
     {
@@ -89,10 +107,12 @@ internal sealed class SitePlanner
     }
 
     // The economy gates expansion only after the opening: the treasury must hold the reserve and the balance must not
-    // be negative.
-    private bool TreasuryAllowsExpansion() => ctx.Turn <= 30 || ctx.Self.Treasury >= EconomyPlanner.Reserve(ctx.Cities.Count);
+    // be negative. A game that starts with cities has no opening.
+    private bool Opening => ctx.Turn <= 30 && !ctx.Sim.Rules().StartsWithCities(ctx.Sim);
 
-    private bool EconomyAllowsExpansion() => ctx.Turn <= 30
+    private bool TreasuryAllowsExpansion() => Opening || ctx.Self.Treasury >= EconomyPlanner.Reserve(ctx.Cities.Count);
+
+    private bool EconomyAllowsExpansion() => Opening
         || ctx.Service<IPlayerEconomyService>().Calculate(ctx.Sim, ctx.PlayerId).NetGold >= 0;
 
     public Site? FirstSite(Unit settler)
@@ -188,7 +208,7 @@ internal sealed class SitePlanner
         foreach (var anchor in anchors)
             foreach (var tile in ctx.Grid.Range(ctx.Grid.TileAt(anchor), SearchRadius))
                 if (seen.Add(tile) && Eligible(tile, excluded)) yield return tile;
-        if (!CanColonizeOverseas()) yield break;
+        if (_surveying || !CanColonizeOverseas()) yield break;
         foreach (var tile in ctx.Grid.Tiles)
         {
             if (seen.Contains(tile) || !Eligible(tile, excluded)) continue;
@@ -204,7 +224,7 @@ internal sealed class SitePlanner
         .Any(t => ctx.Targets.Land(t) && ctx.Sim.State.Plots[t.Value].AreaId == area && ctx.Targets.BeachWater(t).Any());
 
     private bool Eligible(TileId tile, bool[] excluded) => !excluded[tile.Value]
-        && ctx.Sim.State.Plots[tile.Value].Revealed.Contains(ctx.Team.Id) && CanFound(tile);
+        && Known(tile) && CanFound(tile);
 
     private Site Score(TileId tile, Segment segment)
     {
@@ -258,8 +278,7 @@ internal sealed class SitePlanner
 
     private Distances BuildDistances()
     {
-        var rivals = ctx.Sim.State.Cities.Where(c => c.Owner != ctx.PlayerId
-            && ctx.Sim.State.PlotAt(c.Position).Revealed.Contains(ctx.Team.Id)).ToList();
+        var rivals = ctx.Sim.State.Cities.Where(c => c.Owner != ctx.PlayerId && Known(ctx.Tile(c.Position))).ToList();
         var rivalDistance = rivals.Count == 0 ? FilledDistances(int.MaxValue) : NearestCityDistances(rivals);
         return new(NearestCityDistances(ctx.Cities), rivalDistance);
     }

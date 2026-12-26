@@ -25,6 +25,7 @@ internal sealed class SetupPolicy : ISetupPolicy
             "foundation:gameoption_assimilation",
             "foundation:gameoption_realistic_culture_spread",
             "foundation:gameoption_no_revolution",
+            SimulatedStart.Option,
         ];
         foreach (string id in implemented)
         {

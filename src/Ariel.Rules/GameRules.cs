@@ -102,6 +102,10 @@ public sealed class GameRules : IRuleset
     // Seams one feature answers. Null when no loaded mod answers them; rules then apply the base game's default.
     /// <summary>How a computer leader would answer a deal, answered by the computer player, or null without one.</summary>
     public IDealAppraiser? DealAppraiser { get; private set; }
+    /// <summary>Where the computer player would put cities, or null without one: then no game starts with cities.</summary>
+    public ICitySiteSurvey? CitySites { get; private set; }
+    /// <summary>Whether this game's nations began with cities (a simulated start), so play starts past its opening.</summary>
+    public bool StartsWithCities(Simulation sim) => SimulatedStart.Wanted(sim);
     /// <summary>Interception by the feature that flies aircraft, or null without one: then no aircraft can be trained
     /// and no unit stands on intercept.</summary>
     public IAirOperations? AirOperations { get; private set; }
@@ -221,6 +225,7 @@ public sealed class GameRules : IRuleset
         Scores = services.Get<IPlayerScores>().Single();
         Victory = services.Get<IVictoryService>().Single();
         DealAppraiser = services.Get<IDealAppraiser>().SingleOrDefault();
+        CitySites = services.Get<ICitySiteSurvey>().SingleOrDefault();
         AirOperations = services.Get<IAirOperations>().SingleOrDefault();
         TradeLinks = services.Get<ICityTradeLinks>().SingleOrDefault();
         CityUnrest = services.Get<ICityUnrest>().SingleOrDefault();

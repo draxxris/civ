@@ -428,6 +428,7 @@ Each seam lives in `Ariel.Rules/Contracts` beside the rules that ask it. A nulla
 | `IAirOperations` | `AirOperations` | production eligibility (aircraft), the intercept activity | AirCombat | aircraft are refused with "Air operations are unavailable"; no unit can stand on intercept |
 | `IBuildingRule` | `BuildingRules` (list) | production eligibility, for why a city may not build a building beyond its requirements; also the unit side through `IUnitTrainingRule` | Religion (a faith's buildings need it present or as the state religion; inquisitors need a state religion that allows them) | no building is refused |
 | `IRazeProtection` | `RazeProtections` (list) | conquest, before the raze roll of a city the computer player takes, beside its own reasons (a former capital, a world wonder, a strategic resource) | Religion (a holy city) | only the base reasons keep a city |
+| `ICitySiteSurvey` | `CitySites` | the simulated start, for each nation's capital and further cities | the computer player (`ai`), with its `SitePlanner` | the option does nothing: nations start with settlers |
 | `IAttitudeSource` | `AttitudeSources` (list) | Diplomacy's attitude, for every pair; `AttitudeGrowth.Of` grows a counter towards a limit as the base reasons do | Religion (`religion:same_religion`, `religion:different_religion`, from its own counters) | personality, borders, wars, agreements, deals, civics and memories alone |
 | `IDealAppraiser` | `DealAppraiser` | the Diplomacy screen, to predict a computer leader's answer to a deal | the computer player (`ai`) | no prediction is shown |
 | `ICapitalWeight` | `CapitalWeights` (list) | Cities, when a lost capital moves | Religion (one per faith), Corporations (one per branch), GreatPeople (two per settled great person) | size, yields, level and culture alone |
@@ -605,7 +606,10 @@ Mods register these contracts through `ctx.RegisterService<T>()`:
   Display-order ties use ordinal ids.
 - `ISetupPolicy.GameOptions(ContentDb)` supplies optional setup game options.
   `GameCatalog.GameOptions` aggregates these options for the setup screen.
-  `SimulationSettings.GameOptions` records enabled option choices.
+  `SimulationSettings.GameOptions` records enabled option choices. The single-player
+  setup screen starts its checkboxes from the player's last choices
+  (`MapSetupPreferences.GameOptions`, which keeps only those that differ from the
+  option's default).
   `Simulation.IsOptionEnabled(string id)` checks option state during play. The setup
   screen displays checkboxes for implemented simulation options. Remaining option
   definitions in `src/Ariel.Rules/Foundation/data/game-option.json` remain deferred as a future
@@ -734,6 +738,38 @@ starts with grass and forest near the center. Normalization never changes water,
 or resource plots. Impossible spacing produces a setup error, not overlapping starts.
 The harness `tests/Ariel.Mods.Tests/GameFactory.cs` creates full headless games through
 this API.
+
+### Simulated start
+
+The game option `foundation:gameoption_simulated_start` (off by default; a mod turns it
+on by overriding its `default`) starts every nation established. The starting era sets
+the size: `EraDef.SimulatedStartCities` (capital included; zero switches it off for that
+era) and `SimulatedStartDefenders` (city defenders per city). `Foundation/SimulatedStart`
+runs inside `GameRules.Complete`, so every host builds the same world from the same
+settings, after start selection and normalization, which it does not change.
+
+- Capitals are founded first, then one city per nation per round, in player order, so
+  moving first does not win all the good land.
+- A capital takes the best site within 2 tiles of the start position. Later cities go
+  where the computer player would put them (`ICitySiteSurvey`, answered by
+  `SitePlanner` with the whole map known). Every site passes
+  `ICityCommandService.ValidateSite`, the rules a settler is held to, and lies on land
+  the nation can walk from its start: no water crossing, so no overseas colonies, and
+  every city can be joined by road.
+- A nation gets as many cities as fit and there is no second attempt: a cramped nation
+  has fewer. One with none keeps its settlers and starts as usual. Otherwise its
+  settlers (every unit that can found) are not granted; its other starting units stand
+  in the capital, which becomes `Player.StartingPlot`.
+- Each nation's cities are joined along the shortest walks from the capital with the
+  best route it knows, or before it knows any, the least route there is. The nation's
+  team is shown those tiles, since trade only crosses land it has revealed.
+- `GameRules.StartsWithCities` tells the computer player that the opening is over, so it
+  holds settlers to the economy gates from the first turn. Without this, ancient-era
+  nations kept adding cities and far more cities broke away. Some nations still run out
+  of gold in ancient-era games.
+
+Not done: extra population, buildings or improvements, resource hookup, and workers
+beyond what the era and handicap already grant (none in the ancient era).
 
 ## World services
 

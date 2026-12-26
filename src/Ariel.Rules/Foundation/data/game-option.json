@@ -717,6 +717,19 @@
   {
     "default": false,
     "era": null,
+    "help": "Every nation begins established: several cities joined by roads, each with defenders, instead of settlers.",
+    "icon": "",
+    "id": "foundation:gameoption_simulated_start",
+    "name": "Simulated Start",
+    "pedia": "",
+    "requirements": null,
+    "strategy": "",
+    "unsupported": [],
+    "visible": true
+  },
+  {
+    "default": false,
+    "era": null,
     "help": "All players start as minor civs, meaning they are at war with everyone.  Your civ will settle into a full civ and you\u0027ll be able to conduct diplomacy after you discover Writing.",
     "icon": "",
     "id": "foundation:gameoption_start_as_minors",

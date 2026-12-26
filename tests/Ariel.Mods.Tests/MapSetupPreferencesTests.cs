@@ -1,3 +1,4 @@
+using Ariel.Game;
 using Ariel.Client;
 using Ariel.Content;
 using Xunit;
@@ -93,5 +94,26 @@ public sealed class MapSetupPreferencesTests(LoadedMods mods) : IClassFixture<Lo
         });
         Assert.Equal("3", stale.MapOptions!["continents"]);
         Assert.Equal("3", (new LobbyState(0, stale, [], [])).ToSettings(catalog).MapOptions["continents"]);
+    }
+
+    [Fact]
+    public void Game_options_are_remembered_only_when_set_away_from_their_default()
+    {
+        var option = new SetupGameOption("probe:option", "Probe", Default: false);
+        var chosen = new ClientPreferences { MapSetup = new MapSetupPreferences().WithGameOption(option, true) };
+        var path = Path.Combine("/var/tmp/ariel", $"ariel-prefs-{Guid.NewGuid():N}.json");
+        MapSetupPreferences loaded;
+        try
+        {
+            chosen.Save(path);
+            loaded = ClientPreferences.Load(path).MapSetup;
+        }
+        finally { File.Delete(path); }
+        Assert.True(loaded.GameOption(option));
+        Assert.Equal(chosen.MapSetup, loaded);
+        // Back at the default nothing is kept, so a mod that changes the default is followed.
+        var back = loaded.WithGameOption(option, false);
+        Assert.Empty(back.GameOptions);
+        Assert.True(back.GameOption(option with { Default = true }));
     }
 }

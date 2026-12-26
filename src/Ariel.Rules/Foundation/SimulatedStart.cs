@@ -1,0 +1,50 @@
+using Ariel.Content.Schema;
+using Ariel.Game;
+using Ariel.Rules.World;
+
+namespace Ariel.Rules.Foundation;
+
+/// <summary>The simulated start: every nation begins with its era's number of cities, joined by roads. Capitals are
+/// founded first and then one city per nation per round, so no nation takes all the good land by going first. A nation
+/// gets as many cities as fit on the land it can walk from its start.</summary>
+internal static class SimulatedStart
+{
+    internal const string Option = "foundation:gameoption_simulated_start";
+    /// <summary>How far from its start position a capital may stand.</summary>
+    private const int CapitalReach = 2;
+
+    /// <summary>Whether this game asks for one, and the loaded game can answer: a site survey and an era with cities.</summary>
+    internal static bool Wanted(Simulation sim) => sim.IsOptionEnabled(Option) && sim.Rules().CitySites is not null
+        && sim.Content.Get<EraDef>(sim.Settings.StartingEra).SimulatedStartCities > 0;
+
+    /// <summary>Found every nation's cities from its start position and join them by road. Returns each player's city
+    /// tiles, capital first, by player id.</summary>
+    internal static Dictionary<int, List<TileId>> Found(Simulation sim, IReadOnlyList<TileId> starts)
+    {
+        var survey = sim.Rules().CitySites!;
+        var commands = sim.Rules().CityCommands;
+        int wanted = sim.Content.Get<EraDef>(sim.Settings.StartingEra).SimulatedStartCities;
+        var players = sim.State.Players.OrderBy(p => p.Id).Select(p => p.Id).ToArray();
+        var regions = players.ToDictionary(p => p, p => LandLinks.Region(sim, starts[p]));
+        var cities = players.ToDictionary(p => p, _ => new List<TileId>());
+        var founded = new List<City>();
+        var full = new HashSet<int>();
+        bool Allowed(int player, TileId tile) => regions[player].Contains(tile) && commands.ValidateSite(sim, player, tile) is null;
+        for (int round = 0; round < wanted; round++)
+            foreach (int player in players)
+            {
+                if (full.Contains(player)) continue;
+                var site = round == 0
+                    ? survey.Best(sim, player,
+                        sim.State.Grid.Range(starts[player], CapitalReach).Where(t => Allowed(player, t)).ToArray())
+                    : survey.Next(sim, player, t => Allowed(player, t));
+                if (site is not { } tile) { full.Add(player); continue; }
+                founded.Add(commands.FoundAt(sim, player, tile));
+                cities[player].Add(tile);
+            }
+        // Later cities and their borders change what an earlier one can work.
+        foreach (var city in founded) sim.Rules().CityWork.Assign(sim, city.Id);
+        foreach (int player in players) LandLinks.Join(sim, player, cities[player]);
+        return cities;
+    }
+}

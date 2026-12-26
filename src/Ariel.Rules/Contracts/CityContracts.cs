@@ -131,6 +131,11 @@ public interface ICityCommandService
 {
     string? ValidateFound(Simulation sim, int player, int settler);
     void Found(Simulation sim, int player, int settler);
+    /// <summary>Why the player may not found a city on the tile, or null: the site rules of <see cref="ValidateFound"/>,
+    /// apart from the settler's own.</summary>
+    string? ValidateSite(Simulation sim, int player, TileId tile);
+    /// <summary>Found the player's city on a valid site, with no settler.</summary>
+    City FoundAt(Simulation sim, int player, TileId tile);
     string? ValidateConquestChoice(Simulation sim, int player, int city, CityConquestOption option);
     void ResolveConquestChoice(Simulation sim, int player, int city, CityConquestOption option);
     string? ValidateQueue(Simulation sim, int player, int city, string kind, string content, bool append, int? remove, int? removeOrderId = null);

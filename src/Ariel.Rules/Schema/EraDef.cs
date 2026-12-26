@@ -18,6 +18,10 @@ public sealed class EraDef : GameContentDef
     public int GrowthPercent { get; init; } = 0;
     public int ImprovementPercent { get; init; } = 0;
     public int ResearchPercent { get; init; } = 0;
+    /// <summary>Cities each nation begins with in a simulated start, the capital included; zero starts it as usual.</summary>
+    public int SimulatedStartCities { get; init; } = 0;
+    /// <summary>City defenders given to each of those cities.</summary>
+    public int SimulatedStartDefenders { get; init; } = 0;
     public int StartPercent { get; init; } = 0;
     public int StartingDefenseUnits { get; init; } = 0;
     public int StartingExploreUnits { get; init; } = 0;

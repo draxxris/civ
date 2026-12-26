@@ -431,7 +431,12 @@ ______________________________________________________________________
 ### Foundation & Setup
 
 - [ ] **Advanced start mode**: Allow purchasing cities, units, buildings, and
-  technologies before turn 1.
+  technologies before turn 1. (The automatic "Simulated Start" option is built; see
+  DESIGN.md.)
+- [ ] **Simulated start follow-ups**: workers, population and improvements for
+  established nations, a multiplayer lobby switch (the lobby offers no game options),
+  and computer players that budget for the larger ancient-era empire (some run out of
+  gold, which a usual start rarely does).
 - [ ] **Era & handicap start scaling**: Implement `StartingUnitMultiplier`,
   `StartingDefenseUnits`, `StartingWorkerUnits`, and `StartingExploreUnits` for advanced
   era starts.

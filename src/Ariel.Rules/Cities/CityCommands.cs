@@ -10,11 +10,14 @@ internal sealed class CityCommands(ICityProductionService production, ICityWorkS
         var unit = sim.State.FindUnit(settler);
         if (unit is null || unit.Owner != player) return "Not your settler";
         if (!sim.Content.Get<S.UnitDef>(unit.Type).CanFoundCity) return "Unit cannot found a city";
-        var plot = sim.State.PlotAt(unit.Position);
-        if (plot.Owner is { } owner && owner != player) return "Foreign territory";
-        if (!ValidTerrain(sim, sim.State.Grid.TileAt(unit.Position))) return "Invalid founding terrain";
+        return ValidateSite(sim, player, sim.State.Grid.TileAt(unit.Position));
+    }
+    public string? ValidateSite(Simulation sim, int player, TileId tile)
+    {
+        if (sim.State.Plots[tile.Value].Owner is { } owner && owner != player) return "Foreign territory";
+        if (!ValidTerrain(sim, tile)) return "Invalid founding terrain";
         int minimum = CityData.Constants(sim).MinCityRange;
-        if (sim.State.Cities.Any(c => sim.State.Grid.Distance(CityData.Tile(sim, c), sim.State.Grid.TileAt(unit.Position)) <= minimum)) return "City is too close to another city";
+        if (sim.State.Cities.Any(c => sim.State.Grid.Distance(CityData.Tile(sim, c), tile) <= minimum)) return "City is too close to another city";
         return null;
     }
     private static bool ValidTerrain(Simulation sim, TileId tile)
@@ -29,16 +32,21 @@ internal sealed class CityCommands(ICityProductionService production, ICityWorkS
     }
     public void Found(Simulation sim, int player, int settler)
     {
-        var unit = sim.State.UnitById(settler);
+        var position = sim.State.UnitById(settler).Position;
+        sim.State.RemoveUnit(settler);
+        FoundAt(sim, player, sim.State.Grid.TileAt(position));
+    }
+    public City FoundAt(Simulation sim, int player, TileId tile)
+    {
         var civilization = sim.Content.Get<S.CivilizationDef>(sim.State.PlayerById(player).Civilization);
         bool first = !CityData.Owned(sim, player).Any();
-        var city = new City { Id = sim.State.NextCityId++, Owner = player, Position = unit.Position,
+        var city = new City { Id = sim.State.NextCityId++, Owner = player, Position = sim.State.Grid.HexOf(tile),
             Name = Name(sim, civilization), Population = CityData.Raw(sim, "INITIAL_CITY_POPULATION", 1) + CityData.Era(sim, player).FreePopulation };
         var state = CityData.Edit(sim, city);
         state.OriginalCivilization = sim.State.PlayerById(player).Civilization;
         state.TurnAcquired = sim.State.Turn;
         state.HighestPopulation = city.Population;
-        sim.State.AddCity(city); sim.State.RemoveUnit(settler);
+        sim.State.AddCity(city);
         var plot = sim.State.PlotAt(city.Position);
         plot.Improvement = null;
         if (plot.Feature != "world:flood_plains") plot.Feature = null;
@@ -46,6 +54,7 @@ internal sealed class CityCommands(ICityProductionService production, ICityWorkS
         CityCulture.Initialize(sim, city);
         work.Assign(sim, city.Id);
         sim.Events.Publish(new CityFounded(city.Id, player, city.Position));
+        return city;
     }
     private static string Name(Simulation sim, S.CivilizationDef civilization)
     {
