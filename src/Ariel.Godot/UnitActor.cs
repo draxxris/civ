@@ -133,7 +133,8 @@ internal sealed partial class UnitActor : Node3D
             if (_wheels != null) gestures.Add(new SteerGesture(_wheels));
         }
         if (IdleScheduler.For(this, gestures, seed) is { } idle) AddChild(_idle = idle);
-        if (ship == null && sea != null
+        // A ship with an attack of its own strikes through its rig; anything else, a ship whose model does included, here.
+        if (Ship?.Attack == null && sea != null
             && ((AttackRig?)SiegeRig.For(model, sea) ?? GunRig.For(_pivot, model, weapon, bounds, Airborne, Walk != null, sea)) is { } rig)
             AddChild(Weapon = rig);
     }

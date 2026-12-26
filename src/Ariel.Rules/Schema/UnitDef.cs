@@ -253,6 +253,9 @@ public enum ShipAttack
     Railgun,
     /// <summary>Sends torpedoes from the bow, running under the surface to the enemy.</summary>
     Torpedo,
+    /// <summary>Strikes as a unit that is no ship does, with its model's own clips and <see cref="UnitDef.ModelWeapon"/>,
+    /// facing the enemy: for a model without the parts the other attacks use. It floats, sways and sinks as any ship.</summary>
+    Model,
 }
 
 /// <summary>How a sunk ship goes down.</summary>

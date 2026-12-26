@@ -70,12 +70,12 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
     }
 
     /// <summary>A ship's arrows and guns leave from the <c>muzzle*</c> nodes of its model: without them the ship turns to fight
-    /// and nothing happens. A torpedo needs none.</summary>
+    /// and nothing happens. A torpedo needs none, nor does a model that strikes by itself.</summary>
     [Fact]
     public void Ships_that_shoot_have_the_muzzles_their_attack_fires()
     {
         var shooters = mods.Content.Get<S.UnitDef>().All
-            .Where(u => u.ShipAnimation is { Attack: not (S.ShipAttack.None or S.ShipAttack.Torpedo) }).ToArray();
+            .Where(u => u.ShipAnimation is { Attack: not (S.ShipAttack.None or S.ShipAttack.Torpedo or S.ShipAttack.Model) }).ToArray();
         Assert.NotEmpty(shooters);
         Assert.Empty(shooters.Where(unit =>
         {
@@ -86,22 +86,20 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }).Select(u => u.Id));
     }
 
-    /// <summary>Big ships sway half as far as small craft; everything else that floats as a ship sways in full. The trireme
-    /// and missile cruiser are the known exceptions without ship motion: only their models' own clips move them, so the
-    /// sway is not guaranteed for them.</summary>
+    /// <summary>Every sea unit floats as a ship, big ships swaying half as far as the rest. The two models that are not
+    /// remodelled are set down to their waterline by data alone, and strike by their own clips and weapon.</summary>
     [Fact]
-    public void Big_ships_sway_half_as_far_as_the_rest()
+    public void Every_ship_sways_and_big_ships_sway_half_as_far()
     {
         var units = mods.Content.Get<S.UnitDef>().All;
+        Assert.Empty(units.Where(u => u.Domain == "military:domain_sea" && u.ShipAnimation == null).Select(u => u.Id));
         Assert.Equal(
             ["military:battleship", "military:carrier", "military:cruiser", "military:fusion_battleship",
-                "military:fusion_carrier", "military:fusion_cruiser", "military:fusion_transport", "military:nuclear_carrier",
-                "military:ship_of_the_line", "military:transport", "military:ww2_battleship"],
+                "military:fusion_carrier", "military:fusion_cruiser", "military:fusion_transport", "military:missile_cruiser",
+                "military:nuclear_carrier", "military:ship_of_the_line", "military:transport", "military:ww2_battleship"],
             units.Where(u => u.ShipAnimation is { Sway: 50 }).Select(u => u.Id).Order(StringComparer.Ordinal));
         Assert.Empty(units.Where(u => u.ShipAnimation is { Sway: not (50 or 100) }).Select(u => u.Id));
-        Assert.Equal(["military:missile_cruiser", "military:trireme"],
-            units.Where(u => u.Domain == "military:domain_sea" && u.ShipAnimation == null).Select(u => u.Id)
-                .Order(StringComparer.Ordinal));
+        Assert.All(units.Where(u => u.ShipAnimation is { Attack: S.ShipAttack.Model }), u => Assert.True(u.ModelDraft > 0));
     }
 
     private string?[] Models(Func<JsonElement, bool> fault) => Models((model, _) => fault(model));

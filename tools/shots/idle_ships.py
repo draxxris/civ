@@ -28,6 +28,8 @@ GUNS = ["train", "raise", "together"]
 GESTURES = {
     "workboat": (STERN, []),
     "danish_workboat": (STERN, []),
+    "trireme": (STERN, []),
+    "missile_cruiser": (BOW, []),
     "galley": (STERN, ["oars"]),
     "wargalley": (STERN, ["ballista", "oars"]),
     "galleass": (STERN, ["oars"]),

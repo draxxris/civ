@@ -158,13 +158,14 @@ internal sealed class ShipRig
     private float BeamFor(ShipAttack attack) => attack switch
     {
         ShipAttack.Arrows or ShipAttack.Broadside => Mathf.Pi / 2,
-        ShipAttack.Torpedo or ShipAttack.None => 0,
+        ShipAttack.Torpedo or ShipAttack.None or ShipAttack.Model => 0,
         _ when _turrets.Count > 0 => Mathf.Pi * 0.36f,
         // Fixed guns: those set in the bows are pointed by the whole ship, those along the sides by lying beam-on.
         _ => _bowGuns ? 0 : Mathf.Pi / 2,
     };
 
-    public ShipAttackStyle Attack { get; }
+    /// <summary>How the rig strikes; null when the model does (<see cref="ShipAttack.Model"/>).</summary>
+    public ShipAttackStyle? Attack { get; }
     public IReadOnlyList<ShipMuzzle> Muzzles => _muzzles;
     public Vector3 Position => _actor.GlobalPosition;
     public bool Sinking => _sinkTime >= 0;

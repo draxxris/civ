@@ -27518,6 +27518,7 @@
     "hurryCostModifier": 0,
     "icon": ",Art/Interface/Buttons/Units/ICBM.dds,Art/Interface/Buttons/Beyond_the_Sword_Atlas.dds,2,12",
     "id": "military:missile_cruiser",
+    "modelDraft": 10,
     "modelWeapon": "missile",
     "ignoreBuildingDefense": true,
     "ignoreTerrainCost": true,
@@ -27575,6 +27576,12 @@
       ]
     },
     "rivalTerritory": false,
+    "shipAnimation": {
+      "attack": "model",
+      "sinking": "founder",
+      "heel": 11,
+      "sway": 50
+    },
     "strategy": "This late-game naval unit is the most deadly ship in the sea, with a high strength and the ability to carry six missiles.",
     "strength": 150,
     "suicide": false,
@@ -39521,6 +39528,7 @@
     "militaryHappiness": false,
     "militaryProduction": true,
     "militarySupport": true,
+    "modelDraft": 9,
     "moves": 2,
     "name": "Trireme",
     "noBadGoodies": false,
@@ -39542,6 +39550,11 @@
       ]
     },
     "rivalTerritory": false,
+    "shipAnimation": {
+      "attack": "model",
+      "sinking": "capsize",
+      "heel": 20
+    },
     "strategy": "{color:unit_text}Triremes{/color} are especially effective in combat against {color:unit_text}Galleys{/color}, but they have no transport capacity. They cannot enter ocean spaces.",
     "strength": 4,
     "suicide": false,
