@@ -23,7 +23,8 @@ namespace Ariel.Client;
 /// <item><c>halo</c> (a soft glow of <c>radius</c>, with a light's <c>pattern</c>, <c>color</c> and <c>phase</c>) and
 /// <c>glint</c> (a sparkle now and then; <c>"on": "part"</c> with <c>count</c> scatters them over a part's upper faces),
 /// halo.gdshader;</item>
-/// <item><c>ripple</c> (rings spreading on water) and <c>foam</c> (churned water), ripple.gdshader.</item>
+/// <item><c>foam</c> (churned water, as under a mill wheel), churn.gdshader. Waves are the water's own
+/// (water.gdshader), never an effect.</item>
 /// </list>
 /// Their shaders place everything from the time alone, so an effect costs the processor nothing between rebuilds: every
 /// rebuild draws all effects of one kind as one MultiMesh.
@@ -33,7 +34,7 @@ internal sealed partial class ImprovementRenderer
     private enum EffectKind
     {
         Steam, Tar, Slick, Bubbles, Stain, Smoke, Dust, Mist, Exhaust, Geyser, Drift, Sparks, Sawdust, Splash, Drip, Pebble,
-        Halo, Glint, Ripple, Foam,
+        Halo, Glint, Foam,
     }
 
     /// <summary>One effect of a model, in the model's authored units. AtSea is where it shows: on sea tiles only, on land
@@ -75,8 +76,7 @@ internal sealed partial class ImprovementRenderer
         [EffectKind.Pebble] = Bits(1, new Color(0.45f, 0.42f, 0.4f), period: 4.5f, gravity: 1.2f, size: 0.045f, outward: 1.0f, drop: true, roll: true),
         [EffectKind.Halo] = new("halo", 1, DrawOrder.Mist),
         [EffectKind.Glint] = new("halo", 1, DrawOrder.Mist, ("sparkle", true)),
-        [EffectKind.Ripple] = new("ripple", 1, DrawOrder.Falls),
-        [EffectKind.Foam] = new("ripple", 1, DrawOrder.Falls, ("churn", true)),
+        [EffectKind.Foam] = new("churn", 1, DrawOrder.Falls),
     };
 
     private static Look Puffs(int count, Color colour, float period, float from, float to, float wind, float every = 0,
@@ -257,7 +257,7 @@ internal sealed partial class ImprovementRenderer
         mesh = kind switch
         {
             EffectKind.Steam => UnitBox(),
-            EffectKind.Slick or EffectKind.Stain or EffectKind.Ripple or EffectKind.Foam => UnitSquare(),
+            EffectKind.Slick or EffectKind.Stain or EffectKind.Foam => UnitSquare(),
             EffectKind.Tar => Motes(TarBubbles, Dome(), new Aabb(new Vector3(-1.4f, -0.2f, -1.4f), new Vector3(2.8f, 1.2f, 2.8f))),
             EffectKind.Bubbles => Motes(GasBubbles, Quad(), new Aabb(new Vector3(-1.2f, -1.1f, -1.2f), new Vector3(2.4f, 1.3f, 2.4f))),
             _ => Motes(Looks[kind].Motes, Quad(), around, numbered: kind is not (EffectKind.Halo or EffectKind.Glint)),

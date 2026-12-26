@@ -316,7 +316,6 @@ def wash():
         ring = [(q.x * c + q.z * s, q.z * c - q.x * s) for q in ring]
         shift = 0.07 * k
         foam(p, ring, gap=0.0, width=0.026, rgb=FOAM_SOFT, arcs=[(shift + a, shift + b) for a, b in ((0.0, 0.2), (0.22, 0.43), (0.46, 0.64), (0.67, 0.83), (0.85, 0.99))])
-        foam(p, ring, gap=0.027, width=0.01, rgb=FOAM_SOFT, arcs=[(shift + a, shift + b) for a, b in ((0.05, 0.16), (0.3, 0.42), (0.55, 0.63), (0.76, 0.88))])
     return p
 
 

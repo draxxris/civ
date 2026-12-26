@@ -124,14 +124,14 @@ def sand() -> Image.Image:
 
 
 def foam_ring() -> Image.Image:
-    """A broken ring of foam, clear elsewhere, on a square card: a thick lacy band with a thin one outside it."""
+    """A narrow broken ring of foam, clear elsewhere, on a square card: only where the water meets what stands in it. The
+    waves on the open sea are the water's own (water.gdshader)."""
     size = SIZE * 2
     y, x = (np.mgrid[0:size, 0:size] + 0.5) / size * 2 - 1
     r = np.hypot(x, y) + 0.1 * (periodic((size, size), 40, 881) - 0.5)
     lace = periodic((size, size), 13, 882)
-    inner = np.clip(1 - np.abs(r - 0.64) / 0.13, 0, 1) - 0.75 * _smooth(0.45, 0.7, lace)
-    outer = np.clip(1 - np.abs(r - 0.88) / 0.05, 0, 1) - 0.9 * _smooth(0.4, 0.55, periodic((size, size), 30, 883))
-    alpha = np.clip(np.maximum(inner, outer) * 3, 0, 1)
+    contact = np.clip(1 - np.abs(r - 0.62) / 0.1, 0, 1) - 0.75 * _smooth(0.45, 0.7, lace)
+    alpha = np.clip(contact * 3, 0, 1)
     pixels = np.full((size, size, 4), 255.0)
     pixels[..., :3] = _rgb(0xF2FAFA)
     pixels[..., 3] = alpha * 255

@@ -459,8 +459,6 @@ def wash():
     for i, (x, z, r) in enumerate(feet):
         ring, t = circle(x, z, r - 0.002, 24 if r > 0.03 else 12), i * 0.17
         foam(p, ring, gap=0.0, width=0.02 if r > 0.03 else 0.018, rgb=FOAM_SOFT, arcs=[(t + a, t + b) for a, b in ((0.0, 0.3), (0.34, 0.62), (0.67, 0.96))])
-        if r > LEG_R and z > -0.7:
-            foam(p, ring, gap=0.026, width=0.01, rgb=FOAM_SOFT, arcs=[(t + a, t + b) for a, b in ((0.1, 0.34), (0.55, 0.8))])
     return p
 
 
