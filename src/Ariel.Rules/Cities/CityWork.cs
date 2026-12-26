@@ -175,7 +175,7 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
         }
         city.Specialists = specialists;
     }
-    internal void AssignPlayer(Simulation sim, int player)
+    public void AssignPlayer(Simulation sim, int player)
     {
         // Clear automatic assignments first so saved previous-turn city order cannot bias shared plot choice.
         foreach (var city in CityData.Owned(sim, player))

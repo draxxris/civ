@@ -232,12 +232,25 @@ public sealed partial class Simulation
         foreach (var cmd in decided) TryApply(cmd, out _);
     }
     /// <summary>Isolated copy of the state and RNG for speculative planning. It records its top-level commands.</summary>
-    internal Simulation ForkSpeculative()
+    internal Simulation ForkSpeculative() => Fork(record: true);
+
+    /// <summary>An isolated copy of the game for asking what a change would do: apply commands to it and query it.
+    /// Nothing done to it reaches this game, its random numbers or its cached answers. Only reads this game, so it may
+    /// be taken during an AI's turn. It costs a copy of the whole state.</summary>
+    public Simulation ForkPreview()
+    {
+        var fork = Fork(record: false);
+        // Whoever asks may itself be one of several threads, so the copy starts no parallel work of its own.
+        fork.IsParallelAiTurn = true;
+        return fork;
+    }
+
+    private Simulation Fork(bool record)
     {
         var (a, b, c, d) = Rng.State;
         var fork = new Simulation(Content, Settings, State.Clone(), DeterministicRng.Restore(a, b, c, d))
         {
-            _recordedCommands = new(),
+            _recordedCommands = record ? new() : null,
             Profiler = Profiler,
             VerifyReadEpochs = VerifyReadEpochs,
             VerifyWrites = VerifyWrites,

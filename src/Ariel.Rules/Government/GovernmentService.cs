@@ -110,6 +110,7 @@ internal sealed class GovernmentService : IGovernmentService
         turns = turns * era / 100;
         return Math.Clamp(turns, 1, maximum);
     }
+    public ICivicForecaster Forecaster(Simulation sim, int player) => new CivicForecaster(this, sim, player);
     public void Adopt(Simulation sim, int player, IReadOnlyList<string> civics)
     {
         var result = Calculate(sim, player, civics);

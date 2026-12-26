@@ -48,6 +48,9 @@ public interface ICityWorkService
     IReadOnlyList<TileId> WorkArea(Simulation sim, int city);
     string? Validate(Simulation sim, int city, IReadOnlyList<TileId> tiles, IReadOnlyDictionary<string, int> specialists);
     void Assign(Simulation sim, int city);
+    /// <summary>Reassign every city of a player at once, as the turn does, so none keeps a shared tile merely for having
+    /// held it.</summary>
+    void AssignPlayer(Simulation sim, int player);
 }
 public sealed record CityMaintenanceResult(long DistanceHundredths, long CityCountHundredths, long TotalHundredths, Ledger Ledger, long CorporateHundredths = 0);
 public interface ICityMaintenanceService
