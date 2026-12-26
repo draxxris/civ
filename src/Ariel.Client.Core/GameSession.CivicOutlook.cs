@@ -35,12 +35,12 @@ public sealed partial class GameSession
         Budget("Gold with every coin taxed", before.NetGoldAtFullRate, after.NetGoldAtFullRate, 1, always: true);
         Budget("Income", before.Income, after.Income, 1);
         Budget("Expenses", before.Expenses, after.Expenses, -1);
-        Budget("City maintenance", Line(before, "economy:maintenance"), Line(after, "economy:maintenance"), -1);
-        Budget("Civic upkeep", Line(before, "economy:civic_upkeep"), Line(after, "economy:civic_upkeep"), -1);
-        Budget("Unit upkeep", Line(before, "economy:unit_upkeep"), Line(after, "economy:unit_upkeep"), -1);
-        Budget("Inflation", Line(before, "economy:inflation"), Line(after, "economy:inflation"), -1);
-        Budget("Free units", Line(before, "economy:free_units"), Line(after, "economy:free_units"), 1);
-        Budget("Free military units", Line(before, "economy:free_military_units"), Line(after, "economy:free_military_units"), 1);
+        Budget("City maintenance", before.Costs.Maintenance, after.Costs.Maintenance, -1);
+        Budget("Civic upkeep", before.Costs.CivicUpkeep, after.Costs.CivicUpkeep, -1);
+        Budget("Unit upkeep", before.Costs.UnitUpkeep, after.Costs.UnitUpkeep, -1);
+        Budget("Inflation", before.Costs.Inflation, after.Costs.Inflation, -1);
+        Budget("Free units", before.Costs.FreeUnits, after.Costs.FreeUnits, 1);
+        Budget("Free military units", before.Costs.FreeMilitaryUnits, after.Costs.FreeMilitaryUnits, 1);
         foreach (var type in Sim.Content.Commerce)
             if (type.Key != FoundationCommerce.GoldKey)
                 Budget(Labels.Humanize(type.Key), before.CommerceHundredths[type] / 100, after.CommerceHundredths[type] / 100, 1);
@@ -78,14 +78,6 @@ public sealed partial class GameSession
                 + $"{during.Commerce} commerce, {during.Production} production."
             : null;
         return new(budget, cities, gained, lost, anarchy);
-    }
-
-    private static long Line(CivicSnapshot snapshot, string key)
-    {
-        long total = 0;
-        foreach (var line in snapshot.Budget.Lines)
-            if (line.Key == key) total += line.Amount;
-        return total;
     }
 
     private static string Signed(long value) => value > 0 ? $"+{value}" : value.ToString();

@@ -161,6 +161,8 @@ public partial class Main : Node3D
                 {
                     _game!.Ui.DebugShowResearchTooltip();
                 }
+                // A loaded game is shown by a new view, built after the capture's dialog opened on the old one.
+                if (_framesSinceReady == 2 && _debug.Stage == "civics" && !_game!.Ui.DialogsOpen) OpenDebugPanel();
                 if (_framesSinceReady >= (_framesToWait < 0 ? _debug.Frames : _framesToWait)) TakeScreenshot();
             }
         }

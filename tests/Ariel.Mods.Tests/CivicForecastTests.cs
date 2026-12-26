@@ -31,6 +31,7 @@ public sealed class CivicForecastTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.Equal(expected.Modifiers.Lines, actual.Modifiers.Lines);
         Assert.Equal(expected.Cities.ToArray(), actual.Cities.ToArray());
         Assert.Equal(expected.Hurries.ToArray(), actual.Hurries.ToArray());
+        Assert.Equal(expected.Costs, actual.Costs);
         Assert.Equal(expected.CommerceHundredths, actual.CommerceHundredths);
         Assert.Equal((expected.Income, expected.Expenses, expected.NetGold, expected.NetGoldAtFullRate),
             (actual.Income, actual.Expenses, actual.NetGold, actual.NetGoldAtFullRate));

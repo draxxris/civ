@@ -20,6 +20,7 @@ internal sealed class CivicForecaster(IGovernmentService government, Simulation 
     private readonly bool _reuse = !source.State.Cities.Any(c => c.Owner == player
         && c.Extensions.TryGet<CityRuleState>(source.Content)?.ManualWork == true);
     private Simulation? _fork;
+    private readonly Dictionary<string, CivicSnapshot> _answered = new(StringComparer.Ordinal);
     private CivicSnapshot? _before;
     private bool _detailed;
 
@@ -36,12 +37,15 @@ internal sealed class CivicForecaster(IGovernmentService government, Simulation 
 
     private CivicSnapshot Evaluate(SortedDictionary<string, string> cabinet, int anarchyTurns, bool detail)
     {
+        // A caller that builds a cabinet up asks about the one it settled on again.
+        string asked = $"{anarchyTurns} {detail} {string.Join(' ', cabinet.Values)}";
+        if (_answered.TryGetValue(asked, out var answer)) return answer;
         if (_fork is null || !_reuse) _fork = source.ForkPreview();
         // Through a command, so the copy drops whatever it had worked out under the civics asked about before.
         if (!_fork.TryApply(new PreviewCivicsCommand { Player = player, Cabinet = cabinet, AnarchyTurns = anarchyTurns },
                 out var error))
             throw new InvalidOperationException(error);
-        return Measure(_fork, detail);
+        return _answered[asked] = Measure(_fork, detail);
     }
 
     private CivicSnapshot Measure(Simulation sim, bool detail)
@@ -77,7 +81,15 @@ internal sealed class CivicForecaster(IGovernmentService government, Simulation 
         var hurries = sim.State.PlayerById(player).Civics.Values.SelectMany(id => sim.Content.Get<CivicDef>(id).Hurrys)
             .Where(h => h.Value).Select(h => h.Key).Distinct().Order(StringComparer.Ordinal).ToImmutableArray();
         return new(result.CommerceHundredths, result.Income, result.Expenses, result.NetGold, FullRate(sim, economy),
-            new(budget.Select(p => new LedgerLine("economy", p.Key, p.Value))), new(effects), cities.ToImmutable(), hurries);
+            new(budget.Select(p => new LedgerLine("economy", p.Key, p.Value))), new(effects), cities.ToImmutable(), hurries,
+            Costs(result));
+    }
+
+    private static CivicCosts Costs(PlayerEconomyResult result)
+    {
+        long Total(string key) => result.Ledger.Total(key);
+        return new(Total("economy:maintenance"), Total("economy:civic_upkeep"), Total("economy:unit_upkeep"),
+            Total("economy:inflation"), Total("economy:free_units"), Total("economy:free_military_units"));
     }
 
     private IEnumerable<LedgerLine> PlayerEffects(Simulation sim) =>

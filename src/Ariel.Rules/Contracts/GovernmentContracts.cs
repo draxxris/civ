@@ -54,6 +54,10 @@ public sealed record CivicCityState(int City, long Food, long FoodSurplus, long 
     public bool Sick => Unhealthy > Healthy;
 }
 
+/// <summary>The budget's recurring costs, and the units each turn's upkeep leaves free.</summary>
+public sealed record CivicCosts(long Maintenance, long CivicUpkeep, long UnitUpkeep, long Inflation, long FreeUnits,
+    long FreeMilitaryUnits);
+
 /// <summary>A player's budget, output and mood under one set of civics, as the rules compute them.</summary>
 /// <param name="CommerceHundredths">The empire's output of each commerce type at the current rates.</param>
 /// <param name="NetGoldAtFullRate">Net gold per turn with the gold rate as high as the civics allow: what the empire
@@ -64,7 +68,7 @@ public sealed record CivicCityState(int City, long Food, long FoodSurplus, long 
 /// <param name="Hurries">The ways of hurrying production these civics allow.</param>
 public sealed record CivicSnapshot(CommerceVector CommerceHundredths, long Income, long Expenses, long NetGold,
     long NetGoldAtFullRate, Ledger Budget, Ledger Modifiers, ImmutableArray<CivicCityState> Cities,
-    ImmutableArray<string> Hurries)
+    ImmutableArray<string> Hurries, CivicCosts Costs)
 {
     public long Food => Cities.Sum(c => c.Food);
     public long FoodSurplus => Cities.Sum(c => c.FoodSurplus);

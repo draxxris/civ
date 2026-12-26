@@ -54,8 +54,9 @@ internal sealed class CivicPlanner(AiContext ctx)
 
     internal const int BundleThreshold = 15;
 
-    /// <summary>Civics of one option that are forecast, the best by <see cref="Score"/> first. An empire losing money
-    /// forecasts more of them, since the cheaper cabinet it needs may score poorly.</summary>
+    /// <summary>Civics of one option that may be forecast, the best by <see cref="Score"/> first. A solvent empire stops
+    /// at the first that pays; one losing money compares more of them, since the cheaper cabinet it needs may score
+    /// poorly.</summary>
     private const int CandidatesPerOption = 2, CandidatesWhenLosing = 4;
 
     /// <summary>A forecast copies the game, so after its first review a player that is not losing money gets one only on
@@ -93,12 +94,18 @@ internal sealed class CivicPlanner(AiContext ctx)
             promising |= ranked[0].Gain >= GainThreshold;
             options.Add((ranked[0].Gain, ranked.Take(losing ? CandidatesWhenLosing : CandidatesPerOption).Select(r => r.Civic).ToList()));
         }
-        if (!promising && !losing || !first && !losing && (ctx.Turn + ctx.PlayerId) % ForecastInterval != 0) return ([], false);
+        if (!promising && !losing || !losing && !Due(first)) return ([], false);
         return Choose(government, options.OrderByDescending(o => o.Promise)
-            .ThenBy(o => o.Civics[0].Id, StringComparer.Ordinal).Select(o => o.Civics));
+            .ThenBy(o => o.Civics[0].Id, StringComparer.Ordinal).Select(o => o.Civics), losing);
     }
 
-    private (List<string> Civics, bool Adopt) Choose(IGovernmentService government, IEnumerable<List<CivicDef>> options)
+    /// <summary>A player's own turn to forecast. A first review takes it at once, except in the opening rounds, when
+    /// every player reviews for the first time and they would all forecast on one turn.</summary>
+    private bool Due(bool first) => (ctx.Turn + ctx.PlayerId) % ForecastInterval == 0
+        || first && ctx.Turn >= MinimumTurn + ForecastInterval;
+
+    private (List<string> Civics, bool Adopt) Choose(IGovernmentService government, IEnumerable<List<CivicDef>> options,
+        bool losing)
     {
         var forecaster = government.Forecaster(ctx.Sim, ctx.PlayerId);
         var now = forecaster.Forecast([], anarchy: false, detail: false).Before;
@@ -118,6 +125,8 @@ internal sealed class CivicPlanner(AiContext ctx)
                 int margin = total - value - BundleThreshold - GainPerAnarchyTurn * Math.Max(0, forecast.Switch.AnarchyTurns - turns);
                 if (margin < 0 || best is not null && margin <= bestMargin) continue;
                 (best, bestValue, bestTurns, bestMargin) = (civic.Id, total, forecast.Switch.AnarchyTurns, margin);
+                // A solvent empire takes the first that pays; one losing money compares them all.
+                if (!losing) break;
             }
             if (best is null) continue;
             picked.Add(best);
