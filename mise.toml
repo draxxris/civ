@@ -15,7 +15,7 @@ run = "dotnet build -v quiet -nologo"
 [tasks."test:project"]
 description = "Build and run one test project, with optional dotnet test arguments: mise run test:project -- tests/Ariel.Tests [--filter NAME]"
 depends = ["assets"]
-run = "dotnet test -v quiet -nologo"
+run = "tools/test.sh project"
 
 [tasks."build:game"]
 description = "Build the Godot game with JIT-optimized code (the client every game task runs; its folders are separate from the Debug build the tests use)"
@@ -98,63 +98,30 @@ hide = true
 run = "tools/cool-wait.sh"
 
 [tasks.test]
-description = "Build once, then run the default tests (excludes E2E, verify, extractor and world generation tests)"
+description = "Build once, then run the default tests (excludes E2E, verify, extractor and world generation tests). Arguments go to dotnet test (--filter NAME narrows the run); full output is kept under /var/tmp/ariel/test-results"
 depends = ["assets", "cool"]
-env = { DOTNET_gcServer = "1" }
-run = '''
-set -u
-dotnet build Ariel.slnx || exit 1
-mise run test:nobuild
-'''
+run = "tools/test.sh default --build"
 
 [tasks."test:nobuild"]
-description = "Run the default tests on the current build (excludes E2E, verify, extractor and world generation tests)"
+description = "Run the default tests on the current build, with the same arguments and logs as test"
 depends = ["assets", "cool"]
-# Server GC is the single biggest GC win; disabling tiered compilation stops the suite from spending its first
-# seconds in tier-0 code and re-JITting hot paths it only reaches a few times.
-env = { DOTNET_gcServer = "1", DOTNET_TieredCompilation = "0" }
-run = '''
-set -u
-filter='Category!=Extractor&Category!=E2E&Category!=WorldGen&Category!=Verify'
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-# One test host per project, all at once. Each project's output is buffered to its own file so the
-# summaries stay readable, then printed as soon as that project finishes.
-for project in tests/Ariel.Tests/Ariel.Tests.csproj tests/Ariel.Mods.Tests/Ariel.Mods.Tests.csproj tests/Ariel.ContentImport.Tests/Ariel.ContentImport.Tests.csproj; do
-  name=$(basename "$project" .csproj)
-  (
-    # mise runs task scripts with errexit, so a bare `dotnet test` would kill this subshell before the
-    # exit code and log are captured, and the task would report success while a project failed.
-    rc=0
-    dotnet test "$project" --no-build --filter "$filter" > "$tmp/$name.log" 2>&1 || rc=$?
-    echo "$rc" > "$tmp/$name.rc"
-    cat "$tmp/$name.log"
-  ) &
-done
-wait
-fail=0
-for rc in "$tmp"/*.rc; do
-  [ "$(cat "$rc")" = 0 ] || { echo "FAILED project: $(basename "$rc" .rc)" >&2; fail=1; }
-done
-exit $fail
-'''
+run = "tools/test.sh default"
 
 [tasks."test:worldgen"]
 description = "Run world generation tests (run when the work set touches world generation)"
 depends = ["assets", "cool"]
-env = { DOTNET_gcServer = "1", DOTNET_TieredCompilation = "0" }
-run = "dotnet test Ariel.slnx --filter 'Category=WorldGen'"
+run = "tools/test.sh worldgen"
 
 [tasks."test:e2e"]
 description = "Run E2E tests"
 depends = ["assets", "cool"]
-run = "dotnet test Ariel.slnx --filter 'Category=E2E'"
+run = "tools/test.sh e2e"
 
 [tasks."test:verify"]
 description = "Run the verification tests: they play real AI turns with a speed-up cache's checker on (read epochs, kept sight and contacts), slower than the default suite"
 depends = ["assets", "cool"]
 env = { DOTNET_gcServer = "1", DOTNET_TieredCompilation = "0" }
-run = "dotnet test Ariel.slnx --filter 'Category=Verify'"
+run = "tools/test.sh verify"
 
 [tasks."check:verify"]
 description = "The slow checks CI runs on every push (.github/workflows/verify.yml): the verification tests, then a short industrial-era AI game with both kept-read checkers on. Not for the development loop: mise run check:verify -- [--turns N] (default 20)"
@@ -174,7 +141,7 @@ mise run ai:play -- --save "$out/play.json" --seed 11 --players 4 --turns "$turn
 [tasks."test:extractor"]
 description = "Run extractor tests"
 depends = ["cool"]
-run = "dotnet test Ariel.slnx --filter 'Category=Extractor'"
+run = "tools/test.sh extractor"
 
 [tasks.shot]
 description = "Build (if needed), then capture screenshots. Pass client options after --, e.g. -- --focus hills --clean --size 1280x720 --out-dir /var/tmp/ariel/shots --screenshot hills (see docs/SCREENSHOTS.md)"
