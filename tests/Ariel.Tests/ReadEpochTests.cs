@@ -179,6 +179,73 @@ public sealed class ReadEpochTests
         Assert.Throws<InvalidOperationException>(written.Dispose);
     }
 
+    [Fact]
+    public void Joined_read_spans_share_epoch_and_memo_across_worker_threads_and_clean_up()
+    {
+        var sim = TestGame.Sim(5);
+        var memo = new ReadEpochMemo<int, int>();
+        int created = 0;
+        long workerEpoch = 0;
+        int workerValue = 0;
+        long afterDisposeEpoch = -1;
+
+        using (sim.OpenReadSpan())
+        {
+            long parentEpoch = sim.ReadEpoch;
+            Assert.NotEqual(0, parentEpoch);
+            Assert.Equal(42, memo.GetOrAdd(sim, 1, 0, (_, _, _) => { Interlocked.Increment(ref created); return 42; }));
+            var token = sim.CaptureReadSpan();
+
+            var thread = new Thread(() =>
+            {
+                using (sim.JoinReadSpan(token))
+                {
+                    workerEpoch = sim.ReadEpoch;
+                    workerValue = memo.GetOrAdd(sim, 1, 0, (_, _, _) => { Interlocked.Increment(ref created); return 99; });
+                }
+                afterDisposeEpoch = sim.ReadEpoch;
+            });
+            thread.Start();
+            thread.Join();
+
+            Assert.Equal(parentEpoch, workerEpoch);
+            Assert.Equal(42, workerValue);
+            Assert.Equal(1, created);
+            Assert.Equal(0, afterDisposeEpoch);
+        }
+        Assert.Equal(0, sim.ReadEpoch);
+    }
+
+    [Fact]
+    public void Read_epoch_memo_releases_cached_values_and_simulations_when_epoch_ends()
+    {
+        var memo = new ReadEpochMemo<int, object>();
+        var (weakSim, weakValue) = CacheValueInClosedEpoch(memo);
+        for (int i = 0; i < 5; i++)
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+            if (!IsAlive(weakSim) && !IsAlive(weakValue)) break;
+        }
+        Assert.False(IsAlive(weakValue), "ReadEpochMemo strongly pinned a cached value after epoch ended");
+        Assert.False(IsAlive(weakSim), "ReadEpochMemo strongly pinned a dead Simulation");
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static bool IsAlive<T>(WeakReference<T> weak) where T : class => weak.TryGetTarget(out _);
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static (WeakReference<Simulation> Sim, WeakReference<object> Value) CacheValueInClosedEpoch(ReadEpochMemo<int, object> memo)
+    {
+        var sim = TestGame.Sim(5);
+        object value;
+        using (sim.OpenReadEpoch())
+            value = memo.GetOrAdd(sim, 1, 0, static (s, _, _) => new Tuple<Simulation>(s));
+        Assert.Null(sim.CurrentEpochCache(out _));
+        return (new WeakReference<Simulation>(sim), new WeakReference<object>(value));
+    }
+
     private sealed class WritingRejection : GameCommand
     {
         public override string? Validate(Simulation sim) { sim.State.Turn++; return "no"; }

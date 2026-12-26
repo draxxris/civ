@@ -502,10 +502,12 @@ public sealed class AiIntentTests(LoadedMods mods) : IClassFixture<LoadedMods>
             var distant = AddCity(sim, 1, HexGrid.FromOffset(12, 2));
             var tile = Tile(sim, 13, 2);
             FarmTile(sim, 13, 2, owner: 1);
+            foreach (var c in sim.State.Cities) c.Worked.Remove(tile);
+            distant.Worked.Clear();
             distant.Worked.Add(tile);
         }
         var sequential = SaveGame.Load(content, SaveGame.Save(sim)); sim.AiWaveLimit = int.MaxValue;
-        var events = new List<SpeculationEvent>(); sim.SpeculationObserver = events.Add;
+        var profiler = new SimulationProfiler(); sim.Profiler = profiler;
         sim.RunAi(); sequential.RunAi();
         Assert.Equal(sequential.ComputeHash(), sim.ComputeHash());
         var workerBuild = sim.Rules().WorkerBuilds;
@@ -513,9 +515,9 @@ public sealed class AiIntentTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal(sim.ComputeHash(), SaveGame.Load(content, SaveGame.Save(sim)).ComputeHash());
         if (changeRemoteTarget)
         {
-            Assert.Contains(events, e => e.Outcome == SpeculationOutcome.Conflict && e.Reason == "replay rejected: AI intent changed");
+            Assert.Contains(profiler.Entries(), e => e.Kind == ProfileKind.Kernel && e.Id == "kernel:conflict:replay rejected: AI intent changed");
         }
-        else Assert.Contains(events, e => e.Player == 1 && e.Outcome == SpeculationOutcome.Committed);
+        else Assert.Contains(profiler.Entries(), e => e.Kind == ProfileKind.Kernel && e.Id == "kernel:wave_committed");
     }
 
     [Theory]

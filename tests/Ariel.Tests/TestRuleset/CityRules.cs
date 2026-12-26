@@ -70,7 +70,9 @@ public static class CityRules
             .Select(h => (Hex?)h).FirstOrDefault();
         if (best != null)
         {
-            city.Worked.Add(sim.State.Grid.TileAt(best.Value));
+            var tile = sim.State.Grid.TileAt(best.Value);
+            sim.State.Plots[tile.Value].Owner = city.Owner;
+            city.Worked.Add(tile);
             city.Worked.Sort();
             return;
         }

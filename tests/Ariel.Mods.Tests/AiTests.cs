@@ -193,13 +193,13 @@ public sealed class AiTests(LoadedMods mods, ITestOutputHelper output) : IClassF
             Manifest = new() { Id = "settlement_probe", Dependencies = ["cities", "military"] },
             Instance = probe, Root = mods.Root,
         }));
-        var events = new List<SpeculationEvent>();
-        Simulation Create(int width) => Simulation.CreateScenario(content,
+        var profiler = new SimulationProfiler();
+        Simulation Create(int width, SimulationProfiler? prof = null) => Simulation.CreateScenario(content,
             GameFactory.Settings(71) with { PlayerAis = [probe.Id, probe.Id] }, new(20, 12),
             Enumerable.Range(0, 240).Select(_ => new Plot { Terrain = "world:grass" }).ToArray(), game =>
             {
                 game.AiWaveLimit = width;
-                game.SpeculationObserver = events.Add;
+                game.Profiler = prof;
                 foreach (int owner in new[] { 0, 1 })
                 {
                     var unit = new Unit { Id = game.State.NextUnitId++, Owner = owner,
@@ -207,12 +207,11 @@ public sealed class AiTests(LoadedMods mods, ITestOutputHelper output) : IClassF
                     game.State.AddUnit(unit); Service<IUnitService>(game).Initialize(game, unit.Id);
                 }
             });
-        var sim = Create(int.MaxValue);
+        var sim = Create(int.MaxValue, profiler);
         Assert.Contains(probe.Decisions, d => d == (1, true));
         Assert.Contains(probe.Decisions, d => d == (1, false));
-        var conflict = Assert.Single(events, e => e.Outcome == SpeculationOutcome.Conflict);
-        Assert.Equal(1, conflict.Player); Assert.Equal("city id", conflict.Reason);
-        Assert.Contains(events, e => e.Player == 1 && e.Wave == 2 && e.Outcome == SpeculationOutcome.Direct);
+        Assert.Equal(1, profiler.Entries().FirstOrDefault(e => e.Kind == ProfileKind.Kernel && e.Id == "kernel:conflict:city id").Calls);
+        Assert.Equal(1, profiler.Entries().FirstOrDefault(e => e.Kind == ProfileKind.Kernel && e.Id == "kernel:direct_turn").Calls);
         var city = Assert.Single(sim.State.Cities);
         Assert.Equal(0, city.Owner); Assert.Equal(new Hex(7, 5), city.Position);
         Assert.Equal(UnitActivity.Sleep, sim.State.UnitById(2).Extensions.Get<MilitaryUnitState>(content)!.Activity);

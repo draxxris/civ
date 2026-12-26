@@ -302,7 +302,7 @@ public sealed class RevolutionRulesTests(P7ModFixture mods) : IClassFixture<P7Mo
         Assert.Equal(sim.State.Turn + 50, Assert.Single(store.Active(sim), e => e.Source == "revolution:unrest").ExpiresTurn);
         Assert.Equal(700, state.InstabilityIndex);
         // A city already in disorder cannot be incited again, so the pressure cannot stack.
-        city.Extensions.Set(sim.Content, new CityRuleState { Disorder = true });
+        city.Extensions.Set(sim.Content, new CityRuleState { DisorderSources = ["test"] });
         Assert.False(Service(sim).Incite(sim, city.Id));
         Assert.Equal(700, state.InstabilityIndex);
     }

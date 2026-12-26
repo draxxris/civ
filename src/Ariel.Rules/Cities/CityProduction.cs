@@ -151,6 +151,11 @@ internal sealed class CityProduction(ICityYieldService yields, ICityGrowthServic
         sim.WidenWriteWindow();
         state.PendingCommit = null;
         var order = commit.Order;
+        if (city.ProductionQueue.Count == 0
+            || city.ProductionQueue[0].Id != order.Id
+            || city.ProductionQueue[0].Kind != order.Kind
+            || city.ProductionQueue[0].ContentId != order.ContentId)
+            return;
         // Earlier city completions may consume a global/team/player class limit.
         if (!CanProduce(sim, city.Id, order.Kind, order.ContentId))
         {

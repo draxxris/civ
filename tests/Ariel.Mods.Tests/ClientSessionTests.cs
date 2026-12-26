@@ -570,7 +570,7 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.False(ordinary.PendingConquestChoice);
         Assert.False(ordinary.CanAnnex);
 
-        rules.IsPuppet = true;
+        rules.SettleAsPuppet();
         rules.OccupationTurns = 3;
         var puppet = s.DescribeCity(city)!;
         Assert.True(puppet.IsPuppet);
@@ -578,8 +578,7 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         Assert.False(puppet.PendingConquestChoice);
         Assert.True(puppet.CanAnnex);
 
-        rules.IsPuppet = false;
-        rules.PendingConquestChoice = true;
+        rules.EnterConquest(0);
         Assert.True(s.DescribeCity(city)!.CanAnnex);
     }
 
@@ -589,7 +588,9 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         var s = CitySession();
         var ordinary = Found(s);
         var foreign = AddCity(s.Sim, 80, owner: 1);
-        foreign.Extensions.Set(s.Sim.Content, new CityRuleState { IsPuppet = true, PendingConquestChoice = true });
+        var foreignRules = new CityRuleState();
+        foreignRules.EnterConquest(0);
+        foreign.Extensions.Set(s.Sim.Content, foreignRules);
         var city = CaptureForHuman(s);
 
         var conquest = Assert.Single(s.DescribePendingConquests());
@@ -622,7 +623,7 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         var s = CitySession();
         var city = existingPuppet ? Found(s) : CaptureForHuman(s);
         var rules = city.Extensions.Get<CityRuleState>(s.Sim.Content)!;
-        if (existingPuppet) rules.IsPuppet = true;
+        if (existingPuppet) rules.SettleAsPuppet();
 
         // The existing-puppet row goes through AnnexCity, the entry point the city screen's Annex button uses.
         Assert.True(existingPuppet ? s.AnnexCity(city) : s.ResolveCityConquest(city.Id, option), s.Message);

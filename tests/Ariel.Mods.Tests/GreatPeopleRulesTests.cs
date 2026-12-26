@@ -89,7 +89,7 @@ public sealed class GreatPeopleRulesTests : IClassFixture<LoadedMods>
     public void Disorder_preserves_progress_and_queries_do_not_change_state_or_rng()
     {
         var sim = Scenario(); var city = sim.State.Cities[0]; city.Buildings.Add("gp_probe:academy");
-        city.Extensions.Get<CityRuleState>(sim.Content)!.Disorder = true;
+        city.Extensions.Get<CityRuleState>(sim.Content)!.AddDisorder("test");
         var gp = Service<IGreatPeopleService>(sim); ulong hash = sim.ComputeHash();
         Assert.Equal(0, gp.Calculate(sim, city.Id).Rate); Assert.Empty(gp.SettledSpecialists(sim, city.Id));
         Assert.Empty(gp.AvailableActions(sim, 0, -1)); Assert.Equal(hash, sim.ComputeHash());

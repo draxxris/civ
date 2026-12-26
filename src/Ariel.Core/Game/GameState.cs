@@ -599,5 +599,37 @@ public sealed class GameState
             u.SetPosition(Grid.HexOf(tile));
             AddUnitPlot(tile, u);
         }
+        ValidateCityWork();
+    }
+
+    private void ValidateCityWork()
+    {
+        if (Cities.Count == 0) return;
+        var workedTiles = new HashSet<TileId>();
+        foreach (var c in Cities)
+        {
+            if (c.Population < 1)
+                throw new InvalidDataException($"City {c.Id} has invalid population {c.Population}");
+            long specialists = 0;
+            foreach (var (kind, count) in c.Specialists)
+            {
+                if (count < 0)
+                    throw new InvalidDataException($"City {c.Id} has negative specialist count {count} for {kind}");
+                specialists += count;
+            }
+            if (c.Worked.Count + specialists > c.Population)
+                throw new InvalidDataException($"City {c.Id} assigns {c.Worked.Count + specialists} citizens exceeding population {c.Population}");
+            foreach (var tile in c.Worked)
+            {
+                if (tile.Value < 0 || tile.Value >= Plots.Length)
+                    throw new InvalidDataException($"City {c.Id} works out-of-range plot {tile.Value}");
+                if (_cityPlots.ContainsKey(tile))
+                    throw new InvalidDataException($"City {c.Id} works city plot {tile.Value}");
+                if (Plots[tile.Value].Owner != c.Owner)
+                    throw new InvalidDataException($"City {c.Id} works plot {tile.Value} not owned by player {c.Owner}");
+                if (!workedTiles.Add(tile))
+                    throw new InvalidDataException($"Plot {tile.Value} is worked more than once");
+            }
+        }
     }
 }

@@ -159,35 +159,34 @@ public sealed class CityRuleState
     public int HighestPopulation { get; set; } = 1;
     public int OccupationTurns { get; set; }
     public CityGovernance Governance { get; set; } = CityGovernance.Integrated;
-    [JsonIgnore]
-    public bool IsPuppet
+    [JsonIgnore] public bool IsPuppet => Governance is CityGovernance.Puppet or CityGovernance.PendingConquest;
+    [JsonIgnore] public bool PendingConquestChoice => Governance == CityGovernance.PendingConquest;
+
+    /// <summary>Transition a newly captured city into pending conquest with the given occupation duration.</summary>
+    public void EnterConquest(int occupationTurns)
     {
-        get => Governance is CityGovernance.Puppet or CityGovernance.PendingConquest;
-        set
-        {
-            if (value)
-            {
-                if (Governance != CityGovernance.PendingConquest) Governance = CityGovernance.Puppet;
-            }
-            else Governance = CityGovernance.Integrated;
-        }
+        OccupationTurns = Math.Max(0, occupationTurns);
+        Governance = CityGovernance.PendingConquest;
     }
-    [JsonIgnore]
-    public bool PendingConquestChoice
-    {
-        get => Governance == CityGovernance.PendingConquest;
-        set
-        {
-            if (value) Governance = CityGovernance.PendingConquest;
-            else if (Governance == CityGovernance.PendingConquest) Governance = CityGovernance.Integrated;
-        }
-    }
+
+    /// <summary>Settle the city as a semi-autonomous puppet.</summary>
+    public void SettleAsPuppet() => Governance = CityGovernance.Puppet;
+
+    /// <summary>Integrate or annex the city under direct owner control.</summary>
+    public void Annex() => Governance = CityGovernance.Integrated;
+
     public long FoodKept { get; set; }
     public long Overflow { get; set; }
     public long FeatureProduction { get; set; }
     public bool ManualWork { get; set; }
     public bool AvoidGrowth { get; set; }
-    public bool Disorder { get; set; }
+    /// <summary>Active disorder source keys (e.g. spy revolt timers). Multiple sources coexist without clobbering each other.</summary>
+    public SortedSet<string> DisorderSources { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Whether any active disorder source applies to this city.</summary>
+    [JsonIgnore] public bool Disorder => DisorderSources.Count > 0;
+    public void AddDisorder(string source) { ArgumentException.ThrowIfNullOrWhiteSpace(source); DisorderSources.Add(source); }
+    public void RemoveDisorder(string source) => DisorderSources.Remove(source);
+    public void ClearDisorder() => DisorderSources.Clear();
     public int DefenseDamage { get; set; }
     public bool BombardedThisTurn { get; set; }
     public int ConscriptAngerTurns { get; set; }
@@ -211,7 +210,8 @@ public sealed class CityRuleState
     public bool RemovePausedProgress(ProductionKey key) =>
         PausedProduction.Remove(key.Key);
 
-    public CompletedOrderBatch? PendingCommit { get; set; }
+    /// <summary>Transient two-phase commit payload set at CityProduction and consumed at CityCompletion; never serialized.</summary>
+    [JsonIgnore] public CompletedOrderBatch? PendingCommit { get; set; }
 }
 /// <summary>A player reached <paramref name="Era"/> in full (<see cref="EraStanding"/>).</summary>
 public sealed record EraEntered(int Player, string Era) : DomainEvent;

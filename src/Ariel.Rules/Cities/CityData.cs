@@ -17,7 +17,9 @@ internal static class CityData
     internal static S.EraDef Era(Simulation sim, int player) => EraStanding.Current(sim, player);
     internal static S.GameSpeedDef Speed(Simulation sim) => sim.Content.Get<S.GameSpeedDef>(sim.Settings.GameSpeed);
     internal static S.HandicapDef Handicap(Simulation sim) => sim.Content.Get<S.HandicapDef>(sim.Settings.Handicap);
-    internal static S.WorldSizeDef World(Simulation sim) => sim.Content.Get<S.WorldSizeDef>(sim.Settings.WorldSize!);
+    internal static S.WorldSizeDef World(Simulation sim) =>
+        sim.Content.TryGet<S.WorldSizeDef>(sim.Settings.WorldSize ?? "", out var chosen) ? chosen
+        : sim.Content.Get<S.WorldSizeDef>().All.First();
     internal static S.RuleConstants Constants(Simulation sim) => sim.Content.Get<S.RuleConstantsDef>().All.Single().Values;
     internal static int Raw(Simulation sim, string key, int fallback) => sim.Content.Get<S.RuleConstantsDef>().All.Single().Int(key, fallback);
     internal static IEnumerable<City> Owned(Simulation sim, int player) => sim.State.Cities.Where(c => c.Owner == player).OrderBy(c => c.Id);

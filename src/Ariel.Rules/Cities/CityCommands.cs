@@ -112,6 +112,7 @@ internal sealed class CityCommands(ICityProductionService production, ICityWorkS
         var queue = city.ProductionQueue;
         if (fromIndex >= 0 && fromIndex < queue.Count && toIndex >= 0 && toIndex < queue.Count && fromIndex != toIndex)
         {
+            CityData.Edit(sim, city).PendingCommit = null;
             var order = queue[fromIndex];
             queue.RemoveAt(fromIndex);
             queue.Insert(toIndex, order);
@@ -125,6 +126,7 @@ internal sealed class CityCommands(ICityProductionService production, ICityWorkS
     {
         var city = sim.State.CityById(cityId);
         var state = CityData.Edit(sim, city);
+        state.PendingCommit = null;
         int? targetIndex = removeOrderId is { } oid ? city.IndexOfOrder(oid) : remove;
         if (targetIndex is { } index)
         {
@@ -164,11 +166,12 @@ internal sealed class CityCommands(ICityProductionService production, ICityWorkS
         var state = CityData.Edit(sim, city);
         if (option == CityConquestOption.Raze)
         {
-            state.Governance = CityGovernance.Integrated;
+            state.Annex();
             sim.Rules().CityCapture.Raze(sim, cityId);
             return;
         }
-        state.Governance = option == CityConquestOption.Puppet ? CityGovernance.Puppet : CityGovernance.Integrated;
+        if (option == CityConquestOption.Puppet) state.SettleAsPuppet();
+        else state.Annex();
         state.ManualWork = false;
         work.Assign(sim, cityId);
     }

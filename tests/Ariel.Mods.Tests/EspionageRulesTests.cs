@@ -176,7 +176,7 @@ public sealed class EspionageRulesTests
     public void Spy_revolt_is_refused_in_a_city_that_is_already_in_disorder()
     {
         var sim = P6RulesScenario.Create(); var city = sim.State.Cities[2]; Fund(sim);
-        city.Extensions.Set(sim.Content, new CityRuleState { Disorder = true });
+        city.Extensions.Set(sim.Content, new CityRuleState { DisorderSources = ["test"] });
         Assert.Contains("already in revolt", P6RulesScenario.Reject(sim, Mission(Spy(sim), city, EspionageMissionKind.InciteRevolt)));
         // Disorder only blocks the revolt, not the other missions.
         Assert.Null(Mission(Spy(sim), city, EspionageMissionKind.StealTreasury).Validate(sim));
