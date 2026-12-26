@@ -1,5 +1,5 @@
 """What moves, shines, smokes and splashes on each improvement while nothing happens: the scene extras ``anim`` (rules
-over a part's triangles) and ``effects`` (puffs, glows and ripples) the game reads (ImprovementRenderer.Motion.cs and
+over a part's triangles) and ``effects`` (puffs, glows and churned water) the game reads (ImprovementRenderer.Motion.cs and
 ImprovementRenderer.Effects.cs). run.py adds them to the extras of the model of the same name.
 
 Positions are the finished model's, as the GLB holds it (game axes: y up), after every scale."""
@@ -213,17 +213,13 @@ IDLE = {
         "anim": [light("drum", "blink", "red", kind=[8], halo=0.16)],
         "effects": [halo("pump_30", (0.625, 0.2, 0.361), 0.15, "blink", "red"),
                     halo("pump_210", (-0.625, 0.2, -0.361), 0.15, "blink", "red"),
-                    halo("pump_330", (0.625, 0.2, -0.361), 0.15, "blink", "red"),
-                    fx("ripple", None, (0.74, 0.0, 0.0), 0.36), fx("ripple", None, (0.0, 0.0, 0.74), 0.36, phase=0.33),
-                    fx("ripple", None, (0.0, 0.0, -0.74), 0.36, phase=0.66), fx("ripple", None, (-0.74, 0.0, 0.0), 0.36, phase=0.5)],
+                    halo("pump_330", (0.625, 0.2, -0.361), 0.15, "blink", "red")],
     },
     "improvement_improvement_sea_fort": {
         "anim": [light("field", "band", "white", pivot=[0, 0, 0], ramp=[0, 1, 0, 0.084, 0.372]),
                  light("floats", "chase", "cyan", kind=[8], box=[-0.2, 0.0, -0.9, 0.2, 0.2, -0.55], loose=False, halo=0.11),
                  light("floats", "chase", "cyan", kind=[8], box=[0.45, 0.0, 0.2, 0.8, 0.2, 0.55], loose=False, halo=0.11, phase=0.333),
                  light("floats", "chase", "cyan", kind=[8], box=[-0.8, 0.0, 0.2, -0.45, 0.2, 0.55], loose=False, halo=0.11, phase=0.666)],
-        "effects": [fx("ripple", None, (0.0, 0.0, -0.72), 0.4), fx("ripple", None, (0.62, 0.0, 0.36), 0.4, phase=0.33),
-                    fx("ripple", None, (-0.62, 0.0, 0.36), 0.4, phase=0.66)],
     },
     "improvement_improvement_submerged_town": {
         "anim": [light("dome_*", "window", "cyan", kind=[8], box=[-2, -1, -2, 2, 0.1, 2], halo=0.09),

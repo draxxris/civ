@@ -221,7 +221,6 @@ def wash():
     for k, dome in enumerate(DOMES):
         at = spot(dome.angle, dome.out)
         ring = circle(at.x, at.z, dome.radius - 0.002, 28)
-        foam(p, ring, gap=0.034, width=0.012, rgb=FOAM_SOFT, arcs=[(k * 0.13 + a, k * 0.13 + b) for a, b in ((0.05, 0.16), (0.3, 0.42), (0.55, 0.63), (0.76, 0.88))])
         s = 0.07 * k
         foam(p, ring, gap=0.0, width=0.026, rgb=FOAM_SOFT, arcs=[(s + a, s + b) for a, b in ((0.0, 0.2), (0.22, 0.43), (0.46, 0.64), (0.67, 0.83), (0.85, 0.99))])
     for a, b in LINKS:

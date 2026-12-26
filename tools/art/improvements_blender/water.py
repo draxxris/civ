@@ -650,7 +650,6 @@ WHALER_AT, WHALER_YAW = (-0.06, -0.6), -0.1
 def ship_wash():
     p = Part("wash", *WHALER_AT, WHALER_YAW, seed=14, scale=WHALER_SCALE)
     foam(p, WHALER.waterline(), gap=0.0, width=0.05, rgb=FOAM_SOFT, arcs=((0.0, 0.16), (0.18, 0.32), (0.34, 0.49), (0.51, 0.67), (0.69, 0.83), (0.85, 1.0)))
-    foam(p, WHALER.waterline(), gap=0.062, width=0.02, rgb=FOAM_SOFT, arcs=((0.04, 0.15), (0.29, 0.38), (0.42, 0.49), (0.51, 0.59), (0.74, 0.85)))
     return p
 
 
