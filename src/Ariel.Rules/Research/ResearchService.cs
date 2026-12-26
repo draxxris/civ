@@ -181,9 +181,13 @@ internal sealed class ResearchPhase(IResearchService research) : IPlayerTurnSyst
     public void Run(Simulation sim, int player)
     {
         if (GovernmentStatus.IsAnarchy(sim, player)) return;
-        long commerce = sim.Rules().ResearchSource?.ResearchHundredths(sim, player) ?? 0;
         // Players without cities cannot accumulate the otherwise unconditional base research.
-        if (!sim.State.Cities.Any(c => c.Owner == player)) return;
+        bool hasCity = false;
+        var cities = sim.State.Cities;
+        for (int i = 0; i < cities.Count; i++)
+            if (cities[i].Owner == player) { hasCity = true; break; }
+        if (!hasCity) return;
+        long commerce = sim.Rules().ResearchSource?.ResearchHundredths(sim, player) ?? 0;
         long baseRate = sim.Content.Get<RuleConstantsDef>().All.Single().Values.BaseResearchRate;
         research.Contribute(sim, player, Math.Max(0, baseRate + commerce / 100));
     }

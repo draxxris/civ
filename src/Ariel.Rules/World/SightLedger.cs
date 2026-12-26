@@ -47,6 +47,7 @@ internal sealed class SightLedger
             _update = src._update,
             _fresh = false,
             _touchMark = new int[fork.State.Plots.Length],
+            _touchedTeams = new ulong[fork.State.Plots.Length * src._blocks],
         };
         for (int i = 0; i < src._counts.Length; i++)
             dst._counts[i] = (ushort[])src._counts[i].Clone();
@@ -84,6 +85,8 @@ internal sealed class SightLedger
     // Plots whose count crossed zero for a team in this update, once each.
     private readonly List<int> _touched = new();
     private int[] _touchMark = [];
+    // Per touched plot, bitmask of teams whose count crossed zero in this update (_blocks ulongs per plot).
+    private ulong[] _touchedTeams = [];
     private readonly List<int> _seen = new();
     // Each index of the state's unit list as the last update listed it: the unit there, its type's sight (UnitSightKind),
     // and the observer it was noted under, or null when it observes nothing. Valid below _listed only.
@@ -97,6 +100,12 @@ internal sealed class SightLedger
 
     /// <summary>The team id bound: every team id in the state is below it.</summary>
     internal int Span => _span;
+
+    /// <summary>Number of 64-team bitmask blocks per plot.</summary>
+    internal int Blocks => _blocks;
+
+    /// <summary>Bitmask of teams whose sight of <paramref name="tile"/> may have changed in block <paramref name="block"/>.</summary>
+    internal ulong TouchedTeams(int tile, int block) => _touchedTeams[tile * _blocks + block];
 
     /// <summary>Whether this update started over from the state, so that every plot is touched and none of the plots'
     /// sight was what the ledger last left.</summary>
@@ -188,7 +197,11 @@ internal sealed class SightLedger
     {
         _fresh = false;
         int blocks = (span + 63) / 64;
-        if (_plots?.Length != plots.Length || blocks != _blocks) _visible = new ulong[plots.Length * blocks];
+        if (_plots?.Length != plots.Length || blocks != _blocks)
+        {
+            _visible = new ulong[plots.Length * blocks];
+            _touchedTeams = new ulong[plots.Length * blocks];
+        }
         if (_touchMark.Length != plots.Length) _touchMark = new int[plots.Length];
         if (_counts.Length != span) Array.Resize(ref _counts, span);
         for (int team = 0; team < span; team++)
@@ -233,7 +246,7 @@ internal sealed class SightLedger
             else if (observer.Sees is not null && Relevelled(grid, observer.Key)) { Withdraw(observer); _arrived.Add(observer); }
         }
         foreach (var observer in _arrived) Deposit(sim, observer);
-        foreach (int tile in _unrevealed) Touch(tile);
+        foreach (int tile in _unrevealed) TouchAll(tile);
         if (StartedOver)
         {
             _touched.Clear();
@@ -321,9 +334,10 @@ internal sealed class SightLedger
     private void Withdraw(Observer observer)
     {
         if (observer.Sees is not { } sees) return;
-        var counts = _counts[observer.Key.Team];
+        int team = observer.Key.Team;
+        var counts = _counts[team];
         foreach (int tile in sees)
-            if (--counts[tile] == 0) Touch(tile);
+            if (--counts[tile] == 0) Touch(tile, team);
         observer.Sees = null;
     }
 
@@ -337,15 +351,31 @@ internal sealed class SightLedger
         var sees = _seen.ToArray();
         var counts = _counts[key.Team];
         foreach (int tile in sees)
-            if (checked(counts[tile]++) == 0) Touch(tile);
+            if (checked(counts[tile]++) == 0) Touch(tile, key.Team);
         observer.Sees = sees;
     }
 
-    private void Touch(int tile)
+    private void Touch(int tile, int team)
     {
-        if (_touchMark[tile] == _update) return;
-        _touchMark[tile] = _update;
-        _touched.Add(tile);
+        int baseIdx = tile * _blocks;
+        if (_touchMark[tile] != _update)
+        {
+            _touchMark[tile] = _update;
+            _touched.Add(tile);
+            for (int b = 0; b < _blocks; b++) _touchedTeams[baseIdx + b] = 0;
+        }
+        _touchedTeams[baseIdx + (team >> 6)] |= 1UL << (team & 63);
+    }
+
+    private void TouchAll(int tile)
+    {
+        int baseIdx = tile * _blocks;
+        if (_touchMark[tile] != _update)
+        {
+            _touchMark[tile] = _update;
+            _touched.Add(tile);
+        }
+        for (int b = 0; b < _blocks; b++) _touchedTeams[baseIdx + b] = ~0UL;
     }
 
     /// <summary>Under verification: throw unless every plot's visible teams are exactly those a recompute from scratch,

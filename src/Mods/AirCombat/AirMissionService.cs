@@ -80,7 +80,7 @@ internal sealed partial class AirMissionService : IAirMissionService, IAirOperat
     {
         if (Definition(sim, unit).AirCombat <= 0) return "Aircraft cannot strike";
         if (!sim.State.PlotAt(target).Visible.Contains(sim.TeamOf(unit.Owner).Id)) return "Target is not visible";
-        return AirStrikeTarget(sim, unit, target) is null ? "No air strike target" : null;
+        return AirStrikeTarget(sim, unit, target).Defender is null ? "No air strike target" : null;
     }
 
     private static string? ValidateBomb(Simulation sim, Unit unit, Hex target)
@@ -94,31 +94,64 @@ internal sealed partial class AirMissionService : IAirMissionService, IAirOperat
         return plot.Improvement is { } id && !sim.Content.Get<S.ImprovementDef>(id).Goody ? null : "No improvement to bomb";
     }
 
-    private static Unit? AirStrikeTarget(Simulation sim, Unit unit, Hex target)
+    private static (Unit? Defender, int DefenseStrength) AirStrikeTarget(Simulation sim, Unit unit, Hex target)
     {
         var combat = sim.Rules().Combat;
         int limit = AirRules(sim.Content, unit.Type).AirCombatLimit;
         int maximum = Constants(sim).MaxHitPoints;
-        return sim.State.UnitsAt(target).Where(u => combat.CanDefend(sim, unit.Id, u.Id) && maximum - u.Health < limit)
-            .OrderByDescending(u => combat.Preview(sim, unit.Id, u.Id).DefenseStrength.Current).ThenBy(u => u.Id).FirstOrDefault();
+        Unit? best = null;
+        int bestStrength = int.MinValue;
+        foreach (var u in sim.State.UnitsAt(target))
+        {
+            if (maximum - u.Health >= limit || !combat.CanDefend(sim, unit.Id, u.Id)) continue;
+            int strength = combat.Preview(sim, unit.Id, u.Id).DefenseStrength.Current;
+            if (best is null || strength > bestStrength || (strength == bestStrength && u.Id < best.Id))
+            {
+                best = u;
+                bestStrength = strength;
+            }
+        }
+        return (best, bestStrength);
     }
 
     public AirMissionReport Execute(Simulation sim, int unitId, AirMissionKind kind, Hex target)
     {
         var unit = sim.State.UnitById(unitId);
-        if (Validate(sim, unit.Owner, unitId, kind, target) is { } error) throw new InvalidOperationException(error);
+        (Unit? Defender, int DefenseStrength) strikeTarget = default;
+        string? error = kind == AirMissionKind.AirStrike
+            ? ValidateStrikeMission(sim, unit.Owner, unitId, target, out strikeTarget)
+            : Validate(sim, unit.Owner, unitId, kind, target);
+        if (error is not null) throw new InvalidOperationException(error);
         target = sim.State.Grid.Normalize(target);
         var report = new AirMissionReport(kind, unitId, target, null, 0, 0, null, 0, 0, null);
         report = kind switch
         {
             AirMissionKind.Rebase => Rebase(sim, unit, target, report),
             AirMissionKind.Recon => Recon(sim, unit, target, report),
-            _ => Attack(sim, unit, target, report),
+            _ => Attack(sim, unit, target, report, strikeTarget),
         };
         sim.Rules().Visibility.Recompute(sim);
         sim.Rules().Relations.DiscoverContacts(sim);
         sim.Events.Publish(new AirMissionResolved(report));
         return report;
+    }
+
+    private string? ValidateStrikeMission(Simulation sim, int player, int unitId, Hex target,
+        out (Unit? Defender, int DefenseStrength) strikeTarget)
+    {
+        strikeTarget = default;
+        var unit = sim.State.FindUnit(unitId);
+        if (unit is null || unit.Owner != player) return "Not your unit";
+        if (ValidateAircraft(sim, unit) is { } error) return error;
+        if (!sim.State.Grid.TryTile(target, out var tile)) return "Target is outside the map";
+        target = sim.State.Grid.HexOf(tile);
+        int distance = sim.State.Grid.Distance(unit.Position, target);
+        int range = AirRange(sim, unitId);
+        if (distance < 1 || distance > range) return "Target is outside air mission range";
+        if (Definition(sim, unit).AirCombat <= 0) return "Aircraft cannot strike";
+        if (!sim.State.PlotAt(target).Visible.Contains(sim.TeamOf(unit.Owner).Id)) return "Target is not visible";
+        strikeTarget = AirStrikeTarget(sim, unit, target);
+        return strikeTarget.Defender is null ? "No air strike target" : null;
     }
 
     private static AirMissionReport Rebase(Simulation sim, Unit unit, Hex target, AirMissionReport report)
@@ -138,11 +171,12 @@ internal sealed partial class AirMissionService : IAirMissionService, IAirOperat
         return report;
     }
 
-    private AirMissionReport Attack(Simulation sim, Unit unit, Hex target, AirMissionReport report)
+    private AirMissionReport Attack(Simulation sim, Unit unit, Hex target, AirMissionReport report,
+        (Unit? Defender, int DefenseStrength) strikeTarget)
     {
         var intercepted = TryIntercept(sim, unit, target, report);
         var result = intercepted
-            ?? (report.Kind == AirMissionKind.AirStrike ? Strike(sim, unit, target, report) : Bomb(sim, unit, target, report));
+            ?? (report.Kind == AirMissionKind.AirStrike ? Strike(sim, unit, target, report, strikeTarget) : Bomb(sim, unit, target, report));
         SpendMoves(sim, unit, finish: false);
         if (intercepted is null && Definition(sim, unit).Suicide && sim.State.FindUnit(unit.Id) is not null)
             sim.Rules().Units.Destroy(sim, unit.Id);
@@ -157,18 +191,20 @@ internal sealed partial class AirMissionService : IAirMissionService, IAirOperat
         unit.MovesLeft = finish ? 0 : Math.Max(0, unit.MovesLeft - Constants(sim).MoveDenominator);
     }
 
-    private static AirMissionReport Strike(Simulation sim, Unit unit, Hex target, AirMissionReport report)
+    private static AirMissionReport Strike(Simulation sim, Unit unit, Hex target, AirMissionReport report,
+        (Unit? Defender, int DefenseStrength) strikeTarget)
     {
         var combat = sim.Rules().Combat;
-        var defender = AirStrikeTarget(sim, unit, target)!;
+        // Recompute only if interception damaged the attacker (changing CanDefend/Preview), otherwise reuse validated target.
+        var (defender, defenseStrength) = strikeTarget.Defender is not null ? strikeTarget : AirStrikeTarget(sim, unit, target);
         int maximum = Constants(sim).MaxHitPoints;
         int airStrength = Definition(sim, unit).AirCombat * unit.Health / maximum;
-        int defense = combat.Preview(sim, unit.Id, defender.Id).DefenseStrength.Current / 100;
+        int defense = defenseStrength / 100;
         int factor = (airStrength + defense + 1) / 2;
         int damage = Math.Max(1, AirConstants(sim).AirCombatDamage * (airStrength + factor) / Math.Max(1, defense + factor));
         if (sim.State.CityAt(target) is { } city)
             damage = damage * Math.Max(0, 100 + combat.AirStrikeModifier(sim, city.Id)) / 100;
-        int remaining = AirRules(sim.Content, unit.Type).AirCombatLimit - (maximum - defender.Health);
+        int remaining = AirRules(sim.Content, unit.Type).AirCombatLimit - (maximum - defender!.Health);
         damage = Math.Max(0, Math.Min(defender.Health, Math.Min(damage, remaining)));
         combat.Collateral(sim, unit.Id, defender.Id);
         defender.Health -= damage;

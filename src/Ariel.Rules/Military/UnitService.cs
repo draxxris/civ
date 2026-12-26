@@ -196,10 +196,17 @@ internal sealed partial class UnitService(MovementService movement) : IUnitServi
     }
     public UnitSupportCount Count(Simulation sim, int player)
     {
-        var units = sim.State.Units.Where(u => u.Owner == player).ToArray();
-        int military = units.Count(u => MilitaryData.Definition(sim, u).MilitarySupport);
-        int outside = units.Count(u => !MilitaryData.Friendly(sim, player, sim.State.PlotAt(u.Position).Owner));
-        return new(units.Length, military, outside);
+        int total = 0, military = 0, outside = 0;
+        var units = sim.State.Units;
+        for (int i = 0; i < units.Count; i++)
+        {
+            var u = units[i];
+            if (u.Owner != player) continue;
+            total++;
+            if (MilitaryData.Definition(sim, u).MilitarySupport) military++;
+            if (!MilitaryData.Friendly(sim, player, sim.State.PlotAt(u.Position).Owner)) outside++;
+        }
+        return new(total, military, outside);
     }
 }
 
@@ -214,7 +221,21 @@ internal sealed class UnitTurnSystem(IUnitService units) : IPlayerTurnSystem
     public IReadOnlyList<string>? WriteDomains => Writes;
     public void Run(Simulation sim, int player)
     {
-        foreach (var unit in sim.State.Units.Where(u => u.Owner == player).OrderBy(u => u.Id).ToArray()) Refresh(sim, unit);
+        List<Unit>? owned = null;
+        bool sorted = true;
+        int prevId = int.MinValue;
+        var all = sim.State.Units;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var u = all[i];
+            if (u.Owner != player) continue;
+            if (u.Id < prevId) sorted = false;
+            prevId = u.Id;
+            (owned ??= []).Add(u);
+        }
+        if (owned is null) return;
+        if (!sorted) owned.Sort(static (a, b) => a.Id.CompareTo(b.Id));
+        for (int i = 0; i < owned.Count; i++) Refresh(sim, owned[i]);
     }
     public void Run(Simulation sim)
     {

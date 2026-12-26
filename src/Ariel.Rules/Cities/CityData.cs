@@ -208,7 +208,21 @@ internal sealed class CityPhase(string name, int order, Action<Simulation, City>
     public IReadOnlyList<string>? WriteDomains => writes;
     public void Run(Simulation sim, int player)
     {
-        foreach (var city in CityData.Owned(sim, player).ToArray()) run(sim, city);
+        List<City>? owned = null;
+        bool sorted = true;
+        int prevId = int.MinValue;
+        var cities = sim.State.Cities;
+        for (int i = 0; i < cities.Count; i++)
+        {
+            var c = cities[i];
+            if (c.Owner != player) continue;
+            if (c.Id < prevId) sorted = false;
+            prevId = c.Id;
+            (owned ??= []).Add(c);
+        }
+        if (owned is null) return;
+        if (!sorted) owned.Sort(static (a, b) => a.Id.CompareTo(b.Id));
+        for (int i = 0; i < owned.Count; i++) run(sim, owned[i]);
     }
     public void Run(Simulation sim)
     {
