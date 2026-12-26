@@ -172,7 +172,7 @@ public sealed class ScriptedWonderTests(P7ModFixture mods) : IClassFixture<P7Mod
     }
 
     [Fact]
-    public void Leonardo_reduces_real_upgrade_prices_and_obsolescence_removes_the_discount()
+    public void Leonardo_reduces_upgrade_prices_obsoletes_cleanly_and_keeps_answers_only_inside_kernel_work()
     {
         var sim = P7ModFixture.Scenario(mods.Wonders);
         var city = P7ModFixture.City(sim);
@@ -182,19 +182,6 @@ public sealed class ScriptedWonderTests(P7ModFixture mods) : IClassFixture<P7Mod
         Assert.True(full > 0);
         Complete(sim, city, "cities:leonardo");
         Assert.Equal(full - full * 50 / 100, service.UpgradePrice(sim, unit.Id, "military:swordsman"));
-        sim.TeamOf(0).Techs.Add("research:particle_physics");
-        Assert.Equal(full, service.UpgradePrice(sim, unit.Id, "military:swordsman"));
-    }
-
-    [Fact]
-    public void Leonardo_discount_kept_inside_kernel_work_matches_a_fresh_answer_and_is_forgotten_after_it()
-    {
-        var sim = P7ModFixture.Scenario(mods.Wonders);
-        var city = P7ModFixture.City(sim);
-        var unit = P7ModFixture.Unit(sim, city);
-        var service = sim.Rules().Units;
-        long full = service.UpgradePrice(sim, unit.Id, "military:swordsman");
-        Complete(sim, city, "cities:leonardo");
         sim.VerifyWrites = true; // A kept answer is computed again and compared.
         using (sim.EnterKernel())
         {
@@ -203,6 +190,7 @@ public sealed class ScriptedWonderTests(P7ModFixture mods) : IClassFixture<P7Mod
         }
         // A host edit between kernel calls is seen: the kept wonder city is forgotten with the span.
         sim.TeamOf(0).Techs.Add("research:particle_physics");
+        Assert.Equal(full, service.UpgradePrice(sim, unit.Id, "military:swordsman"));
         using (sim.EnterKernel()) Assert.Equal(full, service.UpgradePrice(sim, unit.Id, "military:swordsman"));
     }
 
