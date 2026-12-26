@@ -646,7 +646,7 @@ WHALER_AT, WHALER_YAW = (-0.06, -0.6), -0.1
 
 SKIFF_PALE = [tone(c) for c in (0xF0E4C8, 0xE4D8BA, 0xEADEC2)]
 LONGBOAT = PlankedHull(Livery(SKIFF_PALE, tone(0x8C8068), tone(0x7A5F58), tone(0xA08474), SHIP_POST, SHIP_DECK), 0.46, 0.165,
-                       lambda t: 0.064 + 0.034 * t ** 2, deck=0.02, transom=0.34, strake=0.009, rail=0.011, planks=3, strips=5, gauge=0.45, tail=0.3)
+                       lambda t: 0.064 + 0.034 * t ** 2, deck=0.033, transom=0.34, strake=0.009, rail=0.011, planks=3, strips=5, gauge=0.45, tail=0.3)
 
 
 LONGBOAT_AT, LONGBOAT_YAW = (0.06, 0.63), -0.16
@@ -666,7 +666,7 @@ def longboat():
             p.d.tube(a, b, 0.0055, PAINT, SHIP_RAIL_WORN, n=8)
             p.d.block(b, (x - 0.066, 0.004, s * (z + 0.112)), 0.024, 0.006, PAINT, SHIP_RAIL_WORN, bevel=0.002)
             p.d.tube((x, 0.06, s * (z - 0.004)), (x, 0.078, s * (z - 0.004)), 0.005, PAINT, SHIP_IRON, n=6)
-    coil(p, 0.175, 0.021, 0, 0.026, (2, 1), thick=0.005, n=12)
+    coil(p, 0.175, LONGBOAT.deck + 0.001, 0, 0.026, (2, 1), thick=0.005, n=12)
     return p.weather(vary=0.12, size=0.07, foot=0.03, grime=tone(0x6E6656), dirt=0.6, fill=2.4)
 
 

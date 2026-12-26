@@ -221,7 +221,7 @@ IDLE = {
         "anim": [move("ship", "billow", amp=0.065, speed=0.4, axis=(math.cos(-0.1), 0, -math.sin(-0.1)),
                       rgb=[0.86, 0.66, 0.44, 0.2], ramp=[0, -1, 0, -0.47, -0.24]),
                  move("ship", "float", speed=0.27, axis=(0.016, 0.13, 0.06), pivot=[-0.06, 0.04, -0.6]),
-                 move("longboat", "float", speed=0.42, axis=(0.018, 0.2, 0.11), pivot=[0.06, 0.0, 0.63])],
+                 move("longboat", "float", speed=0.42, axis=(0.005, 0.07, 0.07), pivot=[0.06, 0.0, 0.63])],
     },
     "improvement_improvement_offshore_platform": {
         "anim": [move("topside", "sway", amp=0.6, speed=0.07, pivot=[0.205, 0.45, -0.7],
