@@ -143,7 +143,6 @@ PEARL = Material("Pearl", colour=(0.97, 0.94, 0.92), roughness=0.08, emissive=(0
 REEF = Material("ReefRock", texture=reef(), roughness=0.55, tile=0.3)
 SAND = Material("WetSand", texture=sand(), roughness=0.8, tile=0.34)
 EYE = Material("Eye", colour=(0.012, 0.012, 0.016), roughness=0.08)
-SPRAY = Material("Spray", colour=(0.9, 0.96, 0.98), roughness=0.4, emissive=(0.16, 0.18, 0.18))
 
 
 # --- shared pieces ------------------------------------------------------------------------------------------------
@@ -169,16 +168,6 @@ def turn_of(yaw: float, pitch: float = 0.0, roll: float = 0.0) -> np.ndarray:
 def posed(part: Part, turn: np.ndarray, offset=(0.0, 0.0, 0.0)) -> Part:
     part.surfaces = [(material, mesh.transformed(turn, offset)) for material, mesh in part.surfaces]
     return part
-
-
-def drops(centre, reach: float, r: float, count: int, seed: int) -> Mesh:
-    """Drops of water flung up round a splash."""
-    rng = np.random.default_rng(seed)
-    found = []
-    for k in range(count):
-        a, out = k * GOLDEN_ANGLE, reach * rng.uniform(0.6, 1.1)
-        found.append(ball(r * rng.uniform(0.55, 1.0), np.asarray(centre) + (math.cos(a) * out, rng.uniform(0.2, 1.0) * reach, math.sin(a) * out)))
-    return lit(merge(found))
 
 
 def rock(name: str, seed: int, size, top: float) -> Part:
@@ -229,14 +218,12 @@ def fish_splash(spot) -> tuple[float, float]:
 
 
 def fish() -> list[Part]:
-    parts, spray = [], []
+    parts = []
     for k, spot in enumerate(FISH_SPOTS):
         x, z, long, high, yaw, pitch = spot
         turn = turn_of(yaw, pitch, -0.35)
         parts.append(at(posed(tuna(f"fish_{k}", long, 0.13), turn, (0, high, 0)), x, z, f"nodecal_fish_{k}"))
-        sx, sz = fish_splash(spot)
-        spray.append(drops((sx, 0.0, sz), 0.07, 0.014, 9, 900 + k))
-    return parts + [Part("nodecal_spray", (0, 0, 0)).add(SPRAY, merge(spray))]
+    return parts
 
 
 # --- shrimp -------------------------------------------------------------------------------------------------------
@@ -290,12 +277,11 @@ SHRIMP_SPOTS = [(-0.2, -0.08, 0.32, 0.105, 0.2), (0.17, -0.14, 0.28, 0.09, -0.35
 
 def shrimp() -> list[Part]:
     # Tipped back toward the camera, so the curl shows from above.
-    parts, spray = [], []
+    parts = []
     for k, (x, z, size, high, yaw) in enumerate(SHRIMP_SPOTS):
         tip = np.array([[1, 0, 0], [0, math.cos(-0.6), -math.sin(-0.6)], [0, math.sin(-0.6), math.cos(-0.6)]])
         parts.append(at(posed(shrimp_body(f"shrimp_{k}", size, 910 + k), turn_of(yaw) @ tip, (0, high, 0)), x, z, f"nodecal_shrimp_{k}"))
-        spray.append(drops((x, 0.0, z + 0.04), size * 0.3, 0.011, 8, 915 + k))
-    return parts + [Part("nodecal_spray", (0, 0, 0)).add(SPRAY, merge(spray))]
+    return parts
 
 
 # --- crab ---------------------------------------------------------------------------------------------------------
@@ -454,7 +440,7 @@ def _laps(part: str, circles: list[tuple]) -> list[dict]:
 
 
 # The game draws foam where a model's parts cut the sea (the "water" extra); a leaping fish or shrimp leaves a circle of
-# it where it broke the surface, and the drops flung up there part nothing.
+# it where it broke the surface.
 EXTRAS = {name: {"water": True} for name in MODELS}
-EXTRAS["fish"] |= {"dry": "nodecal_spray", "lap": _laps("nodecal_fish", [(*fish_splash(s), 0.07) for s in FISH_SPOTS])}
-EXTRAS["shrimp"] |= {"dry": "nodecal_spray", "lap": _laps("nodecal_shrimp", [(x, z + 0.04, size * 0.3) for x, z, size, *_ in SHRIMP_SPOTS])}
+EXTRAS["fish"] |= {"lap": _laps("nodecal_fish", [(*fish_splash(s), 0.07) for s in FISH_SPOTS])}
+EXTRAS["shrimp"] |= {"lap": _laps("nodecal_shrimp", [(x, z + 0.04, size * 0.3) for x, z, size, *_ in SHRIMP_SPOTS])}
