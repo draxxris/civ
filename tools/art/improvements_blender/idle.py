@@ -70,6 +70,21 @@ def hang(part, turn, top, foot):
                 ramp=[0, -1, 0, -top, -foot], **IVY)
 
 
+# --- the fishing boat ------------------------------------------------------------------------------------------------------
+
+def swell(heave, tilt, yaw):
+    return {"speed": 0.34, "axis": (heave, tilt, yaw), "pivot": [-0.04, 0.03, -0.6]}
+
+
+BOAT_SWELL = swell(0.018, 0.17, 0.08)
+# The net lies several times farther from the pivot than the hull reaches, so its angles are far under the boat's to make
+# its movement about 15% of the boat's; its heave is 15%.
+NET_SWELL = swell(0.0027, 0.006, 0.004)
+# Along the net's width; slack from zero at the tied end (the ramp runs toward +Z, away from the head ropes' joins).
+NET_STRETCH = {"amp": 0.01, "speed": BOAT_SWELL["speed"], "axis": (1, 0, 0.5), "pivot": BOAT_SWELL["pivot"],
+               "ramp": [0, 0, 1, -0.165, 0.05]}
+TOW_SWELL = swell(*(boat - net for boat, net in zip(BOAT_SWELL["axis"], NET_SWELL["axis"])))
+
 # --- windmills ------------------------------------------------------------------------------------------------------------
 
 MILL_WAY = (math.sin(-0.3), 0, math.cos(-0.3))
@@ -191,11 +206,18 @@ IDLE = {
         "anim": [light("laboratory", "fire", "fire", kind=[8], halo=0.13)],
     },
     "improvement_improvement_fishing_boats": {
-        "anim": [move("boat", "float", speed=0.34, axis=(0.018, 0.17, 0.08), pivot=[-0.04, 0.03, -0.6]),
-                 # The head ropes are laid out as the boat is and ride its swell (one speed and pivot, so one phase), in
-                 # full at the rail and dying away to nothing where they meet the net, which lies still.
-                 move("towline", "float", speed=0.34, axis=(0.018, 0.17, 0.08), pivot=[-0.04, 0.03, -0.6],
-                      ramp=[0.694, 0, -0.72, -0.137, 0.205])],
+        "anim": [move("boat", "float", **BOAT_SWELL),
+                 # The net: its mesh stretches and gathers, slack from the ramp's zero at the tied end so the head ropes
+                 # still meet it, and it rides the boat's swell at about a seventh of the boat's movement. One speed and
+                 # pivot with the boat, so one phase.
+                 move("net", "stretch", **NET_STRETCH),
+                 move("net", "float", **NET_SWELL),
+                 # The buoy's foam follows the buoy sideways but stays on the sea.
+                 move("net_wash", "stretch", **NET_STRETCH),
+                 # The head ropes: the boat's swell in full at the rail, the net's where they meet it. They take the net's
+                 # share whole and the rest of the boat's by their height along the rope.
+                 move("towline", "float", ramp=[0.694, 0, -0.72, -0.137, 0.205], **TOW_SWELL),
+                 move("towline", "float", **NET_SWELL)],
     },
     "improvement_improvement_whaling_boats": {
         "anim": [move("ship", "billow", amp=0.065, speed=0.4, axis=(math.cos(-0.1), 0, -math.sin(-0.1)),
