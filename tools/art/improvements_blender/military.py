@@ -264,7 +264,7 @@ def fort():
     for sx in (-1, 1):
         wall(f"wall_front_{'lr'[sx > 0]}", front + 0.01, sx * (gate + s) / 2, s, 0.0, 20 + sx)
     # The two towers at the back stand taller than those flanking the gate front.
-    heights = (0.15, 0.15, 0.125, 0.125)
+    heights = (0.184, 0.184, 0.156, 0.156)
     for i, (x, z) in enumerate(((-s, -s), (s, -s), (-s, s), (s, s))):
         parts.append(at(tower(f"tower_{i}", heights[i], seed=i + 1), x, z))
         parts.append(at(tower_roof(f"roof_{i}", heights[i], seed=i + 1), x, z))

@@ -1,0 +1,411 @@
+{
+ "goody_hut": {
+  "all": 0.818
+ },
+ "improvement_improvement_3factory": {
+  "all": 1.064,
+  "parts": {
+   "barrow": [
+    1.05,
+    0.2344,
+    0.4645
+   ],
+   "crates_a": [
+    1.102,
+    -0.0599,
+    0.5683
+   ],
+   "crates_b": [
+    1.05,
+    0.5775,
+    0.0663
+   ]
+  }
+ },
+ "improvement_improvement_5factory": {
+  "all": 1.102,
+  "parts": {
+   "ground_truck": [
+    1.248,
+    0.4836,
+    0.4993
+   ]
+  }
+ },
+ "improvement_improvement_apple_farm": {
+  "all": 1,
+  "parts": {
+   "shed": [
+    1.292,
+    -0.425,
+    -0.525
+   ],
+   "ground_cart": [
+    0.853,
+    0.025,
+    -0.575
+   ]
+  }
+ },
+ "improvement_improvement_bunker": {
+  "all": 1.0,
+  "taller": {
+   "bank_pillbox_*": [
+    0.15,
+    0.21,
+    0.035
+   ]
+  }
+ },
+ "improvement_improvement_camp": {
+  "all": 1.197
+ },
+ "improvement_improvement_climate_farm": {
+  "all": 1,
+  "parts": {
+   "plant_room": [
+    1.853,
+    0.2307,
+    0.4809
+   ],
+   "tank": [
+    1.65,
+    0.6151,
+    0.2281
+   ]
+  }
+ },
+ "improvement_improvement_cottage": {
+  "all": 1,
+  "parts": {
+   "house": [
+    0.824,
+    0.2304,
+    -0.0384
+   ]
+  }
+ },
+ "improvement_improvement_desertwindmill": {
+  "all": 1,
+  "parts": {
+   "control_building": [
+    1.613,
+    0.23,
+    0.09
+   ],
+   "battery_0": [
+    1.133,
+    0.3649,
+    0.4531
+   ],
+   "battery_1": [
+    1.133,
+    0.4687,
+    0.3622
+   ],
+   "battery_2": [
+    1.133,
+    0.5724,
+    0.2712
+   ]
+  }
+ },
+ "improvement_improvement_exploretemple": {
+  "all": 1,
+  "parts": {
+   "tent": [
+    1.301,
+    0.4602,
+    -0.5531
+   ]
+  },
+  "taller": {
+   "nodecal_temple": [
+    0.166,
+    0.168,
+    0.216
+   ]
+  }
+ },
+ "improvement_improvement_farm": {
+  "all": 1,
+  "parts": {
+   "ground_cart": [
+    0.829,
+    0.0625,
+    -0.5625
+   ]
+  }
+ },
+ "improvement_improvement_future_bunker": {
+  "all": 1.0,
+  "taller": {
+   "blockhouse": [
+    0.2,
+    0.206,
+    0.058
+   ],
+   "radar_dish": [
+    -10,
+    -10,
+    0.058
+   ]
+  }
+ },
+ "improvement_improvement_geothermal_borehole": {
+  "all": 1.0,
+  "taller": {
+   "stack": [
+    0.17,
+    0.45,
+    0.168
+   ]
+  }
+ },
+ "improvement_improvement_groundwater_well": {
+  "all": 1,
+  "parts": {
+   "pump_house": [
+    1.133,
+    -0.19,
+    0.14
+   ]
+  }
+ },
+ "improvement_improvement_hybrid_forest": {
+  "all": 1,
+  "parts": {
+   "laboratory": [
+    1.613,
+    0.4297,
+    -0.061
+   ]
+  }
+ },
+ "improvement_improvement_mine": {
+  "all": 1,
+  "parts": {
+   "bank_cart": [
+    0.678,
+    -0.2,
+    0.72
+   ],
+   "bank_load_rock": [
+    0.678,
+    -0.2,
+    0.72
+   ],
+   "bank_load_iron": [
+    0.678,
+    -0.2,
+    0.72
+   ],
+   "bank_load_lead": [
+    0.678,
+    -0.2,
+    0.72
+   ],
+   "bank_load_silver": [
+    0.678,
+    -0.2,
+    0.72
+   ],
+   "bank_load_copper": [
+    0.678,
+    -0.2,
+    0.72
+   ],
+   "bank_load_gold": [
+    0.678,
+    -0.2,
+    0.72
+   ],
+   "bank_load_coal": [
+    0.678,
+    -0.2,
+    0.72
+   ],
+   "bank_load_gems": [
+    0.678,
+    -0.2,
+    0.72
+   ]
+  }
+ },
+ "improvement_improvement_modern_mine": {
+  "all": 1,
+  "parts": {
+   "shack": [
+    1.414,
+    -0.302,
+    0.619
+   ],
+   "bank_cart": [
+    0.818,
+    0.38,
+    0.6935
+   ],
+   "bank_load_rock": [
+    0.818,
+    0.38,
+    0.6935
+   ],
+   "bank_load_iron": [
+    0.818,
+    0.38,
+    0.6935
+   ],
+   "bank_load_lead": [
+    0.818,
+    0.38,
+    0.6935
+   ],
+   "bank_load_silver": [
+    0.818,
+    0.38,
+    0.6935
+   ],
+   "bank_load_copper": [
+    0.818,
+    0.38,
+    0.6935
+   ],
+   "bank_load_gold": [
+    0.818,
+    0.38,
+    0.6935
+   ],
+   "bank_load_coal": [
+    0.818,
+    0.38,
+    0.6935
+   ],
+   "bank_load_gems": [
+    0.818,
+    0.38,
+    0.6935
+   ],
+   "bank_load_bauxite": [
+    0.818,
+    0.38,
+    0.6935
+   ],
+   "bank_load_uranium": [
+    0.818,
+    0.38,
+    0.6935
+   ]
+  },
+  "taller": {
+   "floodlights": [
+    0.06,
+    0.48,
+    0.153
+   ]
+  }
+ },
+ "improvement_improvement_pasture": {
+  "all": 1,
+  "parts": {
+   "shelter": [
+    1.347,
+    0.4168,
+    -0.4316
+   ]
+  }
+ },
+ "improvement_improvement_plantation": {
+  "all": 1,
+  "parts": {
+   "house": [
+    1.495,
+    0.0,
+    -0.52
+   ]
+  }
+ },
+ "improvement_improvement_quarry": {
+  "all": 1.2
+ },
+ "improvement_improvement_sea_fort": {
+  "all": 0.895
+ },
+ "improvement_improvement_shaft_mine": {
+  "all": 1.125,
+  "parts": {
+   "pithead": [
+    1.283,
+    0.26,
+    0.371
+   ],
+   "bank_cart": [
+    0.624,
+    -0.356,
+    0.513
+   ],
+   "bank_load_rock": [
+    0.624,
+    -0.356,
+    0.513
+   ],
+   "bank_load_iron": [
+    0.624,
+    -0.356,
+    0.513
+   ],
+   "bank_load_lead": [
+    0.624,
+    -0.356,
+    0.513
+   ],
+   "bank_load_silver": [
+    0.624,
+    -0.356,
+    0.513
+   ],
+   "bank_load_copper": [
+    0.624,
+    -0.356,
+    0.513
+   ],
+   "bank_load_gold": [
+    0.624,
+    -0.356,
+    0.513
+   ],
+   "bank_load_coal": [
+    0.624,
+    -0.356,
+    0.513
+   ],
+   "bank_load_gems": [
+    0.624,
+    -0.356,
+    0.513
+   ],
+   "bank_load_bauxite": [
+    0.624,
+    -0.356,
+    0.513
+   ],
+   "bank_load_uranium": [
+    0.624,
+    -0.356,
+    0.513
+   ]
+  }
+ },
+ "improvement_improvement_town": {
+  "all": 1,
+  "parts": {
+   "trough": [
+    1.357,
+    0.2511,
+    0.6813
+   ]
+  }
+ },
+ "improvement_improvement_well": {
+  "all": 0.693
+ }
+}

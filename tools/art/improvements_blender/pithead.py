@@ -284,6 +284,6 @@ def shaft_mine():
     """It stands on the right of the tile, clear of whatever resource has the back-left corner (BonusSpot.CornerReach), however
     far the slope turns it (DownhillTurn)."""
     return [
-        at(pithead("pithead"), 0.46, 0.46, 0.62),
-        *carts.loaded(carts.trough_cart(carts.CART), carts.TROUGH_BOX, carts.MODERN, -0.16, 0.62, 0.35),
+        at(pithead("pithead"), 0.26, 0.371, 0.62),
+        *carts.loaded(carts.trough_cart(carts.CART), carts.TROUGH_BOX, carts.MODERN, -0.356, 0.513, 0.35),
     ]
