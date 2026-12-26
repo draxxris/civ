@@ -100,9 +100,13 @@ internal sealed class CityCulture(ICityYieldService yields, ICityWorkService wor
             Resolve(sim, tile);
         }
 
-        long extraLevels = CityData.Effect(CityData.Effects(sim, city), "extra_culture_level");
+        RaiseLevels(sim, city, CityData.Effect(CityData.Effects(sim, city), "extra_culture_level"));
+    }
+    public void Raise(Simulation sim, int cityId, int levels) => RaiseLevels(sim, sim.State.CityById(cityId), levels);
+    private static void RaiseLevels(Simulation sim, City city, long steps)
+    {
         var levels = CityData.Levels(sim, city.Owner, city);
-        for (long step = 0; step < extraLevels; step++)
+        for (long step = 0; step < steps; step++)
         {
             var next = levels.FirstOrDefault(l => l.SpeedThresholds[sim.Settings.GameSpeed] > city.Culture);
             if (next is null) break;
@@ -113,8 +117,9 @@ internal sealed class CityCulture(ICityYieldService yields, ICityWorkService wor
             state.CultureHundredths[city.Owner] = threshold * 100;
         }
 
-        if (extraLevels > 0)
+        if (steps > 0)
         {
+            var center = CityData.Tile(sim, city);
             int radius = CultureRadius(sim, city);
             long growth = CityData.Constants(sim).CityFreeCultureGrowthFactor;
             var ranges = new CultureRanges(sim);

@@ -1,5 +1,6 @@
 using Ariel.Content.Schema;
 using Ariel.Game;
+using Ariel.Rules.Cities;
 
 namespace Ariel.Rules.Foundation;
 
@@ -7,7 +8,8 @@ namespace Ariel.Rules.Foundation;
 /// <see cref="Holds"/>). Every other city of a nation stays below its capital, unless the capital holds only one.</summary>
 internal static class SimulatedStartSizes
 {
-    internal static void Fit(Simulation sim, IReadOnlyList<City> cities, IReadOnlySet<Hex> capitals)
+    internal static void Fit(Simulation sim, IReadOnlyList<City> cities, IReadOnlySet<Hex> capitals,
+        IReadOnlyList<string> production)
     {
         var work = sim.Rules().CityWork;
         foreach (var city in cities) work.Assign(sim, city.Id);
@@ -24,22 +26,41 @@ internal static class SimulatedStartSizes
                     ? Math.Max(1, seat.Population - 1) : int.MaxValue;
                 while (city.Population > 1 && (city.Population > limit || !Holds(sim, city)))
                 {
-                    sim.Rules().CityCommands.Establish(sim, city, city.Population - 1, null);
+                    sim.Rules().CityCommands.Resize(sim, city, city.Population - 1);
                     work.Assign(sim, city.Id);
                     shrank = true;
                 }
+                if (city.Population == 1) while (Fallback(sim, city, production)) work.Assign(sim, city.Id);
             }
         }
     }
 
-    /// <summary>A size holds when the city has no food deficit and no angry citizen, and one more unhappiness, as when
-    /// the nation founds another city in the opening turns, would not starve it: it has happiness to spare, or a
-    /// citizen's food.</summary>
-    internal static bool Holds(Simulation sim, City city)
+    /// <summary>Where the newest production building leaves a city short of food, put the one before it in its place.
+    /// Returns whether it did.</summary>
+    internal static bool Fallback(Simulation sim, City city, IReadOnlyList<string> production)
+    {
+        if (sim.Rules().CityGrowth.Calculate(sim, city.Id).Difference >= 0) return false;
+        var civilization = sim.Content.Get<CivilizationDef>(sim.State.PlayerById(city.Owner).Civilization);
+        for (int i = 0; i + 1 < production.Count; i++)
+        {
+            var building = sim.Content.Get<BuildingDef>(production[i]);
+            var own = civilization.BuildingOverrides.GetValueOrDefault(building.DefaultBuilding, building.Id);
+            if (own is null || !city.Buildings.Contains(own)) continue;
+            sim.Rules().CityCommands.Revoke(sim, city, own);
+            sim.Rules().CityCommands.Grant(sim, city, production[i + 1]);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>A size holds when the city has food to spare and no angry citizen: a point of surplus, so that one worked
+    /// tile changing hands does not starve it, and either happiness to spare or a citizen's food, against one more
+    /// unhappiness, as when the nation founds another city in the opening turns.</summary>
+    internal static bool Holds(Simulation sim, City city) => CityReadScope.Run(sim, _ =>
     {
         var mood = sim.Rules().CityWellbeing.Calculate(sim, city.Id);
         long surplus = sim.Rules().CityGrowth.Calculate(sim, city.Id).Difference;
         return mood.Angry == 0 && surplus >= 0
             && (mood.Happy > mood.Unhappy || surplus >= sim.Content.Get<RuleConstantsDef>().All.Single().Values.FoodConsumptionPerPopulation);
-    }
+    });
 }

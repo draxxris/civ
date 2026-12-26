@@ -1,6 +1,7 @@
 using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Game;
+using Ariel.Rules.Cities;
 using Ariel.Rules.World;
 
 namespace Ariel.Rules.Foundation;
@@ -26,21 +27,24 @@ internal static class SimulatedStartLand
 
     /// <summary>Grow each city from size one toward its own size, which is the ceiling: lay food until a size holds, fill
     /// out to one tile a citizen, then try the next. A city is left at the largest size that held.</summary>
-    internal static void Improve(Simulation sim, EraDef era, IReadOnlyList<City> cities)
+    internal static void Improve(Simulation sim, EraDef era, IReadOnlyList<City> cities, IReadOnlyList<string> production)
     {
         var builds = Builds(sim.Content);
         var heads = SettlementHeads(sim.Content);
+        // What can be built on a tile changes only when it or a neighbour is built on.
+        var tiles = new Dictionary<int, Choice?[]>();
         var plans = cities.Select(c => new Plan(c)).ToArray();
         foreach (var city in cities) Resize(sim, city, 1);
         bool cleared = false;
         while (plans.Any(p => !p.Done))
             foreach (var plan in plans)
-                if (!plan.Done) cleared |= Step(sim, era, plan, builds, heads);
+                if (!plan.Done) cleared |= Step(sim, era, plan, builds, heads, tiles, production);
         if (cleared) sim.Rules().Visibility.Recompute(sim);
     }
 
     /// <summary>Lay at most one improvement for the city, or finish it. Returns whether ground was cleared.</summary>
-    private static bool Step(Simulation sim, EraDef era, Plan plan, string[] builds, HashSet<string> heads)
+    private static bool Step(Simulation sim, EraDef era, Plan plan, string[] builds, HashSet<string> heads,
+        Dictionary<int, Choice?[]> tiles, IReadOnlyList<string> production)
     {
         var city = plan.City;
         while (true)
@@ -59,13 +63,16 @@ internal static class SimulatedStartLand
                 ? sim.Rules().CityWellbeing.Calculate(sim, city.Id).Angry > 0 ? [] : [Kind.Food]
                 : plan.Settlements <= plan.Production
                     ? [Kind.Settlement, Kind.Production, Kind.Food] : [Kind.Production, Kind.Settlement, Kind.Food];
-            if (Pick(sim, city, builds, heads, wanted) is not var (kind, choice))
+            if (Pick(sim, city, builds, heads, tiles, wanted) is not var (kind, choice))
             {
+                if (!holds && plan.Held == 0 && SimulatedStartSizes.Fallback(sim, city, production)) continue;
                 if (!holds) break;
                 plan.Laid = plan.Size;
                 continue;
             }
             sim.Rules().WorkerBuilds.Lay(sim, choice.Tile, choice.Build);
+            tiles.Remove(choice.Tile.Value);
+            foreach (var next in sim.State.Grid.Range(choice.Tile, 1)) tiles.Remove(next.Value);
             if (kind == Kind.Settlement) { Grow(sim, city.Owner, choice.Tile, era.SimulatedStartSettlementGrowth); plan.Settlements++; }
             if (kind == Kind.Production) plan.Production++;
             plan.Laid++;
@@ -78,7 +85,7 @@ internal static class SimulatedStartLand
 
     private static void Resize(Simulation sim, City city, int population)
     {
-        sim.Rules().CityCommands.Establish(sim, city, population, null);
+        sim.Rules().CityCommands.Resize(sim, city, population);
         sim.Rules().CityWork.Assign(sim, city.Id);
     }
 
@@ -106,39 +113,51 @@ internal static class SimulatedStartLand
             .Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
     }
 
-    /// <summary>The best build of the first wanted kind the city has room for. Ground that need not be cleared comes
-    /// first, then the richest result. Improved tiles are left alone, and a resource takes only
-    /// what <see cref="Works"/> allows.</summary>
-    private static (Kind, Choice)? Pick(Simulation sim, City city, string[] builds, HashSet<string> heads, Kind[] wanted)
+    /// <summary>The best build of the first wanted kind the city has room for. Improved tiles are left alone.</summary>
+    private static (Kind, Choice)? Pick(Simulation sim, City city, string[] builds, HashSet<string> heads,
+        Dictionary<int, Choice?[]> tiles, Kind[] wanted)
     {
-        var worker = sim.Rules().WorkerBuilds;
-        var best = new Dictionary<Kind, Choice>();
+        if (wanted.Length == 0) return null;
+        var best = new Choice?[3];
         foreach (var tile in sim.Rules().CityWork.WorkArea(sim, city.Id))
         {
             var plot = sim.State.Plots[tile.Value];
             if (plot.Owner != city.Owner || plot.Improvement is not null
                 || sim.State.CityAt(sim.State.Grid.HexOf(tile)) is not null) continue;
-            string? resource = PlotYieldService.RevealedBonus(sim, city.Owner, plot)?.Id;
-            YieldVector? before = null;
-            foreach (var build in builds)
-            {
-                string improvement = sim.Content.Get<BuildDef>(build).ImprovementType!;
-                if (resource is not null && !Works(sim.Content.Get<ImprovementDef>(improvement), resource)) continue;
-                if (worker.ValidateUnmanned(sim, city.Owner, tile, build) is not null) continue;
-                var after = worker.PreviewAllowed(sim, city.Owner, tile, build).Yields;
-                before ??= sim.Rules().PlotYields.Calculate(sim, city.Owner, tile).Yields;
-                var gain = before.Value;
-                Kind? kind = heads.Contains(improvement) ? Kind.Settlement
-                    : after.Food > gain.Food ? Kind.Food
-                    : after.Food == gain.Food && after.Production > gain.Production ? Kind.Production : null;
-                if (kind is not { } k) continue;
-                var choice = new Choice(tile, build, plot.Feature is not null && worker.Projected(sim, tile, build).Feature is null, after);
-                if (!best.TryGetValue(k, out var held) || Better(choice, held)) best[k] = choice;
-            }
+            if (!tiles.TryGetValue(tile.Value, out var here)) tiles[tile.Value] = here = CityReadScope.Run(sim, _ => On(sim, city.Owner, tile, builds, heads));
+            for (int k = 0; k < best.Length; k++)
+                if (here[k] is { } choice && (best[k] is not { } held || Better(choice, held))) best[k] = choice;
         }
         foreach (var kind in wanted)
-            if (best.TryGetValue(kind, out var choice)) return (kind, choice);
+            if (best[(int)kind] is { } choice) return (kind, choice);
         return null;
+    }
+
+    /// <summary>The tile's best build of each kind. Ground that need not be cleared comes first, then the richest result,
+    /// and a resource takes only what <see cref="Works"/> allows.</summary>
+    private static Choice?[] On(Simulation sim, int player, TileId tile, string[] builds, HashSet<string> heads)
+    {
+        var worker = sim.Rules().WorkerBuilds;
+        var plot = sim.State.Plots[tile.Value];
+        var best = new Choice?[3];
+        string? resource = PlotYieldService.RevealedBonus(sim, player, plot)?.Id;
+        YieldVector? before = null;
+        foreach (var build in builds)
+        {
+            string improvement = sim.Content.Get<BuildDef>(build).ImprovementType!;
+            if (resource is not null && !Works(sim.Content.Get<ImprovementDef>(improvement), resource)) continue;
+            if (worker.ValidateUnmanned(sim, player, tile, build) is not null) continue;
+            var after = worker.PreviewAllowed(sim, player, tile, build).Yields;
+            before ??= sim.Rules().PlotYields.Calculate(sim, player, tile).Yields;
+            var gain = before.Value;
+            Kind? kind = heads.Contains(improvement) ? Kind.Settlement
+                : after.Food > gain.Food ? Kind.Food
+                : after.Food == gain.Food && after.Production > gain.Production ? Kind.Production : null;
+            if (kind is not { } k) continue;
+            var choice = new Choice(tile, build, plot.Feature is not null && worker.Projected(sim, tile, build).Feature is null, after);
+            if (best[(int)k] is not { } held || Better(choice, held)) best[(int)k] = choice;
+        }
+        return best;
     }
 
     /// <summary>Whether an improvement may stand on a resource: one that works the resource and also stands on open

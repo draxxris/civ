@@ -45,20 +45,36 @@ internal static class SimulatedStart
                 founded.Add(commands.FoundAt(sim, player, tile));
                 cities[player].Add(tile);
             }
-        var building = ProductionBuilding(sim.Content, era.Id);
         var capitals = cities.Values.Where(own => own.Count > 0).Select(own => sim.State.Grid.HexOf(own[0])).ToHashSet();
+        var production = ProductionBuildings(sim.Content, era.Id);
         foreach (var city in founded)
-            commands.Establish(sim, city, capitals.Contains(city.Position)
-                ? era.SimulatedStartCapitalPopulation : era.SimulatedStartPopulation, building);
+        {
+            commands.Resize(sim, city, capitals.Contains(city.Position)
+                ? era.SimulatedStartCapitalPopulation : era.SimulatedStartPopulation);
+            if (production.Count > 0) commands.Grant(sim, city, production[0]);
+        }
+        // Borders widen once every city stands, a level a round, so the sites are chosen as a new city's would be.
+        for (int level = 0; level < era.SimulatedStartCultureLevels; level++)
+            foreach (var city in founded) sim.Rules().CityCulture.Raise(sim, city.Id, 1);
+        // A border gives no sight of itself, so a nation is shown the land it starts with.
+        for (int i = 0; i < sim.State.Plots.Length; i++)
+            if (sim.State.Plots[i].Owner is { } owner)
+                sim.Rules().Visibility.RevealPlot(sim, new TileId(i), sim.TeamOf(owner).Id);
         // Roads first: what an improvement gives can depend on the road through it.
         foreach (int player in players) LandLinks.Join(sim, player, cities[player]);
-        if (era.SimulatedStartImprovesLand) SimulatedStartLand.Improve(sim, era, founded);
-        SimulatedStartSizes.Fit(sim, founded, capitals);
+        var buildings = new SimulatedStartBuildings(sim, era);
+        foreach (var city in founded) buildings.Welfare(city);
+        if (era.SimulatedStartImprovesLand) SimulatedStartLand.Improve(sim, era, founded, production);
+        SimulatedStartSizes.Fit(sim, founded, capitals, production);
+        foreach (var city in founded) buildings.Commerce(city);
+        SimulatedStartSizes.Fit(sim, founded, capitals, production);
+        // Each city has food in store, as one that has been growing would: a passing shortfall does not shrink it.
+        foreach (var city in founded) city.FoodStored = sim.Rules().CityGrowth.Calculate(sim, city.Id).Threshold / 2;
         return cities;
     }
 
-    /// <summary>The production building of the latest era before the starting one that introduces any, or null.</summary>
-    private static string? ProductionBuilding(ContentDb content, string startingEra) =>
+    /// <summary>The production buildings the eras before the starting one introduce, latest first.</summary>
+    private static List<string> ProductionBuildings(ContentDb content, string startingEra) =>
         content.Get<EraDef>().All.OrderBy(e => e.StartPercent).ThenBy(e => e.Id, StringComparer.Ordinal)
-            .TakeWhile(e => e.Id != startingEra).LastOrDefault(e => e.ProductionBuilding is not null)?.ProductionBuilding;
+            .TakeWhile(e => e.Id != startingEra).Select(e => e.ProductionBuilding).OfType<string>().Reverse().ToList();
 }

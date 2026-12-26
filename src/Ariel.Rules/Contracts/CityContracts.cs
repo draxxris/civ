@@ -34,6 +34,8 @@ public interface ICityCultureSource
 public interface ICityCultureService
 {
     void AddCulture(Simulation sim, int city, long culture, int spreadTurns);
+    /// <summary>Raise the city by that many culture levels, as far as there are any, and spread its borders to match.</summary>
+    void Raise(Simulation sim, int city, int levels);
     int LevelIndex(Simulation sim, int city);
     Ariel.Content.Schema.CultureLevelDef Level(Simulation sim, int city);
     int OwnerCulturePercent(Simulation sim, int city);
@@ -136,9 +138,14 @@ public interface ICityCommandService
     string? ValidateSite(Simulation sim, int player, TileId tile);
     /// <summary>Found the player's city on a valid site, with no settler.</summary>
     City FoundAt(Simulation sim, int player, TileId tile);
-    /// <summary>Setup only: make a new city an established one, of the given size (zero keeps it) and holding the
-    /// building, or what its owner's civilization has in its place.</summary>
-    void Establish(Simulation sim, City city, int population, string? building);
+    /// <summary>Set the size of a city a game is being set up with; zero or less leaves it.</summary>
+    void Resize(Simulation sim, City city, int population);
+    /// <summary>Give a city a building at setup, as the civilization's own version of it, without the cost or founding
+    /// effects of production. Returns the building added, or null when the city already has it or its civilization has
+    /// none.</summary>
+    string? Grant(Simulation sim, City city, string building);
+    /// <summary>Take back a building <see cref="Grant"/> added.</summary>
+    void Revoke(Simulation sim, City city, string building);
     string? ValidateConquestChoice(Simulation sim, int player, int city, CityConquestOption option);
     void ResolveConquestChoice(Simulation sim, int player, int city, CityConquestOption option);
     string? ValidateQueue(Simulation sim, int player, int city, string kind, string content, bool append, int? remove, int? removeOrderId = null);

@@ -33,6 +33,15 @@ public sealed class EraDef : GameContentDef
     public int SimulatedStartPopulation { get; init; } = 0;
     /// <summary>Largest size of the capital; zero means the founded size.</summary>
     public int SimulatedStartCapitalPopulation { get; init; } = 0;
+    /// <summary>How many culture levels the cities of a simulated start in this era begin with beyond a new city's, which
+    /// widens their borders.</summary>
+    public int SimulatedStartCultureLevels { get; init; } = 0;
+    /// <summary>How many buildings from earlier eras that make citizens happier a simulated start gives each city.</summary>
+    public int SimulatedStartHappinessBuildings { get; init; } = 0;
+    /// <summary>How many buildings from earlier eras that make a city healthier a simulated start gives each city.</summary>
+    public int SimulatedStartHealthBuildings { get; init; } = 0;
+    /// <summary>How many buildings from earlier eras that add gold or research a simulated start gives each city.</summary>
+    public int SimulatedStartCommerceBuildings { get; init; } = 0;
     /// <summary>The general production building this era introduces. A simulated start in a later era gives each city
     /// the one of the latest earlier era that names any.</summary>
     [ContentReference(typeof(BuildingDef), ReferencePart.Values)]

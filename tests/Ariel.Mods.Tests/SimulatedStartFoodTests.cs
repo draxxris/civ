@@ -6,12 +6,12 @@ using Xunit;
 
 namespace Ariel.Mods.Tests;
 
-/// <summary>Plays simulated starts and fails when a city cannot feed itself: a food deficit on the first turn, or
-/// population lost to starvation in the opening turns.</summary>
+/// <summary>Plays simulated starts and fails when a city cannot feed or content itself: a food deficit or a single angry
+/// citizen on the first turn, or population lost to starvation in the opening turns.</summary>
 [Trait("Category", "E2E")]
 public sealed class SimulatedStartFoodTests(LoadedMods mods) : IClassFixture<LoadedMods>
 {
-    private const int OpeningTurns = 10;
+    private const int OpeningTurns = 30;
     private const ulong Seeds = 3;
 
     [Theory]
@@ -23,7 +23,7 @@ public sealed class SimulatedStartFoodTests(LoadedMods mods) : IClassFixture<Loa
     [InlineData("modern")]
     [InlineData("transhuman")]
     [InlineData("future")]
-    public void No_city_starts_hungry_or_starves_in_its_opening(string era)
+    public void No_city_starts_hungry_or_angry_or_starves_in_its_opening(string era)
     {
         var failures = new List<string>();
         for (ulong seed = 1; seed <= Seeds; seed++)
@@ -31,8 +31,8 @@ public sealed class SimulatedStartFoodTests(LoadedMods mods) : IClassFixture<Loa
         Assert.True(failures.Count == 0, $"{failures.Count} failures\n{string.Join('\n', failures)}");
     }
 
-    /// <summary>The control for the test above: the same detector on cities of their era's size over unimproved land
-    /// reports them.</summary>
+    /// <summary>The control for the test above: the same detector on cities of their era's size over unimproved land,
+    /// with no wider borders and no buildings for their welfare, reports them.</summary>
     [Fact]
     public void Era_sized_cities_on_unimproved_land_are_reported()
     {
@@ -41,6 +41,9 @@ public sealed class SimulatedStartFoodTests(LoadedMods mods) : IClassFixture<Loa
         var bare = (EraDef)typeof(object).GetMethod("MemberwiseClone", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .Invoke(original, null)!;
         typeof(EraDef).GetProperty(nameof(EraDef.SimulatedStartImprovesLand))!.SetValue(bare, false);
+        foreach (var none in new[] { nameof(EraDef.SimulatedStartCultureLevels), nameof(EraDef.SimulatedStartHappinessBuildings),
+                     nameof(EraDef.SimulatedStartHealthBuildings), nameof(EraDef.SimulatedStartCommerceBuildings) })
+            typeof(EraDef).GetProperty(none)!.SetValue(bare, 0);
         var content = ModLoader.Build(mods.Sources.Append(new ModSource
         {
             Manifest = new() { Id = "probe", Version = "1", Dependencies = ["foundation"], References = ["foundation"] },
@@ -49,19 +52,20 @@ public sealed class SimulatedStartFoodTests(LoadedMods mods) : IClassFixture<Loa
         var sim = Create(content, era, 1);
         foreach (var city in sim.State.Cities)
         {
-            sim.Rules().CityCommands.Establish(sim, city, original.SimulatedStartPopulation, null);
+            sim.Rules().CityCommands.Resize(sim, city, original.SimulatedStartPopulation);
             sim.Rules().CityWork.Assign(sim, city.Id);
         }
         var failures = Hunger(sim, 2);
         Assert.Contains(failures, f => f.Contains("starts with a food deficit"));
         Assert.Contains(failures, f => f.Contains("starved"));
+        Assert.Contains(failures, f => f.Contains("angry"));
     }
 
     private static Simulation Create(ContentDb content, string era, ulong seed) =>
         GameFactory.CreateAi(content, seed, era: "foundation:era_" + era,
             gameOptions: new(StringComparer.Ordinal) { ["foundation:gameoption_simulated_start"] = true });
 
-    /// <summary>Every food deficit at the start and every city that falls below its starting size on a turn it could not
+    /// <summary>Every food deficit and angry citizen at the start and every city that falls below its starting size on a turn it could not
     /// feed itself.</summary>
     private static List<string> Hunger(Simulation sim, int turns)
     {
@@ -72,6 +76,8 @@ public sealed class SimulatedStartFoodTests(LoadedMods mods) : IClassFixture<Loa
         {
             long difference = sim.Rules().CityGrowth.Calculate(sim, city.Id).Difference;
             if (difference < 0) failures.Add($"{city.Name} (size {city.Population}) starts with a food deficit of {-difference}");
+            int angry = sim.Rules().CityWellbeing.Calculate(sim, city.Id).Angry;
+            if (angry > 0) failures.Add($"{city.Name} (size {city.Population}) starts with {angry} angry");
         }
         for (int turn = 0; turn < turns; turn++)
         {

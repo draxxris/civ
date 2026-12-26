@@ -799,9 +799,19 @@ does not change.
   nations kept adding cities and far more cities broke away. Some nations still run out
   of gold in ancient-era games.
 
-Once all cities exist, their roads are laid, their land is improved and their size is
-set:
+Once all cities exist, their borders widen (`SimulatedStartCultureLevels`: 1 culture
+level up to renaissance, 2 industrial and modern, 3 after) and the nation is shown the
+land they claim, since a border gives no sight. Then roads are laid, buildings given,
+land improved and sizes set:
 
+- **Buildings**: from eras before the starting one, so an ancient start has none. They
+  are chosen by what they would change in the city, never by id: up to
+  `SimulatedStartHappinessBuildings`, then `SimulatedStartHealthBuildings`, then
+  `SimulatedStartCommerceBuildings` (at most 3, 3 and 2). Only ordinary buildings the
+  city could produce count: no wonder or other limited building, seat of government or
+  founder. None may cost the city food, and a commerce building none of its happiness or
+  health. A nation's cities are ranked by one trial, and each city checks again before
+  it is given one.
 - **Improvements** (`SimulatedStartImprovesLand`): no improvement is named in code or
   era data. Among all builds that lay an improvement and that some worker unit performs,
   those the nation could make on the tile (`IWorkerBuildService.ValidateUnmanned`) are
@@ -822,20 +832,21 @@ set:
   grows one size at a time, laying food until the size holds, and stays at the largest
   that held: no food deficit, no angry citizen, and either spare happiness or a
   citizen's food to spare, so one more unhappiness does not starve it. Other cities stay
-  below their capital unless the capital holds only one. Shipped starts average 1.4 to
-  2.3 for cities and 2.3 to 4.1 for capitals: happiness, the few tiles inside a new
-  city's borders and, in late eras, health stop them long before the ceilings.
+  below their capital unless the capital holds only one. Shipped starts average from 2.0
+  (ancient) to 8.9 (future) for cities and from 4.2 to 11.9 for capitals. Each city
+  starts with half its growth threshold of food in store, so a passing shortfall (a tile
+  changing hands as neighbours are founded) does not shrink it.
 - **Production building**: `EraDef.ProductionBuilding` names the general production
   building an era introduces; a simulated start gives every city the one from the latest
   earlier era that names one, or the civilization's own version of it. Shipped: forge,
-  foundry, factory, manufacturing plant and nanofactory.
+  foundry, factory, manufacturing plant and nanofactory. A city that building would
+  leave unfed gets the one before it.
 
 `SimulatedStartFoodTests` (E2E) plays these starts and fails on a first-turn food
-deficit or a city starving below its starting size. It fails for the modern era: with
-the factory's unhealthiness, some size 1 cities on snow or tundra cannot be fed.
+deficit or angry citizen, or a city starving below its starting size in 30 turns.
 
-Not done: other buildings, resource hookup, and workers beyond what the era and handicap
-already grant (none in the ancient era).
+Not done: resource hookup, and workers beyond what the era and handicap already grant
+(none in the ancient era).
 
 ## World services
 

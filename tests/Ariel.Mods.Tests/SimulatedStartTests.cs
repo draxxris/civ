@@ -91,8 +91,9 @@ public sealed class SimulatedStartTests(LoadedMods mods) : IClassFixture<LoadedM
         {
             bool capital = capitals[city.Owner] == city;
             Assert.InRange(city.Population, 1, capital ? numbers.SimulatedStartCapitalPopulation : numbers.SimulatedStartPopulation);
-            if (!capital) Assert.True(city.Population < capitals[city.Owner].Population || city.Population == 1, city.Name);
+            if (!capital) Assert.True(city.Population < capitals[city.Owner].Population, city.Name);
             Assert.Equal(0, sim.Rules().CityWellbeing.Calculate(sim, city.Id).Angry);
+            Assert.True(sim.Rules().CityGrowth.Calculate(sim, city.Id).Difference >= 0, city.Name);
             if (building is null) continue;
             var civilization = sim.Content.Get<CivilizationDef>(sim.State.PlayerById(city.Owner).Civilization);
             var definition = sim.Content.Get<BuildingDef>(building);
@@ -112,6 +113,82 @@ public sealed class SimulatedStartTests(LoadedMods mods) : IClassFixture<LoadedM
         {
             Assert.Contains("cities:german_assembly_plant", c.Buildings);
             Assert.DoesNotContain("cities:factory", c.Buildings);
+        });
+    }
+
+    /// <summary>Where the newest production building would starve a city, the one before it is given instead.</summary>
+    [Fact]
+    public void A_city_the_newest_production_building_would_starve_gets_the_one_before()
+    {
+        var content = WithImprovements(context => context.Content<BuildingDef>().Override(
+            Copy(mods.Content.Get<BuildingDef>("cities:factory"), nameof(BuildingDef.Health), -60)));
+        var sim = Create(content, era: "foundation:era_modern");
+        int germany = sim.State.Players.Single(p => p.Leader == "peoples:leader_bismarck").Id;
+        Assert.All(sim.State.Cities.Where(c => c.Owner != germany), c =>
+        {
+            Assert.DoesNotContain("cities:factory", c.Buildings);
+            Assert.Contains("cities:foundry", c.Buildings);
+        });
+    }
+
+    [Fact]
+    public void Later_eras_start_with_wider_borders()
+    {
+        var sim = Create(mods.Content, era: Industrial);
+        var narrow = Create(With(context => context.Content<EraDef>().Override(
+            Copy(mods.Content.Get<EraDef>(Industrial), nameof(EraDef.SimulatedStartCultureLevels), 0))), era: Industrial);
+        static int Owned(Simulation game) => game.State.Plots.Count(p => p.Owner is not null);
+        Assert.True(Owned(sim) > Owned(narrow));
+        foreach (var player in sim.State.Players)
+            Assert.All(sim.State.Plots.Where(p => p.Owner == player.Id), p => Assert.Contains(player.TeamId, p.Revealed));
+        int owned = Owned(sim);
+        for (int turn = 0; turn < 3; turn++) sim.AdvanceTurn();
+        Assert.True(Owned(sim) >= owned);
+    }
+
+    /// <summary>An ancient start has nothing built but its seat of government. Later ones have buildings from earlier
+    /// eras for happiness and health, and nothing limited, such as a wonder.</summary>
+    [Fact]
+    public void Later_starts_have_ordinary_buildings_from_earlier_eras()
+    {
+        var ancient = Create(mods.Content);
+        Assert.All(ancient.State.Cities.SelectMany(c => c.Buildings), b => Assert.True(ancient.Content.Get<BuildingDef>(b).Capital));
+        var sim = Create(mods.Content, era: Industrial);
+        var eras = mods.Content.Get<EraDef>().All.OrderBy(e => e.StartPercent).Select(e => e.Id).ToList();
+        foreach (var city in sim.State.Cities)
+        {
+            var built = city.Buildings.Select(sim.Content.Get<BuildingDef>).Where(b => !b.Capital).ToArray();
+            Assert.Contains(built, b => b.Happiness > 0);
+            Assert.Contains(built, b => b.Health > 0);
+            Assert.All(built, b =>
+            {
+                Assert.True(b.Limits.World < 0 && b.Limits.Team < 0 && b.Limits.Player < 0, b.Id);
+                Assert.True(eras.IndexOf(b.Era ?? sim.Content.Get<BuildingDef>(b.DefaultBuilding).Era!) < eras.IndexOf(Industrial), b.Id);
+            });
+        }
+    }
+
+    /// <summary>Buildings are chosen by what they do, so a mod's own are used, but not a wonder or one that does more
+    /// harm than good.</summary>
+    [Fact]
+    public void A_mods_own_buildings_are_chosen_by_what_they_do()
+    {
+        var content = WithImprovements(context =>
+        {
+            var arena = mods.Content.Get<BuildingDef>("cities:arena");
+            BuildingDef Named(string id, int happiness) => Copy(Copy(Copy(arena, nameof(ContentDef.Id), id),
+                nameof(BuildingDef.DefaultBuilding), id), nameof(BuildingDef.Happiness), happiness);
+            context.Content<BuildingDef>().Register(Named("probe:pavilion", 50));
+            context.Content<BuildingDef>().Register(Copy(Named("probe:colossus", 60), nameof(BuildingDef.Limits),
+                arena.Limits with { World = 1 }));
+            context.Content<BuildingDef>().Register(Copy(Named("probe:plague_pit", 70), nameof(BuildingDef.Health), -80));
+        });
+        var sim = Create(content, era: Industrial);
+        Assert.All(sim.State.Cities, c =>
+        {
+            Assert.Contains("probe:pavilion", c.Buildings);
+            Assert.DoesNotContain("probe:colossus", c.Buildings);
+            Assert.DoesNotContain("probe:plague_pit", c.Buildings);
         });
     }
 
@@ -150,11 +227,13 @@ public sealed class SimulatedStartTests(LoadedMods mods) : IClassFixture<LoadedM
         Assert.All(ancient.State.Teams, team => Assert.True(team.Techs.Count < 12));
     }
 
-    [Fact]
-    public void The_same_settings_give_the_same_game()
+    [Theory]
+    [InlineData(Ancient)]
+    [InlineData(Industrial)]
+    public void The_same_settings_give_the_same_game(string era)
     {
-        var first = Create(mods.Content);
-        Assert.Equal(first.ComputeHash(), Create(mods.Content).ComputeHash());
+        var first = Create(mods.Content, era: era);
+        Assert.Equal(first.ComputeHash(), Create(mods.Content, era: era).ComputeHash());
         Assert.Equal(first.ComputeHash(), SaveGame.Load(mods.Content, SaveGame.Save(first)).ComputeHash());
     }
 
