@@ -81,15 +81,19 @@ internal sealed class NewGameSetup
     }
 
     /// <summary>A nation given cities starts its units in its capital, without the settlers meant to found them, and has
-    /// its era's defenders in each city.</summary>
+    /// its era's defenders in each city. Its ships start in its first city on the coast; with none, it has no ships.</summary>
     private static void StartInCities(Simulation sim, Player player, IReadOnlyList<TileId> cities)
     {
-        GrantUnits(sim, player, cities[0], settlers: false);
+        var port = cities.Where(c => Cities.CityData.Coastal(sim, c)).Select(c => (TileId?)c).FirstOrDefault();
+        GrantUnits(sim, player, cities[0], settlers: false, type => IsShip(sim, type) ? port : cities[0]);
         int defenders = sim.Content.Get<EraDef>(sim.Settings.StartingEra).SimulatedStartDefenders;
         foreach (var city in cities) GrantRole(sim, player, city, RoleUnits.CityDefense, defenders);
     }
 
-    private static void GrantUnits(Simulation sim, Player player, TileId tile, bool settlers)
+    private static bool IsShip(Simulation sim, string unit) =>
+        sim.Content.Get<Ariel.Content.Schema.UnitDef>(unit).Domain == "military:domain_sea";
+
+    private static void GrantUnits(Simulation sim, Player player, TileId tile, bool settlers, Func<string, TileId?>? place = null)
     {
         player.StartingPlot = tile;
         var civ = sim.Content.Get<CivilizationDef>(player.Civilization);
@@ -100,7 +104,10 @@ internal sealed class NewGameSetup
         {
             string? type = civ.UnitOverrides.GetValueOrDefault(grant.Key, grant.Key);
             if (type is not null && (settlers || !sim.Content.Get<Ariel.Content.Schema.UnitDef>(type).CanFoundCity))
-                AddUnits(sim, player.Id, tile, type, grant.Value * multiplier);
+            {
+                if (place is null) AddUnits(sim, player.Id, tile, type, grant.Value * multiplier);
+                else if (place(type) is { } at) AddUnits(sim, player.Id, at, type, grant.Value * multiplier);
+            }
         }
         GrantRole(sim, player, tile, RoleUnits.CityDefense, era.StartingDefenseUnits + handicap.StartingDefenseUnits + (player.Ai is null ? 0 : handicap.AiStartingDefenseUnits));
         GrantRole(sim, player, tile, "military:unitai_worker", era.StartingWorkerUnits + handicap.StartingWorkerUnits + (player.Ai is null ? 0 : handicap.AiStartingWorkerUnits));

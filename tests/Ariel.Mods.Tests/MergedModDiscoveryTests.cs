@@ -8,6 +8,19 @@ namespace Ariel.Mods.Tests;
 
 public sealed class MergedModDiscoveryTests
 {
+    [Fact]
+    public void Enabling_a_mod_leaves_out_what_it_excludes_unless_something_else_needs_it()
+    {
+        static InstalledMod Mod(string id, string[]? excludes = null, string[]? dependencies = null) =>
+            new(new() { Id = id, Name = id, Version = "1", Excludes = excludes ?? [], Dependencies = dependencies ?? [] }, id);
+        InstalledMod[] installed = [Mod("other"), Mod("period", excludes: ["other"]), Mod("user_of_other", dependencies: ["other"])];
+
+        var selection = ModSelection.Resolve(installed, ["other", "period"]);
+        Assert.True(selection.IsValid, string.Join("\n", selection.Errors));
+        Assert.Equal("period", Assert.Single(selection.Mods).Manifest.Id);
+        Assert.False(ModSelection.Resolve(installed, ["period", "user_of_other"]).IsValid);
+    }
+
     [Theory]
     [InlineData(true, true, "ARIEL_MODS")]
     [InlineData(false, true, "User-installed")]

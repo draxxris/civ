@@ -42,7 +42,12 @@ public sealed class ModSelection
         var reasons = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var errors = new List<string>();
         var visited = new HashSet<string>(StringComparer.Ordinal);
-        var pending = new Queue<string>(enabledIds.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        var enabled = enabledIds.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        // An enabled mod leaves the mods it excludes out of the game, whatever the profile says about them, so that
+        // enabling it is one choice and disabling it brings them back.
+        var excluded = new HashSet<string>(enabled.Where(available.ContainsKey).SelectMany(id => available[id])
+            .Where(m => m.Error is null).SelectMany(m => m.Manifest.Excludes), StringComparer.Ordinal);
+        var pending = new Queue<string>(enabled.Where(id => !excluded.Contains(id)));
         while (pending.TryDequeue(out var id))
         {
             if (!visited.Add(id) || Ariel.Composition.BaseGame.IsBase(id)) continue;
@@ -66,8 +71,17 @@ public sealed class ModSelection
             selected.Add(id, mod);
             IncludeRequirements(mod, reasons, pending);
         }
+        FindExclusions(selected, errors);
         FindCycles(selected, errors);
         return new(selected.Values.OrderBy(m => m.Manifest.Id, StringComparer.Ordinal).ToArray(), reasons, errors);
+    }
+
+    private static void FindExclusions(Dictionary<string, InstalledMod> selected, List<string> errors)
+    {
+        foreach (var mod in selected.Values.OrderBy(m => m.Manifest.Id, StringComparer.Ordinal))
+            foreach (var id in mod.Manifest.Excludes.Order(StringComparer.Ordinal))
+                if (selected.ContainsKey(id))
+                    errors.Add($"Mod '{mod.Manifest.Id}' cannot be used with mod '{id}', which is also needed. Disable one of them.");
     }
 
     private static void IncludeRequirements(InstalledMod mod, Dictionary<string, HashSet<string>> reasons, Queue<string> pending)

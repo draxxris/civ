@@ -5,7 +5,8 @@ using Ariel.Rules;
 namespace Ariel.Composition;
 
 /// <summary>The base game: the rules modules (<see cref="BaseRules"/>) and the computer player (<see cref="AiModule"/>),
-/// all linked into the host. None of them can be disabled or replaced, and a mod may depend on any of them.</summary>
+/// all linked into the host. None of them can be disabled, a mod may replace their content catalogs but never their code, and a mod may depend
+/// on any of them.</summary>
 public static class BaseGame
 {
     /// <summary>Base module ids in ordinal order.</summary>

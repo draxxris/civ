@@ -25,4 +25,12 @@ public sealed class ModManifest
     /// counts as a reference. The mod checks <see cref="IModContext.IsLoaded"/> before it registers content that names
     /// one, such as its amendments to another optional mod's rows. Does not affect registration order.</summary>
     public string[] OptionalReferences { get; init; } = [];
+    /// <summary>Content catalogs this mod replaces, each as <c>modid:TypeName</c>, such as <c>research:TechDef</c>: the
+    /// rows of that type in that mod's namespace are not loaded, and this mod supplies its own. Rows that attach to a
+    /// replaced row go with it. Anything else that names one is a load error until it is overridden or replaced too.
+    /// The named mod must be among <see cref="Dependencies"/>, and no two mods may replace one catalog.</summary>
+    public string[] Replaces { get; init; } = [];
+    /// <summary>Mod ids that cannot be part of the same game. The mod manager leaves them out when this mod is
+    /// enabled.</summary>
+    public string[] Excludes { get; init; } = [];
 }

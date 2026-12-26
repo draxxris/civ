@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Collections.Immutable;
 
 namespace Ariel.Content.Schema;
@@ -17,6 +18,15 @@ public sealed class EraDef : GameContentDef
     public int GrowthPercent { get; init; } = 0;
     public int ImprovementPercent { get; init; } = 0;
     public int ResearchPercent { get; init; } = 0;
+    /// <summary>Where in a game speed's date schedule a game starting in this era begins, as a percentage; null takes
+    /// <see cref="StartPercent"/>, which also orders the eras. A set of eras whose first playable one follows an era
+    /// that only supplies what it starts with gives that one zero.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CalendarPercent { get; init; } = null;
+    /// <summary>A game cannot start in this era. It still comes before the later ones, so its technology and buildings
+    /// are what a game starting after it begins with.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Hidden { get; init; } = false;
     /// <summary>Cities each nation begins with in a simulated start, the capital included; zero starts it as usual.</summary>
     public int SimulatedStartCities { get; init; } = 0;
     /// <summary>City defenders given to each of those cities.</summary>

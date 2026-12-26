@@ -12,14 +12,18 @@ public sealed record SetupGameOption(string Id, string Name, bool Default, strin
 public interface ISetupPolicy
 {
     string? Default(SetupField field);
+    /// <summary>As <see cref="Default(SetupField)"/>, for a policy whose answer depends on what is loaded.</summary>
+    string? Default(ContentDb content, SetupField field) => Default(field);
     int? SortOrder(SetupField field, string id) => null;
     IEnumerable<SetupGameOption> GameOptions(ContentDb content) => [];
 }
 
 public static class SetupPolicies
 {
+    /// <summary>The answer of the last policy registered that has one, so that a mod, which loads after what it
+    /// depends on, decides over it.</summary>
     public static string? Default(ContentDb content, SetupField field) =>
-        content.Services.Get<ISetupPolicy>().Select(p => p.Default(field)).Where(id => id != null).SingleOrDefault();
+        content.Services.Get<ISetupPolicy>().Select(p => p.Default(content, field)).Where(id => id != null).LastOrDefault();
 
     public static int SortOrder(ContentDb content, SetupField field, string id) =>
         content.Services.Get<ISetupPolicy>().Select(p => p.SortOrder(field, id)).Where(n => n != null).SingleOrDefault() ?? 0;

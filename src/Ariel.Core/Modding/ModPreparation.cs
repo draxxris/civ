@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using Ariel.Content;
 
 namespace Ariel.Modding;
 
@@ -42,7 +43,7 @@ internal sealed class PreparedModData(IModData source) : IModData
     private readonly Dictionary<(string Path, Type Type), PreparedJson> _files = new();
     private ExceptionDispatchInfo? _inventoryError;
 
-    public static PreparedModData[] Prepare(IReadOnlyList<ModSource> mods)
+    public static PreparedModData[] Prepare(IReadOnlyList<ModSource> mods, CatalogReplacements replacements)
     {
         using var trace = StartupTrace.Phase("mod preparation");
         var readers = new PreparedModData[mods.Count];
@@ -50,7 +51,7 @@ internal sealed class PreparedModData(IModData source) : IModData
         for (int i = 0; i < mods.Count; i++)
         {
             readers[i] = new PreparedModData(new DirectoryModData(mods[i].Root));
-            readers[i].Collect(mods[i].Instance, work);
+            readers[i].Collect(mods[i], replacements, work);
         }
         // JSON parsing allocates heavily. Two workers limit GC contention and peak live allocations.
         Parallel.ForEach(work, new ParallelOptions { MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 2) },
@@ -58,13 +59,15 @@ internal sealed class PreparedModData(IModData source) : IModData
         return readers;
     }
 
-    private void Collect(IMod mod, List<PreparedJson> work)
+    private void Collect(ModSource mod, CatalogReplacements replacements, List<PreparedJson> work)
     {
-        if (mod is not IPreparableMod preparable) return;
+        if (mod.Instance is not IPreparableMod preparable) return;
         try
         {
             foreach (var file in preparable.PreparationFiles)
             {
+                // A replaced catalog's file is not worth parsing.
+                if (file.Type.GetElementType() is { } row && replacements.Covers(mod.Manifest.Id, row)) continue;
                 var prepared = new PreparedJson(file, source);
                 if (_files.TryAdd((file.Path, file.Type), prepared)) work.Add(prepared);
             }

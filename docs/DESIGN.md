@@ -10,8 +10,9 @@ extend both through one registration API.
    modules: Foundation, World, Research, Economy, Cities, Military, Government, Peoples,
    Relations, Diplomacy and Victory. `Ariel.Ai` holds the computer player, the base
    module `ai`. Their content references each other, so none of them can be removed, and
-   no mod can replace one. Everything a game can run without is a mod: the main mods
-   (Great People, Trade, RangedCombat, AirCombat, Barbarians, Religion and
+   no mod can replace their code. A mod may replace their content catalogs (see
+   Replacing content catalogs). Everything a game can run without is a mod: the main
+   mods (Great People, Trade, RangedCombat, AirCombat, Barbarians, Religion and
    GlobalWarming) that ship loaded, and the optional feature mods. A test builds and
    plays the base modules with no mod installed.
 2. **One registration API.** A base module registers terrain, techs, buildings, units,
@@ -356,6 +357,39 @@ requires nor orders by them. Overrides can replace earlier content.
 Registries freeze after load. Definitions and their nested collections must not change
 after that point. The content hash includes canonical definitions, loaded mod
 ids/versions, command identities, service order and state-component identities.
+
+### Replacing content catalogs
+
+A mod that brings its own setting, such as a period game, names the catalogs it replaces
+in `mod.json`: `"replaces": ["research:TechDef", "military:UnitDef"]`, the owning mod
+and the row type. It works on a base module's catalogs and on another mod's.
+
+- A replaced catalog's rows are not read or registered. The replacing mod depends on the
+  owner and registers its own rows in its own namespace.
+- Attachments to a replaced row are dropped, and a `{link:id}` in prose to one is left
+  as text. Any other row that still names one fails the load, so the mod either
+  overrides that row or replaces its catalog too. An overridden row's references to
+  other rows may name what the overriding mod declares; its modifier keys and commerce
+  types are still checked as the owning module's, so a mod adds those by amendment.
+  Catalogs are closely linked: replacing the techs means replacing or overriding nearly
+  everything that requires one.
+- Two mods cannot replace one catalog.
+- `"excludes"` names mods that cannot share a game with this one. The mod manager leaves
+  them out while this mod is enabled, so choosing the setting is one choice.
+- Setup defaults that name a replaced row fall back to a loaded one. A mod can register
+  its own `ISetupPolicy`; the last policy with an answer wins.
+- Eras: a `hidden` era is never the default start, for one that only supplies the
+  technology and buildings a later start begins with. The client's set-up offers no
+  choice of era. `calendarPercent` places the date apart from `startPercent`, which
+  orders the eras.
+- A game speed's turn increments are all in months (`months`) or all in days (`days`,
+  with `months` 0), counted from 1 January of the rule constants' start year.
+- Code that looks content up by id, such as city and route appearance, has no entry for
+  new ids; the mod registers its own service for them.
+
+`tests/Ariel.Mods.Tests/CatalogReplacementTests.cs` is a working example: its stand-in
+conversion replaces every base catalog listed in its `Catalogs` table and is played by
+the computer.
 
 ### Mod APIs
 

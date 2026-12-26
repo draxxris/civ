@@ -147,6 +147,8 @@ public static class ModDiscovery
         ValidateRequirements(manifest.Dependencies);
         ValidateRequirements(manifest.References);
         ValidateRequirements(manifest.OptionalReferences);
+        ValidateRequirements(manifest.Replaces);
+        ValidateRequirements(manifest.Excludes);
         return manifest;
     }
 

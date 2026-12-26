@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Game;
@@ -25,6 +26,50 @@ public sealed class SimulatedStartTests(LoadedMods mods) : IClassFixture<LoadedM
         });
 
     private static bool Founds(Simulation sim, Unit unit) => sim.Content.Get<UnitDef>(unit.Type).CanFoundCity;
+
+    [Fact]
+    public void A_nation_with_ships_has_them_in_a_city_on_the_coast_or_not_at_all()
+    {
+        // The rows as the base module wrote them, without what other mods add to them.
+        var originals = JsonSerializer.Deserialize<CivilizationDef[]>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+            Ariel.Composition.GameContent.RulesFolder, "Peoples", "data", "civilization.json")), ModLoader.Json)!;
+        var source = new ModSource
+        {
+            Manifest = new() { Id = "fleet_probe", Version = "1", Dependencies = ["peoples", "military"] },
+            Root = mods.Root, Instance = new Fleets(originals),
+        };
+        var content = ModLoader.Build(mods.Sources.Append(source));
+        int ships = 0;
+        for (ulong seed = 1; seed <= 4; seed++)
+        {
+            var sim = Create(content, era: Industrial, seed: seed);
+            foreach (var player in sim.State.Players)
+            {
+                bool Coast(City city) => sim.State.Grid.Neighbors(sim.State.Grid.TileAt(city.Position))
+                    .Any(t => sim.Content.Get<TerrainDef>(sim.State.Plots[t.Value].Terrain).IsWater && !sim.State.Plots[t.Value].IsLake);
+                var cities = sim.State.Cities.Where(c => c.Owner == player.Id).ToArray();
+                var fleet = sim.State.Units.Where(u => u.Owner == player.Id && u.Type == "military:trireme").ToArray();
+                Assert.Equal(cities.Any(Coast), fleet.Length > 0);
+                Assert.All(fleet, ship => Assert.Contains(cities, c => c.Position == ship.Position && Coast(c)));
+                ships += fleet.Length;
+            }
+        }
+        Assert.True(ships > 0);
+    }
+
+    private sealed class Fleets(CivilizationDef[] originals) : IMod
+    {
+        public void Register(IModContext context)
+        {
+            foreach (var civ in originals)
+            {
+                var copy = JsonSerializer.SerializeToNode(civ, ModLoader.Json)!.AsObject();
+                var units = copy.Single(p => p.Key.Equals("startingUnits", StringComparison.OrdinalIgnoreCase)).Value!.AsObject();
+                units["military:trireme"] = 1;
+                context.Content<CivilizationDef>().Override(copy.Deserialize<CivilizationDef>(ModLoader.Json)!);
+            }
+        }
+    }
 
     [Theory]
     [InlineData(Ancient)]

@@ -108,9 +108,10 @@ public static class ModLoader
     {
         using var trace = StartupTrace.Phase("content build");
         var ordered = Sort(mods.ToList());
-        var data = PreparedModData.Prepare(ordered);
+        var replacements = new CatalogReplacements(ordered.Select(m => m.Manifest).ToArray());
+        var data = PreparedModData.Prepare(ordered, replacements);
         var loaded = ordered.Select(m => m.Manifest.Id).ToHashSet(StringComparer.Ordinal);
-        var db = new ContentDb();
+        var db = new ContentDb { Replacements = replacements };
         db.CommandTypes.Register(new CommandTypeDef("core:end_turn", typeof(Game.EndTurnCommand)), "core");
         db.CommandTypes.Register(new CommandTypeDef("core:set_player_control", typeof(Game.SetPlayerControlCommand)), "core");
         for (int i = 0; i < ordered.Count; i++)
@@ -121,6 +122,8 @@ public static class ModLoader
             var ctx = new ModContext(mod.Manifest.Id, data[i], db, loaded);
             mod.Instance.Register(ctx);
         }
+        replacements.CheckAllFound();
+        db.DropOrphanedAttachments();
         db.LoadedMods = ordered.Select(m => m.Manifest.Id).ToList();
         db.Mods = ordered.Select(m => new LoadedMod(m.Manifest.Id, m.Manifest.Version)).ToList();
         db.ValidateReferences(ordered.Select(m => m.Manifest));
@@ -184,7 +187,8 @@ internal sealed class ModContext : IModContext
 {
     private readonly ContentDb _db;
     private readonly IReadOnlySet<string> _loaded;
-    public ModRegistry<T> Content<T>() where T : ContentDef => new(_db.Get<T>(), ModId);
+    public ModRegistry<T> Content<T>() where T : ContentDef =>
+        new(_db.Get<T>(), ModId, _db.Replacements.Take(ModId, typeof(T)));
     public void RegisterService<T>(string name, T service) where T : class => _db.Services.Register($"{ModId}:{name}", service, ModId);
     public void RegisterStateComponent<T>(string name) where T : class => _db.StateComponents.Register<T>($"{ModId}:{name}", ModId);
     public void RegisterStateDomain(string name, params string[] paths) => _db.StateDomains.Register(new($"{ModId}:{name}", paths), ModId);

@@ -40,7 +40,11 @@ public interface IContentRequirementEvaluator : IRequirementEvaluator
 }
 
 /// <summary>A reference discovered in a definition, with its diagnostic property path.</summary>
-public sealed record ContentRef(string Id, Type DefinitionType, string Path);
+public sealed record ContentRef(string Id, Type DefinitionType, string Path)
+{
+    /// <summary>A <c>{link:id}</c> in prose, not a field that names a row.</summary>
+    public bool Prose { get; init; }
+}
 
 /// <summary>Discovers annotated identities and typed requirement leaves, including nested maps and records.</summary>
 public static class ContentReferences
@@ -76,7 +80,7 @@ public static class ContentReferences
         {
             if (!text.Contains("{link:", StringComparison.Ordinal)) yield break;
             foreach (Match match in Regex.Matches(text, @"\{link:([^}]+)\}", RegexOptions.CultureInvariant))
-                yield return new(match.Groups[1].Value, typeof(ContentDef), path);
+                yield return new(match.Groups[1].Value, typeof(ContentDef), path) { Prose = true };
             yield break;
         }
         if (value is null || value.GetType().IsPrimitive || value.GetType().IsEnum || !seen.Add(value)) yield break;

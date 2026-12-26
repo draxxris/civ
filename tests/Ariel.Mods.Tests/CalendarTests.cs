@@ -102,6 +102,45 @@ public sealed class CalendarTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal(178950970, calendar.GetDate(sim, int.MaxValue)!.Year);
     }
 
+    [Fact]
+    public void A_schedule_in_days_dates_each_turn_and_carries_on_past_its_end()
+    {
+        var original = mods.Content.Get<RuleConstantsDef>("foundation:rule_constants");
+        var source = new ModSource { Manifest = new() { Id = "day_probe", Version = "1", Dependencies = ["foundation"] },
+            Root = mods.Root, Instance = new DayProbe(original) };
+        var content = ModLoader.Build(mods.Sources.Append(source));
+        var sim = Scenario(content, "day_probe:days");
+        var calendar = content.Rules().Calendar;
+        string Date(int turn) => calendar.GetDate(sim, turn)!.FormattedDate;
+        Assert.Equal("1 January, 1935 CE", Date(0));
+        Assert.Equal("15 January, 1935 CE", Date(1));
+        Assert.Equal("29 January, 1935 CE", Date(2));
+        // The third turn on takes five days.
+        Assert.Equal("3 February, 1935 CE", Date(3));
+        Assert.Equal("8 February, 1935 CE", Date(4));
+        Assert.Throws<InvalidDataException>(() => calendar.GetDate(Scenario(content, "day_probe:mixed")));
+    }
+
+    private sealed class DayProbe(RuleConstantsDef original) : IMod
+    {
+        public void Register(IModContext context)
+        {
+            context.Content<RuleConstantsDef>().Override(new()
+            {
+                Id = original.Id, Name = original.Name, Values = original.Values with { StartYear = 1935 }, Raw = original.Raw,
+            });
+            context.Content<GameSpeedDef>().Register(new()
+            {
+                Id = "day_probe:days",
+                TurnIncrements = [new TurnIncrement(0, 2) { Days = 14 }, new TurnIncrement(0, 1) { Days = 5 }],
+            });
+            context.Content<GameSpeedDef>().Register(new()
+            {
+                Id = "day_probe:mixed", TurnIncrements = [new TurnIncrement(0, 2) { Days = 14 }, new TurnIncrement(1, 1)],
+            });
+        }
+    }
+
     private static Simulation Scenario(ContentDb content, string speed = "foundation:gamespeed_normal", string era = "foundation:era_ancient") =>
         Simulation.CreateScenario(content, GameFactory.Settings() with { GameSpeed = speed, StartingEra = era },
             new(2, 2), Enumerable.Range(0, 4).Select(_ => new Plot { Terrain = "world:grass" }).ToArray());

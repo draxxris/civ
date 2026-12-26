@@ -11,7 +11,7 @@ namespace Ariel.Content;
 public sealed class ContentDb
 {
     private sealed record Entry(object Registry, Action Freeze, Func<IEnumerable<ContentDef>> Items,
-        Func<string, ContentDef?> Find, Action<ContentDef> Replace);
+        Func<string, ContentDef?> Find, Action<ContentDef> Replace, Action<string> Remove, Func<string, string> OwnerOf);
 
     // Serialize each runtime type with its own root writer, without retaining a per-item JSON tree.
     [JsonConverter(typeof(HashDefinitionConverter))]
@@ -34,6 +34,21 @@ public sealed class ContentDb
     private bool _frozen;
     private Lazy<string>? _hash;
     private Lazy<string>? _legacyHash;
+    /// <summary>Which catalogs the loaded mods replace; set from their manifests before any of them registers.</summary>
+    internal CatalogReplacements Replacements { get; set; } = CatalogReplacements.None;
+
+    /// <summary>Drop each attachment row whose target was in a replaced catalog: what a mod adds to another module's
+    /// row means nothing once that row is gone.</summary>
+    internal void DropOrphanedAttachments()
+    {
+        if (Replacements.IsEmpty) return;
+        foreach (var entry in _registries.Where(e => typeof(ContentAttachment).IsAssignableFrom(e.Key)).Select(e => e.Value))
+            foreach (var row in entry.Items().Cast<ContentAttachment>().ToArray())
+                if (Replacements.Covers(row.Target.Split(':')[0], row.TargetType()) && !_registries
+                    .Any(e => row.TargetType().IsAssignableFrom(e.Key) && e.Value.Find(row.Target) is not null))
+                    entry.Remove(row.Id);
+    }
+
     /// <summary>Get a registry by content subtype; an unknown type after freezing is an error.</summary>
     public Registry<T> Get<T>() where T : ContentDef
     {
@@ -45,7 +60,8 @@ public sealed class ContentDb
         if (_frozen) throw new KeyNotFoundException($"Content type '{typeof(T).FullName}' is not registered");
         var registry = new Registry<T>(typeof(T).Name);
         _registries.Add(typeof(T), new(registry, registry.Freeze, () => registry.All,
-            id => registry.TryGet(id, out var item) ? item : null, item => registry.Replace((T)item)));
+            id => registry.TryGet(id, out var item) ? item : null, item => registry.Replace((T)item), registry.Remove,
+            registry.OwnerOf));
         return registry;
     }
     /// <summary>Get a definition directly by its subtype and id.</summary>
@@ -126,6 +142,14 @@ public sealed class ContentDb
         var kinds = Services.Get<IRequirementEvaluator>().OfType<IContentRequirementEvaluator>()
             .ToDictionary(e => e.Kind, e => e.DefinitionType, StringComparer.Ordinal);
         var errors = new SortedSet<string>(StringComparer.Ordinal);
+        // The mod that last overrode a row, for the rows where that is not the mod the id names.
+        var overriders = new Dictionary<ContentDef, string>(ReferenceEqualityComparer.Instance);
+        foreach (var entry in _registries.Values)
+            foreach (var item in entry.Items())
+            {
+                string by = entry.OwnerOf(item.Id);
+                if (!item.Id.StartsWith(by + ":", StringComparison.Ordinal)) overriders[item] = by;
+            }
         var definitions = _registries.Values.SelectMany(e => e.Items()).OrderBy(d => d.Id, StringComparer.Ordinal).ToArray();
         CheckEach(definitions, errors, (definition, found) =>
         {
@@ -133,13 +157,19 @@ public sealed class ContentDb
             // An amended definition is checked as its own mod wrote it: what amending rows add is checked under theirs.
             foreach (var reference in ContentReferences.Enumerate(_unamended.GetValueOrDefault(definition) ?? definition, kinds))
             {
-                if (!targets.TryGetValue(reference.DefinitionType, out var ids) || !ids.Contains(reference.Id))
+                // A link in prose to a row that a replaced catalog may have held is left as text: the rows that stay
+                // link to many that a mod replaces.
+                if ((!targets.TryGetValue(reference.DefinitionType, out var ids) || !ids.Contains(reference.Id))
+                    && !(reference.Prose && Replacements.Touches(reference.Id.Split(':')[0])))
                     found.Add($"{reference.Path}: '{reference.Id}' does not resolve to {reference.DefinitionType.FullName}");
                 var provider = reference.Id.Split(':')[0];
-                if (provider != owner && (!declared.TryGetValue(owner, out var providers) || !providers.Contains(provider)))
+                // An overridden row may name what its own module or the overriding mod declares.
+                if (!Declares(owner, provider) && !(overriders.TryGetValue(definition, out var by) && Declares(by, provider)))
                     found.Add($"{reference.Path}: mod '{owner}' must declare content provider '{provider}' in references or dependencies");
             }
         });
+        bool Declares(string mod, string provider) =>
+            mod == provider || declared.TryGetValue(mod, out var providers) && providers.Contains(provider);
         ValidateModifierEffects(definitions, declared, errors);
         ValidateCommerceVectors(declared, errors);
         if (errors.Count > 0) throw new InvalidDataException("Content reference validation failed:\n" + string.Join("\n", errors));
