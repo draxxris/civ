@@ -436,11 +436,11 @@ ______________________________________________________________________
 - [ ] **AI in late-era starts**: with every earlier technology known, some computer
   players overspend and lose their army in industrial and modern games. Civic switching
   is only part of it; find the rest.
-- [ ] **Simulated start follow-ups**: workers and improvements for established nations,
-  larger late-era cities (needs food and health support; the factory alone makes modern
-  starts shrink), a multiplayer lobby switch (the lobby offers no game options), and
-  computer players that budget for the larger ancient-era empire (some run out of gold,
-  which a usual start rarely does).
+- [ ] **Simulated start follow-ups**: modern cities the factory leaves unfed (fails
+  `SimulatedStartFoodTests`), larger starting cities (happiness, small borders and
+  health stop them), setup time on huge late-era maps, workers, a multiplayer lobby
+  switch (the lobby offers no game options), and computer players that budget for the
+  larger ancient-era empire.
 - [ ] **Era & handicap start scaling**: Implement `StartingUnitMultiplier`,
   `StartingDefenseUnits`, `StartingWorkerUnits`, and `StartingExploreUnits` for advanced
   era starts.

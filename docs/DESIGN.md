@@ -799,24 +799,43 @@ does not change.
   nations kept adding cities and far more cities broke away. Some nations still run out
   of gold in ancient-era games.
 
-Once all cities exist, `ICityCommandService.Establish` sets them up from era data:
+Once all cities exist, their roads are laid, their land is improved and their size is
+set:
 
-- **Size**: `SimulatedStartCapitalPopulation` for the capital and
-  `SimulatedStartPopulation` for the rest (zero keeps the founding size). Without farms
-  a larger city starves or is unhappy, so the shipped values grow little with the era:
-  2/3 (city/capital) in the ancient and classical eras, 2/4 medieval, 3/4 afterwards. In
-  late eras this is below the size a settler founds at (`1 + FreePopulation`).
+- **Improvements** (`SimulatedStartImprovesLand`): no improvement is named in code or
+  era data. Among all builds that lay an improvement and that some worker unit performs,
+  those the nation could make on the tile (`IWorkerBuildService.ValidateUnmanned`) are
+  sorted by what they give: more food, more production at no loss of food, or a
+  settlement line. A settlement line starts at an improvement that nothing upgrades
+  into, that upgrades, and that gives commerce only (the cottage).
+  `SimulatedStartSettlementGrowth` steps it up `ImprovementUpgrade` while the nation
+  knows each stage (0 ancient and classical, 1 medieval and renaissance, 2 industrial, 3
+  later). Improved tiles are left alone, a resource tile takes only an improvement that
+  works it and also stands on open ground or hills, ground that needs no clearing comes
+  first, and no gold or chop production changes hands. A kind the content lacks is
+  skipped. A build counts when any worker unit in the content performs it, whether or
+  not the nation has that unit. Overriding a base worker unit from a test mod to add a
+  build failed reference validation, so a mod's own builds were given to a worker unit
+  of its own.
+- **Size**: `SimulatedStartPopulation` and `SimulatedStartCapitalPopulation` are
+  ceilings (2 to 9 for cities and 3 more for capitals, ancient to future). Each city
+  grows one size at a time, laying food until the size holds, and stays at the largest
+  that held: no food deficit, no angry citizen, and either spare happiness or a
+  citizen's food to spare, so one more unhappiness does not starve it. Other cities stay
+  below their capital unless the capital holds only one. Shipped starts average 1.4 to
+  2.3 for cities and 2.3 to 4.1 for capitals: happiness, the few tiles inside a new
+  city's borders and, in late eras, health stop them long before the ceilings.
 - **Production building**: `EraDef.ProductionBuilding` names the general production
   building an era introduces; a simulated start gives every city the one from the latest
   earlier era that names one, or the civilization's own version of it. Shipped: forge,
   foundry, factory, manufacturing plant and nanofactory.
 
-The factory's unhealthiness makes modern-era starts shrink: many cities lose a citizen
-in the first turns at any starting size. The extra citizens also bring more breakaways
-in ancient-era games.
+`SimulatedStartFoodTests` (E2E) plays these starts and fails on a first-turn food
+deficit or a city starving below its starting size. It fails for the modern era: with
+the factory's unhealthiness, some size 1 cities on snow or tundra cannot be fed.
 
-Not done: other buildings, improvements, resource hookup, and workers beyond what the
-era and handicap already grant (none in the ancient era).
+Not done: other buildings, resource hookup, and workers beyond what the era and handicap
+already grant (none in the ancient era).
 
 ## World services
 
