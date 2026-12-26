@@ -14,7 +14,6 @@ import math
 import bmesh
 from mathutils import Vector
 
-from .foam import FOAM_SOFT, circle, foam
 from .kit_works import GLOW, PAINT, Part, shade, tone
 
 REACH, CLEAR = 0.86, 0.592  # the floats begin at CLEAR; a mooring ring hangs over their edge
@@ -329,28 +328,5 @@ def drum():
     return p.weather(vary=0.07, size=0.1, foot=0.02, grime=WET, dirt=0.5, fill=2.3)
 
 
-# --- the foam --------------------------------------------------------------------------------------------------------
-
-def wash():
-    p = Part("wash", seed=48)
-    at = spot(DRUM, DRUM_AT)
-    ring = circle(at.x, at.z, DRUM_R + 0.001, 36)
-    foam(p, ring, gap=0.0, width=0.024, rgb=FOAM_SOFT, arcs=((0.0, 0.2), (0.22, 0.43), (0.46, 0.64), (0.67, 0.83), (0.85, 0.99)))
-    for angles, half, outer in ((PUMPS, 0.104, 0.802), (FLOATS, 0.108, 0.852)):
-        for angle in angles:
-            out = spot(angle, 1.0, 0.0)
-            along = Vector((-out.z, 0, out.x))
-            c, a, b = 0.02, CLEAR, outer
-            corners = [out * r + along * s for r, s in ((a, c - half), (a + c, -half), (b - c, -half), (b, c - half), (b, half - c), (b - c, half),
-                                                        (a + c, half), (a, half - c))]
-            line = [(q.x, q.z) for q in (at.lerp(to, k / 3) for at, to in zip(corners, corners[1:] + corners[:1]) for k in range(3))]
-            s = angle / 360
-            foam(p, line, gap=-0.001, width=0.021, rgb=FOAM_SOFT, arcs=[(s + a, s + b) for a, b in ((0.0, 0.22), (0.25, 0.46), (0.5, 0.71), (0.74, 0.97))])
-            if angles is PUMPS:
-                q = out * 0.822
-                foam(p, circle(q.x, q.z, 0.0195, 12), gap=0.0, width=0.02, rgb=FOAM_SOFT, arcs=((0.02, 0.45), (0.52, 0.95)))
-    return p
-
-
 def extraction_facility():
-    return [pipeline(), flanges(), fittings(), *(plain_float(a) for a in FLOATS), *(pump(a) for a in PUMPS), drum(), wash()]
+    return [pipeline(), flanges(), fittings(), *(plain_float(a) for a in FLOATS), *(pump(a) for a in PUMPS), drum()]

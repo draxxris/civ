@@ -13,7 +13,6 @@ import math
 
 from mathutils import Vector
 
-from .foam import FOAM_SOFT, circle, foam
 from .kit_works import GLOW, METAL, PAINT, Part, mix, shade, tone
 
 CLEAR, REACH = 0.58, 0.86
@@ -443,24 +442,5 @@ def satellite(s):
     return p.weather(vary=0.07, size=0.07, foot=0.045, grime=WET, dirt=0.6, fill=2.3)
 
 
-# --- the foam --------------------------------------------------------------------------------------------------------
-
-def wash():
-    p = Part("wash", seed=31)
-    feet = [(s * x, z, LEG_R * 1.28) for s in (-1, 1) for x, z in LEGS]
-    for s in (-1, 1):
-        at = spot(s * SATELLITE_AT, SATELLITE_OUT)
-        out = at.normalized()
-        across = Vector((out.z, 0, -out.x))
-        feet += [((q := at + across * (a * 0.084) + out * (b * 0.084)).x, q.z, 0.021) for a in (-1, 1) for b in (-1, 1)]
-        bend, away = spot(s * BEND[0], BEND[1]), spot(s * BEND[0], 1.0)
-        along = Vector((-away.z, 0, away.x))
-        feet += [((q := bend + along * (0.055 * k) + away * 0.012).x, q.z, 0.019) for k in (-1, 1)]
-    for i, (x, z, r) in enumerate(feet):
-        ring, t = circle(x, z, r - 0.002, 24 if r > 0.03 else 12), i * 0.17
-        foam(p, ring, gap=0.0, width=0.02 if r > 0.03 else 0.018, rgb=FOAM_SOFT, arcs=[(t + a, t + b) for a, b in ((0.0, 0.3), (0.34, 0.62), (0.67, 0.96))])
-    return p
-
-
 def offshore_platform():
-    return [main_legs(), hull(), topside(), bridge(-1), bridge(1), satellite(-1), satellite(1), wash()]
+    return [main_legs(), hull(), topside(), bridge(-1), bridge(1), satellite(-1), satellite(1)]

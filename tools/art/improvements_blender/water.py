@@ -12,7 +12,6 @@ from typing import NamedTuple
 
 from . import kit_works as KIT
 from . import extraction_ring, forcefield, offshore_platform, sea_town
-from .foam import FOAM_SOFT, circle, foam
 from .kit_works import GLASS, PAINT, Part, mix, shade, srgb, tone
 
 SHIP_RAIL = srgb(0x96663A)
@@ -339,13 +338,6 @@ def fisher():
     return p
 
 
-def fisher_wash():
-    """The thin foam where the hull meets the sea. It lies still."""
-    p = Part("wash", *FISHER_AT, FISHER_YAW, seed=6, scale=FISHER_SCALE)
-    foam(p, FISHER.waterline(), gap=0.0, width=0.056, rgb=FOAM_SOFT, arcs=((0.0, 0.16), (0.17, 0.32), (0.33, 0.49), (0.51, 0.67), (0.68, 0.84), (0.85, 1.0)))
-    return p
-
-
 NET_LIGHT, NET_DARK = tone(0xD9C49A), tone(0xB59C70)
 FLOAT_WHITE = tone(0xE8E4D8)
 BUOY_ORANGE, BUOY_WHITE = tone(0xE07A3C), tone(0xE6E1D5)
@@ -424,17 +416,9 @@ def _draw_net(p):
     p.d.plate([(x + 0.004, 0.232), (x + 0.004, 0.16), (x + 0.05, 0.178), (x + 0.092, 0.196)], z - 0.004, z + 0.004, PAINT, BUOY_ORANGE, bevel=0.0015)
 
 
-def net_wash():
-    """The thin foam round the marker buoy. It stays on the sea, following the buoy sideways as the net stretches."""
-    p = Part("net_wash", 0.0, 0.0, seed=11, scale=NET_SCALE)
-    x, _, z = net_point(1, 1)
-    foam(p, circle(x, z, 0.056, 14), gap=0.006, width=0.018, rgb=FOAM_SOFT)
-    return p
-
-
 def fishing_boats():
     """One large boat along the back of the tile and its net round the front, with the catch, the tile's resource, between."""
-    return [fisher(), fisher_wash(), net(), net_wash(), towline()]
+    return [fisher(), net(), towline()]
 
 
 # --- whaling -------------------------------------------------------------------------------------------------------
@@ -660,12 +644,6 @@ def whaling_ship():
 WHALER_AT, WHALER_YAW = (-0.06, -0.6), -0.1
 
 
-def ship_wash():
-    p = Part("wash", *WHALER_AT, WHALER_YAW, seed=14, scale=WHALER_SCALE)
-    foam(p, WHALER.waterline(), gap=0.0, width=0.05, rgb=FOAM_SOFT, arcs=((0.0, 0.16), (0.18, 0.32), (0.34, 0.49), (0.51, 0.67), (0.69, 0.83), (0.85, 1.0)))
-    return p
-
-
 SKIFF_PALE = [tone(c) for c in (0xF0E4C8, 0xE4D8BA, 0xEADEC2)]
 LONGBOAT = PlankedHull(Livery(SKIFF_PALE, tone(0x8C8068), tone(0x7A5F58), tone(0xA08474), SHIP_POST, SHIP_DECK), 0.46, 0.165,
                        lambda t: 0.064 + 0.034 * t ** 2, deck=0.02, transom=0.34, strake=0.009, rail=0.011, planks=3, strips=5, gauge=0.45, tail=0.3)
@@ -692,15 +670,9 @@ def longboat():
     return p.weather(vary=0.12, size=0.07, foot=0.03, grime=tone(0x6E6656), dirt=0.6, fill=2.4)
 
 
-def longboat_wash():
-    p = Part("skiff_wash", *LONGBOAT_AT, LONGBOAT_YAW, seed=18, scale=WHALER_SCALE)
-    foam(p, LONGBOAT.waterline(), gap=0.0, width=0.026, rgb=FOAM_SOFT, arcs=((0.02, 0.23), (0.26, 0.48), (0.52, 0.74), (0.77, 0.98)))
-    return p
-
-
 def whaling_boats():
     """The ship along the back of the tile and its small boat at the front, with the whale, the tile's resource, between."""
-    return [whaling_ship(), ship_wash(), longboat(), longboat_wash()]
+    return [whaling_ship(), longboat()]
 
 
 # --- the group -----------------------------------------------------------------------------------------------------
@@ -715,8 +687,13 @@ PLATFORM = {**WATER, "lean": 0, "resources": SLICK}
 # The ring leaves the oil its bubbles; the platform stands too close over them.
 EXTRACTION = {**WATER, "lean": 0.005, "resources": {"world:oil": {"room": 0.66}, "world:methane": {"room": 0.55}}}
 
+# The game draws foam where a model's parts cut the sea (the "water" extra). The net and its head ropes lie on the water
+# without parting it; only the marker buoy at the net's end does.
+BUOY_X, _, BUOY_Z = (w * NET_SCALE for w in net_point(1, 1))
+FISHING = {**BOATS, "dry": "net,towline", "lap": [{"part": "net", "at": [BUOY_X, BUOY_Z], "radius": 0.052 * NET_SCALE}]}
+
 MODELS = {
-    "improvement_improvement_fishing_boats": (fishing_boats, "tile", BOATS),
+    "improvement_improvement_fishing_boats": (fishing_boats, "tile", FISHING),
     "improvement_improvement_whaling_boats": (whaling_boats, "tile", BOATS),
     "improvement_improvement_offshore_platform": (offshore_platform.offshore_platform, "tile", PLATFORM),
     "improvement_improvement_extraction_facility": (extraction_ring.extraction_facility, "tile", EXTRACTION),

@@ -19,7 +19,6 @@ import math
 
 from mathutils import Vector
 
-from .foam import FOAM_SOFT, foam
 from .kit_works import GLOW, PAINT, Part, mix, shade, tone
 from .sea_town import fade, lamp
 
@@ -304,23 +303,8 @@ def field():
     return p
 
 
-def wash():
-    p = Part("wash", seed=31)
-    for k, turn in enumerate(SHIELDS.values()):
-        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-        hull = octagon(0.205, 0.098, 0.052, 0.0)
-        ring = []
-        for a, b in zip(hull, hull[1:] + hull[:1]):  # evenly spaced corners, so that the foam runs evenly round
-            n = max(2, round((b - a).length / 0.03))
-            ring += [a.lerp(b, i / n) for i in range(n)]
-        ring = [(q.x * c + q.z * s, q.z * c - q.x * s) for q in ring]
-        shift = 0.07 * k
-        foam(p, ring, gap=0.0, width=0.026, rgb=FOAM_SOFT, arcs=[(shift + a, shift + b) for a, b in ((0.0, 0.2), (0.22, 0.43), (0.46, 0.64), (0.67, 0.83), (0.85, 0.99))])
-    return p
-
-
 def sea_fort():
-    return [floats(), *(wings(name) for name in SHIELDS), broken_wings(BROKEN), field(), wash()]
+    return [floats(), *(wings(name) for name in SHIELDS), broken_wings(BROKEN), field()]
 
 
 # In disrepair the field is gone, and one shield has lost half its beam.
