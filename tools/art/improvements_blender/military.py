@@ -11,7 +11,7 @@ import math
 from . import kit_town as KIT
 from .bunker import EXTRAS as BUNKER_EXTRAS, bunker
 from .kit_farm import cover
-from .kit_town import (ASHLAR, FOOT, GLOW, PLAIN, PLASTER, RUBBLE, TILE, WOOD, Part, at, grey, shade, srgb)
+from .kit_town import (ASHLAR, GLOW, PLAIN, PLASTER, RUBBLE, TILE, WOOD, Part, at, grey, shade, srgb)
 
 STONE = srgb(0xD8D2C6)  # rubble tints
 STONE_TOP = srgb(0xE8E2D6)
@@ -237,59 +237,6 @@ def gatehouse(name):
     return p
 
 
-HALL_W, HALL_D, HALL_H = 0.12, 0.07, 0.06
-
-
-def keep_house(name, seed=5):
-    """A timber hall inside the walls under a plank roof."""
-    p = Part(name, seed)
-    w, d, h = HALL_W, HALL_D, HALL_H
-    p.box(-w / 2 - 0.004, w / 2 + 0.004, FOOT, 0.01, -d / 2 - 0.004, d / 2 + 0.004, RUBBLE, STONE_DARK)
-    with p.walls():
-        p.box(-w / 2, w / 2, 0.01, h, -d / 2, d / 2, PLASTER, srgb(0xE8D8B8), bevel=0.0015)
-    p.cut(-0.01, 0.01, 0.01, 0.042, d / 2 - 0.006, d / 2 + 0.02, WOOD, TIMBER_DARK)
-    for x in (-w / 2, -w / 6, w / 6, w / 2):
-        p.box(x - 0.003, x + 0.003, 0.01, h, d / 2 - 0.002, d / 2 + 0.002, WOOD, TIMBER_DARK)
-    for sz in (-1, 1):
-        edge = [(sz * (d / 2 + 0.012), h - 0.006), (0.0, h + 0.045)]
-        p.hull([(x, y - k, z) for x in (-w / 2 - 0.01, w / 2 + 0.01) for (z, y) in edge for k in (0.0, 0.006)], WOOD,
-               srgb(0x8A6A50), bevel=0.0012)
-    for sx in (-1, 1):
-        x0, x1 = sorted((sx * (w / 2 - 0.004), sx * w / 2))
-        p.hull([(x, y, z) for x in (x0, x1) for (y, z) in ((h - 0.002, -d / 2), (h - 0.002, d / 2), (h + 0.041, 0))],
-               WOOD, TIMBER)
-    return p
-
-
-def burnt_hall(name, seed=5):
-    """The same hall burnt out: its footing, smoke-blackened wall stubs of uneven height, a gable end still standing,
-    and the charred roof timbers fallen in on a heap of ash."""
-    p = Part(name, seed)
-    w, d, h = HALL_W, HALL_D, HALL_H
-    soot = srgb(0x8E8274)
-    p.box(-w / 2 - 0.004, w / 2 + 0.004, FOOT, 0.01, -d / 2 - 0.004, d / 2 + 0.004, RUBBLE, STONE_DARK)
-    for sz in (-1, 1):  # the long walls, in broken lengths
-        x, z0, z1 = -w / 2, *sorted((sz * (d / 2 - 0.004), sz * d / 2))
-        while x < w / 2 - 0.001:
-            run = min(p.random.uniform(0.015, 0.03), w / 2 - x)
-            p.box(x, x + run, 0.01, 0.01 + h * p.random.uniform(0.15, 0.7), z0, z1, PLASTER,
-                  shade(soot, p.random.uniform(0.7, 1.0)))
-            x += run
-    p.hull([(x, y, z) for x in (-w / 2, -w / 2 + 0.004) for (y, z) in ((0.01, -d / 2), (0.01, d / 2), (h, -d / 2),
-                                                                       (h * 0.7, d / 2), (h + 0.036, -0.004))],
-           PLASTER, soot)
-    p.box(w / 2 - 0.004, w / 2, 0.01, 0.01 + h * 0.4, -d / 2, d / 2, PLASTER, shade(soot, 0.8))
-    p.mound(0.0, 0.0, w * 0.4, d * 0.36, 0.014, PLAIN, shade(CHARRED, 1.6), y0=0.005, rough=0.3)
-    for k in range(7):  # rafters and the ridge beam, where they came down
-        x = -w / 2 + 0.012 + k * (w - 0.024) / 6 + p.random.uniform(-0.004, 0.004)
-        sz = 1 if k % 2 else -1
-        p.beam((x, 0.014 + p.random.uniform(0.0, 0.006), sz * p.random.uniform(0.0, 0.012)),
-               (x + p.random.uniform(-0.012, 0.012), p.random.uniform(0.02, 0.05), -sz * (d / 2 - 0.004)), 0.004, WOOD,
-               CHARRED)
-    p.beam((-w / 2 + 0.004, h + 0.03, -0.004), (w * 0.2, 0.018, 0.01), 0.005, WOOD, CHARRED)
-    return p
-
-
 # The walls a fort in disrepair has lost, each to the breach (the two x along it) that stands in its place.
 BREACHES = {"wall_left_f": (-0.07, 0.035), "wall_front_r": (-0.03, 0.06)}
 BURNT_ROOF = 2  # the tower whose roof has burnt
@@ -317,7 +264,7 @@ def fort():
     for sx in (-1, 1):
         wall(f"wall_front_{'lr'[sx > 0]}", front + 0.01, sx * (gate + s) / 2, s, 0.0, 20 + sx)
     # The two towers at the back stand taller than those flanking the gate front.
-    heights = (0.15, 0.15, 0.125, 0.125)
+    heights = (0.184, 0.184, 0.156, 0.156)
     for i, (x, z) in enumerate(((-s, -s), (s, -s), (-s, s), (s, s))):
         parts.append(at(tower(f"tower_{i}", heights[i], seed=i + 1), x, z))
         parts.append(at(tower_roof(f"roof_{i}", heights[i], seed=i + 1), x, z))
@@ -328,18 +275,15 @@ def fort():
     parts.append(cover("cover_mud", "mud", lambda a: inner / max(abs(math.cos(a)), abs(math.sin(a))), tile=0.6,
                        rings=4, feather=0.06, seed=4))
     parts.append(at(gatehouse("gatehouse"), 0.0, s))
-    parts.append(at(keep_house("hall"), -0.12, -0.18, 0.0))
-    parts.append(at(keep_house("hall_b", seed=6), 0.2, -0.05, math.pi / 2))
-    parts.append(at(burnt_hall("hall_b_burnt", seed=6), 0.2, -0.05, math.pi / 2))
     return parts
 
 
-# A fort's walls are splashed with mud near the ground. In disrepair it strikes its flag, and a hall, a tower roof and
-# two stretches of wall give way to their wrecks: the hall burnt out, the roof down to its rafters, the walls breached.
+# A fort's walls are splashed with mud near the ground. In disrepair it strikes its flag, and a tower roof and two
+# stretches of wall give way to their wrecks: the roof down to its rafters, the walls breached.
 FORT_EXTRAS = {
     "splash": 1.0,
-    "ruin": ",".join(["flag", "hall_b", f"roof_{BURNT_ROOF}", *BREACHES]),
-    "wreck": ",".join(["hall_b_burnt", f"roof_{BURNT_ROOF}_wreck", *(f"{name}_breach" for name in BREACHES)]),
+    "ruin": ",".join(["flag", f"roof_{BURNT_ROOF}", *BREACHES]),
+    "wreck": ",".join([f"roof_{BURNT_ROOF}_wreck", *(f"{name}_breach" for name in BREACHES)]),
 }
 
 MODELS = {

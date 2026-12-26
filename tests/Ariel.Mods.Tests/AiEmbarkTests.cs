@@ -3,7 +3,6 @@ using Ariel.Content;
 using Ariel.Game;
 using Ariel.Modding;
 using Xunit;
-using static Ariel.Mods.Tests.AiBindings;
 
 namespace Ariel.Mods.Tests;
 
@@ -75,23 +74,23 @@ public sealed class AiEmbarkTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var sim = Scenario(embark ? EmbarkContent.Value : mods.Content, reveal: (column, row) => column != 12 && (column, row) != (9, 5));
         var scout = AddUnit(sim, "military:warrior", 3, 4);
         var ctx = Context(sim);
-        var explorer = NewAi(sim, "ExplorerPlanner", ctx);
+        var explorer = new ExplorerPlanner(ctx);
         var reach = ctx.Reach(scout);
         var shore = sim.State.Grid.TileAt(HexGrid.FromOffset(11, 4));
-        Assert.Equal(embark, (bool)Call(explorer, "Interesting", shore, reach)!);
+        Assert.Equal(embark, explorer.Interesting(shore, reach));
         var sea = sim.State.Grid.TileAt(HexGrid.FromOffset(9, 4));
-        Assert.False((bool)Call(explorer, "Interesting", sea, reach)!);
+        Assert.False(explorer.Interesting(sea, reach));
         if (embark)
         {
             // Afloat on the strait, a scout still looks for land, not at the sea around it.
             var afloat = ctx.Reach(AddUnit(sim, "military:warrior", 8, 4));
-            Assert.False((bool)Call(explorer, "Interesting", sea, afloat)!);
-            Assert.True((bool)Call(explorer, "Interesting", shore, afloat)!);
+            Assert.False(explorer.Interesting(sea, afloat));
+            Assert.True(explorer.Interesting(shore, afloat));
         }
 
         // No path crosses (the stub lets the scout onto no plot), so it stays where it is, as before.
         var before = scout.Position;
-        Assert.False((bool)Call(explorer, "Explore", scout)!);
+        Assert.False(explorer.Explore(scout));
         Assert.Equal(before, scout.Position);
     }
 
@@ -103,12 +102,12 @@ public sealed class AiEmbarkTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var sim = Scenario(embark ? EmbarkContent.Value : mods.Content, configure: game => AddCity(game, 2, 4));
         var settler = AddUnit(sim, "military:settler", 3, 4);
         var ctx = Context(sim);
-        var planner = NewAi(sim, "SettlerPlanner", ctx, NewAi(sim, "SitePlanner", ctx));
+        var planner = new SettlerPlanner(ctx, new SitePlanner(ctx));
         var far = sim.State.Grid.TileAt(HexGrid.FromOffset(12, 4));
-        Assert.Equal(embark, (bool)Call(planner, "Destination", settler, far, ctx.Reach(settler))!);
+        Assert.Equal(embark, planner.Destination(settler, far, ctx.Reach(settler)));
         // No route reaches it, so the settler takes no mission there.
-        var site = Call(planner, "ChooseSite", settler);
-        if (site is not null) Assert.NotEqual(FarArea, sim.State.Plots[((TileId)site.GetType().GetProperty("Tile")!.GetValue(site)!).Value].AreaId);
+        var site = planner.ChooseSite(settler);
+        if (site is not null) Assert.NotEqual(FarArea, sim.State.Plots[site.Tile.Value].AreaId);
     }
 
     [Theory]
@@ -119,11 +118,11 @@ public sealed class AiEmbarkTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var sim = Scenario(embark ? EmbarkContent.Value : mods.Content, configure: game => AddCity(game, 2, 4));
         var worker = AddUnit(sim, "military:worker", 3, 4);
         var ctx = Context(sim);
-        var planner = NewAi(sim, "WorkerPlanner", ctx);
+        var planner = new WorkerPlanner(ctx);
         var far = sim.State.Grid.TileAt(HexGrid.FromOffset(12, 4));
         var home = sim.State.Grid.TileAt(HexGrid.FromOffset(4, 4));
-        Assert.Equal(embark, (bool)Call(planner, "Available", far, ctx.Reach(worker))!);
-        Assert.True((bool)Call(planner, "Available", home, ctx.Reach(worker))!);
+        Assert.Equal(embark, planner.Available(far, ctx.Reach(worker)));
+        Assert.True(planner.Available(home, ctx.Reach(worker)));
     }
 
     [Fact]
@@ -137,14 +136,13 @@ public sealed class AiEmbarkTests(LoadedMods mods) : IClassFixture<LoadedMods>
         sim.State.SetWar(sim.TeamOf(0).Id, sim.TeamOf(1).Id, true);
         var afloat = AddUnit(sim, "military:warrior", 7, 4);
         var ctx = Context(sim);
-        var orders = NewAi(sim, "UnitOrders", ctx);
-        var attack = NewAi(sim, "AttackPlanner", ctx, orders);
-        var views = Array.CreateInstance(AiType(sim, "CityView"), 0);
-        var remaining = (List<Unit>)Call(attack, "Plan", new List<Unit> { afloat }, views)!;
+        var orders = new UnitOrders(ctx);
+        var attack = new AttackPlanner(ctx, orders);
+        var remaining = attack.Plan([afloat], []);
         Assert.Contains(afloat, remaining);
         Assert.False(sim.State.PlayerById(0).Extensions.Get<AiPlayerState>(sim.Content)?.Campaigns.ContainsKey(StraitArea) ?? false);
 
-        Call(orders, "Fortify", afloat);
+        orders.Fortify(afloat);
         Assert.NotEqual(UnitActivity.Fortify, afloat.Extensions.Get<MilitaryUnitState>(sim.Content)?.Activity ?? UnitActivity.Awake);
     }
 
@@ -171,7 +169,7 @@ public sealed class AiEmbarkTests(LoadedMods mods) : IClassFixture<LoadedMods>
     }
 
     /// <summary>A planning context for player 0, which may issue commands.</summary>
-    private static AiContext Context(Simulation sim) => (AiContext)NewAi(sim, "AiContext", sim, 0);
+    private static AiContext Context(Simulation sim) => new(sim, 0);
 
     private static void AddCity(Simulation sim, int column, int row, int owner = 0)
     {

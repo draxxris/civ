@@ -190,7 +190,7 @@ public sealed class CitySecessionTests(LoadedMods mods) : IClassFixture<LoadedMo
     public void A_human_players_city_secedes_to_a_computer_player()
     {
         var sim = Game();
-        typeof(Player).GetProperty(nameof(Player.Ai))!.SetValue(sim.State.PlayerById(0), null);
+        sim.State.PlayerById(0).Ai = null;
         var city = Found(sim, 0, "Restless");
 
         int nation = sim.Rules().CityCapture.Secede(sim, city.Id, new());

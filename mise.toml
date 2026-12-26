@@ -325,6 +325,20 @@ description = "Write the river-mouth boulder sets (scatter/river_rocks, scatter/
 depends = ["assets"]
 run = "uv run --script tools/art/boulders.py"
 
+[tasks."art:sizer"]
+depends = ["assets"]
+description = "Serve the model sizer: resize the improvement models' parts beside a warrior in a browser and save the numbers (tools/art/sizer): mise run art:sizer -- [--port N] [--host ADDR] [--dir DIR]"
+run = "python3 tools/art/sizer/server.py"
+
+[tasks."art:sizer-layout"]
+description = "Fold a model sizer export's moves into the improvement models' layout (then rebuild them)"
+run = "python3 tools/art/sizer/fold.py"
+
+[tasks."art:sizer-links"]
+description = "Fold the parts marked as linked in the model sizer's /links page into the improvement models, so that roads never move them apart: mise run art:sizer-links -- [--dir DIR]"
+depends = ["assets"]
+run = "python3 tools/art/sizer/fold_links.py"
+
 [tasks."art:symbols"]
 description = "Rasterize the symbol icons the UI draws inline in text (src/Ariel.Godot/Symbols/*.png: food, gold, happy and so on) from the hand-drawn SVGs in tools/art/sources/symbols (the painted icons come from art:symbols-painted instead): mise run art:symbols -- [--sheet FILE] (--sheet also writes a proof sheet of every icon at 64, 18 and 14 pixels on the UI's colours)"
 run = "uv run --no-project --with cairosvg==2.9.1 --with Pillow==12.3.0 python3 tools/art/symbols.py"

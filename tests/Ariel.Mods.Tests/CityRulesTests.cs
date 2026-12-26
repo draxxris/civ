@@ -375,7 +375,7 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal(-1, city.IndexOfOrder(9999));
 
         // Reordering by OrderId and TargetOrderId
-        Assert.True(session.MoveOrderInQueue(city, id3, -1)); // Swap id3 with id2
+        Assert.True(session.MoveOrderTo(city, id3, 1)); // Swap id3 with id2
         Assert.Equal(id3, city.ProductionQueue[1].Id);
         Assert.Equal(id2, city.ProductionQueue[2].Id);
 
@@ -753,7 +753,7 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Null(command.Validate(sim));
         Reject(new ConscriptCityCommand { Player = 1, CityId = city.Id }, "Not your city");
         var state = city.Extensions.Get<CityRuleState>(sim.Content)!;
-        state.Disorder = true; Reject(command, "disorder"); state.Disorder = false;
+        state.AddDisorder("test"); Reject(command, "disorder"); state.RemoveDisorder("test");
         city.Population = 7; Reject(command, "population");
         city.Population = 8; Assert.Null(command.Validate(sim)); // Five minimum plus three drafted citizens.
         var plot = sim.State.PlotAt(city.Position); plot.Culture[0] = 9; plot.Culture[1] = 91;
@@ -1410,7 +1410,7 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var sim = GameFactory.Scenario(ConquestContent.Value);
         GameFactory.NeutralPolitics(sim);
         var city = P7ModFixture.City(sim, 39, owner: 0, population: 3);
-        city.Extensions.Set(sim.Content, new CityRuleState { IsPuppet = true, OccupationTurns = 0 });
+        city.Extensions.Set(sim.Content, new CityRuleState { Governance = CityGovernance.Puppet, OccupationTurns = 0 });
         sim.State.PlayerById(0).Treasury = 10000;
         Assert.True(sim.TryApply(new SetCommerceRatesCommand { Player = 0, Rates = TestCommerce.Vector(100, 0, 0, 0) }, out var error), error);
         Assert.True(Service<IPlayerEconomyService>(sim).Calculate(sim, 0).NetGold >= 0);
@@ -1691,7 +1691,7 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var (sim, city) = ConquestScenario(); var captured = Capture(sim, city);
         captured.Population = 3;
         var state = captured.Extensions.Get<CityRuleState>(sim.Content)!;
-        if (invalidQueue) captured.ProductionQueue.Add(new("cities:building", "conquest:never", 10));
+        if (invalidQueue) captured.EnqueueOrder("cities:building", "conquest:never", 10);
         AssertPuppetCommandDenials(sim, captured);
         state.ManualWork = true; captured.Worked.Clear();
         var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
@@ -1734,7 +1734,7 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var full = maintenance.Calculate(sim, captured.Id);
         long unhappy = CountUnhappy(wellbeing.Calculate(sim, captured.Id));
         Assert.True(full.CityCountHundredths > 0); Assert.True(unhappy > 0);
-        captured.Extensions.Get<CityRuleState>(sim.Content)!.IsPuppet = true;
+        captured.Extensions.Get<CityRuleState>(sim.Content)!.SettleAsPuppet();
         var puppet = maintenance.Calculate(sim, captured.Id);
         Assert.Equal(full.CityCountHundredths / 2, puppet.CityCountHundredths);
         Assert.Equal(full.DistanceHundredths, puppet.DistanceHundredths);
@@ -1993,6 +1993,74 @@ public sealed class CityRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
             context.RegisterService<IModifierSource>("effects", new Effects(extraCultureLevels));
         }
     }
+    [Fact]
+    public void Multi_source_disorder_explicit_governance_and_transient_pending_commit_hold_invariants()
+    {
+        var state = new CityRuleState();
+        Assert.False(state.Disorder);
+        state.AddDisorder("espionage:revolt:1");
+        state.AddDisorder("espionage:revolt:2");
+        Assert.True(state.Disorder);
+        state.RemoveDisorder("espionage:revolt:1");
+        Assert.True(state.Disorder);
+        state.RemoveDisorder("espionage:revolt:2");
+        Assert.False(state.Disorder);
+
+        state.EnterConquest(3);
+        Assert.Equal(CityGovernance.PendingConquest, state.Governance);
+        Assert.True(state.PendingConquestChoice);
+        Assert.True(state.IsPuppet);
+        Assert.Equal(3, state.OccupationTurns);
+
+        state.SettleAsPuppet();
+        Assert.Equal(CityGovernance.Puppet, state.Governance);
+        Assert.False(state.PendingConquestChoice);
+        Assert.True(state.IsPuppet);
+
+        state.Annex();
+        Assert.Equal(CityGovernance.Integrated, state.Governance);
+        Assert.False(state.IsPuppet);
+
+        var sim = Scenario();
+        var city = sim.State.Cities[0];
+        sim.Rules().CityCommands.Queue(sim, city.Id, "cities:building", "probe:basic", append: false, remove: null);
+        var rules = city.Extensions.Get<CityRuleState>(sim.Content)!;
+        rules.PendingCommit = new(city.ProductionQueue[0], 1, 10, 100);
+
+        // PendingCommit is not serialized across saves.
+        var loaded = SaveGame.Load(sim.Content, SaveGame.Save(sim));
+        Assert.Null(loaded.State.CityById(city.Id).Extensions.Get<CityRuleState>(sim.Content)!.PendingCommit);
+
+        // Queue mutation clears any pending commit.
+        sim.Rules().CityCommands.Queue(sim, city.Id, "cities:building", "probe:enhanced_building", append: false, remove: null);
+        Assert.Null(rules.PendingCommit);
+    }
+
+    [Fact]
+    public void Ai_capture_succeeds_cleanly_when_world_size_setting_is_null()
+    {
+        var content = ModLoader.Build(mods.Sources.Where(s => s.Manifest.Id != "corporations"));
+        var baseSim = Simulation.CreateScenario(content,
+            GameFactory.Settings(31) with { PlayerAis = ["ai:standard", null] },
+            new(12, 8), Enumerable.Range(0, 96).Select(_ => new Plot { Terrain = "world:grass" }).ToArray(),
+            game =>
+            {
+                GameFactory.NeutralPolitics(game);
+                game.State.SetWar(0, 1, true);
+                P7ModFixture.City(game, 39, owner: 1, population: 3);
+            });
+        string json = SaveGame.Save(baseSim).Replace($"\"WorldSize\":\"{baseSim.Settings.WorldSize}\"", "\"WorldSize\":null", StringComparison.Ordinal);
+        var sim = SaveGame.Load(content, json);
+        Assert.Null(sim.Settings.WorldSize);
+        var city = sim.State.Cities.Single();
+
+        sim.Rules().CityCapture.Capture(sim, city.Id, player: 0);
+
+        var captured = sim.State.CityById(city.Id);
+        Assert.Equal(0, captured.Owner);
+        Assert.False(captured.Extensions.Get<CityRuleState>(sim.Content)!.PendingConquestChoice);
+    }
+
     private sealed class Effects(int extraCultureLevels) : IModifierSource
     {
         public void Contribute(ModifierContext context, ModifierSink sink)

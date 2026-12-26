@@ -84,8 +84,8 @@ internal sealed class CliffRules : IMapGeometry
                 problems.Add($"{edge}: cliff on an edge with no neighbour");
                 continue;
             }
-            if (!Present(state, next, (direction + 3) % 6)) problems.Add($"{edge}: cliff is not mirrored on the other plot");
-            if (next.Value < tile.Value) continue; // The other side reports this edge's rules.
+            if (!Present(state, next, HexGrid.OppositeDirection(direction))) problems.Add($"{edge}: cliff is not mirrored on the other plot");
+            if (state.Grid.CanonicalEdge(tile, direction) is { } canonical && canonical.Tile != tile) continue; // The other side reports this edge's rules.
             var other = state.Plots[next.Value];
             bool water = Geography.Water(content, plot), otherWater = Geography.Water(content, other);
             if (water && otherWater) { problems.Add($"{edge}: cliff between two water plots"); continue; }
@@ -497,7 +497,7 @@ internal sealed class CliffRules : IMapGeometry
     {
         var (from, to) = corners.Ends(high, direction);
         Span<CornerEdge> edges = stackalloc CornerEdge[3];
-        foreach (int corner in (ReadOnlySpan<int>)[from, to])
+        foreach (var corner in (ReadOnlySpan<CornerId>)[from, to])
         {
             int count = corners.Edges(corner, edges), cliffs = 0;
             bool river = false;
@@ -908,14 +908,15 @@ internal static class CliffGenerator
             _placed.Clear(); _high.Clear(); _low.Clear();
             if (!Place(high, direction)) return 0;
             var (a, b) = _corners.Ends(high, direction);
-            Span<int> ends = [a, b];
+            Span<CornerId> ends = [a, b];
             Span<CornerEdge> edges = stackalloc CornerEdge[3];
             for (bool grew = true; grew && _high.Count < tiles;)
             {
                 grew = false;
                 for (int e = 0; e < 2 && _high.Count < tiles; e++)
                 {
-                    int corner = ends[e], count = _corners.Edges(corner, edges);
+                    var corner = ends[e];
+                    int count = _corners.Edges(corner, edges);
                     // Of the edges at this end, try first the one whose tiles the noise ranks highest.
                     int best = -1, bestScore = int.MinValue;
                     for (int i = 0; i < count; i++)
@@ -929,7 +930,7 @@ internal static class CliffGenerator
                     for (int pass = 0; pass < 2; pass++)
                         for (int i = 0; i < count; i++)
                         {
-                            if ((pass == 0) != (i == best) || Next(edges[i], out var up, out int other) is not { } d) continue;
+                            if ((pass == 0) != (i == best) || Next(edges[i], out var up, out var other) is not { } d) continue;
                             if (!Place(up, d)) continue;
                             ends[e] = other;
                             grew = true;
@@ -948,17 +949,17 @@ internal static class CliffGenerator
         /// it must divide this terrace's raised side from ground not raised by it, and touch a tile already on one side.
         /// Returns null for an edge that is already a cliff or cannot continue this one. <paramref name="far"/> is the
         /// edge's other corner, the cliff's new end.</summary>
-        private int? Next(CornerEdge edge, out TileId high, out int far)
+        private int? Next(CornerEdge edge, out TileId high, out CornerId far)
         {
             high = default; far = edge.Other;
             if (state.Grid.Neighbor(edge.Tile, edge.Direction) is not { } across) return null;
             if ((state.Plots[edge.Tile.Value].CliffEdges & (1 << edge.Direction)) != 0) return null;
             int t = edge.Tile.Value, o = across.Value;
             if (_high.Contains(t) && !_high.Contains(o)) { high = edge.Tile; return edge.Direction; }
-            if (_high.Contains(o) && !_high.Contains(t)) { high = across; return (edge.Direction + 3) % 6; }
+            if (_high.Contains(o) && !_high.Contains(t)) { high = across; return HexGrid.OppositeDirection(edge.Direction); }
             // Lifting a tile below this cliff would undercut it, so a new raised tile comes from beside the cliff.
             if (_low.Contains(o) && !_high.Contains(t) && !_low.Contains(t)) { high = edge.Tile; return edge.Direction; }
-            if (_low.Contains(t) && !_high.Contains(o) && !_low.Contains(o)) { high = across; return (edge.Direction + 3) % 6; }
+            if (_low.Contains(t) && !_high.Contains(o) && !_low.Contains(o)) { high = across; return HexGrid.OppositeDirection(edge.Direction); }
             return null;
         }
 
@@ -1035,7 +1036,7 @@ internal static class CliffGenerator
         {
             var (from, to) = _corners.Ends(high, direction);
             Span<CornerEdge> edges = stackalloc CornerEdge[3];
-            foreach (int corner in (ReadOnlySpan<int>)[from, to])
+            foreach (var corner in (ReadOnlySpan<CornerId>)[from, to])
             {
                 int count = _corners.Edges(corner, edges), rivers = 0;
                 bool besideHigh = false;
@@ -1046,7 +1047,7 @@ internal static class CliffGenerator
                     rivers++;
                     var across = state.Grid.Neighbor(edge.Tile, edge.Direction);
                     bool cliffEdge = edge.Tile == high && edge.Direction == direction
-                        || across == high && (edge.Direction + 3) % 6 == direction;
+                        || across == high && HexGrid.OppositeDirection(edge.Direction) == direction;
                     besideHigh = !cliffEdge && (edge.Tile == high || across == high);
                 }
                 if (rivers == 1 && besideHigh) return true;
@@ -1068,7 +1069,7 @@ internal static class CliffGenerator
                 int level = Math.Min(plots[high.Value].Height, plots[across.Value].Height);
                 var (from, to) = _corners.Ends(high, direction);
                 bool lowerAtBoth = true;
-                foreach (int corner in (ReadOnlySpan<int>)[from, to])
+                foreach (var corner in (ReadOnlySpan<CornerId>)[from, to])
                 {
                     int count = _corners.Edges(corner, edges);
                     bool lower = false;

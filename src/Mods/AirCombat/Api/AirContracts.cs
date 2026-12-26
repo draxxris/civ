@@ -32,8 +32,13 @@ public sealed class AirMissionCommand : GameCommand
 {
     public int Unit { get; init; }
     public AirMissionKind Kind { get; init; }
-    public Hex Target { get; init; }
+    public TileId Target { get; init; }
     // Only the AirCombat mod registers this command, and it registers the service with it.
-    public override string? Validate(Simulation sim) => sim.Service<IAirMissionService>()!.Validate(sim, Player, Unit, Kind, Target);
-    public override void Apply(Simulation sim) => sim.Service<IAirMissionService>()!.Execute(sim, Unit, Kind, Target);
+    public override string? Validate(Simulation sim)
+    {
+        if (Target.Value < 0 || Target.Value >= sim.State.Grid.Count) return "Target is outside the map";
+        return sim.Service<IAirMissionService>()!.Validate(sim, Player, Unit, Kind, sim.State.Grid.HexOf(Target));
+    }
+    public override void Apply(Simulation sim) =>
+        sim.Service<IAirMissionService>()!.Execute(sim, Unit, Kind, sim.State.Grid.HexOf(Target));
 }

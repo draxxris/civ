@@ -9,7 +9,7 @@ namespace Ariel.Mods.Tests;
 /// something it depends on changed, and the kept ones always equal those planned from scratch.</summary>
 public sealed class WorkedGroundTests
 {
-    private const string Farm = "farm", Plantation = "plantation", Orchard = "orchard";
+    private const string Farm = "farm", Plantation = "plantation", Orchard = "orchard", Waterworks = "waterworks";
 
     /// <summary>A cottage with a cart, a mansion, and a shed among trees that is no house with a yard.</summary>
     private sealed class Models : IWorkedModels
@@ -18,6 +18,9 @@ public sealed class WorkedGroundTests
         {
             Farm => [(Part(0.16f, -0.45f, -0.2f, 0.17f, 0.1f), false), (Part(-0.27f, -0.4f, 0.3f, 0.18f, 0.12f), true)],
             Plantation => [(Part(-0.12f, -0.48f, 0, 0.29f, 0.235f), true)],
+            // A tower, the pump house beside it and the pipe between them, linked.
+            Waterworks => [(Part(0.2f, -0.45f, 0, 0.12f, 0.12f), false), (Part(-0.2f, -0.4f, 0.2f, 0.16f, 0.11f), true),
+                (Part(0, -0.43f, 0.1f, 0.1f, 0.02f), false)],
             _ => [(Part(-0.3f, -0.4f, 0.2f, 0.12f, 0.1f), false)],
         };
 
@@ -34,6 +37,8 @@ public sealed class WorkedGroundTests
             UsualYard(site).Where(b => b != null).Select(b => (new GroundBox(b!.Value.Centre, Vector2.UnitX, Vector2.Zero), b.Value.Half.X));
 
         public int HousePart(WorkedSite site) => Array.FindIndex(Parts(site.Improvement), p => p.House);
+
+        public IReadOnlyList<int> LinksOf(WorkedSite site) => site.Improvement == Waterworks ? [0, 0, 0, 3] : [];
 
         public CropRows RowsOf(string crop) => crop switch
         {
@@ -70,6 +75,8 @@ public sealed class WorkedGroundTests
 
         /// <summary>Edits the terrain, as a refresh of the map does: in a new snapshot, whether or not anything is different.</summary>
         public World Shape(Action<TerrainSnapshot> edit) { edit(_land); return this; }
+
+        public Vector2 Centre(int col, int row) => CentreOf(_land.Grid.HexOf(new TileId(Tile(col, row))));
 
         private Vector2 CentreOf(Hex hex) { var (x, z) = hex.ToPixel(1); return new Vector2((float)x, (float)z); }
 
@@ -121,6 +128,32 @@ public sealed class WorkedGroundTests
         .Road((4, 5), (5, 5), (6, 5)).Shape(s => s.Relief[World.Tile(13, 1)] = ReliefClass.ShallowWater);
 
     private static readonly int Roadside = World.Tile(5, 5), Open = World.Tile(8, 5), Shore = World.Tile(12, 1), Seam = World.Tile(0, 7);
+
+    [Theory]
+    [InlineData(4, 6)]
+    [InlineData(4, 5)]
+    [InlineData(5, 6)]
+    public void A_road_never_moves_linked_parts_apart(int from, int to)
+    {
+        var world = new World().Work(5, 5, Waterworks).Road([.. Enumerable.Range(from, to - from + 1).Select(c => (c, 5))]);
+        world.Refresh();
+        var tile = new TileId(World.Tile(5, 5));
+        var usual = new Models().UsualYard(new WorkedSite(tile, Waterworks, null, world.Centre(5, 5), 0.2f, 0));
+        var moved = world.Kept[tile].Yard!;
+        var parts = moved.Take(3).Select(p => p!.Value).ToArray();
+        // The road does take the ground they usually stand on.
+        Assert.NotEqual(usual[0]!.Value.Centre, parts[0].Centre);
+        float scale = parts[0].Half.X / usual[0]!.Value.Half.X;
+        for (int i = 0; i < 3; i++)
+        {
+            var (a, b) = (usual[i]!.Value, usual[(i + 1) % 3]!.Value);
+            var next = parts[(i + 1) % 3];
+            // The same distance apart, and the same bearing and turn from one another, at the size built.
+            Assert.Equal(Vector2.Distance(a.Centre, b.Centre) * scale, Vector2.Distance(parts[i].Centre, next.Centre), 4);
+            Assert.Equal(Vector2.Dot(b.Centre - a.Centre, a.Along) * scale, Vector2.Dot(next.Centre - parts[i].Centre, parts[i].Along), 4);
+            Assert.Equal(Vector2.Dot(a.Along, b.Along), Vector2.Dot(parts[i].Along, next.Along), 4);
+        }
+    }
 
     [Fact]
     public void Nothing_is_planned_again_while_nothing_changes()

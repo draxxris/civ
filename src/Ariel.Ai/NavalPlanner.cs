@@ -153,7 +153,7 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
         {
             if (!ctx.Alive(unit)) continue;
             ctx.Done.Add(unit.Id);
-            ctx.Issue(new UnloadUnitCommand { Player = ctx.PlayerId, Unit = unit.Id, Destination = landing.Value.Land });
+            ctx.Issue(new UnloadUnitCommand { Player = ctx.PlayerId, Unit = unit.Id, Destination = ctx.Tile(landing.Value.Land) });
         }
     }
 
@@ -199,7 +199,7 @@ internal sealed class NavalPlanner(AiContext ctx, UnitOrders orders, AttackPlann
             if (!ctx.Alive(unit)) continue;
             ctx.Done.Add(unit.Id);
             if (ctx.Grid.Distance(unit.Position, target.Position) == 1 && Assault(unit, target)) continue;
-            ctx.Issue(new UnloadUnitCommand { Player = ctx.PlayerId, Unit = unit.Id, Destination = landing.Land });
+            ctx.Issue(new UnloadUnitCommand { Player = ctx.PlayerId, Unit = unit.Id, Destination = ctx.Tile(landing.Land) });
         }
     }
 

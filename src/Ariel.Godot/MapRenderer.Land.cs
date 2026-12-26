@@ -49,7 +49,9 @@ internal sealed partial class MapRenderer
             {
                 string? known = plot.Bonus is { } there && _session.BonusVisible(there) ? there : null;
                 string? crop = _improvements.CropOf(improvement, known);
-                if ((crop ?? _improvements.FieldsOf(improvement)) != null && !cities.Any(c => c.Tile == tile)) worked[tile] = sites.Count;
+                // Farmland is laid out wherever it is; any other improvement only has something to move where a road runs.
+                bool farmland = (crop ?? _improvements.FieldsOf(improvement)) != null;
+                if ((farmland || routeOf.ContainsKey(tile)) && !cities.Any(c => c.Tile == tile)) worked[tile] = sites.Count;
                 sites.Add(PlaceImprovement(improvement, centre, tile.Value, plot.RiverEdges, fog) with
                 {
                     Crop = crop,

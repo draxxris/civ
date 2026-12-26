@@ -371,3 +371,12 @@ def preview(path: Path, objects, water: bool = False, view=(25, 40)):
     bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(ground)
     bpy.data.objects.remove(cam)
+
+
+def move_carried(ob, move):
+    """Turn or grow the places whose ground carries a bank part's vertices (kit_town.Part._name_places) with its mesh: move takes (x, z)
+    in the game's axes. They are places in the part's own frame, as its vertices are, so a shift of the part leaves them be."""
+    layer = ob.data.uv_layers.get("Carried")
+    for loop in layer.data if layer else []:
+        x, z = move(loop.uv[0], 1 - loop.uv[1])  # glTF counts v the other way
+        loop.uv = (x, 1 - z)

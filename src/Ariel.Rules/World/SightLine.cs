@@ -2,18 +2,11 @@ using Ariel.Game;
 
 namespace Ariel.Rules.World;
 
-/// <summary>Whether sight passes one tile of a ray. A struct, so a sight test allocates nothing.</summary>
-internal interface ISightStep
-{
-    /// <summary>Whether the ray passes the tile; <paramref name="last"/> marks the tile just before the target.</summary>
-    bool Passable(TileId tile, bool last);
-}
-
 /// <summary>Integer center-to-center hex rays. Tied edge rays may pass on either side.
 /// Every shortest wrap image is considered, including ties on narrow maps.</summary>
 internal static class SightLine
 {
-    internal static bool Clear<TStep>(HexGrid grid, TileId observer, TileId target, TStep step) where TStep : struct, ISightStep
+    internal static bool Clear(HexGrid grid, TileId observer, TileId target, SightGeometry.SightStep step)
     {
         var start = grid.HexOf(observer);
         var end = grid.HexOf(target);
@@ -29,8 +22,7 @@ internal static class SightLine
         return false;
     }
 
-    private static bool ClearImage<TStep>(HexGrid grid, Hex start, Hex end, int distance, ref TStep passable)
-        where TStep : struct, ISightStep
+    private static bool ClearImage(HexGrid grid, Hex start, Hex end, int distance, ref SightGeometry.SightStep passable)
     {
         for (int step = 1; step < distance; step++)
         {
@@ -43,8 +35,7 @@ internal static class SightLine
 
     /// <summary>Whether any of the hexes nearest the exact point (q, r) / denominator passes. The point lies in the
     /// cell of four hexes around its floor; all that tie for the least error count.</summary>
-    private static bool AnyNearest<TStep>(HexGrid grid, long q, long r, int denominator, bool last, ref TStep passable)
-        where TStep : struct, ISightStep
+    private static bool AnyNearest(HexGrid grid, long q, long r, int denominator, bool last, ref SightGeometry.SightStep passable)
     {
         int q0 = Floor(q, denominator), r0 = Floor(r, denominator);
         long minimum = long.MaxValue;

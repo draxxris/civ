@@ -50,7 +50,29 @@ internal static class UnitUpgrades
         if (!Replacement(sim, unit.Owner, target)) return "Civilization has a different class replacement";
         if (!MilitaryData.Friendly(sim, unit.Owner, sim.State.PlotAt(unit.Position).Owner)) return "Upgrade requires friendly territory";
         if (!TrainingCity(sim, unit, targetId)) return "No eligible nearby training city";
+        if (ValidateCargo(sim, unit, target) is { } cargoError) return cargoError;
         if (sim.State.PlayerById(unit.Owner).Treasury < Price(sim, unit, target)) return $"Insufficient {Currency.Plural}";
+        return null;
+    }
+    private static string? ValidateCargo(Simulation sim, Unit unit, S.UnitDef target)
+    {
+        if (MilitaryData.Read(sim, unit).TransportId is { } transportId)
+        {
+            var transport = sim.State.FindUnit(transportId);
+            if (transport is null || transport.Health <= 0) return "Transport does not exist";
+            if (UnitService.CargoKindError(MilitaryData.Definition(sim, transport), target) is { } kindError) return kindError;
+        }
+        var cargo = sim.Rules().Units.CargoUnits(sim, unit.Id);
+        if (cargo.Count > 0)
+        {
+            int newCapacity = Math.Max(target.Cargo, target.TotalCargo) + MilitaryData.Effect(MilitaryData.Effects(sim, unit), "cargo");
+            if (cargo.Count > newCapacity) return "Upgraded transport has insufficient cargo capacity";
+            foreach (int cargoId in cargo)
+            {
+                if (UnitService.CargoKindError(target, MilitaryData.Definition(sim, sim.State.UnitById(cargoId))) is { } kindError)
+                    return kindError;
+            }
+        }
         return null;
     }
     private static bool Reachable(Simulation sim, S.UnitDef from, string targetClass, HashSet<string> visited)
@@ -89,9 +111,11 @@ internal static class UnitUpgrades
     internal static void Apply(Simulation sim, Unit unit, string targetId)
     {
         var target = sim.Content.Get<S.UnitDef>(targetId);
+        if (ValidateCargo(sim, unit, target) is { } cargoError) throw new InvalidOperationException(cargoError);
         // The command declares the unit, sight, the treasury and the list's order (UnitStateDomains.UpgradeWrites). A
         // blockade reads its unit's type, so upgrading a blockading unit changes what kept readers see: widen first.
         if (MilitaryData.Read(sim, unit).Activity == UnitActivity.Blockade) sim.WidenWriteWindow();
+        sim.Rules().WorkerBuilds?.Cancel(sim, unit.Owner, unit.Id);
         sim.State.PlayerById(unit.Owner).Treasury -= Price(sim, unit, target);
         var converted = new Unit { Id = unit.Id, Owner = unit.Owner, Type = targetId, Position = unit.Position,
             Experience = Math.Min(unit.Experience, MilitaryData.Constants(sim).MaxExperienceAfterUpgrade), Health = unit.Health,

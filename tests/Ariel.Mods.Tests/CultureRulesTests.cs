@@ -131,7 +131,7 @@ public sealed class CultureRulesTests
         Assert.True(Service<ICityProductionService>(sim).Validate(sim, city.Id, "cities:unit", "culture_probe:unique").Success);
         Assert.False(Service<ICityProductionService>(sim).Validate(sim, city.Id, "cities:unit", "culture_probe:base").Success);
         Assert.Equal("culture_probe:unique", Service<ICityConscriptService>(sim).Calculate(sim, city.Id)!.UnitId);
-        state.Disorder = true; // No culture spread or accumulation can mask the decay boundary.
+        state.AddDisorder("test"); // No culture spread or accumulation can mask the decay boundary.
         Assert.Equal(16, Service<ICityCultureService>(sim).OwnerCulturePercent(sim, city.Id));
         sim.State.Turn = boundary - 1;
         sim.AdvanceTurn();
@@ -155,7 +155,7 @@ public sealed class CultureRulesTests
         sim.State.RebuildIndexes();
         TileId At(int column) => sim.State.Grid.TileAt(column, 1);
         var rival = AddCity(sim, 1, At(0).Value); rival.Culture = 1_000_000;
-        rival.Extensions.Get<CityRuleState>(sim.Content)!.Disorder = true; // only player 0's city spreads
+        rival.Extensions.Get<CityRuleState>(sim.Content)!.AddDisorder("test"); // only player 0's city spreads
         var spreader = AddCity(sim, 0, At(6).Value); spreader.Culture = 1_000_000;
         sim.State.SetWar(0, 1, true);
         foreach (int column in new[] { 1, 2, 4 }) sim.State.Plots[At(column).Value].Culture[1] = 1000;

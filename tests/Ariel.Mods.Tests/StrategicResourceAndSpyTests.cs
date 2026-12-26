@@ -4,7 +4,7 @@ using Ariel.Content.Schema;
 using Ariel.Game;
 using Ariel.Modding;
 using Xunit;
-using static Ariel.Mods.Tests.AiBindings;
+using Ariel.Ai;
 
 namespace Ariel.Mods.Tests;
 
@@ -136,8 +136,8 @@ public sealed class StrategicResourceAndSpyTests
             p.Route = "world:route_route_road";
         }
 
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        Call(NewAi(sim, "DiplomacyPlanner", ctx), "Plan");
+        var ctx = new AiContext(sim, 0);
+        new DiplomacyPlanner(ctx).Plan();
 
         var deals = sim.Rules().Diplomacy.Deals(sim);
         Assert.Contains(deals, d => d.Proposer == 0 && d.Recipient == 1

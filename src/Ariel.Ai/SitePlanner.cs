@@ -337,7 +337,7 @@ internal sealed class SitePlanner
                 if (values[t.Value] < 0) values[t.Value] = PlotValue(ctx, t);
     }
 
-    private static int[] BuildTileValues(AiContext ctx) =>
+    internal static int[] BuildTileValues(AiContext ctx) =>
         ParallelScoring.For(ctx.Sim, ctx.Sim.State.Plots.Length, ParallelPlots, tile => PlotValue(ctx, new TileId(tile)));
 
     /// <summary>A plot's worth as part of a city site. A resource adds its own worth and half what resource valuers

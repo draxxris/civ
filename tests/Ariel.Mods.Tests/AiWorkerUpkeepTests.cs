@@ -2,7 +2,6 @@ using Ariel.Ai;
 using Ariel.Content;
 using Ariel.Game;
 using Xunit;
-using static Ariel.Mods.Tests.AiBindings;
 
 namespace Ariel.Mods.Tests;
 
@@ -34,8 +33,8 @@ public sealed class AiWorkerUpkeepTests(EconomySeamMods mods) : IClassFixture<Ec
 
     private static UnitMission? Mission(Simulation sim, int worker)
     {
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var missions = (SortedDictionary<int, UnitMission>)Call(NewAi(sim, "WorkerPlanner", ctx), "EvaluateMissions")!;
+        var ctx = new AiContext(sim, 0);
+        var missions = new WorkerPlanner(ctx).EvaluateMissions();
         return missions.GetValueOrDefault(worker);
     }
 

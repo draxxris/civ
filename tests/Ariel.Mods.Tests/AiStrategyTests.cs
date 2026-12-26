@@ -5,7 +5,7 @@ using Ariel.Game;
 using Xunit;
 using CivicDef = Ariel.Content.Schema.CivicDef;
 using TechDef = Ariel.Content.Schema.TechDef;
-using static Ariel.Mods.Tests.AiBindings;
+using Ariel.Ai;
 
 namespace Ariel.Mods.Tests;
 
@@ -24,24 +24,24 @@ public sealed class AiStrategyTests(LoadedMods mods) : IClassFixture<LoadedMods>
             AddUnit(game, 0, "military:warrior", 4, 4);
             AddUnit(game, 0, "military:warrior", 4, 4);
         });
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var sites = NewAi(sim, "SitePlanner", ctx);
-        Assert.False((bool)Call(sites, "WantsMoreCities", 0, 0)!);
+        var ctx = new AiContext(sim, 0);
+        var sites = new SitePlanner(ctx);
+        Assert.False(sites.WantsMoreCities(0, 0));
 
         sim.State.Cities[0].Population = 14;
-        Call(ctx, "Refresh");
-        var view = Call(ctx, "ViewOf", sim.State.Cities[0])!;
-        Assert.True(Property<int>(view, "HappyMargin") <= 0);
-        Assert.True((bool)Call(sites, "WantsMoreCities", 0, 0)!);
+        ctx.Refresh();
+        var view = ctx.ViewOf(sim.State.Cities[0]);
+        Assert.True(view.HappyMargin <= 0);
+        Assert.True(sites.WantsMoreCities(0, 0));
     }
 
     [Fact]
     public void Land_near_a_rival_is_claimed_early_and_avoided_late()
     {
         var sim = Scenario(new(20, 12, true), game => { game.State.Turn = 50; AddCity(game, 0, 4, 4); });
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var sites = NewAi(sim, "SitePlanner", ctx);
-        int Value(int distance) => (int)Call(sites, "ContestedValue", distance)!;
+        var ctx = new AiContext(sim, 0);
+        var sites = new SitePlanner(ctx);
+        int Value(int distance) => sites.ContestedValue(distance);
         Assert.True(Value(2) > Value(6));
         Assert.True(Value(6) > 0);
         Assert.Equal(0, Value(8));
@@ -54,9 +54,8 @@ public sealed class AiStrategyTests(LoadedMods mods) : IClassFixture<LoadedMods>
     {
         var sim = Scenario(new(8, 8, true), game => AddCity(game, 0, 4, 4));
         var city = sim.State.Cities[0];
-        object View(long production) => NewAi(sim, "CityView", city, new YieldVector(2, production, 2), 0, 0, 0, 0);
-        long Cost(int cost, long production) =>
-            (long)AiType(sim, "CityPlanner").GetMethod("BuildCost")!.Invoke(null, [cost, View(production)])!;
+        CityView View(long production) => new(city, new YieldVector(2, production, 2), 0, 0, 0, 0);
+        long Cost(int cost, long production) => CityPlanner.BuildCost(cost, View(production));
         Assert.Equal(160, Cost(100, 10));
         Assert.Equal(160, Cost(100, 7));
         // 50 turns: 35 turns past the limit add 35/15 of the cost.
@@ -73,12 +72,12 @@ public sealed class AiStrategyTests(LoadedMods mods) : IClassFixture<LoadedMods>
             game.State.Cities[1].ProductionQueue.Add(new("cities:unit", "military:settler"));
             game.State.Cities[2].ProductionQueue.Add(new("cities:building", "cities:elder_council"));
         });
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var army = NewAi(sim, "ArmyPlan", ctx);
-        var cities = NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), army);
-        var hurry = NewAi(sim, "HurryPlanner", ctx, cities);
+        var ctx = new AiContext(sim, 0);
+        var army = new ArmyPlan(ctx);
+        var cities = new CityPlanner(ctx, new SitePlanner(ctx), army);
+        var hurry = new HurryPlanner(ctx, cities);
         int Urgency(City city, int threat) =>
-            (int)Call(hurry, "Urgency", NewAi(sim, "CityView", city, new YieldVector(2, 2, 2), 0, 0, threat, 0))!;
+            hurry.Urgency(new CityView(city, new YieldVector(2, 2, 2), 0, 0, threat, 0));
         Assert.Equal(3, Urgency(sim.State.Cities[0], 4));
         Assert.Equal(0, Urgency(sim.State.Cities[0], 0));
         Assert.Equal(2, Urgency(sim.State.Cities[1], 0));
@@ -88,28 +87,26 @@ public sealed class AiStrategyTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [Fact]
     public void Wartime_values_cheap_armies_and_low_weariness()
     {
-        var sim = Scenario(new(8, 8, true), game => AddCity(game, 0, 4, 4));
-        var warValue = AiType(sim, "CivicPlanner").GetMethod("WarValue")!;
         static ImmutableArray<ModifierEffect> Weariness(int percent) =>
             [new() { Scope = ModifierScope.City, Key = "cities:war_weariness_percent", Amount = percent }];
         var militarist = new CivicDef { Id = "test:militarist", BaseFreeMilitaryUnits = 2, Effects = Weariness(-50) };
         var pacifist = new CivicDef { Id = "test:pacifist", Effects = Weariness(50) };
-        Assert.Equal(2 * 4 + 50 / 5, (int)warValue.Invoke(null, [militarist, 1])!);
-        Assert.True((int)warValue.Invoke(null, [pacifist, 1])! < 0);
+        Assert.Equal(2 * 4 + 50 / 5, CivicPlanner.WarValue(militarist, 1));
+        Assert.True(CivicPlanner.WarValue(pacifist, 1) < 0);
     }
 
     [Fact]
     public void Research_goals_only_raise_techs_that_can_be_chosen_now()
     {
         var sim = Scenario(new(12, 8, true), game => AddCity(game, 0, 4, 4));
-        var ctx = NewAi(sim, "AiContext", sim, 0);
+        var ctx = new AiContext(sim, 0);
         var research = sim.Rules().Research;
         var selectable = sim.Content.Get<TechDef>().All.Where(t => !t.Disable && research.ValidateSelection(sim, 0, t.Id).Success)
             .Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         Assert.NotEmpty(selectable);
-        var planner = NewAi(sim, "ResearchPlanner", ctx);
-        var goals = (Dictionary<string, long>)Call(planner, "GoalScores", research.Costs(sim, sim.TeamOf(0).Id),
-            new HashSet<string>(StringComparer.Ordinal), selectable, new Dictionary<string, long>(StringComparer.Ordinal))!;
+        var planner = new ResearchPlanner(ctx);
+        var goals = planner.GoalScores(research.Costs(sim, sim.TeamOf(0).Id),
+            new HashSet<string>(StringComparer.Ordinal), selectable, new Dictionary<string, long>(StringComparer.Ordinal));
         Assert.NotEmpty(goals);
         Assert.All(goals, goal => Assert.Contains(goal.Key, selectable));
         Assert.All(goals.Values, score => Assert.True(score > 0));

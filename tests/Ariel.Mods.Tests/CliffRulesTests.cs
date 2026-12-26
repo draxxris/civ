@@ -23,7 +23,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Service<IVisibilityService>(sim).Recompute(sim);
         return unit;
     }
-    private static MoveUnitPathCommand Move(Unit unit, Hex destination) => new() { Player = unit.Owner, Unit = unit.Id, Path = [destination] };
+    private static MoveUnitPathCommand Move(Simulation sim, Unit unit, Hex destination) => new() { Player = unit.Owner, Unit = unit.Id, Path = [sim.State.Grid.TileAt(destination)] };
 
     [Theory]
     [InlineData("world:continents")]
@@ -171,7 +171,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                 {
                     if ((LiftMask(sim, high) & (1 << direction)) == 0 || Water(sim, grid.Neighbor(high, direction)!.Value)) continue;
                     var (from, to) = corners.Ends(high, direction);
-                    foreach (int corner in new[] { from, to })
+                    foreach (var corner in new[] { from, to })
                     {
                         int count = corners.Edges(corner, edges);
                         var rivers = new List<CornerEdge>();
@@ -180,7 +180,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                         var only = rivers[0];
                         var across = grid.Neighbor(only.Tile, only.Direction);
                         bool face = only.Tile == high && only.Direction == direction
-                            || across == high && (only.Direction + 3) % 6 == direction;
+                            || across == high && HexGrid.OppositeDirection(only.Direction) == direction;
                         Assert.False(!face && (only.Tile == high || across == high),
                             $"{generator} seed {seed}: a river ends on the brink of the cliff on tile {high.Value} edge {direction}");
                     }
@@ -210,7 +210,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                 {
                     if ((LiftMask(sim, high) & (1 << direction)) == 0 || Water(sim, grid.Neighbor(high, direction)!.Value)) continue;
                     var (from, to) = corners.Ends(high, direction);
-                    foreach (int corner in new[] { from, to })
+                    foreach (var corner in new[] { from, to })
                     {
                         int count = corners.Edges(corner, edges), cliffs = 0;
                         bool river = false;
@@ -261,7 +261,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                     if (Level(high, direction) is not { } level) continue;
                     var (from, to) = corners.Ends(high, direction);
                     bool lowerAtBoth = true;
-                    foreach (int corner in new[] { from, to })
+                    foreach (var corner in new[] { from, to })
                     {
                         int count = corners.Edges(corner, edges);
                         bool lower = false;
@@ -340,11 +340,11 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                     for (int d = 0; d < 6; d++)
                         if ((LiftMask(sim, tile) & (1 << d)) != 0 && Water(sim, grid.Neighbor(tile, d)!.Value) == sea)
                             edges.Add((tile, d));
-                var at = new Dictionary<int, List<int>>();
+                var at = new Dictionary<CornerId, List<int>>();
                 for (int i = 0; i < edges.Count; i++)
                 {
                     var (from, to) = corners.Ends(edges[i].High, edges[i].Direction);
-                    foreach (int corner in new[] { from, to })
+                    foreach (var corner in new[] { from, to })
                         (at.TryGetValue(corner, out var list) ? list : at[corner] = []).Add(i);
                 }
                 var seen = new bool[edges.Count];
@@ -358,7 +358,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
                     {
                         high.Add(edges[i].High.Value);
                         var (from, to) = corners.Ends(edges[i].High, edges[i].Direction);
-                        foreach (int corner in new[] { from, to })
+                        foreach (var corner in new[] { from, to })
                             foreach (int j in at[corner])
                                 if (!seen[j]) { seen[j] = true; stack.Push(j); }
                     }
@@ -384,7 +384,7 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var cargo = Add(sim, 39, "military:warrior");
         if (amphibious) cargo.Promotions.Add("military:amphibious");
         SetCliff(sim, new(39), 0, true);
-        var boarding = Move(cargo, ship.Position);
+        var boarding = Move(sim, cargo, ship.Position);
         var hash = sim.ComputeHash();
         Assert.False(sim.TryApply(boarding, out var error)); Assert.Equal("Cliff", error);
         Assert.Equal(hash, sim.ComputeHash());
@@ -394,15 +394,15 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         // The next coast edge is a beach: walk around, then board the same transport.
         var beach = sim.State.Grid.Neighbors(new TileId(40)).First(t => t != new TileId(39) && !Water(sim, t)
             && sim.State.Grid.Neighbors(new TileId(39)).Contains(t));
-        Assert.True(sim.TryApply(Move(cargo, sim.State.Grid.HexOf(beach)), out error), error);
+        Assert.True(sim.TryApply(Move(sim, cargo, sim.State.Grid.HexOf(beach)), out error), error);
         cargo.MovesLeft = 120;
         Assert.True(sim.TryApply(boarding, out error), error);
         Assert.Equal(ship.Id, cargo.Extensions.Get<MilitaryUnitState>(sim.Content)!.TransportId);
         cargo.MovesLeft = 120;
         var cliffLand = sim.State.Grid.HexOf(new(39));
         Assert.Equal("Cliff", Service<IUnitService>(sim).ValidateUnload(sim, 0, cargo.Id, cliffLand));
-        Assert.False(sim.TryApply(Move(cargo, cliffLand), out error)); Assert.Equal("Cliff", error);
-        Assert.True(sim.TryApply(new UnloadUnitCommand { Player = 0, Unit = cargo.Id, Destination = sim.State.Grid.HexOf(beach) }, out error), error);
+        Assert.False(sim.TryApply(Move(sim, cargo, cliffLand), out error)); Assert.Equal("Cliff", error);
+        Assert.True(sim.TryApply(new UnloadUnitCommand { Player = 0, Unit = cargo.Id, Destination = beach }, out error), error);
         Assert.Null(cargo.Extensions.Get<MilitaryUnitState>(sim.Content)!.TransportId);
     }
 
@@ -418,14 +418,14 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var enemy = Add(sim, 39, "military:warrior", 1);
         sim.State.SetWar(0, 1, true);
         SetCliff(sim, new(39), 0, true);
-        Assert.False(sim.TryApply(Move(cargo, enemy.Position), out error)); Assert.Equal("Cliff", error);
+        Assert.False(sim.TryApply(Move(sim, cargo, enemy.Position), out error)); Assert.Equal("Cliff", error);
         SetCliff(sim, new(39), 0, false);
-        Assert.Null(Move(cargo, enemy.Position).Validate(sim)); // Same assault is legal via a beach.
+        Assert.Null(Move(sim, cargo, enemy.Position).Validate(sim)); // Same assault is legal via a beach.
         SetCliff(sim, new(39), 0, true);
         var gunship = Add(sim, 41, "military:gunship");
         SetCliff(sim, new(40), 0, true);
-        Assert.True(sim.TryApply(Move(gunship, ship.Position), out error), error);
-        Assert.True(sim.TryApply(Move(gunship, sim.State.Grid.HexOf(new(41))), out error), error);
+        Assert.True(sim.TryApply(Move(sim, gunship, ship.Position), out error), error);
+        Assert.True(sim.TryApply(Move(sim, gunship, sim.State.Grid.HexOf(new(41))), out error), error);
     }
 
     [Fact]
@@ -438,12 +438,12 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         sim.State.AddCity(city);
         SetCliff(sim, new(39), 0, true);
         var ship = Add(sim, 39, "military:cog");
-        Assert.False(sim.TryApply(Move(ship, city.Position), out var error)); Assert.Equal("Cliff", error);
+        Assert.False(sim.TryApply(Move(sim, ship, city.Position), out var error)); Assert.Equal("Cliff", error);
         var beachShip = Add(sim, 41, "military:cog");
-        Assert.True(sim.TryApply(Move(beachShip, city.Position), out error), error);
-        Assert.False(sim.TryApply(Move(beachShip, ship.Position), out error)); Assert.Equal("Cliff", error);
+        Assert.True(sim.TryApply(Move(sim, beachShip, city.Position), out error), error);
+        Assert.False(sim.TryApply(Move(sim, beachShip, ship.Position), out error)); Assert.Equal("Cliff", error);
         beachShip.MovesLeft = 240;
-        Assert.True(sim.TryApply(Move(beachShip, sim.State.Grid.HexOf(new(41))), out error), error);
+        Assert.True(sim.TryApply(Move(sim, beachShip, sim.State.Grid.HexOf(new(41))), out error), error);
     }
 
     [Fact]
@@ -507,10 +507,10 @@ public sealed class CliffRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Equal(1, LiftMask(sim, new(39)));
         Assert.Equal(0, LiftMask(sim, new(40)));
         var warrior = Add(sim, 39, "military:warrior");
-        Assert.False(sim.TryApply(Move(warrior, sim.State.Grid.HexOf(new(40))), out var error));
+        Assert.False(sim.TryApply(Move(sim, warrior, sim.State.Grid.HexOf(new(40))), out var error));
         Assert.Equal("Cliff", error);
         var gunship = Add(sim, 39, "military:gunship");
-        Assert.True(sim.TryApply(Move(gunship, sim.State.Grid.HexOf(new(40))), out error), error);
+        Assert.True(sim.TryApply(Move(sim, gunship, sim.State.Grid.HexOf(new(40))), out error), error);
     }
 
     [Fact]

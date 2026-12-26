@@ -53,7 +53,13 @@ internal sealed class PlayerEconomy(CityCommerce commerce) : IPlayerEconomyServi
         var owned = EconomyData.Cities(sim, player).ToArray();
         var inputs = new CityCommerce.Inputs[owned.Length];
         if (owned.Length >= 10 && !sim.IsParallelAiTurn)
-            Parallel.For(0, owned.Length, i => inputs[i] = commerce.Read(sim, owned[i].Id));
+        {
+            var token = sim.CaptureReadSpan();
+            Parallel.For(0, owned.Length,
+                () => sim.JoinReadSpan(token),
+                (i, _, workerSpan) => { inputs[i] = commerce.Read(sim, owned[i].Id); return workerSpan; },
+                workerSpan => workerSpan.Dispose());
+        }
         else
             for (int i = 0; i < owned.Length; i++) inputs[i] = commerce.Read(sim, owned[i].Id);
         for (int c = 0; c < owned.Length; c++)
@@ -82,7 +88,13 @@ internal sealed class PlayerEconomy(CityCommerce commerce) : IPlayerEconomyServi
         var owned = EconomyData.Cities(sim, player).ToArray();
         var cities = new CityCommerce.Inputs[owned.Length];
         if (owned.Length >= 10 && !sim.IsParallelAiTurn)
-            Parallel.For(0, owned.Length, i => cities[i] = commerce.Read(sim, owned[i].Id));
+        {
+            var token = sim.CaptureReadSpan();
+            Parallel.For(0, owned.Length,
+                () => sim.JoinReadSpan(token),
+                (i, _, workerSpan) => { cities[i] = commerce.Read(sim, owned[i].Id); return workerSpan; },
+                workerSpan => workerSpan.Dispose());
+        }
         else
             for (int i = 0; i < owned.Length; i++) cities[i] = commerce.Read(sim, owned[i].Id);
         long expenses = RecurringCosts.Calculate(sim, player, []);

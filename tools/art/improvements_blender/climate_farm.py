@@ -30,9 +30,9 @@ STEPS = 10                     # of a hoop, from foot to foot
 BAND = math.radians(70)        # the glass outside begins at this angle on either side of the ridge
 SILL = 0.03                    # how thick the low wall is
 
-TUNNEL = (0.0, 0.235)
-ROOM = (0.075, 0.6)
-TANK = (0.335, 0.585)
+TUNNEL = (0.0, 0.1)
+ROOM = (-0.06, 0.53)
+TANK = (0.4, 0.52)
 
 
 def lamp(hex_colour, k=1.0):
@@ -301,13 +301,15 @@ def tunnel():
 
 ROOM_W, ROOM_D, ROOM_R = 0.142, 0.098, 0.034  # half its width and depth, and its corners' radius
 DOOR = 0.075                   # its right end, from here on, has the door and no window
+LEFT = -ROOM_W + 0.046         # its left wall, a pane's width in from where the right one is mirrored
 
 
 def outline(grow):
     """The plan of the plant room, larger by grow all round: its corners round, its front cut where the windows end."""
     w, d, r = ROOM_W + grow, ROOM_D + grow, max(0.004, ROOM_R + grow)
+    left = LEFT - grow
     plan = []
-    for cx, cz, first in ((w - r, d - r, 0), (-w + r, d - r, 90), (-w + r, -d + r, 180), (w - r, -d + r, 270)):
+    for cx, cz, first in ((w - r, d - r, 0), (left + r, d - r, 90), (left + r, -d + r, 180), (w - r, -d + r, 270)):
         plan += [(cx + math.cos(math.radians(first + 30 * k)) * r, cz + math.sin(math.radians(first + 30 * k)) * r) for k in range(4)]
         if first == 0:
             plan.append((DOOR - 0.03, d))
@@ -334,16 +336,16 @@ def plant_room():
             kind, colour = (GLASS, shade(PANES[(i * 3) % 4], 1.2)) if window else (GLOW, PANEL) if k == 2 else (PAINT, CONCRETE if k < 2 else SHADED if k == 5 else WHITE[2] if k > 6 else WHITE[0])
             b.smooth([b.facet(quad, away, kind, colour)])
     b.facet(rings[-1], (0, 1, 0), PAINT, WHITE[2])
-    front, left = ROOM_D - 0.004, -ROOM_W + 0.004
-    for x in (-0.108, -0.062, -0.016, 0.03):  # bars between the panes
+    front, left = ROOM_D - 0.004, LEFT + 0.004
+    for x in (-0.062, -0.016, 0.03):  # bars between the panes
         b.box(x - 0.003, x + 0.003, 0.05, 0.1, front - 0.006, front + 0.001, PAINT, WHITE[2])
     for z in (-0.024, 0.022, 0.066):
         b.box(left - 0.001, left + 0.006, 0.05, 0.1, z - 0.003, z + 0.003, PAINT, WHITE[2])
     b.slab(0.052, 0.102, 0.01, 0.104, ROOM_D - 0.01, ROOM_D + 0.004, PAINT, TRIM, bevel=0.003, edge=TRIM_EDGE)  # the door
     b.slab(0.059, 0.095, 0.012, 0.097, ROOM_D - 0.01, ROOM_D + 0.0065, PAINT, SHADED, bevel=0.002, edge=WHITE[2])
     b.facet([(0.066, 0.056, ROOM_D + 0.007), (0.088, 0.056, ROOM_D + 0.007), (0.088, 0.088, ROOM_D + 0.007), (0.066, 0.088, ROOM_D + 0.007)], (0, 0, 1), GLASS, PANES[1])
-    b.slab(-0.085, -0.02, 0.15, 0.17, -0.034, 0.02, PAINT, WHITE[1], bevel=0.005, edge=WHITE[2])  # the air plant on the roof
-    b.facet([(-0.078, 0.1705, -0.027), (-0.027, 0.1705, -0.027), (-0.027, 0.1705, 0.013), (-0.078, 0.1705, 0.013)], (0, 1, 0), PAINT, STEEL)
+    b.slab(-0.039, 0.026, 0.15, 0.17, -0.034, 0.02, PAINT, WHITE[1], bevel=0.005, edge=WHITE[2])  # the air plant on the roof
+    b.facet([(-0.032, 0.1705, -0.027), (0.019, 0.1705, -0.027), (0.019, 0.1705, 0.013), (-0.032, 0.1705, 0.013)], (0, 1, 0), PAINT, STEEL)
     return finished(p)
 
 
@@ -373,11 +375,10 @@ def tank():
     def flange(at, way, radius=0.0145):
         at, way = Vector(at), Vector(way).normalized() * 0.006
         b.tube(at - way, at + way, radius + 0.008, PAINT, TRIM, n=8)
-    # Straight to the plant room, and the same on the other side, closed: laid out left for right, that one leads to the plant room.
+    # A closed stub on the right side.
     y = 0.05
-    for s in (-1, 1):
-        run([(s * (r - 0.01), y, 0.01), (s * (r + 0.036), y, 0.01)], 0.017)
-        flange((s * (r + 0.012), y, 0.01), (1, 0, 0), 0.017)
+    run([(r - 0.01, y, 0.01), (r + 0.036, y, 0.01)], 0.017)
+    flange((r + 0.012, y, 0.01), (1, 0, 0), 0.017)
     # out of the front, along it, and down
     run([(-0.012, y, r - 0.012), (-0.012, y, r + 0.022), (-0.019, y, r + 0.035), (-0.032, y, r + 0.04), (-0.078, y, r + 0.04), (-0.091, y - 0.005, r + 0.04), (-0.096, y - 0.018, r + 0.04), (-0.096, -0.04, r + 0.04)])
     flange((-0.012, y, r + 0.006), (0, 0, 1))

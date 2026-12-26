@@ -8891,7 +8891,7 @@
       ]
     },
     "riverTrade": false,
-    "strategy": "{color:tech_text}Mountaineering{/color} allows units to cross Peaks and enables the construction of {color:building_text}Machu Picchu{/color}.",
+    "strategy": "{color:tech_text}Mountaineering{/color} allows units to cross Peaks.",
     "techTrading": false,
     "trade": true,
     "tradeTerrains": {},

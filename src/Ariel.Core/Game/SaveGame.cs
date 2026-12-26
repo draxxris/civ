@@ -53,7 +53,9 @@ public static class SaveGame
         CanonicalJson.ValidateIntegers(json);
         save.State.RebuildIndexes();
         var rng = DeterministicRng.Restore(save.Rng[0], save.Rng[1], save.Rng[2], save.Rng[3]);
-        return new Simulation(content, WithMapOptionDefaults(content, save.Settings), save.State, rng);
+        var sim = new Simulation(content, WithMapOptionDefaults(content, save.Settings), save.State, rng);
+        sim.ValidateLoaded();
+        return sim;
     }
 
     /// <summary>A save written before its generator declared an option, or before saves carried map options at all,

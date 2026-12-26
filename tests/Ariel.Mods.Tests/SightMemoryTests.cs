@@ -195,7 +195,7 @@ public sealed class SightMemoryTests(LoadedMods mods) : IClassFixture<LoadedMods
         Assert.False(sim.State.Plots[grid.TileAt(6, 3).Value].Visible.Contains(0));
         sim.State.Units.Clear(); sim.State.RebuildIndexes();
         var military = sim.State.Extensions.Get<MilitaryGameState>(sim.Content)!;
-        military.ReconSights.Add(new(0, grid.HexOf(a), 2));
+        military.AddReconSight(new(0, a, 2));
         sight.Recompute(sim);
         Assert.True(sim.State.Plots[b.Value].Visible.Contains(0));
         Assert.False(sim.State.Plots[grid.TileAt(6, 3).Value].Visible.Contains(0));
@@ -310,7 +310,7 @@ public sealed class SightMemoryTests(LoadedMods mods) : IClassFixture<LoadedMods
         sim.TeamOf(1).Techs.Add("research:optics");
         sim.State.AddCity(new City { Id = sim.State.NextCityId++, Owner = 1, Position = grid.HexOf(grid.TileAt(10, 7)),
             Name = "Watch Port", Population = 4, Buildings = ["cities:granary"] });
-        sim.State.Extensions.Get<MilitaryGameState>(sim.Content)!.ReconSights.Add(new(0, grid.HexOf(grid.TileAt(9, 0)), 1));
+        sim.State.Extensions.Get<MilitaryGameState>(sim.Content)!.AddReconSight(new(0, grid.TileAt(9, 0), 1));
         var forks = Enumerable.Range(0, 3).Select(_ => sim.ForkSpeculative()).ToArray();
         forks[1].TeamOf(1).Techs.Remove("research:optics");
         forks[1].TeamOf(0).Techs.Add("research:optics");
@@ -318,7 +318,7 @@ public sealed class SightMemoryTests(LoadedMods mods) : IClassFixture<LoadedMods
         Relief(forks[2].State.Plots[grid.TileAt(4, 3).Value], PlotKind.Peak);
         forks[2].State.Plots[grid.TileAt(4, 3).Value].Height = Levels.Peak;
 // Canonical hashes include the map's latitude band, zero-valued cliff fields, sight, memory (with each remembered city's era), city and recon state.
-        ulong[] expectedHashes = [11637505485319286912UL, 11110144739338650900UL, 11658382750709144757UL];
+        ulong[] expectedHashes = [15692332286023227824UL, 1209782528683602116UL, 9553178439495398501UL];
         ulong parentHash = sim.ComputeHash();
         var rng = sim.Rng.State;
         Parallel.For(0, forks.Length, i =>

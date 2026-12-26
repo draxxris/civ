@@ -74,8 +74,8 @@ public sealed class ContinentalLayoutTests(LoadedMods mods) : IClassFixture<Load
                     {
                         // Each river edge is listed on both of its tiles, so each end counts it twice.
                         var (from, to) = corners.Ends(tile, d);
-                        riverEdges[from]++;
-                        riverEdges[to]++;
+                        riverEdges[from.Value]++;
+                        riverEdges[to.Value]++;
                     }
             forks += riverEdges.Count(n => n / 2 >= 3);
         }

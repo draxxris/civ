@@ -159,7 +159,7 @@ internal static class RiverGenerator
             if (i + 1 < course.Count)
             {
                 if (Shared(grid, corners, tile, course[i + 1]) is not var (p, q)) break;
-                stop = c => c == p || c == q;
+                stop = c => c == p.Value || c == q.Value;
             }
             else stop = c => Wet(corners, land, c);
             List<int>? way;
@@ -167,11 +167,11 @@ internal static class RiverGenerator
             {
                 // The source: whichever end of the first shared edge gives the shorter way around the second tile.
                 if (Shared(grid, corners, course[0], tile) is not var (a, b)) break;
-                var (fromA, fromB) = (Around(grid, corners, land, tile, a, stop), Around(grid, corners, land, tile, b, stop));
+                var (fromA, fromB) = (Around(grid, corners, land, tile, a.Value, stop), Around(grid, corners, land, tile, b.Value, stop));
                 bool useA = fromB is null || (fromA is not null && fromA.Count <= fromB.Count);
                 way = useA ? fromA : fromB;
                 if (way is null) break;
-                chain.Add(useA ? a : b);
+                chain.Add(useA ? a.Value : b.Value);
             }
             else way = Around(grid, corners, land, tile, chain[^1], stop);
             if (way is null) break;
@@ -187,19 +187,15 @@ internal static class RiverGenerator
     }
 
     /// <summary>The ends of the edge two tiles share, or null when they are not neighbours.</summary>
-    private static (int, int)? Shared(HexGrid grid, HexCorners corners, TileId a, TileId b)
-    {
-        for (int d = 0; d < 6; d++)
-            if (grid.Neighbor(a, d) == b) return corners.Ends(a, d);
-        return null;
-    }
+    private static (CornerId, CornerId)? Shared(HexGrid grid, HexCorners corners, TileId a, TileId b) =>
+        grid.DirectionTo(a, b) is { } d ? corners.Ends(a, d) : null;
 
     /// <summary>The corners passed going around a tile from its corner <paramref name="from"/>, the shorter way along edges
     /// with land on both sides, to the first that <paramref name="stop"/> accepts (none when <paramref name="from"/> is
     /// one), or null when neither way gets there.</summary>
     private static List<int>? Around(HexGrid grid, HexCorners corners, bool[] land, TileId tile, int from, Func<int, bool> stop)
     {
-        int start = Enumerable.Range(0, 6).FirstOrDefault(k => corners.Of(tile, k) == from, -1);
+        int start = Enumerable.Range(0, 6).FirstOrDefault(k => corners.Of(tile, k).Value == from, -1);
         if (start < 0) return null;
         List<int>? best = null;
         foreach (int step in new[] { 1, 5 })
@@ -207,15 +203,15 @@ internal static class RiverGenerator
             var way = new List<int>();
             int k = start;
             bool open = true;
-            while (!stop(corners.Of(tile, k)) && way.Count < 6)
+            while (!stop(corners.Of(tile, k).Value) && way.Count < 6)
             {
                 // Corner k starts edge k and ends edge k - 1.
                 int edge = step == 1 ? k : (k + 5) % 6;
                 if (grid.Neighbor(tile, edge) is not { } other || !land[other.Value]) { open = false; break; }
                 k = (k + step) % 6;
-                way.Add(corners.Of(tile, k));
+                way.Add(corners.Of(tile, k).Value);
             }
-            if (open && stop(corners.Of(tile, k)) && (best is null || way.Count < best.Count)) best = way;
+            if (open && stop(corners.Of(tile, k).Value) && (best is null || way.Count < best.Count)) best = way;
         }
         return best;
     }
@@ -242,22 +238,23 @@ internal static class RiverGenerator
         Span<CornerEdge> edges = stackalloc CornerEdge[3];
         for (int corner = 0; corner < corners.Count; corner++)
         {
-            if (!corners.IsCorner(corner) || !Wet(corners, land, corner) || !Drains(corners, grid, land, corner)) continue;
+            if (!corners.IsCorner(new CornerId(corner)) || !Wet(corners, land, corner) || !Drains(corners, grid, land, corner)) continue;
             reach[corner] = 0;
             queue.Enqueue(corner, (Level(corner), corner));
         }
         while (queue.TryDequeue(out int corner, out var priority))
         {
-            int count = corners.Edges(corner, edges);
+            int count = corners.Edges(new CornerId(corner), edges);
             for (int i = 0; i < count; i++)
             {
                 var e = edges[i];
-                if (reach[e.Other] >= 0 || !Dry(grid, land, e)) continue;
-                if (channelDown.TryGetValue(e.Other, out int below) && below != corner) continue;
-                reach[e.Other] = reach[corner] + 1;
-                down[e.Other] = corner;
-                edge[e.Other] = e.Tile.Value * 6 + e.Direction;
-                queue.Enqueue(e.Other, (Math.Max(priority.Level, Level(e.Other)), e.Other));
+                int other = e.Other.Value;
+                if (reach[other] >= 0 || !Dry(grid, land, e)) continue;
+                if (channelDown.TryGetValue(other, out int below) && below != corner) continue;
+                reach[other] = reach[corner] + 1;
+                down[other] = corner;
+                edge[other] = e.Tile.Value * 6 + e.Direction;
+                queue.Enqueue(other, (Math.Max(priority.Level, Level(other)), other));
             }
         }
         return new(down, edge, reach);
@@ -267,7 +264,7 @@ internal static class RiverGenerator
     private static bool Wet(HexCorners corners, bool[] land, int corner)
     {
         Span<TileId> tiles = stackalloc TileId[3];
-        int count = corners.Tiles(corner, tiles);
+        int count = corners.Tiles(new CornerId(corner), tiles);
         for (int i = 0; i < count; i++)
             if (!land[tiles[i].Value]) return true;
         return false;
@@ -277,7 +274,7 @@ internal static class RiverGenerator
     private static bool Drains(HexCorners corners, HexGrid grid, bool[] land, int corner)
     {
         Span<CornerEdge> edges = stackalloc CornerEdge[3];
-        int count = corners.Edges(corner, edges);
+        int count = corners.Edges(new CornerId(corner), edges);
         for (int i = 0; i < count; i++)
             if (Dry(grid, land, edges[i])) return true;
         return false;
@@ -291,7 +288,7 @@ internal static class RiverGenerator
     private static int Height(HexCorners corners, Plot[] plots, bool[] land, int[] elevation, int corner)
     {
         Span<TileId> tiles = stackalloc TileId[3];
-        int count = corners.Tiles(corner, tiles), sum = 0, dry = 0;
+        int count = corners.Tiles(new CornerId(corner), tiles), sum = 0, dry = 0;
         for (int i = 0; i < count; i++)
         {
             int tile = tiles[i].Value;
@@ -308,7 +305,7 @@ internal static class RiverGenerator
         int best = -1;
         for (int k = 0; k < 6; k++)
         {
-            int corner = corners.Of(tile, k);
+            int corner = corners.Of(tile, k).Value;
             if (flow.Reach[corner] > 0 && (best < 0 || flow.Reach[corner] > flow.Reach[best]
                 || (flow.Reach[corner] == flow.Reach[best] && corner < best)))
                 best = corner;
@@ -354,7 +351,7 @@ internal static class RiverGenerator
             int edge = flow.Edge[course[i]], tile = edge / 6, direction = edge % 6;
             var other = state.Grid.Neighbor(new TileId(tile), direction)!.Value.Value;
             masks[tile] = masks.GetValueOrDefault(tile, state.Plots[tile].RiverEdges) | (1 << direction);
-            masks[other] = masks.GetValueOrDefault(other, state.Plots[other].RiverEdges) | (1 << ((direction + 3) % 6));
+            masks[other] = masks.GetValueOrDefault(other, state.Plots[other].RiverEdges) | (1 << HexGrid.OppositeDirection(direction));
         }
         foreach (int mask in masks.Values)
             if (System.Numerics.BitOperations.PopCount((uint)mask) > MaxTileEdges || Runs(mask) > 1) return false;

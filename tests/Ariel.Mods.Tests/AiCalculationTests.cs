@@ -1,10 +1,9 @@
-using System.Collections;
+using Ariel.Ai;
 using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Game;
 using Ariel.Modding;
 using Xunit;
-using static Ariel.Mods.Tests.AiBindings;
 
 using UnitDef = Ariel.Content.Schema.UnitDef;
 
@@ -39,10 +38,10 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             var rng = sim.Rng.State;
             var log = new PlannerLog();
             sim.CommandObserver = log;
-            var ctx = NewAi(sim, "AiContext", sim, 0);
-            var army = NewAi(sim, "ArmyPlan", ctx);
-            Call(NewAi(sim, "CitizenPlanner", ctx, army), "Plan");
-            Call(NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), army), "Plan");
+            var ctx = new AiContext(sim, 0);
+            var army = new ArmyPlan(ctx);
+            new CitizenPlanner(ctx, army).Plan();
+            new CityPlanner(ctx, new SitePlanner(ctx), army).Plan();
             Assert.Equal(new[] { "1:cities:unit/military:worker", "2:cities:unit/military:worker",
                     "3:cities:building/cities:storyteller_circle" },
                 sim.State.Cities.SelectMany(c => c.ProductionQueue.Select(q => $"{c.Id}:{q.Kind}/{q.ContentId}")));
@@ -80,12 +79,12 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             var rng = sim.Rng.State;
             var log = new MovementLog();
             sim.CommandObserver = log;
-            var ctx = NewAi(sim, "AiContext", sim, 0);
-            var army = NewAi(sim, "ArmyPlan", ctx);
-            var cities = NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), army);
-            Call(cities, "Plan");
-            var attack = NewAi(sim, "AttackPlanner", ctx, NewAi(sim, "UnitOrders", ctx));
-            Call(NewAi(sim, "MilitaryPlanner", ctx, army, cities, attack), "Plan");
+            var ctx = new AiContext(sim, 0);
+            var army = new ArmyPlan(ctx);
+            var cities = new CityPlanner(ctx, new SitePlanner(ctx), army);
+            cities.Plan();
+            var attack = new AttackPlanner(ctx, new UnitOrders(ctx));
+            new MilitaryPlanner(ctx, army, cities, attack).Plan();
             Assert.Equal(new[] { 1, 2, 3 }, log.Units);
             Assert.Equal(new[] { 1, 2 }, sim.State.UnitsAt(sim.State.CityById(1).Position).Select(u => u.Id));
             Assert.Equal(rng, sim.Rng.State);
@@ -109,22 +108,21 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             if (blocked) game.State.Plots[3].Kind = PlotKind.Peak;
         });
         var unit = sim.State.UnitById(1);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var query = Method<Func<Unit, Hex, bool, UnitPath?>>(ctx, "FindPath");
+        var ctx = new AiContext(sim, 0);
         var hash = sim.ComputeHash();
         var rng = sim.Rng.State;
         // First access includes simultaneous identical queries and normalized aliases of the same destination.
         Parallel.For(0, 24, i =>
         {
             var target = new Hex(5 + (wrap ? (i % 3 - 1) * 6 : 0), 0);
-            var path = query(unit, target, false);
+            var path = ctx.FindPath(unit, target, false);
             if (!wrap && blocked) { Assert.Null(path); return; }
             Assert.NotNull(path);
             Assert.Equal((wrap ? new[] { 5 } : new[] { 1, 2, 3, 4, 5 }).Select(t => new Hex(t, 0)), path.Steps);
             Assert.Equal(wrap ? 120 : 720, path.Cost);
             Assert.Null(sim.Rules().Movement.ValidatePath(sim, 0, unit.Id, path.Steps));
         });
-        Assert.Null(query(unit, new(5, -1), false));
+        Assert.Null(ctx.FindPath(unit, new(5, -1), false));
         Assert.Equal(hash, sim.ComputeHash());
         Assert.Equal(rng, sim.Rng.State);
     }
@@ -142,23 +140,22 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             game.State.Plots[1].Kind = PlotKind.Hills;
             game.State.Plots[3].Terrain = "world:coast";
         });
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var query = Method<Func<Unit, Hex, bool, UnitPath?>>(ctx, "FindPath");
+        var ctx = new AiContext(sim, 0);
         var target = new Hex(2, 0);
         var rng = sim.Rng.State;
         Parallel.For(0, 24, i =>
         {
             var unit = sim.State.UnitById(i % 3 + 1);
-            var path = query(unit, target, false);
+            var path = ctx.FindPath(unit, target, false);
             if (unit.Id == 3) { Assert.Null(path); return; }
             Assert.NotNull(path);
             Assert.Equal(new[] { new Hex(1, 0), target }, path.Steps);
             Assert.Equal(unit.Id == 1 ? 360 : 240, path.Cost);
         });
-        Assert.True(Method<Func<GameCommand, bool>>(ctx, "Issue")(new PromoteMilitaryUnitCommand
+        Assert.True(ctx.Issue(new PromoteMilitaryUnitCommand
             { Player = 0, Unit = 2, Promotion = "military:guerilla2" }));
-        Assert.Equal(180, query(sim.State.UnitById(2), target, false)!.Cost);
-        Assert.Equal(360, query(sim.State.UnitById(1), target, false)!.Cost);
+        Assert.Equal(180, ctx.FindPath(sim.State.UnitById(2), target, false)!.Cost);
+        Assert.Equal(360, ctx.FindPath(sim.State.UnitById(1), target, false)!.Cost);
         Assert.Equal(rng, sim.Rng.State);
     }
 
@@ -172,33 +169,31 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             AddUnit(game, 1, "military:warrior", 2, 0);
         });
         sim.State.Plots[2].Visible.Add(sim.TeamOf(0).Id);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var query = Method<Func<Unit, Hex, bool, UnitPath?>>(ctx, "FindPath");
-        var issue = Method<Func<GameCommand, bool>>(ctx, "Issue");
+        var ctx = new AiContext(sim, 0);
         var worker = sim.State.UnitById(1);
         var target = new Hex(6, 0);
         var rng = sim.Rng.State;
-        Assert.Null(query(worker, target, false));
-        Assert.Null(query(worker, target, false));
-        Assert.True(issue(new DisbandUnitCommand { Player = 1, Unit = 2 }));
-        Assert.Equal(720, query(worker, target, false)!.Cost);
+        Assert.Null(ctx.FindPath(worker, target, false));
+        Assert.Null(ctx.FindPath(worker, target, false));
+        Assert.True(ctx.Issue(new DisbandUnitCommand { Player = 1, Unit = 2 }));
+        Assert.Equal(720, ctx.FindPath(worker, target, false)!.Cost);
         foreach (int step in new[] { 1, 2 })
         {
-            Assert.True(issue(new MoveUnitPathCommand { Player = 0, Unit = 1, Path = [new(step, 0)] }));
-            var path = query(worker, target, false);
+            Assert.True(ctx.Issue(new MoveUnitPathCommand { Player = 0, Unit = 1, Path = [sim.State.Grid.TileAt(new(step, 0))] }));
+            var path = ctx.FindPath(worker, target, false);
             Assert.NotNull(path);
             Assert.Equal(Enumerable.Range(step + 1, 6 - step).Select(t => new Hex(t, 0)), path.Steps);
             Assert.Equal((6 - step) * 120, path.Cost);
         }
         Assert.Equal(0, worker.MovesLeft);
-        Assert.False(Method<Func<Unit, Hex, bool>>(ctx, "MoveToward")(worker, target));
+        Assert.False(ctx.MoveToward(worker, target));
         sim.State.Plots[3].Kind = PlotKind.Peak;
-        Call(ctx, "Refresh");
-        Assert.Null(query(worker, target, false));
+        ctx.Refresh();
+        Assert.Null(ctx.FindPath(worker, target, false));
         sim.State.Plots[3].Kind = PlotKind.Flat;
         foreach (var plot in sim.State.Plots) plot.Route = "world:route_route_road";
-        Call(ctx, "Refresh");
-        Assert.Equal(240, query(worker, target, false)!.Cost);
+        ctx.Refresh();
+        Assert.Equal(240, ctx.FindPath(worker, target, false)!.Cost);
         Assert.Equal(rng, sim.Rng.State);
     }
 
@@ -214,14 +209,13 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             AddUnit(game, 1, "military:settler", 3, 0);
         });
         sim.State.Plots[3].Visible.Add(sim.TeamOf(0).Id);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var query = Method<Func<Unit, Hex, bool, UnitPath?>>(ctx, "FindPath");
+        var ctx = new AiContext(sim, 0);
         var unit = sim.State.UnitById(1);
         var target = new Hex(3, 0);
         var rng = sim.Rng.State;
         foreach (bool attack in new[] { attackFirst, !attackFirst, attackFirst })
         {
-            var path = query(unit, target, attack);
+            var path = ctx.FindPath(unit, target, attack);
             if (!attack) { Assert.Null(path); continue; }
             Assert.NotNull(path);
             Assert.Equal(new[] { new Hex(1, 0), new Hex(2, 0), target }, path.Steps);
@@ -229,14 +223,14 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             Assert.Null(sim.Rules().Movement.ValidatePath(sim, 0, unit.Id, path.Steps));
         }
         // An attack endpoint cannot become an intermediate step on a path beyond the hostile unit.
-        Assert.Null(query(unit, new(4, 0), true));
+        Assert.Null(ctx.FindPath(unit, new(4, 0), true));
         var state = unit.Extensions.Get<MilitaryUnitState>(sim.Content)!;
         state.Attacked = true;
-        Call(ctx, "Refresh");
-        Assert.Null(query(unit, target, true));
+        ctx.Refresh();
+        Assert.Null(ctx.FindPath(unit, target, true));
         state.Attacked = false;
-        Call(ctx, "Refresh");
-        Assert.True((bool)Call(NewAi(sim, "UnitOrders", ctx), "Approach", unit, target)!);
+        ctx.Refresh();
+        Assert.True(new UnitOrders(ctx).Approach(unit, target));
         Assert.Equal(new Hex(1, 0), unit.Position);
         Assert.Equal(1, sim.State.UnitById(2).Owner);
         Assert.Equal(rng, sim.Rng.State);
@@ -258,13 +252,12 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
         {
             var fork = forks[i];
             var before = fork.ComputeHash();
-            var ctx = NewAi(fork, "AiContext", fork, 0);
-            var query = Method<Func<Unit, Hex, bool, UnitPath?>>(ctx, "FindPath");
+            var ctx = new AiContext(fork, 0);
             var unit = fork.State.UnitById(1);
             // More distinct queries than retained entries, then revisit them in reverse order.
             foreach (int destination in Enumerable.Range(1, 39).Concat(Enumerable.Range(1, 39).Reverse()))
             {
-                var path = query(unit, new(destination, 0), false);
+                var path = ctx.FindPath(unit, new(destination, 0), false);
                 if (i == 1) { Assert.Null(path); continue; }
                 Assert.NotNull(path);
                 Assert.Equal(Enumerable.Range(1, destination).Select(t => new Hex(t, 0)), path.Steps);
@@ -302,12 +295,12 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
         var rng = sim.Rng.State;
         var log = new PlannerLog();
         sim.CommandObserver = log;
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var army = NewAi(sim, "ArmyPlan", ctx);
-        var cities = NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), army);
-        Call(cities, "Plan");
-        var attack = NewAi(sim, "AttackPlanner", ctx, NewAi(sim, "UnitOrders", ctx));
-        Call(NewAi(sim, "MilitaryPlanner", ctx, army, cities, attack), "Plan");
+        var ctx = new AiContext(sim, 0);
+        var army = new ArmyPlan(ctx);
+        var cities = new CityPlanner(ctx, new SitePlanner(ctx), army);
+        cities.Plan();
+        var attack = new AttackPlanner(ctx, new UnitOrders(ctx));
+        new MilitaryPlanner(ctx, army, cities, attack).Plan();
         // Reserve the healthiest strong defender, then the lower ID on the quality/health tie.
         // Reserve the second city's defenders before resting either remaining soldier.
         Assert.Equal(new[] { "activity:4:Fortify", "activity:2:Fortify", "activity:5:Fortify",
@@ -341,8 +334,8 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             // production service can still rate choices, but its command validator must reject every order.
             var log = new PlannerLog(transferCity: 2);
             sim.CommandObserver = log;
-            var ctx = NewAi(sim, "AiContext", sim, 0);
-            Call(NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), NewAi(sim, "ArmyPlan", ctx)), "Plan");
+            var ctx = new AiContext(sim, 0);
+            new CityPlanner(ctx, new SitePlanner(ctx), new ArmyPlan(ctx)).Plan();
             // Recorded before candidate pruning, including duplicate process fallbacks.
             Assert.Equal(new[]
             {
@@ -391,7 +384,7 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             var rng = sim.Rng.State;
             var log = new PlannerLog();
             sim.CommandObserver = log;
-            Call(NewAi(sim, "WorkerPlanner", NewAi(sim, "AiContext", sim, 0)), "Plan");
+            new WorkerPlanner(new AiContext(sim, 0)).Plan();
             Assert.Equal(new[] { "build:1:world:build_build_railroad", "move:2:7,3" }, log.Commands);
             Assert.Equal(0, sim.State.PlayerById(0).Treasury);
             Assert.Equal(rng, sim.Rng.State);
@@ -420,22 +413,21 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
         var forks = Enumerable.Range(0, 3).Select(_ => sim.ForkSpeculative()).ToArray();
         Parallel.ForEach(forks, fork =>
         {
-            var ctx = NewAi(fork, "AiContext", fork, 0);
-            var options = NewAi(fork, "AiOptions", ctx);
-            var role = Enum.Parse(AiType(fork, "UnitRole"), "Melee");
+            var ctx = new AiContext(fork, 0);
+            var options = new AiOptions(ctx);
             UnitDef? Best(Func<UnitDef, int> score, Func<UnitDef, bool>? filter = null) =>
-                (UnitDef?)Call(options, "Best", fork.State.CityById(1), role, score,
-                    new Func<UnitDef, bool>(u => u.Id.StartsWith("choice_probe:", StringComparison.Ordinal) && (filter?.Invoke(u) ?? true)));
+                options.Best(fork.State.CityById(1), UnitRole.Melee, score,
+                    u => u.Id.StartsWith("choice_probe:", StringComparison.Ordinal) && (filter?.Invoke(u) ?? true));
             Func<UnitDef, int> score = u => u.Id == "choice_probe:limited" ? 100 : 10;
             Parallel.For(0, 16, _ => Assert.Equal("choice_probe:alpha", Best(score)!.Id));
             Assert.Equal("choice_probe:zeta", Best(score, u => u.Id != "choice_probe:alpha")!.Id);
             Assert.Equal("choice_probe:alpha", Best(_ => int.MinValue)!.Id);
             Assert.Null(Best(score, _ => false));
             Assert.Equal(hash, fork.ComputeHash());
-            Assert.True(Method<Func<GameCommand, bool>>(ctx, "Issue")(new DisbandUnitCommand { Player = 0, Unit = 1 }));
+            Assert.True(ctx.Issue(new DisbandUnitCommand { Player = 0, Unit = 1 }));
             Assert.Equal("choice_probe:limited", Best(score)!.Id);
             AddUnit(fork, 0, "choice_probe:limited", 0, 0);
-            Call(ctx, "Refresh");
+            ctx.Refresh();
             Assert.Equal("choice_probe:alpha", Best(score)!.Id);
             Assert.Equal(rng, fork.Rng.State);
         });
@@ -474,8 +466,7 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             AddUnit(game, 2, "military:javelineer", 0, 5);
             AddUnit(game, 3, "military:javelineer", 0, 3);
         }, settings);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var threat = Method<Func<Hex, int, int>>(ctx, "ThreatAround");
+        var ctx = new AiContext(sim, 0);
         var hash = sim.ComputeHash();
         var rng = sim.Rng.State;
         // First access is concurrent, including duplicate queries against the same lazy index.
@@ -485,9 +476,9 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             foreach (int radius in new[] { 0, 1, 2, 3, 7 })
             {
                 int expected = ScanThreat(sim, position, radius);
-                Assert.Equal(expected, threat(position, radius));
-                Assert.Equal(expected, threat(position, radius));
-                if (wrap) Assert.Equal(expected, threat(new(position.Q + width, position.R), radius));
+                Assert.Equal(expected, ctx.ThreatAround(position, radius));
+                Assert.Equal(expected, ctx.ThreatAround(position, radius));
+                if (wrap) Assert.Equal(expected, ctx.ThreatAround(new(position.Q + width, position.R), radius));
             }
         });
         Assert.Equal(hash, sim.ComputeHash());
@@ -506,42 +497,43 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             AddUnit(game, 1, "military:settler", 1, 3);
         });
         var sim = Create();
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var threat = Method<Func<Hex, int, int>>(ctx, "ThreatAround");
-        var issue = Method<Func<GameCommand, bool>>(ctx, "Issue");
+        var ctx = new AiContext(sim, 0);
         var position = HexGrid.FromOffset(0, 3);
         var isolated = Create();
-        var isolatedThreat = Method<Func<Hex, int, int>>(NewAi(isolated, "AiContext", isolated, 0), "ThreatAround");
+        var isolatedCtx = new AiContext(isolated, 0);
         int isolatedExpected = ScanThreat(isolated, position, 1);
         var isolatedHash = isolated.ComputeHash();
         var isolatedRng = isolated.Rng.State;
         void Check()
         {
-            Assert.Equal(ScanThreat(sim, position, 1), threat(position, 1));
-            Assert.Equal(isolatedExpected, isolatedThreat(position, 1));
+            Assert.Equal(ScanThreat(sim, position, 1), ctx.ThreatAround(position, 1));
+            Assert.Equal(isolatedExpected, isolatedCtx.ThreatAround(position, 1));
             Assert.Equal(isolatedHash, isolated.ComputeHash());
             Assert.Equal(isolatedRng, isolated.Rng.State);
         }
         Check();
-        Assert.True(issue(new MoveUnitPathCommand { Player = 1, Unit = 2, Path = [HexGrid.FromOffset(12, 3)] }));
+        Assert.True(ctx.Issue(new MoveUnitPathCommand { Player = 1, Unit = 2, Path = [sim.State.Grid.TileAt(HexGrid.FromOffset(12, 3))] }));
         Check();
-        Assert.True(issue(new MoveUnitPathCommand { Player = 0, Unit = 1, Path = [HexGrid.FromOffset(1, 3)] }));
+        Assert.True(ctx.Issue(new MoveUnitPathCommand { Player = 0, Unit = 1, Path = [sim.State.Grid.TileAt(HexGrid.FromOffset(1, 3))] }));
         Assert.DoesNotContain(sim.State.Units, u => u.Id == 3 && u.Owner == 1);
         Check();
-        Assert.True(issue(new DisbandUnitCommand { Player = 1, Unit = 2 }));
+        Assert.True(ctx.Issue(new DisbandUnitCommand { Player = 1, Unit = 2 }));
         Check();
         // Direct service/state changes must be followed by an explicit segment boundary.
         var enemy = AddUnit(sim, 1, "military:warrior", 13, 3);
-        Call(ctx, "Refresh");
+        ctx.Refresh();
         Check();
         enemy.Health = 0;
-        Call(ctx, "Refresh");
+        ctx.Refresh();
         Check();
         enemy.Health = 100;
-        Call(ctx, "Refresh");
+        ctx.Refresh();
         Check();
-        var peace = new MakePeaceCommand { Player = 0, Target = 1 };
-        Assert.True(issue(peace));
+        var proposePeace = new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.PeaceTreaty)] };
+        Assert.True(ctx.Issue(proposePeace));
+        var acceptPeace = new ExecuteDealCommand { Player = 1, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id };
+        Assert.True(sim.TryApply(acceptPeace, out var peaceError), peaceError);
+        ctx.Refresh();
         Check();
     }
 
@@ -557,30 +549,29 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
         });
         var hidden = sim.State.CityById(3);
         sim.State.PlotAt(hidden.Position).Revealed.Clear();
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var targets = NewAi(sim, "CampaignTargets", ctx);
+        var ctx = new AiContext(sim, 0);
+        var targets = new CampaignTargets(ctx);
         // Sealift asks only whether a target exists, which must always agree with the selection itself.
         void Agrees(int area) =>
-            Assert.Equal(Call(targets, "SelectPrimaryTargetCity", area) is not null, (bool)Call(targets, "HasPrimaryTarget", area)!);
+            Assert.Equal(targets.SelectPrimaryTargetCity(area) is not null, targets.HasPrimaryTarget(area));
         int area = sim.State.PlotAt(sim.State.CityById(2).Position).AreaId;
-        Assert.Null(Call(targets, "SelectPrimaryTargetCity", 0));
+        Assert.Null(targets.SelectPrimaryTargetCity(0));
         Agrees(0); Agrees(area);
-        var issue = Method<Func<GameCommand, bool>>(ctx, "Issue");
         var war = new DeclareWarCommand { Player = 0, Target = 1 };
-        Assert.True(issue(war));
-        Parallel.For(0, 16, _ => Assert.Equal(2, ((City)Call(targets, "SelectPrimaryTargetCity", 0)!).Id));
+        Assert.True(ctx.Issue(war));
+        Parallel.For(0, 16, _ => Assert.Equal(2, targets.SelectPrimaryTargetCity(0)!.Id));
         Agrees(0); Agrees(area);
         // A held goal (city 2) that a capture leaves standing as a city but no longer a target: only the dependencies
         // tell the two answers apart.
-        Assert.True(issue(new Ariel.Ai.ReviewCampaignGoalsCommand { Player = 0, Areas = [area] }));
+        Assert.True(ctx.Issue(new ReviewCampaignGoalsCommand { Player = 0, Areas = [area] }));
         Agrees(area);
         sim.Rules().CityCapture.Capture(sim, 2, 0);
-        Call(ctx, "Refresh");
-        Assert.Null(Call(targets, "SelectPrimaryTargetCity", 0));
+        ctx.Refresh();
+        Assert.Null(targets.SelectPrimaryTargetCity(0));
         Agrees(0); Agrees(area);
         sim.State.PlotAt(hidden.Position).Revealed.Add(sim.TeamOf(0).Id);
-        Call(ctx, "Refresh");
-        Assert.Equal(3, ((City)Call(targets, "SelectPrimaryTargetCity", 0)!).Id);
+        ctx.Refresh();
+        Assert.Equal(3, targets.SelectPrimaryTargetCity(0)!.Id);
         Agrees(0); Agrees(area);
     }
 
@@ -599,8 +590,8 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
         });
         // Scenario reveals all tiles after configuration; leave one genuinely unexplored candidate.
         sim.State.Plots[sim.State.Grid.TileAt(width / 2, 8).Value].Revealed.Clear();
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var sites = NewAi(sim, "SitePlanner", ctx);
+        var ctx = new AiContext(sim, 0);
+        var sites = new SitePlanner(ctx);
         var hash = sim.ComputeHash();
         var rng = sim.Rng.State;
         AssertRanked(sites);
@@ -621,12 +612,12 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             AddUnit(game, 0, "military:warrior", 4, 4);
             AddUnit(game, 0, "military:warrior", 4, 4);
         });
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var sites = NewAi(sim, "SitePlanner", ctx);
+        var ctx = new AiContext(sim, 0);
+        var sites = new SitePlanner(ctx);
 
-        Assert.False((bool)Call(sites, "WantsMoreCities", 0, 0)!);
+        Assert.False(sites.WantsMoreCities(0, 0));
         sim.State.PlayerById(0).Treasury = 50;
-        Assert.True((bool)Call(sites, "WantsMoreCities", 0, 0)!);
+        Assert.True(sites.WantsMoreCities(0, 0));
     }
     [Fact]
     public void Settlement_sites_refresh_after_two_foundings_and_a_city_capture()
@@ -638,18 +629,17 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             AddUnit(game, 0, "military:settler", 10, 4);
             AddCity(game, 1, 18, 7);
         });
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var sites = NewAi(sim, "SitePlanner", ctx);
-        var issue = Method<Func<GameCommand, bool>>(ctx, "Issue");
+        var ctx = new AiContext(sim, 0);
+        var sites = new SitePlanner(ctx);
         Assert.NotEmpty(ReadSites(sites));
         Assert.Equal(ScanSites(sim), ReadSites(sites));
         foreach (int settler in new[] { 1, 2 })
         {
-            Assert.True(issue(new FoundCityWithSettlerCommand { Player = 0, Settler = settler }));
+            Assert.True(ctx.Issue(new FoundCityWithSettlerCommand { Player = 0, Settler = settler }));
             Assert.Equal(ScanSites(sim), ReadSites(sites));
         }
         sim.Rules().CityCapture.Capture(sim, 1, 0);
-        Call(ctx, "Refresh");
+        ctx.Refresh();
         Assert.Equal(3, sim.State.Cities.Count(c => c.Owner == 0));
         Assert.Equal(ScanSites(sim), ReadSites(sites));
     }
@@ -665,13 +655,13 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
         var margins = new HashSet<int>();
         foreach (var player in sim.State.Players.Where(p => sim.State.Cities.Any(c => c.Owner == p.Id)))
         {
-            var ctx = NewAi(sim, "AiContext", sim, player.Id);
+            var ctx = new AiContext(sim, player.Id);
             foreach (var city in sim.State.Cities.Where(c => c.Owner == player.Id))
             {
-                int alone = (int)Call(ctx, "HappyMargin", city)!;
-                int view = Property<int>(Call(ctx, "ViewOf", city)!, "HappyMargin");
+                int alone = ctx.HappyMargin(city);
+                int view = ctx.ViewOf(city).HappyMargin;
                 Assert.Equal(view, alone);
-                Assert.Equal(view, (int)Call(ctx, "HappyMargin", city)!);
+                Assert.Equal(view, ctx.HappyMargin(city));
                 margins.Add(view);
             }
         }
@@ -688,31 +678,28 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
                 game.State.Plots[tile.Value].Owner = 0;
             AddUnit(game, 0, "military:worker", 4, 4);
         });
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var issue = Method<Func<GameCommand, bool>>(ctx, "Issue");
+        var ctx = new AiContext(sim, 0);
         var city = sim.State.CityById(1);
-        var before = Property<YieldVector>(Call(ctx, "ViewOf", city)!, "Yields");
-        Assert.True(issue(new SetCityAssignmentsCommand { Player = 0, CityId = 1, Tiles = [sim.State.Grid.TileAt(5, 4)] }));
-        var after = Property<YieldVector>(Call(ctx, "ViewOf", city)!, "Yields");
+        var before = ctx.ViewOf(city).Yields;
+        Assert.True(ctx.Issue(new SetCityAssignmentsCommand { Player = 0, CityId = 1, Tiles = [sim.State.Grid.TileAt(5, 4)] }));
+        var after = ctx.ViewOf(city).Yields;
         Assert.NotEqual(before, after);
         Assert.Equal(sim.Rules().CityYields.Calculate(sim, 1).Yields, after);
-        var roleType = AiType(sim, "UnitRole");
-        int Count(string method, string role) => (int)Call(ctx, method, Enum.Parse(roleType, role))!;
-        Assert.Equal(1, Count("CountUnits", "Worker"));
-        Assert.Equal(0, Count("CountQueued", "Melee"));
-        Assert.True(issue(new SetCityProductionCommand { Player = 0, CityId = 1, Kind = "cities:unit", ContentId = "military:warrior" }));
-        Assert.Equal(1, Count("CountQueued", "Melee"));
-        Assert.True(issue(new SetCityProductionCommand { Player = 0, CityId = 1, Kind = "cities:unit", ContentId = "military:worker", Append = true }));
-        Assert.Equal(1, Count("CountQueued", "Worker"));
-        Assert.True(issue(new SetCityProductionCommand { Player = 0, CityId = 1, Kind = "cities:unit", ContentId = "military:worker" }));
-        Assert.Equal(0, Count("CountQueued", "Melee"));
-        Assert.Equal(1, Count("CountQueued", "Worker"));
-        Assert.True(issue(new DisbandUnitCommand { Player = 0, Unit = 1 }));
-        Assert.Equal(0, Count("CountUnits", "Worker"));
+        Assert.Equal(1, ctx.CountUnits(UnitRole.Worker));
+        Assert.Equal(0, ctx.CountQueued(UnitRole.Melee));
+        Assert.True(ctx.Issue(new SetCityProductionCommand { Player = 0, CityId = 1, Kind = "cities:unit", ContentId = "military:warrior" }));
+        Assert.Equal(1, ctx.CountQueued(UnitRole.Melee));
+        Assert.True(ctx.Issue(new SetCityProductionCommand { Player = 0, CityId = 1, Kind = "cities:unit", ContentId = "military:worker", Append = true }));
+        Assert.Equal(1, ctx.CountQueued(UnitRole.Worker));
+        Assert.True(ctx.Issue(new SetCityProductionCommand { Player = 0, CityId = 1, Kind = "cities:unit", ContentId = "military:worker" }));
+        Assert.Equal(0, ctx.CountQueued(UnitRole.Melee));
+        Assert.Equal(1, ctx.CountQueued(UnitRole.Worker));
+        Assert.True(ctx.Issue(new DisbandUnitCommand { Player = 0, Unit = 1 }));
+        Assert.Equal(0, ctx.CountUnits(UnitRole.Worker));
         var hash = sim.ComputeHash();
-        Assert.False(issue(new SetCityProductionCommand { Player = 1, CityId = 1, Kind = "cities:unit", ContentId = "military:warrior" }));
+        Assert.False(ctx.Issue(new SetCityProductionCommand { Player = 1, CityId = 1, Kind = "cities:unit", ContentId = "military:warrior" }));
         Assert.Equal(hash, sim.ComputeHash());
-        Assert.Equal(0, Count("CountQueued", "Melee"));
+        Assert.Equal(0, ctx.CountQueued(UnitRole.Melee));
     }
 
     private static int ScanThreat(Simulation sim, Hex position, int radius) => sim.State.Units.Where(u => u.Health > 0
@@ -772,16 +759,14 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
 
     // The scores themselves are not compared (ScanSiteScore copies SitePlanner.Score's weights), but the order
     // they produce is a real contract: best site first, tile id breaking ties.
-    private static void AssertRanked(object sites)
+    private static void AssertRanked(SitePlanner sites)
     {
-        var scored = ((IEnumerable)Property<object>(sites, "Sites")).Cast<object>()
-            .Select(s => (Tile: Property<TileId>(s, "Tile").Value, Score: Property<int>(s, "Score"))).ToArray();
+        var scored = sites.Sites.Select(s => (Tile: s.Tile.Value, s.Score)).ToArray();
         Assert.Equal(scored.OrderByDescending(s => s.Score).ThenBy(s => s.Tile), scored);
     }
 
-    private static (int Tile, int Area)[] ReadSites(object sites) => ((IEnumerable)Property<object>(sites, "Sites"))
-        .Cast<object>().Select(s => (Property<TileId>(s, "Tile").Value, Property<int>(s, "Area")))
-        .OrderBy(s => s.Item1).ToArray();
+    private static (int Tile, int Area)[] ReadSites(SitePlanner sites) =>
+        sites.Sites.Select(s => (s.Tile.Value, s.Area)).OrderBy(s => s.Item1).ToArray();
 
     private Simulation Scenario(MapSpec map, Action<Simulation> configure, SimulationSettings? settings = null) => Simulation.CreateScenario(mods.Content,
         settings ?? GameFactory.Settings(71), map, Enumerable.Range(0, map.Width * map.Height)
@@ -812,7 +797,7 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
     private sealed class PlannerLog(int? transferCity = null) : ICommandObserver
     {
         public List<string> Commands { get; } = [];
-        public void Before(Simulation sim, GameCommand command) => Record(command, "");
+        public void Before(Simulation sim, GameCommand command) => Record(sim, command, "");
         public void After(Simulation sim, GameCommand command)
         {
             if (command is not SetCityProductionCommand || transferCity is not { } city) return;
@@ -823,15 +808,15 @@ public sealed class AiCalculationTests(LoadedMods mods) : IClassFixture<LoadedMo
             sim.State.PlotAt(old.Position).Owner = 1;
             transferCity = null;
         }
-        public void Rejected(Simulation sim, GameCommand command) => Record(command, "rejected:");
-        private void Record(GameCommand command, string prefix)
+        public void Rejected(Simulation sim, GameCommand command) => Record(sim, command, "rejected:");
+        private void Record(Simulation sim, GameCommand command, string prefix)
         {
             string? description = command switch
             {
                 SetCityProductionCommand p => $"produce:{p.CityId}:{p.Kind}/{p.ContentId}",
                 StartBuildCommand b => $"build:{b.Unit}:{b.Build}",
                 SetUnitActivityCommand a => $"activity:{a.Unit}:{a.Activity}",
-                MoveUnitPathCommand m => $"move:{m.Unit}:{string.Join(";", m.Path.Select(h => $"{h.Q},{h.R}"))}",
+                MoveUnitPathCommand m => $"move:{m.Unit}:{string.Join(";", m.Path.Select(t => { var h = sim.State.Grid.HexOf(t); return $"{h.Q},{h.R}"; }))}",
                 _ => null,
             };
             if (description is not null) Commands.Add(prefix + description);

@@ -140,23 +140,6 @@ public sealed partial class GameSession
     public bool RemoveOrderFromQueue(City city, int orderId) =>
         Submit(new SetCityProductionCommand { Player = LocalPlayer, CityId = city.Id, RemoveOrderId = orderId });
 
-    /// <summary>Swap a queue entry with its neighbour (-1 earlier, +1 later) in one command, so the queue changes once,
-    /// every entry keeps its stored progress, and the move costs a single revision bump.</summary>
-    public bool MoveInQueue(City city, int index, int delta)
-    {
-        int target = index + delta;
-        int? orderId = index >= 0 && index < city.ProductionQueue.Count ? city.ProductionQueue[index].Id : null;
-        int? targetOrderId = target >= 0 && target < city.ProductionQueue.Count ? city.ProductionQueue[target].Id : null;
-        return Submit(new MoveCityQueueCommand { Player = LocalPlayer, CityId = city.Id, From = index, To = target, OrderId = orderId, TargetOrderId = targetOrderId });
-    }
-
-    public bool MoveOrderInQueue(City city, int orderId, int delta)
-    {
-        int index = city.IndexOfOrder(orderId);
-        if (index < 0) return false;
-        return MoveInQueue(city, index, delta);
-    }
-
     /// <summary>Moves the entry with <paramref name="orderId"/> to <paramref name="target"/> (clamped to the queue), shifting
     /// the entries between by one, in a single command: a drag or a "Build next" never costs one command per step.</summary>
     public bool MoveOrderTo(City city, int orderId, int target)

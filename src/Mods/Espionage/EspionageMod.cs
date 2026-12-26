@@ -157,7 +157,9 @@ internal sealed class SpyRevolt() : TimerKind(SpyMissionRules.RevoltKind)
         var rules = city.Extensions.Get<CityRuleState>(sim.Content);
         if (rules is null && !disorder) return;
         if (rules is null) city.Extensions.Set(sim.Content, rules = new());
-        rules.Disorder = disorder;
+        string source = $"{SpyMissionRules.RevoltKind}:{timer.Id}";
+        if (disorder) rules.AddDisorder(source);
+        else rules.RemoveDisorder(source);
     }
 }
 

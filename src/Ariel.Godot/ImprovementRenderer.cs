@@ -87,7 +87,6 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     Func<float, float, float> drawnGround, Texture3D cloudNoise) : Node3D, IWorkedModels
 {
     private const float NormalStep = 0.04f;
-    private static readonly GltfDocumentExtensionConvertImporterMesh MeshConverter = RegisterMeshConverter();
     /// <summary>One part of a model: its mesh, its place in the model, whether it tilts with the ground, its ground
     /// patch footprint in part space (null when it has none), the ground it covers in part space whether or not it has a
     /// patch (null when it does not touch the ground), its cover when the part is one (drawn draped, not
@@ -112,7 +111,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     private sealed record Model(Piece[] Pieces, bool ClearsTile, bool FacesRiver, bool FacesDownhill, int CityRing, WallKit? Kit,
         IReadOnlyDictionary<WallPartKind, int> KitPieces, string? Shader, float Splash, Stands[] Stands, string? Fields,
         float Reach, float Clearing, bool OwnerColoured, bool GridAligned, ResourceStances Resources, Effect[] Effects, bool[] Ashore,
-        Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House, (float X, float Z, float Radius)? Disc, DugIn?[] Dug, ResourceParts Beside);
+        Crop? Crop, string? UsualCrop, int Cart, bool[] Idle, int House, (float X, float Z, float Radius)? Disc, DugIn?[] Dug, ResourceParts Beside,
+        int[] Links, bool Rooted);
     /// <summary>When a piece of a model stands: always, only while the improvement is sound (scene extras
     /// <c>ruin</c>), or only while it is in disrepair (scene extras <c>wreck</c>).</summary>
     private enum Stands { Always, Sound, Decayed }
@@ -283,7 +283,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 if (PlaceOf(site, i, piece, turn) is not { } place) continue;
                 // A wreck is absent from a sound improvement altogether; a ruined part stays as its earth patch.
                 if (site.Decayed || model.Stands[i] != Stands.Decayed)
-                    placements.Add(new Placement(site.Id, i, place.At, place.Turn * LaidOut(site, piece).Scaled(Vector3.One * site.Scale), site.Fog,
+                    placements.Add(new Placement(site.Id, i, place.At, place.Turn * LaidOut(site.Mirrored, piece).Scaled(Vector3.One * site.Scale), site.Fog,
                         Seed(site.Centre, footprint), site.Decayed, site.Decayed && model.Stands[i] == Stands.Sound, site.Crop, site.Stance.Without));
                 if (piece.Footprint != null) footprint++;
             }
@@ -308,8 +308,8 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     private static readonly Basis LeftForRight = Basis.FromScale(new Vector3(-1, 1, 1));
 
     /// <summary>A piece's own turn in its site's layout: mirrored, a rigid part turns the other way, and a bank is mirrored itself.</summary>
-    private static Basis LaidOut(ImprovementSite site, Piece piece) =>
-        !site.Mirrored ? piece.Basis : piece.Contour != null ? LeftForRight * piece.Basis : LeftForRight * piece.Basis * LeftForRight;
+    private static Basis LaidOut(bool mirrored, Piece piece) =>
+        !mirrored ? piece.Basis : piece.Contour != null ? LeftForRight * piece.Basis : LeftForRight * piece.Basis * LeftForRight;
 
     /// <summary>What an improvement shader is told of an instance's state: the fog it is seen through, and 2 more when it is
     /// in disrepair.</summary>
@@ -353,19 +353,12 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         return _models[id] = catalog.ModelPath(id) is { } path ? Load(path) : null;
     }
 
-    private static GltfDocumentExtensionConvertImporterMesh RegisterMeshConverter()
-    {
-        var converter = new GltfDocumentExtensionConvertImporterMesh();
-        GltfDocument.RegisterGltfDocumentExtension(converter);
-        return converter;
-    }
-
     private Model? Load(string path)
     {
         Node? root = null;
         try
         {
-            _ = MeshConverter;
+            GltfMeshConverter.EnsureRegistered();
             using var document = new GltfDocument();
             using var state = new GltfState();
             var error = document.AppendFromFile(path, state);
@@ -429,7 +422,12 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 StancesOf(state), effects.ToArray(), pieceNames.Select(PartsNamed(state, "ashore", pieceNames).Contains).ToArray(),
                 CropFrom(rows, cropParts), cropExtra is { VariantType: Variant.Type.String } ? cropExtra.Value.AsString() : null,
                 cart.Length == 0 ? -1 : pieceNames.IndexOf(cart[0]), pieceNames.Select(idle.Contains).ToArray(),
-                house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]), DiscOf(state), DugOf(state, pieceNames, pieces), BesideOf(state, pieceNames));
+                house.Length == 0 ? -1 : pieceNames.IndexOf(house[0]), DiscOf(state), DugOf(state, pieceNames, pieces), BesideOf(state, pieceNames),
+                LinksFrom(state, pieceNames),
+                // A wheel in its river, a walled compound (a road runs in at its gate), and parts that run into rails, pipes or a
+                // dig laid on the ground, stay where they are.
+                ExtraOf(state, "faceRiver")?.AsBool() == true
+                    || pieceNames.Any(name => IsContour(name) || name.StartsWith("wall_", StringComparison.Ordinal)));
         }
         catch (Exception e)
         {
@@ -451,6 +449,20 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                     reach = Mathf.Max(reach, new Vector2(p.X, p.Z).Length());
                 }
         return reach;
+    }
+
+    /// <summary>For each piece, the group the scene extra <c>linked</c> puts it in (groups parted by semicolons, names in
+    /// one by commas), a piece named in none being its own; empty when the model has no such extra.</summary>
+    private static int[] LinksFrom(GltfState state, List<string> pieceNames)
+    {
+        if (ExtraOf(state, "linked")?.AsString() is not { Length: > 0 } listed) return [];
+        var links = Enumerable.Range(0, pieceNames.Count).ToArray();
+        foreach (string group in listed.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var members = PartsListed(group, "linked", pieceNames);
+            foreach (string name in members) links[pieceNames.IndexOf(name)] = pieceNames.IndexOf(members[0]);
+        }
+        return links;
     }
 
     /// <summary>The part names a scene extra lists, comma separated; each must be a part of the model.</summary>

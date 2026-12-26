@@ -53,3 +53,13 @@ public interface IRuleset
     /// an explorer or a settler does. Concurrent AI planning treats the surrounding plots as touched.</summary>
     bool IsScout(Simulation sim, Unit unit);
 }
+
+/// <summary>Post-load validation and watermark reconciliation hook for mod-owned extension state.
+/// Registered as a service and invoked by <see cref="SaveGame.Load"/> and scenario preparation after
+/// <see cref="GameState.RebuildIndexes"/>.</summary>
+public interface IStateComponentValidator
+{
+    /// <summary>Validate extension state and reconcile monotonic ID watermarks, throwing
+    /// <see cref="InvalidDataException"/> when corrupt or inconsistent.</summary>
+    void Validate(Simulation sim);
+}

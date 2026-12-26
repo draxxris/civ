@@ -2,7 +2,8 @@
 over a part's triangles) and ``effects`` (puffs, glows and ripples) the game reads (ImprovementRenderer.Motion.cs and
 ImprovementRenderer.Effects.cs). run.py adds them to the extras of the model of the same name.
 
-Positions are the finished model's, as the GLB holds it (game axes: y up), after every scale."""
+Positions are the built model's (game axes: y up), after every group and model scale but before the developer's sizes,
+which resize.py applies to these as to the parts."""
 from __future__ import annotations
 
 import math
@@ -73,11 +74,11 @@ def hang(part, turn, top, foot):
 # --- windmills ------------------------------------------------------------------------------------------------------------
 
 MILL_WAY = (math.sin(-0.3), 0, math.cos(-0.3))
-SAILS = {"cyl": [0.079, 0.53, 0.376, *MILL_WAY, -0.022, 0.04, 0.52], "pivot": [0.079, 0.53, 0.376]}
+SAILS = {"cyl": [0.079, 0.704, 0.376, *MILL_WAY, -0.022, 0.04, 0.52], "pivot": [0.079, 0.704, 0.376]}
 TURBINE = (0.09, -0.33)
 ROTOR_WAY = (math.sin(0.72), 0, math.cos(0.72))
-BLADES = {"cyl": [TURBINE[0], 0.565, TURBINE[1], *ROTOR_WAY, 0.07, 0.2, 0.47]}
-NACELLE = {"cyl": [TURBINE[0], 0.0, TURBINE[1], 0, 1, 0, 0.52, 0.66, 0.22]}
+BLADES = {"cyl": [TURBINE[0], 1.098, TURBINE[1], *ROTOR_WAY, 0.07, 0.2, 0.47]}
+NACELLE = {"cyl": [TURBINE[0], 0.0, TURBINE[1], 0, 1, 0, 1.053, 1.193, 0.22]}
 YAW = {"amp": 0.45, "speed": 0.045, "pivot": [TURBINE[0], 0.0, TURBINE[1]]}
 
 # --- the pumpjack ---------------------------------------------------------------------------------------------------------
@@ -121,11 +122,11 @@ IDLE = {
         "effects": chimneys(("cottage", (-0.461, 0.369, -0.502))),
     },
     "improvement_improvement_plantation": {
-        "effects": chimneys(("house", (0.028, 0.502, -0.56)), ("house", (-0.412, 0.502, -0.5))),
+        "effects": chimneys(("house", (0.228, 0.502, -0.534)), ("house", (-0.212, 0.502, -0.474))),
     },
     "improvement_improvement_workshop": {
         "anim": [light("smithy", "fire", "fire", kind=[8])],
-        "effects": [smoke("smithy", (-0.074, 0.62, 0.085), 0.034), halo("smithy", (-0.04, 0.13, 0.17), 0.14)],
+        "effects": [smoke("smithy", (-0.074, 0.62, 0.085), 0.025), halo("smithy", (-0.04, 0.115, 0.17), 0.1)],
     },
     "improvement_improvement_3factory": {
         "effects": [smoke("chimneys", (0.107, 0.882, 0.064), 0.06, 0.75), smoke("chimneys", (0.107, 0.802, 0.22), 0.06, 0.75)],
@@ -140,18 +141,18 @@ IDLE = {
     },
     "improvement_improvement_modern_mine": {
         "anim": [light("floodlights", "window", "white", kind=[8], halo=0.07)],
-        "effects": [fx("dust", "drive", (0.166, 0.1, 0.42), 0.06, 0.2)],
+        "effects": [fx("dust", "drive", (0.166, 0.1, 0.3), 0.06, 0.2)],
     },
     "improvement_improvement_shaft_mine": {
-        "anim": [move("pithead", "spin", speed=0.15, axis=(math.sin(0.62), 0, math.cos(0.62)), pivot=[0.657, 0.514, 0.319],
-                      cyl=[0.657, 0.514, 0.319, math.sin(0.62), 0, math.cos(0.62), -0.04, 0.04, 0.135])],
-        "effects": [smoke("pithead", (0.253, 0.65, 0.411), 0.032)],
+        "anim": [move("pithead", "spin", speed=0.15, axis=(math.sin(0.62), 0, math.cos(0.62)), pivot=[0.457, 0.514, 0.23],
+                      cyl=[0.457, 0.514, 0.23, math.sin(0.62), 0, math.cos(0.62), -0.04, 0.04, 0.135])],
+        "effects": [smoke("pithead", (0.053, 0.65, 0.322), 0.032)],
     },
     "improvement_improvement_bunker": {
         "anim": [move("bank_radar", "spin", speed=0.11, pivot=[0.216, 0.65, -0.708], cyl=[0.216, 0.0, -0.708, 0, 1, 0, 0.6, 0.9, 0.2])],
     },
     "improvement_improvement_fort": {
-        "anim": [move("flag", "wave", amp=0.035, speed=0.9, axis=(0, 0, 1), box=[0.465, 0.5, -0.5, 0.65, 0.7, -0.42],
+        "anim": [move("flag", "wave", amp=0.035, speed=0.9, axis=(0, 0, 1), box=[0.465, 0.569, -0.5, 0.65, 0.769, -0.42],
                       ramp=[1, 0, 0, 0.463, 0.6]),
                  light("gatehouse", "fire", "fire", kind=[8], halo=0.08)],
     },
@@ -160,9 +161,8 @@ IDLE = {
                       ramp=[0, -1, 0, -0.12, 0.02])],
     },
     "goody_hut": {
-        "anim": [move("bank_fire", "bob", amp=0.022, speed=0.45, kind=[8], ramp=[0, 1, 0, 0.12, 0.26]),
-                 light("bank_fire", "fire", "fire", kind=[8])],
-        "effects": [halo("bank_fire", (0.08, 0.17, 0.31), 0.22), smoke("bank_fire", (0.08, 0.27, 0.31), 0.04, 0.55)],
+        "anim": [light("bank_fire", "fire", "fire", kind=[8])],
+        "effects": [halo("bank_fire", (0.08, 0.07, 0.31), 0.11), smoke("bank_fire", (0.08, 0.08, 0.31), 0.04, 0.55)],
     },
     "city_ruins": {
         "anim": [hang(*vine) for vine in RUIN_IVY],
@@ -179,7 +179,7 @@ IDLE = {
     },
     "improvement_improvement_jungle_camp": {
         "anim": [light("bank_fire", "fire", "fire", kind=[8])],
-        "effects": [halo("bank_fire", (-0.17, 0.07, 0.29), 0.14), smoke("bank_fire", (-0.17, 0.12, 0.29), 0.024, 0.38)],
+        "effects": [halo("bank_fire", (-0.17, 0.035, 0.29), 0.07), smoke("bank_fire", (-0.17, 0.045, 0.29), 0.024, 0.38)],
     },
     "improvement_improvement_lumbermill": {
         "effects": [fx("sawdust", "mill", (0.08, 0.13, 0.1), 0.13, 0.15)],
@@ -219,11 +219,11 @@ IDLE = {
     },
     "improvement_improvement_sea_fort": {
         "anim": [light("field", "band", "white", pivot=[0, 0, 0], ramp=[0, 1, 0, 0.084, 0.372]),
-                 light("floats", "chase", "cyan", kind=[8], box=[-0.2, 0.0, -0.9, 0.2, 0.2, -0.55], loose=False, halo=0.11),
-                 light("floats", "chase", "cyan", kind=[8], box=[0.45, 0.0, 0.2, 0.8, 0.2, 0.55], loose=False, halo=0.11, phase=0.333),
-                 light("floats", "chase", "cyan", kind=[8], box=[-0.8, 0.0, 0.2, -0.45, 0.2, 0.55], loose=False, halo=0.11, phase=0.666)],
-        "effects": [fx("ripple", None, (0.0, 0.0, -0.72), 0.4), fx("ripple", None, (0.62, 0.0, 0.36), 0.4, phase=0.33),
-                    fx("ripple", None, (-0.62, 0.0, 0.36), 0.4, phase=0.66)],
+                 light("floats", "chase", "cyan", kind=[8], box=[-0.2, 0.0, -0.98, 0.2, 0.2, -0.55], loose=False, halo=0.11),
+                 light("floats", "chase", "cyan", kind=[8], box=[0.45, 0.0, 0.2, 0.9, 0.2, 0.62], loose=False, halo=0.11, phase=0.333),
+                 light("floats", "chase", "cyan", kind=[8], box=[-0.9, 0.0, 0.2, -0.45, 0.2, 0.62], loose=False, halo=0.11, phase=0.666)],
+        "effects": [fx("ripple", None, (0.0, 0.0, -0.805), 0.4), fx("ripple", None, (0.697, 0.0, 0.4), 0.4, phase=0.33),
+                    fx("ripple", None, (-0.697, 0.0, 0.4), 0.4, phase=0.66)],
     },
     "improvement_improvement_submerged_town": {
         "anim": [light("dome_*", "window", "cyan", kind=[8], box=[-2, -1, -2, 2, 0.1, 2], halo=0.09),
@@ -242,9 +242,9 @@ IDLE = {
     },
     "improvement_improvement_desertwindmill": {
         # The rotor turns in the nacelle, which carries it as it yaws.
-        "anim": [move("turbine", "spin", speed=0.3, axis=ROTOR_WAY, pivot=[TURBINE[0], 0.565, TURBINE[1]], **BLADES),
+        "anim": [move("turbine", "spin", speed=0.3, axis=ROTOR_WAY, pivot=[TURBINE[0], 1.098, TURBINE[1]], **BLADES),
                  move("turbine", "sway", **YAW, **BLADES), move("turbine", "sway", **YAW, **NACELLE)],
-        "effects": [halo("turbine", (TURBINE[0], 0.64, TURBINE[1]), 0.12, "blink", "red")],
+        "effects": [halo("turbine", (TURBINE[0], 1.173, TURBINE[1]), 0.12, "blink", "red")],
     },
     "improvement_improvement_windtrap": {
         "anim": [light("wind_sail", "pulse", "cyan", rgb=[0.03, 0.38, 0.55, 0.25], kind=[8], pivot=[0, 0, 0]),
@@ -254,9 +254,9 @@ IDLE = {
             [(-0.035, 0.12, 0.03), (-0.035, 0.25, 0.02), (-0.025, 0.37, 0.01), (-0.02, 0.48, 0.0), (0.01, 0.6, 0.0), (0.035, 0.71, 0.01)])],
     },
     "improvement_improvement_climate_farm": {
-        "anim": [light("tunnel", "pulse", "violet", kind=[8], pivot=[0.12, 0.1, 0.2])],
-        "effects": [halo("tunnel", (-0.2, 0.3, 0.4), 0.17, "pulse", "violet"), halo("tunnel", (0.125, 0.32, 0.2), 0.17, "pulse", "violet"),
-                    halo("tunnel", (0.42, 0.3, 0.0), 0.17, "pulse", "violet"), fx("mist", "plant_room", (0.334, 0.17, 0.49), 0.035, 0.2)],
+        "anim": [light("tunnel", "pulse", "violet", kind=[8], pivot=[0.048, 0.1, 0.086])],
+        "effects": [halo("tunnel", (-0.272, 0.3, 0.286), 0.17, "pulse", "violet"), halo("tunnel", (0.053, 0.32, 0.086), 0.17, "pulse", "violet"),
+                    halo("tunnel", (0.348, 0.3, -0.114), 0.17, "pulse", "violet"), fx("mist", "plant_room", (0.222, 0.17, 0.479), 0.035, 0.2)],
     },
     "improvement_improvement_well": {
         "anim": [move("pumpjack", "sway", box=[-0.46, 0.41, 0.08, -0.2, 0.9, 0.28], **NOD),

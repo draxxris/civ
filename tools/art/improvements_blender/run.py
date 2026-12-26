@@ -15,7 +15,8 @@ with the model (draw returns rows x columns x sRGB and alpha), written to src/Ar
 the modelling kit its parts come from (KIT: kit_farm, kit_town or kit_works) and may enlarge its models (SCALE) or bake
 their occlusion its own way (OCCLUSION).
 
-What moves and shines on a model while nothing happens is listed for all of them in idle.py.
+What moves and shines on a model while nothing happens is listed for all of them in idle.py, and the sizes the developer
+set by hand in sizes.json (resize.py), and where the developer then moved the parts in layout.json (layout.py).
 
 Every model then goes through the shared contract in surface.py: the kit's kinds and colours are rewritten into the one
 kind table and average-colour convention the improvement shader reads, its occlusion is baked into the colours, and
@@ -38,7 +39,7 @@ sys.path.insert(0, str(HERE.parent))  # tools/art: this package and city_kit
 sys.path.insert(0, str(HERE.parents[1]))  # tools: content_roots
 
 from content_roots import module_dir  # noqa: E402
-from improvements_blender import idle, surface  # noqa: E402
+from improvements_blender import idle, layout, links, resize, surface  # noqa: E402
 from improvements_blender.rockpack import Missing  # noqa: E402
 
 GROUPS = ["farming", "forestry", "settlements", "extraction", "military", "command_center", "landmarks", "industry", "water"]
@@ -73,7 +74,7 @@ def main():
     for name, (module, build, clear, extras) in models(args.group or GROUPS).items():
         if args.only and not any(o in name for o in args.only):
             continue
-        extras = idle.extras(name, extras)
+        extras = layout.extras(name, resize.extras(name, idle.extras(name, extras)))
         mod = extras.pop("mod", "World")
         water = extras.pop("water", False)
         lean = None if args.full else extras.get("lean")
@@ -89,6 +90,8 @@ def main():
             missing.append(f"{name}: {why}")
             continue
         surface.enlarge(objects, getattr(module, "SCALE", 1.0) * scale)
+        resize.apply(name, objects)
+        layout.apply(name, objects)
         for shaded in ([ob for ob in objects if ob.name not in apart], *([ob] for ob in objects if apart.get(ob.name))):
             surface.bake_occlusion(shaded, ground=not water, **getattr(module, "OCCLUSION", kit.OCCLUSION))
         surface.convert(objects, kit.SURFACES, kit.KIND_STEPS)
@@ -96,7 +99,7 @@ def main():
             surface.drop_unseen(objects)
         out = module_dir(mod) / "art" / "models" / f"{name}.glb"
         if not args.no_write:
-            surface.export(out, clear, extras)
+            surface.export(out, clear, links.extras(name, extras, [ob.name for ob in objects]))
             for cover, draw in covers.items():
                 surface.save_picture(surface.REPO_ROOT / "src" / "Ariel.Godot" / "Improvements" / f"{cover}.png", draw())
         tris = sum(surface.triangles(o) for o in objects)

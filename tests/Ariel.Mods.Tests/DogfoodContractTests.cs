@@ -23,7 +23,7 @@ public sealed class DogfoodContractTests
         Assert.Equal("alternate:quick", options.GameSpeed);
         Assert.Equal("alternate:fair", options.Handicap);
         Assert.Equal("alternate:fair", catalog.Handicaps[0].Id);
-        var settings = catalog.SettingsFor(options);
+        var settings = options.ToSettings(catalog);
         Assert.Equal("alternate:second_map", settings.MapGenerator);
         Assert.Equal("alternate:beginning", settings.StartingEra);
 

@@ -49,7 +49,6 @@ public sealed partial class Simulation
     {
         if (State.Map != Settings.Map) throw new InvalidDataException("Configure cannot change the scenario map dimensions");
         if (State.Plots.Length != State.Grid.Count) throw new InvalidDataException("Plot count does not match map dimensions");
-        Content.Ruleset.Validate(this);
         foreach (var plot in State.Plots)
             if (plot.Owner is { } owner) _ = State.PlayerById(owner);
         foreach (var player in State.Players)
@@ -67,6 +66,7 @@ public sealed partial class Simulation
         State.NextCityId = Math.Max(State.NextCityId, checked(State.Cities.Select(c => c.Id).DefaultIfEmpty(0).Max() + 1));
         State.NextUnitId = Math.Max(State.NextUnitId, checked(State.Units.Select(u => u.Id).DefaultIfEmpty(0).Max() + 1));
         State.RebuildIndexes();
+        ValidateLoaded();
     }
 
     private void ValidateScenarioEntity(int id, int owner)

@@ -1,7 +1,7 @@
 namespace Ariel.Net;
 
 /// <summary>Connects any number of transports in memory, in creation order from peer 0. Delivery is ordered and waits
-/// for <see cref="ITransport.Poll"/>, as on a real network; used by tests and local play.</summary>
+/// for <see cref="ITransport.Poll"/>, as on a real network; used by tests.</summary>
 public sealed class InProcessHub
 {
     private readonly List<Endpoint> _endpoints = new();
@@ -29,14 +29,17 @@ public sealed class InProcessHub
 
         public void Broadcast(NetMessage m)
         {
+            var stamped = m with { Peer = LocalPeer, To = NetMessage.Everyone };
             foreach (var other in hub._endpoints)
-                if (!ReferenceEquals(other, this)) other.Enqueue(() => other.Received?.Invoke(m));
+                if (!ReferenceEquals(other, this)) other.Enqueue(() => other.Received?.Invoke(stamped));
         }
 
         public void SendTo(int to, NetMessage m)
         {
+            if (to == LocalPeer) return;
+            var stamped = m with { Peer = LocalPeer, To = to };
             var other = hub._endpoints.FirstOrDefault(e => e.LocalPeer == to && !e._closed);
-            other?.Enqueue(() => other.Received?.Invoke(m with { To = to }));
+            other?.Enqueue(() => other.Received?.Invoke(stamped));
         }
 
         public void Poll()

@@ -345,6 +345,6 @@ public sealed partial class GameSession
     private long ProgressOf(City city, string kind, string id)
     {
         var state = city.Extensions.Get<CityRuleState>(Sim.Content);
-        return state?.PausedProduction.GetValueOrDefault(kind + "/" + id) ?? 0;
+        return state?.GetPausedProgress(ProductionKey.Of(kind, id)) ?? 0;
     }
 }

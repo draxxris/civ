@@ -46,44 +46,6 @@ public sealed class CityWorkTests(LoadedMods mods) : IClassFixture<LoadedMods>
     }
 
     [Fact]
-    public void Governor_leaves_a_tile_another_nations_city_still_works()
-    {
-        var sim = GameFactory.Create(mods.Content, seed: 5);
-        GameFactory.NeutralPolitics(sim);
-        var grid = sim.State.Grid;
-        var pair = grid.Tiles.Select(grid.HexOf)
-            .SelectMany(a => grid.Ring(a, 2).Select(b => (A: a, B: b)))
-            .First(p => grid.Distance(p.A, p.B) == 2
-                && Land(sim, p.A) && Land(sim, p.B)
-                && grid.Range(p.A, 1).Any(h => grid.Distance(h, p.B) == 1 && Land(sim, h)));
-        var contested = grid.Range(pair.A, 1).First(h => grid.Distance(h, pair.B) == 1 && Land(sim, h));
-        var contestedTile = grid.TileAt(contested);
-        var a = AddCity(sim, pair.A);
-        var b = AddCity(sim, pair.B, owner: 1);
-        b.Extensions.Set(sim.Content, new CityRuleState { ManualWork = false });
-        // Large enough to keep contented citizens without any garrison or buildings.
-        b.Population = 30;
-        // The only plot the second nation owns, so its city has no other tile to choose.
-        var plot = sim.State.PlotAt(contested);
-        plot.Owner = 1;
-        plot.Terrain = "world:grass";
-        plot.Kind = PlotKind.Flat;
-        plot.Feature = null;
-        var work = Service<ICityWorkService>(sim);
-
-        // Nobody works it: the plot's new owner takes it.
-        work.Assign(sim, b.Id);
-        Assert.Contains(contestedTile, b.Worked);
-
-        // The plot changed hands while the other nation's city was still working it.
-        b.Worked.Clear();
-        a.Worked.Add(contestedTile);
-        work.Assign(sim, b.Id);
-        Assert.DoesNotContain(contestedTile, b.Worked);
-        Assert.Equal("Work plot is unavailable", work.Validate(sim, b.Id, [contestedTile], new Dictionary<string, int>()));
-    }
-
-    [Fact]
     public void City_worked_plots_are_canonical_tile_ids_and_queryable_via_gamestate()
     {
         var sim = GameFactory.Create(mods.Content, seed: 7);
@@ -187,9 +149,97 @@ public sealed class CityWorkTests(LoadedMods mods) : IClassFixture<LoadedMods>
         return !terrain.IsWater && !terrain.Impassable;
     }
 
-    private static City AddCity(Simulation sim, Hex position, int owner = 0)
+    [Fact]
+    public void Border_flip_immediately_strips_worked_tile_from_former_owner_so_gainer_can_work_it()
     {
-        var city = new City { Id = sim.State.NextCityId++, Owner = owner, Position = position, Population = 3 };
+        var sim = GameFactory.Create(mods.Content, seed: 19);
+        GameFactory.NeutralPolitics(sim);
+        var grid = sim.State.Grid;
+        var posA = new Hex(4, 4);
+        var posB = new Hex(6, 4);
+        var sharedPos = new Hex(5, 4);
+        var sharedTile = grid.TileAt(sharedPos);
+
+        foreach (var h in new[] { posA, posB, sharedPos })
+        {
+            var p = sim.State.PlotAt(h);
+            p.Terrain = "world:grass";
+            p.Kind = PlotKind.Flat;
+            p.Feature = null;
+        }
+        var cityA = AddCity(sim, posA);
+        cityA.Culture = 1_000_000;
+        sim.State.PlotAt(posA).Owner = 0;
+
+        var cityB = new City { Id = sim.State.NextCityId++, Owner = 1, Position = posB, Population = 3 };
+        sim.State.AddCity(cityB);
+        cityB.Extensions.Set(sim.Content, new CityRuleState { ManualWork = true });
+        sim.State.PlotAt(posB).Owner = 1;
+
+        var sharedPlot = sim.State.Plots[sharedTile.Value];
+        sharedPlot.Owner = 1;
+        sharedPlot.Culture[1] = 10;
+        cityB.Worked.Add(sharedTile);
+        Assert.Same(cityB, sim.State.WorkingCity(sharedTile));
+
+        // Player 0's borders spread and flip sharedTile to player 0.
+        sim.Content.TurnSystems.All.Single(s => s.Id == "cities:borders").Run(sim);
+
+        Assert.Equal(0, sharedPlot.Owner);
+        Assert.DoesNotContain(sharedTile, cityB.Worked);
+        Assert.Null(sim.State.WorkingCity(sharedTile));
+        var assign = new SetCityAssignmentsCommand { Player = 0, CityId = cityA.Id, Tiles = [sharedTile] };
+        Assert.Null(assign.Validate(sim));
+    }
+
+    [Theory]
+    [InlineData("population_zero")]
+    [InlineData("negative_specialist")]
+    [InlineData("exceeds_population")]
+    [InlineData("out_of_range")]
+    [InlineData("city_tile")]
+    [InlineData("foreign_tile")]
+    [InlineData("duplicate_tile")]
+    public void RebuildIndexes_rejects_invalid_city_work_and_population_bounds(string kind)
+    {
+        var sim = GameFactory.Create(mods.Content, seed: 23);
+        GameFactory.NeutralPolitics(sim);
+        var grid = sim.State.Grid;
+        var pos = new Hex(4, 4);
+        var cityTile = grid.TileAt(pos);
+        var neighbors = grid.Neighbors(cityTile).ToArray();
+        foreach (var n in neighbors) sim.State.Plots[n.Value].Owner = 0;
+        var city = AddCity(sim, pos);
+        city.Population = 2;
+
+        switch (kind)
+        {
+            case "population_zero": city.Population = 0; break;
+            case "negative_specialist": city.Specialists["cities:citizen"] = -1; break;
+            case "exceeds_population":
+                city.Worked.Add(neighbors[0]);
+                city.Worked.Add(neighbors[1]);
+                city.Specialists["cities:citizen"] = 1;
+                break;
+            case "out_of_range": city.Worked.Add(new TileId(sim.State.Plots.Length + 5)); break;
+            case "city_tile": city.Worked.Add(cityTile); break;
+            case "foreign_tile":
+                sim.State.Plots[neighbors[0].Value].Owner = 1;
+                city.Worked.Add(neighbors[0]);
+                break;
+            case "duplicate_tile":
+                var other = AddCity(sim, new Hex(7, 4));
+                city.Worked.Add(neighbors[0]);
+                other.Worked.Add(neighbors[0]);
+                break;
+        }
+
+        Assert.Throws<InvalidDataException>(() => sim.State.RebuildIndexes());
+    }
+
+    private static City AddCity(Simulation sim, Hex position)
+    {
+        var city = new City { Id = sim.State.NextCityId++, Owner = 0, Position = position, Population = 3 };
         sim.State.AddCity(city);
         city.Extensions.Set(sim.Content, new CityRuleState { ManualWork = true });
         return city;

@@ -484,32 +484,19 @@ internal sealed class DiplomacyPlanner(AiContext ctx)
         }
     }
 
-    private bool Signable(IDiplomacyService diplomacy, int partner, DiplomaticAgreement agreement) =>
-        diplomacy.ValidateAgreement(ctx.Sim, ctx.PlayerId, partner, agreement) is null;
-
-    /// <summary>Open borders at Pleased, a defensive pact at Friendly, unless the leader's thresholds refuse them. With
-    /// a computer player whose own attitude agrees they are signed at once; a human is asked through a deal.</summary>
+    /// <summary>Open borders at Pleased, a defensive pact at Friendly, unless the leader's thresholds refuse them.
+    /// Every bilateral agreement is proposed as a deal so the partner must consent.</summary>
     private void Agreements(IDiplomacyService diplomacy)
     {
         foreach (var partner in Partners(diplomacy))
         {
+            if (!CanPropose) return;
             var mine = Attitude(partner.Id);
             bool border = mine >= Disposition.Pleased && !AtOrBelow(mine, ctx.Leader?.OpenBordersRefuseAttitudeThreshold)
                 && !diplomacy.HasOpenBorders(ctx.Sim, ctx.Self.TeamId, partner.TeamId);
             bool pact = mine >= Disposition.Friendly && !AtOrBelow(mine, ctx.Leader?.DefensivePactRefuseAttitudeThreshold)
                 && !diplomacy.HasDefensivePact(ctx.Sim, ctx.Self.TeamId, partner.TeamId);
             if (!border && !pact) continue;
-            if (partner.Ai is not null)
-            {
-                var mutual = (Disposition)Math.Min((int)mine, (int)diplomacy.GetAttitudeTier(ctx.Sim, partner.Id, ctx.PlayerId));
-                // An agreement the rules refuse, most often for want of the technology that enables it, is not signed:
-                // asking the command's own validation here keeps the read epoch a refused command would end.
-                if (border && mutual >= Disposition.Pleased && Signable(diplomacy, partner.Id, DiplomaticAgreement.OpenBorders))
-                    ctx.Issue(new SignOpenBordersCommand { Player = ctx.PlayerId, Target = partner.Id });
-                if (pact && mutual >= Disposition.Friendly && Signable(diplomacy, partner.Id, DiplomaticAgreement.DefensivePact))
-                    ctx.Issue(new SignDefensivePactCommand { Player = ctx.PlayerId, Target = partner.Id });
-                continue;
-            }
             if (Pending(diplomacy, partner.Id, d => d.Items.Any(i => i.Kind is TradeItemKind.OpenBorders or TradeItemKind.DefensivePact))) continue;
             var items = new List<DiplomaticTradeItem>();
             if (border) items.Add(new(ctx.PlayerId, TradeItemKind.OpenBorders));

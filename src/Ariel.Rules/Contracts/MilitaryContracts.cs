@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ariel.Content;
 
@@ -18,7 +19,10 @@ public interface IMovementService
         return enterable;
     }
     int StepCost(Simulation sim, int unit, TileId from, TileId to);
+    string? ValidatePath(Simulation sim, int player, int unit, IReadOnlyList<TileId> path);
     string? ValidatePath(Simulation sim, int player, int unit, IReadOnlyList<Hex> path);
+    /// <summary>Traverse until moves run out or combat interrupts. Path excludes the starting plot.</summary>
+    void Move(Simulation sim, int unit, IReadOnlyList<TileId> path);
     /// <summary>Traverse until moves run out or combat interrupts. Path excludes the starting plot.</summary>
     void Move(Simulation sim, int unit, IReadOnlyList<Hex> path);
 }
@@ -64,7 +68,8 @@ public sealed record CollateralHit(int Unit, int Damage);
 public sealed record CombatReport(int Turn, int Attacker, int Defender, CombatOutcome Outcome,
     IReadOnlyList<CombatRound> Rounds, IReadOnlyList<CollateralHit> Collateral,
     string AttackerType = "", int AttackerOwner = -1, Hex AttackerHex = default,
-    string DefenderType = "", int DefenderOwner = -1, Hex DefenderHex = default, bool LoserDied = false, IReadOnlyList<CollateralHit>? Flanking = null);
+    string DefenderType = "", int DefenderOwner = -1, Hex DefenderHex = default, bool LoserDied = false, IReadOnlyList<CollateralHit>? Flanking = null,
+    int Id = 0);
 public interface ICombatService
 {
     int? BestDefender(Simulation sim, int attacker, Hex target);
@@ -126,9 +131,9 @@ public static class UnitStateDomains
     /// sight it recomputes, the owner's treasury, and the unit list's order (<see cref="KernelStateDomains.UnitOrder"/>),
     /// since the converted unit replaces the old one at the end of the list under the same id. Upgrading a blockading
     /// unit widens to everything first (<see cref="Units"/>), and sight widens as after a move.</summary>
-    public static readonly IReadOnlyList<string> UpgradeWrites = [Units, Sight, EconomyStateDomains.Treasury, KernelStateDomains.UnitOrder];
+    public static readonly IReadOnlyList<string> UpgradeWrites = [Units, Sight, EconomyStateDomains.Treasury, KernelStateDomains.UnitOrder, WorkerOrders];
     /// <summary>Declarations, one list each, so the kernel resolves each once.</summary>
-    public static readonly IReadOnlyList<string> UnitsOnly = [Units], UnitsAndSight = [Units, Sight];
+    public static readonly IReadOnlyList<string> UnitsOnly = [Units], UnitsAndSight = [Units, Sight], UnitsAndWorkerOrders = [Units, WorkerOrders];
     public static readonly IReadOnlyList<string> RevealedOnly = [Revealed];
 }
 
@@ -144,9 +149,61 @@ public interface INavalBlockadeService
         sim.State.Grid.Tiles.Where(t => IsBlockaded(sim, t, team)).ToHashSet();
 }
 public enum UnitActivity { Awake, Fortify, Sleep, Sentry, Intercept, Blockade }
+/// <summary>Canonical key for an active aerial reconnaissance sector.</summary>
+[JsonConverter(typeof(ReconKeyJsonConverter))]
+public readonly record struct ReconKey(int Team, TileId Center) : IComparable<ReconKey>
+{
+    public int CompareTo(ReconKey other)
+    {
+        int cmp = Team.CompareTo(other.Team);
+        return cmp != 0 ? cmp : Center.Value.CompareTo(other.Center.Value);
+    }
+
+    public override string ToString() => $"{Team}:{Center.Value}";
+
+    public static ReconKey Parse(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        int colon = key.IndexOf(':');
+        if (colon <= 0 || colon >= key.Length - 1) throw new FormatException($"Invalid recon key: {key}");
+        return new(int.Parse(key.AsSpan(0, colon)), new TileId(int.Parse(key.AsSpan(colon + 1))));
+    }
+}
+
+public sealed class ReconKeyJsonConverter : JsonConverter<ReconKey>
+{
+    public override ReconKey Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            var text = reader.GetString() ?? throw new JsonException("Null recon key");
+            try { return ReconKey.Parse(text); }
+            catch (FormatException e) { throw new JsonException(e.Message, e); }
+        }
+        throw new JsonException($"Expected string for ReconKey, got {reader.TokenType}");
+    }
+
+    public override void Write(Utf8JsonWriter writer, ReconKey value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString());
+
+    public override ReconKey ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var text = reader.GetString() ?? throw new JsonException("Null recon key");
+        try { return ReconKey.Parse(text); }
+        catch (FormatException e) { throw new JsonException(e.Message, e); }
+    }
+
+    public override void WriteAsPropertyName(Utf8JsonWriter writer, ReconKey value, JsonSerializerOptions options) =>
+        writer.WritePropertyName(value.ToString());
+}
+
 /// <summary>An area a team sees from the air this turn (<see cref="MilitaryGameState.ReconSights"/>); visibility
 /// reveals it and the turn clears it.</summary>
-public sealed record ReconSight(int Team, Hex Center, int Radius);
+public sealed record ReconSight(int Team, TileId Center, int Radius)
+{
+    [JsonIgnore]
+    public ReconKey Key => new(Team, Center);
+}
 /// <summary>What the base game asks of the feature that flies aircraft (the AirCombat mod), read through
 /// <c>GameRules.AirOperations</c>. With no provider, aircraft cannot be trained and no unit can stand on intercept.</summary>
 public interface IAirOperations
@@ -200,6 +257,12 @@ public interface IUnitService
     /// (<see cref="ValidateRebase"/>). A land base takes precedence over a carrier on the same plot; otherwise it boards
     /// the first carrier there by id.</summary>
     void Rebase(Simulation sim, int unit, Hex target);
+    /// <summary>Relocate a unit (for example a spy returning to a friendly city after a mission), clearing any transport
+    /// pairing, posture and worker order, spending its remaining moves, and moving any cargo with it.</summary>
+    void Extract(Simulation sim, int unit, Hex destination);
+    /// <summary>Check every unit's transport/cargo pairing invariants (existence, alive, non-self, non-nested,
+    /// co-located, friendly team, compatible domain/category, and transport capacity). Returns any violations.</summary>
+    IReadOnlyList<string> ValidateCargoInvariants(Simulation sim);
     long UpgradePrice(Simulation sim, int unit, string target);
     /// <summary>Whether <paramref name="unit"/> might be upgraded to <paramref name="target"/>: false only when the
     /// upgrade's validation must refuse, because the unit has no moves left, the target is no unit that can be trained,
@@ -227,39 +290,59 @@ public sealed class MilitaryUnitState
 {
     public int Level { get; set; } = 1;
     public int ExperienceRemainder { get; set; }
-    private int _fortifyTurns;
     /// <summary>Completed turn boundaries rested while fortified, granting defense bonuses on subsequent turns.</summary>
-    public int FortifyTurns
-    {
-        get => _activity == UnitActivity.Fortify ? _fortifyTurns : 0;
-        set
-        {
-            _fortifyTurns = value;
-            if (value > 0 && _activity != UnitActivity.Fortify) _activity = UnitActivity.Fortify;
-        }
-    }
+    public int FortifyTurns { get; set; }
     public bool Moved { get; set; }
     public bool Attacked { get; set; }
     public bool InterceptedThisTurn { get; set; }
-    private UnitActivity _activity;
-    public UnitActivity Activity
-    {
-        get => _activity;
-        set
-        {
-            _activity = value;
-            if (value != UnitActivity.Fortify) _fortifyTurns = 0;
-        }
-    }
+    public UnitActivity Activity { get; set; }
     public int CreatedTurn { get; set; }
     public string? AttachedLeaderUnitType { get; set; }
     public int? TransportId { get; set; }
 
-    /// <summary>Wake the unit and clear any ongoing fortification counter.</summary>
+    /// <summary>Transition to <paramref name="activity"/>, clearing any fortification turns when leaving Fortify.</summary>
+    public void EnterPosture(UnitActivity activity)
+    {
+        Activity = activity;
+        if (activity != UnitActivity.Fortify) FortifyTurns = 0;
+    }
+
+    /// <summary>Advance fortification turns by one, up to <paramref name="maxTurns"/>, when currently fortified.</summary>
+    public void AdvanceFortify(int maxTurns)
+    {
+        if (Activity == UnitActivity.Fortify)
+            FortifyTurns = Math.Min(maxTurns, FortifyTurns + 1);
+    }
+
+    /// <summary>Board <paramref name="transportId"/>: sets <see cref="TransportId"/>, puts the unit to sleep, and clears fortification.</summary>
+    public void Board(int transportId)
+    {
+        TransportId = transportId;
+        Activity = UnitActivity.Sleep;
+        FortifyTurns = 0;
+    }
+
+    /// <summary>Leave any transport: clears <see cref="TransportId"/>, wakes the unit, and clears fortification.</summary>
+    public void Disembark()
+    {
+        TransportId = null;
+        Activity = UnitActivity.Awake;
+        FortifyTurns = 0;
+    }
+
+    /// <summary>Wake the unit (or keep it asleep if aboard a transport) and clear any ongoing fortification counter.</summary>
     public void BreakActivity()
     {
-        _activity = UnitActivity.Awake;
-        _fortifyTurns = 0;
+        Activity = TransportId is not null ? UnitActivity.Sleep : UnitActivity.Awake;
+        FortifyTurns = 0;
+    }
+
+    /// <summary>Reset per-turn action flags at turn refresh.</summary>
+    public void ClearForNewTurn()
+    {
+        Moved = false;
+        Attacked = false;
+        InterceptedThisTurn = false;
     }
 }
 /// <summary>Whether something bars a unit from a plot it could otherwise enter. Any feature registers one as a
@@ -330,35 +413,25 @@ public interface ICombatLeaders
 /// <summary>Combat is atomic. Reports survive saving between commands within the turn.</summary>
 public sealed class MilitaryGameState
 {
+    public int NextCombatId { get; set; } = 1;
     public List<CombatReport> Combats { get; set; } = [];
-    public List<ReconSight> ReconSights { get; set; } = [];
+    public SortedDictionary<ReconKey, int> ReconSights { get; set; } = new();
 
     /// <summary>
-    /// Adds or updates an active recon sector for a team, deduplicating matching center hexes
+    /// Adds or updates an active recon sector for a team, deduplicating by canonical <see cref="ReconKey"/>
     /// and retaining the larger radius.
     /// </summary>
     public bool AddReconSight(ReconSight sight)
     {
         ArgumentNullException.ThrowIfNull(sight);
-        for (int i = 0; i < ReconSights.Count; i++)
-        {
-            var existing = ReconSights[i];
-            if (existing.Team == sight.Team && existing.Center == sight.Center)
-            {
-                if (sight.Radius > existing.Radius)
-                {
-                    ReconSights[i] = sight;
-                    return true;
-                }
-                return false;
-            }
-        }
-        ReconSights.Add(sight);
+        var key = sight.Key;
+        if (ReconSights.TryGetValue(key, out int existing) && existing >= sight.Radius) return false;
+        ReconSights[key] = sight.Radius;
         return true;
     }
 
     /// <summary>Adds or updates an active recon sector for a team.</summary>
-    public bool AddReconSight(int team, Hex center, int radius) =>
+    public bool AddReconSight(int team, TileId center, int radius) =>
         AddReconSight(new ReconSight(team, center, radius));
 }
 /// <summary>Minimal ownership and razing boundary; Cities owns city state changes.</summary>

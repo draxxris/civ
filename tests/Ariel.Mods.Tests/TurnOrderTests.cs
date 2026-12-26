@@ -218,6 +218,23 @@ public sealed class TurnOrderTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.False(session.Sim.State.PlayerById(session.LocalPlayer).EndedTurn);
     }
 
+    [Fact]
+    public void A_late_player_registered_in_turn_order_obeys_sequential_segment_ordering()
+    {
+        var sim = Game(TurnMode.Sequential, null, null);
+        sim.State.Players.Add(new Player { Id = 2, TeamId = 0 });
+        sim.State.TeamById(0).Members.Add(2);
+        sim.State.RebuildIndexes();
+        sim.State.TurnOrder.AddLatePlayer(2, sim.State, sim.Settings.TurnMode);
+
+        Assert.False(sim.MayAct(2));
+        Assert.Equal([[0], [1], [2]], sim.State.TurnOrder.Segments);
+        End(sim, 0);
+        Assert.False(sim.MayAct(2));
+        End(sim, 1);
+        Assert.True(sim.MayAct(2));
+    }
+
     private static string Submitted(GameSession session)
     {
         session.Submit(new EndTurnCommand { Player = session.LocalPlayer });

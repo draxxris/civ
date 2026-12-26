@@ -6,7 +6,6 @@ using Ariel.Content;
 using Ariel.Modding;
 using Xunit;
 using Xunit.Abstractions;
-using static Ariel.Mods.Tests.AiBindings;
 
 namespace Ariel.Mods.Tests;
 
@@ -35,13 +34,14 @@ public sealed class CorporationAiTests(ITestOutputHelper output)
         if (openBorders)
         {
             foreach (var tech in sim.Content.Get<TechDef>().All.Where(t => t.OpenBordersTrading)) sim.TeamOf(0).Techs.Add(tech.Id);
-            P6RulesScenario.Apply(sim, new SignOpenBordersCommand { Player = 0, Target = 1 });
+            P6RulesScenario.Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.OpenBorders)] });
+            P6RulesScenario.Apply(sim, new ExecuteDealCommand { Player = 1, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id });
         }
         return (sim, hq, own, foreign);
     }
 
     private static long NetGold(Simulation sim) => sim.Rules().Economy.Calculate(sim, 0).NetGold;
-    private static AiContext Ai(Simulation sim) => (AiContext)NewAi(sim, "AiContext", sim, 0);
+    private static AiContext Ai(Simulation sim) => new(sim, 0);
     private static IProductionWishes Wishes(Simulation sim) =>
         sim.Content.Services.Get<IProductionWishes>().Single(w => w.Id == "corporations:executives");
     private static IAiPlanner Planner(Simulation sim) => sim.Content.Services.Get<IAiPlanner>().Single(p => p.Id == "corporations:planner");
@@ -72,7 +72,7 @@ public sealed class CorporationAiTests(ITestOutputHelper output)
         {
             foreach (var city in sim.State.Cities.Where(c => c.Owner == 0)) city.ProductionQueue.Clear();
             var ctx = Ai(sim);
-            Call(NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), NewAi(sim, "ArmyPlan", ctx)), "Plan");
+            new CityPlanner(ctx, new SitePlanner(ctx), new ArmyPlan(ctx)).Plan();
             Assert.DoesNotContain(own.ProductionQueue, o => o.ContentId == Executive);
             var head = hq.ProductionQueue[0];
             chosen.Add(head.ContentId);
@@ -190,7 +190,8 @@ public sealed class CorporationAiTests(ITestOutputHelper output)
         // spreading leaves, so the founder is also given the savings a corporation's owner would have put by.
         sim.State.PlayerById(0).Treasury += 2000;
         foreach (var other in sim.State.Players.Where(p => p.Id != 0 && PlayerRules.IsNation(sim, p.Id)))
-            sim.TryApply(new SignOpenBordersCommand { Player = 0, Target = other.Id }, out _);
+            if (sim.TryApply(new ProposeDealCommand { Player = 0, Target = other.Id, Items = [new(0, TradeItemKind.OpenBorders)] }, out _))
+                sim.TryApply(new ExecuteDealCommand { Player = other.Id, Deal = sim.Rules().Diplomacy.Deals(sim).Last().Id }, out _);
     }
 
     [Fact]

@@ -30,10 +30,13 @@ internal sealed partial class AirMissionService : IAirMissionService, IAirOperat
     private static int Effect(Simulation sim, Unit unit, string effect) => sim.Rules().Units.Effect(sim, unit.Id, effect);
 
     public IReadOnlyList<ReconSight> ActiveRecon(Simulation sim) =>
-        sim.State.Extensions.Get<MilitaryGameState>(sim.Content)?.ReconSights.ToArray() ?? [];
+        sim.State.Extensions.Get<MilitaryGameState>(sim.Content)?.ReconSights
+            .Select(p => new ReconSight(p.Key.Team, p.Key.Center, p.Value)).ToArray() ?? [];
 
     public IReadOnlyList<ReconSight> ActiveRecon(Simulation sim, int team) =>
-        sim.State.Extensions.Get<MilitaryGameState>(sim.Content)?.ReconSights.Where(r => r.Team == team).ToArray() ?? [];
+        sim.State.Extensions.Get<MilitaryGameState>(sim.Content)?.ReconSights
+            .Where(p => p.Key.Team == team)
+            .Select(p => new ReconSight(p.Key.Team, p.Key.Center, p.Value)).ToArray() ?? [];
 
     public int AirRange(Simulation sim, int unitId)
     {
@@ -166,7 +169,7 @@ internal sealed partial class AirMissionService : IAirMissionService, IAirOperat
         int radius = sim.Content.Get<S.HexOverridesDef>("foundation:hex_overrides").UnitSight + 1;
         var state = sim.State.Extensions.Get<MilitaryGameState>(sim.Content);
         if (state is null) { state = new(); sim.State.Extensions.Set(sim.Content, state); }
-        state.AddReconSight(new(sim.TeamOf(unit.Owner).Id, target, radius));
+        state.AddReconSight(new(sim.TeamOf(unit.Owner).Id, sim.State.Grid.TileAt(target), radius));
         SpendMoves(sim, unit, finish: true);
         return report;
     }

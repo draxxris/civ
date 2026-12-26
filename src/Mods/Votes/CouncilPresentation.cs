@@ -63,8 +63,8 @@ internal sealed class CouncilScreen : IGameScreen
         ActionButton Vote(string id, string label, VoteChoice choice, int candidate = -1, string? tooltip = null)
         {
             var ballot = new Ballot(choice, candidate);
-            return new($"{source}:{id}", label, new SubmitCommand(new CastVoteCommand { Player = me, Source = source, Choice = choice, Candidate = candidate }),
-                votes.ValidateBallot(sim, me, source, ballot), tooltip, Selected: cast == ballot);
+            return new($"{source}:{id}", label, new SubmitCommand(new CastVoteCommand { Player = me, Source = source, SessionId = session.Id, Choice = choice, Candidate = candidate }),
+                votes.ValidateBallot(sim, me, source, session.Id, ballot), tooltip, Selected: cast == ballot);
         }
         var buttons = new List<ViewElement>();
         if (def.IsElection)

@@ -106,7 +106,8 @@ public sealed class EventRulesTests
         sim.State.Players[0].Treasury = 10;
         var e = Wait(sim, "events:herbalists");
         Assert.DoesNotContain("events:herbalists_fund", Events(sim).Options(sim, e.Id));
-        Assert.False(sim.TryApply(new ChooseEventOptionCommand { Player = 0, EventId = e.Id, Option = "events:herbalists_fund" }, out _));
+        Assert.False(sim.TryApply(new ChooseEventOptionCommand { Player = 0, EventId = e.Id, Option = "events:herbalists_fund" }, out var error));
+        Assert.Contains("Option is not available", error, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -131,7 +132,7 @@ public sealed class EventRulesTests
         AddCity(sim, 14);
         sim.State.Plots[15].Feature = "world:forest";
         var e = Wait(sim, "events:forest_fire");
-        Assert.Equal(15, e.Plot);
+        Assert.Equal(new TileId(15), e.Plot);
         Choose(sim, e, "events:forest_fire_burn");
         YieldVector Yield() => ModifierSink.Collect(new(sim, ModifierScope.Plot, 0, Plot: new TileId(15))).FlatYield;
         Assert.Equal(-1, Yield().Food);
@@ -268,7 +269,7 @@ public sealed class EventRulesTests
         var sim = Scenario();
         var state = new EventState();
         sim.State.Extensions.Set(sim.Content, state);
-        var pending = new PendingEvent(state.NextEventId++, 0, "events:nonexistent_trigger", -1, -1, sim.State.Turn);
+        var pending = new PendingEvent(state.NextEventId++, 0, "events:nonexistent_trigger", -1, null, sim.State.Turn);
         state.AddPending(pending);
         Assert.NotNull(state.FindPending(pending.Id));
 
@@ -292,7 +293,7 @@ public sealed class EventRulesTests
         Assert.Equal(0, state.PendingCount);
 
         // AddPending and FindPending
-        var p1 = new PendingEvent(1, 0, "test:trig1", 10, -1, 5);
+        var p1 = new PendingEvent(1, 0, "test:trig1", 10, null, 5);
         state.AddPending(p1);
         Assert.True(state.HasPending);
         Assert.Equal(1, state.PendingCount);
@@ -300,7 +301,7 @@ public sealed class EventRulesTests
         Assert.Null(state.FindPending(999));
 
         // AddPending replaces duplicate id
-        var p1Updated = new PendingEvent(1, 0, "test:trig1_mod", 10, -1, 6);
+        var p1Updated = new PendingEvent(1, 0, "test:trig1_mod", 10, null, 6);
         state.AddPending(p1Updated);
         Assert.Equal(1, state.PendingCount);
         Assert.Equal("test:trig1_mod", state.FindPending(1)!.Trigger);

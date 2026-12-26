@@ -54,6 +54,13 @@ internal sealed class CityWork(ICityWellbeingService wellbeing) : ICityWorkServi
         var worker = sim.State.WorkingCity(tile);
         return worker is null || worker.Id == city.Id;
     }
+    /// <summary>Strip <paramref name="tile"/> from whichever city was working it when plot ownership flips to a
+    /// different owner, so the gaining player can immediately work the tile and the former owner stops counting its yields.</summary>
+    internal static void ReleaseForeignWorker(Simulation sim, TileId tile, int? newOwner)
+    {
+        if (sim.State.WorkingCity(tile) is { } worker && worker.Owner != newOwner)
+            worker.Worked.Remove(tile);
+    }
     private static bool BlockedPlot(Simulation sim, City city, TileId tile, Plot plot)
     {
         if (sim.Content.Get<S.TerrainDef>(plot.Terrain).Impassable || plot.Kind == PlotKind.Peak) return true;

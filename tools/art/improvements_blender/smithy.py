@@ -1,5 +1,5 @@
 """The workshop, after its concept in docs/resource-concepts/improvement_improvement_workshop/ (the top left cell): a smithy of
-brown stone under a red tile roof, a thick brick chimney over the arched forge in its front, and a plank lean-to on the right
+brown stone under a red tile roof, a brick chimney over the arched forge in its front, and a plank lean-to on the right
 with an anvil on its stump at the edge, where the camera sees it under the roof. The chimney and the fire are drawn larger than
 life, for they tell what the house is from afar. The fire, not the props, does the talking: beside the anvil there are only a
 quench trough and a stack of logs.
@@ -44,7 +44,7 @@ WHITE_HOT, YELLOW_HOT, ORANGE_HOT, RED_HOT = (0.72, 0.36, 0.07), (0.62, 0.2, 0.0
 
 X0, X1, HALF = -0.27, 0.27, 0.135      # the house's walls
 EAVE, RIDGE_Y = 0.222, 0.36           # their height, and the ridge's
-FORGE = (-0.125, 0.074, 0.066, 0.096)  # the forge's middle and half width, its hearth's height and its arch's spring
+FORGE = (-0.125, 0.05, 0.066, 0.09)  # the forge's middle and half width, its hearth's height and its arch's spring
 DOOR = (0.12, 0.05, 0.02, 0.145)       # the doorway under the lean-to: middle, half width, sill, lintel
 CHIMNEY_AT, CHIMNEY_TOP = (-0.125, 0.052), 0.62
 
@@ -338,11 +338,11 @@ def roof(p):
 
 
 def chimney(p):
-    """A thick stack of brick with odd stones built into it, standing on the forge and tapering to a heavy sooty cap."""
+    """A stack of brick with odd stones built into it, standing on the forge and tapering to a heavy sooty cap."""
     b, r = p.d, p.random
     cx, cz = CHIMNEY_AT
     y0, y1 = EAVE - 0.01, CHIMNEY_TOP - 0.042
-    half = lambda y: 0.064 + (0.047 - 0.064) * (y - y0) / (y1 - y0)
+    half = lambda y: 0.042 + (0.031 - 0.042) * (y - y0) / (y1 - y0)
 
     def ring(h, y):
         return [(cx + a * h, y, cz + c * h) for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
@@ -351,21 +351,21 @@ def chimney(p):
     b.stain(faces, SOOT, size=(0.6, 0.6, 0.6), amount=0.75, level=-1.0, fade=(0.47, y1))
     n = 12
     for k in range(n):  # stones: at the corners, and one or two in the faces
-        y = 0.268 + (y1 - 0.03 - 0.268) * k / (n - 1) + r.uniform(-0.004, 0.004)
+        y = 0.292 + (y1 - 0.03 - 0.292) * k / (n - 1) + r.uniform(-0.004, 0.004)
         h, side = half(y), k * 3 % 4
         sx, sz = ((-1, 1), (1, 1), (1, -1), (-1, -1))[side]
         proud = 0.006
-        long, short = (0.036, 0.024) if k % 2 else (0.024, 0.036)
+        long, short = (0.024, 0.017) if k % 2 else (0.017, 0.024)
         xs, zs = sorted((cx + sx * (h + proud), cx + sx * (h - long))), sorted((cz + sz * (h + proud), cz + sz * (h - short)))
         rgb = mix(shade(r.choice(STONES), r.uniform(0.92, 1.04)), SOOT, 0.45 * max(0.0, (y - 0.44) / 0.12))
         worn_block(b, *xs, y - 0.012, y + 0.012, *zs, rgb, 0.003, bottom=True)
     for face, u, y in (("+z", 0.004, 0.307), ("+z", -0.004, 0.409), ("-x", 0.0, 0.332), ("-x", 0.004, 0.434), ("+x", 0.0, 0.382), ("-z", 0.0, 0.459)):
         at = (cz if face[1] == "z" else cx) + (1 if face[0] == "+" else -1) * (half(y) - 0.0005)
-        wall_stone(p, face, at, u + (cx if face[1] == "z" else cz), y, 0.04, 0.022, depth=0.0065)
+        wall_stone(p, face, at, u + (cx if face[1] == "z" else cz), y, 0.027, 0.02, depth=0.0065)
     # The cap: a collar of brick stepping out twice, sooty about the flue's mouth.
-    out, mouth = 0.062, 0.033
+    out, mouth = 0.042, 0.022
     top = CHIMNEY_TOP
-    collar = b.loft([ring(0.047, y1 - 0.002), ring(out - 0.007, y1 + 0.004), ring(out - 0.007, y1 + 0.01), ring(out, y1 + 0.013), ring(out, top - 0.003), ring(out - 0.003, top)],
+    collar = b.loft([ring(0.031, y1 - 0.002), ring(out - 0.005, y1 + 0.004), ring(out - 0.005, y1 + 0.01), ring(out, y1 + 0.013), ring(out, top - 0.003), ring(out - 0.003, top)],
            PAINT, CAP, cap0=False, cap1=False)
     b.stain(collar, SOOT, size=(0.05, 0.3, 0.05), amount=0.85, level=-0.7, fade=(y1 + 0.004, top))
     rim = b.loft([ring(out - 0.003, top), ring(mouth, top)], PAINT, mix(CAP, SOOT, 0.75), cap0=False, cap1=False)

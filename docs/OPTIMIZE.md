@@ -11270,6 +11270,23 @@ Bent against straight (`RoadsideRows`), which is what these crops used before:
 Still open: the straight planner runs on every call, as the fallback to compare against.
 A layout is planned only when something about the tile changes, never per frame.
 
+## Layout cache for roads through improvements: measured, not built (2026-12-26)
+
+Proposal: reuse one layout per (route look, improvement, route directions). That key
+does not fix a layout: each pair of tiles bends its route differently and each model is
+turned by its own tile. A Release-build probe over 3360 tiles (8 models, road and
+railroad, every set of 2 or 3 directions, 6 random bends and turns each):
+
+| Per road tile                                                   | Mean    |
+| --------------------------------------------------------------- | ------- |
+| Ground raster (`TileGround`), needed to check a cached spot too | 1.33 ms |
+| Search (`RoadClearing.Cleared`), all a cache could save         | 0.87 ms |
+
+A spot planned from the key alone (made-up bends) fit the real tile for 50% of moved
+parts with one candidate and 67% with three. The saving is therefore under 0.6 ms a
+tile, and only on first load or a changed tile, since `WorkedGround` already keeps
+layouts. Tiles that took a cached spot would also differ from today's layouts.
+
 ## Civic forecasting and simulated-start setup (2026-12-26)
 
 ### Existing costs before optimization

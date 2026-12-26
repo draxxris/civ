@@ -68,7 +68,7 @@ internal sealed class EventService : IEventService
         {
             Kind = OptionEffectKind, Key = option.Id,
             // A city event ends with the city's capture; an empire-wide one (no city) covers every city the player owns.
-            Holder = new() { Player = player.Id, City = Held(pending.City), Plot = Held(pending.Plot) },
+            Holder = new() { Player = player.Id, City = Held(pending.City), Plot = pending.Plot?.Value },
             // Timed effects count from the resolution turn, so a late answer still gets its full duration, and last
             // through the expiry turn itself, as they always have.
             ExpiresTurn = option.DurationTurns > 0 ? sim.State.Turn + option.DurationTurns + 1 : 0,
@@ -143,13 +143,13 @@ internal sealed class EventService : IEventService
         t.CityScope || t.MinPopulation > 0 || t.RequiredBuilding is not null || t.RequiredImprovement is not null || t.RequiredFeature is not null;
 
     /// <summary>The city and plot an event would happen to, or null when the player is not eligible.</summary>
-    internal static (int City, int Plot)? Eligible(Simulation sim, EventState state, Player player, EventTriggerDef t)
+    internal static (int City, TileId? Plot)? Eligible(Simulation sim, EventState state, Player player, EventTriggerDef t)
     {
         if (sim.State.Turn < t.MinTurn || player.Treasury < t.MinTreasury) return null;
         if (t.RequiredTech is not null && !sim.TeamOf(player.Id).Techs.Contains(t.RequiredTech)) return null;
         if (state.GetLastFired(EventCooldownKey.Of(player.Id, t.Id)) is { } last && (!t.Repeatable || sim.State.Turn - last < t.CooldownTurns)) return null;
         if (state.Pending.Any(p => p.Player == player.Id)) return null;
-        if (!IsCityScope(t)) return (-1, -1);
+        if (!IsCityScope(t)) return (-1, null);
         foreach (var city in sim.State.Cities.Where(c => c.Owner == player.Id).OrderBy(c => c.Id))
         {
             if (city.Population < t.MinPopulation) continue;
@@ -159,17 +159,17 @@ internal sealed class EventService : IEventService
         return null;
     }
 
-    private static int? FindPlot(Simulation sim, City city, int owner, EventTriggerDef t)
+    private static TileId? FindPlot(Simulation sim, City city, int owner, EventTriggerDef t)
     {
         var grid = sim.State.Grid;
-        if (t.RequiredFeature is null && t.RequiredImprovement is null) return grid.TileAt(city.Position).Value;
+        if (t.RequiredFeature is null && t.RequiredImprovement is null) return grid.TileAt(city.Position);
         foreach (var tile in grid.Range(grid.TileAt(city.Position), 2).OrderBy(x => x.Value))
         {
             var plot = sim.State.Plots[tile.Value];
             if (plot.Owner != owner) continue;
             if (t.RequiredFeature is not null && plot.Feature != t.RequiredFeature) continue;
             if (t.RequiredImprovement is not null && plot.Improvement != t.RequiredImprovement) continue;
-            return tile.Value;
+            return tile;
         }
         return null;
     }

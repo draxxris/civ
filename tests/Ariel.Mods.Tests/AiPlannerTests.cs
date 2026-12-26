@@ -12,7 +12,6 @@ using Ariel.Mods.Revolution;
 using Ariel.Mods.ScriptedWonders;
 using Ariel.Mods.Trade;
 using Xunit;
-using static Ariel.Mods.Tests.AiBindings;
 
 namespace Ariel.Mods.Tests;
 
@@ -59,9 +58,8 @@ public sealed class AiPlannerTests
              Root(GameContent.OptionalModsFolder, "Espionage"), Root(GameContent.OptionalModsFolder, "Revolution"),
              Root(GameContent.ModsFolder, "GreatPeople"), Root(GameContent.ModsFolder, "Religion"), Root(GameContent.ModsFolder, "AirCombat"),
              Root("test-mods", "AiPlanner")]));
-        var sim = GameFactory.CreateAi(content, players: 2);
-        var catalog = AiType(sim, "AiCatalog").GetMethod("For")!.Invoke(null, [content])!;
-        var ids = Property<IReadOnlyList<IAiPlanner>>(catalog, "Planners").Select(p => p.Id).ToArray();
+        var catalog = AiCatalog.For(content);
+        var ids = catalog.Planners.Select(p => p.Id).ToArray();
 
         Assert.Equal(
         [

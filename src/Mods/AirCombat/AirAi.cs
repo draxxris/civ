@@ -62,7 +62,7 @@ internal sealed class AirPlanner(AiContext ctx, IAirMissionService air)
     private bool Mission(Unit unit, AirMissionKind kind, Hex target)
     {
         if (air.Validate(ctx.Sim, ctx.PlayerId, unit.Id, kind, target) is not null) return false;
-        if (!ctx.Issue(new AirMissionCommand { Player = ctx.PlayerId, Unit = unit.Id, Kind = kind, Target = target })) return false;
+        if (!ctx.Issue(new AirMissionCommand { Player = ctx.PlayerId, Unit = unit.Id, Kind = kind, Target = ctx.Tile(target) })) return false;
         ctx.MarkActed(unit);
         return true;
     }

@@ -19,7 +19,7 @@ internal sealed partial class MinimapSurface : Control
     }
 
     private readonly GameSession _session;
-    private readonly IMapCamera _camera;
+    private readonly CameraRig _camera;
     private readonly MinimapModel _model;
     private readonly MinimapRaster _raster = new();
     private readonly Layer _content = new();
@@ -35,7 +35,7 @@ internal sealed partial class MinimapSurface : Control
     private (CameraRig.Pose Pose, Vector2 View) _shownView;
     private bool _dragging;
 
-    public MinimapSurface(GameSession session, IMapCamera camera, MinimapModel model)
+    public MinimapSurface(GameSession session, CameraRig camera, MinimapModel model)
     {
         _session = session; _camera = camera; _model = model;
         ClipContents = true;
