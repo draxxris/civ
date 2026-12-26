@@ -1,0 +1,13 @@
+{
+ "fill": {"terrain": "world:coast", "kind": "Flat", "owner": null},
+ "clearUnits": true,
+ "opponents": 2,
+ "units": [{"at": [39, 24], "type": "trireme", "owner": 2}],
+ "focus": [41, 24],
+ "anim": {
+  "seconds": 5.0,
+  "events": [{"at": 0.8, "move": {"from": [39, 24], "path": [[40, 24], [41, 24], [41, 25]]}}],
+  "look": [[40, 24], [41, 24]]
+ },
+ "views": {"close": {"distance": 5.2, "yaw": 0}}
+}
