@@ -11269,3 +11269,75 @@ Bent against straight (`RoadsideRows`), which is what these crops used before:
 
 Still open: the straight planner runs on every call, as the fallback to compare against.
 A layout is planned only when something about the tile changes, never per frame.
+
+## Civic forecasting and simulated-start setup (2026-12-26)
+
+### Existing costs before optimization
+
+- **Civic forecasting in 6-player AI games**: Earlier measurements showed mean turn time
+  rising from ~85–180 ms to 130–280 ms, worst turns from 0.2–0.4 s to 0.5–1.5 s, and
+  per-turn allocations up 50–65% because each civic review cloned the entire `GameState`
+  (all plots, units, teams, cities, extensions) and `SightLedger`.
+  - On 6-player Ancient-start Standard (seed 42, 150 turns, Release): `ai:civics` took
+    2,397–4,269 ms and 955–971 MiB (28% of all game allocations, ~47% of AI
+    allocations); worst turn allocated 76.8–78.1 MiB.
+  - On 6-player Industrial simulated-start Standard (seed 7, 60 turns, Release):
+    `ai:civics` took 3,867–5,019 ms and 1,610–1,616 MiB (46% of AI time, 63% of AI
+    allocations); worst turn took 875.7 ms (cool) / 1,410.5 ms (warm) and allocated
+    343.2–343.4 MiB.
+- **Simulated-start setup (12 players, Huge map, Future era, seed 42, `--turns 0`)**:
+  Earlier measurements showed ~7.8 s against ~3.8 s with the option off. Paired on this
+  machine (Release, `--bin`, no build): 11.30 s with simulated start against 4.49 s with
+  the option off (+6.81 s; cool run: 6.34 s vs 2.46 s, +3.88 s). Startup trace breakdown
+  of `SimulatedStart.Found`: `land` 60%, `welfare` 18%, `founding` 13%, `fit 1` +
+  `commerce` + `fit 2` 6%.
+
+### Changes made (state hashes unchanged)
+
+1. **Player-scoped preview fork (`GameState.CloneForPlayer`,
+   `Simulation.ForkPlayerPreview`)**: `CivicForecaster` now clones only the target
+   player and its cities, sharing plots, units, teams, other players/cities, game-wide
+   extensions, turn order, and skipping `SightLedger.CloneTo` and `TurnSystems`
+   re-sorting.
+2. **Single-pass economy + forecast (`PlayerEconomy.CalculateWithForecast`,
+   `CityCommerce.SplitGold`)**: `CivicForecaster.Measure` reads each city's commerce
+   inputs, recurring costs, and deal gold once instead of twice, skips ledger dictionary
+   allocations when `detail == false`, and computes `FullRate` gold hundredths without
+   per-city array allocations.
+3. **Skip redundant `CityWork.AssignPlayer` on anarchy preview**: `CivicForecaster`
+   skips reassigning citizens when re-evaluating the same cabinet with different
+   `AnarchyTurns`.
+4. **`CivicPlanner` early-out and `Empire.TotalPop`**: Move `!losing && !Due(first)`
+   before scoring every civic in every option (avoiding all civic-valuer calls on
+   non-due turns) and cache total population in `Empire`.
+5. **City work and simulated-start setup**:
+   - `CityWork.Candidates`: precompute tiles worked by other cities instead of scanning
+     all cities per tile, and run `SupplyFood` in-place without `GetRange` list
+     allocations.
+   - `SimulatedStart`: reuse `LandLinks.Region` per connected land component; bound
+     `SitePlanner` BFS distances (`ContestedRange + 1` for rivals, `SearchRadius` for
+     own cities in a survey) and compute `PlotValue` on demand when surveying;
+     pre-filter buildings per player (civ overrides and obsolete tech), memoize
+     `CanProduce` per city, and reuse `Read(city)` across skipped candidates in
+     `SimulatedStartBuildings`; pre-filter builds per player, cache `WorkArea`, use one
+     `CityReadScope` per `Pick`, avoid double `Projected()` / unused `RequiredWork()` /
+     per-call `new PlotYieldService`, only invalidate neighbors on `CarriesIrrigation`,
+     reuse `Holds(..., out bool angry)`, and only dirty overlapping same-owner cities in
+     `SimulatedStartLand`; only re-iterate shrinking players in
+     `SimulatedStartSizes.Fit`.
+
+### Before / after results (paired `--bin` Release runs, identical final state hashes)
+
+| Workload                                                                           | Metric                                    | Before                         | After                          | Change                       |
+| ---------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------ | ------------------------------ | ---------------------------- |
+| 6p Ancient Standard, 150 turns (seed 42, hash `78044dab19bddd84`)                  | `ai:civics` time / alloc                  | 4,269 ms / 955.4 MiB           | 1,378 ms / 342.2 MiB           | **-67.7% / -64.2%**          |
+| Same                                                                               | `kernel:ai_turns` time / alloc            | 15,728 ms / 2,057.8 MiB        | 9,531 ms / 1,414.0 MiB         | **-39.4% / -31.3%**          |
+| Same                                                                               | Turn wall mean / alloc mean / alloc max   | 200.6 ms / 21.6 MiB / 76.8 MiB | 138.4 ms / 17.6 MiB / 41.5 MiB | **-31.0% / -18.5% / -46.0%** |
+| Same                                                                               | `corporations:civic_valuer` calls         | 40,765                         | 19,867                         | **-51.3%**                   |
+| 6p Industrial simulated-start Standard, 60 turns (seed 7, hash `71d8a0f76c451603`) | `ai:civics` alloc                         | 1,610.3 MiB                    | 636.8 MiB                      | **-60.5%**                   |
+| Same                                                                               | `kernel:ai_turns` alloc                   | 2,543.6 MiB                    | 1,628.3 MiB                    | **-36.0%**                   |
+| Same (cool runs, `base-ind-60` vs `opt3-ind-60`)                                   | Turn wall mean / max                      | 219.1 ms / 875.7 ms            | 182.0 ms / 524.1 ms            | **-16.9% / -40.2%**          |
+| Same                                                                               | Turn alloc mean / max                     | 64.7 MiB / 343.2 MiB           | 46.6 MiB / 163.0 MiB           | **-28.0% / -52.5%**          |
+| Same                                                                               | `corporations:civic_valuer` calls / alloc | 11,486 / 27.7 MiB              | 4,277 / 7.4 MiB                | **-62.8% / -73.3%**          |
+| 12p Huge Future simulated start, `--turns 0` (seed 42, hash `54c5050b2020ea40`)    | Wall time / simulated-start overhead      | 11.30 s (+6.81 s)              | 10.50 s (+6.01 s)              | **-7.1% (-11.7% overhead)**  |
+| Same                                                                               | User CPU time                             | 13.64 s                        | 12.45 s                        | **-8.7%**                    |
