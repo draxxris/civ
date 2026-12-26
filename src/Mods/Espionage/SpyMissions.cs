@@ -40,6 +40,8 @@ internal sealed class SpyMissionRules(EspionageService service)
     {
         var (player, city) = (order.Player, order.City);
         if (!EspionageService.UnitRules(sim.Content, order.Unit.Type).Spy) return "Requires your spy unit";
+        if (order.Unit.Extensions.Get<MilitaryUnitState>(sim.Content)?.TransportId is not null)
+            return "Loaded cargo cannot perform espionage missions";
         if (sim.TeamOf(city.Owner).Id == sim.TeamOf(player).Id) return "Requires a rival city";
         if (!sim.Rules().Relations.HasMet(sim, sim.TeamOf(player).Id, sim.TeamOf(city.Owner).Id))
             return "Requires a known rival team";
@@ -119,8 +121,7 @@ internal sealed class SpyMissionRules(EspionageService service)
             ApplyEffect(sim, player, spy, city, mission, subject, effect);
             // Nearest owned city: success is still a retreat, but not a free intercontinental extraction.
             var home = NearestOwnedCity(sim, player, city.Position);
-            sim.State.MoveUnit(spy.Id, home.Position);
-            sim.State.UnitById(spy.Id).MovesLeft = 0;
+            sim.Rules().Units.Extract(sim, spy.Id, home.Position);
         }
         sim.Events.Publish(new EspionageMissionResult(spy.Id, city.Id, mission, success, cost, player, subject ?? ""));
     }

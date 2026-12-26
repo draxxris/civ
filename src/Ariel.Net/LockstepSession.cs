@@ -2,6 +2,9 @@ using Ariel.Game;
 
 namespace Ariel.Net;
 
+/// <summary>Lifecycle phase of a <see cref="LockstepSession"/>.</summary>
+public enum LockstepPhase { AwaitingHandshake, Running, Faulted }
+
 /// <summary>Whether <paramref name="peer"/>, playing <paramref name="seat"/> (null when it plays none) at the tick a
 /// command applies, may issue that command. It must depend only on its arguments, so every peer decides alike.</summary>
 public delegate bool CommandAuthority(int peer, int? seat, GameCommand command);
@@ -25,19 +28,17 @@ public sealed class LockstepSession : IDisposable
     private readonly int _local;
     private readonly int _delay;
 
-    private readonly List<int> _peers = new();                                     // every member ever, ascending
-    private readonly Dictionary<int, int> _joinedAt = new();                       // peer -> first tick it is a member
-    private readonly Dictionary<int, int> _leftAfter = new();                      // peer -> last tick it is a member
-    private readonly Dictionary<int, int> _lastTick = new();                       // peer -> highest tick of a batch received
-    private readonly Dictionary<int, List<(int From, int Seat)>> _seats = new();   // peer -> the player it plays, from a tick
+    private readonly List<int> _peers = new();                                               // every member ever, ascending
+    private readonly Dictionary<int, List<(int FromTick, int? ToTick)>> _memberships = new(); // peer -> membership intervals
+    private readonly Dictionary<int, int> _lastTick = new();                                  // peer -> highest tick of a batch received
+    private readonly Dictionary<int, List<(int From, int Seat)>> _seats = new();              // peer -> the player it plays, from a tick
     private readonly CommandAuthority? _authority;
     private readonly HashSet<int> _awaitingHandshake = new();
-    private readonly Dictionary<int, Dictionary<int, string[]>> _batches = new();  // tick -> peer -> encoded commands
-    private readonly Dictionary<int, Dictionary<int, ulong>> _hashes = new();      // tick -> peer -> hash
-    private readonly Dictionary<int, Action> _snapshots = new();                   // tick -> taken before it runs
+    private readonly Dictionary<int, Dictionary<int, string[]>> _batches = new();             // tick -> peer -> encoded commands
+    private readonly Dictionary<int, Dictionary<int, ulong>> _hashes = new();                 // tick -> peer -> hash
+    private readonly Dictionary<int, List<Action>> _snapshots = new();                        // tick -> callbacks taken before it runs
     private readonly List<string> _pending = new();
     private int _nextSubmit;
-    private string? _handshakeError;
     private bool _announced;
 
     /// <summary>How far past the current tick a peer's batch or hash may be. A peer runs a tick only once it holds
@@ -46,6 +47,9 @@ public sealed class LockstepSession : IDisposable
     /// ticks nobody will reach.</summary>
     private int MaxLead => 2 * _delay + 64;
 
+    public LockstepPhase Phase { get; private set; }
+    /// <summary>Why the session entered <see cref="LockstepPhase.Faulted"/>, or null.</summary>
+    public string? FaultReason { get; private set; }
     public int Tick { get; private set; }
     /// <summary>The next tick this peer will submit a batch for. No peer can have run it, so a membership change the
     /// host announces at this tick reaches everyone in time.</summary>
@@ -77,6 +81,7 @@ public sealed class LockstepSession : IDisposable
             if (p != _local) _awaitingHandshake.Add(p);
         }
         if (!_peers.Contains(_local)) throw new ArgumentException("Lockstep requires the local peer among the peers");
+        Phase = _awaitingHandshake.Count > 0 ? LockstepPhase.AwaitingHandshake : LockstepPhase.Running;
         for (; _nextSubmit < _delay; _nextSubmit++)
             foreach (var p in _peers) Store(_nextSubmit, p, []);
     }
@@ -97,7 +102,11 @@ public sealed class LockstepSession : IDisposable
     public static LockstepSession Resume(Simulation sim, CommandCodec codec, ITransport transport, IEnumerable<int> peers, int localPeer,
         int startTick, int inputDelay = 2, IReadOnlyDictionary<int, int>? seats = null, CommandAuthority? authority = null)
     {
-        var session = new LockstepSession(sim, codec, transport, localPeer, inputDelay, startTick, authority) { _announced = true };
+        var session = new LockstepSession(sim, codec, transport, localPeer, inputDelay, startTick, authority)
+        {
+            _announced = true,
+            Phase = LockstepPhase.Running,
+        };
         foreach (var p in peers.Distinct().Order())
             session.AddMember(p, p == localPeer ? startTick : int.MinValue, seats?.TryGetValue(p, out int seat) == true ? seat : null);
         if (!session._peers.Contains(localPeer)) throw new ArgumentException("Lockstep requires the local peer among the peers");
@@ -113,7 +122,6 @@ public sealed class LockstepSession : IDisposable
     public void AddPeer(int peer, int fromTick, int? seat = null)
     {
         if (fromTick < Tick) throw new InvalidOperationException($"Tick {fromTick} has already run");
-        _leftAfter.Remove(peer);
         AddMember(peer, fromTick, seat);
         for (int t = fromTick; t < fromTick + _delay; t++) Store(t, peer, []);
     }
@@ -122,20 +130,32 @@ public sealed class LockstepSession : IDisposable
     /// host received from it. Every member holds those batches already, relayed before the announcement.</summary>
     public void RemovePeer(int peer, int lastTick)
     {
-        _leftAfter[peer] = lastTick;
+        if (_memberships.TryGetValue(peer, out var intervals) && intervals.Count > 0)
+        {
+            int last = intervals.Count - 1;
+            if (intervals[last].ToTick is null)
+                intervals[last] = (intervals[last].FromTick, lastTick);
+        }
         _awaitingHandshake.Remove(peer);
+        if (Phase == LockstepPhase.AwaitingHandshake && _awaitingHandshake.Count == 0)
+            Phase = LockstepPhase.Running;
+        foreach (int tick in _hashes.Keys.Order().ToList())
+            EvaluateHash(tick);
     }
 
     /// <summary>The highest tick of a batch received from <paramref name="peer"/>, or one before the tick it joined.</summary>
     public int LastBatchTick(int peer) =>
-        _lastTick.TryGetValue(peer, out int t) ? t : _joinedAt.TryGetValue(peer, out int j) ? j - 1 : -1;
+        _lastTick.TryGetValue(peer, out int t) ? t
+        : _memberships.TryGetValue(peer, out var intervals) && intervals.Count > 0 ? intervals[^1].FromTick - 1
+        : -1;
 
     /// <summary>Run <paramref name="take"/> when every tick before <paramref name="tick"/> has run and that tick has not,
     /// so it sees exactly the state a peer resuming at that tick must start from.</summary>
     public void SnapshotBefore(int tick, Action take)
     {
         if (tick < Tick) throw new InvalidOperationException($"Tick {tick} has already run");
-        _snapshots[tick] = take;
+        if (!_snapshots.TryGetValue(tick, out var takes)) _snapshots[tick] = takes = new();
+        takes.Add(take);
     }
 
     /// <summary>Replace the simulation with a snapshot of the state before <paramref name="tick"/>, after a desync.
@@ -179,13 +199,13 @@ public sealed class LockstepSession : IDisposable
     {
         _transport.Poll();
         // Repeat while waiting: endpoints may not have subscribed when a peer first announced itself.
-        if (!_announced || _awaitingHandshake.Count > 0)
+        if (!_announced || Phase == LockstepPhase.AwaitingHandshake)
         {
             _transport.Broadcast(new NetMessage(NetMessageKind.Handshake, 0, _local, [], 0, _sim.Content.ContentHash));
             _announced = true;
         }
-        if (_handshakeError != null) throw new InvalidDataException(_handshakeError);
-        if (_awaitingHandshake.Count > 0) return 0;
+        if (Phase == LockstepPhase.Faulted) throw new InvalidDataException(FaultReason);
+        if (Phase == LockstepPhase.AwaitingHandshake) return 0;
         int ran = 0;
         while (ran < maxTicks)
         {
@@ -197,7 +217,8 @@ public sealed class LockstepSession : IDisposable
                 _transport.Broadcast(new NetMessage(NetMessageKind.Commands, _nextSubmit, _local, batch, 0));
                 _nextSubmit++;
             }
-            if (_snapshots.Remove(Tick, out var take)) take();
+            if (_snapshots.Remove(Tick, out var takes))
+                foreach (var take in takes) take();
 
             if (!_batches.TryGetValue(Tick, out var tickBatches)) return ran;
             foreach (int p in _peers)
@@ -226,6 +247,11 @@ public sealed class LockstepSession : IDisposable
                 var hash = _sim.ComputeHash();
                 StoreHash(tick, _local, hash);
                 _transport.Broadcast(new NetMessage(NetMessageKind.Hash, tick, _local, [], hash));
+            }
+            else
+            {
+                // Prune any spurious hashes sent early for an empty tick that honest peers never hash.
+                _hashes.Remove(tick);
             }
         }
         return ran;
@@ -265,7 +291,8 @@ public sealed class LockstepSession : IDisposable
 
     private void AddMember(int peer, int fromTick, int? seat)
     {
-        _joinedAt[peer] = fromTick;
+        if (!_memberships.TryGetValue(peer, out var intervals)) _memberships[peer] = intervals = new();
+        intervals.Add((fromTick, null));
         // Kept per membership, so batches from an earlier membership still apply under the seat they were sent from.
         if (seat is int s)
         {
@@ -276,8 +303,16 @@ public sealed class LockstepSession : IDisposable
         if (i < 0) _peers.Insert(~i, peer);
     }
 
-    private bool IsMember(int peer, int tick) =>
-        _joinedAt.TryGetValue(peer, out int from) && from <= tick && (!_leftAfter.TryGetValue(peer, out int last) || tick <= last);
+    private bool IsMember(int peer, int tick)
+    {
+        if (!_memberships.TryGetValue(peer, out var intervals)) return false;
+        foreach (var (from, to) in intervals)
+            if (from <= tick && (to is null || tick <= to.Value)) return true;
+        return false;
+    }
+
+    private bool IsCurrentlyConnected(int peer) =>
+        _memberships.TryGetValue(peer, out var intervals) && intervals.Count > 0 && intervals[^1].ToTick is null;
 
     private void OnReceived(NetMessage m)
     {
@@ -286,10 +321,17 @@ public sealed class LockstepSession : IDisposable
             case NetMessageKind.Handshake:
                 // Only a peer this session still waits on can be checked; a repeat, or a handshake from a peer that
                 // was never waited on (one the host admitted mid-game after checking its content), cannot stop it.
-                if (!_awaitingHandshake.Contains(m.Peer)) return;
+                if (Phase != LockstepPhase.AwaitingHandshake || !_awaitingHandshake.Contains(m.Peer)) return;
                 if (!string.Equals(m.ContentHash, _sim.Content.ContentHash, StringComparison.Ordinal))
-                    _handshakeError = $"Lockstep content mismatch with peer {m.Peer}: expected {_sim.Content.ContentHash}, got {m.ContentHash}";
-                else _awaitingHandshake.Remove(m.Peer);
+                {
+                    FaultReason = $"Lockstep content mismatch with peer {m.Peer}: expected {_sim.Content.ContentHash}, got {m.ContentHash}";
+                    Phase = LockstepPhase.Faulted;
+                }
+                else
+                {
+                    _awaitingHandshake.Remove(m.Peer);
+                    if (_awaitingHandshake.Count == 0) Phase = LockstepPhase.Running;
+                }
                 break;
             case NetMessageKind.Commands:
                 // Batches for ticks already run (a resumed peer hears some) can never be used. This peer's own batches
@@ -311,7 +353,7 @@ public sealed class LockstepSession : IDisposable
     private bool Accepts(int peer, int tick)
     {
         if (tick > Tick + MaxLead) { LastFault = $"peer {peer} sent tick {tick}, beyond {Tick + MaxLead}"; return false; }
-        return !_joinedAt.ContainsKey(peer) || IsMember(peer, tick);
+        return !_memberships.ContainsKey(peer) || IsMember(peer, tick);
     }
 
     /// <summary>Hold a peer's batch for a tick. Each batch is written once: a repeat of the same batch changes nothing,
@@ -330,8 +372,8 @@ public sealed class LockstepSession : IDisposable
         return true;
     }
 
-    /// <summary>Compare once every member of the tick has reported. Hashes for ticks this peer never ran (before it
-    /// resumed) are dropped.</summary>
+    /// <summary>Compare once every connected member of the tick has reported. Hashes for ticks this peer never ran
+    /// (before it resumed) or already ran without input are dropped.</summary>
     private void StoreHash(int tick, int peer, ulong hash)
     {
         if (tick < Tick && !_hashes.ContainsKey(tick) && peer != _local) return;
@@ -339,12 +381,23 @@ public sealed class LockstepSession : IDisposable
         // One hash per peer and tick: a later report cannot replace the first, so a peer cannot raise a desync by
         // revising what it said.
         if (!d.TryAdd(peer, hash)) return;
+        EvaluateHash(tick);
+    }
+
+    private void EvaluateHash(int tick)
+    {
+        if (!_hashes.TryGetValue(tick, out var d)) return;
         ulong? first = null;
         bool mismatch = false;
         foreach (int p in _peers)
         {
             if (!IsMember(p, tick)) continue;
-            if (!d.TryGetValue(p, out ulong h)) return;
+            if (!d.TryGetValue(p, out ulong h))
+            {
+                // Departed peers will never send a hash; still wait for every currently connected member.
+                if (IsCurrentlyConnected(p)) return;
+                continue;
+            }
             if (first is null) first = h;
             else if (h != first) mismatch = true;
         }

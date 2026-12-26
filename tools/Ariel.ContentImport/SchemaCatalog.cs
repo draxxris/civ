@@ -61,9 +61,32 @@ public static class SchemaCatalog
         typeof(Ariel.Mods.Barbarians.HandicapBarbariansDef).Assembly, typeof(Ariel.Mods.GlobalWarming.FeatureGlobalWarmingDef).Assembly,
     ];
     public static IReadOnlyList<DefinitionMapping> Definitions { get; } = Read<DefinitionMapping[]>("SchemaMapping.json");
-    /// <summary>Every requirement leaf kind the schemas declare (<see cref="ContentLeafKindAttribute"/>), base and mod,
-    /// with the definition type its ids name.</summary>
-    public static IReadOnlyDictionary<string, Type> LeafKinds { get; } = ContentLeafKinds.In(Schemas);
+    /// <summary>Every requirement leaf kind the disabled importer knows, with the definition type its ids name.</summary>
+    public static IReadOnlyDictionary<string, Type> LeafKinds { get; } = new SortedDictionary<string, Type>(StringComparer.Ordinal)
+    {
+        ["bonus"] = typeof(BonusDef),
+        ["build"] = typeof(BuildDef),
+        ["building"] = typeof(BuildingDef),
+        ["building-class"] = typeof(BuildingDef),
+        ["civic"] = typeof(CivicDef),
+        ["condition"] = typeof(ConditionDef),
+        ["corporation"] = typeof(Ariel.Mods.Corporations.CorporationDef),
+        ["culture-level"] = typeof(CultureLevelDef),
+        ["era"] = typeof(EraDef),
+        ["feature"] = typeof(FeatureDef),
+        ["game-option"] = typeof(GameOptionDef),
+        ["improvement"] = typeof(ImprovementDef),
+        ["promotion"] = typeof(PromotionDef),
+        ["religion"] = typeof(Ariel.Mods.Religion.ReligionDef),
+        ["religion-condition"] = typeof(Ariel.Mods.Religion.ReligionConditionDef),
+        ["route"] = typeof(RouteDef),
+        ["tech"] = typeof(TechDef),
+        ["terrain"] = typeof(TerrainDef),
+        ["unit"] = typeof(UnitDef),
+        ["unit-class"] = typeof(UnitDef),
+        ["unit-combat"] = typeof(UnitCombatDef),
+        ["victory"] = typeof(VictoryIdentityDef),
+    };
     public static ConstantMapping Constants { get; } = Read<ConstantMapping>("RuleConstantMapping.json");
     /// <summary>The schema or published API definition type with this name.</summary>
     public static Type DefinitionType(string name) => Schemas.SelectMany(a => a.GetExportedTypes())

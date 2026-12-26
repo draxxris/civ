@@ -36,12 +36,12 @@ public sealed class RevolutionMod : IPreparableMod
         // A conquest must not hand the loser's instability, cooldown or unrest to the winner.
         context.Subscribe<CityCaptured>("reset_capture", (sim, captured) =>
         {
-            if (sim.State.FindCity(captured.City) is { } city) city.Extensions.Set(sim.Content, new RevolutionCityState());
+            if (sim.State.FindCity(captured.City) is { } city) service.ResetForNewOwner(sim, city);
         });
         // A city that broke away starts calm under its own flag.
         context.Subscribe<CitySeceded>("reset_secession", (sim, seceded) =>
         {
-            if (sim.State.FindCity(seceded.City) is { } city) city.Extensions.Set(sim.Content, new RevolutionCityState());
+            if (sim.State.FindCity(seceded.City) is { } city) service.ResetForNewOwner(sim, city);
         });
         context.TurnSystems.Register(new InstabilityTurns(service));
         context.TurnSystems.Register(new RebellionTurns(service));

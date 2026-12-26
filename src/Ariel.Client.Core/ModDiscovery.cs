@@ -156,14 +156,6 @@ public static class ModDiscovery
             throw new InvalidDataException("Dependency and reference IDs must be nonempty strings.");
     }
 
-    /// <summary>Compatibility path: no profile means all installed mods.</summary>
-    public static IReadOnlyList<ModSource> LoadMods(string modsRoot)
-    {
-        var discovery = Discover(modsRoot);
-        if (discovery.Errors.Count > 0) throw new InvalidDataException(string.Join("\n", discovery.Errors));
-        return LoadMods(discovery.Mods, discovery.Mods.Select(m => m.Manifest.Id));
-    }
-
     /// <summary>Checks the complete selection before loading any assembly. Registration order belongs to ModLoader.</summary>
     public static IReadOnlyList<ModSource> LoadMods(IReadOnlyList<InstalledMod> installed, IEnumerable<string> enabledIds)
     {

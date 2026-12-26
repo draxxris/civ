@@ -12,12 +12,6 @@ internal interface ICommandObserver
     void Rejected(Simulation sim, GameCommand command);
 }
 
-/// <summary>How one AI player's turn was resolved inside <see cref="Simulation.RunAi()"/>.</summary>
-internal enum SpeculationOutcome { Direct, Committed, Conflict }
-
-/// <summary>Diagnostic record of one AI turn decision; never saved or hashed.</summary>
-internal sealed record SpeculationEvent(int Turn, int Wave, int Player, SpeculationOutcome Outcome, string? Reason = null);
-
 /// <summary>Runs AI turns in speculative waves. The first remaining player acts on the authoritative simulation while
 /// later independent players plan concurrently on isolated forks of the wave-start state. Plans are then committed in
 /// ascending player id order by replaying their commands, but only when nothing an earlier player did this wave could
@@ -33,22 +27,20 @@ internal static class AiTurnSpeculator
     // Unit AI roles are content ids; the land explorer role keeps this suffix in every namespace.
 
     /// <summary>Run the given AI players' turns, with the same result as running them one by one in that order.</summary>
-    public static void Run(Simulation sim, int[] players)
+    public static void Run(Simulation sim, int[] players, CancellationToken cancellationToken = default)
     {
         var remaining = players;
-        int wave = 0;
         while (remaining.Length > 0)
         {
-            wave++;
+            cancellationToken.ThrowIfCancellationRequested();
             int width = WaveWidth(sim, remaining);
             if (width <= 1)
             {
                 using (sim.Profiler.Measure(ProfileKind.Kernel, "kernel:direct_turn")) RunDirect(sim, remaining[0]);
-                Report(sim, wave, remaining[0], SpeculationOutcome.Direct);
                 remaining = remaining[1..];
                 continue;
             }
-            int committed = RunWave(sim, remaining[..width], wave);
+            int committed = RunWave(sim, remaining[..width]);
             remaining = remaining[committed..];
         }
     }
@@ -79,15 +71,11 @@ internal static class AiTurnSpeculator
         sim.MarkTurnEnded(player);
     }
 
-    private static void Report(Simulation sim, int wave, int player, SpeculationOutcome outcome, string? reason = null)
-    {
-        if (outcome == SpeculationOutcome.Conflict && reason is not null)
-            sim.Profiler?.Add(ProfileKind.Kernel, "kernel:conflict:" + reason, 0);
-        sim.SpeculationObserver?.Invoke(new SpeculationEvent(sim.State.Turn, wave, player, outcome, reason));
-    }
+    private static void RecordConflict(Simulation sim, string reason) =>
+        sim.Profiler?.Add(ProfileKind.Kernel, "kernel:conflict:" + reason, 0);
 
     /// <summary>Run one wave and return how many leading players ended their turns.</summary>
-    private static int RunWave(Simulation sim, int[] players, int wave)
+    private static int RunWave(Simulation sim, int[] players)
     {
         WaveBaseline baseline;
         using (sim.Profiler.Measure(ProfileKind.Kernel, "kernel:wave_baseline")) baseline = new WaveBaseline(sim);
@@ -98,9 +86,8 @@ internal static class AiTurnSpeculator
         PlayerTrace first;
         using (sim.Profiler.Measure(ProfileKind.Kernel, "kernel:wave_plan")) first = ExecutePlayers(sim, players, plans, baseline);
         sim.MarkTurnEnded(players[0]);
-        Report(sim, wave, players[0], SpeculationOutcome.Direct);
         using (sim.Profiler.Measure(ProfileKind.Kernel, "kernel:commit"))
-            return CommitPlans(sim, players, plans, baseline, first, wave);
+            return CommitPlans(sim, players, plans, baseline, first);
     }
 
     private static SpeculativePlan?[] PreparePlans(Simulation sim, int[] players, WaveBaseline baseline)
@@ -130,7 +117,7 @@ internal static class AiTurnSpeculator
     }
 
     private static int CommitPlans(Simulation sim, int[] players, SpeculativePlan?[] plans, WaveBaseline baseline,
-        PlayerTrace first, int wave)
+        PlayerTrace first)
     {
         var mutations = new MutationFootprint(sim.State.Grid);
         mutations.Absorb(first);
@@ -147,13 +134,16 @@ internal static class AiTurnSpeculator
             else mutations.Absorb(commits.RunInline(players[i], baseline));
             if (conflict is not null)
             {
-                Report(sim, wave, players[i], SpeculationOutcome.Conflict, conflict);
+                RecordConflict(sim, conflict);
                 return i;
             }
             sim.MarkTurnEnded(players[i]);
             acted.Add(players[i]);
-            Report(sim, wave, players[i], plans[i] is null ? SpeculationOutcome.Direct : SpeculationOutcome.Committed);
-            if (plans[i] is { } done) mutations.Absorb(done.Trace!);
+            if (plans[i] is { } done)
+            {
+                sim.Profiler?.Add(ProfileKind.Kernel, "kernel:wave_committed", 0);
+                mutations.Absorb(done.Trace!);
+            }
         }
         return players.Length;
     }

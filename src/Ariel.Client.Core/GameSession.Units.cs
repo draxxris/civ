@@ -137,7 +137,7 @@ public sealed partial class GameSession
         {
             var target = Sim.State.Grid.HexOf(tile);
             yield return Action($"unload:{tile.Value}", $"Unload: {target}",
-                new UnloadUnitCommand { Player = LocalPlayer, Unit = unit.Id, Destination = target });
+                new UnloadUnitCommand { Player = LocalPlayer, Unit = unit.Id, Destination = tile });
         }
     }
 

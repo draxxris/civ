@@ -53,7 +53,7 @@ internal sealed class AirActions(IAirMissionService air) : IUnitActionSource
                     _ => "Air bomb",
                 };
                 yield return new($"air_mission:{kind}:{tile.Value}", $"{label}: {name}",
-                    new AirMissionCommand { Player = player, Unit = unit.Id, Kind = kind, Target = target });
+                    new AirMissionCommand { Player = player, Unit = unit.Id, Kind = kind, Target = tile });
             }
         }
     }

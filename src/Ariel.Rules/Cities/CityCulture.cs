@@ -178,6 +178,7 @@ internal sealed class CityCulture(ICityYieldService yields, ICityWorkService wor
         // The spread step declares only plot culture; a new owner is a write beyond it.
         sim.WidenWriteWindow();
         plot.Owner = owner;
+        CityWork.ReleaseForeignWorker(sim, tile, owner);
         ranges.OwnerChanged(before, plot.Owner);
         return true;
     }

@@ -26,6 +26,7 @@
     <Using Include="Ariel.Presentation" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../Shared/InProcessHub.cs" Link="Shared/InProcessHub.cs" />
     <Compile Include="../../tools/Ariel.Benchmarks/AiEvaluation/*.cs" Link="AiEvaluation/%(Filename)%(Extension)" />
   </ItemGroup>
   <!-- Every shipped mod, staged into the test output by build/ModPayloads.targets. LinkModArt stays on:

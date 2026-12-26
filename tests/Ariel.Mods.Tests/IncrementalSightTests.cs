@@ -99,7 +99,7 @@ public sealed class IncrementalSightTests(LoadedMods mods) : IClassFixture<Loade
         Matches(sim);
         var military = sim.State.Extensions.Get<MilitaryGameState>(sim.Content) ?? new MilitaryGameState();
         sim.State.Extensions.Set(sim.Content, military);
-        military.ReconSights.Add(new ReconSight(1, grid.HexOf(new(88)), 2));
+        military.AddReconSight(new ReconSight(1, new(88), 2));
         Matches(sim);
         military.ReconSights.Clear();
         Matches(sim);
@@ -181,7 +181,7 @@ public sealed class IncrementalSightTests(LoadedMods mods) : IClassFixture<Loade
     private static bool Move(Simulation sim, Unit unit, int tile)
     {
         unit.MovesLeft = 300;
-        return sim.TryApply(new MoveUnitPathCommand { Player = unit.Owner, Unit = unit.Id, Path = [sim.State.Grid.HexOf(new(tile))] }, out _);
+        return sim.TryApply(new MoveUnitPathCommand { Player = unit.Owner, Unit = unit.Id, Path = [new(tile)] }, out _);
     }
 
     // The ledger remembers the unit at each index of the unit list and the observer it was noted under. A unit removed

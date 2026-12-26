@@ -3,7 +3,6 @@ using System.Collections.Immutable;
 namespace Ariel.Content.Schema;
 
 /// <summary>Building content. All authoritative numbers are integers.</summary>
-[ContentLeafKind("building"), ContentLeafKind("building-class")]
 public sealed class BuildingDef : GameContentDef
 {
     [ContentReference(typeof(BonusDef), ReferencePart.Keys)]

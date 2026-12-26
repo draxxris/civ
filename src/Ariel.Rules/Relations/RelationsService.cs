@@ -17,12 +17,13 @@ internal sealed class RelationsService : IRelationsService
     private static IEnumerable<int> Members(Simulation sim, int team) =>
         sim.State.Players.Where(p => p.TeamId == team).OrderBy(p => p.Id).Select(p => p.Id);
 
-    private static readonly ReadEpochMemo<int, HashSet<long>> MetPairs = new();
-    private static long TeamPairKey(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
-    private static HashSet<long> BuildMetPairs(Simulation sim)
+    private static readonly ReadEpochMemo<int, HashSet<TeamPair>> MetPairs = new();
+    private static HashSet<TeamPair> BuildMetPairs(Simulation sim)
     {
-        var pairs = new HashSet<long>();
-        foreach (var r in Read(sim).Relations.Values) pairs.Add(TeamPairKey(r.First, r.Second));
+        var pairs = new HashSet<TeamPair>();
+        foreach (var (pair, _) in Read(sim).Relations)
+            if (PlayerRules.TeamNegotiates(sim, pair.First) && PlayerRules.TeamNegotiates(sim, pair.Second))
+                pairs.Add(pair);
         return pairs;
     }
 
@@ -30,8 +31,9 @@ internal sealed class RelationsService : IRelationsService
     public bool HasMet(Simulation sim, int teamA, int teamB)
     {
         if (teamA == teamB) return true;
+        if (!PlayerRules.TeamNegotiates(sim, teamA) || !PlayerRules.TeamNegotiates(sim, teamB)) return false;
         if (sim.ReadEpoch == 0) return Relation(sim, teamA, teamB) is not null;
-        return MetPairs.GetOrAdd(sim, 0, 0, static (s, _, _) => BuildMetPairs(s)).Contains(TeamPairKey(teamA, teamB));
+        return MetPairs.GetOrAdd(sim, 0, 0, static (s, _, _) => BuildMetPairs(s)).Contains(TeamPair.Of(teamA, teamB));
     }
 
     public void EstablishContact(Simulation sim, int teamA, int teamB)
@@ -40,8 +42,19 @@ internal sealed class RelationsService : IRelationsService
         var pair = TeamPair.Of(teamA, teamB);
         // Contacts are found after moves, whose windows declare only units and sight.
         sim.WidenWriteWindow();
-        Edit(sim).Relations[pair.Key] = new() { First = pair.First, Second = pair.Second, ContactTurn = sim.State.Turn, PeaceStarted = sim.State.Turn };
+        Edit(sim).Relations[pair] = new() { First = pair.First, Second = pair.Second, ContactTurn = sim.State.Turn, PeaceStarted = sim.State.Turn };
         sim.Events.Publish(new TeamsMet(pair.First, pair.Second));
+    }
+
+    public void StartAlwaysWar(Simulation sim, int teamA, int teamB)
+    {
+        if (teamA == teamB) return;
+        var pair = TeamPair.Of(teamA, teamB);
+        var relations = Edit(sim).Relations;
+        if (!relations.TryGetValue(pair, out var relation))
+            relations[pair] = relation = new() { First = pair.First, Second = pair.Second, ContactTurn = sim.State.Turn, PeaceStarted = sim.State.Turn };
+        sim.State.SetWar(teamA, teamB, true);
+        if (!relation.AtWar) relation.StartWar(sim.State.Turn, teamA, offensive: false);
     }
 
     public void DiscoverContacts(Simulation sim)
@@ -170,7 +183,7 @@ internal sealed class RelationsService : IRelationsService
         if (sim.TeamOf(fromPlayer).Id == sim.TeamOf(towardPlayer).Id
             || !PlayerRules.Negotiates(sim, fromPlayer) || !PlayerRules.Negotiates(sim, towardPlayer)) return;
         var memories = Edit(sim).Memories;
-        string key = PlayerDirection.Of(fromPlayer, towardPlayer).Key;
+        var key = PlayerDirection.Of(fromPlayer, towardPlayer);
         if (!memories.TryGetValue(key, out var ledger)) memories[key] = ledger = new(StringComparer.Ordinal);
         int count = ledger.GetValueOrDefault(kind);
         if (def.Limit > 0 && count >= def.Limit) return;

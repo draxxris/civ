@@ -3,7 +3,7 @@ using Godot;
 namespace Ariel.Client;
 
 /// <summary>Tilted strategy camera over the map. The focus wraps east-west on a cylinder map and is clamped at the poles.</summary>
-internal sealed partial class CameraRig : Camera3D, IMapCamera
+internal sealed partial class CameraRig : Camera3D
 {
     private const float MinDistance = 6f, MaxDistance = 44f;
 

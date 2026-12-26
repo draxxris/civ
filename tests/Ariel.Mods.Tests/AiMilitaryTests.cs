@@ -2,7 +2,6 @@ using Ariel.Ai;
 using Ariel.Content;
 using Ariel.Game;
 using Xunit;
-using static Ariel.Mods.Tests.AiBindings;
 using PromotionDef = Ariel.Content.Schema.PromotionDef;
 using UnitDef = Ariel.Content.Schema.UnitDef;
 
@@ -22,17 +21,17 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
         });
         AtWar(sim);
         foreach (var plot in sim.State.Plots) plot.Visible.Add(sim.TeamOf(0).Id);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var attack = NewAi(sim, "AttackPlanner", ctx, NewAi(sim, "UnitOrders", ctx));
+        var ctx = new AiContext(sim, 0);
+        var attack = new AttackPlanner(ctx, new UnitOrders(ctx));
         var city = sim.State.Cities.Single(c => c.Owner == 1);
         // Four warriors were enough under the old head-count rule (defenders + 2), but cannot beat two musketmen.
         var warriors = Enumerable.Range(0, 4).Select(_ => AddUnit(sim, 0, "military:warrior", 6, 4)).ToList();
-        Call(ctx, "Refresh");
-        Assert.False((bool)Call(attack, "Ready", warriors, city)!);
+        ctx.Refresh();
+        Assert.False(attack.Ready(warriors, city));
 
         var strong = Enumerable.Range(0, 6).Select(_ => AddUnit(sim, 0, "military:rifleman", 6, 4)).ToList();
-        Call(ctx, "Refresh");
-        Assert.True((bool)Call(attack, "Ready", strong, city)!);
+        ctx.Refresh();
+        Assert.True(attack.Ready(strong, city));
     }
 
     [Fact]
@@ -71,31 +70,28 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
         // With the escort on its tile, a lone warrior nearby no longer turns the settler back.
         AtWar(sim);
         AddUnit(sim, 1, "military:warrior", 7, 4);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var planner = NewAi(sim, "SettlerPlanner", ctx, NewAi(sim, "SitePlanner", ctx));
-        Assert.True((int)Call(planner, "EscortStrength", settler)! >= (int)Call(ctx, "ThreatAround", settler.Position, 3)!);
+        var ctx = new AiContext(sim, 0);
+        var planner = new SettlerPlanner(ctx, new SitePlanner(ctx));
+        Assert.True(planner.EscortStrength(settler) >= ctx.ThreatAround(settler.Position, 3));
     }
 
     [Fact]
     public void Promotions_suit_the_unit_role()
     {
         var sim = Scenario(_ => { });
-        var value = AiType(sim, "MilitaryPlanner").GetMethods().Single(m => m.Name == "Value" && m.GetParameters().Length == 2);
-        var roles = AiType(sim, "PromotionRole");
-        int Value(string promotion, string role) =>
-            (int)value.Invoke(null, [sim.Content.Get<PromotionDef>(promotion), Enum.Parse(roles, role)])!;
-        Assert.True(Value("military:city_garrison1", "Defender") > Value("military:combat1", "Defender"));
-        Assert.True(Value("military:city_raider1", "Attacker") > Value("military:city_garrison1", "Attacker"));
-        Assert.True(Value("military:barrage1", "Siege") > Value("military:city_garrison1", "Siege"));
+        int Value(string promotion, PromotionRole role) =>
+            MilitaryPlanner.Value(sim.Content.Get<PromotionDef>(promotion), role);
+        Assert.True(Value("military:city_garrison1", PromotionRole.Defender) > Value("military:combat1", PromotionRole.Defender));
+        Assert.True(Value("military:city_raider1", PromotionRole.Attacker) > Value("military:city_garrison1", PromotionRole.Attacker));
+        Assert.True(Value("military:barrage1", PromotionRole.Siege) > Value("military:city_garrison1", PromotionRole.Siege));
     }
 
     [Fact]
     public void Upgrades_rank_by_strength_gained_per_gold()
     {
         var sim = Scenario(_ => { });
-        var value = AiType(sim, "MilitaryPlanner").GetMethod("UpgradeValue")!;
         long? Value(string from, string to, long price) =>
-            (long?)value.Invoke(null, [sim.Content.Get<UnitDef>(from), sim.Content.Get<UnitDef>(to), price]);
+            MilitaryPlanner.UpgradeValue(sim.Content.Get<UnitDef>(from), sim.Content.Get<UnitDef>(to), price);
         Assert.Null(Value("military:warrior", "military:warrior", 10));
         Assert.True(Value("military:warrior", "military:axeman", 60) > Value("military:warrior", "military:archer", 40));
         Assert.True(Value("military:warrior", "military:axeman", 60) > Value("military:warrior", "military:axeman", 90));
@@ -104,9 +100,7 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
     [Fact]
     public void Peace_follows_how_the_war_is_going()
     {
-        var sim = Scenario(_ => { });
-        var wants = AiType(sim, "WarPlanner").GetMethod("WantsPeace")!;
-        bool Wants(long mine, long theirs, int score, int length) => (bool)wants.Invoke(null, [mine, theirs, score, length, 0])!;
+        bool Wants(long mine, long theirs, int score, int length) => WarPlanner.WantsPeace(mine, theirs, score, length, 0);
         Assert.False(Wants(100, 100, 0, 20));
         Assert.True(Wants(80, 100, 0, 20));
         Assert.True(Wants(100, 100, -200, 20));
@@ -130,9 +124,9 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
             AddCity(game, 2, 12, 4).Population = 10;
             for (int i = 0; i < 15; i++) AddUnit(game, 0, "military:swordsman", 7, 4);
         }, players: 3);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var war = NewAi(sim, "WarPlanner", ctx, NewAi(sim, "ArmyPlan", ctx));
-        Assert.Equal(2, (int?)Call(war, "ChooseTarget"));
+        var ctx = new AiContext(sim, 0);
+        var war = new WarPlanner(ctx, new ArmyPlan(ctx));
+        Assert.Equal(2, war.ChooseTarget());
     }
 
     [Fact]
@@ -140,12 +134,12 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
     {
         var sim = Scenario(game => { game.State.Turn = 30; AddCity(game, 0, 4, 4); AddCity(game, 1, 12, 4); });
         foreach (var plot in sim.State.Plots) plot.Visible.Add(sim.TeamOf(0).Id);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var army = NewAi(sim, "ArmyPlan", ctx);
-        int Want() => (int)Call(army, "DesiredGarrison", Call(ctx, "ViewOf", sim.State.Cities[0])!)!;
+        var ctx = new AiContext(sim, 0);
+        var army = new ArmyPlan(ctx);
+        int Want() => army.DesiredGarrison(ctx.ViewOf(sim.State.Cities[0]));
         int calm = Want();
         for (int i = 0; i < 4; i++) AddUnit(sim, 1, "military:swordsman", 5, 4);
-        Call(ctx, "Refresh");
+        ctx.Refresh();
         Assert.True(Want() > calm);
     }
 
@@ -159,11 +153,11 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
             AddCity(game, 1, 13, 1);
         });
         AtWar(sim);
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        IEnumerable<City> Targets() => Property<IReadOnlyList<City>>(ctx, "CampaignCities").ToList();
+        var ctx = new AiContext(sim, 0);
+        IEnumerable<City> Targets() => ctx.CampaignCities.ToList();
         Assert.Empty(Targets());
         AddUnit(sim, 0, "military:swordsman", 7, 4);
-        Call(ctx, "Refresh");
+        ctx.Refresh();
         Assert.Equal([sim.State.Cities[1].Id], Targets().Select(c => c.Id));
     }
 
@@ -185,11 +179,10 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
         sim.State.Turn = 50;
         int? prepared = null, declared = null;
         int captureScore = 0;
-        var score = AiType(sim, "WarRecord").GetMethod("Score", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
         for (int i = 0; i < 100 && sim.State.CityById(enemy.Id).Owner != 0; i++)
         {
             sim.Content.PlayerAIs.Get("ai:standard").Decide(sim, 0).ToArray();
-            captureScore = (int)score.Invoke(null, [sim, sim.TeamOf(0).Id, sim.TeamOf(1).Id])!;
+            captureScore = WarRecord.Score(sim, sim.TeamOf(0).Id, sim.TeamOf(1).Id);
             // The posture follows the war decision the same turn: the strategy planner decides war before posture.
             var intent = sim.State.PlayerById(0).Extensions.Get<AiPlayerState>(sim.Content);
             if (prepared is null && intent?.War is not null)
@@ -215,10 +208,10 @@ public sealed class AiMilitaryTests(LoadedMods mods) : IClassFixture<LoadedMods>
 
     private static void Military(Simulation sim)
     {
-        var ctx = NewAi(sim, "AiContext", sim, 0);
-        var army = NewAi(sim, "ArmyPlan", ctx);
-        var cities = NewAi(sim, "CityPlanner", ctx, NewAi(sim, "SitePlanner", ctx), army);
-        Call(NewAi(sim, "MilitaryPlanner", ctx, army, cities, NewAi(sim, "AttackPlanner", ctx, NewAi(sim, "UnitOrders", ctx))), "Plan");
+        var ctx = new AiContext(sim, 0);
+        var army = new ArmyPlan(ctx);
+        var cities = new CityPlanner(ctx, new SitePlanner(ctx), army);
+        new MilitaryPlanner(ctx, army, cities, new AttackPlanner(ctx, new UnitOrders(ctx))).Plan();
     }
 
     private static void AtWar(Simulation sim) => sim.State.SetWar(sim.TeamOf(0).Id, sim.TeamOf(1).Id, true);

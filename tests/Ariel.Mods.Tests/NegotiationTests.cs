@@ -1,8 +1,9 @@
+using Ariel.Ai;
 using Ariel.Content;
 using Ariel.Game;
 using Ariel.Modding;
 using Xunit;
-using static Ariel.Mods.Tests.AiBindings;
+using LeaderDef = Ariel.Content.Schema.LeaderDef;
 using TechDef = Ariel.Content.Schema.TechDef;
 
 namespace Ariel.Mods.Tests;
@@ -168,14 +169,38 @@ public sealed class NegotiationTests
     [Fact]
     public void Leader_thresholds_refuse_at_or_below_the_named_attitude()
     {
-        var sim = Scenario();
-        var atOrBelow = DiplomacyPlannerType(sim).GetMethod("AtOrBelow", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
-        bool Refuses(Disposition tier, string threshold) => (bool)atOrBelow.Invoke(null, [tier, threshold])!;
-        Assert.True(Refuses(Disposition.Annoyed, "cautious"));
-        Assert.True(Refuses(Disposition.Cautious, "cautious"));
-        Assert.False(Refuses(Disposition.Pleased, "cautious"));
-        Assert.False(Refuses(Disposition.Furious, "none"));
-        Assert.False(Refuses(Disposition.Furious, ""));
+        var cautiousLeader = Content.Value.Get<LeaderDef>().All
+            .First(l => string.Equals(l.OpenBordersRefuseAttitudeThreshold, "cautious", StringComparison.OrdinalIgnoreCase));
+
+        DiplomaticDealStatus OfferOpenBorders(Disposition targetTier)
+        {
+            var sim = Scenario(leader1: cautiousLeader.Id);
+            foreach (var team in sim.State.Teams)
+                foreach (var tech in sim.Content.Get<TechDef>().All.Where(t => t.OpenBordersTrading)) team.Techs.Add(tech.Id);
+            var relations = sim.Rules().Relations;
+            for (int step = 0; step < 30 && relations.DispositionToward(sim, 1, 0) != targetTier; step++)
+            {
+                string memory = relations.DispositionToward(sim, 1, 0) > targetTier
+                    ? DiplomacyMemories.MadeDemand
+                    : DiplomacyMemories.GiveHelp;
+                relations.Remember(sim, 1, 0, memory);
+            }
+            Assert.Equal(targetTier, relations.DispositionToward(sim, 1, 0));
+            Apply(sim, new ProposeDealCommand
+            {
+                Player = 0,
+                Target = 1,
+                Items = [new(0, TradeItemKind.OpenBorders), new(0, TradeItemKind.Gold, Amount: 50)],
+            });
+            Plan(sim, 1);
+            return Latest(sim).Status;
+        }
+
+        Assert.Equal(DiplomaticDealStatus.Cancelled, OfferOpenBorders(Disposition.Annoyed));
+        Assert.Equal(DiplomaticDealStatus.Cancelled, OfferOpenBorders(Disposition.Cautious));
+        Assert.Equal(DiplomaticDealStatus.Completed, OfferOpenBorders(Disposition.Pleased));
+        Assert.False(DiplomacyPlanner.AtOrBelow(Disposition.Furious, "none"));
+        Assert.False(DiplomacyPlanner.AtOrBelow(Disposition.Furious, ""));
     }
 
     private static IDiplomacyService Diplomacy(Simulation sim) => sim.Rules().Diplomacy;
@@ -190,40 +215,29 @@ public sealed class NegotiationTests
         return error!;
     }
 
-    private static Type DiplomacyPlannerType(Simulation sim) =>
-        typeof(Ariel.Ai.IAiPlanner).Assembly.GetType("Ariel.Ai.DiplomacyPlanner", throwOnError: true)!;
-
-    private static void Plan(Simulation sim, int player)
-    {
-        var ctx = NewAi(sim, "AiContext", sim, player);
-        var planner = Activator.CreateInstance(DiplomacyPlannerType(sim),
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic,
-            binder: null, [ctx], culture: null)!;
-        Call(planner, "Plan");
-    }
+    private static void Plan(Simulation sim, int player) =>
+        new DiplomacyPlanner(new AiContext(sim, player)).Plan();
 
     private static void SetWarScore(Simulation sim, int team, int enemy, int score)
     {
         foreach (var (a, b, points) in new[] { (team, enemy, score), (enemy, team, -score) })
         {
-            var type = AiType(sim, "AiTeamState");
-            var state = Activator.CreateInstance(type)!;
-            ((SortedDictionary<int, int>)type.GetProperty("WarScore")!.GetValue(state)!)[b] = points;
-            var extensions = sim.State.TeamById(a).Extensions;
-            extensions.GetType().GetMethod("Set")!.MakeGenericMethod(type).Invoke(extensions, [sim.Content, state]);
+            var state = new AiTeamState();
+            state.WarScore[b] = points;
+            sim.State.TeamById(a).Extensions.Set(sim.Content, state);
         }
     }
 
     /// <summary>Three civilizations without leaders (so no personality thresholds) that have met, with gold, technology
     /// and agreement trading unlocked and a city each.</summary>
-    private static Simulation Scenario()
+    private static Simulation Scenario(string? leader1 = null)
     {
-        var sim = Simulation.CreateScenario(Content.Value, GameFactory.Settings(71, "peoples:leader_gjergj_kastrioti", "peoples:leader_julius_caesar", "peoples:leader_bismarck"), new(24, 10, true),
+        var sim = Simulation.CreateScenario(Content.Value, GameFactory.Settings(71, "peoples:leader_gjergj_kastrioti", leader1 ?? "peoples:leader_julius_caesar", "peoples:leader_bismarck"), new(24, 10, true),
             Enumerable.Range(0, 240).Select(_ => new Plot { Terrain = "world:grass" }).ToArray(), game =>
             {
                 foreach (var plot in game.State.Plots) foreach (var team in game.State.Teams) plot.Revealed.Add(team.Id);
             });
-        GameFactory.NeutralPolitics(sim);
+        if (leader1 is null) GameFactory.NeutralPolitics(sim);
         foreach (var player in sim.State.Players) player.Treasury = 100;
         foreach (var team in sim.State.Teams)
             foreach (var tech in sim.Content.Get<TechDef>().All.Where(t => t.GoldTrading || t.TechTrading)) team.Techs.Add(tech.Id);

@@ -270,14 +270,14 @@ public sealed partial class GameSession
         if (preview.Attack != null) _gotos.Remove(unit.Id);
         else _gotos[unit.Id] = hex;
         // Arrival clears the order once the walk applies; see SimulationChanged.
-        if (!Submit(new MoveUnitPathCommand { Player = LocalPlayer, Unit = unit.Id, Path = preview.Path.ToArray() })) _gotos.Remove(unit.Id);
+        if (!Submit(new MoveUnitPathCommand { Player = LocalPlayer, Unit = unit.Id, Path = preview.Path.Select(Sim.State.Grid.TileAt).ToArray() })) _gotos.Remove(unit.Id);
     }
 
     private bool TryWalk(Unit unit, Hex destination)
     {
         var path = Service<IPathfindingService>().FindPath(Sim, unit.Id, destination);
         if (path == null || path.Steps.Count == 0) return false;
-        return _channel.Submit(Sim, new MoveUnitPathCommand { Player = LocalPlayer, Unit = unit.Id, Path = path.Steps.ToArray() }).Error is null;
+        return _channel.Submit(Sim, new MoveUnitPathCommand { Player = LocalPlayer, Unit = unit.Id, Path = path.Steps.Select(Sim.State.Grid.TileAt).ToArray() }).Error is null;
     }
 
     /// <summary>Whether a unit has a standing go-to order.</summary>

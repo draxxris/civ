@@ -292,7 +292,7 @@ public sealed class CorporationModeTests
     private static int Adjust(Simulation sim, string civic)
     {
         var valuer = sim.Content.Services.Get<Ariel.Ai.IAiValuer<Ariel.Ai.CivicSubject>>().Single(v => v.Id == "corporations:civic_valuer");
-        return valuer.Adjust((Ariel.Ai.AiContext)AiBindings.NewAi(sim, "AiContext", sim, 0), new Ariel.Ai.CivicSubject(sim.Content.Get<CivicDef>(civic)));
+        return valuer.Adjust(new Ariel.Ai.AiContext(sim, 0), new Ariel.Ai.CivicSubject(sim.Content.Get<CivicDef>(civic)));
     }
 
     [Theory]

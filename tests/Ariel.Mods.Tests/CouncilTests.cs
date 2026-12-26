@@ -63,7 +63,7 @@ public sealed class CouncilTests
         Assert.Equal("votes:vote_secretary_general", session.Resolution.Vote);
         Assert.Equal([0, 1, 2], Votes(sim).Candidates(sim, Un).Select(t => Player(sim, t)));
         Assert.Equal(sim.State.Cities.First(c => c.Owner == 0).Population, Votes(sim).Votes(sim, 0, Un));
-        Assert.Contains("does not stand", Reject(sim, Ballot(1, VoteChoice.Yes, 99)));
+        Assert.Contains("does not stand", Reject(sim, Ballot(sim, 1, VoteChoice.Yes, 99)));
 
         ElectFirstTeam(sim);
         Assert.Equal(sim.TeamOf(0).Id, Votes(sim).Council(sim, Un)!.Secretary);
@@ -246,17 +246,72 @@ public sealed class CouncilTests
         Assert.NotNull(ViewWalk.Find<ActionButton>(ScreenProbe.Body(session, Screen), $"{Un}:defy"));
     }
 
+    [Fact]
+    public void Stale_ballots_with_mismatched_session_id_are_rejected_and_events_carry_session_id()
+    {
+        var sim = Seated();
+        Open(sim, "votes:vote_free_trade");
+        var first = Votes(sim).Council(sim, Un)!.Session!;
+        Assert.True(first.Id > 0);
+        var opened = Assert.Single(sim.Events.Published.OfType<SessionOpened>(), e => e.SessionId == first.Id);
+        Assert.Equal("votes:vote_free_trade", opened.Resolution.Vote);
+
+        // Stale or wrong SessionId is rejected without mutating ballots.
+        Assert.Contains("no longer open", Reject(sim, Ballot(sim, 0, VoteChoice.Yes, sessionId: first.Id - 1)));
+        Assert.Contains("no longer open", Reject(sim, Ballot(sim, 0, VoteChoice.Yes, sessionId: first.Id + 99)));
+        Assert.Empty(first.Ballots);
+
+        // Matching SessionId succeeds and ResolutionDecided carries the same SessionId.
+        Cast(sim, 0, VoteChoice.Yes);
+        Cast(sim, 1, VoteChoice.Yes);
+        Close(sim);
+        Assert.Contains(sim.Events.PreviousTurn.OfType<ResolutionDecided>(), d => d.SessionId == first.Id && d.Passed);
+
+        // A subsequent session gets a strictly greater monotonic SessionId, and old SessionId is rejected.
+        AwaitProposal(sim);
+        Open(sim, "votes:vote_universal_suffrage");
+        var second = Votes(sim).Council(sim, Un)!.Session!;
+        Assert.True(second.Id > first.Id);
+        Assert.Contains("no longer open", Reject(sim, Ballot(sim, 0, VoteChoice.Yes, sessionId: first.Id)));
+    }
+
+    [Fact]
+    public void Vacating_secretary_clears_awaiting_proposal_and_losing_seat_closes_session_and_gates_commands()
+    {
+        var sim = Seated();
+        Assert.Equal(CouncilPhase.AwaitingProposal, CouncilState(sim).Phase);
+
+        // Secretary loses full-member status (defiant) -> Tidy vacates Secretary AND clears AwaitingProposal.
+        CouncilState(sim).Defiant.Add(0);
+        sim.AdvanceTurn();
+        Assert.Null(CouncilState(sim).Secretary);
+        Assert.Null(CouncilState(sim).AwaitingProposal);
+        Assert.NotEqual(CouncilPhase.AwaitingProposal, CouncilState(sim).Phase);
+
+        // Open a session, then destroy the UN seat building: commands are gated and Advance closes the session.
+        var sim2 = Seated();
+        Open(sim2, "votes:vote_free_trade");
+        int sessionId = Votes(sim2).Council(sim2, Un)!.Session!.Id;
+        sim2.State.Cities.First(c => c.Owner == 0).Buildings.Remove("cities:united_nations");
+
+        Assert.Contains("does not sit", Reject(sim2, Ballot(sim2, 1, VoteChoice.Yes, sessionId: sessionId)));
+        sim2.AdvanceTurn();
+        Assert.Null(CouncilState(sim2).Session);
+        Assert.Equal(CouncilPhase.Idle, CouncilState(sim2).Phase);
+        Assert.Contains(sim2.Events.PreviousTurn.OfType<ResolutionDecided>(), d => d.SessionId == sessionId && !d.Passed);
+    }
+
     private const string Screen = "votes:councils";
 
     private static IVotesService Votes(Simulation sim) => sim.Service<IVotesService>()!;
     private static CouncilState CouncilState(Simulation sim) => sim.State.Extensions.Get<VotesGameState>(sim.Content)!.Councils[Un];
     private static int Player(Simulation sim, int team) => sim.State.TeamById(team).Members.Min();
 
-    private static CastVoteCommand Ballot(int player, VoteChoice choice, int candidate = -1) =>
-        new() { Player = player, Source = Un, Choice = choice, Candidate = candidate };
+    private static CastVoteCommand Ballot(Simulation sim, int player, VoteChoice choice, int candidate = -1, int? sessionId = null) =>
+        new() { Player = player, Source = Un, SessionId = sessionId ?? Votes(sim).Council(sim, Un)?.Session?.Id ?? 0, Choice = choice, Candidate = candidate };
     private static ProposeResolutionCommand Propose(int player, string vote, int target = -1) =>
         new() { Player = player, Source = Un, Vote = vote, Target = target };
-    private static void Cast(Simulation sim, int player, VoteChoice choice, int candidate = -1) => Apply(sim, Ballot(player, choice, candidate));
+    private static void Cast(Simulation sim, int player, VoteChoice choice, int candidate = -1) => Apply(sim, Ballot(sim, player, choice, candidate));
 
     private static void ElectFirstTeam(Simulation sim)
     {

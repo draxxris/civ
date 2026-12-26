@@ -266,22 +266,26 @@ public sealed class RevolutionRulesTests(P7ModFixture mods) : IClassFixture<P7Mo
         var decoded = codec.Decode(codec.Encode(gold));
         Assert.IsType<SuppressRebellionCommand>(decoded);
         var before = sim.ComputeHash();
-        Assert.False(sim.TryApply(decoded, out _)); Assert.Equal(before, sim.ComputeHash());
+        Assert.False(sim.TryApply(decoded, out var goldError)); Assert.Equal(before, sim.ComputeHash());
+        Assert.Contains("Insufficient", goldError, StringComparison.OrdinalIgnoreCase);
         sim.State.PlayerById(0).Treasury = 150;
         Assert.True(sim.TryApply(decoded, out var error), error);
         Assert.Equal(50, sim.State.PlayerById(0).Treasury); Assert.Equal(700, state.InstabilityIndex);
         Rebellions(sim); Assert.Empty(sim.Events.Published.OfType<CityRebellionTriggered>());
         var civilian = P7ModFixture.Unit(sim, city, "military:settler");
         var invalid = new SuppressRebellionCommand { Player = 0, CityId = city.Id, Garrison = civilian.Id };
-        before = sim.ComputeHash(); Assert.False(sim.TryApply(invalid, out _)); Assert.Equal(before, sim.ComputeHash());
+        before = sim.ComputeHash(); Assert.False(sim.TryApply(invalid, out var garrisonError)); Assert.Equal(before, sim.ComputeHash());
+        Assert.Contains("military garrison", garrisonError, StringComparison.OrdinalIgnoreCase);
         var garrison = P7ModFixture.Unit(sim, city);
         var action = new SuppressRebellionCommand { Player = 0, CityId = city.Id, Garrison = garrison.Id };
         Assert.True(sim.TryApply(action, out error), error);
         Assert.Equal(0, garrison.MovesLeft); Assert.Equal(300, state.InstabilityIndex);
         Assert.Equal(50, sim.State.PlayerById(0).Treasury);
-        before = sim.ComputeHash(); Assert.False(sim.TryApply(action, out _)); Assert.Equal(before, sim.ComputeHash());
+        before = sim.ComputeHash(); Assert.False(sim.TryApply(action, out var movesError)); Assert.Equal(before, sim.ComputeHash());
+        Assert.Contains("no moves left", movesError, StringComparison.OrdinalIgnoreCase);
         before = sim.ComputeHash();
-        Assert.False(sim.TryApply(new SuppressRebellionCommand { Player = 1, CityId = city.Id }, out _));
+        Assert.False(sim.TryApply(new SuppressRebellionCommand { Player = 1, CityId = city.Id }, out var ownerError));
+        Assert.Contains("Not your city", ownerError, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(before, sim.ComputeHash());
     }
 
@@ -302,7 +306,7 @@ public sealed class RevolutionRulesTests(P7ModFixture mods) : IClassFixture<P7Mo
         Assert.Equal(sim.State.Turn + 50, Assert.Single(store.Active(sim), e => e.Source == "revolution:unrest").ExpiresTurn);
         Assert.Equal(700, state.InstabilityIndex);
         // A city already in disorder cannot be incited again, so the pressure cannot stack.
-        city.Extensions.Set(sim.Content, new CityRuleState { Disorder = true });
+        city.Extensions.Set(sim.Content, new CityRuleState { DisorderSources = ["test"] });
         Assert.False(Service(sim).Incite(sim, city.Id));
         Assert.Equal(700, state.InstabilityIndex);
     }
@@ -597,5 +601,49 @@ public sealed class RevolutionRulesTests(P7ModFixture mods) : IClassFixture<P7Mo
         Assert.Equal(TurnPhase.PlayerEnd, govOrder);
         Assert.Equal(TurnPhase.PlayerEnd + 1, revOrder);
         Assert.True(govOrder < revOrder);
+    }
+
+    [Fact]
+    public void Suppressing_below_mutiny_clears_revolt_turns_and_incite_never_leaves_stable_status()
+    {
+        var sim = P7ModFixture.Scenario(mods.Revolution);
+        var city = Province(sim, 800);
+        var state = city.Extensions.Get<RevolutionCityState>(sim.Content)!;
+        Rebellions(sim); Rebellions(sim);
+        Assert.Equal(2, state.RevoltTurns);
+
+        // Active suppression bringing instability into the Warning band (800 -> 400) clears RevoltTurns.
+        sim.State.PlayerById(0).Treasury = 1000;
+        Assert.True(sim.TryApply(new SuppressRebellionCommand { Player = 0, CityId = city.Id }, out var error), error);
+        Assert.Equal(400, state.InstabilityIndex);
+        Assert.Equal(0, state.RevoltTurns);
+
+        // Inciting a calm city (InstabilityIndex 0 -> 300 + UnrestTimer) never reports Stable while unrest is active.
+        state.InstabilityIndex = 0;
+        Assert.True(Service(sim).Incite(sim, city.Id));
+        var desc = Service(sim).DescribeCityStability(sim, city.Id);
+        Assert.True(desc.UnrestTurns > 0);
+        Assert.NotEqual(CityStabilityStatus.Stable, desc.Status);
+    }
+
+    [Fact]
+    public void Non_capture_ownership_transfer_resets_instability_revolt_turns_and_timers()
+    {
+        var sim = P7ModFixture.Scenario(mods.Revolution);
+        var city = Province(sim, 800);
+        var state = city.Extensions.Get<RevolutionCityState>(sim.Content)!;
+        Update(sim);
+        Rebellions(sim);
+        Assert.True(state.RevoltTurns > 0);
+
+        // Simulate a city ownership transfer outside CityCaptured/CitySeceded.
+        int idx = sim.State.Cities.FindIndex(c => c.Id == city.Id);
+        var transferred = new City { Id = city.Id, Owner = 1, Position = city.Position, Population = city.Population, Extensions = city.Extensions };
+        sim.State.Cities[idx] = transferred;
+        sim.State.RebuildIndexes();
+        Rebellions(sim);
+        Assert.Equal(0, state.InstabilityIndex);
+        Assert.Equal(0, state.RevoltTurns);
+        Assert.Equal(1, state.TrackedOwner);
     }
 }

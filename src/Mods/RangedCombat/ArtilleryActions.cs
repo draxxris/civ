@@ -15,10 +15,10 @@ internal sealed class ArtilleryActions : IUnitActionSource
             var target = grid.HexOf(tile);
             string name = sim.State.CityAt(target)?.Name ?? target.ToString();
             yield return new($"bombard:{tile.Value}", $"Bombard: {name}",
-                new BombardCityCommand { Player = player, Unit = unit.Id, Target = target });
+                new BombardCityCommand { Player = player, Unit = unit.Id, Target = tile });
             if (def.BombRange <= 0) continue;
             yield return new($"ranged_strike:{tile.Value}", $"Ranged strike: {name}",
-                new RangedStrikeCommand { Player = player, Unit = unit.Id, Target = target });
+                new RangedStrikeCommand { Player = player, Unit = unit.Id, Target = tile });
         }
     }
 }
@@ -27,7 +27,7 @@ internal sealed class ArtilleryActions : IUnitActionSource
 internal sealed class BombardFire : ISupportFire
 {
     public GameCommand? Aim(Simulation sim, Unit unit, Hex target) => sim.Content.Get<UnitDef>(unit.Type).BombardRate > 0
-        ? new BombardCityCommand { Player = unit.Owner, Unit = unit.Id, Target = target }
+        ? new BombardCityCommand { Player = unit.Owner, Unit = unit.Id, Target = sim.State.Grid.TileAt(target) }
         : null;
 }
 
@@ -35,6 +35,6 @@ internal sealed class BombardFire : ISupportFire
 internal sealed class RangedFire : ISupportFire
 {
     public GameCommand? Aim(Simulation sim, Unit unit, Hex target) => sim.Content.Get<UnitDef>(unit.Type).BombRange > 0
-        ? new RangedStrikeCommand { Player = unit.Owner, Unit = unit.Id, Target = target }
+        ? new RangedStrikeCommand { Player = unit.Owner, Unit = unit.Id, Target = sim.State.Grid.TileAt(target) }
         : null;
 }

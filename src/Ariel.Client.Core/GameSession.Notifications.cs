@@ -4,14 +4,16 @@ using Schema = Ariel.Content.Schema;
 namespace Ariel.Client;
 
 /// <summary>Something that happened that the local player should hear about. <see cref="Turn"/> is the turn it happened in;
-/// <see cref="City"/> or <see cref="Where"/> is the place to go to, when there is one.</summary>
-public sealed record TurnNotification(int Turn, string Kind, string Text, int? City = null, Hex? Where = null, Tone Tone = Tone.Normal);
+/// <see cref="City"/> or <see cref="Where"/> is the place to go to, when there is one. <see cref="SequenceId"/> is a
+/// strictly increasing ID assigned on append so consumers can track their cursor across bounded-buffer trims.</summary>
+public sealed record TurnNotification(int Turn, string Kind, string Text, int? City = null, Hex? Where = null, Tone Tone = Tone.Normal, long SequenceId = 0);
 
 public sealed partial class GameSession
 {
     private const int MaxNotifications = 200;
 
     private readonly List<TurnNotification> _notifications = [];
+    private long _nextNotificationSequence;
     private IReadOnlyList<DomainEvent> _seenPrevious = [];
     private int _seenCount;
     private HashSet<int> _myUnits = [];
@@ -26,6 +28,7 @@ public sealed partial class GameSession
     private void ResetNotifications()
     {
         _notifications.Clear();
+        _nextNotificationSequence = 0;
         _seenPrevious = Sim.Events.PreviousTurn;
         _seenCount = Sim.Events.Published.Count;
         _myUnits = MyUnitIds();
@@ -61,7 +64,7 @@ public sealed partial class GameSession
         else if (e is UnitMoved moved) { RecordStep(moved); return; }
         HearEvent(e);
         var note = Describe(e, turn) ?? FromSources(e, turn);
-        if (note != null) _notifications.Add(note);
+        if (note != null) _notifications.Add(note with { SequenceId = ++_nextNotificationSequence });
     }
 
     /// <summary>A mod's notice for an event the base game does not describe: the first source that has one.</summary>

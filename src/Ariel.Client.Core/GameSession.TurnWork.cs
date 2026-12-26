@@ -21,6 +21,9 @@ public sealed partial class GameSession
     /// <summary>Whether other players are moving on another thread; the turn carries on once they finish.</summary>
     public bool TurnInProgress => _turnWork != null;
 
+    /// <summary>Current deferred turn execution state of the session's simulation.</summary>
+    public TurnExecutionState TurnState => Sim.TurnExecutionState;
+
     /// <summary>Block until the other players have finished moving, and carry on from there, as a frame's
     /// <see cref="Pump"/> would. For scripted runs that end several turns in a row; front ends keep pumping instead.</summary>
     public void WaitForOtherPlayers()
@@ -64,10 +67,13 @@ public sealed partial class GameSession
         return true;
     }
 
-    /// <summary>Forget running work whose simulation is being replaced. The worker only touches its own copy, so it
-    /// may finish unobserved.</summary>
+    /// <summary>Cancel and forget running work whose simulation is being replaced. Cooperative cancellation stops the
+    /// worker cleanly without waiting on the UI thread.</summary>
     private void AbandonTurnWork()
     {
+        if (_turnWork is { } work) Sim.AbandonTurnWork(work);
+        if (_turnTask is { } task)
+            _ = task.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
         _turnWork = null;
         _turnTask = null;
     }

@@ -5,6 +5,9 @@ namespace Ariel.Mods.Revolution;
 
 public enum CityStabilityStatus { Stable, Warning, Mutiny, Rebellion }
 
+/// <summary>Explicit stability lifecycle phase of a city managed through <see cref="RevolutionCityState"/>.</summary>
+public enum RevolutionPhase { Calm, Warning, Mutiny, InRevolt }
+
 /// <summary>Saved city instability. Queries must not attach this component. The unrest a rebellion or an incited
 /// revolt leaves (<c>revolution:unrest</c>) and the cooldown before the next rebellion
 /// (<c>revolution:rebellion_cooldown</c>) are timers in the base game's store (<see cref="GameRules.Timers"/>).</summary>
@@ -34,6 +37,26 @@ public sealed class RevolutionCityState
         set => _revoltTurns = Math.Max(0, value);
     }
 
+    /// <summary>Last owner observed for this city state, so any ownership transfer outside capture/secession
+    /// still resets instability and revolt counters.</summary>
+    public int? TrackedOwner { get; set; }
+
+    public CityStabilityStatus StabilityStatus(int warningThreshold, int mutinyThreshold, int rebellionThreshold,
+        bool hasCooldown, bool hasUnrest)
+    {
+        if (_instabilityIndex >= rebellionThreshold) return hasCooldown ? CityStabilityStatus.Mutiny : CityStabilityStatus.Rebellion;
+        if (_instabilityIndex >= mutinyThreshold) return CityStabilityStatus.Mutiny;
+        if (_instabilityIndex >= warningThreshold || hasUnrest) return CityStabilityStatus.Warning;
+        return CityStabilityStatus.Stable;
+    }
+
+    public RevolutionPhase Phase(int warningThreshold, int mutinyThreshold, bool hasUnrest)
+    {
+        if (_revoltTurns > 0 || hasUnrest) return RevolutionPhase.InRevolt;
+        if (_instabilityIndex >= mutinyThreshold) return RevolutionPhase.Mutiny;
+        return _instabilityIndex >= warningThreshold ? RevolutionPhase.Warning : RevolutionPhase.Calm;
+    }
+
     public void RecordInstabilityChange(long delta, int turn)
     {
         _instabilityIndex = (int)Math.Clamp(_instabilityIndex + delta, 0, int.MaxValue);
@@ -51,9 +74,38 @@ public sealed class RevolutionCityState
         _instabilityIndex = Math.Max(0, _instabilityIndex - reduction);
     }
 
+    /// <summary>Active player suppression: reduces instability and clears accumulated revolt turns once the city
+    /// is brought below the mutiny threshold.</summary>
+    public void ApplySuppression(int reduction, int mutinyThreshold)
+    {
+        Suppress(reduction);
+        if (_instabilityIndex < mutinyThreshold) _revoltTurns = 0;
+    }
+
     public void Incite(int additionalInstability)
     {
         _instabilityIndex = (int)Math.Clamp(_instabilityIndex + additionalInstability, 0, int.MaxValue);
+    }
+
+    /// <summary>Advances or clears the secession revolt counter according to unified phase hysteresis.</summary>
+    public void AdvanceRevolt(int warningThreshold, int mutinyThreshold, bool hasUnrest, bool canSecede)
+    {
+        if (!canSecede)
+        {
+            _revoltTurns = 0;
+            return;
+        }
+        if (_instabilityIndex >= mutinyThreshold || hasUnrest) _revoltTurns++;
+        else if (_instabilityIndex < warningThreshold) _revoltTurns = 0;
+    }
+
+    /// <summary>Resets all instability and revolt progress for a new city owner.</summary>
+    public void ResetForNewOwner(int newOwner)
+    {
+        _instabilityIndex = 0;
+        _lastUpdatedTurn = 0;
+        _revoltTurns = 0;
+        TrackedOwner = newOwner;
     }
 }
 

@@ -42,9 +42,9 @@ internal sealed class CouncilService : IVotesService, ITradeTerms, ICivicRestric
 
     public string? ValidateProposal(Simulation sim, int player, string source, Resolution resolution)
     {
-        if (CouncilRules.Council(sim, source) is not { } council) return "the council does not sit";
+        if (!Sits(sim, source) || CouncilRules.Council(sim, source) is not { } council) return "the council does not sit";
         if (council.Secretary != sim.State.PlayerById(player).TeamId) return "only the secretary puts resolutions";
-        if (council.AwaitingProposal is null || council.Session is not null) return "the council is not taking resolutions";
+        if (council.Phase != CouncilPhase.AwaitingProposal) return "the council is not taking resolutions";
         if (sim.Content.TryGet<VoteDef>(resolution.Vote, out var def) && def.SecretaryGeneral) return "the secretary is elected when the term ends";
         return Invalid(sim, source, resolution);
     }
@@ -52,13 +52,14 @@ internal sealed class CouncilService : IVotesService, ITradeTerms, ICivicRestric
     public void Propose(Simulation sim, int player, string source, Resolution resolution)
     {
         var council = Edit(sim).Councils[source];
-        council.AwaitingProposal = null;
         Open(sim, source, council, resolution);
     }
 
-    public string? ValidateBallot(Simulation sim, int player, string source, Ballot ballot)
+    public string? ValidateBallot(Simulation sim, int player, string source, int sessionId, Ballot ballot)
     {
-        if (CouncilRules.Council(sim, source)?.Session is not { } session) return "the council is not voting";
+        if (!Sits(sim, source) || CouncilRules.Council(sim, source) is not { } council) return "the council does not sit";
+        if (council.Phase != CouncilPhase.Voting || council.Session is not { } session) return "the council is not voting";
+        if (session.Id != sessionId) return "that vote session is no longer open";
         if (!IsVotingMember(sim, player, source)) return "only voting members vote";
         var def = sim.Content.Get<VoteDef>(session.Resolution.Vote);
         if (def.IsElection)
@@ -79,8 +80,8 @@ internal sealed class CouncilService : IVotesService, ITradeTerms, ICivicRestric
 
     private static void Open(Simulation sim, string source, CouncilState council, Resolution resolution)
     {
-        council.Session = new VoteSession { Resolution = resolution, OpenedTurn = sim.State.Turn };
-        sim.Events.Publish(new SessionOpened(source, resolution));
+        var session = council.OpenSession(resolution, sim.State.Turn);
+        sim.Events.Publish(new SessionOpened(source, resolution, session.Id));
     }
 
     /// <summary>One turn of every council: found it, keep its state true to the game, close the session the members
@@ -90,13 +91,19 @@ internal sealed class CouncilService : IVotesService, ITradeTerms, ICivicRestric
         foreach (var source in sim.Content.Get<VoteSourceDef>().All.Select(s => s.Id).Order(StringComparer.Ordinal))
         {
             if (CouncilRules.Council(sim, source) is null && !Found(sim, source)) continue;
-            if (!Sits(sim, source)) continue;
+            if (!Sits(sim, source))
+            {
+                var suspended = Edit(sim).Councils[source];
+                if (suspended.Session is { } openSession) Close(sim, source, suspended, openSession);
+                if (suspended.AwaitingProposal is not null) suspended.ClearProposal();
+                continue;
+            }
             var council = Edit(sim).Councils[source];
             Tidy(sim, source, council);
             if (council.Session is { } session && session.OpenedTurn < sim.State.Turn) Close(sim, source, council, session);
-            if (council.AwaitingProposal is { } asked && asked < sim.State.Turn) council.AwaitingProposal = null;
+            if (council.AwaitingProposal is { } asked && asked < sim.State.Turn) council.ClearProposal();
             if (council.Timer > 0) { council.Timer--; continue; }
-            if (council.Session is not null || council.AwaitingProposal is not null) continue;
+            if (council.Phase != CouncilPhase.Idle) continue;
             Convene(sim, source, council);
         }
     }
@@ -121,7 +128,7 @@ internal sealed class CouncilService : IVotesService, ITradeTerms, ICivicRestric
     private static void Tidy(Simulation sim, string source, CouncilState council)
     {
         if (council.Secretary is { } secretary && !TeamIsFull(sim, secretary, source))
-            (council.Secretary, council.SecretaryTimer) = (null, 0);
+            council.VacateSecretary();
         council.Sanctioned.RemoveWhere(t => !Members(sim, t).Any() || TeamIsFull(sim, t, source));
         council.Defiant.RemoveWhere(p => !Alive(sim, p));
         Enforce(sim, source, council);
@@ -157,7 +164,7 @@ internal sealed class CouncilService : IVotesService, ITradeTerms, ICivicRestric
                 .OrderBy(v => v.Id, StringComparer.Ordinal).Select(v => new Resolution(v.Id)).FirstOrDefault();
             if (election is not null && Invalid(sim, source, election) is null) { Open(sim, source, council, election); return; }
         }
-        if (council.Secretary is not null) council.AwaitingProposal = sim.State.Turn;
+        if (council.Secretary is not null) council.RequestProposal(sim.State.Turn);
     }
 
     /// <summary>CvGame::doVoteResults. A vote the council can no longer hold is cancelled. An election goes to the
@@ -166,10 +173,10 @@ internal sealed class CouncilService : IVotesService, ITradeTerms, ICivicRestric
     /// members again.</summary>
     private static void Close(Simulation sim, string source, CouncilState council, VoteSession session)
     {
-        council.Session = null;
+        council.CloseSession();
         var resolution = session.Resolution;
         var def = sim.Content.Get<VoteDef>(resolution.Vote);
-        bool valid = Invalid(sim, source, resolution) is null;
+        bool valid = Sits(sim, source) && Invalid(sim, source, resolution) is null;
         int required = CouncilRules.Required(sim, source, def.Id);
         int Count(Func<Ballot, bool> pick) => session.Ballots.Where(b => pick(b.Value) && Alive(sim, b.Key))
             .Sum(b => CouncilRules.Votes(sim, b.Key, source, def.Id));
@@ -182,7 +189,7 @@ internal sealed class CouncilService : IVotesService, ITradeTerms, ICivicRestric
             passed = tally.Votes > 0 && tally.Votes >= required;
             if (passed) winner = tally.Team;
             if (def.SecretaryGeneral && passed) council.Secretary = winner;
-            else if (def.SecretaryGeneral) (council.Secretary, council.SecretaryTimer) = (null, 0);
+            else if (def.SecretaryGeneral) council.VacateSecretary();
             if (def.Victory && passed) sim.Rules().Victory.Award(sim, CouncilVictory.ConditionId, BestMember(sim, winner, source, def.Id));
         }
         else
@@ -200,7 +207,7 @@ internal sealed class CouncilService : IVotesService, ITradeTerms, ICivicRestric
                 Apply(sim, source, council, def, resolution);
             }
         }
-        sim.Events.Publish(new ResolutionDecided(source, resolution, passed, winner));
+        sim.Events.Publish(new ResolutionDecided(source, resolution, passed, winner, session.Id));
     }
 
     private static int BestMember(Simulation sim, int team, string source, string vote) => Members(sim, team)

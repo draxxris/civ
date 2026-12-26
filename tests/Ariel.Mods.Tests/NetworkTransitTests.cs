@@ -68,7 +68,8 @@ public sealed class NetworkTransitTests
         sim.State.Plots[42].Revealed.Add(0); Check(true);
         sim.Rules().Relations.EstablishContact(sim, 0, 1);
         sim.TeamOf(0).Techs.Add("research:writing");
-        Apply(sim, new SignOpenBordersCommand { Player = 0, Target = 1 }); Check(true);
+        Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.OpenBorders)] });
+        Apply(sim, new ExecuteDealCommand { Player = 1, Deal = Service<IDiplomacyService>(sim).Deals(sim).Last().Id }); Check(true);
         sim.State.Plots[42].Revealed.Remove(0); Check(false);
         sim.State.Plots[42].Revealed.Add(0); Check(true);
         Apply(sim, new DeclareWarCommand { Player = 0, Target = 1 });
@@ -113,7 +114,8 @@ public sealed class NetworkTransitTests
         Assert.True(Service<ICityConnectionService>(sim).Connected(sim, home.Id, foreign.Id));
         Assert.Empty(Service<ITradeRouteService>(sim).Calculate(sim, home.Id).Routes);
         sim.TeamOf(0).Techs.Add("research:writing");
-        Apply(sim, new SignOpenBordersCommand { Player = 0, Target = 1 });
+        Apply(sim, new ProposeDealCommand { Player = 0, Target = 1, Items = [new(0, TradeItemKind.OpenBorders)] });
+        Apply(sim, new ExecuteDealCommand { Player = 1, Deal = Service<IDiplomacyService>(sim).Deals(sim).Last().Id });
         Assert.Equal(foreign.Id, Assert.Single(Service<ITradeRouteService>(sim).Calculate(sim, home.Id).Routes).PartnerCity);
     }
     [Fact]
@@ -208,7 +210,7 @@ public sealed class NetworkTransitTests
         {
             case "peace": sim.State.SetWar(0, 1, false); break;
             case "sleep": Apply(sim, Activity(blocker, UnitActivity.Sleep)); break;
-            case "move": Apply(sim, new MoveUnitPathCommand { Player = 1, Unit = blocker.Id, Path = [sim.State.Grid.HexOf(new(43))] }); break;
+            case "move": Apply(sim, new MoveUnitPathCommand { Player = 1, Unit = blocker.Id, Path = [new(43)] }); break;
             case "load":
                 var carrier = Ship(sim, 42, type: "network_probe:carrier");
                 Apply(sim, new LoadUnitCommand { Player = 1, Unit = blocker.Id, Transport = carrier.Id }); break;

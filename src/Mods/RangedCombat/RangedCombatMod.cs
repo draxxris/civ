@@ -28,16 +28,24 @@ public sealed class RangedCombatMod : IPreparableMod
 public sealed class BombardCityCommand : GameCommand
 {
     public int Unit { get; init; }
-    public Hex Target { get; init; }
-    public override string? Validate(Simulation sim) => RangedRules.ValidateBombard(sim, Player, Unit, Target);
-    public override void Apply(Simulation sim) => RangedRules.BombardCity(sim, Unit, Target);
+    public TileId Target { get; init; }
+    public override string? Validate(Simulation sim)
+    {
+        if (Target.Value < 0 || Target.Value >= sim.State.Grid.Count) return "Target is outside the map";
+        return RangedRules.ValidateBombard(sim, Player, Unit, sim.State.Grid.HexOf(Target));
+    }
+    public override void Apply(Simulation sim) => RangedRules.BombardCity(sim, Unit, sim.State.Grid.HexOf(Target));
 }
 
 /// <summary>Fire at whatever defends a tile in range, without a fight in return.</summary>
 public sealed class RangedStrikeCommand : GameCommand
 {
     public int Unit { get; init; }
-    public Hex Target { get; init; }
-    public override string? Validate(Simulation sim) => RangedRules.ValidateRangedStrike(sim, Player, Unit, Target);
-    public override void Apply(Simulation sim) => RangedRules.RangedStrike(sim, Unit, Target);
+    public TileId Target { get; init; }
+    public override string? Validate(Simulation sim)
+    {
+        if (Target.Value < 0 || Target.Value >= sim.State.Grid.Count) return "Target is outside the map";
+        return RangedRules.ValidateRangedStrike(sim, Player, Unit, sim.State.Grid.HexOf(Target));
+    }
+    public override void Apply(Simulation sim) => RangedRules.RangedStrike(sim, Unit, sim.State.Grid.HexOf(Target));
 }

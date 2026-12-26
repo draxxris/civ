@@ -91,11 +91,11 @@ public sealed class AiSpeculationTests
             sim.State.PlotAt(position).Owner = player;
         }
         var sequential = Copy(sim); sequential.AiWaveLimit = 1;
-        var events = Observe(sim);
+        var profiler = Profile(sim);
         sim.RunAi();
         Assert.Equal(new[] { 0, 1 }, calls.Order());
-        Assert.Equal(new[] { SpeculationOutcome.Direct, SpeculationOutcome.Committed }, events.Select(e => e.Outcome));
-        Assert.All(events, e => Assert.Equal(1, e.Wave));
+        Assert.Equal(1, Calls(profiler, "kernel:wave_committed"));
+        Assert.Equal(0, Conflicts(profiler));
         Assert.All(sim.State.Teams, t => Assert.Empty(t.Wars));
         Assert.Equal(3, sim.State.Grid.Distance(sim.State.Cities[0].Position, sim.State.Cities[1].Position));
         Assert.True(sim.State.Grid.Distance(sim.State.UnitById(1).Position, sim.State.UnitById(2).Position) > 5);
@@ -108,10 +108,11 @@ public sealed class AiSpeculationTests
         var waves = Game(2, (game, player) => [Move(game, player)]);
         var sim = Copy(waves);
         Assert.Equal(1, sim.AiWaveLimit);
-        var events = Observe(sim);
+        var profiler = Profile(sim);
         sim.RunAi();
-        Assert.Equal(new[] { (1, 0, SpeculationOutcome.Direct), (2, 1, SpeculationOutcome.Direct) },
-            events.Select(e => (e.Wave, e.Player, e.Outcome)));
+        Assert.Equal(2, Calls(profiler, "kernel:direct_turn"));
+        Assert.Equal(0, Calls(profiler, "kernel:wave_committed"));
+        Assert.Equal(0, Conflicts(profiler));
         waves.RunAi(); Assert.Equal(waves.ComputeHash(), sim.ComputeHash());
     }
 
@@ -135,13 +136,11 @@ public sealed class AiSpeculationTests
         });
         sim.State.MoveUnit(2, new(6, 2));
         var sequential = Copy(sim); sequential.AiWaveLimit = 1;
-        var events = Observe(sim);
+        var profiler = Profile(sim);
         sim.RunAi();
         Assert.Equal(0, rendezvous.CurrentCount);
-        Assert.Equal(new[] { (1, 0, SpeculationOutcome.Direct), (1, 1, SpeculationOutcome.Conflict),
-            (2, 1, SpeculationOutcome.Direct), (2, 2, SpeculationOutcome.Committed), (2, 3, SpeculationOutcome.Committed) },
-            events.Select(e => (e.Wave, e.Player, e.Outcome)));
-        Assert.Equal("footprint", events[1].Reason);
+        Assert.Equal(1, Calls(profiler, "kernel:conflict:footprint"));
+        Assert.Equal(2, Calls(profiler, "kernel:wave_committed"));
         Assert.Single(snapshots, s => s.Player == 0);
         foreach (int player in new[] { 1, 2, 3 })
         {
@@ -184,14 +183,13 @@ public sealed class AiSpeculationTests
         });
         sim.State.MoveUnit(2, new(6, 2));
         var sequential = Copy(sim); sequential.AiWaveLimit = 1;
-        var events = Observe(sim);
+        var profiler = Profile(sim);
         sim.RunAi(); sequential.RunAi();
         Assert.Equal(sequential.ComputeHash(), sim.ComputeHash());
-        var conflict = Assert.Single(events, e => e.Outcome == SpeculationOutcome.Conflict);
-        Assert.Equal(change is "Health" or "Experience" or "Promotion" or "Create" or "Delete" or "DirectCreate" or "DirectDelete"
-            ? "entity aggregates" : "footprint", conflict.Reason);
-        Assert.Equal(SpeculationOutcome.Direct, events[^1].Outcome);
-        Assert.Equal(2, events[^1].Wave);
+        string expectedReason = change is "Health" or "Experience" or "Promotion" or "Create" or "Delete" or "DirectCreate" or "DirectDelete"
+            ? "entity aggregates" : "footprint";
+        Assert.Equal(1, Calls(profiler, "kernel:conflict:" + expectedReason));
+        Assert.Equal(1, Calls(profiler, "kernel:direct_turn"));
     }
 
     [Theory]
@@ -203,12 +201,11 @@ public sealed class AiSpeculationTests
             ? [new MutateUnit { Player = player, Change = "Create" }]
             : [Move(game, player)]);
         var sequential = Copy(sim); sequential.AiWaveLimit = 1;
-        var events = Observe(sim);
+        var profiler = Profile(sim);
         sim.RunAi(); sequential.RunAi();
         Assert.Equal(sequential.ComputeHash(), sim.ComputeHash());
-        Assert.Equal(SpeculationOutcome.Conflict, events[1].Outcome);
-        Assert.Equal(laterAllocates ? "unit id" : "entity aggregates", events[1].Reason);
-        Assert.Equal(3, events.Count);
+        Assert.Equal(1, Calls(profiler, "kernel:conflict:" + (laterAllocates ? "unit id" : "entity aggregates")));
+        Assert.Equal(1, Calls(profiler, "kernel:direct_turn"));
         Assert.Equal(laterAllocates ? new[] { 1, 2, 3, 4 } : new[] { 1, 2, 3 }, sim.State.Units.Select(u => u.Id));
     }
 
@@ -255,12 +252,11 @@ public sealed class AiSpeculationTests
     private static void AssertGlobalReplan(Simulation sim)
     {
         var sequential = Copy(sim); sequential.AiWaveLimit = 1;
-        var events = Observe(sim);
+        var profiler = Profile(sim);
         sim.RunAi(); sequential.RunAi();
         Assert.Equal(sequential.ComputeHash(), sim.ComputeHash());
-        Assert.Equal("entity aggregates", Assert.Single(events, e => e.Outcome == SpeculationOutcome.Conflict).Reason);
-        Assert.Equal(2, events[^1].Wave);
-        Assert.Equal(SpeculationOutcome.Direct, events[^1].Outcome);
+        Assert.Equal(1, Calls(profiler, "kernel:conflict:entity aggregates"));
+        Assert.Equal(1, Calls(profiler, "kernel:direct_turn"));
     }
 
     private sealed class ChangeAggregate : GameCommand
@@ -300,10 +296,13 @@ public sealed class AiSpeculationTests
         }
     }
 
-    private static List<SpeculationEvent> Observe(Simulation sim)
-    {
-        var events = new List<SpeculationEvent>(); sim.SpeculationObserver = events.Add; return events;
-    }
+    private static SimulationProfiler Profile(Simulation sim) => sim.Profiler = new SimulationProfiler();
+
+    private static long Calls(SimulationProfiler profiler, string id) =>
+        profiler.Entries().FirstOrDefault(e => e.Kind == ProfileKind.Kernel && e.Id == id).Calls;
+
+    private static long Conflicts(SimulationProfiler profiler) =>
+        profiler.Entries().Where(e => e.Kind == ProfileKind.Kernel && e.Id.StartsWith("kernel:conflict:", StringComparison.Ordinal)).Sum(e => e.Calls);
 
     private static MoveUnitCommand Move(Simulation sim, int player)
     {

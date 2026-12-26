@@ -180,4 +180,156 @@ public sealed class LobbyTests(LoadedMods mods) : IClassFixture<LoadedMods>
         Assert.Null(a.Session.ConnectionProblem);
         Assert.Equal(a.Session.Sim.ComputeHash(), b.Session.Sim.ComputeHash());
     }
+
+    [Fact]
+    public void Taking_a_seat_by_id_is_not_shifted_when_an_earlier_seat_is_removed()
+    {
+        var catalog = Catalog();
+        var (host, guest) = Pair(catalog);
+        // Seats: [0:Host, 1:Open, 2:Open(Team 5), 3:Open(Team 9)]
+        host.AddSeat(SeatKind.Human);
+        host.AddSeat(SeatKind.Human);
+        int seat1Id = host.State.Seats[1].Id;
+        int seat2Id = host.State.Seats[2].Id;
+        int seat3Id = host.State.Seats[3].Id;
+        host.SetTeam(seat2Id, 5);
+        host.SetTeam(seat3Id, 9);
+        Settle(host, guest);
+
+        // Guest requests seat 2 while host concurrently removes seat 1 (shifting indices left).
+        guest.TakeSeat(seat2Id);
+        host.RemoveSeat(seat1Id);
+        Settle(host, guest);
+
+        var assigned = Assert.Single(host.State.Seats, s => s.Peer == guest.LocalPeer);
+        Assert.Equal(seat2Id, assigned.Id);
+        Assert.Equal(5, assigned.Team);
+
+        // If the host removes the very seat the guest requested, the request is ignored instead of taking another seat.
+        guest.LeaveSeat();
+        Settle(host, guest);
+        guest.TakeSeat(seat2Id);
+        host.RemoveSeat(seat2Id);
+        Settle(host, guest);
+
+        Assert.Null(host.State.SeatOf(guest.LocalPeer));
+    }
+
+    [Fact]
+    public void Guest_with_mismatched_content_cannot_take_a_seat()
+    {
+        var catalog = Catalog();
+        var hub = new InProcessHub();
+        var host = Lobby.Host(catalog, hub.CreateEndpoint(), "Ada", LobbySetup.Default(catalog));
+        var mismatchedLink = hub.CreateEndpoint();
+        // Send Hello with a mismatched content hash, then attempt to take seat 1.
+        mismatchedLink.SendTo(0, NetMessage.OfText(NetMessageKind.Lobby, mismatchedLink.LocalPeer,
+            "{\"Type\":0,\"Name\":\"Evil\",\"ContentHash\":\"different-hash\"}"));
+        mismatchedLink.SendTo(0, NetMessage.OfText(NetMessageKind.Lobby, mismatchedLink.LocalPeer,
+            $"{{\"Type\":1,\"SeatId\":{host.State.Seats[1].Id}}}"));
+        Settle(host);
+
+        Assert.Contains(host.State.Peers, p => p.Name == "Evil" && !p.ContentMatches);
+        Assert.Null(host.State.Seats[1].Peer);
+        Assert.Contains(host.Chat.Lines, l => l.Text.Contains("different mods"));
+    }
+
+    [Fact]
+    public void Unseated_peer_is_refused_when_host_starts()
+    {
+        var catalog = Catalog();
+        var hub = new InProcessHub();
+        var setup = LobbySetup.Default(catalog) with { WorldSize = "foundation:worldsize_duel", Seed = 11 };
+        var host = Lobby.Host(catalog, hub.CreateEndpoint(), "Ada", setup);
+        var player = Lobby.Join(catalog, hub.CreateEndpoint(), "Bo");
+        var spectator = Lobby.Join(catalog, hub.CreateEndpoint(), "Cy");
+        Settle(host, player, spectator);
+
+        player.TakeSeat(host.State.Seats[1].Id);
+        Settle(host, player, spectator);
+
+        Assert.Null(host.Start());
+        Settle(host, player, spectator);
+
+        Assert.Equal(LobbyPhase.Starting, host.Phase);
+        Assert.Equal(LobbyPhase.Starting, player.Phase);
+        Assert.Equal(LobbyPhase.Closed, spectator.Phase);
+        Assert.Null(spectator.Starting);
+        Assert.Equal("The game started without you.", spectator.Closed);
+        Assert.Throws<InvalidOperationException>(() => spectator.Release());
+    }
+
+    [Fact]
+    public void Host_disconnect_closes_guest_lobby()
+    {
+        var catalog = Catalog();
+        var hub = new InProcessHub();
+        var hostLink = hub.CreateEndpoint();
+        var host = Lobby.Host(catalog, hostLink, "Ada", LobbySetup.Default(catalog));
+        var guest = Lobby.Join(catalog, hub.CreateEndpoint(), "Bo");
+        Settle(host, guest);
+
+        hostLink.Dispose();
+        Settle(guest);
+
+        Assert.Equal(LobbyPhase.Closed, guest.Phase);
+        Assert.Equal("The host left.", guest.Closed);
+        Assert.Throws<InvalidOperationException>(() => guest.Release());
+    }
+
+    [Fact]
+    public void LoadSave_rejects_corrupt_json_and_non_host_ChooseLeader_ignored_and_ClearSave_resets()
+    {
+        var catalog = Catalog();
+        var (host, guest) = Pair(catalog);
+
+        Assert.Equal("Only the host loads a game.", guest.LoadSave("{}"));
+        var corruptError = host.LoadSave("{ not valid save json");
+        Assert.NotNull(corruptError);
+        Assert.StartsWith("Can't load:", corruptError);
+
+        var options = catalog.DefaultOptions() with { WorldSize = "foundation:worldsize_duel", Opponents = 1 };
+        var sim = new Simulation(catalog.Content, options.ToSettings(catalog));
+        Assert.Null(host.LoadSave(SaveGame.Save(sim)));
+        Settle(host, guest);
+        Assert.NotNull(host.State.SavedTurn);
+
+        // ChooseLeader is ignored when a save is loaded.
+        string originalLeader = host.State.Seats[0].Leader;
+        host.ChooseLeader("peoples:leader_julius_caesar");
+        Settle(host, guest);
+        Assert.Equal(originalLeader, host.State.Seats[0].Leader);
+
+        // ClearSave resets back to a 2-seat new game with the host in the first seat.
+        host.ClearSave();
+        Settle(host, guest);
+        Assert.Null(host.State.SavedTurn);
+        Assert.Equal(2, host.State.Seats.Count);
+        Assert.Equal(SeatKind.Human, host.State.Seats[0].Kind);
+        Assert.Equal(0, host.State.Seats[0].Peer);
+        Assert.Equal(SeatKind.Human, host.State.Seats[1].Kind);
+        Assert.Null(host.State.Seats[1].Peer);
+    }
+
+    [Fact]
+    public void Lobby_phase_guards_release_and_terminal_transitions()
+    {
+        var catalog = Catalog();
+        var (host, guest) = Pair(catalog);
+        Assert.Equal(LobbyPhase.Open, host.Phase);
+        Assert.Throws<InvalidOperationException>(() => host.Release());
+
+        guest.TakeSeat(host.State.Seats[1].Id);
+        Settle(host, guest);
+        Assert.Null(host.Start());
+        Settle(host, guest);
+
+        Assert.Equal(LobbyPhase.Starting, host.Phase);
+        Assert.Equal(LobbyPhase.Starting, guest.Phase);
+        using var hostTransport = host.Release();
+        using var guestTransport = guest.Release();
+        Assert.Equal(LobbyPhase.Released, host.Phase);
+        Assert.Equal(LobbyPhase.Released, guest.Phase);
+        Assert.Throws<InvalidOperationException>(() => host.Release());
+    }
 }

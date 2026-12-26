@@ -78,6 +78,11 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         var unit = sim.State.UnitById(unitId);
         var build = sim.Content.Get<S.BuildDef>(buildId);
         sim.State.PlayerById(player).Treasury -= build.Cost;
+        if (unit.Extensions.TryGet<MilitaryUnitState>(sim.Content) is { Activity: not UnitActivity.Awake } state)
+        {
+            sim.WidenWriteWindow();
+            state.BreakActivity();
+        }
         unit.Extensions.Set(sim.Content, new WorkerOrder { Build = buildId, Tile = sim.State.Grid.TileAt(unit.Position) });
     }
     public void Cancel(Simulation sim, int player, int unitId)
@@ -85,7 +90,7 @@ internal sealed class WorkerBuildService(IWaterService water) : IWorkerBuildServ
         var unit = sim.State.FindUnit(unitId);
         if (unit is null || unit.Owner != player) return;
         var order = unit.Extensions.TryGet<WorkerOrder>(sim.Content);
-        if (order is not null) order.Build = null;
+        if (order is { Build: not null }) order.Build = null;
     }
     public int RequiredWork(Simulation sim, TileId tile, string buildId)
     {

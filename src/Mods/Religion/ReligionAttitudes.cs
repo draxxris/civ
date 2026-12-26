@@ -1,14 +1,16 @@
+using System.Text.Json.Serialization;
 using Ariel.Content;
 using Ariel.Content.Schema;
 using Ariel.Game;
 
 namespace Ariel.Mods.Religion;
 
-/// <summary>How long one player has shared its state religion with another, or held a different one, by
-/// <see cref="PlayerDirection.Key"/>. A pair whose counters are both zero has no entry.</summary>
+/// <summary>How long one player has shared its state religion with another, or held a different one, keyed by
+/// <see cref="PlayerDirection"/>. A pair whose counters are both zero has no entry.</summary>
 public sealed class ReligionRegardState
 {
-    public SortedDictionary<string, FaithRegard> Pairs { get; set; } = new(StringComparer.Ordinal);
+    [JsonConverter(typeof(CanonicalKeyMapConverterFactory))]
+    public SortedDictionary<PlayerDirection, FaithRegard> Pairs { get; set; } = new();
     /// <summary>The turn the counters last grew, so a turn grows them once.</summary>
     public int LastTurn { get; set; }
 }
@@ -30,7 +32,7 @@ internal sealed class FaithAttitude : IAttitudeSource
     {
         string? mine = ReligionData.StateReligion(sim, fromPlayer), theirs = ReligionData.StateReligion(sim, towardPlayer);
         if (mine is null || theirs is null) return;
-        var regard = sim.State.Extensions.Get<ReligionRegardState>(sim.Content)?.Pairs.GetValueOrDefault(PlayerDirection.Of(fromPlayer, towardPlayer).Key);
+        var regard = sim.State.Extensions.Get<ReligionRegardState>(sim.Content)?.Pairs.GetValueOrDefault(PlayerDirection.Of(fromPlayer, towardPlayer));
         var faith = sim.Content.Attachment<LeaderReligionDef>(leader.Id) ?? LeaderReligionDef.None;
         if (mine == theirs)
             add(Same, faith.SameReligionAttitudeChange
@@ -54,7 +56,7 @@ internal sealed class FaithAttitude : IAttitudeSource
             foreach (var toward in sim.State.Players.Where(p => p.TeamId != from.TeamId).OrderBy(p => p.Id))
             {
                 if (!relations.HasMet(sim, from.TeamId, toward.TeamId)) continue;
-                string key = PlayerDirection.Of(from.Id, toward.Id).Key;
+                var key = PlayerDirection.Of(from.Id, toward.Id);
                 string? theirs = ReligionData.StateReligion(sim, toward.Id);
                 var regard = state.Pairs.GetValueOrDefault(key);
                 int same = mine is not null && mine == theirs ? (regard?.SameTurns ?? 0) + 1 : 0;

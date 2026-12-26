@@ -29,7 +29,7 @@ public class HexCornersTests
             if (wrap) dx -= Math.Round(dx / period) * period;
             return Math.Abs(dx) < 1e-9 && Math.Abs(a.Y - b.Y) < 1e-9;
         }
-        var points = new List<(int Id, (double X, double Y) At)>();
+        var points = new List<(CornerId Id, (double X, double Y) At)>();
         foreach (var tile in grid.Tiles)
             for (int k = 0; k < 6; k++)
                 points.Add((corners.Of(tile, k), Position(tile, k)));

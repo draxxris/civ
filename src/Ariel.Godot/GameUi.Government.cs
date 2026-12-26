@@ -6,24 +6,15 @@ internal sealed partial class GameUi
 {
     private readonly PanelContainer _governmentDialog = Ui.Panel(margin: 12);
     private readonly Dictionary<string, string> _proposedCivics = new();
-    private bool _governmentOpen;
-    private int _governmentRevision;
-    private int _shownGovernmentRevision = -1;
 
-    public void ToggleGovernment()
-    {
-        _governmentOpen = !_governmentOpen;
-        if (_governmentOpen && _modalKind != Modal.None) CloseModal();
-        _researchOpen = false;
-        _proposedCivics.Clear();
-        _governmentRevision++;
-    }
+    public void ToggleGovernment() => OpenModal(Modal.Government);
 
     /// <summary>Hides the dialog without clearing it while it is closed; the caller decides when to rebuild it.</summary>
     private void BuildGovernmentDialog()
     {
-        _governmentDialog.Visible = _governmentOpen;
-        if (!_governmentOpen) return;
+        bool visible = _modalKind == Modal.Government && _session.City == null;
+        _governmentDialog.Visible = visible;
+        if (!visible) return;
         Ui.Clear(_governmentDialog);
         var proposed = _proposedCivics.Values.ToArray();
         var government = _session.Government(proposed);
@@ -57,7 +48,7 @@ internal sealed partial class GameUi
             var button = Ui.Button(civic.Name + (civic.Active ? " (active)" : ""), () =>
             {
                 _proposedCivics[group.Id] = civic.Id;
-                _governmentRevision++;
+                _modalRevision++;
             }, CivicTooltip(civic), civic.Blockers.Count == 0, 13);
             button.ClipText = true;
             button.CustomMinimumSize = new Vector2(200, 0);

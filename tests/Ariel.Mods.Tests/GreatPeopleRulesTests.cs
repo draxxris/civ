@@ -89,7 +89,7 @@ public sealed class GreatPeopleRulesTests : IClassFixture<LoadedMods>
     public void Disorder_preserves_progress_and_queries_do_not_change_state_or_rng()
     {
         var sim = Scenario(); var city = sim.State.Cities[0]; city.Buildings.Add("gp_probe:academy");
-        city.Extensions.Get<CityRuleState>(sim.Content)!.Disorder = true;
+        city.Extensions.Get<CityRuleState>(sim.Content)!.AddDisorder("test");
         var gp = Service<IGreatPeopleService>(sim); ulong hash = sim.ComputeHash();
         Assert.Equal(0, gp.Calculate(sim, city.Id).Rate); Assert.Empty(gp.SettledSpecialists(sim, city.Id));
         Assert.Empty(gp.AvailableActions(sim, 0, -1)); Assert.Equal(hash, sim.ComputeHash());
@@ -321,8 +321,10 @@ public sealed class GreatPeopleRulesTests : IClassFixture<LoadedMods>
         var merchant = Unit(sim, "military:merchant"); Service<IUnitService>(sim).Initialize(sim, merchant.Id);
         var soldier = Unit(sim, "military:warrior"); Service<IUnitService>(sim).Initialize(sim, soldier.Id);
         Assert.False(sim.Rules().Diplomacy.HasOpenBorders(sim, 0, 1)); // No open borders: ordinary units still need border permission.
-        var move = new MoveUnitPathCommand { Player = 0, Unit = merchant.Id, Path = [foreign.Position] };
-        Assert.False(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = soldier.Id, Path = [foreign.Position] }, out _));
+        var foreignTile = sim.State.Grid.TileAt(foreign.Position);
+        var move = new MoveUnitPathCommand { Player = 0, Unit = merchant.Id, Path = [foreignTile] };
+        Assert.False(sim.TryApply(new MoveUnitPathCommand { Player = 0, Unit = soldier.Id, Path = [foreignTile] }, out var borderError));
+        Assert.Contains("Closed borders", borderError, StringComparison.OrdinalIgnoreCase);
         Apply(sim, move);
         var action = Assert.Single(Service<IGreatPeopleService>(sim).AvailableActions(sim, 0, merchant.Id), a => a.Mission == GreatPersonMissions.Trade);
         Assert.True(action.Amount > sim.Content.Get<S.UnitDef>(merchant.Type).BaseTrade);

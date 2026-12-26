@@ -81,7 +81,7 @@ public sealed class TradeRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
     {
         var sim = Scenario(); var city = sim.State.Cities[0]; city.Buildings.Add("trade_probe:hub");
         Assert.Equal(3, Service(sim).MaxRoutes(sim, city.Id));
-        city.Extensions.Get<CityRuleState>(sim.Content)!.Disorder = true;
+        city.Extensions.Get<CityRuleState>(sim.Content)!.AddDisorder("test");
         var result = Service(sim).Calculate(sim, city.Id); Assert.Equal(3, result.Slots); Assert.Empty(result.Routes); Assert.Equal(default, result.Yields);
     }
     [Fact]
@@ -98,7 +98,7 @@ public sealed class TradeRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
     {
         var sim = Scenario();
         var valuer = sim.Content.Services.Get<Ariel.Ai.IAiValuer<Ariel.Ai.CivicSubject>>().Single(v => v.Id == "trade:civic_valuer");
-        int Adjust(string civic) => valuer.Adjust((Ariel.Ai.AiContext)AiBindings.NewAi(sim, "AiContext", sim, 0),
+        int Adjust(string civic) => valuer.Adjust(new Ariel.Ai.AiContext(sim, 0),
             new Ariel.Ai.CivicSubject(sim.Content.Get<S.CivicDef>(civic)));
         long Points() => sim.State.Cities.Where(c => c.Owner == 0)
             .Sum(c => Service(sim).Calculate(sim, c.Id).Routes.Sum(r => Ariel.Ai.PlannerPoints.Yields(r.YieldsHundredths)));
@@ -166,6 +166,26 @@ public sealed class TradeRulesTests(LoadedMods mods) : IClassFixture<LoadedMods>
         var allRoutes = trade.AllActiveRoutes(sim);
         Assert.Contains(allRoutes, r => r.Key == TradeRouteKey.Of(1, 3));
     }
+    [Fact]
+    public void Trade_route_calculation_memoizes_in_read_epoch_and_matches_uncached_results()
+    {
+        var sim = Scenario();
+        var trade = Service(sim);
+        var uncached = trade.Calculate(sim, 1);
+
+        using (sim.OpenReadEpoch())
+        {
+            var first = trade.Calculate(sim, 1);
+            var second = trade.Calculate(sim, 1);
+            Assert.Same(first, second);
+            Assert.Equal(uncached.Slots, first.Slots);
+            Assert.Equal(uncached.Yields, first.Yields);
+            Assert.Equal(uncached.Routes.Select(r => (r.PartnerCity, r.ProfitHundredths, r.YieldsHundredths)),
+                first.Routes.Select(r => (r.PartnerCity, r.ProfitHundredths, r.YieldsHundredths)));
+            Assert.Equal(uncached.Routes[0].Ledger.Lines, first.Routes[0].Ledger.Lines);
+        }
+    }
+
     private sealed class Probe(S.RuleConstantsDef original) : IMod
     {
         public void Register(IModContext context)
