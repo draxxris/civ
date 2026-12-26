@@ -76,6 +76,7 @@ internal sealed class NewGameSetup
         if (sim.Content.Get<EraDef>(sim.Settings.StartingEra).NoGoodies)
             foreach (var plot in sim.State.Plots)
                 if (plot.Improvement is { } id && sim.Content.Get<ImprovementDef>(id).Goody) plot.Improvement = null;
+        if (cities is not null) SimulatedStart.Show(sim);
         sim.Rules().Visibility.Recompute(sim);
     }
 

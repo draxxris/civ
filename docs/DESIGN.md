@@ -800,7 +800,7 @@ does not change.
   of gold in ancient-era games.
 
 Once all cities exist, their borders widen (`SimulatedStartCultureLevels`: 1 culture
-level up to renaissance, 2 industrial and modern, 3 after) and the nation is shown the
+level up to medieval, 2 from renaissance to modern, 3 after) and the nation is shown the
 land they claim, since a border gives no sight. Then roads are laid, buildings given,
 land improved and sizes set:
 

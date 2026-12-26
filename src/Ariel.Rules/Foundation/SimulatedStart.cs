@@ -56,10 +56,6 @@ internal static class SimulatedStart
         // Borders widen once every city stands, a level a round, so the sites are chosen as a new city's would be.
         for (int level = 0; level < era.SimulatedStartCultureLevels; level++)
             foreach (var city in founded) sim.Rules().CityCulture.Raise(sim, city.Id, 1);
-        // A border gives no sight of itself, so a nation is shown the land it starts with.
-        for (int i = 0; i < sim.State.Plots.Length; i++)
-            if (sim.State.Plots[i].Owner is { } owner)
-                sim.Rules().Visibility.RevealPlot(sim, new TileId(i), sim.TeamOf(owner).Id);
         // Roads first: what an improvement gives can depend on the road through it.
         foreach (int player in players) LandLinks.Join(sim, player, cities[player]);
         var buildings = new SimulatedStartBuildings(sim, era);
@@ -71,6 +67,15 @@ internal static class SimulatedStart
         // Each city has food in store, as one that has been growing would: a passing shortfall does not shrink it.
         foreach (var city in founded) city.FoodStored = sim.Rules().CityGrowth.Calculate(sim, city.Id).Threshold / 2;
         return cities;
+    }
+
+    /// <summary>A border gives no sight, so show each nation the land it claims. Asked once setup has finished changing
+    /// the map, so that what is remembered is what stands there.</summary>
+    internal static void Show(Simulation sim)
+    {
+        for (int i = 0; i < sim.State.Plots.Length; i++)
+            if (sim.State.Plots[i].Owner is { } owner)
+                sim.Rules().Visibility.RevealPlot(sim, new TileId(i), sim.TeamOf(owner).Id);
     }
 
     /// <summary>The production buildings the eras before the starting one introduce, latest first.</summary>

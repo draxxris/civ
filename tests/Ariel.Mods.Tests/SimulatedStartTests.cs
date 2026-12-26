@@ -139,8 +139,15 @@ public sealed class SimulatedStartTests(LoadedMods mods) : IClassFixture<LoadedM
             Copy(mods.Content.Get<EraDef>(Industrial), nameof(EraDef.SimulatedStartCultureLevels), 0))), era: Industrial);
         static int Owned(Simulation game) => game.State.Plots.Count(p => p.Owner is not null);
         Assert.True(Owned(sim) > Owned(narrow));
-        foreach (var player in sim.State.Players)
-            Assert.All(sim.State.Plots.Where(p => p.Owner == player.Id), p => Assert.Contains(player.TeamId, p.Revealed));
+        // The land is known, and remembered with what now stands on it.
+        for (int i = 0; i < sim.State.Plots.Length; i++)
+        {
+            var plot = sim.State.Plots[i];
+            if (plot.Owner is not { } owner) continue;
+            var seen = sim.Rules().Visibility.SnapshotOf(sim, new TileId(i), sim.State.PlayerById(owner).TeamId);
+            Assert.NotNull(seen);
+            Assert.Equal((plot.Improvement, plot.Route, plot.Owner), (seen.Improvement, seen.Route, seen.Owner));
+        }
         int owned = Owned(sim);
         for (int turn = 0; turn < 3; turn++) sim.AdvanceTurn();
         Assert.True(Owned(sim) >= owned);
