@@ -123,21 +123,6 @@ def sand() -> Image.Image:
     return _image(_mix(_rgb(0xE8D2A0)[None, None], _rgb(0xC4A470)[None, None], ripple * 0.6) * _grain(872, 0.1))
 
 
-def foam_ring() -> Image.Image:
-    """A narrow broken ring of foam, clear elsewhere, on a square card: only where the water meets what stands in it. The
-    waves on the open sea are the water's own (water.gdshader)."""
-    size = SIZE * 2
-    y, x = (np.mgrid[0:size, 0:size] + 0.5) / size * 2 - 1
-    r = np.hypot(x, y) + 0.1 * (periodic((size, size), 40, 881) - 0.5)
-    lace = periodic((size, size), 13, 882)
-    contact = np.clip(1 - np.abs(r - 0.62) / 0.1, 0, 1) - 0.75 * _smooth(0.45, 0.7, lace)
-    alpha = np.clip(contact * 3, 0, 1)
-    pixels = np.full((size, size, 4), 255.0)
-    pixels[..., :3] = _rgb(0xF2FAFA)
-    pixels[..., 3] = alpha * 255
-    return Image.fromarray(pixels.astype(np.uint8), "RGBA")
-
-
 TUNA = Material("Tuna", texture=tuna_skin(), roughness=0.3, metallic=0.1)
 TUNA_FIN = Material("TunaFin", colour=(0.95, 0.56, 0.04), roughness=0.5, emissive=(0.06, 0.03, 0.0))
 TUNA_TAIL = Material("TunaTail", colour=(0.03, 0.11, 0.28), roughness=0.4)
@@ -158,7 +143,6 @@ PEARL = Material("Pearl", colour=(0.97, 0.94, 0.92), roughness=0.08, emissive=(0
 REEF = Material("ReefRock", texture=reef(), roughness=0.55, tile=0.3)
 SAND = Material("WetSand", texture=sand(), roughness=0.8, tile=0.34)
 EYE = Material("Eye", colour=(0.012, 0.012, 0.016), roughness=0.08)
-FOAM = Material("Foam", texture=foam_ring(), roughness=1.0, cutout=0.5, emissive=(0.12, 0.13, 0.13))
 SPRAY = Material("Spray", colour=(0.9, 0.96, 0.98), roughness=0.4, emissive=(0.16, 0.18, 0.18))
 
 
@@ -185,22 +169,6 @@ def turn_of(yaw: float, pitch: float = 0.0, roll: float = 0.0) -> np.ndarray:
 def posed(part: Part, turn: np.ndarray, offset=(0.0, 0.0, 0.0)) -> Part:
     part.surfaces = [(material, mesh.transformed(turn, offset)) for material, mesh in part.surfaces]
     return part
-
-
-def foam(name: str, rings: list[tuple]) -> Part:
-    """Foam lying on the water: rings of (x, z, half width, half depth, turn)."""
-    found = []
-    for k, (x, z, wide, deep, turn) in enumerate(rings):
-        c, s = math.cos(turn), math.sin(turn)
-        # A round card, so no clear corner widens the model's reach.
-        a = np.arange(24) * math.tau / 24
-        rim = np.vstack([[0.0, 0.0], np.stack([np.cos(a), np.sin(a)], axis=1)])
-        flat = (rim * (wide, deep)) @ np.array([[c, s], [-s, c]])
-        y = 0.006 + 0.002 * k
-        found.append(Mesh(np.stack([x + flat[:, 0], np.full(25, y), z + flat[:, 1]], axis=1),
-                          np.array([(0, 1 + (j + 1) % 24, 1 + j) for j in range(24)]), np.tile([0.0, 1.0, 0.0], (25, 1)),
-                          0.5 + 0.5 * rim))
-    return Part(name, (0, 0, 0)).add(FOAM, lit(merge(found)))
 
 
 def drops(centre, reach: float, r: float, count: int, seed: int) -> Mesh:
@@ -249,18 +217,26 @@ def tuna(name: str, length: float, bend: float) -> Part:
             .add(EYE, lit(merge(eyes))))
 
 
+# (x, z, length, height of its middle, yaw, pitch): leaping, a flank to the camera, tails near the water.
+FISH_SPOTS = [(-0.17, -0.14, 0.42, 0.2, 0.25, 0.45), (0.2, -0.06, 0.38, 0.16, -0.3, 0.1), (-0.06, 0.2, 0.36, 0.13, 0.15, -0.35)]
+
+
+def fish_splash(spot) -> tuple[float, float]:
+    """Where a leaping fish broke the water: under its tail going up, under its nose coming down."""
+    x, z, long, _, yaw, pitch = spot
+    end = turn_of(yaw, pitch, -0.35) @ np.array([(-0.42 if pitch >= 0 else 0.46) * long, 0, 0])
+    return x + end[0], z + end[2]
+
+
 def fish() -> list[Part]:
-    # (x, z, length, height of its middle, yaw, pitch): leaping, a flank to the camera, tails near the water.
-    spots = [(-0.17, -0.14, 0.42, 0.2, 0.25, 0.45), (0.2, -0.06, 0.38, 0.16, -0.3, 0.1), (-0.06, 0.2, 0.36, 0.13, 0.15, -0.35)]
-    parts, rings, spray = [], [], []
-    for k, (x, z, long, high, yaw, pitch) in enumerate(spots):
+    parts, spray = [], []
+    for k, spot in enumerate(FISH_SPOTS):
+        x, z, long, high, yaw, pitch = spot
         turn = turn_of(yaw, pitch, -0.35)
         parts.append(at(posed(tuna(f"fish_{k}", long, 0.13), turn, (0, high, 0)), x, z, f"nodecal_fish_{k}"))
-        # The water it broke: under its tail going up, under its nose coming down.
-        end = turn @ np.array([(-0.42 if pitch >= 0 else 0.46) * long, 0, 0])
-        rings.append((x + end[0], z + end[2], 0.13, 0.11, 0.7 * k))
-        spray.append(drops((x + end[0], 0.0, z + end[2]), 0.07, 0.014, 9, 900 + k))
-    return parts + [foam("nodecal_foam", rings).add(SPRAY, merge(spray))]
+        sx, sz = fish_splash(spot)
+        spray.append(drops((sx, 0.0, sz), 0.07, 0.014, 9, 900 + k))
+    return parts + [Part("nodecal_spray", (0, 0, 0)).add(SPRAY, merge(spray))]
 
 
 # --- shrimp -------------------------------------------------------------------------------------------------------
@@ -308,16 +284,18 @@ def shrimp_body(name: str, size: float, seed: int) -> Part:
     return (Part(name, (0, 0, 0)).add(SHRIMP, lit(body)).add(SHRIMP_LIMB, lit(merge(limbs + fan))).add(EYE, lit(merge(eyes))))
 
 
+# (x, z, size, height of its middle, yaw).
+SHRIMP_SPOTS = [(-0.2, -0.08, 0.32, 0.105, 0.2), (0.17, -0.14, 0.28, 0.09, -0.35), (0.08, 0.2, 0.26, 0.085, 0.5)]
+
+
 def shrimp() -> list[Part]:
     # Tipped back toward the camera, so the curl shows from above.
-    spots = [(-0.2, -0.08, 0.32, 0.105, 0.2), (0.17, -0.14, 0.28, 0.09, -0.35), (0.08, 0.2, 0.26, 0.085, 0.5)]
-    parts, rings, spray = [], [], []
-    for k, (x, z, size, high, yaw) in enumerate(spots):
+    parts, spray = [], []
+    for k, (x, z, size, high, yaw) in enumerate(SHRIMP_SPOTS):
         tip = np.array([[1, 0, 0], [0, math.cos(-0.6), -math.sin(-0.6)], [0, math.sin(-0.6), math.cos(-0.6)]])
         parts.append(at(posed(shrimp_body(f"shrimp_{k}", size, 910 + k), turn_of(yaw) @ tip, (0, high, 0)), x, z, f"nodecal_shrimp_{k}"))
-        rings.append((x, z + 0.04, size * 0.55, size * 0.45, 0.9 * k))
         spray.append(drops((x, 0.0, z + 0.04), size * 0.3, 0.011, 8, 915 + k))
-    return parts + [foam("nodecal_foam", rings).add(SPRAY, merge(spray))]
+    return parts + [Part("nodecal_spray", (0, 0, 0)).add(SPRAY, merge(spray))]
 
 
 # --- crab ---------------------------------------------------------------------------------------------------------
@@ -374,7 +352,7 @@ def crab() -> list[Part]:
     rocks = [at(rock("rock", 921, (0.27, 0.14, 0.2), 0.08), -0.12, -0.06, "nodecal_rock_a"),
              at(rock("rock", 922, (0.18, 0.12, 0.15), 0.05), 0.24, 0.13, "nodecal_rock_b")]
     crabs = [at(posed(crab_body("crab", s), turn_of(yaw), (0, high, 0)), x, z, name) for name, (s, yaw, high, x, z) in CRABS.items()]
-    return [*rocks, *crabs, foam("nodecal_foam", [(-0.12, -0.05, 0.38, 0.29, 0.2), (0.24, 0.14, 0.26, 0.22, 1.1)])]
+    return [*rocks, *crabs]
 
 
 # --- clam and pearls ----------------------------------------------------------------------------------------------
@@ -415,7 +393,7 @@ def clam() -> list[Part]:
         for material, mesh in shut_clam(r, CLAMS[colour]):
             part.add(material, mesh)
         parts.append(at(posed(part, turn, (0, high, 0)), x, z, f"nodecal_clam_{k}"))
-    return [*parts, foam("nodecal_foam", [(0, 0, 0.56, 0.45, 0.3)])]
+    return parts
 
 
 def oyster(name: str, r: float, gape: float) -> Part:
@@ -432,7 +410,7 @@ def pearls() -> list[Part]:
              at(rock("rock", 942, (0.17, 0.11, 0.14), 0.045), 0.27, 0.14, "nodecal_rock_b")]
     big = at(posed(oyster("oyster", 0.27, 1.15), turn_of(-0.15), (0, 0.06, 0)), -0.08, -0.03, "nodecal_oyster_a")
     small = at(posed(oyster("oyster", 0.155, 1.0), turn_of(0.35), (0, 0.032, 0)), 0.27, 0.15, "nodecal_oyster_b")
-    return [*rocks, big, small, foam("nodecal_foam", [(-0.08, -0.04, 0.42, 0.34, 0.4), (0.27, 0.15, 0.24, 0.2, 1.3)])]
+    return [*rocks, big, small]
 
 
 # --- whale --------------------------------------------------------------------------------------------------------
@@ -453,9 +431,7 @@ def whale() -> list[Part]:
     # Rolled a little toward the camera with its chin up, so its pale throat shows.
     turn = turn_of(-0.55, 0.1, 0.22) * 0.93
     beast = Part("whale", (0, 0, 0)).add(WHALE, lit(body)).add(WHALE_FIN, lit(fins)).add(EYE, lit(eyes))
-    tail = turn @ np.array([-0.33, 0, 0])
-    return [at(posed(beast, turn), 0, 0, "nodecal_whale"),
-            foam("nodecal_foam", [(0.1, 0.07, 0.42, 0.27, 0.55), (tail[0], tail[2], 0.13, 0.11, 0.2)])]
+    return [at(posed(beast, turn), 0, 0, "nodecal_whale")]
 
 
 MODELS = {
@@ -466,3 +442,19 @@ MODELS = {
     "pearls": pearls,
     "whale": whale,
 }
+
+# How far each reaches across the ground, which sizes it beside an improvement: as it was with a card of foam lying round
+# it, which the game now draws (ImprovementRenderer.Lapping.cs).
+REACHES = {"fish": 0.468, "shrimp": 0.463, "crab": 0.528, "clam": 0.561, "pearls": 0.532, "whale": 0.563}
+
+
+def _laps(part: str, circles: list[tuple]) -> list[dict]:
+    return [{"part": f"{part}_{k}", "at": [round(float(x), 4), round(float(z), 4)], "radius": round(float(r), 4)}
+            for k, (x, z, r) in enumerate(circles)]
+
+
+# The game draws foam where a model's parts cut the sea (the "water" extra); a leaping fish or shrimp leaves a circle of
+# it where it broke the surface, and the drops flung up there part nothing.
+EXTRAS = {name: {"water": True} for name in MODELS}
+EXTRAS["fish"] |= {"dry": "nodecal_spray", "lap": _laps("nodecal_fish", [(*fish_splash(s), 0.07) for s in FISH_SPOTS])}
+EXTRAS["shrimp"] |= {"dry": "nodecal_spray", "lap": _laps("nodecal_shrimp", [(x, z + 0.04, size * 0.3) for x, z, size, *_ in SHRIMP_SPOTS])}

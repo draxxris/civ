@@ -159,7 +159,7 @@ internal sealed class ShipWaterline
     }
 
     /// <summary>The lines the level plane at <paramref name="height"/> cuts across the triangles.</summary>
-    private static List<(Vector3, Vector3)> Slice(List<Vector3> triangles, float height)
+    public static List<(Vector3, Vector3)> Slice(List<Vector3> triangles, float height)
     {
         var segments = new List<(Vector3, Vector3)>();
         Span<Vector3> crossing = stackalloc Vector3[3];

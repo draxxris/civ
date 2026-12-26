@@ -44,6 +44,8 @@ def assets():
         add(f"improvement_improvement_{name}", improvement(name), "coast", 16)
     for bonus in ("oil", "methane"):
         add(f"improvement_improvement_extraction_facility__{bonus}", improvement("extraction_facility", bonus=bonus), "coast", 16)
+    # Two models on one tile: the resource moved aside by the boats that work it.
+    add("improvement_improvement_fishing_boats__fish", improvement("fishing_boats", bonus="fish"), "coast", 16)
     add("improvement_improvement_submerged_town", improvement("submerged_town"), "coast", 16)
     add("improvement_improvement_future_bunker", improvement("future_bunker", owner=0), seconds=30)
     for name in ("city_ruins", "city_ruins_arcology", "goody_hut"):

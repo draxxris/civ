@@ -212,8 +212,6 @@ IDLE = {
                  # pivot with the boat, so one phase.
                  move("net", "stretch", **NET_STRETCH),
                  move("net", "float", **NET_SWELL),
-                 # The buoy's foam follows the buoy sideways but stays on the sea.
-                 move("net_wash", "stretch", **NET_STRETCH),
                  # The head ropes: the boat's swell in full at the rail, the net's where they meet it. They take the net's
                  # share whole and the rest of the boat's by their height along the rope.
                  move("towline", "float", ramp=[0.694, 0, -0.72, -0.137, 0.205], **TOW_SWELL),
