@@ -12,6 +12,7 @@ uniform sampler2D field : filter_linear, repeat_disable;
 // again, each stretch of the waterline at its own moment; it never reaches past the sheet's own reach.
 float lapping(vec2 uv, vec2 world, float clock, float churn_weight, float streak_weight, float spread, float surge) {
 	float far = texture(field, uv).r;
+	if (far >= 1.0) return 0.0;
 	if (surge > 0.0)
 		// Only ever farther, so what is out of reach stays so.
 		far *= 1.0 + surge * (0.5 + 0.5 * sin(clock * 2.0 + seeded_noise(world, 3.0, 19u) * 12.0));

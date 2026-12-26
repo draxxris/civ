@@ -11,23 +11,28 @@ internal sealed record LappingSheet(QuadMesh Mesh, ImageTexture Field, Vector3 C
     public const float NoisePeriod = 64f;
 
     /// <summary>The sheet reaching <paramref name="reach"/> out from <paramref name="outline"/>'s lines (seen from above),
-    /// its distances baked at <paramref name="texel"/>.</summary>
-    public static LappingSheet Bake(IReadOnlyList<(Vector3, Vector3)> outline, float reach, float texel)
+    /// its distances baked at <paramref name="texel"/>. <paramref name="thin"/> lines get a narrower band, their distances
+    /// taken as <paramref name="thinning"/> of the reach more than they are.</summary>
+    public static LappingSheet Bake(IReadOnlyList<(Vector3, Vector3)> outline, float reach, float texel,
+        IReadOnlyList<(Vector3, Vector3)>? thin = null, float thinning = 0)
     {
+        var lines = outline.Select(line => (line.Item1, line.Item2, Far: 0f)).ToList();
+        // A thin line counts as farther off than it is, so less foam lies round it: nothing hides its inner side.
+        if (thin != null) lines.AddRange(thin.Select(line => (line.Item1, line.Item2, Far: thinning)));
         Vector2 low = Vector2.Inf, high = -Vector2.Inf;
-        foreach (var (a, b) in outline)
+        foreach (var (a, b, _) in lines)
         {
             low = low.Min(new Vector2(a.X, a.Z)).Min(new Vector2(b.X, b.Z));
             high = high.Max(new Vector2(a.X, a.Z)).Max(new Vector2(b.X, b.Z));
         }
-        if (outline.Count == 0) low = high = Vector2.Zero;
+        if (lines.Count == 0) low = high = Vector2.Zero;
         low -= Vector2.One * reach;
         high += Vector2.One * reach;
         var size = high - low;
         int width = Mathf.CeilToInt(size.X / texel), depth = Mathf.CeilToInt(size.Y / texel);
         var far = new float[width * depth];
         Array.Fill(far, 1f);
-        foreach (var (start, end) in outline)
+        foreach (var (start, end, bias) in lines)
         {
             Vector2 a = new(start.X, start.Z), b = new(end.X, end.Z);
             // Only the texels within reach of this line.
@@ -37,7 +42,7 @@ internal sealed record LappingSheet(QuadMesh Mesh, ImageTexture Field, Vector3 C
                 for (int x = Math.Max(0, (int)from.X); x < Math.Min(width, (int)to.X); x++)
                 {
                     var at = low + new Vector2((x + 0.5f) / width, (y + 0.5f) / depth) * size;
-                    float distance = at.DistanceTo(Geometry2D.GetClosestPointToSegment(at, a, b)) / reach;
+                    float distance = at.DistanceTo(Geometry2D.GetClosestPointToSegment(at, a, b)) / reach + bias;
                     far[y * width + x] = Mathf.Min(far[y * width + x], distance);
                 }
         }

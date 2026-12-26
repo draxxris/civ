@@ -18,6 +18,8 @@ internal sealed partial class ImprovementRenderer
     /// <summary>The height of the waterline cut, and of the sheet, above the part's origin, which stands on the sea.</summary>
     private const float LapCut = 0.006f, LapLift = 0.009f;
     private const int LapCircleSides = 24;
+    /// <summary>How much of the reach an added circle's band is narrowed by: water lies on both its sides.</summary>
+    private const float LapCircleThinning = 0.17f;
     private Shader? _lapShader;
 
     /// <summary>A part's sheet of foam and the material that draws it.</summary>
@@ -43,15 +45,16 @@ internal sealed partial class ImprovementRenderer
         {
             var piece = pieces[i];
             var outline = dry.Contains(pieceNames[i]) ? [] : ShipWaterline.Slice(Triangles3(piece.Mesh), LapCut);
+            var added = new List<(Vector3, Vector3)>();
             foreach (var (_, at, radius) in circles.Where(c => c.Piece == i))
             {
                 Vector3 Point(int k) => piece.Basis.Inverse() *
                     (new Vector3(at.X + radius * Mathf.Cos(k * Mathf.Tau / LapCircleSides), 0, at.Y + radius * Mathf.Sin(k * Mathf.Tau / LapCircleSides))
                         - piece.Offset with { Y = 0 });
-                for (int k = 0; k < LapCircleSides; k++) outline.Add((Point(k), Point(k + 1)));
+                for (int k = 0; k < LapCircleSides; k++) added.Add((Point(k), Point(k + 1)));
             }
-            if (outline.Count == 0) continue;
-            var sheet = LappingSheet.Bake(outline, LapReach, LapTexel);
+            if (outline.Count == 0 && added.Count == 0) continue;
+            var sheet = LappingSheet.Bake(outline, LapReach, LapTexel, added, LapCircleThinning);
             pieces[i] = piece with
             {
                 Lap = new Lap(sheet, sheet.Material(_lapShader ??= GD.Load<Shader>("res://shaders/tile_lap.gdshader"))),
