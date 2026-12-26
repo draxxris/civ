@@ -498,6 +498,18 @@ public sealed class ClientSessionTests(LoadedMods mods) : IClassFixture<LoadedMo
         var preview = s.PreviewCivics(["government:despotism"]);
         Assert.Null(preview.Blocked);
         Assert.True(preview.AnarchyTurns > 0);
+        // The effects shown beside it: the budget now and after, the anarchy, and the rules gained.
+        Assert.Null(s.Outlook([]));
+        var outlook = s.Outlook(["government:despotism"])!;
+        Assert.Contains("anarchy", outlook.Anarchy);
+        Assert.Equal("Gold per turn", outlook.Budget[0].Label);
+        Assert.All(outlook.Budget.Concat(outlook.Cities), row =>
+        {
+            long change = long.Parse(row.After) - long.Parse(row.Before);
+            Assert.Equal(change == 0 ? "" : change.ToString("+0;-0"), row.Change);
+            Assert.Equal(change == 0, row.Tone == 0);
+        });
+        Assert.NotEmpty(outlook.Gained);
         Assert.Equal(before, s.Sim.ComputeHash());
         Assert.True(s.AdoptCivics(["government:despotism"]));
         Assert.Equal("government:despotism", s.Government().Groups.Single(g => g.Id == government.Id).Selected);

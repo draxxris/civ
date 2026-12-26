@@ -576,7 +576,10 @@ public partial class Main : Node3D
         // committed captures are taken.
         else if (_debug.OpenScreen is null && !dialog && _debug.ScreenshotPath != null && ScreenNamed(_debug.Stage) is { } screen)
             _game!.Ui.ToggleScreen(screen.Id);
-        foreach (var id in _debug.Press) PressInScreen(id);
+        // On the civics dialog a press proposes a civic, so a capture can show what changing to it would do.
+        foreach (var id in _debug.Press)
+            if (_debug.Stage == "civics") _game!.Ui.ProposeCivic(id);
+            else PressInScreen(id);
     }
 
     /// <summary>Screenshot runs can advance turns and open the city screen before the first frame.</summary>
@@ -591,7 +594,7 @@ public partial class Main : Node3D
         if (_debug.OpenScreen != null || ScreenNamed(_debug.Stage, session) != null)
             foreach (var rival in session.Sim.State.Players.Where(p => p.Id != session.LocalPlayer))
                 session.Sim.Rules().Relations.EstablishContact(session.Sim, session.Me.TeamId, rival.TeamId);
-        if (_debug.Stage is "city" or "map-city" or "conquest") FoundScreenshotCity(session);
+        if (_debug.Stage is "city" or "map-city" or "conquest" or "civics") FoundScreenshotCity(session);
         if (_debug.Stage == "conquest" && session.Sim.State.Cities.FirstOrDefault() is { } captured)
             captured.Extensions.Set(session.Sim.Content, new CityRuleState { PendingConquestChoice = true });
         for (int i = 0; i < _debug.Turns; i++)

@@ -1603,7 +1603,11 @@ it and bar only faction land units.
 ## Government and Peoples services
 
 `IGovernmentService` validates, previews (`CivicSwitchResult`) and adopts civic changes.
-`SetCivicsCommand` calls it. Anarchy and cooldown timers live in
+Its `Forecaster` says what a change would do to the budget, output and mood: it changes
+the civics of a public copy of the game (`Simulation.ForkPreview`), reassigns the
+citizens and asks the real rules, so mod civics need no code of their own. The civics
+screen shows the result before the player confirms, and the computer player chooses by
+it. `SetCivicsCommand` calls the service. Anarchy and cooldown timers live in
 `GovernmentPlayerState`. `GovernmentStatus.IsAnarchy` and `IsDisorder` give other mods
 one query. `IPeoplesService` exposes leader, civilization and trait data. Both mods
 contribute through `IModifierSource`. Civic and trait keys use the owning consumer's
@@ -2491,7 +2495,7 @@ registration answers every planner that values that subject.
 | `UnitSubject(Unit, City)`               | the city planner's pick of one unit per role (`AiOptions.Best`): defenders, attackers, siege, ships, aircraft, settlers, workers, explorers | the role's rating: quality (strength squared × 100 / cost, about 5 to 150) for soldiers, minus cost for civilians, plus personality                                                                                                                                                                   |
 | `TechSubject(Tech)`                     | the research planner, in parallel for every selectable technology and for every step of a goal route                                        | value points before the remaining cost divides them: 40, three times the flavors, up to 400 for unlocks, plus resources and abilities                                                                                                                                                                 |
 | `CitySubject(City)`                     | the war planner, for each rival city it weighs as a target                                                                                  | target points: 10 per citizen, 25 per wonder, 8 per revealed resource in reach; 40 is worth about four citizens                                                                                                                                                                                       |
-| `CivicSubject(Civic)`                   | the civic planner, for every civic, the held one included                                                                                   | the civic score: about 8 per happiness, 6 per health, 3 to 5 per percent of commerce or yield, each times half the cities; a change needs 15 over the held civic, a revolution 45 plus 60 per anarchy turn                                                                                            |
+| `CivicSubject(Civic)`                   | the civic planner, for every civic, the held one included                                                                                   | the civic score (about 8 per happiness): it ranks candidates and is added to their forecast value, where `Measured` asks only for what a forecast misses; 45 plus 60 per anarchy turn adopts                                                                                                          |
 
 Adjustments are additive points rather than multipliers. A sum does not depend on the
 order valuers run in, two mods' adjustments combine predictably, and a mod can make a
