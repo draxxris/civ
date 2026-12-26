@@ -86,8 +86,8 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }).Select(u => u.Id));
     }
 
-    /// <summary>Every sea unit floats as a ship, big ships swaying half as far as the rest. The two models that are not
-    /// remodelled are set down to their waterline by data alone, and strike by their own clips and weapon.</summary>
+    /// <summary>Every sea unit floats as a ship, big ships swaying half as far as the rest. The model that is not
+    /// remodelled is set down to its waterline by data alone, and strikes by its own clips and weapon.</summary>
     [Fact]
     public void Every_ship_sways_and_big_ships_sway_half_as_far()
     {

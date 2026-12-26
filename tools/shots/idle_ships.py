@@ -28,8 +28,8 @@ GUNS = ["train", "raise", "together"]
 GESTURES = {
     "workboat": (STERN, []),
     "danish_workboat": (STERN, []),
-    "trireme": (BOW, ["oars"]),
-    "missile_cruiser": (BOW, []),
+    "trireme": (STERN, []),
+    "missile_cruiser": (BOW, ["train", "raise", "lamp"]),
     "galley": (STERN, ["oars"]),
     "wargalley": (STERN, ["ballista", "oars"]),
     "galleass": (STERN, ["oars"]),
@@ -59,7 +59,7 @@ GESTURES = {
     "nuclear_submarine": (BOW, ["hatch", "dive"]),
     "fusion_submarine": (BOW, ["hatch", "dive"]),
 }
-TURRETS = {"ww1_destroyer": 2, "ww2_battleship": 3, "cruiser": 2, "battleship": 3, "destroyer": 1,
+TURRETS = {"missile_cruiser": 1, "ww1_destroyer": 2, "ww2_battleship": 3, "cruiser": 2, "battleship": 3, "destroyer": 1,
            "stealth_destroyer": 2, "littoral_combat_ship": 1, "fusion_cruiser": 1, "submarine": 1}
 HATCHES = {"destroyer": 2, "stealth_destroyer": 2, "fusion_cruiser": 4, "nuclear_submarine": 4, "fusion_submarine": 4}
 CIWS = {"destroyer": 1, "stealth_destroyer": 1, "littoral_combat_ship": 1, "nuclear_carrier": 2, "fusion_carrier": 1}

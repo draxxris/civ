@@ -162,10 +162,12 @@ class Ship:
             self.pivots[name] = np.asarray(pivot, float)
         return self
 
-    def marker(self, name, at):
+    def marker(self, name, at, toward=None):
         """An empty node under the current part, for the game to read a place from (a gun's muzzle); it draws nothing and
-        moves with its part."""
+        moves with its part. With `toward`, its +Z points that way (a launcher's mouth)."""
         self.markers.setdefault(self.host or self.current, []).append((name, np.asarray(at, float)))
+        if toward is not None:
+            self.aims[name] = (unit(np.asarray(toward, float)), 1.0, 1.0)
 
     @contextlib.contextmanager
     def elevating(self, pivot):
