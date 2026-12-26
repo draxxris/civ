@@ -90,14 +90,34 @@ internal sealed class WorkedTile
     /// <summary>The ground between the tile's roads, before anything is built or planted.</summary>
     public TileGround Ground(TerrainField field) => new(Road!, Site.Along, GroundTaken(field, TileGround.Error));
 
-    /// <summary>The ground the buildings stand on once they keep off the roads that leave <paramref name="ground"/>.</summary>
-    public IReadOnlyList<GroundBox?> MovedYard(TileGround ground, IWorkedModels models)
+    /// <summary>The ground the buildings stand on once they keep off the roads that leave <paramref name="ground"/>. Linked
+    /// parts (<see cref="IWorkedModels.LinksOf"/>) keep their places against one another (<see cref="LinkedParts"/>).</summary>
+    public IReadOnlyList<GroundBox?>? MovedYard(TileGround ground, TerrainField field, IWorkedModels models)
     {
         var yard = models.UsualYard(Site).ToArray();
         int house = models.HousePart(Site);
-        int[] standing = Enumerable.Range(0, yard.Length).Where(i => yard[i] != null).OrderBy(i => i != house).ToArray();
-        var places = YardPlan.Places(ground, standing.Select(i => yard[i]!.Value).ToArray());
-        for (int k = 0; k < standing.Length; k++) yard[standing[k]] = places[k];
+        var links = models.LinksOf(Site);
+        // The house first, and first within its own group, so that the group turns as the house does.
+        var groups = Enumerable.Range(0, yard.Length).Where(i => yard[i] != null).OrderBy(i => i != house)
+            .GroupBy(i => links.Count == 0 ? i : links[i]).Select(g => g.ToArray()).ToArray();
+        if (!Site.Farmland)
+        {
+            var shapes = models.ShapesOf(Site);
+            var units = groups.Select(g => new ClearedUnit(LinkedParts.Around(g.Select(i => yard[i]!.Value).ToArray()),
+                g.SelectMany(i => shapes[i]).ToArray())).ToArray();
+            // A river or the sea is where some models belong, so only a road moves them.
+            if (RoadClearing.Cleared(ground, GroundTaken(field, water: false), units) is not { } cleared) return null;
+            for (int k = 0; k < groups.Length; k++)
+                if (cleared[k] is { } to)
+                    foreach (int i in groups[k]) yard[i] = LinkedParts.Carried(yard[i]!.Value, units[k].Around, to);
+            return yard;
+        }
+        var usual = groups.Select(g => LinkedParts.Around(g.Select(i => yard[i]!.Value).ToArray())).ToArray();
+        var places = YardPlan.Places(ground, usual);
+        for (int k = 0; k < groups.Length; k++)
+            foreach (int i in groups[k])
+                yard[i] = places[k] is not { } place ? null
+                    : groups[k].Length == 1 ? place : LinkedParts.Carried(yard[i]!.Value, usual[k], place);
         return yard;
     }
 
@@ -142,10 +162,10 @@ internal sealed class WorkedTile
 
     /// <summary>Whether a point on or beside the tile is not free ground: the sea, a river, or a route or
     /// <paramref name="more"/> beside one.</summary>
-    private Func<Vector2, bool> GroundTaken(TerrainField field, float more = 0)
+    private Func<Vector2, bool> GroundTaken(TerrainField field, float more = 0, bool water = true)
     {
         // Asking the height field is slow, and only worth it by the sea or a river.
-        bool wet = Wet;
+        bool wet = water && Wet;
         // Each with the corners of the ground it can reach, which most points lie outside.
         var lines = new List<(Vector2[] Line, float Reach, Vector2 Least, Vector2 Most)>();
         void Add(Vector2[] line, float reach) =>

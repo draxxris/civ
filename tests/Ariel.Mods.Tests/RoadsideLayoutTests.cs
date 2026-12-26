@@ -88,6 +88,49 @@ public sealed class RoadsideLayoutTests
             }
     }
 
+    private static ClearedUnit Unit(params GroundBox[] parts) =>
+        new(LinkedParts.Around(parts), parts.SelectMany(RoadClearing.PointsOf).ToArray());
+
+    [Theory]
+    [MemberData(nameof(Connections))]
+    public void Only_what_a_road_covers_moves_clear_of_it_and_of_the_rest(int connections)
+    {
+        ClearedUnit[] units = [Unit(Box(-0.35f, -0.3f, 0.2f, 0.11f, 0.1f), Box(-0.12f, -0.34f, 0.1f, 0.1f, 0.04f)), Unit(Box(0.3f, 0.3f, 0, 0.1f, 0.08f))];
+        foreach (var (name, plan) in All(connections))
+        {
+            bool OnRoad(Vector2 p) => FromRoad(plan, p) < Clear(plan);
+            var cleared = RoadClearing.Cleared(Ground(plan), OnRoad, units);
+            for (int unit = 0; unit < units.Length; unit++)
+            {
+                if (cleared?[unit] is not { } to) continue;
+                Assert.Contains(units[unit].Ground, OnRoad);
+                AssertClear(name, plan, units[unit].Ground.Select(p => LinkedParts.Carried(new GroundBox(p, Vector2.UnitX, Vector2.Zero), units[unit].Around, to).Centre));
+                var other = cleared[1 - unit] ?? units[1 - unit].Around;
+                Assert.False(to.Wider(-0.02f).Overlaps(other.Wider(-0.02f)), name);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_part_turns_to_fit_where_it_would_not_at_its_usual_angle()
+    {
+        // A long shed across the tile, and a road straight along the screen through its middle.
+        ClearedUnit[] units = [Unit(Box(0, 0, 0, 0.62f, 0.12f))];
+        var plan = Roads(RouteLook.Road, 0, 1, 4);
+        var to = RoadClearing.Cleared(Ground(plan), p => FromRoad(plan, p) < Clear(plan), units)![0]!.Value;
+        Assert.Equal(units[0].Around.Half, to.Half);
+        Assert.True(MathF.Abs(Vector2.Dot(to.Along, units[0].Around.Along)) < 0.9f, $"turned only to {to.Along}");
+    }
+
+    [Fact]
+    public void A_part_with_nowhere_to_go_stays_where_it_is()
+    {
+        // Wider than any ground six roads leave.
+        ClearedUnit[] units = [Unit(Box(0, 0, 0, 0.6f, 0.6f))];
+        var plan = Roads(RouteLook.Road, 0, 0, 1, 2, 3, 4, 5);
+        Assert.Null(RoadClearing.Cleared(Ground(plan), p => FromRoad(plan, p) < Clear(plan), units));
+    }
+
     [Fact]
     public void Buildings_keep_their_usual_ground_where_no_road_takes_it()
     {

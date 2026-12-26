@@ -21,6 +21,9 @@ internal sealed partial class MapRenderer
         }
     }
 
-    private static WorkedSite WorkedSiteOf(TileId tile, ImprovementSite site) => new(tile, site.Id, site.Crop,
-        new Flat(site.Centre.X, site.Centre.Z), site.Yaw, Hash32.Mix((uint)Hash(tile.Value, 13)));
+    private WorkedSite WorkedSiteOf(TileId tile, ImprovementSite site) => new(tile, site.Id, site.Crop,
+        new Flat(site.Centre.X, site.Centre.Z), site.Yaw, Hash32.Mix((uint)Hash(tile.Value, 13)))
+    {
+        Farmland = site.Crop != null || _improvements.FieldsOf(site.Id) != null, Mirrored = site.Mirrored,
+    };
 }
