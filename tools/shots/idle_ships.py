@@ -28,6 +28,8 @@ GUNS = ["train", "raise", "together"]
 GESTURES = {
     "workboat": (STERN, []),
     "danish_workboat": (STERN, []),
+    "trireme": (BOW, ["oars"]),
+    "missile_cruiser": (BOW, ["train", "raise", "lamp"]),
     "galley": (STERN, ["oars"]),
     "wargalley": (STERN, ["ballista", "oars"]),
     "galleass": (STERN, ["oars"]),
@@ -57,7 +59,7 @@ GESTURES = {
     "nuclear_submarine": (BOW, ["hatch", "dive"]),
     "fusion_submarine": (BOW, ["hatch", "dive"]),
 }
-TURRETS = {"ww1_destroyer": 2, "ww2_battleship": 3, "cruiser": 2, "battleship": 3, "destroyer": 1,
+TURRETS = {"missile_cruiser": 1, "ww1_destroyer": 2, "ww2_battleship": 3, "cruiser": 2, "battleship": 3, "destroyer": 1,
            "stealth_destroyer": 2, "littoral_combat_ship": 1, "fusion_cruiser": 1, "submarine": 1}
 HATCHES = {"destroyer": 2, "stealth_destroyer": 2, "fusion_cruiser": 4, "nuclear_submarine": 4, "fusion_submarine": 4}
 CIWS = {"destroyer": 1, "stealth_destroyer": 1, "littoral_combat_ship": 1, "nuclear_carrier": 2, "fusion_carrier": 1}
@@ -206,24 +208,25 @@ def distance_for(ship, view):
     return round(max(least, reach * size / 170), 2)
 
 
-def record(ship, view, out):
+def record(ship, view, out, seconds=None, distance=None, yaw=None, owner=0):
     size, pitch, _, crop = VIEWS[view]
     raw = out / "raw"
-    seconds = seconds_for(ship)
+    seconds = seconds or seconds_for(ship)
     spec = {"fill": {"terrain": "world:coast", "kind": "Flat", "owner": None}, "clearUnits": True,
             "units": [{"at": [2 + i % 20, 3 + i // 20], "type": "military:workboat", "owner": 0}
                       for i in range(unit_id(ship) - FIRST_ID)]
-                     + [{"at": list(TILE), "type": f"military:{ship}", "owner": 0}],
+                     + [{"at": list(TILE), "type": f"military:{ship}", "owner": owner}],
             "anim": {"seconds": seconds, "events": []}}
     path = raw / f"ship_{ship}.json"
     path.write_text(json.dumps(spec, indent=1))
     movie = raw / f"ship_{ship}-{view}.avi"
     subprocess.run([str(ROOT / "tools/cool-wait.sh")], check=True)
     env = os.environ | {"ARIEL_MOVIE": str(movie), "ARIEL_FIXED_FPS": str(FPS), "MISE_ORIGINAL_CWD": str(ROOT)}
-    command = [str(ROOT / "tools/shots/shot.sh"), "--stage", "map", "--world", "standard", "--opponents", "0",
+    command = [str(ROOT / "tools/shots/shot.sh"), "--stage", "map", "--world", "standard", "--opponents", str(owner),
                "--scenario", str(path), "--anim", str(path), "--reveal", "--size", size,
-               "--focus-tile", ",".join(map(str, TILE)), "--pitch", str(pitch), "--yaw", str(GESTURES[ship][0]),
-               "--distance", str(distance_for(ship, view))]
+               "--focus-tile", ",".join(map(str, TILE)), "--pitch", str(pitch),
+               "--yaw", str(GESTURES[ship][0] if yaw is None else yaw),
+               "--distance", str(distance or distance_for(ship, view))]
     run = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=1800)
     log = run.stdout + run.stderr
     (raw / f"ship_{ship}-{view}.log").write_text(log)
@@ -248,13 +251,18 @@ def main() -> None:
     parser.add_argument("ships", nargs="*", help="unit ids without the module, e.g. galley (default: all)")
     parser.add_argument("--view", choices=VIEWS, action="append")
     parser.add_argument("--out", type=Path, default=Path("/var/tmp/ariel/shots/ship-idle-assets"))
+    # To compare ships with one another, give them all the same framing and length.
+    parser.add_argument("--seconds", type=int, help="length of every clip (default: until each gesture has played)")
+    parser.add_argument("--distance", type=float, help="camera distance, in both views (default: by view and ship)")
+    parser.add_argument("--yaw", type=int, help="camera yaw (default: by ship)")
+    parser.add_argument("--owner", type=int, default=0, help="player whose colour the ship wears (0 yellow, 2 blue)")
     args = parser.parse_args()
     out = args.out.resolve()
     (out / "raw").mkdir(parents=True, exist_ok=True)
     if unknown := set(args.ships) - set(GESTURES):
         sys.exit(f"shot:idle-ships: unknown {', '.join(sorted(unknown))}")
     failed = [f"{ship} ({view})" for ship in args.ships or GESTURES for view in args.view or VIEWS
-              if not record(ship, view, out)]
+              if not record(ship, view, out, args.seconds, args.distance, args.yaw, args.owner)]
     if failed:
         sys.exit(f"shot:idle-ships: failed: {', '.join(failed)}")
 

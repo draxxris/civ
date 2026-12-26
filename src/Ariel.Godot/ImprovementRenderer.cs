@@ -78,6 +78,7 @@ internal readonly record struct WallSite(string Kit, Vector3 Centre, CityWallPla
 /// only (contoured parts always are). Steam, bubbles and slicks a model asks for (scene extras <c>effects</c>)
 /// are in ImprovementRenderer.Effects.cs, and what an improvement makes of its tile's resource (scene extras <c>centreRoom</c>,
 /// <c>resources</c> and <c>beside</c>) in ImprovementRenderer.Resources.cs.
+/// Scene extras <c>{"water": true}</c> draw moving foam where the model's parts meet the sea (ImprovementRenderer.Lapping.cs).
 /// Parts that move and faces that shine (scene extras <c>anim</c>) are in ImprovementRenderer.Motion.cs.
 /// </summary>
 /// <param name="ground">The terrain's height field, which models stand on.</param>
@@ -93,7 +94,11 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
     /// as a mesh), its surfaces when it is contoured (bent over the ground, not drawn as a rigid mesh), where it
     /// meets the ground for a contact shadow (null when it does not), and the feet it stands on when it is an animal.</summary>
     private sealed record Piece(ArrayMesh Mesh, Vector3 Offset, Basis Basis, bool Drape, Footprint? Footprint, Footprint? Base, Cover? Cover,
-        ContourSurface[]? Contour, Contact? Contact, Footing? Footing);
+        ContourSurface[]? Contour, Contact? Contact, Footing? Footing)
+    {
+        /// <summary>The foam round the part where it stands in the sea (ImprovementRenderer.Lapping.cs), or null.</summary>
+        public Lap? Lap { get; init; }
+    }
     /// <summary>A loaded model (its pieces drawn in their own glTF materials when the scene extras say
     /// <c>"materials": "own"</c>). ClearsTile is false when the model asks (scene extras <c>"clear": "centre"</c>) to keep
     /// scatter props around it, as camps and lumbermills standing among trees do. A wall kit has CityRing above zero,
@@ -229,6 +234,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
         AddContours(placements);
         AddFields(sites);
         AddEffects(sites, placements);
+        AddLapping(placements);
     }
 
     /// <summary>Draw one mesh at many places, once per world copy, and return its triangles in one copy. Material
@@ -405,6 +411,7 @@ internal sealed partial class ImprovementRenderer(GameCatalog catalog, float[] c
                 throw new InvalidOperationException($"Animation rule names no part {stray.Part}");
             var effects = EffectsOf(state, pieceNames, pieces);
             for (int i = 0; i < pieces.Count; i++) pieces[i] = Animated(pieceNames[i], pieces[i], surfaceNodes[i], rules, effects, i, ownMaterials);
+            AddLaps(state, pieceNames, pieces);
             string[] lost = PartsNamed(state, "ruin", pieceNames), wrecks = PartsNamed(state, "wreck", pieceNames);
             if (lost.Intersect(wrecks).FirstOrDefault() is { } both)
                 throw new InvalidOperationException($"Part {both} is both a ruin and a wreck");

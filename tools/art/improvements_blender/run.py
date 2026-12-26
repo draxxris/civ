@@ -76,7 +76,7 @@ def main():
             continue
         extras = layout.extras(name, resize.extras(name, idle.extras(name, extras)))
         mod = extras.pop("mod", "World")
-        water = extras.pop("water", False)
+        water = extras.get("water", False)
         lean = None if args.full else extras.get("lean")
         extras.pop("lean", None)
         scale = extras.pop("scale", 1.0)

@@ -75,6 +75,8 @@ def main():
             prepare([part])  # each stands by itself in its row, so none shades another
             rows.thin(part)
         extras = {key: found[name] for key, found in (("clearing", clearings), ("effects", effects), ("ashore", ashore), ("footing", footings), ("reach", reaches)) if name in found}
+        for group in GROUPS:
+            extras.update(getattr(group, "EXTRAS", {}).get(name, {}))
         if planted:
             extras["crop"] = planted.extras()
         if name in idle.ANIM:

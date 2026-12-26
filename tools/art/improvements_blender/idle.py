@@ -1,5 +1,5 @@
 """What moves, shines, smokes and splashes on each improvement while nothing happens: the scene extras ``anim`` (rules
-over a part's triangles) and ``effects`` (puffs, glows and ripples) the game reads (ImprovementRenderer.Motion.cs and
+over a part's triangles) and ``effects`` (puffs, glows and churned water) the game reads (ImprovementRenderer.Motion.cs and
 ImprovementRenderer.Effects.cs). run.py adds them to the extras of the model of the same name.
 
 Positions are the built model's (game axes: y up), after every group and model scale but before the developer's sizes,
@@ -70,6 +70,21 @@ def hang(part, turn, top, foot):
     return move(part, "wave", amp=0.008, speed=0.45, axis=(round(math.cos(turn), 4), 0, round(-math.sin(turn), 4)),
                 ramp=[0, -1, 0, -top, -foot], **IVY)
 
+
+# --- the fishing boat ------------------------------------------------------------------------------------------------------
+
+def swell(heave, tilt, yaw):
+    return {"speed": 0.34, "axis": (heave, tilt, yaw), "pivot": [-0.04, 0.03, -0.6]}
+
+
+BOAT_SWELL = swell(0.018, 0.17, 0.08)
+# The net lies several times farther from the pivot than the hull reaches, so its angles are far under the boat's to make
+# its movement about 15% of the boat's; its heave is 15%.
+NET_SWELL = swell(0.0027, 0.006, 0.004)
+# Along the net's width; slack from zero at the tied end (the ramp runs toward +Z, away from the head ropes' joins).
+NET_STRETCH = {"amp": 0.01, "speed": BOAT_SWELL["speed"], "axis": (1, 0, 0.5), "pivot": BOAT_SWELL["pivot"],
+               "ramp": [0, 0, 1, -0.165, 0.05]}
+TOW_SWELL = swell(*(boat - net for boat, net in zip(BOAT_SWELL["axis"], NET_SWELL["axis"])))
 
 # --- windmills ------------------------------------------------------------------------------------------------------------
 
@@ -191,17 +206,22 @@ IDLE = {
         "anim": [light("laboratory", "fire", "fire", kind=[8], halo=0.13)],
     },
     "improvement_improvement_fishing_boats": {
-        "anim": [move("boat", "float", speed=0.34, axis=(0.018, 0.17, 0.08), pivot=[-0.04, 0.03, -0.6]),
-                 # The head ropes are laid out as the boat is and ride its swell (one speed and pivot, so one phase), in
-                 # full at the rail and dying away to nothing where they meet the net, which lies still.
-                 move("towline", "float", speed=0.34, axis=(0.018, 0.17, 0.08), pivot=[-0.04, 0.03, -0.6],
-                      ramp=[0.694, 0, -0.72, -0.137, 0.205])],
+        "anim": [move("boat", "float", **BOAT_SWELL),
+                 # The net: its mesh stretches and gathers, slack from the ramp's zero at the tied end so the head ropes
+                 # still meet it, and it rides the boat's swell at about a seventh of the boat's movement. One speed and
+                 # pivot with the boat, so one phase.
+                 move("net", "stretch", **NET_STRETCH),
+                 move("net", "float", **NET_SWELL),
+                 # The head ropes: the boat's swell in full at the rail, the net's where they meet it. They take the net's
+                 # share whole and the rest of the boat's by their height along the rope.
+                 move("towline", "float", ramp=[0.694, 0, -0.72, -0.137, 0.205], **TOW_SWELL),
+                 move("towline", "float", **NET_SWELL)],
     },
     "improvement_improvement_whaling_boats": {
         "anim": [move("ship", "billow", amp=0.065, speed=0.4, axis=(math.cos(-0.1), 0, -math.sin(-0.1)),
                       rgb=[0.86, 0.66, 0.44, 0.2], ramp=[0, -1, 0, -0.47, -0.24]),
                  move("ship", "float", speed=0.27, axis=(0.016, 0.13, 0.06), pivot=[-0.06, 0.04, -0.6]),
-                 move("longboat", "float", speed=0.42, axis=(0.018, 0.2, 0.11), pivot=[0.06, 0.0, 0.63])],
+                 move("longboat", "float", speed=0.42, axis=(0.005, 0.07, 0.07), pivot=[0.06, 0.0, 0.63])],
     },
     "improvement_improvement_offshore_platform": {
         "anim": [move("topside", "sway", amp=0.6, speed=0.07, pivot=[0.205, 0.45, -0.7],
@@ -213,17 +233,13 @@ IDLE = {
         "anim": [light("drum", "blink", "red", kind=[8], halo=0.16)],
         "effects": [halo("pump_30", (0.625, 0.2, 0.361), 0.15, "blink", "red"),
                     halo("pump_210", (-0.625, 0.2, -0.361), 0.15, "blink", "red"),
-                    halo("pump_330", (0.625, 0.2, -0.361), 0.15, "blink", "red"),
-                    fx("ripple", None, (0.74, 0.0, 0.0), 0.36), fx("ripple", None, (0.0, 0.0, 0.74), 0.36, phase=0.33),
-                    fx("ripple", None, (0.0, 0.0, -0.74), 0.36, phase=0.66), fx("ripple", None, (-0.74, 0.0, 0.0), 0.36, phase=0.5)],
+                    halo("pump_330", (0.625, 0.2, -0.361), 0.15, "blink", "red")],
     },
     "improvement_improvement_sea_fort": {
         "anim": [light("field", "band", "white", pivot=[0, 0, 0], ramp=[0, 1, 0, 0.084, 0.372]),
                  light("floats", "chase", "cyan", kind=[8], box=[-0.2, 0.0, -0.98, 0.2, 0.2, -0.55], loose=False, halo=0.11),
                  light("floats", "chase", "cyan", kind=[8], box=[0.45, 0.0, 0.2, 0.9, 0.2, 0.62], loose=False, halo=0.11, phase=0.333),
                  light("floats", "chase", "cyan", kind=[8], box=[-0.9, 0.0, 0.2, -0.45, 0.2, 0.62], loose=False, halo=0.11, phase=0.666)],
-        "effects": [fx("ripple", None, (0.0, 0.0, -0.805), 0.4), fx("ripple", None, (0.697, 0.0, 0.4), 0.4, phase=0.33),
-                    fx("ripple", None, (-0.697, 0.0, 0.4), 0.4, phase=0.66)],
     },
     "improvement_improvement_submerged_town": {
         "anim": [light("dome_*", "window", "cyan", kind=[8], box=[-2, -1, -2, 2, 0.1, 2], halo=0.09),

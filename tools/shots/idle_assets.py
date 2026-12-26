@@ -39,10 +39,13 @@ def assets():
         add(f"improvement_improvement_{name}", improvement(name, kind="Hills"), "plains")
     add("improvement_improvement_lumbermill", improvement("lumbermill", feature="forest"))
     add("improvement_improvement_desertwindmill", improvement("desertwindmill"), "desert", 16)
-    for name in ("fishing_boats", "whaling_boats", "offshore_platform", "extraction_facility"):
+    for name in ("fishing_boats", "whaling_boats", "offshore_platform", "extraction_facility",
+                 "sea_fort"):
         add(f"improvement_improvement_{name}", improvement(name), "coast", 16)
     for bonus in ("oil", "methane"):
         add(f"improvement_improvement_extraction_facility__{bonus}", improvement("extraction_facility", bonus=bonus), "coast", 16)
+    # Two models on one tile: the resource moved aside by the boats that work it.
+    add("improvement_improvement_fishing_boats__fish", improvement("fishing_boats", bonus="fish"), "coast", 16)
     add("improvement_improvement_submerged_town", improvement("submerged_town"), "coast", 16)
     add("improvement_improvement_future_bunker", improvement("future_bunker", owner=0), seconds=30)
     for name in ("city_ruins", "city_ruins_arcology", "goody_hut"):
@@ -54,17 +57,18 @@ def assets():
     add("thermal_vent", {"bonus": "thermal_vent"}, seconds=15)
     for bonus in ("fossils", "salt"):
         add(bonus, {"bonus": bonus}, "desert")
-    for bonus in ("crab", "methane", "pearls"):
+    for bonus in ("clam", "crab", "fish", "methane", "pearls", "shrimp", "whale"):
         add(bonus, {"bonus": bonus}, "coast")
     add("oil__sea", {"bonus": "oil"}, "coast")
     return found
 
 
-def scene(keys, found):
+def scene(keys, found, cap):
     """The scenario and animation script of one run, and where each clip lies in it: (key, start, seconds)."""
     tiles, events, cuts, clock = [], [], [], 0.0
     for index, key in enumerate(keys):
         ground, tile, seconds = found[key]
+        seconds = min(seconds, cap)
         col, row = 10 + SPACING * (index % ACROSS), 10 + SPACING * (index // ACROSS)
         if ground != "grass":
             tiles.append({"rect": [col - 2, row - 2, col + 2, row + 2], "terrain": f"world:{ground}"})
@@ -77,15 +81,15 @@ def scene(keys, found):
     return spec, cuts
 
 
-def record(number, keys, found, view, out):
+def record(number, keys, found, view, out, fps, cap):
     size, pitch, distance, crop = VIEWS[view]
     raw = out / "raw"
-    spec, cuts = scene(keys, found)
+    spec, cuts = scene(keys, found, cap)
     path = raw / f"run{number}.json"
     path.write_text(json.dumps(spec, indent=1))
     movie = raw / f"run{number}-{view}.avi"
     subprocess.run([str(ROOT / "tools/cool-wait.sh")], check=True)
-    env = os.environ | {"ARIEL_MOVIE": str(movie), "ARIEL_FIXED_FPS": str(FPS), "MISE_ORIGINAL_CWD": str(ROOT)}
+    env = os.environ | {"ARIEL_MOVIE": str(movie), "ARIEL_FIXED_FPS": str(fps), "MISE_ORIGINAL_CWD": str(ROOT)}
     command = [str(ROOT / "tools/shots/shot.sh"), "--stage", "map", "--world", "standard", "--opponents", "0",
                "--scenario", str(path), "--anim", str(path), "--reveal", "--size", size,
                "--focus-tile", "10,10", "--pitch", str(pitch), "--yaw", "0", "--distance", str(distance)]
@@ -97,7 +101,7 @@ def record(number, keys, found, view, out):
         sys.exit(f"shot:idle-assets: run {number} ({view}) failed with exit {run.returncode}:\n{log[-4000:]}")
     for key, begin, seconds in cuts:
         target = out / f"{key}-{view}.mp4"
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{int(start[1]) / FPS + begin:.3f}", "-i", str(movie),
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", f"{int(start[1]) / fps + begin:.3f}", "-i", str(movie),
                         "-t", str(seconds), "-an", "-vf", f"crop={crop}", "-c:v", "libx264", "-preset", "medium", "-crf", "27",
                         "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target)], check=True)
         print(target, flush=True)
@@ -109,6 +113,8 @@ def main() -> None:
     parser.add_argument("keys", nargs="*", help="review keys (default: all)")
     parser.add_argument("--view", choices=VIEWS, action="append")
     parser.add_argument("--out", type=Path, default=Path("/var/tmp/ariel/shots/tile-idle-assets"))
+    parser.add_argument("--fps", type=int, default=FPS, help="frames a second (fewer records faster without a GPU)")
+    parser.add_argument("--seconds", type=float, default=float("inf"), help="record no asset for longer than this")
     args = parser.parse_args()
     out = args.out.resolve()
     (out / "raw").mkdir(parents=True, exist_ok=True)
@@ -118,7 +124,7 @@ def main() -> None:
     keys = args.keys or list(found)
     for view in args.view or VIEWS:
         for number, first in enumerate(range(0, len(keys), GROUP)):
-            record(number, keys[first:first + GROUP], found, view, out)
+            record(number, keys[first:first + GROUP], found, view, out, args.fps, args.seconds)
 
 
 if __name__ == "__main__":

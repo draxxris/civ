@@ -1,0 +1,16 @@
+{
+ "fill": {"terrain": "world:coast", "kind": "Flat", "owner": null},
+ "clearUnits": true,
+ "opponents": 2,
+ "units": [
+  {"at": [40, 24], "type": "trireme", "owner": 2},
+  {"at": [41, 24], "type": "galley", "owner": 1}
+ ],
+ "focus": [40, 24],
+ "anim": {
+  "seconds": 7.0,
+  "events": [{"at": 1.0, "battle": {"attacker": [40, 24], "defender": [41, 24], "winner": "attacker", "died": false}}],
+  "look": [[40, 24], [41, 24]]
+ },
+ "views": {"close": {"distance": 3.8}}
+}

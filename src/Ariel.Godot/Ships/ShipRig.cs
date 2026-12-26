@@ -88,6 +88,9 @@ internal sealed class ShipRig
     /// <summary>A muzzle this close to the centreline, in the model's units, is on neither side.</summary>
     private const float Amidships = 0.02f;
     private const float TurnSpeed = 5f, RollStiffness = 70f, RollDamping = 3.2f, SinkSeconds = 2.8f;
+    /// <summary>The idle sway of a small craft (<see cref="ShipAnimation.Sway"/> 100): pitch and roll in radians, heave in
+    /// world units.</summary>
+    private const float SwayPitch = 0.028f, SwayRoll = 0.052f, SwayHeave = 0.018f;
     /// <summary>A turn of this much, two hex sides, heels the ship the whole way (<see cref="ShipAnimation.Heel"/>); one
     /// under <see cref="SlightTurn"/> does not heel it.</summary>
     private const float FullTurn = Mathf.Pi * 2 / 3, SlightTurn = Mathf.Pi / 12;
@@ -116,7 +119,7 @@ internal sealed class ShipRig
     private float? _heading;
     private Vector3? _aim;
     private float _roll, _rollSpeed, _push, _pushSpeed, _stroke, _rowing, _speed;
-    private readonly float _fullHeel;
+    private readonly float _fullHeel, _sway;
     private float _heel, _heelSpeed, _heelTarget, _heelLeft;
     private float _sinkTime = -1, _foam, _bubbles, _smoke, _spray;
     private Vector3 _last;
@@ -134,6 +137,7 @@ internal sealed class ShipRig
         _effects = effects;
         _sinking = animation.Sinking;
         _fullHeel = Mathf.DegToRad(animation.Heel);
+        _sway = animation.Sway / 100f;
         Attack = ShipAttackStyle.For(animation.Attack);
         _halfLength = Mathf.Max(bounds.Size.Z / 2, 0.2f);
         _halfBeam = Mathf.Min(bounds.Size.X / 2, _halfLength * 0.3f);
@@ -389,10 +393,11 @@ internal sealed class ShipRig
         _lanterns.Update(Sinking);
         if (Sinking) return SinkPose(delta);
         float clock = _effects.Clock;
+        // The idle sway, always on while afloat; the roll of guns and hits and the heel into a turn are not scaled by it.
         var basis = Basis.FromEuler(new Vector3(
-            Mathf.Sin(clock * 1.3f + _phase) * 0.028f, 0,
-            _roll + _heel + Mathf.Sin(clock * 1.7f + _phase * 2) * 0.052f));
-        return new Transform3D(basis, new Vector3(_push, Mathf.Sin(clock * 2.1f + _phase) * 0.018f - Submerge, 0));
+            Mathf.Sin(clock * 1.3f + _phase) * SwayPitch * _sway, 0,
+            _roll + _heel + Mathf.Sin(clock * 1.7f + _phase * 2) * SwayRoll * _sway));
+        return new Transform3D(basis, new Vector3(_push, Mathf.Sin(clock * 2.1f + _phase) * SwayHeave * _sway - Submerge, 0));
     }
 
     /// <summary>Read how fast the ship is going from where it now stands, then row and trail a wake to match.</summary>

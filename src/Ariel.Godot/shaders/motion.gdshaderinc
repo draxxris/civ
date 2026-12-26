@@ -1,8 +1,12 @@
 // Idle movement and light of models (ImprovementRenderer.Motion.cs writes the data into their vertices). A vertex's
 // CUSTOM0 holds the pivot of its first move and the move's code (11 spin, 12 gust, 13 sway, 14 flick, 15 bob, 16 wave,
-// 17 billow, 18 float, 19 turn, 20 aim; 0 still), CUSTOM1 its axis and speed; CUSTOM2 and CUSTOM3 a second move carrying the first. UV2 is the
+// 17 billow, 18 float, 19 turn, 20 aim, 21 stretch; 0 still), CUSTOM1 its axis and speed; CUSTOM2 and CUSTOM3 a second move carrying the first. UV2 is the
 // move's weight and the light (101 window, 102 fire, 103 blink, 104 pulse, 105 chase, 106 band, plus 16 a colour, and a
 // phase in the fraction). Everything follows from TIME and a phase of the place, so instances do not move in step.
+
+// How fast a stretch's wave turns over distance, in radians a model unit: a wavelength of about 0.9, so about one wave
+// lies across a net a tile wide and it draws out at one end while it gathers at the other.
+const float STRETCH_WAVES = 7.0;
 
 float motion_hash(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -18,13 +22,13 @@ vec3 turned(vec3 p, vec3 k, float angle) {
 
 void motion_step(vec4 pivot, vec4 by, float weight, float phase, float time, inout vec3 p, inout vec3 n) {
 	int kind = int(pivot.w + 0.5) - 10;
-	if (kind < 1 || kind > 10) return;
+	if (kind < 1 || kind > 11) return;
 	float speed = by.w;
 	float wave = 6.2832 * (speed * time + phase);
 	vec3 axis = by.xyz;
 	float reach = length(axis);
 	if (reach < 1e-6) return;
-	if (kind <= 4 || kind >= 9) {
+	if (kind <= 4 || kind == 9 || kind == 10) {
 		float angle;
 		if (kind == 1) angle = wave;
 		else if (kind == 2) // gusts now and then: never backwards
@@ -53,6 +57,9 @@ void motion_step(vec4 pivot, vec4 by, float weight, float phase, float time, ino
 		p += axis * weight * (sin(wave - weight * 5.5) + 0.35 * sin(wave * 1.7 - weight * 9.0));
 	} else if (kind == 7) {
 		p += axis * weight * (0.35 + 0.45 * sin(wave) + 0.2 * sin(wave * 2.6 + p.y * 14.0));
+	} else if (kind == 11) {
+		// Stretched and gathered: points shift along the axis by a wave that runs along it, the same in any part's frame.
+		p += axis * weight * sin(wave + STRETCH_WAVES * dot(p - pivot.xyz, axis / reach));
 	} else {
 		// Afloat: axis = heave, tilt and yaw.
 		vec3 q = p - pivot.xyz;

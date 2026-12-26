@@ -16,7 +16,10 @@ namespace Ariel.Client;
 /// (to and fro by <c>amp</c> radians), <c>turn</c> (now and then to somewhere within <c>amp</c> radians either side, and
 /// stays there; <c>speed</c> moves a second) and <c>aim</c> (the same between <c>low</c> and <c>amp</c>, <c>low</c> at most
 /// 0.4 either way and 0 unless given: a barrel lifting), <c>flick</c> (a quick twitch now and then), <c>bob</c> (along <c>axis</c> by
-/// <c>amp</c>), <c>wave</c> and <c>billow</c> (cloth), <c>float</c> (<c>axis</c> = heave, tilt and yaw). <c>pivot</c> is a
+/// <c>amp</c>), <c>wave</c> and <c>billow</c> (cloth), <c>float</c> (<c>axis</c> = heave, tilt and yaw), <c>stretch</c>
+/// (netting and line in water: points shift to and fro along <c>axis</c> by up to <c>amp</c> in a wave running along that
+/// same direction, so the material gathers in places and draws out in others, what lies together moves together and
+/// nothing comes apart; its <c>ramp</c> holds still an end tied to something that does not stretch). <c>pivot</c> is a
 /// point, or <c>"self"</c> (each piece's own middle) or <c>"base"</c> (the middle of its foot). <c>ramp</c>
 /// ([dx, dy, dz, from, to]) lets the movement grow from nothing to full along a direction. A vertex takes at most two
 /// moves; the second rule that names it carries the first (a sail on a rocking boat).</item>
@@ -30,7 +33,7 @@ namespace Ariel.Client;
 /// </summary>
 internal sealed partial class ImprovementRenderer
 {
-    private static readonly string[] Moves = ["spin", "gust", "sway", "flick", "bob", "wave", "billow", "float", "turn", "aim"];
+    private static readonly string[] Moves = ["spin", "gust", "sway", "flick", "bob", "wave", "billow", "float", "turn", "aim", "stretch"];
     private static readonly string[] Lights = ["window", "fire", "blink", "pulse", "chase", "band"];
     private static readonly string[] LightColours = ["own", "warm", "fire", "red", "cyan", "white", "violet"];
     /// <summary>The first move's and light's codes in the vertex data: a mesh without the data reads as zero or one.</summary>

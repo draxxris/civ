@@ -86,6 +86,20 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }).Select(u => u.Id));
     }
 
+    /// <summary>Every sea unit floats as a ship, big ships swaying half as far as the rest.</summary>
+    [Fact]
+    public void Every_ship_sways_and_big_ships_sway_half_as_far()
+    {
+        var units = mods.Content.Get<S.UnitDef>().All;
+        Assert.Empty(units.Where(u => u.Domain == "military:domain_sea" && u.ShipAnimation == null).Select(u => u.Id));
+        Assert.Equal(
+            ["military:battleship", "military:carrier", "military:cruiser", "military:fusion_battleship",
+                "military:fusion_carrier", "military:fusion_cruiser", "military:fusion_transport", "military:missile_cruiser",
+                "military:nuclear_carrier", "military:ship_of_the_line", "military:transport", "military:ww2_battleship"],
+            units.Where(u => u.ShipAnimation is { Sway: 50 }).Select(u => u.Id).Order(StringComparer.Ordinal));
+        Assert.Empty(units.Where(u => u.ShipAnimation is { Sway: not (50 or 100) }).Select(u => u.Id));
+    }
+
     private string?[] Models(Func<JsonElement, bool> fault) => Models((model, _) => fault(model));
 
     private string?[] Models(Func<JsonElement, byte[], bool> fault)
