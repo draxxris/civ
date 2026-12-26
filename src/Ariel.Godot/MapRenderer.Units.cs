@@ -168,9 +168,9 @@ internal sealed partial class MapRenderer
         bool slides = p.WinnerId == p.AttackerId && _session.Sim.State.FindUnit(p.AttackerId)?.Position == p.DefenderHex;
         var strikes = Strikes(p);
         // An unarmed ship strikes no blows.
-        strikes = strikes.Where(byAttacker => (byAttacker ? attacker : defender).Ship?.Attack?.Armed != false).ToArray();
+        strikes = strikes.Where(byAttacker => (byAttacker ? attacker : defender).Ship?.Attack.Armed != false).ToArray();
         var durations = strikes.Select(byAttacker => DurationOf(byAttacker ? attacker : defender)).ToArray();
-        float prelude = attacker.Ship?.Attack?.Armed == true || defender.Ship?.Attack?.Armed == true ? TurnTime : 0;
+        float prelude = attacker.Ship?.Attack.Armed == true || defender.Ship?.Attack.Armed == true ? TurnTime : 0;
         var loser = p.LoserId == p.AttackerId ? attacker : defender;
         ComeAbout(attacker, defender);
         ComeAbout(defender, attacker);
@@ -185,17 +185,16 @@ internal sealed partial class MapRenderer
         };
     }
 
-    private static float DurationOf(UnitActor actor) => actor.Ship?.Attack?.Duration ?? actor.Weapon?.Duration ?? StrikeTime;
+    private static float DurationOf(UnitActor actor) => actor.Ship?.Attack.Duration ?? actor.Weapon?.Duration ?? StrikeTime;
 
-    /// <summary>Put a fighter on its plot. A ship that fights by its rig keeps the way it was lying and comes round from
-    /// there; any other unit faces its enemy.</summary>
+    /// <summary>Put a fighter on its plot. A ship keeps the way it was lying and comes round from there.</summary>
     private void StandIn(UnitActor actor, int unit, Vector3 at, Vector3 toEnemy)
     {
         at = SurfaceAnchor(at, actor);
         actor.Anchor = at;
         actor.Position = at;
         AddChild(actor);
-        if (actor.Ship?.Attack != null) actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(unit), 0);
+        if (actor.Ship != null) actor.Rotation = new Vector3(0, _facing.GetValueOrDefault(unit), 0);
         else actor.FaceToward(toEnemy);
     }
 
@@ -311,16 +310,16 @@ internal sealed partial class MapRenderer
             b.Landed = false;
             hitter.Play("attack", b.Durations[i]);
             victim.Play("hurt", b.Durations[i]);
-            hitter.Ship?.Attack?.Fire(hitter.Ship, victim.Airborne ? victim.Middle : victim.Position, victim.Airborne, _sea);
+            hitter.Ship?.Attack.Fire(hitter.Ship, victim.Airborne ? victim.Middle : victim.Position, victim.Airborne, _sea);
             hitter.Weapon?.Strike(victim);
             var p = b.Playback;
             _sounds.Play(_session.Voice(attackerHits ? p.AttackerType : p.DefenderType, Audio.UnitSound.Attack));
             _sounds.Play(_session.Voice(attackerHits ? p.DefenderType : p.AttackerType, Audio.UnitSound.Hurt));
         }
-        if (!b.Landed && into >= (hitter.Ship?.Attack?.HitAt ?? hitter.Weapon?.HitAt ?? b.Durations[i] * 0.4f))
+        if (!b.Landed && into >= (hitter.Ship?.Attack.HitAt ?? hitter.Weapon?.HitAt ?? b.Durations[i] * 0.4f))
         {
             b.Landed = true;
-            victim.Ship?.Hit(hitter.Position, hitter.Ship?.Attack?.Impact ?? 1);
+            victim.Ship?.Hit(hitter.Position, hitter.Ship?.Attack.Impact ?? 1);
         }
         bool lunges = hitter.Ship == null && !hitter.HasClip("attack");
         hitter.Lunge = lunges ? Mathf.Sin(f * Mathf.Pi) * (hitter.Weapon?.Advance ?? MaxLunge) : 0;

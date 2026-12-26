@@ -256,9 +256,6 @@ public enum ShipAttack
     /// <summary>Guns as above, while the muzzles outside a turret are launchers: each sends a missile up and over onto the
     /// enemy, whichever side of the hull it stands on.</summary>
     Missiles,
-    /// <summary>Strikes as a unit that is no ship does, with its model's own clips and <see cref="UnitDef.ModelWeapon"/>,
-    /// facing the enemy: for a model without the parts the other attacks use. It floats, sways and sinks as any ship.</summary>
-    Model,
 }
 
 /// <summary>How a sunk ship goes down.</summary>

@@ -3,7 +3,7 @@ using Godot;
 namespace Ariel.Client;
 
 /// <summary>
-/// What a unit strikes with on screen, unless a ship's own rig does (<see cref="SiegeRig"/>, <see cref="GunRig"/>): one timed blow at
+/// What a unit other than a ship strikes with on screen (<see cref="SiegeRig"/>, <see cref="GunRig"/>): one timed blow at
 /// a time. It processes only while a blow is running.
 /// </summary>
 internal abstract partial class AttackRig : Node

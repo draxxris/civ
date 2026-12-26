@@ -70,8 +70,8 @@ internal sealed partial class UnitActor : Node3D
     /// <summary>The walk cycle for a legged unit, or null when the model has no <c>leg_*</c>/<c>shin_*</c> hierarchy.</summary>
     public WalkRig? Walk { get; }
 
-    /// <summary>What the unit strikes with on screen, a siege engine's parts or its guns; null for a ship that strikes by
-    /// its rig or a unit that shows neither.</summary>
+    /// <summary>What the unit strikes with on screen, a siege engine's parts or its guns; null for a ship or a unit that
+    /// shows neither.</summary>
     public AttackRig? Weapon { get; }
 
     /// <summary>The engine exhaust shown while travelling, or null for a model without nozzle markers.</summary>
@@ -133,8 +133,7 @@ internal sealed partial class UnitActor : Node3D
             if (_wheels != null) gestures.Add(new SteerGesture(_wheels));
         }
         if (IdleScheduler.For(this, gestures, seed) is { } idle) AddChild(_idle = idle);
-        // A ship with an attack of its own strikes through its rig; anything else, a ship whose model does included, here.
-        if (Ship?.Attack == null && sea != null
+        if (ship == null && sea != null
             && ((AttackRig?)SiegeRig.For(model, sea) ?? GunRig.For(_pivot, model, weapon, bounds, Airborne, Walk != null, sea)) is { } rig)
             AddChild(Weapon = rig);
     }

@@ -14,11 +14,8 @@ internal abstract class ShipAttackStyle
         Broadside = new BroadsideStyle(), Guns = new GunStyle(), Railgun = new RailgunStyle(), Torpedo = new TorpedoStyle(),
         Missiles = new MissileStyle();
 
-    /// <summary>The style of <paramref name="attack"/>, or null when the model strikes by itself
-    /// (<see cref="ShipAttack.Model"/>).</summary>
-    public static ShipAttackStyle? For(ShipAttack attack) => attack switch
+    public static ShipAttackStyle For(ShipAttack attack) => attack switch
     {
-        ShipAttack.Model => null,
         ShipAttack.Arrows => Arrows,
         ShipAttack.Broadside => Broadside,
         ShipAttack.Guns => Guns,

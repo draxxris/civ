@@ -70,12 +70,12 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
     }
 
     /// <summary>A ship's arrows and guns leave from the <c>muzzle*</c> nodes of its model: without them the ship turns to fight
-    /// and nothing happens. A torpedo needs none, nor does a model that strikes by itself.</summary>
+    /// and nothing happens. A torpedo needs none.</summary>
     [Fact]
     public void Ships_that_shoot_have_the_muzzles_their_attack_fires()
     {
         var shooters = mods.Content.Get<S.UnitDef>().All
-            .Where(u => u.ShipAnimation is { Attack: not (S.ShipAttack.None or S.ShipAttack.Torpedo or S.ShipAttack.Model) }).ToArray();
+            .Where(u => u.ShipAnimation is { Attack: not (S.ShipAttack.None or S.ShipAttack.Torpedo) }).ToArray();
         Assert.NotEmpty(shooters);
         Assert.Empty(shooters.Where(unit =>
         {
@@ -86,8 +86,7 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
         }).Select(u => u.Id));
     }
 
-    /// <summary>Every sea unit floats as a ship, big ships swaying half as far as the rest. The model that is not
-    /// remodelled is set down to its waterline by data alone, and strikes by its own clips and weapon.</summary>
+    /// <summary>Every sea unit floats as a ship, big ships swaying half as far as the rest.</summary>
     [Fact]
     public void Every_ship_sways_and_big_ships_sway_half_as_far()
     {
@@ -99,7 +98,6 @@ public sealed class UnitModelTests(LoadedMods mods) : IClassFixture<LoadedMods>
                 "military:nuclear_carrier", "military:ship_of_the_line", "military:transport", "military:ww2_battleship"],
             units.Where(u => u.ShipAnimation is { Sway: 50 }).Select(u => u.Id).Order(StringComparer.Ordinal));
         Assert.Empty(units.Where(u => u.ShipAnimation is { Sway: not (50 or 100) }).Select(u => u.Id));
-        Assert.All(units.Where(u => u.ShipAnimation is { Attack: S.ShipAttack.Model }), u => Assert.True(u.ModelDraft > 0));
     }
 
     private string?[] Models(Func<JsonElement, bool> fault) => Models((model, _) => fault(model));

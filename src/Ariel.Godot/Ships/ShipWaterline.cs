@@ -77,52 +77,18 @@ internal sealed class ShipWaterline
 
     private static void Gather(Node node, Transform3D toShip, List<Vector3> triangles)
     {
-        if (node is MeshInstance3D { Mesh: { } mesh } instance)
+        if (node is MeshInstance3D { Mesh: { } mesh })
             for (int surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             {
                 var arrays = mesh.SurfaceGetArrays(surface);
                 var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
                 var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
                 int count = indices.Length > 0 ? indices.Length : vertices.Length;
-                var oars = SkinnedOars(instance, arrays, vertices.Length);
-                for (int i = 0; i + 2 < count; i += 3)
-                {
-                    if (oars != null && oars[indices.Length > 0 ? indices[i] : i]) continue;
-                    for (int corner = i; corner < i + 3; corner++)
-                        triangles.Add(toShip * vertices[indices.Length > 0 ? indices[corner] : corner]);
-                }
+                for (int i = 0; i < count; i++) triangles.Add(toShip * vertices[indices.Length > 0 ? indices[i] : i]);
             }
         foreach (var child in node.GetChildren())
             if (child is Node3D spatial && !Fitting(spatial.Name))
                 Gather(spatial, toShip * spatial.Transform, triangles);
-    }
-
-    /// <summary>Which vertices of a skinned hull hang chiefly from an oar's bone: those oars are no more the hull than
-    /// ones with nodes of their own (<see cref="Fitting"/>). Null where the surface has none.</summary>
-    private static bool[]? SkinnedOars(MeshInstance3D instance, Godot.Collections.Array arrays, int vertices)
-    {
-        if (instance.Skin is not { } skin || instance.GetNodeOrNull<Skeleton3D>(instance.Skeleton) is not { } skeleton) return null;
-        var oar = new bool[skin.GetBindCount()];
-        bool any = false;
-        for (int bind = 0; bind < oar.Length; bind++)
-        {
-            string name = skin.GetBindName(bind);
-            if (name.Length == 0) name = skeleton.GetBoneName(skin.GetBindBone(bind));
-            any |= oar[bind] = name.Contains("Oar", StringComparison.Ordinal);
-        }
-        if (!any) return null;
-        var bones = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array();
-        var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
-        int per = bones.Length / vertices;
-        var found = new bool[vertices];
-        for (int v = 0; v < vertices; v++)
-        {
-            int chief = v * per;
-            for (int k = chief + 1; k < (v + 1) * per; k++)
-                if (weights[k] > weights[chief]) chief = k;
-            found[v] = oar[bones[chief]];
-        }
-        return found;
     }
 
     private void Cut(List<Vector3> triangles, float height)
