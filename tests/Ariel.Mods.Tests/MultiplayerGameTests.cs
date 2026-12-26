@@ -41,7 +41,7 @@ public sealed class MultiplayerGameTests(LoadedMods mods) : IClassFixture<Loaded
         Settle(host, guest);
         if (prepare?.Invoke(host) is { } problem) Assert.Fail(problem);
         Settle(host, guest);
-        guest.TakeSeat(host.State.Seats.Select((s, i) => (s, i)).First(x => x.s.Kind == SeatKind.Human && x.s.Peer == null).i);
+        guest.TakeSeat(host.State.Seats.First(s => s.Kind == SeatKind.Human && s.Peer == null).Id);
         Settle(host, guest);
         Assert.Null(host.Start());
         Settle(host, guest);
@@ -212,5 +212,62 @@ public sealed class MultiplayerGameTests(LoadedMods mods) : IClassFixture<Loaded
 
         host.Dispose();
         guest.Dispose();
+    }
+
+    [Fact]
+    public void Two_vacated_seats_rejoining_at_the_same_tick_both_receive_snapshots_and_stay_in_sync()
+    {
+        var hub = new InProcessHub();
+        var setup = LobbySetup.Default(Catalog) with { WorldSize = "foundation:worldsize_duel", Seed = 7 };
+        var hostLobby = Lobby.Host(Catalog, hub.CreateEndpoint(), "Ada", setup, seats: 3);
+        var boLobby = Lobby.Join(Catalog, hub.CreateEndpoint(), "Bo");
+        var cyLobby = Lobby.Join(Catalog, hub.CreateEndpoint(), "Cy");
+        Settle(hostLobby, boLobby, cyLobby);
+
+        boLobby.TakeSeat(hostLobby.State.Seats[1].Id);
+        cyLobby.TakeSeat(hostLobby.State.Seats[2].Id);
+        Settle(hostLobby, boLobby, cyLobby);
+        Assert.Null(hostLobby.Start());
+        Settle(hostLobby, boLobby, cyLobby);
+
+        using var host = MultiplayerGame.Create(Catalog, hostLobby.Release(), hostLobby.Starting!, hostLobby.Chat);
+        var bo = MultiplayerGame.Create(Catalog, boLobby.Release(), boLobby.Starting!, boLobby.Chat);
+        var cy = MultiplayerGame.Create(Catalog, cyLobby.Release(), cyLobby.Starting!, cyLobby.Chat);
+        int boSeat = bo.Session.LocalPlayer;
+        int cySeat = cy.Session.LocalPlayer;
+        EndTurns(host, bo, cy);
+
+        // Both guests leave and are handed to AI.
+        bo.Dispose();
+        cy.Dispose();
+        Run(() => host.Session.Sim.State.PlayerById(boSeat).Ai != null && host.Session.Sim.State.PlayerById(cySeat).Ai != null, host);
+        EndTurns(host);
+
+        // Both guests send Hello before the host pumps, scheduling two SnapshotBefore callbacks at the same tick.
+        var boBack = Lobby.Join(Catalog, hub.CreateEndpoint(), "Bo");
+        var cyBack = Lobby.Join(Catalog, hub.CreateEndpoint(), "Cy");
+        for (int i = 0; i < 200 && (boBack.Starting == null || cyBack.Starting == null); i++)
+        {
+            host.Session.Pump();
+            boBack.Poll();
+            cyBack.Poll();
+        }
+        Assert.NotNull(boBack.Starting);
+        Assert.NotNull(cyBack.Starting);
+        Assert.Equal(boSeat, boBack.Starting!.LocalSeat);
+        Assert.Equal(cySeat, cyBack.Starting!.LocalSeat);
+
+        using var boRejoined = MultiplayerGame.Create(Catalog, boBack.Release(), boBack.Starting, boBack.Chat);
+        using var cyRejoined = MultiplayerGame.Create(Catalog, cyBack.Release(), cyBack.Starting, cyBack.Chat);
+        Run(() =>
+            host.Session.Sim.State.PlayerById(boSeat).Ai == null &&
+            host.Session.Sim.State.PlayerById(cySeat).Ai == null &&
+            boRejoined.Session.Sim.State.PlayerById(boSeat).Ai == null &&
+            cyRejoined.Session.Sim.State.PlayerById(cySeat).Ai == null,
+            host, boRejoined, cyRejoined);
+
+        EndTurns(host, boRejoined, cyRejoined);
+        Assert.Equal(host.Session.Sim.ComputeHash(), boRejoined.Session.Sim.ComputeHash());
+        Assert.Equal(host.Session.Sim.ComputeHash(), cyRejoined.Session.Sim.ComputeHash());
     }
 }

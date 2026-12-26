@@ -308,13 +308,13 @@ internal sealed partial class MultiplayerScreen : Control
         row.AddChild(Cell(Ui.Text($"Seat {index + 1}", 14, Ui.Accent, wrap: false), 60));
         if (lobby.IsHost)
             row.AddChild(Cell(Ui.Button(seat.Kind == SeatKind.Ai ? "AI" : "Human",
-                () => lobby.SetSeatKind(index, seat.Kind == SeatKind.Ai ? SeatKind.Human : SeatKind.Ai), "Switch between a human and an AI seat"), 80));
+                () => lobby.SetSeatKind(seat.Id, seat.Kind == SeatKind.Ai ? SeatKind.Human : SeatKind.Ai), "Switch between a human and an AI seat"), 80));
         string who = seat.Kind == SeatKind.Ai ? "Computer" : seat.Peer is int peer ? state.NameOf(peer) : "Open";
         row.AddChild(Cell(Ui.Text(who, 14, seat.Peer == lobby.LocalPeer ? Ui.Good : null, wrap: false), 130));
         bool mine = seat.Kind == SeatKind.Human && seat.Peer == lobby.LocalPeer;
         Control action = new Control();
         if (seat.Kind == SeatKind.Human && seat.Peer == null && state.Peers.Any(p => p.Peer == lobby.LocalPeer && p.ContentMatches))
-            action = Ui.Button("Take", () => lobby.TakeSeat(index));
+            action = Ui.Button("Take", () => lobby.TakeSeat(seat.Id));
         else if (mine && !lobby.IsHost) action = Ui.Button("Stand up", lobby.LeaveSeat);
         row.AddChild(Cell(action, 90));
         bool saved = state.SavedTurn != null;
@@ -328,7 +328,7 @@ internal sealed partial class MultiplayerScreen : Control
             {
                 var (leader, civ) = key.Length == 0 ? ("", "") : (key.Split('|')[0], key.Split('|')[1]);
                 if (mine) lobby.ChooseLeader(leader, civ);
-                else lobby.SetSeatLeader(index, leader, civ);
+                else lobby.SetSeatLeader(seat.Id, leader, civ);
             }), 240));
         }
         else
@@ -339,9 +339,9 @@ internal sealed partial class MultiplayerScreen : Control
         if (lobby.IsHost && !saved)
         {
             var team = new SpinBox { MinValue = 0, MaxValue = 31, Value = seat.Team >= 0 ? seat.Team : index, Prefix = "Team" };
-            team.ValueChanged += v => lobby.SetTeam(index, (int)v);
+            team.ValueChanged += v => lobby.SetTeam(seat.Id, (int)v);
             row.AddChild(team);
-            if (state.Seats.Count > 2 && index > 0) row.AddChild(Ui.Button("Remove", () => lobby.RemoveSeat(index)));
+            if (state.Seats.Count > 2 && index > 0) row.AddChild(Ui.Button("Remove", () => lobby.RemoveSeat(seat.Id)));
         }
         else if (seat.Team >= 0) row.AddChild(Ui.Text($"Team {seat.Team}", 14, Ui.Dim, wrap: false));
         return row;

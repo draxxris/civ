@@ -105,7 +105,10 @@ public sealed class LockstepChannelTests(LoadedMods mods) : IClassFixture<Loaded
     {
         var (a, b) = Pair();
         Run(a, b, () => a.Lockstep.Tick > 3 && b.Lockstep.Tick > 3);
+        Assert.Equal(ChannelPhase.Active, b.Channel.State.Phase);
         b.Channel.FailAfterHeldTicks("The host left the game.");
+        Assert.Equal(ChannelPhase.Draining, b.Channel.State.Phase);
+        Assert.Null(b.Channel.Problem);
 
         // The ticks still held may run, but nothing new can join them.
         Assert.False(b.Session.Submit(new EndTurnCommand { Player = 1 }));
@@ -139,5 +142,18 @@ public sealed class LockstepChannelTests(LoadedMods mods) : IClassFixture<Loaded
         Run(a, b, () => b.Session.IsMyMove);
         Assert.True(b.Session.Submit(new SetUnitActivityCommand { Player = 1, Unit = warrior.Id, Activity = UnitActivity.Sleep }));
         Run(a, b, () => a.Session.ActivityOf(a.Session.Sim.State.FindUnit(warrior.Id)!) == UnitActivity.Sleep);
+    }
+
+    [Fact]
+    public void Sequential_mode_allows_out_of_turn_commands_and_applies_them_in_sync()
+    {
+        var (a, b) = Pair(TurnMode.Sequential);
+        Assert.False(b.Session.IsMyMove);
+        string ai = mods.Catalog.OpponentAi!;
+
+        Assert.True(b.Session.Submit(new SetPlayerControlCommand { Player = 1, Target = 1, Ai = ai }));
+        Run(a, b, () => a.Session.Sim.State.PlayerById(1).Ai == ai && b.Session.Sim.State.PlayerById(1).Ai == ai);
+
+        Assert.Equal(a.Session.Sim.ComputeHash(), b.Session.Sim.ComputeHash());
     }
 }

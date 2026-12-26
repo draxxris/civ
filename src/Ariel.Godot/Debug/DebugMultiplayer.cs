@@ -33,7 +33,7 @@ internal sealed class DebugMultiplayer(GameCatalog catalog, DebugOptions options
         if (_lobby == null) return null;
         _lobby.Poll();
         if (_lobby.Closed is { } closed) throw new InvalidOperationException("Lobby closed: " + closed);
-        if (!IsHost && _lobby.State.Seats.Count > 1 && _lobby.State.SeatOf(_lobby.LocalPeer) == null) _lobby.TakeSeat(1);
+        if (!IsHost && _lobby.State.Seats.Count > 1 && _lobby.State.SeatOf(_lobby.LocalPeer) == null) _lobby.TakeSeat(_lobby.State.Seats[1].Id);
         if (IsHost && _lobby.Starting == null && _lobby.State.StartProblem() == null && _lobby.Start() is { } problem)
             throw new InvalidOperationException(problem);
         if (_lobby.Starting == null) return null;
